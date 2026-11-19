@@ -29,6 +29,22 @@ describe("defineEndpoint", () => {
     assert.doesNotThrow(() => defineEndpoint({ ...base, auth: "public", cache: "public-immutable", versionParam: "v" }));
   });
 
+  it("P8: immutableWhenCurrent needs public-static and a versionParam", () => {
+    const ps = { sMaxAge: 3600, swr: 86_400, tags: ["legends"] };
+    assert.doesNotThrow(() =>
+      defineEndpoint({ ...base, auth: "public", cache: "public-static", publicStatic: ps, versionParam: "v", immutableWhenCurrent: true }),
+    );
+    assert.throws(
+      () => defineEndpoint({ ...base, auth: "public", cache: "public-static", publicStatic: ps, immutableWhenCurrent: true }),
+      /immutableWhenCurrent requires/,
+    );
+    assert.throws(
+      () => defineEndpoint({ ...base, auth: "public", cache: "public-immutable", versionParam: "v", immutableWhenCurrent: true }),
+      /immutableWhenCurrent requires/,
+    );
+    assert.throws(() => defineEndpoint({ ...base, immutableWhenCurrent: true }), /immutableWhenCurrent requires/);
+  });
+
   it("rejects a burst limit over 300 s and accepts it as durable", () => {
     const rl = { bucket: "b", limit: 5, windowSec: 3600, by: "user" } as const;
     assert.throws(() => defineEndpoint({ ...base, rateLimit: rl }), /burst window/);

@@ -1,83 +1,17 @@
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { logger } from "@/lib/logger";
+// CAT-1 `GET /api/legends[?v=]` (phase-08 plan §7.2): the visible legends (D8-15) as slim cards, from the cached
+// legends volume (0 statements when it is warm). Public, Clerk-free, never reads the session: `public-immutable` when
+// `v` is the current catalogue version, else `public-static` (CDN 1 h + swr 1 day, tag `legends`). It replaced the
+// pre-route() legacy read (17 columns, hidden legends unless filtered); the admin pages read ADM-6 instead.
+import { catalogEndpoints } from "@repo/contracts/http/registry";
+import { route } from "@/lib/api/route";
+import { legendCards, legendMinPositions } from "@/lib/catalog/legends";
+import { getCatalogVersion, legendsVolume } from "@/lib/data/catalog/volumes";
 
-export async function GET(request: NextRequest) {
-  try {
-    const searchParams = request.nextUrl.searchParams;
-    const isActive = searchParams.get("isActive");
-    const isVisible = searchParams.get("isVisible");
+export const dynamic = "force-dynamic";
+export const maxDuration = 10;
 
-    // Build where clause based on query params
-    const whereClause: { isActive?: boolean; isVisible?: boolean } = {};
-    if (isActive !== null) {
-      whereClause.isActive = isActive === "true";
-    }
-    if (isVisible !== null) {
-      whereClause.isVisible = isVisible === "true";
-    }
-
-    const legends = await prisma.legend.findMany({
-      where: Object.keys(whereClause).length > 0 ? whereClause : undefined,
-      orderBy: { name: "asc" },
-      select: {
-        id: true,
-        referenceId: true,
-        name: true,
-        era: true,
-        profilePhotoUrl: true,
-        peakRating: true,
-        nationality: true,
-        shortDescription: true,
-        playingStyle: true,
-        birthYear: true,
-        deathYear: true,
-        achievements: true,
-        famousGames: true,
-        isActive: true,
-        isVisible: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
-
-    // Convert BigInt to string and format for frontend
-    const legendsFormatted = legends.map(legend => ({
-      id: legend.referenceId, // Use referenceId as the ID for frontend
-      visibleId: legend.id.toString(),
-      referenceId: legend.referenceId,
-      name: legend.name,
-      era: legend.era,
-      profilePhotoUrl: legend.profilePhotoUrl,
-      peakRating: legend.peakRating,
-      nationality: legend.nationality,
-      shortDescription: legend.shortDescription,
-      description: legend.shortDescription, // Keep for backwards compatibility with play page
-      playingStyle: legend.playingStyle,
-      birthYear: legend.birthYear,
-      deathYear: legend.deathYear,
-      achievements: legend.achievements,
-      famousGames: legend.famousGames,
-      isActive: legend.isActive,
-      isVisible: legend.isVisible,
-      createdAt: legend.createdAt,
-      updatedAt: legend.updatedAt,
-    }));
-
-    return NextResponse.json(
-      {
-        success: true,
-        data: { legends: legendsFormatted },
-      },
-      { status: 200 }
-    );
-  } catch (error) {
-    logger.error("Error fetching legends:", error);
-    return NextResponse.json(
-      {
-        error: "Failed to fetch legends",
-      },
-      { status: 500 }
-    );
-  }
-}
+export const GET = route(catalogEndpoints.legends, async (ctx) => {
+  const [volume, version] = await Promise.all([legendsVolume(), getCatalogVersion()]);
+  ctx.cacheVersion(version);
+  return legendCards(volume.data, { minPositions: legendMinPositions(), mediaUrl: process.env.NEXT_PUBLIC_MEDIA_URL });
+});

@@ -4,6 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@repo/db";
 import { logger } from "@/lib/logger";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { after } from "next/server";
+import { revalidateCatalog } from "@/lib/catalog/revalidate";
+import { tagsFor } from "@/lib/catalog/tags";
+import { deleteLegendUnlessLessons, legendHasLessonsMessage } from "@/lib/catalog/legend-delete.server";
 
 const updateLegendSchema = z.object({
   name: z.string().min(1, "Name is required").optional(),
@@ -93,6 +97,7 @@ export async function PUT(
       where: { id: existingLegend.id },
       data: updateData,
     });
+    after(() => revalidateCatalog(tagsFor({ kind: "legend", slug: legend.slug }))); // P8 (phase-08 §7.4): purge the catalogue
 
     return NextResponse.json(
       {
@@ -241,10 +246,13 @@ export async function DELETE(
 
     const totalGames = existingLegend._count.gamesAsWhite + existingLegend._count.gamesAsBlack;
 
-    // Delete the legend (FK constraints will automatically set chess_positions references to NULL)
-    await prisma.legend.delete({
-      where: { id: existingLegend.id },
-    });
+    // Delete the legend (FK constraints will automatically set chess_positions references to NULL). Lessons restrict
+    // the delete (M8): a legend with lessons answers 409, not the 500 the FK error would become.
+    const outcome = await deleteLegendUnlessLessons(prisma, existingLegend.id);
+    if (!outcome.deleted) {
+      return NextResponse.json({ error: legendHasLessonsMessage(outcome.lessons) }, { status: 409 });
+    }
+    after(() => revalidateCatalog([...tagsFor({ kind: "legend", slug: existingLegend.slug }), "positions"])); // P8 (§7.4)
 
     return NextResponse.json(
       {

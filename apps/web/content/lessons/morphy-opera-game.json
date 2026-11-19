@@ -1,0 +1,59 @@
+{
+  "slug": "morphy-opera-game",
+  "source": "Narration, prompts, hints, badges and intro/story/outro: design copy, DR/V3LessonPlayer.dc.html _rv0 (NA, PR, HI, GU). Score: sources/morphy-opera-game.pgn.",
+  "legend": "paul-morphy",
+  "legendOrder": 2,
+  "pathOrder": 1,
+  "title": "The Opera Game",
+  "idea": "Development beats material",
+  "themes": ["sacrifice", "pin", "mate"],
+  "event": "Paris",
+  "year": 1858,
+  "whiteName": "Paul Morphy",
+  "blackName": "Duke of Brunswick & Count Isouard",
+  "legendColor": "w",
+  "startPly": 18,
+  "endPly": 33,
+  "playItOut": { "position": "opera-game", "ply": 18 },
+  "mentions": [],
+  "intro": "Morphy, playing White, has just seen Black push b5. Press play and watch how fast his pieces arrive. The lesson stops three times for you to find his move.",
+  "story": "Paris, 1858. Morphy is at the opera, playing between acts against the Duke of Brunswick and Count Isouard, who consult on every move. He is a pawn up in development terms already, and he spends material to keep it that way.",
+  "outro": "Rd8 is mate. Development beat material: Morphy was down a queen and a knight.",
+  "narration": {
+    "19": "Morphy gives a knight for two pawns to open lines. Development beats material.",
+    "20": "Black takes. Now every White piece points at the black king.",
+    "21": "Check. The bishop will pin whatever blocks on d7.",
+    "22": "Black blocks with the knight. It is pinned to the king.",
+    "23": "Castling long brings the rook to the d-file in one move.",
+    "24": "Black guards d7 a second time.",
+    "26": "Black takes back with the rook.",
+    "27": "The second rook joins. The pinned rook on d7 can’t hold.",
+    "28": "Black’s queen offers a trade to free the position.",
+    "29": "Bishop takes with check, and the knight has to recapture.",
+    "30": "Now only the knight guards d8.",
+    "32": "Forced. The knight takes the queen."
+  },
+  "checkpoints": [
+    {
+      "ply": 25,
+      "prompt": "Your turn. Black has guarded d7 twice. What did Morphy play?",
+      "hint": "Count the attackers and defenders of d7. Can you remove one?",
+      "correctText": "Correct, because the rook removes a defender: Rxd7, rook takes knight.",
+      "badge": "best"
+    },
+    {
+      "ply": 31,
+      "prompt": "Your turn. Only one black piece guards d8. What did Morphy play?",
+      "hint": "A check that the knight must answer. It is a sacrifice.",
+      "correctText": "Correct, because the queen sacrifice drags the knight away from d7: Qb8+!!",
+      "badge": "brilliant"
+    },
+    {
+      "ply": 33,
+      "prompt": "Your turn. Finish it the way Morphy did.",
+      "hint": "The rook on d1 has a clear path.",
+      "correctText": "Correct, because d8 is no longer guarded: Rd8 is mate.",
+      "badge": "best"
+    }
+  ]
+}

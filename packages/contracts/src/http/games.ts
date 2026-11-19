@@ -4,7 +4,7 @@
 // the socket join ack carry one shape.
 import { z } from "zod";
 import { EndMethod, GameState, TimeClassWire } from "../socket/game";
-import { Color, CursorParam, FenLoose, IsoDateTime, Ref, Uci } from "./common";
+import { Color, CursorParam, FenLoose, IsoDateTime, Ref, Slug, Uci } from "./common";
 import { GAMES_PAGE_LIMIT, GAMES_SEARCH_MAX, GAME_RESULT_FILTERS, GAME_TC_FILTERS } from "./plain";
 import { AnalysisStatusWire, GameSourceWire, LegendSummaryDTO, Opening, PlayerKind } from "./review";
 
@@ -48,8 +48,18 @@ export const GameStart = z.discriminatedUnion("kind", [
   /** ChessPosition.referenceId. */
   z.object({ kind: z.literal("position"), positionRef: Ref }),
   z.object({ kind: z.literal("opening"), openingRef: Ref }),
+  /** P8 (phase-08 §7.3 PLAY-1): a legend practice position by slug (`LEGEND_BOT` only). */
+  z.object({ kind: z.literal("legend_position"), slug: Slug }),
 ]);
 export type GameStart = z.infer<typeof GameStart>;
+
+/**
+ * P8: where a legend practice game was started from (stored in `games.meta.entry`; `LEGEND_BOT` only). `next` and the
+ * rematch/restart reasons get no study phase (D8-8).
+ */
+export const LEGEND_ENTRIES = ["catalogue", "detail", "legend", "next", "home", "onboarding", "lesson", "playhub"] as const;
+export const LegendEntry = z.enum(LEGEND_ENTRIES);
+export type LegendEntry = z.infer<typeof LegendEntry>;
 
 export const GameRefParams = z.object({ ref: Ref });
 export type GameRefParams = z.infer<typeof GameRefParams>;
@@ -65,15 +75,61 @@ export const GameCreateBody = z.object({
   botElo: z.number().int().min(400).max(2200).multipleOf(100).optional(),
   tc: TimeControl.default({ initialSeconds: 600, incrementSeconds: 0 }),
   parentGameRef: Ref.optional(),
-  /** rematch: colours swapped vs the parent; restart: same colour, parent aborted if < 2 plies. */
-  reason: z.enum(["new", "rematch", "restart"]).default("new"),
+  /**
+   * rematch: colours swapped vs the parent; restart: same colour, parent aborted if < 2 plies (`LEGEND_BOT`: whatever
+   * the ply count, D8-8). P8 adds `next` (the next practice position; `LEGEND_BOT` only).
+   */
+  reason: z.enum(["new", "rematch", "restart", "next"]).default("new"),
+  /** P8: `LEGEND_BOT` only; stored in `meta.entry`. */
+  entry: LegendEntry.optional(),
 });
 export type GameCreateBody = z.infer<typeof GameCreateBody>;
 export type GameCreateInput = z.input<typeof GameCreateBody>;
 
+/**
+ * The legend rules of a parsed create body (phase-08 §7.3 refine), checked by the server once `learn-v3` is on. They
+ * are not a schema refinement, so a `LEGEND_BOT` body with the flag off still reaches P2's
+ * `400 validation_failed {details.reason: "mode_not_available"}` unchanged (IC §0.7). Returns the problems (empty =
+ * valid): `mode === "LEGEND_BOT"` ⇒ `start.kind ∈ {legend_position, position}`; `reason ∈ {rematch, restart}` ⇔
+ * `parentGameRef`; `entry` and `reason: "next"` only for `LEGEND_BOT`.
+ */
+export function legendCreateProblems(body: Pick<GameCreateBody, "mode" | "start" | "reason" | "parentGameRef" | "entry">): string[] {
+  const problems: string[] = [];
+  const legend = body.mode === "LEGEND_BOT";
+  if (legend && body.start.kind !== "legend_position" && body.start.kind !== "position") {
+    problems.push("start: a LEGEND_BOT game starts from a legend_position or a position");
+  }
+  if (!legend && body.start.kind === "legend_position") problems.push("start: legend_position is for LEGEND_BOT games");
+  const needsParent = body.reason === "rematch" || body.reason === "restart";
+  if (needsParent && !body.parentGameRef) problems.push("parentGameRef: required for a rematch or a restart");
+  if (!needsParent && body.parentGameRef) problems.push("parentGameRef: only for a rematch or a restart");
+  if (!legend && body.entry !== undefined) problems.push("entry: only for LEGEND_BOT games");
+  if (!legend && body.reason === "next") problems.push("reason: next is for LEGEND_BOT games");
+  return problems;
+}
+
 // ── GET /api/games/[ref] (§7.1.2) ───────────────────────────────────────────────────────────────────────────────
 export const GameStatusWire = z.enum(["WAITING_FOR_OPPONENT", "IN_PROGRESS", "COMPLETED", "ABORTED", "CANCELLED", "EXPIRED"]);
 export type GameStatusWire = z.infer<typeof GameStatusWire>;
+
+/**
+ * P8 (phase-08 §7.3): `GameSnapshot.legend`, present iff the game's DB mode is `LEGEND_BOT` (the wire mode stays
+ * `"BOT"`, IC §0.13). No spoiler: the legend's move from the position is revealed only by `complete`.
+ */
+export const LegendBlock = z.object({
+  slug: Slug,
+  /** "Kasparov", "Topalov". */
+  heroName: z.string().max(40),
+  opponentName: z.string().max(40),
+  /** The hero's side in the position. A rematch flips the member's colour, so "as <name>" follows this, not the member. */
+  heroSide: z.enum(["w", "b"]),
+  heroLiving: z.boolean(),
+  legend: z.object({ slug: Slug, short: z.string().max(20) }).nullable(),
+  seriesNo: z.number().int().min(1),
+  entry: LegendEntry,
+  next: z.object({ slug: Slug, title: z.string().max(80) }).nullable(),
+});
+export type LegendBlock = z.infer<typeof LegendBlock>;
 
 /** No `shareSig`: images of games come only from P3's shares (§7.1.6). */
 export const GameSnapshot = GameState.extend({
@@ -83,6 +139,8 @@ export const GameSnapshot = GameState.extend({
   updatedAt: z.number().int().min(0),
   /** Bot journal revision (0 for live games). */
   rev: z.number().int().min(0),
+  /** P8: the legend practice block (`LEGEND_BOT` games only). */
+  legend: LegendBlock.optional(),
 });
 export type GameSnapshot = z.infer<typeof GameSnapshot>;
 
@@ -142,6 +200,20 @@ export const CompleteAnalysis = z.object({
 });
 export type CompleteAnalysis = z.infer<typeof CompleteAnalysis>;
 
+/** P8 (phase-08 §7.3 PLAY-4): the reveal after a legend practice game ends. */
+export const LegendCompleteExtra = z.object({
+  /** null when the member played the non-hero side or the engine moved first. */
+  foundLegendMove: z.boolean().nullable(),
+  /** Revealed now: "24.Rxd4". */
+  legendMoveSan: z.string().max(16).nullable(),
+  /** "24.Qc1". */
+  userFirstSan: z.string().max(16).nullable(),
+  legendMateMove: z.number().int().nullable(),
+  teaserKey: z.enum(["found", "different", "other_side", "graded"]),
+  next: z.object({ slug: Slug, title: z.string().max(80) }).nullable(),
+});
+export type LegendCompleteExtra = z.infer<typeof LegendCompleteExtra>;
+
 /** 200. An already finished game answers its stored result with `Idempotent-Replayed: true`. */
 export const CompleteResponse = z.object({
   status: z.enum(["COMPLETED", "ABORTED"]),
@@ -153,6 +225,8 @@ export const CompleteResponse = z.object({
    * other game.
    */
   comparison: LegendSummaryDTO.nullable(),
+  /** P8: `LEGEND_BOT` games only. */
+  legend: LegendCompleteExtra.optional(),
 });
 export type CompleteResponse = z.infer<typeof CompleteResponse>;
 

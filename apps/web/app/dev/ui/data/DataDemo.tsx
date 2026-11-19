@@ -4,7 +4,8 @@
 //
 // - Query States: every QueryState branch from fake query objects (no network).
 // - Rate Limit · Fault: GET /api/openings with x-rc-fault: 429 (+ a fresh __rcfault) → inline RetryCountdown; once the
-//   wait ends (`inline_ready`) the next click goes through without the fault and loads the catalogue.
+//   wait ends (`inline_ready`) the next click goes through without the fault and loads CAT-3's first page (48 opening
+//   cards and a `nextCursor`, phase-08 §3.2).
 // - Rate Limit · Real Limiter: GET /api/health?deep=1, the `health-deep` bucket (6 / 60 s per IP); the 7th click
 //   within a minute shows the server's own Retry-After.
 // - Session: "Simulate 401" (x-rc-fault: 401) runs the real guard: Clerk reload, one refetch, still 401 → modal. The
@@ -17,7 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { HealthData } from "@repo/contracts/http/system";
-import { OpeningsIndexData } from "@repo/contracts/http/openings";
+import { OpeningsData } from "@repo/contracts/http/catalog";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -85,16 +86,17 @@ const RESULT = "m-0 min-h-5 font-mono text-ui text-cb-text-soft";
 function FaultRateLimitCard() {
   const load = useMutation({
     mutationFn: async (forceFault: boolean) => {
-      const { data } = await api(endpoints.openings, {
-        schema: devSchema(OpeningsIndexData),
+      const { data, meta } = await api(endpoints.openings, {
+        schema: devSchema(OpeningsData),
         fault: forceFault ? 429 : undefined,
       });
-      return data;
+      return { cards: data, nextCursor: typeof meta?.nextCursor === "string" ? meta.nextCursor : null };
     },
     meta: { object: "openings", verb: "load", errorUi: "inline" },
   });
-  const rl = useRetryCountdown(load, { routeId: "catalog.openings.index" });
-  const count = load.data?.openings.length;
+  const rl = useRetryCountdown(load, { routeId: "catalog.openings.list" });
+  const count = load.data?.cards.length;
+  const more = load.data ? load.data.nextCursor !== null : undefined;
 
   return (
     <DemoCard id="data-fault-429" title="Rate Limit · Fault">
@@ -115,9 +117,14 @@ function FaultRateLimitCard() {
         Load Openings (Force 429)
       </Button>
       <RetryCountdown countdown={rl} data-testid="data-load-openings-countdown" />
-      <p className={RESULT} data-testid="data-openings-result" data-count={count ?? undefined}>
+      <p
+        className={RESULT}
+        data-testid="data-openings-result"
+        data-count={count ?? undefined}
+        data-next-cursor={more === undefined ? undefined : String(more)}
+      >
         {count !== undefined
-          ? `${count.toLocaleString("en-US")} openings loaded`
+          ? `${count.toLocaleString("en-US")} openings loaded${more ? " · more available" : ""}`
           : load.error && !rl.error
             ? `Failed: ${(load.error as Error).message}`
             : null}

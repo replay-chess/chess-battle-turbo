@@ -109,6 +109,8 @@ model User {
   themeMastery             ThemeMastery[]
   trainingProfile          TrainingProfile?
   reportsMade              Report[]         @relation("ReportsMade")
+  // ── M8 (Phase 8): back-relation only; lesson progress cascades from User.
+  lessonProgress           LessonProgress[]
 
   @@index([googleId])
   @@index([email])
@@ -201,6 +203,8 @@ model Game {
   externalUrl   String?        @db.VarChar(120)
   /// GameMetaV1 (packages/db/src/json/game-meta.ts): header, prefix, position card, assists, rev, drawOffers, client
   meta          Json?
+  /// M8 (P8a). Rematch/restart series number; 1 for new/next (consistency 8.2)
+  seriesNo      Int            @default(1) @db.SmallInt
 
   whitePlayer   User?         @relation("WhiteGames", fields: [whitePlayerId], references: [id], onDelete: SetNull)
   blackPlayer   User?         @relation("BlackGames", fields: [blackPlayerId], references: [id], onDelete: SetNull)
@@ -354,6 +358,43 @@ model ChessPosition {
   /// M3 (P3). POSITION shares from P9; REVIEW shares of legend games keep it for the card.
   shares      Share[]
 
+  // ── M8 (P8a) legend practice and catalogue (phase-08 plan 6.1)
+  slug                String?   @unique @db.VarChar(80)
+  title               String?   @db.VarChar(80)
+  blurb               String?   @db.VarChar(280)
+  year                Int?      @db.SmallInt
+  eventRound          String?   @db.VarChar(24)
+  /// 'w' | 'b': the side the member plays (the legend's side)
+  heroSide            String?   @db.Char(1)
+  /// display themes: sacrifice | attack | endgame (+ Lichess keys later)
+  themes              String[]  @default([])
+  ecoCode             String?   @db.VarChar(3)
+  openingName         String?   @db.VarChar(80)
+  defaultInitialSec   Int?      @db.SmallInt
+  defaultIncrementSec Int?      @db.SmallInt
+  /// SPOILER: the move played from this FEN in the real game. Never serialised before the game ends.
+  legendMoveUci       String?   @db.VarChar(5)
+  legendMoveSan       String?   @db.VarChar(10)
+  /// full move number at which the source game ended in mate, else NULL; computed by verifyPosition()
+  legendMateMove      Int?      @db.SmallInt
+  /// LegendNotesV1 (packages/db/src/json/legend-notes.ts)
+  legendNotes         Json?
+  /// Ply number of `fen` = (fullmove − 1) × 2 + (b to move ? 1 : 0)
+  startPly            Int?      @db.SmallInt
+  /// space-separated SAN of plies 1..startPly, computed by verifyPosition() (never authored)
+  prefixSans          String?   @db.VarChar(2400)
+  /// Order inside the one legend-practice set (D8-2); NULL = not in the set
+  practiceOrder       Int?      @db.SmallInt
+  availableFrom       DateTime?
+  /// Set by verifyPosition() when the PGN replays to the FEN and the legend move is the next move
+  verifiedAt          DateTime?
+  /// plain column (admin user id), no FK
+  verifiedById        BigInt?
+  /// D8-7 (ADD COLUMN IF NOT EXISTS in M8)
+  hasExplanation      Boolean   @default(false)
+  explanationUrl      String?   @db.VarChar(300)
+  lessons             Lesson[]
+
   @@index([referenceId])
   @@index([sourceType])
   @@index([featured])
@@ -403,6 +444,22 @@ model Legend {
   gamesAsBlack ChessPosition[] @relation("BlackLegendGames")
   tournaments  Tournament[]
 
+  // ── M8 (P8a) (phase-08 plan 6.1)
+  slug            String?  @unique @db.VarChar(80)
+  /// romantic | classical | soviet | modern (B3 maps the free-text eras)
+  eraKey          String?  @db.VarChar(16)
+  /// "Attack" | "Sacrifice" | "Endgames" | "Preparation" | "Precision" | "Dynamic"
+  styleTag        String?  @db.VarChar(16)
+  birthPlace      String?  @db.VarChar(60)
+  bio             String?  @db.VarChar(700)
+  /// Lichess theme keys + "development", "openLines"
+  themes          String[] @default([])
+  /// D8-18 / LIC-6. profilePhotoUrl is rewritten by B12 to the media URL (or NULL)
+  portraitSource  String?  @db.VarChar(300)
+  portraitLicence String?  @db.VarChar(40)
+  portraitCredit  String?  @db.VarChar(160)
+  lessons         Lesson[]
+
   @@index([name])
   @@index([isActive])
   @@map("legends")
@@ -431,6 +488,20 @@ model Opening {
   updatedAt   DateTime     @updatedAt
   games       Game[]       @relation("OpeningGames")
   tournaments Tournament[]
+
+  // ── M8 (P8a) (phase-08 plan 6.1)
+  /// "italian-game", "italian-game-c53" on collision (D8-5)
+  slug           String?  @unique @db.VarChar(100)
+  /// Rated blitz+rapid games at 1600–2200 reaching this line's final EPD in the CC0 dump sample (J8); 0 until J8 runs
+  popularity     Int      @default(0)
+  /// true when this row owns the bare slug for its name (shortest line); the catalogue grid lists only these
+  isMainline     Boolean  @default(true)
+  /// MoveNotesV1 (packages/db/src/json/move-notes.ts), aligned to the drill line
+  moveNotes      Json?
+  /// space-separated UCI teaching line from the start position, extending `pgn`. NULL = use `pgn`.
+  drillLine      String?  @db.VarChar(240)
+  hasExplanation Boolean  @default(false)
+  explanationUrl String?  @db.VarChar(300)
 
   @@index([eco])
   @@index([name])
@@ -1297,6 +1368,8 @@ enum SessionKind {
   PUZZLES
   WEAKNESS
   PRACTICE
+  /// M8b (P8b, D8-10): its own migration; written only behind learn-v3 (two-release rule). Wire "openings".
+  OPENINGS
 }
 
 enum SessionStatus {
@@ -1624,4 +1697,107 @@ model Report {
   /// durable "20 a day" count (api-perf AP-11)
   @@index([reporterId, createdAt(sort: Desc)])
   @@map("reports")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// M8 (Phase 8, phase-08 plan 6.1): legend lessons and lesson progress. Expand-only.
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// M8 (P8a). Lesson lifecycle per member. Created with its table; first written by P8b.
+enum LessonStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+/// M8 (P8a). Authored legend lesson. Steps are rows (D8-3).
+model Lesson {
+  id              BigInt           @id @default(autoincrement())
+  referenceId     String           @unique @default(cuid())
+  slug            String           @unique @db.VarChar(80)
+  legendId        BigInt
+  /// The matching "Positions to play" row, for "Play it out from move 10"
+  chessPositionId BigInt?
+  legendOrder     Int              @db.SmallInt
+  pathOrder       Int?             @db.SmallInt
+  title           String           @db.VarChar(80)
+  idea            String           @db.VarChar(120)
+  /// Lichess theme keys: links weakness/bank/summary → lesson
+  themes          String[]         @default([])
+  event           String           @db.VarChar(80)
+  year            Int              @db.SmallInt
+  whiteName       String           @db.VarChar(40)
+  blackName       String           @db.VarChar(40)
+  legendColor     String           @db.Char(1)
+  /// Verified full game score: the source of truth for the steps
+  pgn             String           @db.Text
+  startPly        Int              @db.SmallInt
+  endPly          Int              @db.SmallInt
+  playItOutPly    Int?             @db.SmallInt
+  intro           String           @db.Text
+  story           String           @db.Text
+  outro           String           @db.Text
+  audioUrl        String?          @db.VarChar(300)
+  alignmentUrl    String?          @db.VarChar(300)
+  durationSec     Int              @db.SmallInt
+  isPublished     Boolean          @default(false)
+  contentVersion  Int              @default(1) @db.SmallInt
+  verifiedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  legend          Legend           @relation(fields: [legendId], references: [id], onDelete: Restrict)
+  chessPosition   ChessPosition?   @relation(fields: [chessPositionId], references: [id], onDelete: SetNull)
+  steps           LessonStep[]
+  progress        LessonProgress[]
+
+  @@unique([legendId, legendOrder])
+  @@index([isPublished, pathOrder])
+  @@map("lessons")
+}
+
+/// M8. One row per ply in (startPly, endPly]: the start position is the lesson's start FEN, not a step.
+model LessonStep {
+  lessonId    BigInt
+  ply         Int     @db.SmallInt
+  san         String  @db.VarChar(10)
+  uci         String  @db.VarChar(5)
+  fenAfter    String  @db.VarChar(100)
+  narration   String? @db.VarChar(600)
+  checkpoint  Boolean @default(false)
+  prompt      String? @db.VarChar(300)
+  hint        String? @db.VarChar(300)
+  correctText String? @db.VarChar(400)
+  /// "best" | "brilliant" | "great_find" (the owner's board_icons)
+  badge       String? @db.VarChar(32)
+  /// Space-separated UCI also accepted at a checkpoint (build-checked within 2 Win% of the legend move)
+  alsoAccept  String? @db.VarChar(60)
+  lesson      Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, ply])
+  @@map("lesson_steps")
+}
+
+/// M8. PK (userId, lessonId); contentVersion, runId, lastSeq, runCompletedAt per D8-4.
+model LessonProgress {
+  userId         BigInt
+  lessonId       BigInt
+  status         LessonStatus @default(NOT_STARTED)
+  lastPly        Int?         @db.SmallInt
+  contentVersion Int          @default(1) @db.SmallInt
+  bestStars      Int          @default(0) @db.SmallInt
+  lastStars      Int          @default(0) @db.SmallInt
+  attempts       Int          @default(0) @db.SmallInt
+  /// LessonCheckpointsV1 (packages/db/src/json/lesson-checkpoints.ts) for the current run
+  checkpoints    Json?
+  runId          String?      @db.Uuid
+  lastSeq        Int          @default(0) @db.SmallInt
+  runCompletedAt DateTime?
+  startedAt      DateTime     @default(now())
+  completedAt    DateTime?
+  updatedAt      DateTime     @updatedAt
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson         Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@id([userId, lessonId])
+  @@map("lesson_progress")
 }

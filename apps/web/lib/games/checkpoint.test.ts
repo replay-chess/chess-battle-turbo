@@ -150,6 +150,11 @@ describe("who may checkpoint / complete / read", () => {
     assert.equal(assertBotPlayer(row(), 5n).side, "w");
   });
 
+  it("a legend-practice game answers a non-player 404, never 403 (phase-08 §11); its player still gets their side", () => {
+    assert.throws(() => assertBotPlayer(row({ mode: "LEGEND_BOT" }), 9n), (e: unknown) => e instanceof ApiError && e.code === "not_found");
+    assert.equal(assertBotPlayer(row({ mode: "LEGEND_BOT" }), 5n).side, "w");
+  });
+
   it("roles come from the colour columns; legacy rows fall back to creator/opponent; spectators only on live modes", () => {
     assert.deepEqual(roleIn(row(), 5n), { role: "player", color: "w" });
     assert.deepEqual(roleIn(row({ whitePlayerId: null, blackPlayerId: 7n }), 7n), { role: "player", color: "b" });

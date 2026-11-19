@@ -16,7 +16,7 @@ import {
   type BackTarget,
   type NavFlags,
 } from "@/lib/nav/destinations";
-import { useBackOverride } from "./back-override";
+import { useBackOverride, useCurrentOverride } from "./back-override";
 import { markShellMounted } from "@/lib/shell/presence";
 import type { DestinationKey, ShellUser } from "@/lib/shell/types";
 import { CommandPalette } from "./CommandPalette";
@@ -83,7 +83,13 @@ export function AppShellView({
   const train = useFlag("train");
   const navFlags: NavFlags = navFlagsOverride ?? { "review-v3": reviewV3, home, train };
   const me = { referenceId: user.referenceId };
-  const current = currentKey !== undefined ? currentFromKey(currentKey, navFlags) : currentDestinations(pathname, me, navFlags);
+  const currentOverride = useCurrentOverride();
+  const current =
+    currentKey !== undefined
+      ? currentFromKey(currentKey, navFlags)
+      : currentOverride
+        ? currentFromKey(currentOverride, navFlags)
+        : currentDestinations(pathname, me, navFlags);
   const backOverride = useBackOverride();
   const back =
     backTo !== undefined

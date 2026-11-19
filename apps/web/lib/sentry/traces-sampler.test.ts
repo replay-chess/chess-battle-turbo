@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ACCOUNTS_TRACE_RATE, DEFAULT_TRACE_RATE, TRAIN_ATTEMPTS_TRACE_RATE, dropNotModifiedPoll, sampleRateForPath, samplingPath, tracesSampler } from "./traces-sampler";
+import { ACCOUNTS_TRACE_RATE, CATALOG_TRACE_RATE, DEFAULT_TRACE_RATE, LEARN_TRACE_RATE, TRAIN_ATTEMPTS_TRACE_RATE, dropNotModifiedPoll, sampleRateForPath, samplingMethod, samplingPath, tracesSampler } from "./traces-sampler";
 import { sentryScrubOptions } from "./scrub";
 
 test("health checks are never traced", () => {
@@ -96,4 +96,23 @@ test("P5: /api/train/attempts at 0.05, other /api/train/* at 0.1", () => {
   for (const path of ["/api/train/today", "/api/train/bank", "/api/train/sessions", "/api/train/sessions/cx/extend", "/api/home"]) {
     assert.equal(sampleRateForPath(path, "production"), DEFAULT_TRACE_RATE, path);
   }
+});
+
+test("P8: catalogue reads at 0.01, LRN-* and PLAY-1 at 0.2, all 1.0 on dev (phase-08 §10.2)", () => {
+  for (const p of ["/api/legends", "/api/openings", "/api/openings/italian-game", "/api/openings/index", "/api/positions", "/api/positions/opera-game", "/api/legacy/pickers"]) {
+    assert.equal(sampleRateForPath(p, "production"), CATALOG_TRACE_RATE, p);
+    assert.equal(sampleRateForPath(p, "dev"), 1, p);
+  }
+  // P1's admin routes under /api/legends/* are not catalogue reads.
+  assert.equal(sampleRateForPath("/api/legends/search", "production"), DEFAULT_TRACE_RATE);
+  for (const p of ["/api/learn/progress", "/api/learn/lessons/morphy-opera-game/progress", "/api/learn/openings/italian-game/drill"]) {
+    assert.equal(sampleRateForPath(p, "production"), LEARN_TRACE_RATE, p);
+    assert.equal(sampleRateForPath(p, "dev"), 1, p);
+  }
+  assert.equal(sampleRateForPath("/api/games", "production", "POST"), LEARN_TRACE_RATE);
+  assert.equal(sampleRateForPath("/api/games", "production", "GET"), DEFAULT_TRACE_RATE);
+  assert.equal(tracesSampler({ name: "POST /api/games" }, "production"), LEARN_TRACE_RATE);
+  assert.equal(tracesSampler({ name: "GET /api/games" }, "production"), DEFAULT_TRACE_RATE);
+  assert.equal(tracesSampler({ attributes: { "http.request.method": "POST", "url.path": "/api/games" } }, "production"), LEARN_TRACE_RATE);
+  assert.equal(samplingMethod({ name: "post /api/games" }), "POST");
 });

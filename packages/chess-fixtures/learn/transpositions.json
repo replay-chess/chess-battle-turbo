@@ -1,0 +1,8 @@
+{
+  "about": "Move orders that reach the same EPD (FEN fields 1-4), plan 12.4 / 8.8: the opening drill accepts a member move by EPD as well as by UCI.",
+  "pairs": [
+    { "a": ["g1f3", "b8c6", "e2e4", "e7e5"], "b": ["e2e4", "e7e5", "g1f3", "b8c6"], "sameEpd": true },
+    { "a": ["d2d4", "g8f6", "c2c4", "e7e6"], "b": ["c2c4", "e7e6", "d2d4", "g8f6"], "sameEpd": true },
+    { "a": ["e2e4", "e7e5", "g1f3", "b8c6"], "b": ["e2e4", "e7e5", "f1c4", "b8c6"], "sameEpd": false }
+  ]
+}

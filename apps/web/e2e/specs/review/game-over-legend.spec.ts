@@ -1,6 +1,6 @@
 // The game-over legend block on real data (phase-03 plan §12.3 `game-over-legend.spec.ts`, §4.7; owner tests T13, T20)
 // on desktop-1440@100 and iphone@100: a bot game from Morphy's Opera position (the content seed's legend position),
-// played in the browser to 12.Ba4 and resigned → the card's `over_legend` block "You matched Morphy for N of M moves…"
+// played in the browser (the member leaves the path with 10.Bd3) and resigned → the card's `over_legend` block "You matched Morphy for N of M moves…"
 // → Replay from Move N opens /practice?game=<ref>&ply=<n> at the position before the member's divergent move (the
 // FEN is replayed from the game's own moves) → Compare with Morphy opens the comparison.
 import { randomUUID } from "node:crypto";
@@ -71,10 +71,20 @@ for (const device of ["desktop-1440", "iphone"] as const) {
 
         await gotoOk(page, `/game/${ref}`);
         await expect(container(page)).toHaveAttribute("data-phase", "bot", { timeout: 120_000 });
-        // Morphy's 10.Nxb5 and 11.Bxb5+, then the member's 12.Ba4 (Morphy played 12.O-O-O). The bot may leave the line
-        // earlier (the "opponent left" variant of the block); the member then resigns there.
-        expect(await playIfOffered(page, "c3b5"), "10.Nxb5 is legal from the Opera position").toBe(true);
-        if (await playIfOffered(page, "c4b5")) await playIfOffered(page, "b5a4");
+        // The member leaves Morphy's path with their own first move (10.Bd3 where Morphy played 10.Nxb5), before the
+        // engine has moved at all, so the block is always the member-left variant with its Replay link whatever the engine
+        // plays. (An opponent-left block has no Replay by design: chess-analysis legend/summary.ts replayHref, dev pass
+        // D11; FIX-2: waiting for a particular engine reply was not deterministic.) Then one more legal move of the
+        // member's from the position the game actually reached, so the finished game is long enough to be analysed.
+        expect(new Chess(OPERA_FEN).moves({ verbose: true }).some((mv) => mv.lan === "c4d3"), "10.Bd3 is legal").toBe(true);
+        expect(await playIfOffered(page, "c4d3"), "10.Bd3 (Morphy: 10.Nxb5)").toBe(true);
+        const now = ((await (await page.request.get(`/api/games/${ref}`)).json()) as { data: { snapshot: { startFen: string; moves: string | string[] } } }).data.snapshot;
+        const played = typeof now.moves === "string" ? now.moves.split(" ").filter(Boolean) : now.moves;
+        const at = new Chess(now.startFen);
+        for (const uci of played) at.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+        const next = at.moves({ verbose: true }).find((mv) => !mv.promotion && !mv.isKingsideCastle() && !mv.isQueensideCastle());
+        expect(next, `a legal member move after ${played.join(" ")}`).toBeTruthy();
+        expect(await playIfOffered(page, next!.lan), `the member's next move ${next!.san}`).toBe(true);
         await resign(page);
 
         const block = page.getByTestId("review-legend").filter({ visible: true }).first();

@@ -18,6 +18,8 @@ import { RunnerSkeleton } from "./RunnerSkeleton";
 import { SessionError } from "./SessionError";
 import { sessionErrorKindOf, type SessionErrorKind } from "./session-error-kind";
 import { TrainerRunner } from "./TrainerRunner";
+import { OpeningLinesRunner } from "./OpeningLinesRunner";
+import { isOpeningSession } from "./opening-line";
 
 export type RunnerRoute = "/train/bank/session" | "/train/puzzles";
 
@@ -53,6 +55,10 @@ export async function RunnerPage({ route, searchParams }: { route: RunnerRoute; 
   }
   // A finished session's resume URL shows its summary (§4.7: /train/session/[ref] does the same).
   if (ref && payload.status !== "active") redirect(`/train/session/${encodeURIComponent(payload.ref)}/summary`);
+  // Phase 8 S15: a session of opening lines (`kind: "openings"`, or its practice copy) plays in the line drill.
+  if (isOpeningSession(payload)) {
+    return <OpeningLinesRunner key={payload.ref} payload={payload} userRef={viewer.ref} source={ref ? "deeplink" : specSource(spec)} created={created} />;
+  }
   return (
     <TrainerRunner
       key={payload.ref}

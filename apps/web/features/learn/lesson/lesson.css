@@ -1,0 +1,168 @@
+/*
+ * The legend lesson player and its complete page (phase-08 plan S7, S8; boards V3LessonPlayer, V3LessonGuess,
+ * V3iPhoneLesson, V3AndroidLesson, V3iPadLLesson, V3iPadPLesson, V3LessonComplete). Sizes come from BoardStage
+ * (asideWidth="hub": the design's 400 px panel; bars="labels": its 42 px player lines); this file sets the lesson's own
+ * values on top of it, scoped to [data-rc-lesson]:
+ *   side mode   desktop and iPad landscape: the player lines, the board, the panel (header, chips, narration, guess
+ *               actions, story, the move strip, the transport and the primary CTA); one viewport, nothing scrolls but
+ *               the panel's body.
+ *   stack mode  phones and iPad portrait: the top bar carries "Opera Game · Challenge 1/3" and the Story button (Back
+ *               is the shell's), one 36 px meta line, the board, the sheet (chips, narration, guess actions, the done
+ *               note and Finish), and the transport as the control bar, replacing the tab bar.
+ * Mode switches are container queries on BoardStage's container (the first render never depends on JS). Only opacity
+ * and transform animate; prefers-reduced-motion turns them off (autoplay keeps running, plan S7 a11y).
+ */
+@layer components {
+  /* ── the phone tab bar hides on the player (the transport replaces it) ── */
+  .rc-vs.rc-vs:has([data-rc-lesson]) { --tabbar: 0px; }
+  .rc-vs:has([data-rc-lesson]) > .rc-vs__tab { display: none !important; }
+
+  [data-rc-lesson] .rc-stage__in { --rc-board-max: 860px; }
+  @container rc-stage (height <= 620px) {
+    [data-rc-lesson] .ls-tall { display: none !important; }
+  }
+  @container rc-stage (orientation: portrait) or (width < 590px) {
+    [data-rc-lesson] .rc-stage__in {
+      --rc-bar-h: 36px;                                   /* the meta line (V3iPhoneLesson) */
+      --rc-bars: calc(var(--rc-bar-h) + var(--rc-bar-gap));
+      --rc-strip-min: 180px;                              /* the sheet keeps the chips, the text and the guess actions */
+    }
+    [data-rc-lesson] .rc-stage__in[data-footer] { --rc-foot: calc(64px + var(--safe-bottom)); }
+    [data-rc-lesson] [data-rc-bar="bottom"] { display: none; }
+    [data-rc-lesson] .ls-side { display: none !important; }
+    [data-rc-lesson] .ls-stack { display: flex !important; }
+    [data-rc-lesson] .ls-panel { border-width: 1px 0 0; }
+  }
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (height <= 620px) {
+    [data-rc-lesson] .rc-stage__in { --rc-strip-min: 120px; }
+    [data-rc-lesson] .rc-stage__in[data-footer] { --rc-foot: calc(56px + var(--safe-bottom)); }
+    [data-rc-lesson] .ls-transport { height: 56px; padding-top: 4px; }
+  }
+  [data-rc-lesson] .ls-stack { display: none; }
+
+  /* ── atoms (DS: .lbl, .mono, .av, buttons, .note, .bar) ── */
+  .ls-lbl { font: 500 0.6875rem/1.3 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
+  .ls-mono { font-family: var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .ls-h2 { margin: 0; font-family: var(--font-instrument-serif, "Instrument Serif"), Georgia, serif; font-weight: 400; font-size: 1.625rem; line-height: 1.15; letter-spacing: -0.01em; min-width: 0; overflow-wrap: anywhere; }
+  .ls-av { width: 32px; height: 32px; flex: none; border-radius: 9999px; background: var(--cb-fill); border: 1px solid var(--cb-border-strong); display: inline-flex; align-items: center; justify-content: center; font: 500 0.6875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; color: var(--cb-text-secondary, var(--cb-text-soft)); }
+  .ls-av[data-dark] { background: var(--cb-accent); color: var(--cb-accent-fg, #fff); border-color: var(--cb-accent); }
+  .ls-btn-p, .ls-btn-s { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; box-sizing: border-box; font: 0.9375rem var(--font-geist-sans, system-ui), system-ui, sans-serif; cursor: pointer; text-decoration: none; white-space: nowrap; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  .ls-btn-p { border: 0; background: var(--cb-accent); color: var(--cb-accent-fg, #fff); font-weight: 500; padding: 0 20px; }
+  .ls-btn-p:hover { background: var(--cb-accent-hover, var(--cb-text)); color: var(--cb-accent-fg, #fff); }
+  .ls-btn-p:disabled { background: color-mix(in srgb, var(--cb-accent) 35%, transparent); cursor: not-allowed; }
+  .ls-btn-s { border: 1px solid var(--cb-border-strong); background: var(--cb-surface); color: var(--cb-text); min-height: 44px; }
+  .ls-btn-s:hover { background: var(--cb-fill); }
+  .ls-btn-s:disabled { color: var(--cb-text-disabled, var(--cb-text-muted)); cursor: not-allowed; background: var(--cb-surface); }
+  .ls-ib { min-width: 48px; height: 48px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--cb-border-strong); background: var(--cb-surface); color: var(--cb-text); cursor: pointer; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  .ls-ib:hover { background: var(--cb-fill); }
+  .ls-ib:disabled { color: var(--cb-text-disabled, var(--cb-text-muted)); cursor: not-allowed; background: var(--cb-surface); }
+  .ls-ib[aria-pressed="true"] { background: var(--cb-accent); color: var(--cb-accent-fg, #fff); border-color: var(--cb-accent); }
+  .ls-chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--cb-border-strong); background: var(--cb-surface); color: var(--cb-text); font: 0.875rem var(--font-geist-sans, system-ui), system-ui, sans-serif; cursor: pointer; white-space: nowrap; box-sizing: border-box; }
+  .ls-chip:hover { background: var(--cb-fill); }
+  .ls-chip[aria-pressed="true"] { background: var(--cb-accent); color: var(--cb-accent-fg, #fff); border-color: var(--cb-accent); }
+  .ls-note { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; background: color-mix(in srgb, var(--cb-good) 7%, transparent); border: 1px solid color-mix(in srgb, var(--cb-good) 30%, transparent); font-size: 0.875rem; line-height: 1.45; }
+  .ls-note > svg { flex: none; margin-top: 1px; color: var(--cb-good); }
+  .ls-bar { height: 4px; background: var(--cb-border); position: relative; overflow: hidden; align-self: center; }
+  .ls-bar > span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--cb-accent); transition: width 200ms linear; }
+  /* The design's fade-in, by movement only: text is never drawn at reduced opacity, so it keeps AA contrast at every
+     frame (axe ran mid-fade on the narration and flagged the half-transparent line). */
+  .ls-fade { animation: ls-fade 150ms ease-out; }
+  @keyframes ls-fade { from { transform: translateY(3px); } to { transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .ls-fade { animation: none; }
+    .ls-bar > span { transition: none; }
+  }
+
+  /* ── player lines (BoardStage bars) ── */
+  .ls-pbar { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; font-size: 0.875rem; }
+  .ls-pbar__who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+  .ls-pbar__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .ls-pbar__side { font-size: 0.8125rem; color: var(--cb-text-soft); white-space: nowrap; }
+  .ls-meta { width: 100%; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.8125rem; min-width: 0; white-space: nowrap; }
+  .ls-meta > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ls-meta > span:last-child { flex: none; }
+  @container rc-stage (width < 340px) { .ls-meta { font-size: 0.75rem; padding: 0 10px; } }
+
+  /* ── the panel (BoardStage aside; the sheet in stack mode) ── */
+  .ls-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; background: var(--cb-surface); border: 1px solid var(--cb-border); }
+  .ls-head { flex: none; padding: 12px 14px; border-bottom: 1px solid var(--cb-border); display: flex; flex-direction: column; gap: 6px; }
+  .ls-head__row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+  .ls-body { flex: 1 1 auto; min-height: 0; padding: 16px 14px; display: flex; flex-direction: column; gap: 14px; }
+  .ls-foot { flex: none; border-top: 1px solid var(--cb-border); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .ls-foot__guess { text-align: center; padding: 14px 0; }
+  @container rc-stage (orientation: portrait) or (width < 590px) {
+    .ls-body { padding: 12px 16px; gap: 10px; }
+  }
+
+  /* challenge chips */
+  .ls-chips { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .ls-chips__bars { display: flex; gap: 4px; }
+  .ls-chips__bars > span { width: 22px; height: 3px; background: var(--cb-border-strong); }
+  .ls-chips__bars > span[data-state="done"] { background: var(--cb-accent); }
+  .ls-chips__bars > span[data-state="current"] { background: color-mix(in srgb, var(--cb-accent) 50%, transparent); }
+
+  /* narration */
+  .ls-say { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+  .ls-say > p { margin: 0; font-size: 1.0625rem; line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
+  @container rc-stage (width < 590px) { .ls-say > p { font-size: 0.9375rem; } }
+  .ls-guess { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ls-story { margin: 0; font-family: var(--font-instrument-serif, "Instrument Serif"), Georgia, serif; font-style: italic; font-size: 1.25rem; line-height: 1.35; color: var(--cb-text-secondary, var(--cb-text-soft)); }
+
+  /* the move strip */
+  .ls-moves { border-top: 1px solid var(--cb-border); padding-top: 12px; }
+  .ls-moves__list { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0; padding: 0; list-style: none; font: 0.875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; }
+  /* Moves still to come: the design's faint ink, at the soft text colour so it keeps WCAG AA contrast (axe). */
+  .ls-moves__list > li { color: var(--cb-text-soft); }
+  .ls-moves__list > li[data-played] { color: var(--cb-text); }
+  .ls-moves__list > li[aria-current="step"] { background: color-mix(in srgb, var(--cb-accent) 14%, transparent); }
+  .ls-moves__list > li[data-checkpoint]::after { content: "◆"; font-size: 0.5rem; vertical-align: super; margin-left: 2px; color: var(--cb-accent); }
+
+  /* the transport (panel foot and the phone control bar) */
+  .ls-transport-row { display: grid; grid-template-columns: 48px 48px minmax(0, 1fr) 48px 56px; gap: 6px; }
+  .ls-transport { width: 100%; height: 64px; padding: 8px 16px 0; box-sizing: border-box; border-top: 1px solid var(--cb-border); background: var(--cb-bg); }
+  .ls-speed { min-height: 48px; padding: 0; justify-content: center; font-family: var(--font-geist-mono, ui-monospace), ui-monospace, monospace; }
+  .ls-transport-done { display: grid; }
+  @container rc-stage (width < 340px) { .ls-transport { padding-inline: 10px; } .ls-transport-row { grid-template-columns: 44px 44px minmax(0, 1fr) 44px 48px; gap: 4px; } }
+
+  /* top bar (phones): "Opera Game · Challenge 1/3" + Story */
+  .ls-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; }
+  .ls-topbar__t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .ls-topbar__ib { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--cb-text); cursor: pointer; }
+  .ls-topbar__ib[aria-pressed="true"] { background: var(--cb-accent); color: var(--cb-accent-fg, #fff); }
+
+  /* saving_offline overlay */
+  .ls-offline { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in srgb, var(--cb-bg) 86%, transparent); }
+  .ls-offline > div { max-width: 360px; display: flex; flex-direction: column; gap: 10px; padding: 18px; background: var(--cb-surface); border: 1px solid var(--cb-border-strong); box-shadow: var(--cb-shadow-pop); }
+
+  /* ── S8: lesson complete (V3LessonComplete; one viewport at every zoom, the board shrinks first) ── */
+  /* data-rc-lock puts the page in ViewportStage's lock mode: the document never scrolls; the card fits, and on the
+     shortest phones (150 % zoom) its own column scrolls instead of the page. */
+  .ls-done { height: 100%; min-height: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; overscroll-behavior: contain; }
+  .ls-done__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; max-width: 1180px; width: 100%; max-height: 100%; }
+  .ls-done__card { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .ls-done__h1 { margin: 0; font-family: var(--font-instrument-serif, "Instrument Serif"), Georgia, serif; font-weight: 400; font-size: clamp(2rem, 4.9vh, 3rem); line-height: 1.05; letter-spacing: -0.01em; }
+  .ls-done__sentence { margin: 0; font-size: 1.0625rem; color: var(--cb-text-secondary, var(--cb-text-soft)); }
+  .ls-done__ctas { display: flex; flex-direction: column; max-width: 520px; }
+  .ls-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 14px; border-bottom: 1px solid var(--cb-border); text-decoration: none; color: var(--cb-text); }
+  .ls-row:last-child { border-bottom: 0; }
+  .ls-row:hover { background: var(--cb-fill); }
+  .ls-done__board { display: flex; flex-direction: column; gap: 10px; align-items: center; min-height: 0; }
+  .ls-done__board > div { width: min(420px, calc(100dvh - 280px), 100%); min-width: 160px; }
+  @media (max-width: 899px), (orientation: portrait) {
+    .ls-done { align-items: flex-start; padding: 16px; }
+    .ls-done__grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .ls-done__board { order: -1; }
+    .ls-done__board > div { width: clamp(160px, min(280px, calc(100dvh - 520px)), 280px); }
+  }
+  @media (max-height: 760px) and ((max-width: 899px) or (orientation: portrait)) {
+    .ls-done__board > div { width: clamp(120px, calc(100dvh - 500px), 220px); }
+    .ls-done__card { gap: 10px; }
+    .ls-done__h1 { font-size: 1.75rem; }
+    .ls-done [data-testid="lesson-complete-stars"] svg { width: 32px; height: 32px; }
+    .ls-row { min-height: 44px; }
+  }
+  @media (max-height: 560px) {
+    .ls-done__board > div { width: clamp(120px, calc(100dvh - 420px), 200px); }
+    .ls-done__card { gap: 10px; }
+  }
+}

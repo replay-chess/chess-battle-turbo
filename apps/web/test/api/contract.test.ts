@@ -119,6 +119,22 @@ const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
   "train.prefs": "test/api/train/cards.contract.int.test.ts",
   "reports.create": "test/api/train/cards.contract.int.test.ts",
   "home.get": "test/api/home.contract.int.test.ts",
+  // P8 catalogue, admin and internal routes (phase-08 plan §12.2): the volumes on Docker Postgres with the seeded
+  // catalogue (3,641 openings, the legends and positions after B3/B11), headers included.
+  "catalog.legends": "test/api/learn/catalog.contract.int.test.ts",
+  "catalog.openings.get": "test/api/learn/catalog.contract.int.test.ts",
+  "catalog.openings.list": "test/api/learn/catalog.contract.int.test.ts",
+  "catalog.openings.index": "test/api/learn/catalog.contract.int.test.ts",
+  "catalog.positions.get": "test/api/learn/catalog.contract.int.test.ts",
+  "catalog.positions.list": "test/api/learn/catalog.contract.int.test.ts",
+  "admin.positions.verify": "test/api/learn/catalog.contract.int.test.ts",
+  "admin.legends.list": "test/api/learn/catalog.contract.int.test.ts",
+  "learn.revalidate": "test/api/learn/catalog.contract.int.test.ts",
+  "catalog.legacy.pickers": "test/api/learn/catalog.contract.int.test.ts",
+  // P8 lessons (phase-08 plan §12.2 LRN-1/LRN-2): real SQL on Docker Postgres, the J7-built Opera Game lesson.
+  "learn.progress": "test/api/learn/lessons.contract.int.test.ts",
+  "learn.lessons.progress": "test/api/learn/lessons.contract.int.test.ts",
+  "learn.openings.drill": "test/api/learn/drill.contract.int.test.ts",
 };
 
 /**
@@ -366,11 +382,8 @@ describe("contract: body, rate limit, responses", () => {
       const clear = await call(loaded.get("session.clear")!);
       assert.equal(clear.headers.get("clear-site-data"), '"cache"');
       assert.equal(clear.headers.get("cache-control"), "private, no-store");
-      const openings = await call(loaded.get("catalog.openings.index")!);
-      assert.equal(openings.headers.get("set-cookie"), null);
-      assert.equal(openings.headers.get("vercel-cache-tag"), "openings");
-      const body = (await jsonOf(openings)) as { data: { openings: unknown[] } };
-      assert.deepEqual(body.data.openings[0], { id: "caaaaaaaaaaaaaaaaaaaaaaaa", eco: "A00", name: "Amar Opening" });
+      // P8: the openings reference read (A4) became CAT-3/CAT-6; its headers and body are asserted on Postgres in
+      // test/api/learn/catalog.contract.int.test.ts.
     } finally {
       t.restore();
     }

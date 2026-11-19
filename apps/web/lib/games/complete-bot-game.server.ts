@@ -17,7 +17,9 @@ import type { CompleteBody, CompleteResponse } from "@repo/contracts/http/games"
 import { abortGame, finishGame } from "@repo/db/live";
 import { adjudicate } from "@repo/game-core/adjudicate";
 import { endMethodFromDb } from "@repo/game-core/snapshot";
+import { createHash } from "node:crypto";
 import { ApiError } from "@/lib/api/api-error";
+import { getRouteDeps } from "@/lib/api/context";
 import { warnSafe } from "./access.server";
 import { assertBotPlayer, lastClocks } from "./checkpoint.server";
 import { pgnSiteOrigin } from "./site-origin";
@@ -60,7 +62,7 @@ export async function completeBotGame(
   if (row.status !== "IN_PROGRESS") {
     const stored = storedResult(row);
     if (!stored) throw new ApiError("conflict", { details: { reason: "already_completed" } });
-    return { response: await withStoredAnalysis(db, ref, viewerId, stored, now), replayed: true };
+    return { response: await legendPart(row, side, splitUci(row.moves), await withStoredAnalysis(db, ref, viewerId, stored, now), now), replayed: true };
   }
 
   const untimed = row.timeClass === "UNTIMED";
@@ -86,6 +88,13 @@ export async function completeBotGame(
   });
   if (!verdict.ok) {
     warnSafe("bot complete refused", { ref: row.referenceId, code: verdict.code, reason: verdict.reason, ply: verdict.ply });
+    // phase-08 §10.2: a refused legend-practice end is a warning, keyed by a hash of the ref (never the ref itself).
+    if (row.mode === "LEGEND_BOT") {
+      getRouteDeps().telemetry.captureMessage("legend.complete_rejected", {
+        level: "warning",
+        tags: { gameRefHash: refHash(row.referenceId), code: verdict.code },
+      });
+    }
     throw new ApiError("illegal_moves", {
       details: verdict.code === "claim_mismatch" ? { reason: "claim_mismatch", why: verdict.reason } : { why: verdict.reason, ply: verdict.ply },
     });
@@ -143,12 +152,29 @@ export async function completeBotGame(
     isLegend: row.chessPositionId !== null,
     nowMs: now.getTime(),
   });
+  const fresh = { result, method: verdict.method, plies: verdict.plies, ...body.assists } as const;
   return {
-    response: { status: "COMPLETED", outcome: verdict.outcome, method: verdict.method, ...p3.part },
+    response: await legendPart(row, side, body.moves, { status: "COMPLETED", outcome: verdict.outcome, method: verdict.method, ...p3.part }, now, fresh),
     replayed: false,
     completed: { result, method: verdict.method, plies: verdict.plies, ...body.assists },
     followUps: p3.followUps,
   };
+}
+
+const splitUci = (moves: string | null | undefined): string[] => (moves ?? "").split(/\s+/).filter(Boolean);
+
+/** P8 (phase-08 §7.3 PLAY-4): a `LEGEND_BOT` game's response gains `legend` (the reveal); other games are untouched. */
+async function legendPart(
+  row: GameRow,
+  side: "w" | "b",
+  moves: readonly string[],
+  response: CompleteResponse,
+  now: Date,
+  fresh?: { result: "win" | "loss" | "draw" | "aborted"; method: string; plies: number; hints: number; undos: number },
+): Promise<CompleteResponse> {
+  if (row.mode !== "LEGEND_BOT") return response;
+  const { withLegendComplete } = await import("./legend.server");
+  return withLegendComplete(response, { row, memberSide: side, memberRef: side === "w" ? row.wRef : row.bRef, moves, now, ...(fresh ? { fresh } : {}) });
 }
 
 /** P3: a replay answers the game's current analysis state and legend block (`storedResult` stays pure). */
@@ -161,5 +187,11 @@ async function replayStored(db: GamesDb, ref: string, viewerId: bigint, now: Dat
   const row = await readGameRow(db, ref);
   const stored = row ? storedResult(row) : null;
   if (!stored) throw new ApiError("conflict", { details: { reason: "already_completed" } });
-  return { response: await withStoredAnalysis(db, ref, viewerId, stored, now), replayed: true };
+  const response = await withStoredAnalysis(db, ref, viewerId, stored, now);
+  return { response: row!.whitePlayerId === viewerId || row!.blackPlayerId === viewerId ? await legendPart(row!, row!.whitePlayerId === viewerId ? "w" : "b", splitUci(row!.moves), response, now) : response, replayed: true };
+}
+
+/** The first 12 hex characters of sha256(ref): enough to group reports, never the ref itself. */
+export function refHash(ref: string): string {
+  return createHash("sha256").update(ref).digest("hex").slice(0, 12);
 }

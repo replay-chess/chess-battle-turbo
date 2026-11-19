@@ -1,0 +1,138 @@
+{
+  "about": "The seven legend practice positions of phase-08 plan 6.6 / 12.4. legendMoveUci for morphy-anderssen-1858-game-9 comes only from a trusted source PGN, which the repo does not have; that row and paulsen-morphy-1857 have source null, so B11 writes them inactive.",
+  "positions": [
+    {
+      "slug": "kasparov-topalov-1999",
+      "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+      "heroSide": "w",
+      "hero": "Garry Kasparov",
+      "tc": [
+        300,
+        3
+      ],
+      "legendMoveUci": "d1d4",
+      "legendMoveSan": "Rxd4",
+      "practiceOrder": 1,
+      "themes": [
+        "sacrifice"
+      ],
+      "legalMoves": 47,
+      "source": "kasparov-topalov-1999.pgn",
+      "prefixPlies": 46
+    },
+    {
+      "slug": "byrne-fischer-1956",
+      "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+      "heroSide": "b",
+      "hero": "Bobby Fischer",
+      "tc": [
+        300,
+        3
+      ],
+      "legendMoveUci": "g4e6",
+      "legendMoveSan": "Be6",
+      "practiceOrder": 2,
+      "themes": [
+        "sacrifice"
+      ],
+      "legalMoves": 51,
+      "source": "byrne-fischer-1956.pgn",
+      "prefixPlies": 33
+    },
+    {
+      "slug": "anderssen-kieseritzky-1851",
+      "fen": "rnb1k1nr/p2p1ppp/8/1pbN1N1P/4PBP1/3P1Q2/PqP5/R4KR1 w kq - 0 18",
+      "heroSide": "w",
+      "hero": "Adolf Anderssen",
+      "tc": [
+        600,
+        0
+      ],
+      "legendMoveUci": "f4d6",
+      "legendMoveSan": "Bd6",
+      "practiceOrder": 3,
+      "themes": [
+        "attack"
+      ],
+      "legalMoves": 52,
+      "source": "anderssen-kieseritzky-1851.pgn",
+      "prefixPlies": 34
+    },
+    {
+      "slug": "topalov-shirov-1998",
+      "fen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+      "heroSide": "b",
+      "hero": "Alexei Shirov",
+      "tc": [
+        180,
+        2
+      ],
+      "legendMoveUci": "f5h3",
+      "legendMoveSan": "Bh3",
+      "practiceOrder": 4,
+      "themes": [
+        "endgame"
+      ],
+      "legalMoves": 13,
+      "source": "topalov-shirov-1998.pgn",
+      "prefixPlies": null
+    },
+    {
+      "slug": "opera-game",
+      "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+      "heroSide": "w",
+      "hero": "Paul Morphy",
+      "tc": [
+        300,
+        3
+      ],
+      "legendMoveUci": "c3b5",
+      "legendMoveSan": "Nxb5",
+      "practiceOrder": 5,
+      "themes": [
+        "attack"
+      ],
+      "legalMoves": 43,
+      "source": "opera-game.pgn",
+      "prefixPlies": 18
+    },
+    {
+      "slug": "morphy-anderssen-1858-game-9",
+      "fen": "r1bq1b1r/ppN2kpp/5N2/3pp3/2BnP3/4pQ2/PPP2PPP/R3K2R w KQ - 0 14",
+      "heroSide": "w",
+      "hero": "Paul Morphy",
+      "tc": [
+        600,
+        0
+      ],
+      "legendMoveUci": null,
+      "legendMoveSan": null,
+      "practiceOrder": null,
+      "themes": [
+        "attack"
+      ],
+      "legalMoves": 49,
+      "source": null,
+      "prefixPlies": null
+    },
+    {
+      "slug": "paulsen-morphy-1857",
+      "fen": "4r1k1/p1pb1ppp/Qbp1r3/8/1P6/2Pq1B2/R2P1PPP/2B2RK1 b - - 0 17",
+      "heroSide": "b",
+      "hero": "Paul Morphy",
+      "tc": [
+        300,
+        3
+      ],
+      "legendMoveUci": "d3f3",
+      "legendMoveSan": "Qxf3",
+      "practiceOrder": null,
+      "themes": [
+        "sacrifice"
+      ],
+      "legalMoves": 48,
+      "source": null,
+      "prefixPlies": null
+    }
+  ]
+}

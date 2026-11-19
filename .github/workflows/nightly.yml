@@ -70,6 +70,8 @@ jobs:
       E2E_INCLUDE_QUARANTINED: "1"
       E2E_SLOW: "1"
       FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on
+      # P8 (phase-08 plan §12.5, IC §0.6): the public Learn pages switch at build time, as in ci.yml e2e-smoke.
+      LEARN_PUBLIC_V3: "on"
       ANALYSIS_WORKER_URL: http://127.0.0.1:3003
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       # P4: the providers and Dodo's REST API are the upstream mock (:4010, started by playwright.config.ts); the real
@@ -155,6 +157,13 @@ jobs:
           pnpm --filter @repo/db seed
           pnpm --filter @repo/db seed:openings
           pnpm --filter @repo/db seed:content -- --apply
+          # phase-08 plan 6.6: slugs, the practice set, the Italian drill and the Opera lesson (CAT-1 lists legends by slug).
+          pnpm --filter @repo/db exec tsx scripts/backfill/opening-epd.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/legend-practice-seed.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/catalog-keys.ts --apply
+          pnpm --filter web exec tsx scripts/openings/enrich.ts --apply
+          pnpm --filter web exec tsx scripts/openings/popularity.ts --apply
+          pnpm --filter web exec tsx scripts/lessons/build.ts --apply --reviewed-by=ci-fixture --publish
       - name: Socket and worker roles (roles.sql, socket.p3.sql, replay_worker.sql), as on OCI
         run: |
           command -v psql >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
@@ -213,6 +222,11 @@ jobs:
       NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      # P8 (phase-08 plan §12.3 device suite): the member screens' real routes need their flags, which the server honours
+      # only with the test hooks on (as ci.yml devices-p5/p8); the public Learn pages switch is on at build time.
+      ALLOW_TEST_HOOKS: "1"
+      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,learn-v3:on
+      LEARN_PUBLIC_V3: "on"
     steps:
       - uses: actions/checkout@v5
         with: { ref: "${{ env.REF }}" }
@@ -227,6 +241,14 @@ jobs:
           pnpm --filter @repo/db migrate:deploy
           pnpm --filter @repo/db seed
           pnpm --filter @repo/db seed:openings
+          # phase-08 plan 6.6: the catalogue the Learn device specs read (as in ci.yml devices-p8).
+          pnpm --filter @repo/db seed:content -- --apply
+          pnpm --filter @repo/db exec tsx scripts/backfill/opening-epd.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/legend-practice-seed.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/catalog-keys.ts --apply
+          pnpm --filter web exec tsx scripts/openings/enrich.ts --apply
+          pnpm --filter web exec tsx scripts/openings/popularity.ts --apply
+          pnpm --filter web exec tsx scripts/lessons/build.ts --apply --reviewed-by=ci-fixture --publish
       - name: All 40 layout projects + UI + motion (builds .next-devices, serves :3100)
         run: pnpm --filter web test:devices --shard=${{ matrix.shard }}/4
       - if: always()
@@ -327,6 +349,11 @@ jobs:
         # V3GamesArchive*.import_running is still open); P5's own boards are gated here (phase-05 plan §15).
         if: success() || failure()
         run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 5 --phase 5 --markdown "$GITHUB_STEP_SUMMARY"
+      - name: P8 design-state coverage (the 47 Learn boards; missing or unexplained states fail)
+        # phase-08 plan §15 "state-coverage shows 0 missing for every P8 board"; phase.txt stays where it is (P6/P7 are
+        # built on other branches), so the P8 boards are gated on their own as P5's are.
+        if: success() || failure()
+        run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 8 --phase 8 --markdown "$GITHUB_STEP_SUMMARY"
 
   lighthouse:
     # Lighthouse CI (mobile) on the demo game (phase-02 plan 12.8): LCP ≤ 2.5 s, CLS ≤ 0.02, TBT ≤ 200 ms.

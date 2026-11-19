@@ -83,6 +83,20 @@ const REGISTRY_ROWS: [string, AuthMode][] = [
   ["GET /api/home", "member"],
   ["GET /api/me/badges", "member"],
   ["POST /api/reports", "member"],
+  // Phase 8 (§7, §11 of the P8 plan): the catalogue reads are public and cookie-free (CAT-1…6); ADM-5/ADM-6 are admin;
+  // INT-R is internal (x-internal-token, INTERNAL_ROUTE_IDS); every LRN-* route is member.
+  ["GET /api/legends", "public"],
+  ["GET /api/openings/{slug}", "public"],
+  ["GET /api/openings/index", "public"],
+  ["GET /api/legacy/pickers", "public"],
+  ["GET /api/positions", "public"],
+  ["GET /api/positions/{slug}", "public"],
+  ["POST /api/admin/positions/{slug}/verify", "admin"],
+  ["GET /api/admin/legends", "admin"],
+  ["POST /api/internal/revalidate", "internal"],
+  ["GET /api/learn/progress", "member"],
+  ["POST /api/learn/lessons/{slug}/progress", "member"],
+  ["POST /api/learn/openings/{slug}/drill", "member"],
 ];
 
 /** §11.1 rows still served by legacy handlers: file + method → signed out / signed in non-admin. */
@@ -136,8 +150,10 @@ describe("access matrix (plan §11.1)", () => {
     assert.equal(existsSync(path.join(WEB, "app/api/user/email/[email]/route.ts")), false);
   });
 
-  it("the internal token is honoured only on the socket routes and the game read", () => {
-    assert.deepEqual([...INTERNAL_ROUTE_IDS].sort(), ["chess.game-by-ref", "chess.game-over", "chess.game-state", "chess.move"]);
+  it("the internal token is honoured only on the socket routes, the game read and P8's catalogue revalidation", () => {
+    assert.deepEqual([...INTERNAL_ROUTE_IDS].sort(), [
+      "chess.game-by-ref", "chess.game-over", "chess.game-state", "chess.move", "learn.revalidate",
+    ]);
   });
 
   it("page and API classes from classify() (1B·F4c)", async (t) => {

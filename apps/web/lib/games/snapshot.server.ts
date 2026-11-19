@@ -100,6 +100,10 @@ export type GameRow = {
   bRef: string | null;
   bName: string | null;
   bAvatar: string | null;
+  /** P8 (phase-08 §7.3): the series number of a legend practice game (M8 `games."seriesNo"`). */
+  seriesNo?: number;
+  /** P8: the started-from position's slug (legend practice games; null otherwise). */
+  positionSlug?: string | null;
 };
 
 /** The snapshot read: one statement by the unique ref. */
@@ -114,11 +118,13 @@ export function gameRowSql(ref: string): Prisma.Sql {
            g."whiteName", g."blackName", g."whiteRating", g."blackRating",
            r."referenceId" AS "rematchOfRef",
            wu."referenceId" AS "wRef", wu.name AS "wName", wu."profilePictureUrl" AS "wAvatar",
-           bu."referenceId" AS "bRef", bu.name AS "bName", bu."profilePictureUrl" AS "bAvatar"
+           bu."referenceId" AS "bRef", bu.name AS "bName", bu."profilePictureUrl" AS "bAvatar",
+           g."seriesNo", cp.slug AS "positionSlug"
       FROM games g
       LEFT JOIN users wu ON wu.id = g."whitePlayerId"
       LEFT JOIN users bu ON bu.id = g."blackPlayerId"
       LEFT JOIN games r ON r.id = g."rematchOfId"
+      LEFT JOIN chess_positions cp ON cp.id = g."chessPositionId"
      WHERE g."referenceId" = ${ref}
      LIMIT 1`;
 }
@@ -206,6 +212,8 @@ export async function loadGameSnapshot(
     role.role === "player" ? { role: "player", ...(role.color ? { color: role.color } : {}) } : { role: "spectator" },
     nowMs,
   );
+  // P8 (phase-08 §7.3, IC §0.13/§0.17): a legend practice game carries `legend` and, fresh, the D8-8 study phase.
+  if (row.mode === "LEGEND_BOT") return { row, role, snapshot: await (await import("./legend.server")).legendSnapshotPatch(row, snapshot, nowMs) };
   return { row, role, snapshot };
 }
 

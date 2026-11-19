@@ -15,6 +15,11 @@ export const HealthData = z.object({
   env: AppEnv,
   time: IsoDateTime,
   db: z.object({ ok: z.boolean(), ms: z.number() }).optional(),
+  /**
+   * P8 (phase-08 plan §8.6 J7 `--publish`): what this build can serve. `learnPlayer` = the build has the P8b lesson
+   * player (`/learn/lessons/*`), so a lesson may be published; it says nothing about the `learn-v3` flag.
+   */
+  features: z.object({ learnPlayer: z.boolean() }).optional(),
 });
 export type HealthData = z.infer<typeof HealthData>;
 

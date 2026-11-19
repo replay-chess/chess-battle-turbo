@@ -496,7 +496,9 @@ test.describe("service worker @p1 @smoke @prod-build", () => {
           process.env.E2E_USER_A_PASSWORD!,
         );
         await gotoControlled(page, "/play", "load");
-        await page.goto("/legends", { waitUntil: "load" }); // visited once online, so a cache could hold it
+        // A second shell page, visited once online so a cache could hold it (P8 D8-1: /legends is a public page now, outside
+        // the shell that draws the online chip).
+        await page.goto("/tournaments", { waitUntil: "load" });
         await context.setOffline(true);
         // Floating on desktop, inline in the banner slot on the phone (OnlineChip); the other one is hidden.
         await expect(

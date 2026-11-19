@@ -295,7 +295,7 @@ type AttemptRowOut = {
   cardId: string | null;
   sessionId: string | null;
   itemId: string | null;
-  deck: "BANK" | "PUZZLE";
+  deck: "BANK" | "PUZZLE" | "OPENING";
   kind: string;
   puzzleId: string | null;
   puzzleRating: number | null;
@@ -537,7 +537,7 @@ async function applyInTx(
   type Resolved = {
     a: AttemptIn & { at: Date };
     session: SessionState | null;
-    deck: "BANK" | "PUZZLE";
+    deck: "BANK" | "PUZZLE" | "OPENING";
     theme: string;
     snapshot: PuzzleSnapshotV1 | null;
     solution: string[];
@@ -641,6 +641,16 @@ async function applyInTx(
         baseFen,
         cardKey: card ? cardKey : null,
       };
+    }
+    if (a.kind === "opening_line") {
+      // Phase 8 S15 (D8-10): an OPENING card graded in the runner. The line is the script (no wrong-move check: the
+      // drill judges moves locally), never the bank cap, no theme mastery.
+      const card = a.cardRef ? cards.get(a.cardRef) : undefined;
+      if (!card || card.row.deck !== "OPENING" || (item && item.key !== card.row.itemKey)) {
+        out.set(a.clientAttemptId, { clientAttemptId: a.clientAttemptId, status: "rejected", reason: "not_found" });
+        return null;
+      }
+      return { a, session, deck: "OPENING", theme: card.row.theme, snapshot: null, solution: splitUci(card.row.cardSolution), accept: [], baseFen: null, cardKey: card.row.itemKey };
     }
     const card = a.cardRef ? cards.get(a.cardRef) : undefined;
     if (!card || card.row.deck !== "BANK" || !card.row.mistakeRef || (item && item.key !== card.row.itemKey)) {
@@ -904,7 +914,7 @@ async function applyInTx(
 
       // Solve streak, theme mastery, day streak (graded pass-1 attempts).
       let themeOut: AttemptOut["theme"] | undefined;
-      if (grade && pass === 1) {
+      if (grade && pass === 1 && r.deck !== "OPENING") {
         solveStreak = solveStreakAfter(solveStreak, flags);
         const prev = themes.get(r.theme) ?? {
           attempts: 0,

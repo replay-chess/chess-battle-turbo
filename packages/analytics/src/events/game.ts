@@ -101,8 +101,15 @@ export const gameServerEvents = {
     .object({
       elo: z.number().int().min(400).max(3_200),
       color: z.enum(["w", "b"]),
-      start_kind: z.enum(["initial", "random_position", "legend", "position", "opening", "parent"]),
-      reason: z.enum(["new", "rematch", "restart"]),
+      // P8 (phase-08 §10.1): `legend_position` and the `next` reason (legend practice).
+      start_kind: z.enum(["initial", "random_position", "legend", "position", "opening", "parent", "legend_position"]),
+      reason: z.enum(["new", "rematch", "restart", "next"]),
+      // P8: legend practice games add these (`mode: "legend_bot"`); a plain bot game sends none of them.
+      mode: z.enum(["legend_bot"]).optional(),
+      slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80).optional(),
+      series_no: z.number().int().min(1).max(10_000).optional(),
+      entry: z.enum(["catalogue", "detail", "legend", "next", "home", "onboarding", "lesson", "playhub"]).optional(),
+      study_s: z.number().int().min(0).max(120).optional(),
     })
     .strict(),
   bot_game_completed: z

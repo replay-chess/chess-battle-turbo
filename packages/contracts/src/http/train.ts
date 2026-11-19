@@ -7,8 +7,9 @@
 // zone (`@repo/chess-training/labels`), so SSR and hydration agree. Solutions travel only in the session payload
 // (TrainItem): BankRow is strict so a best move can never be added to the list by accident (§11 hidden information).
 import { z } from "zod";
-import { Color, CursorParam, FenLoose, IsoDateTime, Limit, Ref, Uci } from "./common";
+import { Color, CursorParam, FenLoose, IsoDateTime, Limit, Ref, Slug, Uci } from "./common";
 import { TimeZone } from "./onboarding";
+import { OpeningDrill } from "./learn";
 
 // ── Limits shared by the routes, the size tests and the clients ────────────────────────────────────────────────
 /** A bank this small is sent whole on page 1 (`meta.complete = true`) and filtered on the client (§5.2 S3). */
@@ -82,7 +83,7 @@ export const BankSourceW = z.enum(BANK_SOURCES);
 export type BankSourceW = z.infer<typeof BankSourceW>;
 
 /** SessionKind on the wire. `weakness` is written from P6; declared now so the enum never changes shape. */
-export const SESSION_KINDS = ["daily", "bank", "puzzles", "weakness", "practice"] as const;
+export const SESSION_KINDS = ["daily", "bank", "puzzles", "weakness", "practice", "openings"] as const;
 export const SessionKindW = z.enum(SESSION_KINDS);
 export type SessionKindW = z.infer<typeof SessionKindW>;
 
@@ -170,6 +171,28 @@ export const DuePreview = z.object({
 });
 export type DuePreview = z.infer<typeof DuePreview>;
 
+/** At most this many legends in the hub's "Legend lessons" row (phase-08 §4 S13 L1). */
+export const TRAIN_TODAY_LESSON_ROWS = 3;
+
+/** "Legend lessons · Morphy 2 of 5": one legend; `nextSlug` null = nothing next (the row links to /legends). */
+export const TrainTodayLessonRow = z.object({
+  legendSlug: Slug,
+  /** "Morphy". */
+  legendShort: z.string().max(40),
+  done: z.number().int().min(0),
+  total: z.number().int().min(0),
+  nextSlug: Slug.nullable(),
+});
+export type TrainTodayLessonRow = z.infer<typeof TrainTodayLessonRow>;
+
+/** "Opening lines · 3 due" (D8-10). `nextDueLabel` ("Tomorrow") when nothing is due; null when nothing is scheduled. */
+export const TrainTodayOpeningLines = z.object({
+  due: z.number().int().min(0),
+  total: z.number().int().min(0),
+  nextDueLabel: z.string().max(40).nullable(),
+});
+export type TrainTodayOpeningLines = z.infer<typeof TrainTodayOpeningLines>;
+
 export const TrainToday = z.object({
   dayKey: DayKey,
   /** "Thursday". */
@@ -211,6 +234,10 @@ export const TrainToday = z.object({
   keepGoing: z.object({ href: z.string().startsWith("/").max(200), label: z.string().max(60) }).nullable(),
   puzzleRating: z.object({ value: z.number().int(), provisional: z.boolean() }),
   prefs: z.object({ timeZone: z.string().max(64), dayStartHour: z.number().int().min(0).max(23), releaseHour: z.number().int().min(0).max(23) }),
+  /** Phase 8 L1 (behind `learn-v3`): legends with lesson progress or path lessons; absent when the flag is off. */
+  lessons: z.array(TrainTodayLessonRow).max(TRAIN_TODAY_LESSON_ROWS).optional(),
+  /** Phase 8 L5 (D8-10, behind `learn-v3`): the member's opening deck; absent when the flag is off. */
+  openingLines: TrainTodayOpeningLines.optional(),
 });
 export type TrainToday = z.infer<typeof TrainToday>;
 
@@ -321,6 +348,8 @@ export const SessionCreate = z.discriminatedUnion("kind", [
     count: z.number().int().min(1).max(EXTEND_ITEMS).optional(),
   }),
   z.strictObject({ kind: z.literal("practice"), fromSessionRef: Ref }),
+  /** Phase 8 D8-10 (behind `learn-v3`): the due opening cards, at most 10 by due; never the bank cap. */
+  z.strictObject({ kind: z.literal("openings"), source: SessionSource }),
   // { kind: "weakness", pattern, size: 10 | 20, mix } is added by P6.
 ]);
 export type SessionCreate = z.infer<typeof SessionCreate>;
@@ -381,6 +410,12 @@ export const TrainItem = z.object({
   /** Optimistic concurrency for W1 (the card's reps when the payload was built). */
   cardReps: z.number().int().min(0).nullable(),
   mastery: z.number().int().min(0).max(5).nullable(),
+  /**
+   * Phase 8 S15 (`kind: "opening_line"` only): the line drill's script (`getDrill(slug)`), so the runner mounts the
+   * drill without another request. `fen`/`solution`/`orient` above are the card's snapshot (the start, the line's
+   * first ≤ 15 plies, the user colour).
+   */
+  opening: OpeningDrill.optional(),
 });
 export type TrainItem = z.infer<typeof TrainItem>;
 
@@ -398,7 +433,7 @@ export const ThemeOption = z.object({
 });
 export type ThemeOption = z.infer<typeof ThemeOption>;
 
-export const SESSION_TITLES = ["Mistake Bank", "Puzzles", "Weakness drill", "Practice"] as const;
+export const SESSION_TITLES = ["Mistake Bank", "Puzzles", "Weakness drill", "Practice", "Opening lines"] as const;
 
 export const PuzzleRatingState = z.object({ value: z.number(), rd: z.number(), vol: z.number(), provisional: z.boolean() });
 export type PuzzleRatingState = z.infer<typeof PuzzleRatingState>;

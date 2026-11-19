@@ -115,6 +115,7 @@
   .g-mv { border: 0; background: transparent; font: 0.875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; text-align: left; padding: 0 8px; min-height: 32px; cursor: pointer; color: var(--cb-text); }
   .g-mv:hover { background: var(--cb-hover); }
   .g-mv[data-prefix] { color: var(--cb-sky-500); cursor: default; }
+  [data-rc-legend] .g-mv[data-prefix] { color: var(--cb-text-soft); }   /* P8 plan S3: a legend's prefix moves are greyed */
   .g-mv[aria-current="true"] { background: var(--cb-accent); color: var(--cb-accent-fg, #fff); }
   .g-mv:disabled { cursor: default; }
   .g-divider { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 4px 0; font: 500 0.625rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cb-warn); }

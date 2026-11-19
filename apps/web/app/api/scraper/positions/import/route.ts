@@ -4,6 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@repo/db";
 import { validateScraperApiKey } from "@/lib/auth/api-key";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { after } from "next/server";
+import { revalidateCatalog } from "@/lib/catalog/revalidate";
+import { tagsFor } from "@/lib/catalog/tags";
 import { logger } from "@/lib/logger";
 
 // Schema for player/legend data embedded in the request
@@ -200,6 +203,7 @@ export async function POST(request: NextRequest) {
       timeout: 15000,  // Max 15 seconds to complete transaction
     });
 
+    after(() => revalidateCatalog(tagsFor({ kind: "position", slug: result.position.slug }))); // P8 (phase-08 §7.4)
     return NextResponse.json(
       {
         success: true,

@@ -215,6 +215,19 @@ jobs:
           pnpm --filter @repo/db migrate:deploy
           pnpm --filter @repo/db seed
           pnpm --filter @repo/db seed:openings
+      - name: Phase 8 catalogue pipelines (design legends, practice set, slugs, Italian drill, Opera lesson)
+        # phase-08 plan 6.6: the P8 suites (volumes.int, p08-backfills.int, p08-personas.int, test/api/learn) read the
+        # catalogue the product's own pipelines build: seed:content, P3's opening-epd, B11, B3, J8 enrich + popularity and
+        # J7 (each idempotent; BACKFILL_ALLOWED_HOSTS unset = loopback only). J7 publishes the Opera lesson on this
+        # throwaway database (`--reviewed-by=ci-fixture`, not the owner's sign-off; a loopback DB needs no --health-url).
+        run: |
+          pnpm --filter @repo/db seed:content -- --apply
+          pnpm --filter @repo/db exec tsx scripts/backfill/opening-epd.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/legend-practice-seed.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/catalog-keys.ts --apply
+          pnpm --filter web exec tsx scripts/openings/enrich.ts --apply
+          pnpm --filter web exec tsx scripts/openings/popularity.ts --apply
+          pnpm --filter web exec tsx scripts/lessons/build.ts --apply --reviewed-by=ci-fixture --publish
       - name: Realtime role for the socket and @repo/db suites (packages/db/sql/roles.sql)
         # P2 plan 12.4 / WP-D: the socket's int tests run as replay_realtime (column grants, no gameData) when
         # TEST_REALTIME_DATABASE_URL is set; without it the DB suites of apps/web-socket skip.
@@ -313,6 +326,10 @@ jobs:
       # INTERNAL_API_SECRET with the web app; both are random per run (below), so no secret is needed.
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
       FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on
+      # P8 (phase-08 plan §12.3, IC §0.6): the public Learn pages switch is read at build time (next.config.js rewrites);
+      # the e2e build serves the new pages as Playwright's own servers do (testServerEnv). `learn-v3` is added to
+      # FLAGS_OVERRIDE by playwright.config.ts withP4Flags(); the flags-off project turns both off.
+      LEARN_PUBLIC_V3: "on"
       # P4: the providers and Dodo's REST API are the upstream mock (playwright.config.ts starts it on :4010 and points
       # the web and the worker at it; DODO_API_BASE_URL is honoured only by an APP_ENV=test build). The product ids are
       # the mock's; no Dodo, Chess.com or Lichess traffic leaves the runner.
@@ -414,6 +431,13 @@ jobs:
           pnpm --filter @repo/db seed
           pnpm --filter @repo/db seed:openings
           pnpm --filter @repo/db seed:content -- --apply
+          # phase-08 plan 6.6: slugs, the practice set, the Italian drill and the Opera lesson (CAT-1 lists legends by slug).
+          pnpm --filter @repo/db exec tsx scripts/backfill/opening-epd.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/legend-practice-seed.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/catalog-keys.ts --apply
+          pnpm --filter web exec tsx scripts/openings/enrich.ts --apply
+          pnpm --filter web exec tsx scripts/openings/popularity.ts --apply
+          pnpm --filter web exec tsx scripts/lessons/build.ts --apply --reviewed-by=ci-fixture --publish
       - name: Socket and worker roles (roles.sql, socket.p3.sql, replay_worker.sql), as on OCI
         run: |
           command -v psql >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
@@ -474,6 +498,20 @@ jobs:
         env:
           E2E_PHASES: "5"
         run: pnpm --filter web exec playwright test --project=chromium --project=webkit-iphone
+      - name: Keep the P5 step's report and results (the P8 step writes the same folders)
+        if: success() || failure()
+        working-directory: apps/web
+        run: |
+          if [ -d playwright-report ]; then mv playwright-report playwright-report-p5; fi
+          if [ -d test-results ]; then mv test-results test-results-p5; fi
+      - name: P8 Learn specs (@p8 on chromium; the @smoke ones on webkit-iphone)
+        # phase-08 plan §12.3: every @p8 spec (e2e/specs/learn/**: the public catalogues, redirects, the spoiler spec, the
+        # legend practice game, the lessons, the opening drill and deck, the lights-up slots) on the same build and
+        # servers, over the catalogue the "Phase 8 catalogue pipelines" step built. The owner-script walks stay opt-in.
+        if: success() || failure()
+        env:
+          E2E_PHASES: "8"
+        run: pnpm --filter web exec playwright test --project=chromium --project=webkit-iphone
       - name: Redact the server logs (the report below takes the authz walker's next start log)
         if: always()
         run: bash scripts/ci/diagnostics.sh redact
@@ -484,8 +522,10 @@ jobs:
           path: |
             apps/web/playwright-report/
             apps/web/playwright-report-smoke/
+            apps/web/playwright-report-p5/
             apps/web/test-results/results.json
             apps/web/test-results-smoke/results.json
+            apps/web/test-results-p5/results.json
             ci-logs/next-start-authz.log
           retention-days: 14
           if-no-files-found: ignore
@@ -501,8 +541,10 @@ jobs:
             ci-logs/
             apps/web/playwright-report/
             apps/web/playwright-report-smoke/
+            apps/web/playwright-report-p5/
             apps/web/test-results/
             apps/web/test-results-smoke/
+            apps/web/test-results-p5/
           retention-days: 7
           if-no-files-found: ignore
 
@@ -740,6 +782,101 @@ jobs:
             apps/web/test-results-lab/
             apps/web/test-results-devices/
             apps/web/test-results-devices-lab/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  devices-p8:
+    # phase-08 plan §12.3 "Device × zoom suite": the P8 board pages one viewport (S1, S2, S10, S11 public; the demo
+    # routes /dev/ui/learn/{catalogue,game,lesson}; the real routes S3, S4, S7, S8 as a leased `learn-fresh`), the scroll
+    # pages (S5, S6, S9, S12, the openings guide) and axe + the keyboard runs on the UI projects, on the PR tier
+    # (desktop-1440@100, desktop-1280@125, iphone@100, ipad-portrait@100; nightly devices-full runs all 40). The pages read
+    # the catalogue the P8 pipelines build on the Docker database (seed-content, B11, B3, the openings seed, J8, J7).
+    needs: verify
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 45
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      E2E_LOG_DIR: ${{ github.workspace }}/ci-logs
+      CI: "1"
+      DEVICES_TIER: pr
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      # The Clerk development instance (as devices-p5): the real-route test signs a pool user in with a testing token.
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
+      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
+      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      BILLING_PAYWALL: "on"
+      ALLOW_TEST_HOOKS: "1"
+      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,learn-v3:on
+      # The public Learn pages switch (build and start time; playwright.devices.config.ts sets it for its own server too).
+      LEARN_PUBLIC_V3: "on"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Environment (versions, commit, env names, ports)
+        run: bash scripts/ci/diagnostics.sh env "devices web :3100 (next build + start), puzzle shards :4012, Postgres :5432"
+      - run: pnpm --filter web exec playwright install --with-deps chromium webkit
+      - name: Random keys for this run (the persona tool's ledger pepper and the signed cookies)
+        run: |
+          cookie="$(openssl rand -base64 32)"
+          pepper="$(openssl rand -hex 32)"
+          echo "::add-mask::$cookie"
+          echo "::add-mask::$pepper"
+          echo "SIGNED_COOKIE_SECRET=$cookie" >> "$GITHUB_ENV"
+          echo "HASH_PEPPER=$pepper" >> "$GITHUB_ENV"
+      - name: Migrate, seed and run the Phase 8 catalogue pipelines on the Docker database
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+          pnpm --filter @repo/db seed:openings
+          pnpm --filter @repo/db seed:content -- --apply
+          pnpm --filter @repo/db exec tsx scripts/backfill/opening-epd.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/legend-practice-seed.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/catalog-keys.ts --apply
+          pnpm --filter web exec tsx scripts/openings/enrich.ts --apply
+          pnpm --filter web exec tsx scripts/openings/popularity.ts --apply
+          pnpm --filter web exec tsx scripts/lessons/build.ts --apply --reviewed-by=ci-fixture --publish
+      - name: Learn one viewport, scroll pages, the real routes, axe and keyboard (builds .next-devices, serves :3100)
+        run: >-
+          pnpm --filter web exec playwright test -c playwright.devices.config.ts
+          layout/learn.one-viewport.spec.ts layout/learn.scroll-regions.spec.ts ui/learn.a11y.spec.ts
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: devices-p8-report
+          path: apps/web/playwright-report-devices/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Diagnostics on failure (containers, ports, the last 200 lines of each server log; redacted)
+        if: failure()
+        run: bash scripts/ci/diagnostics.sh failure
+      - name: Upload the diagnostics (server logs, Playwright report, traces, screenshots, results JSON)
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: devices-p8-diagnostics
+          path: |
+            ci-logs/
+            apps/web/playwright-report-devices/
+            apps/web/test-results/
+            apps/web/test-results-devices/
           retention-days: 7
           if-no-files-found: ignore
 

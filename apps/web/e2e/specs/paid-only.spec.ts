@@ -5,11 +5,19 @@ import { test, expect } from "@playwright/test";
  * free tier, and every member API refuses signed-out callers.
  */
 test.describe("Paid-only product @public", () => {
-  test("the old guest demo redirects to pricing", async ({ page }) => {
+  // P8 (phase-08 plan §0, §7.5) retargets `/try` with the public Learn pages: → /legends/positions when
+  // LEARN_PUBLIC_V3 is on, → /pricing (as since P0) when it is off. The switch is read from the server under test the
+  // way learn-redirects.spec.ts reads it: the public positions catalogue answers 200 only when it is on.
+  test("the old guest demo redirects to pricing (to the public legend positions with LEARN_PUBLIC_V3 on)", async ({ page, request }) => {
+    test.setTimeout(240_000);
+    const catalogue = await request.get("/legends/positions", { maxRedirects: 0, timeout: 120_000 });
+    const target = catalogue.status() === 200 ? /\/legends\/positions$/ : /\/pricing$/;
     for (const path of ["/try", "/try/some-position", "/try/game/abc", "/try/analysis/abc"]) {
-      const res = await page.goto(path);
+      const res = await page.goto(path, { timeout: 120_000 });
       expect(res?.status(), path).toBeLessThan(400);
-      await expect(page, path).toHaveURL(/\/pricing$/);
+      await expect(page, path).toHaveURL(target);
+      // Neither target is the old demo: no guest game is ever created.
+      expect(new URL(page.url()).pathname, path).not.toMatch(/^\/try/);
     }
   });
 

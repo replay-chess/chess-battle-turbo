@@ -19,7 +19,7 @@ describe("stale-bot-games", () => {
     assert.deepEqual(await task.run(ctx), { count: 3 });
     const text = textOf(seen[0]!);
     assert.match(text, /UPDATE games SET status = 'ABORTED'/);
-    assert.match(text, /mode = 'BOT'/);
+    assert.match(text, /mode IN \('BOT', 'LEGEND_BOT'\)/);
     assert.match(text, /status = 'IN_PROGRESS'/);
     assert.match(text, /UPDATE game_players SET result = 'ABORTED'/);
     assert.match(text, /"gamesVersion" = u\."gamesVersion" \+ 1/);

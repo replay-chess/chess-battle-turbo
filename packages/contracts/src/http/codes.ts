@@ -75,6 +75,10 @@ export const CONFLICT_REASONS = [
   "profile_closed",
   // P5 (phase-05 plan §0, §5.6): W3 extend on a session that is no longer ACTIVE.
   "session_ended",
+  // P8 (phase-08 plan §7.3): LRN-2 `start.contentVersion` ≠ the lesson's (`details.contentVersion`); LRN-3 on a line
+  // shorter than 4 plies.
+  "content_version_mismatch",
+  "drill_not_available",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 

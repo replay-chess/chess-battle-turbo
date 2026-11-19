@@ -1,6 +1,10 @@
 // Local runner for bot games (plan 5.3.2, 8.14): rules, clocks that start after two plies, end detection, resign,
 // abort before two plies, draw answers, undo, hints bookkeeping, pause while hidden (owner Q6), the journal and the
 // `complete` body. Pure; the WEB hook (useLocalGame) owns timers, the engine and storage.
+// P8 (phase-08 D8-8, §8.5; IC §0.17): the study phase of a legend practice game. A snapshot in phase "study" (the
+// server derives it from the game's `studySeconds` while no move was made) starts the local game in study: moves are
+// locked, arrows are allowed, `endsAt` is rebased to the local clock, and "I'm Ready" (`endStudy`) or the timeout
+// (`tick`) starts play. A plain BOT game never has a study phase (its snapshot is always "playing").
 
 import { chargeMove, remainingRaw, startClocks } from "../clock/clock";
 import type { Clocks, EndMethod, GameState, Side } from "../machine/types";
@@ -27,7 +31,7 @@ export interface LocalGame {
 
 export type LocalResult =
   | { ok: true; game: LocalGame; san?: string; ended?: boolean }
-  | { ok: false; reason: "not_your_turn" | "illegal" | "promotion_required" | "ended" | "not_allowed" };
+  | { ok: false; reason: "not_your_turn" | "illegal" | "promotion_required" | "ended" | "not_allowed" | "study" };
 
 /** Starts from a server snapshot (mode BOT, `you.color` = the human). */
 export function createLocalGame(snapshot: GameState, now: number): LocalGame {
@@ -36,11 +40,16 @@ export function createLocalGame(snapshot: GameState, now: number): LocalGame {
   const clocks: Clocks = snapshot.tc
     ? { ...snapshot.clocks, run: plies >= 2 && snapshot.phase === "playing" ? snapshot.turn : null, at: now }
     : { w: 0, b: 0, run: null, at: now };
+  // P8 study: only before any move (the server never sends "study" after one); endsAt on the local clock.
+  const study =
+    snapshot.phase === "study" && snapshot.study && plies === 0
+      ? { endsAt: now + Math.max(0, snapshot.study.endsAt - snapshot.serverNow), ready: { w: false, b: false } }
+      : null;
   return {
     state: {
       ...snapshot,
-      phase: snapshot.phase === "ended" ? "ended" : "playing",
-      study: null,
+      phase: snapshot.phase === "ended" ? "ended" : study ? "study" : "playing",
+      study,
       firstMove: null,
       clocks,
     },
@@ -59,7 +68,12 @@ export function createLocalGame(snapshot: GameState, now: number): LocalGame {
 export function resumeFromJournal(snapshot: GameState, journal: BotJournal, now: number): LocalGame | null {
   const r = replay(snapshot.startFen, journal.moves);
   if (!r.ok) return null;
-  const g = createLocalGame({ ...snapshot, moves: "", clocksMs: [], fen: snapshot.startFen }, now);
+  const g = createLocalGame(
+    journal.moves.length > 0
+      ? { ...snapshot, moves: "", clocksMs: [], fen: snapshot.startFen, ...(snapshot.phase === "study" ? { phase: "playing" as const, study: null } : {}) }
+      : { ...snapshot, moves: "", clocksMs: [], fen: snapshot.startFen },
+    now,
+  );
   const first = r.history.length ? r.history[0]!.color : g.state.turn;
   const sideOf = (i: number): Side => (i % 2 === 0 ? first : otherSide(first));
   const initial = snapshot.tc?.initialMs ?? 0;
@@ -99,6 +113,7 @@ const plyCount = (g: LocalGame) => splitMoves(g.state.moves).length;
 function applyLocal(g: LocalGame, side: Side, uci: string, now: number): LocalResult {
   if (g.ended) return { ok: false, reason: "ended" };
   const s = g.state;
+  if (s.phase === "study") return { ok: false, reason: "study" };
   if (s.turn !== side) return { ok: false, reason: "not_your_turn" };
   const parsed = parseUci(uci);
   if (!parsed) return { ok: false, reason: "illegal" };
@@ -192,8 +207,20 @@ function endLocal(g: LocalGame, winner: Side | null, method: EndMethod, now: num
   };
 }
 
+/** P8: the end of the study phase ("I'm Ready" or the timeout); a no-op outside study. */
+export function endStudy(g: LocalGame): LocalGame {
+  if (g.ended || g.state.phase !== "study") return g;
+  return { ...g, state: { ...g.state, phase: "playing", study: null } };
+}
+
+/** P8: the study phase ran out at `now` (the hook's study timer). */
+export function studyOver(g: LocalGame, now: number): boolean {
+  return !g.ended && g.state.phase === "study" && !!g.state.study && now >= g.state.study.endsAt;
+}
+
 /** Flag check, called by the hook's timer; a no-op until the running clock reaches zero. */
 export function tick(g: LocalGame, now: number): LocalGame {
+  if (studyOver(g, now)) return endStudy(g);
   if (g.ended || g.paused) return g;
   const c = g.state.clocks;
   if (!g.state.tc || !c.run || remainingRaw(c, c.run, now) > 0) return g;

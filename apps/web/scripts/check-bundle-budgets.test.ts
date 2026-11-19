@@ -35,6 +35,21 @@ const ROUTES = [
   "/(app)/train/session/[ref]/page",
   "/(app)/train/bank/session/page",
   "/(app)/train/puzzles/page",
+  // Phase 8 (§9.5)
+  ...[
+    "legends/positions",
+    "legends/positions/[slug]",
+    "legends",
+    "legends/[slug]",
+    "openings",
+    "openings/eco/[letter]",
+    "openings/[slug]",
+    "learn/legends",
+    "learn/openings",
+    "learn/openings/drill/[slug]",
+  ].map((p) => `/(marketing)/(learn)/${p}/page`),
+  "/(app)/learn/lessons/[slug]/page",
+  "/(app)/play/legend/[slug]/page",
 ];
 
 /**
@@ -147,6 +162,18 @@ describe("check-bundle-budgets", () => {
     assert.equal(ok.status, 0, ok.stdout);
   });
 
+  it("fails the build when the one lazily loaded chunk with CSS is inlined in the runtime (INTEGRATE-2: the drill kit)", () => {
+    // With a single such stylesheet webpack writes its name, not a map: `miniCssF=e=>"static/css/<hash>.css"`.
+    const one = dist({});
+    writeFileSync(
+      path.join(one, "static", "chunks", "webpack-3b6a514b2467c527.js"),
+      'a.miniCssF=e=>"static/css/3f8085347a2d6024.css",a.g=function(){};a.f.miniCss=(t,c)=>{({29285:1})[t]&&c.push(t)};',
+    );
+    const out = run(one);
+    assert.equal(out.status, 1, out.stdout);
+    assert.match(out.stdout, /a lazily loaded chunk loads static\/css\/3f8085347a2d6024\.css at runtime/);
+  });
+
   it("fails the build when a P5 route loads ts-fsrs (previews arrive in the payload; FSRS is server-only)", () => {
     const dir = dist({});
     const name = "fsrs.js";
@@ -168,6 +195,67 @@ describe("check-bundle-budgets", () => {
     const gone = run(dir);
     assert.equal(gone.status, 1);
     assert.match(gone.stdout, /route \/r\/\[code\] \(\/r\/\[code\]\/page\) is not in app-build-manifest\.json/);
+  });
+
+  it("fails the build for a P8 Learn page over its page-specific budget (public ≤ 40 of 180, drill ≤ 220, lesson ≤ 260)", () => {
+    for (const [route, label, kb, needle] of [
+      ["/(marketing)/(learn)/legends/positions/page", "/legends/positions", 50, "page-specific JS"],
+      ["/(marketing)/(learn)/openings/[slug]/page", "/openings/[slug]", 50, "page-specific JS"],
+      ["/(marketing)/(learn)/learn/openings/drill/[slug]/page", "/learn/openings/drill/[slug]", 180, "First Load JS"],
+      ["/(app)/learn/lessons/[slug]/page", "/learn/lessons/[slug]", 220, "First Load JS"],
+    ] as const) {
+      const out = run(dist({ [route]: kb }));
+      assert.equal(out.status, 1, `${label}: ${out.stdout}`);
+      assert.ok(out.stdout.includes(`${label} ${needle}`) && out.stdout.includes("is over its budget"), out.stdout);
+    }
+    // A page moved into a route group (`legends/(catalogue)/page`, to scope its loading.tsx) keeps its row.
+    const grouped = dist({});
+    const m = JSON.parse(require("node:fs").readFileSync(path.join(grouped, "app-build-manifest.json"), "utf8")) as { pages: Record<string, string[]> };
+    m.pages["/(marketing)/(learn)/legends/(catalogue)/page"] = m.pages["/(marketing)/(learn)/legends/page"]!;
+    delete m.pages["/(marketing)/(learn)/legends/page"];
+    writeFileSync(path.join(grouped, "app-build-manifest.json"), JSON.stringify(m));
+    const g = run(grouped);
+    assert.equal(g.status, 0, g.stdout);
+    assert.match(g.stdout, /\| \/legends First Load JS \| [\d.]+ kB \(budget 180 kB/);
+    // Under both limits: 30 kB of its own (≈ 35 kB gzipped as written, as the P5 case notes).
+    const ok = run(dist({ "/(marketing)/(learn)/legends/positions/page": 30 }));
+    assert.equal(ok.status, 0, ok.stdout);
+    assert.match(ok.stdout, /\/legends\/positions First Load JS \| [\d.]+ kB \(budget 180 kB; page-specific [\d.]+ kB of 40 kB/);
+  });
+
+  it("fails the build when a public Learn page loads chess.js, socket.io, motion or clerk-js, or runs the engine", () => {
+    const withChunk = (route: string, name: string, text: string) => {
+      const dir = dist({});
+      writeFileSync(path.join(dir, "static", "chunks", name), text);
+      const manifest = JSON.parse(require("node:fs").readFileSync(path.join(dir, "app-build-manifest.json"), "utf8")) as { pages: Record<string, string[]> };
+      manifest.pages[route]!.push(`static/chunks/${name}`);
+      writeFileSync(path.join(dir, "app-build-manifest.json"), JSON.stringify(manifest));
+      return run(dir);
+    };
+    const S1 = "/(marketing)/(learn)/legends/positions/page";
+    for (const [lib, text] of [
+      ["chess.js", 'throw new Error("Invalid FEN: must contain six space-delimited fields")'],
+      ["socket.io", 'this.onError("xhr poll error",e)'],
+      ["motion", 'const n="framerAppearId";'],
+      ["clerk-js", '"ClerkJS was loaded without a publishable key"'],
+    ] as const) {
+      const out = withChunk(S1, "lib.js", text);
+      assert.equal(out.status, 1, `${lib}: ${out.stdout}`);
+      assert.ok(out.stdout.includes(`/legends/positions loads ${lib} in static/chunks/lib.js`), out.stdout);
+    }
+    // The engine prefetch (the manifest's file names) is allowed on Learn pages; the engine's controller is not.
+    const prefetch = 'return{worker:"/workers/engine-shim.js",glue:"/workers/sf18-1a3515d5bd9d/stockfish-18-lite-single.js"}';
+    assert.equal(withChunk(S1, "prefetch.js", prefetch).status, 0);
+    assert.equal(withChunk("/(app)/play/legend/[slug]/page", "prefetch.js", prefetch).status, 0);
+    const runs = withChunk(S1, "engine.js", 'w.postMessage("uci");if(l==="uciok")w.postMessage("isready")');
+    assert.equal(runs.status, 1, runs.stdout);
+    assert.ok(runs.stdout.includes("/legends/positions loads the engine's controller in static/chunks/engine.js"), runs.stdout);
+    // The P2/P3 rows keep the strict marker: the same prefetch strings fail /game/[ref].
+    const game = withChunk("/(app)/game/[ref]/page", "prefetch.js", prefetch);
+    assert.equal(game.status, 1, game.stdout);
+    // The drill may load chess.js (lazily in practice; in its entry it is still under budget) but never clerk-js.
+    assert.equal(withChunk("/(marketing)/(learn)/learn/openings/drill/[slug]/page", "chess.js", 'Error("must contain six space-delimited fields")').status, 0);
+    assert.equal(withChunk("/(marketing)/(learn)/learn/openings/drill/[slug]/page", "clerk.js", '"ClerkJS was loaded without"').status, 1);
   });
 
   // FIX-2 (P4 review round 2): a route is not charged for files the root layout already loads on every route; `next

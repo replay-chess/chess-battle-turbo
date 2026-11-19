@@ -114,7 +114,9 @@ describe("M5 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
     assert.deepEqual(by.TrainingItemKind, ["MISTAKE", "REVIEW_POSITION", "LICHESS_PUZZLE", "OPENING_LINE"]);
     assert.deepEqual(by.CardState, ["NEW", "LEARNING", "REVIEW", "RELEARNING"]);
     assert.deepEqual(by.FsrsGrade, ["AGAIN", "HARD", "GOOD", "EASY"]);
-    assert.deepEqual(by.SessionKind, ["DAILY", "BANK", "PUZZLES", "WEAKNESS", "PRACTICE"]);
+    // M5's five kinds, in order; phase 8's M8b (20261118080100) appends OPENINGS after them (ADD VALUE, never reorders).
+    assert.deepEqual(by.SessionKind!.slice(0, 5), ["DAILY", "BANK", "PUZZLES", "WEAKNESS", "PRACTICE"]);
+    assert.ok(by.SessionKind!.includes("OPENINGS"), "M8b's SessionKind.OPENINGS");
     assert.deepEqual(by.SessionStatus, ["ACTIVE", "COMPLETED", "ABANDONED"]);
     assert.deepEqual(by.ReportTarget, ["USER", "GAME", "MISTAKE", "PUZZLE", "LESSON", "POSITION", "COACH_MESSAGE"]);
     assert.equal(by.ReportReason!.length, 8);

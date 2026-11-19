@@ -69,7 +69,8 @@ describe("classify() boundaries (plan §12.1)", () => {
     ["/api/socket-token", "api"],
     ["/api/scraper/positions/import", "api"],
     ["/api/openings", "api_no_clerk"],
-    ["/api/openings/x", "api"],
+    // P8 (lib/auth/route-classes/p08.ts): every /api/openings/* route is a public catalogue read (CAT-2, CAT-6).
+    ["/api/openings/x", "api_no_clerk"],
     ["/api/health", "api_no_clerk"],
     ["/api/healthz", "api"],
     ["/api/webhook/dodo-payments", "api_no_clerk"],

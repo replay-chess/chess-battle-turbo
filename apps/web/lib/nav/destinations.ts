@@ -150,7 +150,7 @@ export const DESTINATIONS: Destination[] = [
     label: "Learn",
     href: () => "/legends",
     icon: BookOpen,
-    match: (p) => under(p, "/legends") || under(p, "/openings"),
+    match: (p) => under(p, "/legends") || under(p, "/openings") || under(p, "/learn/lessons"),
     enabled: true,
     showInTabBar: true,
   },
@@ -160,7 +160,7 @@ export const DESTINATIONS: Destination[] = [
     href: () => "/legends",
     parent: "learn",
     chord: "g l",
-    match: (p) => under(p, "/legends"),
+    match: (p) => under(p, "/legends") || under(p, "/learn/lessons"),
     enabled: true,
     showInTabBar: false,
   },
@@ -286,7 +286,7 @@ export function backFor(key: DestinationKey, me: Me): BackTarget {
 export function backTarget(pathname: string, me: Me): BackTarget | null {
   const p = normalizePath(pathname);
   if (detailOf(p, "/tournament") || detailOf(p, "/join-tournament")) return backFor("tournaments", me);
-  if (detailOf(p, "/legends")) return backFor("legends", me);
+  if (detailOf(p, "/legends") || under(p, "/learn/lessons")) return backFor("legends", me);
   if (detailOf(p, "/openings")) return backFor("openings", me);
   if (
     under(p, "/queue") ||

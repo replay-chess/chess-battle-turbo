@@ -1,4 +1,6 @@
 // Finds app/api/**/route.ts files and the route() handlers they export (contract tests, authz walker).
+// P8: route files that read the catalogue volumes import `server-only` modules; the stub lets Node load them.
+import "./server-only-stub";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

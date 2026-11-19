@@ -1,6 +1,7 @@
 /* global process */
 // Phase 0 redirects, moved verbatim out of next.config.js (phase-01 plan 13.3, 1B·J). Pure data plus one env
 // read; next.config.js calls ./index.mjs, which concatenates every phase file in order.
+import { tryRedirects } from "./p08.mjs";
 
 /**
  * Base URL of the R2 media bucket (see lib/media.ts), without a trailing slash; "" when unset. next.config.js
@@ -34,8 +35,9 @@ export function redirects(env = process.env) {
     },
     // The free guest demo is gone (paid-only, 7-day trial). Keep old links
     // and their search ranking pointing somewhere useful.
-    { source: "/try", destination: "/pricing", permanent: true },
-    { source: "/try/:path*", destination: "/pricing", permanent: true },
+    // P8 (IC §0.25): → /pricing (permanent) as before; → /legends/positions (307, 308 in production) once
+    // LEARN_PUBLIC_V3=on. The two rules live in ./p08.mjs tryRedirects() and keep this position (P0 runs first).
+    ...tryRedirects(env),
     ...(mediaUrl
       ? MEDIA_PATHS.map((source) => ({
           source,

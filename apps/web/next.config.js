@@ -5,6 +5,7 @@ import prismaWorkaround from "@prisma/nextjs-monorepo-workaround-plugin";
 import { withSentryConfig } from "@sentry/nextjs";
 import remarkGfm from "remark-gfm";
 import { allRedirects, mediaUrlOf } from "./config/redirects/index.mjs";
+import { allRewrites } from "./config/rewrites/index.mjs";
 
 // Deployed builds must say which environment they are (phase-01 plan 7.9, 10.7.1): flags, test hooks, the
 // noindex header and the telemetry tag all read NEXT_PUBLIC_APP_ENV, and unset fails closed at runtime. On
@@ -212,17 +213,9 @@ const nextConfig = {
   // PostHog is proxied through /ingest so ad blockers don't drop events
   // (https://posthog.com/docs/advanced/proxy/nextjs)
   skipTrailingSlashRedirect: true,
+  // One file per phase in config/rewrites/ (the PostHog proxy, unchanged, and P8's LEARN_PUBLIC_V3 switch).
   async rewrites() {
-    return [
-      {
-        source: "/ingest/static/:path*",
-        destination: "https://us-assets.i.posthog.com/static/:path*",
-      },
-      {
-        source: "/ingest/:path*",
-        destination: "https://us.i.posthog.com/:path*",
-      },
-    ];
+    return allRewrites(process.env);
   },
   // Allow-list only (phase-01 plan 9.3 H12): "**" made /_next/image an open
   // proxy against the image quota. Avatars and legend portraits come from
@@ -338,6 +331,10 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
+      // The legacy Learn pages kept for one release behind the LEARN_PUBLIC_V3 switch (P8 plan §13.4, interface-check
+      // §4.1): their own /legacy/* URLs are never indexed. The old URLs they answer through the switch's rewrite
+      // (/legends, /openings, …) keep today's headers: header rules match the URL the browser asked for.
+      { source: "/legacy/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       // Non-production builds are never indexed (P1-17, SEC-3). The middleware sets this header on everything it
       // handles; these are the API routes its matcher skips (they never run Clerk), so they get it here instead,
       // with the same value as lib/auth/route-classes/rules.ts ROBOTS_VALUE.
@@ -357,6 +354,11 @@ export default withSentryConfig(withMDX(withPWA(nextConfig)), {
   widenClientFileUpload: true,
   tunnelRoute: "/monitoring",
   automaticVercelMonitors: true,
+  // Sentry injects its route manifest (every app route, for parameterised transaction names) twice into the JS every
+  // route downloads. /dev/** is 404 in production and /legacy/** (P8's LEARN_PUBLIC_V3 switch) is a rewrite target the
+  // address bar never shows, so neither can name a transaction: leaving them out keeps the shared First Load JS
+  // within the onboarding rows (INTEGRATE-2).
+  routeManifestInjection: { exclude: [/^\/dev(\/|$)/, /^\/legacy(\/|$)/] },
   // Keep the client maps of an attribution build (NEXT_BUNDLE_SOURCEMAPS=1); every other build keeps Sentry's default.
   ...(process.env.NEXT_BUNDLE_SOURCEMAPS === "1" && { sourcemaps: { deleteSourcemapsAfterUpload: false } }),
 });

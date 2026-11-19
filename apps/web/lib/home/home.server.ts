@@ -26,6 +26,7 @@ import { nextBatchOf } from "@/lib/train/bank.server";
 import { isTrainedDay, loadTrainState, timeZoneOf, trainClock } from "@/lib/train/day.server";
 import { asDate, at, num, trainDeps, type TrainDeps } from "@/lib/train/db.server";
 import { lastMoveOf } from "@/lib/train/dto.server";
+import { learnSlotsOn } from "@/lib/train/slots/slot-common.server";
 import { duePreviewOf, duePreviewSql, type PreviewRow } from "@/lib/train/today.server";
 import { FINISHED } from "@/lib/services/analysis/archive-sql";
 import { replayMoves } from "@/lib/services/analysis/review-dto";
@@ -76,7 +77,7 @@ export function topThemeSql(userId: bigint): Prisma.Sql {
 /** h6: the featured legend position (Morphy's Opera Game when it is seeded, else the newest featured one). */
 export const OPERA_FEN = "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10";
 export function startHereSql(): Prisma.Sql {
-  return Prisma.sql`SELECT "referenceId" AS ref, fen, "sideToMove", "whitePlayerName", "blackPlayerName", "tournamentName",
+  return Prisma.sql`SELECT "referenceId" AS ref, slug, fen, "sideToMove", "whitePlayerName", "blackPlayerName", "tournamentName",
       "moveNumber", "eventDate"
     FROM chess_positions WHERE "isActive" = true AND (fen = ${OPERA_FEN} OR featured = true)
     ORDER BY (fen = ${OPERA_FEN}) DESC, "createdAt" DESC LIMIT 1`;
@@ -106,6 +107,8 @@ type RecentRow = { ref: string; result: string | null; opponentName: string; opp
 
 export type StartRow = {
   ref: string;
+  /** P8 (M8): the catalogue slug ("opera-game"); null before the slug backfill. */
+  slug?: string | null;
   fen: string;
   sideToMove: string;
   whitePlayerName: string | null;
@@ -162,7 +165,11 @@ export function continueOf(rows: readonly ContinueRow[], now: Date, timeZone: st
   };
 }
 
-export function startHereOf(row: StartRow | undefined): HomeData["startHere"] {
+/**
+ * The Start-here card. Phase 8 L6: with `learn-v3` on (`legendPractice`), "Play the Opera Game" opens the legend
+ * practice game (`/play/legend/opera-game?entry=home`, S14) instead of the legacy position page.
+ */
+export function startHereOf(row: StartRow | undefined, o: { legendPractice?: boolean } = {}): HomeData["startHere"] {
   if (!row) return null;
   const white = row.whitePlayerName ?? "White";
   const black = row.blackPlayerName ?? "Black";
@@ -170,7 +177,7 @@ export function startHereOf(row: StartRow | undefined): HomeData["startHere"] {
   const where = [row.tournamentName, row.eventDate ? String(new Date(row.eventDate).getUTCFullYear()) : null].filter(Boolean).join(", ");
   const opera = row.fen === OPERA_FEN;
   return {
-    href: `/position/${row.ref}`,
+    href: o.legendPractice && opera && row.slug ? `/play/legend/${row.slug}?entry=home` : `/position/${row.ref}`,
     fen: row.fen,
     orient: side === "Black" ? "b" : "w",
     title: "Play Your First Legend Position",
@@ -212,9 +219,12 @@ export async function getHomeData(viewer: Viewer, now: Date, deps: TrainDeps = t
   const { clock, due, profile } = state;
   const running = importStatus.data.runs.find((r) => r.status === "queued" || r.status === "running" || r.status === "waiting_for_membership");
   const isNew = continueRows.length === 0 && due.total === 0 && !running;
-  const startRows = isNew
-    ? await cachedData(async () => db.$queryRaw<StartRow[]>(startHereSql()), ["home-start-here"], { tags: ["positions"], revalidate: 86_400 })()
-    : [];
+  const [startRows, legendPractice] = isNew
+    ? await Promise.all([
+        cachedData(async () => db.$queryRaw<StartRow[]>(startHereSql()), ["home-start-here", "slug"], { tags: ["positions"], revalidate: 86_400 })(),
+        learnSlotsOn(viewer),
+      ])
+    : [[] as StartRow[], false];
 
   const cap = capOf(due, profile, state.counters);
   const top = topRows[0];
@@ -233,7 +243,7 @@ export async function getHomeData(viewer: Viewer, now: Date, deps: TrainDeps = t
     greeting: { part: greetingPart(now, tz), name: (viewer.user.name || "").slice(0, 40) },
     stats: { gamesThisWeek },
     continue: continueOf(continueRows, now, tz),
-    startHere: isNew ? startHereOf(startRows[0]) : null,
+    startHere: isNew ? startHereOf(startRows[0], { legendPractice }) : null,
     bank: {
       due: cap.dueShown,
       total: due.total,

@@ -2,6 +2,7 @@ import { MetadataRoute } from "next";
 import { BLOG_CATEGORIES } from "@/lib/blog-types";
 import { BLOG_AUTHORS, getBlogPosts } from "@/lib/blog";
 import { BASE_URL } from "@/lib/seo";
+import { learnPublicOn } from "@/lib/seo/redirect";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const blogPosts = await getBlogPosts();
@@ -25,6 +26,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // /sitemap-legends.xml and /sitemap-openings.xml (see lib/sitemaps.ts).
     { url: `${BASE_URL}/legends`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${BASE_URL}/openings`, changeFrequency: "weekly", priority: 0.8 },
+    // Phase 8: the legend positions catalogue, served while the public Learn pages are on (LEARN_PUBLIC_V3=on).
+    ...(learnPublicOn()
+      ? [{ url: `${BASE_URL}/legends/positions`, changeFrequency: "weekly" as const, priority: 0.8 }]
+      : []),
     { url: `${BASE_URL}/about`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE_URL}/press`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${BASE_URL}/help`, changeFrequency: "monthly", priority: 0.6 },

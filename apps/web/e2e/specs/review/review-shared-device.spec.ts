@@ -63,8 +63,8 @@ test.describe("shared device", { tag: ["@p3"] }, () => {
       const status = await page.evaluate((x) => fetch(x, { credentials: "same-origin" }).then((r) => r.status), u);
       expect(status, `B ${u}`).toBe(404);
     }
-    // The page streams, so the not-found UI arrives with a 200 status line (review-privacy.spec.ts).
-    await gotoOk(page, `/review/${ref}`);
+    // Since c6c4053 the review layout answers another member's game with HTTP 404 before anything streams.
+    await gotoOk(page, `/review/${ref}`, { status: 404 });
     await expect(page.getByTestId("review-not-found")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("review-screen")).toHaveCount(0);
 

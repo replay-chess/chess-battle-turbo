@@ -30,3 +30,7 @@ import_runs_waiting_idx
 
 # M5 (P5, phase-05 plan 6.5). The other M5 indexes are Prisma @@unique / @@index rows, so they are not listed.
 training_attempts_puzzle_idx
+
+# M8 (P8, phase-08 plan 6.2). The slug / lesson indexes are Prisma @unique / @@index rows, so they are not listed.
+chess_positions_practice_idx
+chess_positions_featured_recent_idx

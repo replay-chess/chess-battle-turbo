@@ -12,7 +12,8 @@
 //      DoD: `/game/[ref]` ≤ 600 kB gz, owner-approved 2026-11-06, and no engine chunk on the PvP path; the bot screen
 //      and the engine stay lazy chunks; phase-03 plan §9.6 for the review, archive, practice, share and How we grade
 //      routes; phase-04 plan §9.6 for onboarding, activation and Connected accounts; phase-05 plan §9.5 for Home,
-//      Train, the Mistake Bank, the runners and the summary, which also cap the page-specific JS and refuse ts-fsrs);
+//      Train, the Mistake Bank, the runners and the summary, which also cap the page-specific JS and refuse ts-fsrs;
+//      phase-08 plan §9.5 for the Learn pages, which also refuse chess.js, socket.io, motion and clerk-js where listed);
 //   5. a lazily loaded client chunk carries CSS (webpack's runtime has a CSS chunk map, `miniCssF`). Next inserts such a
 //      stylesheet at runtime as a React 19 stylesheet resource whose load promise nothing awaits; a navigation that cuts
 //      the load makes WebKit reject it with the link's error Event, an uncaught "[object Event]" on the page being left
@@ -100,6 +101,59 @@ const P5_ROUTE_BUDGETS = [
 ];
 /** ts-fsrs in a chunk: its parameter names survive minification (property keys), and both appear in its defaults. */
 const isFsrs = (text) => text.includes("request_retention") && text.includes("enable_short_term");
+/**
+ * Phase 8 rows (phase-08 plan §9.5; IC §4.1). The public Learn pages (S1, S2, S5, S6, S9, S10, S12) are server-rendered
+ * with SVG mini boards and small islands: ≤ 180 kB in all and ≤ 40 kB page-specific, and none of their entry files may
+ * carry chess.js, Stockfish glue, socket.io, motion, clerk-js (D8-21: visitors are read from the cookie hint) or
+ * ts-fsrs. The guide with the line drill (S11) loads chess.js and the interactive board through `next/dynamic` when the
+ * drill mounts: ≤ 220 kB. The lesson player (S7): board + chess.js + reducer, ≤ 260 kB, no engine. The legend-game entry
+ * (S14, then P2's /game for S3): P2's /game budget, ≤ 600 kB, no engine chunk (the engine is only prefetched).
+ * The (learn) pages exist in every build; LEARN_PUBLIC_V3 only decides which URLs reach them (config/rewrites/p08.mjs).
+ */
+const P8_PUBLIC_KB = 180;
+const P8_PUBLIC_PAGE_KB = 40;
+const P8_DRILL_KB = 220;
+const P8_LESSON_KB = 260;
+const P8_LEGEND_GAME_KB = 600;
+/** The markers of code the public Learn pages must not load (each string survives minification of its library). */
+const P8_FORBIDDEN = {
+  "chess.js": (text) => text.includes("must contain six space-delimited fields"),
+  "socket.io": (text) => text.includes("xhr poll error"),
+  motion: (text) => text.includes("framerAppearId"),
+  "clerk-js": (text) => text.includes("ClerkJS was loaded without"),
+};
+/**
+ * "The engine is only ever prefetched on Learn pages, never executed" (§9.5): the Play CTAs (S1, S2, S6, S14) call P2's
+ * `prefetchEngine()`, whose manifest names the engine files (the strings ENGINE_MARKER matches) without loading them.
+ * These rows refuse the engine's controller instead (the UCI handshake and the worker start, which only a page that
+ * runs the engine carries: /practice has them, the prefetching pages do not).
+ */
+const ENGINE_RUN_MARKER = /\buciok\b|\bisready\b/;
+const P8_PUBLIC = { noEngineRun: true, noFsrs: true, forbid: ["chess.js", "socket.io", "motion", "clerk-js"] };
+/**
+ * A (learn) page by its URL path: the row matches the app-build-manifest key under `/(marketing)/(learn)` whose path,
+ * less any further route groups, is `/<page>/page` (a page moved into a group such as `legends/(catalogue)/` to scope
+ * its loading.tsx keeps its row).
+ */
+const P8_LEARN = (page) => ({ group: "/(marketing)/(learn)", page });
+const P8_ROUTE_BUDGETS = [
+  ...[
+    ["legends/positions", "/legends/positions"],
+    ["legends/positions/[slug]", "/legends/positions/[slug]"],
+    ["legends", "/legends"],
+    ["legends/[slug]", "/legends/[slug]"],
+    ["openings", "/openings"],
+    ["openings/eco/[letter]", "/openings/eco/[letter]"],
+    ["openings/[slug]", "/openings/[slug]"],
+    ["learn/legends", "/learn/legends"],
+  ].map(([page, label]) => ({ routeOf: P8_LEARN(page), label, maxKB: P8_PUBLIC_KB, maxPageKB: P8_PUBLIC_PAGE_KB, ...P8_PUBLIC })),
+  ...[
+    ["learn/openings", "/learn/openings"],
+    ["learn/openings/drill/[slug]", "/learn/openings/drill/[slug]"],
+  ].map(([page, label]) => ({ routeOf: P8_LEARN(page), label, maxKB: P8_DRILL_KB, noEngine: true, noFsrs: true, forbid: ["socket.io", "clerk-js"] })),
+  { route: "/(app)/learn/lessons/[slug]/page", label: "/learn/lessons/[slug]", maxKB: P8_LESSON_KB, noEngine: true, noFsrs: true },
+  { route: "/(app)/play/legend/[slug]/page", label: "/play/legend/[slug]", maxKB: P8_LEGEND_GAME_KB, noEngineRun: true },
+];
 /** Per-route First Load budgets (app-build-manifest page entries). regression: REGRESSION-2 (the P2 row was missing). */
 const ROUTE_BUDGETS = [
   { route: "/(app)/game/[ref]/page", label: "/game/[ref]", maxKB: 600, noEngine: true },
@@ -123,6 +177,8 @@ const ROUTE_BUDGETS = [
   ...P4_ROUTE_BUDGETS,
   // Phase 5 (phase-05 plan §9.5): Home, Train, the Mistake Bank, the runners and the summary.
   ...P5_ROUTE_BUDGETS,
+  // Phase 8 (phase-08 plan §9.5): the public Learn pages, the drill, the lesson player and the legend-game entry.
+  ...P8_ROUTE_BUDGETS,
 ];
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -197,11 +253,17 @@ const devtoolsHits = [];
 const lazyCssHits = [];
 // 5. webpack's runtime names the CSS of lazily loaded chunks: `miniCssF=e=>"static/css/"+({<chunk id>:"<hash>",…})[e]+".css"`.
 const LAZY_CSS_MAP = /miniCssF=\w+=>"static\/css\/"\+\(\{([^}]*)\}\)/;
+// With exactly one such stylesheet webpack inlines its name instead: `miniCssF=e=>"static/css/<hash>.css"` (INTEGRATE-2:
+// P8's lazy drill kit carried board.css and the form above missed it; the loader cost every route +0.7 kB).
+const LAZY_CSS_ONE = /miniCssF=\w+=>"(static\/css\/[^"]+\.css)"/;
 for (const chunk of chunks) {
   const text = readFileSync(path.join(distDir, chunk), "utf8");
   if (DEVTOOLS_MARKER.test(text)) devtoolsHits.push(chunk);
-  const lazyCss = /(^|\/)webpack-[^/]*\.js$/.test(chunk) ? LAZY_CSS_MAP.exec(text) : null;
+  const isRuntime = /(^|\/)webpack-[^/]*\.js$/.test(chunk);
+  const lazyCss = isRuntime ? LAZY_CSS_MAP.exec(text) : null;
   if (lazyCss && lazyCss[1].trim()) lazyCssHits.push(...lazyCss[1].split(",").map((e) => `static/css/${e.split(":")[1]?.replace(/"/g, "")}.css`));
+  const lazyCssOne = isRuntime ? LAZY_CSS_ONE.exec(text) : null;
+  if (lazyCssOne) lazyCssHits.push(lazyCssOne[1]);
   if (!isZod(text)) continue;
   const users = [...(routesOfFile.get(chunk) ?? [])];
   if (users.length > 0 && users.every((r) => DEV_ONLY_ROUTE.test(r))) zodExempt.push({ chunk, routes: users });
@@ -236,7 +298,13 @@ const appPaths = (() => {
   }
 })();
 const routeRows = [];
-for (const b of ROUTE_BUDGETS) {
+/** The manifest key of a `routeOf` row (P8): under its group, the same path once nested route groups are dropped. */
+const routeKeyOf = ({ group, page }) =>
+  Object.keys(appManifest.pages).find(
+    (key) => key.startsWith(`${group}/`) && key.slice(group.length).replace(/\/\([^/)]+\)(?=\/)/g, "") === `/${page}/page`,
+  ) ?? `${group}/${page}/page`;
+for (const row of ROUTE_BUDGETS) {
+  const b = row.routeOf ? { ...row, route: routeKeyOf(row.routeOf) } : row;
   const files = [...new Set(appManifest.pages[b.route] ?? [])].filter((f) => f.endsWith(".js"));
   if (files.length === 0 && b.handler && b.handler in appPaths) {
     // A route handler: the browser gets the document and nothing from /_next/static.
@@ -253,15 +321,27 @@ for (const b of ROUTE_BUDGETS) {
   // Page-specific: the route's own cost less the files every route loads (P5 rows, phase-05 plan §9.5).
   const pageBytes = own.filter((f) => !sharedSet.has(f)).reduce((n, f) => n + gzipBytes(f), 0);
   // Engine code is refused anywhere in the page entry, root layout files included.
-  const engine = b.noEngine ? files.filter((f) => ENGINE_MARKER.test(readFileSync(path.join(distDir, f), "utf8"))) : [];
+  const engineMarker = b.noEngine ? ENGINE_MARKER : b.noEngineRun ? ENGINE_RUN_MARKER : null;
+  const engine = engineMarker ? files.filter((f) => engineMarker.test(readFileSync(path.join(distDir, f), "utf8"))) : [];
   const fsrs = b.noFsrs ? files.filter((f) => isFsrs(readFileSync(path.join(distDir, f), "utf8"))) : [];
-  routeRows.push({ ...b, gzipBytes: bytes, pageGzipBytes: pageBytes, printedGzipBytes: printed, files: own.length, engine, fsrs });
+  // P8: libraries a route must not load at all (root layout files included, as for the engine).
+  const forbidden = (b.forbid ?? []).flatMap((lib) =>
+    files.filter((f) => P8_FORBIDDEN[lib](readFileSync(path.join(distDir, f), "utf8"))).map((f) => ({ lib, file: f })),
+  );
+  routeRows.push({ ...b, gzipBytes: bytes, pageGzipBytes: pageBytes, printedGzipBytes: printed, files: own.length, engine, fsrs, forbidden });
   if (bytes > b.maxKB * 1000) failures.push(`${b.label} First Load JS ${kB(bytes)} kB is over its budget ${b.maxKB} kB`);
   if (b.maxPageKB !== undefined && pageBytes > b.maxPageKB * 1000) {
     failures.push(`${b.label} page-specific JS ${kB(pageBytes)} kB is over its budget ${b.maxPageKB} kB`);
   }
-  for (const f of engine) failures.push(`${b.label} loads engine code in ${f} (the engine must stay a lazy chunk)`);
+  for (const f of engine) {
+    failures.push(
+      b.noEngineRun
+        ? `${b.label} loads the engine's controller in ${f} (Learn pages only prefetch the engine, phase-08 plan §9.5)`
+        : `${b.label} loads engine code in ${f} (the engine must stay a lazy chunk)`,
+    );
+  }
   for (const f of fsrs) failures.push(`${b.label} loads ts-fsrs in ${f} (FSRS is server-only; previews arrive in the payload)`);
+  for (const { lib, file } of forbidden) failures.push(`${b.label} loads ${lib} in ${file} (phase-08 plan §9.5: not on this route)`);
 }
 
 // Report
@@ -279,7 +359,7 @@ const lines = [
   `| Query devtools in client chunks | ${devtoolsHits.length} |`,
   ...routeRows.map(
     (r) =>
-      `| ${r.label} First Load JS | ${kB(r.gzipBytes)} kB (budget ${r.maxKB} kB${r.maxPageKB !== undefined ? `; page-specific ${kB(r.pageGzipBytes)} kB of ${r.maxPageKB} kB` : ""}${r.printedGzipBytes !== undefined ? `; next build prints ${kB(r.printedGzipBytes)} kB` : ""}${r.kind ? `, ${r.kind}` : ""}${r.noEngine ? `, engine chunks ${r.engine.length}` : ""}${r.noFsrs ? `, ts-fsrs chunks ${r.fsrs.length}` : ""}) |`,
+      `| ${r.label} First Load JS | ${kB(r.gzipBytes)} kB (budget ${r.maxKB} kB${r.maxPageKB !== undefined ? `; page-specific ${kB(r.pageGzipBytes)} kB of ${r.maxPageKB} kB` : ""}${r.printedGzipBytes !== undefined ? `; next build prints ${kB(r.printedGzipBytes)} kB` : ""}${r.kind ? `, ${r.kind}` : ""}${r.noEngine ? `, engine chunks ${r.engine.length}` : ""}${r.noEngineRun ? `, engine-run chunks ${r.engine.length}` : ""}${r.noFsrs ? `, ts-fsrs chunks ${r.fsrs.length}` : ""}${r.forbid ? `, ${r.forbid.join("/")} chunks ${r.forbidden.length}` : ""}) |`,
   ),
   "",
   "<details><summary>Shared files</summary>",

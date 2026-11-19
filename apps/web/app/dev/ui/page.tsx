@@ -5,6 +5,7 @@ import { ControlsSection } from "./_sections/controls";
 import { OverlaysSection } from "./_sections/overlays";
 import { ShellSection } from "./_sections/shell";
 import { LayoutSection } from "./_sections/layout";
+import { LearnSection } from "./_sections/learn";
 
 export const metadata: Metadata = { title: "UI Gallery", robots: { index: false, follow: false } };
 
@@ -17,6 +18,7 @@ export default function Page() {
       <OverlaysSection />
       <ShellSection />
       <LayoutSection />
+      <LearnSection />
     </GalleryFrame>
   );
 }

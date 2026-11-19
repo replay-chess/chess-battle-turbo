@@ -20,6 +20,8 @@ export const INTERNAL_ROUTE_IDS: ReadonlySet<string> = new Set([
   "chess.game-over",
   "chess.game-state",
   "chess.game-by-ref",
+  // P8 (phase-08 §7.4 INT-R): the content scripts revalidate catalogue tags after `--apply`.
+  "learn.revalidate",
 ]);
 
 type Env = Readonly<Record<string, string | undefined>>;

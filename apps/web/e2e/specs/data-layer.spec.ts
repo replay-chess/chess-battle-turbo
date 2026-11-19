@@ -103,7 +103,7 @@ test.describe("data layer: request budget @p1 @smoke", () => {
 });
 
 test.describe("data layer: inline 429 @p1 @smoke @state:V3RateLimited.inline", () => {
-  // (3) Fault-injected 429 on the openings index: countdown, aria-disabled, re-enable, then a real load.
+  // (3) Fault-injected 429 on the openings catalogue (CAT-3): countdown, aria-disabled, re-enable, then a real load.
   test("Load Openings (Force 429) counts down and recovers", async ({ page }) => {
     await page.clock.install();
     await gotoData(page);
@@ -141,7 +141,9 @@ test.describe("data layer: inline 429 @p1 @smoke @state:V3RateLimited.inline", (
     expect((await ok).status()).toBe(200);
     const result = page.getByTestId("data-openings-result");
     await expect(result).toHaveText(/openings loaded/);
-    expect(Number(await result.getAttribute("data-count"))).toBeGreaterThan(3000);
+    // P8 (phase-08 §3.2, consistency 8.9): CAT-3's first page is 48 cards and a nextCursor, not the whole catalogue.
+    expect(Number(await result.getAttribute("data-count"))).toBe(48);
+    await expect(result).toHaveAttribute("data-next-cursor", "true");
   });
 
   // (4) The real `health-deep` limiter (6 / 60 s per IP): within 7 clicks the server limits, and the inline

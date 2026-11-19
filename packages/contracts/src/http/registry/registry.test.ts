@@ -73,15 +73,20 @@ describe("endpoint registry", () => {
     for (const f of areaFiles) assert.match(index, new RegExp(`from "\\./${f}"`), f);
   });
 
-  it("declares the P1 endpoints of plan §7.3/§7.4, the P2 games endpoints (phase-02 §7.1), the P3 review, share, archive and practice endpoints (phase-03 §7.2), the P4 accounts, import, onboarding and activation endpoints (phase-04 §7.0) and the P5 train, home and reports endpoints (phase-05 §7.2)", () => {
+  it("declares the P1 endpoints of plan §7.3/§7.4, the P2 games endpoints (phase-02 §7.1), the P3 review, share, archive and practice endpoints (phase-03 §7.2), the P4 accounts, import, onboarding and activation endpoints (phase-04 §7.0), the P5 train, home and reports endpoints (phase-05 §7.2) and the P8 catalogue, admin, internal and learn endpoints (phase-08 §7.0)", () => {
     assert.deepEqual(HTTP_ENDPOINTS.map((e) => e.id).sort(), [
       "accounts.chesscom.link", "accounts.chesscom.lookup", "accounts.lichess.callback", "accounts.lichess.start",
       "accounts.list", "accounts.sync", "accounts.unlink", "accounts.update",
+      "admin.legends.list", "admin.positions.verify",
       "billing.activation", "billing.checkout",
-      "billing.refresh", "catalog.openings.index", "cron.daily",
+      "billing.refresh",
+      "catalog.legacy.pickers", "catalog.legends", "catalog.openings.get", "catalog.openings.index", "catalog.openings.list",
+      "catalog.positions.get", "catalog.positions.list",
+      "cron.daily",
       "games.checkpoint", "games.complete", "games.create", "games.detail", "games.pgn",
       "health.get", "healthcheck.get", "home.get",
       "import.retry", "import.status",
+      "learn.lessons.progress", "learn.openings.drill", "learn.progress", "learn.revalidate",
       "me.badges", "me.games", "me.get", "me.onboarding",
       "practice.context", "reports.create",
       "review.analyse", "review.complete", "review.get", "review.legend", "review.legend.compute", "review.moment",
@@ -95,9 +100,12 @@ describe("endpoint registry", () => {
     assert.equal(me.path, "/api/me");
     assert.equal(me.cache, "private-etag");
     assert.deepEqual(me.sideEffects, ["provision_user"]);
-    const openings = getEndpoint("catalog.openings.index");
+    // P8 (phase-08 §7.5): P1's A4 `GET /api/openings` is CAT-3; CAT-6 is the per-family index at /api/openings/index.
+    const openings = getEndpoint("catalog.openings.list");
+    assert.equal(openings.path, "/api/openings");
     assert.equal(openings.auth, "public");
-    assert.deepEqual(openings.publicStatic, { sMaxAge: 86_400, swr: 604_800, tags: ["openings"] });
+    assert.deepEqual(openings.publicStatic, { sMaxAge: 3_600, swr: 86_400, tags: ["openings"] });
+    assert.equal(getEndpoint("catalog.openings.index").path, "/api/openings/index");
     assert.deepEqual(getEndpoint("billing.refresh").rateLimit, { bucket: "billing-refresh", limit: 10, windowSec: 60, by: "user" });
     assert.deepEqual(getEndpoint("health.get").rateLimit, { bucket: "health-deep", limit: 6, windowSec: 60, by: "ip" });
     assert.equal(getEndpoint("session.clear").status, 204);
@@ -124,6 +132,47 @@ describe("endpoint registry", () => {
     assert.equal(pgn.responseFormat, "text");
     for (const e of [create, detail, checkpoint, getEndpoint("games.complete"), pgn]) {
       assert.ok(!(e.cache ?? "no-store").startsWith("public-"), e.id);
+    }
+  });
+
+  it("declares the legacy /play pickers read (FIX-1): public, unversioned, purged with legends and openings", () => {
+    const e = getEndpoint("catalog.legacy.pickers");
+    assert.deepEqual([e.path, e.method, e.auth, e.cache], ["/api/legacy/pickers", "GET", "public", "public-static"]);
+    assert.ok(!("versionParam" in e), "no version param");
+    assert.deepEqual(e.publicStatic?.tags, ["legends", "openings"]);
+  });
+
+  it("declares the P8 endpoints as phase-08 §7.2–§7.4 say", () => {
+    for (const id of [
+      "catalog.legends", "catalog.openings.get", "catalog.openings.list", "catalog.openings.index",
+      "catalog.positions.get", "catalog.positions.list",
+    ] as const) {
+      const e = getEndpoint(id);
+      assert.equal(e.auth, "public", id);
+      assert.equal(e.method, "GET", id);
+      assert.equal(e.cache, "public-static", id);
+      assert.equal(e.versionParam, "v", id);
+      assert.equal(e.immutableWhenCurrent, true, id);
+      assert.deepEqual(rateLimitsOf(e), [], `${id}: edge limits only`);
+    }
+    assert.deepEqual(getEndpoint("catalog.legends").publicStatic.tags, ["legends"]);
+    assert.deepEqual(getEndpoint("catalog.positions.list").publicStatic.tags, ["positions"]);
+    const verify = getEndpoint("admin.positions.verify");
+    assert.equal(verify.auth, "admin");
+    assert.equal(verify.cache, "no-store");
+    assert.equal(getEndpoint("admin.legends.list").auth, "admin");
+    const revalidate = getEndpoint("learn.revalidate");
+    assert.equal(revalidate.auth, "internal");
+    assert.equal(revalidate.path, "/api/internal/revalidate");
+    assert.deepEqual(rateLimitsOf(revalidate), []);
+    const progress = getEndpoint("learn.lessons.progress");
+    assert.equal(progress.auth, "member");
+    assert.equal(progress.maxBodyBytes, 8_192);
+    assert.deepEqual(progress.rateLimit, { bucket: "train-write", limit: 120, windowSec: 60, by: "user" });
+    assert.deepEqual(getEndpoint("learn.openings.drill").rateLimit, progress.rateLimit);
+    assert.equal(getEndpoint("learn.progress").cache, "no-store");
+    for (const id of ["learn.progress", "learn.lessons.progress", "learn.openings.drill"] as const) {
+      assert.equal(getEndpoint(id).auth, "member", id);
     }
   });
 

@@ -22,6 +22,7 @@ import { mintOnboardingSocketToken } from "@/lib/onboarding/socket-token";
 import { DEFAULT_DESTINATION } from "@/lib/onboarding/steps";
 import { dehydrateFor, getServerQueryClient } from "@/lib/query/server";
 import { RealtimeBoot } from "@/lib/realtime/RealtimeBoot";
+import { learnSlotsOn } from "@/lib/train/slots/slot-common.server";
 
 export const dynamic = "force-dynamic";
 
@@ -31,11 +32,12 @@ export default async function OnboardingDonePage({ searchParams }: { searchParam
   const { viewer, state, onb, now } = await loadStepPage("done", await searchParams);
   const nowDate = new Date(now);
   const entitled = entitledLike(onb);
-  const [imports, positionRef, token, watch] = await Promise.all([
+  const [imports, positionRef, token, watch, legendPractice] = await Promise.all([
     getImportStatus(viewer, { now: nowDate }),
     getFeaturedPositionByFen(LEGEND_POSITION.fen),
     mintOnboardingSocketToken(viewer, now),
     entitled ? Promise.resolve<ActivationData | null>(null) : getActivation(viewer, {}, { dodo: false, now: nowDate }),
+    learnSlotsOn(viewer),
   ]);
   // The card was declined while "Trial starting…" waited: nothing to finish here, back to the plan (FIX-1; the client
   // watcher does the same while the page is open).
@@ -55,7 +57,7 @@ export default async function OnboardingDonePage({ searchParams }: { searchParam
         providers={providersLabel(linked)}
         linked={linked}
         destination={onb.next ?? DEFAULT_DESTINATION}
-        legendHref={legendPositionHref(positionRef)}
+        legendHref={legendPositionHref(positionRef, { legendPractice })}
         board={<StaticBoard fen={LEGEND_POSITION.fen} label={LEGEND_POSITION.label} />}
         watch={watch}
         summary={{ ratingBand: state.ratingBand, goals: state.goals, dailyMinutes: state.dailyMinutes }}

@@ -1,0 +1,18 @@
+{
+  "slug": "italian-game",
+  "source": "Design copy: DR/V3LearnOpenings.dc.html IDEAS (the guide's Italian Game drill); drill line from phase-08 plan 6.6",
+  "drillLine": "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4 e5d4",
+  "mentions": ["Italian Game", "Italian Game: Giuoco Piano"],
+  "notes": [
+    "1.e4 takes the centre and opens lines for the queen and bishop.",
+    "1…e5 claims the same space.",
+    "2.Nf3 develops with tempo: it attacks e5.",
+    "2…Nc6 defends the pawn.",
+    "3.Bc4 is the Italian: the bishop eyes f7.",
+    "3…Bc5 mirrors it: the Giuoco Piano.",
+    "4.c3 prepares d4.",
+    "4…Nf6 hits e4.",
+    "5.d4 strikes the centre.",
+    "5…exd4 takes. Now 6.cxd4 gives White a big centre."
+  ]
+}

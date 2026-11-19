@@ -4,6 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@repo/db";
 import { logger } from "@/lib/logger";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { after } from "next/server";
+import { revalidateCatalog } from "@/lib/catalog/revalidate";
+import { tagsFor } from "@/lib/catalog/tags";
 
 const createChessPositionSchema = z.object({
   // Required fields
@@ -85,6 +88,7 @@ export async function POST(request: NextRequest) {
     });
 
     logger.info("Chess position created successfully: " + position.id);
+    after(() => revalidateCatalog(tagsFor({ kind: "position", slug: position.slug }))); // P8 (phase-08 §7.4): purge the catalogue
 
     return NextResponse.json(
       {

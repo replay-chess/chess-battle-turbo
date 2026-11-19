@@ -10,7 +10,7 @@
 // - anything else (offline, 5xx, 402, 429) → kept for the next flush.
 // Journals with no pending complete that were not touched for STALE_BOT_DAYS are removed too (the server's stale
 // sweep has aborted those games). A game page that is completing its own game marks the ref in flight, so the
-// queue never sends the same body twice at once.
+// queue never sends the same body twice at once; an open game page owns its ref altogether (`ownPendingComplete`).
 
 import { useEffect } from "react";
 import type { CompleteBody, CompleteResponse } from "@repo/contracts/http/games";
@@ -29,6 +29,26 @@ export function markCompleteInFlight(ref: string): () => void {
 
 export function isCompleteInFlight(ref: string): boolean {
   return inFlight.has(ref);
+}
+
+// The game page that shows game `ref` owns its complete for as long as it is open: it retries on `online` itself and
+// reads the answer (P8: the legend reveal, `CompleteResponse.legend`). Without this the queue's own `online` listener
+// (registered first, by the layout) sent the body too: two completes, and the page's one could lose the race (409) and
+// never get its reveal (regression: INTEGRATE-2, legend-practice-offline.spec.ts). Counted, so a remount's claim
+// before the previous release (React's StrictMode) keeps the ref owned.
+const owned = new Map<string, number>();
+
+/** The game page claims its ref while it is mounted; returns the release. */
+export function ownPendingComplete(ref: string): () => void {
+  owned.set(ref, (owned.get(ref) ?? 0) + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const n = (owned.get(ref) ?? 1) - 1;
+    if (n > 0) owned.set(ref, n);
+    else owned.delete(ref);
+  };
 }
 
 const FINAL_STATUSES = new Set([403, 404, 409, 422]);
@@ -76,7 +96,7 @@ export async function flushPendingBotCompletes(deps: FlushDeps = defaultDeps()):
       }
       continue;
     }
-    if (inFlight.has(ref)) {
+    if (inFlight.has(ref) || owned.has(ref)) {
       result.kept.push(ref);
       continue;
     }

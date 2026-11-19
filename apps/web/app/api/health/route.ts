@@ -11,7 +11,14 @@ export const dynamic = "force-dynamic";
 export const GET = route(
   { ...systemEndpoints.health, rateLimitWhen: (ctx) => ctx.rawQuery.deep === "1" },
   async (ctx) => {
-    const base = { ok: true as const, buildId: serverBuildId(), env: appEnvName(), time: ctx.now.toISOString() };
+    const base = {
+      ok: true as const,
+      buildId: serverBuildId(),
+      env: appEnvName(),
+      time: ctx.now.toISOString(),
+      // P8: this build has the lesson player (J7 `--publish` checks it before publishing a lesson).
+      features: { learnPlayer: true },
+    };
     if (ctx.query.deep !== "1") return base;
 
     const started = performance.now();

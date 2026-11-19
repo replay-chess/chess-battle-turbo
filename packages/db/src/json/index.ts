@@ -14,3 +14,7 @@ export * from "./jobs";
 // M5 (P5, phase-05 plan 6.3): training_days.plan, training_sessions.items, mistakes.texts (P7) and the EXTRACT_MISTAKES
 // job payload (re-exported from @repo/contracts/internal/jobs).
 export * from "./training";
+// M8 (P8, phase-08 plan 6.1): chess_positions."legendNotes", openings."moveNotes", lesson_progress.checkpoints.
+export * from "./legend-notes";
+export * from "./move-notes";
+export * from "./lesson-checkpoints";

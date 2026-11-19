@@ -34,3 +34,15 @@ export const FenLoose = z
   .max(100)
   .regex(/^(?:[prnbqkPRNBQK1-8]{1,8}\/){7}[prnbqkPRNBQK1-8]{1,8} [wb] (?:-|[KQkq]{1,4}) (?:-|[a-h][36])(?: \d{1,3} \d{1,4})?$/);
 export type FenLoose = z.infer<typeof FenLoose>;
+
+/**
+ * A catalogue slug (phase-08 plan §8.1): lower-case ASCII words joined by single hyphens, ≤ 100 characters (opening
+ * slugs; legends, positions and lessons stay ≤ 80 by their columns). `index`, `eco`, `search` and `drill` are reserved
+ * opening slugs: the slug builder never produces them, so a route never has to tell them apart.
+ */
+export const Slug = z
+  .string()
+  .min(1)
+  .max(100)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+export type Slug = z.infer<typeof Slug>;

@@ -143,8 +143,9 @@ export function reviewReadSql(kind: ReadKind, args: ReadArgs): Prisma.Sql {
     case "legend":
       return Prisma.sql`SELECT ${probeColumns(args)}, ${GAME_COLUMNS}, ${PLAYER_COLUMNS},
         lc.facts AS "comparisonFacts", lc.attempts AS "comparisonAttempts",
-        cp.pgn AS "legendPgn", cp."explanationAudioUrl", (cp.explanation IS NOT NULL) AS "hasExplanation",
-        ${args.includeExplanation ? Prisma.sql`cp.explanation` : Prisma.sql`NULL::jsonb`} AS explanation,
+        cp.pgn AS "legendPgn", cp."explanationAudioUrl",
+        (cp."hasExplanation" OR cp.explanation IS NOT NULL) AS "hasExplanation", cp."explanationUrl",
+        ${args.includeExplanation ? Prisma.sql`CASE WHEN cp."explanationUrl" IS NULL THEN cp.explanation END` : Prisma.sql`NULL::jsonb`} AS explanation,
         ${LEGEND_SOURCE_COLUMNS}
         ${BASE_FROM(args)} ${PLAYER_JOINS} ${LEGEND_JOINS} ${where}`;
   }
@@ -285,5 +286,7 @@ export type LegendRow = ProbeRow &
     legendPgn: string | null;
     explanationAudioUrl: string | null;
     hasExplanation: boolean;
+    /** P8 (D8-7): set once B4 moved the explanation to the media bucket; the inline column is then not selected. */
+    explanationUrl: string | null;
     explanation: unknown;
   };

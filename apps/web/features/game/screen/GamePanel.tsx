@@ -10,6 +10,7 @@ import { copyCtx, headerRight, plyLabel, STATUS_ALERT, statusText } from "../cop
 import { GameActionRow } from "./GameActions";
 import { useGame, useView } from "./GameContext";
 import { GameOverCard, type ResultSlots } from "./GameOverCard";
+import type { GameViewExtras } from "./GameView";
 import { GameToast } from "./GameToast";
 import { InGameChips } from "./InGameChips";
 import { gameSans, MoveList } from "./MoveList";
@@ -29,26 +30,32 @@ import {
   WaitingZone,
 } from "./zones/Zones";
 
-export function GamePanel({ resultSlots }: { resultSlots?: ResultSlots }) {
+export function GamePanel({ resultSlots, extras }: { resultSlots?: ResultSlots; extras?: GameViewExtras }) {
   const state = useGame((g) => g.state);
   const ctx = copyCtx(state);
   return (
     <div className="g-side" data-testid="game-panel" aria-label="Game panel">
-      <div className="g-head" data-g-side="">
-        <span className="g-lbl" data-testid="game-header-left">
-          {state.header.left}
-        </span>
-        <span className="g-lbl" data-testid="game-header-right">
-          {headerRight(state, ctx.spectator)}
-        </span>
-      </div>
+      {/* P8 (phase-08 S3): a legend practice game brings its own strip, header and phone title. */}
+      {extras?.panelTop ?? null}
+      {extras?.header ?? (
+        <div className="g-head" data-g-side="">
+          <span className="g-lbl" data-testid="game-header-left">
+            {state.header.left}
+          </span>
+          <span className="g-lbl" data-testid="game-header-right">
+            {headerRight(state, ctx.spectator)}
+          </span>
+        </div>
+      )}
       <TopBarTitle>
-        <span className="g-lbl" data-testid="game-topbar-title">
-          {headerRight(state, ctx.spectator)}
-        </span>
+        {extras?.topbarTitle ?? (
+          <span className="g-lbl" data-testid="game-topbar-title">
+            {headerRight(state, ctx.spectator)}
+          </span>
+        )}
       </TopBarTitle>
       <InGameChips />
-      <PanelZone resultSlots={resultSlots} />
+      <PanelZone resultSlots={resultSlots} study={extras?.study} />
       <StatusLine />
       <div data-g-side="" style={{ display: "contents" }}>
         <MoveList />
@@ -56,12 +63,12 @@ export function GamePanel({ resultSlots }: { resultSlots?: ResultSlots }) {
       <MoveStrip />
       <OfferBar />
       <GameToast />
-      <GameActionRow />
+      <GameActionRow botActions={extras?.botActions} />
     </div>
   );
 }
 
-function PanelZone({ resultSlots }: { resultSlots?: ResultSlots }) {
+function PanelZone({ resultSlots, study }: { resultSlots?: ResultSlots; study?: React.ReactNode }) {
   const view = useView();
   const state = useGame((g) => g.state);
   const viewPly = useGame((g) => g.view);
@@ -71,7 +78,7 @@ function PanelZone({ resultSlots }: { resultSlots?: ResultSlots }) {
     case "waiting":
       return <WaitingZone />;
     case "study":
-      return <StudyZone />;
+      return study ?? <StudyZone />;
     case "coach":
       return <CoachZone />;
     case "viewing":

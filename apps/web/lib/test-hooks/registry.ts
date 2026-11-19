@@ -89,6 +89,7 @@ export const TEST_HOOKS: readonly TestHook[] = [
       "/dev/ui/sections/overlays",
       "/dev/ui/sections/shell",
       "/dev/ui/sections/layout",
+      "/dev/ui/sections/learn",
       "/dev/ui/shell",
       "/dev/ui/stage",
       "/dev/ui/data",
@@ -120,6 +121,10 @@ export const TEST_HOOKS: readonly TestHook[] = [
       "/dev/ui/train/puzzles",
       "/dev/ui/train/summary",
       "/dev/ui/home",
+      // Phase 8 (phase-08 plan §12.3 "Demo routes", §12.8): the Learn demo routes over the real catalogue rows.
+      "/dev/ui/learn/catalogue",
+      "/dev/ui/learn/game",
+      "/dev/ui/learn/lesson",
     ],
   },
   {

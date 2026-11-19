@@ -158,6 +158,9 @@ export default defineConfig({
             NEXT_PUBLIC_GA_MEASUREMENT_ID: "",
             // P5: the real-route puzzle session reads the committed shard subset, never R2.
             ...puzzleShardEnv(),
+            // P8 (phase-08 plan §12.3, IC §0.6): the public Learn pages switch, at build and start time, as in
+            // playwright.config.ts's test servers (layout/learn.*.spec.ts, ui/learn.a11y.spec.ts, routes.real.ts).
+            LEARN_PUBLIC_V3: "on",
           },
         },
         {

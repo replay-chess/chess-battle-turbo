@@ -16,6 +16,10 @@
 //
 // The screen reads only `store`; UI-only state (selection, history view, resign popover, toasts) is dispatched by
 // the screen itself. Methods never throw.
+//
+// P8 (phase-08 D8-8, §8.5; legend practice, `snapshot.legend` set): the study phase (moves locked, the bot waits;
+// "I'm Ready" or the timeout starts play), Hint/Takeback as opt-in assists (`setAssists`), Rematch/Restart as
+// `LEGEND_BOT` creates, and the PLAY-4 reveal handed to the legend teaser (features/legend-practice/legend-slots).
 
 import { useEffect, useState } from "react";
 import type { CompleteBody, CompleteResponse, GameCreateInput } from "@repo/contracts/http/games";
@@ -32,13 +36,14 @@ import { Chess, splitMoves } from "@repo/game-core/rules/chess";
 import type { GameSnapshot } from "@repo/game-core/snapshot";
 import type { BoardMove } from "@/components/board/types";
 import { useCompleteBotGame, useCreateBotGame } from "@/lib/api/mutations/games";
+import { legendRevealStore, legendOf } from "@/features/legend-practice/legend-slots";
 import { trackGame } from "@/lib/analytics/game-events";
 import { createGameStore, type GameStore } from "../store";
 import { withTelemetry } from "../telemetryLazy";
 import { createInertController, type GameController } from "../controller";
 import { HintCache, nextHint, tookBackText } from "./hints";
 import { createTabLock, type TabLock } from "./lock";
-import { isFinalCompleteError, markCompleteInFlight } from "./pendingCompletes";
+import { isFinalCompleteError, markCompleteInFlight, ownPendingComplete } from "./pendingCompletes";
 import { afterHydration } from "./afterHydration";
 import { readJournal, removeJournal, sendCheckpoint, writeJournal } from "./persist";
 import { useBotEngine, type BotEngine } from "./useBotEngine";
@@ -79,6 +84,9 @@ export interface LocalDom {
 export interface LocalController extends GameController {
   /** Binds timers, listeners, the tab lock and the engine; returns the unbind (React effect shape). */
   attach(): () => void;
+  /** P8 legend games: Hint (H) and Takeback (U) work only once the member turned the assists on (D8-8). */
+  setAssists(on: boolean): void;
+  assistsOn(): boolean;
   /** Tests: the runner state. */
   peek(): LocalGame;
   /** Tests and the visibility listener: page hidden / shown. */
@@ -175,6 +183,10 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
   let hintAbort: AbortController | null = null;
   let drawToken = 0;
   let flagTimer: ReturnType<typeof setTimeout> | null = null;
+  let studyTimer: ReturnType<typeof setTimeout> | null = null;
+  const legend = legendOf(snapshot);
+  // Legend games: assists are opt-in (D8-8); a game that already used one keeps them on after a reload.
+  let assists = !legend;
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let lastCheckpointRev = snapshot.rev;
   let lastCheckpointPly = splitMoves(snapshot.moves).length;
@@ -182,6 +194,7 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
   let lock: TabLock | null = null;
   let unlisten: (() => void)[] = [];
   let releaseEngine: (() => void) | null = null;
+  let releaseOwnership: (() => void) | null = null;
   let stopLoading: (() => void) | null = null;
   const hintCache = new HintCache();
 
@@ -251,6 +264,29 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
     flagTimer = null;
   }
 
+  function clearStudyTimer() {
+    if (studyTimer) clearTimeout(studyTimer);
+    studyTimer = null;
+  }
+
+  /** P8: the study phase's timeout (the runner's endsAt is on this clock). */
+  function scheduleStudy() {
+    clearStudyTimer();
+    const st = game.state.study;
+    if (!attached || lost || game.ended || game.state.phase !== "study" || !st) return;
+    studyTimer = setTimeout(() => {
+      studyTimer = null;
+      endStudyNow();
+    }, Math.max(0, st.endsAt - deps.now()));
+  }
+
+  function endStudyNow() {
+    if (game.state.phase !== "study") return;
+    clearStudyTimer();
+    commit(runner.endStudy(game));
+    void runBot();
+  }
+
   function scheduleFlag() {
     clearFlagTimer();
     if (!attached || lost || game.ended || game.paused || hidden) return;
@@ -313,7 +349,7 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
   const canAct = () => attached && !lost && !game.ended && snapshot.you.role === "player";
 
   function botShouldMove() {
-    return canAct() && !hidden && game.state.turn === botSide && !store.getState().bot?.engineError;
+    return canAct() && !hidden && game.state.phase === "playing" && game.state.turn === botSide && !store.getState().bot?.engineError;
   }
 
   function cancelBot() {
@@ -392,6 +428,7 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
       if (resumed) next = j.pendingComplete ? endedFromComplete(resumed, j.pendingComplete, t) : resumed;
     }
     game = next ?? fromSnapshot(snapshot, t);
+    if (legend && (game.assists.hints > 0 || game.assists.undos > 0)) assists = true;
     publish({ reason: "snapshot" });
     if (!next && j) persist(); // an older journal (another device moved on) is replaced by the snapshot's line
     if (game.ended) void finish();
@@ -481,7 +518,10 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
     setPremove() {
       // No premoves against the bot (owner Q10).
     },
-    ready() {},
+    ready() {
+      // P8: "I'm Ready" ends a legend game's study phase early.
+      if (canAct()) endStudyNow();
+    },
 
     abort() {
       if (!canAct()) return;
@@ -549,7 +589,7 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
     },
 
     hint() {
-      if (!canAct() || game.state.turn !== human || store.getState().bot?.thinking) return;
+      if (!assists || !canAct() || game.state.turn !== human || store.getState().bot?.thinking) return;
       const state = game.state;
       const fen = state.fen;
       const token = ++hintToken;
@@ -577,7 +617,7 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
     },
 
     undo() {
-      if (!canAct()) return;
+      if (!assists || !canAct()) return;
       const thinking = store.getState().bot?.thinking ?? false;
       if (thinking) cancelBot();
       const r = runner.undo(game, deps.now(), { botThinking: thinking || game.state.turn === botSide });
@@ -635,6 +675,9 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
         };
       }
       lost = false;
+      // This page sends its own complete (and reads the answer): the layout's pending queue leaves the ref alone while
+      // it is open. Claimed now, not in the deferred start, because the layout's flush runs right after this effect.
+      releaseOwnership ??= ownPendingComplete(ref);
       const generation = ++attachGeneration;
       const start = () => {
         if (!attached || generation !== attachGeneration) return;
@@ -654,6 +697,7 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
         }
         startEngine();
         scheduleFlag();
+        scheduleStudy();
         void runBot();
       };
       defer(start);
@@ -671,18 +715,25 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
       hintAbort?.abort();
       drawToken++;
       clearFlagTimer();
+      clearStudyTimer();
       for (const id of timers) clearTimeout(id);
       timers.clear();
       lock?.close();
       lock = null;
       releaseEngine?.();
       releaseEngine = null;
+      releaseOwnership?.();
+      releaseOwnership = null;
       stopLoading?.();
       stopLoading = null;
     },
 
     peek: () => game,
     setHidden,
+    setAssists(on: boolean) {
+      assists = on || !legend;
+    },
+    assistsOn: () => assists,
   };
 
   function newGame(reason: "rematch" | "restart") {
@@ -690,7 +741,9 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
     const tc = snapshot.tc
       ? { initialSeconds: Math.round(snapshot.tc.initialMs / 1000), incrementSeconds: Math.round(snapshot.tc.incrementMs / 1000) }
       : null;
-    deps.createGame({ mode: "BOT", parentGameRef: ref, reason, tc });
+    // P8: a legend game's rematch/restart is a LEGEND_BOT create (the server takes the position from the parent).
+    if (legend) deps.createGame({ mode: "LEGEND_BOT", start: { kind: "legend_position", slug: legend.slug }, parentGameRef: ref, reason, tc });
+    else deps.createGame({ mode: "BOT", parentGameRef: ref, reason, tc });
   }
 
   return controller;
@@ -709,7 +762,12 @@ export function useLocalGame(snapshot: GameSnapshot): GameController {
       ? createLocalController(snapshot, {
           engine,
           createGame: (body) => create.mutate(body),
-          complete: (body) => complete.mutateAsync(body),
+          complete: (body) =>
+            complete.mutateAsync(body).then((r) => {
+              // P8: the legend reveal for the result card's teaser (legend games only).
+              if (r.legend) legendRevealStore.set(snapshot.ref, r.legend);
+              return r;
+            }),
           now: () => Date.now(),
           random: () => Math.random(),
         })

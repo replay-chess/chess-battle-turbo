@@ -266,16 +266,76 @@ phases:
       - apps/web/lib/api/keys/coach.ts
 
   p08:
+    # phase-08 plan §13.2 (WP-0 … WP-10b; the stage-A build's packages WP-0…9, WP-T, WP-J8, QA). Active from the P8
+    # stage-A build; done at the P8 sign-off. The real paths of interface-check §0.6/§4.1: no (marketing)/(immersive)
+    # route groups in this base, so the public pages are app/(marketing)/(learn)/** and the legacy copies
+    # app/(app)/legacy/** + app/legacy/** (deleted one release after their parity gates, §13.4). P8's files in registry
+    # directories (flags/registry/p08.ts, route-classes/p08.ts, robots-rules/p08.ts, redirects/p08.mjs, rewrites/p08.mjs,
+    # personas/p08.ts, contracts registry/{catalog,learn}.ts, keys/{learn,catalog}.ts, analytics events/learn.ts) are
+    # add-only rows of shared_add_only; P8's hooks in P2/P3/P5 files need the owner-ok label of that phase.
     name: Learn (legends, legend practice, openings, lessons)
-    status: planned
+    status: active
     weeks: 16-21
     globs:
       - apps/web/lib/catalog/**
       - apps/web/lib/learn/**
-      - apps/web/components/learn/**
-      - apps/web/app/(marketing)/@(legends|openings|learn|lessons)/**
-      - apps/web/app/api/@(legends|openings|lessons)/**
+      - apps/web/lib/data/catalog/**
+      - apps/web/lib/games/legend.server*
+      - apps/web/lib/seo/robots-rules/p08.ts
+      - apps/web/lib/auth/route-classes/p08.ts
+      - apps/web/lib/flags/registry/p08.ts
       - apps/web/lib/api/keys/learn.ts
+      - apps/web/lib/api/keys/catalog.ts
+      - apps/web/lib/train/slots/**
+      - apps/web/components/learn/**
+      - apps/web/components/marketing/LearnSubNav.tsx
+      - apps/web/features/learn/**
+      - apps/web/features/legend-practice/**
+      - apps/web/app/(marketing)/**
+      - apps/web/app/(app)/learn/**
+      - apps/web/app/(app)/play/legend/**
+      - apps/web/app/(app)/legacy/**
+      - apps/web/app/legacy/**
+      - apps/web/app/api/learn/**
+      - apps/web/app/api/positions/**
+      - apps/web/app/api/admin/positions/**
+      - apps/web/app/api/admin/legends/**
+      - apps/web/app/api/internal/revalidate/**
+      - apps/web/app/sitemap-legends.xml/**
+      - apps/web/app/sitemap-openings.xml/**
+      - apps/web/app/sitemap-positions.xml/**
+      - apps/web/app/dev/ui/learn/**
+      - apps/web/app/dev/ui/_sections/learn.tsx
+      - apps/web/config/redirects/p08.mjs
+      - apps/web/config/rewrites/p08.mjs
+      - apps/web/content/**
+      - apps/web/scripts/lessons/**
+      - apps/web/scripts/openings/**
+      - apps/web/scripts/backfill/@(p08-common|r2-store|catalog-keys|explanations-to-r2|legend-practice-seed|legend-portraits)*
+      - apps/web/scripts/dev/p08-*
+      - apps/web/scripts/qa/learn-cache*
+      - apps/web/e2e/personas/p08.ts
+      - apps/web/e2e/specs/learn/**
+      - apps/web/e2e/devices/layout/learn*
+      - apps/web/e2e/devices/ui/learn*
+      - apps/web/test/api/learn/**
+      - packages/contracts/src/http/catalog.ts
+      - packages/contracts/src/http/learn.ts
+      - packages/contracts/src/http/registry/catalog.ts
+      - packages/contracts/src/http/registry/learn.ts
+      - packages/analytics/src/events/learn.ts
+      - packages/analytics/src/events/learn.test.ts
+      - packages/chess-training/src/lesson/**
+      - packages/chess-training/src/opening/**
+      - packages/game-core/src/legend/**
+      - packages/chess-fixtures/learn/**
+      - packages/db/src/json/@(legend-notes|move-notes|lesson-checkpoints)*
+      - packages/db/seed/p08-*
+      - packages/db/prisma/migrations/20261118080000_m8_learn/**
+      - packages/db/prisma/migrations/20261118080100_m8b_session_kind_openings/**
+      - perf/k6/src/scenarios/learn-*
+      - docs/qa/phase-08a-signoff.md
+      - docs/qa/phase-08b-signoff.md
 
   p09:
     name: Play hub, matchmaking, challenges, ratings

@@ -51,25 +51,41 @@ async function firstLegendHref(page: Page): Promise<string | null> {
 }
 
 /**
- * A position page to test. The legend page's first position link when it has
- * one; otherwise the first opening as `/position/<ref>?type=opening`.
+ * A position page to test. P8: the public position detail page (S2,
+ * `/legends/positions/<slug>`), taken from the positions browser's detail links
+ * (S1; the legend page's rows link only to play); otherwise the first opening page.
  */
-async function firstPositionHref(page: Page, legendHref: string | null): Promise<string | null> {
-  if (legendHref) {
-    await gotoApp(page, legendHref);
-    const link = page.locator('a[href^="/position/"]').first();
-    if ((await link.count()) > 0) return link.getAttribute("href");
-  }
+async function firstPositionHref(page: Page): Promise<string | null> {
+  await gotoApp(page, "/legends/positions");
+  const link = page.locator('a[href^="/legends/positions/"]').first();
+  if ((await link.count()) > 0) return link.getAttribute("href");
   await gotoApp(page, "/openings");
-  const opening = page.locator('a[href^="/openings/"]').first();
+  const opening = page.locator('a[href^="/openings/"]:not([href^="/openings/eco/"])').first();
   if ((await opening.count()) === 0) return null;
-  const href = await opening.getAttribute("href");
-  const ref = href?.split("/openings/")[1]?.split(/[?#]/)[0];
-  return ref ? `/position/${ref}?type=opening` : null;
+  return opening.getAttribute("href");
+}
+
+/**
+ * P8 (D8-1): the Learn catalogues are public pages for everyone, members included: the marketing header (with the
+ * member's "Play" island), the Learn sub-nav, no app shell. The board pages framed by `LearnBoardFrame` (the position
+ * detail S2) carry the marketing header only, and hide it on phones in favour of their own phone bar.
+ */
+async function expectLearnPublic(page: Page, opts: { board?: boolean } = {}) {
+  if (opts.board) {
+    await expect(page.getByTestId("mkt-nav")).not.toHaveCount(0, { timeout: 30_000 });
+  } else {
+    await expect(page.getByTestId("mkt-nav").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("learn-subnav").first()).toBeVisible();
+  }
+  await expect(page.getByTestId("app-shell")).toHaveCount(0);
 }
 
 async function scrollToEnd(page: Page) {
-  await page.evaluate(() => window.scrollTo(0, document.scrollingElement!.scrollHeight));
+  // P8 (D8-1): the public Learn pages scroll inside their ScrollRegion ([data-rc-scroll]) on desktop, not the document.
+  await page.evaluate(() => {
+    window.scrollTo(0, document.scrollingElement!.scrollHeight);
+    for (const r of document.querySelectorAll<HTMLElement>("[data-rc-scroll]")) r.scrollTop = r.scrollHeight;
+  });
   // Let sticky bars and scroll-linked layout settle.
   await page.waitForTimeout(300);
 }
@@ -97,11 +113,14 @@ async function measureEnd(page: Page) {
       return { top: r.top, bottom: r.bottom };
     };
 
+    // A `display: contents` wrapper has no box of its own: its children stand in its place.
+    const boxChildren = (el: Element): Element[] =>
+      [...el.children].flatMap((c) => (getComputedStyle(c).display === "contents" ? boxChildren(c) : [c]));
     const pageEl = document.querySelector(".rc-vs__page");
-    const roots = pageEl ? [...pageEl.children].filter(inFlow) : [];
+    const roots = pageEl ? boxChildren(pageEl).filter(inFlow) : [];
     let last: Element | null = roots.at(-1) ?? null;
     for (;;) {
-      const next: Element | undefined = last ? [...last.children].filter(inFlow).at(-1) : undefined;
+      const next: Element | undefined = last ? boxChildren(last).filter(inFlow).at(-1) : undefined;
       if (!next) break;
       last = next;
     }
@@ -144,11 +163,12 @@ test.describe("App shell for members @p1", () => {
     await expect(page.getByTestId("nav-item-tournaments")).toHaveAttribute("aria-current", "page");
   });
 
-  test("3. /legends marks Learn current @state:V3Nav.learn", async ({ authedPage: page }) => {
+  // P8 (D8-1): /legends left the member shell; a member gets the public page with the marketing header. Learn is still
+  // a shell destination: the palette and the nav link there (test 7), and /dev/ui/shell?current=legends holds V3Nav.learn.
+  test("3. /legends is the public Learn page for a member too (P8 D8-1)", async ({ authedPage: page }) => {
     await gotoApp(page, "/legends");
-    await expectShell(page);
-    await expect(page.getByTestId("nav-item-learn")).toHaveAttribute("aria-current", "page");
-    await expect(page.getByTestId("nav-item-legends")).toBeVisible();
+    await expectLearnPublic(page);
+    await expect(page.getByTestId("learn-subnav-legends")).toHaveAttribute("aria-current", "page");
   });
 
   test("4. Profile nav item and the membership anchor @state:V3Nav.profile", async ({ authedPage: page }) => {
@@ -297,18 +317,21 @@ test.describe("App shell for members @p1", () => {
     await expect(modal).toBeHidden({ timeout: 15_000 });
   });
 
+  // P8: /legends is the public page; on desktop its ScrollRegion (`learn-scroll`) is the scroller, not the document.
   test("15. Scroll restoration on /legends (soft)", async ({ authedPage: page }) => {
     const legendHref = await firstLegendHref(page);
     test.skip(!legendHref, "No legends on this database");
-    await expectShell(page);
-    await scrollToEnd(page);
-    const before = await page.evaluate(() => window.scrollY);
+    await expectLearnPublic(page);
+    const region = page.getByTestId("learn-scroll");
+    const scrollY = () => region.evaluate((el) => el.scrollTop);
+    await region.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    const before = await scrollY();
     await page.locator('a[href^="/legends/"]').first().click();
     await page.waitForURL(/\/legends\/[^/]+/);
     await page.goBack();
     await page.waitForURL(/\/legends$/);
     await page.waitForTimeout(500);
-    const after = await page.evaluate(() => window.scrollY);
+    const after = await scrollY();
     test.info().annotations.push({ type: "scroll-restoration", description: `before=${before} after=${after}` });
     expect.soft(Math.abs(after - before), `scrollY before=${before} after=${after}`).toBeLessThanOrEqual(4);
   });
@@ -323,7 +346,8 @@ test.describe("App shell for members @p1", () => {
     });
     for (const path of ["/play", "/legends"]) {
       await gotoApp(page, path);
-      await expectShell(page);
+      if (path === "/play") await expectShell(page);
+      else await expectLearnPublic(page);
       await page.waitForLoadState("networkidle").catch(() => {});
     }
     expect(messages).toEqual([]);
@@ -352,17 +376,18 @@ test.describe("Phone shell (Pixel 7) @p1", () => {
     await page.getByTestId("subnav-item-tournaments").click();
     await page.waitForURL(/\/tournaments$/);
 
-    await gotoApp(page, "/legends");
+    // P8 (D8-1): the Learn section is public now; the member shell's SubNav and Back are the Train section's
+    // (/train → Mistake Bank) and a legend practice game's top bar (Back to the legend's page).
+    await gotoApp(page, "/train");
     await expectShell(page);
-    await page.getByTestId("subnav-item-openings").click();
-    await page.waitForURL(/\/openings$/);
+    await page.getByTestId("subnav-item-bank").click();
+    await page.waitForURL(/\/train\/bank$/);
 
-    const legendHref = await firstLegendHref(page);
-    test.skip(!legendHref, "No legends on this database: Back check skipped");
-    await gotoApp(page, legendHref!);
-    await expect(page.getByTestId("shell-back")).toBeVisible();
+    await gotoApp(page, "/play/legend/opera-game?entry=legend");
+    await page.waitForURL(/\/game\/[^/?]+$/, { timeout: 120_000 });
+    await expect(page.getByTestId("shell-back")).toBeVisible({ timeout: 60_000 });
     await page.getByTestId("shell-back").click();
-    await page.waitForURL(/\/legends$/);
+    await page.waitForURL(/\/legends\/paul-morphy$/);
   });
 
   test("14. Clerk profile opens from the account sheet", async ({ authedPage: page }) => {
@@ -435,17 +460,16 @@ test.describe("Phone sign-out @p1 @smoke", () => {
 });
 
 test.describe("Marketing chrome for everyone else @p1", () => {
-  test("10. A non-member keeps the marketing Navbar on /legends", async ({ nonMemberPage: page }) => {
+  // P8 (D8-1): the public Learn pages draw the Learn marketing header (`mkt-nav`) and sub-nav inside one viewport (no
+  // page footer: the board and scroll frames own the height); the legacy marketing Navbar is the switch-off page's.
+  test("10. A non-member keeps the marketing header on /legends", async ({ nonMemberPage: page }) => {
     await gotoApp(page, "/legends");
-    await expect(page.getByTestId("marketing-navbar")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("app-shell")).toHaveCount(0);
+    await expectLearnPublic(page);
   });
 
-  test("11. Signed-out /legends keeps Navbar, Footer and breadcrumbs @public", async ({ page }) => {
+  test("11. Signed-out /legends keeps the marketing header, the Learn sub-nav and breadcrumbs @public", async ({ page }) => {
     await gotoApp(page, "/legends");
-    await expect(page.getByTestId("marketing-navbar")).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator("footer")).toBeVisible();
-    await expect(page.getByTestId("app-shell")).toHaveCount(0);
+    await expectLearnPublic(page);
     const jsonLd = await page.locator('script[type="application/ld+json"]').allTextContents();
     expect(jsonLd.some((s) => s.includes("BreadcrumbList"))).toBe(true);
   });
@@ -464,14 +488,16 @@ for (const project of scrollProjects) {
 
     test("member pages scroll to their last element", async ({ authedPage: page }) => {
       const legendHref = await firstLegendHref(page);
-      const positionHref = await firstPositionHref(page, legendHref);
+      const positionHref = await firstPositionHref(page);
       const paths = ["/play", legendHref, positionHref].filter((p): p is string => Boolean(p));
       if (!legendHref) test.info().annotations.push({ type: "skip", description: "No legends: /legends/<ref> not checked" });
       if (!positionHref) test.info().annotations.push({ type: "skip", description: "No positions: /position/<ref> not checked" });
 
       for (const path of paths) {
         await gotoApp(page, path);
-        await expectShell(page);
+        // P8 (D8-1): the legend and position pages are public pages (no shell) for members too.
+        if (path === "/play") await expectShell(page);
+        else await expectLearnPublic(page, { board: path.startsWith("/legends/positions/") });
         if (path === "/play") await expect(page.getByTestId("mode-quick")).toBeVisible();
         else await page.waitForLoadState("networkidle").catch(() => {});
         // Entrance animations (framer-motion transforms) make an ancestor the

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
+import { fetchAdminLegends, fetchLegacyPickers } from "@/lib/api/queries/catalog";
 import { Navbar } from "@/app/components/Navbar";
 import TimeControlSelector, { type TimeControlValue } from "@/app/components/TimeControlSelector";
 import SearchableDropdown from "@/app/components/SearchableDropdown";
@@ -72,15 +73,14 @@ export default function CreateTournamentPage() {
   const [isLoadingData, setIsLoadingData] = useState(true);
 
   useEffect(() => {
-    Promise.allSettled([
-      fetch("/api/openings").then((r) => r.json()),
-      fetch("/api/legends").then((r) => r.json()),
-    ]).then(([openingsResult, legendsResult]) => {
-      if (openingsResult.status === "fulfilled" && openingsResult.value.data?.openings) {
-        setOpenings(openingsResult.value.data.openings);
+    // P8: openings from the legacy pickers read (every active opening, variants included, as before P8; FIX-1),
+    // legends from ADM-6 (every legend, hidden ones included); both keep the referenceId the tournament stores.
+    Promise.allSettled([fetchLegacyPickers(), fetchAdminLegends()]).then(([openingsResult, legendsResult]) => {
+      if (openingsResult.status === "fulfilled") {
+        setOpenings(openingsResult.value.openings);
       }
-      if (legendsResult.status === "fulfilled" && legendsResult.value.data?.legends) {
-        setLegends(legendsResult.value.data.legends);
+      if (legendsResult.status === "fulfilled") {
+        setLegends(legendsResult.value.map((l) => ({ id: l.referenceId, referenceId: l.referenceId, name: l.name, era: l.era })));
       }
       setIsLoadingData(false);
     });

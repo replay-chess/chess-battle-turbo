@@ -28,6 +28,7 @@ import { QUALITY_LABEL } from "@/features/review/copy";
 import { reviewSharePath } from "@/features/review/paths";
 import { trackReview } from "@/features/review/telemetry";
 import { legendExplanationQuery } from "@/lib/api/queries/review";
+import { useFlag } from "@/lib/flags/client";
 import { cn } from "@/lib/utils";
 import { LineTable } from "./CompareTables";
 import { ExplanationView } from "./ExplanationView";
@@ -131,6 +132,7 @@ export interface CompareScreenProps {
 }
 
 export function CompareScreen({ refId, initial, from = null, flags, demo }: CompareScreenProps) {
+  const anotherPosition = useFlag("learn-v3");
   const data = useCompareData(refId, demo);
   const { dto } = data;
   const lines = compareLines(dto);
@@ -274,6 +276,17 @@ export function CompareScreen({ refId, initial, from = null, flags, demo }: Comp
         <Link href={reviewSharePath(refId)} prefetch={false} className={cn(buttonVariants({ variant: "secondary" }), bar ? "min-h-12" : "")} data-testid={bar ? "compare-bar-share" : "compare-share"}>
           <ShareIcon />
           Share
+        </Link>
+      ) : null}
+      {/* Phase 8 L8 (learn-v3): another legend position from the catalogue (DR/V3TryCompare "Another Position"). */}
+      {anotherPosition ? (
+        <Link
+          href="/legends/positions"
+          aria-label="Another Position"
+          className={cn(buttonVariants({ variant: "secondary" }), bar ? "min-h-12 shrink-0" : "")}
+          data-testid={bar ? "compare-bar-another" : "compare-another"}
+        >
+          {bar ? "Another" : "Another Position"}
         </Link>
       ) : null}
     </>

@@ -33,6 +33,7 @@ import { loadTrainState, timeZoneOf, type TrainClock } from "./day.server";
 import { asDate, at, num, trainDeps, type TrainDeps } from "./db.server";
 import { CARD_COLUMNS, MISTAKE_COLUMNS, bankRowOf, cardRowOf, phaseDb, sourceDb, type CardRowDb } from "./dto.server";
 import type { TrainingProfile } from "./profile.server";
+import { bankCaughtUpLessonCard } from "./slots/lesson-card.server";
 
 /** One R2 page as the cache holds it (`lib/api/queries/train.ts BankListPage`). */
 export type BankListPage =
@@ -308,6 +309,7 @@ export async function listBank(
   ]);
   const { due, profile, clock, counters: day } = state;
   const head = pageHead(due, profile, day, themes, clock);
+  head.lesson = await bankCaughtUpLessonCard(viewer, head);
   // An empty bank, or one Remove From Bank can empty on the page: the client shows the empty state as soon as the last
   // row goes (model.pageAfterRemovals, D6), before the DELETE commits after the Undo window and the bank refetches, so
   // it needs the same links the server's empty bank shows (regression: bank-empty-ctas, only "Play a Game" until a

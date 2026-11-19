@@ -7,7 +7,7 @@
 // The start follows create-ai-game's rules (`:150-232`): an opening → the opening's side; a legend → the legend's
 // side; otherwise the side to move. `color` overrides it; rematch swaps the parent's colour, restart keeps it, and
 // both reuse the parent's start. `botElo` defaults to the viewer's displayed rating for the time class (§8.13).
-import type { GameCreateBody } from "@repo/contracts/http/games";
+import type { GameCreateBody, LegendEntry } from "@repo/contracts/http/games";
 import type { GameMetaV1Input } from "@repo/db/json";
 import { abortGameSql } from "@repo/db/live";
 import { createLiveGameSql, timeClassOf } from "@repo/db/games";
@@ -161,6 +161,10 @@ export async function resolveStart(db: CreateBotGameDb, start: GameCreateBody["s
       if (!op) throw new ApiError("not_found", { message: "That opening does not exist." });
       return startFromOpening(op);
     }
+    case "legend_position":
+      // P8 (phase-08 §7.3, IC §0.14): a legend practice start belongs to LEGEND_BOT games, which lib/games/legend.server.ts
+      // creates once `learn-v3` is on; a BOT body that names one is refused like the mode itself.
+      throw new ApiError("validation_failed", { details: { reason: "mode_not_available" } });
   }
 }
 
@@ -188,7 +192,14 @@ export async function readParent(db: GamesDb, ref: string, viewerId: bigint): Pr
 
 export type BotGameViewer = { id: bigint; user: { name: string } };
 
-export type CreateBotGameResult = { snapshot: GameSnapshot; ref: string; botElo: number; color: Side };
+export type CreateBotGameResult = {
+  snapshot: GameSnapshot;
+  ref: string;
+  botElo: number;
+  color: Side;
+  /** P8: the `bot_game_started` legend props of a `LEGEND_BOT` create (phase-08 §10.1). */
+  legendEvent?: { mode: "legend_bot"; slug: string; series_no: number; entry: LegendEntry; study_s: number };
+};
 
 export async function createBotGame(
   db: CreateBotGameDb,
@@ -198,6 +209,9 @@ export async function createBotGame(
   random: () => number = Math.random,
 ): Promise<CreateBotGameResult> {
   if (body.mode === "LEGEND_BOT") {
+    // P8 (phase-08 §7.3, IC §0.14): with `learn-v3` on, a legend practice game (lib/games/legend.server.ts).
+    const legend = await import("./legend.server");
+    if (await legend.legendPracticeOn(viewer)) return legend.createLegendGame(db, viewer, body, now, random);
     throw new ApiError("validation_failed", {
       message: "Legend games are not available yet.",
       fields: { mode: "Not available yet" },

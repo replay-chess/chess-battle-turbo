@@ -9,12 +9,28 @@ export interface CreatePrismaClientOptions {
   datasourceUrl?: string;
 }
 
+/**
+ * Global omit (phase-08 plan 6.1, D8-7; data-model convention 10): the authored explanation JSON of positions and
+ * openings (~20 KB a row) is never read unless a query asks for it with `select: { explanation: true }` or
+ * `omit: { explanation: false }`. B4 moves it to the media bucket (`explanationUrl`, `hasExplanation`); contract step
+ * C5 drops the columns once nothing reads them. Raw SQL is unaffected.
+ *
+ * The result type stays `PrismaClient` (every package annotates clients with it), so the omit is not visible to the
+ * compiler: a reader that needs the column must ask for it explicitly, as the A9/A11 readers already do.
+ */
+export const GLOBAL_OMIT = {
+  chessPosition: { explanation: true },
+  opening: { explanation: true },
+} as const satisfies Prisma.GlobalOmitConfig;
+
 export function createPrismaClient(options: CreatePrismaClientOptions = {}): PrismaClient {
   const log = options.log ?? (process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"]);
-  return new PrismaClient({
+  const client = new PrismaClient({
     log,
+    omit: GLOBAL_OMIT,
     ...(options.datasourceUrl ? { datasourceUrl: options.datasourceUrl } : {}),
   });
+  return client as unknown as PrismaClient;
 }
 
 /**

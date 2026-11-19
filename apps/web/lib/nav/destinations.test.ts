@@ -3,6 +3,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { allRewrites } from "../../config/rewrites/index.mjs";
 import type { DestinationKey } from "../shell/types";
 import {
   DESTINATIONS,
@@ -159,7 +160,7 @@ const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 function pagePatterns(): RegExp[] {
   const appDir = path.join(WEB, "app");
   const files = readdirSync(appDir, { recursive: true }) as string[];
-  return files
+  const pages = files
     .filter((f) => /(^|[/\\])page\.tsx$/.test(f))
     .map((f) => {
       const segs = path
@@ -175,6 +176,12 @@ function pagePatterns(): RegExp[] {
         );
       return segs.length ? new RegExp(`^/${segs.join("/")}$`) : /^\/$/;
     });
+  // P8 (config/rewrites/p08.mjs): with LEARN_PUBLIC_V3 off (the default build) /legends, /openings, … are answered by
+  // their legacy copies under /legacy/ through a beforeFiles rewrite; a URL whose rewrite target is a page has a page.
+  const viaRewrite = allRewrites({}).beforeFiles
+    .filter((r) => pages.some((re) => re.test(r.destination.replace(/\/:path[*+]$/, "/x"))))
+    .map((r) => new RegExp(`^${r.source.replace(/\/:path\*$/, "(?:/[^/]+)*").replace(/\/:path\+$/, "(?:/[^/]+)+")}$`));
+  return [...pages, ...viaRewrite];
 }
 
 test("every enabled destination href and the account links have a page", () => {

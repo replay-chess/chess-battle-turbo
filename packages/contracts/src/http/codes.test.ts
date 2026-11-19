@@ -98,12 +98,20 @@ describe("codes", () => {
   });
 
   it("has the P5 rows of phase-05 §0, §5.6, §7.2: session_ended, two validation reasons, the durable 429 reasons, no new code", () => {
-    assert.deepEqual([...CONFLICT_REASONS].slice(15), ["session_ended"]);
+    assert.deepEqual([...CONFLICT_REASONS].slice(15, 16), ["session_ended"]);
     assert.deepEqual([...VALIDATION_REASONS].slice(2), ["cursor_filter_mismatch", "new_per_day_above_cap"]);
     assert.deepEqual([...RATE_LIMIT_REASONS], ["daily_puzzle_limit", "session_limit", "report_limit"]);
     assert.equal(new Set(RATE_LIMIT_REASONS).size, RATE_LIMIT_REASONS.length);
     assert.equal(ERROR_CODES.length, 21, "P5 adds no error code");
     assert.equal(isErrorCode("session_ended"), false, "a conflict reason, not a code");
+  });
+
+  it("has the P8 rows of phase-08 §7.3: content_version_mismatch and drill_not_available, appended, no new code", () => {
+    assert.deepEqual([...CONFLICT_REASONS].slice(16), ["content_version_mismatch", "drill_not_available"]);
+    assert.equal(new Set(CONFLICT_REASONS).size, CONFLICT_REASONS.length);
+    assert.equal(ERROR_CODES.length, 21, "P8 adds no error code");
+    assert.equal(isErrorCode("content_version_mismatch"), false, "a conflict reason, not a code");
+    assert.equal(isErrorCode("bad_request"), false, "P8 uses no bad_request");
   });
 
   it("never infers a P2 code from a bare status", () => {

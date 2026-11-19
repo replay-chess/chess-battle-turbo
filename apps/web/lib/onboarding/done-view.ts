@@ -41,9 +41,17 @@ export const LEGEND_ASIDE_CAPTION = "Kasparov vs Topalov. Kasparov found a rook 
 export const ACTIVATING_ASIDE_LABEL = "While you wait";
 export const ACTIVATING_ASIDE_CAPTION = "Your first legend position is ready: Kasparov vs Topalov, White to move.";
 
-/** The legacy position page of the legend aside (D4-14), or null (the CTA is hidden). */
-export function legendPositionHref(ref: string | null): string | null {
-  return ref ? `/position/${encodeURIComponent(ref)}` : null;
+/** The legend aside's position in the Phase 8 catalogue (D4-14 target, phase-08 plan §4 S13 L9). */
+export const FIRST_LEGEND_SLUG = "kasparov-topalov-1999";
+
+/**
+ * The legend CTA's target (D4-14), or null when the position is not seeded (the CTA is hidden): the legacy position
+ * page, or, with Phase 8's `learn-v3` on (`legendPractice`, read by the server page), the legend practice game
+ * `/play/legend/kasparov-topalov-1999?entry=onboarding` (S14; the label already says "Play").
+ */
+export function legendPositionHref(ref: string | null, o: { legendPractice?: boolean } = {}): string | null {
+  if (!ref) return null;
+  return o.legendPractice ? `/play/legend/${FIRST_LEGEND_SLUG}?entry=onboarding` : `/position/${encodeURIComponent(ref)}`;
 }
 
 /** Milliseconds a stored onboarding start mark is trusted for (`onb_completed.total_ms` ≤ 1 day). */

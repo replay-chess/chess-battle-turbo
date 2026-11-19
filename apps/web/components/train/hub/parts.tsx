@@ -12,6 +12,8 @@ import type { Sq } from "@/components/board/types";
 import { ProgressBar } from "@/components/ui/progress";
 import { Tag } from "@/components/ui/tag";
 import { cn } from "@/lib/utils";
+import { LegendLessonsRow } from "./LegendLessonsRow";
+import { OpeningLinesRow } from "./OpeningLinesRow";
 import {
   bankRowSub,
   isSessionCreatingHref,
@@ -220,6 +222,8 @@ export function AllTrainingList({ today, onFollow }: { today: TrainToday; onFoll
         </span>
         <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
       </Link>
+      <LegendLessonsRow lessons={today.lessons} className={ROW} />
+      <OpeningLinesRow lines={today.openingLines} className={ROW} />
     </section>
   );
 }

@@ -1,0 +1,119 @@
+// J7 lesson build (phase-08 plan 8.6, 12.1): runs over EVERY content/lessons/*.json (each must build with no issue),
+// then the Opera Game specifics (15 steps, plies 19–33, checkpoints 25/31/33, brilliant on 31, duration 240 s) and the
+// refusals (a checkpoint on the opponent's ply, an illegal alsoAccept, a SAN in the prose that is not a move, a missing
+// [Source], headers that do not match, an unconfirmed theme). An unchanged lesson diffs to nothing (contentVersion kept).
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { buildLesson, defaultDurationSec, lessonDiff, publishGate, readLessonFiles, sanLegal, sanTokens } from "./build";
+
+const files = readLessonFiles();
+const opera = files.find((f) => f.file === "morphy-opera-game.json")!;
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+describe("every lesson file", () => {
+  it("there is at least one lesson, and every one builds with no issue and a [Source]", () => {
+    assert.ok(files.length >= 1);
+    for (const f of files) {
+      const b = buildLesson(f.raw, f.pgn);
+      assert.deepEqual(b.issues, [], f.file);
+      assert.match(f.pgn ?? "", /^\[Source "[^"]+"\]/m, f.file);
+      for (const s of b.steps.filter((x) => x.checkpoint)) {
+        assert.equal(s.ply % 2 === 1 ? "w" : "b", b.columns!.legendColor, `${f.file}: checkpoint ${s.ply} on the legend's side`);
+      }
+    }
+  });
+});
+
+describe("the Opera Game", () => {
+  const b = buildLesson(opera.raw, opera.pgn);
+  it("has 15 computed steps, plies 19–33, ending in mate", () => {
+    assert.equal(b.steps.length, 15);
+    assert.deepEqual([b.steps[0]!.ply, b.steps.at(-1)!.ply], [19, 33]);
+    assert.equal(b.steps[0]!.san, "Nxb5");
+    assert.equal(b.steps.at(-1)!.fenAfter, "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17");
+  });
+  it("checkpoints 25, 31, 33 = Rxd7, Qb8+, Rd8#, brilliant on 31, with the design's prompts", () => {
+    const cps = b.steps.filter((s) => s.checkpoint);
+    assert.deepEqual(cps.map((s) => [s.ply, s.san, s.badge]), [[25, "Rxd7", "best"], [31, "Qb8+", "brilliant"], [33, "Rd8#", "best"]]);
+    assert.equal(cps[0]!.prompt, "Your turn. Black has guarded d7 twice. What did Morphy play?");
+    assert.equal(cps.every((s) => s.narration === null), true);
+    assert.equal(b.steps.filter((s) => !s.checkpoint).every((s) => s.narration !== null), true);
+  });
+  it("metadata: legend order 2, path order 1, play it out from ply 18 on opera-game, 240 s, themes confirmed (fork is not)", () => {
+    const c = b.columns!;
+    assert.deepEqual([c.legendOrder, c.pathOrder, c.playItOutPly, b.refs.positionSlug, b.refs.legendSlug], [2, 1, 18, "opera-game", "paul-morphy"]);
+    assert.equal(c.durationSec, 240);
+    assert.equal(defaultDurationSec(15, 3), 240);
+    assert.deepEqual(c.themes, ["sacrifice", "pin", "mate"]);
+    assert.equal(b.confirmedThemes.includes("fork"), false);
+  });
+  it("an unchanged lesson diffs to nothing, a changed narration to steps", () => {
+    const stored = { ...b.columns!, legendId: 1n, chessPositionId: 2n } as Record<string, unknown> & { legendId: bigint; chessPositionId: bigint };
+    assert.deepEqual(lessonDiff({ columns: b.columns!, steps: b.steps, legendId: 1n, chessPositionId: 2n }, stored, b.steps.map((s) => ({ ...s }))), []);
+    const edited = b.steps.map((s) => (s.ply === 19 ? { ...s, narration: "x" } : { ...s }));
+    assert.deepEqual(lessonDiff({ columns: b.columns!, steps: b.steps, legendId: 1n, chessPositionId: 2n }, stored, edited), ["steps"]);
+    assert.deepEqual(lessonDiff({ columns: b.columns!, steps: b.steps, legendId: 1n, chessPositionId: 2n }, null, []), ["(new lesson)"]);
+  });
+});
+
+describe("refusals", () => {
+  const raw = opera.raw as Record<string, unknown> & { checkpoints: Record<string, unknown>[]; narration: Record<string, string> };
+  it("a checkpoint on the opponent's ply", () => {
+    const r = clone(raw);
+    r.checkpoints[0]!.ply = 26;
+    assert.ok(buildLesson(r, opera.pgn).issues.includes("checkpoint ply 26 is not a move by w"));
+  });
+  it("an illegal alsoAccept and the legend's own move as alsoAccept", () => {
+    const r = clone(raw);
+    r.checkpoints[0]!.alsoAccept = ["a1a8", "d1d7"];
+    const issues = buildLesson(r, opera.pgn).issues;
+    assert.ok(issues.includes("alsoAccept a1a8 is not legal at ply 25"));
+    assert.ok(issues.includes("alsoAccept d1d7 is the legend's own move at ply 25"));
+  });
+  it("a SAN in the prose that is not a legal move there; squares are not moves", () => {
+    const r = clone(raw);
+    r.narration["19"] = "Morphy plays Qh5 here.";
+    assert.ok(buildLesson(r, opera.pgn).issues.some((i) => i.startsWith('narration 19: "Qh5"')));
+    assert.deepEqual(sanTokens("Black has guarded d7 twice. Rxd7, then Qb8+!! and 17.Rd8# or 5…exd4."), ["Rxd7", "Qb8+", "Rd8#", "exd4"]);
+    assert.deepEqual(sanTokens("1.e4 takes the centre; then 6.cxd4 and O-O."), ["cxd4", "O-O", "e4"]);
+    assert.equal(sanLegal("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "Nf3"), true);
+  });
+  it("a score without [Source], headers that do not match, a missing score", () => {
+    const noSource = opera.pgn!.replace(/^\[Source .*\n/m, "");
+    assert.ok(buildLesson(raw, noSource).issues.includes("the score has no [Source] header"));
+    const r = clone(raw);
+    r.blackName = "Somebody Else";
+    assert.ok(buildLesson(r, opera.pgn).issues.some((i) => i.startsWith("[Black ")));
+    assert.deepEqual(buildLesson(raw, null).issues, ["no score at content/lessons/sources/morphy-opera-game.pgn"]);
+  });
+  it("an unconfirmed theme and an out-of-range lesson", () => {
+    const r = clone(raw);
+    r.themes = ["fork"];
+    assert.ok(buildLesson(r, opera.pgn).issues.includes('theme "fork" is not confirmed by tagThemes() on any checkpoint'));
+    const s = clone(raw);
+    s.endPly = 40;
+    assert.match(buildLesson(s, opera.pgn).issues[0]!, /endPly \(40\) ≤ plies \(33\)/);
+  });
+  it("an opening mention must be an openings.name", () => {
+    const r = clone(raw);
+    r.mentions = ["Philidor Defense"];
+    r.story = `${String(r.story)} It began as a Philidor Defense.`;
+    assert.deepEqual(buildLesson(r, opera.pgn, { knownOpeningNames: new Set(["Philidor Defense"]) }).issues, []);
+    assert.ok(buildLesson(r, opera.pgn, { knownOpeningNames: new Set() }).issues.includes('"Philidor Defense" is not an openings.name'));
+  });
+});
+
+describe("--publish gate", () => {
+  it("asks the deployed web when --health-url is given, whatever the host", () => {
+    assert.equal(publishGate("https://dev.example.test/api/health", "ep-x.us-east-1.aws.neon.tech"), "health");
+    assert.equal(publishGate("http://localhost:3805/api/health", "127.0.0.1"), "health");
+  });
+  it("a loopback database (CI, stage A) publishes without --health-url", () => {
+    for (const host of ["127.0.0.1", "localhost", "::1", "[::1]", "LOCALHOST"]) assert.equal(publishGate(undefined, host), "loopback");
+  });
+  it("any other host without --health-url is refused", () => {
+    for (const host of ["ep-x.us-east-1.aws.neon.tech", "db.internal", "10.0.0.5", "127.0.0.2"]) {
+      assert.throws(() => publishGate(undefined, host), /needs --health-url/);
+    }
+  });
+});
