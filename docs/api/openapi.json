@@ -252,6 +252,94 @@
         ],
         "type": "string"
       },
+      "Annotation": {
+        "properties": {
+          "arrows": {
+            "items": {
+              "properties": {
+                "from": {
+                  "pattern": "^[a-h][1-8]$",
+                  "type": "string"
+                },
+                "to": {
+                  "pattern": "^[a-h][1-8]$",
+                  "type": "string"
+                },
+                "tone": {
+                  "enum": [
+                    "pv-1",
+                    "pv-2",
+                    "neutral",
+                    "bad"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "tone"
+              ],
+              "type": "object"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "properties": {
+                  "fen": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "san": {
+                    "items": {
+                      "maxLength": 10,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  },
+                  "uci": {
+                    "items": {
+                      "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+                      "type": "string"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "fen",
+                  "san",
+                  "uci"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "squares": {
+            "items": {
+              "pattern": "^[a-h][1-8]$",
+              "type": "string"
+            },
+            "maxItems": 6,
+            "type": "array"
+          }
+        },
+        "required": [
+          "arrows",
+          "squares",
+          "line"
+        ],
+        "type": "object"
+      },
       "AppEnv": {
         "enum": [
           "dev",
@@ -1268,6 +1356,1023 @@
         ],
         "type": "object"
       },
+      "CoachAnnotationFrame": {
+        "properties": {
+          "arrows": {
+            "items": {
+              "properties": {
+                "from": {
+                  "pattern": "^[a-h][1-8]$",
+                  "type": "string"
+                },
+                "to": {
+                  "pattern": "^[a-h][1-8]$",
+                  "type": "string"
+                },
+                "tone": {
+                  "enum": [
+                    "pv-1",
+                    "pv-2",
+                    "neutral",
+                    "bad"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "tone"
+              ],
+              "type": "object"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
+          "i": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "properties": {
+                  "fen": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "san": {
+                    "items": {
+                      "maxLength": 10,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  },
+                  "uci": {
+                    "items": {
+                      "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+                      "type": "string"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "fen",
+                  "san",
+                  "uci"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "squares": {
+            "items": {
+              "pattern": "^[a-h][1-8]$",
+              "type": "string"
+            },
+            "maxItems": 6,
+            "type": "array"
+          }
+        },
+        "required": [
+          "arrows",
+          "squares",
+          "line",
+          "i"
+        ],
+        "type": "object"
+      },
+      "CoachAsk": {
+        "additionalProperties": false,
+        "properties": {
+          "chipKey": {
+            "maxLength": 32,
+            "pattern": "^[a-z0-9]+(?:[_:-][a-z0-9]+)*$",
+            "type": "string"
+          },
+          "clientId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "gameRef": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CoachKind"
+          },
+          "ply": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/CoachScope",
+            "default": "game"
+          },
+          "threadRef": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "whatIfUci": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientId",
+          "kind",
+          "question"
+        ],
+        "type": "object"
+      },
+      "CoachContext": {
+        "properties": {
+          "analysis": {
+            "properties": {
+              "gradedPlies": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "enum": [
+                  "done",
+                  "running",
+                  "failed",
+                  "none"
+                ],
+                "type": "string"
+              },
+              "totalPlies": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "status",
+              "gradedPlies",
+              "totalPlies"
+            ],
+            "type": "object"
+          },
+          "game": {
+            "anyOf": [
+              {
+                "properties": {
+                  "openingName": {
+                    "anyOf": [
+                      {
+                        "maxLength": 120,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "opponentName": {
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "opponentRating": {
+                    "anyOf": [
+                      {
+                        "maximum": 4000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ref": {
+                    "pattern": "^c[a-z0-9]{20,31}$",
+                    "type": "string"
+                  },
+                  "result": {
+                    "maxLength": 16,
+                    "type": "string"
+                  },
+                  "userColor": {
+                    "enum": [
+                      "w",
+                      "b"
+                    ],
+                    "type": "string"
+                  },
+                  "userRating": {
+                    "anyOf": [
+                      {
+                        "maximum": 4000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "ref",
+                  "opponentName",
+                  "userColor",
+                  "result",
+                  "openingName"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latestGame": {
+            "anyOf": [
+              {
+                "properties": {
+                  "opponentName": {
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "opponentRating": {
+                    "anyOf": [
+                      {
+                        "maximum": 4000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "userColor": {
+                    "enum": [
+                      "w",
+                      "b"
+                    ],
+                    "type": "string"
+                  },
+                  "userRating": {
+                    "anyOf": [
+                      {
+                        "maximum": 4000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "opponentName",
+                  "userRating",
+                  "opponentRating",
+                  "userColor"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limits": {
+            "properties": {
+              "questionMaxChars": {
+                "const": 500,
+                "type": "number"
+              }
+            },
+            "required": [
+              "questionMaxChars"
+            ],
+            "type": "object"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/CoachMessageView"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plyView": {
+            "$ref": "#/components/schemas/PlyView"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/CoachQuota"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/CoachScope"
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "properties": {
+                  "ref": {
+                    "pattern": "^c[a-z0-9]{20,31}$",
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 120,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "title"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "thread",
+          "messages",
+          "nextCursor",
+          "game",
+          "analysis",
+          "quota",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "CoachContextQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "explain": {
+            "enum": [
+              "0",
+              "1"
+            ],
+            "type": "string"
+          },
+          "gameRef": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "ply": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/CoachScope",
+            "default": "game"
+          }
+        },
+        "type": "object"
+      },
+      "CoachDoneFrame": {
+        "properties": {
+          "counted": {
+            "type": "boolean"
+          },
+          "stopped": {
+            "type": "boolean"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "verified",
+          "counted",
+          "truncated",
+          "stopped"
+        ],
+        "type": "object"
+      },
+      "CoachErrorFrame": {
+        "properties": {
+          "code": {
+            "enum": [
+              "upstream_error",
+              "upstream_timeout",
+              "internal"
+            ],
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "retryable"
+        ],
+        "type": "object"
+      },
+      "CoachFairUseDetails": {
+        "properties": {
+          "resetsAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "day",
+              "month",
+              "trial",
+              "cost"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "resetsAt",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "CoachFallbackView": {
+        "properties": {
+          "engineLine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineLine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FallbackReason"
+          },
+          "text": {
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "text",
+          "engineLine"
+        ],
+        "type": "object"
+      },
+      "CoachFeedback": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "rating": {
+            "$ref": "#/components/schemas/CoachRating"
+          },
+          "reason": {
+            "enum": [
+              "wrong_move",
+              "wrong_eval",
+              "unclear",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "type": "object"
+      },
+      "CoachHint": {
+        "additionalProperties": false,
+        "properties": {
+          "bestUci": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "type": "string"
+          },
+          "fen": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "const": 1,
+                "type": "number"
+              },
+              {
+                "const": 2,
+                "type": "number"
+              }
+            ]
+          },
+          "pv": {
+            "items": {
+              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+              "type": "string"
+            },
+            "maxItems": 6,
+            "type": "array"
+          }
+        },
+        "required": [
+          "fen",
+          "level",
+          "bestUci",
+          "pv"
+        ],
+        "type": "object"
+      },
+      "CoachHintResponse": {
+        "properties": {
+          "highlight": {
+            "items": {
+              "pattern": "^[a-h][1-8]$",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "verified",
+          "highlight"
+        ],
+        "type": "object"
+      },
+      "CoachKind": {
+        "enum": [
+          "chip",
+          "typed",
+          "whatif",
+          "explain"
+        ],
+        "type": "string"
+      },
+      "CoachMessageStatus": {
+        "enum": [
+          "streaming",
+          "complete",
+          "fallback",
+          "failed",
+          "aborted"
+        ],
+        "type": "string"
+      },
+      "CoachMessageView": {
+        "properties": {
+          "annotations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Annotation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "type": "string"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachFallbackView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CoachKind"
+          },
+          "ply": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachRating"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ref": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "coach"
+            ],
+            "type": "string"
+          },
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "maxItems": 24,
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CoachMessageStatus"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ref",
+          "role",
+          "kind",
+          "status",
+          "ply",
+          "text",
+          "sentences",
+          "verified",
+          "fallback",
+          "annotations",
+          "rating",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "CoachMetaFrame": {
+        "properties": {
+          "coachMessageRef": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "model": {
+            "enum": [
+              "llm",
+              "stored",
+              "template"
+            ],
+            "type": "string"
+          },
+          "replay": {
+            "type": "boolean"
+          },
+          "threadRef": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "userMessageRef": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadRef",
+          "userMessageRef",
+          "coachMessageRef",
+          "model",
+          "replay"
+        ],
+        "type": "object"
+      },
+      "CoachQuota": {
+        "properties": {
+          "label": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "period": {
+            "enum": [
+              "month",
+              "trial"
+            ],
+            "type": "string"
+          },
+          "remainingPeriod": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "remainingToday": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "resetsAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "day",
+                  "month",
+                  "trial",
+                  "cost"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "low",
+              "reached",
+              "ended"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "scope",
+          "period",
+          "remainingToday",
+          "remainingPeriod",
+          "resetsAt",
+          "label"
+        ],
+        "type": "object"
+      },
+      "CoachRating": {
+        "enum": [
+          "up",
+          "down"
+        ],
+        "type": "string"
+      },
+      "CoachRefParams": {
+        "properties": {
+          "ref": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "type": "object"
+      },
+      "CoachRetractFrame": {
+        "properties": {
+          "fromIndex": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "const": "unverified",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromIndex",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "CoachScope": {
+        "enum": [
+          "game",
+          "general"
+        ],
+        "type": "string"
+      },
+      "CoachSentenceFrame": {
+        "properties": {
+          "checks": {
+            "items": {
+              "properties": {
+                "san": {
+                  "maxLength": 10,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "game",
+                    "engine",
+                    "tool",
+                    "whatif"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "san",
+                "source"
+              ],
+              "type": "object"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "i": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 400,
+            "minLength": 1,
+            "type": "string"
+          },
+          "verified": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "i",
+          "text",
+          "verified",
+          "checks"
+        ],
+        "type": "object"
+      },
+      "CoachStatusFrame": {
+        "properties": {
+          "label": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "phase": {
+            "enum": [
+              "thinking",
+              "engine",
+              "writing",
+              "rechecking"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "phase"
+        ],
+        "type": "object"
+      },
+      "CoachSuggestion": {
+        "properties": {
+          "key": {
+            "maxLength": 32,
+            "pattern": "^[a-z0-9]+(?:[_:-][a-z0-9]+)*$",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "type": "object"
+      },
+      "CoachSuggestions": {
+        "properties": {
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/CoachSuggestion"
+            },
+            "maxItems": 4,
+            "type": "array"
+          }
+        },
+        "required": [
+          "suggestions"
+        ],
+        "type": "object"
+      },
+      "CoachSuggestionsQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "scope": {
+            "const": "general",
+            "default": "general",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CoachThreadMessagesQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 30,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CoachThreadPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CoachMessageView"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
       "Color": {
         "enum": [
           "w",
@@ -1719,6 +2824,59 @@
         ],
         "type": "string"
       },
+      "EngineLine": {
+        "properties": {
+          "evalText": {
+            "maxLength": 8,
+            "type": "string"
+          },
+          "fen": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "moveNo": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "san": {
+            "items": {
+              "maxLength": 10,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array"
+          },
+          "sideToMove": {
+            "enum": [
+              "w",
+              "b"
+            ],
+            "type": "string"
+          },
+          "uci": {
+            "items": {
+              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "fen",
+          "moveNo",
+          "sideToMove",
+          "san",
+          "uci",
+          "evalText"
+        ],
+        "type": "object"
+      },
       "Entitlement": {
         "properties": {
           "cancelAtPeriodEnd": {
@@ -1858,7 +3016,8 @@
               "idempotency_key_reused",
               "illegal_position",
               "illegal_moves",
-              "gone"
+              "gone",
+              "fair_use_limit"
             ],
             "type": "string"
           },
@@ -2052,6 +3211,17 @@
           "n"
         ],
         "type": "object"
+      },
+      "FallbackReason": {
+        "enum": [
+          "unverified",
+          "timeout",
+          "upstream",
+          "refusal",
+          "engine_unavailable",
+          "paused"
+        ],
+        "type": "string"
       },
       "FirstReview": {
         "properties": {
@@ -6779,6 +7949,174 @@
         ],
         "type": "string"
       },
+      "PlyView": {
+        "properties": {
+          "engineLine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineLine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explain": {
+            "anyOf": [
+              {
+                "properties": {
+                  "cached": {
+                    "type": "boolean"
+                  },
+                  "judgement": {
+                    "maxLength": 16,
+                    "type": "string"
+                  },
+                  "label": {
+                    "maxLength": 24,
+                    "type": "string"
+                  },
+                  "ply": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "question": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "san": {
+                    "maxLength": 10,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ply",
+                  "san",
+                  "judgement",
+                  "label",
+                  "question",
+                  "cached"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ply": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "position": {
+            "properties": {
+              "fen": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "maxLength": 80,
+                "type": "string"
+              },
+              "lastMove": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "from": {
+                        "pattern": "^[a-h][1-8]$",
+                        "type": "string"
+                      },
+                      "san": {
+                        "maxLength": 10,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "to": {
+                        "pattern": "^[a-h][1-8]$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to",
+                      "san"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "orient": {
+                "enum": [
+                  "w",
+                  "b"
+                ],
+                "type": "string"
+              },
+              "sideToMove": {
+                "enum": [
+                  "w",
+                  "b"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "fen",
+              "sideToMove",
+              "orient",
+              "lastMove",
+              "label"
+            ],
+            "type": "object"
+          },
+          "starter": {
+            "anyOf": [
+              {
+                "properties": {
+                  "sentences": {
+                    "items": {
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "maxItems": 3,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "sentences"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/CoachSuggestion"
+            },
+            "maxItems": 4,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ply",
+          "position",
+          "explain",
+          "starter",
+          "suggestions",
+          "engineLine"
+        ],
+        "type": "object"
+      },
       "PracticeContextDTO": {
         "properties": {
           "backHref": {
@@ -7624,6 +8962,9 @@
             "maxItems": 4,
             "type": "array"
           },
+          "textJobQueued": {
+            "type": "boolean"
+          },
           "textStatus": {
             "$ref": "#/components/schemas/TextStatus"
           }
@@ -8113,6 +9454,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "coachLineVerified": {
+                "type": "boolean"
               },
               "isClean": {
                 "type": "boolean"
@@ -11938,6 +13282,1727 @@
             "windowSec": 60
           }
         ]
+      }
+    },
+    "/api/coach/context": {
+      "get": {
+        "operationId": "coach.context",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "game",
+              "enum": [
+                "game",
+                "general"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gameRef",
+            "required": false,
+            "schema": {
+              "pattern": "^c[a-z0-9]{20,31}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ply",
+            "required": false,
+            "schema": {
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "enum": [
+                "0",
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CoachContext"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "The coach context of a game (or the general thread) and the viewer's fair-use quota",
+        "tags": [
+          "coach"
+        ],
+        "x-auth": "member",
+        "x-cache": "no-store",
+        "x-class": "R2"
+      }
+    },
+    "/api/coach/hint": {
+      "post": {
+        "operationId": "coach.hint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "bestUci": {
+                    "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+                    "type": "string"
+                  },
+                  "fen": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "level": {
+                    "anyOf": [
+                      {
+                        "const": 1,
+                        "type": "number"
+                      },
+                      {
+                        "const": 2,
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "pv": {
+                    "items": {
+                      "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+                      "type": "string"
+                    },
+                    "maxItems": 6,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "fen",
+                  "level",
+                  "bestUci",
+                  "pv"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CoachHintResponse"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content: `illegal_moves`, `illegal_position`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "The wording of a hint for a position",
+        "tags": [
+          "coach"
+        ],
+        "x-auth": "member",
+        "x-cache": "no-store",
+        "x-class": "X",
+        "x-max-body-bytes": 1024,
+        "x-rate-limit": [
+          {
+            "bucket": "coach-hint",
+            "by": "user",
+            "limit": 30,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
+    "/api/coach/messages": {
+      "post": {
+        "operationId": "coach.messages.create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "chipKey": {
+                    "maxLength": 32,
+                    "pattern": "^[a-z0-9]+(?:[_:-][a-z0-9]+)*$",
+                    "type": "string"
+                  },
+                  "clientId": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "gameRef": {
+                    "pattern": "^c[a-z0-9]{20,31}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "chip",
+                      "typed",
+                      "whatif",
+                      "explain"
+                    ],
+                    "type": "string"
+                  },
+                  "ply": {
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "question": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "scope": {
+                    "default": "game",
+                    "enum": [
+                      "game",
+                      "general"
+                    ],
+                    "type": "string"
+                  },
+                  "threadRef": {
+                    "pattern": "^c[a-z0-9]{20,31}$",
+                    "type": "string"
+                  },
+                  "whatIfUci": {
+                    "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "clientId",
+                  "kind",
+                  "question"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CoachMetaFrame"
+                        },
+                        "event": {
+                          "const": "meta",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "event",
+                        "data"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CoachStatusFrame"
+                        },
+                        "event": {
+                          "const": "status",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "event",
+                        "data"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CoachSentenceFrame"
+                        },
+                        "event": {
+                          "const": "sentence",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "event",
+                        "data"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CoachAnnotationFrame"
+                        },
+                        "event": {
+                          "const": "annotation",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "event",
+                        "data"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CoachRetractFrame"
+                        },
+                        "event": {
+                          "const": "retract",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "event",
+                        "data"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CoachFallbackView"
+                        },
+                        "event": {
+                          "const": "fallback",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "event",
+                        "data"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CoachQuota"
+                        },
+                        "event": {
+                          "const": "quota",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "event",
+                        "data"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CoachDoneFrame"
+                        },
+                        "event": {
+                          "const": "done",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "event",
+                        "data"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CoachErrorFrame"
+                        },
+                        "event": {
+                          "const": "error",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "event",
+                        "data"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict: `conflict`, `in_flight`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content: `illegal_moves`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `fair_use_limit`, `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable: `unavailable`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Asks the coach a question and streams the verified answer (SSE)",
+        "tags": [
+          "coach"
+        ],
+        "x-auth": "member",
+        "x-cache": "sse",
+        "x-class": "S",
+        "x-max-body-bytes": 32768,
+        "x-rate-limit": [
+          {
+            "bucket": "coach-burst",
+            "by": "user",
+            "limit": 5,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
+    "/api/coach/messages/{ref}": {
+      "get": {
+        "operationId": "coach.messages.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "pattern": "^c[a-z0-9]{20,31}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CoachMessageView"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "One of the viewer's coach messages",
+        "tags": [
+          "coach"
+        ],
+        "x-auth": "member",
+        "x-cache": "no-store",
+        "x-class": "R1"
+      }
+    },
+    "/api/coach/messages/{ref}/feedback": {
+      "post": {
+        "operationId": "coach.messages.feedback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "pattern": "^c[a-z0-9]{20,31}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "note": {
+                    "maxLength": 300,
+                    "type": "string"
+                  },
+                  "rating": {
+                    "enum": [
+                      "up",
+                      "down"
+                    ],
+                    "type": "string"
+                  },
+                  "reason": {
+                    "enum": [
+                      "wrong_move",
+                      "wrong_eval",
+                      "unclear",
+                      "other"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "rating"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Rates a coach answer",
+        "tags": [
+          "coach"
+        ],
+        "x-auth": "member",
+        "x-cache": "no-store",
+        "x-class": "W1",
+        "x-max-body-bytes": 1024,
+        "x-rate-limit": [
+          {
+            "bucket": "coach-feedback",
+            "by": "user",
+            "limit": 10,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
+    "/api/coach/messages/{ref}/retry": {
+      "post": {
+        "operationId": "coach.messages.retry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "pattern": "^c[a-z0-9]{20,31}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "default": {},
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict: `conflict`, `in_flight`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `fair_use_limit`, `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable: `unavailable`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Regenerates a failed, fallback or stopped coach answer (SSE)",
+        "tags": [
+          "coach"
+        ],
+        "x-auth": "member",
+        "x-cache": "sse",
+        "x-class": "S",
+        "x-max-body-bytes": 1024,
+        "x-rate-limit": [
+          {
+            "bucket": "coach-burst",
+            "by": "user",
+            "limit": 5,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
+    "/api/coach/messages/{ref}/stop": {
+      "post": {
+        "operationId": "coach.messages.stop",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "pattern": "^c[a-z0-9]{20,31}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Stops a coach answer that is still streaming",
+        "tags": [
+          "coach"
+        ],
+        "x-auth": "owner",
+        "x-cache": "no-store",
+        "x-class": "W1",
+        "x-max-body-bytes": 256,
+        "x-rate-limit": [
+          {
+            "bucket": "coach-stop",
+            "by": "user",
+            "limit": 20,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
+    "/api/coach/suggestions": {
+      "get": {
+        "operationId": "coach.suggestions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "const": "general",
+              "default": "general",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CoachSuggestions"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Suggested questions for the general coach thread",
+        "tags": [
+          "coach"
+        ],
+        "x-auth": "member",
+        "x-cache": "private-etag",
+        "x-class": "R1"
+      }
+    },
+    "/api/coach/threads/{ref}/messages": {
+      "get": {
+        "operationId": "coach.threads.messages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "pattern": "^c[a-z0-9]{20,31}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 30,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CoachThreadPage"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "An older page of one of the viewer's coach threads",
+        "tags": [
+          "coach"
+        ],
+        "x-auth": "member",
+        "x-cache": "no-store",
+        "x-class": "R1"
       }
     },
     "/api/cron/daily": {
@@ -21366,6 +24431,9 @@
       "name": "catalog"
     },
     {
+      "name": "coach"
+    },
+    {
       "name": "games"
     },
     {
@@ -21424,6 +24492,7 @@
   "x-error-codes": {
     "already_subscribed": 409,
     "conflict": 409,
+    "fair_use_limit": 429,
     "forbidden": 403,
     "gone": 410,
     "idempotency_key_reused": 422,

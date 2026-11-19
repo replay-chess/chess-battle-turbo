@@ -151,7 +151,10 @@ jobs:
           E2E_USER_P_PASSWORD: ${{ secrets.E2E_USER_P_PASSWORD }}
           E2E_USER_R_EMAIL: ${{ secrets.E2E_USER_R_EMAIL }}
           E2E_USER_R_PASSWORD: ${{ secrets.E2E_USER_R_PASSWORD }}
-        run: pnpm --filter web exec playwright test --project=chromium --grep @smoke
+        # P7 (phase-07 plan §12.3 "Deployed abort acceptance", §13 H4): @deployed adds coach-abort.deployed.spec.ts (a
+        # coach stream aborted after its first sentence is `aborted` within 2 s and not counted: the proof that Vercel's
+        # supportsCancellation reaches the route); the coach's @smoke specs come with @smoke.
+        run: pnpm --filter web exec playwright test --project=chromium --grep "@smoke|@deployed"
       - if: always()
         uses: actions/upload-artifact@v6
         with:

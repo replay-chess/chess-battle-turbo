@@ -1,0 +1,200 @@
+/*
+ * The coach screen (phase-07 plan §4.1, §4.2; boards V3Coach{Suggested,Explain,Typing,Streaming,Error,RateLimit,
+ * Paywall} at 1440×900, V3iPadLCoach, V3iPadPCoach, V3iPhoneCoach, V3AndroidCoach). Sizes come from BoardStage
+ * (components/layout/board-stage.css); this file sets the coach's own values on top of it, scoped to [data-rc-coach]:
+ *   side mode   desktop > 1100: aside 400 px, the board `min(stage − pads − 400 − 20 − 24, stage height − 48 − 96, 860)`
+ *               (the design's --bd: 728 px at 1440×900, 568 px at 1280×800); rail / iPad L / zoom: aside 330 px;
+ *               iPad landscape: the aside takes 440–480 px and the board the rest (V3iPadLCoach's 620 px);
+ *               label bars 42 px; height ≤ 620: 34 px bars, pad 10, `.co-tall` hides.
+ *   stack mode  phones and iPad portrait: the shell's top bar (Back, the title), the board centred
+ *               (phones `clamp(220px, 36svh − 24px, 100% − 32px)`, iPad P `min(100% − 254px, 50svh − 20px)`), no player
+ *               bars, then the docked sheet (grab handle, label, conversation, footer) filling the rest. The keyboard
+ *               (`data-kbd`) collapses the board to a 56 px thumbnail; "Expand conversation" (`data-sheet`) hides it.
+ * Only `.co-log` (the conversation, [data-rc-scroll]) scrolls. Mode switches are container queries on BoardStage's
+ * container, so the first render never depends on JS. Only opacity/transform animate; reduced motion turns them off.
+ */
+@layer components {
+  /* ── the phone tab bar hides on the coach (its composer replaces it; DS: a control bar or a tab bar) ── */
+  .rc-vs.rc-vs:has([data-rc-coach]) { --tabbar: 0px; }
+  .rc-vs:has([data-rc-coach]) > .rc-vs__tab { display: none !important; }
+
+  /* ── BoardStage values (0,2,0 beats BoardStage's own 0,1,0 rules) ── */
+  [data-rc-coach] .rc-stage__in {
+    --co-sheet-min: 252px;
+    --rc-bar-h: 42px; --rc-bar-gap: 6px;
+    --rc-aside-min: 400px; --rc-aside-max: 400px;
+    --rc-board-max: 860px;
+    --rc-aside-room: calc(var(--rc-aside-min) + var(--rc-gap) + 24px);
+  }
+  @media (max-width: 1100px), (hover: none) and (pointer: coarse) {
+    [data-rc-coach] .rc-stage__in { --rc-aside-min: 330px; --rc-aside-max: 330px; --rc-px: 16px; }
+  }
+  /* iPad landscape (V3iPadLCoach): the aside fills what the board leaves (440–480 px). */
+  @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (min-width: 1000px) {
+    [data-rc-coach] .rc-stage__in { --rc-aside-min: 440px; --rc-aside-max: 480px; --rc-aside-room: calc(var(--rc-aside-min) + var(--rc-gap)); }
+  }
+  @container rc-stage (height <= 620px) {
+    [data-rc-coach] .rc-stage__in { --rc-bar-h: 34px; --rc-bar-gap: 4px; --rc-py: 10px; --rc-px: 10px; }
+    [data-rc-coach] .co-tall { display: none !important; }
+  }
+
+  /* ── stack mode: phones and iPad portrait ── */
+  @container rc-stage (orientation: portrait) or (width < 590px) {
+    [data-rc-coach] .rc-stage__in {
+      --rc-px: 0px; --rc-py: 0px; --rc-gap: 0px; --rc-bar-gap: 0px; --rc-aside-room: 0px;
+      --rc-bars: 0px;
+      /* the sheet keeps --co-sheet-min (label, two lines, chips, composer, labels) whatever the zoom; with a limit note
+         or the renew sheet in the footer the board gives way further (one-viewport rule 2) */
+      --rc-board: max(56px, min(clamp(220px, 36svh - 24px, 100cqw - 32px), 100cqh - var(--co-sheet-min)));
+    }
+    [data-rc-coach] [data-rc-bar] { display: none; }
+    [data-rc-coach] .rc-stage__col { width: 100%; height: auto; padding-top: 4px; padding-bottom: 8px; }
+    [data-rc-coach] .rc-stage__aside { min-height: 0; }
+    [data-rc-coach] .co-panel { border-left: 0; border-right: 0; border-bottom: 0; }
+    [data-rc-coach] [data-co-side] { display: none !important; }
+    [data-rc-coach] .co-foot { padding: 8px 16px calc(4px + var(--safe-bottom)); }
+    [data-rc-coach] .co-log { padding: 10px 16px; }
+    /* phones: the starter's question rows replace the footer chips while the starter shows (V3iPhoneCoach noStarter) */
+    [data-rc-coach][data-starter] .co-foot .co-chips { display: none; }
+    [data-rc-coach][data-starter] .co-intro { display: none; }
+    [data-rc-coach][data-sheet="expanded"] .rc-stage__col { display: none; }
+    [data-rc-coach][data-kbd] .rc-stage__in { --rc-board: 56px; }
+    /* disabled chips (a limit, the paywall) give their row to the note on short phones */
+    [data-rc-coach][data-board-state="ratelimit"] .co-foot .co-chips { display: none; }
+    [data-rc-coach][data-kbd] .rc-stage__col { padding-top: 0; padding-bottom: 0; }
+  }
+  [data-rc-coach][data-board-state="ratelimit"] .rc-stage__in { --co-sheet-min: 380px; }
+  [data-rc-coach][data-board-state="paywall"] .rc-stage__in { --co-sheet-min: 360px; }
+  @container rc-stage (orientation: portrait) and (width >= 600px) {
+    /* iPad portrait (V3iPadPCoach): the 580 px board */
+    [data-rc-coach] .rc-stage__in { --rc-board: max(56px, min(100cqw - 254px, 50svh - 20px, 100cqh - var(--co-sheet-min))); }
+    [data-rc-coach] .rc-stage__col { padding-top: 12px; padding-bottom: 12px; }
+    /* V3iPadPCoach: no context-label line in the sheet (the toggle stays, at the end) */
+    [data-rc-coach] .co-sheethead__lbl { display: none; }
+    [data-rc-coach] .co-sheethead__row { justify-content: flex-end; }
+  }
+  /* side mode: the phone-only rows hide */
+  @container rc-stage (orientation: landscape) and (width >= 590px) {
+    [data-rc-coach] [data-co-stack] { display: none !important; }
+    [data-rc-coach] .co-starter { display: none !important; }
+  }
+
+  /* ── atoms ── */
+  [data-rc-coach] .co-lbl { font: 500 0.6875rem/1.3 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
+  [data-rc-coach] .co-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  [data-rc-coach] .co-soft { color: var(--cb-text-soft); }
+  [data-rc-coach] .co-h2 { margin: 0; font-family: var(--font-serif); font-weight: 400; font-size: 1.625rem; line-height: 1.15; letter-spacing: -0.01em; }
+  [data-rc-coach] .co-av {
+    width: 26px; height: 26px; flex: none; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center;
+    background: var(--cb-accent); color: var(--cb-accent-fg); font: 500 0.6875rem var(--font-mono);
+  }
+  [data-rc-coach] .co-av[data-who="player"] { width: 32px; height: 32px; background: var(--cb-fill); color: var(--cb-text-soft); border: 1px solid var(--cb-border-strong); }
+  [data-rc-coach] .co-av[data-who="you"] { width: 32px; height: 32px; }
+  [data-rc-coach] .rv-badge { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; border-radius: 9999px; vertical-align: middle; overflow: hidden; }
+  [data-rc-coach] .rv-badge > img { width: 100%; height: 100%; display: block; }
+  [data-rc-coach] .rv-badge[data-glyph] { color: #fff; font: 700 0.6em/1 var(--font-mono); letter-spacing: -0.06em; }
+  [data-rc-coach] .co-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ── board column bars (`.pbar`) ── */
+  [data-rc-coach] .co-pbar { width: 100%; height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; font-size: 0.875rem; }
+  [data-rc-coach] .co-pbar__who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+  [data-rc-coach] .co-pbar__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  [data-rc-coach] .co-pbar__meta { flex: none; font-size: 0.8125rem; color: var(--cb-text-soft); }
+  [data-rc-coach] .co-pbar__right { flex: none; max-width: 55%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--cb-text-soft); }
+  [data-rc-coach] .co-pbar__hint { font-size: 0.875rem; color: var(--cb-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  [data-rc-coach] .co-whatif { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  [data-rc-coach] .co-board { width: 100%; height: 100%; }
+
+  /* ── the aside / sheet ── */
+  [data-rc-coach] .co-panel {
+    position: relative; height: 100%; min-height: 0; width: 100%;
+    display: flex; flex-direction: column; background: var(--cb-surface); border: 1px solid var(--cb-border);
+  }
+  [data-rc-coach] .co-head { flex: none; padding: 12px 14px; border-bottom: 1px solid var(--cb-border); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  [data-rc-coach] .co-head__row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  [data-rc-coach] .co-head__ctx { min-width: 0; overflow-wrap: anywhere; letter-spacing: 0.1em; }
+  [data-rc-coach] .co-sheethead { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 0 16px; }
+  [data-rc-coach] .co-grab { align-self: center; width: 36px; height: 4px; margin-top: 8px; background: var(--cb-border-strong); border-radius: 9999px; }
+  [data-rc-coach] .co-sheethead__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+  [data-rc-coach] .co-sheethead__lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  [data-rc-coach] .co-log { flex: 1 1 auto; min-height: 0; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+  [data-rc-coach] .co-log > * { flex: none; }
+  [data-rc-coach] .co-foot { flex: none; border-top: 1px solid var(--cb-border); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; position: relative; min-width: 0; }
+  [data-rc-coach] .co-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; min-width: 0; }
+  [data-rc-coach] .co-chips > button { flex: none; }
+  /* the DS chip (V3Coach `.chip`; the kit Chip's look without its toggle primitives, which an action chip does not use) */
+  [data-rc-coach] .co-chip {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; white-space: nowrap;
+    border: 1px solid var(--cb-border-strong); background: var(--cb-surface); color: var(--cb-text); font: 0.875rem var(--font-sans);
+    cursor: pointer; transition: background-color 150ms; -webkit-tap-highlight-color: transparent;
+  }
+  [data-rc-coach] .co-chip:hover { background: var(--cb-fill); }
+  [data-rc-coach] .co-chip:disabled { color: var(--cb-text-disabled); cursor: not-allowed; background: var(--cb-surface); }
+  [data-rc-coach] .co-chip:focus-visible { outline: 2px solid var(--cb-text); outline-offset: 2px; }
+  @media (pointer: coarse) { [data-rc-coach] .co-chip { min-height: 44px; } }
+  [data-rc-coach] .co-progress { width: 100%; height: 4px; appearance: none; border: 0; background: var(--cb-border); color: var(--cb-accent); }
+  [data-rc-coach] .co-progress::-webkit-progress-bar { background: var(--cb-border); }
+  [data-rc-coach] .co-progress::-webkit-progress-value { background: var(--cb-accent); transition: width 200ms linear; }
+  [data-rc-coach] .co-progress::-moz-progress-bar { background: var(--cb-accent); }
+  [data-rc-coach] .co-labels { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+  [data-rc-coach] .co-labels > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.06em; }
+
+  /* ── composer ── */
+  [data-rc-coach] .co-form { display: flex; gap: 6px; margin: 0; min-width: 0; }
+  [data-rc-coach] .co-input {
+    flex: 1 1 auto; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid var(--cb-border-strong); border-radius: 0;
+    background: var(--cb-bg); color: var(--cb-text); font: 0.9375rem var(--font-sans);
+  }
+  [data-rc-coach] .co-input:focus-visible { outline: 2px solid var(--cb-text); outline-offset: -1px; }
+  [data-rc-coach] .co-input:disabled { color: var(--cb-text-disabled); cursor: not-allowed; background: var(--cb-surface); border-color: var(--cb-border-subtle); }
+  [data-rc-coach] .co-input:disabled::placeholder { color: var(--cb-text-disabled); }
+  [data-rc-coach] .co-input::placeholder { color: var(--cb-text-soft); }
+  [data-rc-coach] .co-send { width: 48px; height: 48px; flex: none; }
+  /* !important: the IconButton's solid variant paints the accent from the utilities layer, so a disabled Send (fair-use
+     pause, membership ended, offline) looked enabled with only its arrow greyed (verify-2 UI-4). */
+  [data-rc-coach] .co-send:disabled {
+    background: var(--cb-fill) !important; border-color: var(--cb-border) !important; color: var(--cb-text-disabled) !important;
+    cursor: not-allowed;
+  }
+  [data-rc-coach] .co-count { font: 500 0.6875rem var(--font-mono); color: var(--cb-text-soft); text-align: right; }
+  [data-rc-coach] .co-count[data-over] { color: var(--cb-bad); }
+
+  /* ── conversation ── */
+  [data-rc-coach] .co-user { align-self: flex-end; max-width: 85%; padding: 8px 12px; border: 1px solid var(--cb-border-strong); background: var(--cb-surface); overflow-wrap: anywhere; }
+  [data-rc-coach] .co-coach { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+  [data-rc-coach] .co-coach__body { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 auto; }
+  [data-rc-coach] .co-coach__text { margin: 0; overflow-wrap: anywhere; }
+  [data-rc-coach] .co-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  [data-rc-coach] .co-actions .co-act { min-height: 40px; }
+  @media (pointer: coarse) { [data-rc-coach] .co-actions .co-act { min-height: 44px; } }
+  [data-rc-coach] .co-ver {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; white-space: nowrap;
+    border: 1px solid color-mix(in srgb, var(--cb-good) 45%, transparent); color: var(--cb-good); background: var(--cb-surface);
+    font: 500 0.625rem var(--font-mono); letter-spacing: 0.12em;
+  }
+  [data-rc-coach] .co-ver > svg { width: 10px; height: 10px; flex: none; }
+  [data-rc-coach] .co-caption { font: 500 0.625rem var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
+  [data-rc-coach] .co-thinking { display: flex; gap: 10px; align-items: center; }
+  [data-rc-coach] .co-thinking__lbl { font: 0.8125rem var(--font-mono); letter-spacing: 0.12em; color: var(--cb-text-soft); }
+  [data-rc-coach] .co-card { padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--cb-bg); border: 1px solid var(--cb-border); }
+  [data-rc-coach] .co-intro { display: flex; flex-direction: column; gap: 10px; padding: 8px 0; }
+  [data-rc-coach] .co-intro__h { margin: 0; font-family: var(--font-serif); font-weight: 400; font-size: 1.5rem; line-height: 1.15; }
+  [data-rc-coach] .co-starter { display: flex; flex-direction: column; gap: 14px; padding: 4px 0; }
+  [data-rc-coach] .co-rows { display: flex; flex-direction: column; }
+  [data-rc-coach] .co-row {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 2px;
+    border: 0; border-top: 1px solid var(--cb-border); background: transparent; color: var(--cb-text); font: inherit; text-align: left; cursor: pointer;
+  }
+  [data-rc-coach] .co-row:hover { background: var(--cb-fill); }
+  [data-rc-coach] .co-row:disabled { color: var(--cb-text-disabled); cursor: not-allowed; }
+  /* !important: the Button's `tap-target` utility sets position: relative from the later utilities layer, which left the
+     chip at the end of the scroll content, below the fold (verify-2 UI-1). An important declaration of this layer wins. */
+  [data-rc-coach] .co-newchip { position: sticky !important; bottom: 0; align-self: center; z-index: 1; box-shadow: var(--cb-shadow-pop); }
+  [data-rc-coach] .co-notready { display: flex; flex-direction: column; gap: 10px; }
+
+  /* sentences fade in (120 ms; none under reduced motion) */
+  [data-rc-coach] .co-fade { animation: co-fade 120ms ease-out; }
+  @keyframes co-fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { [data-rc-coach] .co-fade { animation: none; } }
+}

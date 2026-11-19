@@ -10,6 +10,7 @@ import { importSyncHandler, type ImportDeps } from "./import-sync";
 import { legendCompareHandler } from "./legend-compare";
 import { weaknessRecomputeHandler } from "./weakness-recompute";
 import { defaultImportSettings } from "../import/settings";
+import { reviewTextHandler, type ReviewTextDeps } from "./review-text";
 import type { HandlerMap } from "./runner";
 
 export interface HandlerDeps extends AnalyzeDeps {
@@ -21,6 +22,8 @@ export interface HandlerDeps extends AnalyzeDeps {
    * EXTRACT_MISTAKES; with the switch off J1 is skipped and the backfill rows wait in the queue.
    */
   mistakesAdded?: MistakesAddedCoalescer;
+  /** P7: REVIEW_TEXT (I/O lane, jobs/review-text.ts); without it the worker runs no REVIEW_TEXT and the rows wait. */
+  reviewText?: ReviewTextDeps;
 }
 
 export function defaultHandlers(deps: HandlerDeps): HandlerMap {
@@ -63,6 +66,7 @@ export function defaultHandlers(deps: HandlerDeps): HandlerMap {
           }),
         }
       : {}),
+    ...(deps.reviewText ? { REVIEW_TEXT: reviewTextHandler({ ...deps.reviewText, events: deps.reviewText.events ?? deps.events, book: deps.reviewText.book ?? deps.book }) } : {}),
   };
 }
 

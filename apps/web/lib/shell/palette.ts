@@ -1,5 +1,9 @@
 // Command palette rows and filtering (SPEC 8.2 CommandPalette). Pure: the
 // component maps ids to icons and runs the actions.
+//
+// P7 (phase-07 plan §4.4, §5.5): the Ask mode's copy and chips. The Ask row is always last ("Ask the coach: “{q}”"),
+// Tab switches to the ask panel, and Ask goes to the coach (lib/coach/links.ts `paletteAskPath`). Hidden with the
+// `coach` flag off and for non-members; offline it is disabled ("Needs a connection") and the chips are the static ones.
 import { destination, destinationHref, isEnabled, membershipHref, type Me, type NavFlags } from "../nav/destinations";
 
 export type PaletteGroup = "goto" | "actions" | "legends";
@@ -114,4 +118,45 @@ export function legendRows(legends: LegendHit[]): PaletteRow[] {
       hint: "Legend",
       href: `/legends/${encodeURIComponent(l.referenceId)}`,
     }));
+}
+
+// ── P7: Ask mode (phase-07 plan §4.4, §5.5; V3CommandPalette `ask`) ─────────────────────────────────────────────────
+
+export const PALETTE_PLACEHOLDER = "Search pages, legends, actions…";
+export const PALETTE_ASK_PLACEHOLDER = "Search pages, legends, actions… or ask the coach";
+
+export const PALETTE_ASK_COPY = {
+  /** The question the Ask row and panel use while the query is empty. */
+  placeholderQuestion: "Why did I lose my last game?",
+  rowHint: "About your last game, a position or an opening",
+  noMatch: "No pages or actions match. Ask the coach instead?",
+  offline: "Needs a connection",
+  back: "Back to Search",
+  tag: "Ask the coach",
+  suggested: "Suggested",
+  ask: "Ask",
+  footer: "↑ ↓ move · ↵ open · Tab ask the coach · Esc close",
+} as const;
+
+/** The question the Ask mode sends: the query, or the placeholder question when it is empty. */
+export function askQuestion(query: string): string {
+  const q = query.trim();
+  return q ? q : PALETTE_ASK_COPY.placeholderQuestion;
+}
+
+/** "Ask the coach: “{q}”" (the row's label). */
+export function askRowLabel(query: string): string {
+  return `Ask the coach: “${askQuestion(query)}”`;
+}
+
+/**
+ * The static chips (offline, or before CO-8 answers): the board's three, adjusted per §4.4. "What should I study this
+ * week?" needs Phase 6's weakness profile, which is not here yet, so it is not offered.
+ */
+export const STATIC_ASK_CHIPS: readonly string[] = ["Why did I lose my last game?", "What should I work on next?", "Explain my last opening"];
+
+/** The chips the panel shows: CO-8's labels when they arrived (max 4), else the static ones. */
+export function askChips(suggestions: readonly { label: string }[] | null | undefined): string[] {
+  const live = (suggestions ?? []).map((s) => s.label).filter((l) => l.trim() !== "");
+  return (live.length ? live : [...STATIC_ASK_CHIPS]).slice(0, 4);
 }

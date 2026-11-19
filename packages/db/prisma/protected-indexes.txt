@@ -33,3 +33,9 @@ training_attempts_puzzle_idx
 
 # M6 (P6, phase-06 plan 6.2): the member's active jobs (partial, so raw SQL).
 jobs_user_active_idx
+
+# M7 (P7, phase-07 plan 6.2). The other M7 indexes are Prisma @@unique / @@index rows, so they are not listed.
+coach_messages_streaming_key
+coach_messages_user_client_key
+coach_threads_game_idx
+coach_messages_created_brin

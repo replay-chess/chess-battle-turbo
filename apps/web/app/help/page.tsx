@@ -3,8 +3,14 @@ import { ArrowRight, Mail } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { safeJsonLd } from "@/lib/seo";
+import { getViewer } from "@/lib/auth/viewer";
+import { fairUseHelp } from "@/lib/coach/copy";
+import { effectiveLimits } from "@/lib/coach/limits.server";
+import { getFlags } from "@/lib/flags";
 
-const helpItems = [
+type HelpItem = { id?: string; question: string; answer: string; href: string; linkLabel: string };
+
+const helpItems: HelpItem[] = [
   {
     question: "Can I try ReplayChess before paying?",
     answer:
@@ -43,23 +49,39 @@ const helpItems = [
   },
 ];
 
-const faqJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: helpItems.map((item) => ({
-    "@type": "Question",
-    name: item.question,
-    acceptedAnswer: { "@type": "Answer", text: item.answer },
-  })),
-};
+/**
+ * P7 (phase-07 plan §4.8, D25 f): "Is there a limit on coach questions?" (`#fair-use`), rendered from `COACH_LIMITS`
+ * through `fairUseHelp`, with the same env overrides the quota applies (`effectiveLimits`), so the numbers can never
+ * drift from the caps the server enforces. Shown while the `coach`
+ * flag is on for the viewer (the coach's paywall and limit notes link here); P11's `content/help.ts` carries the
+ * same Q&A.
+ */
+function fairUseItem(): HelpItem {
+  const qa = fairUseHelp(effectiveLimits());
+  return { id: qa.id, question: qa.q, answer: qa.a, href: "/pricing", linkLabel: "See what membership includes" };
+}
 
-export default function HelpPage() {
+function faqJsonLd(items: HelpItem[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer },
+    })),
+  };
+}
+
+export default async function HelpPage() {
+  const flags = await getFlags(await getViewer());
+  const items = flags.coach ? [...helpItems, fairUseItem()] : helpItems;
   return (
     <div className="min-h-screen bg-cb-bg text-cb-text">
       <Navbar />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd(items)) }}
       />
       <main>
         <header className="border-b border-cb-border px-6 pb-16 pt-32 text-center sm:pt-40">
@@ -81,10 +103,11 @@ export default function HelpPage() {
               Help answers
             </h2>
             <div className="divide-y divide-cb-border border-y border-cb-border">
-              {helpItems.map((item) => (
+              {items.map((item) => (
                 <article
                   key={item.question}
-                  className="py-8 sm:grid sm:grid-cols-12 sm:gap-8"
+                  id={item.id}
+                  className="scroll-mt-28 py-8 sm:grid sm:grid-cols-12 sm:gap-8"
                 >
                   <h3 className="font-serif text-2xl leading-tight sm:col-span-5">
                     {item.question}

@@ -4,7 +4,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { scrubEvent } from "@/lib/sentry/scrub";
-import { posthogRedactShareCodes, redactShareDeep, redactSharePath, replayShareRedaction, sentryShareRedaction } from "./share-redaction";
+import {
+  posthogRedactShareCodes,
+  redactCoachQuestion,
+  redactShareDeep,
+  redactSharePath,
+  replayShareRedaction,
+  sentryShareRedaction,
+} from "./share-redaction";
 
 const URL_ = "https://www.example.test/r/7kd0cbpz";
 
@@ -97,5 +104,39 @@ describe("share code redaction", () => {
     };
     assert.ok(!JSON.stringify(server).includes("knightowl_88"));
     assert.match(server.request.query_string, /provider=chesscom/);
+  });
+
+  // Phase 7 (plan §10.2, D11; DoD "no question text in PostHog"): the palette's Ask carries the question in `?q=`.
+  it("redacts the coach question in ?q= on coach URLs, plain and percent-encoded, and nothing else", () => {
+    const Q = "Why%20did%20I%20lose%20to%20tal_fan_77%3F";
+    assert.equal(redactCoachQuestion(`https://dev.example/coach?q=${Q}&from=palette`), "https://dev.example/coach?q=[redacted]&from=palette");
+    assert.equal(redactCoachQuestion(`/review/cg_01/coach?ply=36&q=${Q}&from=palette#x`), "/review/cg_01/coach?ply=36&q=[redacted]&from=palette#x");
+    assert.equal(redactCoachQuestion("/coach?q=why+not+Nd5"), "/coach?q=[redacted]");
+    assert.equal(redactCoachQuestion("/api/coach/suggestions?scope=general&q=hi"), "/api/coach/suggestions?scope=general&q=[redacted]");
+    assert.equal(
+      redactCoachQuestion(`https://dev.example/sign-in?redirect_url=https%3A%2F%2Fdev.example%2Fcoach%3Fq%3D${encodeURIComponent("Why did I lose?")}%26from%3Dpalette`),
+      "https://dev.example/sign-in?redirect_url=https%3A%2F%2Fdev.example%2Fcoach%3Fq%3D[redacted]%26from%3Dpalette",
+    );
+    // Not a coach URL, or no `q`: unchanged.
+    assert.equal(redactCoachQuestion("/games?q=Sicilian"), "/games?q=Sicilian");
+    assert.equal(redactCoachQuestion("/coaching?q=x"), "/coaching?q=x");
+    assert.equal(redactCoachQuestion("/review/cg_01/coach?ply=36&explain=1"), "/review/cg_01/coach?ply=36&explain=1");
+    assert.equal(redactCoachQuestion("/coach?faq=1"), "/coach?faq=1");
+
+    const ph = posthogRedactShareCodes({
+      properties: { $current_url: `https://dev.example/coach?q=${Q}&from=palette`, $pathname: "/coach" },
+      $set_once: { $initial_current_url: `https://dev.example/review/cg_01/coach?ply=3&q=${Q}` },
+    })!;
+    assert.ok(!JSON.stringify(ph).includes("tal_fan_77"));
+    assert.equal(ph.properties.$current_url, "https://dev.example/coach?q=[redacted]&from=palette");
+    const crumb = sentryShareRedaction.beforeBreadcrumb({ category: "navigation", data: { from: "/home", to: `/coach?q=${Q}&from=palette` } });
+    assert.equal(crumb.data.to, "/coach?q=[redacted]&from=palette");
+    const rec = replayShareRedaction.beforeAddRecordingEvent({ data: { href: `https://dev.example/coach?q=${Q}` } });
+    assert.ok(!JSON.stringify(rec).includes("tal_fan_77"));
+    const server = scrubEvent({ request: { url: `https://dev.example/coach?q=${Q}&from=palette`, query_string: `q=${Q}&from=palette` } } as never) as {
+      request: { url: string; query_string: string };
+    };
+    assert.ok(!JSON.stringify(server).includes("tal_fan_77"));
+    assert.match(server.request.query_string, /from=palette/);
   });
 });

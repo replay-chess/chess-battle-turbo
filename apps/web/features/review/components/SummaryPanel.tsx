@@ -13,6 +13,7 @@ import { accuracyLine, BUTTONS, COPY, reviewMeta } from "../copy";
 import { useReview, useView } from "../context";
 import { other, viewerLost } from "../model";
 import { CoachLine } from "./CoachLine";
+import { textQueued } from "./ReviewCoach";
 import { EvalGraph } from "./EvalGraph";
 // Eager, not next/dynamic: it renders on the server, and a lazy one was a streamed Suspense segment whose hidden server
 // copy could outlive React's own render of it (duplicate test ids; features/game/screen/GameScreen.tsx).
@@ -51,7 +52,7 @@ export function SummaryPanel() {
       </div>
 
       {review && review.summary.length > 0 ? (
-        <CoachLine sentences={review.summary} textStatus={review.textStatus} context="summary" />
+        <CoachLine sentences={review.summary} textStatus={review.textStatus} context="summary" writing={textQueued(review)} />
       ) : null}
 
       {clean && review ? (

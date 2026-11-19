@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useClerk } from "@clerk/nextjs";
 import { useTheme } from "next-themes";
 import { Command } from "cmdk";
@@ -11,6 +13,7 @@ import {
   CreditCard,
   Keyboard,
   LogOut,
+  MessageCircle,
   Moon,
   Play,
   Search,
@@ -27,7 +30,10 @@ import {
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
+import { trackCoach } from "@/lib/analytics/coach-events";
 import { trackShell } from "@/lib/analytics/shell-events";
+import { coachSuggestionsQuery, useCoachEntry } from "@/lib/api/queries/coach";
+import { coachTarget, paletteAskPath, reviewRefOf } from "@/lib/coach/links";
 import {
   LEGEND_SEARCH_DEBOUNCE_MS,
   LEGEND_SEARCH_MIN,
@@ -37,6 +43,10 @@ import {
   legendRows,
   legendSearchUrl,
   parseLegendSearch,
+  askRowLabel,
+  PALETTE_ASK_COPY,
+  PALETTE_ASK_PLACEHOLDER,
+  PALETTE_PLACEHOLDER,
   type PaletteRow,
 } from "@/lib/shell/palette";
 import type { NavFlags } from "@/lib/nav/destinations";
@@ -44,6 +54,9 @@ import type { ShellUser } from "@/lib/shell/types";
 import { useOnline } from "./OnlineChip";
 import { runSignOut } from "./useAccountActions";
 import { useDeferredAction } from "./useDeferredAction";
+
+// P7 (phase-07 plan §4.4): the Ask panel loads on the first Tab, so no page pays for it on first load.
+const PaletteAsk = dynamic(() => import("./PaletteAsk").then((m) => m.PaletteAsk), { ssr: false });
 
 const ICONS: Record<string, LucideIcon> = {
   play: Play,
@@ -94,6 +107,18 @@ export function CommandPalette({
   const { defer, onCloseAutoFocus } = useDeferredAction();
   const [query, setQuery] = useState("");
   const [legends, setLegends] = useState<LegendResult | null>(null);
+  // P7 (§4.4): Ask mode, for a member with the `coach` flag (`search` otherwise, always).
+  const coach = useCoachEntry() && !demo;
+  const [mode, setMode] = useState<"search" | "ask">("search");
+  // P7: Shift+Tab (or Back) from the Ask panel puts focus back in the search input, not on the dialog (verify-2 UI-3).
+  const searchInput = useRef<HTMLInputElement>(null);
+  const backToSearch = useRef(false);
+  useEffect(() => {
+    if (mode !== "search" || !backToSearch.current) return;
+    backToSearch.current = false;
+    searchInput.current?.focus();
+  }, [mode]);
+  const qc = useQueryClient();
   // Set when a row navigates: focus moves to #main once the pathname changes.
   const navigatedFrom = useRef<string | null>(null);
   const skipFocusRestore = useRef(false);
@@ -124,6 +149,11 @@ export function CommandPalette({
     };
   }, [open, q]);
 
+  // §5.5: opening the palette warms the Ask chips (CO-8, 10 min fresh in memory); never offline.
+  useEffect(() => {
+    if (open && coach && online) void qc.prefetchQuery(coachSuggestionsQuery());
+  }, [open, coach, online, qc]);
+
   useEffect(() => {
     if (navigatedFrom.current === null || navigatedFrom.current === pathname) return;
     navigatedFrom.current = null;
@@ -145,8 +175,21 @@ export function CommandPalette({
   const empty = allRows.length === 0 && legendState !== "loading" && legendState !== "offline";
 
   function setOpen(next: boolean) {
-    if (!next) setQuery("");
+    if (!next) {
+      setQuery("");
+      setMode("search");
+    }
     onOpenChange(next);
+  }
+
+  /** Ask (§4.4): the game's thread on a review page (at the board's move), the general thread elsewhere. */
+  function ask(question: string, suggested: boolean) {
+    const href = paletteAskPath({ pathname, search: window.location.search, q: question, target: coachTarget() });
+    trackCoach("palette_ask", { q_len: Math.min(500, question.length), suggested, from_review: reviewRefOf(pathname) !== null });
+    navigatedFrom.current = pathname;
+    skipFocusRestore.current = true;
+    setOpen(false);
+    router.push(href);
   }
 
   function select(row: PaletteRow) {
@@ -232,19 +275,41 @@ export function CommandPalette({
         onCloseAutoFocus={handleCloseAutoFocus}
         className="overflow-hidden"
       >
+        {mode === "ask" && coach ? (
+          <PaletteAsk
+            query={query}
+            online={online}
+            onBack={() => {
+              backToSearch.current = true;
+              setMode("search");
+            }}
+            onAsk={ask}
+          />
+        ) : (
         <Command shouldFilter={false} loop={false} label="Command Palette" className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-center gap-2.5 border-b border-cb-border px-4">
             <Search aria-hidden="true" size={18} className="shrink-0 text-cb-text-soft" />
             <Command.Input
+              ref={searchInput}
               value={query}
               onValueChange={setQuery}
+              onKeyDown={(e) => {
+                // P7: Tab switches to Ask mode (the board's key), only while the Ask row is enabled.
+                if (e.key === "Tab" && !e.shiftKey && coach && online) {
+                  e.preventDefault();
+                  setMode("ask");
+                }
+              }}
               data-testid="command-palette-input"
-              placeholder="Search pages, legends, actions…"
+              placeholder={coach ? PALETTE_ASK_PLACEHOLDER : PALETTE_PLACEHOLDER}
               className="h-14 min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-cb-text placeholder:text-cb-text-soft focus:outline-none"
             />
             <Kbd>Esc</Kbd>
           </div>
-          <Command.List className="min-h-0 flex-1 overflow-y-auto pb-2">
+          {/* The scroller holds the listbox and, after it, the status lines: a listbox may only own options and groups
+              (axe aria-required-children; P7's Ask makes the "no match" state common). */}
+          <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+          <Command.List>
             {PALETTE_GROUPS.filter((g) => g.id !== "legends").map((g) => {
               const groupRows = rows.filter((r) => r.group === g.id);
               if (!groupRows.length) return null;
@@ -259,6 +324,7 @@ export function CommandPalette({
                 {legendHits.map(renderRow)}
               </Command.Group>
             ) : null}
+          </Command.List>
             {legendState === "loading" ? (
               <div
                 data-testid="palette-legends-loading"
@@ -279,17 +345,35 @@ export function CommandPalette({
             ) : null}
             {empty ? (
               <p data-testid="palette-empty" className="px-4 py-5 text-cb-text-soft">
-                No pages or actions match.
+                {coach ? PALETTE_ASK_COPY.noMatch : "No pages or actions match."}
               </p>
             ) : null}
-          </Command.List>
+          </div>
+          {coach ? (
+            <button
+              type="button"
+              onClick={() => setMode("ask")}
+              disabled={!online}
+              aria-keyshortcuts="Tab"
+              data-testid="palette-ask-row"
+              className="flex min-h-12 w-full items-center gap-3 border-t border-cb-border px-4 py-1 text-left text-body text-cb-text hover:bg-cb-fill disabled:cursor-not-allowed disabled:text-cb-text-soft focus-visible:-outline-offset-2"
+            >
+              <MessageCircle aria-hidden="true" size={16} strokeWidth={2} className="shrink-0 text-cb-text-soft" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate">{askRowLabel(query)}</span>
+                <span className="truncate text-xs text-cb-text-soft">{online ? PALETTE_ASK_COPY.rowHint : PALETTE_ASK_COPY.offline}</span>
+              </span>
+              <Kbd>Tab</Kbd>
+            </button>
+          ) : null}
           <div
             aria-hidden="true"
             className="flex gap-4 border-t border-cb-border px-4 py-2 text-xs text-cb-text-soft vh640:hidden"
           >
-            ↑ ↓ move · ↵ open · Esc close
+            {coach ? PALETTE_ASK_COPY.footer : "↑ ↓ move · ↵ open · Esc close"}
           </div>
         </Command>
+        )}
       </DialogContent>
     </Dialog>
   );

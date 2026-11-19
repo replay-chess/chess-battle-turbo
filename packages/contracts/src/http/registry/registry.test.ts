@@ -78,7 +78,10 @@ describe("endpoint registry", () => {
       "accounts.chesscom.link", "accounts.chesscom.lookup", "accounts.lichess.callback", "accounts.lichess.start",
       "accounts.list", "accounts.sync", "accounts.unlink", "accounts.update",
       "billing.activation", "billing.checkout",
-      "billing.refresh", "catalog.openings.index", "cron.daily",
+      "billing.refresh", "catalog.openings.index",
+      "coach.context", "coach.hint", "coach.messages.create", "coach.messages.feedback", "coach.messages.get",
+      "coach.messages.retry", "coach.messages.stop", "coach.suggestions", "coach.threads.messages",
+      "cron.daily",
       "games.checkpoint", "games.complete", "games.create", "games.detail", "games.pgn",
       "health.get", "healthcheck.get", "home.get",
       "import.retry", "import.status",
@@ -125,6 +128,42 @@ describe("endpoint registry", () => {
     assert.equal(pgn.responseFormat, "text");
     for (const e of [create, detail, checkpoint, getEndpoint("games.complete"), pgn]) {
       assert.ok(!(e.cache ?? "no-store").startsWith("public-"), e.id);
+    }
+  });
+
+  it("declares the P7 coach endpoints as phase-07 §7.2 says (auth, tiers, limits, body caps)", () => {
+    const ask = getEndpoint("coach.messages.create");
+    assert.equal(ask.path, "/api/coach/messages");
+    assert.equal(ask.auth, "member");
+    assert.equal(ask.class, "S");
+    assert.equal(ask.cache, "sse");
+    assert.equal(ask.maxBodyBytes, 32_768);
+    assert.deepEqual(ask.rateLimit, { bucket: "coach-burst", limit: 5, windowSec: 60, by: "user" });
+    const retry = getEndpoint("coach.messages.retry");
+    assert.equal(retry.path, "/api/coach/messages/{ref}/retry");
+    assert.equal(retry.cache, "sse");
+    assert.deepEqual(retry.rateLimit, ask.rateLimit, "CO-3 and CO-4 share coach-burst");
+    assert.equal(getEndpoint("coach.suggestions").cache, "private-etag");
+    for (const id of ["coach.context", "coach.threads.messages", "coach.messages.get", "coach.hint", "coach.messages.feedback", "coach.messages.stop"] as const) {
+      assert.equal(getEndpoint(id).cache, "no-store", id);
+    }
+    for (const id of ["coach.context", "coach.threads.messages", "coach.messages.create", "coach.messages.retry", "coach.messages.get", "coach.hint", "coach.messages.feedback", "coach.suggestions"] as const) {
+      assert.equal(getEndpoint(id).auth, "member", id);
+    }
+    // Stopping your own stream is always allowed (§11.1: lapsed → 204, not 402); a foreign message is a 404.
+    assert.equal(getEndpoint("coach.messages.stop").auth, "owner");
+    assert.equal(getEndpoint("coach.messages.stop").status, 204);
+    assert.equal(getEndpoint("coach.messages.feedback").status, 204);
+    assert.deepEqual(getEndpoint("coach.hint").rateLimit, { bucket: "coach-hint", limit: 30, windowSec: 60, by: "user" });
+    assert.deepEqual(getEndpoint("coach.messages.feedback").rateLimit, { bucket: "coach-feedback", limit: 10, windowSec: 60, by: "user" });
+    assert.deepEqual(getEndpoint("coach.messages.stop").rateLimit, { bucket: "coach-stop", limit: 20, windowSec: 60, by: "user" });
+    assert.ok((ask.errors as readonly string[]).includes("fair_use_limit"));
+    assert.ok((ask.errors as readonly string[]).includes("in_flight"));
+    // No coach bucket outlives a minute (AP-11) and no coach entry is a public tier.
+    for (const e of Object.values(REGISTRY_AREAS.coach)) {
+      for (const rl of rateLimitsOf(e)) assert.ok(rl.windowSec <= 60, `${e.id} ${rl.bucket}`);
+      assert.ok(!(e.cache ?? "no-store").startsWith("public-"), e.id);
+      assert.ok(e.path.startsWith("/api/coach/"), e.id);
     }
   });
 

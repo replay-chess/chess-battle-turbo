@@ -250,6 +250,11 @@ describe("HOUSEKEEPING job", () => {
       "training-prune",
       // P6's weakness slice: without weakness settings (WEAKNESS_JOBS_ENABLED off) it only prunes.
       "weakness-prune",
+      "coach-retention",
+      "coach-usage-prune",
+      "coach-spend-prune",
+      "coach-stale-sweep",
+      "coach-budget",
       "done",
     ]);
     const ids = h.queue.jobs.map((j) => j.id);

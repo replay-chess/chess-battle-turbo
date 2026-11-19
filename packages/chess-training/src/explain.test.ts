@@ -117,7 +117,7 @@ describe("design boards", () => {
 
   it("V3BankSession Rxf5 (loose piece): correct, wrong, hint and cost lines verbatim", () => {
     const t = explainItem(rxf5);
-    assert.equal(t.correct, "Rxf5 wins the bishop. Nothing of Black’s defends f5, and the engine rates the position about +2.7.");
+    assert.equal(t.correct, "Rxf5 wins the bishop. Nothing of Black’s defends f5, and the engine rates the position about +2.7 for you.");
     assert.equal(t.wrongGameMove, "Not the move. Something of Black’s is loose: count the defenders of the bishop on f5.");
     assert.equal(t.hint, "Look at your rook on f1. What can it see now that the f-pawn is gone?");
     assert.equal(t.costText, "Rxf5 won a bishop here, about +2.7 for you. Qd2 let it go.");
@@ -197,7 +197,7 @@ describe("other templates and the fallback", () => {
 
   it("a material win with the engine's number", () => {
     const t = explainItem({ fen: "4k3/8/8/3q4/8/8/3R4/4K3 w - - 0 1", solution: ["d2d5"], cpBest: 940, theme: "advantage", kind: "puzzle" });
-    assert.equal(t.correct, "Rxd5 wins the queen. Nothing of Black’s defends d5, and the engine rates the position about +9.4.");
+    assert.equal(t.correct, "Rxd5 wins the queen. Nothing of Black’s defends d5, and the engine rates the position about +9.4 for you.");
   });
 
   it("says the engine's choice when nothing specific is true, and the wrong-move fallback is not verified", () => {

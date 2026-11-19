@@ -322,6 +322,27 @@ export class FakeQueue implements Driver {
       this.log.push("weakness-prune");
       return [{ pruned: 0 }];
     }
+    // P7's coach housekeeping (recurring/coach-housekeeping.ts): the fake has no coach tables.
+    if (t.includes("DELETE FROM coach_messages")) {
+      this.log.push("coach-retention");
+      return [{ deleted: 0 }];
+    }
+    if (t.includes("DELETE FROM coach_usage_days")) {
+      this.log.push("coach-usage-prune");
+      return [{ deleted: 0 }];
+    }
+    if (t.includes("DELETE FROM coach_spend_days")) {
+      this.log.push("coach-spend-prune");
+      return [{ deleted: 0 }];
+    }
+    if (t.includes("UPDATE coach_messages SET status = 'FAILED'")) {
+      this.log.push("coach-stale-sweep");
+      return [{ failed: 0 }];
+    }
+    if (t.includes("INSERT INTO coach_spend_days (day, \"budgetMicroUsd\")")) {
+      this.log.push("coach-budget");
+      return [{ budget: String(v[0]), day: "2026-11-12", entitled: 0 }];
+    }
     throw new Error(`FakeQueue: unexpected statement: ${t.slice(0, 80)}`);
   }
 }

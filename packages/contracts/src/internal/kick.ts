@@ -37,6 +37,9 @@ export const KICK_REASONS = [
   "import_retry",
   // P6 (phase-06 plan §7.5 WK-1; interface check §0.6): TR-12, the TR-5 kick CAS and B-W3 wake RECOMPUTE_WEAKNESS.
   "weakness",
+  // P7 (phase-07 §7.8, D24): `review_text` after the review page's lazy REVIEW_TEXT enqueue (and its dev backfill),
+  // so a sleeping I/O lane wakes for it.
+  "review_text",
 ] as const;
 export type KickReason = (typeof KICK_REASONS)[number];
 

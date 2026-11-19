@@ -18,7 +18,7 @@
 //
 // Specs reset the walkthrough state of the one seeded game they own with `resetProgress(ref)`; no two specs mutate the
 // same seeded game's progress (GAME: review-walkthrough, CLEAN: review-clean, archive-05: review-share).
-import { mergeTests, type BrowserContext, type BrowserContextOptions, type Page, type TestInfo } from "@playwright/test";
+import { mergeTests, type BrowserContext, type BrowserContextOptions, type Page, type Request, type TestInfo } from "@playwright/test";
 import type { PrismaClient } from "@repo/db";
 import { test as authTest, signIn, signInFresh } from "../../../fixtures/auth";
 import { finishGuard, guardContext, type ConsoleProblem } from "../../../fixtures/console-guard";
@@ -354,4 +354,54 @@ export async function clickMove(page: Page, from: string, to: string): Promise<v
 /** The `{ data }` envelope of a JSON API response. */
 export async function dataOf<T>(res: { json(): Promise<unknown> }): Promise<T> {
   return ((await res.json()) as { data: T }).data;
+}
+
+/**
+ * P7 (phase-07 plan §5.6): with `review-llm-text` on, a done review has the coach's text queued (REVIEW_TEXT), and when
+ * the worker's `review:text_ready` frame lands the page refetches A1/A2. A full-page navigation that cuts that refetch
+ * is reported by WebKit as an uncaught "…/api/review/<ref> due to access control checks." page error (regression round
+ * 3, webkit-iphone review-live: the spec left for /games while the refetch was in flight). Call this before the page
+ * can start those requests (before opening the review); `settled()` then waits until the server no longer has the
+ * text queued, the page has had no `/api/review/<ref>…` request in flight for `quietMs`, and no "writing…" is shown.
+ */
+export function trackReviewRequests(page: Page, ref: string) {
+  const prefix = `/api/review/${encodeURIComponent(ref)}`;
+  const inflight = new Set<Request>();
+  let last = Date.now();
+  const mine = (r: Request) => {
+    try {
+      return new URL(r.url()).pathname.startsWith(prefix);
+    } catch {
+      return false;
+    }
+  };
+  page.on("request", (r) => {
+    if (!mine(r)) return;
+    inflight.add(r);
+    last = Date.now();
+  });
+  const done = (r: Request) => {
+    if (inflight.delete(r)) last = Date.now();
+  };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  return {
+    async settled(timeout = 60_000, quietMs = 1_000): Promise<void> {
+      await expect
+        .poll(
+          async () => {
+            const res = await page.request.get(prefix);
+            if (!res.ok()) return `HTTP ${res.status()}`;
+            const d = await dataOf<{ review: { textJobQueued?: boolean } | null }>(res);
+            return d.review?.textJobQueued === true ? "text queued" : "settled";
+          },
+          { timeout, intervals: [500, 1_000] },
+        )
+        .toBe("settled");
+      await expect
+        .poll(() => inflight.size === 0 && Date.now() - last >= quietMs, { timeout, intervals: [250] })
+        .toBe(true);
+      await expect(page.getByTestId("coach-line-writing").filter({ hasText: /\S/ })).toHaveCount(0, { timeout });
+    },
+  };
 }

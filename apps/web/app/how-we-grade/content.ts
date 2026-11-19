@@ -121,3 +121,17 @@ export function failureParagraphs(): string[] {
     `A retry continues from the last saved point, not from the first move. After ${attempts} attempts we stop and say so on the review; your moves and the graded part stay.`,
   ];
 }
+
+/**
+ * P7 (phase-07 plan §4.8, §8.4): the "Verified coach" rules, for the tab that arrives with the `coach` flag. The last
+ * sentence is P7's; the 0.3-pawn tolerance is the verifier's V3 rule (@repo/chess-analysis/src/verify/rules.ts).
+ */
+export const VERIFIED_COACH_TOLERANCE_PAWNS = 0.3;
+
+export function verifiedCoachParagraphs(): string[] {
+  return [
+    "Every sentence the coach writes is checked against the engine before you see it. A sentence that fails twice is dropped. You see the engine’s line instead, with no Verified tag.",
+    "If the coach is offline you’ll see the engine’s best line, marked as not verified.",
+    `Moves in a verified answer are checked for legality in order, and every evaluation is within ${VERIFIED_COACH_TOLERANCE_PAWNS} pawns of the engine’s.`,
+  ];
+}

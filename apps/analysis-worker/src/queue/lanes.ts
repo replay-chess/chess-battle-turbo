@@ -30,7 +30,7 @@
 // time. The slot that holds the weakness turn claims every kind; the other slot claims the import kinds only, so a
 // weekly roll or a heal never fills both slots while an import waits.
 import type { KickBodyV1, KickResponse } from "@repo/contracts/internal/kick";
-import { P4_JOB_KINDS, P6_JOB_KINDS, type JobKind } from "@repo/contracts/internal/jobs";
+import { P4_JOB_KINDS, P6_JOB_KINDS, P7_JOB_KINDS, type JobKind } from "@repo/contracts/internal/jobs";
 import type { Db } from "../db/client";
 import type { Logger } from "../obs/log";
 import type { Metrics } from "../obs/metrics";
@@ -47,9 +47,10 @@ export const IO_LANE_CONCURRENCY = 2;
 /**
  * The kinds the I/O lane claims; the engine lane never claims them. P6 (phase-06 plan §7.4, interface check §0.8):
  * RECOMPUTE_WEAKNESS is CPU-only and runs here, never behind Stockfish; IMPORT_PAUSED takes only the import kinds off
- * the lane (boot.ts), so the profile keeps computing while imports are paused.
+ * the lane (boot.ts), so the profile keeps computing while imports are paused. P7 (phase-07 D24): REVIEW_TEXT is an LLM
+ * call, so it runs here too and never waits behind a Stockfish analysis.
  */
-export const IO_KINDS: readonly JobKind[] = [...P4_JOB_KINDS, ...P6_JOB_KINDS];
+export const IO_KINDS: readonly JobKind[] = [...P4_JOB_KINDS, ...P6_JOB_KINDS, ...P7_JOB_KINDS];
 /** The longest sleep (same as the engine lane: DAILY_PLAN keeps a row inside every 24 h anyway). */
 export const IO_MAX_SLEEP_MS = 24 * 60 * 60 * 1000;
 /** After a database error in the lane's loop, try again after this long (a kick still wakes it). */

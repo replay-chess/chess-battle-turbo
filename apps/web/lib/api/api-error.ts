@@ -32,6 +32,8 @@ export const DEFAULT_ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   illegal_moves: "These moves are not legal from the game's position.",
   // Phase 3 ledger row (@repo/contracts/http/codes).
   gone: "This is no longer available.",
+  // Phase 7 ledger row (@repo/contracts/http/codes): the coach's day, month, trial or cost cap.
+  fair_use_limit: "You've reached the fair-use limit for now. It resets soon.",
 };
 
 export type ApiErrorInit = {

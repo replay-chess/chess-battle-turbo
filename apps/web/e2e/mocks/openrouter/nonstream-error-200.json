@@ -1,0 +1,15 @@
+{
+ "note": "A non-streaming request that failed after the provider accepted it: 200 with error and no choices.",
+ "status": 200,
+ "headers": {},
+ "json": {
+  "id": "{{id}}",
+  "error": {
+   "code": 502,
+   "message": "Provider returned error",
+   "metadata": {
+    "error_type": "provider_error"
+   }
+  }
+ }
+}

@@ -51,6 +51,7 @@ import { P03_PERSONAS, isP03Persona } from "../../e2e/personas/p03";
 import { P04_PERSONAS, isP04Persona } from "../../e2e/personas/p04";
 import { P05_PERSONAS, isP05Persona } from "../../e2e/personas/p05";
 import { P06_PERSONAS, isP06Persona } from "../../e2e/personas/p06";
+import { P07_PERSONAS, isP07Persona } from "../../e2e/personas/p07";
 import { PERSONA_LETTER, letterEmail, poolEmail, POOL_SIZE, roleOfEmail } from "../../e2e/fixtures/users";
 import { computeClaims, type ClaimsRecord } from "../../lib/auth/claims";
 import {
@@ -63,7 +64,14 @@ import {
   resolveEnvVar,
 } from "@repo/db/seed-guards";
 
-export const PERSONAS: Record<string, Persona> = { ...P01_PERSONAS, ...P03_PERSONAS, ...P04_PERSONAS, ...P05_PERSONAS, ...P06_PERSONAS };
+export const PERSONAS: Record<string, Persona> = {
+  ...P01_PERSONAS,
+  ...P03_PERSONAS,
+  ...P04_PERSONAS,
+  ...P05_PERSONAS,
+  ...P06_PERSONAS,
+  ...P07_PERSONAS,
+};
 
 /** Plan §4 personas row: the user-count tripwire comes from prisma/seed-guards.ts (SPEC 11.2 guard 5, <= 60). */
 export const PERSONA_USER_TRIPWIRE = MAX_TARGET_USERS;
@@ -174,7 +182,8 @@ export async function resetPersona(target: string, personaName: string, opts: Re
   const { PrismaClient } = await import("@repo/db");
   const db = new PrismaClient({ datasourceUrl: url });
   try {
-    const [users] = await db.$queryRaw<Array<{ count: bigint }>>`SELECT count(*)::bigint AS count FROM users`;
+    // Integration-suite users (…@test.invalid, a reserved TLD) are not counted, as in @repo/db/seed/target checkTripwire.
+    const [users] = await db.$queryRaw<Array<{ count: bigint }>>`SELECT count(*)::bigint AS count FROM users WHERE COALESCE(email, '') NOT LIKE '%@test.invalid'`;
     assertUserTripwire(users?.count ?? -1, PERSONA_USER_TRIPWIRE);
     const updated = await db.$transaction(async (tx) => {
       const n = await tx.$executeRaw`
@@ -247,6 +256,10 @@ export async function resetPersona(target: string, personaName: string, opts: Re
     } else {
       await clearP06State(db, email, { log });
     }
+    // Phase 7: clear the user's coach rows (every reset), then write the P7 persona's (its G-01 game, text, thread, meter).
+    const { clearP07State, writeP07Persona } = await import("@repo/db/seed/p07-personas");
+    if (isP07Persona(persona)) refs = { ...refs, ...(await writeP07Persona(db, email, persona.p07, { now, log })).refs };
+    else await clearP07State(db, email, { log });
     await syncPersonaClaims(db, email, env.clerkKey, now, log);
     log(`[personas] applied ${persona.name} to ${email}`);
     return { email, persona: persona.name, row, applied: true, refs };

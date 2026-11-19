@@ -3,15 +3,25 @@
 // and the panel with no fetch on mount. No side effects: a router prefetch, a link preview or a crawler rendering it
 // queues no engine work (P3-D23); an unanalysed game is enqueued by the client's A3 on mount.
 // A missing game and a game the viewer did not play are the same 404 (existence is never revealed).
+// P7 (phase-07 §5.6, D24): the one exception is the lazy REVIEW_TEXT enqueue, in `after()` (never on the render path),
+// only on a real page render (never a prefetch), with the `review-llm-text` flag on (lib/review/enqueue-review-text.ts).
+// The page reads whether the text is due beside the payload, so "writing…" is shown only for text that is queued.
 import type { Metadata } from "next";
 import { HydrationBoundary } from "@tanstack/react-query";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
+import type { ReviewDTO } from "@repo/contracts/http/review";
 import { ReviewScreen, type ReviewSource } from "@/features/review/components/ReviewScreen";
 import { viewFromSearch } from "@/features/review/view-store";
 import { reviewGate } from "@/features/review/gate.server";
 import { qk } from "@/lib/api/keys";
 import { getReview, isNotFound } from "@/lib/data/review";
 import { dehydrateFor, getServerQueryClient } from "@/lib/query/server";
+import { rawDb } from "@/lib/games/snapshot.server";
+import { prisma } from "@/lib/prisma";
+import { coachBreaker } from "@/lib/coach/breaker.server";
+import { enqueueReviewTextFor, isPrefetchRequest, reviewTextDecision } from "@/lib/review/enqueue-review-text";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Game Review", robots: { index: false, follow: false } };
@@ -26,11 +36,28 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const { viewer, flags } = await reviewGate(ref);
 
   const qc = getServerQueryClient();
-  try {
-    await qc.fetchQuery({ queryKey: qk.review.detail(ref), queryFn: () => getReview(viewer, ref) });
-  } catch (err) {
-    if (isNotFound(err)) notFound();
-    throw err;
+  const wantsText = flags["review-llm-text"] && !isPrefetchRequest(await headers());
+  // The text decision (one statement, plus the 60 s cached breaker for a gate TEMPLATE) runs beside the payload read.
+  const [, decision] = await Promise.all([
+    qc.fetchQuery({ queryKey: qk.review.detail(ref), queryFn: () => getReview(viewer, ref) }).catch((err: unknown) => {
+      if (isNotFound(err)) notFound();
+      throw err;
+    }),
+    wantsText
+      ? reviewTextDecision(rawDb(prisma), { viewerId: viewer.id, ref }, { breakerTripped: async () => (await coachBreaker.state(new Date())).tripped }).catch(
+          () => null,
+        )
+      : null,
+  ]);
+
+  if (decision?.due) {
+    // The page shows "writing…" at once only for text that is really queued (the decision above; dedupe absorbs repeats).
+    const key = qk.review.detail(ref);
+    const dto = qc.getQueryData<ReviewDTO>(key);
+    if ((dto?.review?.textStatus === "template" || dto?.review?.textStatus === "pending") && !dto.review.textJobQueued) {
+      qc.setQueryData<ReviewDTO>(key, { ...dto, review: { ...dto.review, textJobQueued: true } });
+    }
+    after(() => enqueueReviewTextFor(rawDb(prisma), decision).catch(() => undefined));
   }
 
   const view = viewFromSearch({ tab: one(sp.tab), ply: one(sp.ply), m: one(sp.m) });

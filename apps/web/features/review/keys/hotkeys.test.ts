@@ -71,3 +71,16 @@ test("B is the bank toggle, gated like every letter", () => {
   assert.equal(reviewHotkeyFor(key("b", "KeyB"), { ...ctx, modalOpen: true }), null);
   assert.equal(reviewHotkeyFor(key("b", "KeyB", { metaKey: true }), ctx), null);
 });
+
+// P7 (phase-07 plan D17): A asks the coach, with the single-key gates; C stays the Coach tab.
+test("A is Ask the coach, gated like every letter", () => {
+  assert.equal(reviewHotkeyFor(key("a", "KeyA"), ctx), "ask-coach");
+  assert.equal(reviewHotkeyFor(key("c", "KeyC"), ctx), "tab-coach");
+  assert.equal(reviewHotkeyFor(key("A", "KeyA", { shiftKey: true }), ctx), null);
+  assert.equal(reviewHotkeyFor(key("a", "KeyA"), { ...ctx, coarse: true }), null);
+  assert.equal(reviewHotkeyFor(key("a", "KeyA"), { ...ctx, singleKeyEnabled: false }), null);
+  assert.equal(reviewHotkeyFor(key("a", "KeyA"), { ...ctx, editable: true }), null);
+  assert.equal(reviewHotkeyFor(key("a", "KeyA"), { ...ctx, modalOpen: true }), null);
+  assert.equal(reviewHotkeyFor(key("a", "KeyA", { metaKey: true }), ctx), null, "⌘A stays select-all");
+  assert.equal(reviewHotkeyFor(key("ф", "KeyA"), ctx), "ask-coach", "physical key on a Cyrillic layout");
+});

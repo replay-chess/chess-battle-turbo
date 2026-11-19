@@ -28,3 +28,22 @@ describe("practice hint", () => {
     assert.equal(hintKey(START), "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -", "move counters do not reset it");
   });
 });
+
+// P7 (phase-07 plan §4.7, §5.7): the coach's wording, computed in the browser from the same template as CO-6.
+describe("practice hint: the coach's wording", () => {
+  it("is the coach template at both levels, cached per position, best move and level", async () => {
+    const { coachHintCache, coachHintKey, localCoachHint, withCoachText } = await import("./hint");
+    const fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    assert.equal(await localCoachHint(fen, "g1f3", 1), "Look at your knight on g1.");
+    const two = await localCoachHint(fen, "g1f3", 2);
+    assert.ok(two?.startsWith("Nf3"), two ?? "null");
+    assert.equal(await localCoachHint("not a fen", "g1f3", 1), null, "a refused position keeps P3's text");
+    assert.equal(coachHintKey(`${fen.split(" ").slice(0, 4).join(" ")} 3 9`, "g1f3", 1), coachHintKey(fen, "g1f3", 1), "clocks do not matter");
+    coachHintCache.set(coachHintKey(fen, "g1f3", 1), "Served by CO-6.");
+    assert.equal(await localCoachHint(fen, "g1f3", 1), "Served by CO-6.", "a served answer wins for the session");
+    coachHintCache.clear();
+    const p3 = { level: 1 as const, text: "Hint: look at your knight on g1.", arrow: null };
+    assert.equal(withCoachText(p3, "Look at your knight on g1.").text, "Look at your knight on g1.");
+    assert.equal(withCoachText(p3, null), p3);
+  });
+});

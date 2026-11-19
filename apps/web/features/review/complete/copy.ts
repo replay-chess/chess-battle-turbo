@@ -1,6 +1,6 @@
 // Review complete copy and view model (phase-03 plan §4.2; boards V3RvComplete `default`, V3RvCompleteClean
 // `nothing`, plus the plan's `partial` and `noMoments` variants). Pure: no React, no zod. Every number is computed
-// from the ReviewCompleteView (getReviewComplete, §5.3); P7's coach row is not here.
+// from the ReviewCompleteView (getReviewComplete, §5.3); P7's coach row is `askCoach` (its link comes from the page).
 //
 // P5 (phase-05 plan §4.8 "Review complete", V3RvComplete; owner WP-H): with the `train` flag on, the view carries the
 // bank fields (`added`, `nextDueLabel`, `drillHref`, `inBank` per moment) and the page gains the Mistake Bank line in the
@@ -44,6 +44,8 @@ export const COMPLETE_COPY = {
   added: "Added",
   notAdded: "Not added",
   backToHome: "Back to Home",
+  // P7 (phase-07 plan §4.5; V3RvComplete "Ask the coach about this game"), Title Case like the other rows.
+  askCoach: "Ask the Coach About This Game",
 } as const;
 
 /** The bank fields of a view, when the `train` flag gave it some (P5). */

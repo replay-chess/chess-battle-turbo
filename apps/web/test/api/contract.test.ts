@@ -35,6 +35,11 @@ const OPENINGS = [
   $executeRawUnsafe: async () => 1,
 };
 process.env.INTERNAL_API_SECRET ||= "contract-test-internal-secret";
+// P7: the coach routes' flag gate (route() `gate`, P7-R36) answers 404 before the body and the limiter; the walk opens
+// it (the test-hook flag override) so their 400 / 413 / 429 stages are checked like every other route's.
+process.env.NEXT_PUBLIC_APP_ENV ||= "test";
+process.env.ALLOW_TEST_HOOKS = "1";
+process.env.FLAGS_OVERRIDE = "coach:on";
 // POST /api/billing/refresh (1B·F4a) reads Dodo through this seam: a reachable provider with no subscriptions.
 setBillingProvider({ findCustomerIdByEmail: async () => null, listSubscriptions: async () => [] });
 
@@ -124,6 +129,16 @@ const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
   "train.weakness.get": "test/api/train-weakness.int.test.ts",
   "train.weakness.recompute": "test/api/train-weakness.int.test.ts",
   "train.weakness.seen": "test/api/train-weakness.int.test.ts",
+  // P7 coach reads, hint, feedback and stop (phase-07 plan §12.3): real SQL on Docker Postgres, the review seed's G-01.
+  "coach.context": "test/api/coach/context.int.test.ts",
+  "coach.threads.messages": "test/api/coach/threads.int.test.ts",
+  "coach.messages.get": "test/api/coach/message.int.test.ts",
+  "coach.hint": "test/api/coach/hint.int.test.ts",
+  "coach.messages.feedback": "test/api/coach/feedback.int.test.ts",
+  "coach.suggestions": "test/api/coach/suggestions.int.test.ts",
+  "coach.messages.stop": "test/api/coach/stop.int.test.ts",
+  "coach.messages.create": "test/api/coach/ask.int.test.ts",
+  "coach.messages.retry": "test/api/coach/retry.int.test.ts",
 };
 
 /**

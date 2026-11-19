@@ -168,6 +168,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p4.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p5.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p6.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p7.sql
           echo "E2E_SOCKET_DATABASE_URL=postgresql://replay_realtime:$RT_PW@localhost:5432/replay" >> "$GITHUB_ENV"
           echo "E2E_WORKER_DATABASE_URL=postgresql://replay_worker:$WK_PW@localhost:5432/replay" >> "$GITHUB_ENV"
       - name: Build (test app env, hooks on, sinks on)
@@ -177,6 +178,9 @@ jobs:
       - name: "P3 lapsed-read project (review-lapsed-read on: its own `pnpm start` on :3111)"
         if: matrix.shard == 1
         run: pnpm --filter web exec playwright test --project=lapsed-read
+      - name: "P7 coach-off project (only the coach flags off: its own `pnpm start` on :3112; plan §12.6)"
+        if: matrix.shard == 2
+        run: pnpm --filter web exec playwright test --project=coach-off
       - if: always()
         uses: actions/upload-artifact@v6
         with:

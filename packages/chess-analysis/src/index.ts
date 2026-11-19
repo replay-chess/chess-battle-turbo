@@ -39,3 +39,15 @@ export * from "./bank/candidates";
 export * from "./puzzle/validAttack";
 export * from "./puzzle/line";
 export * from "./themes/index";
+// P7 (phase-07 plan §8): the coach's verifier, facts, ply view, vocabularies, suggestions, starter, engine line,
+// hints, prompt blocks and the streaming sentence splitter.
+export * from "./verify/index";
+export * from "./coach/words";
+export * from "./coach/facts";
+export * from "./coach/ply-view";
+export * from "./coach/suggest";
+export * from "./coach/starter";
+export * from "./coach/engine-line";
+export * from "./coach/hint";
+export * from "./coach/prompt-blocks";
+export * from "./text/sentences";

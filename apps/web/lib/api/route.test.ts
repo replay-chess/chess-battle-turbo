@@ -259,6 +259,27 @@ describe("route(): auth (step 3)", () => {
     allow = true;
     assert.equal((await GET(request("/api/test"), noParams())).status, 200);
   });
+  it("gate: false → 404 before the rate-limit verdict, the body cap and validation; true → the usual checks", async () => {
+    let open = false;
+    const POST = route(
+      {
+        ...base,
+        id: "test.gate",
+        method: "POST",
+        auth: "user",
+        body: z.strictObject({ a: z.number() }),
+        rateLimit: { bucket: "t-gate", limit: 1, windowSec: 60, by: "user" },
+        gate: async () => open,
+      },
+      async () => ({ ok: true }),
+    );
+    setup({ userId: "u", viewer: member, rateLimit: { allowed: false, retryAfterSec: 5, bucket: "t-gate" } });
+    const off = await POST(request("/api/test", { method: "POST", body: '{"b":"not valid"}' }), noParams());
+    assert.equal(off.status, 404);
+    assert.equal((await errorOf(off)).code, "not_found");
+    open = true;
+    assert.equal((await POST(request("/api/test", { method: "POST", body: '{"b":"not valid"}' }), noParams())).status, 429);
+  });
   it("admin: signed out 401, user 403, admin 200", async () => {
     const GET = route({ ...base, auth: "admin" }, async () => ({ ok: true }));
     setup();

@@ -1,0 +1,11 @@
+{
+ "note": "The model has no endpoint with tool support.",
+ "status": 404,
+ "headers": {},
+ "body": {
+  "error": {
+   "code": 404,
+   "message": "No endpoints found that support tool use. To learn more about provider routing, visit: https://openrouter.ai/docs/provider-routing"
+  }
+ }
+}

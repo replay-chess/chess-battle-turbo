@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import * as accounts from "../src/http/accounts";
 import * as billing from "../src/http/billing";
+import * as coach from "../src/http/coach";
 import { ALLOWED_STATUSES, ERROR_STATUS, type ErrorCode } from "../src/http/codes";
 import * as common from "../src/http/common";
 import {
@@ -44,6 +45,7 @@ type JsonObject = { [key: string]: Json };
 const SCHEMA_MODULES: Record<string, Record<string, unknown>> = {
   accounts,
   billing,
+  coach,
   common,
   envelope,
   games,
@@ -136,6 +138,8 @@ function successEnvelope(def: EndpointDef): z.ZodType | null {
   if (status === 204 || status === 302) return null;
   const format = def.responseFormat ?? "envelope";
   if (format === "text") return def.response ?? z.string();
+  // An SSE stream (P7 CO-3/CO-4): `response` describes one frame of the text/event-stream, not an envelope.
+  if (cacheTierOf(def) === "sse") return def.response ?? z.string();
   if (format === "legacy") return def.response ?? z.unknown();
   return ok(def.response ?? z.null());
 }

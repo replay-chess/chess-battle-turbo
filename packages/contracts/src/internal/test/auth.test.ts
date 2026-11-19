@@ -341,7 +341,8 @@ describe("internal auth: the worker's receiver policy", () => {
   it("refuses unknown kids, unknown paths and the socket's paths", () => {
     assert.equal(workerKidMayCall("evil", KICK_PATH), false);
     for (const kid of INTERNAL_KIDS) {
-      for (const path of ["/internal/emit", "/internal/load", "/engine/analyse", "/health", `${KICK_PATH}/`, `${KICK_PATH}?x=1`]) {
+      // `/engine/analyse` became a worker path in P7 (test/engine.p7.test.ts covers who may call it).
+      for (const path of ["/internal/emit", "/internal/load", "/health", `${KICK_PATH}/`, `${KICK_PATH}?x=1`]) {
         assert.equal(workerKidMayCall(kid, path), false, `${kid} ${path}`);
       }
     }

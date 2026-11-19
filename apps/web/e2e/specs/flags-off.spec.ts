@@ -100,3 +100,39 @@ test.describe("weakness off @p6", () => {
     expect(new URL(legacy.headers()["location"] ?? "", page.url()).pathname).toBe("/train/weakness");
   });
 });
+
+reviewTest.describe("coach off @p7", () => {
+  // phase-07 plan §12.6, §14.3: with `coach` off every coach route is a 404 for the viewer (pages and CO-1/CO-3/CO-8),
+  // and the shell has no Ask entry (the palette search stays a search). The coach URLs are checked by status and
+  // redirect only (the member's own request context, no navigation): with review-v3 off too (this project), /review/**
+  // redirects to the legacy /analysis page, whose data fetch runs twice under `next dev` and was aborted by the next
+  // navigation (a console error, regression round 2). One navigation, /play, checks the palette.
+  reviewTest("every coach page and route answers 404; the palette has no Ask row", async ({ member, page, seeded }) => {
+    // `next dev` compiles each route on its first request (four pages, three API routes, /play): 5 min, not 3.
+    reviewTest.setTimeout(300_000);
+    await member("A");
+    for (const url of ["/coach", "/coach?q=hello"]) {
+      const res = await page.request.get(url, { maxRedirects: 0, timeout: 120_000 });
+      expect(res.status(), url).toBe(404);
+      expect(await res.text(), `${url} renders no coach`).not.toContain('data-testid="coach-root"');
+    }
+    for (const url of [`/review/${seeded.GAME}/coach`, `/review/${seeded.GAME}/coach?ply=3&explain=1`]) {
+      const res = await page.request.get(url, { maxRedirects: 0, timeout: 120_000 });
+      const location = res.headers()["location"] ?? "";
+      // A 404, or (review-v3 off) a redirect to a page that is not a coach page (the legacy /analysis/<ref>).
+      const served = res.status() === 404 || ([302, 303, 307, 308].includes(res.status()) && !new URL(location, "http://localhost").pathname.endsWith("/coach"));
+      expect(served, `${url} → ${res.status()} ${location}`).toBe(true);
+      expect(await res.text(), `${url} renders no coach`).not.toContain('data-testid="coach-root"');
+    }
+    expect((await page.request.get(`/api/coach/context?scope=game&gameRef=${seeded.GAME}`)).status(), "CO-1").toBe(404);
+    expect((await page.request.get("/api/coach/suggestions?scope=general")).status(), "CO-8").toBe(404);
+    const ask = await page.request.post("/api/coach/messages", {
+      data: { clientId: "7d0c8f0e-4a8b-4c33-9a59-1f2e3d4c5b6a", scope: "game", gameRef: seeded.GAME, ply: 3, kind: "typed", question: "Why?" },
+    });
+    expect(ask.status(), "CO-3").toBe(404);
+    await page.goto("/play", { waitUntil: "domcontentloaded", timeout: 120_000 });
+    await expect(page.getByTestId("start-game-button")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("palette-ask-row")).toHaveCount(0);
+    await expect(page.locator('a[href^="/coach"]')).toHaveCount(0);
+  });
+});

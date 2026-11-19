@@ -17,7 +17,12 @@
 // - P4: IMPORT_FAULTS_ALLOWED on with APP_ENV=production (the provider fault table is a test hook, dev/faults.ts), and
 //   CHESSCOM_API_BASE / LICHESS_BASE_URL other than the real providers with APP_ENV=production (import/settings.ts);
 // - P6: WEAKNESS_SEED_FREEZE with APP_ENV=production, WEAKNESS_DEBOUNCE_SEC ≥ 300, a trial cap above the member cap
-//   (weakness/settings.ts).
+//   (weakness/settings.ts);
+// - P7 (phase-07 plan §7.11; OpenRouter per the P7 interface check §0): with REVIEW_LLM_TEXT on, the LLM config
+//   (llm/index.ts llmConfigFromEnv: COACH_LLM_PROVIDER=mock refused with APP_ENV=production, OPENROUTER_API_KEY and
+//   COACH_TEXT_MODEL required for openrouter, COACH_MODEL_PRICES / COACH_OPENROUTER_PROVIDER_PREFS parsed); the
+//   breaker budget (COACH_DAILY_BUDGET_FLOOR_USD, COACH_BUDGET_PER_MEMBER_USD, COACH_DAILY_BUDGET_MAX_USD) and the
+//   interactive engine (ENGINE_INTERACTIVE_NODES_DEFAULT / _MAX, ENGINE_INTERACTIVE_IDLE_MS) out of range.
 import {
   parseKeyRing,
   restrictKeyRing,
@@ -35,6 +40,14 @@ import { parseImportSettings, type ImportSettings } from "../import/settings";
 import { parseWeaknessSettings, type WeaknessSettings } from "../weakness/settings";
 import { FaultsAllowedError, parseFaultsAllowed } from "../dev/faults";
 import { parseFault, type Fault } from "./faults";
+import {
+  ENGINE_INTERACTIVE_IDLE_MS_DEFAULT,
+  ENGINE_NODES_DEFAULT,
+  ENGINE_NODES_MAX,
+  ENGINE_NODES_MIN,
+} from "@repo/contracts/internal/engine";
+import { MICRO_USD_PER_USD } from "@repo/contracts/limits";
+import { llmConfigFromEnv, OpenRouterConfigError, type WorkerLlmConfig } from "../llm";
 
 export type AppEnvName = "dev" | "production" | "test" | "local";
 export type LogLevel = "debug" | "info" | "warn" | "error";
@@ -86,6 +99,71 @@ export interface WorkerEnv {
    * WEAKNESS_ANALYSE_CAP(_TRIAL) (J4's targets), WEAKNESS_DEBOUNCE_SEC (< 300) and the WEAKNESS_SEED_FREEZE test hook.
    */
   weakness: WeaknessSettings;
+  /** P7 (phase-07 plan §7.8, §7.11, §8.9): the coach's worker side. */
+  coach: CoachSettings;
+}
+
+/** P7 worker settings (phase-07 plan §7.11). */
+export interface CoachSettings {
+  /**
+   * REVIEW_LLM_TEXT (default off: a build with P7 behaves as before until the owner turns it on): the kill switch of the
+   * LLM review text. Off → every REVIEW_TEXT job writes P3's templates without a model call, and a finished live game
+   * queues no REVIEW_TEXT job.
+   */
+  reviewLlmText: boolean;
+  /** The LLM transport (llm/index.ts); null while REVIEW_LLM_TEXT is off (no key or model needed then). */
+  llm: WorkerLlmConfig | null;
+  /** The breaker budget of tomorrow's `coach_spend_days` row (D6), in µUSD. `maxMicroUsd` null = no ceiling. */
+  budget: { floorMicroUsd: number; perMemberMicroUsd: number; maxMicroUsd: number | null };
+  /** The interactive engine lane (`/engine/analyse`, §7.7). */
+  interactive: { nodesDefault: number; nodesMax: number; idleMs: number };
+}
+
+/** D6 defaults: floor $5 a day, $0.08 per entitled member. */
+export const COACH_DAILY_BUDGET_FLOOR_USD_DEFAULT = 5;
+export const COACH_BUDGET_PER_MEMBER_USD_DEFAULT = 0.08;
+
+/** A USD amount (≥ 0, ≤ $100,000, up to 6 decimals) → µUSD; undefined when unset. */
+function usd(raw: RawEnv, name: string): number | undefined {
+  const v = str(raw, name);
+  if (v === null) return undefined;
+  if (!/^\d+(\.\d{1,6})?$/.test(v)) throw new EnvError(`${name} must be a USD amount like 5 or 0.08`);
+  const n = Number(v);
+  if (n > 100_000) throw new EnvError(`${name} must be at most 100000`);
+  return Math.round(n * MICRO_USD_PER_USD);
+}
+
+/** The P7 settings (also read lazily by the coach housekeeping slice, so both see the same values). */
+export function parseCoachSettings(raw: RawEnv, appEnv: AppEnvName): CoachSettings {
+  const reviewLlmText = flag(raw, "REVIEW_LLM_TEXT", false);
+  let llm: WorkerLlmConfig | null = null;
+  if (reviewLlmText) {
+    try {
+      llm = llmConfigFromEnv(raw, appEnv);
+    } catch (error) {
+      if (error instanceof OpenRouterConfigError) throw new EnvError(error.message);
+      throw error;
+    }
+  }
+  const floorMicroUsd = usd(raw, "COACH_DAILY_BUDGET_FLOOR_USD") ?? COACH_DAILY_BUDGET_FLOOR_USD_DEFAULT * MICRO_USD_PER_USD;
+  const perMemberMicroUsd = usd(raw, "COACH_BUDGET_PER_MEMBER_USD") ?? Math.round(COACH_BUDGET_PER_MEMBER_USD_DEFAULT * MICRO_USD_PER_USD);
+  const maxMicroUsd = usd(raw, "COACH_DAILY_BUDGET_MAX_USD") ?? null;
+  if (maxMicroUsd !== null && maxMicroUsd < floorMicroUsd) {
+    throw new EnvError("COACH_DAILY_BUDGET_MAX_USD must be at least COACH_DAILY_BUDGET_FLOOR_USD");
+  }
+  const nodesMax = int(raw, "ENGINE_INTERACTIVE_NODES_MAX", ENGINE_NODES_MIN, ENGINE_NODES_MAX) ?? ENGINE_NODES_MAX;
+  const nodesDefault = int(raw, "ENGINE_INTERACTIVE_NODES_DEFAULT", ENGINE_NODES_MIN, ENGINE_NODES_MAX) ?? Math.min(ENGINE_NODES_DEFAULT, nodesMax);
+  if (nodesDefault > nodesMax) throw new EnvError("ENGINE_INTERACTIVE_NODES_DEFAULT must not exceed ENGINE_INTERACTIVE_NODES_MAX");
+  return {
+    reviewLlmText,
+    llm,
+    budget: { floorMicroUsd, perMemberMicroUsd, maxMicroUsd },
+    interactive: {
+      nodesDefault,
+      nodesMax,
+      idleMs: int(raw, "ENGINE_INTERACTIVE_IDLE_MS", 1_000, 86_400_000) ?? ENGINE_INTERACTIVE_IDLE_MS_DEFAULT,
+    },
+  };
 }
 
 export class EnvError extends Error {
@@ -303,6 +381,7 @@ export function loadEnv(raw: RawEnv = process.env): WorkerEnv {
       lineNodes: int(raw, "BANK_LINE_NODES", BANK_LINE_NODES_MIN, BANK_LINE_NODES_MAX) ?? BANK_LINE_NODES,
     },
     weakness: parseWeaknessSettings(raw, appEnv),
+    coach: parseCoachSettings(raw, appEnv),
   };
 }
 

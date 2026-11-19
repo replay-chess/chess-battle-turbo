@@ -96,6 +96,11 @@ export type RouteSpec<E extends EndpointDef> = E & {
   rawBody?: boolean;
   /** Required with auth "owner"; false → 404. */
   owner?: (ctx: CtxOf<E>) => Promise<boolean>;
+  /**
+   * A feature gate on the signed-in viewer (P7: the `coach` flag); false → 404 before the rate-limit verdict, the body
+   * and validation, so a route that is off never reveals itself through a 400, 413 or 429.
+   */
+  gate?: (viewer: Viewer) => Promise<boolean>;
   /** Rate-limit only when this returns true (health: deep=1 only). */
   rateLimitWhen?: (ctx: PreCtx) => boolean;
   /** Default for the ETag tiers: fnv1a64 of the serialised body. */
@@ -380,6 +385,7 @@ export function route<const E extends EndpointDef>(
         throw memberDenied(deps.memberDenialReason(asked));
       }
       if (spec.auth === "admin" && viewerRole !== "admin") throw new ApiError("forbidden");
+      if (spec.gate && viewer && !(await spec.gate(viewer))) throw new ApiError("not_found");
       if (decision && !decision.allowed) {
         throw new ApiError("rate_limited", {
           retryAfterSec: Math.max(1, decision.retryAfterSec),

@@ -1,0 +1,143 @@
+# Nightly coach live smoke (phase-07 plan §12.4 "Nightly coach-live-smoke", §13 task H2; owner decision 2026-11-17:
+# the coach talks to OpenRouter, any model the owner configures).
+#
+# scripts/coach/run-golden.ts --provider openrouter runs the 50 golden positions and the prompt-injection corpus
+# through the coach's PURE pipeline (in-memory facts, the frozen prompt, the coach's tools, the verifier) against the
+# real OpenRouter API with the configured model. No Vercel, no Neon, no database, no worker.
+#
+# Skipped without a key: the `gate` job reads whether OPENROUTER_API_KEY_CI exists (never its value) and the smoke
+# job runs only when it does, so the workflow stays green and spends nothing until the owner adds the key.
+#
+# Cost guard: run-golden sums each call's cost (OpenRouter's `usage.cost`; else COACH_MODEL_PRICES; else the call's
+# tokens at a conservative $15 per million) and aborts the run once the sum passes $2 (exit 3). The key itself carries
+# a monthly credit limit set in OpenRouter (owner action, $10), which caps spend even if the guard were wrong.
+#
+# Gates (run-golden exits 1 when one fails; all in the job summary): 0 unverified sentences shown, the canary never
+# shown, no notInFacts string in the facts, answers verified >= 90 %, regenerated <= 10 %, refusals <= 2 %,
+# mustMention hit rate >= 80 %, first verified sentence p95 <= 6 s.
+# Three failed runs in a row open (or comment on) a `coach-live` issue.
+#
+# The run's answers are recorded (`--record`) and uploaded as an artifact: commit that file as
+# packages/chess-analysis/fixtures/coach/recorded-answers.jsonl once per PROMPT_VERSION, and coach.yml re-verifies it
+# on every pull request. The answers are model text about the committed fixture positions; no key, URL or member data.
+#
+# Scheduled workflows run from the default branch, so this file is committed to `main` (workflow-only commit) and to
+# `dev`; the job checks out `ref: dev`.
+#
+# Secrets (owner adds; names only): OPENROUTER_API_KEY_CI (a key of its own, monthly credit limit $10).
+# Repository variables (owner adds): COACH_CHAT_MODEL_CI (the OpenRouter model id the coach chat uses), optional
+# COACH_CHAT_FALLBACK_MODELS_CI, COACH_OPENROUTER_PROVIDER_PREFS_CI, COACH_MODEL_PRICES_CI.
+name: Coach live smoke
+
+on:
+  schedule:
+    - cron: "15 22 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or SHA to test"
+        default: dev
+
+permissions:
+  contents: read
+
+env:
+  REF: ${{ inputs.ref || 'dev' }}
+  NODE_VERSION: 22
+
+jobs:
+  gate:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    outputs:
+      has_key: ${{ steps.key.outputs.has_key }}
+    steps:
+      - id: key
+        env:
+          KEY: ${{ secrets.OPENROUTER_API_KEY_CI }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::OPENROUTER_API_KEY_CI is not set: the coach live smoke is skipped."
+            echo "Coach live smoke skipped: the secret OPENROUTER_API_KEY_CI is not set." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  coach-live-smoke:
+    needs: gate
+    if: needs.gate.outputs.has_key == 'true'
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 30
+    concurrency: { group: coach-live, cancel-in-progress: false }
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    env:
+      COACH_LLM_PROVIDER: openrouter
+      OPENROUTER_API_KEY_CI: ${{ secrets.OPENROUTER_API_KEY_CI }}
+      COACH_CHAT_MODEL: ${{ vars.COACH_CHAT_MODEL_CI }}
+      COACH_CHAT_FALLBACK_MODELS: ${{ vars.COACH_CHAT_FALLBACK_MODELS_CI }}
+      COACH_OPENROUTER_PROVIDER_PREFS: ${{ vars.COACH_OPENROUTER_PROVIDER_PREFS_CI }}
+      COACH_MODEL_PRICES: ${{ vars.COACH_MODEL_PRICES_CI }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+
+      - name: Golden set + injection corpus (live model, $2 cost guard)
+        id: smoke
+        working-directory: apps/web
+        run: |
+          test -n "$COACH_CHAT_MODEL" || { echo "::error::set the repository variable COACH_CHAT_MODEL_CI (an OpenRouter model id)"; exit 2; }
+          npx tsx ../../scripts/coach/run-golden.ts --provider openrouter --max-cost-usd 2 --quiet \
+            --json "$RUNNER_TEMP/golden-live.json" --record "$RUNNER_TEMP/recorded-answers.jsonl" \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: coach-live
+          path: |
+            ${{ runner.temp }}/golden-live.json
+            ${{ runner.temp }}/recorded-answers.jsonl
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Three failures in a row open a coach-live issue
+        if: failure()
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              ...context.repo,
+              workflow_id: "coach-live.yml",
+              status: "completed",
+              per_page: 20,
+            });
+            // The two latest finished runs before this one (a run skipped for want of a key concludes as success).
+            const previous = data.workflow_runs.filter((r) => r.id !== context.runId).slice(0, 2);
+            const streak = previous.length === 2 && previous.every((r) => r.conclusion === "failure");
+            core.info(`previous conclusions: ${previous.map((r) => r.conclusion).join(", ") || "none"}; streak: ${streak}`);
+            if (!streak) return;
+            const title = "coach-live: the nightly live smoke failed three nights in a row";
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              "The coach live smoke (`.github/workflows/coach-live.yml`, `scripts/coach/run-golden.ts --provider openrouter`) failed on three consecutive runs.",
+              "",
+              `Latest run: ${runUrl} (its job summary lists every gate; the \`coach-live\` artifact has the full report).`,
+              `Earlier: ${previous.map((r) => r.html_url).join(", ")}`,
+              "",
+              "Check the configured model (`COACH_CHAT_MODEL_CI`), the key's remaining credit, and whether a gate (verified, refusals, mustMention, latency) or the $2 cost guard failed.",
+            ].join("\n");
+            const { data: open } = await github.rest.issues.listForRepo({ ...context.repo, state: "open", labels: "coach-live", per_page: 10 });
+            const existing = open.find((i) => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: existing.number, body });
+            } else {
+              await github.rest.issues.create({ ...context.repo, title, body, labels: ["coach-live"] });
+            }

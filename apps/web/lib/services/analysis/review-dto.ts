@@ -320,8 +320,14 @@ export function momentOf(m: ReviewMomentV1, progress: ReviewProgressV1, replay: 
   };
 }
 
+/** P7 (phase-07 §5.6): a REVIEW_TEXT job for this side is waiting or running ("THE COACH IS WRITING…"). */
+export function textJobQueuedOf(row: Pick<ProbeRow, "textJobStatus">): boolean {
+  return row.textJobStatus === "QUEUED" || row.textJobStatus === "RUNNING";
+}
+
 export function reviewContentOf(
-  row: Pick<ReviewRow, "content" | "progress" | "textStatus" | "reviewStartedAt" | "reviewCompletedAt" | "startPly">,
+  row: Pick<ReviewRow, "content" | "progress" | "textStatus" | "reviewStartedAt" | "reviewCompletedAt" | "startPly"> &
+    Partial<Pick<ReviewRow, "textJobStatus">>,
   replay: Replayed,
   bank?: MomentBankInput,
 ): ReviewContentDTO | null {
@@ -334,6 +340,7 @@ export function reviewContentOf(
     .slice(0, MAX_MOMENTS);
   return {
     textStatus: TEXT_STATUS[row.textStatus ?? ""] ?? "template",
+    ...(row.textJobStatus !== undefined ? { textJobQueued: textJobQueuedOf(row) } : {}),
     summary: content.summary,
     coachLine: content.coachLine,
     phaseLine: content.phaseLine,
@@ -436,7 +443,9 @@ export function reviewEtag(row: ProbeRow, nowMs: number): string {
   const updated = Math.max(epoch(row.reviewUpdatedAt), epoch(row.analysisUpdatedAt));
   const share = row.shareCode ? `${row.shareCode}${row.shareShowUsername ? "u" : "n"}` : "0";
   const bank = row.bankToken ? `-b${row.bankToken}` : "";
-  return `r1-${row.version ?? 0}-${row.gradedPlies ?? 0}-${statusToken(state)}-${updated}-${share}-${row.color}${row.isPlayer ? "p" : "a"}${bank}`;
+  // P7: a queued or running REVIEW_TEXT job changes the payload's `textJobQueued` (the row itself changes only later).
+  const text = textJobQueuedOf(row) ? `-t${row.textJobStatus === "RUNNING" ? "r" : "q"}` : "";
+  return `r1-${row.version ?? 0}-${row.gradedPlies ?? 0}-${statusToken(state)}-${updated}-${share}-${row.color}${row.isPlayer ? "p" : "a"}${bank}${text}`;
 }
 
 /** A2: the probe values plus the comparison state. */
@@ -501,6 +510,7 @@ export function buildStatusDTO(
       momentsCount: done ? Math.min(MAX_MOMENTS, Math.max(0, row.momentsCount)) : 0,
       isClean: done && row.isClean === true,
       coachLine: done && row.coachLine ? row.coachLine.slice(0, 160) : null,
+      coachLineVerified: done && !!row.coachLine && row.coachLineVerified === true,
     },
     comparison:
       opts.comparison && facts ? legendSummaryOf(row.ref, row.startingFen, opts.comparison.status, facts, row.outcome) : null,

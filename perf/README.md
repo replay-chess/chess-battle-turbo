@@ -125,6 +125,51 @@ cd ../.. && pnpm exec tsx perf/compare.ts --phase 5
 | 2026-11-14 | `p05-train-session-local-0b44741.json`: local smoke (2 VUs, 60 s, one `bank-member` pool user) against the P5 test build (`next start`) on Docker Postgres 17, puzzle shards from the CI shard server (:4012), k6 0.57 in Docker | W1 p95 55.0 ms, W2 BANK p95 77.7 ms, W2 PUZZLES p95 38.9 ms (warm), replays 100 % duplicate, 0 errors. **Pass** (smoke only: the dev run with 20 VUs on a fresh deployment is stage B). |
 | 2026-11-14 | `p05-api-read-mix-local-0b44741.json`: local smoke (5/s, 40 s, same member and build) | `/api/train/today` p95 27.9 ms client / 12.9 ms server; `/api/home` 42.6 / 27.8 ms; `/api/train/bank` 39.4 / 25.4 ms; `/api/me` 24.7 ms; `/api/me/badges` 27.1 ms; `/api/import/status` 26.5 ms; 0 errors. **Pass** (smoke only: 30/s on dev is stage B). |
 
+## Phase 7: the coach (phase-07 plan §12.7)
+
+| Scenario | Users | Load | Gates |
+|---|---|---|---|
+| `coach-sse.js` | members with analysed games (the P3 review seed), **one per concurrent stream** | `stream`: `COACH_SSE_START_VUS` (10) → `COACH_SSE_MAX_VUS` (50) over `COACH_SSE_RAMP` (5m) + `COACH_SSE_HOLD` (1m), CO-3 typed questions read to the end, then the same body again (`replay`: same clientId, served from the stored row); `abort`: `COACH_ABORT_VUS` (20 %) members of their own hang up 1.5 s into a `slow` answer | first frame p95 < 400 ms, replay first frame p95 < 300 ms, `Server-Timing: prestream` p95 < 120 ms, `http_req_failed{scenario:stream}` < 1 %, 0 stream errors, every aborted row `aborted` within 2 s and not counted |
+| `coach-context.js` | the same | `COACH_CONTEXT_RATE` (30/s) for `COACH_CONTEXT_DURATION` (3m): CO-1, 80 % game threads, 20 % general | p95 < 150 ms (game and general), 0 errors |
+| `engine-analyse.js` | none (internal HMAC, kid `opswk`, `ENGINE_KEY`) | `ENGINE_RATE` (2/s) for `ENGINE_DURATION` (5m) of `POST /engine/analyse` while the worker drains a 50-game analysis backlog | p95 < 1.2 s, 0 errors, `busy` (503) < 5 %; the socket loop lag (p99 < 100 ms) is read at the same time with the Phase 3 co-location probe |
+
+The target answers with the **mock** LLM provider: `COACH_LLM_PROVIDER=mock`, or `PERF_AUTH_BYPASS=true`, which makes
+the web refuse `openrouter` (a load test can never spend money). Two product rules shape a run:
+
+- A member streams **one answer at a time** (409 `in_flight`, the `coach_messages_streaming_key` index), so the number
+  of concurrent streams is the number of members. VU ids are numbered across both scenarios, so collision-free
+  streams need `COACH_SSE_MAX_VUS + COACH_ABORT_VUS` members in `COACH_USER_EMAILS` (the plan's run: 50 + 10 = 60),
+  plus the abort scenario's own members in `COACH_ABORT_USER_EMAILS`. With fewer, VUs share members and the
+  collisions are counted in `coach_in_flight`, not as errors.
+- The fair-use limits (`COACH_LIMITS`: 5 a minute, 30 a day per member) still apply. Raise `COACH_LIMIT_BURST`,
+  `COACH_LIMIT_MEMBER_DAY`, `COACH_LIMIT_MEMBER_MONTH` and `COACH_DAILY_BUDGET_FLOOR_USD` on the target for the run
+  window and put them back after; 429s are counted in `coach_rate_limited`.
+
+The plan's paced answer (4 sentences over ≈ 6 s) and the abort scenario use the mock's `slow` fault: `COACH_FAULT=slow`
+plus `E2E_TEST_TOKEN`, honoured only where test hooks are on (dev, test). Without the token the abort scenario is
+skipped. Never production; before a dev run check the `replay-chess-dev` usage page and skip above 60 % of any Hobby
+quota; at most two `coach-sse` runs in the phase. Record the Vercel GB·s per stream from Usage / Observability after
+the run (plan §12.7 "Vercel memory").
+
+```sh
+cd perf/k6 && pnpm run build
+k6 run -e WEB_APP_URL=https://<dev url> -e COACH_USER_EMAILS=<60 members> -e COACH_ABORT_USER_EMAILS=<10 others> \
+  -e COACH_FAULT=slow -e RESULT_FILE=../results/p07-coach-sse-$(git rev-parse --short HEAD).json dist/coach-sse.js
+  # CLERK_SECRET_KEY (sk_test_), E2E_TEST_TOKEN and VERCEL_AUTOMATION_BYPASS_SECRET in the env
+k6 run -e WEB_APP_URL=https://<dev url> -e COACH_USER_EMAILS=<members> \
+  -e RESULT_FILE=../results/p07-coach-context-$(git rev-parse --short HEAD).json dist/coach-context.js
+# On the worker box (or through its tunnel), with ENGINE_KEY = the opswk key of the worker's ring (never printed):
+k6 run -e WORKER_URL=<worker origin> -e RESULT_FILE=../results/p07-engine-analyse-$(git rev-parse --short HEAD).json dist/engine-analyse.js
+```
+
+**Results**
+
+| Date | Run | Result |
+|---|---|---|
+| 2026-11-18 | `coach-sse`: local smoke (4 → 12 streams over 90 s + 30 s hold, 13 members, `COACH_FAULT=slow`, 1 abort VU with a member of its own) against the P7 test build (`next start`, mock provider, fair-use limits raised) on Docker Postgres 17 (the P3 review seed for each member), k6 0.57 in Docker | first frame p95 133.3 ms, replay first frame p95 163.6 ms, prestream p95 51.9 ms, whole stream p95 4.46 s; 284 verified answers, 0 stream errors, 0 in flight; 19 of 19 aborts `aborted` within 2 s and not counted. **Pass** (smoke only: 50 streams on dev is stage B). |
+| 2026-11-18 | `coach-context`: local, 30/s for 60 s, the same members and build | game thread p95 13.2 ms, general p95 13.2 ms, 0 errors. **Pass** (3 min on dev is stage B). |
+| 2026-11-18 | `engine-analyse`: local, 2/s for 90 s, kid `webwk` (the local ring has no `opswk`), against the worker from source with `ENGINE=fake` while it drained 72 queued ANALYZE_GAME jobs | p50 11.4 ms, p95 109.7 ms, 0 errors, 0 busy. **Pass** for the harness only: the fake engine says nothing about Stockfish latency; the real-engine run on the worker box is stage B. |
+
 ## Infrastructure (legacy perf environment)
 
 | Component | URL / Address |

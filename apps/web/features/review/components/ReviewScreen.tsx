@@ -31,6 +31,7 @@ import { useReviewProgressSync } from "../useReviewProgressSync";
 import { createReviewViewStore, urlFor, type ReviewTab, type ReviewViewInit, type ReviewViewStore } from "../view-store";
 import { ReviewBoardArea, ReviewPlayerStrip } from "./ReviewBoardColumn";
 import { ReviewActionBar, useReviewPrimary } from "./ReviewFooter";
+import { ReviewCoachLive, useReviewCoachHref } from "./ReviewCoach";
 import { ReviewPanel } from "./ReviewPanel";
 import "../review.css";
 
@@ -252,6 +253,7 @@ export function ReviewScreen({
     <ReviewProvider value={ctx}>
       <ReviewKeys />
       <MomentEffects />
+      <ReviewCoachLive />
       <div data-rc-review="" style={{ display: "contents" }} data-status={dto.status} data-phase={phase.kind} data-testid="review-screen">
         <BoardStage
           label="Board"
@@ -276,6 +278,8 @@ function ReviewKeys() {
   const primary = useReviewPrimary();
   const walk = useMomentWalkthrough();
   const router = useRouter();
+  // P7 (D17): A opens the coach at the board's move (null while the coach is off for this viewer).
+  const coachHref = useReviewCoachHref("shortcut");
   useReviewHotkeys({
     store,
     lastPly,
@@ -300,6 +304,11 @@ function ReviewKeys() {
     share: () => {
       if (!flags.share || dto.status !== "done" || demo) return false;
       router.push(reviewSharePath(refId));
+      return true;
+    },
+    askCoach: () => {
+      if (!coachHref) return false;
+      router.push(coachHref);
       return true;
     },
     onMomentKey: (key) => {

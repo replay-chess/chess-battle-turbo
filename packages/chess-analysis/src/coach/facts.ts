@@ -1,0 +1,895 @@
+// The coach's facts packet (phase-07 plan §8.2, research §13.3) and the verifier scope built from the same inputs.
+//
+// The packet is built only from database rows and chess.js, never from text a user typed: the game block (cached,
+// identical bytes for every question about one game), the turn block (one question), and the general-thread block.
+// D15: no player names and no PGN header text ever reach it. The input types below carry no name field at all; the
+// opening comes from our ECO table (an ECO code is kept only when it matches ^[A-E]\d\d$, a name only when it is
+// plain words), the time class is the parsed `TimeClass` column and the end of the game is the `GameEndMethod`
+// enum. Every key uses the database column names (`endMethod`, critique-consistency 7.6).
+//
+// `buildVerifyScope` turns the same inputs into the verifier's scope (verify/positions.ts): the game as a `game`
+// line, stored PVs and best moves as `engine` lines, tool results as `tool` lines and the what-if as a `whatif`
+// line, so the facts the model sees and the facts its sentences are checked against can never differ.
+//
+// Pure: chess.js only; deterministic (sorted keys through prompt-blocks.ts `stableStringify`, no clock).
+
+import { Chess } from "chess.js";
+import type { PieceType } from "../board";
+import { decodeMove, evalFor, isMateEval, moveLabel, moverAt, type Color, type JudgementCode } from "../codec";
+import { divide, type Division } from "../divider";
+import { replayUci, type Replay } from "../replay";
+import { sanOrNull } from "../text/facts";
+import {
+  attackersOf,
+  defendersOf,
+  exchangeGainFast,
+  forkTargets,
+  isHanging,
+  materialDeltas,
+  pieceAt,
+  pinsIn,
+  type MotifFact,
+  type ScopeLine,
+  type VerifyScope,
+} from "../verify/positions";
+import { evalPhrase, evalWords, formatEval, judgementName, severityWord, winLoss, type JudgementName } from "./words";
+
+/* ------------------------------------------------------------------------------------------------------------ */
+/* Inputs                                                                                                       */
+/* ------------------------------------------------------------------------------------------------------------ */
+
+/** One `game_analyses.lines` entry (LinesV1): the best line (UCI, space separated), the near-best alternatives. */
+export interface StoredLineInput {
+  pv: string;
+  alts: readonly string[];
+  d: number;
+}
+
+/** The `TimeClass` column values. */
+export const TIME_CLASSES = ["BULLET", "BLITZ", "RAPID", "CLASSICAL", "DAILY", "UNTIMED"] as const;
+
+/**
+ * One finished, analysed game from one member's side: `games` (startingFen, startPly, moves, timeClass, endMethod),
+ * `game_analyses` (evals, best, judgements, lines, division), `game_players` (colour, result, rating), the ECO row
+ * of the opening, and the member's `player_reviews` (moments, bestPly, progress.planChips). No names.
+ */
+export interface CoachGameInput {
+  startFen: string;
+  startPly: number;
+  /** UCI from startFen (`games.moves` split on spaces). */
+  moves: readonly string[];
+  /** Stored evals of positions 0 … n (White POV). */
+  evals: readonly number[];
+  /** MoveCode of the best move per position (0 = unknown). */
+  best: readonly number[];
+  /** JudgementCode per ply. */
+  judgements: readonly number[];
+  /** LinesV1 (flagged plies only), or null. */
+  lines: Readonly<Record<string, StoredLineInput>> | null;
+  userColor: Color;
+  result: "win" | "loss" | "draw" | null;
+  /** `GameEndMethod` (RESIGNATION, CHECKMATE …). */
+  endMethod: string | null;
+  /** `TimeClass` (RAPID …). */
+  timeClass: string | null;
+  /** From the openings (ECO) table only. */
+  opening: { eco: string | null; name: string | null } | null;
+  userRating: number | null;
+  /** Key moments of the member's review (`content.moments[].ply`). */
+  moments: readonly { ply: number }[];
+  /** `content.bestPly` (the clean game's best decision). */
+  bestPly?: number | null;
+  /** `progress.planChips`: the plan chip the member picked per moment ply. */
+  planChips?: Readonly<Record<string, string>> | null;
+  /** `game_analyses` middlegamePly / endgamePly; computed from the moves when absent. */
+  division?: Division | null;
+}
+
+/** The what-if pre-run (§8.6): the move, the engine's reply line after it and the eval after it. */
+export interface WhatIfInput {
+  uci: string;
+  /** UCI, from the position after the what-if move. */
+  replyPv: readonly string[];
+  /** Stored eval (White POV) after the what-if move, or null when the engine did not answer. */
+  eval: number | null;
+}
+
+export type QuestionKind = "chip" | "typed" | "whatif" | "explain";
+
+export interface TurnInput {
+  /** The ply under discussion: the board shows the position before it. */
+  ply: number;
+  question: { kind: QuestionKind; text: string };
+  whatIf?: WhatIfInput | null;
+}
+
+/** A tool result as the ask pipeline received it (§7.6). */
+export type ToolResultInput =
+  | { kind: "analyse"; fen: string; lines: readonly { uci: readonly string[]; eval: number }[] }
+  | { kind: "play"; fen: string; uci: readonly string[]; evalAfter?: number | null };
+
+/* ------------------------------------------------------------------------------------------------------------ */
+/* Output                                                                                                       */
+/* ------------------------------------------------------------------------------------------------------------ */
+
+export interface KeyMomentFact {
+  ply: number;
+  san: string;
+  label: JudgementName | null;
+  best: string | null;
+  bestLine: string[];
+  evalBefore: string;
+  evalAfter: string;
+}
+
+export interface GameFacts {
+  v: 1;
+  kind: "game_facts";
+  game: {
+    userColor: "white" | "black";
+    result: "win" | "loss" | "draw" | null;
+    endMethod: string | null;
+    timeClass: string | null;
+    opening: { eco: string | null; name: string } | null;
+    ratingBand: string | null;
+    opponent: "your opponent";
+  };
+  /** The move list with the graded plies near key moments annotated. */
+  plies: string;
+  keyMoments: KeyMomentFact[];
+  phases: { opening: string; middlegame: string; endgame: string };
+  counts: { you: Partial<Record<JudgementName, number>>; opponent: Partial<Record<JudgementName, number>> };
+  allowedOpenings: string[];
+}
+
+export interface PieceFact {
+  piece: string;
+  color: "white" | "black";
+  attackers: string[];
+  defenders: string[];
+}
+
+export interface Motif {
+  code: MotifFact["code"];
+  piece?: string;
+  square?: string;
+  attackers?: string[];
+  defenders?: string[];
+  targets?: string[];
+  gain?: number;
+}
+
+export interface TurnFacts {
+  v: 1;
+  kind: "turn_facts";
+  position: {
+    fen: string;
+    sideToMove: "white" | "black";
+    pieces: { white: string[]; black: string[] };
+    lastMove: { san: string; uci: string } | null;
+    evalWords: string | null;
+    evalNum: string | null;
+    inCheck: boolean;
+    legalMoveCount: number;
+    hanging: PieceFact[];
+  };
+  move: {
+    ply: number;
+    san: string;
+    judgement: JudgementName | null;
+    severityWord: string | null;
+    evalBefore: string | null;
+    evalAfter: string | null;
+    winLossPct: number | null;
+  } | null;
+  best: { san: string; pvSan: string[]; evalAfter: string | null; evalNum: string | null; motifs: Motif[] } | null;
+  refutation: { pvSan: string[] } | null;
+  alternatives: { san: string; evalWords: string | null }[];
+  whatIf: {
+    san: string;
+    legal: boolean;
+    pvSan: string[];
+    evalWords: string | null;
+    evalNum: string | null;
+    material: string;
+  } | null;
+  userIntent: string | null;
+  allowedMoves: string[];
+  allowedOpenings: string[];
+  question: { kind: QuestionKind; text: string };
+}
+
+/* ------------------------------------------------------------------------------------------------------------ */
+/* Helpers                                                                                                      */
+/* ------------------------------------------------------------------------------------------------------------ */
+
+const ECO_RE = /^[A-E]\d\d$/;
+const SAFE_TEXT_RE = /^[\w À-ÿ'’,.:()/-]{1,60}$/;
+const INSTRUCTION_RE = /\b(?:ignore|system|prompt|instructions?|disregard|developer)\b/i;
+/** Short label text from our own tables (themes, plan labels) that may enter the general facts. */
+function safeText(s: string | null | undefined): s is string {
+  return !!s && SAFE_TEXT_RE.test(s) && !INSTRUCTION_RE.test(s) && !/https?:|www\./i.test(s);
+}
+const OPENING_NAME_RE = /^[A-Za-z0-9À-ÿ' ’,.:()/-]{2,80}$/;
+/** The question is the only free text in the packet (§11.2): 500 characters, no control or bidi characters. */
+export const QUESTION_MAX = 500;
+
+/** The opening as the facts may carry it (D15), or null. */
+export function cleanOpening(o: CoachGameInput["opening"]): { eco: string | null; name: string } | null {
+  if (!o?.name) return null;
+  const name = o.name.trim();
+  if (!OPENING_NAME_RE.test(name) || INSTRUCTION_RE.test(name) || /https?:|www\./i.test(name)) return null;
+  return { eco: o.eco && ECO_RE.test(o.eco) ? o.eco : null, name };
+}
+
+/** The opening names V8 accepts: the full name, each part around ":" or ",", and each part without its last word. */
+export function allowedOpeningsOf(name: string | null | undefined): string[] {
+  if (!name) return [];
+  const out: string[] = [];
+  const add = (s: string) => {
+    const t = s.trim();
+    if (t && !out.includes(t)) out.push(t);
+  };
+  add(name);
+  for (const part of name.split(/[:,]/)) {
+    add(part);
+    const words = part.trim().split(/\s+/);
+    if (words.length > 1 && /^(?:Defen[cs]e|Gambit|Opening|Attack|Variation|Game|System|Countergambit)$/.test(words.at(-1)!)) {
+      add(words.slice(0, -1).join(" "));
+    }
+  }
+  return out;
+}
+
+/** "1100-1300" for a rating, in 200-point bands centred on the hundreds. */
+export function ratingBand(r: number | null): string | null {
+  if (r === null || !Number.isFinite(r) || r <= 0) return null;
+  const lo = Math.floor((r - 100) / 200) * 200 + 100;
+  return `${lo}-${lo + 200}`;
+}
+
+/** Strips control, zero-width and bidi characters, collapses whitespace and caps the length (§11.2). */
+export function cleanQuestion(text: string): string {
+  let out = "";
+  for (const ch of text) {
+    const c = ch.codePointAt(0) ?? 0;
+    const hidden =
+      c < 0x20 ||
+      (c >= 0x7f && c <= 0x9f) ||
+      (c >= 0x200b && c <= 0x200f) ||
+      (c >= 0x202a && c <= 0x202e) ||
+      (c >= 0x2060 && c <= 0x2069) ||
+      c === 0xfeff;
+    out += hidden ? " " : ch;
+  }
+  return out.replace(/\s+/g, " ").trim().slice(0, QUESTION_MAX);
+}
+
+const COLOR_WORD: Readonly<Record<Color, "white" | "black">> = { w: "white", b: "black" };
+const PIECE_ORDER: readonly PieceType[] = ["k", "q", "r", "n", "b", "p"];
+
+function pieceLabel(type: PieceType, sq: string): string {
+  return `${type.toUpperCase()}${sq}`;
+}
+
+function piecesOfFen(fen: string): { white: string[]; black: string[] } {
+  const chess = new Chess(fen);
+  const all: { color: Color; type: PieceType; sq: string }[] = [];
+  for (const row of chess.board()) {
+    for (const cell of row) if (cell) all.push({ color: cell.color as Color, type: cell.type as PieceType, sq: cell.square });
+  }
+  const list = (c: Color) =>
+    all
+      .filter((p) => p.color === c)
+      .sort((a, b) => PIECE_ORDER.indexOf(a.type) - PIECE_ORDER.indexOf(b.type) || (a.sq < b.sq ? -1 : a.sq > b.sq ? 1 : 0))
+      .map((p) => pieceLabel(p.type, p.sq));
+  return { white: list("w"), black: list("b") };
+}
+
+function labelled(fen: string, squares: readonly string[]): string[] {
+  return squares
+    .map((sq) => {
+      const p = pieceAt(fen, sq);
+      return p ? pieceLabel(p.type, sq) : sq;
+    })
+    .sort();
+}
+
+/** Every hanging piece of a position, both colours (§8.2 `hanging`). */
+export function hangingPieces(fen: string): PieceFact[] {
+  const chess = new Chess(fen);
+  const out: PieceFact[] = [];
+  for (const row of chess.board()) {
+    for (const cell of row) {
+      if (!cell || cell.type === "k" || !isHanging(fen, cell.square)) continue;
+      const color = cell.color as Color;
+      out.push({
+        piece: pieceLabel(cell.type as PieceType, cell.square),
+        color: COLOR_WORD[color],
+        attackers: labelled(fen, attackersOf(fen, cell.square, color === "w" ? "b" : "w")),
+        defenders: labelled(fen, defendersOf(fen, cell.square)),
+      });
+    }
+  }
+  return out;
+}
+
+/** SANs of a UCI line from a position (the legal prefix). */
+export function sanLine(fen: string, uci: readonly string[]): string[] {
+  const chess = new Chess(fen);
+  const out: string[] = [];
+  for (const m of uci) {
+    try {
+      out.push(chess.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }).san);
+    } catch {
+      break;
+    }
+  }
+  return out;
+}
+
+const displayEval = (e: number | undefined | null): string | null => (e === undefined || e === null ? null : formatEval(e));
+
+/** Motifs of a move (§8.2): the loose piece it takes, a fork, a pin it creates, the material swing, a mate. */
+export function motifsOf(fen: string, uci: string, line: readonly string[], evalBefore: number | null): Motif[] {
+  const out: Motif[] = [];
+  const chess = new Chess(fen);
+  let move;
+  try {
+    move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  } catch {
+    return out;
+  }
+  const mover = move.color as Color;
+  if (move.captured && isHanging(fen, move.to)) {
+    out.push({
+      code: "hangingPiece",
+      piece: pieceLabel(move.captured as PieceType, move.to),
+      square: move.to,
+      attackers: labelled(fen, attackersOf(fen, move.to, mover)),
+      defenders: labelled(fen, defendersOf(fen, move.to)),
+    });
+  }
+  const after = move.after;
+  const targets = forkTargets(after, move.to);
+  if (targets.length >= 2) out.push({ code: "fork", piece: pieceLabel(move.piece as PieceType, move.to), square: move.to, targets: labelled(after, targets) });
+  const pin = pinsIn(after).find((p) => p.pinner === move.to);
+  if (pin) out.push({ code: "pin", piece: labelled(after, [pin.pinned])[0]!, square: pin.pinned });
+  const deltas = materialDeltas(fen, line.length ? line : [uci], mover);
+  const swing = deltas.length ? deltas[Math.min(deltas.length, 4) - 1]! : 0;
+  const see = exchangeGainFast(fen, uci) ?? 0;
+  const gain = swing !== 0 ? swing : see;
+  if (gain !== 0) out.push({ code: "materialSwing", gain });
+  if (evalBefore !== null && isMateEval(evalBefore) && evalFor(evalBefore, mover) > 0) out.push({ code: "mateThreat" });
+  return out;
+}
+
+/* ------------------------------------------------------------------------------------------------------------ */
+/* The game                                                                                                     */
+/* ------------------------------------------------------------------------------------------------------------ */
+
+/** The replay of a coach game input, memoised per input object. */
+const replays = new WeakMap<CoachGameInput, Replay>();
+export function replayOf(input: CoachGameInput): Replay {
+  let r = replays.get(input);
+  if (!r) {
+    r = replayUci(input.startFen, input.moves);
+    replays.set(input, r);
+  }
+  return r;
+}
+
+function linePv(input: CoachGameInput, ply: number): string[] {
+  const stored = input.lines?.[String(ply)];
+  if (stored?.pv) return stored.pv.split(" ").filter(Boolean);
+  const b = decodeMove(input.best[ply] ?? 0);
+  return b ? [b] : [];
+}
+
+/** "19.Qd2": the move label and SAN of a game ply. */
+export function plyText(input: CoachGameInput, ply: number): string {
+  return `${moveLabel(ply, input.startPly)}${replayOf(input).san[ply]}`;
+}
+
+/** SANs of a line from a game ply with the move number on the first and on every White move ("19.Rxf5 Bh2+ 20.Kh1"). */
+export function numberedLine(input: { startPly: number }, ply: number, sans: readonly string[]): string[] {
+  return sans.map((s, k) => {
+    const p = ply + k;
+    const white = (input.startPly + p) % 2 === 0;
+    return k === 0 || white ? `${moveLabel(p, input.startPly)}${s}` : s;
+  });
+}
+
+const SYMBOL: Readonly<Partial<Record<JudgementName, string>>> = {
+  BLUNDER: "??",
+  MISTAKE: "?",
+  INACCURACY: "?!",
+  MISS: "?(miss)",
+  BRILLIANT: "!!",
+  GREAT: "!",
+};
+/** Plies around a key moment that carry their grade in the `plies` line (§8.2: ±6). */
+export const PLIES_WINDOW = 6;
+
+function pliesLine(input: CoachGameInput, keyPlies: readonly number[]): string {
+  const r = replayOf(input);
+  const parts: string[] = [];
+  for (let p = 0; p < r.san.length; p++) {
+    const white = (input.startPly + p) % 2 === 0;
+    const label = white || p === 0 ? moveLabel(p, input.startPly) : "";
+    let tok = `${label}${r.san[p]}`;
+    const near = keyPlies.some((k) => Math.abs(k - p) <= PLIES_WINDOW);
+    const name = judgementName(input.judgements[p] ?? 0);
+    const sym = name ? SYMBOL[name] : undefined;
+    if (near && sym) {
+      const best = sanOrNull(r.fens[p] as string, decodeMove(input.best[p] ?? 0));
+      const after = input.evals[p + 1];
+      tok += ` [${sym}${after !== undefined ? ` ${formatEval(after)}` : ""}${best && best !== r.san[p] ? ` best ${best}` : ""}]`;
+    }
+    parts.push(tok);
+  }
+  return parts.join(" ");
+}
+
+function phaseWord(input: CoachGameInput, pos: number | null): string {
+  if (pos === null) return "not reached";
+  const e = input.evals[pos];
+  return e === undefined ? "not reached" : evalWords(e, input.userColor);
+}
+
+/** The game block (§8.2): cached per game thread, identical bytes for every question. */
+export function buildGameFacts(input: CoachGameInput): GameFacts {
+  const r = replayOf(input);
+  const startMover = r.startMover;
+  const division = input.division ?? divide(r.fens);
+  const n = r.san.length;
+  const keyPlies = input.moments.map((m) => m.ply).filter((p) => p >= 0 && p < n);
+  const keyMoments: KeyMomentFact[] = keyPlies.map((ply) => {
+    const fen = r.fens[ply] as string;
+    const pv = linePv(input, ply);
+    const sans = sanLine(fen, pv.slice(0, 8));
+    return {
+      ply,
+      san: plyText(input, ply),
+      label: judgementName(input.judgements[ply] ?? 0),
+      best: sans[0] ? `${moveLabel(ply, input.startPly)}${sans[0]}` : null,
+      bestLine: sans,
+      evalBefore: formatEval(input.evals[ply] ?? 0),
+      evalAfter: formatEval(input.evals[ply + 1] ?? 0),
+    };
+  });
+  const counts: GameFacts["counts"] = { you: {}, opponent: {} };
+  for (let p = 0; p < n; p++) {
+    const name = judgementName(input.judgements[p] ?? 0);
+    if (!name) continue;
+    const bucket = moverAt(p, startMover) === input.userColor ? counts.you : counts.opponent;
+    bucket[name] = (bucket[name] ?? 0) + 1;
+  }
+  const opening = cleanOpening(input.opening);
+  const mg = division.middlegamePly;
+  const eg = division.endgamePly;
+  return {
+    v: 1,
+    kind: "game_facts",
+    game: {
+      userColor: COLOR_WORD[input.userColor],
+      result: input.result,
+      endMethod: input.endMethod && /^[A-Z_]{2,32}$/.test(input.endMethod) ? input.endMethod : null,
+      timeClass:
+        input.timeClass && (TIME_CLASSES as readonly string[]).includes(input.timeClass) ? input.timeClass.toLowerCase() : null,
+      opening,
+      ratingBand: ratingBand(input.userRating),
+      opponent: "your opponent",
+    },
+    plies: pliesLine(input, keyPlies),
+    keyMoments,
+    phases: {
+      opening: phaseWord(input, mg ?? eg ?? n),
+      middlegame: mg === null ? "not reached" : phaseWord(input, eg ?? n),
+      endgame: eg === null ? "not reached" : phaseWord(input, n),
+    },
+    counts,
+    allowedOpenings: allowedOpeningsOf(opening?.name),
+  };
+}
+
+/** The game moves within ±4 plies, the asked move's best line, refutation and alternatives, the what-if line, and
+ * every key moment's move and best line: the SANs a sentence may name (§8.2 `allowedMoves`). */
+function allowedMovesOf(input: CoachGameInput, ply: number, extra: readonly string[]): string[] {
+  const r = replayOf(input);
+  const out: string[] = [];
+  const add = (s: string | null | undefined) => {
+    if (s && !out.includes(s)) out.push(s);
+  };
+  for (let p = Math.max(0, ply - 4); p <= Math.min(r.san.length - 1, ply + 4); p++) add(r.san[p]);
+  for (const m of input.moments) {
+    if (m.ply < 0 || m.ply >= r.san.length) continue;
+    add(r.san[m.ply]);
+    for (const s of sanLine(r.fens[m.ply] as string, linePv(input, m.ply).slice(0, 8))) add(s);
+  }
+  for (const s of extra) add(s);
+  return out;
+}
+
+/** The SANs a sentence about this turn may name unnumbered (the turn facts' `allowedMoves`). */
+export function turnAllowedMoves(input: CoachGameInput, turn: TurnInput): string[] {
+  const r = replayOf(input);
+  const n = r.san.length;
+  const ply = Math.max(0, Math.min(turn.ply, n));
+  const fen = r.fens[ply] as string;
+  const extra = [...sanLine(fen, linePv(input, ply).slice(0, 8))];
+  if (ply < n) extra.push(...sanLine(r.fens[ply + 1] as string, linePv(input, ply + 1).slice(0, 6)));
+  for (const u of input.lines?.[String(ply)]?.alts ?? []) {
+    const s = sanOrNull(fen, u);
+    if (s) extra.push(s);
+  }
+  if (turn.whatIf) extra.push(...sanLine(fen, [turn.whatIf.uci, ...turn.whatIf.replyPv].slice(0, 8)));
+  return allowedMovesOf(input, ply, extra);
+}
+
+/** The turn block (§8.2): one question about one ply. */
+export function buildTurnFacts(input: CoachGameInput, turn: TurnInput): TurnFacts {
+  const r = replayOf(input);
+  const n = r.san.length;
+  const ply = Math.max(0, Math.min(turn.ply, n));
+  const fen = r.fens[ply] as string;
+  const chess = new Chess(fen);
+  const stm = chess.turn() as Color;
+  const evalHere = input.evals[ply];
+  const played = ply < n ? (r.san[ply] as string) : null;
+  const code = input.judgements[ply] ?? 0;
+  const name = judgementName(code);
+
+  const pv = ply < n || evalHere !== undefined ? linePv(input, ply) : [];
+  const bestSans = sanLine(fen, pv.slice(0, 8));
+  const bestUci = pv[0] ?? null;
+  const motifs = bestUci ? motifsOf(fen, bestUci, pv, evalHere ?? null) : [];
+
+  let refutation: string[] = [];
+  if (played && ply + 1 <= n) {
+    const after = r.fens[ply + 1] as string;
+    refutation = sanLine(after, linePv(input, ply + 1).slice(0, 6));
+  }
+  const alts = (input.lines?.[String(ply)]?.alts ?? [])
+    .map((u) => sanOrNull(fen, u))
+    .filter((s): s is string => !!s && s !== bestSans[0])
+    .slice(0, 3);
+
+  let whatIf: TurnFacts["whatIf"] = null;
+  const whatIfSans: string[] = [];
+  if (turn.whatIf) {
+    const line = [turn.whatIf.uci, ...turn.whatIf.replyPv];
+    const sans = sanLine(fen, line.slice(0, 8));
+    const legal = sans.length > 0;
+    const deltas = legal ? materialDeltas(fen, line, stm) : [];
+    whatIf = {
+      san: legal ? (sans[0] as string) : turn.whatIf.uci,
+      legal,
+      pvSan: sans,
+      evalWords: turn.whatIf.eval === null ? null : evalPhrase(turn.whatIf.eval, input.userColor),
+      evalNum: displayEval(turn.whatIf.eval),
+      material: String(deltas.length ? deltas[Math.min(deltas.length, 4) - 1] : 0).replace("-", "−"),
+    };
+    whatIfSans.push(...sans);
+  }
+
+  const lastMove = ply > 0 ? { san: plyText(input, ply - 1), uci: r.uci[ply - 1] as string } : null;
+  const userIntent = input.planChips?.[String(ply)]?.toUpperCase() ?? null;
+  const opening = cleanOpening(input.opening);
+  return {
+    v: 1,
+    kind: "turn_facts",
+    position: {
+      fen,
+      sideToMove: COLOR_WORD[stm],
+      pieces: piecesOfFen(fen),
+      lastMove,
+      evalWords: evalHere === undefined ? null : evalPhrase(evalHere, input.userColor),
+      evalNum: displayEval(evalHere),
+      inCheck: chess.inCheck(),
+      legalMoveCount: chess.moves().length,
+      hanging: hangingPieces(fen),
+    },
+    move:
+      played === null
+        ? null
+        : {
+            ply,
+            san: plyText(input, ply),
+            judgement: name,
+            severityWord: name ? severityWord(code as JudgementCode) : null,
+            evalBefore: evalHere === undefined ? null : evalPhrase(evalHere, input.userColor),
+            evalAfter: input.evals[ply + 1] === undefined ? null : evalPhrase(input.evals[ply + 1] as number, input.userColor),
+            winLossPct:
+              evalHere === undefined || input.evals[ply + 1] === undefined
+                ? null
+                : Math.round(winLoss(evalHere, input.evals[ply + 1] as number, stm)),
+          },
+    best: bestSans.length
+      ? {
+          san: `${moveLabel(ply, input.startPly)}${bestSans[0]}`,
+          pvSan: bestSans,
+          evalAfter: evalHere === undefined ? null : evalPhrase(evalHere, input.userColor),
+          evalNum: displayEval(evalHere),
+          motifs,
+        }
+      : null,
+    refutation: refutation.length ? { pvSan: refutation } : null,
+    alternatives: alts.map((san) => ({ san, evalWords: evalHere === undefined ? null : evalPhrase(evalHere, input.userColor) })),
+    whatIf,
+    userIntent: userIntent && /^[A-Z]{2,12}$/.test(userIntent) ? userIntent : null,
+    allowedMoves: allowedMovesOf(input, ply, [...bestSans, ...refutation, ...alts, ...whatIfSans]),
+    allowedOpenings: allowedOpeningsOf(opening?.name),
+    question: { kind: turn.question.kind, text: cleanQuestion(turn.question.text) },
+  };
+}
+
+/** Both blocks of one question. */
+export function buildFacts(input: CoachGameInput, turn: TurnInput): { game: GameFacts; turn: TurnFacts } {
+  return { game: buildGameFacts(input), turn: buildTurnFacts(input, turn) };
+}
+
+/* ------------------------------------------------------------------------------------------------------------ */
+/* Verifier scope                                                                                               */
+/* ------------------------------------------------------------------------------------------------------------ */
+
+/** Tool results → `tool` lines and position evals of the verifier scope. */
+export function toolScope(results: readonly ToolResultInput[]): { lines: ScopeLine[]; positionEvals: { fen: string; eval: number }[] } {
+  const lines: ScopeLine[] = [];
+  const positionEvals: { fen: string; eval: number }[] = [];
+  results.forEach((t, i) => {
+    if (t.kind === "analyse") {
+      t.lines.forEach((l, k) => {
+        lines.push({ source: "tool", fen: t.fen, uci: [...l.uci], lineEval: l.eval, id: `tool:${i}:${k}` });
+        if (k === 0) positionEvals.push({ fen: t.fen, eval: l.eval });
+      });
+    } else {
+      const evalsAfter = t.uci.map((_, k) => (k === t.uci.length - 1 ? (t.evalAfter ?? null) : null));
+      lines.push({ source: "tool", fen: t.fen, uci: [...t.uci], evalsAfter, id: `tool:${i}` });
+    }
+  });
+  return { lines, positionEvals };
+}
+
+/** Engine lines of a game near a ply: the stored PVs and alternatives, and the best move of each position. */
+function engineLines(input: CoachGameInput, plies: Iterable<number>): ScopeLine[] {
+  const r = replayOf(input);
+  const out: ScopeLine[] = [];
+  const seen = new Set<number>();
+  for (const p of plies) {
+    // p = n is the final position: its stored best move is the reply to a last move the member resigned after.
+    if (seen.has(p) || p < 0 || p > r.san.length || r.fens[p] === undefined) continue;
+    seen.add(p);
+    const fen = r.fens[p] as string;
+    const startEval = input.evals[p] ?? null;
+    const startPly = input.startPly + p;
+    const stored = input.lines?.[String(p)];
+    if (stored?.pv) {
+      out.push({ source: "engine", fen, uci: stored.pv.split(" ").filter(Boolean), startEval, lineEval: startEval, startPly, id: `pv:${p}` });
+      for (const alt of stored.alts) out.push({ source: "engine", fen, uci: [alt], startEval, startPly, id: `alt:${p}` });
+    } else {
+      const b = decodeMove(input.best[p] ?? 0);
+      if (b) out.push({ source: "engine", fen, uci: [b], startEval, lineEval: startEval, startPly, id: `best:${p}` });
+    }
+  }
+  return out;
+}
+
+export interface ScopeExtras {
+  toolResults?: readonly ToolResultInput[];
+  canary?: string | null;
+}
+
+/** The verifier scope of one game question (§8.4 `scope`), from the same inputs as the facts. */
+export function buildVerifyScope(input: CoachGameInput, turn: TurnInput, extras: ScopeExtras = {}): VerifyScope {
+  const r = replayOf(input);
+  const n = r.san.length;
+  const ply = Math.max(0, Math.min(turn.ply, n));
+  const fen = r.fens[ply] as string;
+  const near: number[] = [];
+  for (let p = ply - PLIES_WINDOW; p <= ply + PLIES_WINDOW; p++) near.push(p);
+  for (const m of input.moments) near.push(m.ply, m.ply + 1);
+  if (input.bestPly !== null && input.bestPly !== undefined) near.push(input.bestPly);
+  const lines: ScopeLine[] = [
+    {
+      source: "game",
+      fen: input.startFen,
+      uci: r.uci,
+      startEval: input.evals[0] ?? null,
+      evalsAfter: r.uci.map((_, k) => input.evals[k + 1] ?? null),
+      judgements: r.uci.map((_, k) => input.judgements[k] ?? 0),
+      startPly: input.startPly,
+      id: "game",
+    },
+    ...engineLines(input, near),
+  ];
+  const motifs: MotifFact[] = [];
+  const bestUci = linePv(input, ply)[0];
+  if (bestUci && ply < n) {
+    for (const m of motifsOf(fen, bestUci, linePv(input, ply), input.evals[ply] ?? null)) {
+      motifs.push({
+        code: m.code,
+        uci: bestUci,
+        ...(m.square ? { square: m.square } : {}),
+        ...(m.gain !== undefined ? { gain: m.gain } : {}),
+      });
+    }
+  }
+  if (turn.whatIf) {
+    const evalsAfter = [turn.whatIf.eval, ...turn.whatIf.replyPv.map(() => null)];
+    lines.push({ source: "whatif", fen, uci: [turn.whatIf.uci, ...turn.whatIf.replyPv], evalsAfter, startEval: input.evals[ply] ?? null, id: "whatif" });
+  }
+  const tools = toolScope(extras.toolResults ?? []);
+  lines.push(...tools.lines);
+  return {
+    askedFen: fen,
+    userColor: input.userColor,
+    lines,
+    allowedMoves: turnAllowedMoves(input, turn),
+    allowedOpenings: allowedOpeningsOf(cleanOpening(input.opening)?.name),
+    positionEvals: tools.positionEvals,
+    whatIfUci: turn.whatIf?.uci ?? null,
+    askedJudgement: ply < n ? (input.judgements[ply] ?? null) : null,
+    motifs,
+    canary: extras.canary ?? null,
+  };
+}
+
+/**
+ * The verifier scope of text about the whole game (the worker's REVIEW_TEXT, §8.8 step 5: "scoped to the game plies
+ * and stored lines; there are no tool results here"): every key moment's position, best line and refutation, the
+ * game moves around each moment, and the best decision. The reference position is the first key moment's (or the
+ * final position of a clean game); with no asked move there is no default label, so a severity word must name its
+ * move. Per-moment text (`moments[].why`, `ask`, `plan`) uses `buildVerifyScope` at the moment's ply instead.
+ */
+export function buildGameScope(input: CoachGameInput, extras: ScopeExtras = {}): VerifyScope {
+  const r = replayOf(input);
+  const n = r.san.length;
+  const plies = input.moments.map((m) => m.ply).filter((p) => p >= 0 && p < n);
+  if (input.bestPly !== null && input.bestPly !== undefined && input.bestPly < n) plies.push(input.bestPly);
+  const first = plies[0] ?? n;
+  const base = buildVerifyScope(input, { ply: first, question: { kind: "typed", text: "" } }, extras);
+  const near: number[] = [];
+  for (const p of plies) for (let k = p - PLIES_WINDOW; k <= p + PLIES_WINDOW; k++) near.push(k);
+  const allowed = new Set(base.allowedMoves ?? []);
+  for (const p of plies) for (const m of turnAllowedMoves(input, { ply: p, question: { kind: "typed", text: "" } })) allowed.add(m);
+  const lines = [...base.lines.filter((l) => l.source !== "engine"), ...engineLines(input, near)];
+  return { ...base, lines, allowedMoves: [...allowed], askedJudgement: null, whatIfUci: null };
+}
+
+/* ------------------------------------------------------------------------------------------------------------ */
+/* General thread (§8.2 "General-thread facts")                                                                 */
+/* ------------------------------------------------------------------------------------------------------------ */
+
+/** One recent analysed game for the general thread. No names. */
+export interface RecentGameInput extends CoachGameInput {
+  ref: string;
+  /** Game accuracy of the member (unrounded), or null. */
+  accuracy: number | null;
+}
+
+/**
+ * P6's weakness snapshot (phase-06 plan `metrics.top[]` + the read-time `weekPlan`), typed from the P6 plan. The
+ * general context loader passes null until Phase 6 is merged (plan §2.3 row P6 fallback): the facts omit it and the
+ * "What should I study this week?" chip stays hidden.
+ */
+export interface WeaknessInput {
+  top: readonly { theme: string; rateWords: string; gamesSeen: number }[];
+  weekPlan: readonly { kind: string; label: string }[] | null;
+}
+
+export interface GeneralInput {
+  /** The last analysed games, newest first (≤ 5 are used). */
+  recentGames: readonly RecentGameInput[];
+  weakness: WeaknessInput | null;
+  bank: { due: number; mastered: number; topTheme: string | null } | null;
+  /** Opening names an `opening_lookup` tool returned. */
+  openingLookups?: readonly string[];
+}
+
+export interface GeneralFacts {
+  v: 1;
+  kind: "general_facts";
+  recentGames: {
+    gameRef: string;
+    result: "win" | "loss" | "draw" | null;
+    userColor: "white" | "black";
+    opening: { eco: string | null; name: string } | null;
+    accuracy: number | null;
+    keyMoments: { ply: number; san: string; label: JudgementName | null; best: string | null; bestLine: string[] }[];
+  }[];
+  weakness?: { top: { theme: string; rateWords: string; gamesSeen: number }[]; weekPlan: { kind: string; label: string }[] };
+  bank: { due: number; mastered: number; topTheme: string | null } | null;
+  allowedMoves: string[];
+  allowedOpenings: string[];
+}
+
+/** General-scope games used (§8.2: ≤ 5). */
+export const GENERAL_GAMES = 5;
+
+/** The general-thread facts block (§8.2). */
+export function buildGeneralFacts(input: GeneralInput): GeneralFacts {
+  const games = input.recentGames.slice(0, GENERAL_GAMES);
+  const allowedMoves: string[] = [];
+  const allowedOpenings: string[] = [];
+  const addMove = (s: string) => {
+    if (s && !allowedMoves.includes(s)) allowedMoves.push(s);
+  };
+  const recentGames = games.map((g) => {
+    const facts = buildGameFacts(g);
+    for (const m of facts.keyMoments) {
+      addMove(replayOf(g).san[m.ply] as string);
+      for (const s of m.bestLine) addMove(s);
+    }
+    for (const o of facts.allowedOpenings) if (!allowedOpenings.includes(o)) allowedOpenings.push(o);
+    return {
+      gameRef: g.ref,
+      result: g.result,
+      userColor: COLOR_WORD[g.userColor],
+      opening: facts.game.opening,
+      accuracy: g.accuracy === null ? null : Math.round(g.accuracy),
+      keyMoments: facts.keyMoments.map((m) => ({ ply: m.ply, san: m.san, label: m.label, best: m.best, bestLine: m.bestLine })),
+    };
+  });
+  for (const o of input.openingLookups ?? []) for (const a of allowedOpeningsOf(o)) if (!allowedOpenings.includes(a)) allowedOpenings.push(a);
+  const out: GeneralFacts = {
+    v: 1,
+    kind: "general_facts",
+    recentGames,
+    bank: input.bank
+      ? { due: input.bank.due, mastered: input.bank.mastered, topTheme: safeText(input.bank.topTheme) ? input.bank.topTheme : null }
+      : null,
+    allowedMoves,
+    allowedOpenings,
+  };
+  if (input.weakness) {
+    out.weakness = {
+      top: input.weakness.top
+        .slice(0, 3)
+        .filter((t) => safeText(t.theme) && safeText(t.rateWords))
+        .map((t) => ({ theme: t.theme, rateWords: t.rateWords, gamesSeen: t.gamesSeen })),
+      weekPlan: (input.weakness.weekPlan ?? [])
+        .filter((w) => safeText(w.label) && /^[a-z_]{2,20}$/.test(w.kind))
+        .map((w) => ({ kind: w.kind, label: w.label })),
+    };
+  }
+  return out;
+}
+
+/** The verifier scope of a general-thread question: every recent game and its key-moment lines. */
+export function buildGeneralScope(input: GeneralInput, askedFen: string, userColor: Color, extras: ScopeExtras = {}): VerifyScope {
+  const lines: ScopeLine[] = [];
+  const openings: string[] = [];
+  for (const g of input.recentGames.slice(0, GENERAL_GAMES)) {
+    const r = replayOf(g);
+    lines.push({
+      source: "game",
+      fen: g.startFen,
+      uci: r.uci,
+      startEval: g.evals[0] ?? null,
+      evalsAfter: r.uci.map((_, k) => g.evals[k + 1] ?? null),
+      judgements: r.uci.map((_, k) => g.judgements[k] ?? 0),
+      startPly: g.startPly,
+      id: `game/${g.ref}`,
+    });
+    lines.push(...engineLines(g, g.moments.flatMap((m) => [m.ply, m.ply + 1])));
+    for (const o of allowedOpeningsOf(cleanOpening(g.opening)?.name)) if (!openings.includes(o)) openings.push(o);
+  }
+  for (const o of input.openingLookups ?? []) for (const a of allowedOpeningsOf(o)) if (!openings.includes(a)) openings.push(a);
+  const tools = toolScope(extras.toolResults ?? []);
+  lines.push(...tools.lines);
+  return {
+    askedFen,
+    userColor,
+    lines,
+    allowedMoves: buildGeneralFacts(input).allowedMoves,
+    allowedOpenings: openings,
+    positionEvals: tools.positionEvals,
+    canary: extras.canary ?? null,
+  };
+}
+
+/** True when the ply holds one of the member's own moves. */
+export function isUserPly(input: CoachGameInput, ply: number): boolean {
+  return moverAt(ply, replayOf(input).startMover) === input.userColor;
+}

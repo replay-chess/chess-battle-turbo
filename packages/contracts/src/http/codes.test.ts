@@ -5,6 +5,7 @@ import {
   codeForStatus,
   CONFLICT_REASONS,
   ERROR_CODES,
+  FAIR_USE_SCOPES,
   ERROR_STATUS,
   FORBIDDEN_REASONS,
   ILLEGAL_MOVES_REASONS,
@@ -49,9 +50,11 @@ describe("codes", () => {
       in_flight: 409, idempotency_key_reused: 422, illegal_position: 422, illegal_moves: 422,
       // P3
       gone: 410,
+      // P7
+      fair_use_limit: 429,
     });
     // Ledger order is append-only too: P1's and P2's codes keep their positions.
-    assert.deepEqual(ERROR_CODES.slice(-5), ["in_flight", "idempotency_key_reused", "illegal_position", "illegal_moves", "gone"]);
+    assert.deepEqual(ERROR_CODES.slice(16, 21), ["in_flight", "idempotency_key_reused", "illegal_position", "illegal_moves", "gone"]);
     assert.deepEqual([...SUBSCRIPTION_REASONS], ["trial_available", "trial_used", "expired", "payment_failed"]);
     assert.deepEqual([...FORBIDDEN_REASONS], ["cooldown"]);
   });
@@ -94,7 +97,7 @@ describe("codes", () => {
     // One status per code (consistency R-06): upstream_unavailable is always 502, rate_limited always 429.
     assert.equal(statusFor("upstream_unavailable"), 502);
     assert.equal(statusFor("rate_limited"), 429);
-    assert.equal(ERROR_CODES.length, 21, "P4 adds no error code");
+    assert.equal(ERROR_CODES.indexOf("gone"), 20, "P4 adds no error code");
   });
 
   it("has the P5 rows of phase-05 §0, §5.6, §7.2: session_ended, two validation reasons, the durable 429 reasons, no new code", () => {
@@ -102,8 +105,21 @@ describe("codes", () => {
     assert.deepEqual([...VALIDATION_REASONS].slice(2), ["cursor_filter_mismatch", "new_per_day_above_cap"]);
     assert.deepEqual([...RATE_LIMIT_REASONS], ["daily_puzzle_limit", "session_limit", "report_limit"]);
     assert.equal(new Set(RATE_LIMIT_REASONS).size, RATE_LIMIT_REASONS.length);
-    assert.equal(ERROR_CODES.length, 21, "P5 adds no error code");
+    assert.equal(ERROR_CODES.indexOf("gone"), 20, "P5 adds no error code");
     assert.equal(isErrorCode("session_ended"), false, "a conflict reason, not a code");
+  });
+
+  it("has the P7 row of phase-07 §0 D4: fair_use_limit → 429 after P3's gone, its scopes, and no new conflict reason", () => {
+    assert.equal(statusFor("fair_use_limit"), 429);
+    assert.equal(isErrorCode("fair_use_limit"), true);
+    assert.equal(ERROR_CODES.indexOf("fair_use_limit"), ERROR_CODES.indexOf("gone") + 1, "appended after P3's gone");
+    // A bare 429 is still the burst limiter's rate_limited, never a fair-use cap.
+    assert.equal(codeForStatus(429), "rate_limited");
+    assert.deepEqual([...FAIR_USE_SCOPES], ["day", "month", "trial", "cost"]);
+    // The plan's `analysis_not_ready` / `already_complete` are the existing P3 / P2 reasons (interface check §1).
+    for (const reused of ["analysis_not_done", "already_completed"]) assert.ok((CONFLICT_REASONS as readonly string[]).includes(reused), reused);
+    for (const notAdded of ["analysis_not_ready", "already_complete"]) assert.equal((CONFLICT_REASONS as readonly string[]).includes(notAdded), false, notAdded);
+    assert.equal(new Set(FAIR_USE_SCOPES).size, FAIR_USE_SCOPES.length);
   });
 
   it("never infers a P2 code from a bare status", () => {

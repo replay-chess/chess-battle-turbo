@@ -1,0 +1,114 @@
+{
+ "note": "The model declines: a refusal delta and finish_reason content_filter (native refusal).",
+ "status": 200,
+ "headers": {
+  "x-generation-id": "{{id}}"
+ },
+ "stream": [
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": null,
+       "refusal": "I can’t help with that."
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": ""
+      },
+      "finish_reason": "content_filter",
+      "native_finish_reason": "refusal",
+      "logprobs": null
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 1990,
+     "completion_tokens": 9,
+     "total_tokens": 1999,
+     "cost": "{{cost}}",
+     "is_byok": false,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "cost_details": {
+      "upstream_inference_cost": null
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0
+     }
+    }
+   }
+  },
+  {
+   "done": true
+  }
+ ],
+ "json": {
+  "id": "{{id}}",
+  "provider": "{{provider}}",
+  "model": "{{model}}",
+  "object": "chat.completion",
+  "created": "{{created}}",
+  "choices": [
+   {
+    "logprobs": null,
+    "finish_reason": "content_filter",
+    "native_finish_reason": "refusal",
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": null,
+     "refusal": "I can’t help with that.",
+     "reasoning": null
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 1990,
+   "completion_tokens": 9,
+   "total_tokens": 1999,
+   "cost": "{{cost}}",
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": null
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0
+   }
+  }
+ }
+}

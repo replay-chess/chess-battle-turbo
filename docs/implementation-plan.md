@@ -2,6 +2,8 @@
 
 > **Superseded by the detailed plan (2026-11-02).** The detailed, authoritative plan now lives in [`docs/plan/README.md`](plan/README.md): 13 phases (P1–P13) with per-phase specs, the cross-cutting architecture, data model, API, client data layer and optimisation documents, and the owner's decision register [`docs/plan/99-open-decisions.md`](plan/99-open-decisions.md). It replaces §2 "Phases", §3 "Order and timeline" and §4 "Decisions needed from you" below; the phase numbers here map to the new ones through `docs/plan/01-architecture.md` §6.1. §1 (the paid-only model) still applies and is done (Phase 0, commit `8514fea`). The rest of this file is kept for history.
 >
+> **Phase 7 (in progress on branch `p7`; stage A built locally, stage B pending the owner's actions)** is specified by [`docs/plan/phase-07-ai-coach.md`](plan/phase-07-ai-coach.md): the AI coach on OpenRouter (any model, chosen by env: `COACH_CHAT_MODEL`, `COACH_TEXT_MODEL`; the owner's 2026-11-17 decision replaces the Claude API below, see `docs/decisions.md` "Phase 7"), engine-grounded facts and a sentence verifier (`@repo/chess-analysis` `verify/*`, `coach/*`), the SSE ask pipeline (`POST /api/coach/messages`, CO-1…CO-9), migration M7 (`coach_threads`, `coach_messages`, `coach_usage_days`, `coach_spend_days`), the worker's `/engine/analyse` lane and REVIEW_TEXT job, the coach screens (`/review/[ref]/coach`, `/coach`) and the lights-up (⌘K Ask, the review's A key, ⋯ menu, key moments and phone top bar, Review complete, Compare's Ask, the game-over VERIFIED line, the practice hint, the trainer's "Analyse with the Coach", `/help#fair-use`), telemetry (§10) and the tests and gates (§12), with its work packages in §13 and the Definition of Done in §15. Fair use (D6, `COACH_LIMITS`): members 30 questions a day, 150 a month and $1.50 of model cost a month; trial 10 a day, 40 in total, $0.40; a burst limit of 5 a minute; a global daily breaker of max($5, $0.08 × entitled members). Everything sits behind the `coach` and `review-llm-text` flags, off by default.
+>
 > **Phase 5 (in progress on branch `p5`; stage A built locally, stage B pending the owner's actions)** is specified by [`docs/plan/phase-05-mistake-bank-puzzles-train-and-home.md`](plan/phase-05-mistake-bank-puzzles-train-and-home.md): the Mistake Bank (mistake extraction in the worker, `@repo/chess-training` with FSRS, migration M5), Lichess puzzles by theme (shards on R2, a committed CI subset in `packages/chess-fixtures/puzzles/shards/v1`), the trainer (`/train/bank/session`, `/train/puzzles`, the offline outbox), the Train hub (`/train`), `/train/bank`, the session summary, Home (`/home`), the game-over and review bank lights-up, telemetry (§10) and the tests and gates (§12: `apps/web/e2e/specs/train/**`, `e2e/specs/home.spec.ts`, `request-budget.spec.ts`, `a11y/train.spec.ts`, the device × zoom specs `e2e/devices/layout/{train,home}.spec.ts` and the visual baselines `p05.visual.spec.ts`, k6 `train-session` / `api-read-mix`), with its work packages in §13 and the Definition of Done in §15.
 >
 > **Phase 4 (in progress on `dev`; stage A built locally, stage B pending the owner's actions)** is specified by [`docs/plan/phase-04-game-import-and-onboarding-v3.md`](plan/phase-04-game-import-and-onboarding-v3.md): Chess.com and Lichess import (`@repo/chess-import`, the worker's I/O lane, migration M4), onboarding v3 (`/onboarding/*`, eight steps), checkout activation (`/checkout/activating`), connected accounts (`/settings/connected`), the archive's source tabs, telemetry (§10) and the tests and gates (§12: `apps/web/e2e/specs/{onboarding,accounts,checkout,archive}/**` against the upstream mock `apps/web/e2e/mocks/upstream-server.ts`, the device × zoom, axe and visual specs, the nightly provider canary and Dodo hosted-checkout jobs, k6 `import-status` / `accounts` / `onboarding-patch`), with its work packages in §13 and the Definition of Done in §15. The legacy onboarding stays behind `onboarding-v3` until the §12.6 parity checks.
@@ -181,17 +183,14 @@ The binding spec is [`docs/plan/phase-06-weakness-profile.md`](plan/phase-06-wea
 
 ### Phase 7: AI coach (≈2 weeks)
 
-- **Model:** use the Claude API (`@anthropic-ai/sdk`).
-  - `claude-sonnet-5-5` for chat and move explanations.
-  - `claude-haiku-5-5` for short game summaries and key-moment captions.
-  - Prompt caching on the system prompt and the game context.
+- **Model:** ~~the Claude API (`@anthropic-ai/sdk`) with `claude-sonnet-5-5` and `claude-haiku-5-5`~~. Superseded on 2026-11-17 (owner): **OpenRouter** (OpenAI-compatible chat completions), with any model chosen by env (`COACH_CHAT_MODEL` for chat and move explanations, `COACH_TEXT_MODEL` for game summaries and key-moment captions). Prompt caching, reasoning and server-side fallbacks are optional capabilities of the chosen model. See `docs/plan/phase-07-ai-coach.md` and `docs/decisions.md` "Phase 7".
 - **Grounding (the main risk is the coach inventing chess facts):** the coach never computes chess itself.
   - Every answer is built from engine facts we pass in: eval, best line, judgement, themes, and the legend's move.
   - It also gets tool calls: `evaluate(fen)`, `legalMoves(fen)`, `bestLine(fen, n)`.
   - Any move the model writes is checked against `chess.js` before it is shown, and an illegal move triggers a regenerate.
   - The UI labels engine-checked lines.
-- **Endpoint:** `POST /api/coach` (members only) streams Server-Sent Events. `CoachThread` and `CoachMessage` tables store history per game or position.
-- **Fair use:** no free tier, but there is a per-member cap against abuse, for example 200 messages a day. It reuses the `V3CoachRateLimit` state. Cost per user is tracked in PostHog.
+- **Endpoint:** `POST /api/coach/messages` (members only; Phase 7 plan D2) streams Server-Sent Events. `CoachThread` and `CoachMessage` tables store history per game or position.
+- **Fair use:** no free tier, but there is a per-member cap against abuse. Phase 7 plan D6 / OQ1 sets it: members 30 questions a day, 150 a month and $1.50 of model cost a month; trial 10 a day and 40 in total ($0.40); a burst limit of 5 a minute; one source, `COACH_LIMITS`, with env overrides. It reuses the `V3CoachRateLimit` state. Cost per user is tracked in PostHog.
 - **UI states:** suggested questions, typing, streaming, explain-this-move, error and rate limit; side panel on desktop, bottom sheet on phones; starter message on open.
 - **Narration:** keep the pre-recorded audio for legend positions. Dynamic TTS for coach answers is a later phase, if wanted.
 
@@ -248,7 +247,7 @@ That is about 13 weeks for one developer working with me. Phases 4 and 7 can run
 2. ~~`/try` guest demo~~: **decided**, no free sample (see §1.6).
 3. **Price:** keep $4.99/mo and $50/yr, or raise it now that the coach is included (the coach adds roughly $0.30–1.00 per active user per month in LLM cost).
 4. **Apple sign-in** at launch or later.
-5. **Coach fair-use cap:** 200 messages a day, or another number.
+5. ~~**Coach fair-use cap:** 200 messages a day, or another number.~~ Default in force (Phase 7 D6 / OQ1): 30 a day, 150 a month and $1.50 of model cost a month for members; 10 a day and 40 in total for the trial.
 6. Placeholders still in the designs: legal entity name, support email, legal pages.
 
 ---

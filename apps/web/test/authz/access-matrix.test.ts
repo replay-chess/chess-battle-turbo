@@ -88,6 +88,17 @@ const REGISTRY_ROWS: [string, AuthMode][] = [
   ["GET /api/train/weakness", "member"],
   ["POST /api/train/weakness/recompute", "member"],
   ["POST /api/train/weakness/seen", "member"],
+  // Phase 7 (§7.2, §11.1 of the P7 plan): every coach route is member (402 for a non-member or a lapsed member, 404
+  // for another member's thread, message or game), except Stop: stopping your own stream is always allowed (owner).
+  ["GET /api/coach/context", "member"],
+  ["GET /api/coach/threads/{ref}/messages", "member"],
+  ["POST /api/coach/messages", "member"],
+  ["POST /api/coach/messages/{ref}/retry", "member"],
+  ["GET /api/coach/messages/{ref}", "member"],
+  ["POST /api/coach/hint", "member"],
+  ["POST /api/coach/messages/{ref}/feedback", "member"],
+  ["GET /api/coach/suggestions", "member"],
+  ["POST /api/coach/messages/{ref}/stop", "owner"],
 ];
 
 /** §11.1 rows still served by legacy handlers: file + method → signed out / signed in non-admin. */

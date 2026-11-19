@@ -6,7 +6,7 @@
 export type ShortcutFlag = "review-v3" | "review-share" | "home" | "train" | "weakness";
 /** Page scopes registered at runtime (`registerReviewShortcuts`) are `review:<area>`, e.g. `review:compare`. */
 /** P5 adds the trainer (bank drill and puzzles) and the Mistake Bank list, registered while those pages are mounted. */
-export type ShortcutScope = "global" | "board" | "review" | `review:${string}` | "trainer" | "bank";
+export type ShortcutScope = "global" | "board" | "review" | `review:${string}` | "trainer" | "bank" | "coach";
 /** "Mod" renders as ⌘ on Apple platforms and Ctrl elsewhere. `flag`: shown only while that flag is on. */
 export type ShortcutRow = { id: string; label: string; keys: string[][]; flag?: ShortcutFlag };
 export type ShortcutSection = { title: string; scope: ShortcutScope; rows: ShortcutRow[]; flag?: ShortcutFlag };
@@ -138,11 +138,58 @@ export const BANK_SHORTCUTS: ShortcutSection & { scope: "bank" } = {
 };
 
 /**
+ * P7 (phase-07 plan §4.2.5, §4.2.6; V3Shortcuts): the coach screen's keys, registered while `/coach` or
+ * `/review/<ref>/coach` is mounted (app/(app)/coach/CoachShortcuts.tsx). `/` and Esc are the screen's on purpose: its
+ * listener runs in the capture phase, so `/` focuses the question box instead of opening the palette, and Esc stops a
+ * streaming answer before it closes anything (PAGE_GLOBAL_OVERRIDES). Listen (Space) is listed only with `coach-voice`.
+ */
+export const COACH_SHORTCUTS: ShortcutSection & { scope: "coach" } = {
+  title: "Coach",
+  scope: "coach",
+  rows: [
+    { id: "coach-focus", label: "Focus the question box", keys: [["/"]] },
+    { id: "coach-send", label: "Send", keys: [["Enter"]] },
+    { id: "coach-recall", label: "Recall your last question (empty box)", keys: [["↑"]] },
+    { id: "coach-stop", label: "Stop the answer", keys: [["Esc"]] },
+    { id: "coach-chips", label: "Suggested question", keys: [["1"], ["2"], ["3"], ["4"]] },
+    { id: "coach-board", label: "Show the answer on the board", keys: [["B"]] },
+    { id: "coach-explain", label: "Explain this move", keys: [["E"]] },
+  ],
+};
+
+/** COACH_SHORTCUTS with Listen (Space), for viewers with `coach-voice` on. */
+export const COACH_SHORTCUTS_VOICE: ShortcutSection & { scope: "coach" } = {
+  ...COACH_SHORTCUTS,
+  rows: [...COACH_SHORTCUTS.rows, { id: "coach-listen", label: "Listen to the answer", keys: [["Space"]] }],
+};
+
+/**
+ * P7 (D17): "Ask the coach" (A) on the review, registered by the review screen while the `coach` flag is on for the
+ * viewer (the static In a Review rows cannot follow a P7 flag: the dialog knows only the shell's flags). C stays the
+ * Coach tab.
+ */
+export const REVIEW_COACH_SHORTCUTS: ShortcutSection & { scope: "review:coach" } = {
+  title: "Coach",
+  scope: "review:coach",
+  rows: [{ id: "review-ask-coach", label: "Ask the coach", keys: [["A"]] }],
+};
+
+/** Everywhere keys a page scope takes over on purpose (its listener wins in the capture phase), by scope. */
+export const PAGE_GLOBAL_OVERRIDES: Readonly<Partial<Record<ShortcutScope, readonly string[]>>> = { coach: ["/", "esc"] };
+
+/** True when a collision is a page's declared override of an Everywhere key (one global row and one page row). */
+function isPageOverride(scope: ShortcutScope, c: Collision): boolean {
+  const allowed = PAGE_GLOBAL_OVERRIDES[scope] ?? [];
+  const globalIds = new Set(SHORTCUT_SECTIONS.filter((s) => s.scope === "global").flatMap((s) => s.rows.map((r) => r.id)));
+  return allowed.includes(c.binding) && c.ids.length === 2 && c.ids.filter((i) => globalIds.has(i)).length === 1;
+}
+
+/**
  * A page's own section (scope `trainer` or `bank`) in the `?` list while it is mounted. Same rules as
  * registerReviewShortcuts: a collision inside the section or with an Everywhere key throws. Returns the unregister.
  */
-export function registerPageShortcuts(id: string, section: ShortcutSection & { scope: "trainer" | "bank" }): () => void {
-  const collisions = findCollisions([...SHORTCUT_SECTIONS.filter((s) => s.scope === "global"), section]);
+export function registerPageShortcuts(id: string, section: ShortcutSection & { scope: "trainer" | "bank" | "coach" }): () => void {
+  const collisions = findCollisions([...SHORTCUT_SECTIONS.filter((s) => s.scope === "global"), section]).filter((c) => !isPageOverride(section.scope, c));
   if (collisions.length) throw new Error(`registerPageShortcuts(${id}): ${collisions.map((c) => `${c.binding} → ${c.ids.join(", ")}`).join("; ")}`);
   registered.set(id, section);
   registryVersion++;

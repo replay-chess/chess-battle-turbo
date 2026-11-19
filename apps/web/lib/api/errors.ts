@@ -199,6 +199,13 @@ export type ApiQueryMeta = Record<string, unknown> & {
   paywall?: "inline";
   /** "inline": the host shows the error (forms, checkout, lookups); no toast. */
   errorUi?: "inline";
+  /**
+   * "inline": the host renders the 429 itself (the coach's `ratelimit` state, P7 §5.3): no global countdown, toast or
+   * redirect, for `rate_limited` and `fair_use_limit` alike. A 429 has no global reaction today (the host's
+   * RetryCountdown owns it), so this is the host's declaration that the contract tests pin: a future global 429
+   * reaction must skip hosts that set it.
+   */
+  rateLimitUi?: "inline";
 };
 
 /** `meta` a mutation may carry. */
@@ -406,7 +413,10 @@ function react(err: unknown, ctx: ReactionContext): void {
       return;
 
     case "rate_limited":
-      return; // always inline (RetryCountdown on the host); never auto-retry a mutation
+    case "fair_use_limit":
+      // Always inline (RetryCountdown on the host, the coach's CoachLimitNote with `meta.rateLimitUi = "inline"`);
+      // never a toast, a redirect or an auto-retry of a mutation.
+      return;
 
     case "maintenance":
       deps.capture.breadcrumb("maintenance", { path: err.path, requestId: err.requestId });

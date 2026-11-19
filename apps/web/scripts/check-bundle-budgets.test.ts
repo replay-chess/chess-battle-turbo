@@ -38,7 +38,17 @@ const ROUTES = [
   // Phase 6 (§9.3)
   "/(app)/train/weakness/page",
   "/(app)/train/weakness/[pattern]/page",
+  // Phase 7 (§9.1)
+  "/(app)/review/[ref]/coach/page",
+  "/(app)/coach/page",
 ];
+
+/** One webpack chunk file holding one module of about `kb` kB gzipped. */
+function webpackChunk(id: number, kb: number): string {
+  // Incompressible like the plain chunks (the module wrapper adds ~60 bytes).
+  const body = randomBytes(Math.round((kb * 1000) / 1.01)).toString("latin1");
+  return `(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[${id}],{${id}:(e,t,r)=>{r.v="${body}"}}]);`;
+}
 
 /**
  * A dist dir where every route loads one shared 50 kB chunk plus its own chunk of `own[route]` kB (incompressible).
@@ -47,9 +57,11 @@ const ROUTES = [
 function dist(own: Record<string, number>, handlers: string[] = []): string {
   const dir = mkdtempSync(path.join(tmpdir(), "bundle-budget-"));
   mkdirSync(path.join(dir, "static", "chunks"), { recursive: true });
+  let moduleId = 1000;
   const chunk = (name: string, kb: number) => {
-    // Random bytes do not compress: gzip adds about 1 %, so this lands on `kb` gzipped.
-    writeFileSync(path.join(dir, "static", "chunks", name), randomBytes(Math.round((kb * 1000) / 1.01)).toString("latin1"));
+    // Random bytes do not compress: gzip adds about 1 %, so this lands on `kb` gzipped. Wrapped as one webpack module
+    // (its own id), as `next build` writes chunks: the P7 rows count modules.
+    writeFileSync(path.join(dir, "static", "chunks", name), webpackChunk(moduleId++, kb));
     return `static/chunks/${name}`;
   };
   const shared = chunk("shared.js", 50);
@@ -185,6 +197,43 @@ describe("check-bundle-budgets", () => {
     const gone = run(dir);
     assert.equal(gone.status, 1);
     assert.match(gone.stdout, /route \/r\/\[code\] \(\/r\/\[code\]\/page\) is not in app-build-manifest\.json/);
+  });
+
+  it("fails the build for a P7 coach route over 35 kB route-specific, beyond what the review route already loads", () => {
+    for (const [route, label] of [
+      ["/(app)/review/[ref]/coach/page", "/review/[ref]/coach"],
+      ["/(app)/coach/page", "/coach"],
+    ] as const) {
+      const out = run(dist({ [route]: 40 }));
+      assert.equal(out.status, 1, `${label}: ${out.stdout}`);
+      assert.ok(out.stdout.includes(`${label} route-specific JS`) && out.stdout.includes("over its budget 35 kB"), out.stdout);
+    }
+    // The shell, the kit and the board come with the review route: a 120 kB module both load is not the coach's cost,
+    // even when webpack puts it in a different file for each route set (module ids, not files, are compared).
+    const dir = dist({ "/(app)/review/[ref]/coach/page": 20 });
+    const manifest = JSON.parse(require("node:fs").readFileSync(path.join(dir, "app-build-manifest.json"), "utf8")) as { pages: Record<string, string[]> };
+    const board = webpackChunk(77, 120);
+    writeFileSync(path.join(dir, "static", "chunks", "board-review.js"), board);
+    writeFileSync(path.join(dir, "static", "chunks", "board-coach.js"), board.replace("[[77]", "[[78]"));
+    manifest.pages["/(app)/review/[ref]/page"]!.push("static/chunks/board-review.js");
+    manifest.pages["/(app)/review/[ref]/coach/page"]!.push("static/chunks/board-coach.js");
+    writeFileSync(path.join(dir, "app-build-manifest.json"), JSON.stringify(manifest));
+    const ok = run(dir);
+    assert.equal(ok.status, 0, ok.stdout);
+    assert.match(ok.stdout, /\/review\/\[ref\]\/coach First Load JS \| [\d.]+ kB \(budget 300 kB; route-specific 2\d\.\d kB of 35 kB/);
+  });
+
+  it("fails the build when any client chunk carries OpenRouter client code (the coach's LLM layer is server-only)", () => {
+    for (const text of [": OPENROUTER PROCESSING", 'fetch("https://openrouter.ai/api/v1")', 'u+"/chat/completions"', "process.env.OPENROUTER_API_KEY"]) {
+      const dir = dist({});
+      writeFileSync(path.join(dir, "static", "chunks", "lazy-123.js"), `(()=>{var a=${JSON.stringify(text)};})();`);
+      const out = run(dir);
+      assert.equal(out.status, 1, `${text}: ${out.stdout}`);
+      assert.match(out.stdout, /OpenRouter client code in client chunk static\/chunks\/lazy-123\.js/);
+    }
+    const clean = dist({});
+    writeFileSync(path.join(clean, "static", "chunks", "lazy-123.js"), '(()=>{var a="Ask the coach";})();');
+    assert.equal(run(clean).status, 0);
   });
 
   // FIX-2 (P4 review round 2): a route is not charged for files the root layout already loads on every route; `next

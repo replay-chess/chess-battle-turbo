@@ -193,6 +193,7 @@ describe("registry", () => {
       "mistakes:added",
       "weakness:progress",
       "weakness:ready",
+      "review:text_ready",
     ]);
     const dev = emitEventFor("test:echo", "dev");
     assert.ok(dev.ok);

@@ -9,7 +9,7 @@
 //            Qc1 · green arrow), Show Line (key L) and the best line's SAN list (aria-live)
 // The primary (Reveal the Answer / Next Moment / Finish Review) lives in the footers (useReviewPrimary). P5 lights up the
 // bank checkbox in the answered section (MomentBankToggle, key B; P3-D19) while `train` is on (A1 then carries
-// `card`). Not rendered yet: Ask about This Move (P7, P3-D20).
+// `card`). P7 lights up Ask about This Move next to Show Line (V3KeyMoments; the coach flag on and a member).
 
 import { useFlag } from "@/lib/flags/client";
 import { useReview, useView } from "../context";
@@ -31,6 +31,7 @@ import { useMomentWalkthrough } from "../useMomentWalkthrough";
 import { CoachLine } from "./CoachLine";
 import { MomentBankToggle } from "./MomentBankToggle";
 import { QualityBadge } from "./QualityBadge";
+import { AskAboutMove } from "./ReviewCoach";
 
 function CheckIcon() {
   return (
@@ -141,6 +142,7 @@ export function KeyMomentStepper() {
               <PlayIcon />
               {phase === "line" ? MOMENT_COPY.replayLine : MOMENT_COPY.showLine}
             </button>
+            <AskAboutMove ply={m.ply} />
           </div>
           {phase === "line" ? (
             <p className="rv-mono rv-mline" aria-live="polite" aria-label={MOMENT_COPY.lineLabel} data-testid="moment-line">

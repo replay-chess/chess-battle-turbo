@@ -14,6 +14,7 @@
 //                                                          computing and every revalidation; its 304s are also dropped
 //                                                          after the response, dropNotModifiedPoll)
 //   other /api/train/*                                     0.1 (phase-05 plan §10.2)
+//   /api/coach/*, /coach, /review/<ref>/coach              0.2, and 1.0 when NEXT_PUBLIC_APP_ENV=dev (phase-07 plan §10.2)
 //   other /api/*                                           0.1
 //   pages                                                  1.0 when NEXT_PUBLIC_APP_ENV=dev, else 0.1
 //
@@ -25,6 +26,9 @@ export const DEFAULT_TRACE_RATE = 0.1;
 export const ACCOUNTS_TRACE_RATE = 0.2;
 /** `POST /api/train/attempts`, the outbox flush: the busiest P5 route (phase-05 plan §10.2 "train.attempts 0.05"). */
 export const TRAIN_ATTEMPTS_TRACE_RATE = 0.05;
+/** The coach's API and pages (phase-07 plan §10.2: 0.2 in production, 1.0 on dev). */
+export const COACH_TRACE_RATE = 0.2;
+const COACH_PAGE = /^\/(?:coach|review\/[^/]+\/coach)$/;
 /** Polled routes whose 304 answers are never kept (phase-04 plan §10.2: "0 for import.status 304s"). */
 const NOT_MODIFIED_DROPPED = ["/api/import/status", "/api/train/weakness"] as const;
 /** Conditional GETs of these paths are polls (phase-06 plan §10.2 "0 for the polling fallback"): never sampled. */
@@ -82,6 +86,7 @@ export function sampleRateForPath(path: string | null, appEnv: string | undefine
   if (under(path, "/api/accounts")) return ACCOUNTS_TRACE_RATE;
   if (under(path, "/api/me")) return DEFAULT_TRACE_RATE;
   if (path === "/api/train/attempts") return TRAIN_ATTEMPTS_TRACE_RATE;
+  if (under(path, "/api/coach") || COACH_PAGE.test(path)) return appEnv === "dev" ? 1 : COACH_TRACE_RATE;
   if (under(path, "/api")) return DEFAULT_TRACE_RATE;
   return appEnv === "dev" ? 1 : DEFAULT_TRACE_RATE;
 }

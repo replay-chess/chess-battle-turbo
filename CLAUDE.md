@@ -34,7 +34,7 @@ On 2026-03-08 we ran `prisma migrate dev --name add-tournament-description` on a
 - Build: `pnpm --filter web build`
 - Type check: `pnpm --filter web check-types`
 - E2E tests: `cd apps/web && set -a && source .env.test && set +a && npx playwright test`
-- Perf tests: see `perf/k6/README.md`
+- Perf tests: see `perf/README.md`
 
 ## Tech Stack
 - Next.js 15 + React 19, Tailwind CSS 4, Prisma ORM, Clerk auth
@@ -69,7 +69,9 @@ Work happens on the `dev` branch; `main` is production. Test on dev, then merge 
 | Clerk | development instance | production instance |
 | Dodo | test mode (webhook → dev URL) | live mode |
 | Telemetry tag | `NEXT_PUBLIC_APP_ENV` / `APP_ENV` = `dev` | `production` |
+| Coach LLM (OpenRouter, Phase 7) | key `OPENROUTER_API_KEY` (dev key, credit-limited) in Vercel `replay-chess-dev` and the dev worker env (`WORKER_DEV_ENV_FILE`); `COACH_LLM_PROVIDER=openrouter` | prod web key in Vercel `replay-chess`, prod worker key in `WORKER_ENV_FILE`; `COACH_LLM_PROVIDER=openrouter` |
 
+- Coach LLM (Phase 7): **OpenRouter**, not Anthropic (owner, 2026-11-17; `docs/decisions.md` "Phase 7"). One OpenRouter key per environment, each with its own credit limit: dev, CI (GitHub secret `OPENROUTER_API_KEY_CI`, nightly live smoke only, skipped without it), prod web, prod worker. Models by env only: `COACH_CHAT_MODEL`, `COACH_TEXT_MODEL` (any OpenRouter model id; never hard-coded), optional `COACH_CHAT_FALLBACK_MODELS`, `COACH_TEXT_FALLBACK_MODELS`, `COACH_OPENROUTER_PROVIDER_PREFS`, `COACH_MODEL_PRICES`. Local runs, `.env.test`, k6 and CI use `COACH_LLM_PROVIDER=mock` (it refuses to start in production). The worker writes review text only with `REVIEW_LLM_TEXT=on`. Never print key values.
 - OCI: both instances are VM.Standard.A1.Flex, 1 OCPU / 6 GB, 50 GB boot — inside the Always Free allowance (4 OCPU / 24 GB / 200 GB total). Never resize or add instances beyond that; nothing on Oracle should cost money. The `oci` CLI on this machine is configured (API key) for the tenancy.
 - CI runners: every workflow runs on **Blacksmith** (GitHub App `blacksmith-sh` on the `replay-chess` org; 3,000 free minutes a month, then paid). Use `blacksmith-2vcpu-ubuntu-2404` for light jobs, `blacksmith-4vcpu-ubuntu-2404` for build and Playwright jobs, `blacksmith-2vcpu-ubuntu-2404-arm` for the arm64 socket image; Docker builds use `useblacksmith/setup-docker-builder` and `useblacksmith/build-push-action`. Never `ubuntu-latest`.
 - WebSocket deploys: `.github/workflows/deploy-oci.yml` — push to `dev` deploys the dev server (secrets `OCI_DEV_HOST`, `WS_DEV_ENV_FILE`), push to `main` deploys prod (`OCI_HOST`, `WS_ENV_FILE`). SSH: `ssh -i ~/.ssh/oci_deploy deploy@<ip>`.

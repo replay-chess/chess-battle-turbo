@@ -30,6 +30,10 @@ export const ERROR_STATUS = {
   // P3 (phase-03 plan §7.1): a terminal resource. A FAILED analysis whose attempts are used up (A3, A4), a legend
   // comparison whose 3 compute attempts are used up (A9b), a revoked or expired share on the API (A11).
   gone: 410,
+  // P7 (phase-07 plan §0 D4, §7.1): a coach fair-use cap (day, month, trial or cost) is reached. Always carries
+  // `retryAfterSec` (seconds until the reset) and `details: { resetsAt, scope }` (FAIR_USE_SCOPES). The burst limit
+  // stays `rate_limited`; P7 reuses `in_flight` and the conflict reasons `analysis_not_done` / `already_completed`.
+  fair_use_limit: 429,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
@@ -103,6 +107,10 @@ export type ValidationReason = (typeof VALIDATION_REASONS)[number];
 export const RATE_LIMIT_REASONS = ["daily_puzzle_limit", "session_limit", "report_limit"] as const;
 export type RateLimitReason = (typeof RATE_LIMIT_REASONS)[number];
 
+/** details.scope for 429 fair_use_limit (P7, phase-07 plan §8.9): which coach cap was reached. Append-only. */
+export const FAIR_USE_SCOPES = ["day", "month", "trial", "cost"] as const;
+export type FairUseScope = (typeof FAIR_USE_SCOPES)[number];
+
 /** details.reason for 422 illegal_moves. Append-only (P2: claimed result not consistent with the board, §8.16). */
 export const ILLEGAL_MOVES_REASONS = ["claim_mismatch"] as const;
 export type IllegalMovesReason = (typeof ILLEGAL_MOVES_REASONS)[number];
@@ -116,6 +124,7 @@ const NOT_INFERRED_FROM_STATUS: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
   "idempotency_key_reused",
   "illegal_position",
   "illegal_moves",
+  "fair_use_limit",
 ]);
 
 /** The HTTP status for a code. */

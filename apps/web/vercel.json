@@ -5,5 +5,15 @@
       "path": "/api/cron/daily",
       "schedule": "0 4 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "app/api/coach/messages/route.ts": {
+      "maxDuration": 60,
+      "supportsCancellation": true
+    },
+    "app/api/coach/messages/[ref]/retry/route.ts": {
+      "maxDuration": 60,
+      "supportsCancellation": true
+    }
+  }
 }

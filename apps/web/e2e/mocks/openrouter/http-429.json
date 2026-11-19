@@ -1,0 +1,13 @@
+{
+ "note": "Rate limited, Retry-After 1 s (retried).",
+ "status": 429,
+ "headers": {
+  "retry-after": "1"
+ },
+ "body": {
+  "error": {
+   "code": 429,
+   "message": "Rate limit exceeded: limit_rpm/model/1/0. High demand for this model."
+  }
+ }
+}

@@ -168,6 +168,29 @@ export const WeaknessReadyEvent = z.object({
 });
 export type WeaknessReadyEvent = z.infer<typeof WeaknessReadyEvent>;
 
+// ── P7 (phase-07 plan §0 D10, §7.8, §7.9): the LLM review text of one colour is written ───────────────────────────
+// The worker (kid `wk`, whose `review:*` allow-list already admits it) emits it after the REVIEW_TEXT transaction
+// commits, to the member whose colour got text. Review and the game-over card invalidate `qk.review(gameRef)`. `status`
+// `fallback` = the templates stayed (breaker, kill switch or verification); `v: 1` is the user-event convention.
+
+/** The highest prompt version a payload may name (versions are small integers, raised by hand). */
+export const REVIEW_TEXT_PROMPT_VERSION_MAX = 9_999;
+
+export const ReviewTextReadyEvent = z.object({
+  v: z.literal(1),
+  gameRef: Ref,
+  color: z.enum(["w", "b"]),
+  status: z.enum(["ready", "fallback"]),
+  promptVersion: z.int().min(1).max(REVIEW_TEXT_PROMPT_VERSION_MAX),
+});
+export type ReviewTextReadyEvent = z.infer<typeof ReviewTextReadyEvent>;
+
+/** `review_text_ready:<gameId>:<color>:v<promptVersion>`: one frame per game side and prompt version (§7.8). */
+export function reviewTextReadyDedupeKey(gameId: bigint | number | string, color: "w" | "b", promptVersion: number): string {
+  if (!Number.isInteger(promptVersion) || promptVersion < 1) throw new Error(`reviewTextReadyDedupeKey: bad prompt version ${promptVersion}`);
+  return `review_text_ready:${String(gameId)}:${color}:v${promptVersion}`;
+}
+
 // ── Registry input (registry.ts spreads these into EMIT_EVENTS with `to: ["user"]`, `seq: false`) ──────────────
 export const USER_EVENTS = {
   "import:progress": ImportProgressEvent,
@@ -178,6 +201,7 @@ export const USER_EVENTS = {
   "mistakes:added": MistakesAddedEvent,
   "weakness:progress": WeaknessProgressEvent,
   "weakness:ready": WeaknessReadyEvent,
+  "review:text_ready": ReviewTextReadyEvent,
 } as const;
 export type UserEventName = keyof typeof USER_EVENTS;
 export type UserEventPayload<N extends UserEventName> = z.output<(typeof USER_EVENTS)[N]>;
@@ -203,4 +227,6 @@ export const USER_EVENT_BUDGETS = {
   "mistakes:added": 120,
   "weakness:progress": 180,
   "weakness:ready": 160,
+  // P7 (phase-07 §7.9): worst case 98 B (25-char ref, `fallback`, prompt version 9999; test/user.p7.test.ts).
+  "review:text_ready": 120,
 } as const satisfies Record<UserEventName, number>;

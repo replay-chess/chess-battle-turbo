@@ -11,7 +11,7 @@ import type { Page } from "@playwright/test";
 import { ChessBoardHelper } from "../../fixtures/chess-board";
 import { gameTags } from "../game/tags";
 import { completeBotGame, createBotGame, kickWorker } from "./_lib/games";
-import { DEVICES, expect, gotoOk, noDocumentScroll, reviewStateTags, test } from "./_lib/review";
+import { DEVICES, expect, gotoOk, noDocumentScroll, reviewStateTags, test, trackReviewRequests } from "./_lib/review";
 
 const board = (p: Page) => p.locator('[data-testid="game-board-container"]');
 
@@ -95,6 +95,7 @@ test.describe("live analysis", { tag: ["@p3", "@smoke", "@local-only"] }, () => 
       const seed = await completeBotGame(page, ref);
       expect(seed.status).toBe("queued");
 
+      const reviewRequests = trackReviewRequests(page, ref);
       await gotoOk(page, "/games");
       const row = page.locator(`[data-testid="games-row"][data-ref="${ref}"]`);
       await expect(page.getByTestId("games-row").first()).toHaveAttribute("data-ref", ref, { timeout: 60_000 });
@@ -121,6 +122,8 @@ test.describe("live analysis", { tag: ["@p3", "@smoke", "@local-only"] }, () => 
         .toBe(true);
       await expect(page.getByTestId("review-summary")).toBeVisible({ timeout: 30_000 });
       expect(Math.max(...counts), `badge counts while analysing: ${counts.join(",")}`).toBeGreaterThan(0);
+      // P7: the coach's text (REVIEW_TEXT) lands after done and refetches the payload; leave only once it has.
+      await reviewRequests.settled();
 
       await gotoOk(page, "/games");
       await expect(row).toHaveAttribute("data-status", "done", { timeout: 60_000 });

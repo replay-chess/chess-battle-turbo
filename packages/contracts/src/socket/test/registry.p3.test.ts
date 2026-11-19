@@ -57,8 +57,10 @@ describe("P3 emit registry entries", () => {
     const p5Bank = Object.keys(EMIT_EVENTS).filter((n) => n.startsWith("bank:") || n.startsWith("mistakes:"));
     const p6Weakness = Object.keys(EMIT_EVENTS).filter((n) => n.startsWith("weakness:"));
     assert.deepEqual(p6Weakness, ["weakness:progress", "weakness:ready"]);
-    assert.deepEqual(wkRegistered.sort(), [...ANALYSIS_EVENT_NAMES, ...p4Import, ...p5Bank, ...p6Weakness].sort());
-    assert.ok(wkRegistered.every((n) => /^(analysis|compare|import|bank|mistakes|weakness):|^games:changed$/.test(n)));
+    // P7 (phase-07 §7.9): `review:text_ready` under wk's existing `review:*` pattern (user.p7.test.ts).
+    const p7Review = Object.keys(EMIT_EVENTS).filter((n) => n.startsWith("review:"));
+    assert.deepEqual(wkRegistered.sort(), [...ANALYSIS_EVENT_NAMES, ...p4Import, ...p5Bank, ...p6Weakness, ...p7Review].sort());
+    assert.ok(wkRegistered.every((n) => /^(analysis|compare|import|bank|mistakes|weakness|review):|^games:changed$/.test(n)));
   });
 
   it("/internal/load is a wk path only", () => {

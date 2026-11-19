@@ -1,0 +1,110 @@
+# Coach correctness gate on pull requests (phase-07 plan §12.4, §13 task H2; owner decision 2026-11-17: OpenRouter).
+#
+# coach-golden   never a key, never a network call to a model, never a database:
+#   1. the chess-correctness corpora (packages/chess-analysis/fixtures/coach/): adversarial.jsonl (100 % of the false
+#      sentences fail on their rule, >= 98 % of the true paraphrases pass; src/verify/rules.test.ts), injection.jsonl
+#      (src/coach/injection.test.ts) and golden.jsonl well-formed (src/coach/golden.test.ts); then the verifier speed
+#      gate (scripts/verify-speed.lab.ts, p95 <= 1 ms per sentence) as its own step;
+#   2. scripts/coach/run-golden.ts --provider mock: the 50 golden positions and the injection corpus (the mock's
+#      `normal` and `injection_echo` faults) through the coach's pure pipeline (prompt, tools, sentence splitter,
+#      verifier, regenerate, tool loop) with every §12.4 gate;
+#   3. the same pipeline through the real OpenRouter client (apps/web/lib/coach/llm/openrouter.ts) against the local
+#      OpenAI-compatible fake (apps/web/e2e/mocks/openrouter-server.ts, loopback :4013; it never calls out);
+#   4. the runner's own tests (apps/web/scripts/coach/run-golden.test.ts: refusals, the $2 cost guard with a fake cost,
+#      the threshold arithmetic, record/replay);
+#   5. recorded-answers.jsonl, once captured from a live run (`run-golden.ts --record`, once per PROMPT_VERSION):
+#      re-verified, and any changed verdict fails the job.
+# The job summary carries the mock run's checks. The live model runs nightly in coach-live.yml, never here.
+#
+# Secrets: none. COACH_LLM_PROVIDER is mock or the loopback fake; run-golden refuses live mode without a key and
+# refuses a non-loopback --base-url, so a pull request can never spend money.
+name: Coach
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "apps/web/lib/coach/**"
+      - "apps/web/e2e/mocks/openrouter*"
+      - "apps/web/e2e/mocks/openrouter/**"
+      - "apps/web/scripts/coach/**"
+      - "apps/web/public/openings/**"
+      - "packages/chess-analysis/**"
+      - "packages/contracts/src/http/coach*.ts"
+      - "packages/contracts/src/internal/openrouter.ts"
+      - "packages/contracts/src/internal/engine.ts"
+      - "packages/db/src/json/coach*.ts"
+      - "scripts/coach/**"
+      - ".github/workflows/coach.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: coach-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22
+  # run-golden must never see a key here; blank them so a repository-level env can never leak in.
+  OPENROUTER_API_KEY: ""
+  OPENROUTER_API_KEY_CI: ""
+  COACH_LLM_PROVIDER: mock
+
+jobs:
+  coach-golden:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+
+      - name: Corpora (adversarial 100 % / >= 98 %, injection, golden well-formed)
+        run: >-
+          pnpm --filter @repo/chess-analysis exec tsx --test
+          src/verify/rules.test.ts src/coach/injection.test.ts src/coach/golden.test.ts
+
+      - name: Verifier speed gate (p95 <= 1 ms per sentence; a wall-clock budget, alone on the runner)
+        run: pnpm --filter @repo/chess-analysis exec tsx --test scripts/verify-speed.lab.ts
+
+      - name: Golden set + injection corpus (mock provider)
+        working-directory: apps/web
+        run: >-
+          npx tsx ../../scripts/coach/run-golden.ts --provider mock --quiet
+          --json "$RUNNER_TEMP/golden-mock.json" --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: The real OpenRouter client against the local fake (loopback, no key)
+        working-directory: apps/web
+        run: |
+          npx tsx e2e/mocks/openrouter-server.ts --port 4013 > "$RUNNER_TEMP/openrouter-fake.log" 2>&1 &
+          for _ in $(seq 1 60); do curl -fs http://127.0.0.1:4013/__health > /dev/null && break; sleep 1; done
+          curl -fs http://127.0.0.1:4013/__health > /dev/null || { echo "::error::the OpenRouter fake did not start"; tail -50 "$RUNNER_TEMP/openrouter-fake.log"; exit 1; }
+          npx tsx ../../scripts/coach/run-golden.ts --provider fake --base-url http://127.0.0.1:4013/api/v1 --quiet \
+            --json "$RUNNER_TEMP/golden-fake.json"
+
+      - name: Runner tests (refusals, $2 cost guard with a fake cost, thresholds, record/replay)
+        run: pnpm --filter web exec tsx --test scripts/coach/run-golden.test.ts
+
+      - name: Recorded live answers replay with the same verdicts
+        working-directory: apps/web
+        run: |
+          f=../../packages/chess-analysis/fixtures/coach/recorded-answers.jsonl
+          if [ -f "$f" ]; then
+            npx tsx ../../scripts/coach/run-golden.ts --replay "$f"
+          else
+            echo "recorded-answers.jsonl is not captured yet (the first live run records it); nothing to replay"
+          fi
+
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: coach-golden
+          path: |
+            ${{ runner.temp }}/golden-mock.json
+            ${{ runner.temp }}/golden-fake.json
+          retention-days: 14
+          if-no-files-found: ignore

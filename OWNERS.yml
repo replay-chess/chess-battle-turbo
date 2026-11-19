@@ -308,8 +308,14 @@ phases:
       - docs/qa/phase-06-signoff.md
 
   p07:
+    # phase-07 plan §13 (WP-A … WP-H). Active from the P7 stage-A build; done at the P7 sign-off. P7's files in registry
+    # directories (keys/coach.ts, flags/registry/p07.ts, personas/p07.ts, realtime/handlers/coach.ts, contracts
+    # registry/coach.ts) are add-only rows of shared_add_only. Shared files P7 edits with additive lines stay with their
+    # owner (the PR carries owner-ok:p01 / owner-ok:p03): apps/web/vercel.json, lib/sentry/*, lib/test-hooks/registry.ts,
+    # lib/analytics/share-redaction*, scripts/check-bundle-budgets*, the shell and review entry points, the worker's
+    # boot/env/lanes/jobs/final-batch/recurring barrels, packages/db/prisma/schema.prisma.
     name: AI coach
-    status: planned
+    status: active
     weeks: 28-31
     globs:
       - apps/web/lib/coach/**
@@ -317,6 +323,66 @@ phases:
       - apps/web/lib/sse.ts
       - apps/web/app/api/coach/**
       - apps/web/lib/api/keys/coach.ts
+      - apps/web/lib/sse.test.ts
+      - apps/web/lib/api/keys/coach.test.ts
+      - apps/web/lib/api/queries/coach.ts
+      - apps/web/lib/api/errors.p07.test.ts
+      - apps/web/lib/analytics/coach-events*
+      - apps/web/lib/review/**
+      - apps/web/lib/flags/registry/p07.ts
+      - apps/web/lib/realtime/handlers/coach*
+      - apps/web/lib/shell/*.p07.test.ts
+      - apps/web/components/coach/**
+      - apps/web/components/billing/**
+      - apps/web/components/shell/PaletteAsk.tsx
+      - apps/web/features/review/components/ReviewCoach.tsx
+      - apps/web/app/(app)/coach/**
+      - apps/web/app/(app)/review/[[]ref]/coach/**
+      - apps/web/app/dev/ui/coach/**
+      - apps/web/test/api/coach/**
+      - apps/web/test/contracts/p07-*
+      - apps/web/test/integration/coach-query-budget*
+      - apps/web/scripts/coach/**
+      - apps/web/scripts/dev/@(set-membership|p07-personas)*
+      - apps/web/scripts/backfill/review-text-recent*
+      - apps/web/e2e/personas/p07.ts
+      - apps/web/e2e/mocks/openrouter-*
+      - apps/web/e2e/mocks/openrouter/**
+      - apps/web/e2e/specs/coach/**
+      - apps/web/e2e/fixtures/coach.ts
+      - apps/web/e2e/devices/coach/**
+      - apps/analysis-worker/src/engine/interactive*
+      - apps/analysis-worker/src/http/routes/engine-analyse*
+      - apps/analysis-worker/src/jobs/review-text*
+      - apps/analysis-worker/src/llm/**
+      - apps/analysis-worker/src/prompts/**
+      - apps/analysis-worker/src/pipeline/final-batch/p07-*
+      - apps/analysis-worker/src/scheduler/recurring/coach-housekeeping*
+      - apps/analysis-worker/src/queue/lanes.p7.int.test.ts
+      - packages/contracts/src/http/coach*.ts
+      - packages/contracts/src/http/registry/coach.ts
+      - packages/contracts/src/limits.ts
+      - packages/contracts/src/internal/engine.ts
+      - packages/contracts/src/internal/openrouter.ts
+      - packages/contracts/src/internal/test/@(engine.p7|openrouter).test.ts
+      - packages/contracts/src/socket/test/user.p7.test.ts
+      - packages/analytics/src/events/coach*.ts
+      - packages/chess-analysis/src/verify/**
+      - packages/chess-analysis/src/coach/**
+      - packages/chess-analysis/src/text/sentences*
+      - packages/chess-analysis/fixtures/coach/**
+      - packages/chess-analysis/fixtures/coach*.ts
+      - packages/db/prisma/migrations/20261118070000_m7_coach/**
+      - packages/db/src/json/coach*.ts
+      - packages/db/src/review-text*.ts
+      - packages/db/src/billing/entitled-sql*.ts
+      - packages/db/scripts/roles/*.p7.sql
+      - packages/db/seed/p07-*
+      - packages/db/test/@(m7|p07-personas).int.test.ts
+      - scripts/coach/**
+      - perf/k6/src/scenarios/@(coach-sse|coach-context|engine-analyse).ts
+      - perf/k6/src/lib/sse.ts
+      - .github/workflows/@(coach|coach-live).yml
 
   p08:
     name: Learn (legends, legend practice, openings, lessons)

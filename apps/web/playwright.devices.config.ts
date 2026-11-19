@@ -78,9 +78,10 @@ const layoutProjects: Project[] = BASE_DEVICES.flatMap((d) =>
     const name = projectName(d, z);
     // game/**: the P2 game suites (one-viewport, visual) run on the same projects, so `test:devices`, the nightly
     // devices-full shards and the update-snapshots workflow pick them up (REGRESSION-2; was a WP-I request to P1).
+    // P7 (phase-07 plan §12.5): coach/** (layout, a11y, visual) runs on the layout projects, tiered like layout/**.
     const testMatch = REAL_ROUTE_PROJECTS.has(name)
-      ? ["layout/**/*.spec.ts", "game/**/*.spec.ts", "layout/routes.real.ts"]
-      : ["layout/**/*.spec.ts", "game/**/*.spec.ts"];
+      ? ["layout/**/*.spec.ts", "game/**/*.spec.ts", "coach/**/*.spec.ts", "layout/routes.real.ts"]
+      : ["layout/**/*.spec.ts", "game/**/*.spec.ts", "coach/**/*.spec.ts"];
     return { name, testMatch, grepInvert: LAB_TAG, ...zoomed(d, z) };
   }),
 ).filter((p) => tier === "full" || PR_TIER.has(p.name!));
@@ -102,6 +103,15 @@ const motionProjects: Project[] = MOTION_PROJECTS.map(({ name, device }) => {
   const z = zoomed(baseDevice(device), 1);
   return { name, testMatch: "ui/overlays.spec.ts", use: { ...z.use, contextOptions: { reducedMotion: "no-preference" } }, metadata: z.metadata };
 });
+
+/** FLAGS_OVERRIDE plus the P7 coach flags (not `coach-voice`) where the env does not decide them. */
+function withP7Flags(override: string | undefined): string {
+  const entries = (override ?? "").split(",").map((e) => e.trim()).filter(Boolean);
+  for (const flag of ["coach", "review-llm-text", "coach-reasoning", "coach-legend-chip", "coach-feedback", "coach-hint-llm"]) {
+    if (!entries.some((e) => e.startsWith(`${flag}:`))) entries.push(`${flag}:on`);
+  }
+  return entries.join(",");
+}
 
 export default defineConfig({
   testDir: "./e2e/devices",
@@ -164,6 +174,10 @@ export default defineConfig({
             NEXT_PUBLIC_GA_MEASUREMENT_ID: "",
             // P5: the real-route puzzle session reads the committed shard subset, never R2.
             ...puzzleShardEnv(),
+            // P7 (phase-07 plan §12.5): the coach flags on (a flag the env's FLAGS_OVERRIDE names keeps its value) and
+            // the mock LLM, so e2e/devices/coach/** reaches the coach screens and never a real model.
+            FLAGS_OVERRIDE: withP7Flags(process.env.FLAGS_OVERRIDE),
+            COACH_LLM_PROVIDER: "mock",
           },
         },
         {

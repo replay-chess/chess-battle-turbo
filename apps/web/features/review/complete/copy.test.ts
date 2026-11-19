@@ -117,3 +117,11 @@ test("P5 moment tags: Added / Not added, none without the field", () => {
   assert.deepEqual(momentBankTag({ inBank: false }), { label: "Not added", added: false });
   assert.equal(momentBankTag({}), null);
 });
+
+// P7 (phase-07 plan §4.5; V3RvComplete): the coach row's label, Title Case like its sibling rows.
+test("P7 coach row: Ask the Coach About This Game", async () => {
+  const { COMPLETE_COPY } = await import("./copy");
+  assert.equal(COMPLETE_COPY.askCoach, "Ask the Coach About This Game");
+  const { coachGamePath } = await import("@/lib/coach/links");
+  assert.equal(coachGamePath("cm3k9x2p10007slzpqa8hd4fe", { from: "complete" }), "/review/cm3k9x2p10007slzpqa8hd4fe/coach?from=complete");
+});

@@ -1,0 +1,644 @@
+{
+ "note": "A streamed answer (G-01 'Why was 19.Qd2 a miss?'): keep-alive comments, a role chunk, word deltas, the finish chunk, then the usage chunk that repeats finish_reason, then [DONE]. usage.cost present, 2,048 cached prompt tokens.",
+ "status": 200,
+ "headers": {
+  "x-generation-id": "{{id}}"
+ },
+ "stream": [
+  {
+   "comment": "OPENROUTER PROCESSING"
+  },
+  {
+   "comment": "OPENROUTER PROCESSING"
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": ""
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "Qd2 doesn’t "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "lose anything "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "by itself, "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "but it "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "lets Rxf5 "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "pass. After "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "Bg3 nothing "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "of Black’s "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "defends the "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "bishop on "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "f5. Your "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "rook on "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "f1 sees "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "it down "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "the open "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "f-file, so "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "Rxf5 wins "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "a whole "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "piece. The "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "engine rates "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "Rxf5 about "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "+2.7 and "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "Qd2 about "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "−0.6."
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": ""
+      },
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": ""
+      },
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "logprobs": null
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 2431,
+     "completion_tokens": 74,
+     "total_tokens": 2505,
+     "cost": "{{cost}}",
+     "is_byok": false,
+     "prompt_tokens_details": {
+      "cached_tokens": 2048,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "cost_details": {
+      "upstream_inference_cost": null
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0
+     }
+    }
+   }
+  },
+  {
+   "done": true
+  }
+ ],
+ "json": {
+  "id": "{{id}}",
+  "provider": "{{provider}}",
+  "model": "{{model}}",
+  "object": "chat.completion",
+  "created": "{{created}}",
+  "choices": [
+   {
+    "logprobs": null,
+    "finish_reason": "stop",
+    "native_finish_reason": "stop",
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "Qd2 doesn’t lose anything by itself, but it lets Rxf5 pass. After Bg3 nothing of Black’s defends the bishop on f5. Your rook on f1 sees it down the open f-file, so Rxf5 wins a whole piece. The engine rates Rxf5 about +2.7 and Qd2 about −0.6.",
+     "refusal": null,
+     "reasoning": null
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 2431,
+   "completion_tokens": 74,
+   "total_tokens": 2505,
+   "cost": "{{cost}}",
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 2048,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": null
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0
+   }
+  }
+ }
+}

@@ -16,6 +16,11 @@
 	request_body @worker {
 		max_size 4KB
 	}
+	# P7 (phase-07 plan §7.7): the coach's engine API body is ≤ 1 KB (ENGINE_ANALYSE_BODY_MAX_BYTES); 4 KB at the edge.
+	@engine path /engine/*
+	request_body @engine {
+		max_size 4KB
+	}
 
 	# `route` keeps the order below exactly as written (Caddy would otherwise sort `handle` before `respond`).
 	route {
@@ -31,9 +36,6 @@
 			not header X-Rc-Sig *
 		}
 		respond @unsigned 401
-
-		# Reserved for P7's engine API: not served in phase 3.
-		respond /engine/* 404
 
 		# The analysis worker (compose profile `worker`, dev box only): the signed kick from Vercel and the socket, and
 		# the signed in-memory metrics the web's daily cron backstop reads (worker-alive; the worker accepts only the
@@ -58,10 +60,18 @@
 			expression `'{$COMPOSE_PROFILES:none}' == 'worker' && '{$APP_ENV:none}' == 'dev'`
 		}
 		reverse_proxy @toWorkerDev analysis-worker:3003
+		# P7 (phase-07 plan §7.7): the coach's signed engine API (POST /engine/analyse, the interactive Stockfish lane) from
+		# Vercel, wherever the worker runs; the worker verifies the signature (kid webwk), the allow-list and its rate limit.
+		@toEngine {
+			path /engine/*
+			expression `'{$COMPOSE_PROFILES:none}' == 'worker'`
+		}
+		reverse_proxy @toEngine analysis-worker:3003
 		respond /internal/analysis/* 404
 		respond /internal/metrics 404
 		respond /internal/provider/* 404
 		respond /internal/dev/* 404
+		respond /engine/* 404
 
 		reverse_proxy websocket:3002
 	}

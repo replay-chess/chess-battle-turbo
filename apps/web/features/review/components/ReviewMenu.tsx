@@ -3,19 +3,20 @@
 // The ⋯ menu (plan §4.1 "Overlays"; V3ReviewSummary .menu): Flip Board; Share Analysis (flag review-share; disabled
 // until DONE); Download PGN; Compare with {Legend} (legend games; hover or focus prefetches the comparison, which is
 // safe because A9 queues nothing, P3-D23); How We Grade Moves; Back to the Game. Radix handles the roles, roving focus,
-// typeahead, Esc and focus return. Imported eagerly by ReviewFooter (it renders on the server; a next/dynamic copy
+// typeahead, Esc and focus return. P7 adds Ask the Coach (A) after Share (§4.5, OQ9; a deviation from the board). Imported eagerly by ReviewFooter (it renders on the server; a next/dynamic copy
 // streamed as a Suspense segment); `MenuButton` is its trigger.
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Download, GitCompareArrows, Info, RefreshCcw, Share } from "lucide-react";
+import { ChevronLeft, Download, GitCompareArrows, Info, MessageCircle, RefreshCcw, Share } from "lucide-react";
 import { Menu, MenuContent, MenuItem, MenuLinkItem, MenuTrigger } from "@/components/ui/menu";
 import { legendCompareQuery } from "@/lib/api/queries/review";
 import { BUTTONS } from "../copy";
 import { useReview, useView } from "../context";
 import { gamePath, reviewSharePath } from "../paths";
 import { MenuButton } from "./MenuButton";
+import { COACH_COPY, useReviewCoachHref } from "./ReviewCoach";
 
 export default function ReviewMenu({ testId = "review-menu" }: { testId?: string }) {
   const { dto, refId, actions, flags, demo } = useReview();
@@ -31,6 +32,8 @@ export default function ReviewMenu({ testId = "review-menu" }: { testId?: string
   const legend = dto.game.legend;
   const done = dto.status === "done";
   const go = (href: string) => (demo ? undefined : router.push(href));
+  // P7 (§4.5, OQ9): "Ask the coach" after Share, while the coach is on for the viewer and the analysis is done.
+  const coachHref = useReviewCoachHref("summary");
 
   return (
     <Menu open={open} onOpenChange={setOpen}>
@@ -44,6 +47,11 @@ export default function ReviewMenu({ testId = "review-menu" }: { testId?: string
         {flags.share ? (
           <MenuItem icon={<Share />} disabled={!done} onSelect={() => go(reviewSharePath(refId))} data-testid="menu-share">
             {BUTTONS.share}
+          </MenuItem>
+        ) : null}
+        {coachHref ? (
+          <MenuItem icon={<MessageCircle />} onSelect={() => go(coachHref)} shortcut="A" data-testid="menu-ask-coach">
+            {COACH_COPY.ask}
           </MenuItem>
         ) : null}
         <MenuItem icon={<Download />} onSelect={actions.downloadPgn} data-testid="menu-pgn">

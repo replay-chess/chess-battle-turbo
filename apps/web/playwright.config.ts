@@ -18,6 +18,7 @@ import {
 import { WORKER_PORT, WORKER_SERVER_COMMAND, WORKER_URL, workerFaultsHonoured, workerServerEnv } from "./e2e/fixtures/analysis-worker";
 import { UPSTREAM_PORT, upstreamEnv } from "./e2e/mocks/upstream-client";
 import { PUZZLE_SHARDS_PORT, puzzleShardEnv } from "./e2e/mocks/puzzle-shards-client";
+import { OPENROUTER_FAKE_PORT, openrouterFakeEnv } from "./e2e/mocks/openrouter-client";
 import { loggedCommand } from "./e2e/fixtures/server-logs";
 
 const WEB_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -43,7 +44,7 @@ if (E2E_PORT_OFFSET) {
 const BASE_URL = process.env.E2E_BASE_URL?.replace(/\/$/, "");
 const REMOTE = Boolean(BASE_URL) && !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(BASE_URL ?? "");
 const PROD_GUARD = process.env.PROD_GUARD === "1";
-const PROD_GUARD_PORT = 3200;
+const PROD_GUARD_PORT = Number(process.env.PROD_GUARD_PORT ?? 3200); // P7 FIX-2: overridable for a shifted local run
 const SINK_PORT = Number(process.env.POSTHOG_SINK_PORT ?? DEFAULT_SINK_PORT);
 const BYPASS = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 
@@ -65,7 +66,9 @@ const FLAGS_OFF_OVERRIDE =
   // P5 (phase-05 plan 7.9): Train, Home and the bank's Remove are off with the earlier phases' flags.
   "train:off,home:off,bank-remove:off," +
   // P6 (phase-06 plan 7.8): the Weakness Profile and its lit slots (hub row, Home line, nav, ⌘K, g w, the Train dot).
-  "weakness:off";
+  "weakness:off," +
+  // P7 (phase-07 plan §12.6): the coach and the review's LLM text are off with them (template lines still render).
+  "coach:off,review-llm-text:off,coach-reasoning:off,coach-legend-chip:off,coach-feedback:off,coach-hint-llm:off,coach-voice:off";
 // Phase 0 has no @smoke tags, so its specs are listed by file. tournament (≈ 10 min) stays in the main run; the
 // bot and friend games cover the game flow here. P2 plan 12.10: with live-protocol-v2 and game-v3 off, the legacy
 // play-with-friend and quick-match specs pass over protocol v1 until the parity gate.
@@ -93,6 +96,30 @@ const LAPSED_READ_PORT = Number(process.env.LAPSED_READ_PORT ?? 3111 + E2E_PORT_
 const LAPSED_READ_TAG = /@lapsed-read-on\b/;
 const ANALYSIS_REDIRECT_TAG = /@analysis-redirect-on\b/;
 const FLAG_SERVER_TAGS = /@lapsed-read-on\b|@analysis-redirect-on\b/;
+
+// ── coach-off (phase-07 plan §12.6, §14.3: the coach's rollback proof) ──────────────────────────────────────────────
+// `--project=coach-off` (or E2E_COACH_OFF=1): one project served by its own web server with ONLY the P7 flags off (every
+// other phase's flags as in the main run), that runs the P3 review specs (summary, moments, complete, share image and /r/,
+// compare), the P2 game-over spec (review-live), the P1 shell and palette suite and the `@coach-off` spec (no coach
+// entry point anywhere, every coach route a 404). The main projects leave `@coach-off` out. Port 3112 (+ offset).
+const COACH_OFF =
+  process.env.E2E_COACH_OFF === "1" ||
+  argv.some((a, i) => a === "--project=coach-off" || (a === "--project" && argv[i + 1] === "coach-off"));
+if (COACH_OFF) process.env.E2E_COACH_OFF = "1";
+const COACH_OFF_PORT = Number(process.env.COACH_OFF_PORT ?? 3112 + E2E_PORT_OFFSET);
+const COACH_OFF_TAG = /@coach-off\b/;
+const COACH_OFF_SPECS = [
+  "**/coach/coach-off.spec.ts",
+  "**/shell.spec.ts",
+  "**/review/review-walkthrough.spec.ts",
+  "**/review/review-keyboard.spec.ts",
+  "**/review/review-clean.spec.ts",
+  // review-share.spec.ts is left out: it compares the share link with the page's origin, and the link's base is the
+  // build's NEXT_PUBLIC_SITE_URL (the main web's port), not this server's. share-image covers /r/ here.
+  "**/review/share-image.spec.ts",
+  "**/review/legend-compare.spec.ts",
+  "**/review/review-live.spec.ts",
+];
 
 // ── Quarantine (CT X14) ─────────────────────────────────────────────────────
 // PR CI skips quarantined tests; nightly sets E2E_INCLUDE_QUARANTINED=1 and
@@ -157,6 +184,7 @@ const grepInvert = [
   // the Neon dev branch has an APP_ENV=dev worker that ignores them (fixtures/analysis-worker.ts).
   ...(REMOTE || !workerFaultsHonoured() ? [/@worker-faults\b/] : []),
   ...(LAPSED_READ ? [] : [LAPSED_READ_TAG, ANALYSIS_REDIRECT_TAG]),
+  ...(COACH_OFF ? [] : [COACH_OFF_TAG]),
   // P4: the real Dodo test-mode checkout runs only in nightly's dodo-hosted job against the dev site (DODO_HOSTED=1).
   ...(process.env.DODO_HOSTED === "1" ? [] : [/@dodo-hosted\b/]),
   // Real-timing copies of the timer specs (*.real.spec.ts) run nightly only (P2 plan 12.6).
@@ -204,8 +232,23 @@ function withP4Flags(override: string | undefined): string {
   for (const flag of ["onboarding-v3", "import-v3", "train", "home", "bank-remove", "weakness"]) {
     if (!entries.some((e) => e.startsWith(`${flag}:`))) entries.push(`${flag}:on`);
   }
+  // P7 (phase-07 plan §12.5): the coach flags are on for every e2e member (not `coach-voice`: Web Speech has no
+  // headless voice); the flags-off project turns them off (FLAGS_OFF_OVERRIDE).
+  for (const flag of P07_E2E_FLAGS) {
+    if (!entries.some((e) => e.startsWith(`${flag}:`))) entries.push(`${flag}:on`);
+  }
   return entries.join(",");
 }
+
+// ── Phase 7 (phase-07 plan §12.2, §12.5; owner decision 2026-11-17: OpenRouter) ─────────────────────────────────────
+// Every e2e run answers with the MOCK provider (COACH_LLM_PROVIDER=mock: scripted, grounded answers; never a real model
+// and never a key). E2E_OPENROUTER_FAKE=1 instead serves the coach through the real OpenRouter client against the local
+// OpenAI-compatible fake (e2e/mocks/openrouter-server.ts on 4013 + offset; it never calls out), for QA runs of the
+// client's streaming, tool-call, usage and error paths. The worker gets the same provider and REVIEW_LLM_TEXT=on (its
+// kill switch; the web's `review-llm-text` flag decides whether a review ever queues LLM text).
+const P07_E2E_FLAGS = ["coach", "review-llm-text", "coach-reasoning", "coach-legend-chip", "coach-feedback", "coach-hint-llm"];
+const OPENROUTER_FAKE = process.env.E2E_OPENROUTER_FAKE === "1";
+const coachLlmEnv: Record<string, string> = OPENROUTER_FAKE ? openrouterFakeEnv() : { COACH_LLM_PROVIDER: "mock" };
 
 const p4WebEnv = {
   ...upstreamEnv("web"),
@@ -227,6 +270,15 @@ const testServerEnv = {
   ALLOW_TEST_HOOKS: "1",
   POSTHOG_HOST: `http://127.0.0.1:${SINK_PORT}`,
   POSTHOG_PROJECT_KEY: process.env.POSTHOG_PROJECT_KEY || "phc_e2e_local_sink",
+  ...coachLlmEnv,
+};
+
+/** P7: the local OpenRouter fake (only with E2E_OPENROUTER_FAKE=1). */
+const openrouterFakeServer = {
+  command: loggedCommand("openrouter-fake", `npx tsx e2e/mocks/openrouter-server.ts --port ${OPENROUTER_FAKE_PORT}`),
+  url: `http://127.0.0.1:${OPENROUTER_FAKE_PORT}/__health`,
+  reuseExistingServer: true,
+  timeout: 15_000,
 };
 
 const upstreamServer = {
@@ -284,6 +336,8 @@ const workerServer = () => ({
     IMPORT_FAULTS_ALLOWED: "1",
     BILLING_PAYWALL: "on",
     ...(process.env.HASH_PEPPER ? { HASH_PEPPER: process.env.HASH_PEPPER } : {}),
+    ...coachLlmEnv,
+    REVIEW_LLM_TEXT: process.env.REVIEW_LLM_TEXT ?? "on",
   },
   reuseExistingServer: process.env.PW_REUSE_SERVER === "1",
   timeout: 120_000,
@@ -295,6 +349,7 @@ const serverStdout = process.env.E2E_SERVER_LOGS === "1" ? ("pipe" as const) : (
 // The upstream mock starts first: the worker drains due import jobs at boot and must find the providers up.
 const localServers = (): NonNullable<PlaywrightTestConfig["webServer"]> => [
   upstreamServer,
+  ...(OPENROUTER_FAKE ? [openrouterFakeServer] : []),
   {
     command: loggedCommand(
       "web",
@@ -335,6 +390,37 @@ const lapsedReadServers = (): NonNullable<PlaywrightTestConfig["webServer"]> => 
   socketServer("main", `http://localhost:${LAPSED_READ_PORT}`),
   workerServer(),
   sinkServer,
+];
+
+// coach-off: the main test build with only the P7 flags off (CI: `pnpm start` of the same build; locally a second
+// `next dev` with its own dist dir). Its own main socket (origin = this server), fast socket, worker, sink and shards.
+const coachOffServers = (): NonNullable<PlaywrightTestConfig["webServer"]> => [
+  upstreamServer,
+  {
+    command: loggedCommand("web-coach-off", WEB_BUILD ? `pnpm start --port ${COACH_OFF_PORT}` : `pnpm exec next dev --port ${COACH_OFF_PORT}`),
+    port: COACH_OFF_PORT,
+    env: {
+      ...testServerEnv,
+      // The env's override (the earlier phases' flags, as in the main run) without its P7 entries, then the P7 flags off.
+      FLAGS_OVERRIDE: withP4Flags(
+        [
+          ...(process.env.FLAGS_OVERRIDE ?? "")
+            .split(",")
+            .map((e) => e.trim())
+            .filter((e) => e && ![...P07_E2E_FLAGS, "coach-voice"].includes(e.split(":")[0]!)),
+          ...[...P07_E2E_FLAGS, "coach-voice"].map((f) => `${f}:off`),
+        ].join(","),
+      ),
+      ...(WEB_BUILD ? {} : { NEXT_DIST_DIR: ".next-coachoff" }),
+    },
+    reuseExistingServer: process.env.PW_REUSE_SERVER === "1",
+    timeout: process.env.CI ? 60_000 : 180_000,
+  },
+  socketServer("main", `http://localhost:${COACH_OFF_PORT}`),
+  socketServer("fast", `http://localhost:${COACH_OFF_PORT}`),
+  workerServer(),
+  sinkServer,
+  puzzleShardServer,
 ];
 
 // flags-off: the same test-build env plus the override, in its own dist dir (a `next dev` and a
@@ -388,7 +474,9 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
         ? `http://localhost:${FLAGS_OFF_PORT}`
         : LAPSED_READ
           ? `http://localhost:${LAPSED_READ_PORT}`
-          : (BASE_URL ?? `http://localhost:${WEB_PORT}`),
+          : COACH_OFF
+            ? `http://localhost:${COACH_OFF_PORT}`
+            : (BASE_URL ?? `http://localhost:${WEB_PORT}`),
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     video: "on-first-retry",
@@ -418,7 +506,9 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
               use: { ...devices["Desktop Chrome"] },
             },
           ]
-        : [
+        : COACH_OFF
+          ? [{ name: "coach-off", testMatch: COACH_OFF_SPECS, use: { ...devices["Desktop Chrome"] } }]
+          : [
           {
             name: "chromium",
             testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC],
@@ -464,5 +554,7 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
         ? flagsOffServers()
         : LAPSED_READ
           ? lapsedReadServers()
-          : localServers(),
+          : COACH_OFF
+            ? coachOffServers()
+            : localServers(),
 });

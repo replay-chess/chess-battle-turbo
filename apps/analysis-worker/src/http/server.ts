@@ -9,9 +9,11 @@
 //                                            InternalLookupData | 502 (routes/provider-lookup.ts)
 //   GET|POST /internal/dev/fault             HMAC only (webwk), body ≤ 1 KB, DevFaultBody → 200 DevFaultData; only
 //                                            in a worker with IMPORT_FAULTS_ALLOWED=1, else 404 (routes/dev-fault.ts)
+//   P7 (phase-07 plan §7.7, routes/engine-analyse.ts):
+//   POST /engine/analyse                     HMAC only (webwk, opswk), body ≤ 1 KB, EngineAnalyseBody → 200
+//                                            EngineAnalyseResponse | 400 | 422 | 503 | 504; absent dep → 404
 //
 // Order on a signed route: size (413) → HMAC (401, no detail on the wire) → caller allow-list (403) → body (400).
-// `POST /engine/analyse` is reserved for P7 and answers 404 like every other path.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import {
   ReplayGuard,
@@ -28,8 +30,10 @@ import {
   WORKER_DEV_FAULT_PATH,
   WORKER_PROVIDER_LOOKUP_PATH,
 } from "@repo/contracts/internal/provider";
+import { ENGINE_ANALYSE_BODY_MAX_BYTES, ENGINE_ANALYSE_PATH } from "@repo/contracts/internal/engine";
 import type { Logger } from "../obs/log";
 import type { DevFaultRoute } from "./routes/dev-fault";
+import type { EngineAnalyseRoute } from "./routes/engine-analyse";
 import type { LookupOutcome } from "./routes/provider-lookup";
 
 export const METRICS_PATH = "/internal/metrics";
@@ -47,6 +51,8 @@ export interface HttpDeps {
   lookup?(body: InternalLookupBody): Promise<LookupOutcome>;
   /** P4: the provider fault table (routes/dev-fault.ts); absent (IMPORT_FAULTS_ALLOWED off) → 404. */
   devFault?: DevFaultRoute;
+  /** P7: the interactive engine search (routes/engine-analyse.ts); absent → 404. */
+  engineAnalyse?: EngineAnalyseRoute;
 }
 
 class BodyTooLarge extends Error {}
@@ -88,8 +94,8 @@ function send(res: ServerResponse, status: number, body: unknown): void {
 export function createHttpServer(deps: HttpDeps): Server {
   const replay = new ReplayGuard();
 
-  /** HMAC + the worker allow-list. Returns false after answering 401/403. */
-  function authorised(req: IncomingMessage, res: ServerResponse, path: WorkerInternalPath, body: Buffer): boolean {
+  /** HMAC + the worker allow-list. Returns the caller's kid, or false after answering 401/403. */
+  function authorised(req: IncomingMessage, res: ServerResponse, path: WorkerInternalPath, body: Buffer): string | false {
     const verdict = verifyInternal({
       headers: req.headers,
       method: req.method ?? "GET",
@@ -111,7 +117,7 @@ export function createHttpServer(deps: HttpDeps): Server {
       send(res, 403, { error: "forbidden" });
       return false;
     }
-    return true;
+    return verdict.kid;
   }
 
   /** A P4 route body (≤ 1 KB); null after answering 413. */
@@ -192,6 +198,21 @@ export function createHttpServer(deps: HttpDeps): Server {
         const body = await readSmallBody(req, res);
         if (!body || !authorised(req, res, WORKER_DEV_FAULT_PATH, body)) return;
         const out = method === "GET" ? deps.devFault.view() : deps.devFault.apply(parseJson(body));
+        return send(res, out.status, out.body);
+      }
+      case ENGINE_ANALYSE_PATH: {
+        if (!deps.engineAnalyse) return send(res, 404, { error: "not_found" });
+        if (method !== "POST") return send(res, 405, { error: "method_not_allowed" });
+        let body: Buffer;
+        try {
+          body = await readBody(req, ENGINE_ANALYSE_BODY_MAX_BYTES);
+        } catch (error) {
+          if (error instanceof BodyTooLarge) return send(res, 413, { error: "payload_too_large" });
+          throw error;
+        }
+        const caller = authorised(req, res, ENGINE_ANALYSE_PATH, body);
+        if (!caller) return;
+        const out = await deps.engineAnalyse(parseJson(body), caller);
         return send(res, out.status, out.body);
       }
       default:

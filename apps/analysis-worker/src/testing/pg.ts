@@ -53,6 +53,11 @@ export const PRIVATE_TABLES = {
   // ("weaknessVersion", "updatedAt") on training_profiles (P5's SELECT included).
   weakness_snapshots: "SELECT, INSERT, UPDATE, DELETE",
   training_profiles: `SELECT, INSERT ("userId", "weaknessVersion", "updatedAt"), UPDATE ("weaknessVersion", "updatedAt")`,
+  // P7 (replay_worker.p7.sql): HOUSEKEEPING's coach retention / stale sweep / prunes / tomorrow's budget and
+  // REVIEW_TEXT's background-cost upserts touch ANY coach row, while the web's coach suites write these tables.
+  coach_messages: `SELECT (id, "threadId", "userId", status, "createdAt"), UPDATE (status), DELETE`,
+  coach_usage_days: `SELECT, DELETE, INSERT ("userId", day, "bgCostMicroUsd"), UPDATE ("bgCostMicroUsd")`,
+  coach_spend_days: `SELECT, DELETE, INSERT (day, "bgCostMicroUsd", "budgetMicroUsd"), UPDATE ("bgCostMicroUsd", "budgetMicroUsd")`,
 } as const;
 
 export interface IntEnv {

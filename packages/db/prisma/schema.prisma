@@ -111,6 +111,9 @@ model User {
   reportsMade              Report[]         @relation("ReportsMade")
   // ── M6 (Phase 6): back-relation only. Every weekly profile snapshot cascades from User.
   weaknessSnapshots        WeaknessSnapshot[]
+  // ── M7 (Phase 7): back-relations only. Coach threads and the fair-use meter cascade from User.
+  coachThreads             CoachThread[]
+  coachUsageDays           CoachUsageDay[]
 
   @@index([googleId])
   @@index([email])
@@ -222,6 +225,8 @@ model Game {
   shares            Share[]
   /// M5 (P5): where the member's bank positions happened ("seen in 3 games"); cascades with the game.
   mistakeOccurrences MistakeOccurrence[]
+  /// M7 (P7): game coach threads cascade with the game (partial index coach_threads_game_idx, raw SQL).
+  coachThreads       CoachThread[]
 
   // P4 import upsert; REPLAY rows have externalId NULL and never collide
   @@unique([source, externalId], map: "games_source_externalId_key")
@@ -1687,4 +1692,151 @@ model WeaknessSnapshot {
 
   @@id([userId, weekStart])
   @@map("weakness_snapshots")
+}
+
+// ══ M7 (Phase 7): AI coach threads, messages, the fair-use meter and the global breaker (phase-07 plan 6.1-6.5) ═════
+// Expand-only: four new enums (new types, so the two-release rule does not apply), four new tables, FKs from the new
+// tables only. The partial uniques coach_messages_streaming_key (one answer streaming per member) and
+// coach_messages_user_client_key (idempotent ask), the partial coach_threads_game_idx, the BRIN on createdAt, the
+// fillfactor settings and lz4 on coach_messages.sentences are raw SQL in the migration; their index names are in
+// prisma/protected-indexes.txt. Role grants: scripts/roles/*.p7.sql. JSON shapes: packages/db/src/json/coach.ts.
+// JobKind REVIEW_TEXT already ships in M3 (no m7a). Model ids are OpenRouter ids (`provider/model:variant`), so
+// coach_messages.model is VarChar(100); player_reviews.model stays P3's VarChar(40) (written as left(model, 40)).
+
+/// P7 writes GAME and GENERAL only (D13); MISTAKE, POSITION and LESSON are declared for later phases.
+enum CoachContextKind {
+  GAME
+  MISTAKE
+  POSITION
+  LESSON
+  GENERAL
+}
+
+enum CoachRole {
+  USER
+  COACH
+}
+
+enum CoachMessageKind {
+  CHIP
+  TYPED
+  WHATIF
+  EXPLAIN
+}
+
+enum CoachMessageStatus {
+  STREAMING
+  COMPLETE
+  FALLBACK
+  FAILED
+  ABORTED
+}
+
+/// M7. One thread per (user, kind, subject). subjectKey = gameRef | "general" (P7); mistakeRef | lessonSlug |
+/// "fen:<epdHash>" (later phases).
+model CoachThread {
+  id            BigInt           @id @default(autoincrement())
+  referenceId   String           @unique @default(cuid())
+  userId        BigInt
+  kind          CoachContextKind
+  subjectKey    String           @db.VarChar(64)
+  gameId        BigInt?
+  lastMessageAt DateTime         @default(now())
+  createdAt     DateTime         @default(now())
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game          Game?            @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  messages      CoachMessage[]
+
+  @@unique([userId, kind, subjectKey])
+  @@map("coach_threads")
+}
+
+/// M7. User questions and verified coach answers. Tool rounds are not stored. Pruned after 180 days (HOUSEKEEPING,
+/// through the BRIN coach_messages_created_brin).
+model CoachMessage {
+  id              BigInt             @id @default(autoincrement())
+  referenceId     String             @unique @default(cuid())
+  threadId        BigInt
+  /// plain copy of the thread's user, for the partial unique indexes (raw SQL)
+  userId          BigInt
+  role            CoachRole
+  kind            CoachMessageKind
+  chipKey         String?            @db.VarChar(32)
+  ply             Int?               @db.SmallInt
+  fen             String?            @db.VarChar(100)
+  whatIfUci       String?            @db.VarChar(5)
+  /// USER: the question (≤ 500 chars after trim). COACH: null (text = sentences joined)
+  text            String?            @db.VarChar(2000)
+  /// COACH: SentencesV1 {v:1, items:[{t, v}]}. Only verified sentences are written (v:false only for the template
+  /// engine-line sentence). lz4
+  sentences       Json?
+  verified        Boolean            @default(false)
+  status          CoachMessageStatus @default(COMPLETE)
+  /// FallbackV1 {v:1, reason, text, engineLine: EngineLineV1 | null}
+  fallback        Json?
+  /// AnnotationsV1 {v:1, arrows:[{from,to,tone}], squares:[], line:{fen, san[], uci[]} | null}
+  annotations     Json?
+  /// idempotency key from the client (USER rows only; partial unique coach_messages_user_client_key)
+  clientId        String?            @db.Uuid
+  /// COACH rows point at the USER question they answer (retry, chip reuse). No FK: both rows go with the thread.
+  questionId      BigInt?
+  /// provenance and QA (R-QA-02)
+  promptVersion   Int?               @db.SmallInt
+  toolRounds      Int?               @db.SmallInt
+  regenerated     Boolean            @default(false)
+  /// e.g. {"V2","V7"} from the failed attempt(s)
+  failedRules     String[]           @default([])
+  /// "stored" (replay), "template", or the served OpenRouter model id (response.model; may differ after a fallback)
+  model           String?            @db.VarChar(100)
+  inputTokens     Int?
+  outputTokens    Int?
+  cacheRead       Int?
+  cacheWrite      Int?
+  costMicroUsd    Int?
+  latencyMs       Int?
+  /// the SLO source of truth (AP-15)
+  firstSentenceMs Int?
+  /// set by CO-9 (the stop beacon); read by the stream loop (D19)
+  stopRequestedAt DateTime?
+  /// thumbs from CO-7: 1 = up, -1 = down
+  rating          Int?               @db.SmallInt
+  /// wrong_move | wrong_eval | unclear | other
+  ratingReason    String?            @db.VarChar(16)
+  ratingNote      String?            @db.VarChar(300)
+  createdAt       DateTime           @default(now())
+  thread          CoachThread        @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@map("coach_messages")
+}
+
+/// M7. Fair-use metering per user per LOCAL day (User.timeZone, midnight rollover). fillfactor 80 (HOT updates).
+model CoachUsageDay {
+  userId           BigInt
+  day              DateTime @db.Date
+  questions        Int      @default(0) @db.SmallInt
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  chatCostMicroUsd Int      @default(0)
+  /// worker-side LLM spend attributed to the user (review text, hints)
+  bgCostMicroUsd   Int      @default(0)
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("coach_usage_days")
+}
+
+/// M7. Org-wide LLM spend per UTC day: the global circuit breaker (architecture §1.11.7, D6). fillfactor 70.
+model CoachSpendDay {
+  day              DateTime @id @db.Date
+  chatCostMicroUsd BigInt   @default(0)
+  bgCostMicroUsd   BigInt   @default(0)
+  answers          Int      @default(0)
+  /// set the day before by the worker's HOUSEKEEPING: max(floor, perMember × entitledMembers), capped by the
+  /// optional max
+  budgetMicroUsd   BigInt?
+
+  @@map("coach_spend_days")
 }

@@ -86,9 +86,18 @@ export type P5JobKind = (typeof P5_JOB_KINDS)[number];
 export const P6_JOB_KINDS = ["RECOMPUTE_WEAKNESS"] as const satisfies readonly JobKind[];
 export type P6JobKind = (typeof P6_JOB_KINDS)[number];
 
-/** Every kind a worker of this build runs (the engine lane's P3 and P5 kinds plus the I/O lane's P4 and P6 kinds). */
-export const RUN_JOB_KINDS = [...P3_JOB_KINDS, ...P4_JOB_KINDS, ...P5_JOB_KINDS, ...P6_JOB_KINDS] as const;
-export type RunJobKind = P3JobKind | P4JobKind | P5JobKind | P6JobKind;
+/**
+ * The kind P7 runs (phase-07 plan §7.8, D24): REVIEW_TEXT writes the LLM review text of one member side on the worker's
+ * I/O lane (an OpenRouter call, never Stockfish), so it never waits behind an analysis. The value exists since M3.
+ */
+export const P7_JOB_KINDS = ["REVIEW_TEXT"] as const satisfies readonly JobKind[];
+export type P7JobKind = (typeof P7_JOB_KINDS)[number];
+
+/**
+ * Every kind a worker of this build runs (the engine lane's P3 and P5 kinds plus the I/O lane's P4, P6 and P7 kinds).
+ */
+export const RUN_JOB_KINDS = [...P3_JOB_KINDS, ...P4_JOB_KINDS, ...P5_JOB_KINDS, ...P6_JOB_KINDS, ...P7_JOB_KINDS] as const;
+export type RunJobKind = P3JobKind | P4JobKind | P5JobKind | P6JobKind | P7JobKind;
 
 export const JOB_STATUSES = ["QUEUED", "RUNNING", "DONE", "FAILED", "CANCELLED"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
@@ -107,6 +116,8 @@ export const JOB_MAX_ATTEMPTS = {
   IMPORT_PURGE: 5,
   EXTRACT_MISTAKES: 3,
   RECOMPUTE_WEAKNESS: 3,
+  // P7 (phase-07 §7.8): the first try, then 30 s and 2 min (REVIEW_TEXT_BACKOFF_SEC); terminal → `textStatus` FALLBACK.
+  REVIEW_TEXT: 3,
 } as const satisfies Record<RunJobKind, number>;
 
 /**
@@ -117,6 +128,9 @@ export const IMPORT_BACKOFF_SEC = {
   IMPORT_SYNC: [60, 300, 900, 900],
   IMPORT_PURGE: [30, 120, 600],
 } as const satisfies Record<P4JobKind, readonly number[]>;
+
+/** P7 back-off per REVIEW_TEXT attempt (phase-07 §7.8), seconds: retried at 30 s and 2 min. */
+export const REVIEW_TEXT_BACKOFF_SEC = [30, 120] as const;
 
 /** Games under this many plies (and aborted games) are SKIPPED and get no job (§7.6); zod-free in http/plain.ts. */
 export { ANALYSIS_MIN_PLIES } from "../http/plain";
@@ -190,6 +204,24 @@ export function weaknessDedupeKey(userId: Id): string {
   const s = String(userId);
   if (!/^[1-9][0-9]{0,18}$/.test(s)) throw new Error(`weaknessDedupeKey: "${s}" is not a user id`);
   return `weakness:${s}`;
+}
+
+/**
+ * The REVIEW_TEXT prompt version of this build (phase-07 §7.8, D16): the worker's frozen prompt
+ * (apps/analysis-worker/src/prompts/review-system-v1.ts, `REVIEW_PROMPT_VERSION`) and the web's enqueue
+ * (apps/web/lib/review/enqueue-review-text.ts) both read this one constant. Raise it with any change to that prompt.
+ */
+export const REVIEW_TEXT_PROMPT_VERSION = 1;
+
+/**
+ * `review_text:<gameId>:<color>:v<promptVersion>`: one REVIEW_TEXT row per game side and prompt version (phase-07
+ * §7.8). A new prompt version writes the text again; the same version never queues twice (live end, page open and the
+ * backfill all land on one row).
+ */
+export function reviewTextDedupeKey(gameId: Id, color: "w" | "b", promptVersion: number): string {
+  if (!Number.isInteger(promptVersion) || promptVersion < 1) throw new Error(`reviewTextDedupeKey: bad prompt version ${promptVersion}`);
+  if (color !== "w" && color !== "b") throw new Error(`reviewTextDedupeKey: bad color ${String(color)}`);
+  return `review_text:${String(gameId)}:${color}:v${promptVersion}`;
 }
 
 /** `housekeeping:<yyyy-mm-dd>`: one HOUSEKEEPING row per UTC day, planned by DAILY_PLAN. */
@@ -357,7 +389,22 @@ export const RecomputeWeaknessPayloadV1 = z.object({
 });
 export type RecomputeWeaknessPayloadV1 = z.infer<typeof RecomputeWeaknessPayloadV1>;
 
-/** The payload schema of each kind a worker of this build runs (P3/P5 engine lane, P4/P6 I/O lane). */
+/**
+ * REVIEW_TEXT (phase-07 plan §7.8): the text of one member side. `promptVersion` = the worker prompt the enqueuer
+ * targeted (a job for an older version than the worker's is still written with the worker's, the D16 patch keeps the
+ * newest); `llm` = the web's `review-llm-text` flag at enqueue (false → the templates, no model call). Live-game
+ * completions set `llm: true` and rely on the worker's `REVIEW_LLM_TEXT` env gate alone.
+ */
+export const ReviewTextPayloadV1 = z.object({
+  v: z.literal(1),
+  gameId: BigIntString,
+  color: z.enum(["w", "b"]),
+  promptVersion: z.int().min(1).max(9_999),
+  llm: z.boolean(),
+});
+export type ReviewTextPayloadV1 = z.infer<typeof ReviewTextPayloadV1>;
+
+/** The payload schema of each kind a worker of this build runs (P3/P5 engine lane, P4/P6/P7 I/O lane). */
 export const JOB_PAYLOADS = {
   ANALYZE_GAME: z.union([AnalyzeGamePayloadV1, AnalyzeGamePayloadV2]),
   LEGEND_COMPARE: LegendComparePayloadV1,
@@ -366,6 +413,7 @@ export const JOB_PAYLOADS = {
   IMPORT_PURGE: ImportPurgePayloadV1,
   EXTRACT_MISTAKES: ExtractMistakesPayloadV1,
   RECOMPUTE_WEAKNESS: RecomputeWeaknessPayloadV1,
+  REVIEW_TEXT: ReviewTextPayloadV1,
 } as const satisfies Record<RunJobKind, z.ZodType>;
 export type JobPayload<K extends RunJobKind> = z.infer<(typeof JOB_PAYLOADS)[K]>;
 

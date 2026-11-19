@@ -301,6 +301,7 @@ describe("buildStatusDTO (A2)", () => {
     ...row(),
     isClean: false,
     coachLine: content.coachLine?.t ?? null,
+    coachLineVerified: content.coachLine?.v ?? null,
     comparisonFacts: null,
     legendPgn: null,
     ...over,
@@ -314,6 +315,7 @@ describe("buildStatusDTO (A2)", () => {
       momentsCount: 3,
       isClean: false,
       coachLine: content.coachLine?.t ?? null,
+      coachLineVerified: content.coachLine?.v === true,
     });
     assert.equal(done.analysis.etaSec, null);
     const queued = ReviewStatusDTO.parse(
@@ -321,7 +323,7 @@ describe("buildStatusDTO (A2)", () => {
     );
     assert.equal(queued.analysis.status, "queued");
     assert.ok((queued.analysis.etaSec ?? 0) > 25);
-    assert.deepEqual(queued.review, { ready: false, accuracy: null, momentsCount: 0, isClean: false, coachLine: null });
+    assert.deepEqual(queued.review, { ready: false, accuracy: null, momentsCount: 0, isClean: false, coachLine: null, coachLineVerified: false });
   });
 
   it("a legend game carries the LegendSummaryDTO from the facts", () => {

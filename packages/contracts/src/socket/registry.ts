@@ -97,6 +97,8 @@ export const EMIT_EVENTS = {
   // P6 (phase-06 plan §7.3): the Weakness Profile events, emitted by the worker (kid `wk`, `weakness:*`).
   "weakness:progress": userSpec("weakness:progress"),
   "weakness:ready": userSpec("weakness:ready"),
+  // P7 (phase-07 plan §7.9): the worker (kid `wk`, `review:*`) after the REVIEW_TEXT transaction commits.
+  "review:text_ready": userSpec("review:text_ready"),
 } as const satisfies Record<string, EmitEventSpec>;
 
 export type EmitEventName = keyof typeof EMIT_EVENTS;

@@ -76,3 +76,16 @@ describe("how we grade: content from the grader's constants", () => {
     assert.ok(failureParagraphs().some((p) => p.includes("After 4 attempts")));
   });
 });
+
+// P7 (phase-07 plan §4.8): the Verified coach copy, with the sentence P7 adds and the verifier's tolerance.
+describe("P7 verified coach copy", () => {
+  it("the Verified coach paragraphs carry the legality and 0.3-pawn rule", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { verifiedCoachParagraphs, VERIFIED_COACH_TOLERANCE_PAWNS } = await import("./content");
+    const p = verifiedCoachParagraphs();
+    assert.equal(p.at(-1), "Moves in a verified answer are checked for legality in order, and every evaluation is within 0.3 pawns of the engine’s.");
+    assert.ok(p.some((t) => t.includes("A sentence that fails twice is dropped.")));
+    const rules = readFileSync(new URL("../../../../packages/chess-analysis/src/verify/rules.ts", import.meta.url), "utf8");
+    assert.ok(rules.includes(`<= ${VERIFIED_COACH_TOLERANCE_PAWNS} + 1e-9`), "the tolerance is the verifier's V3 rule");
+  });
+});

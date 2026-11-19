@@ -259,7 +259,7 @@ function loosePieceLine(c: Ctx): string | null {
   const before = board(capture.before);
   if (!before) return null;
   if (before.attackers(capture.to, c.opp).length > 0) return null;
-  const tail = c.ev ? `, and the engine rates the position about ${c.ev}.` : ".";
+  const tail = c.ev ? `, and the engine rates the position about ${c.ev} for you.` : ".";
   const lead = capture === c.best ? `${c.best.san} wins the ${NAME[capture.captured]}` : `${c.best.san} goes after the ${NAME[capture.captured]} on ${capture.to}`;
   return `${lead}. Nothing of ${SIDE[c.opp]}’s defends ${capture.to}${tail}`;
 }
@@ -329,7 +329,7 @@ function materialLine(c: Ctx): string | null {
   const gain = taken.reduce((s, p) => s + VALUE[p], 0) - lost.reduce((s, p) => s + VALUE[p], 0);
   if (gain < 1 || taken.length === 0) return null;
   const biggest = [...taken].sort((a, b) => VALUE[b] - VALUE[a])[0]!;
-  const tail = c.ev ? ` The engine rates the position about ${c.ev}.` : "";
+  const tail = c.ev ? ` The engine rates the position about ${c.ev} for you.` : "";
   return `${c.best.san} wins the ${NAME[biggest]}.${tail}`;
 }
 

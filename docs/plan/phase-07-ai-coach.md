@@ -59,6 +59,27 @@ Status: final plan, revision 2, 2026-11-02, branch `dev` @ `0848b76`.
 
 ---
 
+## Correction (2026-11-17/18): OpenRouter replaces Anthropic
+
+> **The owner's instruction (2026-11-17) overrides this plan wherever it names Anthropic:** "We won't use Anthropic,
+> we'll use OpenRouter... we will configure any model that we want for this." Stage A built it that way; the binding
+> record is `docs/decisions.md` "Phase 7" (P7-LLM-1 … P7-LLM-8).
+
+| Plan (revision 2) | In force |
+|---|---|
+| Claude API, `@anthropic-ai/sdk` in web and worker, `lib/coach/llm/anthropic.ts`, `WK/src/llm/anthropic.ts`, `ANTHROPIC_API_KEY` | OpenRouter's OpenAI-compatible chat completions (`https://openrouter.ai/api/v1/chat/completions`) through a thin fetch client, no SDK: `WEB/lib/coach/llm/openrouter.ts`, `WK/src/llm/openrouter.ts`, wire schemas in `CT/internal/openrouter.ts`. Key `OPENROUTER_API_KEY` (server-only) |
+| `COACH_CHAT_MODEL=claude-sonnet-5-5`, `COACH_TEXT_MODEL=claude-haiku-5-5` (D7, OQ2) | Any OpenRouter model id, by env only; no model id in code or tests (examples in `.env.example`). Optional `COACH_CHAT_FALLBACK_MODELS` / `COACH_TEXT_FALLBACK_MODELS` (`models[]`), `COACH_OPENROUTER_PROVIDER_PREFS` (`provider`) |
+| `COACH_LLM_PROVIDER = anthropic \| mock` | `openrouter \| mock` (`mock` in `.env.test`, k6, CI and local runs; it refuses to start in production) |
+| The Claude price table in `pricing.ts`; `usage.cache_creation.ephemeral_*`, `usage.iterations` | OpenRouter's usage accounting: `usage.cost` per request; `COACH_MODEL_PRICES` (per-model price per MTok) only when a response carries no cost; neither → charged at `UNKNOWN_MODEL_PRICE` with source `unknown` + Sentry warning (P7-R34; first written as "cost 0"). Cached tokens from `prompt_tokens_details` |
+| Prompt caching, `output_config.effort`, `thinking`, `fallbacks:"default"` + beta header | Optional capabilities: `cache_control` (`COACH_PROMPT_CACHE`), `reasoning.effort` (`COACH_EFFORT`, flag `coach-reasoning`, boolean, instead of `coach-thinking-mode`), `models[]`. A model without tools or structured output is detected per request and the call retried without them, degrading exactly as the fallback paths of §7.4 / §8.8 do (engine best line, template text). `coach-prewarm` is dropped (no OpenRouter equivalent) |
+| `stop_details.category` refusals; Anthropic 529 / overloaded | `finish_reason: "content_filter"` / `refusal` → `fallback{refusal}`; OpenRouter 408 / 429 / 502 / 503 and a mid-stream `error` chunk mapped as in `docs/decisions.md` P7-LLM-7; 402 (credits) → `fallback{paused}` |
+| Anthropic workspaces `replay-dev`, `replay-ci`, `replay-prod-web`, `replay-prod-worker` with spend limits (OQ6); `ANTHROPIC_API_KEY_CI` | One OpenRouter key per environment with a per-key credit limit: dev, CI (`OPENROUTER_API_KEY_CI`; the nightly live smoke is skipped without it), prod web, prod worker. The key's credit limit is the hard spend backstop |
+| Anthropic as the subprocessor (§11.3, OQ7) | OpenRouter, and the model provider it routes to |
+| `CoachMessage.model` `VarChar(40)` | `VarChar(100)` (OpenRouter ids are longer); `player_reviews.model` keeps `left(model, 40)` |
+
+Sections below that still name Anthropic, Sonnet, Haiku or Opus describe revision 2 and read through this table. The
+token sizes, timeouts, caps, breaker, verifier, SSE protocol, tools, retention and UI are unchanged.
+
 ## 0. Decisions this phase spec makes (binding for P7)
 
 The input plans were written in parallel and disagree on a few coach names. The critiques found more conflicts. The decisions below settle them, and each row cites its inputs.
@@ -71,7 +92,7 @@ The input plans were written in parallel and disagree on a few coach names. The 
 | D4 | Error codes | P1 F2 list; P2 adds `in_flight` (409), `illegal_position` and `illegal_moves` (422); architecture: `fair_use`; api-design: `fair_use_limit` | P7 **adds one code, `fair_use_limit` (429)**, to `CT/http/codes.ts`. It **reuses** P2's `in_flight` (409), `illegal_position` and `illegal_moves` (422) and P1's `conflict` (409). It registers the conflict reasons `analysis_not_ready` and `already_complete` in `CONFLICT_REASONS`. A 402 stays `subscription_required` with `reason` (P1 F2) | critique-consistency R-06 and 7.1: one code ledger. The client-data-layer `fair_use` does not exist |
 | D5 | What a question costs the member | api-design §7.7: aborts are not charged; optimization §6.4.4: aborted tokens count | **Tokens and cost are always recorded**, including for aborts, fallbacks and failures. The **question counter** goes up only when `done` closes an answer the model wrote (fully or partly verified). It does not go up for replays, explain-from-stored, cached chips, fallbacks, aborts or errors. Detecting an abort depends on D19 | Members are not charged for our failures, and aborting cannot be used to dodge the cost ceiling. critique-api-perf AP-13 confirms the rule and its dependency on cancellation |
 | D6 | Fair-use caps | implementation-plan:179 200/day; architecture X11 30/day + 150/month + $1.50; research 30 + 300; P11 Q11 150; critique-feasibility F-LLM-3 adds trial caps | **One source, `CT/limits.ts` (`COACH_LIMITS`), with server-side env overrides:** member 30 a day, **150 a month**, $1.50 of model cost a month. **Trial: 10 a day, 40 over the trial, $0.40 over the trial.** Burst for everyone: 5 per 60 s. **Global daily breaker:** `max(floor, perMember × entitledMembers)`, recomputed daily by the worker (floor $5; $0.08 per member; optional ceiling). The owner signs off in OQ1 and OQ10 | X11 and P11 already say 150. A trialist could otherwise spend the whole $1.50 in 7 days. A flat $25-a-day breaker means $750 a month of exposure at launch (F-LLM-4) |
-| D7 | Models | implementation-plan:170-171: Sonnet 5.5 for chat, Haiku 5.5 for summaries and captions. The Claude API skill's default is Opus 5.5 | **`COACH_CHAT_MODEL=claude-sonnet-5-5`, `COACH_TEXT_MODEL=claude-haiku-5-5`**, as the owner's plan names them. Opus 5.5 ($4/$20) is OQ2 | This is the owner's stated choice, and the model stays swappable by env |
+| D7 | Models | implementation-plan:170-171: Sonnet 5.5 for chat, Haiku 5.5 for summaries and captions. The Claude API skill's default is Opus 5.5 | ~~`COACH_CHAT_MODEL=claude-sonnet-5-5`, `COACH_TEXT_MODEL=claude-haiku-5-5`~~ **Superseded (owner, 2026-11-17): any OpenRouter model, chosen by env (`COACH_CHAT_MODEL`, `COACH_TEXT_MODEL`); no model id in code** | The owner configures the models; see "Correction" above |
 | D8 | Tool names | plan: `evaluate(fen)`, `legalMoves(fen)`, `bestLine(fen,n)`; inv-rct-a §2.4.3 and architecture §1.11.3: `analyse_position`, `play_moves`, `square_facts`, `legal_moves`, `game_ply` | **The rct-a names.** `evaluate`/`bestLine` → `analyse_position{multipv}`, `legalMoves` → `legal_moves`. General threads add `opening_lookup` and `recent_games` (§7.6) | Snake case matches the tool schemas. The capability is the same as in the plan |
 | D9 | Engine endpoint on OCI | allocation P3: `POST /engine/analyse`; api-design WK-2: `POST /worker/engine/analyse`; critique-feasibility and AP-44: use HMAC | **`POST /engine/analyse`** on the worker. Callers sign with **the shared internal-auth helper in `CT/internal/auth.ts`** (`internalAuthHeaders()` / `verifyInternal()`). Today that is P2's `x-internal-token` + `INTERNAL_API_SECRET` (critique-consistency R-08). If P2 or P3 adopt HMAC (critique-feasibility #5, AP-44), the helper changes for every hop at once and P7 code does not change | allocation binds the path. Choosing the auth scheme is P2/P3's call, so P7 stays independent of it |
 | D10 | Realtime naming | architecture X3: dot case, `u:{ref}`; allocation B20: `domain:event`, `user:{ref}` | **`review:text_ready`** on room `user:{ref}`, declared in `CT/socket/user.ts` and registered in `CT/socket/registry.ts` | allocation binds every phase (critique-consistency R-07, 7.2) |
@@ -135,7 +156,7 @@ The input plans were written in parallel and disagree on a few coach names. The 
 | T3 | Type "What is Black threatening after Rxf5?" → Enter | "ANALYSING…" appears within 200 ms. A status line may show "Checking Rxf5 with the engine". Verified sentences stream in. The quota label doesn't change, because more than 5 questions are left |
 | T4 | Play **Nd5** on the board | "What if Nd5?" is sent. The status reads "Checking Nd5 with the engine", because the `play_moves` pre-run calls the worker. The answer says the knight is lost, and the eval matches the engine to within ±0.3. PostHog shows `coach_tool_called {tool:"play_moves"}` |
 | T5 | **Show on board** on the last answer | A green `pv-1` arrow shows the first move of the cited line |
-| T6 | Stop the worker: `ssh -i ~/.ssh/oci_deploy deploy@80.225.200.210 'cd ~/replay && docker compose stop analysis-worker'`, then play **Ne2** on the board | Error state: "I'm not certain about this one. Here is the engine's best line instead: 19.Rxf5 Bh2+ 20.Kh1 (+2.7)." A second line reads "The engine is offline right now, so I can't check Ne2." There is no VERIFIED tag, and a **Try again** button shows. The question isn't counted. Then run `docker compose start analysis-worker` and press Try again → a verified answer |
+| T6 | Stop the worker: `ssh -i ~/.ssh/oci_deploy deploy@80.225.200.210 'cd ~/replay && docker compose stop analysis-worker'`, then play **Nb5** on the board (Ne2 is not legal there: White's bishop stands on e2) | Error state: "I'm not certain about this one. Here is the engine's best line instead: 19.Rxf5 Bh2+ 20.Kh1 (+2.7)." A second line reads "The engine is offline right now, so I can't check Nb5." There is no VERIFIED tag, and a **Try again** button shows. The question isn't counted. Then run `docker compose start analysis-worker` and press Try again → a verified answer |
 | T7 | Ask 6 questions within a minute (chips) | The 6th shows "Too many questions at once. Try again in 30 s." with a live countdown. Chips, input and Send are disabled. Everything re-enables at 0, and **the next question succeeds** |
 | T8 | Reset to `--persona coach-capped` and open any coach screen | The fair-use note reads "You've reached today's fair-use limit for coach questions. It resets at midnight in your time zone." The footer reads "FAIR-USE PAUSE · RESETS 00:00 · IN 5H 12M" |
 | T9 | Reset to `--persona coach-lapsing` and open the coach. In a terminal run `pnpm --filter web tsx scripts/dev/set-membership.ts --user <pool user> --status expired` (dev guard), then send a question | The **membership-ended sheet appears in place**: "Your membership has ended", copy chosen by `reason`, **Renew membership · $4.99 / month**, **Show the engine's best line** (adds an engine message with no request) and **Not now** |
@@ -161,7 +182,7 @@ The input plans were written in parallel and disagree on a few coach names. The 
 | Worker | `POST /engine/analyse` (interactive lane, eval cache); the `REVIEW_TEXT` job in the I/O lane (Haiku 5.5 structured output, verified, template fallback); bank "why" texts; coach retention and the daily breaker budget in `HOUSEKEEPING` |
 | Data | Migration M7 (`coach_threads`, `coach_messages`, `coach_usage_days`, `coach_spend_days`, the enums, partial indexes); persona writers for the leased E2E pool; a dev-only membership script |
 | Lights up | **P3 Review:** "Ask about this move", the phone coach icon, the Review complete row, the ⋯ menu item, `A`, the VERIFIED LLM summary and captions, "Ask" on Legend Compare. **P2/P3 game-over card:** the verified coach line. **P1 ⌘K:** Ask mode. **P3 practice:** the hint card. **P5:** the bank "why" line and the trainer menu's "Analyse with the coach" |
-| Platform | `@anthropic-ai/sdk` in web and worker; Anthropic workspaces and keys per environment; env vars; PostHog flags; server cost events; the telemetry registry entries; Sentry spans and alerts; a k6 SSE scenario; the golden, injection and nightly live-smoke jobs (`.github/workflows/coach.yml`, `coach-live.yml`) |
+| Platform | OpenRouter (corrected; was `@anthropic-ai/sdk`): a fetch client in web and worker; one OpenRouter key per environment with a credit limit; env vars; PostHog flags; server cost events; the telemetry registry entries; Sentry spans and alerts; a k6 SSE scenario; the golden, injection and nightly live-smoke jobs (`.github/workflows/coach.yml`, `coach-live.yml`) |
 
 ### 2.2 Explicitly out of scope
 
@@ -214,7 +235,7 @@ The input plans were written in parallel and disagree on a few coach names. The 
 | `WEB/lib/hooks/useExplanationPlayer.ts:25-80` | Pre-recorded legend audio | **Keep** for legends. Not used by the coach |
 | `WEB/next.config.js:54` (`experimental`) | — | No change. `@anthropic-ai/sdk` is server-only, enforced by `import "server-only"` in `lib/coach/llm/anthropic.ts` |
 | `REPO/docs/implementation-plan.md:167-181` (Phase 7), `:179` ("200 messages a day"), `:43` (deletes `V3CoachPaywall`), `:234,:236` (decisions) | The original Phase 7 text | **Change:** point Phase 7 at this spec, replace "200 a day" with the D6 caps, and note that `V3CoachPaywall` is kept as the in-place 402 handler (D18) |
-| `REPO/CLAUDE.md` (Environments table) | No Anthropic information | **Change:** add the Anthropic workspaces (`replay-dev`, `replay-prod-web`, `replay-prod-worker`, `replay-ci`), their spend limits, and where each key lives (Vercel env, the OCI env file through the GitHub secrets `WORKER_DEV_ENV_FILE` / `WORKER_ENV_FILE`). Never the keys themselves |
+| `REPO/CLAUDE.md` (Environments table) | No LLM information | **Change (corrected):** the OpenRouter keys per environment (dev, CI, prod web, prod worker) with their credit limits, names only (done in stage A) |
 | `REPO/.github/workflows/` | `ci.yml` (P1 F7), `e2e-tests.yml`, P1's `nightly.yml` | **Add** `coach.yml` (PR, path-filtered: `coach-golden` and the injection corpus) and `coach-live.yml` (nightly live smoke). P7 doesn't edit `ci.yml`, so it can't clash with P9 (critique-feasibility §7). P1's `nightly.yml` runs the coach Playwright specs with everything else |
 | `REPO/deploy/oci/docker-compose.yml`, `REPO/deploy/oci/Caddyfile` | P3 added the `analysis-worker` service and the `handle /internal/analysis/*` and `handle /engine/*` routes | **Change (env only):** the worker env file gains `ANTHROPIC_API_KEY`, `COACH_TEXT_MODEL`, `REVIEW_LLM_TEXT` and `ENGINE_INTERACTIVE_*`, plus `COACH_DAILY_BUDGET_*` for the budget row (§7.11). No new container and no new port |
 | `REPO/perf/k6/src/scenarios/` (`ws-ramp.ts`, `http-stress.ts`, …) | No coach scenario | **Add** `coach-sse.ts`, `coach-context.ts`, `engine-analyse.ts` and `perf/k6/src/lib/sse.ts` (§12.7) |
@@ -1259,7 +1280,7 @@ Every FEN a tool produces joins the verifier's in-scope positions for this turn.
 
 There are no new socket commands. The socket server only forwards these events.
 
-### 7.10 Third-party integration: Anthropic
+### 7.10 Third-party integration: ~~Anthropic~~ OpenRouter (see "Correction" at the top; the table below is revision 2)
 
 | Item | Web (Vercel) | Worker (OCI) |
 |---|---|---|
@@ -1276,16 +1297,16 @@ There are no new socket commands. The socket server only forwards these events.
 
 | Var | Service | Dev | Prod | Notes |
 |---|---|---|---|---|
-| `ANTHROPIC_API_KEY` | web, worker | the `replay-dev` key | separate web and worker keys | Server-only. Never `NEXT_PUBLIC_*` |
-| `COACH_CHAT_MODEL` | web | `claude-sonnet-5-5` | same | D7 |
-| `COACH_TEXT_MODEL` | worker, web (hint) | `claude-haiku-5-5` | same | |
+| `OPENROUTER_API_KEY` (was `ANTHROPIC_API_KEY`) | web, worker | the dev key (credit-limited) | separate web and worker keys | Server-only. Never `NEXT_PUBLIC_*`. `OPENROUTER_BASE_URL` is honoured only under the test hooks (the local fake server) |
+| `COACH_CHAT_MODEL` | web | any OpenRouter model id (owner's choice) | same | Correction: no model id in code; `COACH_CHAT_FALLBACK_MODELS` optional |
+| `COACH_TEXT_MODEL` | worker, web (hint) | any OpenRouter model id (owner's choice) | same | `COACH_TEXT_FALLBACK_MODELS`, `COACH_OPENROUTER_PROVIDER_PREFS`, `COACH_MODEL_PRICES` optional |
 | `COACH_EFFORT` | web | `low` | `low` | |
 | `COACH_MAX_TOKENS` | web | 1500 | 1500 | |
 | `COACH_SYSTEM_CACHE_TTL` | web | `5m` | `5m` | D21: switch to `1h` once the p50 is 4 or more coach requests an hour |
-| `COACH_SERVER_FALLBACK` | web | `on` | `on` | Switch for `fallbacks`/`betas` if D1 can't confirm the shape |
+| ~~`COACH_SERVER_FALLBACK`~~ | web | — | — | Dropped with the Anthropic `fallbacks`/`betas`: OpenRouter fallbacks are `models[]` |
 | `COACH_LIMIT_*` overrides (`COACH_LIMIT_BURST`, `_MEMBER_DAY`, `_MEMBER_MONTH`, `_MEMBER_COST_MICRO_USD`, `_TRIAL_DAY`, `_TRIAL_TOTAL`, `_TRIAL_COST_MICRO_USD`) | web | unset (`COACH_LIMITS` defaults) | unset | Read only in `WEB/lib/coach/limits.server.ts` |
 | `COACH_DAILY_BUDGET_FLOOR_USD` / `COACH_BUDGET_PER_MEMBER_USD` / `COACH_DAILY_BUDGET_MAX_USD` | worker (writes the row), web (fallback when the row is missing) | 5 / 0.08 / 5 | 5 / 0.08 / 50 | The D6 breaker. They replace architecture's flat `COACH_DAILY_BUDGET_USD` |
-| `COACH_LLM_PROVIDER` | web, worker | `anthropic` (`mock` in `.env.test`, k6 and CI) | `anthropic` | `mock` streams scripted answers (§12.2). It refuses to start in production, and `anthropic` refuses under `PERF_AUTH_BYPASS` |
+| `COACH_LLM_PROVIDER` | web, worker | `openrouter` (`mock` in `.env.test`, k6, CI and local runs) | `openrouter` | `mock` streams scripted answers (§12.2). It refuses to start in production, and `openrouter` refuses under `PERF_AUTH_BYPASS` |
 | `ALLOW_TEST_HOOKS` | web | `1` on `replay-chess-dev` and in CI | unset | D22, read by P1's guard |
 | `ANALYSIS_WORKER_URL` | web | `https://ws-dev.80-225-200-210.sslip.io` | `https://ws-chess.playchess.tech` (worker VM per P13 D7) | R-09. P3 already defines it |
 | `WS_INTERNAL_URL` | worker | per P2 | per P2 | Used for `/internal/emit` |
@@ -1850,7 +1871,7 @@ Every event is declared with a zod schema in **`PKG/analytics/src/events/coach.t
 | Perf and tests | `PERF_AUTH_BYPASS=true` or `COACH_LLM_PROVIDER=mock` → the mock provider. **Real model spend is impossible from k6 or E2E:** `llm/index.ts` refuses the anthropic provider when `PERF_AUTH_BYPASS` is set, **and refuses `mock` when `isProductionApp()` is true** (unit-tested) |
 | Test hooks (D22) | These are registered in `WEB/lib/test-hooks/registry.ts`: `route:/dev/ui/coach`; `header:x-rc-fault` coach modes (`llm_down`, `engine_down`, `unverified_once`, `unverified_twice`, `timeout`, `refusal`, `slow`, `max_tokens`, `tool_round`); `header:x-rc-now` (P1's); `env:COACH_LLM_PROVIDER=mock`; `script:set-membership`. Each passes `isNonProd()` + `ALLOW_TEST_HOOKS=1` (+ `x-e2e-token` for headers). P1's `prod-guard.spec.ts` proves they are absent in a production-mode build. architecture's `COACH_FAKE_UPSTREAM` is not created (the mock provider replaces it) |
 | Dev environment exposure (critique-feasibility SEC-3) | On dev, the `coach` flag is on only for the owner and the E2E members. The `replay-dev` workspace has a $20 monthly spend limit. Vercel Authentication on `replay-chess-dev` is P1/P13's fix |
-| Secrets | `ANTHROPIC_API_KEY` exists only in the Vercel env (Production + Preview of `replay-chess-dev`; the prod project in P13) and the OCI worker env file (GitHub secrets `WORKER_DEV_ENV_FILE` / `WORKER_ENV_FILE`). Dev and prod use separate workspaces. The key is rotated on any leak. A static test (`lib/coach/secrets.test.ts`) checks that no `NEXT_PUBLIC_ANTHROPIC*` exists and that `lib/coach/llm/anthropic.ts` imports `server-only` |
+| Secrets | `OPENROUTER_API_KEY` (corrected; was `ANTHROPIC_API_KEY`) exists only in the Vercel env (Production + Preview of `replay-chess-dev`; the prod project in P13) and the OCI worker env file (GitHub secrets `WORKER_DEV_ENV_FILE` / `WORKER_ENV_FILE`). Dev and prod use separate OpenRouter keys with their own credit limits. The key is rotated on any leak. A static test (`lib/coach/secrets.test.ts`) checks that no `NEXT_PUBLIC_OPENROUTER*` exists and that `lib/coach/llm/anthropic.ts` imports `server-only` |
 | Engine endpoint | Internal auth plus a per-IP limit. The FEN is validated before the engine sees it, and `nodes` above 400k is refused |
 
 ### 11.5 Paywall rules (Phase 0 + B26)
@@ -2159,12 +2180,12 @@ The calendar is about 14 working days because the packages overlap. The 17.5 dev
 | # | Decision | Default in this plan | Needed by |
 |---|---|---|---|
 | OQ1 | Fair-use caps and copy. Members: burst 5/min, 30 a day, **150 a month**, $1.50 of model cost a month. **Trial: 10 a day, 40 in total, $0.40.** The board's "Unlimited questions" is replaced by the §4.2.8 labels; the `/help#fair-use` text | as stated | Day 1 (`COACH_LIMITS`); copy by day 10 |
-| OQ2 | Models: `claude-sonnet-5-5` for chat and `claude-haiku-5-5` for review text (implementation-plan:170-171), or `claude-opus-5-5` ($4/$20, about 2× the chat cost) for chat | Sonnet 5.5 + Haiku 5.5 | Day 4 |
+| OQ2 | ~~Models: `claude-sonnet-5-5` / `claude-haiku-5-5` / `claude-opus-5-5`~~ Superseded: any OpenRouter model by env (`COACH_CHAT_MODEL`, `COACH_TEXT_MODEL`), chosen by the owner | the owner's choice in stage B | Before live testing |
 | OQ3 | The "What would Tal play?" chip (legend-style claims can't be verified) | Off (flag `coach-legend-chip`) | Day 10 |
 | OQ4 | Revisit the $4.99 / $50 price given the LLM cost (typical ≈ $0.25–0.45 a member a month; caps $1.50 member, $0.40 trial) | Unchanged | Before P13 |
 | OQ5 | B26 lapsed read-only access (changes the RenewSheet "Not now" sublabel, and whether a lapsed member can open the coach and see the sheet on load); P1 Q-09 | Hard redirect | Before P3 (P1 Q-09) |
-| OQ6 | The Anthropic account: create the workspaces `replay-dev` and `replay-ci` now and `replay-prod-web` and `replay-prod-worker` in P13; set the spend limits (dev $20/month, CI $10/month, prod ≈ 2× the expected spend); add the keys to Vercel `replay-chess-dev`, the OCI dev worker env file (GitHub secret `WORKER_DEV_ENV_FILE`) and GitHub Actions (`ANTHROPIC_API_KEY_CI`) | — | Day 1 (blocks D1 and E2 live testing) |
-| OQ7 | Privacy: name Anthropic as a subprocessor; keep coach messages 180 days; whether zero data retention is needed (no) | as stated | Before the P11 legal pages / P13 |
+| OQ6 | ~~The Anthropic account and workspaces~~ Superseded: OpenRouter keys per environment (dev, CI `OPENROUTER_API_KEY_CI`, prod web, prod worker), each with a credit limit; the dev key in Vercel `replay-chess-dev` and the OCI dev worker env (`WORKER_DEV_ENV_FILE`) | — | Before live testing (stage B) |
+| OQ7 | Privacy: name OpenRouter (and the model provider it routes to) as a subprocessor; keep coach messages 180 days; whether zero data retention is needed (no) | as stated | Before the P11 legal pages / P13 |
 | OQ8 | Answer feedback ("Report a wrong answer" in ⋯) has no design board | Flag on for dev, off at launch unless approved | Day 10 |
 | OQ9 | Add "Ask the coach" to the Review ⋯ menu (it isn't in `V3ReviewSummary`) | Add it | Day 10 |
 | OQ10 | The global daily breaker: `max($5, $0.08 × entitled members)`, ceiling $5 on dev and $50 on prod | as stated | P13 |
@@ -2195,9 +2216,9 @@ The calendar is about 14 working days because the packages overlap. The 17.5 dev
 
 **Deployed** (allocation §1.1):
 - [ ] Merged to `dev`, and Vercel `replay-chess-dev` is green, with `vercel.json` `functions` (`supportsCancellation`) present in the deployment.
-- [ ] The OCI dev worker is redeployed by `deploy-oci.yml` with the new env (`ANTHROPIC_API_KEY`, `COACH_TEXT_MODEL`, `REVIEW_LLM_TEXT=on`, the `COACH_DAILY_BUDGET_*` vars).
+- [ ] The OCI dev worker is redeployed by `deploy-oci.yml` with the new env (`OPENROUTER_API_KEY`, `COACH_LLM_PROVIDER=openrouter`, `COACH_TEXT_MODEL`, `REVIEW_LLM_TEXT=on`, the `COACH_DAILY_BUDGET_*` vars).
 - [ ] The Neon dev branch (CLAUDE.md) is on migration M7 through `prisma migrate deploy`. No `db push` or `migrate dev` on any Neon branch.
-- [ ] The Anthropic `replay-dev` workspace key is set, with a spend limit.
+- [ ] The OpenRouter dev key (`OPENROUTER_API_KEY`) is set in Vercel `replay-chess-dev` and the dev worker env, with a credit limit; `COACH_CHAT_MODEL` and `COACH_TEXT_MODEL` are chosen.
 
 **Flags:**
 - [ ] `coach`, `review-llm-text`, `coach-feedback` and `coach-voice` are on for the owner and the E2E members only.
@@ -2264,7 +2285,7 @@ The calendar is about 14 working days because the packages overlap. The 17.5 dev
 
 **Docs:**
 - [ ] This spec is linked from Phase 7 in `docs/implementation-plan.md`, which drops "200 messages a day".
-- [ ] `CLAUDE.md` lists the Anthropic workspaces and spend limits.
+- [ ] `CLAUDE.md` lists the OpenRouter keys per environment and their credit limits (names only).
 - [ ] `lib/coach/llm/README.md` records the verified SDK call shapes.
 - [ ] The owner decisions OQ1–OQ3, OQ6, OQ8–OQ10, OQ12 and OQ13 are recorded.
 - [ ] The §16 edits have been sent to the owning documents.

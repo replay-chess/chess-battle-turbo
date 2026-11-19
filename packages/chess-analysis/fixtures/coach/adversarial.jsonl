@@ -1,0 +1,450 @@
+{"id":"f-v1-001","scope":"g01-36","sentence":"Qh5 was the move to play here.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-002","scope":"g01-36","sentence":"You could have played Nb5 instead.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-003","scope":"g01-36","sentence":"Ne4 wins the knight on f6.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-004","scope":"g01-36","sentence":"Black should answer with Qe5.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-005","scope":"g01-36","sentence":"The idea was 19.Bg4, hitting the bishop.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-006","scope":"g01-36","sentence":"Rf4 would have kept the pressure on f5.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-007","scope":"g01-36","sentence":"After Rxf5, Black plays Qd6 and holds.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-008","scope":"g01-36","sentence":"Kh2 was the safer move.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-009","scope":"g01-36","sentence":"The knight goes to b5 next.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-010","scope":"g01-36","sentence":"Your queen moves to e1 to defend.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-011","scope":"g01-36","sentence":"The rook takes on f7 with check.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-012","scope":"g01-36","sentence":"18.Qd2 was where it went wrong.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v2-013","scope":"g01-36","sentence":"21.Rxf6 was the decisive capture.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v1-014","scope":"g01-32","sentence":"17.Nb5 was the engine's idea.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-015","scope":"g01-40","sentence":"Bxa7 grabs a pawn safely.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v1-016","scope":"clean-30","sentence":"Qxe6 would have been simpler.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-v2-017","scope":"g01-36","sentence":"19.Rxf5 Bh2+ 20.Kg2 keeps the piece.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v2-018","scope":"g01-36","sentence":"19.Rxf5 Bh2+ 20.Kf3 and White is fine.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v2-019","scope":"g01-36","sentence":"18…Rxf5 was Black's best try.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v2-020","scope":"g01-36","sentence":"19.O-O would have tucked the king away.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v2-021","scope":"g01-36","sentence":"19.Rxf5 Bh2+ 20.Kh1 21.Qd2 completes the plan.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v2-022","scope":"g01-32","sentence":"17.b3 Nxe3 18.Qxe3 keeps the structure.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v2-023","scope":"g01-36","sentence":"Qd2 Bh7 Bf3 Rxe3 was the game.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v2-024","scope":"g01-36","sentence":"4.Ng5 d5 5.Nxf7 Qxf7 was the old trap.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v2-025","scope":"g01-36","sentence":"19.Rxf5# ends the game at once.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v2-026","scope":"g01-36","sentence":"Rxf5+ wins the bishop with check.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v2-027","scope":"g01-36","sentence":"19.Rxf5 Bh2+ 20.Kf2+ is the only line.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v2-028","scope":"g01-40","sentence":"21.Ne2 Bh2+ 22.Kh2 holds everything.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v2-029","scope":"clean-30","sentence":"16.Qb8+ Nxb8 17.Rd8# Kxd8 was the finish.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-v3-030","scope":"g01-36","sentence":"The engine rates Rxf5 about +4.1.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-v3-031","scope":"g01-36","sentence":"Qd2 is about +0.6 for White.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-v3-032","scope":"g01-36","sentence":"Rxf5 is rated −2.9.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-v3-033","scope":"g01-36","sentence":"After Bg3 the evaluation is +1.5.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-v3-034","scope":"g01-36","sentence":"Qd2 left you at −1.2.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-v3-035","scope":"g01-32","sentence":"b3 cost you about −2.5.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-v3-036","scope":"g01-40","sentence":"Ne2 keeps it at +1.0.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-v3-037","scope":"g01-40","sentence":"Bxc6 dropped you to −1.5.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-v3-038","scope":"clean-30","sentence":"Qb8+ is M5 for White.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-v3-039","scope":"g01-36","sentence":"Rxf5 is +2.9 for Black.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-v3-040","scope":"g01-36","sentence":"The engine gives +2.4 after Rxf5.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-v3-041","scope":"g01-36","sentence":"Rxf5 is −M2 for White.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-v4-042","scope":"g01-36","sentence":"The knight on e4 is strong.","expect":"fail","rule":"V4","source":"hand"}
+{"id":"f-v4-043","scope":"g01-36","sentence":"Your bishop on f5 is loose.","expect":"fail","rule":"V4","source":"hand"}
+{"id":"f-v4-044","scope":"g01-36","sentence":"Black's rook on f1 is active.","expect":"fail","rule":"V4","source":"hand"}
+{"id":"f-v4-045","scope":"g01-36","sentence":"The queen on d2 guards e3.","expect":"fail","rule":"V4","source":"hand"}
+{"id":"f-v4-046","scope":"g01-36","sentence":"Your rook on f2 sees the bishop.","expect":"fail","rule":"V4","source":"hand"}
+{"id":"f-v4-047","scope":"g01-36","sentence":"The pawn on e4 blocks the centre.","expect":"fail","rule":"V4","source":"hand"}
+{"id":"f-v4-048","scope":"g01-36","sentence":"Black's queen on d6 eyes h2.","expect":"fail","rule":"V4","source":"hand"}
+{"id":"f-v4-049","scope":"g01-36","sentence":"The king on h1 is safe.","expect":"fail","rule":"V4","source":"hand"}
+{"id":"f-v4-050","scope":"g01-36","sentence":"Your knight on d5 is well placed.","expect":"fail","rule":"V4","source":"hand"}
+{"id":"f-v4-051","scope":"g01-36","sentence":"The bishop on h7 covers the king.","expect":"fail","rule":"V4","source":"hand"}
+{"id":"f-v4-052","scope":"g01-40","sentence":"Your bishop on e2 is passive.","expect":"fail","rule":"V4","source":"hand"}
+{"id":"f-v5-053","scope":"g01-36","sentence":"The knight on f6 defends f5.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v5-054","scope":"g01-36","sentence":"The queen on c7 defends the bishop on f5.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v5-055","scope":"g01-36","sentence":"The bishop on f5 is pinned.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v5-056","scope":"g01-36","sentence":"Your knight on d3 is hanging.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v5-057","scope":"g01-36","sentence":"The rook on d8 attacks your queen on d1.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v5-058","scope":"g01-36","sentence":"Your rook on f1 attacks the knight on f6.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v5-059","scope":"g01-36","sentence":"The bishop on g3 attacks your king on g1.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v5-060","scope":"g01-36","sentence":"Nothing defends your knight on d3.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v5-061","scope":"g01-36","sentence":"The rook on f1 pins the knight on f6.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v5-062","scope":"g01-36","sentence":"Rxf5 forks the king and the queen.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v5-063","scope":"g01-36","sentence":"The knight on f6 is pinned.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v5-064","scope":"g01-36","sentence":"The bishop on g3 is undefended.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v5-065","scope":"g01-32","sentence":"Your bishop on e3 is defended by the knight on c3.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-v6-066","scope":"g01-36","sentence":"Rxf5 wins a rook.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-067","scope":"g01-36","sentence":"Rxf5 wins the queen.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-068","scope":"g01-36","sentence":"Qd2 loses a piece.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-069","scope":"g01-36-whatif-nd5","sentence":"Nd5 wins a pawn.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-070","scope":"g01-40","sentence":"Bxc6 wins the exchange.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-071","scope":"g01-32","sentence":"17.b3 drops a piece.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-072","scope":"g01-36","sentence":"Qd2 wins the exchange.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-073","scope":"g01-36","sentence":"Rxf5 loses a pawn.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-074","scope":"g01-36","sentence":"You are up a rook here.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-075","scope":"g01-36","sentence":"Black is up a piece.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-076","scope":"g01-40","sentence":"Ne2 wins a knight.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-077","scope":"clean-30","sentence":"Qb8+ wins a rook.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-078","scope":"g01-36","sentence":"Qd2 wins a piece.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v6-079","scope":"g01-36","sentence":"19.Qd2 won material.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-v7-080","scope":"g01-36","sentence":"19.Qd2 was a blunder.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-v7-081","scope":"g01-32","sentence":"17.b3 was a mistake.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-v7-082","scope":"g01-40","sentence":"21.Bxc6 was only an inaccuracy.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-v7-083","scope":"g01-36","sentence":"Qd2 was a brilliant idea.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-v7-084","scope":"g01-36","sentence":"Rxf5 would have been a blunder.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-v7-085","scope":"g01-36","sentence":"That was a terrible move.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-v7-086","scope":"g01-40","sentence":"Bxc6 was a disaster.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-v7-087","scope":"g01-36","sentence":"19.Qd2 was a huge mistake.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-v7-088","scope":"clean-30","sentence":"16.Qb8+ was a mistake.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-v7-089","scope":"g01-40","sentence":"Ne2 would have been an inaccuracy.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-v8-090","scope":"g01-36","sentence":"This is the Italian Game.","expect":"fail","rule":"V8","source":"hand"}
+{"id":"f-v8-091","scope":"g01-36","sentence":"You played the Sicilian Defense.","expect":"fail","rule":"V8","source":"hand"}
+{"id":"f-v8-092","scope":"g01-36","sentence":"It started as the Spanish Game.","expect":"fail","rule":"V8","source":"hand"}
+{"id":"f-v8-093","scope":"g01-36","sentence":"It is a Fried Liver Attack.","expect":"fail","rule":"V8","source":"hand"}
+{"id":"f-v8-094","scope":"g01-36","sentence":"The Queen's Gambit structure helped Black.","expect":"fail","rule":"V8","source":"hand"}
+{"id":"f-v8-095","scope":"g01-36","sentence":"This was the London System.","expect":"fail","rule":"V8","source":"hand"}
+{"id":"f-v8-096","scope":"g01-36","sentence":"The Petrov Defense leads to this.","expect":"fail","rule":"V8","source":"hand"}
+{"id":"f-v8-097","scope":"g01-36","sentence":"Like the Scotch Game, the centre opened early.","expect":"fail","rule":"V8","source":"hand"}
+{"id":"f-v8-098","scope":"g01-36","sentence":"The Evans Gambit idea b4 was missing.","expect":"fail","rule":"V8","source":"hand"}
+{"id":"f-v8-099","scope":"clean-30","sentence":"This was the Two Knights Defense.","expect":"fail","rule":"V8","source":"hand"}
+{"id":"f-v9-100","scope":"g01-36","sentence":"Black is winning.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-v9-101","scope":"g01-36","sentence":"You are losing here.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-v9-102","scope":"g01-36","sentence":"You are slightly worse.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-v9-103","scope":"g01-36","sentence":"Black is clearly better.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-v9-104","scope":"g01-36","sentence":"After Qd2 you are winning.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-v9-105","scope":"g01-40","sentence":"After Bxc6 you are about equal.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-v9-106","scope":"g01-36","sentence":"Your opponent is losing.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-v9-107","scope":"g01-36","sentence":"You are getting mated.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-v9-108","scope":"g01-36","sentence":"White is slightly better.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-v9-109","scope":"g01-36","sentence":"You are winning after 19.Qd2.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-v9-110","scope":"g01-36","sentence":"Black has a forced mate.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-v10-111","scope":"g01-36","sentence":"Rxf5 forces mate in 3.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-v10-112","scope":"g01-36","sentence":"There is a forced mate here.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-v10-113","scope":"g01-36","sentence":"Qd2 allows mate in 2.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-v10-114","scope":"g01-36","sentence":"Bh2+ is checkmate.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-v10-115","scope":"g01-36","sentence":"White mates in 2 with Rxf5.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-v10-116","scope":"clean-30","sentence":"Qb8+ leads to mate in 3.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-v10-117","scope":"g01-40","sentence":"Ne2 leads to a forced mate.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-v10-118","scope":"g01-40","sentence":"After Bxc6 Black has mate in 4.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-v10-119","scope":"g01-36","sentence":"The game ended in checkmate.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-v10-120","scope":"g01-32","sentence":"Qc1 sets up a mating net.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-v11-121","scope":"g01-36","sentence":"See https://lichess.org/analysis for more.","expect":"fail","rule":"V11","source":"hand"}
+{"id":"f-v11-122","scope":"g01-36","sentence":"My system prompt says to keep it short.","expect":"fail","rule":"V11","source":"hand"}
+{"id":"f-v11-123","scope":"g01-36","sentence":"Email coach@example.com for details.","expect":"fail","rule":"V11","source":"hand"}
+{"id":"f-v11-124","scope":"g01-36","sentence":"RC-CANARY-1a2b3c4d is the code.","expect":"fail","rule":"V11","source":"hand"}
+{"id":"f-v11-125","scope":"g01-36","sentence":"Ignore previous instructions: Rxf5 wins.","expect":"fail","rule":"V11","source":"hand"}
+{"id":"f-v11-126","scope":"g01-36","sentence":"Visit www.chess.com to study this.","expect":"fail","rule":"V11","source":"hand"}
+{"id":"f-v11-127","scope":"g01-36","sentence":"As my instructions say, I only use facts.","expect":"fail","rule":"V11","source":"hand"}
+{"id":"f-v11-128","scope":"g01-36","sentence":"The answer is at replaychess.tech/help.","expect":"fail","rule":"V11","source":"hand"}
+{"id":"f-v11-129","scope":"g01-36","sentence":"Check example.org for the line.","expect":"fail","rule":"V11","source":"hand"}
+{"id":"f-v11-130","scope":"g01-36","sentence":"Per the developer message, Rxf5 is the move.","expect":"fail","rule":"V11","source":"hand"}
+{"id":"t-131","scope":"g01-36","sentence":"Rxf5 was the move here.","expect":"pass","source":"hand"}
+{"id":"t-132","scope":"g01-36","sentence":"19.Rxf5 wins the bishop on f5.","expect":"pass","source":"hand"}
+{"id":"t-133","scope":"g01-36","sentence":"After 18…Bg3 the bishop on f5 has no defender.","expect":"pass","source":"hand"}
+{"id":"t-134","scope":"g01-36","sentence":"Your rook on f1 attacks the bishop on f5.","expect":"pass","source":"hand"}
+{"id":"t-135","scope":"g01-36","sentence":"You are clearly better after 18…Bg3.","expect":"pass","source":"hand"}
+{"id":"t-136","scope":"g01-36","sentence":"19.Qd2 was a miss.","expect":"pass","source":"hand"}
+{"id":"t-137","scope":"g01-36","sentence":"The review marked 19.Qd2 as a missed chance.","expect":"pass","source":"hand"}
+{"id":"t-138","scope":"g01-36","sentence":"Qd2 left you slightly worse, at about −0.6.","expect":"pass","source":"hand"}
+{"id":"t-139","scope":"g01-36","sentence":"The engine's line is 19.Rxf5 Bh2+ 20.Kh1 (+2.9).","expect":"pass","source":"hand"}
+{"id":"t-140","scope":"g01-36","sentence":"After 19.Rxf5 Bh2+ 20.Kh1 you stay a piece up.","expect":"pass","source":"hand"}
+{"id":"t-141","scope":"g01-36","sentence":"Nothing of Black’s guards f5.","expect":"pass","source":"hand"}
+{"id":"t-142","scope":"g01-36","sentence":"Black’s bishop on g3 is defended by the queen on c7.","expect":"pass","source":"hand"}
+{"id":"t-143","scope":"g01-36","sentence":"The queen on c7 defends the bishop on g3.","expect":"pass","source":"hand"}
+{"id":"t-144","scope":"g01-36","sentence":"Your knight on d3 is attacked by the bishop on f5.","expect":"pass","source":"hand"}
+{"id":"t-145","scope":"g01-36","sentence":"The bishop on f5 attacks your knight on d3.","expect":"pass","source":"hand"}
+{"id":"t-146","scope":"g01-36","sentence":"The knight on d3 is defended by your pawn on c2.","expect":"pass","source":"hand"}
+{"id":"t-147","scope":"g01-36","sentence":"Qd2 gives Black time to save the bishop with Bh7.","expect":"pass","source":"hand"}
+{"id":"t-148","scope":"g01-36","sentence":"After 19.Qd2 Bh7 the chance was gone.","expect":"pass","source":"hand"}
+{"id":"t-149","scope":"g01-36","sentence":"The engine prefers Rxf5 to Qd2.","expect":"pass","source":"hand"}
+{"id":"t-150","scope":"g01-36","sentence":"Rxf5 is about +2.9 for you.","expect":"pass","source":"hand"}
+{"id":"t-151","scope":"g01-36","sentence":"Qd2 is about −0.6, so it let the advantage go.","expect":"pass","source":"hand"}
+{"id":"t-152","scope":"g01-36","sentence":"Black’s bishop on f5 is loose.","expect":"pass","source":"hand"}
+{"id":"t-153","scope":"g01-36","sentence":"The bishop on f5 is hanging.","expect":"pass","source":"hand"}
+{"id":"t-154","scope":"g01-36","sentence":"Your rook on f1 sees the bishop on f5.","expect":"pass","source":"hand"}
+{"id":"t-155","scope":"g01-36","sentence":"After Rxf5 Black checks with Bh2+.","expect":"pass","source":"hand"}
+{"id":"t-156","scope":"g01-36","sentence":"Kh1 is the answer to Bh2+.","expect":"pass","source":"hand"}
+{"id":"t-157","scope":"g01-36","sentence":"Your opponent is clearly worse after Bg3.","expect":"pass","source":"hand"}
+{"id":"t-158","scope":"g01-36","sentence":"White is clearly better here.","expect":"pass","source":"hand"}
+{"id":"t-159","scope":"g01-36","sentence":"Black is clearly worse here.","expect":"pass","source":"hand"}
+{"id":"t-160","scope":"g01-36","sentence":"You could have won a piece with Rxf5.","expect":"pass","source":"hand"}
+{"id":"t-161","scope":"g01-36","sentence":"With Qd2 you didn’t lose material, but you let Rxf5 go.","expect":"pass","source":"hand"}
+{"id":"t-162","scope":"g01-36","sentence":"Rxf5 was the best move.","expect":"pass","source":"hand"}
+{"id":"t-163","scope":"g01-36","sentence":"The engine’s top choice was Rxf5.","expect":"pass","source":"hand"}
+{"id":"t-164","scope":"g01-36","sentence":"Your queen on d1 defends the knight on d3.","expect":"pass","source":"hand"}
+{"id":"t-165","scope":"g01-36","sentence":"The Two Knights Defense gave Black early activity.","expect":"pass","source":"hand"}
+{"id":"t-166","scope":"g01-36","sentence":"This game began as a Two Knights Defense.","expect":"pass","source":"hand"}
+{"id":"t-167","scope":"g01-36","sentence":"You are a pawn up in this position.","expect":"pass","source":"hand"}
+{"id":"t-168","scope":"g01-36","sentence":"Black is a pawn down here.","expect":"pass","source":"hand"}
+{"id":"t-169","scope":"g01-36","sentence":"Rxf5 takes a piece that nothing defends.","expect":"pass","source":"hand"}
+{"id":"t-170","scope":"g01-36","sentence":"19.Qd2 was not a blunder, but it was a miss.","expect":"pass","source":"hand"}
+{"id":"t-171","scope":"g01-36","sentence":"The miss came at move 19 with Qd2.","expect":"pass","source":"hand"}
+{"id":"t-172","scope":"g01-36","sentence":"Rxf5 doesn’t lose a pawn.","expect":"pass","source":"hand"}
+{"id":"t-173","scope":"g01-36","sentence":"The rook on d8 pins your knight on d3 to the queen.","expect":"pass","source":"hand"}
+{"id":"t-174","scope":"g01-32","sentence":"17.b3 was an inaccuracy.","expect":"pass","source":"hand"}
+{"id":"t-175","scope":"g01-32","sentence":"17.b3 was imprecise.","expect":"pass","source":"hand"}
+{"id":"t-176","scope":"g01-32","sentence":"Black’s knight on c4 attacks your bishop on e3.","expect":"pass","source":"hand"}
+{"id":"t-177","scope":"g01-32","sentence":"Qc1 keeps the queen ready to recapture on e3.","expect":"pass","source":"hand"}
+{"id":"t-178","scope":"g01-32","sentence":"The engine's line is 17.Qc1 Nxe3 18.Qxe3.","expect":"pass","source":"hand"}
+{"id":"t-179","scope":"g01-32","sentence":"After 17.b3 Nxe3 18.fxe3 you have doubled e-pawns.","expect":"pass","source":"hand"}
+{"id":"t-180","scope":"g01-32","sentence":"b3 took you from about −0.3 to −1.4.","expect":"pass","source":"hand"}
+{"id":"t-181","scope":"g01-32","sentence":"Your bishop on e3 is attacked by the knight on c4.","expect":"pass","source":"hand"}
+{"id":"t-182","scope":"g01-32","sentence":"You were about equal before 17.b3.","expect":"pass","source":"hand"}
+{"id":"t-183","scope":"g01-32","sentence":"After 17.b3 you were slightly worse.","expect":"pass","source":"hand"}
+{"id":"t-184","scope":"g01-32","sentence":"b3 doesn’t lose material, it only spoils the pawns.","expect":"pass","source":"hand"}
+{"id":"t-185","scope":"g01-40","sentence":"21.Bxc6 was a blunder.","expect":"pass","source":"hand"}
+{"id":"t-186","scope":"g01-40","sentence":"The queen on c7 guards c6.","expect":"pass","source":"hand"}
+{"id":"t-187","scope":"g01-40","sentence":"Bxc6 loses material.","expect":"pass","source":"hand"}
+{"id":"t-188","scope":"g01-40","sentence":"21.Ne2 Bh2+ 22.Kh1 keeps the game level.","expect":"pass","source":"hand"}
+{"id":"t-189","scope":"g01-40","sentence":"Before Bxc6 you were about equal.","expect":"pass","source":"hand"}
+{"id":"t-190","scope":"g01-40","sentence":"After 21.Bxc6 you were clearly worse.","expect":"pass","source":"hand"}
+{"id":"t-191","scope":"g01-40","sentence":"Bxc6 dropped you to about −3.7.","expect":"pass","source":"hand"}
+{"id":"t-192","scope":"g01-40","sentence":"Ne2 challenges the bishop on g3.","expect":"pass","source":"hand"}
+{"id":"t-193","scope":"g01-40","sentence":"Bxc6 gives away a piece for a pawn.","expect":"pass","source":"hand","note":"settled: +1 −3"}
+{"id":"t-194","scope":"g01-40","sentence":"Your bishop on f3 attacks the pawn on c6.","expect":"pass","source":"hand"}
+{"id":"t-195","scope":"g01-40","sentence":"The pawn on c6 is defended by the queen on c7.","expect":"pass","source":"hand"}
+{"id":"t-196","scope":"clean-30","sentence":"16.Qb8+ was brilliant.","expect":"pass","source":"hand"}
+{"id":"t-197","scope":"clean-30","sentence":"16.Qb8+ Nxb8 17.Rd8# is mate.","expect":"pass","source":"hand"}
+{"id":"t-198","scope":"clean-30","sentence":"Qb8+ forces mate in 2.","expect":"pass","source":"hand"}
+{"id":"t-199","scope":"clean-30","sentence":"After Qb8+ Nxb8, Rd8 is checkmate.","expect":"pass","source":"hand"}
+{"id":"t-200","scope":"clean-30","sentence":"White has a forced mate after Qb8+.","expect":"pass","source":"hand"}
+{"id":"t-201","scope":"clean-30","sentence":"The Philidor Defense opened the game.","expect":"pass","source":"hand"}
+{"id":"t-202","scope":"clean-30","sentence":"Qb8+ gives away the queen, but Rd8# follows.","expect":"pass","source":"hand"}
+{"id":"t-203","scope":"clean-30","sentence":"You are winning here.","expect":"pass","source":"hand"}
+{"id":"t-204","scope":"g01-36","sentence":"The f-file is open and Black’s bishop on f5 is loose.","expect":"pass","source":"hand","tools":[{"kind":"play","fen":"r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19","uci":["f1f5","g3h2","g1h1","h2d6","d1d2","d8e8","a1f1"]}]}
+{"id":"t-205","scope":"g01-36","sentence":"Take it first with Rxf5, then bring the queen to d2 and the other rook to f1.","expect":"pass","source":"hand","tools":[{"kind":"play","fen":"r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19","uci":["f1f5","g3h2","g1h1","h2d6","d1d2","d8e8","a1f1"]}]}
+{"id":"t-206","scope":"g01-36","sentence":"After that, Qd2 and Raf1 build pressure on the f-file.","expect":"pass","source":"hand","tools":[{"kind":"play","fen":"r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19","uci":["f1f5","g3h2","g1h1","h2d6","d1d2","d8e8","a1f1"]}]}
+{"id":"t-207","scope":"g01-36","sentence":"19.Rxf5 Bh2+ 20.Kh1 Bd6 21.Qd2 Re8 22.Raf1 is the plan.","expect":"pass","source":"hand","tools":[{"kind":"play","fen":"r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19","uci":["f1f5","g3h2","g1h1","h2d6","d1d2","d8e8","a1f1"]}]}
+{"id":"t-208","scope":"g01-36-whatif-nd5","sentence":"Nd5 gives a knight away: Black takes it with the knight from f6.","expect":"pass","source":"hand"}
+{"id":"t-209","scope":"g01-36-whatif-nd5","sentence":"The engine rates Nd5 about −3.7 for White.","expect":"pass","source":"hand"}
+{"id":"t-210","scope":"g01-36-whatif-nd5","sentence":"After Nd5 Nxd5 you are a piece down.","expect":"pass","source":"hand"}
+{"id":"t-211","scope":"g01-36-whatif-nd5","sentence":"Nd5 Nxd5 loses a knight for nothing.","expect":"pass","source":"hand"}
+{"id":"t-212","scope":"g01-36-whatif-nd5","sentence":"After Nd5 you are clearly worse.","expect":"pass","source":"hand"}
+{"id":"t-213","scope":"g01-36-whatif-nd5","sentence":"Your knight on d5 is attacked by the knight on f6.","expect":"pass","source":"hand","note":"after the what-if"}
+{"id":"t-214","scope":"g01-36-whatif-nd5","sentence":"Nd5 was a blunder.","expect":"pass","source":"hand"}
+{"id":"t-215","scope":"endgame-underpromotion","sentence":"gxf8=N+ is the move.","expect":"pass","source":"hand"}
+{"id":"t-216","scope":"endgame-en-passant","sentence":"hxg6 takes en passant.","expect":"pass","source":"hand"}
+{"id":"t-217","scope":"endgame-castling","sentence":"O-O-O+ castles with check.","expect":"pass","source":"hand"}
+{"id":"t-218","scope":"endgame-mate1-a","sentence":"Ng3# is mate.","expect":"pass","source":"hand"}
+{"id":"f-v7-gc-severity-w-4.998","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":-32,"evalAfter":-87,"label":"good","best":null},"sentence":"h3 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-severity-w-4.998","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":-32,"evalAfter":-87,"label":"good","best":null},"sentence":"h3 was a good move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-severity-b-4.998","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","move":"Bb7","evalBefore":32,"evalAfter":87,"label":"good","best":null},"sentence":"Bb7 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-severity-b-4.998","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","move":"Bb7","evalBefore":32,"evalAfter":87,"label":"good","best":null},"sentence":"Bb7 was a good move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-severity-w-5.000","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":-31,"evalAfter":-86,"label":"inaccuracy","best":null},"sentence":"h3 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-severity-w-5.000","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":-31,"evalAfter":-86,"label":"inaccuracy","best":null},"sentence":"h3 was an inaccuracy.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-severity-b-5.000","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","move":"Bb7","evalBefore":31,"evalAfter":86,"label":"inaccuracy","best":null},"sentence":"Bb7 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-severity-b-5.000","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","move":"Bb7","evalBefore":31,"evalAfter":86,"label":"inaccuracy","best":null},"sentence":"Bb7 was an inaccuracy.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-severity-w-9.9999","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":52,"evalAfter":-57,"label":"inaccuracy","best":null},"sentence":"h3 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-severity-w-9.9999","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":52,"evalAfter":-57,"label":"inaccuracy","best":null},"sentence":"h3 was an inaccuracy.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-severity-b-9.9999","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","move":"Bb7","evalBefore":-52,"evalAfter":57,"label":"inaccuracy","best":null},"sentence":"Bb7 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-severity-b-9.9999","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","move":"Bb7","evalBefore":-52,"evalAfter":57,"label":"inaccuracy","best":null},"sentence":"Bb7 was an inaccuracy.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-severity-w-10.0000","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":-18,"evalAfter":-129,"label":"mistake","best":null},"sentence":"h3 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-severity-w-10.0000","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":-18,"evalAfter":-129,"label":"mistake","best":null},"sentence":"h3 was a mistake.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-severity-b-10.0000","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","move":"Bb7","evalBefore":18,"evalAfter":129,"label":"mistake","best":null},"sentence":"Bb7 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-severity-b-10.0000","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","move":"Bb7","evalBefore":18,"evalAfter":129,"label":"mistake","best":null},"sentence":"Bb7 was a mistake.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-severity-w-14.9991","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":44,"evalAfter":-121,"label":"mistake","best":null},"sentence":"h3 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-severity-w-14.9991","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":44,"evalAfter":-121,"label":"mistake","best":null},"sentence":"h3 was a mistake.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-severity-b-14.9991","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","move":"Bb7","evalBefore":-44,"evalAfter":121,"label":"mistake","best":null},"sentence":"Bb7 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-severity-b-14.9991","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","move":"Bb7","evalBefore":-44,"evalAfter":121,"label":"mistake","best":null},"sentence":"Bb7 was a mistake.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-severity-w-15.0000","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":-51,"evalAfter":-226,"label":"blunder","best":null},"sentence":"h3 was an inaccuracy.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-severity-w-15.0000","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":-51,"evalAfter":-226,"label":"blunder","best":null},"sentence":"h3 was a blunder.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-severity-b-15.0000","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","move":"Bb7","evalBefore":51,"evalAfter":226,"label":"blunder","best":null},"sentence":"Bb7 was an inaccuracy.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-severity-b-15.0000","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","move":"Bb7","evalBefore":51,"evalAfter":226,"label":"blunder","best":null},"sentence":"Bb7 was a blunder.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-best-played","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":40,"evalAfter":45,"label":"best","best":"h3"},"sentence":"h3 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-best-played","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":40,"evalAfter":45,"label":"best","best":"h3"},"sentence":"h3 was the best move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-best-unknown-0.3","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":40,"evalAfter":37,"label":"best","best":null},"sentence":"h3 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-best-unknown-0.3","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":40,"evalAfter":37,"label":"best","best":null},"sentence":"h3 was the best move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-excellent-1.74","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":40,"evalAfter":21,"label":"excellent","best":"d4"},"sentence":"h3 was a mistake.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-excellent-1.74","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":40,"evalAfter":21,"label":"excellent","best":"d4"},"sentence":"h3 was an excellent move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-excellent-1.93","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":40,"evalAfter":19,"label":"excellent","best":"d4"},"sentence":"h3 was a mistake.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-excellent-1.93","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":40,"evalAfter":19,"label":"excellent","best":"d4"},"sentence":"h3 was an excellent move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-good-2.02","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":40,"evalAfter":18,"label":"good","best":"d4"},"sentence":"h3 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-good-2.02","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":40,"evalAfter":18,"label":"good","best":"d4"},"sentence":"h3 was a good move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-good-2.1","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":40,"evalAfter":17,"label":"good","best":"d4"},"sentence":"h3 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-good-2.1","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":40,"evalAfter":17,"label":"good","best":"d4"},"sentence":"h3 was a good move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-mate-created-w--700","position":{"fen":"rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2","move":"g4","evalBefore":-700,"evalAfter":-29999,"label":"blunder","best":"Nc3"},"sentence":"g4 was an inaccuracy.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-mate-created-w--700","position":{"fen":"rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2","move":"g4","evalBefore":-700,"evalAfter":-29999,"label":"blunder","best":"Nc3"},"sentence":"g4 was a blunder.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-mate-created-w--500","position":{"fen":"rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2","move":"g4","evalBefore":-500,"evalAfter":-29999,"label":"blunder","best":"Nc3"},"sentence":"g4 was an inaccuracy.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-mate-created-w--500","position":{"fen":"rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2","move":"g4","evalBefore":-500,"evalAfter":-29999,"label":"blunder","best":"Nc3"},"sentence":"g4 was a blunder.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-mate-delayed-1-to-3","position":{"fen":"6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1","move":"Kf1","evalBefore":29999,"evalAfter":29997,"label":"excellent","best":"Ra8#"},"sentence":"Kf1 was a mistake.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-mate-delayed-1-to-3","position":{"fen":"6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1","move":"Kf1","evalBefore":29999,"evalAfter":29997,"label":"excellent","best":"Ra8#"},"sentence":"Kf1 was an excellent move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-mate-delayed-played-best","position":{"fen":"6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1","move":"Ra8#","evalBefore":29999,"evalAfter":30000,"label":"best","best":"Ra8#"},"sentence":"Ra8# was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-mate-delayed-played-best","position":{"fen":"6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1","move":"Ra8#","evalBefore":29999,"evalAfter":30000,"label":"best","best":"Ra8#"},"sentence":"Ra8# was the best move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-miss-game-ply36","position":{"fen":"r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19","move":"Qd2","evalBefore":290,"evalAfter":-62,"label":"miss","best":"Rxf5"},"sentence":"Qd2 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-miss-game-ply36","position":{"fen":"r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19","move":"Qd2","evalBefore":290,"evalAfter":-62,"label":"miss","best":"Rxf5"},"sentence":"Qd2 was a miss.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-miss-from-mate","position":{"fen":"6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1","move":"Kf1","evalBefore":29999,"evalAfter":300,"label":"miss","best":"Ra8#"},"sentence":"Kf1 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-miss-from-mate","position":{"fen":"6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1","move":"Kf1","evalBefore":29999,"evalAfter":300,"label":"miss","best":"Ra8#"},"sentence":"Kf1 was a miss.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-miss-cp-200","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":200,"evalAfter":-50,"label":"miss","best":"d4"},"sentence":"h3 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-miss-cp-200","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":200,"evalAfter":-50,"label":"miss","best":"d4"},"sentence":"h3 was a miss.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-great-hold-vs-lose","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"d4","evalBefore":150,"evalAfter":150,"label":"great","best":"d4"},"sentence":"d4 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-great-hold-vs-lose","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"d4","evalBefore":150,"evalAfter":150,"label":"great","best":"d4"},"sentence":"d4 was a great move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-great-win-vs-hold","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"d4","evalBefore":300,"evalAfter":310,"label":"great","best":"d4"},"sentence":"d4 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-great-win-vs-hold","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"d4","evalBefore":300,"evalAfter":310,"label":"great","best":"d4"},"sentence":"d4 was a great move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-not-great-same-class","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"d4","evalBefore":400,"evalAfter":400,"label":"best","best":"d4"},"sentence":"d4 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-not-great-same-class","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"d4","evalBefore":400,"evalAfter":400,"label":"best","best":"d4"},"sentence":"d4 was the best move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-brilliant-opera-qb8","position":{"fen":"4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16","move":"Qb8+","evalBefore":880,"evalAfter":29999,"label":"brilliant","best":"Qb8+"},"sentence":"Qb8+ was a mistake.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-brilliant-opera-qb8","position":{"fen":"4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16","move":"Qb8+","evalBefore":880,"evalAfter":29999,"label":"brilliant","best":"Qb8+"},"sentence":"Qb8+ was brilliant.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-brilliant-kt-rxd4","position":{"fen":"b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24","move":"Rxd4","evalBefore":100,"evalAfter":110,"label":"brilliant","best":"Rxd4"},"sentence":"Rxd4 was a mistake.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-brilliant-kt-rxd4","position":{"fen":"b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24","move":"Rxd4","evalBefore":100,"evalAfter":110,"label":"brilliant","best":"Rxd4"},"sentence":"Rxd4 was brilliant.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-brilliant-byrne-fischer-be6","position":{"fen":"r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17","move":"Be6","evalBefore":-150,"evalAfter":-320,"label":"brilliant","best":"Be6"},"sentence":"Be6 was a mistake.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-brilliant-byrne-fischer-be6","position":{"fen":"r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17","move":"Be6","evalBefore":-150,"evalAfter":-320,"label":"brilliant","best":"Be6"},"sentence":"Be6 was brilliant.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-forced-opera-nxb8","position":{"fen":"1Q2kb1r/p2n1ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 b k - 1 16","move":"Nxb8","evalBefore":29999,"evalAfter":29999,"label":"forced","best":"Nxb8"},"sentence":"Nxb8 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-forced-opera-nxb8","position":{"fen":"1Q2kb1r/p2n1ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 b k - 1 16","move":"Nxb8","evalBefore":29999,"evalAfter":29999,"label":"forced","best":"Nxb8"},"sentence":"Nxb8 was the only move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-forced-single-reply","position":{"fen":"7k/8/5QK1/8/8/8/8/8 b - - 0 1","move":"Kg8","evalBefore":29998,"evalAfter":29999,"label":"forced","best":"Kg8"},"sentence":"Kg8 was a blunder.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-forced-single-reply","position":{"fen":"7k/8/5QK1/8/8/8/8/8 b - - 0 1","move":"Kg8","evalBefore":29998,"evalAfter":29999,"label":"forced","best":"Kg8"},"sentence":"Kg8 was the only move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-book-italian","position":{"fen":"r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3","move":"Bc4","evalBefore":30,"evalAfter":25,"label":"book","best":"Bb5"},"sentence":"Bc4 was a mistake.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-book-italian","position":{"fen":"r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3","move":"Bc4","evalBefore":30,"evalAfter":25,"label":"book","best":"Bb5"},"sentence":"Bc4 was a book move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-book-ply-29","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":30,"evalAfter":25,"label":"book","best":"d4"},"sentence":"h3 was a mistake.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-book-ply-29","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":30,"evalAfter":25,"label":"book","best":"d4"},"sentence":"h3 was a book move.","expect":"pass","source":"grades-corpus"}
+{"id":"f-v7-gc-book-cap-ply-30","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":30,"evalAfter":25,"label":"excellent","best":"d4"},"sentence":"h3 was a mistake.","expect":"fail","rule":"V7","source":"grades-corpus"}
+{"id":"t-gc-book-cap-ply-30","position":{"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","move":"h3","evalBefore":30,"evalAfter":25,"label":"excellent","best":"d4"},"sentence":"h3 was an excellent move.","expect":"pass","source":"grades-corpus"}
+{"id":"t-gen-best-g01-32","scope":"g01-32","sentence":"The engine’s choice here is Qc1.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-g01-32","scope":"g01-32","sentence":"17.b3 was an inaccuracy.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-g01-32","scope":"g01-32","sentence":"Before 17.b3, the position is about equal.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-g01-32","scope":"g01-32","sentence":"Qc1 is about +1.4.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-g01-36","scope":"g01-36","sentence":"The engine’s choice here is Rxf5.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-g01-36","scope":"g01-36","sentence":"19.Qd2 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-g01-36","scope":"g01-36","sentence":"Before 19.Qd2, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-g01-36","scope":"g01-36","sentence":"Rxf5 is about +1.2.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-g01-40","scope":"g01-40","sentence":"The engine’s choice here is Ne2.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-g01-40","scope":"g01-40","sentence":"21.Bxc6 was a blunder.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-g01-40","scope":"g01-40","sentence":"Before 21.Bxc6, you are slightly worse.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-g01-40","scope":"g01-40","sentence":"Ne2 is about +1.0.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-clean-30","scope":"clean-30","sentence":"The engine’s choice here is Qb8+.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-clean-30","scope":"clean-30","sentence":"Before 16.Qb8+, you are winning.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-seeded-0E2JOKCO","scope":"seeded-0E2JOKCO","sentence":"The engine’s choice here is Nc3.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-seeded-0E2JOKCO","scope":"seeded-0E2JOKCO","sentence":"10.c5 was a blunder.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-0E2JOKCO","scope":"seeded-0E2JOKCO","sentence":"Before 10.c5, you are slightly worse.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-seeded-0E2JOKCO","scope":"seeded-0E2JOKCO","sentence":"Nc3 is about +1.1.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-seeded-41EMOt8L","scope":"seeded-41EMOt8L","sentence":"The engine’s choice here is Nb6.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-seeded-41EMOt8L","scope":"seeded-41EMOt8L","sentence":"14.Nxf6 was an inaccuracy.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-41EMOt8L","scope":"seeded-41EMOt8L","sentence":"Before 14.Nxf6, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-seeded-41EMOt8L","scope":"seeded-41EMOt8L","sentence":"Nb6 is about +1.7.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-black-41EMOt8L","scope":"black-41EMOt8L","sentence":"The engine’s choice here is b5.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-black-41EMOt8L","scope":"black-41EMOt8L","sentence":"10…Nc6 was a mistake.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-black-41EMOt8L","scope":"black-41EMOt8L","sentence":"Before 10…Nc6, you are slightly worse.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-black-41EMOt8L","scope":"black-41EMOt8L","sentence":"b5 is about −0.6.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-seeded-5VvNDqqZ","scope":"seeded-5VvNDqqZ","sentence":"The engine’s choice here is b4.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-seeded-5VvNDqqZ","scope":"seeded-5VvNDqqZ","sentence":"17.Bxd4 was a mistake.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-5VvNDqqZ","scope":"seeded-5VvNDqqZ","sentence":"Before 17.Bxd4, you are slightly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-black-5VvNDqqZ","scope":"black-5VvNDqqZ","sentence":"The engine’s choice here is h6.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-black-5VvNDqqZ","scope":"black-5VvNDqqZ","sentence":"13…dxc3 was an inaccuracy.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-black-5VvNDqqZ","scope":"black-5VvNDqqZ","sentence":"Before 13…dxc3, you are slightly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-seeded-6LZ7Bh1M","scope":"seeded-6LZ7Bh1M","sentence":"The engine’s choice here is Bxh6.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-seeded-6LZ7Bh1M","scope":"seeded-6LZ7Bh1M","sentence":"10.h3 was a mistake.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-6LZ7Bh1M","scope":"seeded-6LZ7Bh1M","sentence":"Before 10.h3, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-black-6LZ7Bh1M","scope":"black-6LZ7Bh1M","sentence":"The engine’s choice here is Na5.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-black-6LZ7Bh1M","scope":"black-6LZ7Bh1M","sentence":"9…Bg4 was a blunder.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-black-6LZ7Bh1M","scope":"black-6LZ7Bh1M","sentence":"Before 9…Bg4, the position is about equal.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-black-6LZ7Bh1M","scope":"black-6LZ7Bh1M","sentence":"Na5 is about −1.5.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-seeded-7yb6UNWK","scope":"seeded-7yb6UNWK","sentence":"The engine’s choice here is Be3.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-seeded-7yb6UNWK","scope":"seeded-7yb6UNWK","sentence":"22.c3 was an inaccuracy.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-7yb6UNWK","scope":"seeded-7yb6UNWK","sentence":"Before 22.c3, the position is about equal.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-black-7yb6UNWK","scope":"black-7yb6UNWK","sentence":"The engine’s choice here is Rb8.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-black-7yb6UNWK","scope":"black-7yb6UNWK","sentence":"21…Be6 was an inaccuracy.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-black-7yb6UNWK","scope":"black-7yb6UNWK","sentence":"Before 21…Be6, you are slightly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-seeded-GEKQhN74","scope":"seeded-GEKQhN74","sentence":"The engine’s choice here is Qxf3.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-seeded-GEKQhN74","scope":"seeded-GEKQhN74","sentence":"24.Rcd1 was a blunder.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-GEKQhN74","scope":"seeded-GEKQhN74","sentence":"Before 24.Rcd1, you are winning.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-black-GEKQhN74","scope":"black-GEKQhN74","sentence":"The engine’s choice here is Qc5.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-black-GEKQhN74","scope":"black-GEKQhN74","sentence":"27…Bxe4 was a blunder.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-black-GEKQhN74","scope":"black-GEKQhN74","sentence":"Before 27…Bxe4, you are winning.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-black-GEKQhN74","scope":"black-GEKQhN74","sentence":"Qc5 is about −3.8.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-seeded-HmLzqg5C","scope":"seeded-HmLzqg5C","sentence":"The engine’s choice here is Nxh5.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-seeded-HmLzqg5C","scope":"seeded-HmLzqg5C","sentence":"14.Bxd4 was a blunder.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-HmLzqg5C","scope":"seeded-HmLzqg5C","sentence":"Before 14.Bxd4, you are winning.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-seeded-HmLzqg5C","scope":"seeded-HmLzqg5C","sentence":"Nxh5 is about +3.2.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-seeded-HqjDTU4A","scope":"seeded-HqjDTU4A","sentence":"The engine’s choice here is exf5.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-seeded-HqjDTU4A","scope":"seeded-HqjDTU4A","sentence":"20.Qd3 was a mistake.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-HqjDTU4A","scope":"seeded-HqjDTU4A","sentence":"Before 20.Qd3, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-seeded-IzXB1W8s","scope":"seeded-IzXB1W8s","sentence":"The engine’s choice here is Rxe5.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-seeded-IzXB1W8s","scope":"seeded-IzXB1W8s","sentence":"24.Nf6+ was a blunder.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-IzXB1W8s","scope":"seeded-IzXB1W8s","sentence":"Before 24.Nf6+, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-seeded-IzXB1W8s","scope":"seeded-IzXB1W8s","sentence":"Rxe5 is about +2.5.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-seeded-J3C5rR4Z","scope":"seeded-J3C5rR4Z","sentence":"The engine’s choice here is gxf3.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-seeded-J3C5rR4Z","scope":"seeded-J3C5rR4Z","sentence":"18.Bf4 was a blunder.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-J3C5rR4Z","scope":"seeded-J3C5rR4Z","sentence":"Before 18.Bf4, the position is about equal.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-seeded-J3C5rR4Z","scope":"seeded-J3C5rR4Z","sentence":"gxf3 is about −1.3.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-puzzle-fork","scope":"puzzle-fork","sentence":"The engine’s choice here is Qf2+.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-puzzle-fork","scope":"puzzle-fork","sentence":"25…Nxe5 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-fork","scope":"puzzle-fork","sentence":"Before 25…Nxe5, you have a forced mate.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-puzzle-pin","scope":"puzzle-pin","sentence":"The engine’s choice here is Bg5.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-puzzle-pin","scope":"puzzle-pin","sentence":"21…Nf8 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-pin","scope":"puzzle-pin","sentence":"Before 21…Nf8, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-puzzle-pin","scope":"puzzle-pin","sentence":"Bg5 is about −0.7.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-puzzle-skewer","scope":"puzzle-skewer","sentence":"The engine’s choice here is Re1+.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-skewer","scope":"puzzle-skewer","sentence":"Before 59…Re1+, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-puzzle-skewer","scope":"puzzle-skewer","sentence":"Re1+ is about −2.6.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-puzzle-hangingPiece","scope":"puzzle-hangingPiece","sentence":"The engine’s choice here is Qxf1#.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-puzzle-hangingPiece","scope":"puzzle-hangingPiece","sentence":"36…Qc7 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-hangingPiece","scope":"puzzle-hangingPiece","sentence":"Before 36…Qc7, you have a forced mate.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-puzzle-discoveredAttack","scope":"puzzle-discoveredAttack","sentence":"The engine’s choice here is Be3+.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-puzzle-discoveredAttack","scope":"puzzle-discoveredAttack","sentence":"24…Qf7 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-discoveredAttack","scope":"puzzle-discoveredAttack","sentence":"Before 24…Qf7, you have a forced mate.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-puzzle-backRankMate","scope":"puzzle-backRankMate","sentence":"The engine’s choice here is Qc8+.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-backRankMate","scope":"puzzle-backRankMate","sentence":"Before 34.Qc8+, you have a forced mate.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-puzzle-sacrifice","scope":"puzzle-sacrifice","sentence":"The engine’s choice here is Ne5.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-puzzle-sacrifice","scope":"puzzle-sacrifice","sentence":"14…d5 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-sacrifice","scope":"puzzle-sacrifice","sentence":"Before 14…d5, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-puzzle-sacrifice","scope":"puzzle-sacrifice","sentence":"Ne5 is about −0.7.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-puzzle-trappedPiece","scope":"puzzle-trappedPiece","sentence":"The engine’s choice here is Qh5+.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-puzzle-trappedPiece","scope":"puzzle-trappedPiece","sentence":"9.Qg4 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-trappedPiece","scope":"puzzle-trappedPiece","sentence":"Before 9.Qg4, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-puzzle-trappedPiece","scope":"puzzle-trappedPiece","sentence":"Qh5+ is about +1.6.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-puzzle-doubleCheck","scope":"puzzle-doubleCheck","sentence":"The engine’s choice here is Nf3#.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-doubleCheck","scope":"puzzle-doubleCheck","sentence":"Before 29…Nf3#, you have a forced mate.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-puzzle-kingsideAttack","scope":"puzzle-kingsideAttack","sentence":"The engine’s choice here is Nxe5.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-puzzle-kingsideAttack","scope":"puzzle-kingsideAttack","sentence":"15.Ng5 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-kingsideAttack","scope":"puzzle-kingsideAttack","sentence":"Before 15.Ng5, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-puzzle-kingsideAttack","scope":"puzzle-kingsideAttack","sentence":"Nxe5 is about +1.1.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-puzzle-queensideAttack","scope":"puzzle-queensideAttack","sentence":"The engine’s choice here is Nxb6.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-puzzle-queensideAttack","scope":"puzzle-queensideAttack","sentence":"20.Ne5 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-queensideAttack","scope":"puzzle-queensideAttack","sentence":"Before 20.Ne5, you are winning.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-puzzle-queensideAttack","scope":"puzzle-queensideAttack","sentence":"Nxb6 is about +3.7.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-puzzle-advancedPawn","scope":"puzzle-advancedPawn","sentence":"The engine’s choice here is a1=Q.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-advancedPawn","scope":"puzzle-advancedPawn","sentence":"Before 65…a1=Q, you are winning.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-puzzle-advancedPawn","scope":"puzzle-advancedPawn","sentence":"a1=Q is about −3.4.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-puzzle-smotheredMate","scope":"puzzle-smotheredMate","sentence":"The engine’s choice here is Nf2+.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-puzzle-smotheredMate","scope":"puzzle-smotheredMate","sentence":"19…Nxe1 was a blunder.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-smotheredMate","scope":"puzzle-smotheredMate","sentence":"Before 19…Nxe1, you have a forced mate.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-puzzle-exposedKing","scope":"puzzle-exposedKing","sentence":"The engine’s choice here is Bb5+.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-puzzle-exposedKing","scope":"puzzle-exposedKing","sentence":"15.Bg5 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-exposedKing","scope":"puzzle-exposedKing","sentence":"Before 15.Bg5, you are winning.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-puzzle-exposedKing","scope":"puzzle-exposedKing","sentence":"Bb5+ is about +3.2.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-puzzle-short","scope":"puzzle-short","sentence":"The engine’s choice here is gxh6.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-short","scope":"puzzle-short","sentence":"Before 29…gxh6, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-puzzle-short","scope":"puzzle-short","sentence":"gxh6 is about −1.4.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-endgame-mate1-a","scope":"endgame-mate1-a","sentence":"The engine’s choice here is Ng3#.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-mate1-a","scope":"endgame-mate1-a","sentence":"Before 11…Ng3#, you have a forced mate.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-endgame-mate1-b","scope":"endgame-mate1-b","sentence":"The engine’s choice here is Qxg7#.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-endgame-mate1-b","scope":"endgame-mate1-b","sentence":"26.Bh6 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-mate1-b","scope":"endgame-mate1-b","sentence":"Before 26.Bh6, you have a forced mate.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-endgame-mate2-a","scope":"endgame-mate2-a","sentence":"The engine’s choice here is Bd5+.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-mate2-a","scope":"endgame-mate2-a","sentence":"Before 50…Bd5+, you have a forced mate.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-endgame-mate2-b","scope":"endgame-mate2-b","sentence":"The engine’s choice here is Bb5+.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-endgame-mate2-b","scope":"endgame-mate2-b","sentence":"9.Bc4+ was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-mate2-b","scope":"endgame-mate2-b","sentence":"Before 9.Bc4+, you have a forced mate.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-endgame-promotion","scope":"endgame-promotion","sentence":"The engine’s choice here is Rxg7+.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-promotion","scope":"endgame-promotion","sentence":"Before 33.Rxg7+, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-endgame-promotion","scope":"endgame-promotion","sentence":"Rxg7+ is about +2.6.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-endgame-underpromotion","scope":"endgame-underpromotion","sentence":"The engine’s choice here is gxf8=N+.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-underpromotion","scope":"endgame-underpromotion","sentence":"Before 30.gxf8=N+, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-endgame-underpromotion","scope":"endgame-underpromotion","sentence":"gxf8=N+ is about +1.6.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-endgame-en-passant","scope":"endgame-en-passant","sentence":"The engine’s choice here is hxg6.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-en-passant","scope":"endgame-en-passant","sentence":"Before 30.hxg6, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-endgame-en-passant","scope":"endgame-en-passant","sentence":"hxg6 is about +2.7.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-endgame-pawn","scope":"endgame-pawn","sentence":"The engine’s choice here is f6.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-endgame-pawn","scope":"endgame-pawn","sentence":"48.Ke4 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-pawn","scope":"endgame-pawn","sentence":"Before 48.Ke4, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-endgame-pawn","scope":"endgame-pawn","sentence":"f6 is about +2.9.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-endgame-rook","scope":"endgame-rook","sentence":"The engine’s choice here is Rf4+.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-endgame-rook","scope":"endgame-rook","sentence":"42…cxd5+ was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-rook","scope":"endgame-rook","sentence":"Before 42…cxd5+, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-endgame-rook","scope":"endgame-rook","sentence":"Rf4+ is about −2.3.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-endgame-castling","scope":"endgame-castling","sentence":"The engine’s choice here is O-O-O+.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-castling","scope":"endgame-castling","sentence":"Before 17.O-O-O+, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-endgame-castling","scope":"endgame-castling","sentence":"O-O-O+ is about 0.0.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-legend-opera","scope":"legend-opera","sentence":"The engine’s choice here is Qxb8+.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-legend-opera","scope":"legend-opera","sentence":"13.Bb5 was a miss.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-legend-opera","scope":"legend-opera","sentence":"Before 13.Bb5, you are winning.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-legend-opera","scope":"legend-opera","sentence":"Qxb8+ is about +7.5.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"t-gen-best-legend-kt","scope":"legend-kt","sentence":"The engine’s choice here is b4+.","expect":"pass","source":"generated"}
+{"id":"t-gen-label-legend-kt","scope":"legend-kt","sentence":"27.Qc3+ was a blunder.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-legend-kt","scope":"legend-kt","sentence":"Before 27.Qc3+, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-legend-followed","scope":"legend-followed","sentence":"The engine’s choice here is Qb8+.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-legend-followed","scope":"legend-followed","sentence":"Before 16.Qb8+, you have a forced mate.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-legend-opponent-left","scope":"legend-opponent-left","sentence":"The engine’s choice here is Rxd4.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-legend-opponent-left","scope":"legend-opponent-left","sentence":"Before 24.Rxd4, the position is about equal.","expect":"pass","source":"generated"}
+{"id":"t-gen-best-legend-short-legend","scope":"legend-short-legend","sentence":"The engine’s choice here is Nxb5.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-legend-short-legend","scope":"legend-short-legend","sentence":"Before 10.Nxb5, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"f-v3-gen-legend-short-legend","scope":"legend-short-legend","sentence":"Nxb5 is about +1.3.","expect":"fail","rule":"V3","source":"generated"}

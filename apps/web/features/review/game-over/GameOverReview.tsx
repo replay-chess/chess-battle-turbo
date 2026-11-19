@@ -8,15 +8,21 @@
 //                        the analysis failed (or never ran); nothing for skipped games. It DRIVES useAnalysisProgress.
 //   ReviewAccuracySlot   "Accuracy 91 · 1 moment to learn from" (final numbers only), the progress bar while analysing,
 //                        "Review paused · retrying" after a failure.
-//   ReviewCoachSlot      the one-sentence coach line (≤ 160 chars, aria-live polite). No VERIFIED tag: template text
-//                        is not verifier output (P3-D16; P7 adds the tag with READY text).
+//   ReviewCoachSlot      the one-sentence coach line (≤ 160 chars, aria-live polite). No VERIFIED tag on template text
+//                        (P3-D16). P7 (phase-07 plan §4.5, D25 a): with `review-llm-text` the slot listens to
+//                        `review:text_ready` for this game (A2 refetches, the verified LLM line fades in, 150 ms) and
+//                        shows VERIFIED when A2 says the line passed the verifier (`review.coachLineVerified`).
 //   ReviewLegendSlot     `over_legend`: the matched sentence, the outcome line, the move table (✓ / ×), Replay from Move
 //                        N (→ /practice) and Compare with {Legend} (→ /review/<ref>/legend).
 // Every slot reads the game from the card's context and renders nothing for spectators, aborted games or skipped
 // analyses; an empty slot wrapper collapses (lazy.css).
 
 import Link from "next/link";
-import type { LegendSummaryDTO } from "@repo/contracts/http/review";
+import { useEffect, useRef } from "react";
+import type { LegendSummaryDTO, ReviewStatusDTO } from "@repo/contracts/http/review";
+import { trackCoach } from "@/lib/analytics/coach-events";
+import { useFlag } from "@/lib/flags/client";
+import { useReviewTextEvents } from "@/lib/realtime/handlers/coach";
 import { useController, useGame, useView } from "@/features/game/screen/GameContext";
 import { gameOverReviewPath } from "../paths";
 import { bucket10, trackReview } from "../telemetry";
@@ -59,8 +65,8 @@ function useGameFacts(): GameFacts | null {
   return { ref, plies: r.ply, fresh, legend: position, demo: controller.kind === "demo" };
 }
 
-function useModel(facts: GameFacts, drive: boolean): GameOverModel {
-  const status = useAnalysisProgress(facts.ref, {
+function useStatus(facts: GameFacts, drive: boolean): ReviewStatusDTO | undefined {
+  return useAnalysisProgress(facts.ref, {
     target: "status",
     drive,
     plies: facts.plies,
@@ -68,7 +74,20 @@ function useModel(facts: GameFacts, drive: boolean): GameOverModel {
     legend: facts.legend,
     demo: facts.demo,
   });
+}
+
+function useModel(facts: GameFacts, drive: boolean): GameOverModel {
+  const status = useStatus(facts, drive);
   return gameOverModel({ status, plies: facts.plies, fresh: facts.fresh });
+}
+
+/**
+ * P7: the status's coach line passed the LLM verifier. A2 carries it as `review.coachLineVerified` (optional on the wire;
+ * the socket-built status leaves it out); absent → false, so template text never gets the tag.
+ */
+export function coachLineVerified(status: ReviewStatusDTO | undefined): boolean {
+  const review = status?.review;
+  return review?.ready === true && review.coachLine !== null && review.coachLineVerified === true;
 }
 
 function ArrowIcon() {
@@ -160,15 +179,40 @@ export function ReviewCoachSlot() {
 }
 
 function Coach({ facts }: { facts: GameFacts }) {
-  const line = useModel(facts, false).coachLine;
+  const status = useStatus(facts, false);
+  const line = gameOverModel({ status, plies: facts.plies, fresh: facts.fresh }).coachLine;
+  const verified = line !== null && coachLineVerified(status);
+  const llmText = useFlag("review-llm-text");
+  useReviewTextEvents(facts.ref, { enabled: llmText && !facts.demo && status?.analysis.status === "done" });
+  // The line fades in when the coach's text replaces the template while the card is on screen, never on load.
+  const firstVerified = useRef(verified);
+  const reported = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!llmText || facts.demo || line === null || reported.current === verified) return;
+    reported.current = verified;
+    trackCoach("review_text_viewed", { source: verified ? "llm" : "template", verified, surface: "game_over" });
+  }, [llmText, facts.demo, line, verified]);
   if (!line) return null;
   // Announced by the primary's live region (it exists before the line arrives; this slot does not).
   return (
-    <div className="rv-go-coach" data-testid="review-coach-line">
+    <div className="rv-go-coach" data-testid="review-coach-line" data-verified={verified ? "" : undefined}>
       <span className="rv-go-rk" aria-hidden="true">
         {GAME_OVER_COPY.coachMarker}
       </span>
-      <span className="rv-go-coach__text">{line}</span>
+      <span key={verified ? "llm" : "template"} className={verified !== firstVerified.current ? "flex flex-col items-start gap-1.5 animate-[rc-fade_150ms_ease-out] motion-reduce:animate-none" : "flex flex-col items-start gap-1.5"}>
+        <span className="rv-go-coach__text">{line}</span>
+        {verified ? (
+          <span
+            className="inline-flex items-center gap-1 border border-cb-good/45 bg-cb-surface px-1.5 py-0.5 font-mono text-[0.625rem] font-medium tracking-[0.12em] text-cb-good"
+            data-testid="review-coach-verified"
+          >
+            <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12l5 5 9-10" />
+            </svg>
+            VERIFIED
+          </span>
+        ) : null}
+      </span>
     </div>
   );
 }

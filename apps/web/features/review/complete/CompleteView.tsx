@@ -10,11 +10,11 @@
 //
 // P5 (phase-05 plan §4.8; owner WP-H) lights up, when the view carries the bank fields (`train` on): the Mistake Bank
 // line in the lead, the To Drill stat, the Drill These 3 Mistakes primary (Enter; never prefetched: it creates a
-// session) or Back to Home when every moment was opted out, and the Added / Not added tags. Not rendered yet: Ask the
-// Coach about This Game (P7).
+// session) or Back to Home when every moment was opted out, and the Added / Not added tags. P7 lights up Ask the Coach
+// About This Game (the first row, V3RvComplete) when the page passes `links.coach` (the coach flag on, a member).
 
 import Link from "next/link";
-import { ArrowRight, ChevronLeft, Crosshair, House, Play, RotateCcw, Share } from "lucide-react";
+import { ArrowRight, ChevronLeft, Crosshair, House, MessageCircle, Play, RotateCcw, Share } from "lucide-react";
 import type { ReviewCompleteView } from "@repo/contracts/http/review";
 import { ScrollRegion } from "@/components/layout/ScrollRegion";
 import {
@@ -43,6 +43,8 @@ export interface CompleteLinks {
   moment(n: number): string;
   /** P5: Back to Home (every moment opted out of the Mistake Bank). Default `/home`. */
   home?: string;
+  /** P7: Ask the Coach About This Game (`/review/<ref>/coach?from=complete`); null or absent while the coach is off. */
+  coach?: string | null;
 }
 
 /**
@@ -139,6 +141,11 @@ export function CompleteView({ view, links }: { view: ReviewCompleteView; links:
             {state === "partial" && open !== null ? (
               <Row href={links.moment(open)} icon={<ArrowRight size={18} />} testId="complete-finish-last" prefetch={false}>
                 {COMPLETE_COPY.finishLast(openCount)}
+              </Row>
+            ) : null}
+            {links.coach ? (
+              <Row href={links.coach} icon={<MessageCircle size={18} />} testId="complete-ask-coach" prefetch={false}>
+                {COMPLETE_COPY.askCoach}
               </Row>
             ) : null}
             {links.share && view.shareEnabled ? (

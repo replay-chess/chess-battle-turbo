@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildPaletteRows, filterRows, legendRows, legendSearchUrl, parseLegendSearch } from "./palette";
+import {
+  askChips,
+  askQuestion,
+  askRowLabel,
+  buildPaletteRows,
+  filterRows,
+  legendRows,
+  legendSearchUrl,
+  PALETTE_ASK_COPY,
+  PALETTE_ASK_PLACEHOLDER,
+  parseLegendSearch,
+  STATIC_ASK_CHIPS,
+} from "./palette";
 
 const me = { referenceId: "ref" };
 const rows = (over: Partial<Parameters<typeof buildPaletteRows>[0]> = {}) =>
@@ -129,4 +141,26 @@ test("the Weakness Profile row: only with train and weakness on, after Openings,
     ["weakness"],
   );
   assert.equal(rows({ flags: { train: true, weakness: true }, demo: true }).find((r) => r.id === "weakness")?.href, "#weakness");
+});
+
+// ── P7 Ask mode (phase-07 plan §4.4) ──
+test("Ask: the row quotes the query, or the placeholder question while it is empty", () => {
+  assert.equal(askRowLabel("why did I lose?"), "Ask the coach: “why did I lose?”");
+  assert.equal(askRowLabel("   "), "Ask the coach: “Why did I lose my last game?”");
+  assert.equal(askQuestion("  Explain the Philidor "), "Explain the Philidor");
+  assert.equal(askQuestion(""), PALETTE_ASK_COPY.placeholderQuestion);
+  assert.equal(PALETTE_ASK_PLACEHOLDER, "Search pages, legends, actions… or ask the coach");
+  assert.equal(PALETTE_ASK_COPY.noMatch, "No pages or actions match. Ask the coach instead?");
+});
+
+test("Ask chips: CO-8's labels (max 4), else the static three", () => {
+  assert.deepEqual(askChips(null), [...STATIC_ASK_CHIPS]);
+  assert.deepEqual(askChips([]), [...STATIC_ASK_CHIPS], "a member with no analysed game gets the static chips");
+  const live = ["Why did I lose my last game?", "Explain the Italian Game", "What was my best move this week?", "a", "b"].map((label) => ({ label }));
+  assert.deepEqual(askChips(live), live.slice(0, 4).map((c) => c.label));
+  assert.ok(!STATIC_ASK_CHIPS.includes("What should I study this week?"), "Phase 6's chip waits for the weakness profile");
+});
+
+test("Ask does not add palette rows (the Ask row is its own button, last)", () => {
+  assert.ok(!buildPaletteRows({ me, isAdmin: true, theme: "light" }).some((r) => /coach/i.test(r.title)));
 });

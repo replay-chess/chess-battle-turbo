@@ -285,12 +285,19 @@ export const WORKER_PROVIDER_LOOKUP_PATH = "/internal/provider/chesscom/lookup";
 /** P4 (phase-04 §7.7.4): the provider fault table (test hook; the worker refuses it unless IMPORT_FAULTS_ALLOWED). */
 export const WORKER_DEV_FAULT_PATH = "/internal/dev/fault";
 
+/**
+ * P7 (phase-07 §7.7, D9): the interactive engine search the coach's tools and what-if pre-run call. Served by the
+ * worker's dedicated interactive Stockfish process; reached from Vercel through the Caddy route `handle /engine/*`.
+ */
+export const ENGINE_ANALYSE_PATH = "/engine/analyse";
+
 /** The worker's signed paths. `/health` and `/ready` are unsigned and reachable on the docker network only. */
 export const WORKER_INTERNAL_PATHS = [
   "/internal/analysis/kick",
   "/internal/metrics",
   WORKER_PROVIDER_LOOKUP_PATH,
   WORKER_DEV_FAULT_PATH,
+  ENGINE_ANALYSE_PATH,
 ] as const;
 export type WorkerInternalPath = (typeof WORKER_INTERNAL_PATHS)[number];
 
@@ -303,14 +310,17 @@ export type WorkerInternalPath = (typeof WORKER_INTERNAL_PATHS)[number];
  *
  * P4: the web (`webwk`) also calls the Chess.com lookup fallback (D4-23) and the dev fault route (the
  * `/api/dev/import-fault` test hook); ops (`opswk`) may call the lookup for the post-deploy smoke, never the faults.
+ *
+ * P7: the web (`webwk`) calls `/engine/analyse` for the coach's tools; ops (`opswk`) may call it for the post-deploy
+ * smoke and the k6 engine scenario. The socket (`ws`) never reaches the engine.
  */
 export const WORKER_POLICY: Readonly<Record<InternalKid, readonly WorkerInternalPath[]>> = {
   web: [],
   ws: ["/internal/analysis/kick"],
   ops: [],
   wk: [],
-  webwk: ["/internal/analysis/kick", "/internal/metrics", WORKER_PROVIDER_LOOKUP_PATH, WORKER_DEV_FAULT_PATH],
-  opswk: ["/internal/analysis/kick", "/internal/metrics", WORKER_PROVIDER_LOOKUP_PATH],
+  webwk: ["/internal/analysis/kick", "/internal/metrics", WORKER_PROVIDER_LOOKUP_PATH, WORKER_DEV_FAULT_PATH, ENGINE_ANALYSE_PATH],
+  opswk: ["/internal/analysis/kick", "/internal/metrics", WORKER_PROVIDER_LOOKUP_PATH, ENGINE_ANALYSE_PATH],
 };
 
 /** The kids a worker's key ring must hold to serve WORKER_POLICY (its own `wk` key signs its emits). */

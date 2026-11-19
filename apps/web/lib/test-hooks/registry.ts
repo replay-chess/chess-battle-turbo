@@ -122,6 +122,8 @@ export const TEST_HOOKS: readonly TestHook[] = [
       "/dev/ui/home",
       // Phase 6 (phase-06 plan §4.1, §7.10): the Weakness Profile demo (`?state=`, `lesson=1`, `stress=1`; WP6).
       "/dev/ui/weakness",
+      // Phase 7 (phase-07 plan §4.9): the coach screen in each state on the G-01 fixtures, scripted in-memory stream.
+      "/dev/ui/coach",
     ],
   },
   {
@@ -355,6 +357,55 @@ export const TEST_HOOKS: readonly TestHook[] = [
       "DODO_PAYMENTS_WEBHOOK_KEY (Standard Webhooks); the key differs on every deployed site, so these specs are @local-only",
     value: "standardwebhooks(DODO_PAYMENTS_WEBHOOK_KEY)",
     proof: { by: "unit", test: "e2e/fixtures/dodo-webhook.test.ts" },
+  },
+  // ── Phase 7 (phase-07 plan D22, §11.4, §12.2; interface check §1) ──
+  {
+    kind: "header",
+    id: "x-rc-fault-coach",
+    phase: 7,
+    guard: "testHooksEnabled",
+    description:
+      "x-rc-fault coach modes on CO-3 / CO-4 (lib/coach/faults.ts): the mock provider's scripted faults (normal, " +
+      "unverified_once, unverified_twice, slow, tool_round, refusal, llm_down, timeout, max_tokens, injection_echo) and " +
+      "engine_down, plus x-rc-fault-at; read only with testHooksEnabled() AND x-e2e-token = E2E_TEST_TOKEN",
+    headers: { "x-rc-fault": "unverified_twice", "x-rc-fault-at": "1", "x-e2e-token": "prod-guard-token" },
+    probe: { method: "POST", path: "/api/coach/messages" },
+  },
+  {
+    kind: "env",
+    id: "coach-llm-provider-mock",
+    phase: 7,
+    guard: "isNonProdApp",
+    description:
+      "COACH_LLM_PROVIDER=mock: scripted G-01 answers instead of OpenRouter (unit, route, e2e, k6, local runs). " +
+      "lib/coach/llm/index.ts refuses `mock` when isProductionApp() (and `openrouter` under PERF_AUTH_BYPASS); the " +
+      "worker's src/llm refuses it under APP_ENV=production",
+    env: "COACH_LLM_PROVIDER",
+    prodGuardValue: "mock",
+    proof: { by: "unit", test: "lib/coach/llm/index.test.ts" },
+  },
+  {
+    kind: "env",
+    id: "openrouter-base-url",
+    phase: 7,
+    guard: "testHooksEnabled",
+    description:
+      "OPENROUTER_BASE_URL points the coach's OpenRouter client at the local fake (e2e/mocks/openrouter-server.ts). The web " +
+      "honours it only when testHooksEnabled() and otherwise ignores (and reports) it; the worker only with APP_ENV dev|test",
+    env: "OPENROUTER_BASE_URL",
+    prodGuardValue: "http://127.0.0.1:4713/api/v1",
+    proof: { by: "unit", test: "lib/coach/llm/index.test.ts" },
+  },
+  {
+    kind: "data",
+    id: "set-membership-script",
+    phase: 7,
+    guard: "isNonProdApp",
+    description:
+      "scripts/dev/set-membership.ts: flips a pool user's membership and emits entitlement:changed (kid web); refuses unless " +
+      "isNonProdApp() and the database is the Neon dev endpoint or a local Postgres (@repo/db/seed-guards)",
+    value: "scripts/dev/set-membership.ts",
+    proof: { by: "unit", test: "scripts/dev/set-membership.test.ts" },
   },
 ];
 

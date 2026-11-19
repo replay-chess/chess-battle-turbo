@@ -260,6 +260,11 @@ export type ReviewProgressDTO = z.infer<typeof ReviewProgressDTO>;
 
 export const ReviewContentDTO = z.object({
   textStatus: TextStatus,
+  /**
+   * P7 (phase-07 §5.6, D24): a REVIEW_TEXT job for this side is queued or running, so the review shows "writing…" until
+   * `review:text_ready` arrives. Absent from P3 payloads (additive, optional).
+   */
+  textJobQueued: z.boolean().optional(),
   summary: z.array(Sentence).max(4),
   /** The game-over card line (COV C-02), ≤ 160 characters. */
   coachLine: Sentence.nullable(),
@@ -368,6 +373,8 @@ export const ReviewStatusDTO = z.object({
     momentsCount: z.number().int().min(0).max(MAX_MOMENTS),
     isClean: z.boolean(),
     coachLine: z.string().max(160).nullable(),
+    /** P7 (phase-07 §4.5, D25 a): the coach line passed the LLM verifier (the game-over VERIFIED tag). Additive. */
+    coachLineVerified: z.boolean().optional(),
   }),
   comparison: LegendSummaryDTO.nullable(),
   /**

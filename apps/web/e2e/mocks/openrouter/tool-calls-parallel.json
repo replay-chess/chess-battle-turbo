@@ -1,0 +1,364 @@
+{
+ "note": "Two parallel tool calls in one turn; each call's id and name arrive once, its arguments in three interleaved fragments keyed by index; finish_reason tool_calls (native tool_use).",
+ "status": 200,
+ "headers": {
+  "x-generation-id": "{{id}}"
+ },
+ "stream": [
+  {
+   "comment": "OPENROUTER PROCESSING"
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": ""
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "index": 0,
+         "id": "call_0_analyse",
+         "type": "function",
+         "function": {
+          "name": "analyse_position",
+          "arguments": ""
+         }
+        }
+       ]
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "index": 0,
+         "function": {
+          "arguments": "{\"fen\":\"r4rk1/pp3ppp/2n2n2"
+         }
+        }
+       ]
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "index": 1,
+         "id": "call_1_squares",
+         "type": "function",
+         "function": {
+          "name": "square_facts",
+          "arguments": "{\"fen\":\"r4rk1/pp3ppp/2n2n2/5b2"
+         }
+        }
+       ]
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "index": 0,
+         "function": {
+          "arguments": "/5b2/3P4/2N3b1/PPQ1B1PP/R4"
+         }
+        }
+       ]
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "index": 1,
+         "function": {
+          "arguments": "/3P4/2N3b1/PPQ1B1PP/R4RK1 w - "
+         }
+        }
+       ]
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "index": 0,
+         "function": {
+          "arguments": "RK1 w - - 0 19\",\"multipv\":2}"
+         }
+        }
+       ]
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "index": 1,
+         "function": {
+          "arguments": "- 0 19\",\"squares\":[\"f5\",\"g3\"]}"
+         }
+        }
+       ]
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": ""
+      },
+      "finish_reason": "tool_calls",
+      "native_finish_reason": "tool_use",
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": ""
+      },
+      "finish_reason": "tool_calls",
+      "native_finish_reason": "tool_use",
+      "logprobs": null
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 2611,
+     "completion_tokens": 88,
+     "total_tokens": 2699,
+     "cost": "{{cost}}",
+     "is_byok": false,
+     "prompt_tokens_details": {
+      "cached_tokens": 2048,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "cost_details": {
+      "upstream_inference_cost": null
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0
+     }
+    }
+   }
+  },
+  {
+   "done": true
+  }
+ ],
+ "json": {
+  "id": "{{id}}",
+  "provider": "{{provider}}",
+  "model": "{{model}}",
+  "object": "chat.completion",
+  "created": "{{created}}",
+  "choices": [
+   {
+    "logprobs": null,
+    "finish_reason": "tool_calls",
+    "native_finish_reason": "tool_use",
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": null,
+     "refusal": null,
+     "reasoning": null,
+     "tool_calls": [
+      {
+       "id": "call_0_analyse",
+       "type": "function",
+       "function": {
+        "name": "analyse_position",
+        "arguments": "{\"fen\":\"r4rk1/pp3ppp/2n2n2/5b2/3P4/2N3b1/PPQ1B1PP/R4RK1 w - - 0 19\",\"multipv\":2}"
+       }
+      },
+      {
+       "id": "call_1_squares",
+       "type": "function",
+       "function": {
+        "name": "square_facts",
+        "arguments": "{\"fen\":\"r4rk1/pp3ppp/2n2n2/5b2/3P4/2N3b1/PPQ1B1PP/R4RK1 w - - 0 19\",\"squares\":[\"f5\",\"g3\"]}"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 2611,
+   "completion_tokens": 88,
+   "total_tokens": 2699,
+   "cost": "{{cost}}",
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 2048,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": null
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0
+   }
+  }
+ }
+}

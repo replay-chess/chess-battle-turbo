@@ -27,9 +27,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { useReviewShortcuts } from "@/features/review/keys/useReviewShortcuts";
 import { bucket10, trackReview } from "@/features/review/telemetry";
 import { useScreenKeys } from "@/features/legend-compare/useScreenKeys";
+import { fetchCoachHint, useCoachEntry } from "@/lib/api/queries/coach";
 import { cn } from "@/lib/utils";
 import { backLabel, shellBack, COLOUR, engineFirstLine, engineLine, loadingLine, practiceFrom, PRACTICE_COPY, readyLine } from "./copy";
-import { nextHintLevel, practiceHint, hintKey, type PracticeHint } from "./hint";
+import { coachHintCache, coachHintKey, localCoachHint, nextHintLevel, practiceHint, hintKey, withCoachText, type PracticeHint } from "./hint";
 import { PRACTICE_SHORTCUTS, practiceKeyFor } from "./keys";
 import { canTakeBack, endOf, lineLabels, liveDests, playMove, positionAt, resultText, takeBack, type PracticeGame, type Side } from "./runner";
 import { readSession, sessionKey, writeSession } from "./session";
@@ -107,6 +108,8 @@ export function PracticeScreen({
   const engine = usePracticeEngine(demo?.engine ?? null);
   const realOnline = useOnline();
   const online = demo?.offline ? false : realOnline;
+  // P7 (§4.7, §5.7): the coach's hint wording (CO-6) for a member with the coach flag; P3's text otherwise.
+  const coachHints = useCoachEntry() && !demo;
 
   useReviewShortcuts("practice", PRACTICE_SHORTCUTS);
 
@@ -192,6 +195,25 @@ export function PracticeScreen({
     setHint((h) => (h && h.key === hintKey(live.fen) ? h : null));
   }, [live.fen]);
 
+  // The coach's wording for the hint on screen: the browser's template at once, then CO-6's text when it differs. A
+  // reply for a position or level that is no longer shown is dropped.
+  const coachWording = (fen: string, best: string, level: 1 | 2) => {
+    if (!coachHints) return;
+    const key = hintKey(fen);
+    const apply = (text: string | null) =>
+      setHint((h) => (h && h.key === key && h.level === level && h.best === best ? { ...h, view: withCoachText(h.view, text) } : h));
+    const cacheKey = coachHintKey(fen, best, level);
+    void localCoachHint(fen, best, level)
+      .then(async (text) => {
+        apply(text);
+        if (!online || coachHintCache.has(cacheKey)) return;
+        const served = await fetchCoachHint({ fen, level, bestUci: best, pv: [] });
+        coachHintCache.set(cacheKey, served.text);
+        apply(served.text);
+      })
+      .catch(() => undefined);
+  };
+
   const showHint = () => {
     if (!inputOn) return;
     const level = nextHintLevel(hint ? { key: hint.key, level: hint.level } : null, live.fen);
@@ -199,7 +221,10 @@ export function PracticeScreen({
     trackReview("practice_action", { action: level === 1 ? "hint1" : "hint2" });
     if (level === 2 && hint) {
       const view = practiceHint(live.fen, hint.best, 2);
-      if (view) setHint({ ...hint, level: 2, view });
+      if (view) {
+        setHint({ ...hint, level: 2, view });
+        coachWording(live.fen, hint.best, 2);
+      }
       return;
     }
     hintAbort.current?.abort();
@@ -210,7 +235,10 @@ export function PracticeScreen({
       (best) => {
         if (ac.signal.aborted || !best) return;
         const view = practiceHint(fen, best, 1);
-        if (view) setHint({ key: hintKey(fen), level: 1, best, view });
+        if (view) {
+          setHint({ key: hintKey(fen), level: 1, best, view });
+          coachWording(fen, best, 1);
+        }
       },
       () => undefined,
     );

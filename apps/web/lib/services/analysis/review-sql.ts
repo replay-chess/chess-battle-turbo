@@ -11,6 +11,7 @@
 // uses (now() AT TIME ZONE 'UTC') and nothing depends on the session TimeZone.
 import { Prisma } from "@repo/db";
 import { BANK_CARDS_COLUMN, BANK_TOKEN_COLUMN, NO_BANK_COLUMNS } from "@/lib/train/reviewBank.server";
+import { REVIEW_TEXT_PROMPT_VERSION } from "@/lib/review/enqueue-review-text";
 import { effectiveAnalysisStatusSql } from "./status-sql";
 
 export type ReadKind = "probe" | "status" | "review" | "legend";
@@ -43,7 +44,13 @@ const P3_PROBE_COLUMNS = Prisma.sql`
 
 /** P3's probe columns plus the P5 bank token (null with the `train` flag off). */
 const probeColumns = (args: ReadArgs) =>
-  Prisma.sql`${P3_PROBE_COLUMNS}, gp."bankVersion", ${args.bank ? BANK_TOKEN_COLUMN : NO_BANK_COLUMNS}`;
+  Prisma.sql`${P3_PROBE_COLUMNS}, gp."bankVersion", ${args.bank ? BANK_TOKEN_COLUMN : NO_BANK_COLUMNS}, ${P7_TEXT_JOB_COLUMN}`;
+
+/**
+ * P7 (phase-07 §5.6, D24): the state of this side's REVIEW_TEXT job at the current prompt version (`textJobQueued`
+ * while QUEUED or RUNNING), by its unique dedupe key (jobs_dedupeKey_key), on every read so both ETags see it.
+ */
+const P7_TEXT_JOB_COLUMN = Prisma.sql`rt.status::text AS "textJobStatus"`;
 
 /** P5: the member side's moment cards (`review`, `status`). */
 const bankCards = (args: ReadArgs) => (args.bank ? Prisma.sql`, ${BANK_CARDS_COLUMN}` : Prisma.empty);
@@ -94,6 +101,7 @@ const BASE_FROM = (args: ReadArgs) => Prisma.sql`
   LEFT JOIN player_reviews pr ON pr."gameId" = gp."gameId" AND pr.color = gp.color
   LEFT JOIN jobs j ON j."dedupeKey" = 'analyze:' || g.id
   LEFT JOIN legend_comparisons lc ON lc."gameId" = g.id AND lc."userId" = gp."userId"
+  LEFT JOIN jobs rt ON rt."dedupeKey" = 'review_text:' || g.id || ':' || gp.color || ':v' || ${REVIEW_TEXT_PROMPT_VERSION}::int
   LEFT JOIN LATERAL (
     SELECT code, "expiresAt", "showUsername" FROM shares
      WHERE "ownerId" = ${args.viewerId} AND kind = 'REVIEW' AND "gameId" = g.id AND "revokedAt" IS NULL
@@ -136,6 +144,7 @@ export function reviewReadSql(kind: ReadKind, args: ReadArgs): Prisma.Sql {
         g."plyCount", g.status::text AS "gameStatus", g.outcome::text AS outcome, g."startingFen", g."startPly",
         gp.accuracy AS "myAccuracy", gp."momentsCount",
         (pr.content->>'isClean')::boolean AS "isClean", pr.content->'coachLine'->>'t' AS "coachLine",
+        (pr.content->'coachLine'->>'v')::boolean AS "coachLineVerified",
         lc.facts AS "comparisonFacts",
         CASE WHEN lc."gameId" IS NULL THEN g.moves END AS moves,
         CASE WHEN lc."gameId" IS NULL THEN cp.pgn END AS "legendPgn", ${LEGEND_SOURCE_COLUMNS} ${bankCards(args)}
@@ -183,6 +192,8 @@ export type ProbeRow = {
   bankToken?: string | null;
   /** P5 (`review`, `status` with the flag on): the moment cards, `[{ply, key, due}]`. */
   bankCards?: unknown;
+  /** P7: this side's REVIEW_TEXT job at the current prompt version (null = none). */
+  textJobStatus?: "QUEUED" | "RUNNING" | "DONE" | "FAILED" | "CANCELLED" | null;
 };
 
 export type GameColumns = {
@@ -270,6 +281,8 @@ export type StatusRow = ProbeRow &
     momentsCount: number;
     isClean: boolean | null;
     coachLine: string | null;
+    /** P7: the stored coach line's `v` (the verifier passed it; template lines are false). */
+    coachLineVerified: boolean | null;
     comparisonFacts: unknown;
     /** Only when the facts row is missing (the lazy insert). */
     moves: string | null;

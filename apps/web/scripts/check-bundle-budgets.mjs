@@ -18,6 +18,12 @@
 //      stylesheet at runtime as a React 19 stylesheet resource whose load promise nothing awaits; a navigation that cuts
 //      the load makes WebKit reject it with the link's error Event, an uncaught "[object Event]" on the page being left
 //      (regression: webkit-lazy-css-event, /dev/ui/game-over?bank=0). Import a lazy module's CSS from its eager stub.
+//   6. any client chunk carries OpenRouter client code (phase-07 plan §9.1, AP-12; the coach's LLM layer is server-only:
+//      lib/coach/llm imports `server-only`, and the key, the base URL and the SSE parser of the provider never ship).
+//      Phase 7's coach rows also cap the route-specific JS: the webpack MODULES of the route that a reference route (the
+//      review: the shell, the kit and P2's board) does not load, each gzipped on its own. Modules, not files: webpack
+//      groups the same shell modules into different chunk files per route set, so a file-level difference would charge
+//      the coach for shell code the review gets from another file.
 //
 // A route's First Load JS (FIX-2, P4 review round 2) is what the route costs on top of what every route already
 // downloads: the files every route loads ("First Load JS shared by all") plus the route's page-entry files, less the
@@ -110,6 +116,37 @@ const P6_ROUTE_BUDGETS = [
   { route: "/(app)/train/weakness/page", label: "/train/weakness", maxKB: P5_TOTAL_KB, maxPageKB: P6_PAGE_KB, noEngine: true, noFsrs: true },
   { route: "/(app)/train/weakness/[pattern]/page", label: "/train/weakness/[pattern]", maxKB: P5_TOTAL_KB, maxPageKB: P6_PAGE_KB, noEngine: true, noFsrs: true },
 ];
+/**
+ * Phase 7 rows (phase-07 plan §9.1 "Coach route bundle", §12.7): the two coach screens are ≤ 35 kB gz of route-specific
+ * JS on top of the shared shell and the board chunk (measured beyond the review route, which loads the shell, the kit,
+ * chess.js and P2's board), ≤ 300 kB in all like the review, no engine. zod (check 2) and OpenRouter client code
+ * (check 6) are refused in every client chunk.
+ */
+const P7_COACH_OWN_KB = 35;
+const P7_COACH_TOTAL_KB = 300;
+const P7_REFERENCE_ROUTE = "/(app)/review/[ref]/page";
+const P7_ROUTE_BUDGETS = [
+  { route: "/(app)/review/[ref]/coach/page", label: "/review/[ref]/coach", maxKB: P7_COACH_TOTAL_KB, maxOwnKB: P7_COACH_OWN_KB, beyond: P7_REFERENCE_ROUTE, noEngine: true },
+  { route: "/(app)/coach/page", label: "/coach", maxKB: P7_COACH_TOTAL_KB, maxOwnKB: P7_COACH_OWN_KB, beyond: P7_REFERENCE_ROUTE, noEngine: true },
+];
+/** Webpack's module boundaries in a chunk (`push([[id],{123:(e,t,r)=>{…},456:function(e){…}}])`). */
+const MODULE_START = /[{,](\d+):(?:\([\w$,]*\)=>|function\s*\()/g;
+const modulesCache = new Map();
+/** Module id → gzip bytes of its own source, for one chunk file. */
+function modulesOf(rel) {
+  if (modulesCache.has(rel)) return modulesCache.get(rel);
+  const text = readFileSync(path.join(distDir, rel), "utf8");
+  const starts = [...text.matchAll(MODULE_START)].map((m) => ({ at: m.index, id: m[1] }));
+  const out = new Map();
+  starts.forEach((s, i) => {
+    const body = text.slice(s.at + 1, i + 1 < starts.length ? starts[i + 1].at : text.length);
+    out.set(s.id, (out.get(s.id) ?? 0) + gzipSync(body, { level: 9 }).length);
+  });
+  modulesCache.set(rel, out);
+  return out;
+}
+/** The OpenRouter provider's own strings: its SSE keep-alive comment, its API host, the completions path, the key name. */
+const OPENROUTER_MARKER = /OPENROUTER PROCESSING|openrouter\.ai|\/chat\/completions|OPENROUTER_API_KEY/;
 /** ts-fsrs in a chunk: its parameter names survive minification (property keys), and both appear in its defaults. */
 const isFsrs = (text) => text.includes("request_retention") && text.includes("enable_short_term");
 /** Per-route First Load budgets (app-build-manifest page entries). regression: REGRESSION-2 (the P2 row was missing). */
@@ -137,6 +174,8 @@ const ROUTE_BUDGETS = [
   ...P5_ROUTE_BUDGETS,
   // Phase 6 (phase-06 plan §9.3): the Weakness Profile and its drill route.
   ...P6_ROUTE_BUDGETS,
+  // Phase 7 (phase-07 plan §9.1): the coach screens.
+  ...P7_ROUTE_BUDGETS,
 ];
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -209,11 +248,13 @@ const zodHits = [];
 const zodExempt = [];
 const devtoolsHits = [];
 const lazyCssHits = [];
+const openRouterHits = [];
 // 5. webpack's runtime names the CSS of lazily loaded chunks: `miniCssF=e=>"static/css/"+({<chunk id>:"<hash>",…})[e]+".css"`.
 const LAZY_CSS_MAP = /miniCssF=\w+=>"static\/css\/"\+\(\{([^}]*)\}\)/;
 for (const chunk of chunks) {
   const text = readFileSync(path.join(distDir, chunk), "utf8");
   if (DEVTOOLS_MARKER.test(text)) devtoolsHits.push(chunk);
+  if (OPENROUTER_MARKER.test(text)) openRouterHits.push(chunk);
   const lazyCss = /(^|\/)webpack-[^/]*\.js$/.test(chunk) ? LAZY_CSS_MAP.exec(text) : null;
   if (lazyCss && lazyCss[1].trim()) lazyCssHits.push(...lazyCss[1].split(",").map((e) => `static/css/${e.split(":")[1]?.replace(/"/g, "")}.css`));
   if (!isZod(text)) continue;
@@ -233,6 +274,7 @@ for (const h of zodHits) {
   failures.push(`zod (ZodError) in client chunk ${h.chunk}, ${where}. Pass response schemas as \`process.env.NODE_ENV === "production" ? undefined : Schema\` (lib/api/schema.ts) and import contract values only there`);
 }
 for (const c of devtoolsHits) failures.push(`TanStack Query devtools in client chunk ${c} (must stay dev-only)`);
+for (const c of openRouterHits) failures.push(`OpenRouter client code in client chunk ${c} (the coach's LLM layer is server-only: lib/coach/llm)`);
 for (const c of lazyCssHits) {
   failures.push(`a lazily loaded chunk loads ${c} at runtime: import that CSS from the module's eager stub (WebKit reports a cut runtime stylesheet as an uncaught "[object Event]")`);
 }
@@ -266,13 +308,28 @@ for (const b of ROUTE_BUDGETS) {
   const bytes = own.reduce((n, f) => n + gzipBytes(f), 0);
   // Page-specific: the route's own cost less the files every route loads (P5 rows, phase-05 plan §9.5).
   const pageBytes = own.filter((f) => !sharedSet.has(f)).reduce((n, f) => n + gzipBytes(f), 0);
+  // Beyond a reference route (P7 rows): the modules of the route's own cost that neither the reference route nor the
+  // files every route loads carry (module ids, so the shell is not charged twice when webpack groups it differently).
+  const referenceFiles = b.beyond ? (appManifest.pages[b.beyond] ?? []).filter((f) => f.endsWith(".js")) : null;
+  if (b.beyond && referenceFiles.length === 0) failures.push(`${b.label}: its reference route ${b.beyond} is not in app-build-manifest.json`);
+  let ownBytes;
+  if (referenceFiles) {
+    const known = new Set();
+    for (const f of [...referenceFiles, ...sharedFiles, ...rootLayoutFiles]) for (const id of modulesOf(f).keys()) known.add(id);
+    const counted = new Map();
+    for (const f of own) for (const [id, gz] of modulesOf(f)) if (!known.has(id) && !counted.has(id)) counted.set(id, gz);
+    ownBytes = [...counted.values()].reduce((n, g) => n + g, 0);
+  }
   // Engine code is refused anywhere in the page entry, root layout files included.
   const engine = b.noEngine ? files.filter((f) => ENGINE_MARKER.test(readFileSync(path.join(distDir, f), "utf8"))) : [];
   const fsrs = b.noFsrs ? files.filter((f) => isFsrs(readFileSync(path.join(distDir, f), "utf8"))) : [];
-  routeRows.push({ ...b, gzipBytes: bytes, pageGzipBytes: pageBytes, printedGzipBytes: printed, files: own.length, engine, fsrs });
+  routeRows.push({ ...b, gzipBytes: bytes, pageGzipBytes: pageBytes, ownGzipBytes: ownBytes, printedGzipBytes: printed, files: own.length, engine, fsrs });
   if (bytes > b.maxKB * 1000) failures.push(`${b.label} First Load JS ${kB(bytes)} kB is over its budget ${b.maxKB} kB`);
   if (b.maxPageKB !== undefined && pageBytes > b.maxPageKB * 1000) {
     failures.push(`${b.label} page-specific JS ${kB(pageBytes)} kB is over its budget ${b.maxPageKB} kB`);
+  }
+  if (b.maxOwnKB !== undefined && ownBytes !== undefined && ownBytes > b.maxOwnKB * 1000) {
+    failures.push(`${b.label} route-specific JS ${kB(ownBytes)} kB (beyond ${b.beyond}) is over its budget ${b.maxOwnKB} kB`);
   }
   for (const f of engine) failures.push(`${b.label} loads engine code in ${f} (the engine must stay a lazy chunk)`);
   for (const f of fsrs) failures.push(`${b.label} loads ts-fsrs in ${f} (FSRS is server-only; previews arrive in the payload)`);
@@ -291,9 +348,10 @@ const lines = [
   `| Client chunks scanned | ${chunks.length} |`,
   `| zod in client chunks | ${zodHits.length ? `**${zodHits.length}**` : "0"}${zodExempt.length ? ` (+${zodExempt.length} on /dev/** only, exempt)` : ""} |`,
   `| Query devtools in client chunks | ${devtoolsHits.length} |`,
+  `| OpenRouter client code in client chunks | ${openRouterHits.length} |`,
   ...routeRows.map(
     (r) =>
-      `| ${r.label} First Load JS | ${kB(r.gzipBytes)} kB (budget ${r.maxKB} kB${r.maxPageKB !== undefined ? `; page-specific ${kB(r.pageGzipBytes)} kB of ${r.maxPageKB} kB` : ""}${r.printedGzipBytes !== undefined ? `; next build prints ${kB(r.printedGzipBytes)} kB` : ""}${r.kind ? `, ${r.kind}` : ""}${r.noEngine ? `, engine chunks ${r.engine.length}` : ""}${r.noFsrs ? `, ts-fsrs chunks ${r.fsrs.length}` : ""}) |`,
+      `| ${r.label} First Load JS | ${kB(r.gzipBytes)} kB (budget ${r.maxKB} kB${r.maxPageKB !== undefined ? `; page-specific ${kB(r.pageGzipBytes)} kB of ${r.maxPageKB} kB` : ""}${r.maxOwnKB !== undefined ? `; route-specific ${kB(r.ownGzipBytes ?? 0)} kB of ${r.maxOwnKB} kB` : ""}${r.printedGzipBytes !== undefined ? `; next build prints ${kB(r.printedGzipBytes)} kB` : ""}${r.kind ? `, ${r.kind}` : ""}${r.noEngine ? `, engine chunks ${r.engine.length}` : ""}${r.noFsrs ? `, ts-fsrs chunks ${r.fsrs.length}` : ""}) |`,
   ),
   "",
   "<details><summary>Shared files</summary>",
@@ -327,6 +385,7 @@ if (jsonOut) {
         zod: zodHits,
         zodExemptDevOnly: zodExempt,
         devtools: devtoolsHits,
+        openRouter: openRouterHits,
         routes: routeRows,
         ok: failures.length === 0,
       },

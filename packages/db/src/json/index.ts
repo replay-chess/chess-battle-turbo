@@ -16,3 +16,5 @@ export * from "./jobs";
 export * from "./training";
 // M6 (P6, phase-06 plan 6.3): weakness_snapshots.metrics.
 export * from "./weakness";
+// M7 (P7, phase-07 plan 6.5): coach_messages.sentences / fallback / annotations and the nested engine line.
+export * from "./coach";

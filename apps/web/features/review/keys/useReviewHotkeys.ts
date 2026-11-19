@@ -25,6 +25,8 @@ export interface ReviewHotkeyHandlers {
   share(): boolean;
   /** Keys that belong to the moment walkthrough (chips, Show Line); false when unhandled. */
   onMomentKey?(key: ReviewHotkey): boolean;
+  /** P7 (D17): A opens the coach at the current move or moment; false while the coach is off for the viewer. */
+  askCoach?(): boolean;
 }
 
 function closest(target: EventTarget | null, selector: string): boolean {
@@ -85,6 +87,8 @@ export function useReviewHotkeys(handlers: ReviewHotkeyHandlers): void {
           return h.done();
         case "share":
           return h.share();
+        case "ask-coach":
+          return h.askCoach?.() ?? false;
         default:
           return inMoment ? (h.onMomentKey?.(key) ?? false) : false;
       }

@@ -39,21 +39,44 @@ type ScrubbableRequest = {
   url?: string;
   env?: unknown;
 };
-type ScrubbableEvent = { request?: ScrubbableRequest; user?: Dict | null };
+type ScrubbableEvent = { request?: ScrubbableRequest; user?: Dict | null; transaction?: string; extra?: Dict; contexts?: Dict };
+
+// ── The coach (phase-07 plan §10.2 "Scrubbing", §11.3) ─────────────────────────────────────────────────────────
+// A coach event never carries the member's question, the prompt or the model's answer: the request body is dropped
+// for every route already; on coach URLs (`/api/coach/*`, `/coach`, `/review/<ref>/coach`) the `q` parameter (the
+// palette's question) is redacted too, and any `extra` / `contexts` entry named like coach text is removed. The
+// context of a verification failure carries rule ids and token types only (lib/coach/ask.server.ts).
+const COACH_PATH = /^(?:https?:\/\/[^/]+)?(?:\/api\/coach(?:\/|$|\?)|\/coach(?:\/|$|\?)|\/review\/[^/?#]+\/coach(?:\/|$|\?))/;
+/** Keys whose values are coach text (question, prompt, answer) or a position. */
+export const COACH_TEXT_KEYS: ReadonlySet<string> = new Set(["question", "q", "prompt", "messages", "answer", "sentences", "text", "content", "fen", "body"]);
+
+/** True for a coach page or API URL (absolute or a path). */
+export function isCoachUrl(url: string | undefined | null): boolean {
+  return typeof url === "string" && COACH_PATH.test(url.replace(/^(?:GET|POST|PUT|PATCH|DELETE)\s+/i, ""));
+}
+
+function dropCoachText(bag: Dict | undefined): void {
+  if (!bag || typeof bag !== "object") return;
+  for (const key of Object.keys(bag)) {
+    const value = bag[key];
+    if (COACH_TEXT_KEYS.has(key.toLowerCase())) delete bag[key];
+    else if (value && typeof value === "object" && !Array.isArray(value)) dropCoachText(value as Dict);
+  }
+}
 
 /** A credential, or a personal value (a provider handle `u`, an email: plan §11.3, FIX-1). */
 const dropParam = (name: string) => SECRET_PARAM.test(name) || PII_PARAM_NAMES.has(name.toLowerCase());
 
-function scrubQuery(qs: string): string {
+function scrubQuery(qs: string, coach = false): string {
   const params = new URLSearchParams(qs.startsWith("?") ? qs.slice(1) : qs);
-  for (const name of [...params.keys()]) if (dropParam(name)) params.set(name, REDACTED);
+  for (const name of [...params.keys()]) if (dropParam(name) || (coach && name === "q")) params.set(name, REDACTED);
   return params.toString();
 }
 
-function scrubUrl(url: string): string {
+function scrubUrl(url: string, coach = isCoachUrl(url)): string {
   const q = url.indexOf("?");
   if (q < 0) return url;
-  return `${url.slice(0, q)}?${scrubQuery(url.slice(q + 1))}`;
+  return `${url.slice(0, q)}?${scrubQuery(url.slice(q + 1), coach)}`;
 }
 
 /**
@@ -63,6 +86,11 @@ function scrubUrl(url: string): string {
 export function scrubEvent<E extends ScrubbableEvent>(event: E): E {
   redactShareDeep(event);
   const req = event.request;
+  const coach = isCoachUrl(req?.url) || isCoachUrl(event.transaction);
+  if (coach) {
+    dropCoachText(event.extra);
+    dropCoachText(event.contexts);
+  }
   if (req) {
     delete req.cookies;
     delete req.data;
@@ -74,14 +102,15 @@ export function scrubEvent<E extends ScrubbableEvent>(event: E): E {
       }
       req.headers = kept;
     }
-    if (typeof req.query_string === "string") req.query_string = scrubQuery(req.query_string);
+    const drop = (k: string) => dropParam(k) || (coach && k === "q");
+    if (typeof req.query_string === "string") req.query_string = scrubQuery(req.query_string, coach);
     else if (req.query_string && typeof req.query_string === "object") {
       const q = req.query_string as Dict | [string, string][];
       req.query_string = Array.isArray(q)
-        ? q.map(([k, v]) => [k, dropParam(k) ? REDACTED : v])
-        : Object.fromEntries(Object.entries(q).map(([k, v]) => [k, dropParam(k) ? REDACTED : v]));
+        ? q.map(([k, v]) => [k, drop(k) ? REDACTED : v])
+        : Object.fromEntries(Object.entries(q).map(([k, v]) => [k, drop(k) ? REDACTED : v]));
     }
-    if (typeof req.url === "string") req.url = scrubUrl(req.url);
+    if (typeof req.url === "string") req.url = scrubUrl(req.url, coach);
   }
   if (event.user && typeof event.user === "object") {
     delete event.user.ip_address;
@@ -90,10 +119,30 @@ export function scrubEvent<E extends ScrubbableEvent>(event: E): E {
   return event;
 }
 
+type ScrubbableBreadcrumb = { category?: string; message?: string; data?: Dict };
+
+/**
+ * Breadcrumbs (fetch, http, navigation): secret query values dropped from their URLs, and on a coach URL the `q`
+ * parameter and any coach text in `data` (the question never rides along in a later event's trail).
+ */
+export function scrubBreadcrumb<B extends ScrubbableBreadcrumb>(crumb: B): B {
+  const data = crumb.data;
+  if (data && typeof data === "object") {
+    for (const key of ["url", "to", "from"]) {
+      const value = data[key];
+      if (typeof value === "string") data[key] = scrubUrl(value);
+    }
+    if (isCoachUrl(typeof data.url === "string" ? data.url : null) || isCoachUrl(typeof data.to === "string" ? data.to : null)) dropCoachText(data);
+  }
+  if (typeof crumb.message === "string" && isCoachUrl(crumb.message)) crumb.message = scrubUrl(crumb.message, true);
+  return crumb;
+}
+
 /** Sentry.init options for server and edge: one place, both configs. A 304 poll of `/api/import/status` is dropped
  * (phase-04 plan §10.2 "0 for import.status 304s"; the sampler runs before the status is known). */
 export const sentryScrubOptions = {
   beforeSend: <E extends ScrubbableEvent>(event: E): E => scrubEvent(event),
+  beforeBreadcrumb: <B extends ScrubbableBreadcrumb>(crumb: B): B => scrubBreadcrumb(crumb),
   beforeSendTransaction: <E extends ScrubbableEvent>(event: E): E | null =>
     dropNotModifiedPoll(event as Parameters<typeof dropNotModifiedPoll>[0]) ? null : scrubEvent(event),
 };

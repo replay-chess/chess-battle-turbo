@@ -18,7 +18,9 @@ function sizeFor(sections: number): "sm" | "lg" | "xl" {
 
 function Keys({ keys }: { keys: string[][] }) {
   return (
-    <span className="flex shrink-0 items-center gap-1">
+    // Long sequences ("1 or 2 or 3 or 4", "Shift ← or Shift →") wrap inside their column instead of spilling into the
+    // next one once a fourth column (the Coach, P7) narrows the grid.
+    <span className="flex min-w-0 max-w-[65%] flex-wrap items-center justify-end gap-1">
       {keys.map((seq, i) => (
         <Fragment key={seq.join("+")}>
           {i > 0 ? <span className="px-0.5 text-ui text-cb-text-soft">or</span> : null}
@@ -94,7 +96,7 @@ export function ShortcutsDialog({
                       key={row.id}
                       className="flex min-h-11 items-center justify-between gap-3 border-b border-cb-border-subtle text-body vh700:min-h-[34px]"
                     >
-                      <span>{row.label}</span>
+                      <span className="min-w-0">{row.label}</span>
                       <Keys keys={row.keys} />
                     </li>
                   ))}

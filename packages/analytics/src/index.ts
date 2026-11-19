@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { accountsClientEvents, accountsEvents, accountsServerEvents } from "./events/accounts";
 import { billingClientEvents, billingEvents, billingServerEvents } from "./events/billing";
+import { coachClientEvents, coachEvents, coachServerEvents } from "./events/coach";
 import { gameClientEvents, gameEvents, gameServerEvents, gameSocketEvents } from "./events/game";
 import { homeClientEvents, homeEvents } from "./events/home";
 import { importEvents, importServerEvents } from "./events/import";
@@ -60,6 +61,16 @@ export {
   WEAKNESS_DRILL_RESULTS,
   WEAKNESS_EVENT_TRIGGERS,
 } from "./events/weakness";
+export {
+  coachEvents,
+  coachClientEvents,
+  coachServerEvents,
+  COACH_OPEN_SOURCES,
+  COACH_STREAM_ERROR_CODES,
+  COACH_TOOLS,
+  COACH_TOOL_SOURCES,
+  COACH_VERIFY_RULES,
+} from "./events/coach";
 export { FORBIDDEN_PROPERTY_NAMES, PII_PATTERNS, findPii, type PiiFinding } from "./pii";
 
 export const EVENTS = {
@@ -74,6 +85,7 @@ export const EVENTS = {
   ...trainEvents,
   ...homeEvents,
   ...weaknessEvents,
+  ...coachEvents,
 } as const;
 
 export type Events = typeof EVENTS;
@@ -98,6 +110,8 @@ export type TrainClientEventName = keyof typeof trainClientEvents | keyof typeof
 export type TrainServerEventName = keyof typeof trainServerEvents;
 export type WeaknessClientEventName = keyof typeof weaknessClientEvents;
 export type WeaknessServerEventName = keyof typeof weaknessServerEvents;
+export type CoachClientEventName = keyof typeof coachClientEvents;
+export type CoachServerEventName = keyof typeof coachServerEvents;
 
 /** Super properties PostHog adds to every event (set from NEXT_PUBLIC_APP_ENV). */
 export const COMMON_PROPERTIES = z

@@ -17,6 +17,7 @@ import { other } from "../model";
 import { trackReview } from "../telemetry";
 import { ReviewFooter } from "./ReviewFooter";
 import { CurrentMoveLine, ReviewMoveList, ReviewMoveStrip } from "./ReviewMoveList";
+import { CoachTopBarLink } from "./ReviewCoach";
 import { AnalysingCard, FailedCard, SkippedState } from "./StatusCards";
 import { SummaryPanel } from "./SummaryPanel";
 // Eager, not next/dynamic: it renders on the server, and a lazy one was a streamed Suspense segment whose hidden server
@@ -110,8 +111,11 @@ export function ReviewPanel() {
   return (
     <div className="rv-side" data-testid="review-panel" aria-label={COPY.panelLabel} role="region" data-state={phase.kind} data-mode={mode}>
       <TopBarTitle>
-        <span className="rv-lbl" data-testid="review-topbar-title" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {reviewTitle(opponent)}
+        <span style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0 }}>
+          <span className="rv-lbl" data-testid="review-topbar-title" style={{ display: "block", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+            {reviewTitle(opponent)}
+          </span>
+          <CoachTopBarLink />
         </span>
       </TopBarTitle>
 

@@ -1,5 +1,6 @@
 // The recurring slices, in the order HOUSEKEEPING runs them (phase-03 plan §7.7). DAILY_PLAN (../daily-plan.ts) runs
 // last and asks every slice with a `plan()` for its timed rows. Later phases add one file and one line here.
+import { coachHousekeeping } from "./coach-housekeeping";
 import { evalcacheTrim } from "./evalcache-trim";
 import { housekeepingPlan } from "./housekeeping-plan";
 import { importBackstop } from "./import-backstop";
@@ -20,6 +21,7 @@ export const RECURRING_SLICES: readonly RecurringSlice[] = [
   importBackstop,
   trainingHygiene,
   weaknessSlice,
+  coachHousekeeping(),
   housekeepingPlan,
 ];
 

@@ -69,6 +69,8 @@ export function userEventFixtures(): { [N in UserEventName]: UserEventPayload<N>
     // P6 (phase-06 §7.3): the first build of a member with 212 imported games, 9 of 20 graded; then the READY write.
     "weakness:progress": { v: 1, pct: 47, step: "grade", etaSec: 495, stalled: false, analysed: 9, target: 100, importDone: 212, importTotal: 212 },
     "weakness:ready": { v: 1, snapshotKey: USER_FIXTURE_SNAPSHOT_KEY, status: "ready", version: 3, bumped: true, topLabel: "Missed forks" },
+    // P7 (phase-07 §7.9): the verified LLM text of White's review is written (prompt v1).
+    "review:text_ready": { v: 1, gameRef: USER_FIXTURE_GAME_REF, color: "w", status: "ready", promptVersion: 1 },
   };
 }
 
@@ -151,5 +153,7 @@ export function worstUserEventFixtures(): { [N in UserEventName]: UserEventPaylo
       bumped: false,
       topLabel: "Missed attacks on an exposed king, again",
     },
+    // P7: the longest status and the highest prompt version a payload may carry.
+    "review:text_ready": { v: 1, gameRef: USER_FIXTURE_GAME_REF, color: "b", status: "fallback", promptVersion: 9_999 },
   };
 }

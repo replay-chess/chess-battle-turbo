@@ -9,7 +9,7 @@
 import { randomBytes } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import { P3_JOB_KINDS, P4_JOB_KINDS, P5_JOB_KINDS, P6_JOB_KINDS, PAYLOAD_V_MAX, type JobKind } from "@repo/contracts/internal/jobs";
+import { JOB_PRIORITY, P3_JOB_KINDS, P4_JOB_KINDS, P5_JOB_KINDS, P6_JOB_KINDS, P7_JOB_KINDS, PAYLOAD_V_MAX, type JobKind } from "@repo/contracts/internal/jobs";
 import type { WorkerReadyResponse } from "@repo/contracts/internal/kick";
 import { ENGINE_PROFILE } from "@repo/chess-analysis/version";
 import { EvalCache } from "./cache/evalcache";
@@ -37,6 +37,10 @@ import { createProductEvents, type ProductEvents } from "./obs/posthog";
 import { runJob } from "./jobs/runner";
 import { WORKER_VERSION } from "./version";
 import { createLogger, type Logger } from "./obs/log";
+import { InteractiveEngine, interactiveEngineFactory } from "./engine/interactive";
+import { engineAnalyseRoute } from "./http/routes/engine-analyse";
+import { createWorkerLlm, describeLlm } from "./llm";
+import { configureReviewTextEnqueue } from "./pipeline/final-batch/p07-review-text";
 import { Metrics } from "./obs/metrics";
 import { noopTelemetry, sentryTelemetry, type Telemetry } from "./obs/telemetry";
 import { realClock, type Clock } from "./scheduler/clock";
@@ -66,6 +70,8 @@ export interface WorkerOverrides {
   bootId?: string;
   /** P4: the transport of the provider clients (tests: the in-process upstream mock; dev: the fault table). */
   providerFetch?: FetchLike;
+  /** P7: the interactive engine's process (tests: a fake); default = the batch engine's factory (same binary). */
+  interactiveEngineFactory?: () => Engine;
 }
 
 export interface RunningWorker {
@@ -85,6 +91,8 @@ export interface RunningWorker {
   readonly engine: EnginePool;
   readonly evalCache: EvalCache | null;
   readonly batch: BatchAccumulator;
+  /** P7: the interactive engine lane behind `/engine/analyse`. */
+  readonly interactive: InteractiveEngine;
   ready(): WorkerReadyResponse;
   shutdown(): Promise<void>;
 }
@@ -225,6 +233,13 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
     telemetry,
   });
   const weakness = { settings: env.weakness, progress: weaknessProgress };
+  // P7 (phase-07 §7.8): REVIEW_TEXT on the I/O lane; the LLM only with REVIEW_LLM_TEXT on (env.ts parsed its config).
+  const coach = env.coach;
+  if (coach.llm) {
+    log.info("review text LLM", { llm: describeLlm(coach.llm) });
+    if (coach.llm.baseUrlIgnored) log.warn("OPENROUTER_BASE_URL is ignored outside APP_ENV dev/test");
+  }
+  configureReviewTextEnqueue(coach.reviewLlmText);
   const handlers =
     o.handlers ??
     defaultHandlers({
@@ -236,14 +251,20 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
       bank: env.bank,
       mistakesAdded,
       weakness,
+      reviewText: {
+        llm: coach.llm ? createWorkerLlm(coach.llm) : null,
+        llmEnabled: coach.reviewLlmText,
+        budgetFloorMicroUsd: coach.budget.floorMicroUsd,
+      },
     });
   // The engine lane: the analysis kinds and P5's EXTRACT_MISTAKES (its line searches use the engine).
   const kinds: JobKind[] = [...P3_JOB_KINDS, ...P5_JOB_KINDS].filter((k) => handlers[k] !== undefined);
-  // The I/O lane claims the import kinds this build handles (none with IMPORT_PAUSED) and P6's RECOMPUTE_WEAKNESS, which
-  // IMPORT_PAUSED never switches off (interface check §0.8).
+  // The I/O lane claims the import kinds this build handles (none with IMPORT_PAUSED), P6's RECOMPUTE_WEAKNESS and P7's
+  // REVIEW_TEXT (D24), which IMPORT_PAUSED never switches off (interface check §0.8).
   const ioKinds: JobKind[] = [
     ...(env.imports.paused ? [] : P4_JOB_KINDS.filter((k) => handlers[k] !== undefined)),
     ...P6_JOB_KINDS.filter((k) => handlers[k] !== undefined),
+    ...P7_JOB_KINDS.filter((k) => handlers[k] !== undefined),
   ];
   const evalCacheMaxBytes = env.evalCache.maxGb * 1024 ** 3;
 
@@ -328,7 +349,15 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
     siblingIds: lane.bootIds.filter((id) => id !== me),
     // The boot and drain-end reapers take stale rows of every kind: the same follow-up as the I/O lane's.
     onReaped: (jobs) => onReaped(jobs),
-    runJob: (job, stopSignal) => runJob(job, runnerDeps(me, stopSignal)),
+    runJob: async (job, stopSignal) => {
+      const result = await runJob(job, runnerDeps(me, stopSignal));
+      // P7: an analysis someone waits for queued its REVIEW_TEXT jobs in its final batch (p07-review-text.ts): wake the
+      // I/O lane, which sleeps without polling.
+      if (result === "done" && job.kind === "ANALYZE_GAME" && coach.reviewLlmText && job.priority >= JOB_PRIORITY.GAME_ENDED) {
+        lane.kick({ v: 1, reason: "review_text", kinds: ["REVIEW_TEXT"] });
+      }
+      return result;
+    },
   });
 
   const ready = (): WorkerReadyResponse => {
@@ -336,6 +365,17 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
     const ok = (engineState === "ready" || engineState === "fake") && (cacheState === "open" || cacheState === "off");
     return { ready: ok, engine: engineState, evalCache: cacheState, draining: scheduler.view().draining };
   };
+
+  // ── P7: the interactive engine lane (`/engine/analyse`, §7.7): its own process, started on the first request ────
+  const interactive = new InteractiveEngine({
+    factory: o.interactiveEngineFactory ?? interactiveEngineFactory(env, log),
+    cache: evalCache,
+    cacheEngine: () => engine.buildId,
+    cacheBudgets: [coach.interactive.nodesDefault, coach.interactive.nodesMax],
+    clock,
+    log: log.child({ component: "engine-interactive" }),
+    idleMs: coach.interactive.idleMs,
+  });
 
   // ── HTTP ────────────────────────────────────────────────────────────────────────────────────────────────────
   const server = createHttpServer({
@@ -351,6 +391,11 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
     ready,
     lookup: (body) => lookup.lookup(body),
     devFault: faults ? devFaultRoute(faults, log.child({ component: "dev-fault" })) : undefined,
+    engineAnalyse: engineAnalyseRoute(
+      interactive,
+      { nodesDefault: coach.interactive.nodesDefault, nodesMax: coach.interactive.nodesMax },
+      { clock, log: log.child({ component: "engine-analyse" }) },
+    ),
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -375,6 +420,7 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
       await batch.flushAll().catch((error: unknown) => log.warn("analysis:batch flush on stop failed", { error }));
       await mistakesAdded.flushAll().catch((error: unknown) => log.warn("mistakes:added flush on stop failed", { error }));
       await events.shutdown(2_000);
+      await interactive.stop().catch((error: unknown) => log.warn("interactive engine stop failed", { error }));
       await engine.stop().catch((error: unknown) => log.warn("engine stop failed", { error }));
       evalCache?.close();
       await db.close().catch(() => undefined);
@@ -396,6 +442,7 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
     engine,
     evalCache,
     batch,
+    interactive,
     ready,
     shutdown,
   };

@@ -6,7 +6,7 @@
 // `setupUci`); the wire shows the position the member moves in (setup applied) with the setup as `lastMove`. A puzzle
 // travels as the Lichess FEN with `setup: [opponentMove]` (the runner auto-plays it).
 import { Prisma } from "@repo/db";
-import type { PuzzleSnapshotV1 } from "@repo/db/json";
+import { parseMistakeText, type PuzzleSnapshotV1 } from "@repo/db/json";
 import type {
   BankRow,
   GradePreviews,
@@ -111,7 +111,7 @@ export const MISTAKE_COLUMNS = Prisma.sql`
   m."referenceId" AS "mistakeRef", m.color, m.fen, m."setupUci", m.solution, m.accept, m."playedUci", m."refuteUci",
   m.judgement::text AS judgement, m.source::text AS source, m."isPuzzle", m."primaryTheme", m.phase::text AS phase,
   m."cpBest", m."mateBest", m."moveNumber", m.occurrences, m."lastPly", m."lastPlayedAt", m."lastOpponentName",
-  m."hiddenAt", g."referenceId" AS "gameRef"`;
+  m."hiddenAt", m.texts AS "mistakeTexts", g."referenceId" AS "gameRef"`;
 
 export type CardCols = {
   cardId: bigint;
@@ -162,6 +162,8 @@ export type MistakeCols = {
   lastPlayedAt: Date | null;
   lastOpponentName: string | null;
   hiddenAt: Date | null;
+  /** P7: `mistakes.texts` (MistakeTextV1, the coach's verified text), null until REVIEW_TEXT wrote it. */
+  mistakeTexts?: unknown;
   gameRef: string | null;
 };
 
@@ -236,6 +238,15 @@ export function bankRowOf(r: CardRowDb, now: Date, timeZone: string, dayStartHou
   };
 }
 
+/** The read-time texts with P7's verified ones (`mistakes.texts`) in their place: VERIFIED, the verifier passed them. */
+export function coachTextsOver<T extends { hint: string; correct: string; wrongGameMove: string | null; costText?: string | null; verified: boolean }>(
+  explained: T,
+  coach: { hint: string; correct: string; wrong: string | null; cost: string } | null,
+): T {
+  if (!coach) return explained;
+  return { ...explained, hint: coach.hint, correct: coach.correct, wrongGameMove: coach.wrong ?? explained.wrongGameMove, costText: coach.cost, verified: true };
+}
+
 // ── Session items ──────────────────────────────────────────────────────────────────────────────────────────────
 /** What a session item's board needs, whatever its source (a bank card, a puzzle card, or a shard snapshot). */
 export type ItemSource =
@@ -274,7 +285,7 @@ export function trainItemOf(b: ItemBuild, now: Date, timeZone: string, prefs: Sc
     const fen = positionAfter(r.fen, r.setupUci);
     const solution = splitUci(r.solution);
     const kind = r.kind === "REVIEW_POSITION" ? "review_position" : "mistake";
-    const texts = explainItem({
+    const explained = explainItem({
       fen,
       solution,
       playedUci: r.playedUci,
@@ -284,6 +295,8 @@ export function trainItemOf(b: ItemBuild, now: Date, timeZone: string, prefs: Sc
       theme: r.theme,
       kind: kind as ExplainKind,
     });
+    // P7 (phase-07 plan §4.7): the coach's verified text replaces the read-time template when REVIEW_TEXT wrote it.
+    const texts = coachTextsOver(explained, parseMistakeText(r.mistakeTexts));
     const card = cardRowOf(r);
     const { preview, afterAgain } = previewsFor(card, b.pass, b.scheduled, now, prefs);
     const opponent = (r.lastOpponentName ?? "").slice(0, 40);

@@ -3,7 +3,8 @@
 // Compare with the legend `/review/[ref]/legend` (phase-03 plan §4.6, §5.7; DR/V3LegendCompare + the merged
 // V3TryCompare stepper). The client root: BoardStage with the opponent chip, the board and your chip; the aside with
 // the eyebrow, "You vs Morphy", the summary line, the two-line stepper (‹ Move 12. Ba4 · your line ›, Your Line /
-// Morphy's Line), the four tabs and their panel (the only scroller), and the footer (Practice from Here, Share).
+// Morphy's Line), the four tabs and their panel (the only scroller), and the footer (Practice from Here, Share, and
+// P7's Ask with the coach flag).
 // Phones and iPad portrait: the opponent chip, the full-width board, the stepper and tabs over the docked sheet, and
 // the bottom action bar.
 //
@@ -27,7 +28,9 @@ import { useReviewShortcuts } from "@/features/review/keys/useReviewShortcuts";
 import { QUALITY_LABEL } from "@/features/review/copy";
 import { reviewSharePath } from "@/features/review/paths";
 import { trackReview } from "@/features/review/telemetry";
+import { useCoachEntry, useCoachPrefetch } from "@/lib/api/queries/coach";
 import { legendExplanationQuery } from "@/lib/api/queries/review";
+import { coachGamePath } from "@/lib/coach/links";
 import { cn } from "@/lib/utils";
 import { LineTable } from "./CompareTables";
 import { ExplanationView } from "./ExplanationView";
@@ -256,6 +259,11 @@ export function CompareScreen({ refId, initial, from = null, flags, demo }: Comp
   // Practice from Here warms the engine on intent (P2's prefetch); the helper loads on the first intent, so the
   // compare page's first load carries none of the engine's file names (plan §9.6: no engine on /review/*).
   const intent = demo ? {} : lazyEngineIntent;
+  // P7 (phase-07 plan §4.5, D25 b): Ask → the coach at the first divergence (or the last compared ply), for a member
+  // with the coach flag. Legend positions are game positions, so the facts already exist.
+  const coachOn = useCoachEntry() && !demo;
+  const coachHref = coachGamePath(refId, { ply: dto.divergence?.ply ?? dto.practice.ply, from: "compare" });
+  const coachPrefetch = useCoachPrefetch(refId, coachHref, coachOn);
 
   const footerActions = (bar: boolean) => (
     <>
@@ -274,6 +282,17 @@ export function CompareScreen({ refId, initial, from = null, flags, demo }: Comp
         <Link href={reviewSharePath(refId)} prefetch={false} className={cn(buttonVariants({ variant: "secondary" }), bar ? "min-h-12" : "")} data-testid={bar ? "compare-bar-share" : "compare-share"}>
           <ShareIcon />
           Share
+        </Link>
+      ) : null}
+      {coachOn ? (
+        <Link
+          href={coachHref}
+          prefetch={false}
+          className={cn(buttonVariants({ variant: "secondary" }), bar ? "min-h-12" : "")}
+          data-testid={bar ? "compare-bar-ask" : "compare-ask"}
+          {...coachPrefetch}
+        >
+          Ask
         </Link>
       ) : null}
     </>

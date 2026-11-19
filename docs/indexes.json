@@ -622,6 +622,70 @@
       "phase": "P6",
       "query": "Q-W3 jobs part (TR-5): the member's QUEUED/RUNNING ANALYZE_GAME, RECOMPUTE_WEAKNESS and IMPORT_SYNC rows (partial: status IN ('QUEUED','RUNNING'))",
       "explain": "Index Scan using jobs_user_active_idx"
+    },
+    {
+      "name": "coach_threads_userId_kind_subjectKey_key",
+      "table": "coach_threads",
+      "columns": ["userId", "kind", "subjectKey"],
+      "phase": "P7",
+      "query": "CO-1/CO-3 thread upsert ON CONFLICT (\"userId\", kind, \"subjectKey\") and the thread read",
+      "explain": "unique arbiter index; Index Scan using coach_threads_userId_kind_subjectKey_key"
+    },
+    {
+      "name": "coach_messages_threadId_createdAt_idx",
+      "table": "coach_messages",
+      "columns": ["threadId", "createdAt"],
+      "phase": "P7",
+      "query": "CO-1/CO-2 tail and keyset (\"threadId\" = $t ORDER BY \"createdAt\" DESC, id DESC LIMIT 21), CO-3 chip reuse",
+      "explain": "Index Scan Backward using coach_messages_threadId_createdAt_idx"
+    },
+    {
+      "name": "coach_messages_streaming_key",
+      "table": "coach_messages",
+      "columns": ["userId"],
+      "phase": "P7",
+      "query": "CO-3/CO-4 one answer streaming per member (placeholder insert → 409 in_flight); the lazy STREAMING > 90 s sweep",
+      "explain": "partial unique (WHERE status = 'STREAMING'); Index Scan using coach_messages_streaming_key"
+    },
+    {
+      "name": "coach_messages_user_client_key",
+      "table": "coach_messages",
+      "columns": ["userId", "clientId"],
+      "phase": "P7",
+      "query": "CO-3 idempotent ask: INSERT … ON CONFLICT (\"userId\", \"clientId\") WHERE \"clientId\" IS NOT NULL DO NOTHING",
+      "explain": "partial unique arbiter index (WHERE \"clientId\" IS NOT NULL)"
+    },
+    {
+      "name": "coach_threads_game_idx",
+      "table": "coach_threads",
+      "columns": ["gameId"],
+      "phase": "P7",
+      "query": "ON DELETE CASCADE from games (game deletion, the purge)",
+      "explain": "partial (WHERE \"gameId\" IS NOT NULL); Index Scan using coach_threads_game_idx"
+    },
+    {
+      "name": "coach_messages_created_brin",
+      "table": "coach_messages",
+      "columns": ["createdAt"],
+      "phase": "P7",
+      "query": "HOUSEKEEPING 180-day retention, batches of 5,000",
+      "explain": "Bitmap Index Scan on coach_messages_created_brin (BRIN)"
+    },
+    {
+      "name": "coach_usage_days_pkey",
+      "table": "coach_usage_days",
+      "columns": ["userId", "day"],
+      "phase": "P7",
+      "query": "CO-1/CO-3 quota read (\"userId\" = $u AND day >= $from) and the end-of-stream charge upsert",
+      "explain": "Index Scan using coach_usage_days_pkey"
+    },
+    {
+      "name": "coach_spend_days_pkey",
+      "table": "coach_spend_days",
+      "columns": ["day"],
+      "phase": "P7",
+      "query": "the breaker read (day = today UTC), the chat and background cost upserts, tomorrow's budget row",
+      "explain": "Index Scan using coach_spend_days_pkey"
     }
   ]
 }

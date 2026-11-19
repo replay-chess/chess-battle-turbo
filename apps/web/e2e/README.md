@@ -86,3 +86,25 @@ reads every number it asserts from the member's own TR-5 payload.
 | `/api/dev/emit` | POST `{v:1, event, data}` with `x-e2e-token`: one user-room event to the caller's own room (progress milestones). 404 in production (prod-guard.spec.ts). |
 | Devices | `e2e/devices/layout/weakness-demo.spec.ts` (WP6: the demo states × zoom), `layout/routes.real.ts` "P6 pages" (real routes as `weak-member`: `DEVICES_WORKER=1` starts the worker in the devices config), `layout/p06.visual.spec.ts` (baselines from the official image). |
 | Determinism | `specs/weakness/personas.spec.ts`: two leases in a row leave the same rows (games, bank, cards, snapshot without times, queued work). |
+
+## Phase 7: the AI coach
+
+`e2e/specs/coach/**` (phase-07 plan §12.5) import `test`/`expect` from `fixtures/coach.ts`: the P3 review fixtures plus
+`coach.lease(name)` (signs `page` in as this worker's pool user, resets it to a P7 persona of `personas/p07.ts` with the
+product's own writers, `packages/db/seed/p07-personas.ts`, and empties its coach rate-limit windows), the screen helpers
+(`openCoach`, `composer`, `ask`, `settled`, `chip`, `boardMove`), `withCoachFault(page, mode)` (the `x-rc-fault` coach
+modes on CO-3/CO-4, `lib/coach/faults.ts`), reads of the coach tables and `flipMembership` (scripts/dev/set-membership.ts
+in-process, with or without the `entitlement:changed` emit). Every server answers with `COACH_LLM_PROVIDER=mock`
+(scripted, grounded answers through the real CO-3 pipeline and verifier); `E2E_OPENROUTER_FAKE=1` serves the real
+OpenRouter client against the local fake instead.
+
+| Piece | What |
+|---|---|
+| Personas | `coach-member` (thread, verified LLM review text), `coach-fresh`, `coach-capped` (today's cap), `coach-month-capped`, `coach-trial-capped` (trial day cap), `coach-trial-spent` (trial total used), `coach-lapsing` (flipped to expired mid-test). |
+| Worker faults | `review-llm-text.spec.ts` arms `pause_at:writing` and then `pause_at:reviewtext` (REVIEW_TEXT holds its model call) so the template → verified swap is visible; `coach-not-ready.spec.ts` holds the analysis. Both `@worker-faults`. |
+| State tags | `coachStateTags(device, …states)`: the desktop boards draw one screen in seven states (`V3CoachSuggested` … `V3CoachPaywall`), the device boards are `V3iPhoneCoach`, `V3AndroidCoach`, `V3iPadPCoach`, `V3iPadLCoach`. `coach-states.spec.ts` walks all seven states on each phone and tablet. |
+| Deployed | `coach-abort.deployed.spec.ts` (`@deployed`) runs locally on a build and from `post-deploy-dev.yml` (`--grep "@smoke|@deployed"`). |
+| `coach-off` | `--project=coach-off` (P7-R45) serves the build with only the P7 flags off (:3112 + offset) and runs `coach/coach-off.spec.ts` (`@coach-off`, left out of every other project), the P1 `shell` suite, the P3 review specs and P2's `review-live`: no coach entry point, every coach route 404, the template lines still render. |
+| Questions in specs | `ask(page, question, telemetry)` registers the question with `telemetry.forbid` itself; a spec that fills the box directly calls `forbid` first. |
+| Devices | `e2e/devices/coach/` (layout projects of `playwright.devices.config.ts`): `coach-layout.spec.ts` (11 demo states, stress at 150 %, the real route as `coach-member`, the simulated keyboard on Chromium phones), `coach.a11y.spec.ts` (axe), `coach.visual.spec.ts` (official image only). |
+| Run | `E2E_PHASES=7 npx playwright test --project=chromium` (CI: the e2e-smoke job's P7 step; devices: the `devices-p7` job). |

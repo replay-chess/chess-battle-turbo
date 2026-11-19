@@ -9,6 +9,9 @@
 // Phase 4 (plan §11.3, FIX-1): the same hooks drop provider usernames and emails — the Confirm/Link steps carry `?u=`,
 // Dodo's return adds `email=`, and provider API URLs (`/pub/player/<u>`, `/api/games/user/<u>`) appear in fetch spans
 // and breadcrumbs (`redactUsernames` from @repo/chess-import/redact).
+// Phase 7 (plan §10.2, D11, DoD "no question text in PostHog"): the palette's Ask puts the member's question in `?q=` on
+// `/coach` and `/review/<ref>/coach`; the same hooks replace its value with `[redacted]` (`redactCoachQuestion`), also
+// percent-encoded inside another URL (a sign-in `redirect_url`).
 // Pure and dependency-free (besides that pure module): it ships in the browser's instrumentation chunk.
 import { redactDeep, redactUsernames } from "@repo/chess-import/redact";
 
@@ -23,9 +26,24 @@ export function redactSharePath(value: string): string {
   return value.includes("/r/") ? value.replace(SHARE_PATH, `/r/${SHARE_CODE_PLACEHOLDER}`) : value;
 }
 
-/** Share codes, then provider usernames and personal query values (`?u=`, `email=`; @repo/chess-import/redact). */
+/** What replaces the coach's question. */
+export const COACH_QUESTION_PLACEHOLDER = "[redacted]";
+
+/**
+ * `q` of a coach URL (`/coach`, `/review/<ref>/coach`, `/api/coach/…`; plain or percent-encoded, `/` as `%2f`): group 1
+ * is everything up to `q=`, the value runs to the next `&` / `#` (or their encoded forms) or the end of the URL. A regex
+ * literal (not `String.raw`): it ships in every route's shared instrumentation chunk.
+ */
+const COACH_Q = /((?:\/|%2f)coach(?:(?:\/|%2f)[\w.~-]*)*(?:\?|%3f)(?:[^#\s"'<>]*?(?:&|%26))?q(?:=|%3d))(?:[^&#\s"'<>%]|%(?!26|23)[0-9a-f]{2})*/gi;
+
+/** `/coach?q=Why%20did%20I%20lose&from=palette` → `/coach?q=[redacted]&from=palette`; any other string unchanged. */
+export function redactCoachQuestion(value: string): string {
+  return /coach/i.test(value) ? value.replace(COACH_Q, `$1${COACH_QUESTION_PLACEHOLDER}`) : value;
+}
+
+/** Share codes, the coach's question, then provider usernames and personal query values (`?u=`, `email=`). */
 export function redactTelemetryString(value: string): string {
-  return redactUsernames(redactSharePath(value));
+  return redactUsernames(redactCoachQuestion(redactSharePath(value)));
 }
 
 /**

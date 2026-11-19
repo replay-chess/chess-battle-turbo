@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ACCOUNTS_TRACE_RATE, DEFAULT_TRACE_RATE, TRAIN_ATTEMPTS_TRACE_RATE, dropNotModifiedPoll, sampleRateForPath, samplingPath, tracesSampler } from "./traces-sampler";
+import { ACCOUNTS_TRACE_RATE, COACH_TRACE_RATE, DEFAULT_TRACE_RATE, TRAIN_ATTEMPTS_TRACE_RATE, dropNotModifiedPoll, sampleRateForPath, samplingPath, tracesSampler } from "./traces-sampler";
 import { sentryScrubOptions } from "./scrub";
 
 test("health checks are never traced", () => {
@@ -110,4 +110,17 @@ test("P5: /api/train/attempts at 0.05, other /api/train/* at 0.1", () => {
   for (const path of ["/api/train/today", "/api/train/bank", "/api/train/sessions", "/api/train/sessions/cx/extend", "/api/home"]) {
     assert.equal(sampleRateForPath(path, "production"), DEFAULT_TRACE_RATE, path);
   }
+});
+
+test("coach API and pages: 0.2 in production, 1.0 on dev (phase-07 plan §10.2)", () => {
+  for (const path of ["/api/coach/messages", "/api/coach/messages/cabc123/retry", "/api/coach/context", "/coach", "/review/cg01ref00000000000000000/coach"]) {
+    assert.equal(sampleRateForPath(path, "production"), COACH_TRACE_RATE, path);
+    assert.equal(sampleRateForPath(path, "dev"), 1, path);
+  }
+  assert.equal(COACH_TRACE_RATE, 0.2);
+  // Look-alikes keep their own rate.
+  assert.equal(sampleRateForPath("/api/coaches", "production"), DEFAULT_TRACE_RATE);
+  assert.equal(sampleRateForPath("/review/cg01ref00000000000000000", "production"), DEFAULT_TRACE_RATE);
+  assert.equal(sampleRateForPath("/coaching", "production"), DEFAULT_TRACE_RATE);
+  assert.equal(tracesSampler({ name: "POST /api/coach/messages" }, "production"), COACH_TRACE_RATE);
 });

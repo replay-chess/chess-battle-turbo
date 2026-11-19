@@ -91,12 +91,23 @@ type Frame = EntitlementChangedEvent & { useq?: unknown };
  * machine's SOCKET_ENTITLED / payment-failure input), read through a ref so a new callback never re-subscribes.
  */
 export function useEntitlementEvents(
-  options: { enabled?: boolean; hold?: Hold; onEvent?: (payload: EntitlementChangedEvent, effect: EntitlementEffect) => void } = {},
+  options: {
+    enabled?: boolean;
+    hold?: Hold;
+    onEvent?: (payload: EntitlementChangedEvent, effect: EntitlementEffect) => void;
+    /**
+     * `false`: a changed gate never calls `router.refresh()` (default true). The coach screen (phase-07 plan §1.1 6,
+     * §4.6) shows the renew sheet in place when the membership ends; a refresh would re-run the page gate and
+     * hard-redirect to the paywall mid-conversation.
+     */
+    refreshOnGateChange?: boolean;
+  } = {},
 ): void {
   const qc = useQueryClient();
   const router = useRouter();
   const enabled = options.enabled ?? true;
   const hold = options.hold ?? "user";
+  const refreshOnGateChange = options.refreshOnGateChange ?? true;
   const onEvent = useRef(options.onEvent);
   useEffect(() => {
     onEvent.current = options.onEvent;
@@ -115,7 +126,7 @@ export function useEntitlementEvents(
       void _useq;
       const effect = applyEntitlementEvent(qc, payload);
       if (effect.entitled) void refreshRealtimeToken(rt);
-      const decision = refreshDecision(effect, typeof document === "undefined" || document.visibilityState === "visible");
+      const decision = refreshOnGateChange ? refreshDecision(effect, typeof document === "undefined" || document.visibilityState === "visible") : "none";
       if (decision === "refresh") router.refresh();
       else if (decision === "defer") deferred = true;
       onEvent.current?.(payload, effect);
@@ -132,5 +143,5 @@ export function useEntitlementEvents(
       document.removeEventListener("visibilitychange", onVisible);
       release();
     };
-  }, [qc, router, enabled, hold]);
+  }, [qc, router, enabled, hold, refreshOnGateChange]);
 }

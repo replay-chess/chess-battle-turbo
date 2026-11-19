@@ -1,0 +1,48 @@
+// Stop (phase-07 plan §12.5 `coach-stop.spec.ts`, D19, AP-02; owner test T13). @p7
+//
+// The `slow` fault paces the mock's answer at one sentence a second (a real model's pace). Stop after two sentences →
+// "Stopped" → the CO-9 beacon (`POST /api/coach/messages/<ref>/stop`) is sent → the row is ABORTED within 2 s, the
+// question is not counted, yet the tokens the model produced are paid for (`chatCostMicroUsd` grows). The server's
+// `coach_answer_completed {status: "aborted", counted: false}` reaches the PostHog sink.
+import { answersTo, ask, chatCost, coachDevice, coachStateTags, expect, openCoach, questionsUsed, tag, test, visibleTestId, withCoachFault } from "../../fixtures/coach";
+
+test.describe.configure({ mode: "serial" });
+
+test.describe("coach stop on desktop-1440", () => {
+  test.use(coachDevice("desktop-1440"));
+
+  test(
+    "Stop after two sentences → Stopped, beacon, ABORTED within 2 s, not counted, cost recorded @p7 @local-only",
+    { tag: coachStateTags("desktop-1440", "streaming") },
+    async ({ page, coach, reviewDb, telemetry }) => {
+      test.setTimeout(240_000);
+      const user = await coach.lease("coach-fresh");
+      await openCoach(page, `/review/${user.ref}/coach?ply=36`);
+      await withCoachFault(page, "slow");
+      const q0 = await questionsUsed(reviewDb, user.uid);
+      const cost0 = await chatCost(reviewDb, user.uid);
+      const beacons: string[] = [];
+      page.on("request", (r) => {
+        if (r.method() === "POST" && /\/api\/coach\/messages\/[^/]+\/stop$/.test(new URL(r.url()).pathname)) beacons.push(r.url());
+      });
+
+      // The why_marked script is four sentences long, so Stop lands mid-answer.
+      const question = `Why was 19.Qd2 a miss? ${tag()}`;
+      await ask(page, question, telemetry);
+      const bubble = page.getByTestId("coach-bubble").first();
+      await expect.poll(() => bubble.getByTestId("coach-sentence").count(), { timeout: 30_000, intervals: [100] }).toBeGreaterThanOrEqual(2);
+      await expect(page.getByTestId("coach-root")).toHaveAttribute("data-board-state", "streaming");
+      const stoppedAt = Date.now();
+      await visibleTestId(page, "coach-stop").click();
+      await expect(page.getByTestId("coach-stopped").first()).toHaveText("Stopped", { timeout: 5_000 });
+      await expect.poll(() => beacons.length, { timeout: 5_000 }).toBeGreaterThanOrEqual(1);
+      await expect
+        .poll(async () => (await answersTo(reviewDb, user.uid, question))[0]?.status ?? "none", { timeout: 2_000, intervals: [100] })
+        .toBe("ABORTED");
+      expect(Date.now() - stoppedAt, "ABORTED within 2 s of Stop").toBeLessThanOrEqual(2_500);
+      expect(await questionsUsed(reviewDb, user.uid), "a stopped answer is not counted").toBe(q0);
+      await expect.poll(() => chatCost(reviewDb, user.uid), { timeout: 10_000 }).toBeGreaterThan(cost0);
+      await telemetry.expect("coach_answer_completed", { status: "aborted", counted: false }, { source: "server" });
+    },
+  );
+});

@@ -10,6 +10,7 @@ import { reviewGate } from "@/features/review/gate.server";
 import { reviewPath, reviewSharePath } from "@/features/review/paths";
 import { ApiError } from "@/lib/api/api-error";
 import { getReviewComplete, isNotFound } from "@/lib/data/review";
+import { coachGamePath } from "@/lib/coach/links";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Review Complete", robots: { index: false, follow: false } };
@@ -32,6 +33,9 @@ export default async function ReviewCompletePage({ params }: { params: Promise<{
     games: "/games",
     review: reviewPath(ref),
     moment: (n) => reviewPath(ref, { moment: n }),
+    // P7 (§4.5): the coach opens at the first key moment; only for a member with the coach flag (D18: a lapsed reader
+    // would be sent to the paywall).
+    coach: flags.coach && viewer.entitlement.member ? coachGamePath(ref, { from: "complete" }) : null,
   };
   return <CompleteView view={view} links={links} />;
 }

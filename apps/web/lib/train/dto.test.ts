@@ -62,6 +62,29 @@ describe("Train DTOs", () => {
     assert.equal(pass2.previewAfterAgain, null, "a pass-2 copy is never re-queued");
   });
 
+  it("P7: a bank item shows the coach's verified texts once REVIEW_TEXT wrote mistakes.texts, the read-time ones before", () => {
+    const build = (mistakeTexts: unknown) =>
+      trainItemOf({ itemId: "i1", pass: 1, scheduled: true, source: { kind: "bank", card: cardRow({ mistakeTexts }) } }, NOW, "UTC", { timeZone: "UTC" });
+    const before = build(null);
+    const coach = {
+      v: 1,
+      hint: "Your rook on f1 sees down the open file now.",
+      correct: "Rxf5 takes the bishop, and nothing of Black's defends f5.",
+      wrong: null,
+      cost: "Rxf5 won a bishop here. Qd2 let it go.",
+      model: "vendor-a/text-model",
+      verifiedAt: "2026-11-12T18:00:00.000Z",
+    };
+    const after = build(coach);
+    TrainItem.parse(after);
+    assert.equal(after.text.hint, coach.hint);
+    assert.equal(after.text.correct, coach.correct);
+    assert.equal(after.text.wrongGameMove, before.text.wrongGameMove, "no coach wrong-move text: the read-time one stays");
+    assert.equal(after.context!.costText, coach.cost);
+    assert.equal(after.text.verified, true);
+    assert.deepEqual(build({ ...coach, v: 2 }).text, before.text, "a shape this build cannot read is ignored");
+  });
+
   it("a puzzle item from a shard snapshot: Lichess FEN + setup, the solver's orientation, a new card's previews", () => {
     // Lichess: the setup move is the opponent's; here Black plays Bg3 and White (the solver) answers Rxf5.
     const item = trainItemOf(

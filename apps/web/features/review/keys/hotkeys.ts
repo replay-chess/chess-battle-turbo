@@ -28,7 +28,9 @@ export type ReviewHotkey =
   | "share"
   | "done"
   // P5 (phase-05 plan §4.8): B adds the answered key moment to the Mistake Bank or takes it out (MomentBankToggle).
-  | "bank";
+  | "bank"
+  // P7 (phase-07 plan D17, §4.5): A opens the coach at the current move (C stays the Coach tab).
+  | "ask-coach";
 
 export interface ReviewKeyContext {
   /** (hover: none) and (pointer: coarse). */
@@ -57,6 +59,7 @@ const LETTERS: Record<string, ReviewHotkey> = {
   KeyS: "share",
   KeyD: "done",
   KeyB: "bank",
+  KeyA: "ask-coach",
   Digit1: "plan-1",
   Digit2: "plan-2",
   Digit3: "plan-3",
