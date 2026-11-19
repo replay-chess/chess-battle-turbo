@@ -156,6 +156,10 @@ export function engineWorker(): EngineWorker {
         WORKER_ID: `p7d2-test-${port}`,
         LOG_LEVEL: "warn",
         IMPORT_PAUSED: "on",
+        // Only the engine route is needed here. The worker shares the int database with every other suite running at
+        // the same time (P6's backfill and weakness tests write ANALYZE_GAME `weakness_lines` rows and assert they stay
+        // QUEUED): its engine lane claims nothing (the P7-on-P6 merge's regression: p06-backfills B-W1).
+        WORKER_FAULT: "hold_queue",
         REVIEW_LLM_TEXT: "off",
         COACH_LLM_PROVIDER: "mock",
         EVAL_CACHE_PATH: path.join(tmpdir(), `p7d2-evals-${port}.sqlite`),

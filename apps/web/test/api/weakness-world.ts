@@ -197,18 +197,35 @@ export function weaknessWorld(url: string) {
   async function playCc0(
     m: Member,
     opp: Member,
-    o: { count: number; from?: number; spacingDays?: number; newestDaysAgo?: number; timeClasses?: readonly string[]; analysed?: boolean; position?: SeedFixturePosition },
+    o: {
+      count: number;
+      from?: number;
+      spacingDays?: number;
+      newestDaysAgo?: number;
+      timeClasses?: readonly string[];
+      analysed?: boolean;
+      /**
+       * P7 merge: these games of the timed pool (`slot` = the position `from`/`count` gives it, so the member keeps
+       * the colour it had there) instead of a slice: a member whose real games over-represent one theme (the
+       * eligibility tests' "a real excess made of real games").
+       */
+      pick?: readonly number[];
+      /** P7 merge: a second (third…) copy of the same games for the same member (distinct fixture keys). */
+      copy?: number;
+      position?: SeedFixturePosition;
+    },
   ): Promise<string[]> {
     const fixtures: SeedFixture[] = [];
     const pool = cc0TimedIndexes().filter((i) => !o.timeClasses || o.timeClasses.includes(cc0Game(i).timeClass ?? ""));
-    const picked = pool.slice(o.from ?? 0, (o.from ?? 0) + o.count);
+    const slots = o.pick ?? pool.slice(o.from ?? 0, (o.from ?? 0) + o.count).map((_, k) => (o.from ?? 0) + k);
+    const picked = slots.map((slot) => pool[slot]).filter((i): i is number => i !== undefined);
     if (picked.length < o.count) throw new Error(`only ${picked.length} CC0 games match`);
     for (const [k, i] of picked.entries()) {
       const g = cc0Game(i);
-      const color = k % 2 === 0 ? "w" : "b";
+      const color = (o.pick ? (slots[k]! - (o.from ?? 0)) : k) % 2 === 0 ? "w" : "b";
       const outcome = outcomeOf(g.winner);
       const f = buildFixture({
-        key: `p6w-cc0-${run}-${m.ref}-${i}`,
+        key: `p6w-cc0-${run}-${m.ref}-${i}${o.copy ? `-c${o.copy}` : ""}`,
         scope: run,
         member: m,
         memberColor: color,

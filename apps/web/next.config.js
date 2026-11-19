@@ -357,6 +357,11 @@ export default withSentryConfig(withMDX(withPWA(nextConfig)), {
   widenClientFileUpload: true,
   tunnelRoute: "/monitoring",
   automaticVercelMonitors: true,
+  // The client route manifest (transaction names) leaves out the /dev/** test-hook pages: they answer 404 in production
+  // (lib/test-hooks/registry.ts, prod-guard.spec.ts), and the list ships twice in every page's first load. P7 on P6
+  // added /dev/ui/coach and /dev/ui/weakness and pushed /onboarding/confirm 0.2 kB over its 140 kB budget; this takes
+  // ≈ 0.4 kB gz off every route instead of raising a budget.
+  routeManifestInjection: { exclude: [/^\/dev(\/|$)/] },
   // Keep the client maps of an attribution build (NEXT_BUNDLE_SOURCEMAPS=1); every other build keeps Sentry's default.
   ...(process.env.NEXT_BUNDLE_SOURCEMAPS === "1" && { sourcemaps: { deleteSourcemapsAfterUpload: false } }),
 });

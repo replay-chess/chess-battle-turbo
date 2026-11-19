@@ -84,7 +84,13 @@ test.describe("P5 request budgets", { tag: ["@p5"] }, () => {
         await gotoOk(page, from);
         await settle(page);
         sizes.delete(to);
-        await page.getByRole("navigation").getByRole("link", { name: linkName, exact: true }).first().click();
+        // The Train item's accessible name gains ", {NAV_DOT_LABEL}" while a new Weakness Profile waits (P6's dot):
+        // member A crosses the profile's 20-game threshold once P7's coach specs have analysed its bot games.
+        await page
+          .getByRole("navigation")
+          .getByRole("link", { name: new RegExp(`^${linkName}(?:\\s*,.*)?$`) })
+          .first()
+          .click();
         await expect(page.locator(ready).first()).toBeVisible({ timeout: 120_000 });
         await expect.poll(() => sizes.get(to) ?? 0, { timeout: 60_000, message: `${to}: its RSC flight was fetched` }).toBeGreaterThan(0);
         return sizes.get(to)!;

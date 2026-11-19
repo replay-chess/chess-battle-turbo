@@ -156,7 +156,7 @@ export function gameSuggestions(input: GameSuggestInput): Suggestion[] {
 export interface GeneralSuggestInput {
   /** The member's result in the last analysed game. */
   lastResult: "win" | "loss" | "draw" | null;
-  /** A P6 weakness snapshot (READY or Preliminary) exists; false until Phase 6 is merged. */
+  /** A P6 weakness snapshot (READY with rows, or Preliminary) exists and the `weakness` flag is on (web lib/coach/weakness.server.ts). */
   hasWeakness: boolean;
   /** The last game's opening name (ECO table), or null. */
   lastOpening: string | null;

@@ -33,7 +33,9 @@ import {
   P3_JOB_KINDS,
   P4_JOB_KINDS,
   P5_JOB_KINDS,
+  P6_JOB_KINDS,
   P7_JOB_KINDS,
+  PAYLOAD_V_MAX_OF,
   readJobPayload,
   REVIEW_TEXT_BACKOFF_SEC,
   REVIEW_TEXT_PROMPT_VERSION,
@@ -129,10 +131,12 @@ describe("P7 /engine/analyse contract", () => {
 });
 
 describe("P7 job kind REVIEW_TEXT", () => {
-  it("is an existing M3 kind, run by this build after the P3/P4/P5 kinds, with 3 attempts and 30 s / 2 min back-off", () => {
+  it("is an existing M3 kind, run by this build after the P3/P4/P5/P6 kinds, with 3 attempts and 30 s / 2 min back-off", () => {
     assert.deepEqual([...P7_JOB_KINDS], ["REVIEW_TEXT"]);
     assert.ok((JOB_KINDS as readonly string[]).includes("REVIEW_TEXT"));
-    assert.deepEqual([...RUN_JOB_KINDS], [...P3_JOB_KINDS, ...P4_JOB_KINDS, ...P5_JOB_KINDS, ...P7_JOB_KINDS]);
+    assert.deepEqual([...RUN_JOB_KINDS], [...P3_JOB_KINDS, ...P4_JOB_KINDS, ...P5_JOB_KINDS, ...P6_JOB_KINDS, ...P7_JOB_KINDS]);
+    // P6's per-kind payload ceiling (D-P6-FIX3-2): REVIEW_TEXT reads `v: 1` only.
+    assert.equal(PAYLOAD_V_MAX_OF.REVIEW_TEXT, 1);
     assert.equal(JOB_MAX_ATTEMPTS.REVIEW_TEXT, 3);
     assert.deepEqual([...REVIEW_TEXT_BACKOFF_SEC], [30, 120]);
     assert.equal(JOB_PAYLOADS.REVIEW_TEXT, ReviewTextPayloadV1);

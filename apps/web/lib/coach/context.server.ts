@@ -19,9 +19,10 @@
 // A live game (no `endedAt` on the member's row) opens in `not_ready` with its analysis `none` (D12: the coach never
 // helps during play; plan §12.5 coach-live-game-guard), and CO-3 answers 409 for it.
 //
-// Phase 6 (Weakness Profile) is not in this branch: `hasWeakness` is false and no snapshot is read (plan §2.3 row P6
-// fallback). Cross-phase swap after P6 merges: read the member's latest READY / Preliminary `weakness_snapshots` row in
-// RT2 here and pass `hasWeakness: true` (and the snapshot to the general facts) — see the P7-D1 hand-back.
+// Phase 6 (Weakness Profile, merged): the general scope's RT2 also reads the member's latest snapshot through P6's own
+// Q-W1 (lib/coach/weakness.server.ts `hasCoachWeakness`, only with the `weakness` flag on): a READY profile with rows or
+// a preliminary one shows "What should I study this week?" (§4.3). The general facts read the profile in the ask
+// pipeline (ask.server.ts `loadContext`).
 import type { CoachContext, CoachMessageView, PlyView } from "@repo/contracts/http/coach";
 import { COACH_CONTEXT_MESSAGES_MAX } from "@repo/contracts/http/coach";
 import { COACH_QUESTION_MAX_CHARS } from "@repo/contracts/limits";
@@ -41,6 +42,7 @@ import { effectiveAnalysisStatusSql } from "@/lib/services/analysis/status-sql";
 import { asDate, at, num } from "@/lib/train/db.server";
 import { loadQuota, type QuotaResult } from "./quota.server";
 import { pageOf, tailSql, type TailRow } from "./threads.server";
+import { hasCoachWeakness } from "./weakness.server";
 
 type Db = Pick<GamesDb, "$queryRaw">;
 
@@ -309,7 +311,7 @@ export function gamePlyView(game: CoachGame, opts: { ply?: number; explain?: boo
  * The general thread's board (§4.3): the position before the first key moment of the newest analysed game, with the
  * general chips and no explain card or game starter. Null when the member has no analysed game (EmptyState).
  */
-export function generalPlyView(latest: CoachGame | null, bestThisWeek: boolean, ply?: number): PlyView | null {
+export function generalPlyView(latest: CoachGame | null, bestThisWeek: boolean, ply?: number, hasWeakness = false): PlyView | null {
   if (!latest) return null;
   const view = buildPlyView({
     ...latest.input,
@@ -323,7 +325,7 @@ export function generalPlyView(latest: CoachGame | null, bestThisWeek: boolean, 
     starter: null,
     suggestions: generalSuggestions({
       lastResult: latest.result,
-      hasWeakness: false,
+      hasWeakness,
       lastOpening: latest.openingName,
       bestMoveThisWeek: bestThisWeek,
     }),
@@ -379,10 +381,11 @@ export async function getCoachPage(
       quota,
     };
   }
-  const [recent, thread, quota] = await Promise.all([
+  const [recent, thread, quota, hasWeakness] = await Promise.all([
     loadRecentGames(db, viewer, opts.now, 1),
     loadThreadTail(db, viewer.id, "GENERAL", GENERAL_SUBJECT),
     loadQuota(db, viewer, opts.now),
+    parts.plyView ? hasCoachWeakness(db, viewer) : false,
   ]);
   const latest = recent.games[0] ?? null;
   return {
@@ -399,7 +402,7 @@ export async function getCoachPage(
       quota: quota.quota,
       limits: { questionMaxChars: COACH_QUESTION_MAX_CHARS },
     },
-    plyView: parts.plyView ? generalPlyView(latest, recent.bestThisWeek, query.ply) : null,
+    plyView: parts.plyView ? generalPlyView(latest, recent.bestThisWeek, query.ply, hasWeakness) : null,
     game: latest,
     quota,
   };

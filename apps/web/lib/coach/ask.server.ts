@@ -69,6 +69,7 @@ import { withSentry } from "@/lib/sentry/lazy";
 import { coachBreaker, type Breaker, type BreakerState } from "./breaker.server";
 import { fallbackText } from "./copy";
 import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalPlyView, loadCoachGame, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
+import { loadCoachWeakness } from "./weakness.server";
 import { workerEngine, type EngineClient, type EngineResult } from "./engine-client";
 import { coachFaults, type CoachFaults } from "./faults";
 import type { LlmFinal, LlmProvider, LlmRequest } from "./llm/types";
@@ -286,10 +287,12 @@ async function loadContext(db: Db, viewer: Viewer, q: { scope: Scope; gameRef?: 
     const view = gamePlyView(game, { ply: q.ply, explain: false, legendChip: false });
     return { scope: "game", game, general: null, askedFen: r.fens[q.ply] as string, userColor: game.userColor, engineLine: view?.engineLine ?? null };
   }
-  const [recent, bank] = await Promise.all([loadRecentGames(db, viewer, now, 5), loadBankStats(db, viewer.id, now)]);
+  // P6 (merged): the member's Weakness Profile through P6's own reader (lib/coach/weakness.server.ts), null with the
+  // `weakness` flag off or no profile; the board's chips get the study chip from the same answer.
+  const [recent, bank, weakness] = await Promise.all([loadRecentGames(db, viewer, now, 5), loadBankStats(db, viewer.id, now), loadCoachWeakness(db, viewer, now)]);
   const latest = recent.games[0] ?? null;
-  const plyView = generalPlyView(latest, recent.bestThisWeek);
-  const input: GeneralInput = { recentGames: recent.games.map(recentGameInput), weakness: null, bank };
+  const plyView = generalPlyView(latest, recent.bestThisWeek, undefined, weakness !== null);
+  const input: GeneralInput = { recentGames: recent.games.map(recentGameInput), weakness, bank };
   return {
     scope: "general",
     game: null,

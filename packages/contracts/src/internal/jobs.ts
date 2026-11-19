@@ -245,6 +245,7 @@ export const PAYLOAD_V_MAX_OF = {
   IMPORT_PURGE: 1,
   EXTRACT_MISTAKES: 1,
   RECOMPUTE_WEAKNESS: 1,
+  REVIEW_TEXT: 1,
 } as const satisfies Record<RunJobKind, number>;
 /**
  * The highest payload version this build reads of any kind (the claim's filter). A claimed row whose `v` is above its

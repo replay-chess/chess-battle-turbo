@@ -769,12 +769,18 @@ export interface RecentGameInput extends CoachGameInput {
 }
 
 /**
- * P6's weakness snapshot (phase-06 plan `metrics.top[]` + the read-time `weekPlan`), typed from the P6 plan. The
- * general context loader passes null until Phase 6 is merged (plan §2.3 row P6 fallback): the facts omit it and the
- * "What should I study this week?" chip stays hidden.
+ * P6's Weakness Profile as the general facts carry it (phase-07 plan §8.2), mapped from TR-5's payload by the web's
+ * `lib/coach/weakness.server.ts`: the top three rows (READY) or the preliminary rows (5–19 analysed games), the
+ * read-time week plan, and how the top row may be named under P6's wording rule (`weakness/voice.ts`): "Your top
+ * weakness" only for a comparison with the rating band, else "Your most common mistake". Null without a profile or
+ * with the `weakness` flag off: the facts omit it and the "What should I study this week?" chip stays hidden.
  */
 export interface WeaknessInput {
-  top: readonly { theme: string; rateWords: string; gamesSeen: number }[];
+  /** P6's `WEAKNESS_VOICE_REASON` of the top row ("Your top weakness" | "Your most common mistake"). */
+  naming: string;
+  /** Preliminary rows (fewer than 20 analysed games): nothing is ranked yet. */
+  preliminary: boolean;
+  top: readonly { theme: string; rateWords: string; gamesSeen: number | null; ofGames: number | null }[];
   weekPlan: readonly { kind: string; label: string }[] | null;
 }
 
@@ -798,7 +804,12 @@ export interface GeneralFacts {
     accuracy: number | null;
     keyMoments: { ply: number; san: string; label: JudgementName | null; best: string | null; bestLine: string[] }[];
   }[];
-  weakness?: { top: { theme: string; rateWords: string; gamesSeen: number }[]; weekPlan: { kind: string; label: string }[] };
+  weakness?: {
+    naming: string;
+    preliminary: boolean;
+    top: { theme: string; rateWords: string; gamesSeen: number | null; ofGames: number | null }[];
+    weekPlan: { kind: string; label: string }[];
+  };
   bank: { due: number; mastered: number; topTheme: string | null } | null;
   allowedMoves: string[];
   allowedOpenings: string[];
@@ -843,15 +854,22 @@ export function buildGeneralFacts(input: GeneralInput): GeneralFacts {
     allowedOpenings,
   };
   if (input.weakness) {
-    out.weakness = {
-      top: input.weakness.top
-        .slice(0, 3)
-        .filter((t) => safeText(t.theme) && safeText(t.rateWords))
-        .map((t) => ({ theme: t.theme, rateWords: t.rateWords, gamesSeen: t.gamesSeen })),
-      weekPlan: (input.weakness.weekPlan ?? [])
-        .filter((w) => safeText(w.label) && /^[a-z_]{2,20}$/.test(w.kind))
-        .map((w) => ({ kind: w.kind, label: w.label })),
-    };
+    const count = (n: number | null) => (n !== null && Number.isInteger(n) && n >= 0 && n <= 100_000 ? n : null);
+    const top = input.weakness.top
+      .slice(0, 3)
+      .filter((t) => safeText(t.theme) && safeText(t.rateWords))
+      .map((t) => ({ theme: t.theme, rateWords: t.rateWords, gamesSeen: count(t.gamesSeen), ofGames: count(t.ofGames) }));
+    // A profile whose every row was refused (or a naming we do not know) says nothing: omitted, as without P6.
+    if (top.length > 0 && safeText(input.weakness.naming)) {
+      out.weakness = {
+        naming: input.weakness.naming,
+        preliminary: input.weakness.preliminary,
+        top,
+        weekPlan: (input.weakness.weekPlan ?? [])
+          .filter((w) => safeText(w.label) && /^[a-z_]{2,20}$/.test(w.kind))
+          .map((w) => ({ kind: w.kind, label: w.label })),
+      };
+    }
   }
   return out;
 }

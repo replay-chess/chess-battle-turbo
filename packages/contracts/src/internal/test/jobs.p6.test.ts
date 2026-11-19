@@ -32,7 +32,13 @@ describe("P6 job kinds", () => {
   it("RECOMPUTE_WEAKNESS is an M3 kind (no enum migration) that this build runs, after the P5 kinds, with 3 attempts", () => {
     assert.ok((JOB_KINDS as readonly string[]).includes("RECOMPUTE_WEAKNESS"));
     assert.deepEqual([...P6_JOB_KINDS], ["RECOMPUTE_WEAKNESS"]);
-    assert.deepEqual([...RUN_JOB_KINDS], [...P3_JOB_KINDS, ...P4_JOB_KINDS, ...P5_JOB_KINDS, ...P6_JOB_KINDS]);
+    // P7 appends REVIEW_TEXT after the P6 kind (engine.p7.test.ts).
+    assert.deepEqual([...RUN_JOB_KINDS].slice(0, P3_JOB_KINDS.length + P4_JOB_KINDS.length + P5_JOB_KINDS.length + P6_JOB_KINDS.length), [
+      ...P3_JOB_KINDS,
+      ...P4_JOB_KINDS,
+      ...P5_JOB_KINDS,
+      ...P6_JOB_KINDS,
+    ]);
     assert.equal(JOB_MAX_ATTEMPTS.RECOMPUTE_WEAKNESS, 3);
     assert.equal(JOB_PAYLOADS.RECOMPUTE_WEAKNESS, RecomputeWeaknessPayloadV1);
   });
