@@ -110,6 +110,9 @@ for (const p of listFor("public")) assert.equal(classify(p), "public", p);
 /sitemap-openings.xml
 /robots.txt
 /manifest.json
+# Links opened by anyone (P9 lib/auth/route-classes/p09.ts: P1 had /join as a member page): challenge accept, shared position
+/join/x
+/s/x
 ```
 
 <!-- route-classes:p01:member -->
@@ -117,7 +120,6 @@ for (const p of listFor("public")) assert.equal(classify(p), "public", p);
 /play
 /queue
 /challenge/new
-/join/x
 /join-tournament/x
 /position/x
 /tournaments
@@ -207,8 +209,8 @@ One row per route (or family of routes that share boards and class). **Boards** 
 | `/play` | V3PlayHub (+4 devices) | P9 | `play-hub-v3` | member | member | `(app)` | flag off → legacy play page |
 | `/play/online` | V3Queue (+4 devices), V3NoOpponent, V3MatchFound (+4 devices) | P9 | `play-hub-v3` | member | member | `(app)` | `/queue`, `/play/queue` → here |
 | `/play/friend/[code]` | V3ChallengeShare | P9 | `play-hub-v3` | member | member | `(app)` | `/challenge/new`, `/play/friend` → `/play?tab=friend` |
-| `/join/[code]` | V3ChallengeAccept, V3ChallengeAcceptGuest | P9 | `play-hub-v3` | public | member | `(shared)` | **P9 must move it to public** (P1: member); legacy `/join/<cuid>` served by the same page |
-| `/s/[code]` | V3PositionShare | P9 | `play-hub-v3` | public | signed_in (default) | `(shared)` | `noindex` |
+| `/join/[code]` | V3ChallengeAccept, V3ChallengeAcceptGuest | P9 | `play-hub-v3` | public | member | `(shared)` | **P9 must move it to public** (P1: member); legacy `/join/<cuid>` served by the same page. **Done** (`p09.ts` `/join/(.*)`); the page lives in `(app)` (no `(shared)` group, interface check §0.1) and asks a legacy cuid link to sign in itself |
+| `/s/[code]` | V3PositionShare | P9 | `play-hub-v3` | public | signed_in (default) | `(shared)` | `noindex`. **Done** (`p09.ts` `/s/(.*)`; page in `(app)`) |
 | `/@[username]` | V4ProfileOther, V4ProfileOtherGuest, V4ProfilePrivate | P10 | `account-v3` | public | signed_in (default) | rewrite | middleware rewrite: signed in → `/u/[username]`, guest → `/p/[username]` |
 | `/u/[username]` | V4Profile (+4 devices), V4ProfileGames, V4ProfileStats, V4ProfileOther | P10 | `account-v3` | signed_in | signed_in (default) | `(app)` | `/profile` → 307 `/@{me}`; `/profile/[referenceId]` legacy |
 | `/p/[username]` | V4ProfileOtherGuest, V4ProfilePrivate | P10 | `account-v3` | public | signed_in (default) | `(public)` | ISR, `noindex` |
@@ -249,8 +251,8 @@ The P1 classifier is deliberately narrow: it only knows today's URLs. Each row b
 | P3 | `/how-we-grade`, `/r/[code]` | signed-in (default) | public | public, linked from marketing; `/r/` snapshots are shared links |
 | P3, P5, P6, P7 | `/review/*`, `/games`, `/practice`, `/home`, `/train/*`, `/coach` | signed-in (default) | member | otherwise a non-member reaches the page shell and only the page gate stops them. **Done for P3 and P5 as `signedInPages`** (`p03.ts`, `p05.ts`: `/home(.*)`, `/train(.*)`): the class stays signed-in and every page runs `requireMemberPage()`, so a later lapsed-read rule (B26, D-19) needs no edge change |
 | P8 | `/learn/lessons/*` | **public** (P1 `/learn(.*)`) | member | the P1 public pattern is broader than the target; P8 must add a member pattern that wins over `/learn(.*)` |
-| P9 | `/join/[code]` | **member** | public | the accept page has a signed-out state (`V3ChallengeAcceptGuest`) and an OG preview |
-| P9 | `/s/[code]` | signed-in (default) | public | shared positions open signed out |
+| P9 | `/join/[code]` | **member** | public | the accept page has a signed-out state (`V3ChallengeAcceptGuest`) and an OG preview. **Done** (`p09.ts`; the §3 lists moved `/join/x` to public) |
+| P9 | `/s/[code]` | signed-in (default) | public | shared positions open signed out. **Done** (`p09.ts`) |
 | P10 | `/@[username]`, `/p/[username]` | signed-in (default) | public | guest profile (rewrite) |
 | P10 | `/profile/edit` | **public** (P1 `/profile/(.*)`) | signed-in | the legacy public-profile pattern must narrow to `/profile/[referenceId]` |
 | P10 | `/settings` sections other than account, connected and membership | signed-in (default) | member | settings for paying features |

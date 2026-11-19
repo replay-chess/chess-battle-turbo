@@ -4,7 +4,8 @@
 //       (game_players_userId_endedAt_gameId_idx, PK joins, one JSON path read on ≤ 3 rows)
 //   h2  the training state (statement (a), profile, the week's training_days), the due preview (statement (c)) and the
 //       top bank theme (theme_mastery_pkey prefix)
-//   h3  this week's games (≤ 50 `endedAt` rows) and this week's graded puzzles (training_attempts_userId_reviewedAt_idx)
+//   h3  this week's games (≤ 50 `endedAt` rows; P9 adds `rated`, `timeClass`, `ratingBefore` for the rating line) and
+//       this week's graded puzzles (training_attempts_userId_reviewedAt_idx)
 //   h4  the 8 newest games for "Recent games"
 //   h5  P4's import status (one statement)
 //   h6  only for a new member: the featured legend position, through the data cache (`positions` tag; 0 DB on a hit)
@@ -29,6 +30,7 @@ import { lastMoveOf } from "@/lib/train/dto.server";
 import { duePreviewOf, duePreviewSql, type PreviewRow } from "@/lib/train/today.server";
 import { FINISHED } from "@/lib/services/analysis/archive-sql";
 import { replayMoves } from "@/lib/services/analysis/review-dto";
+import { homeRatingLabel, type WeekGameRow } from "./rating-line";
 
 // Every game list here is the archive's: finished games only (WIN / LOSS / DRAW), never an aborted or live one
 // (browser pass D5: an aborted game read as a DRAW in Recent games and counted in "games this week").
@@ -55,9 +57,14 @@ export function recentGamesSql(userId: bigint): Prisma.Sql {
     ORDER BY gp."endedAt" DESC, gp."gameId" DESC LIMIT ${HOME_RECENT_MAX}`;
 }
 
-/** h3: this week's game ends (≤ 50 rows). */
+/**
+ * h3: this week's game ends (≤ 50 rows), with the columns of P9's "since Monday" line (0 extra statements). `rated` is
+ * OUR rated game (source REPLAY): an imported Chess.com / Lichess row is rated on its own site and carries that site's
+ * rating in "ratingBefore", which is not a Replay Chess rating.
+ */
 export function weekGamesSql(userId: bigint, from: Date): Prisma.Sql {
-  return Prisma.sql`SELECT gp."endedAt" FROM game_players gp
+  return Prisma.sql`SELECT gp."endedAt", (gp.rated AND gp.source = 'REPLAY') AS rated, gp."timeClass"::text AS "timeClass", gp."ratingBefore"
+    FROM game_players gp
     WHERE gp."userId" = ${userId} AND gp."endedAt" >= ${at(from)} AND ${FINISHED} ORDER BY gp."endedAt" DESC LIMIT 50`;
 }
 
@@ -193,6 +200,18 @@ export function weekAria(days: readonly boolean[]): string {
   return `Played ${on.slice(0, -1).join(", ")} and ${on[on.length - 1]} this week`;
 }
 
+/** P9 (R27): `stats.ratingLabel` with `play-hub-v3` on for the viewer, nothing otherwise. No statement (flags: no DB). */
+async function ratingLabelFor(
+  viewer: Viewer,
+  weekRows: readonly WeekGameRow[],
+  weekStartUtc: Date,
+): Promise<{ ratingLabel?: HomeData["stats"]["ratingLabel"] }> {
+  if (!viewer.ratings) return {};
+  const { getFlags } = await import("@/lib/flags");
+  if ((await getFlags(viewer))["play-hub-v3"] !== true) return {};
+  return { ratingLabel: homeRatingLabel(viewer.ratings, weekRows, weekStartUtc) };
+}
+
 /** HOME-1 at `now`. */
 export async function getHomeData(viewer: Viewer, now: Date, deps: TrainDeps = trainDeps()): Promise<HomeData> {
   const { db } = deps;
@@ -204,7 +223,7 @@ export async function getHomeData(viewer: Viewer, now: Date, deps: TrainDeps = t
     loadTrainState(db, viewer, now),
     db.$queryRaw<PreviewRow[]>(duePreviewSql(viewer.id, now, HOME_BANK_THUMBS)),
     db.$queryRaw<{ theme: string; bankCount: number }[]>(topThemeSql(viewer.id)),
-    db.$queryRaw<{ endedAt: Date }[]>(weekGamesSql(viewer.id, guess.mondayStartUtc)),
+    db.$queryRaw<(WeekGameRow & { endedAt: Date })[]>(weekGamesSql(viewer.id, guess.mondayStartUtc)),
     db.$queryRaw<{ n: number }[]>(weekPuzzlesSql(viewer.id, guess.mondayStartUtc)),
     db.$queryRaw<RecentRow[]>(recentGamesSql(viewer.id)),
     getImportStatus(viewer, { db, now }),
@@ -231,7 +250,8 @@ export async function getHomeData(viewer: Viewer, now: Date, deps: TrainDeps = t
   return {
     state: isNew ? "new_user" : "populated",
     greeting: { part: greetingPart(now, tz), name: (viewer.user.name || "").slice(0, 40) },
-    stats: { gamesThisWeek },
+    // P9: the rating lines only while `play-hub-v3` is on (off: the P5 payload, unchanged).
+    stats: { gamesThisWeek, ...(await ratingLabelFor(viewer, weekGames, clock.mondayStartUtc)) },
     continue: continueOf(continueRows, now, tz),
     startHere: isNew ? startHereOf(startRows[0]) : null,
     bank: {

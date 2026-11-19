@@ -2,10 +2,15 @@
 // the worker and web tests, and the size tests. `worst` fills every field to its longest realistic value (25-char
 // refs, 7-digit counters, the longest provider and error code, ISO instants, a full entitlement DTO with a payment
 // issue and a scheduled period end), which is what USER_EVENT_BUDGETS are asserted against.
-import type { UserEventName, UserEventPayload } from "../user";
+import { clipDisplayName, type UserEventName, type UserEventPayload } from "../user";
 
 export const USER_FIXTURE_RUN_REF = "cm3p4r8un0001slzpimp4rtq1";
 export const USER_FIXTURE_GAME_REF = "cm3p4g4me0003slzpfirst0g1";
+/** P9: a challenge code and the game its accept created. */
+export const USER_FIXTURE_CHALLENGE_CODE = "8KQ2XM7P";
+export const USER_FIXTURE_CHALLENGE_GAME_REF = "cm3p9chl0004slzpfriend7g2";
+/** A 40-character display name (the token's DISPLAY_NAME_MAX), clipped to the event's 32 bytes. */
+export const USER_FIXTURE_LONG_NAME = "Alexandra Konstantinova-Petrovskaya, Jr.";
 
 /** Typical payloads, as the Done screen sees an import of the design's 480 games. */
 export function userEventFixtures(): { [N in UserEventName]: UserEventPayload<N> } {
@@ -64,6 +69,15 @@ export function userEventFixtures(): { [N in UserEventName]: UserEventPayload<N>
     "bank:due_changed": { v: 1, bankDue: 4, dueRaw: 6, total: 23, nextAt: "2026-11-11T08:00:00.000Z" },
     // P5: a backfill minute that extracted 3 games and added 5 cards.
     "mistakes:added": { v: 1, games: 3, added: 7, cardsAdded: 5, total: 28, bankDue: 9 },
+    // P9 (phase-09 §7.3): Martin accepted the design's link; someone declined it; a hub change on the phone.
+    "challenge:accepted": {
+      v: 1,
+      code: USER_FIXTURE_CHALLENGE_CODE,
+      gameRef: USER_FIXTURE_CHALLENGE_GAME_REF,
+      by: { displayName: "martin_k" },
+    },
+    "challenge:declined": { v: 1, code: USER_FIXTURE_CHALLENGE_CODE, by: { displayName: "Priya Raman" } },
+    "prefs:updated": { v: 1, version: 13 },
   };
 }
 
@@ -124,5 +138,13 @@ export function worstUserEventFixtures(): { [N in UserEventName]: UserEventPaylo
     },
     "bank:due_changed": { v: 1, bankDue: 99_999, dueRaw: 99_999, total: 99_999, nextAt: "2026-12-31T08:00:00.000Z" },
     "mistakes:added": { v: 1, games: 99_999, added: 99_999, cardsAdded: 99_999, total: 99_999, bankDue: 99_999 },
+    "challenge:accepted": {
+      v: 1,
+      code: USER_FIXTURE_CHALLENGE_CODE,
+      gameRef: USER_FIXTURE_CHALLENGE_GAME_REF,
+      by: { displayName: clipDisplayName(USER_FIXTURE_LONG_NAME) },
+    },
+    "challenge:declined": { v: 1, code: USER_FIXTURE_CHALLENGE_CODE, by: { displayName: clipDisplayName(USER_FIXTURE_LONG_NAME) } },
+    "prefs:updated": { v: 1, version: 2_147_483_647 },
   };
 }

@@ -35,6 +35,12 @@ const ROUTES = [
   "/(app)/train/session/[ref]/page",
   "/(app)/train/bank/session/page",
   "/(app)/train/puzzles/page",
+  // Phase 9 (§9.5)
+  "/(app)/play/(hub)/page",
+  "/(app)/play/online/page",
+  "/(app)/play/friend/[code]/page",
+  "/(app)/join/[code]/page",
+  "/(app)/s/[code]/page",
 ];
 
 /**
@@ -104,6 +110,21 @@ describe("check-bundle-budgets", () => {
       ["/onboarding/(flow)/done/page", "/onboarding/done", 125],
       ["/checkout/activating/page", "/checkout/activating", 125],
       ["/(app)/settings/connected/page", "/settings/connected", 190],
+    ] as const) {
+      const out = run(dist({ [route]: kb }));
+      assert.equal(out.status, 1, `${label}: ${out.stdout}`);
+      assert.ok(out.stdout.includes(`${label} First Load JS`) && out.stdout.includes("is over its budget"), out.stdout);
+      assert.doesNotMatch(out.stdout, /not blocking|reported/);
+    }
+  });
+
+  it("fails the build for a P9 route over its budget (/play ≤ 230, /play/online ≤ 250, friend ≤ 240, /join and /s ≤ 200)", () => {
+    for (const [route, label, kb] of [
+      ["/(app)/play/(hub)/page", "/play", 190],
+      ["/(app)/play/online/page", "/play/online", 210],
+      ["/(app)/play/friend/[code]/page", "/play/friend/[code]", 200],
+      ["/(app)/join/[code]/page", "/join/[code]", 160],
+      ["/(app)/s/[code]/page", "/s/[code]", 160],
     ] as const) {
       const out = run(dist({ [route]: kb }));
       assert.equal(out.status, 1, `${label}: ${out.stdout}`);

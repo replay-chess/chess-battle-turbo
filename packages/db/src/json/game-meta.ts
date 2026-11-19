@@ -4,6 +4,11 @@
 // the socket session nor the RSC snapshot joins those tables), then patched by the live writers (assists, rev,
 // drawOffers, premoves, abortedBy). Readers use `parseGameMeta`, which never throws: a legacy or malformed value
 // reads as `null` and the caller falls back to defaults.
+//
+// P9 (phase-09 plan 6.2, 8.2.6), additive: `source` ("queue" | "challenge": how a human game was made) and `notBefore`
+// (epoch ms: a quick-match game may not leave `waiting` before it; restore reads it from the row, so a socket restart
+// during the countdown keeps the same start), and the abort reason `no_show` (an online player never attached before
+// `phaseEndsAt`). Old readers strip nothing they need: every key is optional.
 import { z } from "zod";
 
 const Side = z.enum(["w", "b"]);
@@ -30,8 +35,12 @@ export const GameMetaV1 = z.object({
   assists: z.object({ hints: z.number().int().min(0), undos: z.number().int().min(0) }).default({ hints: 0, undos: 0 }),
   drawOffers: z.object({ w: z.number().int(), b: z.number().int() }).default({ w: 0, b: 0 }),
   premoves: z.object({ w: z.number().int(), b: z.number().int() }).default({ w: 0, b: 0 }),
-  abortedBy: z.enum(["w", "b", "timeout", "stale"]).nullable().default(null),
+  abortedBy: z.enum(["w", "b", "timeout", "stale", "no_show"]).nullable().default(null),
   client: z.object({ build: z.string().max(40) }).optional(),
+  /** P9: how a human game was created (absent for bot, rematch and legacy games). */
+  source: z.enum(["queue", "challenge"]).optional(),
+  /** P9: epoch ms before which the game may not leave `waiting` (quick-match games only, plan 8.2.6). */
+  notBefore: z.number().int().optional(),
 });
 /** Parsed shape (defaults applied). */
 export type GameMetaV1 = z.output<typeof GameMetaV1>;

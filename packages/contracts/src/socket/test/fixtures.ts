@@ -111,6 +111,9 @@ export const COMMAND_FIXTURES: { [N in CommandName]: CommandPayload<N> } = {
   "clock:ping": { c: T0 + 1_234 },
   "live:list": { timeClass: "blitz" },
   "session:refresh_token": { token: "eyJ2IjoyfQ.c2lnbmF0dXJlLW9mLXRoZS10b2tlbi1zaXh0eS1mb3VyLWNoYXJz" },
+  // P9 (phase-09 §7.3): a 5+3 search from the position of the day, resumed after a reconnect.
+  "queue:join": { tc: "5+3", position: "legend", color: "random", since: T0 + 612_345 },
+  "queue:leave": {},
 };
 
 /** One valid, worst-case-length payload per game event (3-digit seq and ply, epoch-ms times). */

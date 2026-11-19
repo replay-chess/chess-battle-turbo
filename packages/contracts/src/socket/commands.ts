@@ -18,6 +18,7 @@ import {
   Uci,
 } from "./game";
 import { LIVE_LIST_MAX, MAX_GAME_PLIES, SOCKET_TOKEN_MAX_CHARS } from "./limits";
+import { QUEUE_JOIN_MIN_INTERVAL_MS, QueueJoinCommand, QueueJoinOk, QueueLeaveCommand, QueueLeaveOk } from "./queue";
 
 const EpochMs = z.number().int().min(0);
 
@@ -56,6 +57,8 @@ export const AckError = z.object({
   state: GameState.optional(),
   retryAfterMs: z.number().int().min(0).optional(),
   canOfferAtPly: z.number().int().min(0).optional(),
+  /** P9: with `already_in_game` (`queue:join`), the live game to go back to. */
+  gameRef: Ref.optional(),
 });
 export type AckError = z.infer<typeof AckError>;
 
@@ -151,6 +154,16 @@ export const COMMANDS = {
     errors: ["unauthorized"],
     rate: { limit: 1, windowMs: 10_000 },
   }),
+  // ── P9 matchmaking (phase-09 plan §7.3; schemas in ./queue.ts). An abort cooldown answers `rate_limited` with
+  // `retryAfterMs`, like the per-command window. A second join from another socket of the user replaces the entry.
+  "queue:join": command({
+    payload: QueueJoinCommand,
+    ok: QueueJoinOk,
+    // `not_allowed`: the socket's token carries no `r` claim (play-hub-v3 off for the viewer).
+    errors: ["not_member", "already_in_game", "draining", "invalid", "not_allowed"],
+    rate: { limit: 1, windowMs: QUEUE_JOIN_MIN_INTERVAL_MS },
+  }),
+  "queue:leave": command({ payload: QueueLeaveCommand, ok: QueueLeaveOk, errors: [], rate: null }),
 } as const satisfies Record<string, CommandSpec & { ack: z.ZodType }>;
 
 /** Rematch offers per game (not per time window): REMATCH_MAX_OFFERS in limits.ts. Draw offers: by cooldown. */

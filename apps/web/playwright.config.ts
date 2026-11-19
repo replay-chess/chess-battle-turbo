@@ -58,12 +58,18 @@ const FLAGS_OFF =
   process.env.E2E_FLAGS_OFF === "1" ||
   argv.some((a, i) => a === "--project=flags-off" || (a === "--project" && argv[i + 1] === "flags-off"));
 if (FLAGS_OFF) process.env.E2E_FLAGS_OFF = "1";
+/** play-hub-v3 on for the server under test (the FLAGS_OVERRIDE it is started with), or declared for a remote run. */
+const P9_FLAGS_ON =
+  /(?:^|,)\s*play-hub-v3:on\b/.test(process.env.FLAGS_OVERRIDE ?? "") || process.env.E2E_PLAY_HUB_V3 === "on";
 const FLAGS_OFF_PORT = Number(process.env.FLAGS_OFF_PORT ?? 3110 + E2E_PORT_OFFSET);
 /** The open phase's flags, switched off. Every later phase appends its own `<key>:off`. */
 const FLAGS_OFF_OVERRIDE =
   "shell-v3:off,live-protocol-v2:off,game-v3:off,review-v3:off,review-share:off,onboarding-v3:off,import-v3:off," +
   // P5 (phase-05 plan 7.9): Train, Home and the bank's Remove are off with the earlier phases' flags.
-  "train:off,home:off,bank-remove:off";
+  "train:off,home:off,bank-remove:off," +
+  // P9 (phase-09 plan §12.0 X11): the Play hub, queue, challenges and shared positions are off with the earlier flags,
+  // so the legacy /play, /queue and /challenge/new pages (quick-match, play-with-friend) run until the deletion PR.
+  "play-hub-v3:off,online-legend-pool:off";
 // Phase 0 has no @smoke tags, so its specs are listed by file. tournament (≈ 10 min) stays in the main run; the
 // bot and friend games cover the game flow here. P2 plan 12.10: with live-protocol-v2 and game-v3 off, the legacy
 // play-with-friend and quick-match specs pass over protocol v1 until the parity gate.
@@ -75,6 +81,8 @@ const FLAGS_OFF_SPECS = [
   "**/pricing.spec.ts",
   "**/play-with-bot.spec.ts",
   "**/play-with-friend.spec.ts",
+  // P9: with play-hub-v3 off, /queue and /challenge/new still render the legacy pages (no 308).
+  "**/play/legacy-redirects.spec.ts",
 ];
 
 // ── review-lapsed-read on (phase-03 plan §12.3 review-lapsed.spec.ts, P3-Q1) ─────────────────────────────────────
@@ -155,6 +163,16 @@ const grepInvert = [
   // the Neon dev branch has an APP_ENV=dev worker that ignores them (fixtures/analysis-worker.ts).
   ...(REMOTE || !workerFaultsHonoured() ? [/@worker-faults\b/] : []),
   ...(LAPSED_READ ? [] : [LAPSED_READ_TAG, ANALYSIS_REDIRECT_TAG]),
+  // P9 (phase-09 plan §12.0 X11): the @p9 specs need play-hub-v3 on (ci.yml's P9 step, bin/e2e.sh, a remote run with
+  // E2E_PLAY_HUB_V3=on). A run with it off — the earlier phases' steps, against the site as it is today — leaves them
+  // out instead of failing them. The flags-off project picks its own files (legacy-redirects.spec.ts runs there).
+  ...(FLAGS_OFF || P9_FLAGS_ON ? [] : [/@p9\b/]),
+  // The legacy /play flows the Play hub replaces (phase-09 plan §3, §12.4; verify-1 plan M3): quick-match and
+  // play-with-friend (replaced by queue-match.spec / challenge.spec), P2's friend-full (a friend game is a challenge
+  // link now: challenge.spec plays one to its end) and shell 13 (the legacy friend modal). They need the legacy page, so
+  // a run with play-hub-v3 on leaves them out; with the flag off (every earlier phase's step) they run as before. The
+  // flags-off project serves play-hub-v3:off whatever the env file says, so it keeps them (verify-2 tests-quality N2).
+  ...(P9_FLAGS_ON && !FLAGS_OFF ? [/@legacy-play\b/] : []),
   // P4: the real Dodo test-mode checkout runs only in nightly's dodo-hosted job against the dev site (DODO_HOSTED=1).
   ...(process.env.DODO_HOSTED === "1" ? [] : [/@dodo-hosted\b/]),
   // Real-timing copies of the timer specs (*.real.spec.ts) run nightly only (P2 plan 12.6).

@@ -45,6 +45,11 @@ export interface ServerEnv {
   logLevel: "debug" | "info" | "warn" | "error";
   /** `x-forwarded-for` is trusted for the per-IP guard (Caddy in front on OCI). */
   trustProxy: boolean;
+  /**
+   * RATINGS_APPLY (phase-09 plan 7.9, 14.3): the kill switch of the rating fragment. `off` finishes rated games without
+   * touching player_ratings and sends `game:result.ratings: null`; the recompute tool catches up later. Default on.
+   */
+  ratingsApply: boolean;
 }
 
 export class EnvError extends Error {
@@ -169,6 +174,7 @@ export function loadEnv(raw: RawEnv = process.env): ServerEnv {
     sentryDsn: str(raw, "SENTRY_DSN"),
     logLevel: logLevelRaw as ServerEnv["logLevel"],
     trustProxy: flag(raw, "TRUST_PROXY", appEnv === "dev" || appEnv === "production"),
+    ratingsApply: flag(raw, "RATINGS_APPLY", true),
   };
 }
 

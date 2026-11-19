@@ -1084,6 +1084,338 @@
         ],
         "type": "object"
       },
+      "ChallengeAcceptData": {
+        "properties": {
+          "gameRef": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "rated": {
+            "type": "boolean"
+          },
+          "you": {
+            "$ref": "#/components/schemas/Color"
+          }
+        },
+        "required": [
+          "gameRef",
+          "you",
+          "rated"
+        ],
+        "type": "object"
+      },
+      "ChallengeCodeParams": {
+        "properties": {
+          "code": {
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{8}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "ChallengeConflictDetails": {
+        "properties": {
+          "gameRef": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "already_started",
+              "own_link",
+              "already_in_game"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ChallengeCreateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/ColorChoice"
+          },
+          "positionSlug": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+            "type": "string"
+          },
+          "rated": {
+            "default": true,
+            "type": "boolean"
+          },
+          "sharedCode": {
+            "pattern": "^[0-9a-hjkmnp-tv-z]{8}$",
+            "type": "string"
+          },
+          "startFrom": {
+            "$ref": "#/components/schemas/ChallengeStartFrom"
+          },
+          "tc": {
+            "$ref": "#/components/schemas/TcPreset"
+          }
+        },
+        "required": [
+          "startFrom",
+          "tc",
+          "color"
+        ],
+        "type": "object"
+      },
+      "ChallengeCreateData": {
+        "properties": {
+          "challenge": {
+            "$ref": "#/components/schemas/ChallengePublic"
+          },
+          "code": {
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{8}$",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "url",
+          "expiresAt",
+          "challenge"
+        ],
+        "type": "object"
+      },
+      "ChallengeGoneDetails": {
+        "properties": {
+          "reason": {
+            "enum": [
+              "expired",
+              "cancelled",
+              "declined",
+              "creator_unavailable"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ChallengePlayerCard": {
+        "properties": {
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "displayName": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "initials": {
+            "maxLength": 2,
+            "type": "string"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ref": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_]{3,20}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ref",
+          "username",
+          "displayName",
+          "initials",
+          "avatarUrl",
+          "rating",
+          "provisional"
+        ],
+        "type": "object"
+      },
+      "ChallengePublic": {
+        "properties": {
+          "code": {
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{8}$",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "type": "string"
+          },
+          "creator": {
+            "$ref": "#/components/schemas/ChallengePlayerCard"
+          },
+          "creatorColor": {
+            "$ref": "#/components/schemas/ColorChoice"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "type": "string"
+          },
+          "gameRef": {
+            "anyOf": [
+              {
+                "pattern": "^c[a-z0-9]{20,31}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PositionPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rated": {
+            "type": "boolean"
+          },
+          "startFrom": {
+            "$ref": "#/components/schemas/ChallengeStartFrom"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChallengePublicStatus"
+          },
+          "studySeconds": {
+            "anyOf": [
+              {
+                "const": 0,
+                "type": "number"
+              },
+              {
+                "const": 30,
+                "type": "number"
+              }
+            ]
+          },
+          "tc": {
+            "$ref": "#/components/schemas/ChallengeTc"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "creator",
+          "tc",
+          "rated",
+          "creatorColor",
+          "startFrom",
+          "position",
+          "studySeconds",
+          "expiresAt",
+          "createdAt",
+          "gameRef"
+        ],
+        "type": "object"
+      },
+      "ChallengePublicStatus": {
+        "enum": [
+          "open",
+          "accepted",
+          "expired",
+          "cancelled",
+          "declined",
+          "unavailable"
+        ],
+        "type": "string"
+      },
+      "ChallengeStartFrom": {
+        "enum": [
+          "start",
+          "legend",
+          "shared"
+        ],
+        "type": "string"
+      },
+      "ChallengeTc": {
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/TcGroup"
+          },
+          "incrementSeconds": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "initialSeconds": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "label": {
+            "maxLength": 12,
+            "type": "string"
+          },
+          "long": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "preset": {
+            "$ref": "#/components/schemas/TcPreset"
+          }
+        },
+        "required": [
+          "preset",
+          "initialSeconds",
+          "incrementSeconds",
+          "label",
+          "long",
+          "group"
+        ],
+        "type": "object"
+      },
       "CheckoutBody": {
         "additionalProperties": false,
         "properties": {
@@ -1218,6 +1550,14 @@
         "enum": [
           "w",
           "b"
+        ],
+        "type": "string"
+      },
+      "ColorChoice": {
+        "enum": [
+          "white",
+          "random",
+          "black"
         ],
         "type": "string"
       },
@@ -2142,6 +2482,23 @@
                   "openingRef"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "code": {
+                    "pattern": "^[0-9a-hjkmnp-tv-z]{8}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "shared",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "code"
+                ],
+                "type": "object"
               }
             ],
             "default": {
@@ -2660,6 +3017,9 @@
                   "online": {
                     "type": "boolean"
                   },
+                  "provisional": {
+                    "type": "boolean"
+                  },
                   "rating": {
                     "anyOf": [
                       {
@@ -2737,6 +3097,9 @@
                     "type": "boolean"
                   },
                   "online": {
+                    "type": "boolean"
+                  },
+                  "provisional": {
                     "type": "boolean"
                   },
                   "rating": {
@@ -2928,7 +3291,8 @@
                       "w",
                       "b",
                       "timeout",
-                      "stale"
+                      "stale",
+                      "no_show"
                     ],
                     "type": "string"
                   },
@@ -2988,6 +3352,38 @@
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
+          },
+          "stakes": {
+            "anyOf": [
+              {
+                "properties": {
+                  "draw": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "loss": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "win": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "win",
+                  "draw",
+                  "loss"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "startFen": {
             "maxLength": 100,
@@ -3407,6 +3803,9 @@
                   "online": {
                     "type": "boolean"
                   },
+                  "provisional": {
+                    "type": "boolean"
+                  },
                   "rating": {
                     "anyOf": [
                       {
@@ -3484,6 +3883,9 @@
                     "type": "boolean"
                   },
                   "online": {
+                    "type": "boolean"
+                  },
+                  "provisional": {
                     "type": "boolean"
                   },
                   "rating": {
@@ -3675,7 +4077,8 @@
                       "w",
                       "b",
                       "timeout",
-                      "stale"
+                      "stale",
+                      "no_show"
                     ],
                     "type": "string"
                   },
@@ -3730,6 +4133,38 @@
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
+          },
+          "stakes": {
+            "anyOf": [
+              {
+                "properties": {
+                  "draw": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "loss": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "win": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "win",
+                  "draw",
+                  "loss"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "startFen": {
             "maxLength": 100,
@@ -4396,6 +4831,16 @@
                 "maximum": 9007199254740991,
                 "minimum": 0,
                 "type": "integer"
+              },
+              "ratingLabel": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/HomeRatingLabel"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -4465,6 +4910,30 @@
           "imported",
           "total",
           "etaSec"
+        ],
+        "type": "object"
+      },
+      "HomeRatingLabel": {
+        "properties": {
+          "headline": {
+            "maxLength": 24,
+            "type": "string"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "maxLength": 48,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "headline",
+          "week"
         ],
         "type": "object"
       },
@@ -6654,6 +7123,209 @@
         ],
         "type": "string"
       },
+      "PlayPrefs": {
+        "properties": {
+          "botStrength": {
+            "anyOf": [
+              {
+                "const": 400,
+                "type": "number"
+              },
+              {
+                "const": 800,
+                "type": "number"
+              },
+              {
+                "const": 1200,
+                "type": "number"
+              },
+              {
+                "const": 1600,
+                "type": "number"
+              },
+              {
+                "const": 2000,
+                "type": "number"
+              }
+            ]
+          },
+          "colorBot": {
+            "$ref": "#/components/schemas/ColorChoice"
+          },
+          "colorOnline": {
+            "$ref": "#/components/schemas/ColorChoice"
+          },
+          "friendRated": {
+            "type": "boolean"
+          },
+          "friendStart": {
+            "enum": [
+              "start",
+              "legend"
+            ],
+            "type": "string"
+          },
+          "lastTab": {
+            "$ref": "#/components/schemas/PlayTab"
+          },
+          "onlinePosition": {
+            "enum": [
+              "legend",
+              "start"
+            ],
+            "type": "string"
+          },
+          "tc": {
+            "$ref": "#/components/schemas/TcPreset"
+          }
+        },
+        "type": "object"
+      },
+      "PlayPrefsPatch": {
+        "properties": {
+          "botStrength": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "const": 400,
+                    "type": "number"
+                  },
+                  {
+                    "const": 800,
+                    "type": "number"
+                  },
+                  {
+                    "const": 1200,
+                    "type": "number"
+                  },
+                  {
+                    "const": 1600,
+                    "type": "number"
+                  },
+                  {
+                    "const": 2000,
+                    "type": "number"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "colorBot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColorChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "colorOnline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColorChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "friendRated": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "friendStart": {
+            "anyOf": [
+              {
+                "enum": [
+                  "start",
+                  "legend"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastTab": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayTab"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "onlinePosition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "legend",
+                  "start"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TcPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "PlayRateLimitDetails": {
+        "properties": {
+          "reason": {
+            "enum": [
+              "challenge_daily_limit",
+              "share_daily_limit"
+            ],
+            "type": "string"
+          },
+          "window": {
+            "enum": [
+              "minute",
+              "day"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "window"
+        ],
+        "type": "object"
+      },
+      "PlayTab": {
+        "enum": [
+          "legend",
+          "bot",
+          "friend",
+          "online"
+        ],
+        "type": "string"
+      },
       "PlayerCard": {
         "properties": {
           "initials": {
@@ -6702,6 +7374,77 @@
           "legend"
         ],
         "type": "string"
+      },
+      "PositionPreview": {
+        "properties": {
+          "afterLabel": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fen": {
+            "maxLength": 100,
+            "pattern": "^(?:[prnbqkPRNBQK1-8]{1,8}\\/){7}[prnbqkPRNBQK1-8]{1,8} [wb] (?:-|[KQkq]{1,4}) (?:-|[a-h][36])(?: \\d{1,3} \\d{1,4})?$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "sideToMove": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "event",
+          "year",
+          "sideToMove",
+          "afterLabel",
+          "fen"
+        ],
+        "type": "object"
       },
       "PracticeContextDTO": {
         "properties": {
@@ -6811,6 +7554,105 @@
           "fen"
         ],
         "type": "string"
+      },
+      "PreferencesV1": {
+        "properties": {
+          "appearance": {
+            "additionalProperties": {},
+            "default": {},
+            "properties": {},
+            "type": "object"
+          },
+          "board": {
+            "additionalProperties": {},
+            "default": {},
+            "properties": {},
+            "type": "object"
+          },
+          "notifications": {
+            "additionalProperties": {},
+            "default": {},
+            "properties": {},
+            "type": "object"
+          },
+          "pieces": {
+            "additionalProperties": {},
+            "default": {},
+            "properties": {},
+            "type": "object"
+          },
+          "play": {
+            "$ref": "#/components/schemas/PlayPrefs",
+            "default": {}
+          },
+          "sound": {
+            "additionalProperties": {},
+            "default": {},
+            "properties": {},
+            "type": "object"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "PreferencesV1Patch": {
+        "properties": {
+          "play": {
+            "$ref": "#/components/schemas/PlayPrefsPatch"
+          }
+        },
+        "type": "object"
+      },
+      "PrefsData": {
+        "properties": {
+          "prefs": {
+            "$ref": "#/components/schemas/PreferencesV1"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prefs",
+          "version",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "PrefsPatchBody": {
+        "properties": {
+          "baseVersion": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/PreferencesV1Patch"
+          }
+        },
+        "required": [
+          "patch",
+          "baseVersion"
+        ],
+        "type": "object"
       },
       "ProgressBody": {
         "properties": {
@@ -8779,6 +9621,235 @@
         ],
         "type": "string"
       },
+      "SharePositionCodeParams": {
+        "properties": {
+          "code": {
+            "pattern": "^[0-9a-hjkmnp-tv-z]{8}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "SharePositionConflictDetails": {
+        "properties": {
+          "reason": {
+            "const": "live_game",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "SharePositionCreateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "fen": {
+            "maxLength": 100,
+            "pattern": "^(?:[prnbqkPRNBQK1-8]{1,8}\\/){7}[prnbqkPRNBQK1-8]{1,8} [wb] (?:-|[KQkq]{1,4}) (?:-|[a-h][36])(?: \\d{1,3} \\d{1,4})?$",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 400,
+            "type": "string"
+          },
+          "positionSlug": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+            "type": "string"
+          },
+          "sourceGameRef": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "sourcePly": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SharePositionCreateData": {
+        "properties": {
+          "code": {
+            "pattern": "^[0-9a-hjkmnp-tv-z]{8}$",
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "url"
+        ],
+        "type": "object"
+      },
+      "SharePositionGoneDetails": {
+        "properties": {
+          "reason": {
+            "const": "revoked",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "SharePublic": {
+        "properties": {
+          "code": {
+            "pattern": "^[0-9a-hjkmnp-tv-z]{8}$",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "type": "string"
+          },
+          "defaultTc": {
+            "properties": {
+              "incrementSeconds": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "initialSeconds": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "initialSeconds",
+              "incrementSeconds"
+            ],
+            "type": "object"
+          },
+          "fen": {
+            "maxLength": 100,
+            "pattern": "^(?:[prnbqkPRNBQK1-8]{1,8}\\/){7}[prnbqkPRNBQK1-8]{1,8} [wb] (?:-|[KQkq]{1,4}) (?:-|[a-h][36])(?: \\d{1,3} \\d{1,4})?$",
+            "type": "string"
+          },
+          "imageVersion": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 140,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "positionSlug": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sharer": {
+            "anyOf": [
+              {
+                "properties": {
+                  "displayName": {
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "ref": {
+                    "pattern": "^c[a-z0-9]{20,31}$",
+                    "type": "string"
+                  },
+                  "username": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[A-Za-z0-9_]{3,20}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "displayName",
+                  "username",
+                  "ref"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sideToMove": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "themes": {
+            "items": {
+              "maxLength": 24,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "fen",
+          "sideToMove",
+          "title",
+          "subtitle",
+          "themes",
+          "note",
+          "sharer",
+          "positionSlug",
+          "defaultTc",
+          "imageVersion",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "ShareUpdateBody": {
         "additionalProperties": false,
         "properties": {
@@ -8921,6 +9992,28 @@
           "run"
         ],
         "type": "object"
+      },
+      "TcGroup": {
+        "enum": [
+          "bullet",
+          "blitz",
+          "rapid"
+        ],
+        "type": "string"
+      },
+      "TcPreset": {
+        "enum": [
+          "1+0",
+          "2+1",
+          "3+0",
+          "3+2",
+          "5+0",
+          "5+3",
+          "10+0",
+          "15+10",
+          "30+0"
+        ],
+        "type": "string"
       },
       "TextStatus": {
         "enum": [
@@ -11579,6 +12672,894 @@
         ]
       }
     },
+    "/api/challenges": {
+      "post": {
+        "operationId": "challenges.create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "color": {
+                    "enum": [
+                      "white",
+                      "random",
+                      "black"
+                    ],
+                    "type": "string"
+                  },
+                  "positionSlug": {
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+                    "type": "string"
+                  },
+                  "rated": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "sharedCode": {
+                    "pattern": "^[0-9a-hjkmnp-tv-z]{8}$",
+                    "type": "string"
+                  },
+                  "startFrom": {
+                    "enum": [
+                      "start",
+                      "legend",
+                      "shared"
+                    ],
+                    "type": "string"
+                  },
+                  "tc": {
+                    "enum": [
+                      "1+0",
+                      "2+1",
+                      "3+0",
+                      "3+2",
+                      "5+0",
+                      "5+3",
+                      "10+0",
+                      "15+10",
+                      "30+0"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "startFrom",
+                  "tc",
+                  "color"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ChallengeCreateData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict: `in_flight`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content: `idempotency_key_reused`, `illegal_position`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Creates a friend challenge link",
+        "tags": [
+          "play"
+        ],
+        "x-auth": "member",
+        "x-cache": "no-store",
+        "x-class": "W2",
+        "x-max-body-bytes": 1024,
+        "x-rate-limit": [
+          {
+            "bucket": "challenge-create",
+            "by": "user",
+            "limit": 10,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
+    "/api/challenges/{code}": {
+      "delete": {
+        "operationId": "challenges.cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{8}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden: `forbidden`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict: `conflict`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Cancels an open challenge link",
+        "tags": [
+          "play"
+        ],
+        "x-auth": "user",
+        "x-cache": "no-store",
+        "x-class": "W1",
+        "x-rate-limit": [
+          {
+            "bucket": "play-write",
+            "by": "user",
+            "limit": 30,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      },
+      "get": {
+        "operationId": "challenges.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{8}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ChallengePublic"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "A challenge link as anyone holding it sees it",
+        "tags": [
+          "play"
+        ],
+        "x-auth": "public",
+        "x-cache": "public-static",
+        "x-class": "R1",
+        "x-public-static": {
+          "sMaxAge": 10,
+          "swr": 30,
+          "tags": [
+            "challenges"
+          ]
+        }
+      }
+    },
+    "/api/challenges/{code}/accept": {
+      "post": {
+        "operationId": "challenges.accept",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{8}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ChallengeAcceptData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict: `conflict`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Gone: `gone`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Accepts a friend challenge and creates the game",
+        "tags": [
+          "play"
+        ],
+        "x-auth": "member",
+        "x-cache": "no-store",
+        "x-class": "W2",
+        "x-max-body-bytes": 256,
+        "x-rate-limit": [
+          {
+            "bucket": "challenge-accept",
+            "by": "user",
+            "limit": 10,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
+    "/api/challenges/{code}/decline": {
+      "post": {
+        "operationId": "challenges.decline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{8}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict: `conflict`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Gone: `gone`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Declines a friend challenge",
+        "tags": [
+          "play"
+        ],
+        "x-auth": "user",
+        "x-cache": "no-store",
+        "x-class": "W1",
+        "x-max-body-bytes": 256,
+        "x-rate-limit": [
+          {
+            "bucket": "play-write",
+            "by": "user",
+            "limit": 30,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
     "/api/checkout": {
       "post": {
         "operationId": "billing.checkout",
@@ -12028,6 +14009,23 @@
                         "required": [
                           "kind",
                           "openingRef"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "code": {
+                            "pattern": "^[0-9a-hjkmnp-tv-z]{8}$",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "shared",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "code"
                         ],
                         "type": "object"
                       }
@@ -14218,6 +16216,382 @@
             "bucket": "onboarding",
             "by": "user",
             "limit": 60,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
+    "/api/me/preferences": {
+      "get": {
+        "operationId": "me.preferences.get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PrefsData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "The viewer's synced preferences",
+        "tags": [
+          "play"
+        ],
+        "x-auth": "user",
+        "x-cache": "private-etag",
+        "x-class": "R1"
+      },
+      "patch": {
+        "operationId": "me.preferences.update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "baseVersion": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "patch": {
+                    "properties": {
+                      "play": {
+                        "properties": {
+                          "botStrength": {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "const": 400,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "const": 800,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "const": 1200,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "const": 1600,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "const": 2000,
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "colorBot": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "white",
+                                  "random",
+                                  "black"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "colorOnline": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "white",
+                                  "random",
+                                  "black"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "friendRated": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "friendStart": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "start",
+                                  "legend"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastTab": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "legend",
+                                  "bot",
+                                  "friend",
+                                  "online"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "onlinePosition": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "legend",
+                                  "start"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tc": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "1+0",
+                                  "2+1",
+                                  "3+0",
+                                  "3+2",
+                                  "5+0",
+                                  "5+3",
+                                  "10+0",
+                                  "15+10",
+                                  "30+0"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "patch",
+                  "baseVersion"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PrefsData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Updates the viewer's synced preferences",
+        "tags": [
+          "play"
+        ],
+        "x-auth": "user",
+        "x-cache": "no-store",
+        "x-class": "W1",
+        "x-max-body-bytes": 4096,
+        "x-rate-limit": [
+          {
+            "bucket": "prefs",
+            "by": "user",
+            "limit": 120,
             "store": "burst",
             "windowSec": 60
           }
@@ -17169,6 +19543,509 @@
         ]
       }
     },
+    "/api/shared-positions": {
+      "post": {
+        "operationId": "shared-positions.create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "fen": {
+                    "maxLength": 100,
+                    "pattern": "^(?:[prnbqkPRNBQK1-8]{1,8}\\/){7}[prnbqkPRNBQK1-8]{1,8} [wb] (?:-|[KQkq]{1,4}) (?:-|[a-h][36])(?: \\d{1,3} \\d{1,4})?$",
+                    "type": "string"
+                  },
+                  "note": {
+                    "maxLength": 400,
+                    "type": "string"
+                  },
+                  "positionSlug": {
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+                    "type": "string"
+                  },
+                  "sourceGameRef": {
+                    "pattern": "^c[a-z0-9]{20,31}$",
+                    "type": "string"
+                  },
+                  "sourcePly": {
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SharePositionCreateData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden: `forbidden`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict: `conflict`, `in_flight`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content: `idempotency_key_reused`, `illegal_position`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Shares a position at /s/<code>",
+        "tags": [
+          "play"
+        ],
+        "x-auth": "member",
+        "x-cache": "no-store",
+        "x-class": "W2",
+        "x-max-body-bytes": 2048,
+        "x-rate-limit": [
+          {
+            "bucket": "share-burst",
+            "by": "user",
+            "limit": 5,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
+    "/api/shared-positions/{code}": {
+      "delete": {
+        "operationId": "shared-positions.revoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-hjkmnp-tv-z]{8}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden: `forbidden`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Stops sharing a position",
+        "tags": [
+          "play"
+        ],
+        "x-auth": "user",
+        "x-cache": "no-store",
+        "x-class": "W1",
+        "x-rate-limit": [
+          {
+            "bucket": "play-write",
+            "by": "user",
+            "limit": 30,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      },
+      "get": {
+        "operationId": "shared-positions.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-hjkmnp-tv-z]{8}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SharePublic"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Gone: `gone`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "A shared position as anyone holding the link sees it",
+        "tags": [
+          "play"
+        ],
+        "x-auth": "public",
+        "x-cache": "public-static",
+        "x-class": "R1",
+        "x-public-static": {
+          "sMaxAge": 3600,
+          "swr": 86400,
+          "tags": [
+            "shared-positions"
+          ]
+        }
+      }
+    },
     "/api/socket-token": {
       "get": {
         "operationId": "socket-token.get",
@@ -19664,6 +22541,9 @@
     },
     {
       "name": "onboarding"
+    },
+    {
+      "name": "play"
     },
     {
       "name": "practice"

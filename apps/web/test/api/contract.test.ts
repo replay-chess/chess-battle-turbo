@@ -119,6 +119,19 @@ const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
   "train.prefs": "test/api/train/cards.contract.int.test.ts",
   "reports.create": "test/api/train/cards.contract.int.test.ts",
   "home.get": "test/api/home.contract.int.test.ts",
+  // P9 synced preferences (phase-09 plan §12.2): real SQL on Docker Postgres, the real limiter, the emit.
+  "me.preferences.get": "test/api/preferences.int.test.ts",
+  "me.preferences.update": "test/api/preferences.int.test.ts",
+  // P9 shared positions (phase-09 plan §12.2): real SQL on Docker Postgres, the perf-archive games, the P8 seam's reader.
+  "shared-positions.create": "test/api/shared-positions.int.test.ts",
+  "shared-positions.get": "test/api/shared-positions.int.test.ts",
+  "shared-positions.revoke": "test/api/shared-positions.int.test.ts",
+  // P9 friend challenges (phase-09 plan §12.2): real SQL on Docker Postgres, real viewers, the accept transaction.
+  "challenges.create": "test/api/challenges.contract.int.test.ts",
+  "challenges.get": "test/api/challenges.contract.int.test.ts",
+  "challenges.accept": "test/api/challenges.contract.int.test.ts",
+  "challenges.decline": "test/api/challenges.contract.int.test.ts",
+  "challenges.cancel": "test/api/challenges.contract.int.test.ts",
 };
 
 /**

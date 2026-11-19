@@ -44,6 +44,7 @@ import { P01_PERSONAS, type BillingColumns, type Persona } from "../../e2e/perso
 import { P03_PERSONAS, isP03Persona } from "../../e2e/personas/p03";
 import { P04_PERSONAS, isP04Persona } from "../../e2e/personas/p04";
 import { P05_PERSONAS, isP05Persona } from "../../e2e/personas/p05";
+import { P09_PERSONAS, isP09Persona } from "../../e2e/personas/p09";
 import { PERSONA_LETTER, letterEmail, poolEmail, POOL_SIZE, roleOfEmail } from "../../e2e/fixtures/users";
 import { computeClaims, type ClaimsRecord } from "../../lib/auth/claims";
 import {
@@ -56,7 +57,7 @@ import {
   resolveEnvVar,
 } from "@repo/db/seed-guards";
 
-export const PERSONAS: Record<string, Persona> = { ...P01_PERSONAS, ...P03_PERSONAS, ...P04_PERSONAS, ...P05_PERSONAS };
+export const PERSONAS: Record<string, Persona> = { ...P01_PERSONAS, ...P03_PERSONAS, ...P04_PERSONAS, ...P05_PERSONAS, ...P09_PERSONAS };
 
 /** Plan §4 personas row: the user-count tripwire comes from prisma/seed-guards.ts (SPEC 11.2 guard 5, <= 60). */
 export const PERSONA_USER_TRIPWIRE = MAX_TARGET_USERS;
@@ -228,6 +229,8 @@ export async function resetPersona(target: string, personaName: string, opts: Re
     } else {
       await clearP05State(db, email, { log });
     }
+    // Phase 9 (e2e/personas/p09.ts, phase-09 plan 6.8): a P9 persona removes its challenge links, rating rows and position shares.
+    if (isP09Persona(persona)) await (await import("@repo/db/seed/p09-personas")).writeP09Persona(db, email, persona.p09, { log });
     await syncPersonaClaims(db, email, env.clerkKey, now, log);
     log(`[personas] applied ${persona.name} to ${email}`);
     return { email, persona: persona.name, row, applied: true, refs };

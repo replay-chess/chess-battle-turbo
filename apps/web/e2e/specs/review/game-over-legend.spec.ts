@@ -62,15 +62,18 @@ for (const device of ["desktop-1440", "iphone"] as const) {
         await member("H");
         const pos = await reviewDb.$queryRaw<{ ref: string }[]>`SELECT "referenceId" AS ref FROM chess_positions WHERE fen = ${OPERA_FEN} LIMIT 1`;
         expect(pos[0], "the Opera position of the content seed").toBeTruthy();
-        const created = await page.request.post("/api/games", {
-          data: { mode: "BOT", start: { kind: "position", positionRef: pos[0]!.ref }, color: "w", botElo: 1200, tc: null },
-          headers: { "Idempotency-Key": randomUUID() },
-        });
-        expect(created.status(), await created.text()).toBe(201);
-        const ref = ((await created.json()) as { data: { game: { ref: string } } }).data.game.ref;
-
-        await gotoOk(page, `/game/${ref}`);
-        await expect(container(page)).toHaveAttribute("data-phase", "bot", { timeout: 120_000 });
+        const operaGame = async (): Promise<string> => {
+          const created = await page.request.post("/api/games", {
+            data: { mode: "BOT", start: { kind: "position", positionRef: pos[0]!.ref }, color: "w", botElo: 1200, tc: null },
+            headers: { "Idempotency-Key": randomUUID() },
+          });
+          expect(created.status(), await created.text()).toBe(201);
+          const gameRef = ((await created.json()) as { data: { game: { ref: string } } }).data.game.ref;
+          await gotoOk(page, `/game/${gameRef}`);
+          await expect(container(page)).toHaveAttribute("data-phase", "bot", { timeout: 120_000 });
+          return gameRef;
+        };
+        const ref = await operaGame();
         // Morphy's 10.Nxb5 and 11.Bxb5+, then the member's 12.Ba4 (Morphy played 12.O-O-O). The bot may leave the line
         // earlier (the "opponent left" variant of the block); the member then resigns there.
         expect(await playIfOffered(page, "c3b5"), "10.Nxb5 is legal from the Opera position").toBe(true);
@@ -81,47 +84,72 @@ for (const device of ["desktop-1440", "iphone"] as const) {
         await expect(block).toBeVisible({ timeout: 120_000 });
         await expect(block).toContainText(/You matched Morphy for \d+ of \d+ moves(, then left Morphy’s path| before the game left Morphy’s path)/);
         const replay = block.getByTestId("legend-replay");
-        await expect(replay).toHaveText(/Replay from Move \d+/);
-        const href = (await replay.getAttribute("href"))!;
-        const m = /^\/practice\?game=([a-z0-9]+)&ply=(\d+)/.exec(href);
-        expect(m, href).not.toBeNull();
-        expect(m![1]).toBe(ref);
-
-        // The expected position: the game's start, then its first `ply` moves.
-        const snap = ((await (await page.request.get(`/api/games/${ref}`)).json()) as { data: { snapshot: { startFen: string; moves: string | string[] } } }).data.snapshot;
-        const moves = typeof snap.moves === "string" ? snap.moves.split(" ").filter(Boolean) : snap.moves;
-        const chess = new Chess(snap.startFen);
-        for (const uci of moves.slice(0, Number(m![2]))) chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-        const board = chess.fen().split(" ").slice(0, 2).join(" ");
-
         await expect(block.getByTestId("legend-compare")).toHaveText(/Compare with Morphy/);
         const compareHref = await block.getByTestId("legend-compare").getAttribute("href");
         expect(compareHref).toBe(`/review/${ref}/legend`);
+        // The bot plays the engine's own UCI_Elo pick (P9 WP-J `engineBest`), so it may leave Morphy's line before the
+        // member does. Then there is nothing of the member's to replay: the block has no Replay link (chess-analysis
+        // legend/summary.ts replayHref, dev pass D11), and the practice step below needs the member's divergence.
+        // regression: game-over-legend-bot-left (regression round 1, red 22: the spec required the link in both variants).
+        // Replay from Move N → /practice at the position before the member's divergent move.
+        const replayToPractice = async (gameRef: string, replay: ReturnType<Page["getByTestId"]>): Promise<void> => {
+          await expect(replay).toHaveText(/Replay from Move \d+/);
+          const href = (await replay.getAttribute("href"))!;
+          const m = /^\/practice\?game=([a-z0-9]+)&ply=(\d+)/.exec(href);
+          expect(m, href).not.toBeNull();
+          expect(m![1]).toBe(gameRef);
 
-        await replay.click();
-        await telemetry.expect("game_over_replay_clicked", {}, { source: "client" });
-        await page.waitForURL(/\/practice\?game=/, { timeout: 60_000 });
-        // Practice opens at the divergence. When that position is the engine's turn (the bot left Morphy's path), the
-        // engine may already have replied by the time the board is read: then exactly one move was played from it
-        // (regression: practice-divergence-reply-race; the reply landed before the read in 1 of 3 runs).
-        const after = new Set(
-          chess.moves({ verbose: true }).map((mv) => {
-            const c = new Chess(chess.fen());
-            c.move(mv.san);
-            return c.fen().split(" ").slice(0, 2).join(" ");
-          }),
-        );
-        await expect
-          .poll(
-            async () => {
-              const el = page.getByTestId("practice-board");
-              const fen = ((await el.getAttribute("data-fen")) ?? "").split(" ").slice(0, 2).join(" ");
-              const played = Number((await el.getAttribute("data-moves")) ?? "-1");
-              return (played === 0 && fen === board) || (played === 1 && after.has(fen)) ? "at the divergence" : `${played} move(s): ${fen}`;
-            },
-            { timeout: 60_000 },
-          )
-          .toBe("at the divergence");
+          // The expected position: the game's start, then its first `ply` moves.
+          const snap = ((await (await page.request.get(`/api/games/${gameRef}`)).json()) as { data: { snapshot: { startFen: string; moves: string | string[] } } }).data.snapshot;
+          const moves = typeof snap.moves === "string" ? snap.moves.split(" ").filter(Boolean) : snap.moves;
+          const chess = new Chess(snap.startFen);
+          for (const uci of moves.slice(0, Number(m![2]))) chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+          const board = chess.fen().split(" ").slice(0, 2).join(" ");
+
+          await replay.click();
+          await telemetry.expect("game_over_replay_clicked", {}, { source: "client" });
+          await page.waitForURL(/\/practice\?game=/, { timeout: 60_000 });
+          // Practice opens at the divergence. When that position is the engine's turn (the bot left Morphy's path), the
+          // engine may already have replied by the time the board is read: then exactly one move was played from it
+          // (regression: practice-divergence-reply-race; the reply landed before the read in 1 of 3 runs).
+          const after = new Set(
+            chess.moves({ verbose: true }).map((mv) => {
+              const c = new Chess(chess.fen());
+              c.move(mv.san);
+              return c.fen().split(" ").slice(0, 2).join(" ");
+            }),
+          );
+          await expect
+            .poll(
+              async () => {
+                const el = page.getByTestId("practice-board");
+                const fen = ((await el.getAttribute("data-fen")) ?? "").split(" ").slice(0, 2).join(" ");
+                const played = Number((await el.getAttribute("data-moves")) ?? "-1");
+                return (played === 0 && fen === board) || (played === 1 && after.has(fen)) ? "at the divergence" : `${played} move(s): ${fen}`;
+              },
+              { timeout: 60_000 },
+            )
+            .toBe("at the divergence");
+        };
+        if (/before the game left Morphy’s path/.test((await block.textContent()) ?? "")) {
+          test.info().annotations.push({ type: "variant", description: "the bot left Morphy's line first: a second game checks Replay → practice" });
+          await expect(replay).toHaveCount(0);
+          await gotoOk(page, compareHref!);
+          await expect(page.getByTestId("compare-title")).toHaveText("You vs Morphy", { timeout: 120_000 });
+          // The practice path on every run (verify-2 tests-quality N6): a second game where the member leaves Morphy's line
+          // with their first move (10.h3 instead of 10.Nxb5), before the bot can.
+          test.info().setTimeout(test.info().timeout + 240_000);
+          const ref2 = await operaGame();
+          expect(await playIfOffered(page, "h2h3"), "10.h3 is legal from the Opera position").toBe(true);
+          await resign(page);
+          const block2 = page.getByTestId("review-legend").filter({ visible: true }).first();
+          await expect(block2).toBeVisible({ timeout: 120_000 });
+          await expect(block2).toContainText(/then left Morphy’s path/);
+          await replayToPractice(ref2, block2.getByTestId("legend-replay"));
+          return;
+        }
+        test.info().annotations.push({ type: "variant", description: "the member left Morphy's line" });
+        await replayToPractice(ref, replay);
 
         await gotoOk(page, compareHref!);
         await expect(page.getByTestId("compare-title")).toHaveText("You vs Morphy", { timeout: 120_000 });

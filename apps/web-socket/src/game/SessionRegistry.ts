@@ -11,6 +11,7 @@
 // The boot restore (src/persist/restore.ts: journal + restore list) adds sessions with `adopt()`; while it runs,
 // `open()` waits behind the restore gate, so an early reconnect never builds a session from the DB row alone while
 // the journal holds newer plies.
+import type { LegendPoolEntry } from "@repo/game-core/matchmaking/types";
 import type { LiveGameRecord } from "@repo/db/live";
 import {
   createGame,
@@ -31,7 +32,10 @@ import {
 } from "@repo/game-core";
 import { LIVE_LIST_MAX } from "@repo/contracts/socket/limits";
 import type { LiveGameCard, LiveTimeClass } from "@repo/contracts/socket/game";
+import { isProvisional } from "@repo/game-core/rating";
 import { LiveSession, type SessionDeps, type SessionIds } from "./LiveSession";
+import { ratedSideOf, sessionRatingOf, stakesOf, type SessionRating } from "./ratedGame";
+import { defaultRating, ratingOfRow, type PoolRating, type RatedPool, type RatingCache } from "./ratingCache";
 
 const PHASE_FROM_DB: Record<string, Phase> = {
   WAITING: "waiting",
@@ -59,8 +63,83 @@ export type BuildResult =
   | { ok: true; state: ServerGame; ids: SessionIds; restored: boolean }
   | { ok: false; code: SocketErrorCode; reason: string };
 
+/** The rated pool of a stored time class (CLASSICAL-stored 30+0 games rate in RAPID, phase-09 plan 8.1). */
+function poolOfRecord(r: LiveGameRecord): RatedPool | null {
+  if (r.ratings?.pool) return r.ratings.pool;
+  switch (r.timeClass) {
+    case "BULLET":
+    case "BLITZ":
+    case "RAPID":
+      return r.timeClass;
+    case "CLASSICAL":
+      return "RAPID";
+    default:
+      return null;
+  }
+}
+
+/**
+ * Where a session's pre-game rating comes from when the row's lateral has none (the socket's rating cache). `noRow`:
+ * the lateral ran (the record carries `ratings`) and found no row, so a cached row value is stale (RatingCache.noRow).
+ */
+export type RatingFallback = ((userRef: string, pool: RatedPool, noRow: boolean) => PoolRating) & {
+  /** The process's legend pool: a legend start's rating edge (default LEGEND_POOL). */
+  legendPool?: readonly LegendPoolEntry[];
+  /** What the process knows of a member's pool (token claim, row, finish), or null: no defaults (casual bars). */
+  known?: (userRef: string, pool: RatedPool) => PoolRating | null;
+};
+
+/** A casual P9 game's bars: the stored rating number and, when the process knows the member's pool, "provisional". */
+export type CasualSeatRatings = Partial<Record<"w" | "b", { provisional: boolean }>>;
+
+/**
+ * P9 casual games (a pair at its daily cap, a casual challenge): the bars keep the rating stored at creation (what the
+ * match card showed) and get the pool's provisional mark when the rating cache knows the member, as rated games do
+ * (plan §4.9 "1184?"; verify-2 UI #5: "1500?" on the match card, "1500" on the board). Null for anything else.
+ */
+export function casualSeatRatingsOf(r: LiveGameRecord, fallback?: RatingFallback): CasualSeatRatings | null {
+  if (r.rated || r.meta?.source === undefined || !fallback?.known) return null;
+  const pool = poolOfRecord(r);
+  if (!pool) return null;
+  const out: CasualSeatRatings = {};
+  for (const side of ["w", "b"] as const) {
+    const p = side === "w" ? r.white : r.black;
+    const v = p ? fallback.known(p.ref, pool) : null;
+    if (v) out[side] = { provisional: isProvisional(v.games) };
+  }
+  return out;
+}
+
+/**
+ * P9 (phase-09 plan 8.5, 8.6, 8.8): the rating context of a live rated game, from the session load's lateral (exact
+ * rows), else the fallback (rating cache / token claim / defaults). Null for casual games, games of an unrated pool,
+ * and seats without a member. The pre-game values are inflated for idle time up to the game's start (the queue game's
+ * `notBefore`, else its `startedAt`).
+ */
+export function sessionRatingOfRecord(r: LiveGameRecord, fallback?: RatingFallback): SessionRating | null {
+  if (!r.rated || !r.white || !r.black) return null;
+  const pool = poolOfRecord(r);
+  if (!pool) return null;
+  const startAt = r.meta?.notBefore ?? r.startedAt?.getTime() ?? r.createdAt.getTime();
+  const valueOf = (row: NonNullable<LiveGameRecord["ratings"]>["w"] | undefined, ref: string): PoolRating =>
+    row ? ratingOfRow(row) : (fallback?.(ref, pool, r.ratings != null) ?? defaultRating());
+  return sessionRatingOf({
+    pool,
+    ...(fallback?.legendPool ? { legendPool: fallback.legendPool } : {}),
+    startFen: r.startingFen,
+    startAt,
+    w: ratedSideOf(r.white.userId, r.white.ref, valueOf(r.ratings?.w, r.white.ref), startAt),
+    b: ratedSideOf(r.black.userId, r.black.ref, valueOf(r.ratings?.b, r.black.ref), startAt),
+  });
+}
+
 /** The game-core create input of a DB row (plain data; no I/O). Exported for WP-D part 2's boot restore. */
-export function createInputOf(r: LiveGameRecord, rematchOfRef: string | null = null): CreateGameInput | null {
+export function createInputOf(
+  r: LiveGameRecord,
+  rematchOfRef: string | null = null,
+  rating: SessionRating | null = null,
+  casual: CasualSeatRatings | null = null,
+): CreateGameInput | null {
   const mode = r.mode ?? "FRIEND"; // rows the backfill never reached read as friend games (game-core snapshotOf)
   if (mode !== "FRIEND" && mode !== "ONLINE" && mode !== "TOURNAMENT") return null; // bot games never use the socket
   const timed = r.timeClass !== "UNTIMED" && r.initialTimeSeconds > 0;
@@ -68,6 +147,31 @@ export function createInputOf(r: LiveGameRecord, rematchOfRef: string | null = n
   const prefixSan = meta?.prefixSan ?? [];
   const startPly = r.startPly;
   const { seats } = seatsOf(r);
+  const source = meta?.source;
+  // P9 games (phase-09 plan 7.3, 8.2.6, 8.8): the pool rating and "provisional" in PlayerView, the rated/casual
+  // header, the queue game's start time and join deadline, and the stakes. Games without `meta.source` (every game
+  // created before P9, every game with play-hub-v3 off) get none of it and behave exactly as in P2.
+  const p9: Partial<CreateGameInput> = {};
+  if (source !== undefined) {
+    p9.source = source;
+    if (meta?.notBefore !== undefined) {
+      p9.notBefore = meta.notBefore;
+      if (r.phaseEndsAt && (r.phase === "WAITING" || r.phase === null)) p9.joinDeadline = r.phaseEndsAt.getTime();
+    }
+    if (rating) {
+      for (const side of ["w", "b"] as const) {
+        const pre = rating[side].pre;
+        seats[side] = { ...seats[side], rating: Math.round(pre.rating), provisional: isProvisional(pre.games) };
+      }
+      p9.stakes = stakesOf(rating);
+    } else {
+      for (const side of ["w", "b"] as const) {
+        const c = casual?.[side];
+        if (c && seats[side].rating !== null) seats[side] = { ...seats[side], provisional: c.provisional };
+      }
+      p9.stakes = null;
+    }
+  }
   return {
     ref: r.ref,
     mode,
@@ -75,7 +179,12 @@ export function createInputOf(r: LiveGameRecord, rematchOfRef: string | null = n
     tc: timed ? { initialMs: r.initialTimeSeconds * 1000, incrementMs: r.incrementSeconds * 1000 } : null,
     startFen: r.startingFen,
     studySeconds: r.studySeconds,
-    startKind: r.chessPositionId != null ? "position" : r.openingId != null ? "opening" : "initial",
+    startKind:
+      r.chessPositionId != null || (source !== undefined && meta?.position)
+        ? "position"
+        : r.openingId != null
+          ? "opening"
+          : "initial",
     headerLeft: meta?.header ?? "",
     position: meta?.position ? { ...meta.position, sideToMove: sideToMove(r.startingFen) } : null,
     prefix: {
@@ -86,6 +195,7 @@ export function createInputOf(r: LiveGameRecord, rematchOfRef: string | null = n
     seats,
     rematchOf: rematchOfRef ?? r.rematchOfRef ?? null,
     createdAt: r.createdAt.getTime(),
+    ...p9,
   };
 }
 
@@ -103,14 +213,18 @@ export function buildServerGame(
   now: number,
   resumeMaxWaitMs: number,
   rematchOfRef: string | null = null,
+  ratingFallback?: RatingFallback,
 ): BuildResult {
-  const input = createInputOf(r, rematchOfRef);
+  const live = r.status === "IN_PROGRESS" || r.status === "WAITING_FOR_OPPONENT";
+  const rating = live ? sessionRatingOfRecord(r, ratingFallback) : null;
+  const input = createInputOf(r, rematchOfRef, rating, live ? casualSeatRatingsOf(r, ratingFallback) : null);
   if (!input) return { ok: false, code: "forbidden", reason: "not_live_mode" };
   const { userIds } = seatsOf(r);
   const ids: SessionIds = {
     dbId: r.id,
     userIds,
     tournament: r.tournament ? { ref: r.tournament.ref, name: r.tournament.name } : null,
+    rating,
   };
   const moves = splitMoves(r.moves);
   const initialMs = input.tc?.initialMs ?? 0;
@@ -187,6 +301,10 @@ export function buildServerGame(
 export interface RegistryDeps extends SessionDeps {
   /** Notified when a session leaves memory (socket index cleanup). */
   onEvict?(ref: string): void;
+  /** P9: the rating cache (a rated row's missing side; members' ids learnt from loads). */
+  ratings?: RatingCache;
+  /** P9: the legend pool of this process (default LEGEND_POOL; tests inject one built from real rows). */
+  legendPool?: readonly LegendPoolEntry[];
 }
 
 export type OpenResult = { ok: true; session: LiveSession } | { ok: false; code: SocketErrorCode };
@@ -283,7 +401,14 @@ export class SessionRegistry {
       const adopted = this.sessions.get(ref);
       if (adopted) return { ok: true, session: adopted };
     }
-    const built = buildServerGame(record, this.deps.now(), this.deps.timing.machine.resumeMaxWaitMs, this.rematchParents.get(ref) ?? null);
+    this.learn(record);
+    const built = buildServerGame(
+      record,
+      this.deps.now(),
+      this.deps.timing.machine.resumeMaxWaitMs,
+      this.rematchParents.get(ref) ?? null,
+      this.ratingFallback(),
+    );
     if (!built.ok) {
       if (built.code === "internal") {
         this.deps.metrics.count("ws.restore", { result: "corrupt" });
@@ -294,6 +419,34 @@ export class SessionRegistry {
     if (built.restored) this.deps.metrics.count("ws.restore", { result: "db" });
     const session = this.adopt(built.state, built.ids);
     return { ok: true, session };
+  }
+
+  /** P9: the rating cache as a session's fallback for a side without a row (undefined without a cache). */
+  ratingFallback(): RatingFallback | undefined {
+    const cache = this.deps.ratings;
+    if (!cache) return undefined;
+    const fallback: RatingFallback = (userRef, pool, noRow) => {
+      if (noRow) cache.noRow(userRef, pool, this.deps.now());
+      return cache.get(userRef, pool);
+    };
+    fallback.known = (userRef, pool) => cache.peek(userRef, pool);
+    if (this.deps.legendPool) fallback.legendPool = this.deps.legendPool;
+    return fallback;
+  }
+
+  /** P9: a loaded row teaches the cache the members' ids and, for rated games, their exact pool rows. */
+  learn(record: LiveGameRecord): void {
+    const cache = this.deps.ratings;
+    if (!cache) return;
+    const at = this.deps.now();
+    for (const side of ["w", "b"] as const) {
+      const p = side === "w" ? record.white : record.black;
+      if (!p) continue;
+      cache.learnUser(p.ref, p.userId, p.avatarUrl);
+      const row = record.ratings?.[side];
+      if (row && record.ratings) cache.set(p.ref, record.ratings.pool, ratingOfRow(row), at);
+      else if (record.ratings) cache.noRow(p.ref, record.ratings.pool, at);
+    }
   }
 
   /** Puts a built game in memory (also used by the boot restore). */

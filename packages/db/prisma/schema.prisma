@@ -109,6 +109,11 @@ model User {
   themeMastery             ThemeMastery[]
   trainingProfile          TrainingProfile?
   reportsMade              Report[]         @relation("ReportsMade")
+  // ── M9 (Phase 9): back-relations only, no new users column (phase-09 plan 6.1). Everything cascades from User.
+  challengesCreated        Challenge[]      @relation("ChallengesCreated")
+  challengesAccepted       Challenge[]      @relation("ChallengesAccepted")
+  ratings                  PlayerRating[]
+  settings                 UserSettings?
 
   @@index([googleId])
   @@index([email])
@@ -220,6 +225,8 @@ model Game {
   shares            Share[]
   /// M5 (P5): where the member's bank positions happened ("seen in 3 games"); cascades with the game.
   mistakeOccurrences MistakeOccurrence[]
+  /// M9 (P9): the friend challenge this game was created from (challenges."gameId", unique).
+  challenge          Challenge?
 
   // P4 import upsert; REPLAY rows have externalId NULL and never collide
   @@unique([source, externalId], map: "games_source_externalId_key")
@@ -1624,4 +1631,103 @@ model Report {
   /// durable "20 a day" count (api-perf AP-11)
   @@index([reporterId, createdAt(sort: Desc)])
   @@map("reports")
+}
+
+// ══ M9 (Phase 9): Play hub, friend challenges, game ratings, synced preferences (phase-09 plan 6.1-6.4) ══════════════
+// Two new enums (new types only P9 code reads, so the two-release enum rule does not apply) and three new tables. The
+// hand-written partial indexes (challenges_open_idx, user_settings_reminder_idx, game_players_h2h_idx,
+// shares_owner_created_idx) and the fillfactor settings are raw SQL in 20261118090000_m9_play_challenges_ratings; their
+// names are in prisma/protected-indexes.txt. Role grants: scripts/roles/*.p9.sql (never in the migration).
+
+enum ChallengeStatus {
+  OPEN
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  EXPIRED
+}
+
+enum ChallengeStart {
+  START
+  LEGEND
+  SHARED
+}
+
+/// M9 (P9). Friend challenge links: /join/<code> (invitee), /play/friend/<code> (creator).
+model Challenge {
+  id               BigInt          @id @default(autoincrement())
+  /// 8 chars Crockford base32, upper case (packages/game-core/src/codes/challenge.ts)
+  code             String          @unique @db.VarChar(10)
+  creatorId        BigInt
+  startFrom        ChallengeStart
+  /// LEGEND: the practice position (no FK; startFen is the source of truth for the game)
+  chessPositionId  BigInt?
+  /// SHARED: the Share it came from (no FK; a share may be revoked later)
+  shareId          BigInt?
+  startFen         String
+  initialSeconds   Int
+  incrementSeconds Int
+  /// "white" | "black" | "random" (random is resolved at accept)
+  creatorColor     String          @db.VarChar(6)
+  /// requested by the creator AND eligible at creation (plan 8.5); the pair cap is applied at accept
+  rated            Boolean         @default(false)
+  status           ChallengeStatus @default(OPEN)
+  /// createdAt + 24 h
+  expiresAt        DateTime
+  acceptedById     BigInt?
+  acceptedAt       DateTime?
+  /// last decline (the link stays OPEN, owner decision D3)
+  declinedAt       DateTime?
+  gameId           BigInt?         @unique
+  createdAt        DateTime        @default(now())
+  creator          User            @relation("ChallengesCreated", fields: [creatorId], references: [id], onDelete: Cascade)
+  acceptedBy       User?           @relation("ChallengesAccepted", fields: [acceptedById], references: [id], onDelete: SetNull)
+  game             Game?           @relation(fields: [gameId], references: [id], onDelete: SetNull)
+
+  @@index([creatorId, status])
+  @@map("challenges")
+}
+
+/// M9 (P9; owner decision O3/D1). Glicko-2 per pool for REPLAY rated games (BULLET, BLITZ, RAPID), preset GAME (plan
+/// 8.6). Rows with games = 0 are seed rows (plan 8.7). Written by the socket's finish statement (the `pr` fragment,
+/// src/live/finish.fragments.p9.ts) and by seedPlayerRatings (INSERT … ON CONFLICT DO NOTHING). fillfactor 90 (raw SQL):
+/// a rating update changes no indexed column, so it stays HOT.
+model PlayerRating {
+  userId     BigInt
+  pool       TimeClass
+  rating     Float     @default(1500) @db.Real
+  rd         Float     @default(350) @db.Real
+  volatility Float     @default(0.06) @db.Real
+  games      Int       @default(0)
+  peak       Int?      @db.SmallInt
+  peakAt     DateTime?
+  /// "chesscom" | "lichess" | "self" | null
+  seededFrom String?   @db.VarChar(12)
+  /// Recompute anchor (plan 6.10): the rating and RD this pool started from. Written once, with the first row; never updated.
+  seedRating Float?    @db.Real
+  seedRd     Float?    @db.Real
+  /// last rating change or seed; drives the inactivity RD increase (plan 8.6)
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, pool])
+  @@map("player_ratings")
+}
+
+/// M9 (P9; data-model §5.2 shape). Synced preferences: zod PreferencesV1 in @repo/contracts/http/preferences.
+/// Created lazily on the first PATCH; reads fall back to the zod defaults. fillfactor 80 (raw SQL).
+model UserSettings {
+  userId              BigInt   @id
+  prefs               Json     @default("{}")
+  prefsVersion        Int      @default(0)
+  reminderUtcMinute   Int?     @db.SmallInt
+  quietStartUtcMinute Int?     @db.SmallInt
+  quietEndUtcMinute   Int?     @db.SmallInt
+  emailOptIns         String[] @default([])
+  /// P11 D7 writes it; P10 keeps it when it adds pushOptIns
+  consent             Json?
+  updatedAt           DateTime @updatedAt
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
 }

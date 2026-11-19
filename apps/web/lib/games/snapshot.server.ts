@@ -142,7 +142,9 @@ export function looseMeta(raw: unknown): GameRecord["meta"] {
   if (m.position && typeof m.position === "object") out.position = m.position as NonNullable<GameRecord["meta"]>["position"];
   if (typeof m.rev === "number") out.rev = m.rev;
   if (m.drawOffers && typeof m.drawOffers === "object") out.drawOffers = m.drawOffers as { w: number; b: number };
-  if (m.abortedBy === "w" || m.abortedBy === "b" || m.abortedBy === "timeout" || m.abortedBy === "stale") out.abortedBy = m.abortedBy;
+  if (m.abortedBy === "w" || m.abortedBy === "b" || m.abortedBy === "timeout" || m.abortedBy === "stale" || m.abortedBy === "no_show") {
+    out.abortedBy = m.abortedBy;
+  }
   return out;
 }
 

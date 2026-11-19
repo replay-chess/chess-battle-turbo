@@ -9,6 +9,7 @@
 import type { Page } from "@playwright/test";
 import { createFriendGame, expect, seatLetters, test } from "../../fixtures/games";
 import { p2 } from "./tags";
+import { clickBotStart } from "../../fixtures/play-start";
 
 async function documentParts(page: Page, path: string) {
   const res = await page.request.get(path, { headers: { accept: "text/html" } });
@@ -25,8 +26,7 @@ test.describe("game documents", { tag: p2("@smoke", "@local-only") }, () => {
     // N and O: the starved-frames spec's users (neither counts server events).
     const [letter] = seatLetters(testInfo, ["N"], ["O"]);
     const me = await seat(letter);
-    await me.page.goto("/play", { timeout: 180_000 });
-    await me.page.getByTestId("start-game-button").click();
+    await clickBotStart(me.page);
     await me.page.waitForURL(/\/game\//, { timeout: 120_000 });
     const bot = new URL(me.page.url()).pathname;
     const live = `/game/${await createFriendGame(me)}`;

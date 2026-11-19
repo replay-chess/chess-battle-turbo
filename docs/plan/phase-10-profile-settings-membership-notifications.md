@@ -2850,3 +2850,11 @@ Every finding in the five critiques that names P10 (or a shared item P10 must ac
 | AP-39 | `router.refresh()` in every tab | **Fixed** (visible tab, gate flip only; P4's handler) | §5.2 |
 | §5 CI gates | registry tier lint, index existence, GET purity, timer audit, shared-device cache | **Fixed** (P10 entries) | §6.5, §9.1, §12.1, §12.5 |
 | §3 DB-09 | Cascade deletes opponents' games | Already covered (C3 + anonymise); kept | §6.7, §8.12 |
+
+
+## Handoff from Phase 9 (recorded 2026-11-19, P9 FIX-1)
+
+What Phase 9 built for this phase to use (phase-09 plan §4.9, §8.10):
+- Profile "Challenge" buttons (`V4ProfileOther`, `V4ProfilePrivate`; coverage C-11) link to `/play?tab=friend&opponent=<username>` (`/play/friend?opponent=@<username>` 308s there). The hub shows "? @username · joins from your link" as text only; the avatar and rating lookup (`users.usernameKey`) is this phase's to add.
+- Private profiles: set `shares.showUsername = false` for the member's position shares. Since P9 FIX-1 a share from a game builds its title at read time ("From {name}'s game" only while the owner shows the name, else "From a Replay Chess player's game"), so flipping the flag is enough; no title rewrite is needed.
+- M9 owns `user_settings` (prefs JSON, `user_settings_reminder_idx`) and `game_players_h2h_idx`; Settings reads and writes `user_settings.prefs` through `/api/me/preferences` (flat-leaf merge, version + ETag).

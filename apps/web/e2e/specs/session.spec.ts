@@ -10,7 +10,10 @@ import { test, expect } from "../fixtures";
 // its own on a non-public route, so the flow runs on a real member page: /play (D8). SESSION_SPEC_DEMO=1 runs it on
 // the /dev/ui/data demo instead.
 
-const WATCHED = process.env.SESSION_SPEC_DEMO === "1" ? "/dev/ui/data?tab=session" : "/play?tab=friends";
+// `tab=friend`: a query both /play pages keep as typed (the legacy page ignores it; the Play hub, play-hub-v3 on, opens
+// its Friend tab and keeps the URL). The hub rewrote the old `tab=friends` (not one of its tabs) to its default, so the
+// dialog read "Returns to /play" (regression round 1, red 24).
+const WATCHED = process.env.SESSION_SPEC_DEMO === "1" ? "/dev/ui/data?tab=session" : "/play?tab=friend";
 const DIALOG_NAME = "You’ve Been Signed Out";
 
 async function gotoWatched(page: Page, path = WATCHED) {

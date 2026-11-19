@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { computeClaims } from "../../lib/auth/claims";
-import { CLERK_API, CLERK_SPACING_MS, assertClerkKey, clerkHttpApi, planClaims } from "./clerk-onboarded-claims";
+import { CLERK_API, CLERK_RETRIES_429, CLERK_SPACING_MS, assertClerkKey, clerkHttpApi, planClaims } from "./clerk-onboarded-claims";
 
 const NOW = new Date("2026-11-12T10:00:00Z");
 
@@ -85,15 +85,39 @@ describe("B12 Clerk HTTP client", () => {
     assert.ok(waits[0]! > 0 && waits[0]! <= CLERK_SPACING_MS);
   });
 
+  it("a 429 is retried after Retry-After (else 1 s, 2 s, 4 s), then the call succeeds", async () => {
+    const waits: number[] = [];
+    const answers = [
+      new Response("slow down", { status: 429, headers: { "retry-after": "2" } }),
+      new Response("slow down", { status: 429 }),
+      new Response(JSON.stringify({ id: "user_a" }), { status: 200, headers: { "content-type": "application/json" } }),
+    ];
+    let calls = 0;
+    const api = clerkHttpApi({
+      key: "sk_test_k",
+      fetchImpl: (async () => answers[calls++]!) as typeof fetch,
+      sleepImpl: async (ms) => void waits.push(ms),
+    });
+    await api.mergePublicMetadata("user_a", {} as never);
+    assert.equal(calls, 3);
+    // Retry-After: 2 → 2 s; the second 429 has no header → 2^1 s (the spacing waits are ≤ 200 ms).
+    assert.deepEqual(waits.filter((w) => w > CLERK_SPACING_MS), [2_000, 2_000]);
+  });
+
   it("errors name the endpoint without the user id or the key", async () => {
+    let tries = 0;
     const api = clerkHttpApi({
       key: "sk_test_secret",
-      fetchImpl: (async () => new Response("no", { status: 429 })) as typeof fetch,
+      fetchImpl: (async () => {
+        tries += 1;
+        return new Response("no", { status: 429 });
+      }) as typeof fetch,
       sleepImpl: async () => {},
     });
     await assert.rejects(api.mergePublicMetadata("user_2abcDEF", {} as never), (e: Error) => {
       assert.equal(e.message, "Clerk PATCH /users/user_…/metadata: 429");
       return true;
     });
+    assert.equal(tries, 1 + CLERK_RETRIES_429, "a lasting 429 gives up after the retries");
   });
 });

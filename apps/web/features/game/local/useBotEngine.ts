@@ -64,7 +64,8 @@ export function createBotEngine(host: () => BotEngineHost): BotEngine {
       );
       if (r.cancelled) return null;
       const plies = splitMoves(state.moves).length;
-      const move = chooseBotMove({ ref: state.ref, ply: state.startPly + plies, fen: state.fen, row: setup, lines: toPv(r) });
+      // engineBest: a limit-strength rung plays the engine's own (UCI_Elo) pick, as the calibrated ladder was measured (P9 WP-J).
+      const move = chooseBotMove({ ref: state.ref, ply: state.startPly + plies, fen: state.fen, row: setup, lines: toPv(r), engineBest: r.best });
       return move || r.best || null;
     },
     async best(state, signal) {

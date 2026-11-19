@@ -128,6 +128,67 @@ export const MistakesAddedEvent = z.object({
 });
 export type MistakesAddedEvent = z.infer<typeof MistakesAddedEvent>;
 
+// ── P9 (phase-09 plan §7.3, §7.4, §5.4, §5.5): challenge answers and synced preferences ─────────────────────────────
+// The web (kid `web`, INTERNAL_POLICY `events: "all"`) emits all three through `/internal/emit` in `after()`:
+// `challenge:accepted` / `challenge:declined` to the creator's user room from CHL-3 / CHL-4 (dedupeKey
+// `challengeEmitDedupeKey()` of ../http/challenges.ts), `prefs:updated` to the viewer's own room after ME-3b. The worker
+// may emit none of them. Payloads are `z.object` (a newer server's extra fields are stripped by older readers).
+
+/** Bytes of the display name a challenge event carries, so the event stays ≤ 120 B with a 25-character ref. */
+export const CHALLENGE_EVENT_NAME_MAX_BYTES = 32;
+
+/**
+ * A display name cut to CHALLENGE_EVENT_NAME_MAX_BYTES of UTF-8 (whole code points, "…" when cut): the toast reads
+ * "{name} accepted your challenge". Names within the limit pass unchanged.
+ */
+export function clipDisplayName(name: string, maxBytes = CHALLENGE_EVENT_NAME_MAX_BYTES): string {
+  const trimmed = name.trim() || "Your friend";
+  const encoder = new TextEncoder();
+  if (encoder.encode(trimmed).length <= maxBytes) return trimmed;
+  const ellipsis = "…";
+  const budget = maxBytes - encoder.encode(ellipsis).length;
+  let out = "";
+  let used = 0;
+  for (const ch of trimmed) {
+    const size = encoder.encode(ch).length;
+    if (used + size > budget) break;
+    out += ch;
+    used += size;
+  }
+  return `${out.trimEnd()}${ellipsis}`;
+}
+
+const EventName = z
+  .string()
+  .min(1)
+  .max(CHALLENGE_EVENT_NAME_MAX_BYTES)
+  .refine((n) => new TextEncoder().encode(n).length <= CHALLENGE_EVENT_NAME_MAX_BYTES, "display name over the byte limit");
+const ChallengeCodeWire = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{8}$/);
+
+/** The creator's link was accepted: the share page goes `joined` and navigates; other tabs toast "Go to the Board". */
+export const ChallengeAcceptedEvent = z.object({
+  v: z.literal(1),
+  code: ChallengeCodeWire,
+  gameRef: Ref,
+  by: z.object({ displayName: EventName }),
+});
+export type ChallengeAcceptedEvent = z.infer<typeof ChallengeAcceptedEvent>;
+
+/** Someone declined the link (it stays open for someone else unless owner decision D3 closes it). */
+export const ChallengeDeclinedEvent = z.object({
+  v: z.literal(1),
+  code: ChallengeCodeWire,
+  by: z.object({ displayName: EventName }),
+});
+export type ChallengeDeclinedEvent = z.infer<typeof ChallengeDeclinedEvent>;
+
+/** Another device changed the viewer's preferences: a tab refetches `qk.prefs()` only when its version is lower (AP-24). */
+export const PrefsUpdatedEvent = z.object({
+  v: z.literal(1),
+  version: z.number().int().min(0),
+});
+export type PrefsUpdatedEvent = z.infer<typeof PrefsUpdatedEvent>;
+
 // ── Registry input (registry.ts spreads these into EMIT_EVENTS with `to: ["user"]`, `seq: false`) ──────────────
 export const USER_EVENTS = {
   "import:progress": ImportProgressEvent,
@@ -136,6 +197,9 @@ export const USER_EVENTS = {
   "entitlement:changed": EntitlementChangedEvent,
   "bank:due_changed": BankDueChangedEvent,
   "mistakes:added": MistakesAddedEvent,
+  "challenge:accepted": ChallengeAcceptedEvent,
+  "challenge:declined": ChallengeDeclinedEvent,
+  "prefs:updated": PrefsUpdatedEvent,
 } as const;
 export type UserEventName = keyof typeof USER_EVENTS;
 export type UserEventPayload<N extends UserEventName> = z.output<(typeof USER_EVENTS)[N]>;
@@ -147,6 +211,8 @@ export const USER_EVENT_NAMES = Object.keys(USER_EVENTS) as UserEventName[];
  * asserted by test/user.p4.test.ts (worst cases today: 153 / 231 / 160 / 547 B). §7.6's "≈ 125 B" is the typical progress frame.
  * P5 (phase-05 §9.4 "≤ 120 B each", asserted by test/user.p5.test.ts with 5-digit counters and an ISO instant):
  * bank:due_changed 88 B, mistakes:added 84 B.
+ * P9 (phase-09 §7.3, §9.4 "≤ 120 B", asserted by test/user.p9.test.ts with a 25-character ref and a 32-byte name):
+ * challenge:accepted 119 B, challenge:declined 81 B, prefs:updated 26 B (a 10-digit version).
  */
 export const USER_EVENT_BUDGETS = {
   "import:progress": 192,
@@ -155,4 +221,7 @@ export const USER_EVENT_BUDGETS = {
   "entitlement:changed": 640,
   "bank:due_changed": 120,
   "mistakes:added": 120,
+  "challenge:accepted": 120,
+  "challenge:declined": 96,
+  "prefs:updated": 32,
 } as const satisfies Record<UserEventName, number>;

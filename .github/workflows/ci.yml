@@ -92,6 +92,7 @@ jobs:
           pnpm --filter @repo/chess-import check-types
           pnpm --filter @repo/chess-training check-types
           pnpm --filter analysis-worker check-types
+          pnpm --filter @repo/domain check-types
 
       - name: Orphan-test guard
         run: node scripts/qa/check-test-globs.mjs
@@ -109,6 +110,7 @@ jobs:
           pnpm --filter @repo/chess-import test
           pnpm --filter @repo/chess-training test
           pnpm --filter analysis-worker test
+          pnpm --filter @repo/domain test
 
       - name: Lint the P3, P4 and P5 packages (--max-warnings 0)
         run: |
@@ -116,6 +118,7 @@ jobs:
           pnpm --filter @repo/chess-import lint
           pnpm --filter @repo/chess-training lint
           pnpm --filter analysis-worker lint
+          pnpm --filter @repo/domain lint
 
       - name: Licence gate for the grading library and the worker (deep, no AGPL/GPL; phase-03 A7)
         run: pnpm --filter @repo/chess-analysis license-check
@@ -211,10 +214,20 @@ jobs:
       - name: Migrate and seed
         # The integration suites need seed.ts and opening-seed.ts only; the design legends (seed:content) are seeded
         # in e2e-smoke, where the legend specs run.
+        # P9: the Play hub's legend-position adapter (apps/web/lib/play/legend-source.int.test.ts) reads them, so they are seeded here too.
         run: |
           pnpm --filter @repo/db migrate:deploy
           pnpm --filter @repo/db seed
           pnpm --filter @repo/db seed:openings
+          pnpm --filter @repo/db seed:content -- --apply
+      - name: "pg_stat_statements (P9 statement-count tests: packages/db/test/m9.int.test.ts, apps/web-socket/test/queue.int.test.ts)"
+        # Service containers take no command line, so the library is preloaded with ALTER SYSTEM and a restart.
+        run: |
+          command -v psql >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements'"
+          docker restart "${{ job.services.db.id }}"
+          for i in $(seq 1 30); do pg_isready -h localhost -p 5432 && break; sleep 1; done
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"
       - name: Realtime role for the socket and @repo/db suites (packages/db/sql/roles.sql)
         # P2 plan 12.4 / WP-D: the socket's int tests run as replay_realtime (column grants, no gameData) when
         # TEST_REALTIME_DATABASE_URL is set; without it the DB suites of apps/web-socket skip.
@@ -240,6 +253,9 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p4.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_app.p5.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p5.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p9.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p9.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_app.p9.sql
           pnpm --filter @repo/db exec tsx scripts/check-p4-preconditions.ts --url "$DATABASE_URL" --expect-m4
           echo "TEST_APP_DATABASE_URL=postgresql://replay_app:$APP_PW@localhost:5432/replay" >> "$GITHUB_ENV"
           echo "TEST_WORKER_DATABASE_URL=postgresql://replay_worker:$WK_PW@localhost:5432/replay" >> "$GITHUB_ENV"
@@ -286,7 +302,8 @@ jobs:
     needs: verify
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # 45 + the P5 step (≈ 25 min on 4 workers: three bot/analysis games, the puzzle sessions, the day rollover).
-    timeout-minutes: 75
+    # P9: + the P9 step (≈ 20 min: two-player queue and challenge games, the shared-position flows).
+    timeout-minutes: 95
     services:
       db:
         image: postgres:17-alpine
@@ -426,6 +443,8 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v wk_password="$WK_PW" -f packages/db/scripts/roles/replay_worker.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p4.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p5.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p9.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p9.sql
           echo "E2E_SOCKET_DATABASE_URL=postgresql://replay_realtime:$RT_PW@localhost:5432/replay" >> "$GITHUB_ENV"
           echo "E2E_WORKER_DATABASE_URL=postgresql://replay_worker:$WK_PW@localhost:5432/replay" >> "$GITHUB_ENV"
       - name: Build (test app env, hooks on, sinks on)
@@ -474,6 +493,22 @@ jobs:
         env:
           E2E_PHASES: "5"
         run: pnpm --filter web exec playwright test --project=chromium --project=webkit-iphone
+      - name: Keep the P5 step's report and results (the P9 step writes the same folders)
+        if: success() || failure()
+        working-directory: apps/web
+        run: |
+          if [ -d playwright-report ]; then mv playwright-report playwright-report-p5; fi
+          if [ -d test-results ]; then mv test-results test-results-p5; fi
+      - name: P9 Play hub, queue, challenges, ratings and shared positions (@p9, play-hub-v3 on)
+        # phase-09 plan §12.0 X2/X11, §12.4: every @p9 spec on the same build, with the P9 flags on for this step only
+        # (the steps above run the earlier phases against the site as it is today: playwright.config.ts leaves @p9 out
+        # while play-hub-v3 is off). play-queue holds the two-player queue specs (one at a time, token-isolated pools);
+        # webkit-iphone runs the @p9 @smoke specs (its project grep). @slow real-timing specs run nightly.
+        if: success() || failure()
+        env:
+          E2E_PHASES: "9"
+          FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,play-hub-v3:on,online-legend-pool:on
+        run: pnpm --filter web exec playwright test --project=chromium --project=play-queue --project=webkit-iphone
       - name: Redact the server logs (the report below takes the authz walker's next start log)
         if: always()
         run: bash scripts/ci/diagnostics.sh redact
@@ -484,8 +519,10 @@ jobs:
           path: |
             apps/web/playwright-report/
             apps/web/playwright-report-smoke/
+            apps/web/playwright-report-p5/
             apps/web/test-results/results.json
             apps/web/test-results-smoke/results.json
+            apps/web/test-results-p5/results.json
             ci-logs/next-start-authz.log
           retention-days: 14
           if-no-files-found: ignore
@@ -501,8 +538,10 @@ jobs:
             ci-logs/
             apps/web/playwright-report/
             apps/web/playwright-report-smoke/
+            apps/web/playwright-report-p5/
             apps/web/test-results/
             apps/web/test-results-smoke/
+            apps/web/test-results-p5/
           retention-days: 7
           if-no-files-found: ignore
 
@@ -740,6 +779,115 @@ jobs:
             apps/web/test-results-lab/
             apps/web/test-results-devices/
             apps/web/test-results-devices-lab/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  devices-p9:
+    # phase-09 plan §12.5: the play screens (hub, queue, match found, challenge share and accept, shared position) in
+    # every demo state (+ the longest copy at 150 %), axe in both themes and the roles, on the PR tier (desktop-1440@100,
+    # desktop-1280@125, iphone@100, ipad-portrait@100; nightly devices-full runs all 40); then the real-route layer as
+    # member A on /play, /play/online (a real search on the :3002 socket), /join/SEEDAAA1 and /s/seedshr1 (the §6.8 dev
+    # seed, written through the product's own code). Not run in stage A (no CI); its local twin is
+    # build/phase9/bin/devices.sh p9.
+    needs: verify
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 45
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      E2E_LOG_DIR: ${{ github.workspace }}/ci-logs
+      CI: "1"
+      DEVICES_TIER: pr
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
+      E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
+      NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
+      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
+      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      BILLING_PAYWALL: "on"
+      ALLOW_TEST_HOOKS: "1"
+      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,play-hub-v3:on,online-legend-pool:on
+      E2E_P9_REAL_ROUTES: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Environment (versions, commit, env names, ports)
+        run: bash scripts/ci/diagnostics.sh env "devices web :3100 (next build + start), socket :3002, puzzle shards :4012, Postgres :5432"
+      - run: pnpm --filter web exec playwright install --with-deps chromium webkit
+      - name: Random keys for this run (signed cookies, ledger pepper, socket tokens, internal calls)
+        run: |
+          cookie="$(openssl rand -base64 32)"
+          pepper="$(openssl rand -hex 32)"
+          tok="$(openssl rand -hex 32)"
+          int="$(openssl rand -hex 32)"
+          echo "::add-mask::$cookie"
+          echo "::add-mask::$pepper"
+          echo "::add-mask::$tok"
+          echo "::add-mask::$int"
+          echo "SIGNED_COOKIE_SECRET=$cookie" >> "$GITHUB_ENV"
+          echo "HASH_PEPPER=$pepper" >> "$GITHUB_ENV"
+          echo "SOCKET_TOKEN_SECRET=$tok" >> "$GITHUB_ENV"
+          echo "INTERNAL_API_SECRET=$int" >> "$GITHUB_ENV"
+      - name: Migrate and seed the Docker database (+ the legend positions and the P9 dev seed)
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+          pnpm --filter @repo/db seed:openings
+          pnpm --filter @repo/db seed:content -- --apply
+          pnpm --filter web exec tsx ../../packages/db/seed/p09-dev.ts --apply
+      - name: Member A on the Docker database only (the e2e global setup's row; no Clerk call)
+        working-directory: apps/web
+        run: >-
+          pnpm exec tsx -e '(async () => { const { PrismaClient } = await import("@repo/db");
+          const { entitleUser } = await import("./e2e/scripts/provision-test-users.ts");
+          const { letterEmail } = await import("./e2e/fixtures/users.ts");
+          const db = new PrismaClient(); await entitleUser(db, "A", letterEmail("A"), null); await db.$disconnect(); })()'
+      - name: The socket server on :3002 (the real-route search)
+        run: |
+          mkdir -p ci-logs
+          cd apps/web-socket
+          APP_ENV=test PORT=3002 WEB_APP_URL=http://localhost:3100 ALLOWED_ORIGINS=http://localhost:3100 \
+            nohup pnpm exec tsx src/index.ts > ../../ci-logs/socket.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3002/health >/dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:3002/health
+      - name: Play screens one viewport, axe, real routes, 4 workers (builds .next-devices, serves :3100)
+        run: pnpm --filter web exec playwright test -c playwright.devices.config.ts layout/play.spec.ts
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: devices-p9-report
+          path: apps/web/playwright-report-devices/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Diagnostics on failure (containers, ports, the last 200 lines of each server log; redacted)
+        if: failure()
+        run: bash scripts/ci/diagnostics.sh failure
+      - name: Upload the diagnostics (server logs, Playwright report, traces, screenshots, results JSON)
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: devices-p9-diagnostics
+          path: |
+            ci-logs/
+            apps/web/playwright-report-devices/
+            apps/web/test-results-devices/
           retention-days: 7
           if-no-files-found: ignore
 

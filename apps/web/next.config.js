@@ -188,7 +188,7 @@ const nextConfig = {
   productionBrowserSourceMaps: process.env.NEXT_BUNDLE_SOURCEMAPS === "1",
   devIndicators: process.env.NEXT_PUBLIC_DEV_WIDGETS === "0" ? false : undefined,
   // Workspace packages ship TypeScript source (phase-01 plan 7.3, 10.1; phase-02 plan 6.9).
-  transpilePackages: ["@repo/contracts", "@repo/analytics", "@repo/db", "@repo/game-core", "@repo/chess-analysis", "@repo/chess-import", "@repo/chess-training"],
+  transpilePackages: ["@repo/contracts", "@repo/analytics", "@repo/db", "@repo/game-core", "@repo/chess-analysis", "@repo/chess-import", "@repo/chess-training", "@repo/domain"],
   // The Prisma client is generated into packages/db/generated/prisma (phase-02 plan 6.9). File tracing follows the
   // client's own path.join(__dirname, ...) annotations, but this keeps the query engines (darwin locally,
   // rhel-openssl on Vercel, linux-musl in Docker) and schema.prisma in every server bundle even if a bundler
@@ -338,6 +338,25 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
+      // Challenge links and shared positions (phase-09 plan §7.6, §11.3): bearer links, never indexed on any environment.
+      // The pages also set `robots: { index: false }`; the header covers crawlers that skip the HTML. Their OG images
+      // stay indexable on purpose (link previews are the growth loop). `Referrer-Policy: no-referrer` as on `/r/`: a link
+      // followed from these pages never carries the code to the next site or into its analytics (verify-1 security F1).
+      {
+        source: "/join/:code",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+      {
+        source: "/s/:code",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+      { source: "/play/friend/:code", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       // Non-production builds are never indexed (P1-17, SEC-3). The middleware sets this header on everything it
       // handles; these are the API routes its matcher skips (they never run Clerk), so they get it here instead,
       // with the same value as lib/auth/route-classes/rules.ts ROBOTS_VALUE.

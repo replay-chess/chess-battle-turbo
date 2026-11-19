@@ -19,7 +19,8 @@ export type EndMethod =
   | "aborted";
 export type GameMode = "BOT" | "FRIEND" | "ONLINE" | "TOURNAMENT";
 export type WireTimeClass = "bullet" | "blitz" | "rapid" | "classical" | "untimed";
-export type AbortedBy = Side | "timeout" | "stale";
+/** `no_show` (P9, phase-09 plan 8.2.6): a queue game whose player never joined before the join deadline. */
+export type AbortedBy = Side | "timeout" | "stale" | "no_show";
 
 export const END_METHODS: readonly EndMethod[] = [
   "checkmate",
@@ -53,6 +54,15 @@ export interface PlayerView {
   online: boolean;
   graceEndsAt: number | null;
   ready?: boolean;
+  /** P9: the pool rating is provisional (fewer than 5 rated games; shown "1184?"). Absent before P9. */
+  provisional?: boolean;
+}
+
+/** P9 (phase-09 plan 8.8): rating points the viewer gains or loses for each result of a rated game. */
+export interface GameStakes {
+  win: number;
+  draw: number;
+  loss: number;
 }
 
 export interface PositionCard {
@@ -116,6 +126,8 @@ export interface GameState {
   bot?: { elo: number; name: string };
   /** Present on rematch games (plan 4.3 `rematch_*`); not in the plan-7.4.6 list, added by WP-B (request to WP-C). */
   rematchOf?: string;
+  /** P9: the viewer's stakes on a rated game (players only); absent or null on casual games and for spectators. */
+  stakes?: GameStakes | null;
 }
 
 export interface MoveApplied {
@@ -191,14 +203,27 @@ export interface GameEndedEvent {
   endedAt: number;
   finalFen: string;
   clocks: Clocks;
-  rated: false;
+  /** The game's `rated` (always false before P9: only P9's queue and challenge games are rated). */
+  rated: boolean;
   /** Aborted games only (WP-B addition, request to WP-C). */
   abortedBy?: AbortedBy;
+  /** P9 (phase-09 plan 7.3): a queue game a player never joined. */
+  abortReason?: "no_show";
+}
+/** P9 (phase-09 plan 7.3): one player's rating change in the game's pool (rounded values; delta = after − before). */
+export interface RatingChange {
+  pool: "bullet" | "blitz" | "rapid";
+  before: number;
+  after: number;
+  delta: number;
+  /** After the game (fewer than 5 rated games). */
+  provisional: boolean;
 }
 export interface GameResultEvent {
   seq: number;
   ref: string;
-  ratings: null;
+  /** P9: both players' changes for a rated game; null on casual games (and always before P9). */
+  ratings: { w: RatingChange; b: RatingChange } | null;
   tournament: null;
   /** P3 (CON 3.9): the game-over seed; CT/socket/analysis.ts GameResultReview. */
   review: { status: "queued" | "skipped"; etaSec: number | null };

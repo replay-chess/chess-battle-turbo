@@ -169,6 +169,8 @@ describe("scheduler: boot and sleep", () => {
       "training-abandon",
       "training-plans",
       "training-prune",
+      "challenges-expire",
+      "challenges-prune",
       "done",
       "claim",
       "reap",

@@ -1,5 +1,5 @@
 // The drain (phase-02 plan 7.6 "Drain", 7.11), run on SIGTERM/SIGINT and by `POST /internal/drain`:
-//   1. `draining`: no new sessions, no rematch creation (acks answer `draining`);
+//   1. `draining`: no new sessions, no rematch creation, no new `queue:join` (acks answer `draining`; P9);
 //   2. every running clock is frozen at the same instant (the reducer journals `freeze` and asks for a checkpoint);
 //   3. the journal is fsynced and every outbox flushed (checkpoints in parallel, ≤ 8 at a time), v1 sessions too;
 //   4. every queued event leaves its socket (`flushWrites`), then `io.close()`; the caller exits 0.
@@ -29,6 +29,8 @@ export interface DrainDeps {
   metrics: Metrics;
   now(): number;
   budgetMs?: number;
+  /** P9: the quick-match queue; paused first, so no new `queue:join` is accepted while draining (phase-09 13.2 WP-C). */
+  queue?: { pause(): void };
 }
 
 export interface DrainReport {
@@ -78,6 +80,7 @@ export async function drainSessions(deps: DrainDeps): Promise<DrainReport> {
   const budgetMs = deps.budgetMs ?? DRAIN_BUDGET_MS;
   const started = now();
   registry.draining = true;
+  deps.queue?.pause();
   registry.stop();
   let sessions = 0;
   for (const session of registry.all()) {

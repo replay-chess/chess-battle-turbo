@@ -63,8 +63,10 @@ test.describe("shared device", { tag: ["@p3"] }, () => {
       const status = await page.evaluate((x) => fetch(x, { credentials: "same-origin" }).then((r) => r.status), u);
       expect(status, `B ${u}`).toBe(404);
     }
-    // The page streams, so the not-found UI arrives with a 200 status line (review-privacy.spec.ts).
-    await gotoOk(page, `/review/${ref}`);
+    // HTTP 404 with the not-found UI, as for any ref B cannot see (the layout checks before loading.tsx streams;
+    // review-privacy.spec.ts, regression: review-404-status). This line still expected the old 200 (regression round 1,
+    // red 23).
+    await gotoOk(page, `/review/${ref}`, { status: 404 });
     await expect(page.getByTestId("review-not-found")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("review-screen")).toHaveCount(0);
 

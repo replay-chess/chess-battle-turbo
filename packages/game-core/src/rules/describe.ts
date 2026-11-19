@@ -44,20 +44,32 @@ export function headerLeft(src: HeaderSource): string {
   }
 }
 
-/** Right header (plan 4.8 copy): no ratings until P9, so live games say "unrated". */
+/**
+ * Right header (plan 4.8 copy). Bot games are never rated ("· unrated"). P9 (phase-09 plan 7.3, 4.9): a live game
+ * created by the P9 flows (queue or challenge; the caller passes `rated`) reads "Blitz 5+3 · rated" or "· casual".
+ * Without `rated` (games created before P9, or with `play-hub-v3` off) the P2 copy is unchanged: "Blitz 5+3 · unrated",
+ * "Friend game · 5+3".
+ */
 export function headerRight(opts: {
   mode: GameMode;
   tc: TimeControlSeconds | null;
   role: "player" | "spectator";
   rematch?: boolean;
   botElo?: number | null;
+  rated?: boolean;
 }): string {
   if (opts.mode === "BOT") return `vs Engine ${opts.botElo ?? ""} · unrated`.replace("  ", " ");
   const label = timeLabel(opts.tc);
   if (opts.role === "spectator") return `Watching · ${label}`;
   if (opts.rematch) return `Rematch · ${label}`;
+  if (opts.rated !== undefined) return `${label} · ${ratedWord(opts.rated)}`;
   if (opts.mode === "FRIEND") return `Friend game · ${tcLabel(opts.tc) || "untimed"}`;
   return `${label} · unrated`;
+}
+
+/** "rated" / "casual" (phase-09 plan 7.3): the word the header, the challenge eyebrow and the queue rows use. */
+export function ratedWord(rated: boolean): "rated" | "casual" {
+  return rated ? "rated" : "casual";
 }
 
 const NAMES = { n: "knight", b: "bishop", r: "rook", q: "queen", p: "pawn" } as const;

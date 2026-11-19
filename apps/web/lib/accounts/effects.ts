@@ -1,5 +1,6 @@
 // Runs the after-commit effects of the account routes (lib/accounts/link-service.ts `LinkEffect`) inside `after()`:
-// worker kicks, audit rows, the legacy chess_com_profiles dual-write, cache-tag revalidation and server events. Each
+// worker kicks, audit rows, the legacy chess_com_profiles dual-write, cache-tag revalidation, server events and P9's game
+// rating seed rows (`seed_ratings`: @repo/domain/ratings seedPlayerRatings, never overwriting a row). Each
 // effect is isolated: one failing (a P2002 on the legacy `chessComHandle @unique`, an unreachable worker) is logged
 // and the rest still run; nothing here can fail the response that scheduled it.
 import type { Viewer } from "@/lib/auth/viewer";
@@ -74,6 +75,14 @@ async function runOne(effect: LinkEffect, ctx: EffectContext): Promise<void> {
     case "event":
       await captureAccountsServerEvent(effect.name, effect.props, ctx.viewer.ref);
       return;
+    case "seed_ratings": {
+      const [{ prisma }, { seedPlayerRatings }] = await Promise.all([
+        import("@/lib/prisma"),
+        import("@repo/domain/ratings/seedPlayerRatings"),
+      ]);
+      await seedPlayerRatings(rawDb(prisma), ctx.viewer.id);
+      return;
+    }
   }
 }
 

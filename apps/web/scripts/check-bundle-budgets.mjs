@@ -98,6 +98,19 @@ const P5_ROUTE_BUDGETS = [
   { route: "/(app)/train/bank/session/page", label: "/train/bank/session", maxKB: P5_RUNNER_TOTAL_KB, maxPageKB: P5_RUNNER_PAGE_KB, noEngine: true, noFsrs: true },
   { route: "/(app)/train/puzzles/page", label: "/train/puzzles", maxKB: P5_RUNNER_TOTAL_KB, maxPageKB: P5_RUNNER_PAGE_KB, noEngine: true, noFsrs: true },
 ];
+/**
+ * Phase 9 rows (phase-09 plan §9.5): the Play hub ≤ 230 kB (no chess.js, socket client or engine on load), the queue
+ * screen ≤ 250 kB (socket.io-client loaded by the connection manager's dynamic import), the challenge share page
+ * ≤ 240 kB (`uqr` dynamic on mount), the accept and shared-position pages ≤ 200 kB (signed out: no Clerk UI, socket
+ * or TanStack Query). No engine code on any of them; the global ZodError gate above covers their chunks.
+ */
+const P9_ROUTE_BUDGETS = [
+  { route: "/(app)/play/(hub)/page", label: "/play", maxKB: 230, noEngine: true },
+  { route: "/(app)/play/online/page", label: "/play/online", maxKB: 250, noEngine: true },
+  { route: "/(app)/play/friend/[code]/page", label: "/play/friend/[code]", maxKB: 240, noEngine: true },
+  { route: "/(app)/join/[code]/page", label: "/join/[code]", maxKB: 200, noEngine: true },
+  { route: "/(app)/s/[code]/page", label: "/s/[code]", maxKB: 200, noEngine: true },
+];
 /** ts-fsrs in a chunk: its parameter names survive minification (property keys), and both appear in its defaults. */
 const isFsrs = (text) => text.includes("request_retention") && text.includes("enable_short_term");
 /** Per-route First Load budgets (app-build-manifest page entries). regression: REGRESSION-2 (the P2 row was missing). */
@@ -123,6 +136,8 @@ const ROUTE_BUDGETS = [
   ...P4_ROUTE_BUDGETS,
   // Phase 5 (phase-05 plan §9.5): Home, Train, the Mistake Bank, the runners and the summary.
   ...P5_ROUTE_BUDGETS,
+  // Phase 9 (phase-09 plan §9.5): the Play hub, the queue, the challenge share and accept pages, shared positions.
+  ...P9_ROUTE_BUDGETS,
 ];
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);

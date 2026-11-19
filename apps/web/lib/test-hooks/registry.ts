@@ -120,6 +120,14 @@ export const TEST_HOOKS: readonly TestHook[] = [
       "/dev/ui/train/puzzles",
       "/dev/ui/train/summary",
       "/dev/ui/home",
+      // Phase 9 (phase-09 plan §4.10, §7.9): the Play hub, queue, match-found, challenge share, accept and shared-position
+      // demo routes (every state reachable with `?state=`; WP-D, WP-E, WP-F, WP-G build the pages).
+      "/dev/ui/play/hub",
+      "/dev/ui/play/queue",
+      "/dev/ui/play/match",
+      "/dev/ui/play/challenge",
+      "/dev/ui/play/accept",
+      "/dev/ui/play/share",
     ],
   },
   {
@@ -202,7 +210,9 @@ export const TEST_HOOKS: readonly TestHook[] = [
     guard: "isTestBuild",
     description:
       "TIMING_PROFILE=fast shrinks the socket server's study, first-move, grace, rematch and resume timers to 2–5 s. " +
-      "Read only by apps/web-socket (config/env.ts), which refuses to boot with it unless APP_ENV=test; the web app never reads it",
+      "Read only by apps/web-socket (config/env.ts), which refuses to boot with it unless APP_ENV=test; the web app never reads it. " +
+      "P9 (phase-09 plan §7.9, §8.2.1) adds the matchmaking fields: widen and preset merge at 2 s, search timeout at 6 s, tick " +
+      "250 ms, disconnect grace 1 s, recent-opponent window 6 s, match countdown 1 s, online join window 3 s",
     env: "TIMING_PROFILE",
     prodGuardValue: "fast",
     proof: { by: "unit", test: "../web-socket/test/config.test.ts" },
@@ -226,6 +236,31 @@ export const TEST_HOOKS: readonly TestHook[] = [
     description: "Socket token claim e2eRun (queue isolation per test pair); minting refuses it unless the token env is test",
     value: "e2eRun",
     proof: { by: "unit", test: "lib/hooks/socket-token.test.ts" },
+  },
+  // ── Phase 9 (phase-09 plan §7.3 "Test isolation", §7.9 test hooks; the /dev/ui/play/* routes are in dev-routes) ──
+  {
+    kind: "data",
+    id: "e2e-run-queue-prefix",
+    phase: 9,
+    guard: "isTestBuild",
+    description:
+      "With APP_ENV=test the socket's matchmaker prefixes every bucket key with the token's e2eRun claim (P2's claim, above), " +
+      "so only sockets of the same Playwright test can pair; without the claim, or outside test, the prefix is empty",
+    value: "e2eRun:<group>:std | e2eRun:<group>:legend:<slug>",
+    proof: { by: "unit", test: "../../packages/contracts/src/socket/test/queue.p9.test.ts" },
+  },
+  {
+    kind: "data",
+    id: "p09-persona-resets",
+    phase: 9,
+    guard: "isNonProdApp",
+    description:
+      "The P9 lease-pool personas `ratings-fresh` (no player_ratings rows, no rated games), `challenge-cap` (the daily " +
+      "challenge cap reached through real create calls) and `share-cap` (20 position shares in 24 h). Applied by " +
+      "scripts/dev/personas.ts on pool users only, and only to the dev endpoint or a local Docker Postgres " +
+      "(prisma/seed-guards.ts); no build reads them",
+    value: "ratings-fresh, challenge-cap, share-cap",
+    proof: { by: "unit", test: "scripts/dev/personas.test.ts" },
   },
   // ── Phase 3 (phase-03 plan §7.9, §11.2 rule 10) ──
   {

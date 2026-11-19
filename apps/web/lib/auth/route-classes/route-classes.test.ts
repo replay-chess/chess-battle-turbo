@@ -46,7 +46,9 @@ describe("classify() boundaries (plan §12.1)", () => {
     ["/playlist", "signed_in"],
     ["/play/", "member"],
     ["/play/bots/x", "member"],
-    ["/join/abc", "member"],
+    // P9 (p09.ts): the challenge accept page became public; `/join` itself and `/join-tournament/x` did not.
+    ["/join/abc", "public"],
+    ["/join", "member"],
     ["/join-tournament/x", "member"],
     ["/joinx", "signed_in"],
     ["/tournaments", "member"],

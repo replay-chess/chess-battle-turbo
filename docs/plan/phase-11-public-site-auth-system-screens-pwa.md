@@ -2006,3 +2006,12 @@ Every finding in the five critiques that concerns P11. "Fixed" names where this 
 | AP-14 | headers from RSC pages | **Fixed** for P11's `X-Robots-Tag` (§7.4 step 8) |
 | AP-07 | `playedAt` as the one per-user column | **Rejected for P11**: P11 follows consistency R-01 (`endedAt`, which P2's M2 already ships); whichever name the plan set settles on changes one `ORDER BY` here |
 | AP-04 | sign-out must clear the browser HTTP cache | Consistent: P11's `signOutEverywhere` additions run after P1/CDL's cache-clear step; P11 adds no per-user `max-age` |
+
+
+## Handoff from Phase 9 (recorded 2026-11-19, P9 FIX-1)
+
+What Phase 9 built for this phase to use (phase-09 plan §4.9):
+- Return targets (R28): `challengeTarget(code)` and `shareTarget(code)` for the sign-in / sign-up aside and the pricing banner, with P11's kinds (`challenge` with the open challenge's start FEN; `legend_position` for a live catalogue share, else `page`); unknown, closed or revoked codes → `page` without a FEN. The cached `GET /api/return-target` must carry the `challenge:<code>` / `share:<code>` cache tags so a revoke purges it.
+- The queue's offline state (coverage C-10): pass `QueueCard`'s `offlineAction` `{ label: "Play vs Bot Offline", href: "/play?tab=bot" }` when the engine is ready and Q15 = yes.
+- B26 (only if approved): `PlayHub` takes an optional `notice` slot above the tabs (added in P9 FIX-1, `data-testid="hub-notice"`); render the ended-membership row there with every CTA opening `RenewSheet`. Under the B26 default (hard redirect) nothing renders.
+- Signed-in non-members on `/join/<code>` and `/s/<code>` see the marketing header without actions (the paywalled card carries the trial or renew action). The plan's "app shell without the member gate" for them needs the shell's chrome rule: an owner decision listed in docs/decisions.md (P9-FX-8).

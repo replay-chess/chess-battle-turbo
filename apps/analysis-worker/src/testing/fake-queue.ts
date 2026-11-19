@@ -306,6 +306,15 @@ export class FakeQueue implements Driver {
       this.log.push("training-prune");
       return [{ deleted: 0 }];
     }
+    // P9's challenge links (recurring/challenges.ts): the fake has no challenges table.
+    if (t.includes("UPDATE challenges SET status = 'EXPIRED'")) {
+      this.log.push("challenges-expire");
+      return [{ expired: 0 }];
+    }
+    if (t.includes("DELETE FROM challenges")) {
+      this.log.push("challenges-prune");
+      return [{ deleted: 0 }];
+    }
     throw new Error(`FakeQueue: unexpected statement: ${t.slice(0, 80)}`);
   }
 }

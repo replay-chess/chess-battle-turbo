@@ -14,13 +14,13 @@ import { advanceHint, hintView, nextHintLevel } from "../src/bot/hints";
 import { botAcceptsDraw, botThinkDelayMs, canOfferDrawToBot, drawAnswerDelayMs } from "../src/local/drawPolicy";
 import { INITIAL_FEN } from "../src/constants";
 
-test("ladder rows (plan 8.13)", () => {
+test("ladder rows (plan 8.13; knobs calibrated by P9 WP-J, calibration.json)", () => {
   assert.deepEqual(
     LADDER.map((r) => r.elo),
     [400, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200],
   );
-  assert.deepEqual(ladderRow(400).weaken, { altPct: 0.35, maxLossCp: 300, randomPct: 0.1 });
-  assert.equal(ladderRow(1200).nodes, 6000);
+  assert.deepEqual(ladderRow(400).weaken, { altPct: 0.6, maxLossCp: 300, randomPct: 0.41 });
+  assert.equal(ladderRow(1200).nodes, 1050);
   assert.equal(ladderRow(1300).elo, 1200); // ties go to the lower rung
   assert.equal(ladderRow(2200).nodes, 250_000);
   const low = engineSetup(ladderRow(800), 1320);
@@ -29,11 +29,11 @@ test("ladder rows (plan 8.13)", () => {
     ["Skill Level", "2"],
     ["MultiPV", "4"],
   ]);
-  assert.equal(low.go, "go nodes 1500");
+  assert.equal(low.go, "go nodes 500");
   const high = engineSetup(ladderRow(1800), 1320);
   assert.deepEqual(high.options.slice(0, 2), [
     ["UCI_LimitStrength", "true"],
-    ["UCI_Elo", "1800"],
+    ["UCI_Elo", "1790"],
   ]);
 });
 

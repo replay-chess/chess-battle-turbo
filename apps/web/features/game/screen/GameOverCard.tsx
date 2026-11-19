@@ -4,6 +4,9 @@
 // their fixed order (rating P9, tournament P12, accuracy P3, bank P5, coach P3/P7, legend P3), the CTA row and
 // Share (Copy link, Download PGN; no image until P3's shares). It replaces the top of the panel (desktop) or renders
 // in the zone under the board (phones); it never covers the board. Later phases add a slot, never edit the card.
+// P9 (phase-09 plan 4.9) lights up the rating line under the method ("Blitz 1184 → 1192 (+8)", from
+// `game:result.ratings`; mono 0.75rem in the title column as on the V3Game board) and, with `play-hub-v3` on, the
+// New Game target (newGameHref in copy.ts).
 
 import { lazy, Suspense, useState } from "react";
 import Link from "next/link";
@@ -11,7 +14,8 @@ import { ReviewPrimaryLazy } from "@/features/review/game-over/lazy";
 import { trackGame } from "@/lib/analytics/game-events";
 import { useFlag } from "@/lib/flags/client";
 import { gamePgnHref } from "@/lib/api/queries/games";
-import { BUTTONS, copyCtx, resultCopy } from "../copy";
+import { BUTTONS, copyCtx, newGameHref, ratingChangeLine, resultCopy } from "../copy";
+import { useRatingResult } from "../live/ratingResults";
 import { useController, useGame, useView } from "./GameContext";
 import { IconArrow, IconDownload, IconLink, IconReload, IconShare } from "./icons";
 
@@ -34,6 +38,9 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   // Mounted from the first open on, so later opens and every close keep the dialog's own transitions.
   const [watchMounted, setWatchMounted] = useState(false);
   const reviewV3 = useFlag("review-v3"); // P3-D29: the review primary (lazy) replaces the /analysis link
+  const playHubV3 = useFlag("play-hub-v3");
+  const mine = state.you.role === "player" && state.you.color ? state.you.color : null;
+  const rating = useRatingResult(state.ref, mine);
   const r = view.result;
   if (!r) return null;
 
@@ -45,7 +52,7 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   const tournament = state.mode === "TOURNAMENT";
   const oppOnline = state.players[ctx.me === "w" ? "b" : "w"].online;
   const canRematch = player && !aborted && !bot && (state.mode === "FRIEND" || state.mode === "ONLINE") && !state.rematch;
-  const newHref = `/play?again=${state.ref}`;
+  const newHref = newGameHref(state, playHubV3);
 
   const copyLink = async () => {
     trackGame("share_game", { method: "link" });
@@ -69,6 +76,11 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
           <span style={{ fontSize: "0.9375rem" }} className="g-soft" data-testid="game-result-method">
             {text.method}
           </span>
+          {rating && !aborted ? (
+            <span className="g-mono" style={{ fontSize: "0.75rem" }} data-testid="game-result-rating" data-delta={rating.delta}>
+              {ratingChangeLine(rating)}
+            </span>
+          ) : null}
         </div>
         {SLOT_ORDER.map((k) => (slots[k] ? <div key={k} data-slot={k}>{slots[k]}</div> : null))}
         <div className="g-cta">
@@ -81,8 +93,8 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
           ) : null}
           <div className="g-cta__row">
             {aborted && !tournament ? (
-              <Link className="g-btn-p" href={newHref} onClick={() => trackGame("game_over_cta", { cta: "new_game" })}>
-                {BUTTONS.newGame}
+              <Link className="g-btn-p" href={newHref} onClick={() => trackGame("game_over_cta", { cta: "new_game" })} data-testid="aborted-new-game">
+                {r.abortedBy === "no_show" ? BUTTONS.findAnotherOpponent : BUTTONS.newGame}
               </Link>
             ) : null}
             {ctx.spectator ? (

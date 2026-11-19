@@ -39,8 +39,22 @@ const WS_DIR = path.resolve(WEB_DIR, "../web-socket");
 export const E2E_PORT_OFFSET = Number(process.env.E2E_PORT_OFFSET ?? 0) || 0;
 export const WEB_PORT = 3000 + E2E_PORT_OFFSET;
 export const MAIN_SOCKET_PORT = 3002 + E2E_PORT_OFFSET;
-export const FAST_SOCKET_PORT = 3102 + E2E_PORT_OFFSET;
-export const RESTARTABLE_SOCKET_PORT = 3103 + E2E_PORT_OFFSET;
+
+/**
+ * An explicit port from the environment (P9): with an offset of 900 the fast and restartable sockets would land on
+ * 4002/4003, and a checkout using offset 800 would put its fast socket on 3902 (another checkout's main socket), so a
+ * parallel stack pins them (e.g. E2E_FAST_SOCKET_PORT=4902, E2E_RESTARTABLE_SOCKET_PORT=4903). Unset → the offset rule.
+ */
+export function portFromEnv(name: string, fallback: number, env: Readonly<Record<string, string | undefined>> = process.env): number {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 1024 || port > 65_535) throw new Error(`${name} must be a port number (1024–65535)`);
+  return port;
+}
+
+export const FAST_SOCKET_PORT = portFromEnv("E2E_FAST_SOCKET_PORT", 3102 + E2E_PORT_OFFSET);
+export const RESTARTABLE_SOCKET_PORT = portFromEnv("E2E_RESTARTABLE_SOCKET_PORT", 3103 + E2E_PORT_OFFSET);
 export const DEFAULT_SINK_PORT = 4011 + E2E_PORT_OFFSET;
 export type SocketKind = "main" | "fast" | "restartable";
 export const SOCKET_PORTS: Record<SocketKind, number> = {

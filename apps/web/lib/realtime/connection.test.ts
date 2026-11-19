@@ -31,3 +31,31 @@ describe("RealtimeConnection lazy socket.io", () => {
     assert.equal(conn.getState(), "idle");
   });
 });
+
+describe("RealtimeConnection browser online/offline", () => {
+  it("regression: online-without-disconnect (P9 WP-E): offline then online while the socket stayed connected goes back to live", async () => {
+    const g = globalThis as unknown as { window?: EventTarget; document?: EventTarget };
+    const hadWindow = "window" in g;
+    const hadDocument = "document" in g;
+    g.window = new EventTarget();
+    g.document = new EventTarget();
+    const conn = new RealtimeConnection({ url: "http://127.0.0.1:9", buildId: "test", fetchToken: async () => null });
+    try {
+      const release = conn.acquire("queue");
+      await loadSocketIo();
+      await tick();
+      const built = (conn as unknown as { socket: { connected: boolean } | null }).socket;
+      assert.ok(built, "built after the load");
+      built.connected = true; // the socket never dropped: no "connect" event will come
+      g.window.dispatchEvent(new Event("offline"));
+      assert.equal(conn.getState(), "offline");
+      g.window.dispatchEvent(new Event("online"));
+      assert.equal(conn.getState(), "live");
+      release();
+    } finally {
+      conn.destroy();
+      if (!hadWindow) delete g.window;
+      if (!hadDocument) delete g.document;
+    }
+  });
+});

@@ -2,12 +2,13 @@
 
 // A player bar directly above or below the board (plan 4.2, 4.4): avatar, name, rating, the sub line (state,
 // material), the result tag, the opponent's grace ring and the clock. The bar whose clock runs carries the ink rule.
+// P9: a provisional pool rating (fewer than 5 rated games) reads "1184?" (phase-09 plan 8.8).
 
 import { Avatar } from "@/components/ui/avatar";
 import type { BarView } from "@repo/game-core/client/viewState";
 import type { Side } from "@repo/game-core/machine/types";
 import { ClockChip } from "../clock/ClockChip";
-import { colorName, copyCtx, subText } from "../copy";
+import { colorName, copyCtx, ratingValue, subText } from "../copy";
 import { DisconnectRing } from "./DisconnectRing";
 import { useGame, useView } from "./GameContext";
 
@@ -53,9 +54,9 @@ export function PlayerBar({ who, pos }: { who: "me" | "opp"; pos: "top" | "botto
         <span style={{ fontSize: "0.875rem" }}>
           {player.displayName}
           {player.rating && !(player.isBot && player.displayName.includes(String(player.rating))) ? (
-            <span className="g-mono g-soft" style={{ fontSize: "0.75rem" }}>
+            <span className="g-mono g-soft" style={{ fontSize: "0.75rem" }} data-testid={`player-rating-${pos}`}>
               {" "}
-              {player.isBot ? `≈${player.rating}` : player.rating}
+              {player.isBot ? `≈${player.rating}` : ratingValue(player.rating, player.provisional)}
             </span>
           ) : null}
         </span>

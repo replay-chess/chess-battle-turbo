@@ -9,6 +9,10 @@ import { pageGateRedirect } from "@/lib/auth/guards";
 import { getFlags } from "@/lib/flags";
 import { getGameSnapshot } from "@/lib/games/snapshot.server";
 import { GameScreen } from "@/features/game/screen/GameScreen";
+import { SeedRatingResult } from "@/features/game/live/SeedRatingResult";
+import { rawDb } from "@/lib/games/snapshot.server";
+import { readFinishedRatings } from "@/lib/play/finished-ratings";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Game", robots: { index: false, follow: false } };
@@ -28,11 +32,19 @@ export default async function GamePage({ params }: { params: Promise<{ ref: stri
   if (snapshot.you.role === "spectator" && !snapshot.watchable) notFound();
 
   const flags = await getFlags(viewer);
+  // P9 (plan §4.9, §8.8): a finished rated game read after a reload keeps its rating line (stored on game_players).
+  const ratings =
+    flags["play-hub-v3"] && snapshot.rated && snapshot.status === "COMPLETED" && snapshot.you.role === "player"
+      ? await readFinishedRatings(rawDb(prisma), ref)
+      : null;
   return (
-    <GameScreen
-      snapshot={snapshot}
-      flags={{ gameV3: flags["game-v3"], liveProtocolV2: flags["live-protocol-v2"] }}
-      viewerRef={viewer.ref}
-    />
+    <>
+      {ratings ? <SeedRatingResult gameRef={ref} ratings={ratings} /> : null}
+      <GameScreen
+        snapshot={snapshot}
+        flags={{ gameV3: flags["game-v3"], liveProtocolV2: flags["live-protocol-v2"] }}
+        viewerRef={viewer.ref}
+      />
+    </>
   );
 }

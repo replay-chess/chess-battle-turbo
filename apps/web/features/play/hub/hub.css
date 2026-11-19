@@ -1,0 +1,136 @@
+/*
+ * The Play hub (phase-09 plan §4.0, §4.1; boards V3PlayHub, V3iPadLPlayHub, V3iPadPPlayHub, V3iPhonePlayHub,
+ * V3AndroidPlayHub). Geometry comes from BoardStage (asideWidth "hub": 300–400 px) and the stage's container queries:
+ *   side mode (desktop, rail, iPad landscape)  bars + board + the 400/320 px aside
+ *   iPad portrait (portrait, ≥ 600 px wide)    the preview card (board ≈ 360) above the options, CTA bar, tab bar
+ *   phones (stack, < 600 px wide)              the opponent strip, the options with the summary card, CTA bar, tab bar
+ * The page never scrolls (BoardStage lock); only the options region scrolls, inside the aside.
+ */
+@layer components {
+  .hub-root { display: contents; }
+  .hub-lbl { font: 500 0.6875rem/1.3 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
+  .hub-mono { font-family: var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .hub-serif { font-family: var(--font-instrument-serif, "Instrument Serif"), Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }
+  .hub-soft { color: var(--cb-text-soft); }
+  .hub-strong { font-weight: 500; }
+  .hub-small { font-size: 0.8125rem; line-height: 1.4; }
+  .hub-p { margin: 0; }
+  .hub-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .hub-row-between { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .hub-caption { margin: 0; font-size: 0.8125rem; line-height: 1.4; color: var(--cb-text-soft); }
+  .hub-hint { margin: 0; font-size: 0.75rem; line-height: 1.4; color: var(--cb-text-soft); }
+  .hub-fs { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; }
+  .hub-legend { padding: 0; margin-bottom: 6px; }
+  .hub-tabs { gap: 16px; }
+  .hub-panel { display: flex; flex-direction: column; gap: 16px; }
+  .hub-panel:focus-visible { outline: 2px solid var(--cb-text); outline-offset: 2px; }
+
+  /* player bars (the board's .pchip: 48 px; 40 px on short stages, from BoardStage) */
+  .hub-bar { display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; min-width: 0; }
+  .hub-bar__av { flex: none; width: 32px; height: 32px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; font: 0.6875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; overflow: hidden; box-sizing: border-box; background: var(--cb-fill); color: var(--cb-text-soft); border: 1px solid var(--cb-border-strong); }
+  .hub-bar[data-kind="opponent"] .hub-bar__av, .hub-strip__av { background: var(--cb-accent); color: var(--cb-accent-fg); border: 0; }
+  .hub-bar__av img { width: 100%; height: 100%; object-fit: cover; }
+  .hub-bar__nm { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .hub-bar__nm > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hub-bar__name { font-size: 0.875rem; color: var(--cb-text); }
+  .hub-bar__rt { font-size: 0.75rem; }
+  .hub-bar__sub { font-size: 0.8125rem; color: var(--cb-text-soft); }
+  .hub-bar__clk { flex: none; min-width: 84px; padding: 4px 10px; box-sizing: border-box; text-align: center; border: 1px solid var(--cb-border-strong); font: 500 1.25rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; color: var(--cb-text-soft); }
+  @container rc-stage (height <= 620px) { .hub-bar__clk { font-size: 1.0625rem; padding: 2px 8px; } }
+  .hub-board { width: 100%; height: 100%; }
+
+  /* the board's .side: 400 px beside the board (320 px at ≤ 1100 px wide), so the board is
+     min(100vh − 140, 100vw − 688, 880) as V3PlayHub computes it (the golden sides of §4.0) */
+  [data-rc-hub] .rc-stage__in[data-aside] { --rc-aside-min: 400px; }
+  @media (max-width: 1100px) { [data-rc-hub] .rc-stage__in[data-aside] { --rc-aside-min: 320px; --rc-aside-max: 320px; } }
+
+  /* the aside: the options region (centred while it fits) and the CTA footer */
+  /* Desktop and iPad L: the card hugs its content up to the stage height and is centred beside the board, as the board's
+     `.side` (no height, max-height 100vh − 32px; verify-1 UI #9: a full-height panel left a blank band above "New Game"
+     on the short tabs). Stack mode below fills the stage instead. */
+  [data-rc-hub] .rc-stage__aside { display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+  .hub-side { position: relative; display: flex; flex-direction: column; min-height: 0; height: auto; max-height: 100%; width: 100%; box-sizing: border-box; background: var(--cb-surface); border: 1px solid var(--cb-border); }
+  .hub-scroll { flex: 1 1 auto; min-height: 0; padding: 20px; display: flex; flex-direction: column; gap: 16px; font-size: 0.9375rem; }
+  .hub-scroll > :first-child { margin-top: auto; }
+  .hub-scroll > :last-child { margin-bottom: auto; }
+  .hub-h1 { margin: 0; font-family: var(--font-instrument-serif, "Instrument Serif"), Georgia, serif; font-weight: 400; letter-spacing: -0.01em; font-size: 2.75rem; line-height: 1.1; }
+  @container rc-stage (height <= 760px) { .hub-h1 { font-size: 2rem; } .hub-tall { display: none !important; } }
+  @container rc-stage (height <= 620px) { .hub-scroll { padding: 12px; gap: 10px; } .hub-short-hide { display: none !important; } }
+  .hub-foot { flex: none; padding: 12px 16px; border-top: 1px solid var(--cb-border); display: flex; flex-direction: column; gap: 6px; }
+  .hub-note { font-size: 0.75rem; text-align: center; line-height: 1.4; }
+
+  /* the Legend list (40 px boards; the selected row has the accent left border and the elevated fill) */
+  .hub-list { display: flex; flex-direction: column; border: 1px solid var(--cb-border); }
+  .hub-list [role="listbox"] { display: flex; flex-direction: column; }
+  .hub-opt { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 52px; padding: 6px 10px; border: 0; border-left: 2px solid transparent; border-bottom: 1px solid var(--cb-border-subtle, var(--cb-border)); background: transparent; color: var(--cb-text); text-align: left; cursor: pointer; font: inherit; }
+  .hub-opt:last-child { border-bottom: 0; }
+  .hub-opt:hover { background: var(--cb-fill); }
+  .hub-opt--on { border-left-color: var(--cb-accent); background: var(--cb-fill); }
+  .hub-opt:focus-visible { outline: 2px solid var(--cb-text); outline-offset: -2px; }
+  .hub-opt:disabled { cursor: not-allowed; }
+  .hub-opt__b { width: 40px; height: 40px; display: block; }
+  .hub-opt__t { display: flex; flex-direction: column; min-width: 0; }
+  .hub-opt__name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hub-opt__sub { font-size: 0.75rem; }
+  .hub-empty { padding: 14px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .hub-clear { padding-inline: 4px; }
+
+  .hub-legchip { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 12px; border: 1px solid var(--cb-border); background: var(--cb-bg); font-size: 0.8125rem; }
+  .hub-legchip__t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hub-link { flex: none; min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: transparent; color: var(--cb-text); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .hub-link:disabled { cursor: not-allowed; color: var(--cb-text-soft); }
+
+  /* device-only blocks: hidden in side mode */
+  .hub-strip, .hub-sum, .hub-pv { display: none; }
+
+  /* stack mode (phones and iPad portrait): no board column; the aside fills the stage */
+  @container rc-stage (orientation: portrait) or (width < 590px) {
+    [data-rc-hub] .rc-stage__col { display: none; }
+    [data-rc-hub] .rc-stage__aside { flex: 1 1 0; min-height: 0; overflow: clip; }
+    [data-rc-hub] .rc-stage__aside { justify-content: flex-start; }
+    .hub-side { height: 100%; max-height: none; border: 0; background: var(--cb-bg); }
+    .hub-scroll > :first-child { margin-top: 0; }
+    .hub-foot { padding: 8px 16px; }
+  }
+
+  /* phones (V3iPhonePlayHub / V3AndroidPlayHub): opponent strip · options + summary card · CTA bar (+ the tab bar) */
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (width < 600px) {
+    .hub-strip { display: flex; flex: none; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--cb-border); }
+    .hub-strip__av { width: 36px; height: 36px; }
+    .hub-strip__t { display: flex; flex-direction: column; min-width: 0; }
+    .hub-strip__name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hub-strip__tc { font-size: 11px; }
+    .hub-strip__sub { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hub-scroll { padding: 12px 16px; gap: 12px; }
+    .hub-h1 { font: 500 0.6875rem/1.3 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
+    .hub-tall, .hub-short-hide { display: none !important; }
+    .hub-sum { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px; background: var(--cb-surface); border: 1px solid var(--cb-border); }
+    .hub-sum__b { width: 96px; }
+    .hub-sum__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .hub-sum__name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hub-sum__sub { font-size: 0.8125rem; }
+    .hub-sum__line { font-size: 0.75rem; }
+  }
+
+  /* iPad portrait (V3iPadPPlayHub): the preview card has one height on every tab (board 360 as designed, less on a short
+     stage), so it never jumps when the tab changes (verify-2 UI #10: 220 px on Legend, 420 on Online); the options take
+     the rest and scroll inside themselves. */
+  @container rc-stage (orientation: portrait) and (width >= 600px) {
+    .hub-pv { display: flex; flex: none; height: clamp(260px, 42cqh, 392px); container-type: size; gap: 24px; align-items: center; padding: 16px 24px; border-bottom: 1px solid var(--cb-border); box-sizing: border-box; }
+    .hub-pv__b { flex: none; width: min(100cqh - 32px, 360px); }
+    .hub-pv__t { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .hub-pv__name { font-size: 1.625rem; line-height: 1.1; }
+    .hub-pv__sub { font-size: 0.875rem; }
+    .hub-kv { margin: 8px 0 0; display: flex; flex-direction: column; }
+    .hub-kv > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--cb-border); font-size: 0.875rem; }
+    .hub-kv dd { margin: 0; text-align: right; display: flex; flex-direction: column; }
+    .hub-kv__strong { font-weight: 500; }
+    .hub-kv__small { font-size: 0.8125rem; }
+    .hub-scroll { flex: 1 1 auto; padding: 16px 24px; }
+    .hub-h1 { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .hub-foot { padding: 10px 24px; }
+  }
+
+  /* the loading skeleton (the design's .sk blocks: 40, 120, 84 px) */
+  .hub-sk { display: flex; flex-direction: column; gap: 10px; }
+}

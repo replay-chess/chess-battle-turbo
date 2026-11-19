@@ -5,6 +5,10 @@
 import type { Request } from "@playwright/test";
 import { expect, expectOneGameScreen, expectServerEvents, finishedSnapshot, seatLetters, test } from "../../fixtures/games";
 import { gameTags, p2 } from "./tags";
+import { clickBotStart } from "../../fixtures/play-start";
+
+/** play-hub-v3 on for the server under test (the same reading as playwright.config.ts P9_FLAGS_ON). */
+const P9_HUB_ON = /(?:^|,)\s*play-hub-v3:on\b/.test(process.env.FLAGS_OVERRIDE ?? "") || process.env.E2E_PLAY_HUB_V3 === "on";
 
 test.describe("bot game", { tag: p2("@smoke", "@local-only") }, () => {
   test(
@@ -26,11 +30,12 @@ test.describe("bot game", { tag: p2("@smoke", "@local-only") }, () => {
       // The sign-in landed on `/`, which sends a member to /home (P5), and Home holds the user room (live counts and
       // import rows): that page's socket is not the game's. Count from here on (regression: bot-game-home-socket, CI
       // 43599091643: "no socket connection while the bot game is played", received 1 on both projects).
-      const connectionsBefore = me.link.connections;
-      await page.goto("/play", { timeout: 180_000 });
-      // "Play the Machine" is the default mode; Start creates the game (POST /api/games).
-      await page.getByTestId("start-game-button").click();
+      // The legacy page's Start, or the hub's Bot tab CTA with play-hub-v3 on: either creates the game (POST /api/games).
+      // With the flag on the hub holds the user room too (challenge toasts, match found in another tab), so the count
+      // starts on the game page (regression round 1: received 3 on both projects).
+      await clickBotStart(page);
       await page.waitForURL(/\/game\//, { timeout: 120_000 });
+      const connectionsBefore = me.link.connections;
       const ref = new URL(page.url()).pathname.split("/game/")[1]!;
       await me.waitPhase("bot", 120_000);
       await expectOneGameScreen(page);
@@ -73,8 +78,13 @@ test.describe("bot game", { tag: p2("@smoke", "@local-only") }, () => {
       await expectOneGameScreen(page);
 
       const completes = () => requests.filter((r) => r.startsWith("POST") && r.endsWith("/complete")).length;
-      // The game itself never touches the socket server (it runs in the browser).
-      expect(me.link.connections - connectionsBefore, "no socket connection while the bot game is played").toBe(0);
+      // The game itself never touches the socket server (it runs in the browser): nothing the page sent names the game
+      // or a game command. With play-hub-v3 off no connection opens at all; with it on, the (app) layout's user room
+      // (PlayUserEvents: challenge toasts, match found in another tab; phase-09 plan §5.5) keeps one, which is not the
+      // game's (regression round 1 / FIX-1: received 2–3 connections, none of them carrying a game frame).
+      const gameFrames = me.link.sent().filter((f) => f.includes(ref) || /"game:/.test(f));
+      expect(gameFrames, "no game frame while the bot game is played").toEqual([]);
+      if (!P9_HUB_ON) expect(me.link.connections - connectionsBefore, "no socket connection while the bot game is played").toBe(0);
       await me.board.resign();
       await expect(page.getByTestId("game-result")).toBeVisible({ timeout: 30_000 });
       await expect.poll(completes, { timeout: 30_000 }).toBe(1);

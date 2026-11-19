@@ -20,6 +20,17 @@ export { type KeyRing } from "../internal/auth";
 export const SocketTokenEnv = AppEnv;
 export type SocketTokenEnv = z.infer<typeof SocketTokenEnv>;
 
+/** `[rating, rd, games]` of one pool, rounded (P9, phase-09 plan §7.7). */
+export const RatingTuple = z.tuple([z.number().int().min(0).max(4_000), z.number().int().min(0).max(1_000), z.number().int().min(0)]);
+export type RatingTuple = z.infer<typeof RatingTuple>;
+
+/**
+ * The `r` claim: the effective rating per pool (the `player_ratings` row, or the seed rule of §8.7 when there is none),
+ * so `queue:join` pairs without a database read. Strict like the claims around it.
+ */
+export const RatingClaim = z.strictObject({ bullet: RatingTuple.optional(), blitz: RatingTuple.optional(), rapid: RatingTuple.optional() });
+export type RatingClaim = z.infer<typeof RatingClaim>;
+
 export const SocketTokenClaims = z.strictObject({
   v: z.literal(2),
   /** User referenceId: the only identity the socket trusts. */
@@ -36,6 +47,13 @@ export const SocketTokenClaims = z.strictObject({
   kid: z.string().regex(/^[a-z0-9]{1,8}$/),
   /** APP_ENV=test only (refused at verify otherwise): isolates the legacy matchmaking pool per Playwright test. */
   e2eRun: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
+  /**
+   * P9 (phase-09 plan §7.7; interface check §0.11): the viewer's pool ratings. Optional, so a token without it (every
+   * P2-era token, every refresh minted without a viewer read) still verifies. A socket server older than P9 refuses
+   * a token that carries it (strict claims), so the web mints `r` only while `play-hub-v3` is on for the viewer, and
+   * the P9 socket server is deployed before the flag is turned on.
+   */
+  r: RatingClaim.optional(),
 });
 export type SocketTokenClaims = z.infer<typeof SocketTokenClaims>;
 

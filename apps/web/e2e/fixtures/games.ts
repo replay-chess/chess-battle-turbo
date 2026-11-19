@@ -84,7 +84,7 @@ const INIT_SCRIPT = `(() => {
 })();`;
 
 /** Mirrors telemetry.ts's client sink into the shared recorder (P1 keeps that helper private; same shape). */
-async function recordClientTelemetry(context: BrowserContext, sinks: CapturedEvent[][]) {
+export async function recordClientTelemetry(context: BrowserContext, sinks: CapturedEvent[][]) {
   await context.exposeBinding("__rcTelemetryRecord", (source, item: unknown) => {
     if (!item || typeof item !== "object") return;
     const e = item as { event?: unknown; props?: unknown; ts?: unknown };

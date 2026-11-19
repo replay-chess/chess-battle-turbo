@@ -15,6 +15,7 @@ import { gameClientEvents, gameEvents, gameServerEvents, gameSocketEvents } from
 import { homeClientEvents, homeEvents } from "./events/home";
 import { importEvents, importServerEvents } from "./events/import";
 import { onboardingClientEvents, onboardingEvents, onboardingServerEvents } from "./events/onboarding";
+import { playClientEvents, playEvents, playServerEvents } from "./events/play";
 import { reviewClientEvents, reviewEvents, reviewServerEvents } from "./events/review";
 import { shellEvents } from "./events/shell";
 import { systemClientEvents, systemEvents, systemServerEvents } from "./events/system";
@@ -41,6 +42,7 @@ export {
   EXTRACT_SOURCES,
 } from "./events/train";
 export { homeEvents, homeClientEvents, HOME_VIEW_STATES } from "./events/home";
+export { playEvents, playClientEvents, playServerEvents, ratingBucket, CODE_HASH } from "./events/play";
 export { FORBIDDEN_PROPERTY_NAMES, PII_PATTERNS, findPii, type PiiFinding } from "./pii";
 
 export const EVENTS = {
@@ -54,6 +56,7 @@ export const EVENTS = {
   ...importEvents,
   ...trainEvents,
   ...homeEvents,
+  ...playEvents,
 } as const;
 
 export type Events = typeof EVENTS;
@@ -76,6 +79,8 @@ export type AccountsServerEventName = keyof typeof accountsServerEvents;
 export type ImportServerEventName = keyof typeof importServerEvents;
 export type TrainClientEventName = keyof typeof trainClientEvents | keyof typeof homeClientEvents;
 export type TrainServerEventName = keyof typeof trainServerEvents;
+export type PlayClientEventName = keyof typeof playClientEvents;
+export type PlayServerEventName = keyof typeof playServerEvents;
 
 /** Super properties PostHog adds to every event (set from NEXT_PUBLIC_APP_ENV). */
 export const COMMON_PROPERTIES = z

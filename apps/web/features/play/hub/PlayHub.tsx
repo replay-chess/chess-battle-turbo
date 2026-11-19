@@ -1,0 +1,466 @@
+"use client";
+// The Play hub `/play` (phase-09 plan §4.1, §5.3 hub row, §5.6 hub column, §10.1; boards V3PlayHub and its device
+// variants). The client root: the selection (URL → prefs → constants, `hub-state.ts`), the four tabs and their
+// options, the live preview, the CTA, the page keys and the hub telemetry. First paint comes from the server
+// (`HubInitial`): no fetch on mount. States: default, search_empty, creating, error, limit (`loading` is
+// `HubSkeleton`, the route's loading.tsx).
+//
+//   Legend → the P8 seam `legendPlayTarget()` (today POST /api/games from the position, then /game/<ref>)
+//   Bot    → POST /api/games {mode: "BOT", start: initial, botElo, color, tc} → /game/<ref>
+//   Friend → POST /api/challenges → /play/friend/<code> (+ ?to=<opponent>)
+//   Online → /play/online?tc=&pos=&color= (prefetched on intent; no request here)
+// Every option change is remembered through WP-H's store (`useSetPlayPref`: debounced PATCH, sibling tabs) and written
+// to the URL with `history.replaceState`.
+import { useGuardedPush } from "./useGuardedPush";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { EventProps } from "@repo/analytics";
+import type { GameCreateInput } from "@repo/contracts/http/games";
+import type { SubscriptionReason } from "@repo/contracts/http/codes";
+import { ratingText } from "@repo/game-core/rating/display";
+import { presetSeconds } from "@repo/game-core/rules/timeClass";
+import { BoardStage } from "@/components/layout/BoardStage";
+import { useOnline } from "@/components/shell/OnlineChip";
+import { Banner } from "@/components/ui/banner";
+import { useCreateChallenge } from "@/features/play/api/challenges";
+import { ApiError } from "@/lib/api/errors";
+import { qk } from "@/lib/api/keys";
+import { createBotGameRequest, idempotencyKeyFor } from "@/lib/api/mutations/games";
+import { filterPositions, legendPlayTarget } from "@/lib/play/legend-play";
+import { RenewAction } from "@/lib/play/renew";
+import { usePlayPrefs, useSetPlayPref, type PlayKey } from "@/lib/prefs/store";
+import { useEntitlementEvents } from "@/lib/realtime/handlers/entitlement";
+import { PLAY_HUB_SHORTCUTS, registerPageShortcuts } from "@/lib/shell/shortcuts";
+import { BotStrength } from "./BotStrength";
+import { ColourPicker } from "./ColourPicker";
+import { FriendOptions } from "./FriendOptions";
+import {
+  colourLabel,
+  CTA_LABELS,
+  initialsOf,
+  DAILY_CAP_TEXT,
+  ERROR_TEXT,
+  GONE_TEXT,
+  HUB_TITLE,
+  LIMIT_ENDED_TEXT,
+  LIMIT_PAYMENT_TEXT,
+  LIMIT_TRIAL_TEXT,
+  LIVE_GAME_NOTE,
+  NOTES,
+  OFFLINE_NOTE,
+  onlineNote,
+  opponentBar,
+} from "./hub-copy";
+import type { HubInitial } from "./hub-data";
+import {
+  applyChange,
+  botGameBody,
+  challengeBody,
+  friendRatedEligible,
+  friendSharePath,
+  hubSearch,
+  onlineHref,
+  poolWord,
+  prefsPatchOf,
+  previewSide,
+  resolveSelection,
+  sideChoice,
+  START_FEN,
+  tabOfDigit,
+  type HubChange,
+  type HubOverrides,
+  type HubSelection,
+  type HubTab,
+} from "./hub-state";
+import { HubCta } from "./HubCta";
+import { HubBar, HubBoard, HubStrip } from "./HubPreview";
+import { HubPreviewCard } from "./HubPreviewCard";
+import { HubSummaryCard } from "./HubSummaryCard";
+import { HubTabs, type TabInput } from "./HubTabs";
+import { LEGEND_SEARCH_ID, LegendPicker } from "./LegendPicker";
+import { LiveGameBanner } from "./LiveGameBanner";
+import { OnlineOptions } from "./OnlineOptions";
+import { OpponentHint } from "./OpponentHint";
+import { trackHub } from "./telemetry";
+import { TimeControlPicker } from "./TimeControlPicker";
+import { useHubKeys } from "./useHubKeys";
+import "./hub.css";
+
+export type HubUiState = "default" | "search_empty" | "creating" | "error" | "limit";
+
+/** Why the last create failed (cleared by any option change or a new CTA). */
+export type HubFailure =
+  | { kind: "error"; gone: boolean }
+  | { kind: "limit"; reason: SubscriptionReason }
+  | { kind: "rate"; error: unknown; daily: boolean };
+
+/** `/dev/ui/play/hub`: a fixed state, no requests. */
+export type HubDemo = { state?: "creating" | "error" | "limit"; reason?: SubscriptionReason; offline?: boolean; query?: string };
+
+const SUBSCRIPTION_REASONS: readonly SubscriptionReason[] = ["trial_available", "trial_used", "expired", "payment_failed"];
+const LIMIT_TEXT: Record<SubscriptionReason, string> = {
+  trial_available: LIMIT_TRIAL_TEXT,
+  trial_used: LIMIT_ENDED_TEXT,
+  expired: LIMIT_ENDED_TEXT,
+  payment_failed: LIMIT_PAYMENT_TEXT,
+};
+
+/** What a failed create means on the hub (§5.6 hub column). */
+export function failureOf(err: unknown): HubFailure {
+  if (err instanceof ApiError) {
+    if (err.status === 402) {
+      const r = err.reason as SubscriptionReason | undefined;
+      return { kind: "limit", reason: r && SUBSCRIPTION_REASONS.includes(r) ? r : "expired" };
+    }
+    if (err.status === 404) return { kind: "error", gone: true };
+    if (err.status === 429) return { kind: "rate", error: err, daily: err.details?.window === "day" };
+  }
+  return { kind: "error", gone: false };
+}
+
+function demoFailure(demo: HubDemo | undefined): HubFailure | null {
+  if (demo?.state === "error") return { kind: "error", gone: false };
+  if (demo?.state === "limit") return { kind: "limit", reason: demo.reason ?? "trial_used" };
+  return null;
+}
+
+type Preview = { fen: string; name: string; sub: string; label: string; positionSlug: string | null };
+
+const START_PREVIEW: Preview = { fen: START_FEN, name: "Standard start position", sub: "White to move", label: "Start position. Preview.", positionSlug: null };
+
+function previewOf(sel: HubSelection, initial: HubInitial): Preview {
+  const card = sel.position ? initial.positions.find((p) => p.slug === sel.position!.slug) : undefined;
+  const legend = card ? { fen: card.fen, name: card.name, sub: card.sub, label: `${card.name}, ${card.sub}. Preview.`, positionSlug: card.slug } : null;
+  switch (sel.tab) {
+    case "legend":
+      return legend ?? START_PREVIEW;
+    case "bot":
+      return START_PREVIEW;
+    case "friend":
+      return sel.friendStart === "legend" && legend ? legend : START_PREVIEW;
+    case "online":
+      return sel.onlinePos === "legend" && initial.pod
+        ? { fen: initial.pod.fen, name: initial.pod.name, sub: initial.pod.sub, label: `${initial.pod.name}, ${initial.pod.sub}. Preview.`, positionSlug: initial.pod.slug }
+        : START_PREVIEW;
+  }
+}
+
+const noopSubscribe = () => () => undefined;
+const lower = (pool: HubSelection["pool"]) => pool.toLowerCase() as "bullet" | "blitz" | "rapid";
+
+/**
+ * `notice`: an optional row above the tabs (plan §4.9 "Handoff to P11": the ended-membership row of V3PaywallSoft
+ * `limit_reached`, whose CTAs open RenewSheet). Nothing passes it in P9; under the B26 default nothing renders.
+ */
+export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?: HubDemo; notice?: React.ReactNode }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const prefs = usePlayPrefs();
+  const setPref = useSetPlayPref();
+  const browserOnline = useOnline();
+  const online = demo?.offline ? false : browserOnline;
+  const [over, setOver] = useState<HubOverrides>(initial.overrides);
+  const [query, setQuery] = useState(demo?.query ?? "");
+  const [failure, setFailure] = useState<HubFailure | null>(demoFailure(demo));
+  const [flipped, setFlipped] = useState(false);
+  const [navigating, setNavigating] = useState(false);
+  // `data-ready` once hydrated: specs wait for it before a key or a click (server markup ignores both).
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+
+  const ctx = { positions: initial.positions, legendPoolOn: initial.pod !== null, blitzRating: initial.ratings.BLITZ.known ? initial.ratings.BLITZ.rating : null };
+  const sel = resolveSelection(over, prefs, ctx);
+  const ratedSlugs = new Set(initial.ratedSlugs);
+  const shown = filterPositions(initial.positions, query);
+  const preview = previewOf(sel, initial);
+  const rating = initial.ratings[sel.pool];
+
+  const createGame = useMutation({
+    mutationFn: async (body: GameCreateInput) => createBotGameRequest(body, await idempotencyKeyFor(body)),
+    meta: { object: "the game", errorUi: "inline", paywall: "inline" },
+  });
+  const createChallenge = useCreateChallenge({ navigate: false, paywall: "inline" });
+  const busy = demo?.state === "creating" || createGame.isPending || createChallenge.isPending || navigating;
+
+  // The member renewed in another tab (or the trial started): the hub is usable again.
+  useEntitlementEvents({
+    enabled: failure?.kind === "limit" && !demo,
+    onEvent: (_payload, effect) => {
+      if (effect.entitled) setFailure(null);
+    },
+  });
+
+  useEffect(() => registerPageShortcuts("play-hub", PLAY_HUB_SHORTCUTS), []);
+
+  // One view per mount; the URL drops what it should not carry (an unknown value, `src`, an `@` in `opponent`).
+  useEffect(() => {
+    if (demo) return;
+    trackHub("play_hub_viewed", { tab: sel.tab, source: initial.source, has_live_game: initial.liveGame !== null });
+    const search = hubSearch(initial.overrides, sel.tab);
+    if (window.location.search !== search) window.history.replaceState(null, "", `${window.location.pathname}${search}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per page view, with the first render's values
+  }, []);
+
+  // The engine is prefetched while the Bot tab is shown (P2's hashed files, no work until a game starts). The prefetch
+  // module itself is a lazy chunk: its manifest names the engine files, which `/play`'s first load must not carry.
+  useEffect(() => {
+    if (sel.tab === "bot" && !demo) void import("@/features/engine/prefetch").then((m) => m.prefetchEngine()).catch(() => undefined);
+  }, [sel.tab, demo]);
+
+  // legend_search: the length and the count only, never the text; debounced.
+  useEffect(() => {
+    if (demo || query.trim().length === 0) return;
+    const t = setTimeout(() => trackHub("legend_search", { q_len: Math.min(80, query.trim().length), results: shown.length, mode: "local" }), 400);
+    return () => clearTimeout(t);
+  }, [query, shown.length, demo]);
+
+  const change = (c: HubChange) => {
+    if (busy) return;
+    const next = applyChange(over, sel.tab, c);
+    setOver(next);
+    if (failure && failure.kind !== "limit") setFailure(null);
+    const nextTab = c.key === "tab" ? c.value : sel.tab;
+    if (!demo) window.history.replaceState(null, "", `${window.location.pathname}${hubSearch(next, nextTab)}`);
+    const patch = prefsPatchOf(sel.tab, c);
+    if (patch) for (const [k, v] of Object.entries(patch)) setPref(k as PlayKey, v as never);
+  };
+
+  const onTab = (tab: HubTab, input: TabInput) => {
+    if (tab === sel.tab || busy) return;
+    trackHub("play_tab_changed", { from: sel.tab, to: tab, input });
+    change({ key: "tab", value: tab });
+  };
+
+  const fail = (err: unknown) => {
+    setNavigating(false);
+    const f = failureOf(err);
+    setFailure(f);
+    trackHub("play_create_failed", { tab: sel.tab, code: err instanceof ApiError ? err.code : "network" });
+    if (f.kind === "error" && f.gone) router.refresh();
+  };
+
+  const legendAvailable = initial.positions.length > 0;
+  const liveBlocksOnline = sel.tab === "online" && initial.liveGame !== null;
+  const ctaDisabled = !online || failure?.kind === "limit" || failure?.kind === "rate" || liveBlocksOnline || (sel.tab === "legend" && !sel.position);
+  const disabledNote = !online ? OFFLINE_NOTE : liveBlocksOnline ? LIVE_GAME_NOTE : null;
+  const friendEligible = friendRatedEligible(sel, ratedSlugs);
+
+  const ctaProps = (): EventProps<"play_cta_clicked"> => {
+    const legendSlug = (s: string | null) => (s && /^[a-z0-9][a-z0-9-]{0,79}$/.test(s) ? s : null);
+    switch (sel.tab) {
+      case "legend":
+        return { tab: "legend", tc: sel.tc, pool: lower(sel.pool), color: sel.color, position_mode: "legend", strength: null, rated: false, position_slug: legendSlug(preview.positionSlug) };
+      case "bot":
+        return { tab: "bot", tc: sel.tc, pool: lower(sel.pool), color: sel.color, position_mode: "start", strength: sel.strength, rated: false, position_slug: null };
+      case "friend":
+        return { tab: "friend", tc: sel.tc, pool: lower(sel.pool), color: sel.color, position_mode: sel.friendStart, strength: null, rated: sel.friendRated && friendEligible, position_slug: sel.friendStart === "legend" ? legendSlug(preview.positionSlug) : null };
+      case "online":
+        return { tab: "online", tc: sel.tc, pool: lower(sel.pool), color: sel.color, position_mode: sel.onlinePos, strength: null, rated: true, position_slug: sel.onlinePos === "legend" ? legendSlug(preview.positionSlug) : null };
+    }
+  };
+
+  // Every CTA navigation: re-pushed once, then the button given back, if a navigation is superseded (useGuardedPush).
+  const go = useGuardedPush(setNavigating);
+  const toGame = (href: string) => go(href);
+
+  const onCta = () => {
+    if (busy || ctaDisabled || demo) return;
+    setFailure(null);
+    trackHub("play_cta_clicked", ctaProps());
+    switch (sel.tab) {
+      case "legend": {
+        if (!sel.position) return;
+        const target = legendPlayTarget(sel.position.slug, { color: sideChoice(sel.color), tc: presetSeconds(sel.tc), from: "playhub" });
+        if (target.kind === "navigate") {
+          go(target.href);
+          return;
+        }
+        createGame.mutate(target.body, {
+          onSuccess: (game) => {
+            queryClient.setQueryData(qk.games.detail(game.ref), game);
+            toGame(target.gameHref(game.ref));
+          },
+          onError: fail,
+        });
+        return;
+      }
+      case "bot":
+        createGame.mutate(botGameBody(sel), {
+          onSuccess: (game) => {
+            queryClient.setQueryData(qk.games.detail(game.ref), game);
+            toGame(`/game/${encodeURIComponent(game.ref)}`);
+          },
+          onError: fail,
+        });
+        return;
+      case "friend": {
+        const body = challengeBody(sel, ratedSlugs);
+        createChallenge.mutate(body, {
+          onSuccess: (data) => {
+            trackHub("challenge_created", { start_from: body.startFrom, tc: sel.tc, color: sel.color, rated_requested: sel.friendRated, rated: data.challenge.rated });
+            go(friendSharePath(data.code, sel.opponent));
+          },
+          onError: fail,
+        });
+        return;
+      }
+      case "online":
+        go(onlineHref(sel));
+        return;
+    }
+  };
+
+  useHubKeys({
+    "tab-1": () => (onTab(tabOfDigit(1)!, "key"), true),
+    "tab-2": () => (onTab(tabOfDigit(2)!, "key"), true),
+    "tab-3": () => (onTab(tabOfDigit(3)!, "key"), true),
+    "tab-4": () => (onTab(tabOfDigit(4)!, "key"), true),
+    search: () => {
+      if (sel.tab !== "legend" || !legendAvailable) return false;
+      document.getElementById(LEGEND_SEARCH_ID)?.focus();
+      return true;
+    },
+    primary: () => {
+      if (ctaDisabled || busy) return false;
+      onCta();
+      return true;
+    },
+    flip: () => {
+      setFlipped((f) => !f);
+      return true;
+    },
+  });
+
+  const searchEmpty = sel.tab === "legend" && query.trim().length >= 2 && shown.length === 0;
+  const uiState: HubUiState = busy ? "creating" : failure?.kind === "limit" ? "limit" : failure ? "error" : searchEmpty ? "search_empty" : "default";
+
+  const side = previewSide(sel.color);
+  const orientation = flipped ? (side === "w" ? "b" : "w") : side;
+  const engineSide = side === "w" ? "b" : "w";
+  const legendCard = sel.position ? initial.positions.find((p) => p.slug === sel.position!.slug) : undefined;
+  const opp = opponentBar({
+    tab: sel.tab,
+    strength: sel.strength,
+    legendOpponent: legendCard && sel.color !== "random" ? (engineSide === "w" ? legendCard.whiteName : legendCard.blackName) : null,
+    opponent: sel.opponent,
+    rating: rating.rating,
+  });
+  const own = { initials: initialsOf(initial.user.name), name: initial.user.name, sub: "" };
+  const ownRating = rating.known ? ratingText(rating.rating, rating.games) : undefined;
+  const note = sel.tab === "online" ? onlineNote(sel.pool, sel.color) : NOTES[sel.tab];
+  const group = poolWord(sel.pool);
+
+  const banners = (
+    <>
+      {failure?.kind === "error" ? (
+        <Banner tone="bad" live="assertive" data-testid="hub-error">
+          {failure.gone ? GONE_TEXT : ERROR_TEXT}
+        </Banner>
+      ) : null}
+      {failure?.kind === "rate" && failure.daily ? (
+        <Banner tone="warn" live="polite" data-testid="hub-daily-cap">
+          {DAILY_CAP_TEXT}
+        </Banner>
+      ) : null}
+      {failure?.kind === "limit" ? (
+        <Banner
+          tone="warn"
+          live="polite"
+          layout="note"
+          data-testid="hub-limit"
+          action={<RenewAction reason={failure.reason} redirectPath={`/play${hubSearch(over, sel.tab)}`} price={initial.price} size="md" variant="secondary" />}
+        >
+          {LIMIT_TEXT[failure.reason]}
+        </Banner>
+      ) : null}
+    </>
+  );
+
+  return (
+    <div className="hub-root" data-rc-hub="" data-testid="play-hub" data-state={uiState} data-tab={sel.tab} data-ready={hydrated ? "" : undefined}>
+      <BoardStage
+        label="Board"
+        asideWidth="hub"
+        top={<HubBar kind="opponent" {...opp} clock={sel.tc} testId="hub-opponent-bar" />}
+        bottom={<HubBar kind="self" {...own} avatarUrl={initial.user.avatarUrl} rating={ownRating} clock={sel.tc} testId="hub-own-bar" />}
+        board={<HubBoard fen={preview.fen} label={preview.label} orientation={orientation} />}
+        aside={
+          <div className="hub-side">
+            <HubStrip {...opp} clock={sel.tc} />
+            <HubPreviewCard
+              fen={preview.fen}
+              boardLabel={preview.label}
+              orientation={orientation}
+              tc={sel.tc}
+              group={group}
+              name={preview.name}
+              sub={preview.sub}
+              opponentName={opp.name}
+              opponentSub={opp.sub}
+              colour={colourLabel(sel.color)}
+            />
+            <div className="hub-scroll rc-scroll" role="region" aria-label="Game options" tabIndex={0}>
+              <h1 className="hub-h1">{HUB_TITLE}</h1>
+              {initial.liveGame ? <LiveGameBanner gameRef={initial.liveGame.ref} opponentName={initial.liveGame.opponentName} /> : null}
+              {notice ? <div data-testid="hub-notice">{notice}</div> : null}
+              <HubTabs tab={sel.tab} onTab={onTab} disabled={busy}>
+                {banners}
+                {sel.tab === "legend" ? (
+                  <LegendPicker
+                    all={initial.positions}
+                    shown={shown}
+                    selected={sel.position?.slug ?? null}
+                    query={query}
+                    onQuery={setQuery}
+                    onSelect={(slug) => change({ key: "position", value: slug })}
+                    disabled={busy}
+                  />
+                ) : null}
+                {sel.tab === "bot" ? <BotStrength value={sel.strength} rating={ctx.blitzRating} disabled={busy} onChange={(v) => {
+                  if (v === sel.strength) return;
+                  trackHub("bot_strength_changed", { from: sel.strength, to: v, surface: "hub" });
+                  change({ key: "strength", value: v });
+                }} /> : null}
+                {sel.tab === "friend" ? (
+                  <FriendOptions
+                    start={sel.friendStart}
+                    onStart={(s) => change({ key: "from", value: s })}
+                    legendName={legendCard ? `${legendCard.name}, ${legendCard.sub.split(" · ")[0]}` : null}
+                    onChangeLegend={() => onTab("legend", "click")}
+                    rated={sel.friendRated}
+                    ratedEligible={friendEligible}
+                    onRated={(v) => change({ key: "rated", value: v })}
+                    disabled={busy}
+                  />
+                ) : null}
+                {sel.tab === "online" ? <OnlineOptions pos={sel.onlinePos} onPos={(p) => change({ key: "pos", value: p })} legendAvailable={initial.pod !== null} disabled={busy} /> : null}
+                <TimeControlPicker value={sel.tc} onChange={(tc) => change({ key: "tc", value: tc })} disabled={busy} />
+                <ColourPicker value={sel.color} onChange={(c) => change({ key: "color", value: c })} disabled={busy} />
+                {sel.tab === "friend" && sel.opponent ? <OpponentHint opponent={sel.opponent} /> : null}
+                <HubSummaryCard
+                  fen={preview.fen}
+                  boardLabel={preview.label}
+                  orientation={orientation}
+                  name={preview.name}
+                  sub={preview.sub}
+                  line={`${group} ${sel.tc} · ${colourLabel(sel.color)}`}
+                />
+              </HubTabs>
+            </div>
+            <HubCta
+              label={CTA_LABELS[sel.tab]}
+              note={note}
+              busy={busy}
+              disabled={ctaDisabled}
+              disabledNote={disabledNote}
+              onClick={onCta}
+              onIntent={sel.tab === "online" && !demo ? () => router.prefetch(onlineHref(sel)) : undefined}
+              rateLimited={failure?.kind === "rate" ? failure.error : null}
+              onRateReady={() => setFailure(null)}
+            />
+          </div>
+        }
+      />
+    </div>
+  );
+}

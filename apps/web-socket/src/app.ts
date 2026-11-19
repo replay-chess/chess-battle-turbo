@@ -5,6 +5,7 @@
 //   socket.io       ── handshake (server/handshake.ts) ─┬─ proto 2 → commands/* over game/LiveSession (+ user room,
 //                                                       │             session:hello, RTT watch, lobby events)
 //                                                       └─ no proto, PROTOCOL_V1=on → src/v1 handlers (+ lobby events)
+import type { LegendPoolEntry } from "@repo/game-core/matchmaking/types";
 import express, { type Express } from "express";
 import { createServer, type Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
@@ -23,10 +24,13 @@ import { EntitlementStore, type CommandContext } from "./commands/context";
 import { detachFrom } from "./commands/game";
 import { SocketIndex, watchRtt } from "./game/presence";
 import { SessionRegistry } from "./game/SessionRegistry";
+import { RatingCache } from "./game/ratingCache";
 import { mountHttp } from "./http";
 import { TournamentManager } from "./legacy/TournamentManager";
 import { createLoopLag, type LoopLag } from "./obs/metrics";
 import { drainSessions } from "./persist/drain";
+import { Matchmaker } from "./queue/Matchmaker";
+import type { QueueStore } from "./queue/store";
 import {
   NOOP_METRICS,
   NOOP_TELEMETRY,
@@ -71,6 +75,14 @@ export interface SocketServerOptions {
   onDrainRequested?: () => void;
   /** Test spy: `/internal/emit` is about to parse `data`. */
   onEmitParse?: (event: string) => void;
+  /** P9: the rating cache (boot.ts shares it with the outbox's rated finish). Default: a new one. */
+  ratings?: RatingCache;
+  /** P9: the queue's database port; absent → no matchmaking (`queue:join` answers `internal`). */
+  queueStore?: QueueStore | null;
+  /** P9: the last statement of any database client of the process (the queue's prewarm rule). */
+  lastStatementAt?: () => number | null;
+  /** P9: the legend pool (default LEGEND_POOL, the generated file). Tests inject a pool built from real rows. */
+  legendPool?: readonly LegendPoolEntry[];
 }
 
 export interface SocketServerHandle {
@@ -87,6 +99,10 @@ export interface SocketServerHandle {
   ents: EntitlementStore;
   limiter: HandshakeLimiter;
   tournaments: TournamentManager;
+  /** P9: the quick-match queue (phase-09 plan 8.2). */
+  queue: Matchmaker;
+  /** P9: pool ratings and member ids learnt from tokens, loads and finishes. */
+  ratings: RatingCache;
   /** Null when PROTOCOL_V1 is off. */
   v1: V1Runtime | null;
   /** Event-loop lag (health, metrics push). */
@@ -151,6 +167,9 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
   const userRooms = new UserRooms(io, bootId);
   const ents = new EntitlementStore();
   const tournaments = new TournamentManager(io, log);
+  const ratings = options.ratings ?? new RatingCache();
+  // The registry's end hooks reach the matchmaker, which needs the registry: created right after it.
+  let queue: Matchmaker | null = null;
   const registry = new SessionRegistry({
     emit: (room, event, payload) => io.to(room).emit(event, payload),
     now,
@@ -160,13 +179,38 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     metrics,
     log,
     appEnv: env.appEnv,
+    ratings,
+    ...(options.legendPool ? { legendPool: options.legendPool } : {}),
     onFinished: (session, result) => {
       // Legacy arena lobby refresh, in-process (replaces chess/game-over's web → socket notify; plan 6.6.4).
       const t = session.ids.tournament;
       if (t) tournaments.emitGameEnded(t.ref, { gameReferenceId: session.ref, result: result.method });
+      queue?.noteGameEnded(session); // P9: recent opponents (plan 8.2.1 RECENT_OPPONENT_MS)
     },
+    onAborted: (session, abortedBy, absent) => queue?.noteGameAborted(session, abortedBy, absent),
     onEvict: (ref) => index.forgetGame(ref),
   });
+  queue = new Matchmaker({
+    io,
+    registry,
+    ratings,
+    store: options.queueStore ?? null,
+    ...(options.legendPool ? { pool: options.legendPool } : {}),
+    userRooms,
+    cfg: timing.queue,
+    resumeMaxWaitMs: timing.machine.resumeMaxWaitMs,
+    appEnv: env.appEnv,
+    now,
+    log,
+    metrics,
+    telemetry,
+    lastStatementAt: () => {
+      const a = options.lastStatementAt?.() ?? null;
+      const b = outboxStats().dbOkAt;
+      return a === null ? b : b === null ? a : Math.max(a, b);
+    },
+  });
+  const matchmaker = queue;
   registry.start();
   // Idle per-user/per-IP rate windows are dropped every sweep (memory only).
   const limiterPrune = setInterval(() => limiter.prune(now()), timing.evictEveryMs);
@@ -174,12 +218,13 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
 
   const v1 = env.protocolV1 ? createV1Runtime(options.v1) : null;
 
-  const ctx: CommandContext = { io, env, timing, registry, index, userRooms, ents, now, log, metrics };
+  const ctx: CommandContext = { io, env, timing, registry, index, userRooms, ents, now, log, metrics, queue: matchmaker, ratings };
 
   io.on("connection", (socket) => {
     const data = socket.data as SocketData;
     void socket.join(ROOM.user(data.userRef));
     if (data.proto === 2 || data.ent > ctx.ents.get(data.userRef)) ents.set(data.userRef, data.ent);
+    if (data.ratings) ratings.fromToken(data.userRef, data.ratings, (data.iat ?? 0) * 1000);
     tournaments.attach(socket);
 
     if (data.proto === 1 && v1) {
@@ -198,6 +243,7 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     socket.on("disconnect", (reason) => {
       releaseHandshake(limiter, data);
       metrics.count("ws.disconnect", { reason, proto: data.proto });
+      matchmaker.disconnected(socket);
       for (const ref of index.refsOf(socket.id)) detachFrom(ctx, socket, ref);
     });
   });
@@ -214,6 +260,8 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
       io.to(ROOM.spectate(session.ref)).emit("server:restarting", payload);
       rooms += 2;
     }
+    // P9 (plan 5.5): searching members keep their UI ("rejoining in a few seconds") and re-join with `since`.
+    matchmaker.restarting(payload);
     log.info("restart announced", { inSeconds: seconds, rooms });
     return { restartAt, rooms };
   };
@@ -235,7 +283,7 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
         }
         log.info("restart announced at drain", { rooms: registry.size * 2 });
       }
-      await drainSessions({ registry, persistence, io, httpServer, v1, log, metrics, now, budgetMs: drainTimeoutMs });
+      await drainSessions({ registry, persistence, io, httpServer, v1, log, metrics, now, budgetMs: drainTimeoutMs, queue: matchmaker });
       tournaments.destroy();
       v1?.destroy();
       if (!options.loopLag) loopLag.stop();
@@ -296,6 +344,8 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     ents,
     limiter,
     tournaments,
+    queue: matchmaker,
+    ratings,
     v1,
     loopLag,
     get restored() {

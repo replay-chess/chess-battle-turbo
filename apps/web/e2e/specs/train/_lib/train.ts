@@ -19,6 +19,7 @@ import { poolEmail, poolSlot } from "../../../fixtures/users";
 import { serverNowHeaders } from "../../../fixtures/time";
 import type { Telemetry } from "../../../fixtures/telemetry";
 import { expect, test, gotoOk, DEVICES, hideDevOverlay, type DeviceName } from "../../review/_lib/review";
+import { PLAY_BOT_PATH, botStartControl } from "../../../fixtures/play-start";
 
 export { expect, test, gotoOk, DEVICES, hideDevOverlay, type DeviceName };
 
@@ -470,9 +471,10 @@ function quietMove(chess: Chess): Move {
  * most material each turn; then resigns unless the bot mated first. Returns the game ref.
  */
 export async function playBotGame(page: Page, opts: { own: number; blunders: boolean }): Promise<string> {
-  await gotoOk(page, "/play");
+  await gotoOk(page, PLAY_BOT_PATH);
   for (let attempt = 0; ; attempt++) {
-    await page.getByTestId("start-game-button").click();
+    // The legacy Start, or the hub's Bot tab CTA with play-hub-v3 on (fixtures/play-start.ts).
+    await botStartControl(page).click();
     // `next dev` can hold a first POST /api/games past the client's timeout while it compiles: press Start again.
     if (await page.waitForURL(/\/game\//, { timeout: 60_000 }).then(() => true, () => false)) break;
     if (attempt === 2) throw new Error("the bot game did not start");

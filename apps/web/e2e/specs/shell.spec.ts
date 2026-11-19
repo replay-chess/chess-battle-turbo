@@ -1,5 +1,6 @@
 import { devices, type Locator, type Page } from "@playwright/test";
 import { test, expect } from "../fixtures";
+import { playIsHub, playLandmark, playStartControl } from "../fixtures/play-start";
 
 /**
  * App shell on the real signed-in routes (SPEC 9.5). Members (E2E user A) get
@@ -131,7 +132,10 @@ test.describe("App shell for members @p1", () => {
     await gotoApp(page, "/play");
     await expectShell(page);
     await expect(page.getByTestId("nav-item-play")).toHaveAttribute("aria-current", "page");
-    for (const id of ["mode-quick", "start-game-button"]) {
+    // The legacy page, or the Play hub with play-hub-v3 on (its tabs and its CTA).
+    await expect(playLandmark(page)).toBeVisible({ timeout: 60_000 });
+    const controls = (await playIsHub(page)) ? ["hub-tab-online", "hub-cta"] : ["mode-quick", "start-game-button"];
+    for (const id of controls) {
       await expect(page.getByTestId(id)).toBeVisible();
       await expect(page.getByTestId(id)).toBeEnabled();
     }
@@ -274,7 +278,9 @@ test.describe("App shell for members @p1", () => {
     await expect(page.getByTestId("marketing-navbar")).toBeVisible();
   });
 
-  test("13. A legacy modal blocks shell shortcuts", async ({ authedPage: page }) => {
+  // The legacy /play friend modal: with play-hub-v3 on /play is the hub, which has no modal (a friend game is a
+  // challenge link, challenge.spec.ts), so this runs only where the legacy page is served (`@legacy-play`).
+  test("13. A legacy modal blocks shell shortcuts @legacy-play", async ({ authedPage: page }) => {
     await gotoApp(page, "/play");
     await expectShell(page);
     await page.getByTestId("mode-friend").click();
@@ -338,9 +344,10 @@ test.describe("Phone shell (Pixel 7) @p1", () => {
     await expectShell(page);
     const tabbar = page.getByTestId("shell-tabbar");
     await expect(tabbar).toBeVisible();
+    await expect(playStartControl(page)).toBeVisible({ timeout: 60_000 });
 
     await scrollToEnd(page);
-    const start = await page.getByTestId("start-game-button").boundingBox();
+    const start = await playStartControl(page).boundingBox();
     const tab = await tabbar.boundingBox();
     expect(start && tab, "start button and tab bar boxes").toBeTruthy();
     expect(start!.y + start!.height).toBeLessThanOrEqual(tab!.y + 1);
@@ -472,8 +479,20 @@ for (const project of scrollProjects) {
       for (const path of paths) {
         await gotoApp(page, path);
         await expectShell(page);
-        if (path === "/play") await expect(page.getByTestId("mode-quick")).toBeVisible();
+        if (path === "/play") await expect(playLandmark(page)).toBeVisible({ timeout: 60_000 });
         else await page.waitForLoadState("networkidle").catch(() => {});
+        if (path === "/play" && (await playIsHub(page))) {
+          // The Play hub is a one-viewport page (BoardStage lock mode, `display: contents` roots): nothing scrolls, so the
+          // check is its CTA inside the viewport, above the tab bar (P9's devices layout spec checks the rest per size).
+          const cta = await page.getByTestId("hub-cta").boundingBox();
+          const tb = page.locator("[data-rc-tabbar]");
+          const tabbar = (await tb.count()) > 0 ? await tb.first().boundingBox() : null;
+          const vh = page.viewportSize()!.height;
+          expect(cta, "/play: the hub CTA").not.toBeNull();
+          expect(cta!.y >= 0 && cta!.y + cta!.height <= (tabbar && tabbar.height > 0 ? tabbar.y : vh) + 1, `/play: CTA ${JSON.stringify(cta)} in view`).toBe(true);
+          await page.getByTestId("hub-cta").click({ trial: true });
+          continue;
+        }
         // Entrance animations (framer-motion transforms) make an ancestor the
         // containing block of the fixed CTA bar until they finish: measure once
         // two readings 300 ms apart agree.
@@ -497,9 +516,9 @@ for (const project of scrollProjects) {
         if (m.cta && m.tabbar) expect(m.cta.bottom, `${path}: CTA bar above the tab bar`).toBeLessThanOrEqual(m.tabbar.top + 1);
 
         if (path === "/play") {
-          const quick = page.getByTestId("mode-quick");
-          await quick.scrollIntoViewIfNeeded();
-          await quick.click({ trial: true });
+          const control = (await playIsHub(page)) ? page.getByTestId("hub-cta") : page.getByTestId("mode-quick");
+          await control.scrollIntoViewIfNeeded();
+          await control.click({ trial: true });
         }
       }
     });

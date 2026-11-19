@@ -77,6 +77,8 @@ export const PlayerView = z.object({
   online: z.boolean(),
   graceEndsAt: EpochMs.nullable(),
   ready: z.boolean().optional(),
+  /** P9: `games < 5` in the game's rating pool (the bar shows "1184?"); omitted on casual games and by P2 servers. */
+  provisional: z.boolean().optional(),
 });
 export type PlayerView = z.infer<typeof PlayerView>;
 
@@ -104,8 +106,11 @@ export type DrawOfferInfo = z.infer<typeof DrawOfferInfo>;
 export const RematchInfo = z.object({ by: Side, expiresAt: EpochMs, offersUsed: nonNeg() });
 export type RematchInfo = z.infer<typeof RematchInfo>;
 
-/** Who aborted an aborted game: a side, the first-move timer, or the stale sweep (copy "Game aborted by martin_k"). */
-export const AbortedBy = z.enum(["w", "b", "timeout", "stale"]);
+/**
+ * Who aborted an aborted game: a side, the first-move timer, or the stale sweep (copy "Game aborted by martin_k").
+ * P9: `no_show` = a queued game a player never joined within the join window after `startsAt` ("Opponent didn't join").
+ */
+export const AbortedBy = z.enum(["w", "b", "timeout", "stale", "no_show"]);
 export type AbortedBy = z.infer<typeof AbortedBy>;
 
 export const GameResultInfo = z.object({
@@ -126,6 +131,13 @@ export const UciList = z
   .string()
   .max(MAX_GAME_PLIES * 6)
   .regex(/^(?:[a-h][1-8][a-h][1-8][qrbn]?(?: [a-h][1-8][a-h][1-8][qrbn]?)*)?$/);
+
+/**
+ * P9 (§8.8): the viewer's rating change for each result of a rated game, computed when both sides attach with the same
+ * function the finish uses (`round(after) − round(before)`), so the resign confirm's "about 8 points" matches.
+ */
+export const Stakes = z.object({ win: int(), draw: int(), loss: int() });
+export type Stakes = z.infer<typeof Stakes>;
 
 /** The full, role-aware game snapshot (`game:join` / `spectate:join` / `game:sync` acks, `game:snapshot`, the RSC). */
 export const GameState = z.object({
@@ -172,6 +184,8 @@ export const GameState = z.object({
    * the rematch_study / rematch_first / rematch_your states (§4.3 #7–#9) need it after a reload (WP-C addition).
    */
   rematchOf: Ref.optional(),
+  /** P9: the viewer's stakes on a rated game (players only); absent or null on casual games and from P2 servers. */
+  stakes: Stakes.nullable().optional(),
 });
 export type GameState = z.infer<typeof GameState>;
 

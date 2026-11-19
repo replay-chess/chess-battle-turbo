@@ -12,6 +12,10 @@ import {
   MOVE_APPLIED_BUDGET,
 } from "../limits";
 import { GAME_EVENT_SPECS } from "../registry";
+import { QUEUE_EVENTS } from "../queue";
+import { queueEventFixtures, queueJoinOkFixture } from "../fixtures/queue";
+import { QUEUE_JOIN_ACK_BUDGET } from "../limits";
+import { QUEUE_EVENT_SPECS, SERVER_EVENTS } from "../registry";
 import { CLOCKS, eventFixtures, gameStateFixture } from "./fixtures";
 
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value), "utf8");
@@ -72,7 +76,90 @@ describe("payload budgets", () => {
   it("only the events the plan's fields cannot fit get a budget above the default", () => {
     const above = Object.keys(GAME_EVENTS).filter((n) => eventBudget(n) > DEFAULT_EVENT_BUDGET).sort();
     assert.deepEqual(above, [
-      "clock:sync", "game:ended", "game:error", "game:phase", "game:snapshot", "move:applied", "rematch:started",
+      "clock:sync", "game:ended", "game:error", "game:phase", "game:result", "game:snapshot", "move:applied", "rematch:started",
     ]);
+  });
+});
+
+// P9 (phase-09 plan §7.3, §9.4): the two named exceptions (the `queue:join` ack and `queue:matched`), the rated
+// `game:result`, and every other queue event within P2's default. Budgets are measured with the worst realistic
+// fixtures (fixtures/queue.ts) and kept tight (≥ 90 % used), so a payload that grows fails here.
+describe("P9 payload budgets", () => {
+  it(`queue:join ack ≤ ${QUEUE_JOIN_ACK_BUDGET} B with the longest legend start (Opera Game name, FEN, P8 slug) and the e2e key prefix`, () => {
+    const worst = queueJoinOkFixture({ e2eRun: "e2e-run-7f3a9c1d2b4e6f80" });
+    assert.equal(COMMANDS["queue:join"].ack.safeParse(worst).success, true);
+    const size = bytes(worst);
+    assert.ok(size <= QUEUE_JOIN_ACK_BUDGET, `queue:join ack is ${size} B`);
+    assert.ok(size >= QUEUE_JOIN_ACK_BUDGET * 0.9, `the ${QUEUE_JOIN_ACK_BUDGET} B ceiling is loose for ${size} B`);
+    // The plan's 400 B holds for the standard start.
+    const start = queueJoinOkFixture({ position: "start" });
+    assert.equal(COMMANDS["queue:join"].ack.safeParse(start).success, true);
+    assert.ok(bytes(start) <= 400, `standard-start ack is ${bytes(start)} B`);
+  });
+
+  it("queue:matched within its budget with a 40-character name and a Clerk avatar URL", () => {
+    const worst = queueEventFixtures({ worst: true })["queue:matched"];
+    assert.equal(worst.opponent.displayName.length, 40);
+    assert.equal(QUEUE_EVENTS["queue:matched"].safeParse(worst).success, true);
+    const size = bytes(worst);
+    const budget = eventBudget("queue:matched");
+    assert.equal(QUEUE_EVENT_SPECS["queue:matched"].budget, budget);
+    assert.ok(size <= budget, `queue:matched is ${size} B > ${budget} B`);
+    assert.ok(size >= budget * 0.9, `the ${budget} B ceiling is loose for ${size} B`);
+    // Without an avatar the plan's 300 B holds.
+    const typical = queueEventFixtures()["queue:matched"];
+    assert.ok(bytes(typical) <= 300, `typical queue:matched is ${bytes(typical)} B`);
+  });
+
+  it(`every other queue event ≤ ${DEFAULT_EVENT_BUDGET} B (production keys, no e2e prefix)`, () => {
+    const fixtures = queueEventFixtures() as Record<string, unknown>;
+    for (const name of ["queue:status", "queue:timeout", "queue:moved"] as const) {
+      assert.equal(eventBudget(name), DEFAULT_EVENT_BUDGET, name);
+      assert.equal(QUEUE_EVENT_SPECS[name].budget, DEFAULT_EVENT_BUDGET, name);
+      assert.ok(bytes(fixtures[name]) <= DEFAULT_EVENT_BUDGET, `${name} is ${bytes(fixtures[name])} B`);
+    }
+  });
+
+  it("a rated game:result (both rating changes) fits its budget; a casual one is unchanged", () => {
+    const rated = {
+      ...eventFixtures()["game:result"],
+      ratings: {
+        w: { pool: "bullet" as const, before: 2_847, after: 2_803, delta: -44, provisional: true },
+        b: { pool: "bullet" as const, before: 2_312, after: 2_356, delta: 44, provisional: true },
+      },
+      review: { status: "queued" as const, etaSec: 1_234 },
+    };
+    assert.equal(GAME_EVENTS["game:result"].safeParse(rated).success, true);
+    const size = bytes(rated);
+    assert.ok(size <= eventBudget("game:result"), `rated game:result is ${size} B`);
+    assert.ok(size >= eventBudget("game:result") * 0.9, `the game:result ceiling is loose for ${size} B`);
+  });
+
+  it(`GameState with stakes and provisional flags stays ≤ ${GAME_STATE_BUDGET} B (Opera start, 80 plies)`, () => {
+    const state = gameStateFixture({ start: "opera" });
+    const rated = {
+      ...state,
+      mode: "ONLINE" as const,
+      rated: true,
+      header: { ...state.header, right: "Blitz 5+3 · rated" },
+      players: { w: { ...state.players.w, provisional: true }, b: { ...state.players.b, provisional: false } },
+      stakes: { win: 8, draw: -1, loss: -9 },
+    };
+    assert.equal(GAME_EVENTS["game:snapshot"].safeParse(rated).success, true);
+    assert.ok(bytes(rated) <= GAME_STATE_BUDGET, `GameState is ${bytes(rated)} B`);
+  });
+
+  it("game:ended for a no-show abort stays within its budget", () => {
+    const event = { ...eventFixtures()["game:ended"], winner: null, method: "aborted" as const, abortedBy: "no_show" as const, abortReason: "no_show" as const };
+    assert.equal(GAME_EVENTS["game:ended"].safeParse(event).success, true);
+    assert.ok(bytes(event) <= eventBudget("game:ended"), `${bytes(event)} B`);
+  });
+
+  it("only the two named queue exceptions and the rated game:result are new above-default budgets", () => {
+    const above = Object.keys(SERVER_EVENTS)
+      .filter((n) => !(n in GAME_EVENTS) && SERVER_EVENTS[n as keyof typeof SERVER_EVENTS].budget > DEFAULT_EVENT_BUDGET)
+      .filter((n) => n.startsWith("queue:") || n.startsWith("challenge:") || n.startsWith("prefs:"));
+    assert.deepEqual(above, ["queue:matched"]);
+    assert.ok(QUEUE_JOIN_ACK_BUDGET > 400, "the ack is a named exception (a command ack, not an event)");
   });
 });

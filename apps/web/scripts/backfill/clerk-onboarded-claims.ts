@@ -47,6 +47,13 @@ import {
 export const CLERK_API = "https://api.clerk.com/v1";
 /** 5 requests per second (plan 6.6 B12). */
 export const CLERK_SPACING_MS = 200;
+/**
+ * A 429 is retried this many times, after `Retry-After` (else 1 s, 2 s, 4 s; at most CLERK_RETRY_MAX_WAIT_MS): the
+ * development instance is shared (e2e runs, staging), so its rate limit can trip a short burst (P9 regression round 2,
+ * red 4: resume-and-guards failed on one 429 and passed alone).
+ */
+export const CLERK_RETRIES_429 = 3;
+export const CLERK_RETRY_MAX_WAIT_MS = 10_000;
 /** Users per Clerk lookup (`GET /users?user_id=…&limit=100`). */
 export const CLERK_LOOKUP_SIZE = 100;
 
@@ -71,13 +78,19 @@ export function clerkHttpApi(opts: {
   const wait = opts.sleepImpl ?? sleep;
   let last = 0;
   async function call<T>(pathAndQuery: string, init?: RequestInit): Promise<T> {
-    const gap = last + spacing - Date.now();
-    if (last > 0 && gap > 0) await wait(gap);
-    last = Date.now();
-    const res = await doFetch(`${base}${pathAndQuery}`, {
-      ...init,
-      headers: { Authorization: `Bearer ${opts.key}`, "Content-Type": "application/json" },
-    });
+    let res: Response;
+    for (let attempt = 0; ; attempt++) {
+      const gap = last + spacing - Date.now();
+      if (last > 0 && gap > 0) await wait(gap);
+      last = Date.now();
+      res = await doFetch(`${base}${pathAndQuery}`, {
+        ...init,
+        headers: { Authorization: `Bearer ${opts.key}`, "Content-Type": "application/json" },
+      });
+      if (res.status !== 429 || attempt >= CLERK_RETRIES_429) break;
+      const after = Number(res.headers.get("retry-after"));
+      await wait(Math.min(CLERK_RETRY_MAX_WAIT_MS, Number.isFinite(after) && after > 0 ? after * 1000 : 1000 * 2 ** attempt));
+    }
     if (!res.ok) {
       const where = (pathAndQuery.split("?")[0] ?? "").replace(/user_[A-Za-z0-9]+/, "user_…");
       throw new Error(`Clerk ${init?.method ?? "GET"} ${where}: ${res.status}`);

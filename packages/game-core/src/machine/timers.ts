@@ -28,6 +28,12 @@ export function deadlines(s: ServerGame, config: MachineConfig = DEFAULT_MACHINE
     if (s.frozen.resumeBy !== null) out.push({ at: s.frozen.resumeBy, kind: "resume" });
     return out;
   }
+  if (s.phase === "waiting") {
+    // P9 (phase-09 plan 8.2.6), queue games only: the start at `notBefore` once both are in, and the no-show check.
+    const both = s.presence.w.sockets.length > 0 && s.presence.b.sockets.length > 0;
+    if (s.notBefore !== undefined && both) out.push({ at: s.notBefore, kind: "start" });
+    if (s.joinDeadline !== undefined) out.push({ at: s.joinDeadline, kind: "no_show" });
+  }
   if (s.phase === "study" && s.study) out.push({ at: s.study.endsAt, kind: "study_end" });
   if (s.phase === "first_move" && s.firstMove) out.push({ at: s.firstMove.deadlineAt, kind: "first_move_deadline" });
   if (s.phase === "playing") {

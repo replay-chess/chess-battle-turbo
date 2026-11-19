@@ -165,7 +165,8 @@ export interface ResultView {
   ply: number;
   /** Fullmove number of the last ply (method lines read "move 17"). */
   moveNo: number;
-  abortedBy: "you" | "opponent" | "timeout" | null;
+  /** `no_show`: a queued game a player did not join in time (P9 plan §4.3: "Opponent didn't join · not rated"). */
+  abortedBy: "you" | "opponent" | "timeout" | "no_show" | null;
   spectator: boolean;
 }
 
@@ -420,7 +421,9 @@ export function deriveViewState(g: ClientGame, serverNow: number): ViewState {
           ? null
           : s.result.abortedBy === "timeout" || s.result.abortedBy === "stale"
             ? "timeout"
-            : s.result.abortedBy === me
+            : s.result.abortedBy === "no_show"
+              ? "no_show"
+              : s.result.abortedBy === me
               ? "you"
               : "opponent",
       spectator: !player,

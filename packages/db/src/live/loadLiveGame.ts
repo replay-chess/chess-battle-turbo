@@ -3,6 +3,11 @@
 //
 // Reads only the columns the `replay_realtime` role may read (sql/roles.sql): the game row, the two players' public
 // user columns (ref, name, avatar) and the tournament's ref and name. No email, billing, gameData or pgn.
+//
+// P9 (phase-09 plan 6.4, 12.3 item 15): a RATED game also brings both players' player_ratings rows of its pool in the
+// same statement (one more LEFT JOIN LATERAL on player_ratings_pkey, ≤ 2 rows; scripts/roles/socket.p9.sql grants the
+// SELECT), so the first `game:join` of a challenge game, or a restore after a socket restart, needs no second read to
+// compute stakes and the finish values. Unrated games skip the lateral (`g.rated` is false: no index access).
 import { Prisma } from "#generated";
 import { parseGameMeta, type GameMetaV1 } from "../json/game-meta";
 import type {
@@ -25,6 +30,33 @@ export interface LivePlayerRecord {
   rating: number | null;
   title: string | null;
   avatarUrl: string | null;
+}
+
+/** The rated pool of a game: CLASSICAL-stored 30+0 games rate in RAPID (plan 8.1). */
+export type LiveRatedPool = "BULLET" | "BLITZ" | "RAPID";
+
+/** A player's stored rating in the game's pool (player_ratings row), as loadLiveGame reads it. */
+export interface LivePoolRating {
+  rating: number;
+  rd: number;
+  volatility: number;
+  games: number;
+  peak: number | null;
+  peakAt: Date | null;
+  seededFrom: string | null;
+  seedRating: number | null;
+  seedRd: number | null;
+  updatedAt: Date;
+}
+
+/**
+ * Both players' rows of a rated game's pool. A side is null when that player has no row yet (no seed and no rated game
+ * in the pool): the socket then rates from the effective value it holds (token `r` claim / rating cache, plan 7.7).
+ */
+export interface LiveGameRatings {
+  pool: LiveRatedPool;
+  w: LivePoolRating | null;
+  b: LivePoolRating | null;
 }
 
 export interface LiveGameRecord {
@@ -77,6 +109,8 @@ export interface LiveGameRecord {
   blackName: string | null;
   whiteRating: number | null;
   blackRating: number | null;
+  /** P9: rated games only (null for unrated games and for rated games of an unrated time class). */
+  ratings?: LiveGameRatings | null;
 }
 
 interface Row {
@@ -132,6 +166,7 @@ interface Row {
   tournamentId: bigint | null;
   tournamentRef: string | null;
   tournamentName: string | null;
+  poolRatings: unknown;
 }
 
 /** The session columns of a game row and its joins; callers add the WHERE. */
@@ -148,12 +183,23 @@ const LIVE_GAME_SELECT = Prisma.sql`
            g."blackPlayerId", g."blackName", g."blackRating", g."blackTitle",
            bu."referenceId" AS "blackRef", bu.name AS "blackUserName", bu."profilePictureUrl" AS "blackAvatar",
            g."tournamentId", t."referenceId" AS "tournamentRef", t.name AS "tournamentName",
-           pg."referenceId" AS "rematchOfRef"
+           pg."referenceId" AS "rematchOfRef", pr.ratings AS "poolRatings"
       FROM games g
       LEFT JOIN users wu ON wu.id = g."whitePlayerId"
       LEFT JOIN users bu ON bu.id = g."blackPlayerId"
       LEFT JOIN tournaments t ON t.id = g."tournamentId"
-      LEFT JOIN games pg ON pg.id = g."rematchOfId"`;
+      LEFT JOIN games pg ON pg.id = g."rematchOfId"
+      LEFT JOIN LATERAL (
+        SELECT json_agg(json_build_object(
+                 'userId', r."userId"::text, 'pool', r.pool::text, 'rating', r.rating, 'rd', r.rd,
+                 'volatility', r.volatility, 'games', r.games, 'peak', r.peak, 'peakAt', r."peakAt",
+                 'seededFrom', r."seededFrom", 'seedRating', r."seedRating", 'seedRd', r."seedRd",
+                 'updatedAt', r."updatedAt")) AS ratings
+          FROM player_ratings r
+         WHERE g.rated
+           AND r."userId" IN (g."whitePlayerId", g."blackPlayerId")
+           AND r.pool = CASE g."timeClass" WHEN 'CLASSICAL' THEN 'RAPID'::"TimeClass" ELSE g."timeClass" END
+      ) pr ON true`;
 
 export function loadLiveGameSql(ref: string): Prisma.Sql {
   return Prisma.sql`${LIVE_GAME_SELECT}
@@ -203,6 +249,76 @@ export async function loadRestoreCandidates(
   return rows.map(toRecord);
 }
 
+/** The rated pool of a stored time class, or null (UNTIMED / DAILY / unknown games are never rated). */
+export function ratedPoolOf(timeClass: TimeClass | null): LiveRatedPool | null {
+  switch (timeClass) {
+    case "BULLET":
+    case "BLITZ":
+    case "RAPID":
+      return timeClass;
+    case "CLASSICAL":
+      return "RAPID";
+    default:
+      return null;
+  }
+}
+
+/** json_build_object renders timestamp(3) without a zone; the column holds UTC (P6 interface-check 0.4). */
+function utcDate(value: unknown): Date | null {
+  if (typeof value !== "string" || value === "") return null;
+  const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value}Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function num(value: unknown): number | null {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+interface PoolRatingJson {
+  userId?: unknown;
+  rating?: unknown;
+  rd?: unknown;
+  volatility?: unknown;
+  games?: unknown;
+  peak?: unknown;
+  peakAt?: unknown;
+  seededFrom?: unknown;
+  seedRating?: unknown;
+  seedRd?: unknown;
+  updatedAt?: unknown;
+}
+
+function poolRating(j: PoolRatingJson | undefined): LivePoolRating | null {
+  if (!j) return null;
+  const rating = num(j.rating);
+  const rd = num(j.rd);
+  const volatility = num(j.volatility);
+  const games = num(j.games);
+  const updatedAt = utcDate(j.updatedAt);
+  if (rating == null || rd == null || volatility == null || games == null || updatedAt == null) return null;
+  return {
+    rating,
+    rd,
+    volatility,
+    games,
+    peak: num(j.peak),
+    peakAt: utcDate(j.peakAt),
+    seededFrom: typeof j.seededFrom === "string" ? j.seededFrom : null,
+    seedRating: num(j.seedRating),
+    seedRd: num(j.seedRd),
+    updatedAt,
+  };
+}
+
+function ratingsOf(r: Row): LiveGameRatings | null {
+  const pool = r.rated ? ratedPoolOf(r.timeClass) : null;
+  if (!pool) return null;
+  const rows = Array.isArray(r.poolRatings) ? (r.poolRatings as PoolRatingJson[]) : [];
+  const of = (userId: bigint | null) => (userId == null ? undefined : rows.find((x) => x.userId === userId.toString()));
+  return { pool, w: poolRating(of(r.whitePlayerId)), b: poolRating(of(r.blackPlayerId)) };
+}
+
 function toRecord(r: Row): LiveGameRecord {
   return {
     id: r.id,
@@ -250,5 +366,6 @@ function toRecord(r: Row): LiveGameRecord {
     blackName: r.blackName,
     whiteRating: r.whiteRating,
     blackRating: r.blackRating,
+    ratings: ratingsOf(r),
   };
 }

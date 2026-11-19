@@ -46,6 +46,9 @@ export const PRIVATE_TABLES = {
   // (plan, "updatedAt") on training_days.
   training_sessions: `SELECT, DELETE, UPDATE (status, "endedAt")`,
   training_days: `SELECT, UPDATE (plan, "updatedAt")`,
+  // replay_worker.p9.sql: the HOUSEKEEPING `challenges` slice expires and prunes ANY link, while the web's challenge
+  // contract tests write that table at the same time.
+  challenges: `SELECT (id, status, "expiresAt", "createdAt"), UPDATE (status), DELETE`,
 } as const;
 
 export interface IntEnv {

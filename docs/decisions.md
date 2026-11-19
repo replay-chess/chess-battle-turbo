@@ -150,3 +150,64 @@ Defects of the manual browser pass on dev that needed a product reading. The own
 | P5-FZ-3 | When the plan's "Review your last game" and "Import games" steps are done, and which game the review step opens (§8.10 gives rules for the bank and puzzle steps only) | Read live on every hub read; the plan stays frozen (same steps, order and bits). "Review your last game" is done once its frozen game or the member's newest analysed game has been reviewed (A7 `completedAt`); while open it links the newest analysed game, the one Home's Continue card opens, when a newer one was analysed after the plan was built. "Import games" is done once an account is linked. Finishing a review marks today's plan and Home stale. | `packages/chess-training/src/plan.ts` (`liveEmptySteps`), `lib/train/today.server.ts`, `features/review/useMomentWalkthrough.ts` |
 | P5-FZ-4 | "Today" / "tomorrow" in Train between midnight and the 04:00 day start (plan §8.14 counts calendar days for labels while §8.4 keys the day, cap, streak and plan by the training day; the hub header said SATURDAY while the bank said "arrives today at 08:00" at 01:00 Sunday) | One rule: Train's day words count the member's training day (`dayStartHour`). At 01:00 Sunday the 08:00 Sunday batch is "tomorrow", its cards are "Tomorrow" under Scheduled later, and the hub, bank, Home's next batch, the runner's grade toast, the skip label and the A6/Review complete lines agree. The review read has no profile in its one statement and uses the default 04:00 start (members cannot change it yet, D-20). `NextBatch` carries `dayStartHour` for the client's running clock. "Played today" labels of games stay calendar days (a game's date is not a training word). | `packages/chess-training/src/labels.ts`, `components/train/hub/when.ts`, `lib/train/{bank,dto,today,links,cards,attempts,reviewBank}.server.ts`, `lib/home/home.server.ts` |
 | P5-FZ-5 | Which day a game is dated on (the archive printed UTC dates, Home the member's zone) | The member's zone, calendar date (a game's date is not a training word): the archive's "Nov 15" and Home's "today" name the same day. The archive ETag carries the zone. The review page header keeps its P3 UTC label for now (one-statement read; listed as open). | `lib/services/analysis/{archive,review-dto}.ts`, `app/api/me/games/route.ts` |
+
+
+### Phase 9 owner decisions (D1–D24) and readings (P9 FIX-1, 2026-11-19)
+
+The plan's defaults (phase-09 plan §14.2) are in force: the orchestrator kept every recommended default (2026-11-18), and the owner may object to any of them like any default. Columns: the decision, the question, the answer built.
+
+| # | Question | Answer in force |
+|---|---|---|
+| D1 | Rated by default, and which pools? (allocation owner decision 1; socket Q4; sys Q16) | Online always rated; Friend rated by default with a Rated switch; pools Bullet / Blitz / Rapid by `initial + 40 × increment` (30+0 is Rapid) |
+| D2 | Must the invitee be a member? (allocation decision 2) | Yes (paid-only); the guest path goes through the 7-day trial |
+| D3 | Does Decline close the link? (allocation decision 3; play-a Q3) | No: notify the creator, keep it open for someone else |
+| D4 | Code length (the design shows 4 characters) | 8 Crockford characters |
+| D5 | Online legend pool: one position of the day for every bucket, or one per time control? | One per UTC day for every bucket |
+| D6 | Balanced-position threshold for rated legend games | ±150 cp with the handicap; positions beyond are never rated |
+| D7 | Default rating when nothing is known | 1500 / RD 350 (Glicko default; onboarding normally provides a level) |
+| D8 | Lichess → Replay offsets | Bullet −250, Blitz −200, Rapid −150, recalibrated after 4 weeks |
+| D9 | Rated games per pair per 24 h | 3 finished, non-aborted games |
+| D10 | Default colour | White on Legend (hero side), Bot and Friend; Random on Online |
+| D11 | Public preview of `/s/<code>` for signed-out visitors | Yes, with the trial CTA |
+| D12 | View counts on the owner's share view | None (no counters, D17); PostHog has the numbers |
+| D13 | Queue error copy "Nothing was charged" | "No game was started." |
+| D14 | "Play vs bot offline" in the queue's offline state | P11 owns it (C-10): `/play?tab=bot` when `engine:ready` and P11 Q15 = yes; P9 ships the slot |
+| D15 | Match found on its own screen or on the game page | Its own state of `/play/online` (R10) |
+| D16 | Who can watch a challenge game? | Any member, by P2's spectator rule (R21) |
+| D17 | Phone back arrow on match found | Goes to `/play`; the game ends as a no-show and counts toward the abort limit |
+| D18 | Persona names and quotes for 400, 800, 1600 and 2000 | The drafts in §8.11 |
+| D19 | C2 timing | One release after `play-hub-v3` reaches 100 % in production (after P13, or after P9's own release under Launch A) |
+| D20 | Merge time controls of the same group after 20 s of waiting | **On** (changed in revision 2, feasibility K1/D1); the widened banner and the match card say so. `MERGE_PRESETS_AT_MS = null` turns it off |
+| D21 | Legend pool at launch (`online-legend-pool`) | On, because "Both players get the same famous position" is the product's designed default. Turn it off for a week when the legend buckets' `queue_timeout` rate stays above 50 % while the standard buckets' is below it; turn it back on when the member base grows (feasibility §10.15 item 2) |
+| D22 | P9 before or after launch (feasibility "Launch A") | Before launch (allocation order); under Launch A only §6.5's production timing changes |
+| D23 | Human check of the bot ladder | After 4 weeks of P9 data, as a follow-up (§8.12) |
+| D24 | `GAME` preset τ = 0.75, RD floor 45, one inactivity period per 7 days | As in §8.6 (our choices inside Glickman's guidance, not copied from any other site's code) |
+
+Readings settled by P9 FIX-1 (verify round 1):
+
+| # | Question | Reading in force | Where |
+|---|---|---|---|
+| P9-FX-1 | A match-creation statement that outlives its 8 s budget | Outcome unknown, not a failure: the same pair retries with the same ref and colours (the statement is idempotent on it); when the pair is given up or re-paired, that game is aborted (`stale`) as soon as its late answer arrives, so no orphan live game blocks either member. | `apps/web-socket/src/queue/{Matchmaker,store}.ts` |
+| P9-FX-2 | A seed rating (account link, onboarding Level) written after the socket read the member | The queue re-reads a member without a row in the searched pool once the read is 30 s old; the finish never overwrites a row the socket did not rate from (the guard rejects it and repairRatings recomputes from the stored row). | `Matchmaker.ts`, `packages/db/src/live/finish.fragments.p9.ts` |
+| P9-FX-3 | `queue:join` limit | 1 per 2 s per member (any socket), as §7.3/§11.2 say; the client already retries a short `rate_limited` silently. | `Matchmaker.ts` |
+| P9-FX-4 | CHL-1 with `play-hub-v3` off | 404 for the creator (as SP-1); reading, accepting, declining and cancelling an existing link stay open. | `app/api/challenges/route.ts` |
+| P9-FX-5 | A share from the owner's game whose owner hides the name or is gone | The title is built at read time: "From {current name}'s game" while the owner shows it, else "From a Replay Chess player's game". | `packages/domain/src/shares/{shareTitle,getSharePublic}.ts` |
+| P9-FX-6 | FEN and practice shares during a live game | Refused with 409 `live_game`, like a share from the live game itself. | `packages/domain/src/shares/createPositionShare.ts` |
+| P9-FX-7 | Bearer codes in telemetry | `/join`, `/s`, `/play/friend`, `/api/challenges`, `/api/shared-positions`, `/og/challenge`, `/og/position` codes (also URL-encoded) become `:code` before PostHog or Sentry; those pages send `Referrer-Policy: no-referrer`. | `lib/analytics/share-redaction.ts`, `next.config.js` |
+| P9-FX-8 | Signed-in non-members on `/join` and `/s` | The marketing header without actions on both (the paywalled card carries the action for the viewer's reason). The plan's "app shell without the member gate" needs P1's chrome rule to change: owner decision. | `features/play/challenge/GuestTopBar.tsx` |
+
+Readings settled by P9 FIX-2 (verify round 2):
+
+| # | Question | Reading in force | Where |
+|---|---|---|---|
+| P9-FX-9 | A member who is searching when a live game of theirs starts elsewhere (a friend game accepted in another tab) | The search ends: when the game's session loads (its first `game:join`), both players' queue entries are dropped with `game:error {code: "already_in_game", ref}` (the queue screen shows "You Have a Game in Progress"); the pairing step also refuses a member with a live game. One live rated game per member (§11). | `apps/web-socket/src/queue/Matchmaker.ts`, `features/play/queue/useQueue.ts` |
+| P9-FX-10 | `queue:join` from a token without the `r` claim (the P2 shape the web mints while `play-hub-v3` is off) | Refused with `not_allowed`: the rated queue follows the flag per viewer even though the socket server cannot read flags. A socket whose token predates the flag for its member refreshes its token once (`session:refresh_token`) and retries. | `Matchmaker.ts`, `commands/session.ts`, `useQueue.ts` |
+| P9-FX-11 | Parallel `queue:join`s while the first one's identity read is in flight | `rate_limited` (one in flight per member), as sequential joins inside the 2 s window. | `Matchmaker.ts` |
+| P9-FX-12 | `code_hash` in PostHog (§10: first 8 hex of the code's unsalted sha256) | Kept as the plan defines it for stage A. It can be reversed offline (2^40 codes) by someone who reads PostHog, which leaves 256 candidates per hash; PostHog access is staff/vendor only. **Owner decision** before launch: replace it with a server-side HMAC of the code (a pepper the web already holds), passed to the page by the RSC. | `features/play/challenge/telemetry.ts` |
+| P9-FX-13 | Sentry spans of §10.4 (`play.hub.load`, socket `queue.join`, `queue.tick`, `queue.create_game`, `game.finish.ratings`) | Not built: the socket's metrics stand in (`ws.queue.join_ms`, `ws.match_create_ms`, `ws.queue.size`, the finish outbox metrics) and the API routes keep the route wrapper's spans. A `queue.tick` span would be one root span per second per process (about 8,600 a day at 10 % sampling), which the Sentry plan does not allow for. **Owner decision** whether to add `queue.join` / `queue.create_game` spans. | `apps/web-socket/src/queue/metrics.ts` |
+| P9-FX-14 | CHL-2 and SP-2 in `noClerkApi` (§7.1) | Not listed: route classes match paths, not methods, and the same paths serve CHL-3/4/5 and SP-3, whose handlers need Clerk's `auth()`. The two public GETs never read the session, and `route()` strips a Set-Cookie on their `public-static` responses, so the CDN copy stays shareable. | `lib/auth/route-classes/p09.ts` |
+| P9-FX-15 | §15 "zero Neon statements while searching" | Zero, except one re-read of a member without a row in the searched pool once the read is 30 s old (P9-FX-2). The stage-B sign-off box reads that way. | `Matchmaker.ts` |
+| P9-FX-16 | E2E specs on shared letter users (H/I, K/L) | They end their rated challenge game by Abort at the first move: no rating changes and no pair-cap use (aborted games are not counted), so the specs repeat on a persistent database (§12.4, §15 smoke after deploy). A rated challenge played to resignation runs on a leased pair (`ratings.spec`). | `e2e/specs/play/{challenge,challenge-guest}.spec.ts` |
+| P9-FX-17 | A rated search paired as casual by the pair cap | `queue:matched.pairCap: true`; the match card adds "Casual: you’ve played 3 rated games with them today." | `packages/contracts/src/socket/queue.ts`, `MatchFoundCard.tsx` |
+| P9-FX-18 | The EXPLAIN gate's live-game checks (CHL-3 accept checks, SP-1 live game) | Pass with `games_open_idx` or with both per-player indexes (a BitmapOr): the planner rightly prefers the latter for a member with few games on realistic data. | `apps/web/scripts/explain-hot-queries.ts` |
+| P9-FX-19 | `/onboarding/confirm` First Load 140.3 kB against its 140 kB P4 budget (blocking) | **Open, owner/orchestrator decision.** No P9 code is on that page except the P1 endpoint map's 7 P9 entries (108 B gzip, measured). The rest (about 0.5 kB) is webpack regrouping the onboarding pages' shared modules into one more chunk (per-chunk overhead) since `/play`'s legacy page became a `next/dynamic` import, which took `/play` from 279 to 183 kB. Options: (a) +1 kB on that P4 row, recorded as a chunking artifact; (b) a splitChunks change (not made: it moves every route's chunks). | `scripts/check-bundle-budgets.mjs` (P4 row), `features/play/legacy/LegacyPlayLoader.tsx` |

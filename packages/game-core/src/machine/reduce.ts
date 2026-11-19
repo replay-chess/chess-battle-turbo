@@ -238,8 +238,13 @@ function attach(c: Ctx, side: Side, socketId: string) {
   presenceEvent(c, side); // T11 (clears the grace) and every other phase
   const opp = otherSide(side);
   if (c.s.phase === "waiting" && online(c, opp)) {
-    startGame(c); // T1
-    return;
+    if (c.s.notBefore === undefined || c.now >= c.s.notBefore) {
+      startGame(c); // T1
+      return;
+    }
+    // P9 (phase-09 plan 8.2.6): both are in before the queue game's `notBefore`; the `start` timer begins it then. A
+    // restored game still resumes below, so the timer can run.
+    if (!c.s.frozen) return;
   }
   if (c.s.frozen) {
     // T20: both attached after a restore. Never during a drain: every clock stays frozen until this process exits
@@ -507,8 +512,9 @@ function endGame(
   winner: Side | null,
   method: EndMethod,
   abortedBy: AbortedBy | null = null,
-  culprit: Side | null = null,
+  culprit: Side | readonly Side[] | null = null,
 ) {
+  const culprits: readonly Side[] = culprit === null ? [] : typeof culprit === "string" ? [culprit] : culprit;
   const s = c.s;
   if (s.phase === "ended") return;
   s.phase = "ended";
@@ -536,16 +542,23 @@ function endGame(
     endedAt: c.now,
     finalFen: s.fen,
     clocks: { ...s.clocks },
-    rated: false,
+    rated: s.rated,
     ...(abortedBy ? { abortedBy } : {}),
+    ...(abortedBy === "no_show" ? { abortReason: "no_show" as const } : {}),
   });
   c.journal({ t: "end", at: c.now, method, winner, ply: s.moves.length, ...(abortedBy ? { by: abortedBy } : {}) });
   if (method === "aborted") {
-    c.effect({ type: "abortPersist", result: { ...s.result }, abortedBy: abortedBy ?? "timeout" });
+    c.effect({
+      type: "abortPersist",
+      result: { ...s.result },
+      abortedBy: abortedBy ?? "timeout",
+      ...(abortedBy === "no_show" ? { absent: [...culprits] } : {}),
+    });
     for (const side of ["w", "b"] as const) {
       c.track("game_aborted", side, {
-        reason: abortedBy === "timeout" || abortedBy === "stale" ? abortedBy : "player",
-        by: abortedBy === side || culprit === side ? "self" : "opponent",
+        // P2's event schema: a no-show is a join timeout (the socket also sends P9's `queue_no_show`).
+        reason: abortedBy === "timeout" || abortedBy === "stale" ? abortedBy : abortedBy === "no_show" ? "timeout" : "player",
+        by: abortedBy === side || culprits.includes(side) ? "self" : "opponent",
       });
     }
   } else {
@@ -719,6 +732,16 @@ function timer(c: Ctx, kind?: TimerKind) {
   const due = (k: TimerKind) => kind === undefined || kind === k;
   if (due("resume") && s.frozen?.resumeBy != null && c.now >= s.frozen.resumeBy && !s.draining) resume(c);
   if (s.frozen) return;
+  if (due("start") && s.phase === "waiting" && s.notBefore !== undefined && c.now >= s.notBefore) {
+    if (online(c, "w") && online(c, "b")) startGame(c); // T1 at `notBefore` (P9)
+  }
+  if (due("no_show") && s.phase === "waiting" && s.joinDeadline !== undefined && c.now >= s.joinDeadline) {
+    // P9 (phase-09 plan 8.2.6): the join window is over and the game never started. A side that is not here now
+    // (never attached, or attached and left before the start) is the no-show; no stats, no ratings (abortPersist).
+    const absent = (["w", "b"] as const).filter((side) => !online(c, side));
+    if (absent.length > 0) endGame(c, null, "aborted", "no_show", absent);
+    else if (s.notBefore === undefined || c.now >= s.notBefore) startGame(c);
+  }
   if (due("study_end") && s.phase === "study" && s.study && c.now >= s.study.endsAt) {
     toFirstMove(c, sideToMove(s.startFen)); // T3
   }
@@ -781,6 +804,7 @@ function resume(c: Ctx) {
     if (p.graceEndsAt !== null) p.graceEndsAt += d;
   }
   if (s.rematch) s.rematch.expiresAt += d;
+  if (s.joinDeadline !== undefined && s.phase === "waiting") s.joinDeadline += d; // P9: the join window too
   s.clocks = startClocks(s.clocks, s.phase === "playing" && s.tc ? f.run : null, c.now);
   s.frozen = null;
   c.emit("both", "clock:sync", { ref: s.ref, clocks: { ...s.clocks } });

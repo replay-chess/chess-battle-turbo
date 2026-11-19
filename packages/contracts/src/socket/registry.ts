@@ -9,6 +9,7 @@ import { z } from "zod";
 import { ANALYSIS_EVENTS, ANALYSIS_EVENT_BUDGETS, type AnalysisEventName } from "./analysis";
 import { GAME_EVENTS, type GameEventName } from "./events";
 import { eventBudget } from "./limits";
+import { QUEUE_EVENTS, type QueueEventName } from "./queue";
 import type { RoomKind } from "./rooms";
 import { USER_EVENTS, USER_EVENT_BUDGETS, type UserEventName } from "./user";
 
@@ -52,6 +53,19 @@ export const GAME_EVENT_SPECS = {
   "server:restarting": spec("server:restarting", ["all-games"], false),
 } as const satisfies Record<GameEventName, EventSpec>;
 
+// ── P9 queue events (phase-09 plan §7.3; ./queue.ts). Emitted by the socket server itself, never through /internal/emit:
+// status, timeout and moved go to the joining socket only; matched goes to both players' user rooms (every tab).
+function queueSpec<N extends QueueEventName>(name: N, to: readonly EventRoute[]) {
+  return { schema: QUEUE_EVENTS[name], to, seq: false, budget: eventBudget(name) } as const;
+}
+
+export const QUEUE_EVENT_SPECS = {
+  "queue:status": queueSpec("queue:status", ["sender"]),
+  "queue:matched": queueSpec("queue:matched", ["user"]),
+  "queue:timeout": queueSpec("queue:timeout", ["sender"]),
+  "queue:moved": queueSpec("queue:moved", ["sender"]),
+} as const satisfies Record<QueueEventName, EventSpec>;
+
 // ── Emit events (fan-out through POST /internal/emit) ───────────────────────────────────────────────────────────
 /** Dev/test round-trip event for emit.int.test.ts and the post-deploy check. Refused when APP_ENV=production. */
 export const TestEchoEvent = z.object({ text: z.string().max(200), at: z.number().int().min(0).optional() });
@@ -94,13 +108,17 @@ export const EMIT_EVENTS = {
   // P5 (phase-05 plan §7.4): the Mistake Bank events off the analysis path.
   "bank:due_changed": userSpec("bank:due_changed"),
   "mistakes:added": userSpec("mistakes:added"),
+  // P9 (phase-09 plan §7.3, §7.4): the web (kid `web`) answers to a challenge and the synced-preferences version.
+  "challenge:accepted": userSpec("challenge:accepted"),
+  "challenge:declined": userSpec("challenge:declined"),
+  "prefs:updated": userSpec("prefs:updated"),
 } as const satisfies Record<string, EmitEventSpec>;
 
 export type EmitEventName = keyof typeof EMIT_EVENTS;
 export type EmitEventPayload<N extends EmitEventName> = z.output<(typeof EMIT_EVENTS)[N]["schema"]>;
 
 /** Every server → client event. */
-export const SERVER_EVENTS = { ...GAME_EVENT_SPECS, ...EMIT_EVENTS } as const;
+export const SERVER_EVENTS = { ...GAME_EVENT_SPECS, ...QUEUE_EVENT_SPECS, ...EMIT_EVENTS } as const;
 export type ServerEventName = keyof typeof SERVER_EVENTS;
 export type ServerEventPayload<N extends ServerEventName> = z.output<(typeof SERVER_EVENTS)[N]["schema"]>;
 export const SERVER_EVENT_NAMES = Object.keys(SERVER_EVENTS) as ServerEventName[];

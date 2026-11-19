@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures";
+import { playLandmark } from "../fixtures/play-start";
 
 // The legacy client bridge (phase-01 plan §3.2, §5.2, 1B·F4d acceptance; AC #4 / #5):
 // - UserSync fills the legacy store from one GET /api/me; nothing calls /api/user/sync, /api/subscription or the
@@ -118,7 +119,8 @@ test.describe("legacy bridge: viewer reads @p1", () => {
       if (p === "/api/user/sync" || p === "/api/subscription" || p.startsWith("/api/user/email/")) legacy.push(p);
     });
     await page.goto("/play", { waitUntil: "load" });
-    await expect(page.getByTestId("start-game-button")).toBeVisible({ timeout: 60_000 });
+    // The legacy page's Start, or the hydrated hub with play-hub-v3 on: the member plays.
+    await expect(playLandmark(page)).toBeVisible({ timeout: 60_000 });
     expect(new URL(page.url()).pathname).toBe("/play");
 
     const stored = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), STORE_KEY))!) as Persisted;

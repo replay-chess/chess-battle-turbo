@@ -4,12 +4,27 @@
 //   meDataOf(viewer, flags, buildId)      → MeData (GET /api/me, the (app) layout's qk.me() seed after 1B·J)
 //   toLegacySubscription(...)             → the Phase 0 SubscriptionResponse (GET /api/subscription, and
 //                                           BillingRefreshData.legacy for useUserStore until P10)
+//   viewerRatingsOf(record)               → P9: the effective game rating per pool (row, seed rule, defaults)
+//   ratingHeadline(ratings)               → P9: "Blitz 1184" / "Blitz 1102?" / null (the headline pool, plan 8.8)
 //
 // Fixed key order everywhere: the private-etag tier hashes the serialised body (lib/api/etag.ts).
 import type { MeAccount, MeData, MeImport, MeUser } from "@repo/contracts/http/me";
 import type { Badges } from "@repo/contracts/http/train";
 import type { OnboardingView } from "@repo/contracts/http/onboarding";
 import type { OnboardingGoalDb, OnboardingStepDb, RatingBandDb } from "@repo/contracts/http/p04-plain";
+import { parseRatings } from "@repo/db/json";
+import { headlineLabel } from "@repo/game-core/rating/display";
+import {
+  RATING_BAND_MIDPOINTS,
+  SEED_POOLS,
+  effectiveRating,
+  type EffectiveRating,
+  type ProviderRatings,
+  type RatingBandKey,
+  type SeedInputs,
+  type SeedPool,
+  type StoredPoolRating,
+} from "@repo/game-core/rating/seed";
 import type { EntitlementSummary } from "../billing/entitlement-rules";
 
 /** The onboarding fields MeData.onboarding reads (lib/auth/viewer.ts's ViewerOnboarding satisfies it). */
@@ -36,6 +51,8 @@ export type MeSource = {
   importRun?: MeImport | null;
   /** P5: the nav badges from the viewer statement (absent on records without the badge facts). */
   badges?: Badges;
+  /** P9: the effective game ratings (absent on records without the ratings LATERAL). */
+  ratings?: ViewerRatings;
 };
 
 /** The record columns MeData.user reads. */
@@ -78,6 +95,99 @@ export function toMeUser(record: MeUserRecord): MeUser {
   };
 }
 
+// ── P9 game ratings (phase-09 plan 7.7, 8.7, 8.8) ───────────────────────────────────────────────────────────────
+
+/** The effective rating of each rated pool, in SEED_POOLS order (BULLET, BLITZ, RAPID). */
+export type ViewerRatings = readonly EffectiveRating[];
+
+/** The record fields the ratings read: the player_ratings json, the linked accounts' RatingsV1 and the onboarding level. */
+export type ViewerRatingsSource = {
+  gameRatings?: unknown;
+  linkedAccounts?: readonly { provider: string; ratings?: unknown }[];
+  initialRating?: number | null;
+  ratingBand?: string | null;
+};
+
+const finite = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+/** The statement's ISO strings (isoJson: UTC with "Z"); anything else reads as unknown. */
+const isoDate = (v: unknown): Date | null => {
+  if (typeof v !== "string" || v === "") return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+/** The stored player_ratings rows by pool (malformed or unknown-pool entries are skipped). */
+export function storedRatingsOf(rows: unknown): Partial<Record<SeedPool, StoredPoolRating>> {
+  const out: Partial<Record<SeedPool, StoredPoolRating>> = {};
+  if (!Array.isArray(rows)) return out;
+  for (const raw of rows as Record<string, unknown>[]) {
+    const pool = raw?.pool;
+    if (typeof pool !== "string" || !(SEED_POOLS as readonly string[]).includes(pool)) continue;
+    const rating = finite(raw.rating);
+    const rd = finite(raw.rd);
+    const volatility = finite(raw.volatility);
+    const games = finite(raw.games);
+    if (rating === null || rd === null || volatility === null || games === null) continue;
+    out[pool as SeedPool] = {
+      rating,
+      rd,
+      volatility,
+      games,
+      peak: finite(raw.peak),
+      seededFrom: typeof raw.seededFrom === "string" ? raw.seededFrom : null,
+      updatedAt: isoDate(raw.updatedAt),
+    };
+  }
+  return out;
+}
+
+function providerRatings(value: unknown): ProviderRatings | null {
+  const r = parseRatings(value);
+  const out: ProviderRatings = {};
+  for (const key of ["bullet", "blitz", "rapid"] as const) {
+    const e = r[key];
+    if (e) out[key] = { rating: e.rating, games: e.games };
+  }
+  return out;
+}
+
+/**
+ * The seed rule's inputs (plan 8.7) from the viewer row: the same values @repo/domain/ratings reads with its own
+ * statement (seedInputsOf), so the viewer, the backfill and seedPlayerRatings decide alike. A link whose ratings are
+ * not synced yet counts as linked with no pools.
+ */
+export function seedInputsOfViewer(src: ViewerRatingsSource): SeedInputs {
+  const account = (provider: string) => (src.linkedAccounts ?? []).find((a) => a.provider === provider);
+  const cc = account("CHESSCOM");
+  const li = account("LICHESS");
+  const band = src.ratingBand;
+  return {
+    chesscom: cc ? providerRatings(cc.ratings) : null,
+    lichess: li ? providerRatings(li.ratings) : null,
+    initialRating: src.initialRating ?? null,
+    ratingBand: band != null && Object.prototype.hasOwnProperty.call(RATING_BAND_MIDPOINTS, band) ? (band as RatingBandKey) : null,
+  };
+}
+
+/** The effective rating per pool: the stored row, else the seed rule, else 1500 / 350 (game-core `effectiveRating`). */
+export function viewerRatingsOf(src: ViewerRatingsSource): ViewerRatings {
+  const stored = storedRatingsOf(src.gameRatings);
+  const inputs = seedInputsOfViewer(src);
+  return SEED_POOLS.map((pool) => effectiveRating(pool, stored[pool] ?? null, inputs));
+}
+
+/**
+ * The headline for the shell, Home and MeData (plan 8.8): the pool with the most rated games, ties to Blitz, seeds
+ * counting with 0 games, "1184?" while provisional; null (hidden) when no pool has a row or a seed.
+ */
+export function ratingHeadline(ratings: ViewerRatings): string | null {
+  return headlineLabel(ratings.filter((r) => r.source !== "default").map((r) => ({ pool: r.pool, rating: r.rating, games: r.games })));
+}
+
 /** Onboarding is over: the user row says onboarded, or the step reached DONE. */
 export function onboardingFinished(o: Pick<MeOnboardingSource, "onboarded" | "step">): boolean {
   return o.onboarded || o.step === "DONE";
@@ -102,7 +212,8 @@ export function onboardingViewOf(o: MeOnboardingSource): OnboardingView {
 export function meDataOf(viewer: MeSource, flags: Record<string, boolean>, buildId: string): MeData {
   const e = viewer.entitlement;
   return {
-    user: { ...viewer.user },
+    // P9: with `play-hub-v3` on, the label is our headline pool (plan 4.9 "Shell rating"); off, P1's Chess.com label.
+    user: { ...viewer.user, ...(flags["play-hub-v3"] === true && viewer.ratings ? { ratingLabel: ratingHeadline(viewer.ratings) } : {}) },
     entitlement: {
       state: e.state,
       member: e.member,

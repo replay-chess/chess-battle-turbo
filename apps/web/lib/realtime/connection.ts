@@ -304,7 +304,10 @@ export class RealtimeConnection {
 
     if (typeof window !== "undefined") {
       const onOnline = () => {
-        if (this.holds.size && !s.connected) s.connect();
+        if (!this.holds.size) return;
+        if (!s.connected) s.connect();
+        // The browser went offline and back while the socket itself never dropped: no "connect" event will come.
+        else if (this.state === "offline") this.setState("live");
       };
       const onOffline = () => {
         if (this.holds.size && this.state !== "idle") this.setState("offline");

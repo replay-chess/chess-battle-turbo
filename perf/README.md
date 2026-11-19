@@ -125,6 +125,36 @@ cd ../.. && pnpm exec tsx perf/compare.ts --phase 5
 | 2026-11-14 | `p05-train-session-local-0b44741.json`: local smoke (2 VUs, 60 s, one `bank-member` pool user) against the P5 test build (`next start`) on Docker Postgres 17, puzzle shards from the CI shard server (:4012), k6 0.57 in Docker | W1 p95 55.0 ms, W2 BANK p95 77.7 ms, W2 PUZZLES p95 38.9 ms (warm), replays 100 % duplicate, 0 errors. **Pass** (smoke only: the dev run with 20 VUs on a fresh deployment is stage B). |
 | 2026-11-14 | `p05-api-read-mix-local-0b44741.json`: local smoke (5/s, 40 s, same member and build) | `/api/train/today` p95 27.9 ms client / 12.9 ms server; `/api/home` 42.6 / 27.8 ms; `/api/train/bank` 39.4 / 25.4 ms; `/api/me` 24.7 ms; `/api/me/badges` 27.1 ms; `/api/import/status` 26.5 ms; 0 errors. **Pass** (smoke only: 30/s on dev is stage B). |
 
+## Phase 9: socket matchmaking and friend challenges (phase-09 plan §9.6, §12.10)
+
+Matchmaking moved into the socket server's memory, so `queue-socket.ts` replaces `matchmaking.ts` and `quick-match.ts`
+(those poll `/api/matchmaking` and go with the legacy routes in the deletion PR, plan §7.10).
+
+| Scenario | Where | Load | Gates |
+|---|---|---|---|
+| `queue-socket.js` | dev OCI box, once per phase after the Neon split (owner, stage B) | 200 members (one per VU), 3 buckets (Blitz 5+3, Blitz 3+2, Rapid 10+0), arrivals in waves; each match is joined, one move each, a draw agreed; 10 min | `queue_join_ack` p95 < 300 ms, `queue_match_latency` p95 < 1.5 s, `socket_loop_lag` p99 < 50 ms (all `abortOnFail`); join success > 99 %, rounds > 95 %. Read outside k6: RSS growth < 50 MB; Postgres statements = matches (the match insert) + the games' finishes, 0 from searching (`pg_stat_statements`) |
+| `api-challenges.js` | dev (stage B) | 50 VUs × 2: create → GET → two members accept at once | p95 < 300 ms per route, 0 duplicate games (one accept wins, the other is 409 `already_started` with the same game) |
+
+```sh
+cd apps/web && set -a && . ./.env.test && set +a && cd ../../perf/k6 && node esbuild.config.mjs
+# members + tokens (r claim included) minted with the target socket's SOCKET_TOKEN_SECRET; local Postgres or the Neon dev endpoint only
+npx tsx setup/queue-manifest.ts --users 200 --ws wss://ws-dev.80-225-200-210.sslip.io --env dev --out setup/queue-manifest.json
+k6 run dist/queue-socket.js -e MANIFEST=../setup/queue-manifest.json -e HEALTH_URL=https://ws-dev.80-225-200-210.sslip.io/health \
+  --summary-export ../results/p09-queue-socket-$(git rev-parse --short HEAD).json
+CLERK_SECRET_KEY=sk_test_… CHL_USER_EMAILS=<member logins> k6 run dist/api-challenges.js \
+  -e WEB_APP_URL=https://<dev url> -e RESULT_FILE=../results/p09-api-challenges-$(git rev-parse --short HEAD).json
+```
+
+`queue-socket.js` uses `k6/websockets` (as P2's scenarios). The local smokes below ran k6 0.57 in Docker, which has the
+same API as `k6/experimental/websockets`: the stage-A harness (outside the repo) points the import there.
+
+**Results**
+
+| Date | Run | Result |
+|---|---|---|
+| 2026-11-19 | `p09-queue-socket-local-b81a763.json`: local run at the plan's load (200 VUs, 3 min instead of 10) of the uncommitted P9 tree on b81a763, socket from source on this machine (`APP_ENV=test`, real timings) against Docker Postgres 17, k6 0.57 in Docker | `queue:join` ack p95 36 ms; `queue_match_latency` (own join → matched) p95 1.0 s, and from the server's `queue_matched` events the second joiner waited p50 8 ms / p95 65 ms; loop lag p99 7 ms; RSS 244 → 112 MB (no growth); 1,068 matches = 1,068 match inserts, 1,068 finishes (one per game), 197 identity reads (one per member at its first join), 0 statements while searching; joins 100 %, rounds 99.4 % (3 sockets refused at the opening burst, 9 searches past 45 s). **Pass.** At 60 VUs (20 per bucket) the recent-opponent rule strands a few searchers in such small buckets (rounds 93.7 %, by design: plan §8.2.1). |
+| 2026-11-19 | `p09-api-challenges-local-b81a763.json`: local smoke (5 VUs × 6, 15 members A–O entitled on the local database, Clerk DEVELOPMENT sessions) against the P9 test build (`next start`) on Docker Postgres 17 and the local socket | create p95 153 ms, GET p95 11 ms, accept p95 61 ms; 30 links, 30 parallel races: each exactly one 200 and one 409 `already_started` with the same game, 0 duplicate games (also 0 FRIEND games without their challenge in the database); every new game aborted on the socket; 0 errors. **Pass** (smoke only: the 50-VU dev run needs 150 members, stage B). Earlier runs on the same day found the scenario's own faults, fixed: members shared between VUs (409 `already_in_game`, a member has one live game) and a burst over `challenge-create` 10 / 60 s (429, by design). |
+
 ## Infrastructure (legacy perf environment)
 
 | Component | URL / Address |

@@ -80,6 +80,7 @@ export const gameCommands: CommandTable = {
     if (!socket.connected) return fail("internal");
     const ack = attachPlayer(ctx, socket, session);
     if (seatFilled && ack.ok) pushSnapshots(ctx, session, socket.id);
+    if (ack.ok) ctx.queue?.noteGameJoin(ref, userRef);
     return ack;
   },
 

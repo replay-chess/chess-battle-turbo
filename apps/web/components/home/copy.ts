@@ -53,6 +53,24 @@ export const HOME_LINKS = {
   bankSession: "/train/bank/session",
 } as const;
 
+export type HomeLinks = { readonly [K in keyof typeof HOME_LINKS]: string };
+
+/**
+ * The Play links. With `play-hub-v3` on (phase-09 plan 4.9) Quick Match opens the v3 hub's Online tab, still at 5+3
+ * (the hub reads `tab` and `tc`; `quick` is not one of its tabs); the other targets are the same URLs on both hubs.
+ */
+export function homeLinks(playHubV3: boolean): HomeLinks {
+  if (!playHubV3) return HOME_LINKS;
+  // `src=home` tells the hub's play_hub_viewed.source where the member came from (the hub strips it from the URL).
+  return {
+    ...HOME_LINKS,
+    newGame: "/play?src=home",
+    playFriend: "/play?tab=friend&src=home",
+    quickMatch: "/play?tab=online&tc=5%2B3&src=home",
+    playBot: "/play?tab=bot&src=home",
+  };
+}
+
 /** "Good evening, knightowl_88." / "Welcome, knightowl_88." (new members). */
 export function greetingText(d: Pick<HomeData, "state" | "greeting">): string {
   return d.state === "new_user" ? `Welcome, ${d.greeting.name}.` : `Good ${d.greeting.part}, ${d.greeting.name}.`;
@@ -157,6 +175,14 @@ export function thumbHref(cardRef: string): string {
 // ── This week ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 export const WEEK_DAYS = ["M", "T", "W", "T", "F", "S", "S"] as const;
+
+/**
+ * The week tile's rating sub-line (P9): "Blitz 1176 → 1184 since Monday." from `stats.ratingLabel.week`; null when
+ * there is none (flag off, no rated game this week, or no rating).
+ */
+export function weekRatingSentence(label: HomeData["stats"]["ratingLabel"]): string | null {
+  return label?.week ? `${label.week}.` : null;
+}
 
 /** "4 games · 12 puzzles", or "No games yet". */
 export function weekLine(w: Pick<HomeWeek, "games" | "puzzles">): string {

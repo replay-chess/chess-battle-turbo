@@ -10,6 +10,7 @@ import { clockCommands } from "./clock";
 import { fail, type CommandContext, type CommandHandler, type CommandTable } from "./context";
 import { drawCommands } from "./draw";
 import { gameCommands } from "./game";
+import { queueCommands } from "../queue/handlers";
 import { liveCommands } from "./live";
 import { rematchCommands } from "./rematch";
 import { sessionCommands } from "./session";
@@ -25,6 +26,7 @@ export const COMMAND_TABLE: CommandTable = {
   ...liveCommands,
   ...clockCommands,
   ...sessionCommands,
+  ...queueCommands,
 };
 
 type Reply = (response: unknown) => void;

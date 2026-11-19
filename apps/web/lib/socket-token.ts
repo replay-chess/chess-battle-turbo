@@ -7,17 +7,23 @@
 //     is removed before the P2 DoD; production never has it (architecture X16);
 //   - the claims: `ent` (entitled-until, unix s) from the verified Clerk session claims when they carry it, else
 //     from the viewer the request already loaded (no extra statement), `env`, `role`, `name`, optional `e2eRun`
-//     (APP_ENV=test only; the e2e fixtures mint with it, never the browser).
+//     (APP_ENV=test only; the e2e fixtures mint with it, never the browser);
+//   - P9 (phase-09 plan 7.7; interface check 0.11): the optional `r` claim, the viewer's effective game rating per pool
+//     ([rating, rd, games], from the viewer statement: no extra read), so `queue:join` pairs without a database read.
+//     A socket server older than P9 refuses a token that carries `r` (strict claims), so it is minted ONLY while
+//     `play-hub-v3` is on for the viewer (`socketRatingClaim`); the P9 socket is deployed before the flag is turned on.
 //
 // `expiresAt` on the wire stays unix SECONDS (P1's shape, read by lib/hooks/useSocketToken.ts and RealtimeBoot).
 import { DISPLAY_NAME_MAX, SOCKET_TOKEN_TTL_SEC } from "@repo/contracts/socket/limits";
 import {
   type KeyRing,
+  type RatingClaim,
   type SocketTokenClaims,
   type SocketTokenEnv,
   mintSocketToken,
   parseSocketKeyRing,
 } from "@repo/contracts/socket/token";
+import type { EffectiveRating } from "@repo/game-core/rating/seed";
 
 export const SOCKET_TOKEN_TTL_SECONDS = SOCKET_TOKEN_TTL_SEC;
 
@@ -127,6 +133,11 @@ export type MintOptions = {
   ent?: number | null;
   /** APP_ENV=test only (e2e fixtures): isolates the legacy matchmaking pool per Playwright test. */
   e2eRun?: string;
+  /**
+   * P9: the `r` claim (ratingClaimOf / socketRatingClaim). Pass it ONLY while `play-hub-v3` is on for the viewer: a
+   * socket server older than P9 refuses a token that carries it. Absent or null: no `r` (the P2 token, byte for byte).
+   */
+  ratings?: RatingClaim | null;
 };
 
 export type MintedSocketToken = {
@@ -155,9 +166,48 @@ export function mintSocketTokenForViewer(viewer: TokenViewer, options: MintOptio
       role: viewer.role,
       name: claimName(viewer.user.name),
       ...(options.e2eRun !== undefined ? { e2eRun: options.e2eRun } : {}),
+      ...(options.ratings ? { r: options.ratings } : {}),
     },
     keys.ring,
     options.nowMs,
   );
   return { token: minted.token, expiresAt: minted.claims.exp, claims: minted.claims, source: keys.source };
+}
+
+// ── P9: the `r` claim (phase-09 plan 7.7) ────────────────────────────────────────────────────────────────────────
+
+const CLAIM_KEY = { BULLET: "bullet", BLITZ: "blitz", RAPID: "rapid" } as const;
+
+/** Rounded into the claim's integer bounds (RatingTuple: rating 0–4000, rd 0–1000, games ≥ 0). */
+const bounded = (v: number, max: number) => Math.min(max, Math.max(0, Math.round(v)));
+
+/**
+ * The `r` claim from the viewer's effective ratings (lib/auth/viewer-dto.ts viewerRatingsOf): every pool as
+ * [rating, rd, games] (the row, else the seed rule, else 1500 / 350 / 0), so the socket pairs from the token alone.
+ */
+export function ratingClaimOf(ratings: readonly Pick<EffectiveRating, "pool" | "rating" | "rd" | "games">[]): RatingClaim {
+  const claim: RatingClaim = {};
+  for (const r of ratings) claim[CLAIM_KEY[r.pool]] = [bounded(r.rating, 4_000), bounded(r.rd, 1_000), Math.max(0, Math.round(r.games))];
+  return claim;
+}
+
+/** The viewer fields socketRatingClaim reads (lib/auth/viewer.ts Viewer satisfies it). */
+export type RatingClaimViewer = {
+  ratings?: readonly Pick<EffectiveRating, "pool" | "rating" | "rd" | "games">[];
+  user: { ref: string; role: string };
+  entitlement: { member: boolean };
+};
+
+/**
+ * The `r` claim for this viewer, or null: null while `play-hub-v3` is off for them (the deployed P2 socket refuses
+ * unknown claims) and when the viewer carries no ratings. Server-only: reads the flags (getFlags is cache()'d per
+ * viewer, so a route or layout that already read them pays nothing). `flags` skips the read when the caller has them.
+ */
+export async function socketRatingClaim(
+  viewer: RatingClaimViewer,
+  flags?: Readonly<Record<string, boolean>>,
+): Promise<RatingClaim | null> {
+  if (!viewer.ratings) return null;
+  const values = flags ?? (await (await import("@/lib/flags")).getFlags(viewer));
+  return values["play-hub-v3"] === true ? ratingClaimOf(viewer.ratings) : null;
 }

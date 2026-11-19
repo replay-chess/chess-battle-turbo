@@ -30,3 +30,10 @@ import_runs_waiting_idx
 
 # M5 (P5, phase-05 plan 6.5). The other M5 indexes are Prisma @@unique / @@index rows, so they are not listed.
 training_attempts_puzzle_idx
+
+# M9 (P9, phase-09 plan 6.3). challenges_code_key, challenges_gameId_key and challenges_creatorId_status_idx are Prisma
+# @unique / @@index rows, so they are not listed.
+challenges_open_idx
+user_settings_reminder_idx
+game_players_h2h_idx
+shares_owner_created_idx

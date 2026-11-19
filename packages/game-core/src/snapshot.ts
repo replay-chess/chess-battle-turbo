@@ -78,6 +78,8 @@ export interface GameRecord {
     rev?: number;
     drawOffers?: { w: number; b: number };
     abortedBy?: AbortedBy | null;
+    /** P9: "queue" | "challenge" on games created by the P9 flows (the header then reads "· rated" / "· casual"). */
+    source?: string | null;
   } | null;
   /** Joined users (null for the bot side or a side nobody joined). */
   white: PlayerRecord | null;
@@ -248,7 +250,14 @@ export function snapshotOf(r: GameRecord, viewer: Viewer, now: number): GameSnap
     tc,
     header: {
       left: meta.header ?? "",
-      right: headerRight({ mode, tc: tcSeconds, role: viewer.role, rematch: !!r.rematchOfRef, botElo: r.botElo }),
+      right: headerRight({
+        mode,
+        tc: tcSeconds,
+        role: viewer.role,
+        rematch: !!r.rematchOfRef,
+        botElo: r.botElo,
+        ...(meta.source === "queue" || meta.source === "challenge" ? { rated: r.rated } : {}),
+      }),
     },
     position: meta.position ? { ...meta.position, sideToMove: sideToMove(startFen) } : null,
     startFen,

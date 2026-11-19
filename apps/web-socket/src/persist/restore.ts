@@ -28,7 +28,15 @@ import {
 } from "@repo/game-core";
 import type { Timing } from "../config/timing";
 import type { SessionIds } from "../game/LiveSession";
-import { buildServerGame, createInputOf, seatsOf, type SessionRegistry } from "../game/SessionRegistry";
+import {
+  buildServerGame,
+  casualSeatRatingsOf,
+  createInputOf,
+  seatsOf,
+  sessionRatingOfRecord,
+  type RatingFallback,
+  type SessionRegistry,
+} from "../game/SessionRegistry";
 import type { LogFields, Logger, Metrics } from "../ports";
 import type { Journal, JournalFile } from "./journal";
 import type { OutboxPersistence } from "./outbox";
@@ -75,11 +83,13 @@ export interface RestoreReport {
 
 const startsWith = (long: readonly string[], prefix: readonly string[]) => prefix.every((m, i) => long[i] === m);
 
-function idsOf(r: LiveGameRecord): SessionIds {
+function idsOf(r: LiveGameRecord, fallback?: RatingFallback): SessionIds {
   return {
     dbId: r.id,
     userIds: seatsOf(r).userIds,
     tournament: r.tournament ? { ref: r.tournament.ref, name: r.tournament.name } : null,
+    // P9: a restored rated game keeps its rating context (stakes, the finish's values).
+    rating: sessionRatingOfRecord(r, fallback),
   };
 }
 
@@ -90,13 +100,19 @@ type Built =
   | { kind: "skip" };
 
 /** Builds the restored state of one IN_PROGRESS row (+ its journal). Pure apart from `now`. */
-export function buildRestored(record: LiveGameRecord, folded: FoldedJournal | null, now: number, timing: Timing): Built {
-  const input = createInputOf(record);
+export function buildRestored(
+  record: LiveGameRecord,
+  folded: FoldedJournal | null,
+  now: number,
+  timing: Timing,
+  fallback?: RatingFallback,
+): Built {
+  const input = createInputOf(record, null, sessionRatingOfRecord(record, fallback), casualSeatRatingsOf(record, fallback));
   if (!input) return { kind: "skip" };
   const dbMoves = splitMoves(record.moves);
   const journalUsable = !!folded?.open && folded.moves.length >= dbMoves.length;
   if (!folded || !journalUsable) {
-    const built = buildServerGame(record, now, timing.machine.resumeMaxWaitMs);
+    const built = buildServerGame(record, now, timing.machine.resumeMaxWaitMs, null, fallback);
     if (!built.ok) {
       const index = Number(/corrupt_at_(\d+)/.exec(built.reason)?.[1] ?? -1);
       return built.code === "internal" ? { kind: "corrupt", index, source: "db" } : { kind: "skip" };
@@ -191,7 +207,8 @@ export async function restoreAtBoot(deps: RestoreDeps): Promise<RestoreReport> {
       metrics.count("ws.persist.conflict");
       log.warn("journal and DB move lists diverge; the longer one wins", { game: ref });
     }
-    const built = buildRestored(record, folded, now(), timing);
+    registry.learn(record);
+    const built = buildRestored(record, folded, now(), timing, registry.ratingFallback());
     switch (built.kind) {
       case "skip":
         return;
@@ -206,7 +223,7 @@ export async function restoreAtBoot(deps: RestoreDeps): Promise<RestoreReport> {
       }
       case "ended": {
         if (file) journal?.continueFile(ref);
-        const session = registry.adopt(built.state, idsOf(record));
+        const session = registry.adopt(built.state, idsOf(record, registry.ratingFallback()));
         const out = await session.trackEnding(
           built.result.method === "aborted"
             ? persistence.abort(session, built.result, built.abortedBy ?? "stale")
@@ -218,7 +235,7 @@ export async function restoreAtBoot(deps: RestoreDeps): Promise<RestoreReport> {
       }
       case "live": {
         if (built.fromJournal) journal?.continueFile(ref);
-        const session = registry.adopt(built.state, idsOf(record));
+        const session = registry.adopt(built.state, idsOf(record, registry.ratingFallback()));
         // Arm the resume deadline (RESUME_MAX_WAIT_MS) through the reducer's timer bookkeeping.
         session.dispatch({ type: "timer" });
         report.restored.push(ref);

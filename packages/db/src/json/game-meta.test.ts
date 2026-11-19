@@ -35,4 +35,24 @@ describe("GameMetaV1", () => {
     assert.equal(ok?.position?.year, 1858);
     assert.equal(ok?.abortedBy, "stale");
   });
+
+  it("P9: source and notBefore are optional and additive; abortedBy accepts no_show (plan 6.2, 8.2.6)", () => {
+    const legacy = buildGameMeta({ v: 1, header: "", prefixSan: [], prefixStartMoveNo: 1, position: null });
+    assert.equal(legacy.source, undefined);
+    assert.equal(legacy.notBefore, undefined);
+    assert.equal("source" in legacy, false, "a game without the keys is written without them");
+    const notBefore = Date.UTC(2026, 10, 18, 9, 0, 3);
+    const queue = buildGameMeta({ v: 1, header: "", prefixSan: [], prefixStartMoveNo: 1, position: null, source: "queue", notBefore });
+    assert.equal(queue.source, "queue");
+    assert.equal(queue.notBefore, notBefore);
+    // Round trip through the column (JSON) keeps both.
+    assert.deepEqual(parseGameMeta(JSON.parse(JSON.stringify(queue))), queue);
+    assert.equal(buildGameMeta({ ...queue, source: "challenge" }).source, "challenge");
+    assert.throws(() => buildGameMeta({ ...queue, source: "bot" as never }));
+    assert.throws(() => buildGameMeta({ ...queue, notBefore: 1.5 }));
+    const noShow = parseGameMeta({ ...queue, abortedBy: "no_show" });
+    assert.equal(noShow?.abortedBy, "no_show");
+    // An unknown abort reason still reads as null (tolerant reader), never throws.
+    assert.equal(parseGameMeta({ ...queue, abortedBy: "vanished" }), null);
+  });
 });

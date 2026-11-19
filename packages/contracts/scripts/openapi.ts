@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import * as accounts from "../src/http/accounts";
 import * as billing from "../src/http/billing";
+import * as challenges from "../src/http/challenges";
 import { ALLOWED_STATUSES, ERROR_STATUS, type ErrorCode } from "../src/http/codes";
 import * as common from "../src/http/common";
 import {
@@ -27,7 +28,9 @@ import * as legend from "../src/http/legend";
 import * as me from "../src/http/me";
 import * as onboarding from "../src/http/onboarding";
 import * as openings from "../src/http/openings";
+import * as positionShare from "../src/http/position-share";
 import * as practice from "../src/http/practice";
+import * as preferences from "../src/http/preferences";
 import { areaOf, HTTP_ENDPOINTS } from "../src/http/registry/index";
 import * as reports from "../src/http/reports";
 import * as review from "../src/http/review";
@@ -44,6 +47,7 @@ type JsonObject = { [key: string]: Json };
 const SCHEMA_MODULES: Record<string, Record<string, unknown>> = {
   accounts,
   billing,
+  challenges,
   common,
   envelope,
   games,
@@ -53,7 +57,9 @@ const SCHEMA_MODULES: Record<string, Record<string, unknown>> = {
   me,
   onboarding,
   openings,
+  positionShare,
   practice,
+  preferences,
   reports,
   review,
   share,

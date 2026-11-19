@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { GameResultReview } from "./analysis";
 import { SocketErrorCode } from "./codes";
-import { AbortedBy, Clocks, EndMethod, GameState, MoveApplied, Phase, ReadyPair, Ref, Side } from "./game";
+import { AbortedBy, Clocks, EndMethod, GameState, LiveTimeClass, MoveApplied, Phase, ReadyPair, Ref, Side } from "./game";
 
 const EpochMs = z.number().int().min(0);
 const Seq = z.number().int().min(0);
@@ -74,17 +74,37 @@ export const GameEndedEvent = z.object({
   rated: z.boolean(),
   /** Aborted games only (method `aborted`). */
   abortedBy: AbortedBy.optional(),
+  /** P9: a queued game nobody (or one side) joined in time; with `abortedBy: "no_show"` ("Opponent didn't join · not rated"). */
+  abortReason: z.enum(["no_show"]).optional(),
 });
 export type GameEndedEvent = z.infer<typeof GameEndedEvent>;
 
 /**
- * After `finishGame()` committed. P9 fills `ratings`, P12 `tournament`. `review` (P3, CON 3.9) is the game-over card's
- * analysis seed: `queued` (≥ 6 plies: the finish statement enqueued the job) with an ETA, or `skipped` (shorter).
+ * P9 (§7.3, §8.6, §8.8): one player's rating change after a rated game, in the game's pool. `before`/`after` are the
+ * rounded ratings the UI shows ("Blitz 1184 → 1192 (+8)"), `delta = after − before`; `provisional` is the state
+ * after the game (`games < 5`).
+ */
+export const RatingChange = z.object({
+  pool: LiveTimeClass,
+  before: z.number().int(),
+  after: z.number().int(),
+  delta: z.number().int(),
+  provisional: z.boolean(),
+});
+export type RatingChange = z.infer<typeof RatingChange>;
+
+export const RatingPair = z.object({ w: RatingChange, b: RatingChange });
+export type RatingPair = z.infer<typeof RatingPair>;
+
+/**
+ * After `finishGame()` committed. P9 fills `ratings` (rated games only: null on casual games, when RATINGS_APPLY is off
+ * and from P2 servers), P12 `tournament`. `review` (P3, CON 3.9) is the game-over card's analysis seed: `queued`
+ * (≥ 6 plies: the finish statement enqueued the job) with an ETA, or `skipped` (shorter).
  */
 export const GameResultEvent = z.object({
   seq: Seq,
   ref: Ref,
-  ratings: z.null(),
+  ratings: RatingPair.nullable(),
   tournament: z.null(),
   review: GameResultReview,
 });

@@ -1,0 +1,586 @@
+/**
+ * Rating recompute (phase-09 plan 6.10, the rollback path for a rating bug): rebuilds a pool's ratings from the inputs
+ * the database keeps, and reports (dry run) or rewrites (--apply) whatever differs from what is stored.
+ *
+ *   cd apps/web
+ *   DATABASE_URL=postgresql://…@127.0.0.1:…/… npx tsx scripts/ratings/recompute.ts --pool BLITZ            # dry run
+ *   DATABASE_URL=… npx tsx scripts/ratings/recompute.ts --pool all --apply --backup-dir ~/replay-backups
+ *   … --remote               a non-loopback target (stage B: the Neon dev endpoint, or BACKFILL_ALLOWED_HOSTS)
+ *   … --force-after-drain    run while rated games are live (only with the socket drained, P2 /internal/drain)
+ *
+ * Inputs (every one is stored; there is no rating log, plan R3):
+ *   - the pool's start per member: player_ratings.seedRating / seedRd (null = Glickman's 1500 / 350), volatility 0.06;
+ *   - every rated, COMPLETED game of the pool (`games.rated`, ONLINE / FRIEND / TOURNAMENT, source REPLAY: never an
+ *     imported game; `timeClass`, CLASSICAL → RAPID) in ("completedAt", id)
+ *     order, 1,000 per read, with both players, the outcome and the start time (`startedAt`, else `createdAt`);
+ *   - the position handicap: the game's `startingFen` in the committed LEGEND_POOL (@repo/game-core/matchmaking/
+ *     legend-pool, `balanceCp` → handicap.ts `edgeEloForWhite`); the standard start has none.
+ * Replay, per game, exactly as the socket rates a finish (plan 8.6): both players' pre-game states go through
+ * `inflateForIdle(state, row.updatedAt, game start)` (seed rows are never inflated), then `updateBothAfterGame(white,
+ * black, whiteScore, edgeWhite, GAME)`; the stored values are what Postgres keeps (`real` = float4, read back as its
+ * shortest decimal: `asStoredReal` after each game), `updatedAt` becomes the game's end. The display
+ * values are game-core's: `ratingBefore` = round(rating before), `ratingAfter`, `ratingDelta` = after − before.
+ *
+ * Report: members whose rating would move by more than 1 point (or whose game count / peak differs), game rows whose
+ * ratingBefore / ratingAfter / ratingDelta would change, the largest differences. Rated games from a position that is
+ * neither the standard start nor in LEGEND_POOL cannot be replayed: they are counted and `--apply` refuses.
+ *
+ * --apply: first a gzip CSV of the pool's current player_ratings rows and its rated game_players values into
+ * `--backup-dir` (required, and outside the repository: never committed), then the changed game_players rows and the
+ * changed player_ratings rows in batches of 500 (`UPDATE … FROM (VALUES …)`). On production it is run only after the
+ * owner confirms (CLAUDE.md rule 5: "This command rewrites every rating in the {pool} pool. Are you sure?").
+ *
+ * Guards before any query: a loopback Postgres, or with `--remote` the P4 backfill hosts (scripts/backfill/p04-common).
+ * Refuses while any rated game is IN_PROGRESS unless `--force-after-drain`. Prints hosts and counts only.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import { Prisma } from "@repo/db";
+import { GAME } from "@repo/game-core/rating";
+import { updateBothAfterGame, type GameScore, type RatingState } from "@repo/game-core/rating/game";
+import { edgeEloForWhite } from "@repo/game-core/rating/handicap";
+import { inflateForIdle } from "@repo/game-core/rating/inactivity";
+import { LEGEND_POOL } from "@repo/game-core/matchmaking/legend-pool";
+import type { LegendPoolEntry } from "@repo/game-core/matchmaking/types";
+import { RATING_DEFAULTS, SEED_POOLS, type SeedPool } from "@repo/game-core/rating/seed";
+import { SeedGuardError, isEntryPoint, reportFailure, resolveBackfillUrl, type BackfillDb } from "../backfill/p04-common";
+import { assertSeedTarget } from "../backfill/seed-player-ratings";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
+
+/** Rated games per read (plan 6.10 step 3). */
+export const GAME_PAGE = 1_000;
+/** Rows per UPDATE (plan 6.10 step 5). */
+export const UPDATE_BATCH = 500;
+/** A member is reported when the replayed rating differs from the stored one by more than this (plan 6.10 step 4). */
+export const REPORT_RATING_POINTS = 1;
+
+const STANDARD_PREFIX = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -";
+
+/** The stored time classes of a pool (30+0 games are stored CLASSICAL and rated in RAPID, plan 8.1). */
+export function timeClassesOf(pool: SeedPool): string[] {
+  return pool === "RAPID" ? ["RAPID", "CLASSICAL"] : [pool];
+}
+
+export function isStandardStart(fen: string): boolean {
+  return fen.startsWith(STANDARD_PREFIX);
+}
+
+/** The FEN → White's edge (Elo) map of the committed LEGEND_POOL. */
+export type EdgeMap = ReadonlyMap<string, number>;
+
+/** A legend pool (default: the committed LEGEND_POOL, generated by build-legend-pool.ts) as an edge map. */
+export function legendEdges(pool: readonly Pick<LegendPoolEntry, "fen" | "balanceCp">[] = LEGEND_POOL): EdgeMap {
+  return new Map(pool.map((e) => [e.fen, edgeEloForWhite(e.balanceCp)]));
+}
+
+// ── Pure replay (unit-tested in recompute.test.ts) ──────────────────────────────────────────────────────────────
+
+/** One player_ratings row of the pool as stored (the anchors and the values to compare). */
+export interface StoredRating {
+  userId: bigint;
+  rating: number;
+  rd: number;
+  volatility: number;
+  games: number;
+  peak: number | null;
+  peakAt: Date | null;
+  seedRating: number | null;
+  seedRd: number | null;
+  updatedAt: Date;
+}
+
+/** One rated, completed game of the pool with both players' stored display values. */
+export interface RatedGame {
+  id: bigint;
+  completedAt: Date;
+  startedAt: Date;
+  outcome: "WHITE" | "BLACK" | "DRAW";
+  startingFen: string;
+  whiteId: bigint;
+  blackId: bigint;
+  w: { before: number | null; after: number | null; delta: number | null };
+  b: { before: number | null; after: number | null; delta: number | null };
+}
+
+/** A member's replayed state. */
+export interface ReplayState extends RatingState {
+  peak: number | null;
+  peakAt: Date | null;
+  /** The last rated game's end (the inactivity input); null before the first game. */
+  updatedAt: Date | null;
+}
+
+export interface GameRowDiff {
+  gameId: bigint;
+  userId: bigint;
+  color: "w" | "b";
+  stored: { before: number | null; after: number | null; delta: number | null };
+  replayed: { before: number; after: number; delta: number };
+}
+
+export interface UserDiff {
+  userId: bigint;
+  stored: Pick<StoredRating, "rating" | "rd" | "volatility" | "games" | "peak">;
+  replayed: ReplayState;
+}
+
+export interface PoolReplay {
+  pool: SeedPool;
+  users: number;
+  games: number;
+  /** Members whose rating moves by more than REPORT_RATING_POINTS, or whose games / peak differ. */
+  changedUsers: UserDiff[];
+  /** Every member whose stored values differ from the replay at all (what --apply rewrites). */
+  rewriteUsers: UserDiff[];
+  changedGameRows: GameRowDiff[];
+  maxDiff: { rating: number; rd: number; volatility: number };
+  /** Rated games from a position neither standard nor in LEGEND_POOL (cannot be replayed; --apply refuses). */
+  unknownPositions: bigint[];
+  /** Players of rated games without a player_ratings row in the pool (cannot happen through the finish). */
+  missingRows: bigint[];
+}
+
+/**
+ * A value as it comes back from a `real` column: Postgres stores float4 and prints the shortest decimal that maps back
+ * to it (PG ≥ 12), which the readers (the socket, getEffectiveRatings, this tool) parse as a double. Replaying with
+ * exactly that value after each game keeps the replay bit-identical to the live path, which reads the row back.
+ */
+export function asStoredReal(x: number): number {
+  const f = Math.fround(x);
+  for (let p = 1; p <= 9; p++) {
+    const s = Number(f.toPrecision(p));
+    if (Math.fround(s) === f) return s;
+  }
+  return f;
+}
+
+/** The start of a pool for a member (plan 6.10: the seed anchors, null = the defaults). */
+export function anchorState(row: Pick<StoredRating, "seedRating" | "seedRd"> | null): ReplayState {
+  return {
+    rating: row?.seedRating ?? RATING_DEFAULTS.rating,
+    rd: row?.seedRd ?? RATING_DEFAULTS.rd,
+    vol: RATING_DEFAULTS.volatility,
+    games: 0,
+    peak: null,
+    peakAt: null,
+    updatedAt: null,
+  };
+}
+
+const SCORE: Record<RatedGame["outcome"], GameScore> = { WHITE: 1, BLACK: 0, DRAW: 0.5 };
+
+/** A replay over one pool: feed games in ("completedAt", id) order, then compare with the stored rows. */
+export class PoolReplayer {
+  readonly states = new Map<bigint, ReplayState>();
+  readonly gameRows: GameRowDiff[] = [];
+  readonly unknownPositions: bigint[] = [];
+  readonly missingRows = new Set<bigint>();
+  games = 0;
+
+  constructor(
+    readonly pool: SeedPool,
+    readonly stored: ReadonlyMap<bigint, StoredRating>,
+    readonly edges: EdgeMap,
+  ) {
+    for (const [id, row] of stored) this.states.set(id, anchorState(row));
+  }
+
+  private state(userId: bigint): ReplayState {
+    let s = this.states.get(userId);
+    if (!s) {
+      this.missingRows.add(userId);
+      s = anchorState(null);
+      this.states.set(userId, s);
+    }
+    return s;
+  }
+
+  /** White's edge of the game's start, or null when the position cannot be rated (not standard, not in the pool). */
+  edgeOf(fen: string): number | null {
+    if (isStandardStart(fen)) return 0;
+    return this.edges.get(fen) ?? null;
+  }
+
+  add(game: RatedGame): void {
+    this.games++;
+    let edge = this.edgeOf(game.startingFen);
+    if (edge === null) {
+      this.unknownPositions.push(game.id);
+      edge = 0;
+    }
+    const w0 = this.state(game.whiteId);
+    const b0 = this.state(game.blackId);
+    const start = game.startedAt.getTime();
+    const wIn = inflateForIdle(w0, (w0.updatedAt ?? game.startedAt).getTime(), start, GAME);
+    const bIn = inflateForIdle(b0, (b0.updatedAt ?? game.startedAt).getTime(), start, GAME);
+    const up = updateBothAfterGame(wIn, bIn, SCORE[game.outcome], edge, GAME);
+    for (const [color, prev, u, stored, userId] of [
+      ["w", w0, up.w, game.w, game.whiteId],
+      ["b", b0, up.b, game.b, game.blackId],
+    ] as const) {
+      const replayed = { before: u.before, after: u.after, delta: u.delta };
+      if (stored.before !== replayed.before || stored.after !== replayed.after || stored.delta !== replayed.delta) {
+        this.gameRows.push({ gameId: game.id, userId, color, stored, replayed });
+      }
+      this.states.set(userId, {
+        rating: asStoredReal(u.rating),
+        rd: asStoredReal(u.rd),
+        vol: asStoredReal(u.vol),
+        games: u.games,
+        peak: u.peak,
+        peakAt: u.peakChanged ? game.completedAt : prev.peakAt,
+        updatedAt: game.completedAt,
+      });
+    }
+  }
+
+  result(): PoolReplay {
+    const changedUsers: UserDiff[] = [];
+    const rewriteUsers: UserDiff[] = [];
+    const maxDiff = { rating: 0, rd: 0, volatility: 0 };
+    for (const [userId, row] of this.stored) {
+      const s = this.states.get(userId)!;
+      const d = { rating: Math.abs(s.rating - row.rating), rd: Math.abs(s.rd - row.rd), volatility: Math.abs(s.vol - row.volatility) };
+      maxDiff.rating = Math.max(maxDiff.rating, d.rating);
+      maxDiff.rd = Math.max(maxDiff.rd, d.rd);
+      maxDiff.volatility = Math.max(maxDiff.volatility, d.volatility);
+      const diff: UserDiff = { userId, stored: { rating: row.rating, rd: row.rd, volatility: row.volatility, games: row.games, peak: row.peak }, replayed: s };
+      const countsDiffer = s.games !== row.games || (s.games > 0 && s.peak !== row.peak);
+      if (d.rating > REPORT_RATING_POINTS || countsDiffer) changedUsers.push(diff);
+      if (countsDiffer || s.rating !== row.rating || s.rd !== row.rd || s.vol !== row.volatility) rewriteUsers.push(diff);
+    }
+    return {
+      pool: this.pool,
+      users: this.stored.size,
+      games: this.games,
+      changedUsers,
+      rewriteUsers,
+      changedGameRows: this.gameRows,
+      maxDiff,
+      unknownPositions: this.unknownPositions,
+      missingRows: [...this.missingRows],
+    };
+  }
+}
+
+// ── Database reads and writes ────────────────────────────────────────────────────────────────────────────────────
+
+const utc = (d: Date) => Prisma.sql`(${d.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
+
+/**
+ * Games rated on Replay Chess (plan 8.5 rule 1: ONLINE, FRIEND, TOURNAMENT; our own games, source REPLAY). Imported
+ * Chess.com / Lichess games may be "rated" on their site; they are never part of a pool's history.
+ */
+const OURS = Prisma.sql`g.source = 'REPLAY' AND g.mode IN ('ONLINE', 'FRIEND', 'TOURNAMENT')`;
+
+/**
+ * Members a run is limited to (`RecomputeScope`): the integration test's own members, so a replay on a database other
+ * suites write to at the same time (CI's `pnpm -r test:int`) sees only its games. The CLI never sets it: a real run
+ * replays every member. Valid only for a closed set (members who played rated games only among themselves).
+ */
+export type RecomputeScope = readonly bigint[];
+
+const idsParam = (ids: RecomputeScope) => ids.map(String);
+
+export function liveRatedGameSql(scope?: RecomputeScope): Prisma.Sql {
+  const only = scope
+    ? Prisma.sql` AND ("whitePlayerId" = ANY(${idsParam(scope)}::bigint[]) OR "blackPlayerId" = ANY(${idsParam(scope)}::bigint[]))`
+    : Prisma.empty;
+  return Prisma.sql`SELECT 1 AS live FROM games WHERE rated AND status = 'IN_PROGRESS'${only} LIMIT 1`;
+}
+
+export function storedRatingsSql(pool: SeedPool, scope?: RecomputeScope): Prisma.Sql {
+  const only = scope ? Prisma.sql` AND "userId" = ANY(${idsParam(scope)}::bigint[])` : Prisma.empty;
+  return Prisma.sql`SELECT "userId", rating, rd, volatility, games, peak, "peakAt", "seedRating", "seedRd", "updatedAt"
+    FROM player_ratings WHERE pool = ${pool}::"TimeClass"${only} ORDER BY "userId"`;
+}
+
+/** One page of the pool's rated, completed games after the keyset (completedAt, id), with both players. */
+export function ratedGamesSql(
+  pool: SeedPool,
+  after: { at: Date; id: bigint } | null,
+  limit: number = GAME_PAGE,
+  scope?: RecomputeScope,
+): Prisma.Sql {
+  const keyset = after ? Prisma.sql`AND (g."completedAt", g.id) > (${utc(after.at)}, ${after.id}::bigint)` : Prisma.empty;
+  const only = scope
+    ? Prisma.sql`AND g."whitePlayerId" = ANY(${idsParam(scope)}::bigint[]) AND g."blackPlayerId" = ANY(${idsParam(scope)}::bigint[])`
+    : Prisma.empty;
+  return Prisma.sql`
+    SELECT g.id, g."completedAt", COALESCE(g."startedAt", g."createdAt") AS "startedAt", g.outcome::text AS outcome,
+           g."startingFen", g."whitePlayerId" AS "whiteId", g."blackPlayerId" AS "blackId",
+           w."ratingBefore" AS "wBefore", w."ratingAfter" AS "wAfter", w."ratingDelta" AS "wDelta",
+           b."ratingBefore" AS "bBefore", b."ratingAfter" AS "bAfter", b."ratingDelta" AS "bDelta"
+      FROM games g
+      JOIN game_players w ON w."gameId" = g.id AND w.color = 'w'
+      JOIN game_players b ON b."gameId" = g.id AND b.color = 'b'
+     WHERE g.rated AND g.status = 'COMPLETED' AND g."completedAt" IS NOT NULL AND ${OURS}
+       AND g."timeClass"::text = ANY(${timeClassesOf(pool)}::text[]) ${keyset} ${only}
+     ORDER BY g."completedAt", g.id
+     LIMIT ${limit}`;
+}
+
+type GameRow = {
+  id: bigint;
+  completedAt: Date;
+  startedAt: Date;
+  outcome: string;
+  startingFen: string;
+  whiteId: bigint;
+  blackId: bigint;
+  wBefore: number | null;
+  wAfter: number | null;
+  wDelta: number | null;
+  bBefore: number | null;
+  bAfter: number | null;
+  bDelta: number | null;
+};
+
+const intOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+function toRatedGame(r: GameRow): RatedGame {
+  if (r.outcome !== "WHITE" && r.outcome !== "BLACK" && r.outcome !== "DRAW") throw new Error(`game ${r.id}: completed with outcome ${r.outcome}`);
+  return {
+    id: BigInt(r.id),
+    completedAt: r.completedAt,
+    startedAt: r.startedAt,
+    outcome: r.outcome,
+    startingFen: r.startingFen,
+    whiteId: BigInt(r.whiteId),
+    blackId: BigInt(r.blackId),
+    w: { before: intOrNull(r.wBefore), after: intOrNull(r.wAfter), delta: intOrNull(r.wDelta) },
+    b: { before: intOrNull(r.bBefore), after: intOrNull(r.bAfter), delta: intOrNull(r.bDelta) },
+  };
+}
+
+/** Reads the pool's rows and games and replays them (no write). */
+export async function replayPool(db: BackfillDb, pool: SeedPool, edges: EdgeMap, scope?: RecomputeScope): Promise<PoolReplay> {
+  const rows = await db.$queryRaw<StoredRating[]>(storedRatingsSql(pool, scope));
+  const stored = new Map(
+    rows.map((r) => [
+      BigInt(r.userId),
+      {
+        ...r,
+        userId: BigInt(r.userId),
+        rating: Number(r.rating),
+        rd: Number(r.rd),
+        volatility: Number(r.volatility),
+        games: Number(r.games),
+        peak: intOrNull(r.peak),
+        seedRating: r.seedRating === null ? null : Number(r.seedRating),
+        seedRd: r.seedRd === null ? null : Number(r.seedRd),
+      },
+    ]),
+  );
+  const replayer = new PoolReplayer(pool, stored, edges);
+  let after: { at: Date; id: bigint } | null = null;
+  for (;;) {
+    const page: GameRow[] = await db.$queryRaw<GameRow[]>(ratedGamesSql(pool, after, GAME_PAGE, scope));
+    for (const r of page) replayer.add(toRatedGame(r));
+    if (page.length < GAME_PAGE) break;
+    const last: GameRow = page[page.length - 1]!;
+    after = { at: last.completedAt, id: BigInt(last.id) };
+  }
+  return replayer.result();
+}
+
+/** The pool's backup: its player_ratings rows and its rated game_players values, as CSV (two sections). */
+export function backupSql(pool: SeedPool): { ratings: Prisma.Sql; games: Prisma.Sql } {
+  return {
+    ratings: Prisma.sql`SELECT "userId", pool::text AS pool, rating, rd, volatility, games, peak, "peakAt", "seededFrom", "seedRating", "seedRd", "updatedAt"
+      FROM player_ratings WHERE pool = ${pool}::"TimeClass" ORDER BY "userId"`,
+    games: Prisma.sql`SELECT gp."gameId", gp."userId", gp."ratingBefore", gp."ratingAfter", gp."ratingDelta"
+      FROM game_players gp JOIN games g ON g.id = gp."gameId"
+     WHERE g.rated AND ${OURS} AND g."timeClass"::text = ANY(${timeClassesOf(pool)}::text[]) ORDER BY gp."gameId", gp."userId"`,
+  };
+}
+
+const csvCell = (v: unknown): string => {
+  if (v === null || v === undefined) return "";
+  const s = v instanceof Date ? v.toISOString() : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function toCsv(rows: readonly Record<string, unknown>[]): string {
+  if (rows.length === 0) return "";
+  const cols = Object.keys(rows[0]!);
+  return [cols.join(","), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(","))].join("\n");
+}
+
+/** Refuses a backup directory inside the repository (backups are never committed). */
+export function assertBackupDir(dir: string | undefined, repoRoot: string = REPO_ROOT): string {
+  if (!dir) throw new SeedGuardError("--apply needs --backup-dir <dir> (outside the repository)");
+  const abs = path.resolve(dir);
+  const rel = path.relative(repoRoot, abs);
+  if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) {
+    throw new SeedGuardError(`refusing: the backup directory ${abs} is inside the repository`);
+  }
+  return abs;
+}
+
+export async function writeBackup(db: BackfillDb, pool: SeedPool, dir: string, now: Date = new Date()): Promise<string> {
+  const q = backupSql(pool);
+  const ratings = await db.$queryRaw<Record<string, unknown>[]>(q.ratings);
+  const games = await db.$queryRaw<Record<string, unknown>[]>(q.games);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const file = path.join(dir, `ratings-${pool.toLowerCase()}-${now.toISOString().replace(/[:.]/g, "-")}.csv.gz`);
+  const body = `# player_ratings (${ratings.length})\n${toCsv(ratings)}\n# game_players (${games.length})\n${toCsv(games)}\n`;
+  writeFileSync(file, gzipSync(body), { mode: 0o600 });
+  return file;
+}
+
+export function updateGameRowsSql(rows: readonly GameRowDiff[]): Prisma.Sql {
+  const values = rows.map(
+    (r) => Prisma.sql`(${r.gameId}::bigint, ${r.userId}::bigint, ${r.replayed.before}::smallint, ${r.replayed.after}::smallint, ${r.replayed.delta}::smallint)`,
+  );
+  return Prisma.sql`UPDATE game_players gp SET "ratingBefore" = v.b, "ratingAfter" = v.a, "ratingDelta" = v.d
+    FROM (VALUES ${Prisma.join(values)}) AS v(gid, uid, b, a, d)
+   WHERE gp."gameId" = v.gid AND gp."userId" = v.uid`;
+}
+
+export function updateRatingsSql(pool: SeedPool, users: readonly UserDiff[]): Prisma.Sql {
+  const values = users.map((u) => {
+    const s = u.replayed;
+    return Prisma.sql`(${u.userId}::bigint, ${s.rating}::real, ${s.rd}::real, ${s.vol}::real, ${s.games}::int,
+      ${s.peak}::smallint, ${s.peakAt ? utc(s.peakAt) : null}::timestamp(3), ${s.updatedAt ? utc(s.updatedAt) : null}::timestamp(3))`;
+  });
+  return Prisma.sql`UPDATE player_ratings p SET rating = v.r, rd = v.rd, volatility = v.vol, games = v.games, peak = v.peak,
+           "peakAt" = v."peakAt", "updatedAt" = COALESCE(v."updatedAt", p."updatedAt")
+    FROM (VALUES ${Prisma.join(values)}) AS v(uid, r, rd, vol, games, peak, "peakAt", "updatedAt")
+   WHERE p."userId" = v.uid AND p.pool = ${pool}::"TimeClass"`;
+}
+
+export interface ApplyResult {
+  backup: string;
+  gameRows: number;
+  users: number;
+}
+
+/** Writes the backup, then the changed rows in batches of UPDATE_BATCH. */
+export async function applyPool(db: BackfillDb, replay: PoolReplay, backupDir: string): Promise<ApplyResult> {
+  if (replay.unknownPositions.length > 0) {
+    throw new SeedGuardError(
+      `refusing --apply for ${replay.pool}: ${replay.unknownPositions.length} rated game(s) start from a position outside LEGEND_POOL`,
+    );
+  }
+  const backup = await writeBackup(db, replay.pool, backupDir);
+  let gameRows = 0;
+  for (let i = 0; i < replay.changedGameRows.length; i += UPDATE_BATCH) {
+    gameRows += await db.$executeRaw(updateGameRowsSql(replay.changedGameRows.slice(i, i + UPDATE_BATCH)));
+  }
+  let users = 0;
+  for (let i = 0; i < replay.rewriteUsers.length; i += UPDATE_BATCH) {
+    users += await db.$executeRaw(updateRatingsSql(replay.pool, replay.rewriteUsers.slice(i, i + UPDATE_BATCH)));
+  }
+  return { backup, gameRows, users };
+}
+
+export function formatReplay(r: PoolReplay): string[] {
+  const fmt = (n: number) => (n === 0 ? "0" : n.toPrecision(3));
+  const lines = [
+    `${r.pool}: ${r.users} member row(s), ${r.games} rated game(s)`,
+    `  members off by > ${REPORT_RATING_POINTS} point (or games / peak): ${r.changedUsers.length}; rows that differ at all: ${r.rewriteUsers.length}`,
+    `  game rows whose ratingBefore / ratingAfter / ratingDelta would change: ${r.changedGameRows.length}`,
+    `  largest difference: rating ${fmt(r.maxDiff.rating)}, rd ${fmt(r.maxDiff.rd)}, volatility ${fmt(r.maxDiff.volatility)}`,
+  ];
+  for (const u of r.changedUsers.slice(0, 20)) {
+    lines.push(
+      `    user ${u.userId}: rating ${u.stored.rating.toFixed(2)} → ${u.replayed.rating.toFixed(2)}, games ${u.stored.games} → ${u.replayed.games}, peak ${u.stored.peak} → ${u.replayed.peak}`,
+    );
+  }
+  for (const g of r.changedGameRows.slice(0, 20)) {
+    lines.push(
+      `    game ${g.gameId} (${g.color}): ${g.stored.before}/${g.stored.after}/${g.stored.delta} → ${g.replayed.before}/${g.replayed.after}/${g.replayed.delta}`,
+    );
+  }
+  if (r.unknownPositions.length) lines.push(`  rated games from a position outside LEGEND_POOL (not replayable): ${r.unknownPositions.length}`);
+  if (r.missingRows.length) lines.push(`  players of rated games without a row in the pool: ${r.missingRows.length}`);
+  return lines;
+}
+
+export interface RecomputeCli {
+  pools: SeedPool[];
+  apply: boolean;
+  backupDir?: string;
+  forceAfterDrain: boolean;
+  remote: boolean;
+}
+
+export function parseRecomputeArgs(argv: readonly string[]): RecomputeCli {
+  const out: RecomputeCli = { pools: [], apply: false, forceAfterDrain: false, remote: false };
+  let dry = false;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a === "--") continue;
+    if (a === "--apply") out.apply = true;
+    else if (a === "--dry-run") dry = true;
+    else if (a === "--force-after-drain") out.forceAfterDrain = true;
+    else if (a === "--remote") out.remote = true;
+    else if (a === "--pool" || a === "--backup-dir") {
+      const v = argv[++i];
+      if (!v || v.startsWith("--")) throw new SeedGuardError(`${a} needs a value`);
+      if (a === "--backup-dir") out.backupDir = v;
+      else if (v.toLowerCase() === "all") out.pools = [...SEED_POOLS];
+      else if ((SEED_POOLS as readonly string[]).includes(v.toUpperCase())) out.pools = [v.toUpperCase() as SeedPool];
+      else throw new SeedGuardError(`--pool must be BULLET, BLITZ, RAPID or all (got ${v})`);
+    } else throw new SeedGuardError(`unknown argument ${a}`);
+  }
+  if (out.apply && dry) throw new SeedGuardError("pass either --apply or --dry-run, not both");
+  if (out.pools.length === 0) throw new SeedGuardError("--pool BULLET|BLITZ|RAPID|all is required");
+  if (out.apply) out.backupDir = assertBackupDir(out.backupDir);
+  return out;
+}
+
+export interface RecomputeRun {
+  replays: PoolReplay[];
+  applied: ApplyResult[];
+}
+
+/** The whole tool against `db` (the caller has checked the target). */
+export async function runRecompute(
+  db: BackfillDb,
+  cli: Omit<RecomputeCli, "remote">,
+  opts: { edges?: EdgeMap; log?: (line: string) => void; scope?: RecomputeScope } = {},
+): Promise<RecomputeRun> {
+  const log = opts.log ?? (() => {});
+  if (cli.apply) assertBackupDir(cli.backupDir);
+  const live = await db.$queryRaw<{ live: number }[]>(liveRatedGameSql(opts.scope));
+  if (live.length > 0 && !cli.forceAfterDrain) {
+    throw new SeedGuardError("refusing: a rated game is live; drain the socket (P2 /internal/drain) and pass --force-after-drain");
+  }
+  const edges = opts.edges ?? legendEdges();
+  if (edges.size === 0) log("LEGEND_POOL is empty: only standard-start rated games can be replayed");
+  const run: RecomputeRun = { replays: [], applied: [] };
+  for (const pool of cli.pools) {
+    const replay = await replayPool(db, pool, edges, opts.scope);
+    run.replays.push(replay);
+    for (const line of formatReplay(replay)) log(line);
+    if (cli.apply) {
+      const applied = await applyPool(db, replay, cli.backupDir!);
+      run.applied.push(applied);
+      log(`  applied: ${applied.gameRows} game row(s), ${applied.users} member row(s); backup ${path.basename(applied.backup)}`);
+    }
+  }
+  return run;
+}
+
+async function main(argv: readonly string[]): Promise<void> {
+  const cli = parseRecomputeArgs(argv);
+  const { url, origin } = resolveBackfillUrl();
+  const { host, kind } = assertSeedTarget(url, cli.remote);
+  console.log(`target   ${host} (${kind}; URL from ${origin}); ${cli.apply ? "apply" : "dry run (no writes)"}`);
+  const { PrismaClient } = await import("@repo/db");
+  const db = new PrismaClient({ datasourceUrl: url });
+  try {
+    await runRecompute(db, cli, { log: (l) => console.log(l) });
+  } finally {
+    await db.$disconnect();
+  }
+}
+
+if (isEntryPoint(import.meta.url)) {
+  main(process.argv.slice(2)).catch((err) => reportFailure("ratings/recompute", err));
+}

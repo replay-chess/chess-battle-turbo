@@ -65,6 +65,14 @@ type EndpointPaths = {
   home: PathOf<"home.get">;
   meBadges: PathOf<"me.badges">;
   reports: PathOf<"reports.create">;
+  // P9 challenges, shared positions and preferences (`{code}` filled with fillPath()).
+  challenges: PathOf<"challenges.create">;
+  challenge: PathOf<"challenges.get">;
+  challengeAccept: PathOf<"challenges.accept">;
+  challengeDecline: PathOf<"challenges.decline">;
+  sharedPositions: PathOf<"shared-positions.create">;
+  sharedPosition: PathOf<"shared-positions.get">;
+  prefs: PathOf<"me.preferences.get">;
 };
 
 export const endpoints = {
@@ -120,6 +128,13 @@ export const endpoints = {
   home: "/api/home",
   meBadges: "/api/me/badges",
   reports: "/api/reports",
+  challenges: "/api/challenges",
+  challenge: "/api/challenges/{code}",
+  challengeAccept: "/api/challenges/{code}/accept",
+  challengeDecline: "/api/challenges/{code}/decline",
+  sharedPositions: "/api/shared-positions",
+  sharedPosition: "/api/shared-positions/{code}",
+  prefs: "/api/me/preferences",
 } as const satisfies EndpointPaths;
 
 /** The registry id behind each entry (endpoints.test.ts). */
@@ -176,4 +191,11 @@ export const ENDPOINT_IDS = {
   home: "home.get",
   meBadges: "me.badges",
   reports: "reports.create",
+  challenges: "challenges.create",
+  challenge: "challenges.get",
+  challengeAccept: "challenges.accept",
+  challengeDecline: "challenges.decline",
+  sharedPositions: "shared-positions.create",
+  sharedPosition: "shared-positions.get",
+  prefs: "me.preferences.get",
 } as const satisfies Record<keyof typeof endpoints, EndpointId>;

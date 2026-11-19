@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { DEFAULT_MACHINE_CONFIG, INITIAL_FEN } from "@repo/game-core";
 import { EnvError, loadEnv, originAllowed } from "../src/config/env";
 import { timingFor } from "../src/config/timing";
-import { buildServerGame } from "../src/game/SessionRegistry";
+import { buildServerGame, type RatingFallback } from "../src/game/SessionRegistry";
 import { GameTimer } from "../src/game/timers";
 import { MemoryPersistence, SOCKET_TOKEN_SECRET, record, startServer, testTiming, user } from "./helpers";
 
@@ -108,6 +108,26 @@ describe("DB row → session", () => {
     assert.equal(built.state.frozen.run, "b");
     const corrupt = buildServerGame({ ...r, moves: "e2e4 e2e4" }, now, 60_000);
     assert.equal(corrupt.ok, false);
+  });
+
+  test("regression (verify-2 UI #5): a casual P9 game's bars keep the stored rating and get the pool's provisional mark", () => {
+    const [a, b] = [user("a"), user("b")];
+    const r = record({ white: a, black: b });
+    r.meta = { source: "queue" } as NonNullable<typeof r.meta>; // the builder reads source (and notBefore) only
+    const known = new Map([[a.ref, { rating: 1512, rd: 300, volatility: 0.06, games: 2, row: true }]]);
+    const fallback = Object.assign(() => ({ rating: 1500, rd: 350, volatility: 0.06, games: 0, row: false }), {
+      known: (ref: string) => known.get(ref) ?? null,
+    }) as unknown as RatingFallback;
+    const built = buildServerGame(r, now, 60_000, null, fallback);
+    assert.ok(built.ok);
+    assert.deepEqual(built.state.seats.w.rating, 1500, "the rating stored at creation (what the match card showed)");
+    assert.equal(built.state.seats.w.provisional, true, "2 games in the pool: provisional");
+    assert.equal(built.state.seats.b.provisional, undefined, "an unknown member's pool: no mark is made up");
+    assert.equal(built.ok && built.ids.rating, null, "casual: no rating context, no stakes");
+    // A game created before P9 (no meta.source) is untouched.
+    const legacy = buildServerGame({ ...r, meta: null }, now, 60_000, null, fallback);
+    assert.ok(legacy.ok);
+    assert.equal(legacy.state.seats.w.provisional, undefined);
   });
 
   test("a finished row becomes an ended session with the stored result", () => {

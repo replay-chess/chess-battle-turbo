@@ -101,7 +101,8 @@ export const gameServerEvents = {
     .object({
       elo: z.number().int().min(400).max(3_200),
       color: z.enum(["w", "b"]),
-      start_kind: z.enum(["initial", "random_position", "legend", "position", "opening", "parent"]),
+      // P9 (WP-G) appends "shared": a bot game from a shared position (`POST /api/games {start: {kind: "shared"}}`).
+      start_kind: z.enum(["initial", "random_position", "legend", "position", "opening", "parent", "shared"]),
       reason: z.enum(["new", "rematch", "restart"]),
     })
     .strict(),

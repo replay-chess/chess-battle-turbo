@@ -22,6 +22,10 @@ export const SOCKET_ERROR_CODES = [
   "rate_limited",
   "draining",
   "internal",
+  // P9 (phase-09 plan §7.3): `queue:join` refused while the user plays a live rated game (the ack carries `gameRef`),
+  // and a join whose bucket cannot exist (an unknown legend pool entry, a preset the server does not pair).
+  "already_in_game",
+  "invalid",
 ] as const;
 
 export const SocketErrorCode = z.enum(SOCKET_ERROR_CODES);

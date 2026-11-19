@@ -18,6 +18,7 @@ import { expect, expectOneGameScreen, seatLetters, test } from "../../fixtures/g
 import { startSlowDocumentProxy } from "../../fixtures/slow-document";
 import { WEB_PORT } from "../../fixtures/socket-server";
 import { p2 } from "./tags";
+import { clickBotStart } from "../../fixtures/play-start";
 
 const STARVE_MS = 20_000;
 
@@ -50,8 +51,7 @@ test.describe("bot game resume without animation frames", { tag: p2("@smoke", "@
       const [letter] = seatLetters(testInfo, ["N"], ["O"]);
       const me = await seat(letter, { contextOptions: { baseURL: proxy.url } });
       const page = me.page;
-      await page.goto("/play", { timeout: 180_000 });
-      await page.getByTestId("start-game-button").click();
+      await clickBotStart(page);
       await page.waitForURL(/\/game\//, { timeout: 120_000 });
       await me.waitPhase("bot", 120_000);
       const color = (await me.color())!;

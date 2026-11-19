@@ -16,9 +16,14 @@ function sizeFor(sections: number): "sm" | "lg" | "xl" {
   return "xl";
 }
 
+/**
+ * A row's key cluster. It wraps (right-aligned, at most 60% of the row) instead of overrunning the next column: with
+ * P9's fourth section ("On the Play hub") the 1440 × 900 dialog has four narrow columns (verify-1 UI #8: "Q or R or B
+ * or N" ran into the Review column and labels wrapped one word per line).
+ */
 function Keys({ keys }: { keys: string[][] }) {
   return (
-    <span className="flex shrink-0 items-center gap-1">
+    <span className="flex min-w-0 max-w-[60%] flex-wrap items-center justify-end gap-1">
       {keys.map((seq, i) => (
         <Fragment key={seq.join("+")}>
           {i > 0 ? <span className="px-0.5 text-ui text-cb-text-soft">or</span> : null}
@@ -91,7 +96,7 @@ export function ShortcutsDialog({
                       key={row.id}
                       className="flex min-h-11 items-center justify-between gap-3 border-b border-cb-border-subtle text-body vh700:min-h-[34px]"
                     >
-                      <span>{row.label}</span>
+                      <span className="min-w-0">{row.label}</span>
                       <Keys keys={row.keys} />
                     </li>
                   ))}

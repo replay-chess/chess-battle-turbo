@@ -1,0 +1,36 @@
+{
+  "name": "@repo/domain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./play": "./src/play/index.ts",
+    "./ratings": "./src/ratings/index.ts",
+    "./shares": "./src/shares/index.ts",
+    "./prefs": "./src/prefs/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "test:int": "tsx --test \"test/**/*.int.test.ts\"",
+    "check-types": "tsc --noEmit",
+    "lint": "eslint src test --no-error-on-unmatched-pattern --max-warnings 0"
+  },
+  "dependencies": {
+    "@repo/contracts": "workspace:*",
+    "@repo/db": "workspace:*",
+    "@repo/game-core": "workspace:*",
+    "chess.js": "1.4.0",
+    "zod": "4.1.12"
+  },
+  "devDependencies": {
+    "@repo/chess-fixtures": "workspace:*",
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "22.15.3",
+    "eslint": "^9.34.0",
+    "tsx": "4.20.6",
+    "typescript": "5.9.2"
+  }
+}

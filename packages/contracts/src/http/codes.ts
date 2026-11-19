@@ -75,8 +75,22 @@ export const CONFLICT_REASONS = [
   "profile_closed",
   // P5 (phase-05 plan §0, §5.6): W3 extend on a session that is no longer ACTIVE.
   "session_ended",
+  // P9 (phase-09 plan §7.1, §7.2, R19): `own_link` CHL-3/CHL-4 on the creator's own challenge; `live_game` SP-1 from a
+  // game still in progress; `already_in_game` CHL-3 when either player has a live rated game (+ `gameRef`). P9 also
+  // returns P2's `already_started` (+ `gameRef`) from CHL-3 and CHL-5.
+  "own_link",
+  "live_game",
+  "already_in_game",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
+
+/**
+ * details.reason for 410 gone (P9, phase-09 plan §7.2, R19). Append-only. `expired` / `cancelled` / `declined` /
+ * `creator_unavailable` from CHL-3 and CHL-4 (a challenge link that can no longer be accepted), `revoked` from SP-2.
+ * P3's terminal analyses and review shares answer `gone` without a reason.
+ */
+export const GONE_REASONS = ["expired", "cancelled", "declined", "creator_unavailable", "revoked"] as const;
+export type GoneReason = (typeof GONE_REASONS)[number];
 
 /** details.reason for 403 forbidden. Append-only. */
 export const FORBIDDEN_REASONS = ["cooldown"] as const;
@@ -100,7 +114,15 @@ export type ValidationReason = (typeof VALIDATION_REASONS)[number];
  * source rows (P5, phase-05 plan §7.2, api-perf AP-11): the daily puzzle fair use (W2/W3), the hourly session limit
  * (W2 and the page-level create) and the 20-a-day report limit (W7). Append-only.
  */
-export const RATE_LIMIT_REASONS = ["daily_puzzle_limit", "session_limit", "report_limit"] as const;
+export const RATE_LIMIT_REASONS = [
+  "daily_puzzle_limit",
+  "session_limit",
+  "report_limit",
+  // P9 (phase-09 plan §5.6, §7.1): the durable daily caps counted from `challenges` (50 / 24 h, CHL-1) and from
+  // `shares` of kind POSITION (20 / 24 h, SP-1); the body also carries `details.window: "day"`.
+  "challenge_daily_limit",
+  "share_daily_limit",
+] as const;
 export type RateLimitReason = (typeof RATE_LIMIT_REASONS)[number];
 
 /** details.reason for 422 illegal_moves. Append-only (P2: claimed result not consistent with the board, §8.16). */
