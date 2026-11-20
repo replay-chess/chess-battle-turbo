@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { webhookEndpoints } from "@repo/contracts/http/registry";
 import { ApiError } from "@/lib/api/api-error";
 import { route } from "@/lib/api/route";
+import { recordAccountCreated } from "@/lib/auth/account-created";
 import { NEW_USER_CLAIMS, syncClerkClaims } from "@/lib/auth/claims";
 import { clerkEventTime, handleClerkEvent, type ClerkEvent, type ClerkOutcome } from "@/lib/webhooks/clerk-events";
 import { processWebhook, safeLogError, WebhookHandlerError } from "@/lib/webhooks/record";
@@ -27,6 +28,10 @@ async function writeNewUserClaims(outcome: ClerkOutcome): Promise<void> {
  * Svix signature verified on the raw body with `verifyWebhook` (`CLERK_WEBHOOK_SIGNING_SECRET`); bad →
  * 401. `svix-id` is claimed in `webhook_events` with payload NULL (Clerk payloads hold PII and are
  * never stored); a duplicate → 200 `{ duplicate: true }`. Claims are written in after().
+ *
+ * Phase 11 (plan §7.7, S12): when this delivery's insert created the row, after() also copies the allowlisted
+ * `unsafe_metadata.signupSource` (≤ 200 chars) into `User.signupSource` and sends `account_created`
+ * (lib/auth/account-created.ts); provisionUser() does the same when the first request wins, so it happens once.
  */
 export const POST = route({ ...webhookEndpoints.clerk, rawBody: true }, async ({ req, rawBody, after, now }) => {
   const signingSecret = process.env.CLERK_WEBHOOK_SIGNING_SECRET?.trim();
@@ -61,7 +66,13 @@ export const POST = route({ ...webhookEndpoints.clerk, rawBody: true }, async ({
       after,
       userRefOf: (outcome) => outcome.userRef,
       onProcessed: (outcome) => {
-        if (outcome.claims === "new") return writeNewUserClaims(outcome);
+        if (outcome.claims === "new") {
+          const created =
+            outcome.userId != null && outcome.userRef
+              ? recordAccountCreated({ userId: outcome.userId, userRef: outcome.userRef, user: event.data })
+              : undefined;
+          return Promise.all([writeNewUserClaims(outcome), created]);
+        }
         if (outcome.claims === "sync" && outcome.userId) return syncClerkClaims(outcome.userId);
         return undefined;
       },

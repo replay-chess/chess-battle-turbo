@@ -11,6 +11,8 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { withSentry } from "@/lib/sentry/lazy";
+import { outboxUser } from "@/lib/offline/active-user";
+import { PWA_V3 } from "@/lib/p11/switches";
 import type { EventProps } from "@repo/analytics";
 import { trackGame } from "@/lib/analytics/game-events";
 import { ENGINE_HASH, ENGINE_SW_CACHE, engineUrls, remoteBase } from "./manifest";
@@ -72,6 +74,10 @@ function createSharedEngine(): SharedEngine {
     },
     onInit: (r) => {
       if (r.ok) {
+        // Phase 11 (plan S19, client-data-layer §7.5; NEXT_PUBLIC_PWA_V3): the engine works on this device, for the
+        // /offline page's "Play vs bot" row (lazy: nothing extra loads with the engine).
+        const member = PWA_V3 ? outboxUser() : null;
+        if (member) void import("@/lib/offline/idb").then((m) => m.writeSnapshot(member, "engine:ready", { v: 1, savedAt: Date.now() }));
         trackEngineEvent("engine_init", {
           ok: true,
           cached: r.info.cached,

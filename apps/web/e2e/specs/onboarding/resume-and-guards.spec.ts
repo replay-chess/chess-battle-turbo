@@ -171,19 +171,25 @@ test("regression: confirm-level-prefetch (That's Me reaches Level)", { tag: ["@p
 // D4-29: middleware's onboarding rule redirects with `?redirect_url=` and stores `rc_onb_next`. It reads the claims
 // from the session token (`md`, the Clerk session-token template `{"md": "{{user.public_metadata}}"}`, P1 Q-06), so
 // the token must carry them: the first assertion says so plainly when the Clerk instance lacks the template.
-test("middleware sends a not-onboarded member to /onboarding?redirect_url= and stores rc_onb_next", { tag: ["@p4"] }, async ({ page, leasePersona }, testInfo) => {
-  test.skip(testInfo.project.name === "webkit-iphone", "chromium only");
-  test.setTimeout(120_000);
-  await leasePersona("onboarding-fresh");
-  const session = (await page.context().cookies()).find((c) => /^__session/.test(c.name));
-  const claims = session ? (JSON.parse(Buffer.from(session.value.split(".")[1] ?? "", "base64url").toString()) as { md?: unknown }) : {};
-  expect(claims.md, "the session token carries `md` (Clerk session-token template, P1 Q-06)").toEqual(expect.objectContaining({ onboarded: false }));
-  const res = await page.goto("/games", { waitUntil: "domcontentloaded" });
-  const chain: string[] = [];
-  for (let r = res?.request() ?? null; r; r = r.redirectedFrom()) chain.unshift(new URL(r.url()).pathname + new URL(r.url()).search);
-  expect(chain).toContain("/onboarding?redirect_url=%2Fgames");
-  const next = (await page.context().cookies()).find((c) => c.name === "rc_onb_next");
-  expect(next, "middleware stored where to go after onboarding").toBeTruthy();
-  expect(decodeURIComponent(next!.value)).toBe("/games");
-  expect(next!.httpOnly).toBe(true);
+test.describe("middleware onboarding redirect", () => {
+  // The assertion is the redirect chain the middleware answers. Phase 11 (FIX-1): production builds register the v3
+  // service worker, whose navigation route fetches the document itself, so the browser sees only the final response
+  // and no redirect chain; this test is about the middleware, so the worker is blocked here (sw-on covers the worker).
+  test.use({ serviceWorkers: "block" });
+  test("middleware sends a not-onboarded member to /onboarding?redirect_url= and stores rc_onb_next", { tag: ["@p4"] }, async ({ page, leasePersona }, testInfo) => {
+    test.skip(testInfo.project.name === "webkit-iphone", "chromium only");
+    test.setTimeout(120_000);
+    await leasePersona("onboarding-fresh");
+    const session = (await page.context().cookies()).find((c) => /^__session/.test(c.name));
+    const claims = session ? (JSON.parse(Buffer.from(session.value.split(".")[1] ?? "", "base64url").toString()) as { md?: unknown }) : {};
+    expect(claims.md, "the session token carries `md` (Clerk session-token template, P1 Q-06)").toEqual(expect.objectContaining({ onboarded: false }));
+    const res = await page.goto("/games", { waitUntil: "domcontentloaded" });
+    const chain: string[] = [];
+    for (let r = res?.request() ?? null; r; r = r.redirectedFrom()) chain.unshift(new URL(r.url()).pathname + new URL(r.url()).search);
+    expect(chain).toContain("/onboarding?redirect_url=%2Fgames");
+    const next = (await page.context().cookies()).find((c) => c.name === "rc_onb_next");
+    expect(next, "middleware stored where to go after onboarding").toBeTruthy();
+    expect(decodeURIComponent(next!.value)).toBe("/games");
+    expect(next!.httpOnly).toBe(true);
+  });
 });

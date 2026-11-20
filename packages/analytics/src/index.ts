@@ -20,6 +20,16 @@ import { shellEvents } from "./events/shell";
 import { systemClientEvents, systemEvents, systemServerEvents } from "./events/system";
 import { trainClientEvents, trainEvents, trainServerEvents } from "./events/train";
 import { weaknessClientEvents, weaknessEvents, weaknessServerEvents } from "./events/weakness";
+// Phase 11 (phase-11 plan §10.1): one file per area; each area file belongs to the package that builds its screens.
+import { authClientEvents, authEvents, authServerEvents } from "./events/auth";
+import { consentClientEvents, consentEvents } from "./events/consent";
+import { errorsClientEvents, errorsEvents } from "./events/errors";
+import { landingClientEvents, landingEvents } from "./events/landing";
+import { maintenanceClientEvents, maintenanceEvents } from "./events/maintenance";
+import { marketingClientEvents, marketingEvents } from "./events/marketing";
+import { offlineClientEvents, offlineEvents } from "./events/offline";
+import { pricingClientEvents, pricingEvents } from "./events/pricing";
+import { pwaClientEvents, pwaEvents } from "./events/pwa";
 
 export { shellEvents, DESTINATION_KEYS, NAV_SURFACES, ACCOUNT_ACTIONS } from "./events/shell";
 export { systemEvents, systemClientEvents, systemServerEvents } from "./events/system";
@@ -60,7 +70,52 @@ export {
   WEAKNESS_DRILL_RESULTS,
   WEAKNESS_EVENT_TRIGGERS,
 } from "./events/weakness";
+export { landingEvents, landingClientEvents, LANDING_CTAS, LANDING_SECTIONS } from "./events/landing";
+export {
+  pricingEvents,
+  pricingClientEvents,
+  PRICING_STATES,
+  PRICING_BANNERS,
+  PRICING_PLANS,
+  DESTINATION_KINDS,
+  RENEW_SHEET_FROM,
+  RENEW_OPTIONS,
+  RENEW_DISMISS_METHODS,
+} from "./events/pricing";
+export { marketingEvents, marketingClientEvents, BLOG_READ_DEPTHS, HELP_CONTACT_FROM, CONTACT_TOPIC_PARAMS, CONTACT_EVENT_TOPICS } from "./events/marketing";
+export {
+  authEvents,
+  authClientEvents,
+  authServerEvents,
+  AUTH_METHODS,
+  OAUTH_PROVIDERS,
+  SIGNUP_SOURCE_KINDS,
+  SIGNUP_PLANS,
+  VERIFY_FAILURES,
+  AUTH_TARGET_KINDS,
+} from "./events/auth";
+export { errorsEvents, errorsClientEvents, ERROR_404_VARIANTS, ERROR_500_BOUNDARIES, ERROR_SEARCH_TYPES } from "./events/errors";
+export { offlineEvents, offlineClientEvents, OFFLINE_ITEM_KINDS, OFFLINE_MS_BUCKETS, offlineMsBucket } from "./events/offline";
+export {
+  maintenanceEvents,
+  maintenanceClientEvents,
+  MAINTENANCE_MODES,
+  MAINTENANCE_AREAS,
+  MAINTENANCE_OFFLINE_KINDS,
+  MAINTENANCE_REFUSED_ACTIONS,
+} from "./events/maintenance";
+export { consentEvents, consentClientEvents, CONSENT_METHODS, CONSENT_SOURCES, CONSENT_SETTINGS_FROM } from "./events/consent";
+export {
+  pwaEvents,
+  pwaClientEvents,
+  PWA_PLATFORMS,
+  PWA_PROMPT_TRIGGERS,
+  PWA_INSTALL_OUTCOMES,
+  PWA_UPDATE_SOURCES,
+  PWA_WAITED_MS_BUCKETS,
+} from "./events/pwa";
 export { FORBIDDEN_PROPERTY_NAMES, PII_PATTERNS, findPii, type PiiFinding } from "./pii";
+export { CONSENT_EXEMPT, CONSENT_EXEMPT_REGISTRIES, isConsentExempt } from "./consent-exempt";
 
 export const EVENTS = {
   ...shellEvents,
@@ -74,6 +129,15 @@ export const EVENTS = {
   ...trainEvents,
   ...homeEvents,
   ...weaknessEvents,
+  ...landingEvents,
+  ...pricingEvents,
+  ...marketingEvents,
+  ...authEvents,
+  ...errorsEvents,
+  ...offlineEvents,
+  ...maintenanceEvents,
+  ...consentEvents,
+  ...pwaEvents,
 } as const;
 
 export type Events = typeof EVENTS;
@@ -98,6 +162,27 @@ export type TrainClientEventName = keyof typeof trainClientEvents | keyof typeof
 export type TrainServerEventName = keyof typeof trainServerEvents;
 export type WeaknessClientEventName = keyof typeof weaknessClientEvents;
 export type WeaknessServerEventName = keyof typeof weaknessServerEvents;
+export type LandingClientEventName = keyof typeof landingClientEvents;
+export type PricingClientEventName = keyof typeof pricingClientEvents;
+export type MarketingClientEventName = keyof typeof marketingClientEvents;
+export type AuthClientEventName = keyof typeof authClientEvents;
+export type AuthServerEventName = keyof typeof authServerEvents;
+export type ErrorsClientEventName = keyof typeof errorsClientEvents;
+export type OfflineClientEventName = keyof typeof offlineClientEvents;
+export type MaintenanceClientEventName = keyof typeof maintenanceClientEvents;
+export type ConsentClientEventName = keyof typeof consentClientEvents;
+export type PwaClientEventName = keyof typeof pwaClientEvents;
+/** Every P11 client event (the consent-gated `track()` of lib/analytics/track.ts, WP-G). */
+export type P11ClientEventName =
+  | LandingClientEventName
+  | PricingClientEventName
+  | MarketingClientEventName
+  | AuthClientEventName
+  | ErrorsClientEventName
+  | OfflineClientEventName
+  | MaintenanceClientEventName
+  | ConsentClientEventName
+  | PwaClientEventName;
 
 /** Super properties PostHog adds to every event (set from NEXT_PUBLIC_APP_ENV). */
 export const COMMON_PROPERTIES = z

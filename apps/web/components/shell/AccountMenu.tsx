@@ -2,11 +2,11 @@
 
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { IOSInstallModal } from "@/app/components/IOSInstallModal";
 import { Menu, MenuContent, MenuItem, MenuLinkItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import type { ShellUser } from "@/lib/shell/types";
 import { cn } from "@/lib/utils";
+import { useAccountInstall } from "./AccountInstall.pwa-off";
 import { useAccountActions, type AccountItem } from "./useAccountActions";
 import { useDeferredAction } from "./useDeferredAction";
 
@@ -45,11 +45,11 @@ export function AccountMenu({
   /** The trigger element (rendered asChild). */
   trigger: React.ReactElement;
 }) {
-  const { items, iosInstall } = useAccountActions(user, { demo });
+  const actions = useAccountActions(user, { demo });
+  // "Install App": today's item and IOSInstallModal, or with NEXT_PUBLIC_PWA_V3 the v3 install prompt (variant point).
+  const { items, dialog: modal } = useAccountInstall(actions.items, actions.iosInstall, demo);
   const { defer, onCloseAutoFocus } = useDeferredAction();
   const [sheetOpen, setSheetOpen] = useState(false);
-
-  const modal = <IOSInstallModal isOpen={iosInstall.open} onClose={iosInstall.onClose} />;
 
   if (variant === "menu") {
     return (

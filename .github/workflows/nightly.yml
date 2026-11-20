@@ -15,6 +15,9 @@
 # project (restart-resume); devices-full also runs the game one-viewport and visual specs (playwright.devices.config.ts
 # matches e2e/devices/game/** since REGRESSION-2), so the visual job compares the game baselines too; neon-suspend (weekly: Sundays UTC, gated inside the job) plays a game on the dev URL through a compute
 # suspend of the Neon dev branch (needs NEON_API_KEY, NEON_PROJECT_ID, NEON_DEV_ENDPOINT_ID).
+# P11 (phase-11 plan §12.0, §12.3; WP-I): e2e-full builds the v3 site (the three build switches) and runs the sw-on
+# (shard 2) and auth-prebuilt (shard 3) projects; devices-full adds the P11 board states and real routes; state-coverage
+# gates the 41 P11 boards; lighthouse-p11 checks the public pages; sw-kill rehearses the emergency worker.
 #
 # Secrets (owner adds; names only): E2E_TEST_TOKEN, VERCEL_AUTOMATION_BYPASS_SECRET,
 # NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY (development instance),
@@ -90,6 +93,19 @@ jobs:
       DODO_PRODUCT_ID_MONTHLY: ${{ secrets.DODO_PRODUCT_ID_MONTHLY }}
       DODO_PRODUCT_ID_YEARLY: ${{ secrets.DODO_PRODUCT_ID_YEARLY }}
       DODO_PAYMENTS_RETURN_URL: http://localhost:3000/pricing?checkout=success
+      # Phase 11: the e2e build is the v3 site (the three build switches), with the contact form's dry run, the legacy
+      # catalogue id of the pricing `legacy` state and users Q and S (read-only), as ci.yml e2e-smoke.
+      NEXT_PUBLIC_PUBLIC_V3: "on"
+      NEXT_PUBLIC_CONSENT_BAR: "on"
+      NEXT_PUBLIC_PWA_V3: "on"
+      CONTACT_EMAIL_DRY_RUN: "1"
+      SUPPORT_INBOX: support@example.test
+      EMAIL_FROM: ReplayChess <onboarding@resend.dev>
+      DODO_LEGACY_PLAYER_PRODUCT_ID: pdt_ci_legacy
+      E2E_USER_Q_EMAIL: ${{ secrets.E2E_USER_Q_EMAIL }}
+      E2E_USER_Q_PASSWORD: ${{ secrets.E2E_USER_Q_PASSWORD }}
+      E2E_USER_S_EMAIL: ${{ secrets.E2E_USER_S_EMAIL }}
+      E2E_USER_S_PASSWORD: ${{ secrets.E2E_USER_S_PASSWORD }}
       E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
       E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
       E2E_USER_B_EMAIL: ${{ secrets.E2E_USER_B_EMAIL }}
@@ -177,6 +193,14 @@ jobs:
       - name: "P3 lapsed-read project (review-lapsed-read on: its own `pnpm start` on :3111)"
         if: matrix.shard == 1
         run: pnpm --filter web exec playwright test --project=lapsed-read
+      - name: "P11 sw-on project: every @smoke spec under the v3 service worker, then the service-worker specs"
+        # phase-11 plan §12.3/§12.4: offline, shared device, kill switch, update prompt, plus every phase's @smoke with
+        # service workers allowed (coach SSE, push and the weakness pages through the worker as they merge).
+        if: matrix.shard == 2 && (success() || failure())
+        run: pnpm --filter web exec playwright test --project=sw-on
+      - name: "P11 auth-prebuilt project (auth-v3 off: Clerk's prebuilt sign-in and sign-up, its own `pnpm start` on :3112)"
+        if: matrix.shard == 3 && (success() || failure())
+        run: pnpm --filter web exec playwright test --project=auth-prebuilt
       - if: always()
         uses: actions/upload-artifact@v6
         with:
@@ -221,6 +245,16 @@ jobs:
       FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,weakness:on
       DEVICES_WORKER: "1"
       ANALYSIS_WORKER_URL: http://127.0.0.1:3003
+      # Phase 11: the v3 site (ui/p11-states.spec.ts, layout/p11-viewport.spec.ts on all 40 projects) with the custom
+      # auth flows; users A, Q and R sign in for the P11 real routes (read-only).
+      NEXT_PUBLIC_PUBLIC_V3: "on"
+      NEXT_PUBLIC_CONSENT_BAR: "on"
+      NEXT_PUBLIC_PWA_V3: "on"
+      OPS_OVERRIDE: '{"flags":{"auth_custom_flows":true}}'
+      E2E_USER_Q_EMAIL: ${{ secrets.E2E_USER_Q_EMAIL }}
+      E2E_USER_Q_PASSWORD: ${{ secrets.E2E_USER_Q_PASSWORD }}
+      E2E_USER_R_EMAIL: ${{ secrets.E2E_USER_R_EMAIL }}
+      E2E_USER_R_PASSWORD: ${{ secrets.E2E_USER_R_PASSWORD }}
     steps:
       - uses: actions/checkout@v5
         with: { ref: "${{ env.REF }}" }
@@ -346,6 +380,11 @@ jobs:
         # V3GamesArchive*.import_running is still open); P5's own boards are gated here (phase-05 plan §15).
         if: success() || failure()
         run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 5 --phase 5 --markdown "$GITHUB_STEP_SUMMARY"
+      - name: P11 design-state coverage (the 41 public site, auth, system and PWA boards; missing or unexplained states fail)
+        # phase-11 plan §15 "Boards": every state tagged @state (real data) or @demo with a reason in
+        # docs/qa/design-states.overrides.json; the listing includes the sw-on projects (E2E_SW_ON=1).
+        if: success() || failure()
+        run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 11 --phase 11 --markdown "$GITHUB_STEP_SUMMARY"
 
   lighthouse:
     # Lighthouse CI (mobile) on the demo game (phase-02 plan 12.8): LCP ≤ 2.5 s, CLS ≤ 0.02, TBT ≤ 200 ms.
@@ -430,6 +469,128 @@ jobs:
           path: apps/web/lhci-report-share/
           if-no-files-found: ignore
           retention-days: 14
+
+  lighthouse-p11:
+    # Lighthouse CI (mobile) on the v3 public site (phase-11 plan §9.1: performance ≥ 90, accessibility ≥ 95, TBT ≤ 200 ms,
+    # LCP ≤ 2.5 s, CLS ≤ 0.05) on /, /pricing, /sign-in, a blog post and /help: apps/web/lighthouserc.p11.json against a
+    # local `next build && next start` with the three build switches on, never the dev URL (D25).
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    env:
+      CI: "1"
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_DEV_WIDGETS: "0"
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      NEXT_PUBLIC_PUBLIC_V3: "on"
+      NEXT_PUBLIC_CONSENT_BAR: "on"
+      NEXT_PUBLIC_PWA_V3: "on"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web build
+      - name: Lighthouse CI (P11 public pages)
+        working-directory: apps/web
+        run: pnpm dlx @lhci/cli@0.15.1 autorun --config=lighthouserc.p11.json
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: lighthouse-p11
+          path: apps/web/lhci-report-p11/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  sw-kill:
+    # The emergency service worker (phase-11 plan §7.6, §14.3; docs/runbooks/rollback.md): one build with
+    # SW_KILL_SWITCH=1 whose sw.js and worker file are kept, then the normal v3 build; sw-kill.spec.ts installs the
+    # normal worker and serves the kill build's files (SW_KILL_ARTIFACTS) on the next navigation.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 40
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      CI: "1"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      BILLING_PAYWALL: "on"
+      NEXT_PUBLIC_APP_ENV: test
+      ALLOW_TEST_HOOKS: "1"
+      NEXT_PUBLIC_TELEMETRY_SINK: "1"
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      NEXT_PUBLIC_PUBLIC_V3: "on"
+      NEXT_PUBLIC_CONSENT_BAR: "on"
+      NEXT_PUBLIC_PWA_V3: "on"
+      E2E_TEST_TOKEN: ${{ secrets.E2E_TEST_TOKEN }}
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
+      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
+      E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
+      E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: Migrate and seed the Docker database
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+      - name: Random socket keys and cookie secrets for this run (the config starts the socket servers and the worker)
+        run: |
+          tok="d1:$(openssl rand -base64 32)"
+          int="web:$(openssl rand -base64 32),ws:$(openssl rand -base64 32),wk:$(openssl rand -base64 32),webwk:$(openssl rand -base64 32)"
+          cookie="$(openssl rand -base64 32)"
+          pepper="$(openssl rand -hex 32)"
+          echo "::add-mask::$tok"
+          echo "::add-mask::$int"
+          echo "::add-mask::$cookie"
+          echo "::add-mask::$pepper"
+          echo "SOCKET_TOKEN_SECRET=$tok" >> "$GITHUB_ENV"
+          echo "INTERNAL_API_SECRET=$int" >> "$GITHUB_ENV"
+          echo "SIGNED_COOKIE_SECRET=$cookie" >> "$GITHUB_ENV"
+          echo "HASH_PEPPER=$pepper" >> "$GITHUB_ENV"
+      - name: The kill build (SW_KILL_SWITCH=1); keep its worker files
+        run: |
+          SW_KILL_SWITCH=1 NEXT_DIST_DIR=.next-kill pnpm --filter web build
+          mkdir -p "$RUNNER_TEMP/sw-kill"
+          cp apps/web/public/sw.js "$RUNNER_TEMP/sw-kill/"
+          cp apps/web/public/worker-*.js "$RUNNER_TEMP/sw-kill/" 2>/dev/null || true
+          echo "SW_KILL_ARTIFACTS=$RUNNER_TEMP/sw-kill" >> "$GITHUB_ENV"
+      - name: The normal v3 build
+        run: pnpm --filter web build
+      - name: sw-kill.spec.ts (sw-on project, no dependencies)
+        run: pnpm --filter web exec playwright test --project=sw-on --no-deps e2e/specs/system/sw-kill.spec.ts
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sw-kill-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/results.json
+          retention-days: 14
+          if-no-files-found: ignore
 
   flags-off:
     # The flags-off project (1Q·2) runs the earlier phases' @smoke specs with the

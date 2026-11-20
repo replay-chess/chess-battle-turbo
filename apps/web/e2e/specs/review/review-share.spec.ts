@@ -8,12 +8,17 @@
 // The spec owns archive-02's shares: it revokes leftovers of an interrupted run first.
 import { randomUUID } from "node:crypto";
 import type { Browser } from "@playwright/test";
+import { CONSENT_BAR_SITE } from "../../fixtures/p11-build";
+import { addDefaultConsentCookie } from "../../fixtures/telemetry";
 import { dataOf, DEVICES, expect, gotoOk, noDocumentScroll, test } from "./_lib/review";
 
 type ShareDTO = { code: string; url: string; imageUrl: string; showUsername: boolean };
 
 async function signedOutPage(browser: Browser) {
   const context = await browser.newContext(DEVICES["desktop-1440"]);
+  // Phase 11 (plan D6; FIX-1): with the consent bar on, the /r island sends its beacon only for a visitor who allowed
+  // analytics, so this visitor has made that choice (the e2e default: analytics and error replay allowed).
+  if (CONSENT_BAR_SITE) await addDefaultConsentCookie(context, test.info().project.use.baseURL);
   return { context, page: await context.newPage() };
 }
 

@@ -2,8 +2,9 @@
 // The added config here will be used whenever a users loads a page in their browser.
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
-import { loadPosthog } from "./lib/analytics/posthog-client";
-import { posthogRedactShareCodes, replayShareRedaction, sentryShareRedaction } from "./lib/analytics/share-redaction";
+import { bootAnalytics } from "./lib/analytics/analytics-boot.consent-off";
+import { CONSENT_BAR, PUBLIC_V3 } from "./lib/p11/switches";
+import { replayShareRedaction, sentryShareRedaction } from "./lib/analytics/share-redaction";
 import { loadSentry, loadedSentry, sentryEnabled } from "./lib/sentry/lazy";
 import type { NavigationType } from "./lib/shell/nav-history";
 import "./lib/shell/nav-history";
@@ -35,8 +36,13 @@ if (sentryEnabled()) {
   window.addEventListener("unhandledrejection", keepEarly);
 }
 
-void loadSentry().then((Sentry) => {
+// The P11 scrubber (lib/sentry/p11.ts, WP-G) comes with the SDK, after start-up, so it stays out of every route's
+// first load (INTEGRATE-3: the shared main-app chunk had pushed /onboarding/confirm over its budget). If it cannot be
+// loaded, Sentry is not started at all: no event ever leaves without it.
+void loadSentry().then(async (Sentry) => {
   if (!Sentry) return;
+  const scrub = await import("./lib/sentry/p11").then((m) => m.scrubClientEvent, () => null);
+  if (!scrub) return;
   Sentry.init({
     dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
     // "dev" on the dev deployment, "production" on prod, NODE_ENV locally.
@@ -53,7 +59,9 @@ void loadSentry().then((Sentry) => {
     // Define how likely Replay events are sampled.
     // This sets the sample rate to be 10%. You may want this to be 100% while
     // in development and sample at a lower rate in production
-    replaysSessionSampleRate: 0.1,
+    // Phase 11 (plan §8.5, §10.3; WP-G): with the consent bar (NEXT_PUBLIC_CONSENT_BAR on) Replay records only around
+    // an error, and only after the visitor allowed "Error replay".
+    replaysSessionSampleRate: CONSENT_BAR ? 0 : 0.1,
 
     // Define how likely Replay events are sampled when an error occurs.
     replaysOnErrorSampleRate: 1.0,
@@ -65,15 +73,21 @@ void loadSentry().then((Sentry) => {
     // Share codes (/r/<code>, a bearer capability) are rewritten to /r/:code in every event, transaction and
     // breadcrumb before it leaves the browser (lib/analytics/share-redaction.ts, FIX-2).
     ...sentryShareRedaction,
+    // Phase 11 (plan §10.3, §11; WP-G): then no cookies, no redirect_url/email/token/code/session_id values, and no
+    // event whose text carries an email address (lib/sentry/p11.ts). Only removes data, so it runs in every build.
+    beforeSend: (event) => scrub(sentryShareRedaction.beforeSend(event)),
   });
   window.removeEventListener("error", keepEarly);
   window.removeEventListener("unhandledrejection", keepEarly);
   for (const e of early.splice(0)) Sentry.captureException(e);
   // Session Replay (sampled as configured above), fetched from Sentry's CDN after start-up, so it never weighs on the
-  // first load (the /r Lighthouse gate, G5).
-  void Sentry.lazyLoadIntegration("replayIntegration")
-    .then((replay) => Sentry.addIntegration(replay(replayShareRedaction)))
-    .catch(() => undefined);
+  // first load (the /r Lighthouse gate, G5). With the consent bar it loads only after "Error replay" consent
+  // (lib/consent/apply.ts, below and in ConsentRoot).
+  if (!CONSENT_BAR) {
+    void Sentry.lazyLoadIntegration("replayIntegration")
+      .then((replay) => Sentry.addIntegration(replay(replayShareRedaction)))
+      .catch(() => undefined);
+  }
 });
 
 /**
@@ -88,20 +102,19 @@ export function onRouterTransitionStart(url: string, navigationType: NavigationT
   window.dispatchEvent(new CustomEvent("rc:navigation-start", { detail: { url, navigationType } }));
 }
 
-// PostHog product analytics. Events go through the /ingest proxy in
-// next.config.js; nothing is sent when the key is unset (local dev, CI). The client is its own chunk, loaded here only
-// when the key is set (lib/analytics/posthog-client.ts; FIX-1: it used to ship in every route's first load).
-const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
-if (posthogKey) loadPosthog((posthog) => {
-  posthog.init(posthogKey, {
-    api_host: "/ingest",
-    ui_host: "https://us.posthog.com",
-    capture_pageview: "history_change",
-    capture_pageleave: true,
-    person_profiles: "identified_only",
-    // /r/<code> → /r/:code in $current_url, $pathname, $referrer and every other property (FIX-2).
-    before_send: posthogRedactShareCodes,
-  });
-  // Tag every event with the deployment so dev traffic never mixes with prod.
-  posthog.register({ app_env: process.env.NEXT_PUBLIC_APP_ENV || process.env.NODE_ENV });
-});
+// PostHog product analytics (lib/analytics/analytics-boot.*): today's eager boot, or with NEXT_PUBLIC_CONSENT_BAR on
+// the consent-gated one (phase-11 plan D6, §8.5; WP-G). A variant point, so an ON build's shared first load carries
+// neither posthog-client nor the consent cookie parser.
+bootAnalytics();
+
+// Vercel BotID (phase-11 plan §7.8, §11 "Contact abuse"; WP-B's POST /api/contact verifies it with checkBotId): the
+// client challenge for the v3 contact form, loaded after start-up so it stays out of the first load. Essential
+// (abuse protection), not analytics: it does not wait for consent. Only the v3 site has the form.
+// Only on Vercel deployments (NEXT_PUBLIC_VERCEL_ENV is a Vercel system variable), like the server's check in
+// lib/support/contact-deps.server.ts (VERCEL === "1"): elsewhere there is no BotID service, the challenge script 404s
+// and the wrapped fetch to /api/contact fails (found by WP-B's contact e2e on the local stack).
+if (PUBLIC_V3 && process.env.NEXT_PUBLIC_VERCEL_ENV) {
+  void import("botid/client/core")
+    .then(({ initBotId }) => initBotId({ protect: [{ path: "/api/contact", method: "POST" }] }))
+    .catch(() => undefined);
+}

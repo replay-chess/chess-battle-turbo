@@ -1,3 +1,6 @@
+import { Fragment } from "react";
+import { CONSENT_BAR } from "@/lib/p11/switches";
+import { SEGMENT_SLOT_KEY } from "@/lib/react/segment-slot";
 import { cn } from "@/lib/utils";
 
 export type ViewportStageProps = {
@@ -11,6 +14,18 @@ export type ViewportStageProps = {
   banner?: React.ReactNode;
   /** 64px top bar on desktop too (48px at <= 640 tall). */
   topbarAlways?: boolean;
+  /**
+   * Phase 11 (plan §4 S21, WP-G): the cookie bar's in-flow row at the bottom of the main column on desktop and iPad
+   * landscape, so the page (and a locked board) shrinks instead of being covered. Rendered only with
+   * NEXT_PUBLIC_CONSENT_BAR on; ConsentRoot (root layout) portals the bar into `[data-rc-consent-slot]` when no
+   * `consentSlot` is passed. Empty, it takes no space.
+   */
+  consentSlot?: React.ReactNode;
+  /**
+   * Phase 11 (verify-2 UI M3): the server-rendered room for a bar that will show (ConsentSlotReserve), right after the
+   * slot; it gives way to the live bar in the same frame (components/consent/consent.css).
+   */
+  consentReserve?: React.ReactNode;
   /** Exactly one page child. */
   children: React.ReactNode;
   className?: string;
@@ -28,6 +43,8 @@ export function ViewportStage({
   tabbar,
   banner,
   topbarAlways,
+  consentSlot,
+  consentReserve,
   children,
   className,
   "data-testid": testId,
@@ -61,7 +78,21 @@ export function ViewportStage({
         <div className="rc-vs__banner" data-rc-banner="">
           {banner}
         </div>
-        <div className="rc-vs__page">{children}</div>
+        {/* Keyed Fragment, not a bare {children} under the div: the (app) layout's page segment arrives as a lazy RSC
+            row, see lib/react/segment-slot.ts (FIX-1, #418). */}
+        <div className="rc-vs__page">
+          <Fragment key={SEGMENT_SLOT_KEY}>{children}</Fragment>
+        </div>
+        {CONSENT_BAR ? (
+          <div className="sticky bottom-0 z-(--cb-z-nav) min-w-0 empty:hidden" data-rc-consent-slot="">
+            {consentSlot}
+          </div>
+        ) : null}
+        {CONSENT_BAR && consentReserve ? (
+          <div className="sticky bottom-0 min-w-0" data-rc-consent-reserve="">
+            {consentReserve}
+          </div>
+        ) : null}
       </main>
       {hasTabbar ? (
         <div className="rc-vs__tab" data-rc-tabbar="">

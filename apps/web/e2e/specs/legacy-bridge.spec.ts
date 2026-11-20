@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures";
+import { V3_SITE } from "../fixtures/p11-build";
 
 // The legacy client bridge (phase-01 plan §3.2, §5.2, 1B·F4d acceptance; AC #4 / #5):
 // - UserSync fills the legacy store from one GET /api/me; nothing calls /api/user/sync, /api/subscription or the
@@ -83,12 +84,15 @@ test.describe("legacy bridge: viewer reads @p1", () => {
   test("a forced 500 on /api/me never redirects a member outside (app) (cold store, /help)", async ({
     authedPage: page,
   }) => {
-    // Outside the (app) layout UserSync reads the viewer on a hard load.
+    // Outside the (app) layout UserSync reads the viewer on a hard load. Phase 11 (FIX-1): on a NEXT_PUBLIC_PUBLIC_V3
+    // build /help is static with no Clerk and no UserSync (plan D2), so the signed-in-aware page outside (app) is
+    // /pricing (its layout mounts the providers); off-builds keep /help.
+    const outside = V3_SITE ? "/pricing" : "/help";
     await page.goto("/play", { waitUntil: "load" });
     const hits = await failMe(page);
     await page.evaluate((key) => localStorage.removeItem(key), STORE_KEY);
-    await page.goto("/help", { waitUntil: "load" });
-    await expectStays(page, "/help");
+    await page.goto(outside, { waitUntil: "load" });
+    await expectStays(page, outside);
     expect(hits.count, "UserSync asked for the viewer").toBeGreaterThan(0);
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });

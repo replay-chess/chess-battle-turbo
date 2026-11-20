@@ -100,3 +100,73 @@ test.describe("weakness off @p6", () => {
     expect(new URL(legacy.headers()["location"] ?? "", page.url()).pathname).toBe("/train/weakness");
   });
 });
+
+// Phase 11 (interface check R0.1, R0.2; plan §12.4 "flags-off"): with NEXT_PUBLIC_PUBLIC_V3, NEXT_PUBLIC_CONSENT_BAR and
+// NEXT_PUBLIC_PWA_V3 off and `auth-v3` off (OPS_OVERRIDE), the public site is today's: the legacy landing, pricing and
+// sign-in pages under the root's Clerk provider, no v3 marketing chrome, no pre-paint auth hint, no consent bar, no
+// install or update prompt. The service-worker options are pinned by lib/p11/switches.test.ts (a `next dev` server serves
+// whatever public/sw.js the last build wrote, so the worker file itself is not a flags-off assertion).
+test.describe("P11 switches off @p11 @public", () => {
+  test("the landing, pricing and sign-in pages are today's, with no v3 chrome, hint or consent bar", async ({ page }) => {
+    test.setTimeout(180_000);
+    for (const path of ["/", "/pricing", "/about", "/help", "/too-many-requests"]) {
+      await expectMarketingChromeSignedOut(page, path);
+    }
+    const signIn = await page.goto("/sign-in", { waitUntil: "domcontentloaded", timeout: 60_000 });
+    expect(signIn?.status(), "/sign-in status").toBe(200);
+    // Clerk's prebuilt <SignIn> (the custom flows are WP-C's, behind auth-v3).
+    await expect(page.locator(".cl-signIn-root, .cl-rootBox").first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("mkt-topnav")).toHaveCount(0);
+  });
+
+  test("a member's app pages show no consent bar, install prompt or update prompt", async ({ authedPage: page }) => {
+    test.setTimeout(180_000);
+    const res = await page.goto("/play", { waitUntil: "domcontentloaded", timeout: 60_000 });
+    expect(res?.status()).toBe(200);
+    await expect(page.getByTestId("start-game-button")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("region", { name: /cookie/i })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: /install|new version/i })).toHaveCount(0);
+    expect(await page.locator("html").getAttribute("data-rc-auth"), "no pre-paint auth hint").toBeNull();
+  });
+
+  // FIX-1 (verify-1 security F1): the new routes are not served with their switch off (lib/p11/api-gate.ts): the same
+  // 404 `not_found` as an unknown /api path, for a member too, so nothing is written and no email can be sent.
+  test("a member gets 404 from every Phase 11 API route", async ({ authedPage: page }) => {
+    test.setTimeout(180_000);
+    await page.goto("/play", { waitUntil: "domcontentloaded", timeout: 60_000 });
+    const origin = new URL(page.url()).origin;
+    const json = { "content-type": "application/json", origin };
+    const calls: [string, () => ReturnType<typeof page.request.get>][] = [
+      [
+        "POST /api/contact",
+        () =>
+          page.request.post("/api/contact", {
+            headers: { ...json, "idempotency-key": crypto.randomUUID() },
+            data: { name: "Flags Off", email: "flags-off@example.test", topic: "other", message: "Switches off: never stored." },
+          }),
+      ],
+      ["PUT /api/consent", () => page.request.put("/api/consent", { headers: json, data: { v: 1, analytics: true, replay: false, marketing: false, method: "save", source: "banner" } })],
+      ["GET /api/consent", () => page.request.get("/api/consent")],
+      ["POST /api/feedback", () => page.request.post("/api/feedback", { headers: json, data: { message: "flags off", path: "/x" } })],
+      ["GET /api/search", () => page.request.get("/api/search?q=kasparov")],
+      ["GET /api/me/search", () => page.request.get("/api/me/search?q=tal")],
+      ["GET /api/return-target", () => page.request.get("/api/return-target?path=%2Fhome")],
+    ];
+    for (const [name, call] of calls) {
+      const res = await call();
+      expect(res.status(), name).toBe(404);
+      expect(((await res.json()) as { error?: { code?: string } }).error?.code, name).toBe("not_found");
+    }
+  });
+});
+
+async function expectMarketingChromeSignedOut(page: Page, path: string) {
+  const res = await page.goto(path, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  expect(res?.status(), `${path} status`).toBe(200);
+  await expect(page.getByTestId("marketing-navbar"), `${path}: the legacy Navbar`).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("mkt-topnav"), `${path}: no v3 top nav`).toHaveCount(0);
+  await expect(page.getByTestId("mkt-footer"), `${path}: no v3 footer`).toHaveCount(0);
+  await expect(page.locator("[data-rc-mkt], [data-rc-legacy-page], [data-rc-system]"), `${path}: no v3 shell`).toHaveCount(0);
+  expect(await page.locator("html").getAttribute("data-rc-auth"), `${path}: no pre-paint auth hint`).toBeNull();
+  await expect(page.getByRole("region", { name: /cookie/i }), `${path}: no consent bar`).toHaveCount(0);
+}

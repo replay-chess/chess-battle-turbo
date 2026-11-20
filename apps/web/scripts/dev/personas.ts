@@ -226,7 +226,18 @@ export async function resetPersona(target: string, personaName: string, opts: Re
     };
     const p04Name = isP04Persona(persona) ? persona.p04 : isP05Persona(persona) ? persona.p04 : undefined;
     if (p04Name) await writeP04Persona(db, email, p04Name, { now, ledger, log });
-    else await clearP04State(db, email, { now, ledger, log });
+    else {
+      await clearP04State(db, email, { now, ledger, log });
+      // A persona without onboarding columns (P1, P3, P6) starts from the pool baseline, onboarding finished as
+      // provisioned (provision-test-users.ts onboardedFields: an existing onboardedAt is kept), so an earlier P4 lease of
+      // this slot (onboarding-fresh/-plan, at Welcome/Link/Plan) never leaves it un-onboarded (regression:
+      // pool-onboarding-carryover, P11 round 3: pricing "pool01 is not onboarded", consent "must be onboarded").
+      const restored = await db.$executeRaw`
+        UPDATE users SET onboarded = true, "onboardingStep" = 'DONE'::"OnboardingStep",
+          "onboardedAt" = COALESCE("onboardedAt", ${now}), "updatedAt" = now()
+        WHERE email = ${email} AND (onboarded = false OR "onboardingStep" <> 'DONE'::"OnboardingStep")`;
+      if (restored > 0) log("[personas] onboarding restored to the pool baseline (DONE)");
+    }
     // Phase 5: clear the user's bank and training rows (every reset), then write the P5 persona's.
     const { clearP05State, writeP05Persona } = await import("@repo/db/seed/p05-personas");
     if (isP05Persona(persona) && p05Deps) {

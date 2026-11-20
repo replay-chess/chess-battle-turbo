@@ -5744,6 +5744,23 @@
         ],
         "type": "string"
       },
+      "MaintenanceNoticeDetails": {
+        "properties": {
+          "notice": {
+            "$ref": "#/components/schemas/SystemNoticeV1"
+          },
+          "retryAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "retryAt",
+          "notice"
+        ],
+        "type": "object"
+      },
       "MeAccount": {
         "properties": {
           "lastSyncAt": {
@@ -6245,6 +6262,41 @@
           "at",
           "atLabel",
           "count"
+        ],
+        "type": "object"
+      },
+      "NoticeArea": {
+        "enum": [
+          "all",
+          "online",
+          "coach",
+          "import"
+        ],
+        "type": "string"
+      },
+      "NoticeMode": {
+        "enum": [
+          "scheduled",
+          "active",
+          "resolved"
+        ],
+        "type": "string"
+      },
+      "NoticeResponse": {
+        "properties": {
+          "notice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SystemNoticeV1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "notice"
         ],
         "type": "object"
       },
@@ -8930,6 +8982,59 @@
         },
         "required": [
           "run"
+        ],
+        "type": "object"
+      },
+      "SystemNoticeV1": {
+        "properties": {
+          "affects": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeArea"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "type": "array"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/NoticeMode"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "statusUrl": {
+            "format": "uri",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "v": {
+            "const": 1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "v",
+          "id",
+          "mode",
+          "startsAt",
+          "endsAt",
+          "message",
+          "affects"
         ],
         "type": "object"
       },
@@ -11874,6 +11979,554 @@
         ]
       }
     },
+    "/api/consent": {
+      "get": {
+        "operationId": "consent.get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "consent": {
+                          "anyOf": [
+                            {
+                              "properties": {
+                                "analytics": {
+                                  "type": "boolean"
+                                },
+                                "at": {
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                                  "type": "string"
+                                },
+                                "marketing": {
+                                  "type": "boolean"
+                                },
+                                "replay": {
+                                  "type": "boolean"
+                                },
+                                "source": {
+                                  "enum": [
+                                    "banner",
+                                    "settings"
+                                  ],
+                                  "type": "string"
+                                },
+                                "v": {
+                                  "const": 1,
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "v",
+                                "analytics",
+                                "replay",
+                                "marketing",
+                                "at",
+                                "source"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "consent"
+                      ],
+                      "type": "object"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "The signed-in user's stored consent choice (for a new device without the cookie)",
+        "tags": [
+          "consent"
+        ],
+        "x-auth": "optional",
+        "x-cache": "no-store",
+        "x-class": "R1"
+      },
+      "put": {
+        "operationId": "consent.put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "analytics": {
+                    "type": "boolean"
+                  },
+                  "anonId": {
+                    "pattern": "^[A-Za-z0-9_-]{16}$",
+                    "type": "string"
+                  },
+                  "marketing": {
+                    "type": "boolean"
+                  },
+                  "method": {
+                    "enum": [
+                      "accept_all",
+                      "reject",
+                      "save"
+                    ],
+                    "type": "string"
+                  },
+                  "replay": {
+                    "type": "boolean"
+                  },
+                  "source": {
+                    "enum": [
+                      "banner",
+                      "settings"
+                    ],
+                    "type": "string"
+                  },
+                  "v": {
+                    "const": 1,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "v",
+                  "analytics",
+                  "replay",
+                  "marketing",
+                  "method",
+                  "source"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "consent": {
+                          "anyOf": [
+                            {
+                              "properties": {
+                                "analytics": {
+                                  "type": "boolean"
+                                },
+                                "at": {
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                                  "type": "string"
+                                },
+                                "marketing": {
+                                  "type": "boolean"
+                                },
+                                "replay": {
+                                  "type": "boolean"
+                                },
+                                "source": {
+                                  "enum": [
+                                    "banner",
+                                    "settings"
+                                  ],
+                                  "type": "string"
+                                },
+                                "v": {
+                                  "const": 1,
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "v",
+                                "analytics",
+                                "replay",
+                                "marketing",
+                                "at",
+                                "source"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "consent"
+                      ],
+                      "type": "object"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Records a cookie-consent choice and sets the rc_consent cookie",
+        "tags": [
+          "consent"
+        ],
+        "x-auth": "optional",
+        "x-cache": "no-store",
+        "x-class": "W1",
+        "x-max-body-bytes": 1024,
+        "x-rate-limit": [
+          {
+            "bucket": "consent-burst",
+            "by": "ip",
+            "limit": 10,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
+    "/api/contact": {
+      "post": {
+        "operationId": "contact.create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "context": {
+                    "properties": {
+                      "path": {
+                        "maxLength": 200,
+                        "pattern": "^\\/.*",
+                        "type": "string"
+                      },
+                      "ref": {
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "email": {
+                    "maxLength": 254,
+                    "type": "string"
+                  },
+                  "message": {
+                    "maxLength": 5000,
+                    "minLength": 10,
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "topic": {
+                    "enum": [
+                      "billing",
+                      "importing",
+                      "coach",
+                      "bug",
+                      "other"
+                    ],
+                    "type": "string"
+                  },
+                  "website": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "email",
+                  "topic",
+                  "message"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "reference": {
+                          "pattern": "^RC-\\d{5,}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "reference"
+                      ],
+                      "type": "object"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Accepted",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden: `forbidden`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content: `idempotency_key_reused`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Stores a contact-form message and emails it to support (reference RC-…)",
+        "tags": [
+          "contact"
+        ],
+        "x-auth": "optional",
+        "x-cache": "no-store",
+        "x-class": "W2",
+        "x-max-body-bytes": 16384,
+        "x-rate-limit": [
+          {
+            "bucket": "contact-burst",
+            "by": "ip",
+            "limit": 2,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
     "/api/cron/daily": {
       "get": {
         "operationId": "cron.daily",
@@ -11949,6 +12602,136 @@
         "x-class": "X",
         "x-side-effects": [
           "cron"
+        ]
+      }
+    },
+    "/api/feedback": {
+      "post": {
+        "operationId": "feedback.create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "eventId": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "type": "string"
+                  },
+                  "message": {
+                    "default": "",
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  "path": {
+                    "maxLength": 200,
+                    "pattern": "^\\/.*",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Sends an error report from the 500 page to Sentry",
+        "tags": [
+          "feedback"
+        ],
+        "x-auth": "optional",
+        "x-cache": "no-store",
+        "x-class": "X",
+        "x-max-body-bytes": 8192,
+        "x-rate-limit": [
+          {
+            "bucket": "feedback-burst",
+            "by": "user+ip",
+            "limit": 3,
+            "store": "burst",
+            "windowSec": 60
+          }
         ]
       }
     },
@@ -14266,6 +15049,209 @@
         ]
       }
     },
+    "/api/me/search": {
+      "get": {
+        "operationId": "search.me",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 2,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "types",
+            "required": false,
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "results": {
+                          "items": {
+                            "properties": {
+                              "fen": {
+                                "maxLength": 100,
+                                "type": "string"
+                              },
+                              "href": {
+                                "maxLength": 200,
+                                "pattern": "^\\/.*",
+                                "type": "string"
+                              },
+                              "ref": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "subtitle": {
+                                "maxLength": 160,
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 120,
+                                "type": "string"
+                              },
+                              "type": {
+                                "enum": [
+                                  "page",
+                                  "help",
+                                  "legend",
+                                  "position",
+                                  "opening",
+                                  "game"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "ref",
+                              "title",
+                              "subtitle",
+                              "href"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 30,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "results"
+                      ],
+                      "type": "object"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Searches pages, help, the catalogue and the member's own games",
+        "tags": [
+          "search"
+        ],
+        "x-auth": "user",
+        "x-cache": "no-store",
+        "x-class": "R2",
+        "x-rate-limit": [
+          {
+            "bucket": "search-user",
+            "by": "user",
+            "limit": 60,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
     "/api/openings": {
       "get": {
         "operationId": "catalog.openings.index",
@@ -14721,6 +15707,144 @@
             "windowSec": 60
           }
         ]
+      }
+    },
+    "/api/return-target": {
+      "get": {
+        "operationId": "returnTarget.get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "detail": {
+                          "maxLength": 120,
+                          "type": "string"
+                        },
+                        "fen": {
+                          "maxLength": 100,
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "legend_position",
+                            "legend",
+                            "opening",
+                            "challenge",
+                            "page"
+                          ],
+                          "type": "string"
+                        },
+                        "label": {
+                          "maxLength": 80,
+                          "type": "string"
+                        },
+                        "orientation": {
+                          "enum": [
+                            "white",
+                            "black"
+                          ],
+                          "type": "string"
+                        },
+                        "verb": {
+                          "enum": [
+                            "play",
+                            "open",
+                            "review",
+                            "join"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "label",
+                        "verb"
+                      ],
+                      "type": "object"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "Label and board for the page a visitor returns to after signing in (204 when unknown or unsafe)",
+        "tags": [
+          "return-target"
+        ],
+        "x-auth": "public",
+        "x-cache": "public-static",
+        "x-class": "R1",
+        "x-public-static": {
+          "sMaxAge": 3600,
+          "swr": 86400,
+          "tags": [
+            "catalog"
+          ]
+        }
       }
     },
     "/api/review/{ref}": {
@@ -16837,6 +17961,173 @@
         ]
       }
     },
+    "/api/search": {
+      "get": {
+        "operationId": "search.public",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 2,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "types",
+            "required": false,
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "results": {
+                          "items": {
+                            "properties": {
+                              "fen": {
+                                "maxLength": 100,
+                                "type": "string"
+                              },
+                              "href": {
+                                "maxLength": 200,
+                                "pattern": "^\\/.*",
+                                "type": "string"
+                              },
+                              "ref": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "subtitle": {
+                                "maxLength": 160,
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 120,
+                                "type": "string"
+                              },
+                              "type": {
+                                "enum": [
+                                  "page",
+                                  "help",
+                                  "legend",
+                                  "position",
+                                  "opening",
+                                  "game"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "ref",
+                              "title",
+                              "subtitle",
+                              "href"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 30,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "results"
+                      ],
+                      "type": "object"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "Searches pages, help answers and the public catalogue (the 404 page, signed-out palette)",
+        "tags": [
+          "search"
+        ],
+        "x-auth": "public",
+        "x-cache": "public-static",
+        "x-class": "R2",
+        "x-public-static": {
+          "sMaxAge": 300,
+          "swr": 86400,
+          "tags": [
+            "catalog"
+          ]
+        }
+      }
+    },
     "/api/session/clear": {
       "post": {
         "operationId": "session.clear",
@@ -17362,6 +18653,72 @@
         "x-auth": "user",
         "x-cache": "no-store",
         "x-class": "R1"
+      }
+    },
+    "/api/system/notice": {
+      "get": {
+        "operationId": "system.notice",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/NoticeResponse"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "The current maintenance notice, or null",
+        "tags": [
+          "system-notice"
+        ],
+        "x-auth": "public",
+        "x-cache": "public-static",
+        "x-class": "R1",
+        "x-public-static": {
+          "sMaxAge": 30,
+          "swr": 60,
+          "tags": [
+            "system-notice"
+          ]
+        }
       }
     },
     "/api/train/attempts": {
@@ -21337,6 +22694,24 @@
     },
     {
       "name": "webhooks"
+    },
+    {
+      "name": "consent"
+    },
+    {
+      "name": "contact"
+    },
+    {
+      "name": "feedback"
+    },
+    {
+      "name": "return-target"
+    },
+    {
+      "name": "search"
+    },
+    {
+      "name": "system-notice"
     }
   ],
   "x-allowed-statuses": [

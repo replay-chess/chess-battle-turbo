@@ -8,6 +8,7 @@
 import type { BrowserContext, ConsoleMessage, Page, Route } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { test } from "../fixtures/console-guard";
+import { V3_SITE } from "../fixtures/p11-build";
 
 const SW = /\/sw\.js(\?|$)/;
 
@@ -32,9 +33,13 @@ async function holdServiceWorker(context: BrowserContext): Promise<{ seen(): num
 
 /** The page is loaded and quiet: WebKit also reports Clerk's own requests cut by a navigation as page errors. */
 async function settled(page: Page): Promise<void> {
-  await page.waitForFunction(() => (window as unknown as { Clerk?: { loaded?: boolean } }).Clerk?.loaded === true, null, {
-    timeout: 20_000,
-  });
+  // Phase 11 (FIX-1): on a NEXT_PUBLIC_PUBLIC_V3 build these marketing pages are static and load no clerk-js (plan D2),
+  // so there is no Clerk to wait for (and none of its requests to cut).
+  if (!V3_SITE) {
+    await page.waitForFunction(() => (window as unknown as { Clerk?: { loaded?: boolean } }).Clerk?.loaded === true, null, {
+      timeout: 20_000,
+    });
+  }
   await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
 }
 

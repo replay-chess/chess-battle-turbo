@@ -1,0 +1,275 @@
+// lib/consent/apply.ts (phase-11 plan §8.5, §12.1 row `lib/consent/apply.test.ts`), with mocked loaders: analytics on →
+// the PostHog loader runs once (idle at boot, at once after a choice); off → never; withdraw clears ph_* keys and calls
+// opt_out_capturing + reset; replay on → the lazy Replay loader once; GPC pre-selects off; consent_choice only when
+// analytics becomes true; the first-touch cookie only with analytics.
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
+import type { PostHog } from "posthog-js";
+import { ACCEPT_ALL, NO_CONSENT, consentCookieOf, type ConsentChoice } from "./cookie";
+import {
+  FIRST_TOUCH_COOKIE,
+  bootConsent,
+  changeConsent,
+  clearPosthogStorage,
+  firstTouchValue,
+  gpcEnabled,
+  isPosthogKey,
+  posthogInitOptions,
+  resetApplyForTests,
+  type ApplyDeps,
+} from "./apply";
+
+/** A cookie jar that behaves like document.cookie (set one, read all; Max-Age=0 deletes; domains ignored). */
+function jar(initial: Record<string, string> = {}) {
+  const store = new Map(Object.entries(initial));
+  return {
+    store,
+    get cookie() {
+      return [...store].map(([k, v]) => `${k}=${v}`).join("; ");
+    },
+    set cookie(line: string) {
+      const [pair, ...attrs] = line.split(";").map((s) => s.trim());
+      const eq = pair!.indexOf("=");
+      const name = pair!.slice(0, eq);
+      if (attrs.some((a) => a === "Max-Age=0")) store.delete(name);
+      else store.set(name, pair!.slice(eq + 1));
+    },
+  };
+}
+
+function storage(initial: Record<string, string> = {}) {
+  const m = new Map(Object.entries(initial));
+  return {
+    m,
+    get length() {
+      return m.size;
+    },
+    key: (i: number) => [...m.keys()][i] ?? null,
+    removeItem: (k: string) => void m.delete(k),
+  };
+}
+
+type FakePh = { calls: string[] } & Partial<PostHog>;
+
+function fakePosthog(): FakePh {
+  const calls: string[] = [];
+  return {
+    calls,
+    init: ((key: string) => {
+      calls.push(`init:${key}`);
+      return undefined;
+    }) as never,
+    register: (() => calls.push("register")) as never,
+    opt_out_capturing: () => void calls.push("opt_out"),
+    opt_in_capturing: () => void calls.push("opt_in"),
+    reset: () => void calls.push("reset"),
+  };
+}
+
+function harness(over: Partial<ApplyDeps> = {}) {
+  const log: string[] = [];
+  const idleQueue: (() => void)[] = [];
+  let loaded: PostHog | null = null;
+  const cookies = jar();
+  const local = storage();
+  const session = storage();
+  const tracked: unknown[] = [];
+  const ph = fakePosthog();
+  const deps: ApplyDeps = {
+    posthogKey: "phc_test",
+    idle: (fn) => idleQueue.push(fn),
+    loadPosthog: (init) => {
+      log.push("loadPosthog");
+      init(ph as unknown as PostHog);
+      loaded = ph as unknown as PostHog;
+    },
+    loadedPosthog: () => loaded,
+    clearPosthogQueue: () => log.push("clearQueue"),
+    startReplay: () => log.push("startReplay"),
+    stopReplay: () => log.push("stopReplay"),
+    trackChoice: (p) => tracked.push(p),
+    jar: () => cookies,
+    storages: () => [local, session],
+    location: () => ({ pathname: "/blog/x", search: "?utm_source=news&utm_medium=email&email=a@b.co", hostname: "localhost", protocol: "http:" }),
+    signedIn: () => false,
+    ...over,
+  };
+  return { deps, log, idleQueue, cookies, local, session, tracked, ph, setLoaded: (p: PostHog | null) => (loaded = p) };
+}
+
+const cookieOf = (c: ConsentChoice) => consentCookieOf(c, { nowMs: 1_763_560_000_000, anonId: "AbCdEfGhIjKlMnOp" });
+
+beforeEach(() => resetApplyForTests());
+
+describe("bootConsent (page load with a stored choice)", () => {
+  it("analytics on: loads PostHog once, on idle, with the consent init options", () => {
+    const h = harness();
+    bootConsent(ACCEPT_ALL, h.deps);
+    assert.deepEqual(h.log, ["startReplay"]);
+    assert.equal(h.idleQueue.length, 1);
+    h.idleQueue[0]!();
+    assert.deepEqual(h.log, ["startReplay", "loadPosthog"]);
+    assert.deepEqual(h.ph.calls, ["init:phc_test", "register"]);
+  });
+
+  it("nothing allowed (or no cookie): no loader, no replay, no first-touch cookie", () => {
+    const h = harness();
+    bootConsent(NO_CONSENT, h.deps);
+    bootConsent(null, h.deps);
+    assert.deepEqual(h.log, []);
+    assert.equal(h.idleQueue.length, 0);
+    assert.equal(h.cookies.store.has(FIRST_TOUCH_COOKIE), false);
+  });
+
+  it("without a PostHog key nothing loads (local, CI)", () => {
+    const h = harness({ posthogKey: undefined });
+    bootConsent({ analytics: true, replay: false, marketing: false }, h.deps);
+    assert.equal(h.idleQueue.length, 0);
+    assert.deepEqual(h.log, []);
+  });
+});
+
+describe("changeConsent (a choice on this page)", () => {
+  it("accept all: loads PostHog at once, starts Replay, tracks consent_choice once", () => {
+    const h = harness();
+    changeConsent(cookieOf(ACCEPT_ALL), null, { method: "accept_all", source: "banner" }, h.deps);
+    assert.deepEqual(h.log, ["loadPosthog", "startReplay"]);
+    assert.deepEqual(h.tracked, [{ analytics: true, replay: true, marketing: false, method: "accept_all", source: "banner" }]);
+    assert.ok(h.cookies.store.has(FIRST_TOUCH_COOKIE));
+  });
+
+  it("reject: nothing loads, nothing is tracked", () => {
+    const h = harness();
+    changeConsent(cookieOf(NO_CONSENT), null, { method: "reject", source: "banner" }, h.deps);
+    assert.deepEqual(h.log, []);
+    assert.deepEqual(h.tracked, []);
+  });
+
+  it("replay only: the Replay loader, no PostHog, no event", () => {
+    const h = harness();
+    changeConsent(cookieOf({ analytics: false, replay: true, marketing: false }), NO_CONSENT, { method: "save", source: "settings" }, h.deps);
+    assert.deepEqual(h.log, ["startReplay"]);
+    assert.deepEqual(h.tracked, []);
+  });
+
+  it("withdraw: opt_out_capturing + reset, queue dropped, every ph_* key and rc_ft deleted, Replay stopped", () => {
+    const h = harness();
+    h.setLoaded(h.ph as unknown as PostHog);
+    h.cookies.store.set("ph_phc_test_posthog", "x");
+    h.cookies.store.set(FIRST_TOUCH_COOKIE, "path%3D%2F");
+    h.cookies.store.set("rc_consent", "kept");
+    h.cookies.store.set("__session", "kept");
+    h.local.m.set("ph_phc_test_posthog", "{}");
+    h.local.m.set("__ph_opt_in_out_phc_test", "1");
+    h.local.m.set("rc-theme", "dark");
+    h.session.m.set("ph_phc_test_window_id", "w");
+    changeConsent(cookieOf({ analytics: false, replay: false, marketing: false }), ACCEPT_ALL, { method: "save", source: "settings" }, h.deps);
+    assert.deepEqual(h.ph.calls, ["opt_out", "reset"]);
+    assert.deepEqual(h.log, ["clearQueue", "stopReplay"]);
+    assert.deepEqual([...h.cookies.store.keys()].sort(), ["__session", "rc_consent"]);
+    assert.deepEqual([...h.local.m.keys()], ["rc-theme"]);
+    assert.equal(h.session.m.size, 0);
+    assert.deepEqual(h.tracked, []);
+  });
+
+  it("consent again after a withdrawal on the same page: opt_in_capturing, no second load", () => {
+    const h = harness();
+    h.setLoaded(h.ph as unknown as PostHog);
+    changeConsent(cookieOf(ACCEPT_ALL), NO_CONSENT, { method: "accept_all", source: "settings" }, h.deps);
+    assert.deepEqual(h.ph.calls, ["opt_in"]);
+    assert.ok(!h.log.includes("loadPosthog"));
+    assert.equal(h.tracked.length, 1);
+  });
+
+  it("an unchanged category does nothing", () => {
+    const h = harness();
+    changeConsent(cookieOf(ACCEPT_ALL), ACCEPT_ALL, { method: "save", source: "settings" }, h.deps);
+    assert.deepEqual(h.log, []);
+    assert.deepEqual(h.tracked, []);
+  });
+});
+
+describe("helpers", () => {
+  it("PostHog init options: /ingest, no flags, no recording, no autocapture, persistence localStorage+cookie, share redaction", () => {
+    const o = posthogInitOptions();
+    assert.equal(o.api_host, "/ingest");
+    assert.equal(o.advanced_disable_feature_flags, true);
+    assert.equal(o.disable_session_recording, true);
+    assert.equal(o.autocapture, false, "no clicked-element text (names) leaves the browser");
+    assert.equal(o.persistence, "localStorage+cookie");
+    assert.equal(o.person_profiles, "identified_only");
+    assert.equal(typeof o.before_send, "function");
+  });
+
+  it("first touch: closed-charset UTM values and the path only (no email or other params, share codes redacted)", () => {
+    const v = new URLSearchParams(firstTouchValue("/r/abcdEFGH12", "?utm_source=news&utm_campaign=a b&email=x@y.z&u=knight"));
+    assert.equal(v.get("utm_source"), "news");
+    assert.equal(v.get("utm_campaign"), null);
+    assert.equal(v.get("email"), null);
+    assert.equal(v.get("u"), null);
+    assert.equal(v.get("path"), "/r/:code");
+  });
+
+  it("PostHog key names", () => {
+    assert.ok(isPosthogKey("ph_phc_x_posthog"));
+    assert.ok(isPosthogKey("__ph_opt_in_out_phc_x"));
+    assert.ok(!isPosthogKey("rc_consent"));
+    assert.ok(!isPosthogKey("phone"));
+  });
+
+  it("clearPosthogStorage leaves non-PostHog keys", () => {
+    const h = harness();
+    h.cookies.store.set("theme", "dark");
+    h.cookies.store.set("ph_a", "1");
+    clearPosthogStorage(h.deps);
+    assert.deepEqual([...h.cookies.store.keys()], ["theme"]);
+  });
+
+  it("GPC: only an explicit true", () => {
+    assert.equal(gpcEnabled({ globalPrivacyControl: true }), true);
+    assert.equal(gpcEnabled({ globalPrivacyControl: false }), false);
+    assert.equal(gpcEnabled({ globalPrivacyControl: "1" }), false);
+    assert.equal(gpcEnabled({}), false);
+    assert.equal(gpcEnabled(undefined), false);
+  });
+});
+
+describe("the real Replay loader (default deps, a fake Sentry SDK through lib/sentry/lazy.ts)", () => {
+  it("replay on → lazyLoadIntegration('replayIntegration') once, addIntegration with masking; stop on withdraw", async () => {
+    const { loadSentry, resetSentryForTests } = await import("@/lib/sentry/lazy");
+    const prevDsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
+    process.env.NEXT_PUBLIC_SENTRY_DSN = "https://public@example.invalid/1";
+    const calls: string[] = [];
+    let added: unknown = null;
+    const fake = {
+      lazyLoadIntegration: async (name: string) => {
+        calls.push(`lazy:${name}`);
+        return (opts: unknown) => ({ name: "Replay", opts });
+      },
+      addIntegration: (i: unknown) => {
+        calls.push("add");
+        added = i;
+      },
+      getReplay: () => ({ stop: async () => void calls.push("stop") }),
+    };
+    try {
+      resetSentryForTests();
+      await loadSentry(async () => fake as never);
+      bootConsent({ analytics: false, replay: true, marketing: false });
+      bootConsent({ analytics: false, replay: true, marketing: false });
+      await new Promise((r) => setTimeout(r, 0));
+      assert.deepEqual(calls, ["lazy:replayIntegration", "add"]);
+      const opts = (added as { opts: Record<string, unknown> }).opts;
+      assert.equal(opts.maskAllText, true);
+      assert.equal(opts.maskAllInputs, true);
+      assert.equal(opts.blockAllMedia, true);
+      changeConsent(cookieOf(NO_CONSENT), { analytics: false, replay: true, marketing: false }, { method: "reject", source: "settings" });
+      await new Promise((r) => setTimeout(r, 0));
+      assert.equal(calls.at(-1), "stop");
+    } finally {
+      resetSentryForTests();
+      if (prevDsn === undefined) delete process.env.NEXT_PUBLIC_SENTRY_DSN;
+      else process.env.NEXT_PUBLIC_SENTRY_DSN = prevDsn;
+    }
+  });
+});

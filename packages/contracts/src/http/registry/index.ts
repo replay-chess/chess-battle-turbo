@@ -19,12 +19,20 @@ import { shareEndpoints } from "./share";
 import { systemEndpoints } from "./system";
 import { trainEndpoints } from "./train";
 import { webhookEndpoints } from "./webhooks";
+// Phase 11 (phase-11 plan §7.1): search, return target, contact, consent, feedback, maintenance notice.
+import { consentEndpoints } from "./consent";
+import { contactEndpoints } from "./contact";
+import { feedbackEndpoints } from "./feedback";
+import { returnTargetEndpoints } from "./return-target";
+import { searchEndpoints } from "./search";
+import { systemNoticeEndpoints } from "./system-notice";
 
 export { billingEndpoints, catalogEndpoints, gamesEndpoints, meEndpoints, realtimeEndpoints, systemEndpoints, webhookEndpoints };
 export { reviewEndpoints };
 export { archiveEndpoints, practiceEndpoints, shareEndpoints };
 export { accountsEndpoints, activationEndpoints, importEndpoints, onboardingEndpoints };
 export { homeEndpoints, reportsEndpoints, trainEndpoints };
+export { consentEndpoints, contactEndpoints, feedbackEndpoints, returnTargetEndpoints, searchEndpoints, systemNoticeEndpoints };
 
 /** Areas by name, as the OpenAPI generator tags them. Keys match the file names in this directory. */
 export const REGISTRY_AREAS = {
@@ -46,6 +54,12 @@ export const REGISTRY_AREAS = {
   system: systemEndpoints,
   train: trainEndpoints,
   webhooks: webhookEndpoints,
+  consent: consentEndpoints,
+  contact: contactEndpoints,
+  feedback: feedbackEndpoints,
+  "return-target": returnTargetEndpoints,
+  search: searchEndpoints,
+  "system-notice": systemNoticeEndpoints,
 } as const;
 
 type AreaEntries = { [A in keyof typeof REGISTRY_AREAS]: (typeof REGISTRY_AREAS)[A][keyof (typeof REGISTRY_AREAS)[A]] };

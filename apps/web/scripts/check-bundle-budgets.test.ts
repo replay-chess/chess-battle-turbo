@@ -22,7 +22,8 @@ const ROUTES = [
   "/(app)/games/page",
   "/(app)/practice/page",
   "/r/[code]/page",
-  "/how-we-grade/page",
+  // Moved into the (marketing) route group by Phase 11 (D1).
+  "/(marketing)/how-we-grade/page",
   // Phase 4 (§9.6)
   ...["welcome", "link", "confirm", "level", "goals", "plan", "activating", "done"].map((s) => `/onboarding/(flow)/${s}/page`),
   "/checkout/activating/page",
@@ -58,7 +59,7 @@ function dist(own: Record<string, number>, handlers: string[] = []): string {
     if (!handlers.includes(r)) pages[r] = [shared, chunk(`own-${i}.js`, own[r] ?? 10)];
   });
   writeFileSync(path.join(dir, "app-build-manifest.json"), JSON.stringify({ pages }));
-  mkdirSync(path.join(dir, "server"), { recursive: true });
+  mkdirSync(path.join(dir, "server", "chunks"), { recursive: true });
   const appPaths = Object.fromEntries(handlers.map((r) => [r.replace(/\/page$/, "/route"), "app/route.js"]));
   writeFileSync(path.join(dir, "server", "app-paths-manifest.json"), JSON.stringify(appPaths));
   writeFileSync(path.join(dir, "build-manifest.json"), JSON.stringify({ rootMainFiles: [shared] }));
@@ -92,7 +93,7 @@ describe("check-bundle-budgets", () => {
       ["/(app)/review/[ref]/page", "/review/[ref]", 260],
       ["/(app)/games/page", "/games", 190],
       ["/r/[code]/page", "/r/[code]", 80],
-      ["/how-we-grade/page", "/how-we-grade", 140],
+      ["/(marketing)/how-we-grade/page", "/how-we-grade", 140],
     ] as const) {
       const out = run(dist({ [route]: kb }));
       assert.equal(out.status, 1, `${label}: ${out.stdout}`);
@@ -202,5 +203,97 @@ describe("check-bundle-budgets", () => {
     const over = run(distWithRootLayout(40, 100));
     assert.equal(over.status, 1, over.stdout);
     assert.ok(over.stdout.includes("/onboarding/welcome First Load JS") && over.stdout.includes("is over its budget"));
+  });
+
+  // Phase 11 (phase-11 plan §9.1; build plan WP0-SHELL): the public-site rows apply to NEXT_PUBLIC_PUBLIC_V3=on builds
+  // (server/chunks/p11-switches.json); since WP-I an absent or pre-v3 route fails.
+  describe("Phase 11 rows", () => {
+    const onBuild = (dir: string) => writeFileSync(path.join(dir, "server", "chunks", "p11-switches.json"), JSON.stringify({ publicV3: true, consentBar: true, pwaV3: true }));
+    const addRoute = (dir: string, route: string, chunks: { name: string; text?: string; kb?: number }[]) => {
+      const file = path.join(dir, "app-build-manifest.json");
+      const manifest = JSON.parse(require("node:fs").readFileSync(file, "utf8")) as { pages: Record<string, string[]> };
+      const shared = manifest.pages["/(app)/game/[ref]/page"]![0]!;
+      manifest.pages[route] = [shared];
+      for (const c of chunks) {
+        const body = c.text ?? randomBytes(Math.round(((c.kb ?? 10) * 1000) / 1.01)).toString("latin1");
+        writeFileSync(path.join(dir, "static", "chunks", c.name), body);
+        manifest.pages[route].push(`static/chunks/${c.name}`);
+      }
+      writeFileSync(file, JSON.stringify(manifest));
+    };
+
+    it("an off build skips them (no P11 route needed)", () => {
+      const out = run(dist({}));
+      assert.equal(out.status, 0, out.stdout);
+      assert.match(out.stdout, /Phase 11 switches .*off: P11 rows skipped/);
+      assert.doesNotMatch(out.stdout, /pending until p11-qa/);
+    });
+
+    it("an on build fails on an absent route and on a route that still renders the pre-v3 page (hard rows since WP-I)", () => {
+      const dir = dist({});
+      onBuild(dir);
+      addRoute(dir, "/(marketing)/about/page", [{ name: "legacy-about.js", text: 'x("nav",{"data-testid":"marketing-navbar"})' }]);
+      const out = run(dir);
+      assert.equal(out.status, 1, out.stdout);
+      assert.doesNotMatch(out.stdout, /pending until p11-qa/);
+      assert.ok(out.stdout.includes("route / (/(marketing)/page) is not in app-build-manifest.json"), out.stdout);
+      assert.ok(out.stdout.includes("route /sign-in (/(auth)/sign-in/page) is not in app-build-manifest.json"), out.stdout);
+      assert.ok(out.stdout.includes("route /about (/(marketing)/about/page) still renders the pre-v3 page"), out.stdout);
+    });
+
+    it("a v3 marketing page over 180 kB, or loading Clerk / TanStack Query / chess.js, fails", () => {
+      const over = dist({});
+      onBuild(over);
+      addRoute(over, "/(marketing)/help/page", [{ name: "help.js", kb: 150 }]);
+      const a = run(over);
+      assert.equal(a.status, 1, a.stdout);
+      assert.match(a.stdout, /\/help First Load JS [\d.]+ kB is over its budget 180 kB/);
+      for (const [family, text] of [
+        ["clerk", 'var v="@clerk/clerk-react@5.0.0";'],
+        ["tanstack-query", "throw new Error(`Missing queryFn: '${e.queryHash}'`)"],
+        ["chess.js", "throw Error(\"Invalid FEN: piece data does not contain 8 '/'-delimited rows\")"],
+        ["posthog-js", 'console.log("[PostHog.js]",e)'],
+        ["socket.io-client", 'this.onError("xhr poll error",e)'],
+      ] as const) {
+        const dir = dist({});
+        onBuild(dir);
+        addRoute(dir, "/(marketing)/contact/page", [{ name: `contact-${family}.js`, text }]);
+        const out = run(dir);
+        assert.equal(out.status, 1, `${family}: ${out.stdout}`);
+        assert.ok(out.stdout.includes(`/contact loads ${family} in static/chunks/contact-${family}.js`), out.stdout);
+      }
+    });
+
+    it("pricing may load Clerk and TanStack Query (≤ 200 kB); the root 404 may not (≤ 150 kB)", () => {
+      const dir = dist({});
+      onBuild(dir);
+      addRoute(dir, "/(marketing)/pricing/page", [{ name: "pricing.js", text: 'var v="@clerk/clerk-react@5.0.0";Error("Missing queryFn")' }]);
+      addRoute(dir, "/_not-found/page", [{ name: "nf.js", text: 'Error("Missing queryFn")' }]);
+      const out = run(dir);
+      assert.equal(out.status, 1, out.stdout);
+      assert.doesNotMatch(out.stdout, /\/pricing loads/);
+      assert.ok(out.stdout.includes("root 404 loads tanstack-query in static/chunks/nf.js"), out.stdout);
+    });
+
+    it("on an on build, the provider layouts' shared files are the app's frame (not charged to app routes)", () => {
+      // /onboarding/(flow)/welcome reuses 60 kB of provider code that every AppProviders layout loads.
+      const dir = dist({ "/onboarding/(flow)/welcome/page": 40 });
+      const file = path.join(dir, "app-build-manifest.json");
+      const manifest = JSON.parse(require("node:fs").readFileSync(file, "utf8")) as { pages: Record<string, string[]> };
+      writeFileSync(path.join(dir, "static", "chunks", "providers.js"), randomBytes(Math.round(60_000 / 1.01)).toString("latin1"));
+      const shared = manifest.pages["/(app)/game/[ref]/page"]![0]!;
+      for (const l of ["/(app)/layout", "/onboarding/layout", "/checkout/layout"]) manifest.pages[l] = [shared, "static/chunks/providers.js"];
+      manifest.pages["/onboarding/(flow)/welcome/page"]!.push("static/chunks/providers.js");
+      writeFileSync(file, JSON.stringify(manifest));
+      // Off: the provider files are the route's own (shared + own 40 + providers 60 > 140).
+      const off = run(dir);
+      assert.equal(off.status, 1, off.stdout);
+      assert.match(off.stdout, /\/onboarding\/welcome First Load JS [\d.]+ kB is over its budget 140 kB/);
+      // On: the same files are the provider frame, so the route costs shared + own.
+      onBuild(dir);
+      const on = run(dir);
+      assert.doesNotMatch(on.stdout, /\/onboarding\/welcome First Load JS [\d.]+ kB is over/);
+      assert.match(on.stdout, /provider frame 2 files/, "the shared chunk and the providers chunk");
+    });
   });
 });

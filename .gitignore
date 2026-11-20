@@ -35,6 +35,8 @@ coverage
 .next/
 out/
 build
+# apps/web build-config modules (Phase 11 switch rule and variant points), not a build output
+!apps/web/config/build/
 dist
 
 

@@ -98,7 +98,7 @@
     ]
   },
   {
-    "filePath": "app/blog/[slug]/page.tsx",
+    "filePath": "app/(marketing)/blog/[slug]/page.tsx",
     "warningCount": 1,
     "errorCount": 0,
     "rules": [
@@ -127,14 +127,6 @@
     "errorCount": 0,
     "rules": [
       "@next/next/no-html-link-for-pages"
-    ]
-  },
-  {
-    "filePath": "app/layout.tsx",
-    "warningCount": 2,
-    "errorCount": 0,
-    "rules": [
-      "@next/next/no-sync-scripts"
     ]
   },
   {

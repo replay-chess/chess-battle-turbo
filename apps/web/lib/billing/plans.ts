@@ -15,6 +15,12 @@ export type PlanKey = "monthly" | "yearly";
 
 export const PLAN_KEYS = ["monthly", "yearly"] as const satisfies readonly PlanKey[];
 
+/**
+ * The interval every plan picker opens on: the pricing page (phase-11 plan §8.1, Q13: the design default) and the
+ * onboarding plan step (lib/onboarding/plan-view.ts re-exports it), so the two can never disagree.
+ */
+export const DEFAULT_PLAN: PlanKey = "monthly";
+
 export interface BillingPlan {
   key: PlanKey;
   /** Short label shown on the billing toggle. */

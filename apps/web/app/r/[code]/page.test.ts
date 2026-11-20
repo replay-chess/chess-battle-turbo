@@ -31,7 +31,7 @@ const SNAPSHOT: ShareSnapshotV1 = {
   moment: { ply: 4, judgement: 12, arrow: ["f1", "e2"], caption: "Key moment: 3.Bc4. A blunder & a <lesson>." },
 } as unknown as ShareSnapshotV1;
 
-const ISLAND = { sink: false, posthogKey: null, appEnv: "test" };
+const ISLAND = { sink: false, posthogKey: null, appEnv: "test", consentGate: false };
 
 describe("/r/[code] route", () => {
   const route = here("./route.ts");
@@ -94,6 +94,33 @@ describe("/r/[code] route", () => {
     assert.match(html, /data-testid="share-page" data-state="ok"/);
     assert.match(html, new RegExp(`data-testid="share-stepper" data-index="${view.startIndex}"`));
     assert.match(html, /aria-current="true"/);
+  });
+
+  // Phase 11 (plan D6, WP-G): with NEXT_PUBLIC_CONSENT_BAR on (`consentGate`), the island records nothing unless the
+  // visitor's rc_consent cookie allows analytics; off, today's behaviour (it always records).
+  it("consent gate: no event without analytics consent, events with it, today's behaviour when the gate is off", () => {
+    const viewed = (consentGate: boolean, cookie: string) => {
+      const win: { __rcTelemetry?: { event: string }[] } = {};
+      const root = { querySelector: () => null, setAttribute: () => undefined, addEventListener: () => undefined };
+      const doc = {
+        cookie,
+        referrer: "",
+        getElementById: () => ({ textContent: JSON.stringify({ frames: [{ t: "" }], start: 0, names: {}, orientation: "w", moment: null }) }),
+        querySelector: () => root,
+        querySelectorAll: () => ({ forEach: () => undefined }),
+        createElement: () => ({}),
+      };
+      const script = islandScript({ ...ISLAND, sink: true, consentGate });
+      new Function("__name", "document", "window", script)((f: unknown) => f, doc, win);
+      return (win.__rcTelemetry ?? []).map((e) => e.event);
+    };
+    const anon = "AbCdEfGhIjKlMnOp";
+    assert.deepEqual(viewed(true, ""), [], "no cookie: nothing");
+    assert.deepEqual(viewed(true, `rc_consent=v1:0:0:0:1763560000:${anon}`), [], "rejected: nothing");
+    assert.deepEqual(viewed(true, `rc_consent=v1:0:1:0:1763560000:${anon}`), [], "replay only: nothing");
+    assert.deepEqual(viewed(true, `x=1; rc_consent=v1:1:0:0:1763560000:${anon}; y=2`), ["share_page_viewed"], "analytics allowed");
+    assert.deepEqual(viewed(true, `rc_consent=v1:1:1:0:1763560000:short`), [], "malformed cookie: nothing");
+    assert.deepEqual(viewed(false, ""), ["share_page_viewed"], "gate off: today's behaviour");
   });
 
   it("gone and not found: the same chrome around one notice, no script", () => {

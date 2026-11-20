@@ -3,7 +3,13 @@ import { test, expect } from "@playwright/test";
 /**
  * Phase 0 regression: ReplayChess is paid-only. There is no guest demo, no
  * free tier, and every member API refuses signed-out callers.
+ *
+ * Phase 11 (plan §12.3 `paid-only.spec.ts`; interface check R0.1, R0.2): the main projects serve the v3 public site
+ * (NEXT_PUBLIC_PUBLIC_V3 on), the flags-off project today's pages. The landing and footer checks assert whichever page
+ * the server renders; the processors check of the privacy page moved to the v3 marketing spec (WP-B) on v3 builds.
  */
+const V3_SITE = process.env.E2E_FLAGS_OFF !== "1" && process.env.NEXT_PUBLIC_PUBLIC_V3 !== "off";
+
 test.describe("Paid-only product @public", () => {
   test("the old guest demo redirects to pricing", async ({ page }) => {
     for (const path of ["/try", "/try/some-position", "/try/game/abc", "/try/analysis/abc"]) {
@@ -20,7 +26,7 @@ test.describe("Paid-only product @public", () => {
 
   test("landing page sells the trial, not a free sample", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText(/start (7-day )?free trial/i).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/start (7-day )?free trial/i).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
     const body = await page.locator("body").innerText();
     expect(body).not.toMatch(/no sign-?up/i);
     expect(body).not.toMatch(/try free\b/i);
@@ -29,6 +35,14 @@ test.describe("Paid-only product @public", () => {
 
   test("footer links to the free trial", async ({ page }) => {
     await page.goto("/");
+    if (V3_SITE) {
+      // The v3 footer (MarketingFooter) lists Pricing under Product; the trial is the hero's first call to action.
+      await expect(page.getByTestId("mkt-footer").getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/pricing");
+      await expect(
+        page.locator('[data-landing-cta="hero_trial"]').filter({ visible: true }).first(),
+      ).toHaveAttribute("href", /^\/sign-up\?source=landing_hero/);
+      return;
+    }
     const footerTrial = page.locator("footer").getByRole("link", { name: "Free Trial" });
     await expect(footerTrial).toHaveAttribute("href", "/pricing");
   });
@@ -51,6 +65,7 @@ test.describe("Paid-only product @public", () => {
   });
 
   test("privacy page lists the real processors", async ({ page }) => {
+    test.skip(V3_SITE, "v3 legal pages: e2e/specs/public/marketing.spec.ts (WP-B) checks the processor list (plan §12.3)");
     await page.goto("/privacy");
     const body = await page.locator("body").innerText();
     for (const name of ["Dodo Payments", "PostHog", "Sentry", "Clerk"]) expect(body).toContain(name);

@@ -40,7 +40,7 @@ phases:
       - apps/web/components/system/**
       - apps/web/components/data/**
       - apps/web/app/dev/**
-      - apps/web/app/too-many-requests/**
+      - apps/web/app/(system)/too-many-requests/**
       - apps/web/app/(app)/layout.tsx
       - apps/web/app/providers.tsx
       - apps/web/middleware.ts
@@ -131,7 +131,7 @@ phases:
       - apps/web/app/(app)/games/**
       - apps/web/app/(app)/review/**
       - apps/web/app/(app)/practice/**
-      - apps/web/app/how-we-grade/**
+      - apps/web/app/(marketing)/how-we-grade/**
       - apps/web/app/r/**
       - apps/web/app/api/review/**
       - apps/web/app/api/share/**

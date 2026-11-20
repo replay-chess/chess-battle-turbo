@@ -3,6 +3,7 @@
 // `rooms[]` emit shapes can never be half-accepted (consistency R-07).
 import { z } from "zod";
 import { Ref } from "../http/common";
+import { SystemNoticeV1 } from "../http/system";
 import { BROADCAST_NOTICE_MAX_S, BROADCAST_NOTICE_MIN_S, EMIT_MAX_TARGETS } from "./limits";
 import { RoomNameSchema } from "./rooms";
 
@@ -30,15 +31,35 @@ export const EmitResponse = z.object({ delivered: z.number().int().min(0), dedup
 export type EmitResponse = z.infer<typeof EmitResponse>;
 
 // ── POST /internal/broadcast, /internal/drain (kid ops) ─────────────────────────────────────────────────────────
-export const BroadcastBody = z.strictObject({
+/** P2's restart notice (phase-02 plan 7.5), unchanged: strict, 5..600 s. */
+export const RestartBroadcastBody = z.strictObject({
   v: z.literal(1),
   type: z.literal("restart"),
   inSeconds: z.number().int().min(BROADCAST_NOTICE_MIN_S).max(BROADCAST_NOTICE_MAX_S),
 });
+export type RestartBroadcastBody = z.infer<typeof RestartBroadcastBody>;
+
+/**
+ * P11 (phase-11 plan §7.2, §7.5; D10): the maintenance notice for every open tab. The socket server keeps it as its
+ * `currentNotice` and sends `system:notice` to every socket; `notice: null` clears it. Strict like P2's arm.
+ */
+export const NoticeBroadcastBody = z.strictObject({
+  v: z.literal(1),
+  type: z.literal("notice"),
+  notice: SystemNoticeV1.nullable(),
+});
+export type NoticeBroadcastBody = z.infer<typeof NoticeBroadcastBody>;
+
+/** The broadcast body, by `type` (P2 `restart`, P11 `notice`). */
+export const BroadcastBody = z.discriminatedUnion("type", [RestartBroadcastBody, NoticeBroadcastBody]);
 export type BroadcastBody = z.infer<typeof BroadcastBody>;
 
 export const BroadcastResponse = z.object({ restartAt: z.number().int(), rooms: z.number().int().min(0) });
 export type BroadcastResponse = z.infer<typeof BroadcastResponse>;
+
+/** 202 to a `notice` broadcast (phase-11 plan §7.5): `sockets` = how many sockets the event was sent to. */
+export const NoticeBroadcastResponse = z.object({ ok: z.literal(true), sockets: z.number().int().min(0) });
+export type NoticeBroadcastResponse = z.infer<typeof NoticeBroadcastResponse>;
 
 export const DrainBody = z.strictObject({ v: z.literal(1) });
 export type DrainBody = z.infer<typeof DrainBody>;

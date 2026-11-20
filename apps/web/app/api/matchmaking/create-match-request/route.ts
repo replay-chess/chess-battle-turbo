@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createMatchRequest } from "@/lib/services/matchmaking";
 import { requireSubscribedUser } from "@/lib/auth/require-subscription";
 import { logger } from "@/lib/logger";
+import { legacyMaintenanceResponse } from "@/lib/api/maintenance";
 
 const createMatchRequestSchema = z.object({
   legendReferenceId: z.string().nullable().optional(),
@@ -18,6 +19,9 @@ const createMatchRequestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  // P11 (phase-11 plan §7.3, D10): no new pairing during an `online`/`all` maintenance window → 503 maintenance.
+  const down = await legacyMaintenanceResponse(request, "/api/matchmaking/create-match-request");
+  if (down) return down;
   try {
     const gate = await requireSubscribedUser(request);
     if (gate.response) return gate.response;

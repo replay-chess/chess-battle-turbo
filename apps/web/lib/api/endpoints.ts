@@ -69,6 +69,8 @@ type EndpointPaths = {
   home: PathOf<"home.get">;
   meBadges: PathOf<"me.badges">;
   reports: PathOf<"reports.create">;
+  // P11 return targets (phase-11 plan §7.1 A2).
+  returnTarget: PathOf<"returnTarget.get">;
 };
 
 export const endpoints = {
@@ -127,6 +129,7 @@ export const endpoints = {
   home: "/api/home",
   meBadges: "/api/me/badges",
   reports: "/api/reports",
+  returnTarget: "/api/return-target",
 } as const satisfies EndpointPaths;
 
 /** The registry id behind each entry (endpoints.test.ts). */
@@ -186,4 +189,5 @@ export const ENDPOINT_IDS = {
   home: "home.get",
   meBadges: "me.badges",
   reports: "reports.create",
+  returnTarget: "returnTarget.get",
 } as const satisfies Record<keyof typeof endpoints, EndpointId>;

@@ -13,7 +13,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, "../../..");
 const ROUTE_MAP = path.resolve(HERE, "../../../../../docs/route-map.md");
 
-const CLASSES = ["public", "member", "signed_in", "api_no_clerk", "scanner"] as const satisfies readonly RouteClass[];
+const CLASSES = ["public", "public_static", "member", "signed_in", "api_no_clerk", "scanner"] as const satisfies readonly RouteClass[];
 
 function listFor(doc: string, cls: string): string[] {
   const at = doc.indexOf(`<!-- route-classes:p01:${cls} -->`);
@@ -61,7 +61,8 @@ describe("classify() boundaries (plan §12.1)", () => {
     ["/legendsx", "signed_in"],
     ["/sitemap.xml", "public"],
     ["/sitemap/0.xml", "public"],
-    ["/blog/rss.xml", "public"],
+    // P11 (p11.ts): the static marketing documents skip Clerk.
+    ["/blog/rss.xml", "public_static"],
     ["/unknown-page", "signed_in"],
     ["/api/me", "api"],
     ["/api/billing/refresh", "api"],

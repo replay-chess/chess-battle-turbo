@@ -91,7 +91,10 @@ describe("endpoint registry", () => {
       "train.sessions.end", "train.sessions.extend", "train.sessions.get", "train.themes", "train.today",
       "train.weakness.get", "train.weakness.recompute", "train.weakness.seen",
       "webhook.clerk", "webhook.dodo",
-    ]);
+      // P11 (phase-11 §7.1); appended, so the list above stays as each phase wrote it.
+      "consent.get", "consent.put", "contact.create", "feedback.create", "returnTarget.get", "search.me", "search.public",
+      "system.notice",
+    ].sort());
     const me = getEndpoint("me.get");
     assert.equal(me.path, "/api/me");
     assert.equal(me.cache, "private-etag");

@@ -9,6 +9,7 @@
 // `checkout_activation_succeeded`. Projects: desktop-1440 and iphone (`@smoke`).
 import { markOnboardedForE2E, refreshSessionClaims } from "../../fixtures/auth";
 import { DEVICES, FAMILY_DEVICE, expect, gotoOk, noDocumentScroll, skipOtherEngines, test, waitHydrated } from "../onboarding/_lib/p04";
+import { V3_SITE } from "../../fixtures/p11-build";
 
 test.describe.configure({ mode: "serial" });
 
@@ -31,9 +32,11 @@ for (const family of ["desktop", "iphone"] as const) {
         await upstream.dodoFor(user.email, { webhookDelayMs: 3_000, pendingUntilWebhook: true });
 
         await gotoOk(page, "/pricing");
-        const cta = page.getByTestId("pricing-subscribe").filter({ visible: true }).first();
+        // The v3 pricing page's CTA on NEXT_PUBLIC_PUBLIC_V3 builds (Phase 11, FIX-1), today's PricingCard otherwise.
+        const ctaId = V3_SITE ? "pricing-cta" : "pricing-subscribe";
+        const cta = page.getByTestId(ctaId).filter({ visible: true }).first();
         await expect(cta).toHaveText(/start 7-day free trial/i, { timeout: 60_000 });
-        await waitHydrated(page, '[data-testid="pricing-subscribe"]');
+        await waitHydrated(page, `[data-testid="${ctaId}"]`);
         await cta.click();
 
         await expect(page).toHaveURL(/\/checkout\/activating\?(.*&)?source=pricing/, { timeout: 60_000 });

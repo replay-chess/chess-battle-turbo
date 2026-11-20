@@ -6,6 +6,7 @@ import type { CDPSession, Page } from "@playwright/test";
 import { signIn } from "../../fixtures/auth";
 import { letterEmail } from "../../fixtures/users";
 import { clickUntil, DEVICES, expect, gotoOk, openReview, test } from "./_lib/review";
+import { PWA_V3_SITE } from "../../fixtures/p11-build";
 
 type Seen = { url: string; status: number; fromDiskCache: boolean; fromServiceWorker: boolean; fromPrefetchCache: boolean };
 
@@ -73,10 +74,22 @@ test.describe("shared device", { tag: ["@p3"] }, () => {
     const doc = seen.filter((s) => s.url.endsWith(`/review/${ref}`));
     expect(api.length, "B's API requests were observed").toBeGreaterThanOrEqual(urls.length);
     expect(doc.length, "B's document request was observed").toBeGreaterThanOrEqual(1);
+    // Phase 11 (FIX-1): production builds register the v3 service worker, which answers every navigation and fetch it
+    // controls through its network-only route, so on those builds `fromServiceWorker` is true for B's requests. What
+    // must hold either way: no HTTP or prefetch cache answered, every answer is B's 404, and no Cache Storage entry
+    // (the per-user page cache included, purged on sign-out) holds A's review.
     for (const s of [...api, ...doc]) {
-      expect(s, `${s.url} came from the network`).toMatchObject({ fromDiskCache: false, fromServiceWorker: false, fromPrefetchCache: false });
+      expect(s, `${s.url} came from the network`).toMatchObject({ fromDiskCache: false, fromPrefetchCache: false, ...(PWA_V3_SITE ? {} : { fromServiceWorker: false }) });
     }
-    for (const s of api) expect(s.status, s.url).toBe(404);
+    for (const s of [...api, ...doc]) expect(s.status, s.url).toBe(404);
+    const cachedReview = await page.evaluate(async (path) => {
+      const hits: string[] = [];
+      for (const name of await caches.keys()) {
+        for (const req of await (await caches.open(name)).keys()) if (new URL(req.url).pathname.startsWith(path)) hits.push(`${name}: ${req.url}`);
+      }
+      return hits;
+    }, `/review/${ref}`);
+    expect(cachedReview, "no cache holds A's review").toEqual([]);
     const ours = [...api, ...doc];
     expect(ours.filter((s) => s.status === 0), "none of them was served from the memory cache").toEqual([]);
   });

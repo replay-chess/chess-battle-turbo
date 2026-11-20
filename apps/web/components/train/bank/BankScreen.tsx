@@ -43,6 +43,7 @@ import {
   solveHref,
   type BankUrlState,
 } from "./model";
+import { useBankDueSnapshot } from "@/lib/offline/useOfflineSnapshots";
 
 /** The Undo window of Remove From Bank (cdl §3.5; the undo toast's own duration). */
 export const REMOVE_UNDO_MS = 6_000;
@@ -81,6 +82,8 @@ export function BankScreen({ initial, serverNowMs }: { initial: BankUrlState; se
   // bankQuery's page param is `string | null`; the hook types it loosely.
   const baseData = base.data as BankListData | undefined;
   const page = firstBankPage(baseData);
+  // Phase 11 (plan S19): the /offline page's Mistake Bank row and thumbnails (NEXT_PUBLIC_PWA_V3 builds).
+  useBankDueSnapshot(page);
   const complete = baseData?.pages[0]?.meta.complete === true;
   const active = useInfiniteQuery({ ...bankQuery(serverFilterOf(url)), enabled: Boolean(page) && !complete });
   const activeData = active.data as BankListData | undefined;

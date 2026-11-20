@@ -59,6 +59,12 @@ const FLAGS_OFF =
   argv.some((a, i) => a === "--project=flags-off" || (a === "--project" && argv[i + 1] === "flags-off"));
 if (FLAGS_OFF) process.env.E2E_FLAGS_OFF = "1";
 const FLAGS_OFF_PORT = Number(process.env.FLAGS_OFF_PORT ?? 3110 + E2E_PORT_OFFSET);
+/**
+ * A local run may serve flags-off from a production build made with every P11 switch off (FLAGS_OFF_DIST_DIR, e.g.
+ * `.next-p11off`, built with NEXT_PUBLIC_*_V3/CONSENT_BAR off): `pnpm start` of that dist instead of `next dev`, the
+ * way CI runs it. The build's NEXT_PUBLIC_* values are fixed at build time, so it must have been built off.
+ */
+const FLAGS_OFF_DIST_DIR = process.env.FLAGS_OFF_DIST_DIR || undefined;
 /** The open phase's flags, switched off. Every later phase appends its own `<key>:off`. */
 const FLAGS_OFF_OVERRIDE =
   "shell-v3:off,live-protocol-v2:off,game-v3:off,review-v3:off,review-share:off,onboarding-v3:off,import-v3:off," +
@@ -93,6 +99,40 @@ const LAPSED_READ_PORT = Number(process.env.LAPSED_READ_PORT ?? 3111 + E2E_PORT_
 const LAPSED_READ_TAG = /@lapsed-read-on\b/;
 const ANALYSIS_REDIRECT_TAG = /@analysis-redirect-on\b/;
 const FLAG_SERVER_TAGS = /@lapsed-read-on\b|@analysis-redirect-on\b/;
+
+// ── Phase 11 switches and projects (phase-11 plan §12.3; interface check R0.1) ─────────────────────────────────────────
+// The three deploy switches (lib/p11/switches.ts) are ON for every main web server: the e2e builds are the v3 site
+// (bin/build-e2e.sh sets them at build time; `next dev` reads them here). The flags-off server turns them OFF, proving
+// today's site. `auth-v3` is the runtime switch getOps().flags.auth_custom_flows: on for the main servers through
+// OPS_OVERRIDE (honoured only by test-hook builds), off for the `auth-prebuilt` server.
+//   --project=sw-on (or E2E_SW_ON=1): the production build (`pnpm start` on the main port, so E2E_WEB_BUILD is implied)
+//     with service workers allowed: the P11 service-worker specs, after every phase's @smoke spec (`sw-on-smoke`).
+//   --project=auth-prebuilt (or E2E_AUTH_PREBUILT=1): its own web server on AUTH_PREBUILT_PORT (3112 + offset) with
+//     the custom flows off, running the sign-in and sign-up specs against Clerk's prebuilt components.
+const projectMode = (name: string, envName: string) => {
+  const on = process.env[envName] === "1" || argv.some((a, i) => a === `--project=${name}` || (a === "--project" && argv[i + 1] === name));
+  if (on) process.env[envName] = "1";
+  return on;
+};
+const SW_ON = projectMode("sw-on", "E2E_SW_ON");
+const AUTH_PREBUILT = projectMode("auth-prebuilt", "E2E_AUTH_PREBUILT");
+const AUTH_PREBUILT_PORT = Number(process.env.AUTH_PREBUILT_PORT ?? 3112 + E2E_PORT_OFFSET);
+/** A switch is on only for "on"; the caller's env may still say "off" for a one-off run of today's site. */
+const switchValue = (name: string) => (process.env[name] === "off" ? "off" : "on");
+const P11_SWITCHES_ON = {
+  NEXT_PUBLIC_PUBLIC_V3: switchValue("NEXT_PUBLIC_PUBLIC_V3"),
+  NEXT_PUBLIC_CONSENT_BAR: switchValue("NEXT_PUBLIC_CONSENT_BAR"),
+  NEXT_PUBLIC_PWA_V3: switchValue("NEXT_PUBLIC_PWA_V3"),
+};
+const P11_SWITCHES_OFF = { NEXT_PUBLIC_PUBLIC_V3: "off", NEXT_PUBLIC_CONSENT_BAR: "off", NEXT_PUBLIC_PWA_V3: "off" };
+const opsOverride = (authCustomFlows: boolean) => JSON.stringify({ flags: { auth_custom_flows: authCustomFlows } });
+const SW_SPECS = [
+  "**/system/offline.spec.ts",
+  "**/system/sw-shared-device.spec.ts",
+  "**/system/sw-kill.spec.ts",
+  "**/system/pwa-update.spec.ts",
+];
+const AUTH_PREBUILT_SPECS = ["**/auth/sign-in.spec.ts", "**/auth/sign-up.spec.ts"];
 
 // ── Quarantine (CT X14) ─────────────────────────────────────────────────────
 // PR CI skips quarantined tests; nightly sets E2E_INCLUDE_QUARANTINED=1 and
@@ -148,7 +188,7 @@ const grepFor = (extra: string[] = []) => {
 // `@prod-build` specs need what only a production build serves (the service worker /sw.js: next-pwa is off under
 // `next dev`). They run in CI (`pnpm start` on the build), against E2E_BASE_URL and with PROD_GUARD; a local run
 // serves `next dev` unless E2E_WEB_BUILD=1 (after `pnpm build`: the config then starts `pnpm start`).
-const WEB_BUILD = Boolean(process.env.CI) || process.env.E2E_WEB_BUILD === "1";
+const WEB_BUILD = Boolean(process.env.CI) || process.env.E2E_WEB_BUILD === "1" || SW_ON;
 const DEV_SERVER = !BASE_URL && !PROD_GUARD && !WEB_BUILD;
 const grepInvert = [
   ...(REMOTE ? [/@local-only\b/] : []),
@@ -221,6 +261,14 @@ const p4WebEnv = {
 const testServerEnv = {
   ...blankTelemetry,
   ...p4WebEnv,
+  // Phase 11: the v3 site (the switches) with the custom auth flows (`auth-v3`), as the e2e builds are built.
+  ...P11_SWITCHES_ON,
+  OPS_OVERRIDE: process.env.OPS_OVERRIDE || opsOverride(true),
+  // P11 contact form (WP-B): no outside mail service from a test server. The dry run is honoured only together with the
+  // test hooks (ALLOW_TEST_HOOKS below); rows still go RECEIVED → SENT through the real writer.
+  CONTACT_EMAIL_DRY_RUN: "1",
+  SUPPORT_INBOX: process.env.SUPPORT_INBOX || "support@example.test",
+  EMAIL_FROM: process.env.EMAIL_FROM || "ReplayChess <onboarding@resend.dev>",
   NEXT_PUBLIC_DEV_WIDGETS: "0",
   NEXT_PUBLIC_APP_ENV: "test",
   NEXT_PUBLIC_TELEMETRY_SINK: "1",
@@ -263,7 +311,13 @@ const sinkServer = {
 const socketServer = (kind: "main" | "fast", webAppUrl: string) => ({
   command: loggedCommand(`socket-${kind}-${webAppUrl.replace(/^.*:/, "")}`, SOCKET_SERVER_COMMAND),
   url: `http://127.0.0.1:${kind === "main" ? MAIN_SOCKET_PORT : FAST_SOCKET_PORT}/ready`,
-  env: socketServerEnv(kind, { webAppUrl, extraOrigins: [`http://localhost:${FLAGS_OFF_PORT}`], sinkPort: SINK_PORT }),
+  // The flags-off and auth-prebuilt servers are origins of the same socket servers (a prebuilt sign-in lands on /train,
+  // whose shell connects: FIX-2, verify-2 plan B1).
+  env: socketServerEnv(kind, {
+    webAppUrl,
+    extraOrigins: [`http://localhost:${FLAGS_OFF_PORT}`, `http://localhost:${AUTH_PREBUILT_PORT}`],
+    sinkPort: SINK_PORT,
+  }),
   reuseExistingServer: process.env.PW_REUSE_SERVER === "1",
   timeout: 90_000,
 });
@@ -346,18 +400,48 @@ const flagsOffServers = (): NonNullable<PlaywrightTestConfig["webServer"]> => [
   {
     command: loggedCommand(
       "web-flags-off",
-      process.env.CI ? `pnpm build && pnpm start --port ${FLAGS_OFF_PORT}` : `pnpm exec next dev --port ${FLAGS_OFF_PORT}`,
+      process.env.CI
+        ? `pnpm build && pnpm start --port ${FLAGS_OFF_PORT}`
+        : FLAGS_OFF_DIST_DIR
+          ? `pnpm start --port ${FLAGS_OFF_PORT}`
+          : `pnpm exec next dev --port ${FLAGS_OFF_PORT}`,
     ),
     port: FLAGS_OFF_PORT,
     env: {
       ...testServerEnv,
       FLAGS_OVERRIDE: FLAGS_OFF_OVERRIDE,
-      NEXT_DIST_DIR: ".next-flagsoff",
+      // Phase 11 (R0.1): every P11 switch off and the prebuilt auth pages: today's site.
+      ...P11_SWITCHES_OFF,
+      OPS_OVERRIDE: opsOverride(false),
+      NEXT_DIST_DIR: FLAGS_OFF_DIST_DIR ?? ".next-flagsoff",
     },
     reuseExistingServer: process.env.PW_REUSE_SERVER === "1",
     timeout: process.env.CI ? 600_000 : 120_000,
   },
   socketServer("main", `http://localhost:${FLAGS_OFF_PORT}`),
+  sinkServer,
+];
+
+// auth-prebuilt (phase-11 plan §12.3): the main test env with `auth-v3` off, on its own port (CI: `pnpm start` of the
+// same build; locally a `next dev` with its own dist dir). No worker; the main socket server, because a real sign-in
+// lands on a member page whose shell connects to it (FIX-2, verify-2 plan B1).
+const authPrebuiltServers = (): NonNullable<PlaywrightTestConfig["webServer"]> => [
+  upstreamServer,
+  socketServer("main", `http://localhost:${AUTH_PREBUILT_PORT}`),
+  {
+    command: loggedCommand(
+      "web-auth-prebuilt",
+      WEB_BUILD ? `pnpm start --port ${AUTH_PREBUILT_PORT}` : `pnpm exec next dev --port ${AUTH_PREBUILT_PORT}`,
+    ),
+    port: AUTH_PREBUILT_PORT,
+    env: {
+      ...testServerEnv,
+      OPS_OVERRIDE: opsOverride(false),
+      ...(WEB_BUILD ? {} : { NEXT_DIST_DIR: ".next-authprebuilt" }),
+    },
+    reuseExistingServer: process.env.PW_REUSE_SERVER === "1",
+    timeout: process.env.CI ? 60_000 : 180_000,
+  },
   sinkServer,
 ];
 
@@ -386,7 +470,9 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
       ? `http://localhost:${PROD_GUARD_PORT}`
       : FLAGS_OFF
         ? `http://localhost:${FLAGS_OFF_PORT}`
-        : LAPSED_READ
+        : AUTH_PREBUILT
+          ? `http://localhost:${AUTH_PREBUILT_PORT}`
+          : LAPSED_READ
           ? `http://localhost:${LAPSED_READ_PORT}`
           : (BASE_URL ?? `http://localhost:${WEB_PORT}`),
     trace: "on-first-retry",
@@ -409,7 +495,24 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
     ? [{ name: "prod-guard", testMatch: PROD_GUARD_SPEC, use: { ...devices["Desktop Chrome"] } }]
     : FLAGS_OFF
       ? [{ name: "flags-off", testMatch: FLAGS_OFF_SPECS, use: { ...devices["Desktop Chrome"] } }]
-      : LAPSED_READ
+      : SW_ON
+        ? [
+            {
+              name: "sw-on-smoke",
+              testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, ...SW_SPECS],
+              grep: grepFor(["@smoke\\b"]),
+              use: { ...devices["Desktop Chrome"], serviceWorkers: "allow" as const },
+            },
+            {
+              name: "sw-on",
+              testMatch: SW_SPECS,
+              dependencies: ["sw-on-smoke"],
+              use: { ...devices["Desktop Chrome"], serviceWorkers: "allow" as const },
+            },
+          ]
+        : AUTH_PREBUILT
+          ? [{ name: "auth-prebuilt", testMatch: AUTH_PREBUILT_SPECS, use: { ...devices["Desktop Chrome"] } }]
+          : LAPSED_READ
         ? [
             {
               name: "lapsed-read",
@@ -421,7 +524,8 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
         : [
           {
             name: "chromium",
-            testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC],
+            // The P11 service-worker specs need the production build's worker: they run in `sw-on` only.
+            testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, ...SW_SPECS],
             use: { ...devices["Desktop Chrome"] },
           },
           {
@@ -436,7 +540,7 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
             ? [
                 {
                   name: "webkit-iphone",
-                  testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC],
+                  testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, ...SW_SPECS],
                   grep: grepFor(["@smoke\\b"]),
                   grepInvert: grepInvert.length ? grepInvert : undefined,
                   use: { ...devices["iPhone 15"] },
@@ -462,7 +566,9 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
       ? undefined
       : FLAGS_OFF
         ? flagsOffServers()
-        : LAPSED_READ
-          ? lapsedReadServers()
-          : localServers(),
+        : AUTH_PREBUILT
+          ? authPrebuiltServers()
+          : LAPSED_READ
+            ? lapsedReadServers()
+            : localServers(),
 });

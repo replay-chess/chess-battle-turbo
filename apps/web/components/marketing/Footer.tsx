@@ -1,0 +1,81 @@
+// MarketingFooter (phase-11 plan §4.0; boards: V3Landing footer (full), V3About/V3Help/V3Contact/V3Legal (compact)).
+// Server component; the "Cookie settings" entry is the only island and appears only with NEXT_PUBLIC_CONSENT_BAR on.
+//
+// Full (scrolling pages): brand + "Chess coaching built from your own games.", Product, Learn, Company, Legal columns,
+// a "More" line (Press, Careers, Community) and the bottom row. Compact (one-viewport pages): one 40 px line, hidden
+// below 700 px of height (the boards' `.tall`). The legal entity name of the boards' "[COMPANY NAME] · [YEAR]" is
+// owner-authored content (interface check R0.11): an <OwnerContent slot="company-name"> placeholder, which renders
+// nothing in production builds until the owner writes it (WP-B hand-back owner actions).
+// Links keep 44 px rows on touch screens of any width (iPad portrait), 20 px rows only with a fine pointer from sm up.
+import Link from "next/link";
+import { CONSENT_BAR } from "@/lib/p11/switches";
+import { cn } from "@/lib/utils";
+import { CookieSettingsButton } from "./CookieSettingsButton";
+import { COMPACT_FOOTER_LINKS, FOOTER_COLUMNS, FOOTER_MORE, PROVIDER_ROUTE } from "./nav";
+import { OwnerContent } from "./OwnerContent";
+import { MKT_LABEL } from "./styles";
+
+const LINK = "tap-target text-sm text-cb-text-secondary no-underline hover:text-cb-text inline-flex min-h-11 items-center sm:pointer-fine:min-h-0";
+const BUILD_YEAR = new Date().getUTCFullYear();
+
+export function MarketingFooter({ variant = "full", className }: { variant?: "full" | "compact"; className?: string }) {
+  if (variant === "compact") {
+    return (
+      <footer
+        data-testid="mkt-footer-compact"
+        className={cn(
+          "flex h-10 flex-none items-center gap-[18px] border-t border-cb-border px-8 text-xs text-cb-text-soft max-sm:hidden [@media(max-height:700px)]:hidden",
+          className,
+        )}
+      >
+        <span className="font-mono">♟ ReplayChess</span>
+        <span className="flex-auto" />
+        {COMPACT_FOOTER_LINKS.map((l) => (
+          <Link key={l.href} href={l.href} className="tap-target text-cb-text-soft hover:text-cb-text">
+            {l.label}
+          </Link>
+        ))}
+        {CONSENT_BAR ? <CookieSettingsButton className="tap-target min-h-0 text-cb-text-soft" /> : null}
+      </footer>
+    );
+  }
+  return (
+    <footer
+      data-testid="mkt-footer"
+      className={cn("flex flex-col gap-8 border-t border-cb-border px-8 pt-12 pb-[max(2rem,env(safe-area-inset-bottom))] max-sm:px-4", className)}
+    >
+      <div className="mx-auto grid w-full max-w-[1280px] grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))] gap-8 max-[68.75rem]:grid-cols-3 max-sm:grid-cols-2">
+        <div className="flex flex-col gap-2.5 max-[68.75rem]:col-span-3 max-sm:col-span-2">
+          <span className="font-serif text-2xl">ReplayChess</span>
+          <p className="m-0 max-w-[280px] text-sm text-cb-text-secondary">Chess coaching built from your own games.</p>
+        </div>
+        {FOOTER_COLUMNS.map((col) => (
+          <div key={col.heading} className="flex flex-col gap-2 max-sm:gap-0">
+            <h2 className={cn(MKT_LABEL, "m-0 mb-1")}>{col.heading}</h2>
+            {col.links.map((l) => (
+              <Link key={l.href} href={l.href} prefetch={PROVIDER_ROUTE.test(l.href) ? false : undefined} className={LINK}>
+                {l.label}
+              </Link>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center gap-x-4 gap-y-1 text-sm text-cb-text-secondary">
+        <span className={MKT_LABEL}>More</span>
+        {FOOTER_MORE.map((l) => (
+          <Link key={l.href} href={l.href} className={LINK}>
+            {l.label}
+          </Link>
+        ))}
+      </div>
+      <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-x-4 font-mono text-xs text-cb-text-soft">
+        <span>
+          ♟ ReplayChess · {BUILD_YEAR} <OwnerContent slot="company-name" inline />
+        </span>
+        {CONSENT_BAR ? <CookieSettingsButton className="font-mono text-xs text-cb-text-soft" /> : null}
+      </div>
+    </footer>
+  );
+}
+
+export default MarketingFooter;

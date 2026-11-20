@@ -7,8 +7,11 @@
 //   socket.io-client and a long-lived layout never hands out a stale token.
 // - Keeps `noIndex`. Signed-out requests never get here (middleware: /onboarding(.*) is signed_in).
 // The frame (OnboardingShell) is the (flow) group's layout, so the resolver and the legacy page render without it.
+// Phase 11 (plan D2): <AppProviders> holds Clerk and TanStack Query once NEXT_PUBLIC_PUBLIC_V3 moves them out of the
+// root layout; off, it renders its children only (today's tree).
 import type { Metadata } from "next";
 import { HydrationBoundary } from "@tanstack/react-query";
+import { AppProviders } from "@/components/providers/AppProviders";
 import { serverBuildId } from "@/lib/api/context";
 import { qk } from "@/lib/api/keys";
 import { getViewer } from "@/lib/auth/viewer";
@@ -33,5 +36,9 @@ export default async function OnboardingLayout({ children }: { children: React.R
     // trial.eligible asks the trial ledger too (FIX-2; one probe per request, shared with Welcome and Plan).
     qc.setQueryData(qk.me(), meDataOf(await ledgerAwareViewer(viewer), flags, serverBuildId()));
   }
-  return <HydrationBoundary state={dehydrateFor(qc)}>{children}</HydrationBoundary>;
+  return (
+    <AppProviders>
+      <HydrationBoundary state={dehydrateFor(qc)}>{children}</HydrationBoundary>
+    </AppProviders>
+  );
 }

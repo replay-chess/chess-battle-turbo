@@ -71,7 +71,7 @@ export function mountHttp(deps: HttpDeps): void {
     ...(deps.onEmitParse ? { onParse: deps.onEmitParse } : {}),
   });
   mountTournamentEvent(app, { ...auth, tournaments: deps.tournaments, legacyFallback: deps.legacyTournamentFallback });
-  mountBroadcast(app, { ...auth, announceRestart: deps.announceRestart });
+  mountBroadcast(app, { ...auth, announceRestart: deps.announceRestart, io: deps.io });
   mountDrain(app, { ...auth, requestDrain: deps.requestDrain });
   mountLoad(app, { ...auth, io: deps.io, loopLag: deps.loadLag, liveGames, draining: deps.draining });
   mountMetrics(app, {

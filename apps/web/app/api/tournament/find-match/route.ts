@@ -19,12 +19,16 @@ import {
   ratingFor,
 } from "@/lib/games/start.server";
 import { rawDb } from "@/lib/games/snapshot.server";
+import { legacyMaintenanceResponse } from "@/lib/api/maintenance";
 
 const findMatchSchema = z.object({
   tournamentReferenceId: z.string().min(1),
 });
 
 export async function POST(request: NextRequest) {
+  // P11 (phase-11 plan §7.3, D10): no new pairing during an `online`/`all` maintenance window → 503 maintenance.
+  const down = await legacyMaintenanceResponse(request, "/api/tournament/find-match");
+  if (down) return down;
   try {
     const gate = await requireSubscribedUser(request);
     if (gate.response) return gate.response;

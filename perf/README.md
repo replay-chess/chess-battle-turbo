@@ -125,6 +125,27 @@ cd ../.. && pnpm exec tsx perf/compare.ts --phase 5
 | 2026-11-14 | `p05-train-session-local-0b44741.json`: local smoke (2 VUs, 60 s, one `bank-member` pool user) against the P5 test build (`next start`) on Docker Postgres 17, puzzle shards from the CI shard server (:4012), k6 0.57 in Docker | W1 p95 55.0 ms, W2 BANK p95 77.7 ms, W2 PUZZLES p95 38.9 ms (warm), replays 100 % duplicate, 0 errors. **Pass** (smoke only: the dev run with 20 VUs on a fresh deployment is stage B). |
 | 2026-11-14 | `p05-api-read-mix-local-0b44741.json`: local smoke (5/s, 40 s, same member and build) | `/api/train/today` p95 27.9 ms client / 12.9 ms server; `/api/home` 42.6 / 27.8 ms; `/api/train/bank` 39.4 / 25.4 ms; `/api/me` 24.7 ms; `/api/me/badges` 27.1 ms; `/api/import/status` 26.5 ms; 0 errors. **Pass** (smoke only: 30/s on dev is stage B). |
 
+## Phase 11: the public endpoints and documents (phase-11 plan §9.1, §12.6)
+
+| Scenario | Users | Load | Gates |
+|---|---|---|---|
+| `p11.js` | none (signed out; no database writes) | after a 30 s warm-up of 50 queries, side by side for `P11_DURATION` (2m): `/api/search` `P11_SEARCH_RPS` (20/s), `/api/return-target` `P11_RT_RPS` (10/s), `/api/system/notice` `P11_NOTICE_RPS` (10/s), `/` and `/pricing` `P11_DOC_RPS` (20/s) | search MISS p95 < 250 ms (abort), errors < 0.5 % (abort), return-target p95 < 200 ms, notice p95 < 150 ms, documents p95 < 400 ms; on Vercel also `x-vercel-cache` HIT > 90 % for search, notice and documents (`P11_EXPECT_CDN`) |
+
+Dev only (D25), inside the 60 % quota rule; a local `next start` has no CDN, so the HIT shares are reported, not asserted.
+
+```sh
+cd perf/k6 && pnpm run build
+k6 run -e WEB_APP_URL=https://<dev url> dist/p11.js -e RESULT_FILE=../results/p11-public-$(git rev-parse --short HEAD).json
+cd ../.. && pnpm exec tsx perf/compare.ts --phase 11
+```
+
+**Results**
+
+| Date | Run | Result |
+|---|---|---|
+| 2026-11-19 | `p11-public-local-b5ad278.json`: local smoke (search 2/s, the others 1/s, 20 s) against the P11 e2e build (`next start`, the three switches on) on Docker Postgres 17, k6 0.57 in Docker | search MISS p95 33.1 ms, return-target p95 38.5 ms, notice p95 36.8 ms, 0 errors; `/` and `/pricing` answered the Clerk development instance's handshake (307) to the cookie-less client, counted apart. **Pass** (smoke only; the dev run at the plan's rates is stage B). |
+| 2026-11-19 | `p11-public-static-docs-local-b5ad278.json`: `P11_ONLY=documents P11_DOCS=/about,/help,/blog`, 2/s for 15 s | documents p95 16.6 ms, 0 errors. **Pass** (smoke). |
+
 ## Infrastructure (legacy perf environment)
 
 | Component | URL / Address |

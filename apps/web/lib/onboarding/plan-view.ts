@@ -5,9 +5,10 @@
 // Dodo). Not drawn: trial used ("Start your membership."), a failed card (`?status=failed`), a checkout start error
 // (inline banner with Retry and the request id), an abandoned checkout (`?resume=abandoned`, the resolver's 30-min
 // rule), 503 not_configured ("This plan is not available right now.") and 429 (RetryCountdown on the button).
-import { BILLING_PLANS, PLAN_NAME, formatPrice, monthlyEquivalentCents, yearlySavings, type PlanKey } from "@/lib/billing/plans";
+import { BILLING_PLANS, DEFAULT_PLAN, PLAN_NAME, formatPrice, monthlyEquivalentCents, yearlySavings, type PlanKey } from "@/lib/billing/plans";
 
-export const DEFAULT_PLAN: PlanKey = "monthly";
+// One default for every plan picker (phase-11 plan §8.1 `DEFAULT_PLAN`): the constant lives in lib/billing/plans.ts.
+export { DEFAULT_PLAN };
 
 /** `?plan=` → the plan (the board's default is monthly; inv-pub Q5). */
 export function planParam(value: string | null | undefined): PlanKey {

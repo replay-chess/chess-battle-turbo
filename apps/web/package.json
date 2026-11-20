@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "next lint --max-warnings 0",
     "check-types": "tsc --noEmit",
-    "test:unit": "tsx --test \"app/**/*.test.ts\" \"lib/**/*.test.ts\" \"components/**/*.test.ts\" \"features/**/*.test.ts\" \"scripts/**/*.test.ts\" \"worker/**/*.test.ts\" \"test/**/*.test.ts\" \"e2e/devices/**/*.test.ts\" \"e2e/fixtures/**/*.test.ts\" \"e2e/mocks/**/*.test.ts\"",
+    "test:unit": "tsx --test \"app/**/*.test.ts\" \"lib/**/*.test.ts\" \"components/**/*.test.ts\" \"features/**/*.test.ts\" \"content/**/*.test.ts\" \"scripts/**/*.test.ts\" \"worker/**/*.test.ts\" \"test/**/*.test.ts\" \"e2e/devices/**/*.test.ts\" \"e2e/fixtures/**/*.test.ts\" \"e2e/mocks/**/*.test.ts\"",
     "test:int": "tsx --test \"**/*.int.test.ts\"",
     "test:devices": "playwright test -c playwright.devices.config.ts",
     "test:layout": "playwright test -c playwright.devices.config.ts layout/",
@@ -26,7 +26,11 @@
     "test:seo": "tsx scripts/seo-check.ts",
     "indexnow": "node scripts/indexnow.mjs",
     "dodo:setup-products": "tsx scripts/dodo-setup-products.ts",
-    "media:upload": "tsx scripts/upload-media.ts"
+    "media:upload": "tsx scripts/upload-media.ts",
+    "notice:set": "tsx scripts/system/notice.ts set",
+    "notice:clear": "tsx scripts/system/notice.ts clear",
+    "notice:restart": "tsx scripts/system/notice.ts restart",
+    "lhci": "pnpm dlx @lhci/cli@0.15.1 autorun --config=lighthouserc.p11.json"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.33.7",
@@ -50,6 +54,7 @@
     "@tanstack/react-query": "5.104.5",
     "@tanstack/react-virtual": "3.14.23",
     "@vercel/analytics": "^1.6.1",
+    "@vercel/edge-config": "1.5.1",
     "@vercel/functions": "3.10.4",
     "@vercel/speed-insights": "^2.0.0",
     "botid": "^1.5.11",
@@ -78,6 +83,10 @@
     "stockfish": "^18.0.5",
     "tailwind-merge": "^3.3.1",
     "ts-fsrs": "5.4.2",
+    "workbox-core": "7.1.0",
+    "workbox-expiration": "7.1.0",
+    "workbox-routing": "7.1.0",
+    "workbox-strategies": "7.1.0",
     "zod": "^4.1.12",
     "zustand": "^5.0.10"
   },

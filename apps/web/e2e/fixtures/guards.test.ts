@@ -5,6 +5,8 @@ import {
   CLERK_PROTECT_PROBE,
   CLERK_TIMER_BLOB,
   NEXT_RSC_ABORT,
+  P11_BACKGROUND_READ_ABORT,
+  isBackgroundReadAbort,
   classifyConsole,
   classifyResponse,
   isClerkJsAbort,
@@ -147,6 +149,28 @@ describe("console guard: RSC fetches refused on a page being left (regression: w
       "/evil.example/games?_rsc=z6fkr due to access control checks.",
     ]) {
       assert.equal(NEXT_RSC_ABORT.test(t), false, t);
+      assert.ok(classifyConsole("error", t, []), t);
+    }
+  });
+});
+
+describe("console guard: Phase 11's background reads cut by a navigation (FIX-1)", () => {
+  it("excuses only GET /api/system/notice and /api/health on the page's origin, and only right after a navigation", () => {
+    for (const t of ["/localhost:4100/api/system/notice due to access control checks.", "/localhost:4100/api/health due to access control checks."]) {
+      assert.ok(P11_BACKGROUND_READ_ABORT.test(t), t);
+      assert.equal(isBackgroundReadAbort(t, 1_200), true, t);
+      // verify-2 tests m2: with no navigation (or a long-past one) it is a real failure of a page that stayed.
+      assert.equal(isBackgroundReadAbort(t, null), false, t);
+      assert.equal(isBackgroundReadAbort(t, 60_000), false, t);
+      assert.ok(classifyConsole("error", t, []), t);
+    }
+    for (const t of [
+      "/localhost:4100/api/me due to access control checks.",
+      "/localhost:4100/api/healthcheck due to access control checks.",
+      "/localhost:4100/api/system/notice/x due to access control checks.",
+      "/evil.example/api/health due to access control checks.",
+    ]) {
+      assert.equal(P11_BACKGROUND_READ_ABORT.test(t), false, t);
       assert.ok(classifyConsole("error", t, []), t);
     }
   });

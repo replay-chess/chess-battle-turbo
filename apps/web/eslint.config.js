@@ -128,6 +128,9 @@ export default [
       "public/sw.js",
       "public/workbox-*.js",
       "public/swe-worker-*.js",
+      // Phase 11 (NEXT_PUBLIC_PWA_V3, config/pwa/p11.mjs): next-pwa's custom and fallback worker output (gitignored).
+      "public/worker-*.js",
+      "public/fallback-*.js",
       // Vendored minified Stockfish build, not our code.
       "public/workers/**",
     ],

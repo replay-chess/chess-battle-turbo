@@ -11,6 +11,7 @@ import {
   type BlogPostMetadata,
   type BlogPostSummary,
 } from "@/lib/blog-types";
+import { headingsOfSource } from "@/lib/blog-headings";
 import {
   filterBlogPostsByTag,
   normalizeBlogTag,
@@ -66,6 +67,14 @@ const metadataSchema = z.object({
   tags: tagsSchema,
   featured: z.boolean().optional(),
   draft: z.boolean().optional(),
+  // Phase 11 (S6/S7): optional board and catalogue link of the v3 blog (StaticBoard.test.ts checks every FEN is legal).
+  fen: z
+    .string()
+    .trim()
+    .regex(/^([pnbrqkPNBRQK1-8]{1,8}\/){7}[pnbrqkPNBRQK1-8]{1,8} [wb] (-|[KQkq]{1,4}) (-|[a-h][36]) \d+ \d+$/)
+    .optional(),
+  orientation: z.enum(["white", "black"]).optional(),
+  positionSlug: z.string().regex(SLUG_PATTERN).max(120).optional(),
 });
 
 export const BLOG_AUTHORS: Record<string, BlogAuthor> = {
@@ -247,6 +256,12 @@ export async function getRelatedPosts(post: BlogPostSummary, limit = 3) {
     )
     .slice(0, limit)
     .map(({ post: candidate }) => candidate);
+}
+
+/** Phase 11 (S7): the article's h2 headings for the table of contents. */
+export async function getBlogPostHeadings(slug: string): Promise<{ id: string; text: string }[]> {
+  if (!SLUG_PATTERN.test(slug)) return [];
+  return headingsOfSource(await readSource(slug));
 }
 
 export function isBlogCategory(value: string): value is BlogCategory {

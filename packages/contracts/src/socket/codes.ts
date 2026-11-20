@@ -22,6 +22,9 @@ export const SOCKET_ERROR_CODES = [
   "rate_limited",
   "draining",
   "internal",
+  // P11 (phase-11 plan §7.5): a new pairing (P9 queue:join, P9 challenge accept, P12 tournament:find_match) refused
+  // during an `online` / `all` maintenance window; the ack carries `retryAt`. Running games are never refused.
+  "maintenance",
 ] as const;
 
 export const SocketErrorCode = z.enum(SOCKET_ERROR_CODES);

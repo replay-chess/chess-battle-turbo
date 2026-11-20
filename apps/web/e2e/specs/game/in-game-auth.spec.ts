@@ -71,10 +71,14 @@ test.describe("in-game auth refresh", { tag: p2("@smoke", "@local-only") }, () =
       // Signed in again in another tab (a new session; the cookies are shared): the next retry gets a token and the
       // socket is back.
       s.w.link.refuseWith(null);
+      // The "recovered" chip shows for AUTH_RECOVERED_SHOW_MS (3 s) once the retry gets a token, which can happen while
+      // the other tab's sign-in is still settling (Phase 11: the fixture signs in on /pricing and waits for its App
+      // Router payloads, FIX-1), so it is watched from before the sign-in starts.
+      const recovered = expect(page.getByTestId("chip-auth-ok")).toBeVisible({ timeout: 90_000 });
       const tab = await page.context().newPage();
       await signIn(tab, letterEmail(s.w.letter), "");
       await tab.close();
-      await expect(page.getByTestId("chip-auth-ok")).toBeVisible({ timeout: 30_000 });
+      await recovered;
       await expect(page.getByTestId("session-expired-modal")).toHaveCount(0);
       await s.w.move("g1f3");
       await s.b.waitPly(3, 30_000);

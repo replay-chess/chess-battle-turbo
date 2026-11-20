@@ -71,7 +71,7 @@ Two numbers describe a stored analysis: `game_analyses.version` (= `GRADING_VERS
 1. Make the change with its tests; regenerate the template snapshots (`templates.test.ts`) and the label fixtures'
    expectations, and review every diff (they are what members will read).
 2. Bump `GRADING_VERSION` and set `GRADING_CHANGED_AT` to the release day in `src/version.ts` (How we grade prints it).
-3. Update `apps/web/app/how-we-grade/content.ts` if a threshold or a label's wording changed.
+3. Update `apps/web/app/(marketing)/how-we-grade/content.ts` if a threshold or a label's wording changed.
 4. Ship. Nothing is migrated: an opened review with an older `version` sends A3 `{reason: "regrade"}` (priority
    USER_OPENED) and the worker re-grades it from the stored `evals`, `second`, `best` and `lines`
    (`regradeAnalysis`, about 10 ms of CPU, one final batch); the HOUSEKEEPING `regrade-sweep` slice re-grades up to

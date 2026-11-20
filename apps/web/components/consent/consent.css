@@ -1,0 +1,176 @@
+/*
+ * Cookie consent placement (phase-11 plan §4 S21; boards V3CookieConsent, V3iPhoneCookie, V3iPadPCookie). Owner WP-G.
+ * Colours and type come from the UI kit tokens in the components; this file only places things.
+ *
+ * Desktop / iPad landscape:
+ *   - inside the app shell the bar is a row of the ViewportStage grid ([data-rc-consent-slot]), in flow;
+ *   - elsewhere (marketing, auth, system pages) it is fixed to the bottom and the page makes room for it:
+ *     html[data-rc-consent="bar"] + --consent-h (the bar's height, kept by a ResizeObserver).
+ * Phones and iPad portrait (the tab-bar layout, lib/layout/media-queries.ts TABBAR_MQ): a card. Inside the app shell it
+ * is the in-flow row above the tab bar; elsewhere it floats at the bottom and the page makes room for it (the same
+ * html[data-rc-consent="bar"] + --consent-h rules as the desktop bar). Never on a board route (the overlay store defers
+ * it on immersive routes).
+ */
+
+html[data-rc-consent="bar"] body {
+  padding-bottom: var(--consent-h, 0px);
+}
+
+/*
+ * One-viewport pages (data-rc-lock, plan "Scroll mode: lock") shrink by the bar instead of hiding their last row behind
+ * it, and the document still never scrolls: the marketing shell around a locked page, or a locked page that is its
+ * own root (the system pages).
+ */
+html[data-rc-consent="bar"]:has([data-rc-lock]) body {
+  padding-bottom: 0;
+}
+html[data-rc-consent="bar"] [data-rc-mkt]:has([data-rc-lock]),
+html[data-rc-consent="bar"] [data-rc-lock]:not([data-rc-mkt] [data-rc-lock]) {
+  height: calc(100dvh - var(--consent-h, 0px));
+  max-height: calc(100dvh - var(--consent-h, 0px));
+  /* The shells carry min-h-dvh, and min-height wins over max-height: without this the footer of a one-viewport page sat
+     behind the bar and the document could not scroll to it (FIX-1, verify-1 UI M1). */
+  min-height: 0;
+}
+
+.rc-consent-fixed {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 45;
+}
+
+.rc-consent-card {
+  position: fixed;
+  z-index: 45;
+  inset-inline: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+/*
+ * Inside the app shell the card is the stage's in-flow row ([data-rc-consent-slot], above the tab bar), so a board or a
+ * page's last row shrinks instead of being covered (FIX-1, verify-1 UI M3). Its gutters match the floating card's.
+ */
+.rc-consent-slot-card {
+  margin: 0 12px 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+/*
+ * iPad portrait (601–900 px, portrait): 24 px gutters. Pinned to the bottom like the phone card, with the page making
+ * room for it, instead of the board's "upper middle" (top: 420 of 1194): there it covered the sign-in aside board and
+ * the boards of Home and Train, and "never over a board" (plan S21) wins over the drawn position (FIX-1).
+ */
+@media (min-width: 601px) and (max-width: 900px) and (orientation: portrait) {
+  .rc-consent-card {
+    inset-inline: 24px;
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .rc-consent-slot-card {
+    margin: 0 24px 24px;
+  }
+}
+
+/* The "saved" toast: top right on desktop (under the 64 px header), bottom centre on phones and iPad portrait. */
+.rc-consent-toast {
+  position: fixed;
+  z-index: 60;
+  top: 84px;
+  right: 24px;
+  width: min(360px, calc(100vw - 32px));
+}
+
+@media (max-width: 600px), (max-width: 900px) and (orientation: portrait) {
+  .rc-consent-toast {
+    top: auto;
+    right: 16px;
+    left: 16px;
+    width: auto;
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(.rc-vs > [data-rc-tabbar]) .rc-consent-toast {
+    bottom: calc(126px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 601px) and (max-width: 900px) and (orientation: portrait) {
+  .rc-consent-toast,
+  html:has(.rc-vs > [data-rc-tabbar]) .rc-consent-toast {
+    left: 50%;
+    right: auto;
+    width: 420px;
+    transform: translateX(-50%);
+    bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@keyframes rc-consent-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rc-consent-enter {
+  animation: rc-consent-up 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rc-consent-enter {
+    animation: none;
+  }
+}
+
+/*
+ * The app shell's server-rendered room for the bar (ConsentSlotReserve, verify-2 UI M3): the box of the bar that will
+ * show at this size, invisible. It gives way to the live bar in the same frame, so nothing moves.
+ */
+.rc-consent-reserve-compact {
+  display: none;
+}
+@media (max-width: 600px), (max-width: 900px) and (orientation: portrait) {
+  .rc-consent-reserve-wide {
+    display: none;
+  }
+  .rc-consent-reserve-compact {
+    display: block;
+  }
+}
+[data-rc-consent-slot]:not(:empty) ~ [data-rc-consent-reserve] {
+  display: none;
+}
+
+/*
+ * The pre-paint estimate of the bar's room for a signed-out first visit (lib/consent/hint.ts sets
+ * html[data-rc-consent-est] before the first paint; verify-2 UI M3). Heights measured on the live bar per width
+ * (FIX-2): the one-row bar 73 px (≥ 1000 px), the stacked bar 106 px (below 1000 px, not the tab-bar layout), the card
+ * with its gutter 156 px (iPad portrait), 165 px (phones) and 186 px (≤ 380 px, a three-line text). The live bar
+ * replaces the value with its own measured height (an inline --consent-h wins) and drops the attribute.
+ */
+html[data-rc-consent-est] {
+  --consent-h: 73px;
+}
+@media (max-width: 999.98px) {
+  html[data-rc-consent-est] {
+    --consent-h: 106px;
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) and (orientation: portrait) {
+  html[data-rc-consent-est] {
+    --consent-h: 156px;
+  }
+}
+@media (max-width: 600px) {
+  html[data-rc-consent-est] {
+    --consent-h: 165px;
+  }
+}
+@media (max-width: 380px) {
+  html[data-rc-consent-est] {
+    --consent-h: 186px;
+  }
+}

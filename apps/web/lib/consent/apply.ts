@@ -1,0 +1,271 @@
+// Applying a consent choice (phase-11 plan §8.5, §5.3 "Consent", D6; owner WP-G). Used only with
+// NEXT_PUBLIC_CONSENT_BAR on: instrumentation-client.ts calls `bootConsent()` once per page load, ConsentRoot calls
+// `changeConsent()` after a choice. Light: posthog-js, the Replay integration and the event code load on demand.
+//
+//   analytics on   import("posthog-js") on idle → init({ api_host: "/ingest", persistence: "localStorage+cookie",
+//                  advanced_disable_feature_flags, disable_session_recording, … }) → register(super props); after a
+//                  withdrawal on the same page: opt_in_capturing(). The first-touch cookie rc_ft (UTM + landing
+//                  path, 30 days) is written only now.
+//   analytics off  (withdraw) opt_out_capturing(); reset(); drop the queue; delete every ph_* cookie and
+//                  local/session storage key, and rc_ft.
+//   replay on      Sentry.lazyLoadIntegration("replayIntegration") → addIntegration(replay({ mask all text, inputs
+//                  and media })); sampled only on error (replaysOnErrorSampleRate 1.0, session rate 0, set at init).
+//   replay off     getReplay()?.stop().
+//   marketing      nothing: no ad tags exist.
+// `consent_choice` is tracked only when analytics becomes true (a rejection is never sent: nothing may be).
+import type { PostHog } from "posthog-js";
+import { clearPosthogQueue, loadPosthog, loadedPosthog } from "@/lib/analytics/posthog-client";
+import { posthogRedactShareCodes, redactSharePath, replayShareRedaction } from "@/lib/analytics/share-redaction";
+import { currentSuperProps, type MemberState } from "@/lib/analytics/super-props";
+import { authHintFromCookies } from "@/lib/auth/auth-hint";
+import { withSentry } from "@/lib/sentry/lazy";
+import type { ConsentChoice, ConsentCookie } from "./cookie";
+
+/** The first-touch cookie (only with analytics consent). */
+export const FIRST_TOUCH_COOKIE = "rc_ft";
+export const FIRST_TOUCH_MAX_AGE_SEC = 30 * 86_400;
+const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const;
+
+/** PostHog's init options with consent (plan §8.5). */
+export function posthogInitOptions() {
+  return {
+    api_host: "/ingest",
+    ui_host: "https://us.posthog.com",
+    persistence: "localStorage+cookie" as const,
+    capture_pageview: "history_change" as const,
+    capture_pageleave: true,
+    person_profiles: "identified_only" as const,
+    disable_session_recording: true,
+    // No autocapture (FIX-1, verify-1 security F5; plan §11 "no names or free text in PostHog"): posthog-js's default
+    // sends the text of every clicked element (an opponent's username in a game row, the member's own name in the
+    // account menu). Product events are the explicit `track()` calls of plan §10.
+    autocapture: false,
+    // Flags come from qk.me().flags (P1-12), never from PostHog's /decide.
+    advanced_disable_feature_flags: true,
+    // /r/<code> → /r/:code in every property (FIX-2).
+    before_send: posthogRedactShareCodes,
+  };
+}
+
+/** Replay options (plan §8.5): masks all text, inputs and media; share codes rewritten in recordings. */
+export const REPLAY_OPTIONS = { maskAllText: true, maskAllInputs: true, blockAllMedia: true, ...replayShareRedaction };
+
+type StorageLike = Pick<Storage, "length" | "key" | "removeItem">;
+type CookieJar = { cookie: string };
+
+export type ApplyDeps = {
+  posthogKey: string | undefined;
+  /** Schedules work after start-up (requestIdleCallback). */
+  idle: (fn: () => void) => void;
+  loadPosthog: (init: (ph: PostHog) => void) => void;
+  loadedPosthog: () => PostHog | null;
+  clearPosthogQueue: () => void;
+  /** Lazily loads and adds the Replay integration (Sentry's CDN), once. */
+  startReplay: () => void;
+  stopReplay: () => void;
+  /** `consent_choice` through lib/analytics/track.ts (loaded on demand). */
+  trackChoice: (props: ConsentChoice & { method: ConsentMethod; source: ConsentSource }) => void;
+  jar: () => CookieJar | null;
+  storages: () => StorageLike[];
+  location: () => { pathname: string; search: string; hostname: string; protocol: string } | null;
+  signedIn: () => boolean;
+};
+
+export type ConsentMethod = "accept_all" | "reject" | "save";
+export type ConsentSource = "banner" | "settings";
+
+function browserIdle(fn: () => void): void {
+  const w = globalThis as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void };
+  if (typeof w.requestIdleCallback === "function") w.requestIdleCallback(fn, { timeout: 2_000 });
+  else setTimeout(fn, 1);
+}
+
+let replayStarted = false;
+
+const defaultDeps: ApplyDeps = {
+  posthogKey: process.env.NEXT_PUBLIC_POSTHOG_KEY,
+  idle: browserIdle,
+  loadPosthog: (init) => loadPosthog(init),
+  loadedPosthog,
+  clearPosthogQueue,
+  startReplay: () => {
+    if (replayStarted) return;
+    replayStarted = true;
+    withSentry((Sentry) => {
+      void Sentry.lazyLoadIntegration("replayIntegration")
+        .then((replay) => Sentry.addIntegration(replay(REPLAY_OPTIONS)))
+        .catch(() => {
+          replayStarted = false;
+        });
+    });
+  },
+  stopReplay: () => {
+    withSentry((Sentry) => {
+      void Sentry.getReplay()?.stop();
+    });
+    replayStarted = false;
+  },
+  trackChoice: (props) => {
+    void import("@/lib/analytics/track").then(({ track }) => track("consent_choice", props));
+  },
+  jar: () => (typeof document === "undefined" ? null : document),
+  storages: () => {
+    if (typeof window === "undefined") return [];
+    const out: StorageLike[] = [];
+    try {
+      out.push(window.localStorage);
+    } catch {
+      // Storage blocked: nothing to clear.
+    }
+    try {
+      out.push(window.sessionStorage);
+    } catch {
+      // Storage blocked.
+    }
+    return out;
+  },
+  location: () => (typeof window === "undefined" ? null : window.location),
+  signedIn: () => (typeof document === "undefined" ? false : authHintFromCookies(document.cookie).signedIn),
+};
+
+/** The init callback: today's PostHog options plus consent's (persistence, no flags, no recording), super props. */
+export function initPosthogWithConsent(key: string, signedIn: boolean, memberState: MemberState = "unknown") {
+  return (posthog: PostHog) => {
+    posthog.init(key, posthogInitOptions());
+    posthog.register(currentSuperProps(signedIn, memberState));
+  };
+}
+
+function cookieNames(jar: CookieJar): string[] {
+  return jar.cookie
+    .split(";")
+    .map((p) => p.split("=")[0]?.trim() ?? "")
+    .filter(Boolean);
+}
+
+function deleteCookie(jar: CookieJar, name: string, hostname: string | null): void {
+  jar.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`;
+  // PostHog's cookie persistence writes on the registrable domain (".example.com"): clear that copy too.
+  if (hostname && hostname.includes(".") && !/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
+    const parts = hostname.split(".");
+    for (let i = 0; i < parts.length - 1; i++) {
+      jar.cookie = `${name}=; Max-Age=0; Path=/; Domain=.${parts.slice(i).join(".")}; SameSite=Lax`;
+    }
+  }
+}
+
+/** Every PostHog key: `ph_*` (cookies, local and session storage) and the `__ph_opt_in_out_*` marker. */
+export function isPosthogKey(name: string): boolean {
+  return name.startsWith("ph_") || name.startsWith("__ph_");
+}
+
+/** Deletes PostHog's storage and the first-touch cookie (withdraw). Exported for the unit tests and the dev route. */
+export function clearPosthogStorage(deps: Pick<ApplyDeps, "jar" | "storages" | "location"> = defaultDeps): void {
+  const jar = deps.jar();
+  const host = deps.location()?.hostname ?? null;
+  if (jar) {
+    for (const name of cookieNames(jar)) {
+      if (isPosthogKey(name) || name === FIRST_TOUCH_COOKIE) deleteCookie(jar, name, host);
+    }
+  }
+  for (const storage of deps.storages()) {
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (k && isPosthogKey(k)) keys.push(k);
+    }
+    for (const k of keys) storage.removeItem(k);
+  }
+}
+
+const UTM_VALUE = /^[A-Za-z0-9_.\-+]{1,64}$/;
+
+/** The first-touch value: UTM parameters (closed charset, ≤ 64 characters) and the landing path (share codes redacted). */
+export function firstTouchValue(pathname: string, search: string): string {
+  const params = new URLSearchParams(search);
+  const out = new URLSearchParams();
+  for (const k of UTM_KEYS) {
+    const v = params.get(k);
+    if (v && UTM_VALUE.test(v)) out.set(k, v);
+  }
+  out.set("path", redactSharePath(pathname).slice(0, 120));
+  return out.toString();
+}
+
+function writeFirstTouch(deps: ApplyDeps): void {
+  const jar = deps.jar();
+  const loc = deps.location();
+  if (!jar || !loc) return;
+  if (cookieNames(jar).includes(FIRST_TOUCH_COOKIE)) return;
+  const secure = loc.protocol === "https:" ? "; Secure" : "";
+  jar.cookie = `${FIRST_TOUCH_COOKIE}=${encodeURIComponent(firstTouchValue(loc.pathname, loc.search))}; Max-Age=${FIRST_TOUCH_MAX_AGE_SEC}; Path=/; SameSite=Lax${secure}`;
+}
+
+function enableAnalytics(deps: ApplyDeps, now: boolean): void {
+  const key = deps.posthogKey;
+  writeFirstTouch(deps);
+  const existing = deps.loadedPosthog();
+  if (existing) {
+    // Loaded earlier on this page and withdrawn since: capture again.
+    existing.opt_in_capturing();
+    return;
+  }
+  if (!key) return;
+  const load = () => deps.loadPosthog(initPosthogWithConsent(key, deps.signedIn()));
+  if (now) load();
+  else deps.idle(load);
+}
+
+function withdrawAnalytics(deps: ApplyDeps): void {
+  deps.clearPosthogQueue();
+  const ph = deps.loadedPosthog();
+  if (ph) {
+    try {
+      ph.opt_out_capturing();
+      ph.reset();
+    } catch {
+      // Telemetry never breaks the app.
+    }
+  }
+  clearPosthogStorage(deps);
+}
+
+/** Page load with a stored choice (instrumentation-client.ts, on branch): loads what the visitor allowed, on idle. */
+export function bootConsent(consent: ConsentChoice | null, deps: ApplyDeps = defaultDeps): void {
+  if (!consent) return;
+  if (consent.analytics) enableAnalytics(deps, false);
+  if (consent.replay) deps.startReplay();
+}
+
+/** A new choice on this page (ConsentRoot): enable or withdraw what changed, then `consent_choice` if analytics is on. */
+export function changeConsent(
+  next: ConsentCookie,
+  prev: ConsentChoice | null,
+  meta: { method: ConsentMethod; source: ConsentSource },
+  deps: ApplyDeps = defaultDeps,
+): void {
+  const was = prev ?? { analytics: false, replay: false, marketing: false };
+  if (next.analytics && !was.analytics) enableAnalytics(deps, true);
+  if (!next.analytics && was.analytics) withdrawAnalytics(deps);
+  if (next.replay && !was.replay) deps.startReplay();
+  if (!next.replay && was.replay) deps.stopReplay();
+  if (next.analytics && !was.analytics) {
+    deps.trackChoice({
+      analytics: next.analytics,
+      replay: next.replay,
+      marketing: next.marketing,
+      method: meta.method,
+      source: meta.source,
+    });
+  }
+}
+
+/** `navigator.globalPrivacyControl === true`: preferences open with everything off (an explicit accept stays allowed). */
+export function gpcEnabled(nav: { globalPrivacyControl?: unknown } | undefined = globalThis.navigator as never): boolean {
+  return nav?.globalPrivacyControl === true;
+}
+
+/** Test seam: forget that Replay was started. */
+export function resetApplyForTests(): void {
+  replayStarted = false;
+}

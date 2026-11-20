@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DEFAULT_BASELINE_ID, loadBaseline } from "@repo/chess-training/baselines/load";
 import * as K from "@repo/chess-training/weakness/constants";
-import { tabOfAnchor } from "../../app/how-we-grade/content";
+import { tabOfAnchor } from "../../app/(marketing)/how-we-grade/content";
 import { WEAKNESS_ANCHOR, bandExample, baselineLine, weaknessSections } from "./HowWeGradeWeakness";
 
 const text = () => weaknessSections().flatMap((s) => s.paragraphs).join("\n");

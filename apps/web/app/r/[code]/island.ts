@@ -29,6 +29,11 @@ export interface IslandConfig {
   /** NEXT_PUBLIC_POSTHOG_KEY (public by design), or null: no PostHog request at all. */
   posthogKey: string | null;
   appEnv: string;
+  /**
+   * Phase 11 (plan D6): NEXT_PUBLIC_CONSENT_BAR is on, so nothing is sent (PostHog or the e2e sink) unless the
+   * visitor's rc_consent cookie allows analytics (`v1:1:…`). False keeps today's behaviour.
+   */
+  consentGate: boolean;
 }
 
 export function shareIsland(board: typeof shareBoardSvg, cfg: IslandConfig): void {
@@ -47,8 +52,10 @@ export function shareIsland(board: typeof shareBoardSvg, cfg: IslandConfig): voi
   const strip = q("[data-testid='share-strip']");
   const id = "anon-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
 
+  const analyticsAllowed = () => !cfg.consentGate || /(?:^|;\s*)rc_consent=v1:1:[01]:[01]:\d+:[A-Za-z0-9_-]{16}(?:;|$)/.test(doc.cookie);
   const track = (event: string, props: Record<string, unknown>) => {
     try {
+      if (!analyticsAllowed()) return;
       if (cfg.sink) {
         const w = window as unknown as { __rcTelemetry?: unknown[] };
         (w.__rcTelemetry = w.__rcTelemetry || []).push({ event, props, ts: Date.now() });

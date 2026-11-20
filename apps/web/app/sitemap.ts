@@ -2,6 +2,7 @@ import { MetadataRoute } from "next";
 import { BLOG_CATEGORIES } from "@/lib/blog-types";
 import { BLOG_AUTHORS, getBlogPosts } from "@/lib/blog";
 import { BASE_URL } from "@/lib/seo";
+import { PUBLIC_V3 } from "@/lib/p11/switches";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const blogPosts = await getBlogPosts();
@@ -37,6 +38,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/terms`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${BASE_URL}/privacy`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${BASE_URL}/cookies`, changeFrequency: "yearly", priority: 0.2 },
+    // Phase 11 (WP-B; NEXT_PUBLIC_PUBLIC_V3 builds only, so the switch-off sitemap is today's): the licences page
+    // (D24) and How we grade (P3's indexable page, linked from the v3 footer).
+    ...(PUBLIC_V3
+      ? ([
+          { url: `${BASE_URL}/how-we-grade`, changeFrequency: "monthly", priority: 0.6 },
+          { url: `${BASE_URL}/licenses`, changeFrequency: "yearly", priority: 0.2 },
+        ] satisfies MetadataRoute.Sitemap)
+      : []),
   ];
 
   // Blog post pages

@@ -65,6 +65,11 @@ export interface CrossSiteInput {
   requestOrigin: string;
   /** `NEXT_PUBLIC_SITE_URL` (any URL; only its origin is used). */
   siteUrl?: string;
+  /**
+   * Phase 11 (plan §11 "CSRF", FIX-1): the route takes anonymous writes (contact, consent, feedback), so a cross-site
+   * browser request is refused even without a session cookie. A request with neither header (not a browser) passes.
+   */
+  anonymousWrites?: boolean;
 }
 
 /**
@@ -73,7 +78,7 @@ export interface CrossSiteInput {
  */
 export function crossSiteBlocked(i: CrossSiteInput): boolean {
   if (SAFE_METHODS.has(i.method.toUpperCase())) return false;
-  if (!i.hasSessionCookie) return false;
+  if (!i.hasSessionCookie && !i.anonymousWrites) return false;
   if (i.secFetchSite && i.secFetchSite.toLowerCase() !== "same-origin") return true;
   if (i.origin !== null) {
     const allowed = new Set([i.requestOrigin, originOf(i.siteUrl)].filter((o): o is string => !!o));

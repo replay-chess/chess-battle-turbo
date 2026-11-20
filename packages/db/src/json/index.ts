@@ -16,3 +16,7 @@ export * from "./jobs";
 export * from "./training";
 // M6 (P6, phase-06 plan 6.3): weakness_snapshots.metrics.
 export * from "./weakness";
+// M11 (P11, phase-11 plan 6.1): the stored consent choice (user_settings.consent, P9's column) and
+// support_requests.context.
+export * from "./consent";
+export * from "./contact-context";

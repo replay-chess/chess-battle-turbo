@@ -33,6 +33,7 @@ import { ReviewBoardArea, ReviewPlayerStrip } from "./ReviewBoardColumn";
 import { ReviewActionBar, useReviewPrimary } from "./ReviewFooter";
 import { ReviewPanel } from "./ReviewPanel";
 import "../review.css";
+import { useReviewLastSnapshot } from "@/lib/offline/useOfflineSnapshots";
 
 export type ReviewSource = "game_over" | "archive" | "home" | "deeplink" | "share_owner";
 
@@ -87,6 +88,8 @@ export function ReviewScreen({
     },
   });
   const dto = data.dto;
+  // Phase 11 (plan S19): the /offline page's "Last review" row (NEXT_PUBLIC_PWA_V3 builds).
+  useReviewLastSnapshot(dto, demo);
   const plies = reviewPlies(dto);
   const lastPly = plies.san.length - 1;
   const [store] = useState(() =>

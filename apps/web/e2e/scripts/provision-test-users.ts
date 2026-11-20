@@ -306,6 +306,19 @@ async function ensureUnentitledRow(db: UserDb, label: string, email: string, cle
   });
 }
 
+/**
+ * R "never had a trial" (CLAUDE.md, users.ts): its email must not be in the trial ledger either. A checkout run as R
+ * (membership.spec "checkout created with free trial") writes R's email hash there, after which the server rightly
+ * answers `trial_used` for R and every R-is-eligible test goes red until someone deletes the row by hand (regression r1
+ * "R-trial", INTEGRATE-FULL note b). Called by the e2e global setup after restoreReadOnlyUsers (FIX-1).
+ */
+export async function clearReadOnlyTrialLedger(db: Pick<PrismaClient, "trialLedger">): Promise<number> {
+  const { trialLedgerEmailHash } = await import("../../lib/billing/trial-ledger");
+  const { count } = await db.trialLedger.deleteMany({ where: { emailHash: trialLedgerEmailHash(letterEmail("R")) } });
+  if (count) console.log(`  Cleared R's trial-ledger row (R never had a trial)`);
+  return count;
+}
+
 /** Q: trial used long ago, no subscription. R: no billing state at all. */
 export async function restoreReadOnlyUsers(db: UserDb, now: Date = new Date()) {
   const day = 24 * 3_600_000;

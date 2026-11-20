@@ -8,6 +8,11 @@
 //        (5 retries), and on a P2002 race re-read;
 //   6. no verified email → nothing is written; GET /api/me answers 502 upstream_unavailable { provider: "clerk",
 //      kind: "unverified_email" } and the (app) layout falls back to marketing chrome. The next request retries.
+//
+// Phase 11 (plan §7.7, WP-C): when THIS call's insert created the row (`created`), `account_created` is sent and the
+// allowlisted `unsafeMetadata.signupSource` is copied to `User.signupSource`, from after() (lib/auth/account-created.ts).
+// The webhook does the same when its insert wins, so the event is sent exactly once per account.
+import { scheduleAccountCreated, type CreatedAccount, type SignupUserShape } from "@/lib/auth/account-created";
 import { handleClerkEvent, type ClerkUserPayload, type ClerkUserStore } from "@/lib/webhooks/clerk-events";
 
 export type ProvisionResult =
@@ -23,9 +28,11 @@ export type ProvisionDeps = {
   /** Step 1 (one indexed read). */
   findByGoogleId(googleId: string): Promise<{ id: bigint; referenceId: string } | null>;
   /** Step 2: the Clerk user as the webhook payload shape; null when Clerk has no such user. Throws when unreachable. */
-  loadClerkUser(clerkUserId: string): Promise<ClerkUserPayload | null>;
+  loadClerkUser(clerkUserId: string): Promise<ClerkUserWithSignup | null>;
   /** Steps 3–5. Undefined → the webhook module's Prisma store. */
   store?: ClerkUserStore;
+  /** This call's insert created the row (P11). Undefined → `account_created` + signupSource from after(). */
+  onCreated?: (created: CreatedAccount) => unknown;
 };
 
 /** A Clerk Backend API `User` (the fields we read) as the webhook's `UserJSON` payload shape. */
@@ -37,9 +44,16 @@ export type ClerkBackendUser = {
   lastName: string | null;
   username: string | null;
   imageUrl: string;
+  /** P11 attribution (plan S12): `{ signupSource, planIntent, v }` from the custom sign-up. */
+  unsafeMetadata?: unknown;
+  externalAccounts?: ReadonlyArray<{ provider?: unknown }> | null;
+  passwordEnabled?: boolean;
 };
 
-export function toClerkPayload(user: ClerkBackendUser): ClerkUserPayload {
+/** The webhook payload shape plus the sign-up fields recordAccountCreated() reads. */
+export type ClerkUserWithSignup = ClerkUserPayload & SignupUserShape;
+
+export function toClerkPayload(user: ClerkBackendUser): ClerkUserWithSignup {
   return {
     id: user.id,
     email_addresses: user.emailAddresses.map((e) => ({
@@ -52,6 +66,10 @@ export function toClerkPayload(user: ClerkBackendUser): ClerkUserPayload {
     last_name: user.lastName,
     username: user.username,
     image_url: user.imageUrl || null,
+    // Only what the Backend API user carries (a webhook-shaped payload stays exactly the P1 shape otherwise).
+    ...(user.unsafeMetadata !== undefined ? { unsafe_metadata: user.unsafeMetadata } : {}),
+    ...(user.externalAccounts ? { external_accounts: user.externalAccounts.map((a) => ({ provider: a?.provider ?? null })) } : {}),
+    ...(user.passwordEnabled !== undefined ? { password_enabled: user.passwordEnabled } : {}),
   };
 }
 
@@ -84,7 +102,7 @@ export async function provisionUser(clerkUserId: string, deps?: ProvisionDeps): 
   const existing = await d.findByGoogleId(clerkUserId);
   if (existing) return { status: "ok", userId: existing.id, userRef: existing.referenceId, created: false, relinked: false };
 
-  let clerkUser: ClerkUserPayload | null;
+  let clerkUser: ClerkUserWithSignup | null;
   try {
     clerkUser = await d.loadClerkUser(clerkUserId);
   } catch {
@@ -94,6 +112,11 @@ export async function provisionUser(clerkUserId: string, deps?: ProvisionDeps): 
 
   const outcome = await handleClerkEvent({ type: "user.created", data: clerkUser }, d.store);
   if (outcome.status === "applied" && outcome.userId != null && outcome.userRef) {
+    if (outcome.claims === "new") {
+      const created: CreatedAccount = { userId: outcome.userId, userRef: outcome.userRef, user: clerkUser };
+      if (d.onCreated) d.onCreated(created);
+      else await scheduleAccountCreated(created);
+    }
     return {
       status: "ok",
       userId: outcome.userId,
