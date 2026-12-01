@@ -20,9 +20,13 @@ import {
   runTool,
   runTools,
   storedEvalOf,
+  TOO_MANY_TOOLS_TEXT,
   TOOL_INPUTS,
+  tooManyToolsOutcome,
+  UNKNOWN_FEN_TEXT,
   type ToolContext,
 } from "./tools";
+import { epdOf } from "@repo/chess-analysis/board";
 
 const FEN_36 = replayOf(G01.game).fens[36] as string; // after 18…Bg3, White to move
 const FEN_10 = replayOf(G01.game).fens[10] as string; // a book position: stored eval, no stored line
@@ -253,5 +257,43 @@ describe("one round", () => {
     assert.deepEqual(next.slice(3).map((m) => (m.role === "tool" ? m.tool_call_id : null)), ["call_a", "call_b"]);
     assert.equal(JSON.stringify(before), beforeText, "earlier messages untouched");
     for (const m of next) ChatMessage.parse(m);
+  });
+});
+
+describe("FIX-3 M5: tools are bound to the conversation's positions; a round runs at most a few calls", () => {
+  const known = new Set(replayOf(G01.game).fens.map((f) => epdOf(f)));
+  const UNRELATED = "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1";
+
+  it("an unrelated FEN is a tool error for every FEN tool, and adds no moves to the scope", async () => {
+    const { client, calls } = engine(() => okLine(UNRELATED, [{ cp: 10, pv: ["e7e5"] }]));
+    for (const [name, input] of [
+      ["legal_moves", { fen: UNRELATED, square: null }],
+      ["analyse_position", { fen: UNRELATED, multipv: 1 }],
+      ["play_moves", { fen: UNRELATED, moves: ["e5"] }],
+      ["square_facts", { fen: UNRELATED, squares: ["e5"] }],
+    ] as const) {
+      const out = await runTool({ id: name, name, input }, ctx(client, { knownEpds: known }));
+      assert.equal(out.isError, true, name);
+      assert.equal((parse(out.content) as { error: string }).error, UNKNOWN_FEN_TEXT, name);
+      assert.deepEqual(out.sans, [], `${name}: nothing joins the allowed moves`);
+    }
+    assert.equal(calls.length, 0, "the engine is never asked");
+  });
+
+  it("a game position still works, and play_moves reports the position it produced", async () => {
+    const { client } = engine(() => okLine(FEN_36, [{ cp: 270, pv: ["f1f5"] }]));
+    const legal = await runTool({ id: "a", name: "legal_moves", input: { fen: FEN_36, square: "f1" } }, ctx(client, { knownEpds: known }));
+    assert.equal(legal.isError, false);
+    const played = await runTool({ id: "b", name: "play_moves", input: { fen: FEN_36, moves: ["Rxf5"] } }, ctx(client, { knownEpds: known }));
+    assert.equal(played.isError, false, played.content);
+    assert.equal(played.fens.length, 1);
+    assert.ok(!known.has(epdOf(played.fens[0]!)), "a new position, which the caller then adds to the known ones");
+  });
+
+  it("a call over the per-round limit gets an error message and runs nothing", () => {
+    const out = tooManyToolsOutcome({ id: "call_9", name: "analyse_position" });
+    assert.equal(out.isError, true);
+    assert.equal(out.callId, "call_9");
+    assert.equal((parse(out.content) as { error: string }).error, TOO_MANY_TOOLS_TEXT);
   });
 });

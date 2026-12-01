@@ -9,6 +9,9 @@
 //     fields point at the newest remaining occurrence;
 //   * another member's mistakes on a surviving shared game, the member's other mistakes and puzzle cards are untouched;
 //   * a batch boundary in between (p_limit 1) gives the same end state;
+//   * FIX-3 (verify-3 S4, M7b): the member's coach threads on the purged games go too, with their messages, also on a
+//     shared game that survives for another member; that member's thread there, the member's thread on a kept game and
+//     their general thread stay;
 //   * an extraction of ANOTHER game holding the same mistake (it locks the mistake, then bumps users last) and a purge
 //     started meanwhile both commit (the purge locks mistakes before its users bump; no 40P01).
 // The purge functions run as the worker role (TEST_WORKER_DATABASE_URL), as the IMPORT_PURGE job calls them.
@@ -93,6 +96,30 @@ describe("import purge vs the Mistake Bank (Postgres)", { skip: skipInt }, () =>
     }
   }
 
+  /** A coach thread of `u` on a game (kind GAME, subject = the game ref) or a general one, with two messages. */
+  async function thread(u: TestUser, gameId: string | null): Promise<string> {
+    hash++;
+    const [t] = await q<{ id: string }>(
+      `INSERT INTO coach_threads ("referenceId", "userId", kind, "subjectKey", "gameId")
+       SELECT $1, $2, CASE WHEN $3::bigint IS NULL THEN 'GENERAL' ELSE 'GAME' END::"CoachContextKind",
+              COALESCE((SELECT g."referenceId" FROM games g WHERE g.id = $3::bigint), 'general'), $3::bigint
+       RETURNING id::text AS id`,
+      [`ct${RUN_ID}${hash}`.slice(0, 30), u.id, gameId],
+    );
+    for (const [role, kind] of [
+      ["USER", "TYPED"],
+      ["COACH", "TYPED"],
+    ] as const) {
+      hash++;
+      await q(
+        `INSERT INTO coach_messages ("referenceId", "threadId", "userId", role, kind, text, status)
+         VALUES ($1, $2, $3, $4::"CoachRole", $5::"CoachMessageKind", 'Why was 19.Qd2 a mistake?', 'COMPLETE')`,
+        [`cm${RUN_ID}${hash}`.slice(0, 30), t!.id, u.id, role, kind],
+      );
+    }
+    return t!.id;
+  }
+
   async function puzzleCard(u: TestUser): Promise<string> {
     hash++;
     const [c] = await q<{ id: string }>(
@@ -151,7 +178,15 @@ describe("import purge vs the Mistake Bank (Postgres)", { skip: skipInt }, () =>
     // The other member's side of the shared game.
     const theirs = await mistake(other, "fork", [{ gameId: shared, ply: 22, at: "2026-11-08 10:00", opp: "me" }], "b");
     const puzzle = await puzzleCard(me);
-    return { me, other, cc1, cc2, shared, li, onlyPurged, alsoKept, untouched, theirs, puzzle };
+    // FIX-3 S4: coach threads (each with a question and an answer), as the ask pipeline writes them.
+    const threads = {
+      mineShared: await thread(me, shared),
+      mineDeleted: await thread(me, cc1),
+      mineKept: await thread(me, li),
+      mineGeneral: await thread(me, null),
+      theirsShared: await thread(other, shared),
+    };
+    return { me, other, cc1, cc2, shared, li, onlyPurged, alsoKept, untouched, theirs, puzzle, threads };
   }
 
   async function assertBank(w: Awaited<ReturnType<typeof world>>) {
@@ -191,6 +226,18 @@ describe("import purge vs the Mistake Bank (Postgres)", { skip: skipInt }, () =>
     assert.equal(await count(`training_attempts WHERE "cardId" = $1`, [w.theirs.cardId]), 2);
     assert.equal(await bankCount(w.other, "fork"), 1);
     assert.equal(await count(`training_attempts WHERE "cardId" = $1`, [w.puzzle]), 3, "puzzle attempts stay");
+
+    // FIX-3 S4: the member's coach threads on purged games are gone with their messages, the survivor's included.
+    for (const [name, id, kept] of [
+      ["the member's thread on the surviving shared game", w.threads.mineShared, false],
+      ["the member's thread on a deleted game", w.threads.mineDeleted, false],
+      ["the member's thread on a kept Lichess game", w.threads.mineKept, true],
+      ["the member's general thread", w.threads.mineGeneral, true],
+      ["the other member's thread on the shared game", w.threads.theirsShared, true],
+    ] as const) {
+      assert.equal(await count(`coach_threads WHERE id = $1`, [id]), kept ? 1 : 0, name);
+      assert.equal(await count(`coach_messages WHERE "threadId" = $1`, [id]), kept ? 2 : 0, `${name}: messages`);
+    }
   }
 
   it("import_purge_batch (by source): a mistake only in purged games goes with its card and attempts; one seen elsewhere is re-pointed", async () => {

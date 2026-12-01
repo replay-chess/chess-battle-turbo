@@ -5,6 +5,7 @@
 // 2's "Ask about this move" → the explain card "19.Qd2 · Miss · from your review" → Explain: the stored, verified
 // explanation streams (`model = "stored"`), its SAN chips carry `data-checked` and the "Checked" tooltip, and the
 // fair-use meter does not move (an explanation is not a question). Every answer is read back from coach_messages.
+import { SAN_CHECKED_TITLES } from "../../../lib/coach/copy";
 import { clickUntil, control, openReview } from "../review/_lib/review";
 import { coachDevice, coachStateTags, expect, latestAnswer, questionsUsed, settled, test, visibleTestId, type CoachDevice } from "../../fixtures/coach";
 
@@ -74,7 +75,9 @@ for (const device of ["desktop-1440", "iphone"] as const satisfies readonly Coac
         await expect(bubble.getByTestId("coach-verified")).toBeVisible();
         const chips = bubble.locator("[data-checked]");
         expect(await chips.count(), "the explanation's moves are engine-checked chips").toBeGreaterThan(0);
-        await expect(chips.first()).toHaveAttribute("title", "Checked: legal here, from the engine’s line");
+        // FIX-3 (verify-3 S2): each chip is one the server checked, and its tooltip says where the move was found.
+        const titles = await chips.evaluateAll((els) => els.map((e) => [e.getAttribute("data-source"), e.getAttribute("title")]));
+        for (const [source, title] of titles) expect(title, String(source)).toBe(SAN_CHECKED_TITLES[source as keyof typeof SAN_CHECKED_TITLES]);
         // The plan's budget is < 1 s from the click to the first sentence (a stored explanation needs no model).
         expect(firstSentenceMs, "first sentence of a stored explanation").toBeLessThan(1_000);
 

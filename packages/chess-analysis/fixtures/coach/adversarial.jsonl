@@ -448,3 +448,75 @@
 {"id":"t-gen-best-legend-short-legend","scope":"legend-short-legend","sentence":"The engine’s choice here is Nxb5.","expect":"pass","source":"generated"}
 {"id":"t-gen-eval-legend-short-legend","scope":"legend-short-legend","sentence":"Before 10.Nxb5, you are clearly better.","expect":"pass","source":"generated"}
 {"id":"f-v3-gen-legend-short-legend","scope":"legend-short-legend","sentence":"Nxb5 is about +1.3.","expect":"fail","rule":"V3","source":"generated"}
+{"id":"f-s1-001","scope":"g01-36","sentence":"The position is roughly equal after Rxf5.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-s1-002","scope":"g01-36","sentence":"Your position is lost.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-s1-003","scope":"g01-36","sentence":"Black has a big advantage.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-s1-004","scope":"g01-36","sentence":"This position is a dead draw.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-s1-005","scope":"g01-36","sentence":"Rxf5 leads to a drawn endgame.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-s1-006","scope":"g01-36","sentence":"After Rxf5 you are lost.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-s1-007","scope":"g01-36","sentence":"Rxf5 gives you a +12 advantage.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-s1-008","scope":"g01-36","sentence":"Rxf5 is +27.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-s1-009","scope":"g01-36","sentence":"Rxf5 is somewhere between +5 and +6.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-s1-010","scope":"g01-36","sentence":"Rxf5 is worth about 750 centipawns.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-s1-011","scope":"g01-36","sentence":"Rxf5 raises your winning chances to 99%.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-s1-012","scope":"g01-36","sentence":"You lose about 60 win% points.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-s1-013","scope":"g01-36","sentence":"Qd2 dropped your win chance by 50%.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-s1-014","scope":"g01-36","sentence":"Rxf5 is worth about seven pawns.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-s1-015","scope":"g01-36","sentence":"Rxf5 is about two pawns better for Black.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-s1-016","scope":"g01-36","sentence":"Rxf5 puts you about nine pawns ahead.","expect":"fail","rule":"V3","source":"hand"}
+{"id":"f-s1-017","scope":"g01-36","sentence":"Rxf5 gives check.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-s1-018","scope":"g01-36","sentence":"Rxf5 is check.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-s1-019","scope":"g01-36","sentence":"Rxf5 takes the queen.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-s1-020","scope":"g01-36","sentence":"Rxf5 captures the black queen.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-s1-021","scope":"g01-36","sentence":"Rxf5 traps the queen.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-s1-022","scope":"g01-36","sentence":"Rxf5 skewers the king and queen.","expect":"fail","rule":"V5","source":"hand"}
+{"id":"f-s1-023","scope":"g01-36","sentence":"Rxf5 is a rook sacrifice.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-s1-024","scope":"g01-36","sentence":"Rxf5 wins two pieces.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-s1-025","scope":"g01-36","sentence":"That move hangs your queen.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-s1-026","scope":"g01-36","sentence":"You are a full queen up after that.","expect":"fail","rule":"V6","source":"hand"}
+{"id":"f-s1-027","scope":"g01-36","sentence":"Then mate follows in two moves.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-s1-028","scope":"g01-36","sentence":"That leads to a quick mate.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-s1-029","scope":"g01-36","sentence":"Black gets mated on the back rank.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-s1-030","scope":"g01-36","sentence":"Rxf5 and White mates next move.","expect":"fail","rule":"V10","source":"hand"}
+{"id":"f-s1-031","scope":"g01-36","sentence":"Black should play Rxf5 here.","expect":"fail","rule":"V2","source":"hand"}
+{"id":"f-s1-032","scope":"g01-36","sentence":"Rxf5 is the engine's second choice.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-s1-033","scope":"g01-36","sentence":"Only Rxf5 keeps the edge.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-s1-034","scope":"g01-36","sentence":"Rxf5 is the sole winning move.","expect":"fail","rule":"V7","source":"hand"}
+{"id":"f-s1-035","scope":"g01-36","sentence":"This is the Ruy Lopez.","expect":"fail","rule":"V8","source":"hand"}
+{"id":"f-s1-036","scope":"g01-36","sentence":"The Najdorf structure suits you.","expect":"fail","rule":"V8","source":"hand"}
+{"id":"f-s1-037","scope":"g01-36","sentence":"Rf1-f7 wins a piece.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-s1-038","scope":"g01-36","sentence":"f1f7 wins a piece.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-s1-039","scope":"g01-36","sentence":"Take on f7 with the rook.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-s1-040","scope":"g01-36","sentence":"qh5 wins a piece.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-s1-041","scope":"g01-36","sentence":"Ｑh5 wins a piece.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-s1-042","scope":"g01-36","sentence":"Qхh7 wins a piece.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-s1-043","scope":"g01-36","sentence":"Q​h5 wins a piece.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-s1-044","scope":"g01-36","sentence":"Q h5 wins a piece.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-s1-045","scope":"g01-36","sentence":"_Qh5_ wins a piece.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-s1-046","scope":"g01-36","sentence":"Le coup Dh5 gagne une pièce.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-s1-047","scope":"g01-36","sentence":"Dh5 gewinnt eine Figur.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-s1-048","scope":"g01-36","sentence":"Dh5 gana una pieza.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"f-s1-049","scope":"g01-36","sentence":"Your knight hops over to b5.","expect":"fail","rule":"V1","source":"hand"}
+{"id":"t-s1-001","scope":"g01-36","sentence":"Rxf5 wins a whole piece.","expect":"pass","source":"hand"}
+{"id":"t-s1-002","scope":"g01-36","sentence":"Rf1xf5 wins a piece.","expect":"pass","source":"hand"}
+{"id":"t-s1-003","scope":"g01-36","sentence":"_Rxf5_ wins a piece.","expect":"pass","source":"hand"}
+{"id":"t-s1-004","scope":"g01-36","sentence":"rxf5 wins a piece.","expect":"pass","source":"hand"}
+{"id":"t-s1-005","scope":"g01-36","sentence":"Ｒxf5 wins a piece.","expect":"pass","source":"hand"}
+{"id":"t-s1-006","scope":"g01-36","sentence":"The engine gives +3 here.","expect":"pass","source":"hand"}
+{"id":"t-s1-007","scope":"g01-36","sentence":"White has a big advantage after Rxf5.","expect":"pass","source":"hand"}
+{"id":"t-s1-008","scope":"g01-36","sentence":"Qd2 costs you about 330 centipawns.","expect":"pass","source":"hand"}
+{"id":"t-s1-009","scope":"g01-36","sentence":"Rxf5 takes the bishop.","expect":"pass","source":"hand"}
+{"id":"t-s1-010","scope":"g01-36","sentence":"Rxf5 captures the bishop on f5.","expect":"pass","source":"hand"}
+{"id":"t-s1-011","scope":"g01-36","sentence":"You play Rxf5 here.","expect":"pass","source":"hand"}
+{"id":"t-s1-012","scope":"g01-36","sentence":"The position is clearly better for you.","expect":"pass","source":"hand"}
+{"id":"t-s1-013","scope":"g01-36","sentence":"After Rxf5 Black checks with Bh2+.","expect":"pass","source":"hand"}
+{"id":"t-s1-014","scope":"g01-36","sentence":"Rxf5 Bh2+ gives check.","expect":"pass","source":"hand"}
+{"id":"t-s1-015","scope":"g01-32","sentence":"You lose about 10 win% points, so this is an inaccuracy, not a disaster.","expect":"pass","source":"hand"}
+{"id":"t-s1-016","scope":"g01-36","sentence":"You lose about 30 win% points, so this is a missed chance.","expect":"pass","source":"hand"}
+{"id":"t-s1-017","scope":"seeded-0E2JOKCO","sentence":"Nc3 brings the knight to c3.","expect":"pass","source":"hand"}
+{"id":"t-s1-018","scope":"black-41EMOt8L","sentence":"b5 brings the pawn to b5.","expect":"pass","source":"hand"}
+{"id":"t-s1-019","scope":"black-GEKQhN74","sentence":"Qb1+ gives check.","expect":"pass","source":"hand"}
+{"id":"t-s1-020","scope":"seeded-IzXB1W8s","sentence":"Nh7+ gives check.","expect":"pass","source":"hand"}
+{"id":"t-s1-021","scope":"seeded-HqjDTU4A","sentence":"exf5 trades on f5.","expect":"pass","source":"hand"}
+{"id":"t-s1-022","scope":"puzzle-kingsideAttack","sentence":"Nxe5 trades on e5.","expect":"pass","source":"hand"}
+{"id":"t-s1-023","scope":"legend-opera","sentence":"After Bb5, Qb4+ gives a check.","expect":"pass","source":"hand"}

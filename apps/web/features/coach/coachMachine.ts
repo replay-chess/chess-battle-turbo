@@ -717,7 +717,7 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
       if (turn.status === "pending" || turn.status === "streaming" || turn.status === "complete") return s;
       if (m.status === "streaming" || m.status === "failed") return s;
       const status: CoachTurn["status"] = m.status === "complete" ? "complete" : m.status === "fallback" ? "fallback" : "stopped";
-      const sentences: CoachTurnSentence[] = m.sentences.filter((x) => x.v).map((x, i) => ({ i, text: x.t, verified: true as const, checks: [] }));
+      const sentences: CoachTurnSentence[] = m.sentences.filter((x) => x.v).map((x, i) => ({ i, text: x.t, verified: true as const, checks: x.c ?? [] }));
       const entries = withTurn(s, index, {
         status,
         sentences,

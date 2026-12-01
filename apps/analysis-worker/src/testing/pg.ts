@@ -56,7 +56,11 @@ export const PRIVATE_TABLES = {
   // P7 (replay_worker.p7.sql): HOUSEKEEPING's coach retention / stale sweep / prunes / tomorrow's budget and
   // REVIEW_TEXT's background-cost upserts touch ANY coach row, while the web's coach suites write these tables.
   coach_messages: `SELECT (id, "threadId", "userId", status, "createdAt"), UPDATE (status), DELETE`,
-  coach_usage_days: `SELECT, DELETE, INSERT ("userId", day, "bgCostMicroUsd"), UPDATE ("bgCostMicroUsd")`,
+  // FIX-3 (verify-3 M8): the retention's empty-thread delete reads (id, "lastMessageAt") only.
+  coach_threads: `SELECT (id, "lastMessageAt"), DELETE`,
+  // FIX-3 (M7b): REVIEW_TEXT charges its own budget table, never the member's chat meter.
+  coach_usage_days: `SELECT, DELETE`,
+  coach_review_text_days: "SELECT, INSERT, UPDATE, DELETE",
   coach_spend_days: `SELECT, DELETE, INSERT (day, "bgCostMicroUsd", "budgetMicroUsd"), UPDATE ("bgCostMicroUsd", "budgetMicroUsd")`,
 } as const;
 

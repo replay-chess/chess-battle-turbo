@@ -8,7 +8,9 @@
 //   - nothing for: another member (not a player: not_found), an unanalysed game, text P7 already wrote at this version;
 //     a DONE job at this version is never revived (unchanged) unless the text is a gate TEMPLATE;
 //   - D24 rule 1: a TEMPLATE the worker's gate wrote at the current version (breaker day, REVIEW_LLM_TEXT off) is
-//     re-queued once its retry window passed and the breaker is clear: the DONE row is revived (QUEUED, llm:true).
+//     re-queued once its retry window passed and the breaker is clear: the DONE row is revived (QUEUED, llm:true);
+//   - FIX-3 (verify-3 B1/S3): with the member's review-text budget spent (coach_review_text_days rows at the day, month
+//     or cost cap) nothing is due or queued; under it the same open queues.
 // Skipped without TEST_DATABASE_URL.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -147,5 +149,33 @@ describe("enqueueReviewText (Postgres, P3 review seed rows)", { skip: URL_ ? fal
     assert.equal((row.payload as { llm: boolean }).llm, true);
     assert.equal(kicks.length, k0 + 1);
     assert.equal((await getReview(rawDb(db), viewer(me), refs.GAME!, Date.now())).dto.review?.textJobQueued, true);
+  });
+  it("FIX-3: a spent review-text budget (day, month or cost) queues nothing; under it the open queues", async () => {
+    const key = reviewTextDedupeKey(gameId, color, REVIEW_TEXT_PROMPT_VERSION);
+    await db.$executeRaw(Prisma.sql`DELETE FROM jobs WHERE "dedupeKey" = ${key}`);
+    await db.$executeRaw(Prisma.sql`UPDATE player_reviews SET "textStatus" = 'TEMPLATE', "promptVersion" = NULL WHERE "gameId" = ${gameId} AND color = ${color}`);
+    const limits = { perDay: 2, perMonth: 4, costMicroUsdPerMonth: 9_000 };
+    const setToday = (texts: number, cost: number) => db.$executeRaw(Prisma.sql`
+      INSERT INTO coach_review_text_days ("userId", day, texts, "costMicroUsd") VALUES (${me.id}, (now() AT TIME ZONE 'UTC')::date, ${texts}::smallint, ${cost}::int)
+      ON CONFLICT ("userId", day) DO UPDATE SET texts = EXCLUDED.texts, "costMicroUsd" = EXCLUDED."costMicroUsd"`);
+    const k0 = kicks.length;
+    try {
+      for (const [texts, cost, why] of [
+        [2, 0, "the day cap"],
+        [1, 9_000, "the cost cap"],
+      ] as const) {
+        await setToday(texts, cost);
+        const d = await reviewTextDecision(rawDb(db), { viewerId: me.id, ref: refs.GAME! }, { limits });
+        assert.equal(d.due, false, why);
+        assert.equal((await enqueueReviewText(rawDb(db), { viewerId: me.id, ref: refs.GAME! }, { kick, limits })).outcome, "not_needed", why);
+      }
+      assert.equal((await enqueueReviewText(rawDb(db), { viewerId: me.id, ref: refs.GAME! }, { kick, limits: { ...limits, perMonth: 1, perDay: 10 } })).outcome, "not_needed", "the month cap");
+      assert.equal((await textJob()).length, 0);
+      assert.equal(kicks.length, k0);
+      await setToday(1, 100);
+      assert.equal((await enqueueReviewText(rawDb(db), { viewerId: me.id, ref: refs.GAME! }, { kick, limits })).outcome, "queued", "under budget");
+    } finally {
+      await db.$executeRaw(Prisma.sql`DELETE FROM coach_review_text_days WHERE "userId" = ${me.id}`);
+    }
   });
 });

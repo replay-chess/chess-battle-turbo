@@ -7,19 +7,24 @@
 //   - an analysis at GAME_ENDED queues REVIEW_TEXT for each member side in its own final batch (dedupe key, payload,
 //     priority); a BACKLOG analysis queues none; with the switch off none; a second enqueue is a no-op (dedupe);
 //   - structured output → verified → ONE batch: player_reviews (content/textStatus/model/promptVersion through
-//     review-text.ts), mistakes.texts in P5's MistakeTextV1 shape, bgCost on the member's local day and today's spend
-//     row, the job DONE; `review:text_ready` emitted after the commit with P2's body fields;
+//     review-text.ts), mistakes.texts in P5's MistakeTextV1 shape, the model cost on the member's review-text budget
+//     (coach_review_text_days, UTC day; never the chat meter coach_usage_days, FIX-3 S3) and today's spend row, the
+//     job DONE; `review:text_ready` emitted after the commit with P2's body fields;
 //   - per-field regenerate: a false sentence in one field → one regenerate → the field is model text; a field that
 //     fails twice keeps the template (`v:false`), the others stay model text, FALLBACK;
 //   - refusal → the templates for everything (FALLBACK, source template);
 //   - the breaker tripped, REVIEW_LLM_TEXT off, a payload with `llm:false` → TEMPLATE with no LLM call;
-//   - an LLM outage: retried (30 s back-off), terminal after the last attempt → FALLBACK templates + `fallback` emit.
+//   - an LLM outage: retried (30 s back-off), terminal after the last attempt → FALLBACK templates + `fallback` emit;
+//   - FIX-3 (verify-3 B1/S3): a non-entitled member's side is never queued by the final batch and, queued another way,
+//     runs without a model call (TEMPLATE, `not_entitled`); a member at the per-day, per-month or monthly cost cap is
+//     neither queued nor called (TEMPLATE, `member_cap`); concurrent reservations never pass the cap.
 // Skipped without TEST_DATABASE_URL.
 import type { Fault } from "../config/faults";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { after, before, describe, it } from "node:test";
+import pg from "pg";
 import { mockGradeInput } from "@repo/chess-analysis/fixtures/labels/design-mock";
 import { replaySan } from "@repo/chess-analysis/replay";
 import { verifySentence } from "@repo/chess-analysis/verify/index";
@@ -45,7 +50,10 @@ import { FakeClock } from "../scheduler/clock";
 import { RecordingEmitter } from "../socket/emit";
 import { jobRow, makeGame, makeUser, setupInt, skipInt, type IntEnv, type TestUser } from "../testing/pg";
 import { runJob, type HandlerMap } from "./runner";
-import { coachInputOf, reviewTextHandler, scopesOf, toLoaded, loadStatement, type ReviewTextDeps } from "./review-text";
+import { coachInputOf, reserveReviewTextStatement, reviewTextHandler, scopesOf, toLoaded, loadStatement, type ReviewTextDeps } from "./review-text";
+
+/** Room for every attempt this file makes for one member in a day (the budget cases set their own limits). */
+const WIDE = { perDay: 1_000, perMonth: 10_000, costMicroUsdPerMonth: 1_000_000_000 };
 
 const ME = "int-rtext-00000001";
 const G01 = mockGradeInput("GAME").replay.uci;
@@ -83,7 +91,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     // testing/pg.ts gives this file private copies of jobs, game_analyses and the coach counter tables (granted as
     // replay_worker.p7.sql grants the public ones), so today's spend row is this file's own.
     env = await setupInt("rtext");
-    configureReviewTextEnqueue(true);
+    configureReviewTextEnqueue(true, WIDE);
   });
   after(async () => {
     configureReviewTextEnqueue(false);
@@ -93,6 +101,13 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
   async function q<T = Record<string, unknown>>(text: string, values: unknown[] = []): Promise<T[]> {
     return (await env.owner.query(text, values)).rows as T[];
   }
+  /** A paying member (Dodo `active`), as the webhook writes it: what entitled-sql.ts reads. */
+  const entitle = (u: TestUser) => q(`UPDATE users SET "subscriptionStatus" = 'active', "currentPeriodEnd" = now() + interval '30 days' WHERE id = $1`, [u.id]);
+  const budgetRows = (u: TestUser) =>
+    q<{ day: string; texts: number; cost: number }>(
+      `SELECT to_char(day, 'YYYY-MM-DD') AS day, texts, "costMicroUsd" AS cost FROM ${env.schema}.coach_review_text_days WHERE "userId" = $1 ORDER BY day`,
+      [u.id],
+    );
 
   async function game(white: TestUser, black: TestUser, uci: readonly string[], winner: string | null, timeClass = "BLITZ") {
     const g = await makeGame(env.owner, white, black, { plyCount: uci.length, analysisStatus: "QUEUED" });
@@ -172,6 +187,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
           budgetFloorMicroUsd: 5_000_000,
           events,
           book: new OpeningBook(() => s.openings(), silentLogger),
+          limits: WIDE,
           ...deps,
         }),
       },
@@ -232,6 +248,8 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
   it("an analysis at GAME_ENDED queues REVIEW_TEXT per member side in its final batch; BACKLOG and a second run queue none", async () => {
     white = await makeUser(env.owner, "rtw");
     black = await makeUser(env.owner, "rtb");
+    await entitle(white);
+    await entitle(black);
     await q(`UPDATE users SET "timeZone" = 'Asia/Kolkata' WHERE id = $1`, [white.id]);
     g01 = await game(white, black, G01, "black");
     await analyse(g01);
@@ -252,7 +270,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     configureReviewTextEnqueue(false);
     const off = await game(white, black, CC0[1]!.uci, CC0[1]!.winner);
     await analyse(off);
-    configureReviewTextEnqueue(true);
+    configureReviewTextEnqueue(true, WIDE);
     assert.equal((await textJobs(off.id)).length, 0, "REVIEW_LLM_TEXT off: nothing queued");
   });
 
@@ -291,17 +309,18 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.deepEqual(sent[0]!.userRefs, [white.ref]);
     assert.equal(sent[0]!.dedupeKey, `review_text_ready:${g01.id}:w:v${REVIEW_PROMPT_VERSION}`);
     assert.equal(events.named("review_text_generated").length, 1);
-    // the background cost: the member's local day (Asia/Kolkata) and today's breaker row
-    const usage = await q<{ day: string; bg: number }>(
-      `SELECT to_char(day, 'YYYY-MM-DD') AS day, "bgCostMicroUsd" AS bg FROM ${env.schema}.coach_usage_days WHERE "userId" = $1`,
-      [white.id],
-    );
-    const kolkata = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(clock.now()));
-    assert.equal(usage.length, 1);
-    assert.equal(usage[0]!.day, kolkata);
-    assert.ok(usage[0]!.bg > 0);
+    // FIX-3 S3: the model cost goes to the member's review-text budget (UTC day, one reserved attempt) and today's
+    // breaker row; the member's chat meter (coach_usage_days, the $1.50 cost cap) is untouched.
+    const budget = await budgetRows(white);
+    const [utcToday] = await q<{ d: string }>(`SELECT to_char((now() AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD') AS d`);
+    assert.equal(budget.length, 1);
+    assert.equal(budget[0]!.day, utcToday!.d);
+    assert.equal(budget[0]!.texts, 1, "one reserved attempt");
+    assert.ok(budget[0]!.cost > 0);
+    const chatMeter = await q(`SELECT 1 FROM ${env.schema}.coach_usage_days WHERE "userId" = $1`, [white.id]);
+    assert.equal(chatMeter.length, 0, "review text never reaches the chat cost cap");
     const spend = await q<{ bg: string }>(`SELECT "bgCostMicroUsd"::text AS bg FROM ${env.schema}.coach_spend_days WHERE day = (now() AT TIME ZONE 'UTC')::date`);
-    assert.equal(Number(spend[0]!.bg), usage[0]!.bg);
+    assert.equal(Number(spend[0]!.bg), budget[0]!.cost);
     // P5's MistakeTextV1 for the verified bank texts of this game
     const texts = await q<{ texts: unknown; at: Date | null }>(
       `SELECT m.texts, m."textVerifiedAt" AS at FROM mistakes m JOIN mistake_occurrences mo ON mo."mistakeId" = m.id
@@ -451,12 +470,12 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.equal((emitter.sent.at(-1)!.data as { status: string }).status, "fallback");
   });
 
-  it("a failed attempt after a paid call still charges that call to the member's bg cost and the breaker's day", async () => {
+  it("a failed attempt after a paid call still charges that call to the member's review-text budget and the breaker's day", async () => {
     await reset(g01.id);
     await requeue(g01.id, "w", { v: 1, gameId: g01.id, color: "w", promptVersion: 1, llm: true });
     await q(`DELETE FROM ${env.schema}.coach_spend_days`);
     const bg = async () => {
-      const [u] = await q<{ bg: string | null }>(`SELECT sum("bgCostMicroUsd")::text AS bg FROM ${env.schema}.coach_usage_days WHERE "userId" = $1`, [white.id]);
+      const [u] = await q<{ bg: string | null }>(`SELECT sum("costMicroUsd")::text AS bg FROM ${env.schema}.coach_review_text_days WHERE "userId" = $1`, [white.id]);
       const [d] = await q<{ bg: string | null }>(`SELECT sum("bgCostMicroUsd")::text AS bg FROM ${env.schema}.coach_spend_days`);
       return { member: Number(u?.bg ?? 0), day: Number(d?.bg ?? 0) };
     };
@@ -482,7 +501,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.equal(costs.length, 2, "the regenerate call was made and failed");
     assert.ok(costs[0]! > 0, "the first call was priced");
     const after_ = await bg();
-    assert.equal(after_.member - before.member, costs[0], "the member's bg cost carries the paid first call");
+    assert.equal(after_.member - before.member, costs[0], "the member's review-text budget carries the paid first call");
     assert.equal(after_.day - before.day, costs[0], "the breaker's day carries it too");
     assert.equal((await review(g01.id, "w")).promptVersion, null, "nothing was written: the attempt failed");
   });
@@ -497,6 +516,125 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
         assert.ok(["READY", "FALLBACK"].includes(row.textStatus), row.textStatus);
         await assertVerified(real.id, color);
       }
+    }
+  });
+  it("FIX-3 B1: a non-member's side is never queued by the final batch; queued another way it runs with no model call", async () => {
+    const nonMember = await makeUser(env.owner, "rtn");
+    const g = await game(white, nonMember, G01, "black");
+    await analyse(g);
+    assert.deepEqual(
+      (await textJobs(g.id)).map((j) => j.dedupeKey),
+      [reviewTextDedupeKey(g.id, "w", REVIEW_PROMPT_VERSION)],
+      "only the entitled member's side",
+    );
+    // A job for the non-member's side from elsewhere (an old row, a script): the worker re-checks entitlement.
+    await q(`DELETE FROM ${env.schema}.jobs WHERE kind = 'REVIEW_TEXT' AND "gameId" = $1`, [g.id]);
+    await q(
+      `INSERT INTO ${env.schema}.jobs (kind, priority, "fairSeq", "dedupeKey", payload, "userId", "gameId", "runAt", "maxAttempts")
+       VALUES ('REVIEW_TEXT', $3, 0, $1, $4::jsonb, $5, $2, (now() AT TIME ZONE 'UTC') - interval '1 second', 3)`,
+      [reviewTextDedupeKey(g.id, "b", REVIEW_PROMPT_VERSION), g.id, JOB_PRIORITY.GAME_ENDED, JSON.stringify({ v: 1, gameId: g.id, color: "b", promptVersion: REVIEW_PROMPT_VERSION, llm: true }), nonMember.id],
+    );
+    const spy = new ScriptedLlm([(a) => a]);
+    const telemetry = new RecordingTelemetry();
+    assert.equal(await runner(textHandlers({ llm: spy }).handlers, new RecordingEmitter(), () => null, telemetry).run(["REVIEW_TEXT"]), "done");
+    assert.equal(spy.calls.length, 0, "no model call for a non-member");
+    assert.equal((await review(g.id, "b")).textStatus, "TEMPLATE");
+    assert.equal((await budgetRows(nonMember)).length, 0, "nothing reserved or charged");
+    const job = (await textJobs(g.id))[0]!;
+    assert.equal(job.status, "DONE");
+    const [res] = await q<{ result: { reason?: string } }>(`SELECT result FROM ${env.schema}.jobs WHERE id = $1`, [job.id]);
+    assert.equal(res!.result.reason, "not_entitled");
+  });
+
+  it("FIX-3 B1/S3: a member at the per-day, per-month or monthly cost cap is neither queued nor called", async () => {
+    const m = await makeUser(env.owner, "rtc");
+    await entitle(m);
+    const nonEntitledOpp = await makeUser(env.owner, "rto");
+    const limits = { perDay: 2, perMonth: 3, costMicroUsdPerMonth: 50_000 };
+    const setToday = (texts: number, cost: number) =>
+      q(
+        `INSERT INTO ${env.schema}.coach_review_text_days ("userId", day, texts, "costMicroUsd") VALUES ($1, (now() AT TIME ZONE 'UTC')::date, $2, $3)
+         ON CONFLICT ("userId", day) DO UPDATE SET texts = EXCLUDED.texts, "costMicroUsd" = EXCLUDED."costMicroUsd"`,
+        [m.id, texts, cost],
+      );
+    // Enqueue: at the day cap the final batch queues nothing for this member.
+    configureReviewTextEnqueue(true, limits);
+    try {
+      await setToday(2, 0);
+      const capped = await game(m, nonEntitledOpp, G01, "black");
+      await analyse(capped);
+      assert.equal((await textJobs(capped.id)).length, 0, "day cap: not queued");
+      await setToday(1, 50_000);
+      const costCapped = await game(m, nonEntitledOpp, G01, "black");
+      await analyse(costCapped);
+      assert.equal((await textJobs(costCapped.id)).length, 0, "monthly cost cap: not queued");
+      // last month's rows do not count against this month
+      await setToday(0, 0);
+      await q(
+        `INSERT INTO ${env.schema}.coach_review_text_days ("userId", day, texts, "costMicroUsd")
+         VALUES ($1, date_trunc('month', now() AT TIME ZONE 'UTC')::date - 1, 99, 9999999)`,
+        [m.id],
+      );
+      const fresh = await game(m, nonEntitledOpp, G01, "black");
+      await analyse(fresh);
+      assert.equal((await textJobs(fresh.id)).length, 1, "under budget: queued (last month's rows are not this month)");
+
+      // Run: the queued job of `fresh` meets a budget spent since it was queued (a backlog) → TEMPLATE, no call.
+      const spy = new ScriptedLlm([(a) => a]);
+      for (const [texts, cost, why] of [
+        [2, 0, "day"],
+        [1, 50_000, "cost"],
+      ] as const) {
+        await setToday(texts, cost);
+        await q(`UPDATE player_reviews SET "textStatus" = 'TEMPLATE', model = NULL, "promptVersion" = NULL WHERE "gameId" = $1`, [fresh.id]);
+        await q(
+          `UPDATE ${env.schema}.jobs SET status = 'QUEUED', attempts = 0, "lockedBy" = NULL, "runAt" = (now() AT TIME ZONE 'UTC') - interval '1 second'
+            WHERE kind = 'REVIEW_TEXT' AND "gameId" = $1`,
+          [fresh.id],
+        );
+        assert.equal(await runner(textHandlers({ llm: spy, limits }).handlers).run(["REVIEW_TEXT"]), "done", why);
+        assert.equal((await review(fresh.id, "w")).textStatus, "TEMPLATE", why);
+        const [res] = await q<{ result: { reason?: string } }>(`SELECT result FROM ${env.schema}.jobs WHERE kind = 'REVIEW_TEXT' AND "gameId" = $1`, [fresh.id]);
+        assert.equal(res!.result.reason, "member_cap", why);
+        const today = (await budgetRows(m)).at(-1)!;
+        assert.equal(today.texts, texts, `${why}: nothing reserved`);
+      }
+      assert.equal(spy.calls.length, 0, "no model call over budget");
+
+      // The month cap: earlier days of this month count with today (only when today is not the 1st).
+      const [{ dom }] = (await q<{ dom: number }>(`SELECT extract(day FROM now() AT TIME ZONE 'UTC')::int AS dom`)) as [{ dom: number }];
+      await setToday(0, 0);
+      if (dom > 1) {
+        await q(
+          `INSERT INTO ${env.schema}.coach_review_text_days ("userId", day, texts) VALUES ($1, (now() AT TIME ZONE 'UTC')::date - 1, 3)
+           ON CONFLICT ("userId", day) DO UPDATE SET texts = 3`,
+          [m.id],
+        );
+        assert.equal((await env.db.query(reserveReviewTextStatement(m.id, limits))).length, 0, "month cap from earlier days");
+        await q(`DELETE FROM ${env.schema}.coach_review_text_days WHERE "userId" = $1 AND day = (now() AT TIME ZONE 'UTC')::date - 1`, [m.id]);
+      }
+      // ... and today's own attempts: perMonth 3 with perDay large.
+      await setToday(3, 0);
+      assert.equal((await env.db.query(reserveReviewTextStatement(m.id, { ...limits, perDay: 100 }))).length, 0, "month cap from today's row");
+      await setToday(0, 0);
+      assert.equal((await env.db.query(reserveReviewTextStatement(m.id, limits))).length, 1, "under every cap: reserved");
+    } finally {
+      configureReviewTextEnqueue(true, WIDE);
+    }
+  });
+
+  it("FIX-3: concurrent reservations of one member never pass the day cap (12 at once, cap 3)", async () => {
+    const m = await makeUser(env.owner, "rtr");
+    const pool = new pg.Pool({ connectionString: env.workerUrl, max: 8 });
+    try {
+      const st = reserveReviewTextStatement(m.id, { perDay: 3, perMonth: 100, costMicroUsdPerMonth: 1_000_000 });
+      const results = await Promise.all(Array.from({ length: 12 }, () => pool.query(st.text, st.values as unknown[])));
+      assert.equal(results.filter((r) => r.rows.length > 0).length, 3, "exactly the cap's worth reserved");
+      const rows = await budgetRows(m);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]!.texts, 3);
+    } finally {
+      await pool.end();
     }
   });
 });

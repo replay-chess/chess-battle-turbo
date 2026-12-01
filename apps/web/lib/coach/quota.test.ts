@@ -124,6 +124,20 @@ describe("member quota", () => {
     assert.deepEqual(after.usage, { dayQuestions: 0, periodQuestions: 0, periodCostMicroUsd: 0 });
   });
 
+  it("FIX-3 M4: moving the zone west does not reopen a day the member used up under the old zone", () => {
+    // 20:00 UTC on 18 Nov: Kolkata's 19 Nov (used up: 30), Los Angeles' 18 Nov.
+    const now = "2026-11-18T20:00:00Z";
+    const used = [row("2026-11-19", 30)];
+    assert.equal(quota(now, member("Asia/Kolkata"), used).quota.state, "reached");
+    const moved = quota(now, member("America/Los_Angeles"), used);
+    assert.equal(moved.today, "2026-11-19", "the newest row's day stays in force");
+    assert.equal(moved.quota.state, "reached");
+    assert.equal(moved.quota.scope, "day");
+    assert.equal(moved.reached?.resetsAt.toISOString(), "2026-11-20T08:00:00.000Z", "LA's midnight that ends 19 Nov");
+    // An old row is not "the newest day": the local day stands.
+    assert.equal(quota(now, member("America/Los_Angeles"), [row("2026-11-17", 30)]).today, "2026-11-18");
+  });
+
   it("low: at or below lowAt left, labelled by the binding scope", () => {
     const today = quota("2026-11-18T12:00:00Z", member("UTC"), [row("2026-11-18", 25)]);
     assert.equal(today.quota.state, "low");

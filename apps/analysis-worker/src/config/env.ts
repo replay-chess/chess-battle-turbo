@@ -46,7 +46,7 @@ import {
   ENGINE_NODES_MAX,
   ENGINE_NODES_MIN,
 } from "@repo/contracts/internal/engine";
-import { MICRO_USD_PER_USD } from "@repo/contracts/limits";
+import { MICRO_USD_PER_USD, reviewTextLimitsFromEnv, type ReviewTextLimits } from "@repo/contracts/limits";
 import { llmConfigFromEnv, OpenRouterConfigError, type WorkerLlmConfig } from "../llm";
 
 export type AppEnvName = "dev" | "production" | "test" | "local";
@@ -115,6 +115,11 @@ export interface CoachSettings {
   llm: WorkerLlmConfig | null;
   /** The breaker budget of tomorrow's `coach_spend_days` row (D6), in µUSD. `maxMicroUsd` null = no ceiling. */
   budget: { floorMicroUsd: number; perMemberMicroUsd: number; maxMicroUsd: number | null };
+  /**
+   * FIX-3 (verify-3 B1/S3): the per-member background review-text budget (@repo/contracts/limits REVIEW_TEXT_LIMITS,
+   * COACH_LIMIT_REVIEW_TEXT_DAY / _MONTH / _COST_MICRO_USD), enforced at enqueue and at run; never the chat cost cap.
+   */
+  reviewTextLimits: ReviewTextLimits;
   /** The interactive engine lane (`/engine/analyse`, §7.7). */
   interactive: { nodesDefault: number; nodesMax: number; idleMs: number };
 }
@@ -151,6 +156,8 @@ export function parseCoachSettings(raw: RawEnv, appEnv: AppEnvName): CoachSettin
   if (maxMicroUsd !== null && maxMicroUsd < floorMicroUsd) {
     throw new EnvError("COACH_DAILY_BUDGET_MAX_USD must be at least COACH_DAILY_BUDGET_FLOOR_USD");
   }
+  const reviewText = reviewTextLimitsFromEnv(raw);
+  if (reviewText.invalid.length > 0) throw new EnvError(`${reviewText.invalid.join(", ")} must be a positive integer`);
   const nodesMax = int(raw, "ENGINE_INTERACTIVE_NODES_MAX", ENGINE_NODES_MIN, ENGINE_NODES_MAX) ?? ENGINE_NODES_MAX;
   const nodesDefault = int(raw, "ENGINE_INTERACTIVE_NODES_DEFAULT", ENGINE_NODES_MIN, ENGINE_NODES_MAX) ?? Math.min(ENGINE_NODES_DEFAULT, nodesMax);
   if (nodesDefault > nodesMax) throw new EnvError("ENGINE_INTERACTIVE_NODES_DEFAULT must not exceed ENGINE_INTERACTIVE_NODES_MAX");
@@ -158,6 +165,7 @@ export function parseCoachSettings(raw: RawEnv, appEnv: AppEnvName): CoachSettin
     reviewLlmText,
     llm,
     budget: { floorMicroUsd, perMemberMicroUsd, maxMicroUsd },
+    reviewTextLimits: reviewText.limits,
     interactive: {
       nodesDefault,
       nodesMax,

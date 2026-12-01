@@ -9,7 +9,7 @@
 // - abort: the caller's signal cancels the fetch and the reader (the upstream connection closes; OpenRouter stops the
 //   generation where the provider supports cancellation); the stream ends with `stop{aborted}` and the usage so far
 //   (estimated when OpenRouter's usage chunk never came), never with an error;
-// - cost: `usage.cost` (credits = USD), else COACH_MODEL_PRICES, else 0 with source `unknown`.
+// - cost: `usage.cost` (credits = USD), else COACH_MODEL_PRICES, else UNKNOWN_MODEL_PRICE × tokens with source `unknown`.
 //
 // Wire shapes: `@repo/contracts/internal/openrouter` and ./README.md. Server-only: the key never reaches a bundle.
 import "server-only";
@@ -80,7 +80,7 @@ function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
 type Attempt =
   | { kind: "ok"; firstTokenAt: number | null; final: Omit<LlmFinal, "provider" | "requestedModel" | "capabilityFallbacks" | "attempts" | "latencyMs" | "firstTokenMs"> }
   | { kind: "aborted"; partial: Partial<Accumulated> }
-  | { kind: "error"; error: ClassifiedError; emitted: boolean; retryAfter: number | null };
+  | { kind: "error"; error: ClassifiedError; emitted: boolean; retryAfter: number | null; partial?: Partial<Accumulated> };
 
 type Accumulated = {
   text: string;
@@ -311,10 +311,10 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
       reader.cancel().catch(() => undefined);
     }
     if (signal.aborted) return { kind: "aborted", partial: acc };
-    if (midError) return { kind: "error", error: midError, emitted, retryAfter: null };
+    if (midError) return { kind: "error", error: midError, emitted, retryAfter: null, partial: acc };
     const empty = acc.text === "" && acc.calls.size === 0 && acc.refusal === "";
     if (empty && acc.finish === null) return { kind: "error", error: classifyError({ status: 502, message: "stream ended without content" }), emitted, retryAfter: null };
-    if (!doneSeen && acc.finish === null) return { kind: "error", error: classifyError({ status: 502, message: "stream ended early" }), emitted, retryAfter: null };
+    if (!doneSeen && acc.finish === null) return { kind: "error", error: classifyError({ status: 502, message: "stream ended early" }), emitted, retryAfter: null, partial: acc };
     return finishAttempt(acc, emit, null);
   }
 
@@ -324,6 +324,7 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
     if (stop === "end_turn" && calls.length > 0) stop = "tool_calls";
     const category = stop === "refusal" ? (override?.category ?? acc.native ?? "content_filter") : null;
     for (const [index, c] of calls.entries()) emit({ type: "tool_call", index, ...c });
+    // Without OpenRouter's usage chunk the completion is estimated here and the prompt by run() (FIX-3 M1).
     const usage: LlmUsage = acc.usage ? { ...toTokenUsage(acc.usage), estimated: false } : { ...toTokenUsage(null), completionTokens: estimateTokens(acc.text.length), estimated: true };
     emit({ type: "usage", usage });
     emit({ type: "stop", reason: stop, nativeReason: acc.native, category });
@@ -400,10 +401,16 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
         const outcome = await attemptOnce(body, emit, signal, attemptSignal);
         if (outcome.kind === "aborted") return abortedFinal(outcome.partial);
         if (outcome.kind === "ok") {
+          // FIX-3 (verify-3 M1): a completed stream without the usage chunk was billed for its prompt too, not 0.
+          let final = outcome.final;
+          if (final.usage.estimated && final.usage.promptTokens === 0) {
+            const usage: LlmUsage = { ...final.usage, promptTokens: estimateTokens(sentChars) };
+            final = { ...final, usage, cost: costMicroUsd(usage, final.model || model, settings.prices) };
+          }
           return {
             ...base,
-            ...outcome.final,
-            model: outcome.final.model || model,
+            ...final,
+            model: final.model || model,
             capabilityFallbacks: dropped,
             attempts,
             firstTokenMs: outcome.firstTokenAt === null ? null : outcome.firstTokenAt - started,
@@ -431,7 +438,17 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
           await sleep(delay, signal);
           continue;
         }
-        throw new LlmError(error, { beforeFirstByte: !emitted, retryAfterSec: retryAfter === null ? null : Math.ceil(retryAfter / 1000), attempts });
+        // FIX-3 M1: a call that failed after output started was still billed: the estimate travels with the error.
+        let spent: LlmError["spent"] = null;
+        if (emitted) {
+          const partial = outcome.partial ?? {};
+          const usage: LlmUsage = partial.usage
+            ? { ...toTokenUsage(partial.usage), estimated: false }
+            : { ...toTokenUsage(null), promptTokens: estimateTokens(sentChars), completionTokens: estimateTokens((partial.text ?? "").length), estimated: true };
+          const served = partial.model ?? model;
+          spent = { usage, model: served, cost: costMicroUsd(usage, served, settings.prices) };
+        }
+        throw new LlmError(error, { beforeFirstByte: !emitted, retryAfterSec: retryAfter === null ? null : Math.ceil(retryAfter / 1000), attempts, spent });
       }
     }, req.signal);
   }

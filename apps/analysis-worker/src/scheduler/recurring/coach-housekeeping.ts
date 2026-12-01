@@ -3,16 +3,21 @@
 //   statements()  (1) coach_messages older than 180 days, the first batch of 5,000 (`coach_messages_created_brin` serves
 //                     the createdAt range) in HOUSEKEEPING's one batch; `after()` sends further batches only while
 //                     they come back full (a backlog), until the slice's time is spent; what is left goes tomorrow;
-//                 (2) coach_usage_days / coach_spend_days rows older than 400 days;
+//                 (2) coach_usage_days / coach_spend_days / coach_review_text_days (M7b) rows older than 400 days;
 //                 (3) the backstop sweep: a coach answer still STREAMING after 90 s → FAILED (CO-3 sweeps lazily; a
 //                     killed function leaves its row behind, and the partial unique index would block the member's
 //                     next question);
 //                 (4) tomorrow's breaker budget (D6): LEAST(max, GREATEST(floor, perMember × entitled members)), the
 //                     entitled count from packages/db/src/billing/entitled-sql.ts (the web's `isEntitled` in SQL), upserted
-//                     on tomorrow's UTC day (the web reads today's row; a missing row means the floor).
+//                     on tomorrow's UTC day (the web reads today's row; a missing row means the floor);
+//                 (5) FIX-3 (verify-3 M8): coach_threads left empty by the retention (no message, last message older
+//                     than 180 days), at most 5,000 a day: the thread row (a game ref and timestamps) goes with its
+//                     last message instead of staying forever. A thread emptied by after()'s backlog batches goes the
+//                     next day.
 //
-// Only the columns replay_worker.p7.sql grants: coach_messages (id, "userId", status, "createdAt"; UPDATE status;
-// DELETE), the two counter tables (DELETE; coach_spend_days INSERT/UPDATE "budgetMicroUsd"), users' billing columns.
+// Only the columns replay_worker.p7.sql grants: coach_messages (id, "threadId", "userId", status, "createdAt"; UPDATE
+// status; DELETE), coach_threads (id, "lastMessageAt"; DELETE), the counter tables (DELETE; coach_spend_days
+// INSERT/UPDATE "budgetMicroUsd"), users' billing columns.
 // Times are the database clock (NOW), never a client's. The budget settings come from the worker env
 // (COACH_DAILY_BUDGET_FLOOR_USD, COACH_BUDGET_PER_MEMBER_USD, COACH_DAILY_BUDGET_MAX_USD; config/env.ts).
 import { entitledSqlText } from "@repo/db/billing/entitled-sql";
@@ -48,13 +53,29 @@ SELECT count(*)::int AS deleted FROM d`,
 }
 
 export function pruneCountersStatements(): Statement[] {
-  const one = (table: "coach_usage_days" | "coach_spend_days") =>
+  const one = (table: "coach_usage_days" | "coach_spend_days" | "coach_review_text_days") =>
     stmt(
       `WITH d AS (DELETE FROM ${table} WHERE day < (${NOW})::date - $1::int RETURNING 1)
 SELECT count(*)::int AS deleted FROM d`,
       [COACH_COUNTERS_KEEP_DAYS],
     );
-  return [one("coach_usage_days"), one("coach_spend_days")];
+  return [one("coach_usage_days"), one("coach_spend_days"), one("coach_review_text_days")];
+}
+
+/** (5) Threads the retention emptied: no message left and the last one older than COACH_MESSAGE_KEEP_DAYS. */
+export function emptyThreadsStatement(batch = COACH_RETENTION_BATCH): Statement {
+  return stmt(
+    `WITH d AS (
+  DELETE FROM coach_threads
+   WHERE id IN (SELECT t.id FROM coach_threads t
+                 WHERE t."lastMessageAt" < ${NOW} - ($1::int * interval '1 day')
+                   AND NOT EXISTS (SELECT 1 FROM coach_messages m WHERE m."threadId" = t.id)
+                 LIMIT $2)
+  RETURNING 1
+)
+SELECT count(*)::int AS deleted FROM d`,
+    [COACH_MESSAGE_KEEP_DAYS, batch],
+  );
 }
 
 export function staleStreamingStatement(): Statement {
@@ -115,14 +136,16 @@ export function coachHousekeeping(budget?: () => CoachBudget): RecurringSlice {
   const settings = budget ?? envBudget;
   return {
     id: "coach-housekeeping",
-    statements: () => [retentionStatement(), ...pruneCountersStatements(), staleStreamingStatement(), tomorrowBudgetStatement(settings())],
-    async after(ctx, [retained, usage, spend, stale, budget]) {
+    statements: () => [retentionStatement(), ...pruneCountersStatements(), staleStreamingStatement(), tomorrowBudgetStatement(settings()), emptyThreadsStatement()],
+    async after(ctx, [retained, usage, spend, reviewText, stale, budget, threads]) {
       const deleted = await drainRetention(ctx, num(retained?.[0]?.deleted ?? 0));
       const b = budget?.[0];
       ctx.log.info("coach housekeeping", {
         messagesDeleted: deleted,
         usageDaysDeleted: num(usage?.[0]?.deleted ?? 0),
         spendDaysDeleted: num(spend?.[0]?.deleted ?? 0),
+        reviewTextDaysDeleted: num(reviewText?.[0]?.deleted ?? 0),
+        emptyThreadsDeleted: num(threads?.[0]?.deleted ?? 0),
         streamingFailed: num(stale?.[0]?.failed ?? 0),
         budgetDay: b?.day ?? null,
         budgetMicroUsd: b ? Number(b.budget) : null,

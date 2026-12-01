@@ -63,12 +63,27 @@ describe("SanText", () => {
     assert.ok(html.includes('<span class="font-mono" translate="no">Rxf5</span>'));
   });
 
-  it("a verified sentence's moves are engine-checked chips with the T2 tooltip; unverified text has neither", () => {
-    const html = render({ text: "19.Qd2 lets 19…Rxf5 go.", checked: true });
+  it("only the moves the server checked are chips with a tooltip worded by their source; others stay plain mono", () => {
+    const html = render({
+      text: "19.Qd2 lets 19…Rxf5+ go.",
+      checks: [
+        { san: "Qd2", source: "game" },
+        { san: "Rxf5", source: "engine" },
+      ],
+    });
     assert.equal((html.match(/data-checked=""/g) ?? []).length, 2, html);
-    assert.equal((html.match(/title="Checked: legal here, from the engine’s line"/g) ?? []).length, 2, html);
+    assert.equal((html.match(/title="Checked: legal here, from the engine’s line"/g) ?? []).length, 1, html);
+    assert.equal((html.match(/title="Checked: the move played in this game"/g) ?? []).length, 1, html);
     const plain = render({ text: "19.Qd2 lets 19…Rxf5 go." });
     assert.ok(!plain.includes("data-checked") && !plain.includes("title="), plain);
+  });
+
+  it("FIX-3 S2: a move-looking token the verifier did not vouch for is never marked checked (verify-3 Rf1-f7)", () => {
+    const html = render({ text: "Rf1-f7 wins a piece, then Rxf5.", checks: [{ san: "Rxf5", source: "engine" }] });
+    assert.ok(html.includes('<span class="font-mono" translate="no">Rf1</span>'), html);
+    assert.equal((html.match(/data-checked=""/g) ?? []).length, 1, html);
+    const none = render({ text: "Rf1-f7 wins a piece.", checks: [] });
+    assert.ok(!none.includes("data-checked"), none);
   });
 
   it("the component never uses dangerouslySetInnerHTML", () => {

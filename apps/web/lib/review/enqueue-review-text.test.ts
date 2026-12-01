@@ -93,6 +93,19 @@ describe("enqueue-review-text", () => {
     assert.equal(clear.due, "template_retry", "the same row with a clear breaker is due");
   });
 
+  it("FIX-3 B1/S3: over the member's review-text budget nothing is due (day, month or cost); under it the rules stand", () => {
+    const limits = { perDay: 2, perMonth: 10, costMicroUsdPerMonth: 5_000 };
+    const due = (textBudget: ReviewTextTarget["textBudget"]) => reviewTextDue(target({ textBudget }), { ...open, limits });
+    assert.equal(due({ dayTexts: 1, monthTexts: 9, monthCostMicroUsd: 4_999 }), "version");
+    assert.equal(due(null), "version", "no budget row yet");
+    assert.equal(due({ dayTexts: 2, monthTexts: 2, monthCostMicroUsd: 0 }), false, "the day cap");
+    assert.equal(due({ dayTexts: 0, monthTexts: 10, monthCostMicroUsd: 0 }), false, "the month cap");
+    assert.equal(due('{"dayTexts":0,"monthTexts":0,"monthCostMicroUsd":5000}'), false, "the cost cap (JSON text from the driver)");
+    const gate = target({ textStatus: "TEMPLATE", promptVersion: REVIEW_TEXT_PROMPT_VERSION, textUpdatedAt: new Date(0), jobStatus: "DONE" });
+    assert.equal(reviewTextDue({ ...gate, textBudget: { dayTexts: 2, monthTexts: 2, monthCostMicroUsd: 0 } }, { ...open, limits }), false, "a capped gate TEMPLATE waits");
+    assert.equal(reviewTextDue(gate, { ...open, limits }), "template_retry");
+  });
+
   it("the job: REVIEW_TEXT, the dedupe key, a contract payload, USER_OPENED, the raise policy", () => {
     const sql = reviewTextJobSql({ gameId: 41n, color: "b", userId: 7n }, { priority: JOB_PRIORITY.USER_OPENED, llm: true });
     assert.match(sql.text, /INSERT INTO jobs/);

@@ -3,8 +3,12 @@
 //
 //   1. load (one read statement): the game, the member side, the analysis arrays, the stored review, the legend
 //      comparison, this game's Mistake Bank rows of the member (≤ 6) and today's breaker row;
-//   2. gate: REVIEW_LLM_TEXT off, a payload with `llm: false` (the web's `review-llm-text` flag), or the global breaker
-//      tripped (`spent ≥ budget`, budget = today's row or the floor) → P3's templates at once, no model call;
+//   2. gate: REVIEW_LLM_TEXT off, a payload with `llm: false` (the web's `review-llm-text` flag), the global breaker
+//      tripped (`spent ≥ budget`, budget = today's row or the floor), the side's member not entitled now (FIX-3 B1: the
+//      web's `isEntitled` in SQL), or the member's background review-text budget spent (FIX-3 B1/S3: an atomic
+//      reservation on `coach_review_text_days` right before the first model call, under REVIEW_TEXT_LIMITS' per-day,
+//      per-month and monthly cost caps, so concurrent jobs and a backlog cannot overspend) → P3's templates at once,
+//      no model call;
 //   3. facts (CA/src/coach/facts.ts, D15: no names, no PGN header text) → one structured-output call
 //      (`ReviewTextV1`, llm/openrouter.ts; plain JSON when the model has no structured output);
 //   4. a refusal → the templates for everything. Moment plies and mistake refs must be the ones sent (others are
@@ -15,8 +19,9 @@
 //      and verified, else FALLBACK (TEMPLATE for a templates-only write: the gate in step 2);
 //   7. one transaction (the lock guard first, so a retried batch can never double-count): player_reviews through
 //      packages/db/src/review-text.ts (`reviewTextSql`), `mistakes.texts` in P5's MistakeTextV1 shape for the verified
-//      mistake texts, the background cost on the member's local day (`coach_usage_days."bgCostMicroUsd"`) and on
-//      today's breaker row (`coach_spend_days."bgCostMicroUsd"`), the job DONE;
+//      mistake texts, the model cost on the member's review-text budget (`coach_review_text_days."costMicroUsd"`, UTC
+//      day; never the member's chat cost cap, FIX-3 S3) and on today's breaker row (`coach_spend_days."bgCostMicroUsd"`),
+//      the job DONE;
 //   8. after the commit: `review:text_ready {v:1, gameRef, color, status, promptVersion}` to the member (dedupe key
 //      `review_text_ready:<gameId>:<color>:v<pv>`) and the PostHog event `review_text_generated`.
 //
@@ -38,6 +43,8 @@ import { verifySentence, type Failure, type VerifyScope } from "@repo/chess-anal
 import { analysisFreshness } from "@repo/chess-analysis/version";
 import { explainItem } from "@repo/chess-training/explain";
 import { PLAN_KEYS, type PlanKey, type Sentence } from "@repo/contracts/http/review";
+import { REVIEW_TEXT_LIMITS, type ReviewTextLimits } from "@repo/contracts/limits";
+import { entitledSqlText } from "@repo/db/billing/entitled-sql";
 import { reviewTextReadyDedupeKey } from "@repo/contracts/socket/user";
 import { MistakeTextV1, parseComparisonFacts, parseReviewContent, type ReviewContentV1 } from "@repo/db/json";
 import { reviewTextOutcome, reviewTextSql, type ReviewTextPatch, type ReviewTextRow, type ReviewTextWriteStatus } from "@repo/db/review-text";
@@ -71,6 +78,8 @@ export interface ReviewTextDeps {
   llmEnabled: boolean;
   /** COACH_DAILY_BUDGET_FLOOR_USD in µUSD: the breaker budget when today's row has none (D6). */
   budgetFloorMicroUsd: number;
+  /** FIX-3: the per-member background review-text budget (default REVIEW_TEXT_LIMITS; boot passes the env's). */
+  limits?: ReviewTextLimits;
   events?: ProductEvents;
   /** The opening book (BOOK labels), for rebuilding templates after an earlier prompt version wrote model text. */
   book?: OpeningBook;
@@ -104,6 +113,8 @@ export interface LoadedReviewText {
   userId: string;
   userRef: string;
   timeZone: string;
+  /** FIX-3 B1: the side's member is entitled now (the web's `isEntitled` in SQL, entitled-sql.ts). */
+  entitled: boolean;
   result: "win" | "loss" | "draw" | null;
   rating: number | null;
   analysis: {
@@ -135,6 +146,7 @@ export function loadStatement(gameId: string, color: "w" | "b"): Statement {
        COALESCE((SELECT o.name FROM openings o WHERE o.id = g."openingId"),
                 (SELECT o.name FROM openings o WHERE o.eco = g."ecoCode" ORDER BY o."moveCount", o.id LIMIT 1)) AS "openingName",
        gp."userId"::text AS "userId", u."referenceId" AS "userRef", u."timeZone", gp.result::text AS result,
+       ${entitledSqlText("u")} AS entitled,
        gp."ratingBefore",
        (SELECT json_build_object('version', a.version, 'engine', a.engine, 'evals', a.evals, 'second', a.second,
                                  'best', a.best, 'judgements', a.judgements, 'lines', a.lines,
@@ -191,6 +203,7 @@ export function toLoaded(row: Row): LoadedReviewText {
     userId: String(row.userId),
     userRef: String(row.userRef),
     timeZone: typeof row.timeZone === "string" && row.timeZone ? row.timeZone : "UTC",
+    entitled: row.entitled === true,
     result: RESULTS[String(row.result)] ?? null,
     rating: numOrNull(row.ratingBefore),
     analysis: a
@@ -600,15 +613,44 @@ SELECT count(*)::int AS written FROM u`,
   );
 }
 
-/** The background cost on the member's local day and on today's breaker row (plan §7.8 "Writes"). */
-export function bgCostStatements(userId: string, day: string, costMicroUsd: number): Statement[] {
+/**
+ * FIX-3 (verify-3 B1/S3): reserve one model attempt on the member's review-text budget, atomically, before the first
+ * model call. Today's UTC row gets `texts + 1` only while this day's attempts < perDay, the month's attempts < perMonth
+ * and the month's cost < costMicroUsdPerMonth. The earlier days of the month cannot change under the statement, and
+ * concurrent reservations of the same member serialize on today's row (ON CONFLICT DO UPDATE re-checks its WHERE
+ * against the latest row version), so two jobs can never both take the last slot. No row back = the budget is spent.
+ */
+export function reserveReviewTextStatement(userId: string, limits: ReviewTextLimits): Statement {
+  return stmt(
+    `WITH prior AS (
+  SELECT COALESCE(sum(p.texts), 0)::int AS texts, COALESCE(sum(p."costMicroUsd"), 0)::bigint AS cost
+    FROM coach_review_text_days p
+   WHERE p."userId" = $1::bigint AND p.day >= date_trunc('month', ${NOW})::date AND p.day < (${NOW})::date
+)
+INSERT INTO coach_review_text_days AS d ("userId", day, texts)
+SELECT $1::bigint, (${NOW})::date, 1 FROM prior
+ WHERE $2::int > 0 AND prior.texts < $3::int AND prior.cost < $4::bigint
+ON CONFLICT ("userId", day) DO UPDATE SET texts = d.texts + 1
+ WHERE d.texts < $2::int
+   AND d.texts + (SELECT texts FROM prior) < $3::int
+   AND d."costMicroUsd" + (SELECT cost FROM prior) < $4::bigint
+RETURNING d.texts::int AS texts`,
+    [userId, limits.perDay, limits.perMonth, limits.costMicroUsdPerMonth],
+  );
+}
+
+/**
+ * The model cost on the member's review-text budget (UTC day; never the chat cost cap, FIX-3 S3) and on today's breaker
+ * row (plan §7.8 "Writes", D6).
+ */
+export function bgCostStatements(userId: string, costMicroUsd: number): Statement[] {
   if (costMicroUsd <= 0) return [];
   return [
     stmt(
-      `INSERT INTO coach_usage_days ("userId", day, "bgCostMicroUsd") VALUES ($1::bigint, $2::date, $3::int)
-ON CONFLICT ("userId", day) DO UPDATE SET "bgCostMicroUsd" = coach_usage_days."bgCostMicroUsd" + EXCLUDED."bgCostMicroUsd"
-RETURNING "bgCostMicroUsd"`,
-      [userId, day, costMicroUsd],
+      `INSERT INTO coach_review_text_days AS d ("userId", day, "costMicroUsd") VALUES ($1::bigint, (${NOW})::date, $2::int)
+ON CONFLICT ("userId", day) DO UPDATE SET "costMicroUsd" = d."costMicroUsd" + EXCLUDED."costMicroUsd"
+RETURNING "costMicroUsd"`,
+      [userId, Math.min(2_147_483_647, Math.round(costMicroUsd))],
     ),
     stmt(
       `INSERT INTO coach_spend_days (day, "bgCostMicroUsd") VALUES ((${NOW})::date, $1::bigint)
@@ -673,14 +715,14 @@ function writeStatements(ctx: Ctx, loaded: LoadedReviewText, w: WriteInput): Sta
   return [
     review,
     ...(w.bankTexts.length ? [mistakeTextsStatement(loaded.userId, w.bankTexts)] : []),
-    ...bgCostStatements(loaded.userId, localDay(ctx.clock.now(), loaded.timeZone), w.costMicroUsd),
+    ...bgCostStatements(loaded.userId, w.costMicroUsd),
   ];
 }
 
 /** Charges the cost of paid calls of an attempt that fails before its commit (never throws over the original error). */
 async function chargeSpent(ctx: Ctx, loaded: LoadedReviewText, costMicroUsd: number): Promise<void> {
   try {
-    await ctx.db.batch(bgCostStatements(loaded.userId, localDay(ctx.clock.now(), loaded.timeZone), costMicroUsd));
+    await ctx.db.batch(bgCostStatements(loaded.userId, costMicroUsd));
   } catch (error) {
     ctx.log.warn("review text: the spent cost of a failed attempt was not charged", { costMicroUsd, error: String(error) });
     ctx.telemetry.captureException(error, { kind: "REVIEW_TEXT", stage: "charge_failed_attempt" });
@@ -794,13 +836,19 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
         const book = deps.book ? await deps.book.get().catch(() => null) : null;
         const template = templateText(loaded, color, book ? (epd) => book.book.has(epd) : undefined);
         const tripped = breakerTripped(loaded.spend, deps.budgetFloorMicroUsd);
-        if (!deps.llmEnabled || !ctx.payload.llm || !deps.llm || tripped) {
-          if (tripped) ctx.telemetry.metric("count", "coach.breaker_tripped", 1, { source: "review_text" });
+        const gateTemplate = async (reason: "breaker" | "disabled" | "not_entitled" | "member_cap"): Promise<JobOutcome> => {
+          if (reason === "breaker") ctx.telemetry.metric("count", "coach.breaker_tripped", 1, { source: "review_text" });
+          if (reason === "not_entitled" || reason === "member_cap") {
+            ctx.telemetry.metric("count", "worker.review_text.skipped", 1, { source: "run", reason });
+          }
           const w: WriteInput = { plan: templatePatch(template, "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
-          await commit(ctx, loaded, w, { status: "TEMPLATE", reason: tripped ? "breaker" : "disabled" });
+          await commit(ctx, loaded, w, { status: "TEMPLATE", reason });
           await announce(ctx, deps, loaded, w, { ms: ctx.clock.now() - started, regenerated: false });
           return "done";
-        }
+        };
+        if (tripped) return gateTemplate("breaker");
+        if (!deps.llmEnabled || !ctx.payload.llm || !deps.llm) return gateTemplate("disabled");
+        if (!loaded.entitled) return gateTemplate("not_entitled");
         throwIfAborted(ctx.signal);
         // The one test fault that applies here (dev/test only, a one-shot kick fault for this game): `pause_at:
         // reviewtext:<ms>` holds the model call, so an e2e run sees the template line before the verified text replaces
@@ -808,6 +856,10 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
         // reaches this job.
         const fault = ctx.takeFault(loaded.gameRef);
         if (fault?.kind === "pause_at" && fault.phase === REVIEW_TEXT_PAUSE_PHASE) await pauseFor(fault.ms, ctx.signal);
+        throwIfAborted(ctx.signal);
+        // FIX-3: the member's budget, reserved right before the model is called (atomic; see reserveReviewTextStatement).
+        const reserved = await ctx.db.query(reserveReviewTextStatement(loaded.userId, deps.limits ?? REVIEW_TEXT_LIMITS));
+        if (reserved.length === 0) return gateTemplate("member_cap");
 
         const input = coachInputOf(loaded, color);
         const scopes = scopesOf(input);

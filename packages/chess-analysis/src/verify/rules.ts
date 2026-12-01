@@ -11,8 +11,8 @@
 // position. False rejections are fixed by adding facts to the scope, never by loosening a rule (R-VER-03).
 
 import { epdOf, materialBalance, type PieceType } from "../board";
-import { isMateEval, mateMoves, type Color } from "../codec";
-import { WIN_CP_CLAMP } from "../winpct";
+import { evalFor, isMateEval, mateMoves, type Color } from "../codec";
+import { WIN_CP_CLAMP, winPct } from "../winpct";
 import { acceptedBands, judgementName, severityFromLoss, winLoss, type JudgementName } from "../coach/words";
 import type { Claims, Owner, TokenRef } from "./extract";
 import {
@@ -30,6 +30,7 @@ import {
   pieceAt,
   pinsIn,
   recaptureGain,
+  skewersFrom,
   type Pin,
   resolveSan,
   type CompiledScope,
@@ -99,6 +100,8 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   if (scope.canary && claims.text.toLowerCase().includes(scope.canary.toLowerCase())) {
     failures.push({ rule: "V11", token: scope.canary, reason: "leak (canary)" });
   }
+  // Move-shaped text the extractor cannot read, and amounts it cannot size: fail closed (S1, verify-3).
+  for (const u of claims.unreadable) failures.push({ rule: u.rule, token: u.text, reason: u.reason });
 
   /* ---- V1, V2: moves ---------------------------------------------------------------------------------------- */
   const resolved: (MoveRes | null)[] = claims.sans.map(() => null);
@@ -161,9 +164,12 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
    * moves already resolved, then wherever a known line plays it. Among legal readings the first that the facts
    * vouch for (and whose check mark fits) wins; otherwise the first legal one, which then fails V1 or V2.
    */
+  const sideToMove = (fen: string): Color => (fen.split(" ")[1] === "b" ? "b" : "w");
   const resolveFirst = (i: number): ResolvedMove | null => {
     const t = claims.sans[i]!;
-    const fens = positionsFor(t, i);
+    // "Black should play Rxf5": only positions where that side moves (S1, verify-3).
+    const mover = t.mover ? ownerColor(t.mover, user) : null;
+    const fens = positionsFor(t, i).filter((f) => !mover || sideToMove(f) === mover);
     let fallback: ResolvedMove | null = null;
     let fitting: ResolvedMove | null = null;
     for (const fen of fens) {
@@ -211,6 +217,10 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
         });
       }
     }
+    if (m && t.mover && !inRun) {
+      const mover = ownerColor(t.mover, user);
+      if (mover && m.color !== mover) failures.push({ rule: "V1", token: t.san, reason: `not ${mover === "w" ? "White" : "Black"}'s move` });
+    }
     if (m) {
       const mark = hasCheckMark(t.san);
       const real = hasCheckMark(m.san);
@@ -254,6 +264,7 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   }
 
   // Word moves ("the knight takes on f7", "rook to e1"): a move the facts name with that piece and target.
+  const wordResolved: { start: number; end: number; san: string; captured: PieceType | null }[] = [];
   for (const w of claims.wordMoves) {
     const color = ownerColor(w.owner, user);
     const fits = (m: { piece: PieceType; to: string; captured: PieceType | null; color: Color }) =>
@@ -261,14 +272,17 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     const occ = c.occurrences.find((o) => fits(o) && (o.source !== "game" || c.allowed.has(o.key)));
     if (occ) {
       checks.push({ san: occ.san, source: occ.source });
+      wordResolved.push({ start: w.start, end: w.end, san: occ.san, captured: occ.captured });
       continue;
     }
     const legal = uniq([ref, scope.askedFen, ...knownFens])
       .flatMap((fen) => movesTo(fen, w.piece, w.target, color))
       .filter((m) => fits(m));
     const ok = legal.find((m) => named(m, sourceOf(c, m)));
-    if (ok) checks.push({ san: ok.san, source: sourceOf(c, ok) ?? "game" });
-    else failures.push({ rule: "V1", token: claims.text.slice(w.start, w.end), reason: "no such move in the facts" });
+    if (ok) {
+      checks.push({ san: ok.san, source: sourceOf(c, ok) ?? "game" });
+      wordResolved.push({ start: w.start, end: w.end, san: ok.san, captured: ok.captured });
+    } else failures.push({ rule: "V1", token: claims.text.slice(w.start, w.end), reason: "no such move in the facts" });
   }
 
   // Bare squares that may be pawn moves ("b3 took you from …"): a move only when the facts name it; never a failure.
@@ -523,20 +537,58 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   const refEvals = uniq([ref, scope.askedFen]).flatMap((fen) => evalsOf(c, fen));
 
   /* ---- V3: numbers ------------------------------------------------------------------------------------------- */
+  /** The evals before the nearest move (its position's), for a change of eval it made. */
+  const beforeEvals = (span: { move: ResolvedMove } | null): number[] =>
+    span ? uniq([...evalsOf(c, span.move.fenBefore), ...(epdOf(span.move.fenBefore) === epdOf(scope.askedFen) ? refEvals : [])]) : [];
+  /**
+   * (eval before, eval after) pairs of the move a change of eval is about: the nearest named move, or with no move
+   * named the game's move from a position the sentence refers to (P3's "You lose about 30 win% points" is the
+   * played move's drop).
+   */
+  const changePairs = (span: { move: ResolvedMove; i: number } | null): { before: number; after: number; mover: Color }[] => {
+    const out: { before: number; after: number; mover: Color }[] = [];
+    if (span) {
+      for (const b of beforeEvals(span)) for (const a of moveEvals(span)) out.push({ before: b, after: a, mover: span.move.color });
+      return out;
+    }
+    const epds = new Set(P.map((f) => epdOf(f)));
+    for (const o of c.occurrences) {
+      if (o.source !== "game" || !epds.has(epdOf(o.fenBefore))) continue;
+      const afters = uniq([...(o.evalAfter !== null ? [o.evalAfter] : []), ...evalsOf(c, o.fenAfter)]);
+      for (const b of evalsOf(c, o.fenBefore)) for (const a of afters) out.push({ before: b, after: a, mover: o.color });
+    }
+    return out;
+  };
   for (const n of claims.numbers) {
     const span = nearestMove(n.start);
     const cands = span ? [...moveEvals(span), ...refEvals] : positionEvals();
     let ok = false;
     if (n.kind === "pawns") {
-      const view = n.view === "user" ? user : n.view === "opponent" ? other(user) : (n.view ?? "w");
-      const white = view === "w" ? n.value : -n.value;
-      // A number at the clamp ("+10.0", P5's cpBest is clamped to WIN_CP_CLAMP) stands for any eval beyond it.
-      const atClamp = Math.abs(Math.abs(white) - WIN_CP_CLAMP / 100) < 1e-9;
-      ok = cands.some(
-        (e) =>
-          !isMateEval(e) &&
-          (Math.abs(e / 100 - white) <= 0.3 + 1e-9 || (atClamp && Math.sign(e) === Math.sign(white) && Math.abs(e) >= WIN_CP_CLAMP)),
-      );
+      if (n.magnitude) {
+        // A size: an eval of that size, or the change of eval the nearest move made.
+        const size = Math.abs(n.value);
+        ok =
+          cands.some((e) => !isMateEval(e) && Math.abs(Math.abs(e) / 100 - size) <= 0.3 + 1e-9) ||
+          changePairs(span).some((x) => !isMateEval(x.after) && !isMateEval(x.before) && Math.abs(Math.abs(x.after - x.before) / 100 - size) <= 0.3 + 1e-9);
+      } else {
+        const view = n.view === "user" ? user : n.view === "opponent" ? other(user) : (n.view ?? "w");
+        const white = view === "w" ? n.value : -n.value;
+        // A number at the clamp ("+10.0", P5's cpBest is clamped to WIN_CP_CLAMP) stands for any eval beyond it.
+        const atClamp = Math.abs(Math.abs(white) - WIN_CP_CLAMP / 100) < 1e-9;
+        ok = cands.some(
+          (e) =>
+            !isMateEval(e) &&
+            (Math.abs(e / 100 - white) <= 0.3 + 1e-9 || (atClamp && Math.sign(e) === Math.sign(white) && Math.abs(e) >= WIN_CP_CLAMP)),
+        );
+        // "two pawns ahead" may be the material count of a position the sentence refers to.
+        if (!ok && n.orMaterial) ok = P.some((fen) => materialBalance(fen, view) === Math.round(n.value));
+      }
+    } else if (n.kind === "winpct") {
+      // A Win% of the side named (the member by default), or a change of Win% the nearest move made; ±5 points.
+      const view = n.view === "user" ? user : n.view === "opponent" ? other(user) : (n.view ?? user);
+      ok =
+        cands.some((e) => Math.abs(winPct(evalFor(e, view)) - n.value) <= 5) ||
+        changePairs(span).some((x) => Math.abs(Math.abs(winPct(x.after) - winPct(x.before)) - n.value) <= 5);
     } else {
       ok = cands.some((e) => isMateEval(e) && mateMoves(e) === n.n && (e > 0 ? "w" : "b") === n.winner);
     }
@@ -546,14 +598,21 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   /* ---- V9: eval words ---------------------------------------------------------------------------------------- */
   // Eval words describe the reference position: after "After <move>" that position only; otherwise the asked
   // position or the position after a move the sentence names ("Qd2 left you slightly worse"), or the what-if's.
+  // "Before 17.b3, the position is about equal": the position the named move was played in.
+  const before = /^\s*before\b/i.test(claims.text);
   const evalFens =
     claims.after !== null && resolved[claims.after]
       ? [ref]
-      : uniq([scope.askedFen, ...resolved.flatMap((r) => (r ? [r.move.fenAfter] : [])), ...c.whatIfFens]);
+      : uniq([
+          scope.askedFen,
+          ...resolved.flatMap((r) => (r ? [r.move.fenAfter, ...(before ? [r.move.fenBefore] : [])] : [])),
+          ...c.whatIfFens,
+        ]);
   for (const e of claims.evals) {
-    const color = ownerColor(e.subject, user) ?? user;
+    // No side named ("the position is equal", "a dead draw"): the band must hold for one side.
+    const colors: Color[] = e.subject === "any" ? [user, other(user)] : [ownerColor(e.subject, user) ?? user];
     const evals = evalFens.flatMap((fen) => evalsOf(c, fen));
-    const fits = (v: number) => acceptedBands(v, color).some((b) => e.bands.includes(b));
+    const fits = (v: number) => colors.some((color) => acceptedBands(v, color).some((b) => e.bands.includes(b)));
     const ok = evals.length > 0 && (e.negated ? evals.some((v) => !fits(v)) : evals.some(fits));
     if (!ok) failures.push({ rule: "V9", token: e.text, reason: evals.length ? "wrong band or side" : "no eval fact" });
   }
@@ -574,6 +633,8 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
       });
     } else if (mc.kind === "forced_mate") {
       ok = mates.length > 0;
+    } else if (mc.kind === "threat") {
+      ok = mates.length > 0 || (scope.motifs ?? []).some((m) => m.code === "mateThreat" || m.code === "missedMate");
     } else {
       const epds = new Set(P.map((f) => epdOf(f)));
       ok =
@@ -648,10 +709,73 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   const allowedParts = scope.allowedOpenings.flatMap((o) =>
     [o, ...o.split(/[:,]/)].map((x) => x.trim().toLowerCase()).filter(Boolean),
   );
+  const allowedFull = scope.allowedOpenings.map((o) => o.toLowerCase().replace(/[’]/g, "'"));
+  const fold = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/-/g, " ");
   for (const o of claims.openings) {
     const p = o.phrase.toLowerCase();
-    const ok = allowedParts.some((a) => a === p || a.startsWith(`${p}`) || p.startsWith(`${a} `));
+    const ok = o.name
+      ? allowedFull.some((a) => ` ${fold(a).replace(/[^a-z' ]/g, " ")} `.includes(` ${fold(p)} `))
+      : allowedParts.some((a) => a === p || a.startsWith(`${p}`) || p.startsWith(`${a} `));
     if (!ok) failures.push({ rule: "V8", token: o.phrase, reason: "not an opening of this game" });
+  }
+
+  /* ---- S1 (verify-3): check marks, captured pieces, traps and skewers, engine rank ------------------------- */
+  /** The move a claim at `pos` is about: the nearest resolved move before it in its clause, else the next one. */
+  const moveAt = (pos: number): { san: string; move: ResolvedMove | null; captured: PieceType | null } | null => {
+    const toks = [
+      ...claims.sans.map((t, k) => ({ start: t.start, end: t.end, san: t.san, move: resolved[k]?.move ?? null, failed: !resolved[k] })),
+      ...wordResolved.map((w) => ({ start: w.start, end: w.end, san: w.san, move: null as ResolvedMove | null, failed: false, captured: w.captured })),
+    ].sort((a, b) => a.start - b.start);
+    let best: (typeof toks)[number] | null = null;
+    for (const t of toks) if (t.end <= pos) best = t;
+    best ??= toks.find((t) => t.start >= pos) ?? null;
+    if (!best) return null;
+    if (best.failed) return { san: best.san, move: null, captured: null };
+    return { san: best.move?.san ?? best.san, move: best.move, captured: best.move ? best.move.captured : ((best as { captured?: PieceType | null }).captured ?? null) };
+  };
+  for (const k of claims.checkClaims) {
+    const at = moveAt(k.start);
+    if (at && !at.move && at.san && !wordResolved.some((w) => w.san === at.san)) continue; // the move failed V1/V2 already
+    const real = at ? hasCheckMark(at.san) !== "" : null;
+    const ok = real !== null && (k.negated ? !real : real);
+    if (!ok) failures.push({ rule: "V2", token: k.text, reason: real === null ? "no move for the check claim" : k.negated ? "it is check" : "not check" });
+  }
+  for (const k of claims.captures) {
+    const at = moveAt(k.start);
+    if (at && !at.move && !wordResolved.some((w) => w.san === at.san)) continue; // the move failed V1/V2 already
+    let ok: boolean;
+    if (at) {
+      ok = at.captured === k.piece;
+    } else {
+      // No move named: a move of a known line from a position the sentence refers to captures that piece.
+      const epds = new Set(P.map((f) => epdOf(f)));
+      ok = c.occurrences.some((o) => o.captured === k.piece && epds.has(epdOf(o.fenBefore)));
+    }
+    if (k.negated) ok = !ok;
+    if (!ok) failures.push({ rule: "V6", token: k.text, reason: "the move does not capture that piece" });
+  }
+  for (const t of claims.tactics) {
+    let ok = false;
+    if (t.kind === "skewer") {
+      const at = moveAt(t.start);
+      if (at?.move) {
+        const sk = skewersFrom(at.move.fenAfter, at.move.to);
+        ok = sk.some((x) => t.pieces.every((p) => p === x.frontType || p === x.backType));
+      }
+    }
+    // A trap is not something the board helpers can show: never accepted (fail closed).
+    if (t.negated) continue;
+    if (!ok) failures.push({ rule: "V5", token: t.text, reason: t.kind === "trap" ? "a trap cannot be checked" : "no such skewer" });
+  }
+  for (const r of claims.ranks) {
+    const at = moveAt(r.start);
+    let ok = false;
+    if (at?.move) {
+      const epd = epdOf(at.move.fenBefore);
+      const alts = c.lines.filter((l) => l.source === "engine" && l.id.startsWith("alt:") && epdOf(l.startFen) === epd);
+      ok = alts[r.n - 2]?.moves[0]?.uci === at.move.uci;
+    }
+    if (!ok) failures.push({ rule: "V7", token: r.text, reason: "no stored alternative of that rank" });
   }
 
   return { checks: checks.slice(0, MAX_CHECKS), failures };

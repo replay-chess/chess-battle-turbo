@@ -35,15 +35,22 @@ describe("SentencesV1 (coach_messages.sentences)", () => {
     assert.equal(parseSentences(doc)?.items.length, 3);
   });
 
-  it("caps: 12 sentences, 400 chars each, 6 KB in all", () => {
+  it("caps: 12 sentences, 400 chars each, 10 KB in all (FIX-3: text plus each sentence's checks)", () => {
     const twelve = Array.from({ length: COACH_SENTENCES_MAX }, (_, i) => ({ t: `Sentence ${i}.`, v: true }));
     assert.equal(buildSentences(twelve).items.length, 12);
     assert.throws(() => buildSentences([...twelve, { t: "one more", v: true }]));
     assert.throws(() => buildSentences([{ t: "x".repeat(401), v: true }]));
-    // 12 × 400 ASCII chars fit 6 KB? 4.8 KB of text plus keys: yes. Multi-byte text can push it over the byte cap.
-    const wide = Array.from({ length: 12 }, () => ({ t: "…".repeat(200), v: true }));
+    // 12 × 300 chars with 6 checks each fit 10 KB; multi-byte text can push 12 × 400 over the byte cap.
+    const checked = Array.from({ length: 12 }, () => ({
+      t: "x".repeat(300),
+      v: true,
+      c: Array.from({ length: 6 }, () => ({ san: "Rxf5", source: "engine" as const })),
+    }));
+    assert.equal(buildSentences(checked).items[0]!.c?.length, 6, "the checks are kept (FIX-3 S2)");
+    assert.throws(() => buildSentences([{ t: "Rxf5.", v: true, c: [{ san: "Rxf5", source: "elsewhere" as "engine" }] }]), "an unknown source is refused");
+    const wide = Array.from({ length: 12 }, () => ({ t: "…".repeat(300), v: true }));
     assert.ok(jsonBytes({ v: 1, items: wide }) > COACH_JSON_MAX_BYTES.sentences);
-    assert.throws(() => buildSentences(wide), /exceeds 6144 bytes/);
+    assert.throws(() => buildSentences(wide), /exceeds 10240 bytes/);
   });
 
   it("the tolerant reader returns null for null, a wrong version or a malformed row (never throws)", () => {

@@ -553,10 +553,10 @@ describe("M7 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
       assert.deepEqual(left.map((r) => [r.id, r.status]), [[stale, "FAILED"], [fresh, "COMPLETE"]]);
       assert.ok(!left.some((r) => r.id === old));
 
-      // REVIEW_TEXT's background cost on the member's local day and the org day; tomorrow's budget row.
+      // REVIEW_TEXT's model cost on the member's review-text budget (M7b, FIX-3) and the org day; tomorrow's budget row.
       await wk.$executeRaw(Prisma.sql`
-        INSERT INTO coach_usage_days ("userId", day, "bgCostMicroUsd") VALUES (${u.id}, '2026-11-18', 550)
-        ON CONFLICT ("userId", day) DO UPDATE SET "bgCostMicroUsd" = coach_usage_days."bgCostMicroUsd" + EXCLUDED."bgCostMicroUsd"`);
+        INSERT INTO coach_review_text_days AS d ("userId", day, texts, "costMicroUsd") VALUES (${u.id}, '2026-11-18', 1, 550)
+        ON CONFLICT ("userId", day) DO UPDATE SET texts = d.texts + 1, "costMicroUsd" = d."costMicroUsd" + EXCLUDED."costMicroUsd"`);
       await wk.$executeRaw(Prisma.sql`
         INSERT INTO coach_spend_days (day, "bgCostMicroUsd") VALUES ('2098-12-30', 550)
         ON CONFLICT (day) DO UPDATE SET "bgCostMicroUsd" = coach_spend_days."bgCostMicroUsd" + EXCLUDED."bgCostMicroUsd"`);
@@ -581,7 +581,13 @@ describe("M7 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
       // What the worker can never do.
       assert.equal(await errorCode(wk.$queryRaw(Prisma.sql`SELECT text FROM coach_messages LIMIT 1`)), "42501");
       assert.equal(await errorCode(wk.$queryRaw(Prisma.sql`SELECT sentences FROM coach_messages LIMIT 1`)), "42501");
-      assert.equal(await errorCode(wk.$queryRaw(Prisma.sql`SELECT id FROM coach_threads LIMIT 1`)), "42501");
+      // FIX-3 M8: the retention may read a thread's id and lastMessageAt and delete it, never its subject.
+      assert.equal(await errorCode(wk.$queryRaw(Prisma.sql`SELECT "subjectKey" FROM coach_threads LIMIT 1`)), "42501");
+      assert.equal(await errorCode(wk.$queryRaw(Prisma.sql`SELECT "referenceId" FROM coach_threads LIMIT 1`)), "42501");
+      assert.equal(await errorCode(wk.$executeRaw(Prisma.sql`UPDATE coach_threads SET "lastMessageAt" = now() WHERE id = ${t.id}`)), "42501");
+      // M7b: the worker no longer writes the member's chat meter at all (review text has its own budget).
+      assert.equal(await errorCode(wk.$executeRaw(Prisma.sql`
+        UPDATE coach_usage_days SET "bgCostMicroUsd" = 0 WHERE "userId" = ${u.id}`)), "42501");
       assert.equal(await errorCode(message(wk, t.id, u.id, { role: "COACH" })), "42501");
       assert.equal(await errorCode(wk.$executeRaw(Prisma.sql`
         UPDATE coach_usage_days SET "chatCostMicroUsd" = 0, questions = 0 WHERE "userId" = ${u.id}`)), "42501");

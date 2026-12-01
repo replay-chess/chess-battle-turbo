@@ -114,6 +114,8 @@ model User {
   // ── M7 (Phase 7): back-relations only. Coach threads and the fair-use meter cascade from User.
   coachThreads             CoachThread[]
   coachUsageDays           CoachUsageDay[]
+  // ── M7b (Phase 7 review round 3): the background review-text budget, its own meter (not the chat cost cap).
+  coachReviewTextDays      CoachReviewTextDay[]
 
   @@index([googleId])
   @@index([email])
@@ -1820,12 +1822,27 @@ model CoachUsageDay {
   cacheReadTokens  Int      @default(0)
   cacheWriteTokens Int      @default(0)
   chatCostMicroUsd Int      @default(0)
-  /// worker-side LLM spend attributed to the user (review text, hints)
+  /// LLM spend of the member's own hint wording (CO-6), counted in the chat cost cap. Review text has its own meter
+  /// since M7b (coach_review_text_days); rows written before M7b may hold review-text cost here.
   bgCostMicroUsd   Int      @default(0)
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, day])
   @@map("coach_usage_days")
+}
+
+/// M7b (Phase 7 review round 3, B1/S3). The background review text's own per-member budget, per UTC day: the
+/// REVIEW_TEXT attempts that may call the model (`texts`, reserved atomically before the call) and their model cost.
+/// Never part of the chat cost cap. fillfactor 80 (HOT updates). Pruned after 400 days by HOUSEKEEPING.
+model CoachReviewTextDay {
+  userId       BigInt
+  day          DateTime @db.Date
+  texts        Int      @default(0) @db.SmallInt
+  costMicroUsd Int      @default(0)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("coach_review_text_days")
 }
 
 /// M7. Org-wide LLM spend per UTC day: the global circuit breaker (architecture §1.11.7, D6). fillfactor 70.

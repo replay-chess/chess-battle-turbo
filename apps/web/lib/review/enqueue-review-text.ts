@@ -15,6 +15,10 @@
 //      job that ran but could not write: the review was re-analysed under it, or the document was too large; a
 //      FAILED or CANCELLED one): `raise` leaves such a row alone, so no job would run and "writing…" would show on
 //      every open with nothing behind it. Only a due gate TEMPLATE revives its DONE row.
+//   5. FIX-3 (verify-3 B1/S3): the member's background review-text budget is not spent (`coach_review_text_days`, the
+//      same rule as the worker's: this UTC day's attempts < perDay, this UTC month's attempts < perMonth and cost <
+//      costMicroUsdPerMonth; @repo/contracts/limits REVIEW_TEXT_LIMITS with COACH_LIMIT_REVIEW_TEXT_*). Over budget
+//      nothing is queued (the review keeps its template, no "writing…"); the worker re-checks when a job runs.
 // The A1 JSON GET never enqueues. Duplicates are absorbed by the dedupe key `review_text:<gameId>:<color>:v<pv>`
 // (`raise`: a live row only gets the higher USER_OPENED priority; a DONE row stays DONE, except for a due gate
 // TEMPLATE, whose DONE row is revived), and only a statement that inserted or raised a row kicks the worker's I/O lane
@@ -27,9 +31,11 @@
 // version stay unit-testable). REVIEW_TEXT_PROMPT_VERSION is the one constant of @repo/contracts/internal/jobs, which
 // the worker's REVIEW_PROMPT_VERSION (apps/analysis-worker/src/prompts/review-system-v1.ts) also reads.
 import { JOB_PRIORITY, REVIEW_TEXT_PROMPT_VERSION, reviewTextDedupeKey, type JobPriority } from "@repo/contracts/internal/jobs";
+import { reviewTextBudgetReached, type ReviewTextLimits, type ReviewTextUsage } from "@repo/contracts/limits";
 import { Prisma } from "@repo/db";
 import { enqueueJobSql, type EnqueuedJob } from "@repo/db/jobs";
 import type { GamesDb } from "@/lib/games/snapshot.server";
+import { effectiveReviewTextLimits } from "@/lib/coach/limits.server";
 import { kickWorker } from "@/lib/services/analysis/kick";
 
 /** The prompt version the web asks for: the contracts' constant, which the worker's REVIEW_PROMPT_VERSION reads too. */
@@ -57,6 +63,8 @@ export type ReviewTextTarget = {
   textUpdatedAt: Date | null;
   /** This side's REVIEW_TEXT job at the current prompt version (by its dedupe key), or null when there is none. */
   jobStatus?: string | null;
+  /** FIX-3: the member's review-text budget use (UTC day and month, `coach_review_text_days`); absent = none. */
+  textBudget?: ReviewTextUsage | string | null;
 };
 
 const TERMINAL_JOB = new Set(["DONE", "FAILED", "CANCELLED"]);
@@ -69,7 +77,12 @@ export function reviewTextTargetSql(viewerId: bigint, ref: string): Prisma.Sql {
        (pr.content IS NOT NULL) AS "hasContent", pr."textStatus", pr."promptVersion",
        pr."updatedAt" AS "textUpdatedAt",
        (SELECT j.status::text FROM jobs j
-         WHERE j."dedupeKey" = 'review_text:' || g.id::text || ':' || gp.color::text || ':v' || ${REVIEW_TEXT_PROMPT_VERSION}::text) AS "jobStatus"
+         WHERE j."dedupeKey" = 'review_text:' || g.id::text || ':' || gp.color::text || ':v' || ${REVIEW_TEXT_PROMPT_VERSION}::text) AS "jobStatus",
+       (SELECT json_build_object('dayTexts', COALESCE(sum(d.texts) FILTER (WHERE d.day = (now() AT TIME ZONE 'UTC')::date), 0),
+                                 'monthTexts', COALESCE(sum(d.texts), 0), 'monthCostMicroUsd', COALESCE(sum(d."costMicroUsd"), 0))
+          FROM coach_review_text_days d
+         WHERE d."userId" = gp."userId" AND d.day >= date_trunc('month', now() AT TIME ZONE 'UTC')::date
+           AND d.day <= (now() AT TIME ZONE 'UTC')::date) AS "textBudget"
   FROM games g
   JOIN game_players gp ON gp."gameId" = g.id AND gp."userId" = ${viewerId}
   LEFT JOIN player_reviews pr ON pr."gameId" = gp."gameId" AND pr.color = gp.color
@@ -83,13 +96,20 @@ function isGateTemplate(t: Pick<ReviewTextTarget, "textStatus" | "promptVersion"
   return t.textStatus === "TEMPLATE" && t.promptVersion !== null && Number(t.promptVersion) >= promptVersion;
 }
 
-/** Rule 3 and 4 of the header (pure): why the text is due, or false. */
+/** The target's budget use as numbers (the driver may hand the JSON column back as text). */
+export function textBudgetOf(t: Pick<ReviewTextTarget, "textBudget">): ReviewTextUsage {
+  const raw = typeof t.textBudget === "string" ? (JSON.parse(t.textBudget) as Partial<ReviewTextUsage>) : (t.textBudget ?? {});
+  return { dayTexts: Number(raw.dayTexts ?? 0), monthTexts: Number(raw.monthTexts ?? 0), monthCostMicroUsd: Number(raw.monthCostMicroUsd ?? 0) };
+}
+
+/** Rules 3–5 of the header (pure): why the text is due, or false. */
 export function reviewTextDue(
   t: ReviewTextTarget,
-  opts: { now: Date; breakerTripped: boolean; promptVersion?: number },
+  opts: { now: Date; breakerTripped: boolean; promptVersion?: number; limits?: ReviewTextLimits },
 ): ReviewTextDue {
   const promptVersion = opts.promptVersion ?? REVIEW_TEXT_PROMPT_VERSION;
   if (t.analysisStatus !== "DONE" || !t.hasContent) return false;
+  if (opts.limits && reviewTextBudgetReached(textBudgetOf(t), opts.limits)) return false;
   const terminal = t.jobStatus != null && TERMINAL_JOB.has(t.jobStatus);
   if (t.promptVersion === null || Number(t.promptVersion) < promptVersion) return terminal ? false : "version";
   if (t.textStatus === "PENDING") return terminal ? false : "pending";
@@ -102,8 +122,8 @@ export function reviewTextDue(
   return false;
 }
 
-/** Rule 3 and 4 of the header (pure), as a boolean. */
-export function needsReviewText(t: ReviewTextTarget, opts: { now: Date; breakerTripped: boolean; promptVersion?: number }): boolean {
+/** Rules 3–5 of the header (pure), as a boolean. */
+export function needsReviewText(t: ReviewTextTarget, opts: { now: Date; breakerTripped: boolean; promptVersion?: number; limits?: ReviewTextLimits }): boolean {
   return reviewTextDue(t, opts) !== false;
 }
 
@@ -136,6 +156,8 @@ type EnqueueOpts = {
   now?: Date;
   /** Is the coach's daily spend breaker tripped (the web's 60 s cached read)? A gate TEMPLATE waits while it is. */
   breakerTripped?: () => Promise<boolean>;
+  /** FIX-3: the review-text budget (default: the env's, effectiveReviewTextLimits). */
+  limits?: ReviewTextLimits;
 };
 
 export type ReviewTextDecision = { target: ReviewTextTarget | null; due: ReviewTextDue };
@@ -144,14 +166,14 @@ export type ReviewTextDecision = { target: ReviewTextTarget | null; due: ReviewT
 export async function reviewTextDecision(
   db: GamesDb,
   input: { viewerId: bigint; ref: string },
-  opts: Pick<EnqueueOpts, "now" | "breakerTripped"> = {},
+  opts: Pick<EnqueueOpts, "now" | "breakerTripped" | "limits"> = {},
 ): Promise<ReviewTextDecision> {
   const rows = await db.$queryRaw<ReviewTextTarget[]>(reviewTextTargetSql(input.viewerId, input.ref));
   const target = rows[0] ?? null;
   if (!target) return { target: null, due: false };
   const gate = isGateTemplate(target, REVIEW_TEXT_PROMPT_VERSION);
   const breakerTripped = gate && opts.breakerTripped ? await opts.breakerTripped().catch(() => true) : false;
-  return { target, due: reviewTextDue(target, { now: opts.now ?? new Date(), breakerTripped }) };
+  return { target, due: reviewTextDue(target, { now: opts.now ?? new Date(), breakerTripped, limits: opts.limits ?? effectiveReviewTextLimits() }) };
 }
 
 /** Enqueues a decided target (the page's after()), then kicks the I/O lane. */

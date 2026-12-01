@@ -23,7 +23,8 @@ const Fen = z.string().min(1).max(100);
 const San = z.string().min(1).max(10);
 
 /** Byte caps of the column documents (plan 6.5), measured on the serialised JSON. */
-export const COACH_JSON_MAX_BYTES = { sentences: 6 * 1024, fallback: 1024, annotations: 1024 } as const;
+// sentences: 12 × ≤ 300 chars of text plus their checks (FIX-3 S2: ≤ 12 × {san, source} each); lz4 in the column.
+export const COACH_JSON_MAX_BYTES = { sentences: 10 * 1024, fallback: 1024, annotations: 1024 } as const;
 /** At most this many sentences in one answer (plan 6.5). */
 export const COACH_SENTENCES_MAX = 12;
 
@@ -36,12 +37,23 @@ function capped<T extends z.ZodType>(schema: T, max: number, name: string) {
   return schema.refine((value) => jsonBytes(value) <= max, { message: `${name} exceeds ${max} bytes` });
 }
 
+/** The verifier's sources (CT/http/coach.ts COACH_CHECK_SOURCES), restated so a stored row stays readable. */
+export const COACH_STORED_CHECK_SOURCES = ["game", "engine", "tool", "whatif"] as const;
+/**
+ * P3's Sentence plus `c` (FIX-3 S2): the moves the verifier checked in it (`{san, source}`, ≤ 12, the SSE frame's
+ * `checks`). Optional: rows written before FIX-3, and stored texts reused without a re-check, have none.
+ */
+export const CoachStoredSentence = Sentence.extend({
+  c: z.array(z.object({ san: z.string().min(1).max(10), source: z.enum(COACH_STORED_CHECK_SOURCES) })).max(12).optional(),
+});
+export type CoachStoredSentence = z.infer<typeof CoachStoredSentence>;
+
 export const SentencesV1 = capped(
   z.object({
     v: z.literal(1),
     /** P3's Sentence {t ≤ 400, v}. Only verified sentences are written; `v:false` only for the template engine-line
      *  sentence (plan 6.1). */
-    items: z.array(Sentence).max(COACH_SENTENCES_MAX),
+    items: z.array(CoachStoredSentence).max(COACH_SENTENCES_MAX),
   }),
   COACH_JSON_MAX_BYTES.sentences,
   "SentencesV1",
@@ -96,7 +108,7 @@ export const AnnotationsV1 = capped(
 export type AnnotationsV1 = z.infer<typeof AnnotationsV1>;
 
 /** Validates an answer's sentences before they are written; throws a ZodError on a bad or oversized value. */
-export function buildSentences(items: readonly Sentence[]): SentencesV1 {
+export function buildSentences(items: readonly CoachStoredSentence[]): SentencesV1 {
   return SentencesV1.parse({ v: 1, items });
 }
 /** Tolerant reader: `null` for a missing, legacy or malformed value. Never throws. */

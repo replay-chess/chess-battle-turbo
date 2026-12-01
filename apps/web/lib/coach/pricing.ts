@@ -3,7 +3,7 @@
 // One formula, CT/internal/openrouter.ts `costMicroUsd`: OpenRouter's `usage.cost` (USD credits, × 1e6, rounded up)
 // first; else the `COACH_MODEL_PRICES` fallback (USD per MTok: prompt, completion, cacheRead, cacheWrite) × tokens of
 // the SERVED model (`response.model`, which can differ from the requested one after an OpenRouter `models[]`
-// fallback); else 0 with source `unknown` (the caller reports `coach.cost_unknown`; a missing price never blocks).
+// fallback); else UNKNOWN_MODEL_PRICE (CT/internal/openrouter.ts: a conservative $15/$75 per MTok) × tokens with source `unknown` (the caller reports `coach.cost_unknown`; a missing price never blocks).
 //
 // An answer is several calls (the draft, tool rounds, a regenerate), each priced on its own served model and rounded
 // up on its own, then summed: the same total whether the calls were billed one by one or not. No fixed price table

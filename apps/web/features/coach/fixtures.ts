@@ -193,7 +193,7 @@ export function fixtureMessages(exchanges: number, now = FIXTURE_NOW): CoachMess
       status: "complete",
       ply: G01.askedPly,
       text: null,
-      sentences: answer.sentences.map((t) => ({ t, v: true })),
+      sentences: answer.sentences.map((t) => ({ t, v: true, c: checksOf(t) })),
       verified: true,
       fallback: null,
       annotations: g01Annotation(key),

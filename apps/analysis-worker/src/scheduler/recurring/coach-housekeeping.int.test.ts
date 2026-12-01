@@ -6,7 +6,9 @@
 //   - coach_messages older than 180 days deleted in batches of 5,000 (10,050 old rows: the batch, then after()'s two
 //     more), younger kept;
 //   - a STREAMING answer older than 90 s → FAILED, a fresh one and finished ones untouched;
-//   - coach_usage_days / coach_spend_days older than 400 days deleted;
+//   - coach_usage_days / coach_spend_days / coach_review_text_days older than 400 days deleted;
+//   - FIX-3 M8: a thread the retention emptied (no message, last message older than 180 days) deleted; an old thread
+//     that still has a message, and a young empty one, kept;
 //   - tomorrow's budget row = LEAST(max, GREATEST(floor, perMember × entitled)), the floor and the ceiling both bind,
 //     re-running updates the row instead of adding one.
 // Skipped without TEST_DATABASE_URL.
@@ -87,9 +89,28 @@ describe("coach housekeeping (Postgres, replay_worker)", { skip: skipInt }, () =
     for (const [t, cols] of [
       ["coach_usage_days", `("userId", day) VALUES (${u.id}, (now() AT TIME ZONE 'UTC')::date - 401), (${u.id}, (now() AT TIME ZONE 'UTC')::date - 399)`],
       ["coach_spend_days", `(day) VALUES ((now() AT TIME ZONE 'UTC')::date - 401), ((now() AT TIME ZONE 'UTC')::date - 399)`],
+      ["coach_review_text_days", `("userId", day) VALUES (${u.id}, (now() AT TIME ZONE 'UTC')::date - 401), (${u.id}, (now() AT TIME ZONE 'UTC')::date - 399)`],
     ] as const) {
       await q(`INSERT INTO ${env.schema}.${t} ${cols}`);
     }
+
+    // M8: thread ids 1 (holds the old and the young messages above), 2 and 3 (hold the stale/fresh rows), 4 (old, keeps
+    // a young message), 5 (empty but young), 6 (empty and old: an earlier day's retention took its last message).
+    const thread = `INSERT INTO ${env.schema}.coach_threads (id, "referenceId", "userId", kind, "subjectKey", "lastMessageAt")`;
+    for (const [id, age] of [
+      [1, "179 days"],
+      [2, "200 days"],
+      [3, "1 day"],
+      [4, "400 days"],
+      [5, "10 days"],
+      [6, "181 days"],
+    ] as const) {
+      await q(
+        `${thread} VALUES ($1::bigint, 'thr-' || $1::text || '-' || $2::text, $2::bigint, 'GENERAL', 'general-' || $1::text, (now() AT TIME ZONE 'UTC') - $3::interval)`,
+        [id, u.id, age],
+      );
+    }
+    await q(`${msg} VALUES ('keep4-${u.id}', 4, $1, 'COACH', 'CHIP', 'COMPLETE', (now() AT TIME ZONE 'UTC') - interval '10 days')`, [u.id]);
 
     const budget = { floorMicroUsd: 5_000_000, perMemberMicroUsd: 80_000, maxMicroUsd: 50_000_000 };
     const trips0 = env.db.counters.roundTrips;
@@ -107,6 +128,11 @@ describe("coach housekeeping (Postgres, replay_worker)", { skip: skipInt }, () =
     assert.deepEqual(counts, { old: 0, young: 5, stale: "FAILED", fresh: "STREAMING" });
     const usage = await q<{ age: number }>(`SELECT ((now() AT TIME ZONE 'UTC')::date - day) AS age FROM ${env.schema}.coach_usage_days`);
     assert.deepEqual(usage.map((r) => r.age), [399]);
+    const rtd = await q<{ age: number }>(`SELECT ((now() AT TIME ZONE 'UTC')::date - day) AS age FROM ${env.schema}.coach_review_text_days`);
+    assert.deepEqual(rtd.map((r) => r.age), [399]);
+    // M8: only thread 6 (old and empty) goes; 2 and 4 are old but still hold a message; 1, 3 and 5 are young.
+    const threads = await q<{ id: string }>(`SELECT id::text FROM ${env.schema}.coach_threads ORDER BY id`);
+    assert.deepEqual(threads.map((r) => r.id), ["1", "2", "3", "4", "5"]);
 
     const entitled = (await q<{ n: number }>(countEntitledSql().text, countEntitledSql().values))[0]!.n;
     const row = (await tomorrow())[0]!;

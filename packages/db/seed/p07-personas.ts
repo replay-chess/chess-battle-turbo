@@ -360,7 +360,9 @@ export function threadRows(input: CoachGameInput, pairs: readonly P07ThreadPair[
     if (p.answer.status === "COMPLETE") {
       const items = p.answer.sentences.map((t, k) => {
         verifyAll(`thread[${i}].sentence[${k}]`, t, scope);
-        return { t, v: true };
+        // FIX-3 S2: the moves the verifier checked travel with the stored sentence (the client's "Checked" chips).
+        const r = verifySentence(t, scope);
+        return { t, v: true, c: r.ok ? r.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) : [] };
       });
       n += items.length;
       const pv = input.lines?.[String(p.ply)]?.pv.split(" ").filter(Boolean) ?? [];

@@ -159,7 +159,7 @@ describe("OpenRouter client: streaming", () => {
         ["call_1_squares", "square_facts"],
       ],
     );
-    assert.deepEqual(final.toolCalls[0]!.input, { fen: "r4rk1/pp3ppp/2n2n2/5b2/3P4/2N3b1/PPQ1B1PP/R4RK1 w - - 0 19", multipv: 2 });
+    assert.deepEqual(final.toolCalls[0]!.input, { fen: "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19", multipv: 2 });
     assert.deepEqual((final.toolCalls[1]!.input as { squares: string[] }).squares, ["f5", "g3"]);
     assert.equal(final.message.content, null);
     assert.equal(final.message.tool_calls?.length, 2);
@@ -182,7 +182,15 @@ describe("OpenRouter client: streaming", () => {
       (async () => {
         for await (const ev of llm.stream(request())) seen.push(ev);
       })(),
-      (err: unknown) => err instanceof LlmError && err.kind === "upstream" && err.status === 502 && err.beforeFirstByte === false,
+      (err: unknown) => {
+        if (!(err instanceof LlmError && err.kind === "upstream" && err.status === 502 && err.beforeFirstByte === false)) return false;
+        // FIX-3 M1: what the failed call still cost travels with the error (estimated: prompt and the text read).
+        assert.ok(err.spent, "spent");
+        assert.ok(err.spent.usage.promptTokens > 0, "the prompt was billed");
+        assert.ok(err.spent.usage.completionTokens > 0, "the text read was billed");
+        assert.ok(err.spent.cost.microUsd > 0, "priced (never free)");
+        return true;
+      },
     );
     assert.equal(textOf(seen), "Qd2 doesn’t lose anything by itself, but");
     assert.deepEqual(sleeps, []);

@@ -458,6 +458,46 @@ export function pinsIn(fen: string, opts: { behindRook?: boolean } = {}): Pin[] 
 }
 
 /**
+ * Skewers by the slider on `sq` (S1, verify-3): along one of its lines the first piece is an enemy king or a piece
+ * worth more than the enemy piece right behind it (only empty squares between). Returns the front and back squares.
+ */
+export function skewersFrom(fen: string, sq: string): { front: string; back: string; frontType: PieceType; backType: PieceType }[] {
+  let chess: Chess;
+  try {
+    chess = new Chess(fen);
+  } catch {
+    return [];
+  }
+  const p = chess.get(sq as Square);
+  if (!p || !["q", "r", "b"].includes(p.type)) return [];
+  const out: { front: string; back: string; frontType: PieceType; backType: PieceType }[] = [];
+  for (const [df, dr] of [...ROOK_DIRS, ...BISHOP_DIRS]) {
+    if (!slidesAlong(p.type as PieceType, df, dr)) continue;
+    let f = fileOf(sq) + df;
+    let r = rankOf(sq) + dr;
+    let front: { sq: string; type: PieceType } | null = null;
+    while (f >= 0 && f < 8 && r >= 0 && r < 8) {
+      const at = sqName(f, r);
+      const q = chess.get(at as Square);
+      if (q) {
+        if (q.color === p.color) break;
+        if (!front) {
+          front = { sq: at, type: q.type as PieceType };
+        } else {
+          if (q.type !== "k" && (front.type === "k" || PIECE_VALUE[front.type] > PIECE_VALUE[q.type as PieceType])) {
+            out.push({ front: front.sq, back: at, frontType: front.type, backType: q.type as PieceType });
+          }
+          break;
+        }
+      }
+      f += df;
+      r += dr;
+    }
+  }
+  return out;
+}
+
+/**
  * Fork targets of the piece on `sq` (§8.2 motif rules): the enemy pieces it attacks that are worth 3 or more, plus
  * the king. A fork is at least 2 targets, or the king and one more.
  */

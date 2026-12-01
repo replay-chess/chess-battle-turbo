@@ -114,6 +114,17 @@ export const CoachFallbackView = z.object({
 });
 export type CoachFallbackView = z.infer<typeof CoachFallbackView>;
 
+export const COACH_CHECK_SOURCES = ["game", "engine", "tool", "whatif"] as const;
+/** A move the verifier resolved in a sentence and where the facts vouch for it (frame `checks[]`, stored `c`). */
+export const CoachCheck = z.object({ san: z.string().min(1).max(10), source: z.enum(COACH_CHECK_SOURCES) });
+export type CoachCheck = z.infer<typeof CoachCheck>;
+/**
+ * A coach answer's sentence: P3's Sentence plus `c`, the moves the server's verifier checked in it (FIX-3 S2). The
+ * client marks a move chip "checked" only when its SAN is in `c`; rows written before FIX-3 carry none.
+ */
+export const CoachSentence = Sentence.extend({ c: z.array(CoachCheck).max(12).optional() });
+export type CoachSentence = z.infer<typeof CoachSentence>;
+
 /** One message of a thread. A user message has `role: "user"`, its question in `text` and no sentences. */
 export const CoachMessageView = z.object({
   ref: Ref,
@@ -122,7 +133,7 @@ export const CoachMessageView = z.object({
   status: CoachMessageStatus,
   ply: z.number().int().min(0).nullable(),
   text: z.string().max(COACH_MESSAGE_TEXT_MAX).nullable(),
-  sentences: z.array(Sentence).max(COACH_MESSAGE_SENTENCES_MAX),
+  sentences: z.array(CoachSentence).max(COACH_MESSAGE_SENTENCES_MAX),
   verified: z.boolean(),
   fallback: CoachFallbackView.nullable(),
   annotations: Annotation.nullable(),
@@ -276,7 +287,6 @@ export const COACH_SSE_IDLE_MS = 25_000;
 export const COACH_SENTENCE_MAX = 400;
 
 export const COACH_STREAM_PHASES = ["thinking", "engine", "writing", "rechecking"] as const;
-export const COACH_CHECK_SOURCES = ["game", "engine", "tool", "whatif"] as const;
 /** In-stream `error.code`: frame codes, not HTTP codes (never added to codes.ts). */
 export const COACH_STREAM_ERROR_CODES = ["upstream_error", "upstream_timeout", "internal"] as const;
 
@@ -298,7 +308,7 @@ export const CoachSentenceFrame = z.object({
   text: z.string().min(1).max(COACH_SENTENCE_MAX),
   /** Only verified sentences are ever sent (R-VER-01). */
   verified: z.literal(true),
-  checks: z.array(z.object({ san: z.string().min(1).max(10), source: z.enum(COACH_CHECK_SOURCES) })).max(12),
+  checks: z.array(CoachCheck).max(12),
 });
 export const CoachAnnotationFrame = Annotation.extend({ i: z.number().int().min(0) });
 export const CoachRetractFrame = z.object({ fromIndex: z.number().int().min(0), reason: z.literal("unverified") });

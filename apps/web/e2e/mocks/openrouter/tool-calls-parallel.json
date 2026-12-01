@@ -78,7 +78,7 @@
         {
          "index": 0,
          "function": {
-          "arguments": "{\"fen\":\"r4rk1/pp3ppp/2n2n2"
+          "arguments": "{\"fen\":\"r2r2k1/p1q2pp1/2p2n1p"
          }
         }
        ]
@@ -110,7 +110,7 @@
          "type": "function",
          "function": {
           "name": "square_facts",
-          "arguments": "{\"fen\":\"r4rk1/pp3ppp/2n2n2/5b2"
+          "arguments": "{\"fen\":\"r2r2k1/p1q2pp1/2p2n1p/5b2"
          }
         }
        ]
@@ -139,7 +139,7 @@
         {
          "index": 0,
          "function": {
-          "arguments": "/5b2/3P4/2N3b1/PPQ1B1PP/R4"
+          "arguments": "/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1"
          }
         }
        ]
@@ -168,7 +168,7 @@
         {
          "index": 1,
          "function": {
-          "arguments": "/3P4/2N3b1/PPQ1B1PP/R4RK1 w - "
+          "arguments": "/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - "
          }
         }
        ]
@@ -197,7 +197,7 @@
         {
          "index": 0,
          "function": {
-          "arguments": "RK1 w - - 0 19\",\"multipv\":2}"
+          "arguments": "RK1 w - - 1 19\",\"multipv\":2}"
          }
         }
        ]
@@ -226,7 +226,7 @@
         {
          "index": 1,
          "function": {
-          "arguments": "- 0 19\",\"squares\":[\"f5\",\"g3\"]}"
+          "arguments": "- 1 19\",\"squares\":[\"f5\",\"g3\"]}"
          }
         }
        ]
@@ -326,7 +326,7 @@
        "type": "function",
        "function": {
         "name": "analyse_position",
-        "arguments": "{\"fen\":\"r4rk1/pp3ppp/2n2n2/5b2/3P4/2N3b1/PPQ1B1PP/R4RK1 w - - 0 19\",\"multipv\":2}"
+        "arguments": "{\"fen\":\"r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19\",\"multipv\":2}"
        }
       },
       {
@@ -334,7 +334,7 @@
        "type": "function",
        "function": {
         "name": "square_facts",
-        "arguments": "{\"fen\":\"r4rk1/pp3ppp/2n2n2/5b2/3P4/2N3b1/PPQ1B1PP/R4RK1 w - - 0 19\",\"squares\":[\"f5\",\"g3\"]}"
+        "arguments": "{\"fen\":\"r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19\",\"squares\":[\"f5\",\"g3\"]}"
        }
       }
      ]

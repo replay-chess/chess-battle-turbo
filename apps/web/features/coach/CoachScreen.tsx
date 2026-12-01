@@ -507,7 +507,7 @@ function CoachLoaded({
         return {
           key: e.id,
           ref: e.coachMessageRef,
-          sentences: e.sentences.map((s) => ({ text: s.text, sans: [] })),
+          sentences: e.sentences.map((s) => ({ text: s.text, checks: s.checks })),
           status: "complete",
           verified: e.done?.verified ?? false,
           fallback: null,
@@ -523,7 +523,7 @@ function CoachLoaded({
         return {
           key: m.ref,
           ref: m.ref,
-          sentences: m.sentences.filter((s) => s.v).map((s) => ({ text: s.t, sans: [] })),
+          sentences: m.sentences.filter((s) => s.v).map((s) => ({ text: s.t, checks: s.c ?? [] })),
           status: "complete",
           verified: m.verified,
           fallback: null,

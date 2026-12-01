@@ -7,7 +7,7 @@
 //
 // Shared with the web client through `@repo/contracts/internal/openrouter`: the wire schemas, the error classifier, the
 // retry policy (two retries before any answer for 408/429/5xx), capability stripping and the cost rule (usage.cost,
-// else COACH_MODEL_PRICES, else 0 "unknown"). No SDK; no model id is written here (COACH_TEXT_MODEL names it).
+// else COACH_MODEL_PRICES, else UNKNOWN_MODEL_PRICE × tokens, source "unknown"). No SDK; no model id is written here (COACH_TEXT_MODEL names it).
 import {
   applyKnownCapabilities,
   CapabilityMap,

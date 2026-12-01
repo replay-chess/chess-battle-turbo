@@ -20,7 +20,7 @@
 import { newGameRef } from "@repo/db/games";
 import { Prisma } from "@repo/db";
 import { buildAnnotations, buildFallback, buildSentences, parseAnnotations, parseFallback, parseSentences } from "@repo/db/json";
-import type { Sentence } from "@repo/contracts/http/review";
+import type { CoachSentence as Sentence } from "@repo/contracts/http/coach";
 import type { AnnotationsV1, FallbackV1, SentencesV1 } from "@repo/db/json";
 import type { GamesDb, SqlTransaction } from "@/lib/games/snapshot.server";
 import { asDate, at, num } from "@/lib/train/db.server";

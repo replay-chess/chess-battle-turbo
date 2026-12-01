@@ -12,6 +12,7 @@ import {
   COACH_RETENTION_BATCH,
   COACH_STREAMING_STALE_SEC,
   coachHousekeeping,
+  emptyThreadsStatement,
   pruneCountersStatements,
   retentionStatement,
   staleStreamingStatement,
@@ -33,7 +34,13 @@ describe("coach housekeeping slice", () => {
     assert.deepEqual(retentionStatement().values, [COACH_MESSAGE_KEEP_DAYS, COACH_RETENTION_BATCH]);
     assert.equal(COACH_MESSAGE_KEEP_DAYS, 180);
     assert.equal(COACH_RETENTION_BATCH, 5_000);
-    assert.deepEqual(pruneCountersStatements().map((s) => s.values), [[COACH_COUNTERS_KEEP_DAYS], [COACH_COUNTERS_KEEP_DAYS]]);
+    assert.deepEqual(pruneCountersStatements().map((s) => s.values), [[COACH_COUNTERS_KEEP_DAYS], [COACH_COUNTERS_KEEP_DAYS], [COACH_COUNTERS_KEEP_DAYS]]);
+    assert.match(pruneCountersStatements()[2]!.text, /DELETE FROM coach_review_text_days WHERE day </);
+    // FIX-3 M8: threads the retention emptied (no message left, last one older than the message retention)
+    const t = emptyThreadsStatement();
+    assert.match(t.text, /DELETE FROM coach_threads/);
+    assert.match(t.text, /NOT EXISTS \(SELECT 1 FROM coach_messages m WHERE m\."threadId" = t\.id\)/);
+    assert.deepEqual(t.values, [COACH_MESSAGE_KEEP_DAYS, COACH_RETENTION_BATCH]);
     assert.equal(COACH_COUNTERS_KEEP_DAYS, 400);
     assert.match(staleStreamingStatement().text, /SET status = 'FAILED'\s+WHERE status = 'STREAMING'/);
     assert.deepEqual(staleStreamingStatement().values, [COACH_STREAMING_STALE_SEC]);
@@ -44,7 +51,7 @@ describe("coach housekeeping slice", () => {
     assert.deepEqual(b.values, [5_000_000, 80_000, 50_000_000]);
     const slice = coachHousekeeping(() => budget);
     assert.equal(slice.id, "coach-housekeeping");
-    assert.equal(slice.statements!({} as never).length, 5);
+    assert.equal(slice.statements!({} as never).length, 7);
     assert.equal(slice.run, undefined, "everything rides in HOUSEKEEPING's one batch (+ backlog batches in after())");
   });
 
@@ -57,6 +64,15 @@ describe("coach housekeeping slice", () => {
     assert.deepEqual(s.budget, { floorMicroUsd: 2_500_000, perMemberMicroUsd: 100_000, maxMicroUsd: 40_000_000 });
     assert.throws(() => parseCoachSettings({ COACH_DAILY_BUDGET_MAX_USD: "1" }, "test"), EnvError);
     assert.throws(() => parseCoachSettings({ COACH_DAILY_BUDGET_FLOOR_USD: "-1" }, "test"), EnvError);
+    // FIX-3: the review-text budget (its own, not the chat cap) with its env overrides; a bad value refuses to boot.
+    assert.deepEqual(d.reviewTextLimits, { perDay: 15, perMonth: 150, costMicroUsdPerMonth: 1_000_000 });
+    const r = parseCoachSettings(
+      { COACH_LIMIT_REVIEW_TEXT_DAY: "5", COACH_LIMIT_REVIEW_TEXT_MONTH: "60", COACH_LIMIT_REVIEW_TEXT_COST_MICRO_USD: "250000" },
+      "test",
+    );
+    assert.deepEqual(r.reviewTextLimits, { perDay: 5, perMonth: 60, costMicroUsdPerMonth: 250_000 });
+    assert.throws(() => parseCoachSettings({ COACH_LIMIT_REVIEW_TEXT_DAY: "0" }, "test"), EnvError);
+    assert.throws(() => parseCoachSettings({ COACH_LIMIT_REVIEW_TEXT_MONTH: "lots" }, "test"), EnvError);
   });
 
   it("env: REVIEW_LLM_TEXT on parses the LLM config (mock refused in production, key and model required for openrouter)", () => {

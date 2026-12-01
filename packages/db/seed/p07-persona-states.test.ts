@@ -232,7 +232,7 @@ describe("coach-member's text and thread on the G-01 game (P3's builders)", () =
     assert.equal(a2.verified, false);
     assert.equal(a2.sentences, null);
     assert.equal(a2.regenerated, true);
-    assert.deepEqual(a2.failedRules, ["V1", "V3"], "the drafts' rules: an invented move (Qxh2, Qh2+) and an eval no fact holds");
+    assert.deepEqual(a2.failedRules, ["V1", "V10", "V3"], "the drafts' rules: an invented move (Qxh2, Qh2+), a mate threat no fact holds (FIX-3 S1) and an eval no fact holds");
     assert.equal(a2.fallback!.reason, "unverified");
     assert.equal(engineLineText(a2.fallback!.engineLine!), "19.Rxf5 Bh2+ 20.Kh1 (+2.9)");
     assert.ok(rows.every((r, i) => i === 0 || r.createdAt.getTime() > rows[i - 1]!.createdAt.getTime()), "in time order");

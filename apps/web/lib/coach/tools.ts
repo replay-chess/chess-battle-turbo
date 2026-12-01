@@ -14,6 +14,12 @@
 // (`stableStringify`), evals in the facts' words plus the number. Every FEN and SAN a tool produces joins the
 // verifier's scope for this turn (`ToolOutcome.result` → `ToolResultInput`, `sans` → allowed moves).
 //
+// FIX-3 (verify-3 M5): a FEN argument must be a position the turn already knows (`ToolContext.knownEpds`: the
+// game's positions, the asked position, the what-if, and positions an earlier tool call produced); any other FEN is a
+// `tool` error, so a tool cannot widen the verifier's scope with moves of an unrelated position. At most
+// MAX_TOOL_CALLS_PER_ROUND calls of one round run; the rest get an error message (the protocol needs one per call),
+// so one question cannot fill the interactive engine queue.
+//
 // The tool loop (D14, F-LLM-5): the assistant turn goes back UNCHANGED (`final.message`, the same object) followed by
 // one `{role:"tool"}` message per call, in call order, in one round (`appendToolRound`).
 import { Chess, type Square } from "chess.js";
@@ -124,7 +130,14 @@ export type ToolContext = {
   /** `opening_lookup`'s parameterised query. */
   openings: (query: string) => Promise<OpeningRow[]>;
   signal?: AbortSignal;
+  /** FIX-3 M5: the EPDs a FEN argument may name (absent: any legal FEN, the unit tests' default). */
+  knownEpds?: ReadonlySet<string>;
 };
+
+/** At most this many tool calls of one model round run (FIX-3 M5; the interactive engine queue holds 4). */
+export const MAX_TOOL_CALLS_PER_ROUND = 3;
+export const TOO_MANY_TOOLS_TEXT = "Too many tool calls in one round. Use the results you have.";
+export const UNKNOWN_FEN_TEXT = "That position is not part of this conversation. Use a FEN from the facts or from an earlier tool result.";
 
 export type ToolSource = "storage" | "worker" | "local";
 
@@ -145,6 +158,8 @@ export type ToolOutcome = {
   source: ToolSource;
   /** True when the engine was needed and could not answer. */
   engineDown: boolean;
+  /** FIX-3 M5: positions this call produced (play_moves' result), which later calls may name. */
+  fens: string[];
 };
 
 export const ILLEGAL_INPUT_TEXT = "Invalid input for this tool. Use a FEN from the facts and SAN moves. Do not guess moves.";
@@ -203,7 +218,12 @@ const material = (fen: string, side: Color): number => {
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
 
 function base(callId: string, name: string, started: number): Omit<ToolOutcome, "content" | "isError"> {
-  return { callId, name, result: null, sans: [], openings: [], ms: Math.round(performance.now() - started), cached: false, source: "local", engineDown: false };
+  return { callId, name, result: null, sans: [], openings: [], ms: Math.round(performance.now() - started), cached: false, source: "local", engineDown: false, fens: [] };
+}
+
+/** The error outcome of a call over MAX_TOOL_CALLS_PER_ROUND (not run). */
+export function tooManyToolsOutcome(call: { id: string; name: string }): ToolOutcome {
+  return { ...base(call.id, call.name, performance.now()), content: errorText(TOO_MANY_TOOLS_TEXT), isError: true };
 }
 
 /** Runs one tool call. Never throws: errors are `isError` outcomes the model reads. */
@@ -216,6 +236,15 @@ export async function runTool(call: { id: string; name: string; input: unknown }
   const parsed = TOOL_INPUTS[name].safeParse(call.input);
   if (!parsed.success) return fail(ILLEGAL_INPUT_TEXT);
   const input = parsed.data as Record<string, unknown>;
+  if (typeof input.fen === "string" && ctx.knownEpds) {
+    let epd: string | null = null;
+    try {
+      epd = epdOf(input.fen);
+    } catch {
+      epd = null;
+    }
+    if (epd === null || !ctx.knownEpds.has(epd)) return fail(UNKNOWN_FEN_TEXT);
+  }
   const done = (payload: unknown, extra: Partial<ToolOutcome> = {}): ToolOutcome => ({
     ...base(call.id, call.name, started),
     content: stableStringify(payload),
@@ -276,7 +305,7 @@ export async function runTool(call: { id: string; name: string; input: unknown }
         moves: played,
         stalemate: chess.isStalemate(),
       };
-      return done(payload, { result: { kind: "play", fen, uci, evalAfter }, sans: played.map((p) => p.san), cached, source });
+      return done(payload, { result: { kind: "play", fen, uci, evalAfter }, sans: played.map((p) => p.san), cached, source, fens: [after] });
     }
     case "square_facts": {
       const fen = String(input.fen);

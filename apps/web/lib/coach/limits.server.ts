@@ -10,9 +10,13 @@
 //   COACH_LIMIT_TRIAL_TOTAL            trial questions over the whole trial
 //   COACH_LIMIT_TRIAL_COST_MICRO_USD   trial model cost over the whole trial, µUSD
 //
+// FIX-3 (verify-3 B1/S3): the background review text's own per-member budget, read by the review page's lazy enqueue
+// (the worker reads the same names): COACH_LIMIT_REVIEW_TEXT_DAY, COACH_LIMIT_REVIEW_TEXT_MONTH,
+// COACH_LIMIT_REVIEW_TEXT_COST_MICRO_USD (@repo/contracts/limits REVIEW_TEXT_LIMITS). Never part of the chat caps above.
+//
 // An override must be a positive integer; anything else is ignored (the default stands) and reported once per
 // process, so a typo in a dashboard can never switch the caps off or take the coach down.
-import { COACH_LIMITS, type CoachLimits } from "@repo/contracts/limits";
+import { COACH_LIMITS, reviewTextLimitsFromEnv, type CoachLimits, type ReviewTextLimits } from "@repo/contracts/limits";
 import { COACH_BURST_LIMIT } from "@repo/contracts/http/registry/coach";
 import { logger } from "@/lib/logger";
 
@@ -64,6 +68,17 @@ export function effectiveLimits(env: Env = process.env): CoachLimits {
     },
     lowAt: L.lowAt,
   };
+}
+
+/** The review-text budget with its env overrides (invalid values are reported once and ignored). */
+export function effectiveReviewTextLimits(env: Env = process.env): ReviewTextLimits {
+  const { limits, invalid } = reviewTextLimitsFromEnv(env);
+  for (const name of invalid) {
+    if (reported.has(name)) continue;
+    reported.add(name);
+    logger.warn("coach limit override ignored: not a positive integer", { name });
+  }
+  return limits;
 }
 
 /**

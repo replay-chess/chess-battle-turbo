@@ -1500,6 +1500,29 @@
         ],
         "type": "object"
       },
+      "CoachCheck": {
+        "properties": {
+          "san": {
+            "maxLength": 10,
+            "minLength": 1,
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "game",
+              "engine",
+              "tool",
+              "whatif"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "san",
+          "source"
+        ],
+        "type": "object"
+      },
       "CoachContext": {
         "properties": {
           "analysis": {
@@ -2028,7 +2051,7 @@
           },
           "sentences": {
             "items": {
-              "$ref": "#/components/schemas/Sentence"
+              "$ref": "#/components/schemas/CoachSentence"
             },
             "maxItems": 24,
             "type": "array"
@@ -2211,31 +2234,34 @@
         ],
         "type": "string"
       },
+      "CoachSentence": {
+        "properties": {
+          "c": {
+            "items": {
+              "$ref": "#/components/schemas/CoachCheck"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "t": {
+            "maxLength": 400,
+            "type": "string"
+          },
+          "v": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "t",
+          "v"
+        ],
+        "type": "object"
+      },
       "CoachSentenceFrame": {
         "properties": {
           "checks": {
             "items": {
-              "properties": {
-                "san": {
-                  "maxLength": 10,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "source": {
-                  "enum": [
-                    "game",
-                    "engine",
-                    "tool",
-                    "whatif"
-                  ],
-                  "type": "string"
-                }
-              },
-              "required": [
-                "san",
-                "source"
-              ],
-              "type": "object"
+              "$ref": "#/components/schemas/CoachCheck"
             },
             "maxItems": 12,
             "type": "array"

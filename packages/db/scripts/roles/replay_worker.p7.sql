@@ -1,7 +1,7 @@
 -- replay_worker grants for M7 (phase-07 plan 7.7, 7.8, 8.8, 8.9, 11.3): the REVIEW_TEXT job on the I/O lane and the
 -- coach slice of the daily HOUSEKEEPING. Run it after replay_worker.sql (which creates the role and the P3 grants),
 -- replay_worker.p4.sql and replay_worker.p5.sql, and after `prisma migrate deploy` has applied M7
--- (20261118070000_m7_coach), on the Neon `dev` branch or a local/CI Postgres; P13 repeats it on production. Never on
+-- (20261118070000_m7_coach) and M7b (20261201000000_m7b_coach_review_text_budget), on the Neon `dev` branch or a local/CI Postgres; P13 repeats it on production. Never on
 -- shy-morning-50748774.
 --
 --   psql "$OWNER_DIRECT_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p7.sql
@@ -10,9 +10,14 @@
 --   * coach_messages: never the question text, the answer or the member's notes. SELECT on the columns the two
 --     housekeeping statements read (id, "threadId", "userId", status, "createdAt"), UPDATE (status) for the STREAMING
 --     > 90 s → FAILED sweep, DELETE for the 180-day retention (batches of 5,000 through the BRIN). No INSERT;
---   * coach_threads: no access (the retention deletes messages; threads go with the member or the game);
---   * coach_usage_days: the REVIEW_TEXT "bgCostMicroUsd" upsert on the member's local day (INSERT and UPDATE of that
---     column only), SELECT for the upsert, DELETE for the 400-day prune; never the chat columns the web charges;
+--   * coach_threads (FIX-3, verify-3 M8): SELECT (id, "lastMessageAt") and DELETE only, for the retention's second
+--     step (a thread whose last message is older than 180 days and that has no message left goes); never the subject
+--     (game ref), the reference id or the game id;
+--   * coach_usage_days: SELECT and DELETE for the 400-day prune only. Since M7b (FIX-3, verify-3 S3) REVIEW_TEXT no
+--     longer charges the member's chat meter, so the worker writes no column of it (the web's hint charge stays);
+--   * coach_review_text_days (M7b, verify-3 B1/S3): the background review text's own budget per member and UTC day:
+--     SELECT, INSERT, UPDATE (the reservation upsert before a model call, the cost upsert at commit), DELETE (the
+--     400-day prune);
 --   * coach_spend_days: the breaker read, the "bgCostMicroUsd" upsert and tomorrow's "budgetMicroUsd" row (INSERT and
 --     UPDATE of those columns only), DELETE for the 400-day prune; never the chat cost or the answer count;
 --   * player_reviews: the review text through packages/db/src/review-text.ts (content, "textStatus", model,
@@ -31,10 +36,11 @@ SELECT current_database() AS target_db, current_user AS owner_role \gset
 \echo 'target database:' :target_db ' owner role:' :owner_role
 
 SELECT to_regclass('public.coach_messages') IS NOT NULL AND to_regclass('public.coach_usage_days') IS NOT NULL
-       AND to_regclass('public.coach_spend_days') IS NOT NULL AS m7_applied \gset
+       AND to_regclass('public.coach_spend_days') IS NOT NULL
+       AND to_regclass('public.coach_review_text_days') IS NOT NULL AS m7_applied \gset
 \if :m7_applied
 \else
-  DO $$ BEGIN RAISE EXCEPTION 'M7 is not applied on this database: run prisma migrate deploy first'; END $$;
+  DO $$ BEGIN RAISE EXCEPTION 'M7/M7b are not applied on this database: run prisma migrate deploy first'; END $$;
 \endif
 
 SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'replay_worker') AS role_ready \gset
@@ -46,11 +52,12 @@ GRANT SELECT (id, "threadId", "userId", status, "createdAt") ON coach_messages T
 GRANT UPDATE (status) ON coach_messages TO replay_worker;
 GRANT DELETE ON coach_messages TO replay_worker;
 REVOKE ALL ON coach_threads FROM replay_worker;
+GRANT SELECT (id, "lastMessageAt"), DELETE ON coach_threads TO replay_worker;
 
 -- REVIEW_TEXT's background cost (plan 7.8) and the prunes / tomorrow's budget row.
 REVOKE INSERT, UPDATE ON coach_usage_days, coach_spend_days FROM replay_worker;
 GRANT SELECT, DELETE ON coach_usage_days, coach_spend_days TO replay_worker;
-GRANT INSERT ("userId", day, "bgCostMicroUsd"), UPDATE ("bgCostMicroUsd") ON coach_usage_days TO replay_worker;
+GRANT SELECT, INSERT, UPDATE, DELETE ON coach_review_text_days TO replay_worker;
 GRANT INSERT (day, "bgCostMicroUsd", "budgetMicroUsd"), UPDATE ("bgCostMicroUsd", "budgetMicroUsd") ON coach_spend_days TO replay_worker;
 
 -- REVIEW_TEXT's writes (review-text.ts and P5's mistakes.texts), re-stated.
@@ -72,13 +79,18 @@ SELECT check_name, ok FROM (
          AND NOT has_column_privilege('replay_worker', 'public.coach_messages', 'sentences', 'UPDATE')
          AND NOT has_table_privilege('replay_worker', 'public.coach_messages', 'INSERT')
   UNION ALL
-  SELECT 'no access to coach_threads',
-         NOT has_table_privilege('replay_worker', 'public.coach_threads', 'SELECT')
-         AND NOT has_table_privilege('replay_worker', 'public.coach_threads', 'DELETE')
+  SELECT 'coach_threads: deletes empty expired threads by (id, lastMessageAt) only, never the subject',
+         has_table_privilege('replay_worker', 'public.coach_threads', 'DELETE')
+         AND has_column_privilege('replay_worker', 'public.coach_threads', 'lastMessageAt', 'SELECT')
+         AND NOT has_column_privilege('replay_worker', 'public.coach_threads', 'subjectKey', 'SELECT')
+         AND NOT has_column_privilege('replay_worker', 'public.coach_threads', 'referenceId', 'SELECT')
+         AND NOT has_column_privilege('replay_worker', 'public.coach_threads', 'gameId', 'SELECT')
+         AND NOT has_table_privilege('replay_worker', 'public.coach_threads', 'INSERT, UPDATE')
   UNION ALL
-  SELECT 'meters: bgCost upserts, tomorrow''s budget, the 400-day prune; never the chat columns',
+  SELECT 'meters: the review-text budget, bgCost on the breaker row, tomorrow''s budget, the 400-day prune; never the member''s chat meter',
          has_table_privilege('replay_worker', 'public.coach_usage_days', 'SELECT, DELETE')
-         AND has_column_privilege('replay_worker', 'public.coach_usage_days', 'bgCostMicroUsd', 'INSERT, UPDATE')
+         AND has_table_privilege('replay_worker', 'public.coach_review_text_days', 'SELECT, INSERT, UPDATE, DELETE')
+         AND NOT has_column_privilege('replay_worker', 'public.coach_usage_days', 'bgCostMicroUsd', 'UPDATE')
          AND NOT has_column_privilege('replay_worker', 'public.coach_usage_days', 'chatCostMicroUsd', 'UPDATE')
          AND NOT has_column_privilege('replay_worker', 'public.coach_usage_days', 'questions', 'UPDATE')
          AND has_table_privilege('replay_worker', 'public.coach_spend_days', 'SELECT, DELETE')

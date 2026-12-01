@@ -17,8 +17,18 @@ export const ENGINE_CHECKED_LABEL = "ENGINE-CHECKED ANSWERS";
 export const FAIR_USE_PAUSE_LABEL = "FAIR-USE PAUSE";
 export const MEMBERSHIP_ENDED_LABEL = "MEMBERSHIP ENDED";
 /** The footer's right label (hidden at ≤ 620 px tall). */
-/** The tooltip of a move chip in a verified sentence (plan §1.2 T2). */
+/** The tooltip of a move chip the verifier checked against the engine's line (plan §1.2 T2). */
 export const SAN_CHECKED_TITLE = "Checked: legal here, from the engine’s line";
+/**
+ * FIX-3 (verify-3 S2): the tooltip says where the server's verifier found the move (`checks[].source`): a move of the
+ * game itself is neither "legal here" nor "from the engine".
+ */
+export const SAN_CHECKED_TITLES = {
+  engine: SAN_CHECKED_TITLE,
+  game: "Checked: the move played in this game",
+  tool: "Checked: legal here, confirmed by the engine",
+  whatif: "Checked: legal in this what-if line",
+} as const satisfies Record<"engine" | "game" | "tool" | "whatif", string>;
 export const FOOTER_RIGHT_LABEL = "Included in your membership";
 /** The same label for a trialist (their questions come with the trial, not a membership). */
 export const FOOTER_RIGHT_LABEL_TRIAL = "Included in your trial";

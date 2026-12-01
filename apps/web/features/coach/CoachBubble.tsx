@@ -10,7 +10,7 @@
 //   and Try again.
 // A bubble is either a turn of this screen or a message from the thread cache; `bubbleOf*` give both one shape.
 import { RotateCcw } from "lucide-react";
-import type { Annotation, CoachFallbackView, CoachFeedback, CoachMessageView, EngineLine } from "@repo/contracts/http/coach";
+import type { Annotation, CoachCheck, CoachFallbackView, CoachFeedback, CoachMessageView, EngineLine } from "@repo/contracts/http/coach";
 import { Button } from "@/components/ui/button";
 import { SanText } from "@/components/coach/SanText";
 import { CONNECTION_LOST_NOTE } from "@/lib/coach/copy";
@@ -25,7 +25,8 @@ export interface BubbleView {
   key: string;
   /** The coach message ref (feedback), when the server made one. */
   ref: string | null;
-  sentences: { text: string; sans: string[] }[];
+  /** FIX-3 S2: each sentence with the moves the server's verifier checked in it (live frame `checks`, stored `c`). */
+  sentences: { text: string; checks: CoachCheck[] }[];
   status: "pending" | "streaming" | "complete" | "fallback" | "stopped" | "failed";
   verified: boolean;
   fallback: CoachFallbackView | null;
@@ -39,7 +40,7 @@ export function bubbleOfTurn(turn: CoachTurn): BubbleView {
   return {
     key: turn.id,
     ref: turn.coachMessageRef,
-    sentences: turn.sentences.map((s) => ({ text: s.text, sans: s.checks.map((c) => c.san) })),
+    sentences: turn.sentences.map((s) => ({ text: s.text, checks: s.checks })),
     status: turn.status,
     verified: turn.done?.verified ?? false,
     fallback: turn.fallback,
@@ -55,7 +56,7 @@ export function bubbleOfMessage(m: CoachMessageView): BubbleView {
   return {
     key: m.ref,
     ref: m.ref,
-    sentences: m.sentences.filter((s) => s.v).map((s) => ({ text: s.t, sans: [] })),
+    sentences: m.sentences.filter((s) => s.v).map((s) => ({ text: s.t, checks: s.c ?? [] })),
     status,
     verified: m.verified,
     fallback: m.fallback,
@@ -97,7 +98,7 @@ export function CoachBubble({ view, engineLine, actions }: { view: BubbleView; e
           <p className="co-coach__text" data-testid="coach-answer">
             {view.sentences.map((s, i) => (
               <span key={i} className="co-fade" data-testid="coach-sentence">
-                <SanText text={s.text} moves={s.sans} checked />{" "}
+                <SanText text={s.text} checks={s.checks} />{" "}
               </span>
             ))}
           </p>

@@ -239,7 +239,7 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
     log.info("review text LLM", { llm: describeLlm(coach.llm) });
     if (coach.llm.baseUrlIgnored) log.warn("OPENROUTER_BASE_URL is ignored outside APP_ENV dev/test");
   }
-  configureReviewTextEnqueue(coach.reviewLlmText);
+  configureReviewTextEnqueue(coach.reviewLlmText, coach.reviewTextLimits);
   const handlers =
     o.handlers ??
     defaultHandlers({
@@ -255,6 +255,7 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
         llm: coach.llm ? createWorkerLlm(coach.llm) : null,
         llmEnabled: coach.reviewLlmText,
         budgetFloorMicroUsd: coach.budget.floorMicroUsd,
+        limits: coach.reviewTextLimits,
       },
     });
   // The engine lane: the analysis kinds and P5's EXTRACT_MISTAKES (its line searches use the engine).

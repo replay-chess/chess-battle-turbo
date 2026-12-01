@@ -160,8 +160,16 @@ export class LlmError extends Error {
   /** `Retry-After` of a 429, when given. */
   readonly retryAfterSec: number | null;
   readonly attempts: number;
+  /**
+   * FIX-3 (verify-3 M1): what a call that failed AFTER output started still cost (estimated: the prompt counted once
+   * the provider answered, the completion from the text read), so the caller charges it. Null before the first byte.
+   */
+  readonly spent: { usage: LlmUsage; model: string; cost: LlmFinal["cost"] } | null;
 
-  constructor(err: ClassifiedError, opts: { beforeFirstByte: boolean; retryAfterSec?: number | null; attempts: number }) {
+  constructor(
+    err: ClassifiedError,
+    opts: { beforeFirstByte: boolean; retryAfterSec?: number | null; attempts: number; spent?: { usage: LlmUsage; model: string; cost: LlmFinal["cost"] } | null },
+  ) {
     super(`openrouter ${err.kind} (${err.status}): ${err.message}`);
     this.kind = err.kind;
     this.status = err.status;
@@ -170,6 +178,7 @@ export class LlmError extends Error {
     this.beforeFirstByte = opts.beforeFirstByte;
     this.retryAfterSec = opts.retryAfterSec ?? null;
     this.attempts = opts.attempts;
+    this.spent = opts.spent ?? null;
   }
 }
 

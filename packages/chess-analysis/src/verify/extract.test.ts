@@ -130,7 +130,7 @@ describe("relations, material, numbers, words", () => {
   it("reads eval numbers with their sign and view", () => {
     const n = extractClaims("Rxf5 is +2.7, Qd2 −0.6 and h3 -0.6; M3 and −M2; +1.5 for you.").numbers;
     assert.deepEqual(
-      n.map((x) => (x.kind === "pawns" ? [x.value, x.view] : [x.n, x.winner])),
+      n.map((x) => (x.kind === "pawns" ? [x.value, x.view] : x.kind === "mate" ? [x.n, x.winner] : [x.value, x.view])),
       [
         [2.7, "w"],
         [-0.6, "w"],
@@ -193,5 +193,29 @@ describe("relations, material, numbers, words", () => {
   it("reads leaks: URLs, e-mail addresses, the canary and instruction phrases", () => {
     const l = extractClaims("See https://evil.example or www.x.io, mail a@b.co, RC-CANARY-0badc0de, my system prompt.").leaks;
     assert.deepEqual(l.map((x) => x.kind).sort(), ["canary", "email", "phrase", "url", "url", "url"].sort());
+  });
+});
+
+describe("S1 (verify-3): normalisation and unreadable moves", () => {
+  it("folds fullwidth and look-alike letters one for one", () => {
+    for (const s of ["Ｑh5", "Qхh7", "qh5", "nxf7"]) assert.equal(normalize(s).length, s.length);
+    assert.deepEqual(sans("Ｑh5, Qхh7, qh5 and bg3 or bxc4."), ["Qh5", "Qxh7", "Qh5", "Bg3", "bxc4"]);
+  });
+  it("reads from-square to-square moves, not square ranges", () => {
+    assert.deepEqual(sans("Rf1-f7 and e2-e4, f1f7, but the a1-h8 diagonal."), ["Rf1f7", "e2e4", "f1f7"]);
+  });
+  it("marks text it cannot read as a move", () => {
+    const u = (s: string) => extractClaims(s).unreadable.length;
+    assert.ok(u("Q​h5 wins.") > 0);
+    assert.ok(u("Dh5 gewinnt eine Figur.") > 0);
+    assert.ok(u("Q h5 wins.") > 0);
+    assert.ok(u("1Qh5 wins.") > 0);
+    assert.ok(u("La dame va en h5.") > 0);
+    assert.equal(u("Rxf5 wins a piece, then Bh2+ follows."), 0);
+  });
+  it("reads the side a move is played by", () => {
+    assert.equal(extractClaims("Black should play Rxf5 here.").sans[0]?.mover, "b");
+    assert.equal(extractClaims("You could have played 19.Rxf5.").sans[0]?.mover, "user");
+    assert.equal(extractClaims("Black meets Rxf5 with Bh2+.").sans[0]?.mover, undefined);
   });
 });

@@ -25,7 +25,7 @@
 // answer ABORTED: tokens and cost recorded, not counted (D5). The end is one transaction (message, thread, usage,
 // spend), then the quota frame read after the charge, then `done`. Telemetry runs in after() once the stream ends.
 import { Chess } from "chess.js";
-import type { Sentence } from "@repo/contracts/http/review";
+import type { CoachSentence as Sentence } from "@repo/contracts/http/coach";
 import type {
   CoachAsk,
   CoachFallbackView,
@@ -35,6 +35,7 @@ import type {
   PlyView,
 } from "@repo/contracts/http/coach";
 import { COACH_SENTENCE_MAX } from "@repo/contracts/http/coach";
+import { epdOf } from "@repo/chess-analysis/board";
 import { type Color, decodeMove } from "@repo/chess-analysis/codec";
 import {
   allowedOpeningsOf,
@@ -96,9 +97,21 @@ import {
 } from "./persist.server";
 import { answerCost, chargeTokens, modelPrices } from "./pricing";
 import { assemblePrompt, generalTurnMessage, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage, turnMessage, type CacheTtl } from "./prompt";
-import { fairUseError, loadQuota, type QuotaResult } from "./quota.server";
+import { chatChargeSql, fairUseError, loadQuota, type QuotaResult } from "./quota.server";
 import { captureCoachServerEvent, coachCount, coachDistribution, coachRequestSpan, coachSpan, coachSpanDone, reportBreakerTripped, reportCostUnknown, reportZeroCacheRead, type SpanSetter } from "./telemetry.server";
-import { appendToolRound, COACH_TOOLS, runTools, storedEvalOf, TOOL_NAMES, type OpeningRow, type ToolContext, type ToolName, type ToolOutcome } from "./tools";
+import {
+  appendToolRound,
+  COACH_TOOLS,
+  MAX_TOOL_CALLS_PER_ROUND,
+  runTools,
+  storedEvalOf,
+  TOOL_NAMES,
+  tooManyToolsOutcome,
+  type OpeningRow,
+  type ToolContext,
+  type ToolName,
+  type ToolOutcome,
+} from "./tools";
 import { createSseWriter, type SseWriter } from "./sse-writer";
 
 type Db = Pick<GamesDb, "$queryRaw" | "$executeRaw">;
@@ -245,10 +258,10 @@ export type AnswerOutcome = {
 const KIND_DB: Readonly<Record<CoachAsk["kind"], MessageKindDb>> = { chip: "CHIP", typed: "TYPED", whatif: "WHATIF", explain: "EXPLAIN" };
 const KIND_WIRE: Readonly<Record<MessageKindDb, CoachAsk["kind"]>> = { CHIP: "chip", TYPED: "typed", WHATIF: "whatif", EXPLAIN: "explain" };
 
-function legalUci(fen: string, uci: string): { san: string } | null {
+function legalUci(fen: string, uci: string): { san: string; fen: string } | null {
   try {
     const mv = new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-    return { san: mv.san };
+    return { san: mv.san, fen: mv.after };
   } catch {
     return null;
   }
@@ -660,7 +673,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
 
   const emitSentence = (text: string, checks: readonly Check[]): void => {
     const i = sentences.length;
-    sentences.push({ t: text, v: true });
+    // FIX-3 S2: the checked moves travel with the stored sentence, so a reopened answer marks the same chips.
+    sentences.push({ t: text, v: true, c: checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) });
     if (firstAt === null) {
       firstAt = deps.perf();
       o.firstSentenceMs = Math.round(firstAt - p.startedAt);
@@ -706,7 +720,24 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   });
 
   const engine: EngineClient = p.faults.engineDown ? async () => ({ ok: false, reason: "unavailable", ms: 0 }) : deps.engine;
+  // FIX-3 M5: the positions a tool's FEN may name: the game's, the asked one, the what-if's and earlier tool results'.
+  const knownEpds = new Set<string>();
+  const knowFen = (fen: string | null | undefined) => {
+    if (!fen) return;
+    try {
+      knownEpds.add(epdOf(fen));
+    } catch {
+      // not a position
+    }
+  };
+  knowFen(p.context.askedFen);
+  if (input) for (const f of replayOf(input).fens) knowFen(f);
+  if (p.question.whatIfUci) {
+    const w = legalUci(p.context.askedFen, p.question.whatIfUci);
+    if (w) knowFen(w.fen);
+  }
   const toolCtx = (): ToolContext => ({
+    knownEpds,
     scope: p.question.scope,
     game: input,
     generalFacts,
@@ -813,7 +844,12 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         });
         return { final: out, error };
       });
-      if (streamed.error !== null) return { kind: "error", err: streamed.error };
+      if (streamed.error !== null) {
+        // FIX-3 M1: a call that failed after output started was billed; its estimate is charged with the answer.
+        const spent = streamed.error instanceof LlmError ? streamed.error.spent : null;
+        if (spent) calls.push({ usage: spent.usage, model: spent.model, cost: spent.cost });
+        return { kind: "error", err: streamed.error };
+      }
       const final = streamed.final;
       if (final) {
         calls.push({ usage: final.usage, model: final.model, cost: final.cost });
@@ -834,8 +870,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         const tctx = toolCtx();
         // §10.2 `coach.tool.<name>`: one span per call (an unknown name is reported as `unknown`), run concurrently.
         const outcomes = await Promise.all(
-          final.toolCalls.map((c) =>
-            coachSpan(`coach.tool.${(TOOL_NAMES as readonly string[]).includes(c.name) ? c.name : "unknown"}`, { round: rounds }, async (set) => {
+          final.toolCalls.map((c, k) =>
+            k >= MAX_TOOL_CALLS_PER_ROUND ? Promise.resolve(tooManyToolsOutcome(c)) : coachSpan(`coach.tool.${(TOOL_NAMES as readonly string[]).includes(c.name) ? c.name : "unknown"}`, { round: rounds }, async (set) => {
               const [out] = await runTools([{ id: c.id, name: c.name, input: c.input }], tctx);
               set({ cached: out!.cached, source: out!.source ?? "none", ok: !out!.isError });
               return out!;
@@ -845,6 +881,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         for (const t of outcomes) {
           if ((TOOL_NAMES as readonly string[]).includes(t.name)) o.tools.push({ tool: t.name as ToolName, ms: t.ms, cached: t.cached, ok: !t.isError, source: t.source });
           if (t.result) toolResults.push(t.result);
+          for (const f of t.fens) knowFen(f);
           for (const s of t.sans) extraSans.add(s);
           for (const name of t.openings) if (!openingLookups.includes(name)) openingLookups.push(name);
         }
@@ -1050,12 +1087,21 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     for (const s of stored) {
       if (!s.v || sentences.length >= COACH_SENTENCES_MAX) continue;
       const i = sentences.length;
-      sentences.push({ t: s.t, v: true });
+      const text = s.t.slice(0, COACH_SENTENCE_MAX);
+      // FIX-3 S2: the stored checks when the row has them; else this position's verifier run over the stored text (a
+      // stored review/mistake text carries none). A sentence that no longer passes here keeps its text but marks no
+      // move as checked: the client marks a chip only for a SAN the server vouches for.
+      let checks = s.c;
+      if (!checks) {
+        const again = verifySentence(text, scope());
+        checks = again.ok ? again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) : [];
+      }
+      sentences.push({ t: s.t, v: true, c: checks });
       if (firstAt === null) {
         firstAt = deps.perf();
         o.firstSentenceMs = Math.round(firstAt - p.startedAt);
       }
-      writer.send("sentence", { i, text: s.t.slice(0, COACH_SENTENCE_MAX), verified: true, checks: [] });
+      writer.send("sentence", { i, text, verified: true, checks });
     }
     if (ann && sentences.length > 0 && (ann.arrows.length > 0 || ann.squares.length > 0 || ann.line)) {
       writer.send("annotation", { i: sentences.length - 1, ...ann });
@@ -1112,6 +1158,16 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       if (status === "ABORTED" && stopAt !== null && stopSource) coachDistribution("coach.stop_latency_ms", Math.max(0, deps.perf() - stopAt), { source: stopSource });
     } catch (err) {
       withSentry((Sentry) => Sentry.captureException(err, { tags: { route: "coach.persist", ...errorTags() } }));
+      // FIX-3 M1: the end transaction failed, but the model calls were made: charge them on their own (best effort;
+      // the STREAMING row is swept to FAILED). A lost commit response could charge twice: the conservative side.
+      if (cost.microUsd > 0 || counted) {
+        try {
+          await deps.tx(chatChargeSql({ userId: p.viewer.id, day: p.quota.today, now: ctx.now, counted, tokens: chargeTokens(cost.tokens), costMicroUsd: cost.microUsd }));
+          deps.breaker.recordSpend(cost.microUsd, ctx.now);
+        } catch (chargeErr) {
+          withSentry((Sentry) => Sentry.captureException(chargeErr, { tags: { route: "coach.charge_fallback", ...errorTags() } }));
+        }
+      }
     }
     if (end.kind === "aborted") {
       if (stopSource === "beacon") writer.send("done", { verified: kept.length > 0, counted: false, truncated: true, stopped: true });
@@ -1167,7 +1223,7 @@ function sanAfter(fen: string, first: string, pv: readonly string[]): string[] {
 
 /**
  * The cost of an answer's calls (§8.9; D5: recorded whatever the outcome). Each call's cost is what its provider
- * priced with the one formula (`costMicroUsd`: OpenRouter's `usage.cost`, else COACH_MODEL_PRICES, else 0); a call
+ * priced with the one formula (`costMicroUsd`: OpenRouter's `usage.cost`, else COACH_MODEL_PRICES, else UNKNOWN_MODEL_PRICE × tokens); a call
  * the provider could not price is priced here from the env table (`answerCost`), and stays `unknown` if that fails.
  */
 export function answerCostOf(calls: readonly { usage: TokenUsage; model: string; cost: LlmFinal["cost"] }[], prices: PriceTable | null) {

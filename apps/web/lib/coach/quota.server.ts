@@ -149,7 +149,14 @@ export function computeQuota(input: { now: Date; subject: QuotaSubject; rows: re
   const L = input.limits ?? effectiveLimits();
   const { now, subject } = input;
   const tz = zoneOf(subject.timeZone);
-  const today = localDay(now, tz);
+  // FIX-3 (verify-3 M4): a time-zone change must not reopen a day. Usage rows are keyed by the local day of the zone in
+  // force when they were written; after a move WEST the zone's "today" can be a day the member already used up under the
+  // old zone's later date. The day in force is therefore the later of the local day and the newest usage row (within
+  // two days: no zone is further ahead), so going back never yields a fresh day. A move EAST still starts the next
+  // calendar day early, once; the month cap bounds it.
+  const localToday = localDay(now, tz);
+  const newest = input.rows.reduce((m, r) => (r.day > m ? r.day : m), "");
+  const today = newest > localToday && newest <= addDays(localToday, 2) ? newest : localToday;
   const monthStart = monthStartOf(today);
   const trial = subject.trial;
   const period: QuotaPeriod = trial ? "trial" : "month";
@@ -169,7 +176,7 @@ export function computeQuota(input: { now: Date; subject: QuotaSubject; rows: re
     }
   }
 
-  const dayReset = nextLocalMidnight(now, tz);
+  const dayReset = zonedMidnight(addDays(today, 1), tz);
   const monthReset = zonedMidnight(nextMonthStartOf(today), tz);
   const periodReset = trial ? (trial.endsAt ?? monthReset) : monthReset;
   const periodScope: FairUseScope = trial ? "trial" : "month";
@@ -309,7 +316,10 @@ export function chatChargeSql(input: { userId: bigint; day: string; now: Date; c
 
 /**
  * A background charge from the web (the `coach-hint-llm` wording, CO-6): model cost attributed to the member
- * (`bgCostMicroUsd`, counted in the cost cap) and to the org-wide day (breaker), no question, no answer.
+ * (`bgCostMicroUsd`, counted in the cost cap: the member asked for the hint) and to the org-wide day (breaker), no
+ * question, no answer. The background REVIEW text is NOT charged here since FIX-3 (verify-3 S3): it has its own
+ * per-member budget (`coach_review_text_days`, @repo/contracts/limits REVIEW_TEXT_LIMITS), so a member who plays many
+ * games never reaches the chat cost cap without asking a question.
  */
 export function bgChargeSql(input: { userId: bigint; day: string; now: Date; costMicroUsd: number }): Prisma.Sql[] {
   const cost = int(input.costMicroUsd);

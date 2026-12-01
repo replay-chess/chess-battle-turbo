@@ -253,8 +253,10 @@ describe("HOUSEKEEPING job", () => {
       "coach-retention",
       "coach-usage-prune",
       "coach-spend-prune",
+      "coach-review-text-prune",
       "coach-stale-sweep",
       "coach-budget",
+      "coach-empty-threads",
       "done",
     ]);
     const ids = h.queue.jobs.map((j) => j.id);

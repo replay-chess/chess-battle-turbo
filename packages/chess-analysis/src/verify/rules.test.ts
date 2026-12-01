@@ -318,3 +318,45 @@ describe("true template sentences from real games", () => {
     fails("After Rfd1 Black plays Qxf2.", s, "V1");
   });
 });
+
+// verify-3 S1: realistic false claims that used to pass (the full list is the f-s1-* lines of adversarial.jsonl).
+describe("S1 (verify-3): claims the verifier now reads or fails closed", () => {
+  it("subject-less eval words, whole-number and unit evals", () => {
+    fails("The position is roughly equal after Rxf5.", S36, "V9");
+    fails("Your position is lost.", S36, "V9");
+    fails("Black has a big advantage.", S36, "V9");
+    passes("White has a big advantage after Rxf5.", S36);
+    fails("Rxf5 is +27.", S36, "V3");
+    fails("Rxf5 is worth about 750 centipawns.", S36, "V3");
+    fails("Rxf5 raises your winning chances to 99%.", S36, "V3");
+    fails("Rxf5 is about two pawns better for Black.", S36, "V3");
+  });
+  it("check, captured piece, trap, sacrifice, mate, side, rank and opening names", () => {
+    fails("Rxf5 gives check.", S36, "V2");
+    passes("Rxf5 is not check.", S36);
+    fails("Rxf5 takes the queen.", S36, "V6");
+    passes("Rxf5 takes the bishop.", S36);
+    fails("Rxf5 traps the queen.", S36, "V5");
+    fails("Rxf5 is a rook sacrifice.", S36, "V6");
+    fails("Then mate follows in two moves.", S36, "V10");
+    fails("Black gets mated on the back rank.", S36, "V10");
+    fails("Black should play Rxf5 here.", S36, "V2");
+    fails("Rxf5 is the engine's second choice.", S36, "V7");
+    fails("Only Rxf5 keeps the edge.", S36, "V7");
+    fails("This is the Ruy Lopez.", S36, "V8");
+    passes("This came from the Two Knights Defense.", S36);
+  });
+  it("a skewer is read on the board after the move", () => {
+    const s = scopeAt(smallGame("3q4/8/8/8/8/3k4/8/R3K3 w - - 0 1", ["a1d1"], [J.BEST]), 0);
+    passes("Rd1+ skewers the king and queen.", s);
+    fails("Rd1+ skewers the king and rook.", s, "V5");
+  });
+  it("moves in a notation the extractor cannot read fail; long algebraic is resolved", () => {
+    passes("Rf1xf5 wins a piece.", S36);
+    passes("rxf5 wins a piece.", S36);
+    fails("Rf1-f7 wins a piece.", S36, "V1");
+    for (const s of ["qh5 wins a piece.", "Ｑh5 wins a piece.", "Qхh7 wins a piece.", "Q​h5 wins a piece.", "Q h5 wins a piece.", "_Qh5_ wins a piece.", "Dh5 gagne une pièce.", "1Qh5 wins."]) {
+      fails(s, S36, "V1");
+    }
+  });
+});

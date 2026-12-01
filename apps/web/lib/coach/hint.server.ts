@@ -193,7 +193,7 @@ const defaultChargeDeps: ChargeDeps = { run: (statements) => rawTransaction(pris
 /**
  * Charges the wording's model call as the member's background spend (their local day; the cost cap counts it) and the
  * org-wide UTC day (the breaker), in one transaction. Cost from OpenRouter's `usage.cost`, else COACH_MODEL_PRICES,
- * else 0 with a `coach.cost_unknown` warning (never blocks).
+ * else UNKNOWN_MODEL_PRICE (CT/internal/openrouter.ts: a conservative $15/$75 per MTok) × tokens with a `coach.cost_unknown` warning (never blocks).
  */
 export async function chargeHint(viewer: Pick<Viewer, "id" | "user">, call: HintCall, now: Date, deps: ChargeDeps = defaultChargeDeps): Promise<AnswerCost> {
   const prices = modelPrices();

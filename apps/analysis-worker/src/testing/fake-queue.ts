@@ -335,6 +335,14 @@ export class FakeQueue implements Driver {
       this.log.push("coach-spend-prune");
       return [{ deleted: 0 }];
     }
+    if (t.includes("DELETE FROM coach_review_text_days")) {
+      this.log.push("coach-review-text-prune");
+      return [{ deleted: 0 }];
+    }
+    if (t.includes("DELETE FROM coach_threads")) {
+      this.log.push("coach-empty-threads");
+      return [{ deleted: 0 }];
+    }
     if (t.includes("UPDATE coach_messages SET status = 'FAILED'")) {
       this.log.push("coach-stale-sweep");
       return [{ failed: 0 }];

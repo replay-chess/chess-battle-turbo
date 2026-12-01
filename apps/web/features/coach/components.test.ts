@@ -124,7 +124,12 @@ describe("CoachBubble", () => {
 
   it("SAN is set in mono, marked translate=no, and is an engine-checked chip with the T2 tooltip", () => {
     const out = html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfMessage(answer), engineLine: null, actions: NO_ACTIONS }));
-    assert.match(out, /<span class="font-mono" translate="no" data-checked="" title="Checked: legal here, from the engine’s line">Rxf5<\/span>/);
+    assert.match(out, /<span class="font-mono" translate="no" data-checked="" data-source="engine" title="Checked: legal here, from the engine’s line">Rxf5<\/span>/);
+    // FIX-3 S2: a stored answer without the server's checks (a row written before FIX-3) marks nothing as checked.
+    const bare = { ...answer, sentences: answer.sentences.map((s) => ({ t: s.t, v: s.v })) };
+    const unmarked = html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfMessage(bare), engineLine: null, actions: NO_ACTIONS }));
+    assert.doesNotMatch(unmarked, /data-checked/);
+    assert.match(unmarked, /<span class="font-mono" translate="no">Rxf5<\/span>/);
   });
 
   it("a fallback: the first line in bold, the reason line under it, Try again, no VERIFIED", () => {

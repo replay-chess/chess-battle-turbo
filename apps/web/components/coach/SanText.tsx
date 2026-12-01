@@ -8,8 +8,13 @@
 // `19. Rxf5`, `17.b3`). A bare pawn move (`b3`) is indistinguishable from a square ("the bishop on f5"), so it is set in
 // mono only when the caller names it in `moves` (the sentence frame's `checks[].san`, which the verifier resolved).
 // Nothing is ever computed from the matched text; it is presentation only.
+//
+// "Checked" (FIX-3, verify-3 S2): a chip carries `data-checked` and the tooltip only when its move is one the server's
+// verifier resolved in this sentence (`checks[].san`, compared without move number and +/#), worded by where the
+// verifier found it (`checks[].source`). A move-looking token the verifier did not vouch for stays a plain mono span.
 import type { ReactNode } from "react";
-import { SAN_CHECKED_TITLE } from "@/lib/coach/copy";
+import type { CoachCheck } from "@repo/contracts/http/coach";
+import { SAN_CHECKED_TITLES } from "@/lib/coach/copy";
 import { cn } from "@/lib/utils";
 
 const PIECE = "[KQRBN][a-h]?[1-8]?x?[a-h][1-8]";
@@ -51,33 +56,46 @@ export function sanSegments(text: string, moves: readonly string[] = []): SanSeg
 
 export type SanTextProps = {
   text: string;
-  /** Moves the verifier resolved in this sentence (`sentence.checks[].san`): bare pawn moves among them go mono too. */
+  /** Moves to set in mono besides the ones the pattern finds (bare pawn moves are only mono when named here). */
   moves?: readonly string[];
   className?: string;
   /** The mono span's class (default `font-mono`). */
   sanClassName?: string;
   /**
-   * The sentence passed the verifier (every move in it is legal there and matches the engine's line, R-VER-01): each
-   * move chip carries `data-checked` and the tooltip "Checked: legal here, from the engine's line" (plan §1.2 T2).
+   * The moves the server's verifier checked in this sentence (`sentence.checks`, or a stored answer's `c`): only these
+   * chips carry `data-checked` and the "Checked: …" tooltip (plan §1.2 T2), worded by their source.
    */
-  checked?: boolean;
+  checks?: readonly CoachCheck[];
 };
 
-export function SanText({ text, moves, className, sanClassName = "font-mono", checked = false }: SanTextProps) {
-  const nodes: ReactNode[] = sanSegments(text, moves).map((seg, i) =>
-    seg.san ? (
+/** A chip's move without its move number and check/mate sign ("19…Rxf5+" → "Rxf5"), as checks[].san is compared. */
+export function bareSan(token: string): string {
+  return token
+    .replace(/^\d{1,3}(?:\.\.\.|…|\.)\s?/, "")
+    .replace(/[+#]+$/, "")
+    .replace(/0-0-0/g, "O-O-O")
+    .replace(/0-0/g, "O-O");
+}
+
+export function SanText({ text, moves, className, sanClassName = "font-mono", checks = [] }: SanTextProps) {
+  const bySan = new Map<string, CoachCheck>();
+  for (const c of checks) if (!bySan.has(bareSan(c.san))) bySan.set(bareSan(c.san), c);
+  const mono = [...(moves ?? []), ...checks.map((c) => c.san)];
+  const nodes: ReactNode[] = sanSegments(text, mono).map((seg, i) => {
+    if (!seg.san) return seg.text;
+    const check = bySan.get(bareSan(seg.text));
+    return (
       <span
         key={i}
         className={sanClassName}
         translate="no"
-        data-checked={checked ? "" : undefined}
-        title={checked ? SAN_CHECKED_TITLE : undefined}
+        data-checked={check ? "" : undefined}
+        data-source={check ? check.source : undefined}
+        title={check ? SAN_CHECKED_TITLES[check.source] : undefined}
       >
         {seg.text}
       </span>
-    ) : (
-      seg.text
-    ),
-  );
+    );
+  });
   return <span className={cn(className)}>{nodes}</span>;
 }
