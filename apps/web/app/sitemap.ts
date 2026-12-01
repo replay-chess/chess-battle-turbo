@@ -1,6 +1,7 @@
 import { MetadataRoute } from "next";
 import { BLOG_CATEGORIES } from "@/lib/blog-types";
 import { BLOG_AUTHORS, getBlogPosts } from "@/lib/blog";
+import { ECO_LETTERS } from "@/lib/catalog/eco";
 import { BASE_URL } from "@/lib/seo";
 import { learnPublicOn } from "@/lib/seo/redirect";
 
@@ -27,8 +28,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/legends`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${BASE_URL}/openings`, changeFrequency: "weekly", priority: 0.8 },
     // Phase 8: the legend positions catalogue, served while the public Learn pages are on (LEARN_PUBLIC_V3=on).
+    // FIX-3: and the five ECO family pages (`/openings/eco/<letter>`, lower case only: the route's params, the family
+    // chips, the `?eco=` redirects and the pages' canonical URLs all use it; an upper-case letter is not a route).
     ...(learnPublicOn()
-      ? [{ url: `${BASE_URL}/legends/positions`, changeFrequency: "weekly" as const, priority: 0.8 }]
+      ? [
+          { url: `${BASE_URL}/legends/positions`, changeFrequency: "weekly" as const, priority: 0.8 },
+          ...ECO_LETTERS.map((l) => ({ url: `${BASE_URL}/openings/eco/${l.toLowerCase()}`, changeFrequency: "weekly" as const, priority: 0.6 })),
+        ]
       : []),
     { url: `${BASE_URL}/about`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE_URL}/press`, changeFrequency: "monthly", priority: 0.5 },

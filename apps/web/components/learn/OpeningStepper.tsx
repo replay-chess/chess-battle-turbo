@@ -153,13 +153,14 @@ export function OpeningStepper(props: OpeningStepperProps) {
   const focusIndex = pl === 0 ? 0 : pl - 1;
 
   const transport = (
-    <div className="grid w-full grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,2fr)] gap-1.5" data-testid="stepper-transport">
+    <div className="grid w-full grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,2fr)] gap-1.5 max-[299px]:gap-1" data-testid="stepper-transport">
       <IconButton label="Start position" icon={<ChevronFirst />} onClick={() => go(0)} disabled={pl === 0} className="w-auto" data-testid="stepper-first" />
       <IconButton label="Previous move" icon={<ChevronLeft />} onClick={() => go(pl - 1)} disabled={pl === 0} className="w-auto" data-testid="stepper-prev" />
       <IconButton label="Next move" icon={<ChevronRight />} onClick={() => go(pl + 1)} disabled={pl >= n} className="w-auto" data-testid="stepper-next" />
       <IconButton label="Last move" icon={<ChevronLast />} onClick={() => go(n)} disabled={pl >= n} className="w-auto" data-testid="stepper-last" />
       <Button variant="secondary" pressed={playing} onClick={togglePlay} iconStart={playing ? <Pause /> : <Play />} data-testid="stepper-play">
-        {playing ? "Pause" : "Play the Line"}
+        {/* FIX-3: under 300 px (phones at 150 % zoom) the label is for screen readers only, so the five 44 px controls fit. */}
+        <span className="max-[299px]:sr-only">{playing ? "Pause" : "Play the Line"}</span>
       </Button>
     </div>
   );

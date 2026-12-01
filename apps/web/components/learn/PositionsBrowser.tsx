@@ -167,6 +167,9 @@ export function PositionsBrowser({ items, titles, renderedAt }: PositionsBrowser
             <Link href="/legends">Browse Legends</Link>
           </Button>
         }
+        // FIX-3: on a very short viewport (a phone at 150 % zoom, 262×439) the decorative ghost rows go and the padding
+        // halves, so "Browse Legends" stays on screen and the document never scrolls.
+        className="[@media(max-height:480px)]:py-6 [@media(max-height:480px)]:[&>[aria-hidden]]:hidden"
         data-testid="positions-empty"
       />
     );

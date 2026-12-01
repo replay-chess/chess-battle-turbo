@@ -229,7 +229,7 @@ for (const pathname of [
   "/learn/legends",
   "/openings",
   "/legends",
-  ...(learnPublic ? ["/legends/positions"] : []),
+  ...(learnPublic ? ["/legends/positions", ...["a", "b", "c", "d", "e"].map((l) => `/openings/eco/${l}`)] : []),
   "/press",
   "/blog/author/rohit-pandit",
   "/blog/editorial-policy",
@@ -300,6 +300,8 @@ if (learnPublic) {
   // The public Learn pages not covered above (S1 and a family page).
   await checkIndexablePage("/legends/positions");
   await checkIndexablePage("/openings/eco/c");
+  // The family pages exist in lower case only (FIX-3, P8-FX-14): the sitemap never lists an upper-case one.
+  assert.ok(!/\/openings\/eco\/[A-E]<\/loc>/.test(sitemap.body), "Sitemap must list the ECO family pages in lower case only");
 
   // The redirect map (D8-5, D8-12, §7.5).
   await checkRedirect("/openings?eco=C", "/openings/eco/c", catalogueRedirectStatus);

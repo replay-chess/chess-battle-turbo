@@ -4,6 +4,8 @@
  * board the full width and leaves the aside only the 64 px strip minimum, which put the list below the fold (1 row at
  * 393×852, none at 393×659). Here the board keeps the gutters and leaves the aside room for the compact selected block
  * (≈ 90 px), the list header with the Filter (≈ 52 px) and three 69 px rows (≈ 372 px in all, measured at 393×852), never shrinking below the 220 px board floor of the DS README (FIX-2: it was 200).
+ * FIX-3: 388 px, not 372: on narrower phones (Android at 110 %, 375 px) a two-line row title makes some rows 74 px, and
+ * the third row ended 10 px under the CTA bar.
  * Scoped to the catalogue's stage (`.rc-learn-s1`); the selector is one class more specific than board-stage.css's
  * stack rule, inside the same container condition, so it wins without !important.
  */
@@ -13,7 +15,7 @@
       --rc-board: min(
         100cqw - 32px,
         var(--rc-board-max),
-        max(220px, 100cqh - var(--rc-bars) - var(--rc-foot) - 372px)
+        max(220px, 100cqh - var(--rc-bars) - var(--rc-foot) - 388px)
       );
     }
   }

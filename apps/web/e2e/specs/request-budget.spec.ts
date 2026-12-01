@@ -9,7 +9,8 @@
 //                 done block the app makes at most 5 function invocations (the page render, ≤ 3 attempt batches, the
 //                 end call); no `/api` read at all.
 import type { Page, Request } from "@playwright/test";
-import { DEVICES, expect, gotoOk, itemsById, poolUserEmail, sessionPayload, solveAndGradeAll, test, trainDb, waitForSession } from "./train/_lib/train";
+import { DEVICES, expect, gotoOk, itemsById, poolUserEmail, serverClock, sessionPayload, solveAndGradeAll, test, trainDb, waitForSession } from "./train/_lib/train";
+import { poolSlot } from "../fixtures/users";
 
 // The drill leases `bank-member`, which bank.spec.ts also leases: both files run serially.
 test.describe.configure({ mode: "serial" });
@@ -120,5 +121,46 @@ test.describe("P5 request budgets", { tag: ["@p5"] }, () => {
     expect(reads, "no /api read during the drill").toEqual([]);
     expect(calls.length, `function invocations: ${calls.join(", ")}`).toBeLessThanOrEqual(5);
     testInfo.annotations.push({ type: "invocations", description: calls.join(", ") });
+  });
+
+  // regression (P8 FIX-3): the first-paint test above failed only between 00:00 and 04:00 UTC, when letter A's open
+  // training day had been opened in UTC and A's stored zone was Asia/Calcutta: the server pins the day to the zone it
+  // began in until it ends, the hub recomputed the day in the new zone, judged the seeded plan stale and refetched it on
+  // every mount and focus. This case builds that state at a fixed server instant (`serverClock`), so it runs the same at
+  // any hour: a day opened in New York at 21:15 EDT Friday, the zone moved to Asia/Calcutta (06:45 IST Saturday, the
+  // next training day there), then the first paint of /train.
+  test("/train first paint on a day pinned by a zone change: 0 /api reads", { tag: ["@local-only"] }, async ({ member, page, baseURL }, testInfo) => {
+    test.setTimeout(300_000);
+    const email = poolUserEmail(testInfo);
+    await member(email);
+    const t0 = new Date("2026-10-31T01:15:00Z");
+    const { resetPersona } = await import("../../scripts/dev/personas");
+    await resetPersona(String(poolSlot(testInfo.parallelIndex, 0)), "day-rollover", { now: t0, log: () => undefined });
+    const clock = await serverClock(page, baseURL!);
+    const ready = '[data-testid="train-hub"]:not([data-state="loading"])';
+    clock.set(t0);
+    await gotoOk(page, "/train");
+    await expect(page.locator(ready).first()).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByTestId("train-header")).toContainText("Friday");
+    const patched = await page.evaluate(async () => {
+      const r = await fetch("/api/train/prefs", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ timeZone: "Asia/Calcutta" }) });
+      return r.status;
+    });
+    expect(patched, "PATCH /api/train/prefs").toBe(200);
+
+    clock.set(new Date(t0.getTime() + 5 * 60_000));
+    const api: string[] = [];
+    const onReq = (r: Request) => {
+      const u = new URL(r.url());
+      if (u.pathname.startsWith("/api/") && u.pathname !== "/api/socket-token" && r.method() === "GET") api.push(u.pathname);
+    };
+    page.on("request", onReq);
+    await gotoOk(page, "/train");
+    await expect(page.locator(ready).first()).toBeVisible({ timeout: 120_000 });
+    // The server kept Friday (New York's day, until 04:00 EDT); in Asia/Calcutta it is already Saturday's day.
+    await expect(page.getByTestId("train-header")).toContainText("Friday");
+    await settle(page);
+    page.off("request", onReq);
+    expect(api, "/train: the first paint is seeded, the pinned day is today's").toEqual([]);
   });
 });

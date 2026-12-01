@@ -155,7 +155,7 @@
     .ls-done__board > div { width: clamp(160px, min(280px, calc(100dvh - 520px)), 280px); }
   }
   @media (max-height: 760px) and ((max-width: 899px) or (orientation: portrait)) {
-    .ls-done__board > div { width: clamp(120px, calc(100dvh - 500px), 220px); }
+    .ls-done__board > div { width: 220px; }
     .ls-done__card { gap: 10px; }
     .ls-done__h1 { font-size: 1.75rem; }
     .ls-done [data-testid="lesson-complete-stars"] svg { width: 32px; height: 32px; }

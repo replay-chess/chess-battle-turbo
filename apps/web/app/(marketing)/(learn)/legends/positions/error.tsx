@@ -16,7 +16,7 @@ export default function LegendPositionsError({ error, reset }: { error: Error & 
   }, [error]);
   return (
     <LearnBoardFrame signedInCta="home">
-    <div className="flex min-h-[calc(100dvh-var(--topbar)-var(--safe-top)-var(--safe-bottom))] items-center justify-center p-6" data-testid="positions-error">
+    <div className="flex h-[calc(100dvh-var(--topbar)-var(--safe-top)-var(--safe-bottom))] items-center-safe justify-center overflow-y-auto p-6 [@media(max-height:480px)]:p-4" data-testid="positions-error">
       <div className="flex w-full max-w-[440px] flex-col gap-3.5">
         <h1 className="m-0 font-serif text-[2.25rem]/none font-normal tracking-[-0.01em]">Legend Positions</h1>
         <div role="alert" className="flex flex-col gap-2 border border-cb-border bg-cb-surface p-4">

@@ -296,7 +296,8 @@ export function LineDrill({ drill, surface, title, eyebrow, titleLevel = 1, stud
         Show the Move
       </Button>
       <Button variant="secondary" size="lg" iconStart={<RotateCcw />} onClick={again} data-testid="drill-restart">
-        Restart
+        {/* FIX-3: icon only under 300 px (phones at 150 % zoom), where "Show the Move" and "Restart" overflowed the bar. */}
+        <span className="max-[299px]:sr-only">Restart</span>
       </Button>
     </div>
   );
