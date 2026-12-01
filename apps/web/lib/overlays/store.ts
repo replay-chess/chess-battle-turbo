@@ -55,7 +55,24 @@ export type OverlayContext = {
   pathname: string;
   /** Phones and iPad portrait (narrower than the 1100 px layout breakpoint). */
   compact: boolean;
+  /** A short screen (SHORT_QUERY: under 620 CSS px tall, e.g. a phone at 150 % zoom). */
+  short?: boolean;
 };
+
+/** A screen too short for the cookie card and a page's board at once (review round 3). */
+export const SHORT_QUERY = "(max-height: 619.98px)";
+
+/**
+ * Pages whose first screen holds a board without being a board route (Home's continue board, the Train hub's cards):
+ * on a short compact screen the card cannot sit beside the board, so it waits for the next page (review round 3:
+ * the card covered Home's board on phones at 150 % zoom).
+ */
+const BOARD_FIRST_SCREEN = [/^\/home$/, /^\/train$/];
+
+export function holdsBoardOnFirstScreen(pathname: string): boolean {
+  const p = pathname.split(/[?#]/)[0] ?? "";
+  return BOARD_FIRST_SCREEN.some((re) => re.test(p));
+}
 
 /**
  * Board routes where the screen belongs to the board (§8.6 "Immersive"): the game, the review, the bank session, the
@@ -109,7 +126,9 @@ export function resolvePresentations(
   // 4. Cookie consent: never over a board on phones/iPad portrait; an in-flow bar is fine on desktop/iPad landscape.
   //    While unanswered it blocks the install and update prompts.
   const consentPending = wants("cookie_consent");
-  if (consentPending) out.cookie_consent = sheetOpen || (immersive && ctx.compact) ? "deferred" : "shown";
+  //    On a short compact screen it also waits on a page whose first screen holds a board (Home, the Train hub).
+  const boardInTheWay = ctx.compact && (immersive || (ctx.short === true && holdsBoardOnFirstScreen(ctx.pathname)));
+  if (consentPending) out.cookie_consent = sheetOpen || boardInTheWay ? "deferred" : "shown";
 
   // 7. The update prompt: the card, or the in-game chip; it waits for the sheet and for an unanswered consent.
   if (wants("pwa_update")) out.pwa_update = sheetOpen || consentPending ? "deferred" : immersive ? "chip" : "shown";
@@ -152,7 +171,9 @@ export const useOverlayStore = create<OverlayState>()((set) => ({
   setContext: (patch) =>
     set((s) => {
       const next = { ...s.context, ...patch };
-      return next.pathname === s.context.pathname && next.compact === s.context.compact ? s : { context: next };
+      return next.pathname === s.context.pathname && next.compact === s.context.compact && next.short === s.context.short
+        ? s
+        : { context: next };
     }),
 }));
 

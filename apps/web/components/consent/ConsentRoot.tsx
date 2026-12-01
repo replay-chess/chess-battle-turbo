@@ -19,7 +19,7 @@ import "./consent.css";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { changeConsent, bootConsent, gpcEnabled, type ConsentMethod, type ConsentSource } from "@/lib/consent/apply";
+import { changeConsent, bootConsent, followChoice, gpcEnabled, type ConsentMethod, type ConsentSource } from "@/lib/consent/apply";
 import { adoptStoredCookie, writeConsentCookie } from "@/lib/consent/adopt";
 import { fetchStoredConsent, flushPendingConsent, putConsent, type StoredConsent } from "@/lib/consent/client";
 import {
@@ -28,13 +28,12 @@ import {
   choiceOf,
   consentCookieOf,
   type ConsentChoice,
-  type ConsentCookie,
 } from "@/lib/consent/cookie";
-import { getConsent, refreshConsentFromCookie, setConsent } from "@/lib/consent/store";
+import { getConsent, refreshConsentFromCookie, setConsent, subscribeConsent } from "@/lib/consent/store";
 import { authHintFromCookies } from "@/lib/auth/auth-hint";
 import { markAnonChoice } from "@/lib/consent/sync-pending";
 import { CONSENT_EST_ATTR } from "@/lib/consent/hint";
-import { overlays, useOverlayPresentation, useOverlayStore } from "@/lib/overlays/store";
+import { SHORT_QUERY, overlays, useOverlayPresentation, useOverlayStore } from "@/lib/overlays/store";
 
 export { openCookieSettings } from "./open-cookie-settings";
 
@@ -67,18 +66,6 @@ function adoptStored(stored: StoredConsent): void {
   bootConsent(choiceOf(adoptStoredCookie(stored)));
 }
 
-/** Another tab chose: start what became allowed, stop what was withdrawn, track nothing (that tab did). */
-function followOtherTab(next: ConsentCookie | null, prev: ConsentCookie | null): void {
-  const n = choiceOf(next);
-  const p = choiceOf(prev);
-  const turnedOn = { analytics: n.analytics && !p.analytics, replay: n.replay && !p.replay, marketing: false };
-  if (turnedOn.analytics || turnedOn.replay) bootConsent(turnedOn);
-  // With `was` on wherever `next` is on, changeConsent only withdraws (and never tracks).
-  const was = { analytics: p.analytics || n.analytics, replay: p.replay || n.replay, marketing: p.marketing };
-  const target = next ?? consentCookieOf(NO_CONSENT, { nowMs: Date.now() });
-  changeConsent(target, was, { method: "save", source: "settings" });
-}
-
 export function ConsentRoot() {
   const pathname = usePathname() ?? "/";
   const presentation = useOverlayPresentation("cookie_consent");
@@ -96,10 +83,15 @@ export function ConsentRoot() {
   // The overlay context on pages without the app's OverlayHost (marketing, auth, system): the route and the class.
   useEffect(() => {
     const mq = window.matchMedia(COMPACT_QUERY);
-    const sync = () => useOverlayStore.getState().setContext({ pathname, compact: mq.matches });
+    const short = window.matchMedia(SHORT_QUERY);
+    const sync = () => useOverlayStore.getState().setContext({ pathname, compact: mq.matches, short: short.matches });
     sync();
     mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
+    short.addEventListener("change", sync);
+    return () => {
+      mq.removeEventListener("change", sync);
+      short.removeEventListener("change", sync);
+    };
   }, [pathname]);
 
   // Once per tab: re-send a choice made offline; then the stored choice (signed in, new device) or the bar.
@@ -145,13 +137,24 @@ export function ConsentRoot() {
       const prev = getConsent();
       const next = refreshConsentFromCookie();
       if (next === prev) return;
-      followOtherTab(next, prev);
+      followChoice(next, prev);
       setHasChoice(next !== null);
       if (next && !prefsOpen) overlays.release("cookie_consent");
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [prefsOpen]);
+
+  // A choice written on this page by someone else than the bar (the account's stored choice adopted after a sign-in,
+  // lib/consent/account-sync.ts): the bar goes when a choice now exists.
+  useEffect(
+    () =>
+      subscribeConsent((next) => {
+        setHasChoice(next !== null);
+        if (next && !prefsOpen) overlays.release("cookie_consent");
+      }),
+    [prefsOpen],
+  );
 
   // `openCookieSettings(from)`: the preferences open on the visitor's current choice (all off with GPC).
   const settingsRequestAt = request?.payload?.view === "preferences" ? request.at : null;

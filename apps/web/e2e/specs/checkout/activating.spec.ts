@@ -7,11 +7,15 @@
 // mock's signed `subscription.active` webhook lands → success → the countdown pauses while focus is inside the card
 // and resumes when it leaves → the member arrives at the destination. Telemetry: `checkout_started`,
 // `checkout_activation_succeeded`. Projects: desktop-1440 and iphone (`@smoke`).
+// It creates a Clerk user: tagged `@clerk-signup` and skipped in every project unless E2E_ALLOW_SIGNUP=1
+// (fixtures/clerk-signup.ts; CI's throwaway e2e jobs set it).
+import { CLERK_SIGNUP_SKIP_REASON, CLERK_SIGNUP_TAG, clerkSignupAllowed } from "../../fixtures/clerk-signup";
 import { markOnboardedForE2E, refreshSessionClaims } from "../../fixtures/auth";
 import { DEVICES, FAMILY_DEVICE, expect, gotoOk, noDocumentScroll, skipOtherEngines, test, waitHydrated } from "../onboarding/_lib/p04";
 import { V3_SITE } from "../../fixtures/p11-build";
 
 test.describe.configure({ mode: "serial" });
+test.skip(!clerkSignupAllowed(), CLERK_SIGNUP_SKIP_REASON);
 
 for (const family of ["desktop", "iphone"] as const) {
   test.describe(`checkout activating · ${family}`, () => {
@@ -19,7 +23,7 @@ for (const family of ["desktop", "iphone"] as const) {
 
     test(
       `pricing → hosted checkout → activating → success → destination (${family})`,
-      { tag: ["@p4", "@local-only", "@smoke", ...(family === "desktop" ? ["@state:V3CheckoutActivating.polling", "@state:V3CheckoutActivating.success"] : [])] },
+      { tag: ["@p4", "@local-only", "@smoke", CLERK_SIGNUP_TAG, ...(family === "desktop" ? ["@state:V3CheckoutActivating.polling", "@state:V3CheckoutActivating.success"] : [])] },
       async ({ page, freshUser, upstream, telemetry }, testInfo) => {
         const skip = skipOtherEngines(testInfo, family);
         test.skip(skip !== null, skip ?? "");

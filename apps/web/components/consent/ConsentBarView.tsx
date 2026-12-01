@@ -51,7 +51,7 @@ export function ConsentBarView({ placement, compact, ref, reserve = false, onAcc
         )}
       >
         <div className="flex min-w-0 flex-1 items-start gap-3">
-          <span aria-hidden="true" className="flex pt-0.5 text-cb-text-soft [&_svg]:size-[18px]">
+          <span aria-hidden="true" data-rc-consent-icon="" className="flex pt-0.5 text-cb-text-soft [&_svg]:size-[18px]">
             <Cookie />
           </span>
           <p className="m-0 text-sm leading-normal">

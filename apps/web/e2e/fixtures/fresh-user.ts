@@ -12,6 +12,7 @@
 // games, jobs, ledger rows by email and handle, through @repo/db/seed/p04-personas `clearP04State`) and nothing else.
 import { randomBytes } from "node:crypto";
 import { test as base, type Page, type TestInfo } from "@playwright/test";
+import { assertClerkSignupAllowed, skipUnlessClerkSignupAllowed } from "./clerk-signup";
 import { E2E_EMAIL_DOMAIN } from "./users";
 
 export type FreshUser = { clerkUserId: string; email: string; label: string };
@@ -40,6 +41,7 @@ async function clerk(path: string, init: RequestInit = {}): Promise<Response> {
 }
 
 export async function createFreshClerkUser(label: string, workerIndex: number): Promise<FreshUser> {
+  assertClerkSignupAllowed(`creating the fresh Clerk user ${label}`);
   const email = freshEmail(workerIndex);
   const res = await clerk("/users", {
     method: "POST",
@@ -101,6 +103,8 @@ export const test = base.extend<{ freshUser: FreshUsers }>({
     const made: FreshUser[] = [];
     await provide({
       create: async (label) => {
+        // E2E_ALLOW_SIGNUP=1 only (fixtures/clerk-signup.ts): otherwise the test is skipped before any Clerk call.
+        skipUnlessClerkSignupAllowed(testInfo);
         const user = await createFreshClerkUser(label, testInfo.workerIndex);
         made.push(user);
         testInfo.annotations.push({ type: "fresh-user", description: label });

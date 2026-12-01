@@ -900,8 +900,9 @@ export function InteractiveAnalysisBoard({
               ? "Exploring your variation"
               : "Paused for analysis"}
         </p>
+        {/* Wraps on a very narrow screen (262 px, a phone at 150 % zoom: it overflowed sideways, review round 3). */}
         <div
-          className="ml-auto flex items-center gap-1"
+          className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1"
           aria-label="Board controls"
         >
           <button

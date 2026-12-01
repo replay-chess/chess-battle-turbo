@@ -59,6 +59,9 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     env:
       CI: "1"
+      # checkout/activating.spec.ts creates (and deletes) one Clerk user per family; local runs never do
+      # (e2e/fixtures/clerk-signup.ts).
+      E2E_ALLOW_SIGNUP: "1"
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
       DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
       BILLING_PAYWALL: "on"

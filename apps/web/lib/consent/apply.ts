@@ -237,6 +237,20 @@ export function bootConsent(consent: ConsentChoice | null, deps: ApplyDeps = def
   if (consent.replay) deps.startReplay();
 }
 
+/**
+ * A choice that was made elsewhere and only arrives here: another tab's (ConsentRoot, on focus) or the account's stored
+ * choice adopted after a sign-in (lib/consent/account-sync.ts). Starts what became allowed (as at boot), withdraws what
+ * was taken back, and never tracks: the choice was tracked where it was made.
+ */
+export function followChoice(next: ConsentChoice | null, prev: ConsentChoice | null, deps: ApplyDeps = defaultDeps): void {
+  const n = next ?? { analytics: false, replay: false, marketing: false };
+  const p = prev ?? { analytics: false, replay: false, marketing: false };
+  if (n.analytics && !p.analytics) enableAnalytics(deps, false);
+  if (!n.analytics && p.analytics) withdrawAnalytics(deps);
+  if (n.replay && !p.replay) deps.startReplay();
+  if (!n.replay && p.replay) deps.stopReplay();
+}
+
 /** A new choice on this page (ConsentRoot): enable or withdraw what changed, then `consent_choice` if analytics is on. */
 export function changeConsent(
   next: ConsentCookie,

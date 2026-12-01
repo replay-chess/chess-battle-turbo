@@ -70,6 +70,17 @@ describe("resolvePresentations (the §8.6 table)", () => {
     assert.equal(resolvePresentations(req("cookie_consent"), PHONE_HOME).cookie_consent, "shown");
   });
 
+  it("a short compact screen: the card waits on Home and the Train hub (their first screen holds a board), not elsewhere", () => {
+    for (const pathname of ["/home", "/train"]) {
+      assert.equal(resolvePresentations(req("cookie_consent"), { pathname, compact: true, short: true }).cookie_consent, "deferred", pathname);
+      assert.equal(resolvePresentations(req("cookie_consent"), { pathname, compact: true, short: false }).cookie_consent, "shown", pathname);
+      assert.equal(resolvePresentations(req("cookie_consent"), { pathname, compact: false, short: true }).cookie_consent, "shown", pathname);
+    }
+    for (const pathname of ["/games", "/train/bank", "/settings"]) {
+      assert.equal(resolvePresentations(req("cookie_consent"), { pathname, compact: true, short: true }).cookie_consent, "shown", pathname);
+    }
+  });
+
   it("the renew sheet is a chip in game and pre-empts 4–7 elsewhere", () => {
     const game = resolvePresentations(req("renew_sheet", "pwa_update"), DESKTOP_GAME);
     assert.equal(game.renew_sheet, "chip");

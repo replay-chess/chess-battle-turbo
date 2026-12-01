@@ -359,8 +359,17 @@ test.describe("P11 signed-in rows on the device matrix @p11", () => {
     // verify-2 UI M3: the shell lays out the bar's room from the first paint (ConsentSlotReserve), so the bar mounting
     // later moves nothing: the load's CLS stays within P5's device budget (Chromium; WebKit reports no shifts).
     await watchCls(page);
+    // A short compact screen (a phone at 150 % zoom: under 620 CSS px tall) cannot hold the card beside Home's or the
+    // Train hub's board: the card waits for a page without one (lib/overlays/store.ts, review round 3).
+    const vp = page.viewportSize() ?? { width: 0, height: 0 };
+    const shortCompact = vp.width < 1100 && vp.height < 620;
     for (const path of ["/home", "/train"]) {
       await open(page, path);
+      if (shortCompact) {
+        await page.waitForTimeout(1_000);
+        await expect(consent, `${path}: deferred on a short compact screen`).toHaveCount(0);
+        continue;
+      }
       await expect(consent, `${path}: the consent bar shows for a member with no stored choice`).toBeVisible();
       await page.waitForTimeout(500);
       const m = await metrics(page);
@@ -371,6 +380,11 @@ test.describe("P11 signed-in rows on the device matrix @p11", () => {
     }
     // The bar's own controls (FIX-1, verify-1 UI M4): 44 px on touch, 24 px with a fine pointer; "Preferences" is an
     // inline text button with a tap-target hit area, so it is measured with the ::after box, not exempted.
+    if (shortCompact) {
+      // Where it does show: a page without a board (the games list), in the in-flow row.
+      await open(page, "/games");
+      await expect(consent, "/games: the card shows on a page without a board").toBeVisible();
+    }
     await expectConsentTargets(page, touch(cls) ? 44 : 24);
     // A review is a board route: deferred below the 1100 px layout breakpoint (phones, iPad portrait, and a desktop at
     // 125 % zoom: lib/overlays/store.ts `compact`, plan §8.6), never over the board elsewhere.
@@ -384,43 +398,139 @@ test.describe("P11 signed-in rows on the device matrix @p11", () => {
   });
 });
 
-// FIX-1 (verify-1 UI M1, M2, M4): a first visit (no rc_consent) on public pages. The bar or card makes room for itself:
-// a one-viewport page's footer (Cookie settings included) and the phone's primary actions stay above it, and its own
-// controls meet the hit-target minimum.
+// A first visit (no rc_consent) on public pages, on every device family and zoom the project runs (review round 3,
+// brief b, c; FIX-1 verify-1 UI M1, M2, M4; verify-2 UI M2, M3): the load does not shift (CLS ≤ 0.05); the bar or card never covers a primary action or a chess
+// board, neither at rest after the load nor once that element is scrolled into view (the page reserves the card's
+// room); the landing's board stays readable (≥ 200 px) on phones and iPad portrait; the bar's own controls meet the
+// hit-target minimum. Measured, not assumed: every visible board and primary action's box against the bar's box.
 test.describe("P11 first-visit consent on public pages @p11", () => {
   test.describe.configure({ timeout: 300_000 });
   test.use({ deviceConsent: false });
 
-  const above = async (page: Page, what: string, locator: string) => {
-    const bar = page.getByRole("region", { name: "Cookie consent" });
-    await expect(bar, `${what}: the first-visit bar or card`).toBeVisible();
-    // The card's entrance animation moves it for 240 ms; measure where it settles.
-    await page.waitForTimeout(400);
-    const top = (await bar.boundingBox())!.y;
-    const target = page.locator(locator).filter({ visible: true }).first();
-    await target.scrollIntoViewIfNeeded();
-    const box = (await target.boundingBox())!;
-    expect(box.y + box.height, `${what}: ${locator} ends above the consent ${JSON.stringify({ top })}`).toBeLessThanOrEqual(top + 0.5);
-  };
+  /** The primary actions of the public pages (the hero's, pricing's, the auth forms' submit) and every board. */
+  const PRIMARY = [
+    '[data-landing-cta="hero_trial"]',
+    '[data-landing-cta="hero_pricing"]',
+    '[data-landing-cta="today_training"]',
+    '[data-testid="pricing-cta"]',
+    '[data-testid="pricing-mobile-bar"]',
+    'form.auth-form [data-testid="auth-submit"]',
+  ].join(", ");
+  const BOARDS = '[data-testid="landing-hero-board"], [data-testid="static-board"], [data-testid="chess-board"], [data-testid="auth-board"]';
+  const PAGES = ["/", "/pricing", "/about", "/help", "/sign-in", "/sign-up", "/nope", POST] as const;
 
-  test("the bar never covers the footer of a one-viewport page, nor the phone's primary actions; its targets are big enough", async ({ page }, info) => {
+  type Box = { x: number; y: number; width: number; height: number };
+  type Probe = { what: string; box: Box; barTop: number; full?: boolean };
+
+  /** Every visible primary action and board: its box at rest, and its box once scrolled just above the bar. */
+  async function probe(page: Page): Promise<{ bar: Box | null; rest: Probe[]; scrolled: Probe[]; sideways: boolean }> {
+    return page.evaluate(
+      ({ primary, boards }) => {
+        const barEl = document.querySelector<HTMLElement>('[data-testid="consent-bar"]');
+        const rect = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        };
+        const shown = (el: HTMLElement) => {
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height || el.closest("[inert],[aria-hidden='true']")) return false;
+          for (let n: HTMLElement | null = el; n; n = n.parentElement) {
+            const cs = getComputedStyle(n);
+            if (cs.display === "none" || cs.visibility === "hidden") return false;
+          }
+          return true;
+        };
+        const label = (el: HTMLElement) =>
+          `${el.getAttribute("data-testid") ?? el.getAttribute("data-landing-cta") ?? el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30)}"`;
+        const targets = [...document.querySelectorAll<HTMLElement>(`${primary}, ${boards}`)].filter(shown);
+        // A board inside a board container counts once (the outer one).
+        const outer = targets.filter((el) => !targets.some((o) => o !== el && o.contains(el)));
+        window.scrollTo(0, 0);
+        const bar = barEl ? rect(barEl) : null;
+        // What is actually drawn of an element: its box cut by every clipping (scrolling) ancestor. An element below
+        // the end of its page's own scroll region is hidden by that region, not by the bar.
+        const visible = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          let top = r.top;
+          let bottom = r.bottom;
+          for (let n = el.parentElement; n && n !== document.documentElement; n = n.parentElement) {
+            if (!/(auto|scroll|hidden|clip)/.test(getComputedStyle(n).overflowY)) continue;
+            const c = n.getBoundingClientRect();
+            top = Math.max(top, c.top);
+            bottom = Math.min(bottom, c.bottom);
+          }
+          return { x: r.x, y: top, width: r.width, height: Math.max(0, bottom - top) };
+        };
+        const barTopNow = () => (barEl ? barEl.getBoundingClientRect().top : innerHeight);
+        const rest = outer.map((el) => ({ what: label(el), box: visible(el), barTop: barTopNow() }));
+        const scrolled = outer.map((el) => {
+          // Into view in its own scroll region (and the document), then the document further until the element's
+          // bottom is just above the bar (or its top at the top, when it is taller than the room).
+          el.scrollIntoView({ block: "nearest" });
+          const r = el.getBoundingClientRect();
+          const barTop = barTopNow();
+          if (r.bottom > barTop) window.scrollBy(0, r.height <= barTop ? r.bottom - barTop + 1 : r.top);
+          const v = visible(el);
+          return { what: label(el), box: v, full: Math.abs(v.height - el.getBoundingClientRect().height) < 1, barTop: barTopNow() };
+        });
+        window.scrollTo(0, 0);
+        return { bar, rest, scrolled, sideways: document.documentElement.scrollWidth > innerWidth + 1 };
+      },
+      { primary: PRIMARY, boards: BOARDS },
+    );
+  }
+
+  const overlaps = (a: Box, b: Box) => !(a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5);
+
+  test("the bar never covers a primary action or a board, at rest or scrolled into view; the hero board stays readable; its targets are big enough", async ({ page }, info) => {
     const cls = classOf(info);
-    if (cls === "D" || cls === "IL") {
-      await open(page, "/about");
-      // The footer a one-viewport page shows on these sizes is the compact one (components/marketing/Footer.tsx); the
-      // full footers are display:none there (verify-2: the old `mkt-footer >> nth=-1` matched a hidden one). At a
-      // height of 700 px or less (desktop 125 %) the board drops the footer ("tall" class): the page's own content
-      // must then end above the bar.
-      const short = (page.viewportSize()?.height ?? 0) <= 700;
-      await above(page, "/about", short ? "#mkt-content" : '[data-testid="mkt-footer-compact"], [data-testid="mkt-footer"]');
-      const m = await metrics(page);
-      expect(m.sh, "/about: the document still does not scroll").toBeLessThanOrEqual(m.ih + 1);
-    } else {
-      await open(page, "/");
-      await above(page, "/ (phone hero)", '[data-testid^="hero-actions-"]');
-      await open(page, "/pricing");
-      await above(page, "/pricing (sticky CTA bar)", '[data-testid="pricing-mobile-bar"]');
+    const bar = page.getByRole("region", { name: "Cookie consent" });
+    // verify-2 UI M3 / brief c: the bar mounting after the paint must not move the page (its room is reserved before
+    // the first paint, lib/consent/hint.ts): the load's CLS with the first-visit bar stays within §9.1's 0.05.
+    await watchCls(page);
+    for (const path of PAGES) {
+      await test.step(path, async () => {
+        await open(page, path, path === "/nope" ? 404 : 200);
+        await expect(bar, `${path}: the first-visit bar or card`).toBeVisible();
+        // The card's entrance animation moves it for 240 ms; measure where it settles.
+        await page.waitForTimeout(400);
+        const m = await metrics(page);
+        expect(m.cls, `${path}: CLS with the first-visit bar (${m.clsSources.join("; ")})`).toBeLessThanOrEqual(0.05);
+        const r = await probe(page);
+        expect(r.bar, `${path}: the bar is drawn`).not.toBeNull();
+        expect(r.sideways, `${path}: no sideways scroll`).toBe(false);
+        const atRest = r.rest.filter((t) => t.box.height > 0 && overlaps(t.box, r.bar!)).map((t) => `${t.what} ${JSON.stringify(t.box)}`);
+        expect(atRest, `${path}: covered by the bar ${JSON.stringify(r.bar)} after the load`).toEqual([]);
+        const scrolled = r.scrolled
+          .filter((t) => !t.full || (t.box.y + t.box.height > t.barTop + 0.5 && t.box.y < t.barTop))
+          .map((t) => `${t.what} ${t.full ? "" : "(not fully shown) "}bottom ${Math.round(t.box.y + t.box.height)} vs bar ${Math.round(t.barTop)}`);
+        expect(scrolled, `${path}: cannot be scrolled clear of the bar`).toEqual([]);
+        if (path === "/" && cls !== "D" && cls !== "IL") {
+          const board = r.rest.find((t) => t.what.startsWith("landing-hero-board"));
+          expect(board, "/: the hero board is drawn").toBeTruthy();
+          expect(board!.box.width, "/: the hero board stays readable").toBeGreaterThanOrEqual(199.5);
+        }
+        if (path === "/") expect(r.rest.some((t) => t.what.startsWith("hero_trial")), "/: the hero's primary action was measured").toBe(true);
+        if (path === "/sign-in") expect(r.rest.some((t) => t.what.startsWith("auth-submit")), "/sign-in: the submit button was measured").toBe(true);
+      });
     }
     await expectConsentTargets(page, touch(cls) ? 44 : 24);
+  });
+
+  test("one-viewport pages keep their footer (Cookie settings) above the bar and still never scroll", async ({ page }, info) => {
+    const cls = classOf(info);
+    test.skip(cls !== "D" && cls !== "IL", "the one-viewport marketing pages lock from 900 px wide");
+    await open(page, "/about");
+    const bar = page.getByRole("region", { name: "Cookie consent" });
+    await expect(bar).toBeVisible();
+    await page.waitForTimeout(400);
+    const top = (await bar.boundingBox())!.y;
+    // At a height of 700 px or less the board drops the footer ("tall" class): the page's own content ends above the bar.
+    const short = (page.viewportSize()?.height ?? 0) <= 700;
+    const target = page.locator(short ? "#mkt-content" : '[data-testid="mkt-footer-compact"], [data-testid="mkt-footer"]').filter({ visible: true }).first();
+    const box = (await target.boundingBox())!;
+    expect(box.y + box.height, `/about: ends above the bar (top ${top})`).toBeLessThanOrEqual(top + 0.5);
+    const m = await metrics(page);
+    expect(m.sh, "/about: the document still does not scroll").toBeLessThanOrEqual(m.ih + 1);
   });
 });

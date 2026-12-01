@@ -323,6 +323,9 @@ jobs:
       # CI diagnostics: every local server tees its stdout+stderr into this directory (e2e/fixtures/server-logs.ts).
       E2E_LOG_DIR: ${{ github.workspace }}/ci-logs
       CI: "1"
+      # checkout/activating.spec.ts creates (and deletes) one Clerk user per family; local runs never do
+      # (e2e/fixtures/clerk-signup.ts).
+      E2E_ALLOW_SIGNUP: "1"
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
       DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
       BILLING_PAYWALL: "on"

@@ -3,7 +3,9 @@
 // the auth forms and the bar load it, not the consent client.
 //
 // - "a sign-in flow started on this tab": set by the custom auth flows (lib/auth/clerk-flows.ts) when a sign-in or
-//   sign-up starts, taken by SignInCompletion once the session is active.
+//   sign-up starts, and by SignInCompletion while a signed-out visitor is on an auth page (the prebuilt kill-switch
+//   pages and Clerk's own steps too); read by SignInCompletion once the session is active and cleared by the sync
+//   when it has a result (lib/consent/account-sync.ts), so an interrupted sync retries on the next page.
 // - "this choice was made signed out on this tab" (verify-2 security N1): set by the bar (ConsentRoot `choose`) when a
 //   signed-out visitor answers it, holding that cookie's time and anonymous id. The cookie is a device choice kept on
 //   sign-out, so without this marker a member signing in on a shared browser would inherit the previous person's
@@ -25,6 +27,15 @@ export function markConsentSyncPending(): void {
     session()?.setItem(CONSENT_SYNC_PENDING_KEY, "1");
   } catch {
     // Without storage the sync simply does not run.
+  }
+}
+
+/** True while a sign-in flow on this tab has not been synced yet (the sync clears it once it has a result). */
+export function consentSyncPending(): boolean {
+  try {
+    return session()?.getItem(CONSENT_SYNC_PENDING_KEY) === "1";
+  } catch {
+    return false;
   }
 }
 

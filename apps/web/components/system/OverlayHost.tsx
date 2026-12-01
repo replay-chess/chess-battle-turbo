@@ -11,7 +11,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { sessionExpiredStore } from "@/components/system/session-guard";
-import { useOverlayStore } from "@/lib/overlays/store";
+import { useOverlayStore, SHORT_QUERY } from "@/lib/overlays/store";
 
 const COMPACT_QUERY = "(max-width: 1099.98px)";
 
@@ -35,7 +35,11 @@ export function OverlayHost() {
   );
 
   useEffect(() => {
-    useOverlayStore.getState().setContext({ pathname, compact });
+    const mq = window.matchMedia(SHORT_QUERY);
+    const sync = () => useOverlayStore.getState().setContext({ pathname, compact, short: mq.matches });
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
   }, [pathname, compact]);
 
   useEffect(() => {

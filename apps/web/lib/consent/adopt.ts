@@ -11,10 +11,10 @@ export function writeConsentCookie(c: ConsentCookie): void {
   document.cookie = consentDocumentCookie(c, { secure: window.location.protocol === "https:" });
 }
 
-/** Writes the stored choice as this device's cookie and into the store; returns the cookie. */
-export function adoptStoredCookie(stored: StoredConsent): ConsentCookie {
+/** Writes the stored choice as this device's cookie and into the store (keeping the device's anonId); returns it. */
+export function adoptStoredCookie(stored: StoredConsent, anonId: string | null = null): ConsentCookie {
   const at = Date.parse(stored.at);
-  const next = consentCookieOf(stored, { nowMs: Number.isFinite(at) ? at : Date.now(), anonId: null });
+  const next = consentCookieOf(stored, { nowMs: Number.isFinite(at) ? at : Date.now(), anonId });
   writeConsentCookie(next);
   setConsent(next);
   return next;

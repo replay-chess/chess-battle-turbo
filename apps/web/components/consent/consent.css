@@ -71,6 +71,21 @@ html[data-rc-consent="bar"] [data-rc-lock]:not([data-rc-mkt] [data-rc-lock]) {
   }
 }
 
+/*
+ * A very narrow card (a phone at 125–150 % zoom, ≤ 340 CSS px): no icon, a 12 px padding, so the text takes fewer lines
+ * and the card leaves room for the page's actions and boards (review round 3: 232 px of a 439 px screen before).
+ */
+@media (max-width: 340px) {
+  .rc-consent-card,
+  .rc-consent-slot-card {
+    padding: 12px;
+  }
+  .rc-consent-card [data-rc-consent-icon],
+  .rc-consent-slot-card [data-rc-consent-icon] {
+    display: none;
+  }
+}
+
 /* The "saved" toast: top right on desktop (under the 64 px header), bottom centre on phones and iPad portrait. */
 .rc-consent-toast {
   position: fixed;

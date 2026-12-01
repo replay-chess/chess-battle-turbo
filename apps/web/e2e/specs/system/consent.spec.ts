@@ -51,6 +51,16 @@ async function consentCookie(context: BrowserContext): Promise<string | null> {
   return (await context.cookies()).find((c) => c.name === "rc_consent")?.value ?? null;
 }
 
+/**
+ * Gives a context its own consent limiter bucket (`consent-burst`, 10 PUTs a minute per IP): every e2e request comes
+ * from 127.0.0.1, so the sign-in tests below, which PUT several times, would share one bucket with the rest of the run.
+ * Only this app's /api/consent carries the TEST-NET address (no other host sees an extra header).
+ */
+async function ownConsentBucket(context: BrowserContext): Promise<void> {
+  const ip = `198.51.100.${1 + Math.floor(Math.random() * 250)}`;
+  await context.route("**/api/consent", (route) => route.continue({ headers: { ...route.request().headers(), "x-forwarded-for": ip } }));
+}
+
 async function widthsOf(names: string[], scope: Locator) {
   return Promise.all(names.map(async (n) => (await scope.getByRole("button", { name: n, exact: true }).boundingBox())!.width));
 }
@@ -62,6 +72,7 @@ async function noSeriousAxe(page: Page, selector: string) {
 }
 
 test.describe("cookie consent", () => {
+  test.beforeEach(({ context }) => ownConsentBucket(context));
   test("signed out: bar, nothing sent before a choice; Reject → toast, v1:0:0:0, nothing sent; reload → no bar @state:V3CookieConsent.bar @state:V3CookieConsent.saved @state:V3CookieConsent.gone", { tag: ["@p11", "@local-only"] }, async ({ page, context, telemetry }, testInfo) => {
     const w = await watchTelemetry(context);
     await page.goto("/");
@@ -128,6 +139,7 @@ test.describe("cookie consent", () => {
       { width: 834, height: 1194 },
     ]) {
       const context = await browser.newContext({ viewport, isMobile: viewport.width < 500, hasTouch: true });
+      await ownConsentBucket(context);
       try {
         const w = await watchTelemetry(context);
         const page = await context.newPage();
@@ -159,6 +171,7 @@ test.describe("cookie consent", () => {
   test("GPC: a visitor who allowed analytics reopens Cookie settings with every switch off", { tag: ["@p11", "@local-only"] }, async ({ browser, baseURL }) => {
     for (const gpc of [false, true]) {
       const context = await browser.newContext();
+      await ownConsentBucket(context);
       try {
         await watchTelemetry(context);
         await context.addCookies([{ name: "rc_consent", value: `v1:1:1:0:${Math.floor(Date.now() / 1000)}:gpcProbeAnonId01`, url: baseURL! }]);
@@ -248,6 +261,8 @@ test.describe("cookie consent", () => {
     });
     const one = await browser.newContext();
     const two = await browser.newContext();
+    await ownConsentBucket(one);
+    await ownConsentBucket(two);
     try {
       await watchTelemetry(one);
       const p1 = await one.newPage();
@@ -313,6 +328,7 @@ test.describe("cookie consent", () => {
     //    visitor never answered the bar; they sign in. Nothing may be stored for their account.
     const shared = await browser.newContext();
     try {
+      await ownConsentBucket(shared);
       await watchTelemetry(shared);
       const origin = new URL(testInfo.project.use.baseURL!).origin;
       await shared.addCookies([{ name: "rc_consent", value: `v1:1:1:1:${Math.floor(Date.now() / 1000) - 3600}:AbCdEfGhIjKlMnOp`, url: origin }]);
@@ -329,6 +345,7 @@ test.describe("cookie consent", () => {
     // 2. This tab's visitor answers the bar signed out (Reject), then signs in: the account gets exactly that choice.
     const own = await browser.newContext();
     try {
+      await ownConsentBucket(own);
       await watchTelemetry(own);
       const p = await own.newPage();
       await p.goto("/pricing", { waitUntil: "domcontentloaded" });
@@ -348,6 +365,89 @@ test.describe("cookie consent", () => {
       expect((await rowsOf()).length).toBe(1);
     } finally {
       await own.close();
+    }
+  });
+
+  // Review round 3: two accounts on one device (a shared browser). The device cookie is a device choice and is kept on
+  // sign-out; it may reach an account only when this tab's signed-out visitor made it; otherwise the account's stored
+  // choice wins. Two leased pool slots (no shared user's rows change); the sign-ins go through /sign-in (signInOnV3),
+  // which is what marks the flow now (SignInCompletion on an auth page), and sign-out is the account menu's
+  // signOutEverywhere.
+  test("two accounts on one device: B's stored rejection replaces A's accepted device cookie; neither account gets the other's choice", { tag: ["@p11", "@local-only"] }, async ({ browser }, testInfo) => {
+    test.setTimeout(300_000);
+    const { leasePersona } = await import("../../fixtures/lease");
+    const { signOutFromMenu } = await import("./_lib/sw");
+    const a = await leasePersona("payment_last_day", testInfo, 0);
+    const b = await leasePersona("payment_last_day", testInfo, 1);
+    const rowsOf = (email: string) =>
+      withLocalDb((db) =>
+        db.$queryRaw<{ analytics: boolean; replay: boolean; method: string; source: string }[]>`
+          SELECT analytics, replay, method, source FROM consent_records
+           WHERE "userId" = (SELECT id FROM users WHERE email = ${email}) ORDER BY id`,
+      );
+    await withLocalDb(async (db) => {
+      await db.$executeRaw`DELETE FROM consent_records WHERE "userId" IN (SELECT id FROM users WHERE email IN (${a.email}, ${b.email}))`;
+    });
+
+    // B's own device: B rejects in Cookie settings while signed in (the product route stores it for B).
+    const bDevice = await browser.newContext();
+    try {
+      await ownConsentBucket(bDevice);
+      await watchTelemetry(bDevice);
+      const p = await bDevice.newPage();
+      await signInOnV3(p, b.email);
+      const res = await p.evaluate(() =>
+        fetch("/api/consent", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ v: 1, analytics: false, replay: false, marketing: false, method: "reject", source: "settings" }),
+        }).then((r) => r.status),
+      );
+      expect(res).toBe(200);
+    } finally {
+      await bDevice.close();
+    }
+    expect(await rowsOf(b.email)).toEqual([{ analytics: false, replay: false, method: "reject", source: "settings" }]);
+
+    // The shared device: A accepts all signed out, signs in (A's account gets it), signs out from the account menu.
+    const shared = await browser.newContext();
+    try {
+      await ownConsentBucket(shared);
+      await watchTelemetry(shared);
+      const p = await shared.newPage();
+      // What the sync did, for the failure message: every consent request of this tab and where it was.
+      const trail: string[] = [];
+      p.on("response", (r) => {
+        if (new URL(r.url()).pathname === "/api/consent") trail.push(`${r.request().method()} ${r.status()} on ${new URL(p.url()).pathname}`);
+      });
+      p.on("requestfailed", (r) => {
+        if (new URL(r.url()).pathname === "/api/consent") trail.push(`${r.method()} failed (${r.failure()?.errorText}) on ${new URL(p.url()).pathname}`);
+      });
+      const markers = () => p.evaluate(() => JSON.stringify({ pending: sessionStorage.getItem("rc-consent-sync-pending"), anon: sessionStorage.getItem("rc-consent-anon-choice") })).catch(() => "?");
+      await p.goto("/pricing", { waitUntil: "domcontentloaded" });
+      await expect(bar(p)).toBeVisible({ timeout: 30_000 });
+      await bar(p).getByRole("button", { name: "Accept all" }).click();
+      await expect.poll(async () => CONSENT_RE.exec((await consentCookie(shared)) ?? "")?.slice(1, 3) ?? null).toEqual(["1", "1"]);
+      trail.push(`markers before A's sign-in ${await markers()}`);
+      await signInOnV3(p, a.email);
+      const wantA = [{ analytics: true, replay: true, method: "accept_all", source: "banner" }];
+      for (const until = Date.now() + 30_000; Date.now() < until && JSON.stringify(await rowsOf(a.email)) !== JSON.stringify(wantA); ) await p.waitForTimeout(500);
+      expect(await rowsOf(a.email), `A's account gets this tab's answer (${trail.join(" | ")}; now ${await markers()})`).toEqual(wantA);
+      await signOutFromMenu(p);
+      expect(CONSENT_RE.exec((await consentCookie(shared)) ?? "")?.slice(1, 3), "sign-out keeps the device choice").toEqual(["1", "1"]);
+
+      // B signs in on the same tab: B's stored rejection wins; A's acceptance never becomes B's.
+      await signInOnV3(p, b.email);
+      await expect
+        .poll(async () => CONSENT_RE.exec((await consentCookie(shared)) ?? "")?.slice(1, 3) ?? null, { timeout: 30_000, message: `the device now holds B's choice (${trail.join(" | ")})` })
+        .toEqual(["0", "0"]);
+      await p.goto("/too-many-requests", { waitUntil: "load" });
+      await p.waitForTimeout(1_500);
+      await expect(bar(p), "a choice exists: no bar").toHaveCount(0);
+      expect(await rowsOf(b.email), "nothing new for B").toEqual([{ analytics: false, replay: false, method: "reject", source: "settings" }]);
+      expect(await rowsOf(a.email), "nothing new for A").toEqual([{ analytics: true, replay: true, method: "accept_all", source: "banner" }]);
+    } finally {
+      await shared.close();
     }
   });
 

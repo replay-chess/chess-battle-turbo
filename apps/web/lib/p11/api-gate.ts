@@ -11,6 +11,11 @@ import { errorResponse } from "@/lib/api/respond";
 import { requestIdFrom } from "@/lib/api/request-id";
 import { switchOnNow, type P11Switches } from "./switches";
 
+/** The switch a gated handler sits behind (contract tests); undefined for an ungated handler. */
+export function p11SwitchOf(handler: unknown): keyof P11Switches | undefined {
+  return (handler as { p11Switch?: keyof P11Switches } | null)?.p11Switch;
+}
+
 export function behindSwitch(
   name: keyof P11Switches,
   handler: RouteHandler,
@@ -24,5 +29,6 @@ export function behindSwitch(
       requestId: requestIdFrom(args[0].headers),
     });
   };
-  return Object.assign(gated, { spec: handler.spec });
+  // `p11Switch` names the gate for the generic contract test (test/api/contract.test.ts "switches off").
+  return Object.assign(gated, { spec: handler.spec, p11Switch: name });
 }

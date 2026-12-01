@@ -90,6 +90,9 @@ async function putOnce(body: ConsentPutBody, deps: ClientDeps): Promise<Outcome>
       headers: { "content-type": "application/json" },
       credentials: "same-origin",
       body: JSON.stringify(body),
+      // A choice is often followed at once by a navigation (the bar on a page the visitor leaves, the account sync right
+      // before a sign-in's redirect): the request must outlive the page (review round 3: an aborted PUT lost the sync).
+      keepalive: true,
     });
     if (res.ok) return { ok: true, consent: consentOfResponse(await res.json().catch(() => null)) };
     return { ok: false, retry: res.status >= 500 || res.status === 429, network: false };

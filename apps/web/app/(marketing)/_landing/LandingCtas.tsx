@@ -65,25 +65,26 @@ export function HeroActions({ layout, forceSignedIn }: { layout: "row" | "phone"
   const plan = usePlanParam();
   const signUp = `/sign-up?source=landing_hero${plan ? `&plan=${plan}` : ""}`;
   const out = !signedIn;
+  // Phone: full-width buttons whose labels may wrap (a 262 px screen at 150 % zoom overflowed sideways, review round 3).
   const box = layout === "phone" ? "flex flex-col gap-2" : "flex flex-wrap gap-3";
   return (
     <div className="grid" data-testid={`hero-actions-${layout}`} data-signed-in={signedIn ? "1" : "0"}>
       <div className={layer(out, box)} inert={!out}>
-        <Link href={signUp} prefetch={false} className={cn(HERO_PRIMARY, layout === "phone" && "w-full")} data-landing-cta="hero_trial">
+        <Link href={signUp} prefetch={false} className={cn(HERO_PRIMARY, layout === "phone" && "w-full whitespace-normal text-center")} data-landing-cta="hero_trial">
           Start 7-day free trial
           <ArrowRight />
         </Link>
         {layout === "phone" ? <TrialTerms interval="month" className="text-center" /> : null}
-        <Link href="/pricing" prefetch={false} className={cn(HERO_SECONDARY, layout === "phone" && "w-full")} data-landing-cta="hero_pricing">
+        <Link href="/pricing" prefetch={false} className={cn(HERO_SECONDARY, layout === "phone" && "w-full whitespace-normal text-center")} data-landing-cta="hero_pricing">
           See Pricing
         </Link>
       </div>
       <div className={layer(signedIn, box)} inert={!signedIn}>
-        <Link href="/home" prefetch={false} className={cn(HERO_PRIMARY, layout === "phone" && "w-full")} data-landing-cta="today_training">
+        <Link href="/home" prefetch={false} className={cn(HERO_PRIMARY, layout === "phone" && "w-full whitespace-normal text-center")} data-landing-cta="today_training">
           Today&apos;s Training
           <ArrowRight />
         </Link>
-        <Link href="/train/weakness" prefetch={false} className={cn(HERO_SECONDARY, layout === "phone" && "w-full")} data-landing-cta="your_patterns">
+        <Link href="/train/weakness" prefetch={false} className={cn(HERO_SECONDARY, layout === "phone" && "w-full whitespace-normal text-center")} data-landing-cta="your_patterns">
           Your Patterns
         </Link>
       </div>

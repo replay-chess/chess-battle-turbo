@@ -12,6 +12,7 @@
 // Steps that would create a user or change a shared user's password are STAGE_B_ONLY: written, and skipped unless
 // E2E_AUTH_STAGE_B=1 (stage B runs them against a disposable Clerk instance / users the owner approves).
 import type { TestType } from "@playwright/test";
+import { CLERK_SIGNUP_SKIP_REASON, clerkSignupAllowed } from "../fixtures/clerk-signup";
 import { E2E_EMAIL_DOMAIN, letterEmail } from "../fixtures/users";
 
 /** No P11 persona: nothing is leased or reset (scripts/dev/personas.ts needs no P11 entry). */
@@ -51,9 +52,13 @@ export const STAGE_B_ONLY = {
   resetOtherSession: "signing other devices out needs a completed reset (stage B)",
 } as const;
 
-/** Skips a STAGE_B_ONLY step unless E2E_AUTH_STAGE_B=1. */
+/** The STAGE_B_ONLY steps that create a Clerk user (a verified sign-up): they also need E2E_ALLOW_SIGNUP=1. */
+const CREATES_CLERK_USER: ReadonlySet<keyof typeof STAGE_B_ONLY> = new Set(["verifySuccess", "signUpMetadata", "accountCreatedOnce"]);
+
+/** Skips a STAGE_B_ONLY step unless E2E_AUTH_STAGE_B=1 (and E2E_ALLOW_SIGNUP=1 for a step that creates a user). */
 export function stageBOnly(test: TestType<object, object>, key: keyof typeof STAGE_B_ONLY): void {
   test.skip(process.env.E2E_AUTH_STAGE_B !== "1", `stage B only: ${STAGE_B_ONLY[key]}`);
+  if (CREATES_CLERK_USER.has(key)) test.skip(!clerkSignupAllowed(), CLERK_SIGNUP_SKIP_REASON);
 }
 
 type AuthPath = "/sign-in" | "/sign-up" | "/sign-up/verify" | "/reset-password";

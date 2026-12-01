@@ -17,6 +17,7 @@ import { type EndpointDef, rateLimitsOf } from "@repo/contracts/http/endpoint";
 import { HTTP_ENDPOINTS } from "@repo/contracts/http/registry";
 import type { RouteHandler } from "@/lib/api/route";
 import { route } from "@/lib/api/route";
+import { p11SwitchOf } from "@/lib/p11/api-gate";
 import { setBillingProvider } from "@/lib/billing/refresh";
 import { installTestDeps, jsonOf, noParams, request, viewerFixture } from "../helpers/route-harness";
 import { listRouteFiles, loadRouteHandlers, toRegistryPath } from "../helpers/route-modules";
@@ -251,6 +252,38 @@ describe("contract: registry ↔ route()", () => {
       assert.deepEqual(def.publicStatic, entry.publicStatic, `${def.id}.publicStatic`);
       assert.equal(toRegistryPath(`/${file.replace(/^app\//, "").replace(/\/route\.tsx?$/, "")}`), def.path, `${def.id}: file path`);
     }
+  });
+});
+
+// Review round 3 (brief g): the same walker with every P11 switch OFF, as today's dev site and a flags-off deploy serve
+// it. A gated P11 handler answers 404 not_found before route() runs (no auth, no body, no limiter); every other handler
+// still answers its signed-out 401: the gate can neither hide nor change a non-P11 route.
+describe("contract: P11 switches off", () => {
+  it("every switched P11 route answers 404 not_found; every other user/member/owner/admin route still answers 401", async () => {
+    for (const name of P11_SWITCH_ENV) process.env[name] = "off";
+    const gated: string[] = [];
+    try {
+      await forEachEntry(loaded.values(), async (entry) => {
+        const t = installTestDeps({ env: ENV });
+        try {
+          if (p11SwitchOf(entry.handler)) {
+            gated.push(entry.def.id);
+            await assertErrorEnvelope(await call(entry, entry.def.method === "GET" ? {} : { headers: { "content-type": "application/json" }, body: "{}" }), 404, "not_found");
+          } else if (["user", "member", "owner", "admin"].includes(entry.def.auth)) {
+            await assertErrorEnvelope(await call(entry), 401, "unauthorized");
+          }
+        } finally {
+          t.restore();
+        }
+      });
+    } finally {
+      for (const name of P11_SWITCH_ENV) process.env[name] = "on";
+    }
+    assert.deepEqual(
+      gated.sort(),
+      ["consent.get", "consent.put", "contact.create", "feedback.create", "returnTarget.get", "search.me", "search.public"].sort(),
+      "the gated P11 routes (lib/p11/api-gate.ts)",
+    );
   });
 });
 

@@ -19,6 +19,7 @@ import { WORKER_PORT, WORKER_SERVER_COMMAND, WORKER_URL, workerFaultsHonoured, w
 import { UPSTREAM_PORT, upstreamEnv } from "./e2e/mocks/upstream-client";
 import { PUZZLE_SHARDS_PORT, puzzleShardEnv } from "./e2e/mocks/puzzle-shards-client";
 import { loggedCommand } from "./e2e/fixtures/server-logs";
+import { CLERK_SIGNUP_TAG, clerkSignupAllowed } from "./e2e/fixtures/clerk-signup";
 
 const WEB_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -191,6 +192,10 @@ const grepFor = (extra: string[] = []) => {
 const WEB_BUILD = Boolean(process.env.CI) || process.env.E2E_WEB_BUILD === "1" || SW_ON;
 const DEV_SERVER = !BASE_URL && !PROD_GUARD && !WEB_BUILD;
 const grepInvert = [
+  // Specs that create a Clerk user on the shared development instance (fixtures/clerk-signup.ts) run only with
+  // E2E_ALLOW_SIGNUP=1 (CI's throwaway e2e jobs). A project that sets its own grepInvert spreads THIS array, so it can
+  // never re-admit them (a CLI --grep-invert is overridden by a project's grepInvert); the specs also skip themselves.
+  ...(clerkSignupAllowed() ? [] : [new RegExp(`${escapeRe(CLERK_SIGNUP_TAG)}\\b`)]),
   ...(REMOTE ? [/@local-only\b/] : []),
   ...(DEV_SERVER ? [/@prod-build\b/] : []),
   // P3: kick-body faults need an APP_ENV=test worker, which runs only against a local database (CI, Docker); a run on
