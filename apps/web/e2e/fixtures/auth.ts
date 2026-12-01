@@ -1,5 +1,6 @@
 import { test as base, type Page, type BrowserContext, type Browser, type Request } from "@playwright/test";
 import { clerk, setupClerkTestingToken } from "@clerk/testing/playwright";
+import { addDefaultConsentCookie } from "./telemetry";
 
 type PlayerFixture = { context: BrowserContext; page: Page };
 
@@ -192,19 +193,50 @@ export type SignInOptions = {
    * that call markOnboardedForE2E themselves).
    */
   onboarding?: "letter" | "as-is";
-  /** Where to land after the sign-in (default "/"; "as-is" users who are not onboarded stay wherever that leads). */
+  /**
+   * Where to go after the sign-in. Default: stay on the sign-in page (CLERK_PAGE; "/" before Phase 11) — every caller
+   * navigates on itself; "as-is" users who are not onboarded stay wherever that leads.
+   */
   landing?: string;
 };
+
+/**
+ * Phase 11 (plan D2): on a NEXT_PUBLIC_PUBLIC_V3 build `/` is the static landing and loads no clerk-js, so the ticket
+ * sign-in starts on /pricing, which mounts Clerk on every build (off: the root provider; on: the pricing layout's
+ * AppProviders) and, unlike /sign-in, never navigates away by itself once the visitor is signed in.
+ */
+const CLERK_PAGE = "/pricing";
+
+/** The project's baseURL, or undefined outside a test (global setup, scripts). */
+function projectBaseURL(): string | undefined {
+  try {
+    return base.info().project.use.baseURL;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Phase 11 (plan §12.0 X6, D6): on a NEXT_PUBLIC_CONSENT_BAR build every signed-in context gets the e2e default consent
+ * cookie (analytics + error replay allowed), unless the spec set its own rc_consent first (the consent specs). Harmless
+ * on switches-off builds, which never read the cookie.
+ */
+async function ensureConsentCookie(page: Page): Promise<void> {
+  const context = page.context();
+  if ((await context.cookies()).some((c) => c.name === "rc_consent")) return;
+  await addDefaultConsentCookie(context, projectBaseURL());
+}
 
 export async function signIn(page: Page, email: string, password: string, opts: SignInOptions = {}) {
   await allowLocalhostDomainCookies(page);
   await setupClerkTestingToken({ page });
+  await ensureConsentCookie(page);
   // Retry goto once — dev server may be compiling
   try {
-    await page.goto("/", { timeout: 60_000, waitUntil: "domcontentloaded" });
+    await page.goto(CLERK_PAGE, { timeout: 60_000, waitUntil: "domcontentloaded" });
   } catch {
     await page.waitForTimeout(2000);
-    await page.goto("/", { timeout: 60_000, waitUntil: "domcontentloaded" });
+    await page.goto(CLERK_PAGE, { timeout: 60_000, waitUntil: "domcontentloaded" });
   }
   // Ticket-based sign-in (a sign-in token minted with CLERK_SECRET_KEY). It
   // signs the test user in directly, so Clerk's Device Trust second factor
@@ -228,6 +260,8 @@ export async function signIn(page: Page, email: string, password: string, opts: 
   if (page.url().includes("/onboarding") && (opts.onboarding ?? "letter") === "letter") {
     await page.goto(landing, { timeout: 60_000, waitUntil: "domcontentloaded" });
   } else if (opts.landing && new URL(page.url()).pathname !== opts.landing) {
+    // Without `landing` the page stays where the sign-in left it (CLERK_PAGE since Phase 11; `/` before): a member
+    // sent on to "/" here would be redirected to /home and record a home view the spec did not make (home.spec T1).
     await page.goto(landing, { timeout: 60_000, waitUntil: "domcontentloaded" });
   }
   // The signed-in page reads the viewer (UserSync's GET /api/me). A spec that navigates on at once leaves the page

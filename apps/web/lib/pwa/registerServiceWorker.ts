@@ -18,6 +18,8 @@
 // the first attempt, started while `page.goto("/play")` waited for the server). So `beforeunload` marks the page as
 // left too. If a beforeunload prompt is cancelled the page stays unregistered until the next document registers.
 
+import { PWA_V3 } from "@/lib/p11/switches";
+
 export const SW_URL = "/sw.js";
 export const SW_SCOPE = "/";
 /**
@@ -65,7 +67,8 @@ export async function registerServiceWorker(env: SwEnv, delays: readonly number[
  * Workbox's precache cache (`workbox-precache-v2-<scope>`). Until 2026-11 every install failed half-way through the
  * precache (deleted source maps in the list, next.config.js), and each failed install left this cache behind with the
  * chunks it had fetched; the worker precaches nothing now (next.config.js PRECACHE_KEEP), so any such cache is a
- * leftover. When P11 fills PRECACHE_KEEP, this cleanup must go (it would delete the real precache).
+ * leftover. P11 fills the precache on NEXT_PUBLIC_PWA_V3 builds (config/pwa/p11.mjs), where this cleanup is skipped
+ * (it would delete the real precache); it still runs on today's build.
  */
 export const LEFTOVER_PRECACHE = /^workbox-precache-/;
 
@@ -121,7 +124,8 @@ export function startServiceWorker(
     ).then((outcome) => {
       running = false;
       if (outcome !== "left") settled = true;
-      if (outcome === "registered") void dropLeftoverPrecache(typeof caches === "undefined" ? undefined : caches);
+      // Phase 11 (NEXT_PUBLIC_PWA_V3): the worker precaches the offline shell, so the precache is real, not a leftover.
+      if (outcome === "registered" && !PWA_V3) void dropLeftoverPrecache(typeof caches === "undefined" ? undefined : caches);
     });
   };
   // `beforeunload` comes at the start of a navigation, `pagehide` once the next document commits.

@@ -3,7 +3,7 @@ import { FullConfig } from "@playwright/test";
 import type { PrismaClient } from "@repo/db";
 import { assertFixtureHealth } from "./fixtures/health";
 import { assertLocalE2eDatabases } from "./fixtures/remote-db-guard";
-import { entitleSharedMembers, restoreReadOnlyUsers } from "./scripts/provision-test-users";
+import { clearReadOnlyTrialLedger, entitleSharedMembers, restoreReadOnlyUsers } from "./scripts/provision-test-users";
 import { sweepThrowawayUsers } from "./scripts/sweep-throwaway-users";
 
 // Global setup (phase-01 plan §12.0, CT X3/X4):
@@ -103,6 +103,7 @@ export default async function globalSetup(_config: FullConfig) {
         // token carries the `md` claim, middleware then sends R to /onboarding instead of /pricing (regression:
         // paywall-r-stale-claims, paywall.spec T10: "/home: to the pricing page", got /onboarding).
         await restoreReadOnlyUsers(db);
+        await clearReadOnlyTrialLedger(db);
       }
       if (process.env.E2E_SKIP_HEALTH !== "1" || ci) {
         const warnings = await assertFixtureHealth(db);

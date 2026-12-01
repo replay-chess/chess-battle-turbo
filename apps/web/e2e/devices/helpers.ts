@@ -8,8 +8,20 @@ import type { Insets } from "./zoom";
  * `test` with emulated safe-area insets: env(safe-area-inset-*) is always 0 under
  * emulation, so the fixture overrides the --safe-* variables viewport.css reads.
  */
-export const test = base.extend({
-  page: async ({ page }, provide, testInfo) => {
+/**
+ * Phase 11 (plan §12.0 X6.5, WP-G acceptance; FIX-1): on a NEXT_PUBLIC_CONSENT_BAR build a visitor who has made a choice
+ * never sees the consent bar, so every device context starts with one (essential only: no analytics boots). A spec that
+ * measures the bar itself opts out with `test.use({ deviceConsent: false })`. Harmless on switches-off builds.
+ */
+export const DEVICE_CONSENT_ANON_ID = "e2eDevicesAnon01";
+export const deviceConsentCookie = (nowMs = Date.now()) => `v1:0:0:0:${Math.floor(nowMs / 1000)}:${DEVICE_CONSENT_ANON_ID}`;
+
+export const test = base.extend<{ deviceConsent: boolean }>({
+  deviceConsent: [true, { option: true }],
+  page: async ({ page, deviceConsent, baseURL }, provide, testInfo) => {
+    if (deviceConsent && baseURL && !(await page.context().cookies(baseURL)).some((c) => c.name === "rc_consent")) {
+      await page.context().addCookies([{ name: "rc_consent", value: deviceConsentCookie(), url: baseURL, sameSite: "Lax" }]);
+    }
     const insets = testInfo.project.metadata?.insets as Insets | undefined;
     if (insets) {
       await page.addInitScript((i: Insets) => {

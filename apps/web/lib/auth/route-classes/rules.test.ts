@@ -87,6 +87,16 @@ describe("cross-site cookie mutations (step 4, CF SEC-9)", () => {
     assert.equal(blocked({ siteUrl: "not a url", origin: "http://localhost:3000" }), false);
   });
 
+  it("Phase 11 anonymous-write routes: a cross-site browser request is refused without a session cookie too (FIX-1)", () => {
+    const anon = (o: Partial<CrossSiteInput>) => blocked({ hasSessionCookie: false, anonymousWrites: true, ...o });
+    assert.equal(anon({ secFetchSite: "cross-site", origin: "https://evil.example" }), true, "a text/plain form POST from another site");
+    assert.equal(anon({ origin: "https://evil.example" }), true);
+    assert.equal(anon({ secFetchSite: "same-site" }), true);
+    assert.equal(anon({ secFetchSite: "same-origin", origin: "http://localhost:3000" }), false);
+    assert.equal(anon({}), false, "no browser headers (curl, server to server)");
+    assert.equal(anon({ method: "GET", secFetchSite: "cross-site" }), false);
+  });
+
   it("recognises Clerk's session cookie", () => {
     assert.equal(hasClerkSessionCookie(["__session"]), true);
     assert.equal(hasClerkSessionCookie(["a", "__session_Abc123"]), true);

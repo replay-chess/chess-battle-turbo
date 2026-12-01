@@ -26,6 +26,9 @@ export const SOCKET_ERROR_CODES = [
   // and a join whose bucket cannot exist (an unknown legend pool entry, a preset the server does not pair).
   "already_in_game",
   "invalid",
+  // P11 (phase-11 plan §7.5): a new pairing (P9 queue:join, P9 challenge accept, P12 tournament:find_match) refused
+  // during an `online` / `all` maintenance window; the ack carries `retryAt`. Running games are never refused.
+  "maintenance",
 ] as const;
 
 export const SocketErrorCode = z.enum(SOCKET_ERROR_CODES);

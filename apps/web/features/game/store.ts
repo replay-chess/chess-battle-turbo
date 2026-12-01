@@ -13,6 +13,8 @@ import {
   type Out,
 } from "@repo/game-core/client/reducer";
 import type { GameState } from "@repo/game-core/machine/types";
+import { PWA_V3 } from "@/lib/p11/switches";
+import { clearLiveGame, markFirstGameDone, setLiveGame } from "@/lib/system/activity";
 import { withTelemetry } from "./telemetryLazy";
 
 export type GameStore = StoreApi<ClientGame> & {
@@ -48,4 +50,34 @@ export function nextClientMoveId(): string {
   moveCounter = (moveCounter + 1) % 1_679_616; // 36^4
   const rnd = Math.floor(Math.random() * 2_176_782_336).toString(36); // 36^6
   return `${moveCounter.toString(36)}-${rnd}`.slice(0, 16);
+}
+
+/**
+ * Phase 11 (plan §5.1 "Live-game signal", D13; NEXT_PUBLIC_PWA_V3): mirrors this game into lib/system/activity.ts
+ * while its screen is mounted. `liveGameRef` is the game while the viewer plays it (a player, not yet over: the update
+ * prompt waits for it); the end of a game the viewer played here marks `firstGameDone` (WP-H's install prompt).
+ * Demo games never count. Returns the unbind (the screen's unmount clears the ref).
+ */
+export function bindGameActivity(store: StoreApi<ClientGame>, kind: "live" | "local" | "demo"): () => void {
+  if (!PWA_V3 || kind === "demo") return () => {};
+  let ref: string | null = null;
+  const apply = (g: ClientGame) => {
+    const s = g.state;
+    if (s.you.role !== "player") return;
+    if (s.phase !== "ended") {
+      ref = s.ref;
+      setLiveGame(s.ref);
+    } else if (ref !== null) {
+      // Over while this screen watched it being played.
+      clearLiveGame(ref);
+      ref = null;
+      markFirstGameDone();
+    }
+  };
+  apply(store.getState());
+  const unsubscribe = store.subscribe(apply);
+  return () => {
+    unsubscribe();
+    if (ref !== null) clearLiveGame(ref);
+  };
 }

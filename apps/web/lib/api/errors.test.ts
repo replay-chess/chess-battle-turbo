@@ -4,7 +4,9 @@ import { QueryClient } from "@tanstack/react-query";
 import {
   ApiError,
   codeForLegacyStatus,
+  maintenanceNoticeOf,
   mutationErrorCopy,
+  paymentUpdateTarget,
   paywallTarget,
   reactToApiError,
   resetApiErrorDeps,
@@ -280,6 +282,36 @@ describe("reactToApiError", () => {
     assert.deepEqual(calls.warnings, ["Down for maintenance, back soon"]);
   });
 
+  test("P11 §5.1: 503 maintenance with a notice → qk.system.notice() is set, no toast", () => {
+    const qc = new QueryClient();
+    const notice = {
+      v: 1,
+      id: "2026-11-20-db",
+      mode: "active",
+      startsAt: "2026-11-20T10:00:00Z",
+      endsAt: "2026-11-20T10:30:00Z",
+      message: "Database upgrade",
+      affects: ["all"],
+    };
+    reactToApiError(err("maintenance", { status: 503, details: { retryAt: "2026-11-20T10:30:00Z", notice } }), {
+      kind: "mutation",
+      queryClient: qc,
+    });
+    assert.deepEqual(qc.getQueryData(["system", "notice"]), notice);
+    assert.deepEqual(calls.warnings, [], "no toast when the banner shows the notice");
+    assert.deepEqual(calls.breadcrumbs, ["maintenance"]);
+    qc.clear();
+  });
+
+  test("P11 §5.1: 503 maintenance without a notice (P4's env gate) or without a QueryClient keeps the toast", () => {
+    reactToApiError(err("maintenance", { status: 503, details: { affects: ["import"] } }), { kind: "query", queryClient: new QueryClient() });
+    reactToApiError(
+      err("maintenance", { status: 503, details: { notice: { id: "x", mode: "active", startsAt: "a", endsAt: "b", affects: ["all"] } } }),
+      { kind: "outbox" },
+    );
+    assert.deepEqual(calls.warnings, ["Down for maintenance, back soon", "Down for maintenance, back soon"]);
+  });
+
   test("mutation 500 → one error toast with the 8-char event id and a Retry action", () => {
     const retry = () => {};
     reactToApiError(err("internal", { status: 500, requestId: "7f3c2a91e04b4c1d" }), {
@@ -350,5 +382,31 @@ describe("reactToApiError", () => {
     undo();
     reactToApiError(err("unauthorized", { status: 401 }), { kind: "query" });
     assert.equal(calls.guard.length, before + 1);
+  });
+});
+
+describe("Phase 11 D18 payment_update_required routing (no P7 RenewSheet: the /pricing?reason=ended fallback)", () => {
+  test("v3 build: an (app) page → /pricing?reason=ended with the current path", () => {
+    assert.equal(
+      paymentUpdateTarget("/train/bank?x=1", undefined, true),
+      `/pricing?reason=ended&redirect_url=${encodeURIComponent("/train/bank?x=1")}`,
+    );
+  });
+
+  test("stays put for inline hosts (checkout buttons), on /pricing, and on pre-v3 builds", () => {
+    assert.equal(paymentUpdateTarget("/play", { errorUi: "inline" }, true), null);
+    assert.equal(paymentUpdateTarget("/play", { paywall: "inline" }, true), null);
+    assert.equal(paymentUpdateTarget("/pricing?reason=ended", undefined, true), null);
+    assert.equal(paymentUpdateTarget("/play", undefined, false), null);
+  });
+
+  test("maintenanceNoticeOf checks the notice's shape and refuses anything else", () => {
+    const notice = { v: 1, id: "n1", mode: "scheduled", startsAt: "2026-11-20T10:00:00Z", endsAt: "2026-11-20T11:00:00Z", message: "m", affects: ["online"] };
+    assert.equal(maintenanceNoticeOf({ notice }), notice);
+    assert.equal(maintenanceNoticeOf(undefined), null);
+    assert.equal(maintenanceNoticeOf({ notice: "active" }), null);
+    assert.equal(maintenanceNoticeOf({ notice: { ...notice, mode: "later" } }), null);
+    assert.equal(maintenanceNoticeOf({ notice: { ...notice, id: "" } }), null);
+    assert.equal(maintenanceNoticeOf({ notice: { ...notice, affects: "all" } }), null);
   });
 });

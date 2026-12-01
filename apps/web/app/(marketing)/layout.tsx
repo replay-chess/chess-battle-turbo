@@ -1,13 +1,11 @@
-/**
- * The marketing route group (P8 plan D8-1; P11 plan WP0 "app/(marketing)/layout.tsx, marketing shell, no Clerk, no
- * TanStack"). P8 creates it for the public Learn pages (`(learn)/`); P11 moves the other public pages in and owns it
- * from then on.
- *
- * Rules for everything under this group: static rendering, so this layout reads no `headers()`, no `cookies()`, no
- * session and mounts no `ClerkProvider` or other provider of its own. Visitor-dependent bits are client islands that
- * read the cookie hint (`components/learn/useVisitor.ts`). The root layout (app/layout.tsx) still wraps every page in
- * this base; P11's provider split takes Clerk out of it for these pages.
- */
+// The (marketing) route group (phase-11 plan D1; interface check R0.4): landing, pricing, How we grade, about, help,
+// contact, legal, blog, press, careers, community, docs. URLs are unchanged (the group adds no segment).
+//
+// A Phase 11 variant point (R0.1, R0.3): NEXT_PUBLIC_PUBLIC_V3 off → children only (today's pages, today's chrome, the
+// root's providers); on → the marketing shell (MarketingTopNav, MarketingFooter; no Clerk, no TanStack Query: D2).
+// See app/_p11/marketing.p11-{off,on}.tsx.
+import { MarketingLayoutBody } from "../_p11/marketing.p11-off";
+
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <MarketingLayoutBody>{children}</MarketingLayoutBody>;
 }

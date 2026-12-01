@@ -13,7 +13,7 @@
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { OpeningCard as OpeningCardData, PositionCard } from "@repo/contracts/http/catalog";
-import { MarketingTopNav } from "@/components/marketing/TopNav";
+import { MarketingTopNav } from "@/components/learn/LearnTopNav";
 import { LearnSubNav } from "@/components/marketing/LearnSubNav";
 import { EnginePrefetch } from "@/components/learn/EnginePrefetch";
 import { FamilyChips } from "@/components/learn/FamilyChips";

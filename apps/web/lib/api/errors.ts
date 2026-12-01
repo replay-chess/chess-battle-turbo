@@ -6,9 +6,11 @@
 // the defaults are safe: 401 does nothing, navigation falls back to `location.replace`, toasts and Sentry
 // are loaded lazily on first use.
 import { codeForStatus, isErrorCode, type ErrorCode } from "@repo/contracts/http/codes";
+import type { SystemNoticeV1 } from "@repo/contracts/http/system";
 import type { QueryClient } from "@tanstack/react-query";
 import { currentAppPath, paywallUrl, stripCheckoutParams } from "@/lib/billing/client";
 import { qk } from "@/lib/api/keys";
+import { PUBLIC_V3 } from "@/lib/p11/switches";
 import { withSentry } from "@/lib/sentry/lazy";
 
 /** Codes the client produces itself; never sent by a server. */
@@ -342,6 +344,38 @@ export function paywallTarget(reason: string | undefined, appPath: string): stri
   return reason && ENDED_REASONS.has(reason) ? url.replace("reason=required", "reason=ended") : url;
 }
 
+/**
+ * Phase 11 D18 for `402 payment_update_required` (phase-11 plan §5.1 "402 routing"): the RenewSheet with the payment
+ * row first. Phase 7's RenewSheet is not in this build, so the D18 fallback applies everywhere: the pricing page with
+ * `reason=ended`, whose payment banner links to the billing portal. Null (stay put) when the host renders the error
+ * itself (`meta.errorUi` or `meta.paywall` "inline": the checkout buttons send the buyer to the portal), when the viewer
+ * is already on /pricing, and on pre-v3 builds (NEXT_PUBLIC_PUBLIC_V3 off: today's behaviour, me invalidated only).
+ *
+ * CROSS-PHASE (P7 RenewSheet): once `components/billing/RenewSheet.tsx` exists, an `(app)` path requests the sheet
+ * instead (`overlays.request("renew_sheet", { paymentFirst: true })`, lib/overlays/store.ts) and this target is the
+ * fallback outside the app shell only; the ready patch is in the WP-A hand-back.
+ */
+export function paymentUpdateTarget(path: string, meta: Record<string, unknown> | undefined, v3: boolean = PUBLIC_V3): string | null {
+  if (!v3) return null;
+  if (meta?.errorUi === "inline" || meta?.paywall === "inline") return null;
+  if (isOnPricing(path)) return null;
+  return paywallTarget("payment_failed", path);
+}
+
+/**
+ * The maintenance notice a `503 maintenance` answer carries (`details.notice`, CT http/system MaintenanceNoticeDetails),
+ * checked by shape only: this module ships in every page's data-layer chunk, so it never imports a zod schema. Null when
+ * the answer has none (P4's env gate before Phase 11's notice): the caller then keeps today's warning toast.
+ */
+export function maintenanceNoticeOf(details: Record<string, unknown> | undefined): SystemNoticeV1 | null {
+  const n = details?.notice;
+  if (!isRecord(n)) return null;
+  if (typeof n.id !== "string" || n.id.length === 0) return null;
+  if (n.mode !== "scheduled" && n.mode !== "active" && n.mode !== "resolved") return null;
+  if (typeof n.startsAt !== "string" || typeof n.endsAt !== "string" || !Array.isArray(n.affects)) return null;
+  return n as unknown as SystemNoticeV1;
+}
+
 /** "Failed to save openings" style copy, object first, no trailing period. */
 export function mutationErrorCopy(meta: Record<string, unknown> | undefined): string {
   if (typeof meta?.errorCopy === "string" && meta.errorCopy) return meta.errorCopy;
@@ -407,10 +441,13 @@ function react(err: unknown, ctx: ReactionContext): void {
       return;
     }
 
-    case "payment_update_required":
-      // The Phase 0 checkout UI already shows the portal link; P11 maps it to the RenewSheet.
+    case "payment_update_required": {
+      // D18: the payment row first (the RenewSheet, or the pricing page's payment banner without P7's sheet).
       void ctx.queryClient?.invalidateQueries({ queryKey: qk.me() });
+      const target = paymentUpdateTarget(deps.currentPath(), meta);
+      if (target) deps.navigation.replace(target);
       return;
+    }
 
     case "rate_limited":
     case "fair_use_limit":
@@ -418,10 +455,18 @@ function react(err: unknown, ctx: ReactionContext): void {
       // never a toast, a redirect or an auto-retry of a mutation.
       return;
 
-    case "maintenance":
+    case "maintenance": {
       deps.capture.breadcrumb("maintenance", { path: err.path, requestId: err.requestId });
+      // Phase 11 §5.1 "503 routing": a notice goes to the shell's maintenance banner (qk.system.notice(), the same key
+      // the socket's `system:notice` writes), with no toast; the next document navigation gets the maintenance page.
+      const notice = maintenanceNoticeOf(err.details);
+      if (notice && ctx.queryClient) {
+        ctx.queryClient.setQueryData(qk.system.notice(), notice);
+        return;
+      }
       deps.notify.warning("Down for maintenance, back soon", { id: "api:maintenance" });
       return;
+    }
   }
 
   if (!TOASTED_CODES.has(err.code)) return; // validation, conflict, forbidden, not_found, …: the host maps them

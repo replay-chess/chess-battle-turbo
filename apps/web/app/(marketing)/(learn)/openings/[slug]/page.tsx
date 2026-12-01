@@ -13,7 +13,7 @@ import { readCatalog } from "@/components/learn/read-catalog";
 import { OpeningStepper, type StepperLegend } from "@/components/learn/OpeningStepper";
 import { ViewportStage } from "@/components/layout/ViewportStage";
 import { LearnSubNav } from "@/components/marketing/LearnSubNav";
-import { MarketingTopNav } from "@/components/marketing/TopNav";
+import { MarketingTopNav } from "@/components/learn/LearnTopNav";
 import { ecoCategory } from "@/lib/catalog/eco";
 import { initialsOf } from "@/lib/catalog/legends";
 import { browseOrder } from "@/lib/catalog/openings";

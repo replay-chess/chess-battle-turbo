@@ -1,0 +1,29 @@
+{
+  "$comment": "Lighthouse CI for the Phase 11 public site (phase-11 plan §9.1, §12.6; WP-I). Mobile emulation (Lighthouse's default), 3 runs, median, against a local `next build && next start` with NEXT_PUBLIC_PUBLIC_V3, NEXT_PUBLIC_CONSENT_BAR and NEXT_PUBLIC_PWA_V3 = on (nightly.yml job lighthouse-p11), never the deployed site. Locally: build an on-build, serve it, then from apps/web `pnpm lhci` (or `pnpm dlx @lhci/cli@0.15.1 autorun --config=lighthouserc.p11.json --collect.url=http://localhost:<port>/ …` against a running server, without startServerCommand). The consent bar is part of a first visit and stays in the measurement.",
+  "ci": {
+    "collect": {
+      "url": [
+        "http://localhost:3000/",
+        "http://localhost:3000/pricing",
+        "http://localhost:3000/sign-in",
+        "http://localhost:3000/blog/kasparov-karpov-valencia-2009-nf6-sacrifice",
+        "http://localhost:3000/help"
+      ],
+      "startServerCommand": "pnpm start",
+      "startServerReadyPattern": "Ready",
+      "startServerReadyTimeout": 60000,
+      "numberOfRuns": 3,
+      "settings": { "chromeFlags": "--no-sandbox --headless=new" }
+    },
+    "assert": {
+      "assertions": {
+        "categories:performance": ["error", { "minScore": 0.9, "aggregationMethod": "median" }],
+        "categories:accessibility": ["error", { "minScore": 0.95, "aggregationMethod": "median" }],
+        "largest-contentful-paint": ["error", { "maxNumericValue": 2500, "aggregationMethod": "median" }],
+        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.05, "aggregationMethod": "median" }],
+        "total-blocking-time": ["error", { "maxNumericValue": 200, "aggregationMethod": "median" }]
+      }
+    },
+    "upload": { "target": "filesystem", "outputDir": "./lhci-report-p11" }
+  }
+}

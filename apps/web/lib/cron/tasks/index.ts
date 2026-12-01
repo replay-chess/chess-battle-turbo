@@ -17,6 +17,8 @@ import { rateLimitSweep } from "./rate-limit-sweep";
 import { staleBotGames } from "./stale-bot-games";
 import { staleCheckout } from "./stale-checkout";
 import { trialLedgerSweep } from "./trial-ledger-sweep";
+import { consentPrune } from "./consent";
+import { supportPrune, supportRetry } from "./support";
 import { webhookRetention } from "./webhook-retention";
 import { workerAlive } from "./worker-alive";
 
@@ -67,6 +69,9 @@ export const CRON_TASKS: readonly CronTask[] = [
   staleCheckout,
   importPrune, // P4 (phase-04 §7.11): P23 waiting runs, P22 old runs
   trialLedgerSweep, // P4 FIX-2: the backstop of the fan-out's trial-ledger write (§8.4.4)
+  supportRetry, // P11 (phase-11 §7.7): contact emails that failed, inside the daily send budget
+  supportPrune, // P11: contact messages older than 180 days
+  consentPrune, // P11 (WP-G): consent proof rows older than 24 months
 ];
 
 /** Route budget: `maxDuration = 60`; long tasks stop taking new work after this many ms. */

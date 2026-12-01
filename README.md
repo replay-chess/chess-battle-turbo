@@ -287,7 +287,7 @@ Enums: `GameStatus`, `GameResult`, `MatchmakingStatus`, `TransactionType`, `Tran
 
 ## Billing & paywall
 
-ReplayChess is pay-to-play: signed-in users need an active **Player** plan ($4.99/month or $50/year, billed through [Dodo Payments](https://dodopayments.com)) to create or join games. The catalog lives in `apps/web/lib/billing/plans.ts`; the pricing page is `apps/web/app/pricing`.
+ReplayChess is pay-to-play: signed-in users need an active **Player** plan ($4.99/month or $50/year, billed through [Dodo Payments](https://dodopayments.com)) to create or join games. The catalog lives in `apps/web/lib/billing/plans.ts`; the pricing page is `apps/web/app/(marketing)/pricing`.
 
 ### Products
 

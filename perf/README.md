@@ -200,6 +200,27 @@ same API as `k6/experimental/websockets`: the stage-A harness (outside the repo)
 | 2026-11-19 | `p09-queue-socket-local-b81a763.json`: local run at the plan's load (200 VUs, 3 min instead of 10) of the uncommitted P9 tree on b81a763, socket from source on this machine (`APP_ENV=test`, real timings) against Docker Postgres 17, k6 0.57 in Docker | `queue:join` ack p95 36 ms; `queue_match_latency` (own join → matched) p95 1.0 s, and from the server's `queue_matched` events the second joiner waited p50 8 ms / p95 65 ms; loop lag p99 7 ms; RSS 244 → 112 MB (no growth); 1,068 matches = 1,068 match inserts, 1,068 finishes (one per game), 197 identity reads (one per member at its first join), 0 statements while searching; joins 100 %, rounds 99.4 % (3 sockets refused at the opening burst, 9 searches past 45 s). **Pass.** At 60 VUs (20 per bucket) the recent-opponent rule strands a few searchers in such small buckets (rounds 93.7 %, by design: plan §8.2.1). |
 | 2026-11-19 | `p09-api-challenges-local-b81a763.json`: local smoke (5 VUs × 6, 15 members A–O entitled on the local database, Clerk DEVELOPMENT sessions) against the P9 test build (`next start`) on Docker Postgres 17 and the local socket | create p95 153 ms, GET p95 11 ms, accept p95 61 ms; 30 links, 30 parallel races: each exactly one 200 and one 409 `already_started` with the same game, 0 duplicate games (also 0 FRIEND games without their challenge in the database); every new game aborted on the socket; 0 errors. **Pass** (smoke only: the 50-VU dev run needs 150 members, stage B). Earlier runs on the same day found the scenario's own faults, fixed: members shared between VUs (409 `already_in_game`, a member has one live game) and a burst over `challenge-create` 10 / 60 s (429, by design). |
 
+## Phase 11: the public endpoints and documents (phase-11 plan §9.1, §12.6)
+
+| Scenario | Users | Load | Gates |
+|---|---|---|---|
+| `p11.js` | none (signed out; no database writes) | after a 30 s warm-up of 50 queries, side by side for `P11_DURATION` (2m): `/api/search` `P11_SEARCH_RPS` (20/s), `/api/return-target` `P11_RT_RPS` (10/s), `/api/system/notice` `P11_NOTICE_RPS` (10/s), `/` and `/pricing` `P11_DOC_RPS` (20/s) | search MISS p95 < 250 ms (abort), errors < 0.5 % (abort), return-target p95 < 200 ms, notice p95 < 150 ms, documents p95 < 400 ms; on Vercel also `x-vercel-cache` HIT > 90 % for search, notice and documents (`P11_EXPECT_CDN`) |
+
+Dev only (D25), inside the 60 % quota rule; a local `next start` has no CDN, so the HIT shares are reported, not asserted.
+
+```sh
+cd perf/k6 && pnpm run build
+k6 run -e WEB_APP_URL=https://<dev url> dist/p11.js -e RESULT_FILE=../results/p11-public-$(git rev-parse --short HEAD).json
+cd ../.. && pnpm exec tsx perf/compare.ts --phase 11
+```
+
+**Results**
+
+| Date | Run | Result |
+|---|---|---|
+| 2026-11-19 | `p11-public-local-b5ad278.json`: local smoke (search 2/s, the others 1/s, 20 s) against the P11 e2e build (`next start`, the three switches on) on Docker Postgres 17, k6 0.57 in Docker | search MISS p95 33.1 ms, return-target p95 38.5 ms, notice p95 36.8 ms, 0 errors; `/` and `/pricing` answered the Clerk development instance's handshake (307) to the cookie-less client, counted apart. **Pass** (smoke only; the dev run at the plan's rates is stage B). |
+| 2026-11-19 | `p11-public-static-docs-local-b5ad278.json`: `P11_ONLY=documents P11_DOCS=/about,/help,/blog`, 2/s for 15 s | documents p95 16.6 ms, 0 errors. **Pass** (smoke). |
+
 ## Infrastructure (legacy perf environment)
 
 | Component | URL / Address |

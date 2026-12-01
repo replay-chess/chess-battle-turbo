@@ -19,7 +19,11 @@
 // names and emails, and every `forbid()` text fail the test. Tests that used
 // the `telemetry` fixture get the same check on server events.
 //
-// When P11's consent gate lands, set the consent cookie here by default.
+// Phase 11 (plan §12.0 X6, D6; WP-G): client events are consent-gated on builds with NEXT_PUBLIC_CONSENT_BAR on, so
+// every context this fixture makes carries the consent cookie `rc_consent=v1:1:1:0:<now>:<anonId>` (analytics and
+// error replay allowed, marketing off) by default: every P1–P10 telemetry assertion keeps passing and no consent bar
+// covers the page. Only the consent specs opt out with `test.use({ consentCookie: false })`. Contexts a spec makes
+// itself (`browser.newContext()`) get it with `addDefaultConsentCookie(context, baseURL)`.
 import { expect, type BrowserContext, type TestInfo } from "@playwright/test";
 import { findPii, parseEvent } from "@repo/analytics";
 import { test as guarded } from "./console-guard";
@@ -39,7 +43,23 @@ export type TelemetryOptions = {
   telemetrySinkUrl: string | null;
   /** Parse and PII-check captured events after each test. */
   telemetryCheck: boolean;
+  /** Set the default analytics consent cookie on the test's context (P11 X6). The consent specs turn it off. */
+  consentCookie: boolean;
 };
+
+/** The fixture's anonymous device id (16 URL-safe characters, lib/consent/cookie.ts ANON_ID_RE). */
+export const E2E_CONSENT_ANON_ID = "e2eFixtureAnon01";
+
+/** `v1:1:1:0:<nowSec>:<anonId>`: analytics and error replay allowed, marketing off (plan §12.0 X6). */
+export function defaultConsentValue(nowMs: number = Date.now()): string {
+  return `v1:1:1:0:${Math.floor(nowMs / 1000)}:${E2E_CONSENT_ANON_ID}`;
+}
+
+/** Adds the default consent cookie for `baseURL` (contexts a spec or another fixture creates itself). */
+export async function addDefaultConsentCookie(context: BrowserContext, baseURL: string | undefined): Promise<void> {
+  if (!baseURL) return;
+  await context.addCookies([{ name: "rc_consent", value: defaultConsentValue(), url: baseURL, sameSite: "Lax" }]);
+}
 
 type Recorder = { client: CapturedEvent[]; forbidden: string[]; since: number };
 
@@ -141,15 +161,32 @@ async function installClientSink(context: BrowserContext, recorder: Recorder) {
   await context.addInitScript({ content: INIT_SCRIPT });
 }
 
+/**
+ * The client sink on a context the test made itself (Phase 11: the service-worker specs' proxied contexts), with the
+ * default consent cookie so consent-gated events are sent. Returns the live list; `problems()` is the same registry and
+ * PII audit the fixture runs after every test (call it at the end of the test).
+ */
+export async function recordContextEvents(
+  context: BrowserContext,
+  baseURL: string,
+): Promise<{ events: CapturedEvent[]; problems: () => string[] }> {
+  const recorder: Recorder = { client: [], forbidden: knownIdentities(), since: Date.now() };
+  await addDefaultConsentCookie(context, baseURL);
+  await installClientSink(context, recorder);
+  return { events: recorder.client, problems: () => auditEvents(recorder.client, recorder.forbidden) };
+}
+
 export const test = guarded.extend<TelemetryOptions & { telemetry: Telemetry; _telemetryRecorder: Recorder }>({
   telemetrySinkUrl: [null, { option: true }],
   telemetryCheck: [true, { option: true }],
+  consentCookie: [true, { option: true }],
   // eslint-disable-next-line no-empty-pattern -- Playwright needs a destructuring pattern here
   _telemetryRecorder: async ({}, provide) => {
     await provide({ client: [], forbidden: knownIdentities(), since: Date.now() });
   },
-  context: async ({ context, _telemetryRecorder, telemetryCheck }, provide, testInfo) => {
+  context: async ({ context, _telemetryRecorder, telemetryCheck, consentCookie, baseURL }, provide, testInfo) => {
     await installClientSink(context, _telemetryRecorder);
+    if (consentCookie) await addDefaultConsentCookie(context, baseURL);
     await provide(context);
     if (telemetryCheck) {
       await failOnProblems(

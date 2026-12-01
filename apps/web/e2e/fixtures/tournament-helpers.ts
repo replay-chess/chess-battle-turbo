@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { Page, Browser } from "@playwright/test";
 import { markOnboardedForE2E, refreshSessionClaims, signIn } from "./auth";
+import { assertClerkSignupAllowed } from "./clerk-signup";
 import { WEB_PORT } from "./socket-server";
 
 /**
@@ -47,6 +48,7 @@ export async function createTempUsersAndJoin(
   tournamentRefId: string,
   count: number,
 ): Promise<string[]> {
+  assertClerkSignupAllowed("createTempUsersAndJoin");
   const clerkSecretKey = process.env.CLERK_SECRET_KEY;
   if (!clerkSecretKey) {
     throw new Error("CLERK_SECRET_KEY is required in .env.test for creating temp users");

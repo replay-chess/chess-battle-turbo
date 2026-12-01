@@ -7,6 +7,7 @@
 // to /review/<ref> while /home's CSS was still loading), and every browser fires it on a network failure.
 // Here every stylesheet a page asks for at runtime (after its document's own links: the soft navigation's route CSS
 // and the prefetch hints) fails to load, which is the same `error` on the same link, on both projects.
+import { V3_SITE } from "../fixtures/p11-build";
 import { expect, test } from "./review/_lib/review";
 
 // page.route must see the stylesheet requests: the production build's service worker answers /_next/static itself.
@@ -26,7 +27,15 @@ test("a soft navigation whose route stylesheet fails to load: no page error", { 
     failed.push(new URL(route.request().url()).pathname);
     return route.abort("failed");
   });
-  await member("K"); // `/`, then the soft navigation to /home
+  await member("K"); // off-builds: `/`, then the soft navigation to /home
+  if (V3_SITE) {
+    // Phase 11 (FIX-1): on a NEXT_PUBLIC_PUBLIC_V3 build the sign-in fixture lands on /pricing (the static landing loads
+    // no Clerk, plan D2) and `/` sends a member to /home with a server redirect, so the same soft navigation to /home
+    // is made from the shell: a document load of /train, then its Home link.
+    await page.goto("/train");
+    await expect(page.getByTestId("train-hub")).toBeVisible({ timeout: 60_000 });
+    await page.locator('a[href="/home"]').filter({ visible: true }).first().click();
+  }
   await expect(page).toHaveURL(/\/home$/, { timeout: 60_000 });
   await expect(page.getByTestId("home")).toBeVisible({ timeout: 60_000 });
   expect(failed.length, "the soft navigation to /home loaded route stylesheets at runtime (and they failed)").toBeGreaterThan(0);

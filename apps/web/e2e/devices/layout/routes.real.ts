@@ -351,4 +351,38 @@ test.describe("real routes @p1", () => {
       });
     }
   });
+  // P11 (phase-11 plan §12.3, X9; WP-I): the member's pages Phase 11 changed. An unknown URL is the in-shell 404 (status
+  // 404, the member frame chosen before paint, no marketing header) and /pricing is the member view; neither scrolls
+  // sideways. Read-only for member A.
+  test("P11 pages: the member 404 frame and the member's /pricing @p11", async ({ page }) => {
+    test.setTimeout(300_000);
+    const project = test.info().project.name;
+    test.skip(!(REAL_ROUTE_PROJECTS as readonly string[]).includes(project), `real routes run on ${REAL_ROUTE_PROJECTS.join(", ")}`);
+    const email = process.env[`E2E_USER_${MEMBER}_EMAIL`];
+    test.skip(!email, `E2E_USER_${MEMBER}_EMAIL is not set (.env.test)`);
+    // The v3 frames exist on builds with NEXT_PUBLIC_PUBLIC_V3=on (devices-p11, devices-full); other device jobs build
+    // today's site.
+    test.skip(process.env.NEXT_PUBLIC_PUBLIC_V3 !== "on", "a NEXT_PUBLIC_PUBLIC_V3=on build only");
+    await signIn(page, email!, process.env[`E2E_USER_${MEMBER}_PASSWORD`] ?? "");
+
+    await test.step("/p11-unknown-page (404)", async () => {
+      const res = await page.goto("/p11-unknown-page", { waitUntil: "domcontentloaded", timeout: 90_000 });
+      expect(res?.status(), "an unknown URL answers 404").toBe(404);
+      await waitForStable(page);
+      await expect(page.locator("html")).toHaveAttribute("data-rc-nf", "member");
+      await expect(page.locator("[data-nf-frame]:visible").getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByTestId("mkt-topnav").filter({ visible: true })).toHaveCount(0);
+      const m = await page.evaluate(() => ({ sw: document.scrollingElement!.scrollWidth, iw: document.documentElement.clientWidth }));
+      expect(m.sw, "no sideways scroll").toBeLessThanOrEqual(m.iw + 1);
+    });
+
+    await test.step("/pricing (member view)", async () => {
+      const res = await page.goto("/pricing", { waitUntil: "domcontentloaded", timeout: 90_000 });
+      expect(res?.status()).toBe(200);
+      await waitForStable(page);
+      await expect(page.getByText("Your membership").filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
+      const m = await page.evaluate(() => ({ sw: document.scrollingElement!.scrollWidth, iw: document.documentElement.clientWidth }));
+      expect(m.sw, "no sideways scroll").toBeLessThanOrEqual(m.iw + 1);
+    });
+  });
 });

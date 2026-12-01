@@ -1,0 +1,200 @@
+// worker/pages.ts (phase-11 plan §12.1 `worker/pages.test.ts`): no user → no cache read or write; NetworkFirst per
+// user with one entry per path (`ignoreSearch`); a 503 with x-rc-maintenance is a failure and never stored; redirects
+// are never stored; offline with nothing cached → the precached /offline page. Plus worker-kill and ./sync cores.
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { deleteAllCaches, killServiceWorker } from "../worker-kill/index";
+import { isMaintenanceResponse, maintenanceAsFailure } from "./maintenance";
+import { handlePage, isAllowListedNavigation, isStorable, OFFLINE_ALLOW, pageKey, type PageDeps } from "./pages";
+import { askWindowsToFlush } from "./sync";
+import { FakeCaches } from "./testing/fake-caches";
+import { pagesCacheName } from "./user";
+
+const ORIGIN = "https://app.example";
+const nav = (path: string) => new Request(`${ORIGIN}${path}`);
+const html = (body: string, init: ResponseInit = {}) => new Response(body, { status: 200, headers: { "content-type": "text/html" }, ...init });
+const maintenance = () => new Response("maintenance", { status: 503, headers: { "x-rc-maintenance": "1" } });
+
+function deps(caches: FakeCaches, over: Partial<PageDeps> & { net?: () => Promise<Response> }): PageDeps & { fetched: string[] } {
+  const fetched: string[] = [];
+  return {
+    caches,
+    fetched,
+    fetch: async (r) => {
+      fetched.push(r.url);
+      if (!over.net) throw new TypeError("Failed to fetch");
+      return over.net();
+    },
+    user: over.user ?? (async () => "userA"),
+    waitUntil: over.waitUntil ?? (() => undefined),
+    timeoutMs: over.timeoutMs ?? 4_000,
+    delay: over.delay ?? (() => new Promise<void>(() => undefined)), // never times out unless a test says so
+  };
+}
+
+async function precacheOffline(caches: FakeCaches) {
+  await (await caches.open("workbox-precache-v2-https://app.example/")).put(`${ORIGIN}/offline?__WB_REVISION__=abc`, html("You’re Offline"));
+}
+
+describe("which navigations are the worker's", () => {
+  it("same-origin GET navigations to the allow-list only", () => {
+    assert.deepEqual([...OFFLINE_ALLOW], ["/train/bank", "/train/bank/session", "/play"]);
+    const r = (url: string, mode: RequestMode = "navigate", method = "GET") => ({ url, mode, method });
+    assert.equal(isAllowListedNavigation(r(`${ORIGIN}/train/bank`), ORIGIN), true);
+    assert.equal(isAllowListedNavigation(r(`${ORIGIN}/play?tab=bot`), ORIGIN), true);
+    assert.equal(isAllowListedNavigation(r(`${ORIGIN}/play/online`), ORIGIN), false);
+    assert.equal(isAllowListedNavigation(r(`${ORIGIN}/games`), ORIGIN), false);
+    assert.equal(isAllowListedNavigation(r(`${ORIGIN}/train/bank`, "cors"), ORIGIN), false, "an RSC or fetch of the page is not a navigation");
+    assert.equal(isAllowListedNavigation(r(`${ORIGIN}/train/bank`, "navigate", "POST"), ORIGIN), false);
+    assert.equal(isAllowListedNavigation(r("https://evil.example/train/bank"), ORIGIN), false);
+    assert.equal(pageKey(`${ORIGIN}/play?tab=bot#x`), `${ORIGIN}/play`);
+  });
+
+  it("stores only a 200 of the very path", () => {
+    assert.equal(isStorable(html("ok")), true);
+    assert.equal(isStorable(new Response(null, { status: 307, headers: { location: "/sign-in" } })), false);
+    assert.equal(isStorable(maintenance()), false);
+    const redirected = html("pricing");
+    Object.defineProperty(redirected, "redirected", { value: true });
+    assert.equal(isStorable(redirected), false);
+  });
+});
+
+describe("no current user", () => {
+  it("is a plain network fetch: nothing read, nothing written", async () => {
+    const caches = new FakeCaches();
+    await (await caches.open(pagesCacheName("userA"))).put(`${ORIGIN}/train/bank`, html("A's bank"));
+    const d = deps(caches, { user: async () => null, net: async () => html("B's bank") });
+    const res = await handlePage(nav("/train/bank"), d);
+    assert.equal(await res.text(), "B's bank");
+    assert.equal((await (await caches.open(pagesCacheName("userA"))).match(`${ORIGIN}/train/bank`))!.status, 200);
+    assert.equal((await caches.keys()).filter((k) => k.startsWith("rc-pages")).length, 1, "no cache made for nobody");
+  });
+
+  it("offline: the precached /offline page, never another user's copy", async () => {
+    const caches = new FakeCaches();
+    await precacheOffline(caches);
+    await (await caches.open(pagesCacheName("userA"))).put(`${ORIGIN}/train/bank`, html("A's bank"));
+    const res = await handlePage(nav("/train/bank"), deps(caches, { user: async () => null }));
+    assert.equal(await res.text(), "You’re Offline");
+  });
+});
+
+describe("NetworkFirst per user", () => {
+  it("online: the network answer, stored under the path without its query", async () => {
+    const caches = new FakeCaches();
+    const res = await handlePage(nav("/play?tab=bot"), deps(caches, { net: async () => html("play v1") }));
+    assert.equal(await res.text(), "play v1");
+    const stored = await (await caches.open(pagesCacheName("userA"))).match(`${ORIGIN}/play`);
+    assert.equal(await stored!.text(), "play v1");
+  });
+
+  it("offline: the cached page, query ignored", async () => {
+    const caches = new FakeCaches();
+    await (await caches.open(pagesCacheName("userA"))).put(`${ORIGIN}/play`, html("cached play"));
+    const res = await handlePage(nav("/play?tab=bot"), deps(caches, {}));
+    assert.equal(await res.text(), "cached play");
+  });
+
+  it("another user's cache is never read", async () => {
+    const caches = new FakeCaches();
+    await precacheOffline(caches);
+    await (await caches.open(pagesCacheName("userA"))).put(`${ORIGIN}/train/bank`, html("A's bank"));
+    const res = await handlePage(nav("/train/bank"), deps(caches, { user: async () => "userB" }));
+    assert.equal(await res.text(), "You’re Offline");
+  });
+
+  it("a slow network (> 4 s) serves the cached copy and still refreshes it", async () => {
+    const caches = new FakeCaches();
+    await (await caches.open(pagesCacheName("userA"))).put(`${ORIGIN}/train/bank`, html("old bank"));
+    let release!: (r: Response) => void;
+    const slow = new Promise<Response>((r) => (release = r));
+    const background: Promise<unknown>[] = [];
+    const res = await handlePage(
+      nav("/train/bank"),
+      deps(caches, { net: () => slow, delay: async () => undefined, waitUntil: (p) => background.push(p) }),
+    );
+    assert.equal(await res.text(), "old bank");
+    assert.equal(background.length, 1);
+    release(html("new bank"));
+    await Promise.all(background);
+    assert.equal(await (await (await caches.open(pagesCacheName("userA"))).match(`${ORIGIN}/train/bank`))!.text(), "new bank");
+  });
+
+  it("a slow network with nothing cached waits for the network", async () => {
+    const caches = new FakeCaches();
+    const res = await handlePage(nav("/train/bank"), deps(caches, { net: async () => html("bank"), delay: async () => undefined }));
+    assert.equal(await res.text(), "bank");
+  });
+
+  it("maintenance (503 + x-rc-maintenance) is a failure: the cached page, never overwritten", async () => {
+    const caches = new FakeCaches();
+    await (await caches.open(pagesCacheName("userA"))).put(`${ORIGIN}/train/bank`, html("bank before maintenance"));
+    const res = await handlePage(nav("/train/bank"), deps(caches, { net: async () => maintenance() }));
+    assert.equal(await res.text(), "bank before maintenance");
+    assert.equal(await (await (await caches.open(pagesCacheName("userA"))).match(`${ORIGIN}/train/bank`))!.text(), "bank before maintenance");
+  });
+
+  it("maintenance with nothing cached shows the maintenance page and stores nothing", async () => {
+    const caches = new FakeCaches();
+    const res = await handlePage(nav("/train/bank"), deps(caches, { net: async () => maintenance() }));
+    assert.equal(res.status, 503);
+    assert.equal(await (await caches.open(pagesCacheName("userA"))).match(`${ORIGIN}/train/bank`), undefined);
+  });
+
+  it("a redirect (signed out, not a member) is passed on and not stored", async () => {
+    const caches = new FakeCaches();
+    const res = await handlePage(nav("/train/bank"), deps(caches, { net: async () => new Response(null, { status: 307, headers: { location: "/pricing" } }) }));
+    assert.equal(res.status, 307);
+    assert.equal(await (await caches.open(pagesCacheName("userA"))).match(`${ORIGIN}/train/bank`), undefined);
+  });
+
+  it("offline with nothing cached and no precache: a 504 like a network error, never a rejection", async () => {
+    const res = await handlePage(nav("/train/bank"), deps(new FakeCaches(), {}));
+    assert.equal(res.status, 504);
+  });
+});
+
+describe("maintenance plugin", () => {
+  it("throws on the maintenance answer only", async () => {
+    assert.equal(isMaintenanceResponse(maintenance()), true);
+    assert.equal(isMaintenanceResponse(new Response("x", { status: 503 })), false);
+    await assert.rejects(maintenanceAsFailure.fetchDidSucceed({ response: maintenance() }), /maintenance/);
+    const ok = html("ok");
+    assert.equal(await maintenanceAsFailure.fetchDidSucceed({ response: ok }), ok);
+  });
+});
+
+describe("worker-kill and sync", () => {
+  it("the kill worker deletes every cache, unregisters, then reloads each window", async () => {
+    const caches = new FakeCaches();
+    await caches.open("rc-static");
+    await caches.open("workbox-precache-v2-x");
+    await caches.open(pagesCacheName("userA"));
+    const steps: string[] = [];
+    await killServiceWorker({
+      caches,
+      registration: { unregister: async () => (steps.push("unregister"), true) },
+      clients: {
+        claim: async () => undefined,
+        matchAll: async () => [
+          { url: `${ORIGIN}/home`, postMessage: () => undefined, navigate: async (u: string) => steps.push(`navigate ${u}`) },
+          { url: `${ORIGIN}/about`, postMessage: () => undefined },
+        ],
+      },
+    });
+    assert.deepEqual(await caches.keys(), []);
+    assert.deepEqual(steps, ["unregister", `navigate ${ORIGIN}/home`]);
+    assert.deepEqual(await deleteAllCaches(caches), []);
+  });
+
+  it("rc-outbox sync asks every window to flush", async () => {
+    const posted: unknown[] = [];
+    const n = await askWindowsToFlush({
+      claim: async () => undefined,
+      matchAll: async () => [1, 2].map(() => ({ url: ORIGIN, postMessage: (m: unknown) => posted.push(m) })),
+    });
+    assert.equal(n, 2);
+    assert.deepEqual(posted, [{ type: "FLUSH_OUTBOX" }, { type: "FLUSH_OUTBOX" }]);
+  });
+});

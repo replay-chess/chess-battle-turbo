@@ -145,3 +145,27 @@ describe("the offline stores on every sign-out path", () => {
     assert.ok(!steps.some((s) => s.startsWith("outbox:")));
   });
 });
+
+describe("Phase 11: the service worker and rc-offline (plan §5.4, §7.6)", () => {
+  it("PURGE_USER + SET_USER null + `current` cleared right after the runtime caches, on both sign-out paths", async () => {
+    const a = recorder("u1");
+    await signOutEverywhere(a.clerk, { deps: { ...a.deps, purgeServiceWorker: () => void a.steps.push("sw-purge") } });
+    assert.equal(a.steps.indexOf("sw-purge"), a.steps.indexOf("caches") + 1, a.steps.join(","));
+    const b = recorder("u1");
+    await clearLocalSession(undefined, { ...b.deps, purgeServiceWorker: () => void b.steps.push("sw-purge") });
+    assert.equal(b.steps.indexOf("sw-purge"), b.steps.indexOf("caches") + 1, b.steps.join(","));
+  });
+
+  it("a failing worker step never stops the sign-out", async () => {
+    const { steps, deps, clerk } = recorder();
+    await signOutEverywhere(clerk, {
+      deps: {
+        ...deps,
+        purgeServiceWorker: () => {
+          throw new Error("no worker");
+        },
+      },
+    });
+    assert.equal(steps.at(-1), "navigate:/");
+  });
+});

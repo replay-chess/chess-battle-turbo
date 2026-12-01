@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { ViewportStage } from "@/components/layout/ViewportStage";
 import { LearnSubNav } from "@/components/marketing/LearnSubNav";
-import { MarketingTopNav } from "@/components/marketing/TopNav";
+import { MarketingTopNav } from "@/components/learn/LearnTopNav";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { withSentry } from "@/lib/sentry/lazy";

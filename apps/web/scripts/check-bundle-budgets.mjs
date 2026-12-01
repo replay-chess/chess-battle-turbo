@@ -14,6 +14,13 @@
 //      routes; phase-04 plan §9.6 for onboarding, activation and Connected accounts; phase-05 plan §9.5 for Home,
 //      phase-06 plan §9.3 for the Weakness Profile; phase-08 plan §9.5 for the Learn pages, which also refuse chess.js,
 //      socket.io, motion and clerk-js where listed);
+//      Phase 11 (phase-11 plan §9.1) adds the public-site rows: marketing pages ≤ 180 kB, /pricing ≤ 200 kB, the auth
+//      pages ≤ 210 kB, /offline, /maintenance and the root 404 ≤ 150 kB, each refusing the chunks its page must not load
+//      (chess.js, socket.io-client, posthog-js, Clerk, TanStack Query, zod). They apply to builds with
+//      NEXT_PUBLIC_PUBLIC_V3=on only (the build writes server/chunks/p11-switches.json, config/build/p11.mjs). Since the
+//      phase's QA gate (WP-I) they are hard rows: an absent route fails, and so does a route that still renders its
+//      pre-v3 page (the legacy Navbar, LEGACY_PAGE_MARKER) on an on-build. (`pendingUntil` stays available to a later
+//      phase's rows: such a row prints "pending" instead of failing while its route is absent or pre-v3);
 //   5. a lazily loaded client chunk carries CSS (webpack's runtime has a CSS chunk map, `miniCssF`). Next inserts such a
 //      stylesheet at runtime as a React 19 stylesheet resource whose load promise nothing awaits; a navigation that cuts
 //      the load makes WebKit reject it with the link's error Event, an uncaught "[object Event]" on the page being left
@@ -29,7 +36,10 @@
 // downloads: the files every route loads ("First Load JS shared by all") plus the route's page-entry files, less the
 // files the ROOT layout's entry loads (app/layout.tsx: providers, the toaster, the class merger, the query client, the
 // API client). The root layout renders on every route, so its files are downloaded first on a hard load and are
-// already there on a client navigation: a page that reuses one costs nothing for it. `next build` prints the page
+// already there on a client navigation: a page that reuses one costs nothing for it. Phase 11 (plan D2): on a build with
+// NEXT_PUBLIC_PUBLIC_V3=on Clerk and TanStack Query leave the root layout for AppProviders in the app's layouts; the
+// files every such provider layout loads (their intersection) count as the app's frame the same way, so an app route
+// is measured on the same basis as before the split. `next build` prints the page
 // entry including those files, so a page was charged up to ~33 kB for reusing the root layout's own modules (the
 // P4 onboarding steps 26 kB, the activation screens 33 kB), whatever its own code weighed. Both figures are reported
 // (`printed` = what `next build` prints); the budget applies to the route's own cost.
@@ -173,6 +183,59 @@ const P9_ROUTE_BUDGETS = [
   { route: "/(app)/join/[code]/page", label: "/join/[code]", maxKB: 200, noEngine: true },
   { route: "/(app)/s/[code]/page", label: "/s/[code]", maxKB: 200, noEngine: true },
 ];
+/**
+ * Phase 11 rows (phase-11 plan §9.1; build plan WP0-SHELL, hard since WP-I). `p11: true` rows apply to
+ * NEXT_PUBLIC_PUBLIC_V3=on builds only, and fail when the route is absent or still the pre-v3 page (LEGACY_PAGE_MARKER).
+ * `refuse` lists the chunk families the page must not load (FORBIDDEN below).
+ */
+const P11_MARKETING_KB = 180;
+const P11_PRICING_KB = 200;
+const P11_AUTH_KB = 210;
+const P11_SYSTEM_KB = 150;
+const P11_MARKETING_REFUSE = ["chess.js", "socket.io-client", "posthog-js", "clerk", "tanstack-query", "zod"];
+const P11_SYSTEM_REFUSE = ["clerk", "tanstack-query", "zod"];
+const p11Row = (route, label, maxKB, refuse) => ({ route, label, maxKB, noEngine: true, p11: true, refuse });
+const P11_ROUTE_BUDGETS = [
+  p11Row("/(marketing)/page", "/", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/about/page", "/about", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/help/page", "/help", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/contact/page", "/contact", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/terms/page", "/terms", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/privacy/page", "/privacy", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/cookies/page", "/cookies", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/licenses/page", "/licenses", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/blog/page", "/blog", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/blog/[slug]/page", "/blog/[slug]", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  // FIX-1 (verify-1 plan m4): the category pages share the index's budget (§9.1 "blog First Load JS").
+  p11Row("/(marketing)/blog/category/[category]/page", "/blog/category/[category]", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/blog/author/[authorId]/page", "/blog/author/[authorId]", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/blog/editorial-policy/page", "/blog/editorial-policy", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/pricing/page", "/pricing", P11_PRICING_KB, ["chess.js", "socket.io-client", "posthog-js", "zod"]),
+  p11Row("/(auth)/sign-in/page", "/sign-in", P11_AUTH_KB, ["chess.js", "socket.io-client", "zod"]),
+  p11Row("/(auth)/sign-up/page", "/sign-up", P11_AUTH_KB, ["chess.js", "socket.io-client", "zod"]),
+  p11Row("/(auth)/sign-up/verify/page", "/sign-up/verify", P11_AUTH_KB, ["chess.js", "socket.io-client", "zod"]),
+  p11Row("/(auth)/reset-password/page", "/reset-password", P11_AUTH_KB, ["chess.js", "socket.io-client", "zod"]),
+  p11Row("/(system)/offline/page", "/offline", P11_SYSTEM_KB, P11_SYSTEM_REFUSE),
+  p11Row("/(system)/maintenance/page", "/maintenance", P11_SYSTEM_KB, P11_SYSTEM_REFUSE),
+  p11Row("/_not-found/page", "root 404", P11_SYSTEM_KB, P11_SYSTEM_REFUSE),
+];
+/**
+ * Chunk families a P11 page must not load, by strings their builds keep after minification: chess.js's FEN error,
+ * socket.io-client's polling error, posthog-js's log prefix, Clerk's React bindings' package name, TanStack Query's
+ * missing-queryFn error, zod (isZod).
+ */
+const FORBIDDEN = {
+  "chess.js": (t) => t.includes("'/'-delimited rows"),
+  "socket.io-client": (t) => t.includes("xhr poll error"),
+  "posthog-js": (t) => t.includes("[PostHog.js]"),
+  clerk: (t) => /@clerk\/(?:clerk-react|nextjs|shared)/.test(t),
+  "tanstack-query": (t) => t.includes("Missing queryFn"),
+  zod: (t) => isZod(t),
+};
+/** Today's marketing Navbar (app/components/Navbar.tsx): its test id marks a page that is still the pre-v3 page. */
+const LEGACY_PAGE_MARKER = "marketing-navbar";
+/** Layouts that mount AppProviders (Phase 11 D2): on an ON build their shared files are the app's provider frame. */
+const PROVIDER_LAYOUTS = ["/(app)/layout", "/onboarding/layout", "/checkout/layout", "/(auth)/layout", "/dev/layout", "/admin/layout"];
 /** ts-fsrs in a chunk: its parameter names survive minification (property keys), and both appear in its defaults. */
 const isFsrs = (text) => text.includes("request_retention") && text.includes("enable_short_term");
 /**
@@ -246,7 +309,8 @@ const ROUTE_BUDGETS = [
   // script is inlined (≤ 6 kB, app/r/[code]/page.test.ts). The row checks it stays that way: an App Router page there
   // again would be measured against the same 120 kB.
   { route: "/r/[code]/page", handler: "/r/[code]/route", label: "/r/[code]", maxKB: 120, noEngine: true },
-  { route: "/how-we-grade/page", label: "/how-we-grade", maxKB: 180, noEngine: true },
+  // Moved into the (marketing) route group by Phase 11 (D1; the URL is unchanged).
+  { route: "/(marketing)/how-we-grade/page", label: "/how-we-grade", maxKB: 180, noEngine: true },
   // Phase 4 (phase-04 plan §9.6): the onboarding steps, the two activation screens and Connected accounts.
   ...P4_ROUTE_BUDGETS,
   // Phase 5 (phase-05 plan §9.5): Home, Train, the Mistake Bank, the runners and the summary.
@@ -259,6 +323,8 @@ const ROUTE_BUDGETS = [
   ...P8_ROUTE_BUDGETS,
   // Phase 9 (phase-09 plan §9.5): the Play hub, the queue, the challenge share and accept pages, shared positions.
   ...P9_ROUTE_BUDGETS,
+  // Phase 11 (phase-11 plan §9.1): the public site, auth and system pages (ON builds; pending until their pages exist).
+  ...P11_ROUTE_BUDGETS,
 ];
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -369,10 +435,29 @@ for (const c of lazyCssHits) {
 }
 
 // 4. Route budgets. The root layout's entry (`/layout`): its files are not the route's cost (header comment).
+// The ON build's marker (config/build/p11.mjs): webpack writes it next to the server chunks.
+const p11Switches = (() => {
+  for (const rel of [["server", "chunks", "p11-switches.json"], ["server", "p11-switches.json"]]) {
+    try {
+      return JSON.parse(readFileSync(path.join(distDir, ...rel), "utf8"));
+    } catch {
+      // try the next place
+    }
+  }
+  return { publicV3: false, consentBar: false, pwaV3: false };
+})();
 const rootLayoutFiles = new Set((appManifest.pages["/layout"] ?? []).filter((f) => f.endsWith(".js")));
+// Phase 11 (D2): on an ON build, the files every provider layout loads are the app's frame, like the root layout's.
+const providerFiles = (() => {
+  if (!p11Switches.publicV3) return new Set();
+  const lists = PROVIDER_LAYOUTS.map((l) => appManifest.pages[l]).filter(Boolean).map((files) => new Set(files.filter((f) => f.endsWith(".js"))));
+  if (lists.length < 2) return new Set();
+  return new Set([...lists[0]].filter((f) => lists.every((set) => set.has(f))));
+})();
 const sharedSet = new Set(sharedFiles);
-/** The route's cost: shared-by-all files plus its page-entry files the root layout does not already load. */
-const routeCost = (files) => files.filter((f) => sharedSet.has(f) || !rootLayoutFiles.has(f));
+/** The route's cost: shared-by-all files plus its page-entry files the root layout (and, ON, the provider frame) does not already load. */
+const routeCost = (files) => files.filter((f) => sharedSet.has(f) || (!rootLayoutFiles.has(f) && !providerFiles.has(f)));
+const pendingRows = [];
 const appPaths = (() => {
   try {
     return JSON.parse(readFileSync(path.join(distDir, "server", "app-paths-manifest.json"), "utf8"));
@@ -387,8 +472,21 @@ const routeKeyOf = ({ group, page }) =>
     (key) => key.startsWith(`${group}/`) && key.slice(group.length).replace(/\/\([^/)]+\)(?=\/)/g, "") === `/${page}/page`,
   ) ?? `${group}/${page}/page`;
 for (const row of ROUTE_BUDGETS) {
+  if (row.p11 && !p11Switches.publicV3) continue; // P11 rows measure the v3 site (NEXT_PUBLIC_PUBLIC_V3=on builds) only.
   const b = row.routeOf ? { ...row, route: routeKeyOf(row.routeOf) } : row;
   const files = [...new Set(appManifest.pages[b.route] ?? [])].filter((f) => f.endsWith(".js"));
+  if (b.pendingUntil && files.length === 0 && !(b.handler && b.handler in appPaths)) {
+    pendingRows.push({ ...b, why: "route not built yet" });
+    continue;
+  }
+  if (b.pendingUntil && files.some((f) => readFileSync(path.join(distDir, f), "utf8").includes(LEGACY_PAGE_MARKER))) {
+    pendingRows.push({ ...b, why: "still the pre-v3 page" });
+    continue;
+  }
+  if (b.p11 && files.some((f) => readFileSync(path.join(distDir, f), "utf8").includes(LEGACY_PAGE_MARKER))) {
+    failures.push(`route ${b.label} (${b.route}) still renders the pre-v3 page on a NEXT_PUBLIC_PUBLIC_V3=on build (${LEGACY_PAGE_MARKER})`);
+    continue;
+  }
   if (files.length === 0 && b.handler && b.handler in appPaths) {
     // A route handler: the browser gets the document and nothing from /_next/static.
     routeRows.push({ ...b, gzipBytes: 0, files: 0, engine: [], kind: "route handler, no client JS" });
@@ -440,6 +538,12 @@ for (const row of ROUTE_BUDGETS) {
   }
   for (const f of fsrs) failures.push(`${b.label} loads ts-fsrs in ${f} (FSRS is server-only; previews arrive in the payload)`);
   for (const { lib, file } of forbidden) failures.push(`${b.label} loads ${lib} in ${file} (phase-08 plan §9.5: not on this route)`);
+  // Phase 11: the chunk families the page must not load (its own files; the root layout's are the frame every page has).
+  for (const family of b.refuse ?? []) {
+    const hits = files.filter((f) => FORBIDDEN[family](readFileSync(path.join(distDir, f), "utf8")));
+    for (const f of hits) failures.push(`${b.label} loads ${family} in ${f} (phase-11 plan §9.1)`);
+    routeRows[routeRows.length - 1].refused = (routeRows[routeRows.length - 1].refused ?? 0) + hits.length;
+  }
 }
 
 // Report
@@ -460,6 +564,8 @@ const lines = [
     (r) =>
       `| ${r.label} First Load JS | ${kB(r.gzipBytes)} kB (budget ${r.maxKB} kB${r.maxPageKB !== undefined ? `; page-specific ${kB(r.pageGzipBytes)} kB of ${r.maxPageKB} kB` : ""}${r.maxOwnKB !== undefined ? `; route-specific ${kB(r.ownGzipBytes ?? 0)} kB of ${r.maxOwnKB} kB` : ""}${r.printedGzipBytes !== undefined ? `; next build prints ${kB(r.printedGzipBytes)} kB` : ""}${r.kind ? `, ${r.kind}` : ""}${r.noEngine ? `, engine chunks ${r.engine.length}` : ""}${r.noEngineRun ? `, engine-run chunks ${r.engine.length}` : ""}${r.noFsrs ? `, ts-fsrs chunks ${r.fsrs.length}` : ""}${r.forbid ? `, ${r.forbid.join("/")} chunks ${r.forbidden.length}` : ""}) |`,
   ),
+  ...pendingRows.map((r) => `| ${r.label} First Load JS | pending until ${r.pendingUntil}: ${r.why} (budget ${r.maxKB} kB) |`),
+  `| Phase 11 switches (p11-switches.json) | ${p11Switches.publicV3 ? "NEXT_PUBLIC_PUBLIC_V3=on: P11 rows apply" : "off: P11 rows skipped"}${providerFiles.size ? `; provider frame ${providerFiles.size} files` : ""} |`,
   "",
   "<details><summary>Shared files</summary>",
   "",
@@ -494,6 +600,8 @@ if (jsonOut) {
         devtools: devtoolsHits,
         openRouter: openRouterHits,
         routes: routeRows,
+        pending: pendingRows.map((r) => ({ route: r.route, label: r.label, pendingUntil: r.pendingUntil, why: r.why })),
+        p11Switches,
         ok: failures.length === 0,
       },
       null,

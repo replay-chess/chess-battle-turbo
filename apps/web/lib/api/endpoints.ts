@@ -78,6 +78,8 @@ type EndpointPaths = {
   sharedPositions: PathOf<"shared-positions.create">;
   sharedPosition: PathOf<"shared-positions.get">;
   prefs: PathOf<"me.preferences.get">;
+  // P11 return targets (phase-11 plan §7.1 A2).
+  returnTarget: PathOf<"returnTarget.get">;
 };
 
 export const endpoints = {
@@ -143,6 +145,7 @@ export const endpoints = {
   sharedPositions: "/api/shared-positions",
   sharedPosition: "/api/shared-positions/{code}",
   prefs: "/api/me/preferences",
+  returnTarget: "/api/return-target",
 } as const satisfies EndpointPaths;
 
 /** The registry id behind each entry (endpoints.test.ts). */
@@ -209,4 +212,5 @@ export const ENDPOINT_IDS = {
   sharedPositions: "shared-positions.create",
   sharedPosition: "shared-positions.get",
   prefs: "me.preferences.get",
+  returnTarget: "returnTarget.get",
 } as const satisfies Record<keyof typeof endpoints, EndpointId>;

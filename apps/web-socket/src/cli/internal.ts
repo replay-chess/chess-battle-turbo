@@ -4,13 +4,41 @@
 //   docker compose exec -T websocket node dist/cli/internal.js drain
 //   docker compose exec -T websocket node dist/cli/internal.js metrics
 //   docker compose exec -T websocket node dist/cli/internal.js emit-echo --user <ref> [--text hi]   (dev/test only)
+//   docker compose exec -T websocket node dist/cli/internal.js notice --stdin < notice.json            (P11 maintenance)
+//   docker compose exec -T websocket node dist/cli/internal.js notice --clear
+//
+// `notice` sends `{ v: 1, type: "notice", notice }` to /internal/broadcast: the SystemNoticeV1 JSON from stdin (`--stdin`,
+// what the ops-broadcast workflow and scripts/system/notice.ts pipe in, so no notice text ever lands in a command line)
+// or from `--json '<json>'`; `--clear` (or the JSON `null`) clears it. The body is validated here before it is signed.
 //
 // It signs with the `ops` key of INTERNAL_API_SECRET (the container's env; `--kid web` for emit-echo) through
 // @repo/contracts/internal/auth and calls http://127.0.0.1:$PORT. Prints the status and the JSON answer (never a
 // key); exits 1 on anything but 2xx.
 import { parseKeyRing, signInternal } from "@repo/contracts/internal/auth";
+import { NoticeBroadcastBody } from "@repo/contracts/socket/internal";
 
-const USAGE = `usage: internal.js <broadcast --in <5..600> | drain | metrics | emit-echo --user <ref> [--text <t>]> [--url <base>] [--kid <kid>]`;
+const USAGE = `usage: internal.js <broadcast --in <5..600> | notice (--stdin | --json <json> | --clear) | drain | metrics | emit-echo --user <ref> [--text <t>]> [--url <base>] [--kid <kid>]`;
+
+/** The notice body for `notice`, or an error naming what is wrong (never echoing the input). */
+export function noticeBody(args: string[], stdin: string | undefined): string | { error: string } {
+  let raw: string | undefined;
+  if (args.includes("--clear")) raw = "null";
+  else if (args.includes("--stdin")) raw = stdin;
+  else raw = arg(args, "json");
+  if (raw === undefined || !raw.trim()) return { error: "notice needs --stdin (with JSON on stdin), --json <json> or --clear" };
+  let notice: unknown;
+  try {
+    notice = JSON.parse(raw);
+  } catch {
+    return { error: "the notice is not valid JSON" };
+  }
+  const parsed = NoticeBroadcastBody.safeParse({ v: 1, type: "notice", notice });
+  if (!parsed.success) {
+    const fields = [...new Set(parsed.error.issues.map((i) => i.path.slice(1).join(".") || "notice"))].join(", ");
+    return { error: `the notice is not a valid SystemNoticeV1 (${fields})` };
+  }
+  return JSON.stringify(parsed.data);
+}
 
 function arg(args: string[], name: string): string | undefined {
   const i = args.indexOf(`--${name}`);
@@ -24,7 +52,7 @@ export interface CliRequest {
   kid: string;
 }
 
-export function requestFor(args: string[]): CliRequest | { error: string } {
+export function requestFor(args: string[], stdin?: string): CliRequest | { error: string } {
   const [command] = args;
   const kid = arg(args, "kid");
   switch (command) {
@@ -32,6 +60,11 @@ export function requestFor(args: string[]): CliRequest | { error: string } {
       const inSeconds = Number(arg(args, "in") ?? "30");
       if (!Number.isInteger(inSeconds) || inSeconds < 5 || inSeconds > 600) return { error: "--in must be 5..600" };
       return { method: "POST", path: "/internal/broadcast", body: JSON.stringify({ v: 1, type: "restart", inSeconds }), kid: kid ?? "ops" };
+    }
+    case "notice": {
+      const body = noticeBody(args, stdin);
+      if (typeof body !== "string") return body;
+      return { method: "POST", path: "/internal/broadcast", body, kid: kid ?? "ops" };
     }
     case "drain":
       return { method: "POST", path: "/internal/drain", body: JSON.stringify({ v: 1 }), kid: kid ?? "ops" };
@@ -48,8 +81,15 @@ export function requestFor(args: string[]): CliRequest | { error: string } {
   }
 }
 
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : (chunk as Buffer));
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 async function main(argv: string[]): Promise<number> {
-  const req = requestFor(argv);
+  const stdin = argv[0] === "notice" && argv.includes("--stdin") ? await readStdin() : undefined;
+  const req = requestFor(argv, stdin);
   if ("error" in req) {
     console.error(req.error);
     return 2;

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { ALLOWED_GUARDS, GUARD_SOURCES, KILL_SWITCHES, TEST_HOOKS, prodGuardEnv, type RouteHook } from "./registry";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const HOOK_ROOTS = ["app/dev", "app/api/dev", "app/api/test"];
+const HOOK_ROOTS = ["app/dev", "app/api/dev", "app/api/test", "app/(app)/dev", "app/(marketing)/dev", "app/(auth)/dev"];
 
 function listFiles(rel: string): string[] {
   const abs = path.join(WEB, rel);

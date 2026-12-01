@@ -137,7 +137,39 @@ export const TEST_HOOKS: readonly TestHook[] = [
       "/dev/ui/play/challenge",
       "/dev/ui/play/accept",
       "/dev/ui/play/share",
+      // Phase 11 (phase-11 plan §12.0 X12, §13.2): the throwing page behind the 500 boundary specs (WP-D) and the
+      // /dev/ui/p11/* board-state demos (`?state=`) of every P11 screen.
+      "/dev/throw",
+      "/dev/ui/p11/landing",
+      "/dev/ui/p11/pricing",
+      "/dev/ui/p11/paywall-soft",
+      "/dev/ui/p11/blog-index",
+      "/dev/ui/p11/help",
+      "/dev/ui/p11/contact",
+      "/dev/ui/p11/legal",
+      "/dev/ui/p11/sign-in",
+      "/dev/ui/p11/sign-up",
+      "/dev/ui/p11/verify",
+      "/dev/ui/p11/reset",
+      "/dev/ui/p11/error-404",
+      "/dev/ui/p11/error-500",
+      "/dev/ui/p11/error-global",
+      "/dev/ui/p11/offline",
+      "/dev/ui/p11/pwa-update",
+      "/dev/ui/p11/maintenance",
+      "/dev/ui/p11/consent",
+      "/dev/ui/p11/pwa-install",
     ],
+  },
+  {
+    kind: "route",
+    id: "dev-throw-groups",
+    phase: 11,
+    guard: "devRoutesEnabled",
+    description:
+      "P11 WP-D: one throwing page in each route group (the group's error boundary, HTTP 500); /dev/throw?where=page|marketing|auth redirects here",
+    files: "app/(*)/dev/**",
+    paths: ["/dev/throw/app", "/dev/throw/marketing", "/dev/throw/auth"],
   },
   {
     kind: "header",
@@ -447,6 +479,48 @@ export const TEST_HOOKS: readonly TestHook[] = [
     value: "scripts/dev/set-membership.ts",
     proof: { by: "unit", test: "scripts/dev/set-membership.test.ts" },
   },
+  // ── Phase 11 (phase-11 plan §12.0 X12, §7.9; /dev/throw and /dev/ui/p11/* are in the dev-routes entry above) ──
+  {
+    kind: "env",
+    id: "ops-override",
+    phase: 11,
+    guard: "testHooksEnabled",
+    description:
+      "OPS_OVERRIDE (JSON {notice?: SystemNoticeV1 | null, flags?: {auth_custom_flows?: boolean}}) is laid over getOps() " +
+      "(lib/system/ops.ts): the e2e switch for the auth-v3 kill switch and for maintenance notices without Edge Config. " +
+      "Ignored unless testHooksEnabled(), so a production build never reads it",
+    env: "OPS_OVERRIDE",
+    prodGuardValue:
+      '{"notice":{"v":1,"id":"prod-guard","mode":"active","startsAt":"2026-01-01T00:00:00.000Z","endsAt":"2099-01-01T00:00:00.000Z",' +
+      '"message":"prod-guard","affects":["all"]},"flags":{"auth_custom_flows":true}}',
+    proof: { by: "unit", test: "lib/system/ops.test.ts" },
+  },
+  {
+    kind: "env",
+    id: "contact-email-dry-run",
+    phase: 11,
+    guard: "testHooksEnabled",
+    description:
+      "CONTACT_EMAIL_DRY_RUN=1: POST /api/contact stores the support_requests row and marks it SENT without calling " +
+      "Resend (lib/support/contact.server.ts, WP-B). Honoured only when testHooksEnabled(); a production build always sends",
+    env: "CONTACT_EMAIL_DRY_RUN",
+    prodGuardValue: "1",
+    proof: { by: "unit", test: "lib/support/contact.test.ts" },
+  },
+  {
+    kind: "env",
+    id: "test-sw",
+    phase: 11,
+    guard: "isTestBuild",
+    description:
+      "window.__rcTestSw: the fake waiting service worker the update-prompt specs drive (lib/pwa, WP-E). Installed only in " +
+      "test builds that also have NEXT_PUBLIC_TELEMETRY_SINK=1; absent from every production build",
+    env: "NEXT_PUBLIC_TELEMETRY_SINK",
+    prodGuardValue: "1",
+    // A unit proof of the guard itself: the hook loads with (app) pages only, so a browser check of `/` could never see
+    // it, even in a test build (verify-2 security N4).
+    proof: { by: "unit", test: "lib/pwa/test-sw.test.ts" },
+  },
 ];
 
 /**
@@ -463,6 +537,10 @@ export const KILL_SWITCHES = [
   { env: "BANK_EXTRACT_ENABLED", off: "false", note: "worker J1 mistake extraction (analysis still completes; the backfill catches up)" },
   // Phase 6 (phase-06 plan §7.7; docs/runbooks/weakness.md "Kill switch"): the worker's RECOMPUTE_WEAKNESS.
   { env: "WEAKNESS_JOBS_ENABLED", off: "off", note: "worker weakness recomputes end DONE `skipped: disabled`; the worker's own triggers no-op; pages keep the last snapshot" },
+  // Phase 11 (phase-11 plan §7.9-§7.10, §14.3; X12 lists MAINTENANCE_MODE as `kind: "ops"`): the maintenance env fallback
+  // of getOps() (lib/system/ops.ts). Real in production, so an ops control and not a test hook.
+  { env: "MAINTENANCE_MODE", off: "off", note: "env fallback notice: active | scheduled (with MAINTENANCE_STARTS_AT / MAINTENANCE_ENDS_AT)" },
+  { env: "MAINTENANCE_SOURCE", off: "edge", note: "env = never read Edge Config (the switch if reads near the Hobby quota, or Edge Config is down)" },
 ] as const;
 
 /**

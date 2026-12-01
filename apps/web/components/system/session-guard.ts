@@ -13,6 +13,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api/errors";
 import { trackSystem, routeTemplateOf } from "@/lib/analytics/system-events";
+import { parseAppPath } from "@/lib/navigation/return-to";
 
 // ---------------------------------------------------------------------------------------------------------------
 // Constants
@@ -103,20 +104,14 @@ export function signInHref(returnPath: string): string {
 
 /**
  * An app-relative path that is safe to navigate to, else `fallback`. Rejects absolute and protocol-relative URLs,
- * backslash tricks, control characters, and the 429 page itself (no loop).
+ * backslash tricks, control characters, double encoding (the shared core of lib/navigation/return-to.ts, phase-11
+ * plan §8.2), and the 429 page itself (no loop). No allow-list here: the sign-in page applies the plan's own
+ * `safeReturnPath()` to whatever this hands it.
  */
 export function safeReturnPath(from: string | null | undefined, fallback = "/"): string {
   if (typeof from !== "string") return fallback;
-  const p = from.trim();
-  if (!p.startsWith("/") || p.startsWith("//") || p.startsWith("/\\")) return fallback;
-  if (p.includes("\\") || [...p].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) return fallback;
-  let parsed: URL;
-  try {
-    parsed = new URL(p, "https://replay.invalid");
-  } catch {
-    return fallback;
-  }
-  if (parsed.origin !== "https://replay.invalid") return fallback;
+  const parsed = parseAppPath(from.trim());
+  if (!parsed) return fallback;
   if (parsed.pathname === "/too-many-requests") return fallback;
   return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }

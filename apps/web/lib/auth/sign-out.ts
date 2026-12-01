@@ -5,6 +5,9 @@
 //   2. queryClient.cancelQueries(); queryClient.clear()
 //   3. useUserStore.getState().clearStore()
 //   4. purgeRuntimeCaches()  (service-worker runtime caches)
+//      Phase 11 (plan §5.4, §7.6; NEXT_PUBLIC_PWA_V3): then the worker hears PURGE_USER and SET_USER null (every
+//      `rc-pages:u:*` cache and its stored user go) and IndexedDB `rc-offline` forgets the device's `current` member
+//      (the member's `u:<ref>:*` snapshots go with the P5 offline stores below)
 //   5. POST /api/session/clear, keepalive, 1.5 s budget, errors ignored → 204 + Clear-Site-Data: "cache"
 //      (never "storage": it would wipe the P5 outbox)
 //   6. posthog.reset(); Sentry.setUser(null)
@@ -23,6 +26,8 @@ import { purgeRuntimeCaches } from "@/lib/shell/pwa";
 import { loadedSentry } from "@/lib/sentry/lazy";
 import { postAuthMessage, setSignOutIntent } from "@/components/system/session-guard";
 import { outboxUser } from "@/lib/offline/active-user";
+import { postSwPurge, postSwUser } from "@/lib/pwa/sw-user";
+import { clearConsentSyncMarkers } from "@/lib/consent/sync-pending";
 
 /** `/api/session/clear` budget (plan §8.9). */
 export const SESSION_CLEAR_TIMEOUT_MS = 1500;
@@ -48,6 +53,8 @@ export type SignOutDeps = {
    * member's keys go (FIX-2).
    */
   clearOfflineStores: (userRef: string | null) => Promise<void>;
+  /** Phase 11: the worker drops every user's cached pages and forgets the user; `rc-offline` forgets `current`. */
+  purgeServiceWorker?: () => Promise<void> | void;
   /** Whose offline stores the tab holds now (lib/offline/active-user.ts; set by the (app) layout). */
   currentUserRef: () => string | null | undefined;
   /** The navigation after Clerk's sign-out: a full document load (see signOutEverywhere). */
@@ -57,10 +64,18 @@ export type SignOutDeps = {
 const defaultDeps: SignOutDeps = {
   setIntent: () => setSignOutIntent(true),
   clearUserStore: async () => {
+    // Phase 11 (verify-2 security N1): a consent choice made signed out on this tab must not reach the next account.
+    clearConsentSyncMarkers();
     const { useUserStore } = await import("@/lib/stores/useUserStore");
     useUserStore.getState().clearStore();
   },
   purgeCaches: purgeRuntimeCaches,
+  purgeServiceWorker: async () => {
+    postSwPurge();
+    postSwUser(null);
+    const { clearCurrentUser } = await import("@/lib/offline/idb");
+    await clearCurrentUser();
+  },
   clearServerCache: async () => {
     await api(endpoints.sessionClear, { method: "POST", keepalive: true, timeoutMs: SESSION_CLEAR_TIMEOUT_MS });
   },
@@ -134,6 +149,7 @@ export async function clearLocalSession(
   await attempt(() => clearQueries(queryClient));
   await attempt(d.clearUserStore);
   await attempt(d.purgeCaches);
+  await attempt(() => d.purgeServiceWorker?.());
   await attempt(d.resetAnalytics);
   await attempt(d.resetSentryUser);
 }
@@ -169,6 +185,7 @@ export async function signOutEverywhere(clerk: SignOutClerk, options: SignOutOpt
   await attempt(() => clearQueries(options.queryClient));
   await attempt(d.clearUserStore);
   await attempt(d.purgeCaches);
+  await attempt(() => d.purgeServiceWorker?.());
   // The signing-out member: given by the caller, else the one whose stores this tab holds (every path, FIX-1).
   const userRef = options.userRef ?? d.currentUserRef() ?? undefined;
   if (userRef) await attempt(() => d.flushAndClearOutbox(userRef));

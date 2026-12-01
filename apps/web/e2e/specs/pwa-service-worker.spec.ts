@@ -19,6 +19,16 @@ import { WEB_PORT } from "../fixtures/socket-server";
 
 const SW = /\/sw\.js(\?|$)/;
 
+/**
+ * Phase 11 (plan §7.6, D11, D13): e2e builds have NEXT_PUBLIC_PWA_V3 on unless the env says "off" (playwright.config.ts
+ * `switchValue`). The v3 worker answers every navigation (NetworkOnly, /offline on failure), caches the member's
+ * allow-listed pages per user and waits for the update prompt instead of skipping waiting, so the tests below that
+ * pin today's worker run on switches-off builds only; e2e/specs/system/{offline,sw-shared-device,sw-kill,pwa-update}
+ * cover the v3 worker in the `sw-on` project.
+ */
+const PWA_V3_BUILD = process.env.NEXT_PUBLIC_PWA_V3 !== "off";
+const TODAY_ONLY = "today's worker (NEXT_PUBLIC_PWA_V3 off); the v3 worker is covered by e2e/specs/system/* (sw-on)";
+
 /** Waits until the registration's worker is activated and controls this page (polled: survives a redirect). */
 async function activeAndControlling(
   page: Page,
@@ -125,6 +135,10 @@ test.describe("service worker @p1 @smoke @prod-build", () => {
     context,
     page,
   }) => {
+    // Today's worker only: it precaches nothing and caches static assets only, and claims the first load. The v3 worker
+    // (FIX-1, verify-1 tests M1) does not claim the first load (plan: clientsClaim follows the kill switch) and caches
+    // the static marketing documents; its install, control and caches are covered by the sw-on project.
+    test.skip(PWA_V3_BUILD, TODAY_ONLY);
     let scriptFetches = 0;
     context.on("request", (r) => {
       if (SW.test(new URL(r.url()).pathname)) scriptFetches++;
@@ -181,8 +195,10 @@ test.describe("service worker @p1 @smoke @prod-build", () => {
   // footer's third-party badges; a slow badge host kept the worker out (a first visit uncontrolled past 30 s, both
   // browsers). Now the registration starts at load or 4 s after the page starts it, whichever comes first.
   test("a third-party image that never finishes does not hold the worker back @public", async ({ context, page }) => {
+    // The v3 pages carry no third-party image (the badge footer is gone), so on those builds the page's own optimised
+    // images (/_next/image) are the ones that never finish: the same held `load` (FIX-1).
     await context.route(
-      (u) => !/^(localhost|127\.0\.0\.1)$/.test(u.hostname),
+      (u) => !/^(localhost|127\.0\.0\.1)$/.test(u.hostname) || (PWA_V3_BUILD && u.pathname === "/_next/image"),
       async (route) => {
         if (route.request().resourceType() === "image") await new Promise((r) => setTimeout(r, 60_000));
         await route.continue().catch(() => undefined);
@@ -190,6 +206,26 @@ test.describe("service worker @p1 @smoke @prod-build", () => {
     );
     await page.goto("/about", { waitUntil: "domcontentloaded" });
     expect(await page.evaluate(() => document.readyState), "load is still held by the image").not.toBe("complete");
+    if (!PWA_V3_BUILD) {
+      await activeAndControlling(page);
+      return;
+    }
+    // The v3 worker (FIX-1) does not claim the first load: the registration must still start and its worker activate
+    // while `load` is held, and the next load is controlled.
+    // Each read returns the worker's state and the document's readyState together: the first "activated" read must
+    // still see the load held by the image.
+    let seen = "";
+    await expect
+      .poll(
+        async () => {
+          seen = await page.evaluate(async () => `${(await navigator.serviceWorker.getRegistration("/"))?.active?.state ?? "none"} ${document.readyState}`);
+          return seen.split(" ")[0];
+        },
+        { message: "the v3 worker is registered and activated while load is held", timeout: 30_000 },
+      )
+      .toBe("activated");
+    expect(seen.split(" ")[1], "load is still held by the image when the worker activates").not.toBe("complete");
+    await page.reload({ waitUntil: "domcontentloaded" });
     await activeAndControlling(page);
   });
 
@@ -197,6 +233,7 @@ test.describe("service worker @p1 @smoke @prod-build", () => {
     context,
     page,
   }) => {
+    test.skip(PWA_V3_BUILD, TODAY_ONLY);
     const documentsFromWorker = watchDocuments(context);
     // Every navigator.serviceWorker.register() the page makes, with its outcome: if the take-over below does not
     // happen, the failure says whether the reloaded page registered /sw.js at all, and what the browser answered.
@@ -406,6 +443,7 @@ test.describe("service worker @p1 @smoke @prod-build", () => {
       context,
       page,
     }) => {
+      test.skip(PWA_V3_BUILD, TODAY_ONLY);
       test.setTimeout(240_000);
       const documentsFromWorker = watchDocuments(context);
       const apiFromWorker: string[] = [];
@@ -488,6 +526,7 @@ test.describe("service worker @p1 @smoke @prod-build", () => {
         context,
         page,
       }) => {
+        test.skip(PWA_V3_BUILD, TODAY_ONLY);
         test.setTimeout(240_000);
         const documentsFromWorker = watchDocuments(context);
         await signIn(

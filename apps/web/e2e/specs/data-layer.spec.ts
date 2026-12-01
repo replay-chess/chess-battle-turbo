@@ -1,6 +1,7 @@
 import type { Page, Request, Response } from "@playwright/test";
 import { test, expect, ChessBoardHelper } from "../fixtures";
 import { clickBotStart } from "../fixtures/play-start";
+import { V3_SITE } from "../fixtures/p11-build";
 
 // Client data layer and the 401 / 429 / 500 system UI (phase-01 plan §12.3, 1B·F8; T12–T16).
 //
@@ -55,6 +56,10 @@ test.describe("data layer: request budget @p1 @smoke", () => {
   test("a hard load outside (app) reads /api/me once; a game page (inside (app)) reads it none", async ({
     authedPage: page,
   }) => {
+    // Phase 11 (FIX-1): on a NEXT_PUBLIC_PUBLIC_V3 build /help is a static page with no Clerk and no TanStack Query
+    // (plan D2), so it reads nothing; the outside-(app) page that still mounts the providers is /pricing. Off-builds keep
+    // today's /help.
+    const outside = V3_SITE ? "/pricing" : "/help";
     test.setTimeout(240_000);
     let me = 0;
     // Each /api/me read made by the /help document (its Referer) and how it ended: the budget is one answered read.
@@ -63,7 +68,7 @@ test.describe("data layer: request budget @p1 @smoke", () => {
     // /help's. A read that failed (a network error or a 5xx under a busy runner) is retried by design
     // (lib/api/errors.ts retryQuery); that retry is not a redundant read.
     const helpReads: string[] = [];
-    const fromHelp = (r: Request) => isApi("/api/me")(r) && new URL(r.headers()["referer"] ?? "http://x/").pathname === "/help";
+    const fromHelp = (r: Request) => isApi("/api/me")(r) && new URL(r.headers()["referer"] ?? "http://x/").pathname === outside;
     const allFrom: string[] = []; // the documents every /api/me request came from, for the message
     page.on("request", (r) => {
       if (!isApi("/api/me")(r)) return;
@@ -76,11 +81,11 @@ test.describe("data layer: request budget @p1 @smoke", () => {
     page.on("requestfailed", (r) => {
       if (fromHelp(r)) helpReads.push(`failed ${r.failure()?.errorText ?? ""}`);
     });
-    await page.goto("/help", { waitUntil: "load" });
+    await page.goto(outside, { waitUntil: "load" });
     await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
     const answered = helpReads.filter((o) => /^2\d\d$/.test(o));
     const failedFirst = helpReads.slice(0, -1).every((o) => !/^[23]\d\d$/.test(o));
-    expect(answered.length, `/api/me reads on a hard load of /help (outside (app)): ${helpReads.join(", ")}; all from ${allFrom.join(", ")}`).toBe(1);
+    expect(answered.length, `/api/me reads on a hard load of ${outside} (outside (app)): ${helpReads.join(", ")}; all from ${allFrom.join(", ")}`).toBe(1);
     expect(failedFirst, `only a failed read is read again: ${helpReads.join(", ")}`).toBe(true);
 
     await clickBotStart(page);
@@ -183,6 +188,9 @@ test.describe("data layer: inline 429 @p1 @smoke @state:V3RateLimited.inline", (
 });
 
 test.describe("data layer: session and errors @p1 @smoke", () => {
+  // Phase 11 (FIX-1): production builds register the v3 service worker, whose navigation route fetches documents itself;
+  // these tests read the page's own navigation requests, so the worker is blocked (sw-on covers the worker).
+  test.use({ serviceWorkers: "block" });
   // (5) A 401 that a session reload does not fix: the blocking modal, then sign-in with the same return path.
   test("Simulate 401 opens the signed-out dialog @demo:V3SessionExpired.modal @demo:V3SessionExpired.signing_in", async ({
     authedPage: page,
@@ -202,10 +210,13 @@ test.describe("data layer: session and errors @p1 @smoke", () => {
     await page.mouse.click(5, 5); // outside
     await expect(dialog).toBeVisible();
 
-    await Promise.all([
-      page.waitForURL(/\/sign-in\?redirect_url=%2Fdev%2Fui%2Fdata(&|$)/, { waitUntil: "commit" }),
-      signIn.click(),
-    ]);
+    // The document request is the assertion: sign-in with the same return path. Phase 11 (FIX-1): with the custom auth
+    // flows (auth-v3, on for the e2e servers) the middleware's auth-page rule sends a visitor whose session is still
+    // valid (a simulated 401) straight back to that path, so /sign-in is never committed; today's prebuilt page
+    // committed first and redirected in the browser.
+    const signInRequest = page.waitForRequest((r) => r.isNavigationRequest() && /\/sign-in\?redirect_url=%2Fdev%2Fui%2Fdata(&|$)/.test(r.url()));
+    await signIn.click();
+    await signInRequest;
   });
 
   // (6) A failed action: one error toast whose event id is the first 8 hex of x-request-id.

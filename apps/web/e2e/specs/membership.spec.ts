@@ -1,5 +1,10 @@
 import { test, expect } from "../fixtures";
 import { UPSTREAM_PORT } from "../mocks/upstream-client";
+import { V3_SITE } from "../fixtures/p11-build";
+
+/** The plan's call to action and its terms line: today's PricingCard, or the v3 pricing page (Phase 11, FIX-1). */
+const PRICING_CTA = V3_SITE ? '[data-testid="pricing-cta"]:visible >> nth=0' : '[data-testid="pricing-subscribe"]';
+const PRICING_TERMS = V3_SITE ? '[data-testid="pricing-trial-terms"]:visible >> nth=0' : '[data-testid="pricing-trial-terms"]';
 
 /**
  * Phase 0 regression, signed in: the subscription API reports the trial
@@ -37,14 +42,14 @@ test.describe("Membership and trial", () => {
     test.skip(sub.entitled, "Members see the subscriber view, not the offer");
 
     await page.goto("/pricing");
-    const cta = page.getByTestId("pricing-subscribe");
+    const cta = page.locator(PRICING_CTA);
     await expect(cta).toBeVisible({ timeout: 30_000 });
     if (sub.trialEligible) {
       await expect(cta).toHaveText(/start 7-day free trial/i);
-      await expect(page.getByTestId("pricing-trial-terms")).toContainText("you won't be charged");
+      await expect(page.locator(PRICING_TERMS)).toContainText("you won't be charged");
     } else {
       await expect(cta).toHaveText(/start coaching/i);
-      await expect(page.getByTestId("pricing-trial-terms")).toContainText("free trial has been used");
+      await expect(page.locator(PRICING_TERMS)).toContainText("free trial has been used");
     }
   });
 
@@ -93,10 +98,10 @@ test.describe("Non-member (never had a trial)", () => {
 
   test("pricing shows the trial CTA with the cancel-by date", async ({ nonMemberPage: page }) => {
     await page.goto("/pricing");
-    await expect(page.getByTestId("pricing-subscribe")).toHaveText(/start 7-day free trial/i, {
+    await expect(page.locator(PRICING_CTA)).toHaveText(/start 7-day free trial/i, {
       timeout: 30_000,
     });
-    await expect(page.getByTestId("pricing-trial-terms")).toContainText("you won't be charged");
+    await expect(page.locator(PRICING_TERMS)).toContainText("you won't be charged");
   });
 
   // Phase 4 (phase-04 plan §7.5.1, §12.7): the checkout body names its `source` and carries an Idempotency-Key; the

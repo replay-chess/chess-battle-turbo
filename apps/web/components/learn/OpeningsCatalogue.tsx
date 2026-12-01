@@ -13,7 +13,7 @@ import type { Letter } from "@repo/contracts/http/catalog";
 import { ScrollRegion } from "@/components/layout/ScrollRegion";
 import { ViewportStage } from "@/components/layout/ViewportStage";
 import { LearnSubNav } from "@/components/marketing/LearnSubNav";
-import { MarketingTopNav } from "@/components/marketing/TopNav";
+import { MarketingTopNav } from "@/components/learn/LearnTopNav";
 import { ECO_CATEGORIES } from "@/lib/catalog/eco";
 import { browseOpenings, toOpeningCard } from "@/lib/catalog/openings";
 import { getCatalogVersion, openingRows } from "@/lib/data/catalog/volumes";

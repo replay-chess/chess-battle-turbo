@@ -12,6 +12,7 @@ import { AggregatingMetrics } from "./obs/metrics";
 import { createPostHogTelemetry } from "./obs/posthog";
 import { flushSentry, reportError, reportWarning, sentryMetricsSink } from "./obs/sentry";
 import { DRAIN_BUDGET_MS } from "./persist/drain";
+import { restoreNotice } from "./system/notice";
 
 async function main(): Promise<void> {
   let env;
@@ -82,6 +83,8 @@ async function main(): Promise<void> {
     bootId: server.handle.bootId,
     journal: server.journal ? "on" : "off",
   });
+  // P11 (phase-11 plan §7.5): the maintenance notice a restart during a window must keep (CDN-cached GET, no secret).
+  void restoreNotice(server.handle.io, { webAppUrl: env.webAppUrl, log });
   await server.restore().catch((error: unknown) => {
     // A failed restore must not keep the server unready forever: games then load lazily from their rows.
     log.error("boot restore failed", { op: "restore" }, error);

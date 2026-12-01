@@ -14,6 +14,7 @@ import { ratingFor } from "@/lib/games/start.server";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { logger } from "@/lib/logger";
 import { trackUserAction } from "@/lib/metrics";
+import { legacyMaintenanceResponse } from "@/lib/api/maintenance";
 
 const joinGameSchema = z.object({
   gameReferenceId: z.string().min(1, "Game reference ID is required"),
@@ -61,6 +62,9 @@ async function validateAndFetchGame(gameReferenceId: string) {
 }
 
 export async function POST(request: NextRequest) {
+  // P11 (phase-11 plan §7.3, D10): no new pairing during an `online`/`all` maintenance window → 503 maintenance.
+  const down = await legacyMaintenanceResponse(request, "/api/chess/join");
+  if (down) return down;
   try {
     // 1. Authenticate user via Clerk session and require an active Player plan
     const gate = await requireSubscribedUser(request);

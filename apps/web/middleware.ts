@@ -8,12 +8,14 @@
 //   3. api_no_clerk (webhooks, cron, health, /api/openings) and public_static pages (P3 `/r/<code>`: ISR snapshots that
 //      read no session) → straight through, Clerk never runs;
 //   4. cookie-authenticated cross-site API mutation → 403 envelope;
-//   5. Clerk: public pages pass; any other page needs a session (→ sign-in); API calls always pass (handlers 401/402);
+//   5. Clerk: (P11) the maintenance document gate and the auth-page rule; public pages pass; any other page needs a
+//      session (→ sign-in); API calls always pass (handlers 401/402);
 //   6. (MIDDLEWARE_MEMBER_GATE=on) member pages: claim md.entitled === false → /pricing?reason=required|ended.
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { MW_START_HEADER, REQUEST_ID_HEADER, requestIdFrom } from "@/lib/api/request-id";
 import { classify, type RouteClass } from "@/lib/auth/route-classes";
+import { isAnonymousWriteApi } from "@/lib/auth/route-classes/p11";
 import {
   CROSS_SITE_MESSAGE,
   PATHNAME_HEADER,
@@ -32,9 +34,11 @@ import {
   returnPathOf,
   tooManyRequestsPath,
 } from "@/lib/auth/route-classes/rules";
+import { authPageRule } from "@/lib/auth/access-rules";
 import { isLandingPath, landingTarget } from "@/lib/home/landing";
 import { cookieSecureFor } from "@/lib/onboarding/claim-cookie";
 import { isDocumentNavigation, onboardingGate } from "@/lib/onboarding/guard";
+import { maintenanceGate } from "@/lib/system/maintenance-gate";
 
 type Prepared = { cls: RouteClass; requestId: string; forward: Headers };
 
@@ -69,6 +73,18 @@ const withClerk = clerkMiddleware(async (auth, req) => {
     if (target) return NextResponse.redirect(new URL(target, req.url), 302);
   }
   // ── end P5 landing rule ──
+
+  // ── P11 maintenance gate and auth-page rule (phase-11 plan §7.4 steps 3 and 5; interface check R0.5). The only P11
+  // block in this file: the bodies are lib/system/maintenance-gate.ts (WP-F: `(app)`, onboarding and checkout documents
+  // during an active notice → the 503 maintenance page) and lib/auth/access-rules.ts (WP-C: a signed-in visitor on
+  // /sign-in or /sign-up → their destination). Both return null otherwise. Static pages never get here.
+  if (p.cls !== "api") {
+    const gated = await maintenanceGate(req, (await auth()).sessionClaims);
+    if (gated) return gated;
+    const authPage = await authPageRule(req, auth);
+    if (authPage) return authPage;
+  }
+  // ── end P11 block ──
 
   // API routes: middleware never redirects; handlers answer 401/402/403.
   if (p.cls === "api" || p.cls === "public") return pass(p);
@@ -158,6 +174,7 @@ export default async function middleware(req: NextRequest, ev: NextFetchEvent): 
       origin: req.headers.get("origin"),
       requestOrigin: req.nextUrl.origin,
       siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+      anonymousWrites: isAnonymousWriteApi(req.nextUrl.pathname),
     })
   ) {
     const body = { error: { code: "forbidden", message: CROSS_SITE_MESSAGE, requestId: p.requestId } };

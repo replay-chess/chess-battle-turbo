@@ -91,3 +91,9 @@ The `queue:join` ack is a named size exception: ≤ 704 B (`QUEUE_JOIN_ACK_BUDGE
 | `challenge:declined` | `user` | no | 96 B | `web` | `v`, `code`, `by` |
 | `prefs:updated` | `user` | no | 32 B | `web` | `v`, `version` |
 
+## System events (socket server, signed ops broadcast, P11)
+
+| Event | To | seq | Budget | Fields |
+|---|---|---|---|---|
+| `system:notice` | `all-sockets` | no | 640 B | — |
+

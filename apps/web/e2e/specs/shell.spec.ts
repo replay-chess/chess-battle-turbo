@@ -1,6 +1,10 @@
 import { devices, type Locator, type Page } from "@playwright/test";
 import { test, expect } from "../fixtures";
 import { playIsHub, playLandmark, playStartControl } from "../fixtures/play-start";
+import { V3_SITE } from "../fixtures/p11-build";
+
+/** The signed-out home page's top bar: the v3 landing's (Phase 11, FIX-1) or today's marketing Navbar on off-builds. */
+const HOME_NAV = V3_SITE ? "mkt-topnav" : "marketing-navbar";
 
 /**
  * App shell on the real signed-in routes (SPEC 9.5). Members (E2E user A) get
@@ -295,7 +299,7 @@ test.describe("App shell for members @p1", () => {
     // badge images (app/components/DirectoryBadges.tsx), and one slow badge host held it past 30 s
     // (regression: signout-landing-load).
     await page.waitForURL((url) => url.pathname === "/", { timeout: 30_000, waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("marketing-navbar")).toBeVisible();
+    await expect(page.getByTestId(HOME_NAV)).toBeVisible();
   });
 
   // The legacy /play friend modal: with play-hub-v3 on /play is the hub, which has no modal (a friend game is a
@@ -424,7 +428,9 @@ test.describe("Phone shell (Pixel 7) @p1", () => {
 // timing, so the test checks the cause directly: the "/" document is held back 3 s (a refresh, if any, has time to
 // start), no router refresh or navigation request is made after Sign Out, and `rc.signout` reaches "/".
 test.describe("Phone sign-out @p1 @smoke", () => {
-  test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
+  // The test holds the document load of "/" with page.route, which a controlling v3 service worker would bypass (its
+  // navigation route fetches the document itself; Phase 11, FIX-1): the worker is blocked here, sw-on covers it.
+  test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, serviceWorkers: "block" });
 
   test("Sign Out from the account sheet on /play lands on / and stays there", async ({ authedPage: page }) => {
     await gotoApp(page, "/play");
@@ -455,7 +461,7 @@ test.describe("Phone sign-out @p1 @smoke", () => {
     await page.getByTestId("account-item-signout").click();
     // "commit", not "load": the marketing home page's third-party badges can hold `load` back past 30 s.
     await page.waitForURL((url) => url.pathname === "/", { timeout: 30_000, waitUntil: "commit" });
-    await expect(page.getByTestId("marketing-navbar")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId(HOME_NAV)).toBeVisible({ timeout: 30_000 });
     expect(heldHome, "the load of / was held back").toBeGreaterThan(0);
     // Settled: no late navigation to sign-in after the load of "/", and the sign-out intent survived to "/".
     await page.waitForTimeout(2_000);

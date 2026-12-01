@@ -1,0 +1,282 @@
+// Pricing state (phase-11 plan §8.1; boards V3Pricing, V3PaywallHard, V3iPhonePricing, V3iPadPricing). Pure and
+// client-safe: no React, no I/O, no zod (the viewer type is a type-only import). `derivePricingState()` turns the
+// session, the viewer (`GET /api/me`) and the query string into the board state the page draws, as `{ base, banner }`;
+// `pricingCta()` picks what the plan column's button does. pricing-state.test.ts covers every row of §8.1.
+//
+// Rules the table leaves implicit (recorded in the WP-A hand-back):
+// - `checkout_failed` outranks `required`/`ended` (it is the `alert` the visitor must see first);
+// - a payment issue outranks `already_member` and, for a viewer who is not entitled, `ended` (the fix is the portal);
+// - while Clerk or `/api/me` is resolving, the cookie hint decides whether the CTA is a skeleton (signed in) or the
+//   signed-out CTA, so a signed-out visitor never sees a skeleton;
+// - on an error the signed-out CTA is kept (never claim "member" on error, CDL §6.2 rule 2).
+import { MANAGE_BILLING } from "./manage-billing";
+import { PAGELESS_SETTINGS } from "@/lib/p11/settings-adapter";
+import type { Entitlement, MeUser } from "@repo/contracts/http/me";
+import { BILLING_PLANS, DEFAULT_PLAN, LEGACY_PLAYER_PRICE_CENTS, formatPrice, isPlanKey, type PlanKey } from "./plans";
+
+export type PricingBase = "logged_out" | "logged_in" | "trial_used" | "member" | "legacy";
+export type PricingBanner = null | "required" | "checkout_failed" | "payment_issue" | "ended" | "already_member";
+export type MeStatus = "idle" | "loading" | "error" | "success";
+
+/** The part of the viewer the pricing page reads (`MeData` satisfies it). */
+export type PricingViewer = {
+  user: Pick<MeUser, "role" | "onboarded">;
+  entitlement: Pick<
+    Entitlement,
+    "state" | "entitled" | "paywall" | "planKey" | "interval" | "priceCents" | "currentPeriodEnd" | "cancelAtPeriodEnd" | "trial" | "paymentIssue"
+  >;
+};
+
+export type PricingQuery = { reason?: string | null; checkout?: string | null; status?: string | null; plan?: string | null };
+
+export type PricingStateInput = {
+  /** Clerk's answer, or the cookie hint while Clerk loads. */
+  signedIn: boolean;
+  me: PricingViewer | null;
+  meStatus: MeStatus;
+  query: PricingQuery;
+  /** The base drawn before this render (kept while the viewer resolves). */
+  previous?: PricingBase;
+};
+
+export type PricingState = {
+  base: PricingBase;
+  banner: PricingBanner;
+  plan: PlanKey;
+  /** The viewer is still loading: the CTA area shows its skeleton (fixed height, no layout shift). */
+  resolving: boolean;
+  /** Admin or `BILLING_PAYWALL=off`: the member view with a dev tag (plan §8.1 last line). */
+  devTag: "admin" | "paywall_off" | null;
+};
+
+/** States whose plan the viewer currently holds (Entitlement.state). */
+const ENTITLED_STATES: ReadonlySet<string> = new Set(["member", "trial", "grace", "cancelling"]);
+
+/** `?plan=` when it names a plan, else the design default (monthly, `DEFAULT_PLAN`). */
+export function planFromQuery(raw: string | null | undefined): PlanKey {
+  return isPlanKey(raw) ? raw : DEFAULT_PLAN;
+}
+
+/** `checkout=failed`, or the legacy Dodo return `status=failed`. */
+export function checkoutFailed(query: PricingQuery): boolean {
+  return query.checkout === "failed" || query.status === "failed";
+}
+
+/** The banner a visitor without a resolved viewer gets (signed out, loading, error): `ended` needs a session. */
+function anonymousBanner(query: PricingQuery): PricingBanner {
+  if (checkoutFailed(query)) return "checkout_failed";
+  if (query.reason === "required") return "required";
+  return null;
+}
+
+/** True when the viewer holds a plan by billing truth (the entitlement's state, or its `entitled` flag). */
+function holdsPlan(e: PricingViewer["entitlement"]): boolean {
+  return e.entitled || ENTITLED_STATES.has(e.state);
+}
+
+export function derivePricingState(input: PricingStateInput): PricingState {
+  const { signedIn, me, meStatus, query } = input;
+  const plan = planFromQuery(query.plan);
+  const anonymous = (base: PricingBase, resolving: boolean): PricingState => ({
+    base,
+    banner: anonymousBanner(query),
+    plan,
+    resolving,
+    devTag: null,
+  });
+
+  if (!signedIn) return anonymous("logged_out", false);
+  if (meStatus === "error") return anonymous("logged_out", false);
+  if (meStatus !== "success" || !me) return anonymous(input.previous ?? "logged_out", true);
+
+  const e = me.entitlement;
+  const stale402 = query.reason === "required" || query.reason === "ended";
+
+  // Admin and BILLING_PAYWALL=off: route() lets them through, so the page shows the member view with a dev tag.
+  if (me.user.role === "admin" || e.paywall === false) {
+    const legacy = e.planKey === "legacy" && holdsPlan(e);
+    return {
+      base: legacy ? "legacy" : "member",
+      banner: e.paymentIssue ? "payment_issue" : stale402 ? "already_member" : null,
+      plan,
+      resolving: false,
+      devTag: me.user.role === "admin" ? "admin" : "paywall_off",
+    };
+  }
+
+  if (holdsPlan(e)) {
+    return {
+      base: e.planKey === "legacy" ? "legacy" : "member",
+      banner: e.paymentIssue ? "payment_issue" : stale402 ? "already_member" : null,
+      plan,
+      resolving: false,
+      devTag: null,
+    };
+  }
+
+  if (e.trial.eligible === false) {
+    let banner: PricingBanner = null;
+    if (checkoutFailed(query)) banner = "checkout_failed";
+    else if (e.paymentIssue) banner = "payment_issue";
+    else if (e.state === "lapsed" || query.reason === "ended") banner = "ended";
+    else if (query.reason === "required") banner = "required";
+    return { base: "trial_used", banner, plan, resolving: false, devTag: null };
+  }
+
+  let banner: PricingBanner = null;
+  if (checkoutFailed(query)) banner = "checkout_failed";
+  else if (query.reason === "required") banner = "required";
+  return { base: "logged_in", banner, plan, resolving: false, devTag: null };
+}
+
+/** True for the two bases that draw the membership summary instead of the plan CTA. */
+export function isMemberBase(base: PricingBase): base is "member" | "legacy" {
+  return base === "member" || base === "legacy";
+}
+
+export type PricingCta =
+  /** Signed out: the sign-up page (the trial starts after the account exists). */
+  | { kind: "sign_up"; href: string; label: string; trial: true }
+  /** Signed in and onboarded, not a member: POST /api/checkout. */
+  | { kind: "checkout"; label: string; trial: boolean }
+  /** Signed in, not onboarded: the onboarding plan step (pub Q18). */
+  | { kind: "onboarding"; href: string; label: string; trial: boolean }
+  /** Member or legacy: Manage Billing. */
+  | { kind: "manage"; href: string; label: string }
+  /** Viewer still resolving. */
+  | { kind: "skeleton" };
+
+export const TRIAL_CTA_LABEL = "Start 7-day free trial";
+export const PAID_CTA_LABEL = "Start Coaching";
+/** Manage Billing: the adapter in ./manage-billing.ts (P10's /settings/membership once it merges). */
+export const MANAGE_HREF = MANAGE_BILLING.href;
+
+/**
+ * The plan column's call to action. `redirectUrl` is the already-validated return path (never a raw query value):
+ * it rides to sign-up so the visitor comes back to it after the trial starts.
+ */
+export function pricingCta(state: PricingState, me: PricingViewer | null, redirectUrl: string | null): PricingCta {
+  if (state.resolving) return { kind: "skeleton" };
+  if (isMemberBase(state.base)) return { kind: "manage", href: MANAGE_HREF, label: "Manage Billing" };
+  if (state.base === "logged_out") {
+    const params = new URLSearchParams({ plan: state.plan, source: "pricing" });
+    if (redirectUrl) params.set("redirect_url", redirectUrl);
+    return { kind: "sign_up", href: `/sign-up?${params.toString()}`, label: TRIAL_CTA_LABEL, trial: true };
+  }
+  const trial = state.base === "logged_in";
+  const label = trial ? TRIAL_CTA_LABEL : PAID_CTA_LABEL;
+  if (me && !me.user.onboarded) return { kind: "onboarding", href: `/onboarding?plan=${state.plan}`, label, trial };
+  return { kind: "checkout", label, trial };
+}
+
+/** The checkout `source` for this page view (CT http/billing CHECKOUT_SOURCES). */
+export function pricingCheckoutSource(state: PricingState): "pricing" | "paywall" | "renew" {
+  if (state.banner === "ended") return "renew";
+  if (state.banner === "required") return "paywall";
+  return "pricing";
+}
+
+export type PricingHeadline = { h1: string; sub: string };
+
+/** h1 and sub-line (V3Pricing `{{sub}}`): the trial copy until the trial is used, the member heading for members. */
+export function pricingHeadline(base: PricingBase): PricingHeadline {
+  if (isMemberBase(base)) return { h1: "Your membership", sub: "One membership, everything included. Cancel any time." };
+  if (base === "trial_used") return { h1: "Coaching built from your own games.", sub: "One membership, everything included. Cancel any time." };
+  return {
+    h1: "Coaching built from your own games.",
+    sub: "7 days free, then one membership with everything included. Cancel any time.",
+  };
+}
+
+/** The note under a paid (no trial) CTA. */
+export const TRIAL_USED_NOTE = "Your free trial has been used. Billing starts today.";
+
+/**
+ * Paths that only hold a dynamic segment and have no page of their own (`/game/<ref>` has a page, `/game` does not).
+ * pricing-state.test.ts checks every entry against the app directory, so a new index page shows up there.
+ */
+export const NO_INDEX_PAGE: ReadonlySet<string> = new Set([
+  "/game",
+  "/join",
+  "/join-tournament",
+  "/position",
+  "/profile",
+  "/review",
+  "/tournament",
+  "/train/session",
+  "/blog/author",
+  "/blog/category",
+  "/analysis",
+  "/r",
+  // Phases 8 and 9 (merged after Phase 11 was built).
+  "/learn/lessons",
+  "/learn/openings/drill",
+  "/legacy/position",
+  "/openings/eco",
+  "/play/friend",
+  "/play/legend",
+  "/s",
+  "/og/challenge",
+  "/og/position",
+]);
+
+/**
+ * The nearest parent page of a return path for the required banner's "Go back" (`/train/bank/session` → `/train/bank`; `/play/legend/x` → `/play`, since `/play/legend` is not a page;
+ * `/play` → `/`; `/review/<ref>` → `/`, since `/review` is not a page: FIX-1, verify-1 UI m2). Null when there is no
+ * safe return path (the island then calls `history.back()`).
+ */
+export function goBackHref(redirectUrl: string | null): string | null {
+  if (!redirectUrl) return null;
+  const pathname = redirectUrl.split(/[?#]/)[0] ?? "";
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts.length === 0) return null;
+  for (let n = parts.length - 1; n > 0; n--) {
+    const parent = `/${parts.slice(0, n).join("/")}`;
+    // PAGELESS_SETTINGS: P10's /settings hub is not in this base (cross-phase adapter, verify-2 UI m5).
+    if (!NO_INDEX_PAGE.has(parent) && !PAGELESS_SETTINGS.has(parent)) return parent;
+  }
+  return "/";
+}
+
+export type MembershipSummary = {
+  /** "$4.99" / "$50" / "$8" (a legacy member's own price, never today's). */
+  price: string;
+  /** "/ month" or "/ year". */
+  per: string;
+  /** "Monthly · renews 12 Nov", "Original plan, billed monthly · renews 12 Nov", "Trial · 5 days left". */
+  line: string;
+  /** Trials only: "First charge $4.99 on 6 Nov". */
+  note: string | null;
+};
+
+/**
+ * The member column (V3Pricing `member` / `legacy`; plan S2 `member`): the plan the viewer holds, its renewal (or end)
+ * date, and during a trial the days left and the first charge (`trialMembershipCopy`). `formatDate` renders a date as
+ * "12 Nov" in the viewer's zone (the island runs on the client only).
+ */
+export function membershipSummary(e: PricingViewer["entitlement"], formatDate: (iso: string) => string | null): MembershipSummary {
+  const legacy = e.planKey === "legacy";
+  const yearly = e.interval === "year" || e.planKey === "yearly";
+  const cents = e.priceCents ?? (legacy ? LEGACY_PLAYER_PRICE_CENTS : yearly ? BILLING_PLANS.yearly.priceCents : BILLING_PLANS.monthly.priceCents);
+  const price = formatPrice(cents);
+  const per = yearly ? "/ year" : "/ month";
+  const date = e.currentPeriodEnd ? formatDate(e.currentPeriodEnd) : null;
+  const when = date ? ` · ${e.cancelAtPeriodEnd ? "ends" : "renews"} ${date}` : "";
+  if (e.trial.active && e.trial.daysLeft !== null) {
+    const ends = e.trial.endsAt ? formatDate(e.trial.endsAt) : null;
+    const days = e.trial.daysLeft;
+    return {
+      price,
+      per,
+      line: `Trial · ${days} day${days === 1 ? "" : "s"} left`,
+      note: ends ? (e.cancelAtPeriodEnd ? `Trial ends ${ends}. You won't be charged.` : `First charge ${price} on ${ends}`) : null,
+    };
+  }
+  if (legacy) return { price, per: "/ month", line: `Original plan, billed monthly${when}`, note: null };
+  return { price, per, line: `${yearly ? "Yearly" : "Monthly"}${when}`, note: null };
+}
+
+/** The ended banner's date ("12 Nov"), from the end of the last paid period; null when unknown. */
+export function endedOnLabel(e: PricingViewer["entitlement"] | null | undefined, formatDate: (iso: string) => string | null): string | null {
+  return e?.currentPeriodEnd ? formatDate(e.currentPeriodEnd) : null;
+}

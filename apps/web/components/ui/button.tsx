@@ -93,7 +93,7 @@ export function Button({
   // Both labels share one grid cell, so the width never jumps when loading flips.
   const label =
     loadingLabel != null ? (
-      <span className="inline-grid">
+      <span className="inline-grid justify-items-center">
         <span className={cn("[grid-area:1/1]", loading && "invisible")} aria-hidden={loading || undefined}>
           {children}
         </span>

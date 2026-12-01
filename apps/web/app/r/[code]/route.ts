@@ -20,6 +20,7 @@ import { loadPublicShare } from "@/lib/data/share";
 import { isTestBuild } from "@/lib/env";
 import { siteOrigin } from "@/lib/routes";
 import { ANONYMOUS_SERVER_DISTINCT_ID, captureReviewServerEvent } from "@/lib/services/analysis/telemetry";
+import { CONSENT_BAR } from "@/lib/p11/switches";
 import { noticePage, sharePage } from "./html";
 import { shareViewOf } from "./share-view";
 
@@ -50,6 +51,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ cod
     island: {
       sink: process.env.NEXT_PUBLIC_TELEMETRY_SINK === "1" && isTestBuild(),
       posthogKey: process.env.NEXT_PUBLIC_POSTHOG_KEY || null,
+      consentGate: CONSENT_BAR,
       appEnv: process.env.NEXT_PUBLIC_APP_ENV || process.env.NODE_ENV || "development",
     },
   });

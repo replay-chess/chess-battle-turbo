@@ -23,7 +23,8 @@
  *     [--from-json report.json ...] [--require-run] [--markdown <file>] [--json <file>]
  *
  * Without --from-json it runs `playwright test --list --reporter=json` for both
- * configs in apps/web (playwright.config.ts and playwright.devices.config.ts).
+ * configs in apps/web (playwright.config.ts and playwright.devices.config.ts), the main one also with E2E_SW_ON=1
+ * (Phase 11's `sw-on` projects hold the service-worker specs).
  * A listing only proves the tags exist: a skipped test still counts. For the
  * sign-off, pass the json reporter output of real runs (CI writes
  * apps/web/test-results/results.json) with --require-run: then a state counts
@@ -166,12 +167,12 @@ export function toMarkdown(rows: StateRow[]): string {
   return lines.join("\n");
 }
 
-function listJson(configArgs: string[]): unknown {
+function listJson(configArgs: string[], extraEnv: Record<string, string> = {}): unknown {
   // The JSON goes to a file: config-time logs (dotenv, warnings) share stdout.
   const file = path.join(mkdtempSync(path.join(tmpdir(), "state-coverage-")), "list.json");
   execFileSync("pnpm", ["exec", "playwright", "test", ...configArgs, "--list", "--reporter=json"], {
     cwd: WEB,
-    env: { ...process.env, FORCE_COLOR: "0", PLAYWRIGHT_JSON_OUTPUT_NAME: file },
+    env: { ...process.env, ...extraEnv, FORCE_COLOR: "0", PLAYWRIGHT_JSON_OUTPUT_NAME: file },
     stdio: ["ignore", "ignore", "inherit"],
   });
   return JSON.parse(readFileSync(file, "utf8"));
@@ -190,7 +191,8 @@ function main() {
 
   const reports = all("--from-json").length
     ? all("--from-json").map((f) => JSON.parse(readFileSync(f, "utf8")))
-    : [listJson([]), listJson(["-c", "playwright.devices.config.ts"])];
+    : // Phase 11: the service-worker specs exist only in the `sw-on` projects (E2E_SW_ON=1), so they are listed too.
+      [listJson([]), listJson([], { E2E_SW_ON: "1" }), listJson(["-c", "playwright.devices.config.ts"])];
   const tags = { state: new Set<string>(), demo: new Set<string>() };
   let listings = 0;
   for (const r of reports) {

@@ -12,7 +12,7 @@
 import { ViewportStage } from "@/components/layout/ViewportStage";
 import { ScrollRegion } from "@/components/layout/ScrollRegion";
 import { LearnSubNav, type LearnSection } from "@/components/marketing/LearnSubNav";
-import { MarketingTopNav } from "@/components/marketing/TopNav";
+import { MarketingTopNav } from "@/components/learn/LearnTopNav";
 import { cn } from "@/lib/utils";
 
 /** In tab-bar mode the shell's top slot is 44 px; the marketing header is 48 px there (plan §4). */

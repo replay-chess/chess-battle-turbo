@@ -15,7 +15,7 @@ import { MemberDrill as LineDrill } from "@/features/learn/drill/MemberDrill";
 import { readCatalog } from "@/components/learn/read-catalog";
 import { ViewportStage } from "@/components/layout/ViewportStage";
 import { LearnSubNav } from "@/components/marketing/LearnSubNav";
-import { MarketingTopNav } from "@/components/marketing/TopNav";
+import { MarketingTopNav } from "@/components/learn/LearnTopNav";
 import { getDrill } from "@/lib/data/catalog/drill";
 import { BASE_URL, createMetadata, safeJsonLd } from "@/lib/seo";
 

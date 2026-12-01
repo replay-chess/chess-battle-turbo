@@ -5,6 +5,7 @@
 import { ROOM } from "@repo/contracts/socket/rooms";
 import type { Server, Socket } from "socket.io";
 import type { Logger } from "../ports";
+import { maintenanceGuard } from "../system/notice";
 
 export interface TournamentLobbyPayload {
   tournamentReferenceId: string;
@@ -31,9 +32,17 @@ export class TournamentManager {
 
   /** Registers the lobby handlers on any socket (v1 or v2). */
   attach(socket: Socket): void {
-    socket.on("join_tournament_lobby", (payload: TournamentLobbyPayload | undefined) =>
-      this.handleJoinLobby(socket, payload?.tournamentReferenceId),
-    );
+    socket.on("join_tournament_lobby", (payload: TournamentLobbyPayload | undefined, ack?: unknown) => {
+      // P11 (phase-11 plan §7.5): no new tournament pairing during an `online` maintenance window. The legacy client
+      // sends no ack; one that does gets `{ ok: false, code: "maintenance", retryAfterMs }`. Lobbies already joined and
+      // running games are untouched.
+      const refusal = maintenanceGuard(this.io);
+      if (refusal) {
+        if (typeof ack === "function") (ack as (a: unknown) => void)(refusal);
+        return;
+      }
+      this.handleJoinLobby(socket, payload?.tournamentReferenceId);
+    });
     socket.on("leave_tournament_lobby", (payload: TournamentLobbyPayload | undefined) =>
       this.handleLeaveLobby(socket, payload?.tournamentReferenceId),
     );

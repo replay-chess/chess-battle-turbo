@@ -41,3 +41,47 @@ export const CronDailyData = z.object({
   durationMs: z.number(),
 });
 export type CronDailyData = z.infer<typeof CronDailyData>;
+
+// ── Phase 11 (phase-11 plan §7.2, §7.3 A6; D10): the maintenance notice ─────────────────────────────────────────────
+// Driven by Edge Config store `replay-ops`, key `notice`, read through getOps() (apps/web/lib/system/ops.ts) with an
+// adaptive memo; `MAINTENANCE_MODE` / `MAINTENANCE_ENDS_AT` are the env fallback. `GET /api/system/notice` serves it to
+// open tabs and to the socket server at boot; the socket's `system:notice` event and P2's broadcast `notice` arm carry
+// the same document.
+
+/** The parts of the product a notice takes down. */
+export const NOTICE_AREAS = ["all", "online", "coach", "import"] as const;
+export const NoticeArea = z.enum(NOTICE_AREAS);
+export type NoticeArea = z.infer<typeof NoticeArea>;
+
+export const NoticeMode = z.enum(["scheduled", "active", "resolved"]);
+
+/** Notice times are written by hand (scripts/system/notice.ts, Edge Config): a UTC offset is accepted. */
+const NoticeTime = z.iso.datetime({ offset: true });
+export type NoticeMode = z.infer<typeof NoticeMode>;
+
+export const SystemNoticeV1 = z
+  .object({
+    v: z.literal(1),
+    /** "2026-11-20-db-move" */
+    id: z.string().min(1).max(40),
+    mode: NoticeMode,
+    startsAt: NoticeTime,
+    endsAt: NoticeTime,
+    /** "We're moving games to faster servers." */
+    message: z.string().max(200),
+    affects: z.array(NoticeArea).min(1).max(NOTICE_AREAS.length),
+    statusUrl: z.url().max(200).optional(),
+  })
+  .refine((n) => Date.parse(n.endsAt) >= Date.parse(n.startsAt), { message: "endsAt is before startsAt", path: ["endsAt"] });
+export type SystemNoticeV1 = z.infer<typeof SystemNoticeV1>;
+
+/** GET /api/system/notice. `null` when there is none, it is invalid, or it was resolved more than 10 minutes ago. */
+export const NoticeResponse = z.object({ notice: SystemNoticeV1.nullable() });
+export type NoticeResponse = z.infer<typeof NoticeResponse>;
+
+/** A `resolved` notice is still shown (as "We're back") for this long after its end, then reads as none. */
+export const NOTICE_RESOLVED_GRACE_MS = 10 * 60 * 1000;
+
+/** `details` of a `503 maintenance` answer the notice drives (P1 reserved `retryAt`). */
+export const MaintenanceNoticeDetails = z.object({ retryAt: IsoDateTime, notice: SystemNoticeV1 });
+export type MaintenanceNoticeDetails = z.infer<typeof MaintenanceNoticeDetails>;

@@ -54,6 +54,9 @@ describe("runCronTasks", () => {
         "stale-checkout",
         "import-prune",
         "trial-ledger-sweep",
+        "support-retry",
+        "support-prune",
+        "consent-prune",
       ],
     );
   });

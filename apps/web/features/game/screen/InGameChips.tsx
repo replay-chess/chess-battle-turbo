@@ -7,12 +7,24 @@
 // they never cover the board or the clocks and never take input focus.
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { formatCountdown } from "@repo/game-core/clock/format";
 import { restartStage } from "@repo/game-core/client/viewState";
 import { holdSessionExpired } from "@/components/system/session-guard";
+import { PWA_V3 } from "@/lib/p11/switches";
 import { useAuthStatus, useConnection } from "@/lib/realtime/useConnection";
 import { CHIPS } from "../copy";
+import { bindGameActivity } from "../store";
 import { useController, useGame } from "./GameContext";
+
+// Phase 11 (plan S23; NEXT_PUBLIC_PWA_V3): "Update ready · installs after this game". A lazy chunk, compiled into
+// PWA_V3 builds only (the constant drops the branch), so today's game route is unchanged.
+const UpdateChip = PWA_V3
+  ? dynamic(() => import("@/components/system/UpdateChip").then((m) => m.UpdateChip), { ssr: false })
+  : function NoUpdateChip(props: { wrap?: boolean }) {
+      void props;
+      return null;
+    };
 
 function useTicker(active: boolean, ms = 250): number {
   const [now, setNow] = useState(() => Date.now());
@@ -38,6 +50,8 @@ export function InGameChips() {
   // auth chip below stands in for it and the board stays usable.
   const holdModal = live && game.state.you.role === "player" && game.state.phase !== "ended";
   useEffect(() => (holdModal ? holdSessionExpired() : undefined), [holdModal]);
+  // Phase 11: this game is the tab's live game while the viewer plays it (the update prompt waits for it).
+  useEffect(() => bindGameActivity(controller.store, controller.kind), [controller]);
   const ticking = showRestart || (live && (auth.kind === "refreshing" || auth.kind === "recovered"));
   const now = useTicker(ticking);
 
@@ -74,6 +88,11 @@ export function InGameChips() {
         {CHIPS.upgrade}
       </span>,
     );
+  }
+  if (PWA_V3) {
+    // Alone, the update chip draws its own row (nothing renders when no update waits).
+    if (!chips.length) return <UpdateChip wrap />;
+    chips.push(<UpdateChip key="update" />);
   }
   if (!chips.length) return null;
   return <div className="g-chips">{chips}</div>;

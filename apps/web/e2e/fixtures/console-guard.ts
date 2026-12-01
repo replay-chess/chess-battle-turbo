@@ -115,6 +115,29 @@ export function isClerkJsAbort(message: string, stack: string | undefined): bool
 export const NEXT_RSC_ABORT =
   /(?:^|\/)(?:localhost|127\.0\.0\.1)(?::\d+)?\/(?!api\/)[^\s?]*\?(?:[^\s]*&)?_rsc=[\w-]+(?:&[^\s]*)? due to access control checks\.?$/;
 
+/**
+ * Phase 11's two background reads, cut by the page's own navigation (a reload, a sign-out, the test's next `goto`):
+ * the maintenance notice read on mount (`GET /api/system/notice`, lib/system/useSystemNotice.ts) and the build-id /
+ * reachability check (`GET /api/health`, lib/pwa/useUpdate.ts, lib/offline/useOnline.ts). Both are caught by the app
+ * (TanStack's query state; `.catch`), and nothing reads them once the page is gone, but WebKit reports a fetch cut by
+ * a navigation on a service-worker-controlled page as an uncaught "…/api/… due to access control checks." page error
+ * (FIX-1: the webkit-iphone train-document and review-walkthrough reds). Only these two exact same-origin paths are
+ * excused; every other /api path still fails the test.
+ */
+export const P11_BACKGROUND_READ_ABORT =
+  /(?:^|\/)(?:localhost|127\.0\.0\.1)(?::\d+)?\/api\/(?:system\/notice|health) due to access control checks\.?$/;
+
+/**
+ * How recently a navigation of the page must have started for P11_BACKGROUND_READ_ABORT to excuse the error (verify-2
+ * tests m2): a read cut by the page's own navigation, never a CORS or service-worker failure of a page that stays.
+ */
+export const BACKGROUND_ABORT_NAV_WINDOW_MS = 10_000;
+
+/** The excuse with its condition: the text matches AND a navigation of that page started within the window. */
+export function isBackgroundReadAbort(text: string, msSinceNavigation: number | null): boolean {
+  return P11_BACKGROUND_READ_ABORT.test(text) && msSinceNavigation !== null && msSinceNavigation >= 0 && msSinceNavigation <= BACKGROUND_ABORT_NAV_WINDOW_MS;
+}
+
 const WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const BASELINE_FILE = path.join(WEB_DIR, "e2e/console-baseline.json");
 
@@ -179,6 +202,21 @@ export function guardContext(context: BrowserContext, allow: RegExp[] = []): Con
   if (existing) return existing;
   const problems: ConsoleProblem[] = [];
   problemsByContext.set(context, problems);
+  // When each page last started a main-frame navigation (a goto, a reload, a link, a redirect): the one condition
+  // under which a cut background read is excused (isBackgroundReadAbort).
+  const lastNavigation = new WeakMap<object, number>();
+  context.on("request", (req) => {
+    try {
+      const frame = req.frame();
+      if (req.isNavigationRequest() && frame === frame.page().mainFrame()) lastNavigation.set(frame.page(), Date.now());
+    } catch {
+      // A service-worker request has no frame.
+    }
+  });
+  const sinceNavigation = (page: object | null | undefined) => {
+    const at = page ? lastNavigation.get(page) : undefined;
+    return at === undefined ? null : Date.now() - at;
+  };
   context.on("weberror", (err) => {
     const text = err.error().message;
     if (isClerkJsAbort(text, err.error().stack)) return;
@@ -187,11 +225,13 @@ export function guardContext(context: BrowserContext, allow: RegExp[] = []): Con
       !CLERK_CHUNK_ABORT.test(text) &&
       !CLERK_PROTECT_PROBE.test(text) &&
       !CLERK_TIMER_BLOB.test(text) &&
-      !NEXT_RSC_ABORT.test(text)
+      !NEXT_RSC_ABORT.test(text) &&
+      !isBackgroundReadAbort(text, sinceNavigation(err.page()))
     )
       problems.push({ kind: "pageerror", text, url: err.page()?.url() });
   });
   context.on("console", (msg) => {
+    if (isBackgroundReadAbort(msg.text(), sinceNavigation(msg.page()))) return;
     const problem = classifyConsole(msg.type(), msg.text(), allow);
     if (problem) problems.push({ ...problem, url: msg.page()?.url() });
   });

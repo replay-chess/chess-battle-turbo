@@ -1133,3 +1133,42 @@ export function getClerkSignInAppearance(theme: string | undefined) {
     },
   };
 }
+
+/**
+ * Phase 11 (plan S11 "kill switch", §7.4 step 4; WP-C): Clerk's prebuilt <SignIn>/<SignUp> inside the v3 AuthShell
+ * (the `auth-v3` kill-switch target and the sub-steps we do not design: second factor, client trust). The form column
+ * already frames it, so the card loses its border and padding, the title takes the shell's serif h1 and the left
+ * alignment, and the primary colour is the v3 accent (#3d3229 light, white dark).
+ */
+export function getClerkAuthShellAppearance(theme: string | undefined) {
+  const base = getClerkSignInAppearance(theme);
+  const light = theme === 'light';
+  return {
+    ...base,
+    variables: {
+      ...base.variables,
+      colorBackground: light ? '#FAF9F6' : '#000000',
+      colorPrimary: light ? '#3D3229' : '#FFFFFF',
+      colorTextOnPrimaryBackground: light ? '#FFFFFF' : '#000000',
+    },
+    elements: {
+      ...base.elements,
+      rootBox: { width: '100%', maxWidth: '440px' },
+      cardBox: { boxShadow: 'none', width: '100%' },
+      card: { backgroundColor: 'transparent', border: 'none', boxShadow: 'none', padding: '0' },
+      header: { alignItems: 'flex-start' },
+      headerTitle: {
+        fontFamily: "'Instrument Serif', serif",
+        fontSize: '2.75rem',
+        lineHeight: '1',
+        fontWeight: '400',
+        letterSpacing: '-0.01em',
+        color: light ? '#1A1A1A' : '#FFFFFF',
+        textAlign: 'left' as const,
+      },
+      headerSubtitle: { ...base.elements.headerSubtitle, textAlign: 'left' as const },
+      formButtonPrimary: { ...base.elements.formButtonPrimary, minHeight: '48px', borderRadius: '0px' },
+      formFieldInput: { ...base.elements.formFieldInput, minHeight: '48px' },
+    },
+  };
+}

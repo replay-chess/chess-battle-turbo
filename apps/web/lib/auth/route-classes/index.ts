@@ -1,5 +1,6 @@
 // Route classes (plan phase-01 §7.6, P1-11). Pure: no Next, Clerk, env or clock access, so middleware (edge), server
-// code and client code (the session guard's "is this a public page?") share one classifier.
+// code and client code (the session guard's "is this a public page?") share one classifier. The one input from outside
+// is the build-time constant `process.env.P11_KNOWN_PAGES` (P11, see knownPagesFrom), inlined by the bundler.
 //
 // Each phase owns one data file (`p01.ts`, later `p02.ts` …) with the lists below. To add or reclassify a route, a phase
 // adds its file and one entry in PHASES; middleware.ts never changes. The newest phase that lists a path decides its
@@ -10,6 +11,7 @@ import * as p03 from "./p03";
 import * as p05 from "./p05";
 import * as p08 from "./p08";
 import * as p09 from "./p09";
+import * as p11 from "./p11";
 
 export type RouteClass = "scanner" | "public" | "public_static" | "member" | "signed_in" | "api" | "api_no_clerk";
 
@@ -26,13 +28,15 @@ export interface RouteClassSet {
 }
 
 /** Oldest first; add one line per phase file. */
-const PHASES: readonly RouteClassSet[] = [p01, p03, p05, p08, p09];
+const PHASES: readonly RouteClassSet[] = [p01, p03, p05, p08, p09, p11];
 
 /**
  * Probe paths no real route uses (CA AP-33): answered 404 before Clerk. No route ends in .php/.env/.git/.asp(x)/.bak/
- * .sql or starts with these prefixes.
+ * .sql or starts with these prefixes. P11 (phase-11 plan §7.4 step 2) adds `/.well-known/*` except `security.txt` and
+ * `apple-app-site-association`, and `/vendor`.
  */
-export const SCANNER = /\.(php|env|git|aspx?|bak|sql)$|^\/(wp-|wordpress|\.git|\.env|cgi-bin|phpmyadmin)/i;
+export const SCANNER =
+  /\.(php|env|git|aspx?|bak|sql)$|^\/(wp-|wordpress|\.git|\.env|cgi-bin|phpmyadmin)|^\/\.well-known\/(?!(security\.txt|apple-app-site-association)$)|^\/vendor\b/i;
 
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 const escape = (s: string) => s.replace(ESCAPE, "\\$&");
@@ -85,8 +89,33 @@ const compileSet = (s: RouteClassSet): CompiledSet => ({
 
 const isApi = matcherFor(["/api(.*)", "/trpc(.*)"]);
 
-/** Builds a classifier over phase sets (oldest first). Exported for tests; production code uses classify(). */
-export function createClassifier(phases: readonly RouteClassSet[]): (pathname: string) => RouteClass {
+/**
+ * Phase 11 (WP-D request, INTEGRATE-3): the URL patterns of every page and route in `app/`, which `p11Webpack`
+ * (config/build/p11.mjs, config/build/known-pages.mjs) defines as the JSON string `process.env.P11_KNOWN_PAGES` in the
+ * server and edge compilations of NEXT_PUBLIC_PUBLIC_V3=on builds. Anything else (switch off, client bundles, tsx
+ * tests) → null, and the classifier keeps today's behaviour exactly.
+ */
+export function knownPagesFrom(raw: string | undefined): PathMatcher | null {
+  if (!raw) return null;
+  try {
+    const list: unknown = JSON.parse(raw);
+    if (!Array.isArray(list) || list.length === 0 || !list.every((x) => typeof x === "string")) return null;
+    return matcherFor(list as string[]);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Builds a classifier over phase sets (oldest first). Exported for tests; production code uses classify().
+ * `knownPage` (P11, PUBLIC_V3 server/edge builds): a path no list names and no page or route of the app serves is
+ * `public_static` — middleware lets it through without Clerk and Next answers the static root 404 (status 404) — instead
+ * of the fail-closed `signed_in` (a signed-out `/nope` was sent to sign-in). A real but unlisted page stays `signed_in`.
+ */
+export function createClassifier(
+  phases: readonly RouteClassSet[],
+  knownPage: PathMatcher | null = null,
+): (pathname: string) => RouteClass {
   const newestFirst = phases.map(compileSet).reverse();
   return (pathname) => {
     if (SCANNER.test(pathname)) return "scanner";
@@ -98,10 +127,16 @@ export function createClassifier(phases: readonly RouteClassSet[]): (pathname: s
       if (s.static(pathname)) return "public_static";
       if (s.public(pathname)) return "public";
     }
+    if (knownPage && !knownPage(pathname)) return "public_static";
     // Plan §7.6 step 5: every page that is not listed public needs a session.
     return "signed_in";
   };
 }
 
 /** The class middleware acts on for a request path (pathname only, no query). */
-export const classify: (pathname: string) => RouteClass = createClassifier(PHASES);
+export const classify: (pathname: string) => RouteClass = createClassifier(
+  PHASES,
+  // Not a deploy variable: a constant the bundler inlines (DefinePlugin, config/build/p11.mjs), so turbo never sees it.
+  // eslint-disable-next-line turbo/no-undeclared-env-vars
+  knownPagesFrom(process.env.P11_KNOWN_PAGES),
+);

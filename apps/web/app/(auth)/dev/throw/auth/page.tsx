@@ -1,0 +1,12 @@
+// /dev/throw/auth (owner WP-D; reached from /dev/throw?where=auth): an (auth) page that throws while rendering, so the
+// auth group's error boundary renders (marketing chrome) with HTTP 500. Dev and test app envs only (404 elsewhere).
+import { notFound } from "next/navigation";
+import { DevThrowError } from "@/lib/errors/dev-throw";
+import { devRoutesEnabled } from "@/lib/env";
+
+export const dynamic = "force-dynamic";
+
+export default function DevThrowAuthPage(): never {
+  if (!devRoutesEnabled()) notFound();
+  throw new DevThrowError("auth");
+}

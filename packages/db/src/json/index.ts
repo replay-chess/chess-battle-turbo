@@ -22,3 +22,7 @@ export * from "./coach";
 export * from "./legend-notes";
 export * from "./move-notes";
 export * from "./lesson-checkpoints";
+// M11 (P11, phase-11 plan 6.1): the stored consent choice (user_settings.consent, P9's column) and
+// support_requests.context.
+export * from "./consent";
+export * from "./contact-context";

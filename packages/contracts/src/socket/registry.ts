@@ -11,10 +11,14 @@ import { GAME_EVENTS, type GameEventName } from "./events";
 import { eventBudget } from "./limits";
 import { QUEUE_EVENTS, type QueueEventName } from "./queue";
 import type { RoomKind } from "./rooms";
+import { SYSTEM_EVENT_BUDGETS, SYSTEM_EVENTS, type SystemEventName } from "./system";
 import { USER_EVENTS, USER_EVENT_BUDGETS, type UserEventName } from "./user";
 
-/** Where an event goes. `sender` = only the socket that caused it; `all-games` = every game and spectate room. */
-export type EventRoute = RoomKind | "sender" | "all-games";
+/**
+ * Where an event goes. `sender` = only the socket that caused it; `all-games` = every game and spectate room;
+ * `all-sockets` = every connected socket, including user-room-only (`ent=false`) ones (P11 `system:notice`).
+ */
+export type EventRoute = RoomKind | "sender" | "all-games" | "all-sockets";
 
 export type EventSpec = {
   readonly schema: z.ZodType;
@@ -122,8 +126,18 @@ export const EMIT_EVENTS = {
 export type EmitEventName = keyof typeof EMIT_EVENTS;
 export type EmitEventPayload<N extends EmitEventName> = z.output<(typeof EMIT_EVENTS)[N]["schema"]>;
 
+// ── System events (P11, phase-11 plan §7.5; D17) ────────────────────────────────────────────────────────────────
+/** Sent by the socket server itself on a signed `ops` broadcast; never through `/internal/emit`. */
+function systemSpec<N extends SystemEventName>(name: N) {
+  return { schema: SYSTEM_EVENTS[name], to: ["all-sockets"], seq: false, budget: SYSTEM_EVENT_BUDGETS[name] } as const;
+}
+
+export const SYSTEM_EVENT_SPECS = {
+  "system:notice": systemSpec("system:notice"),
+} as const satisfies Record<SystemEventName, EventSpec>;
+
 /** Every server → client event. */
-export const SERVER_EVENTS = { ...GAME_EVENT_SPECS, ...QUEUE_EVENT_SPECS, ...EMIT_EVENTS } as const;
+export const SERVER_EVENTS = { ...GAME_EVENT_SPECS, ...QUEUE_EVENT_SPECS, ...EMIT_EVENTS, ...SYSTEM_EVENT_SPECS } as const;
 export type ServerEventName = keyof typeof SERVER_EVENTS;
 export type ServerEventPayload<N extends ServerEventName> = z.output<(typeof SERVER_EVENTS)[N]["schema"]>;
 export const SERVER_EVENT_NAMES = Object.keys(SERVER_EVENTS) as ServerEventName[];

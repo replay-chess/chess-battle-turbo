@@ -1,0 +1,111 @@
+/*
+ * Auth shell (phase-11 plan §4 S11–S15; DR/V3SignIn, V3SignUp, V3VerifyEmail, V3ResetPassword, V3iPhoneSignIn,
+ * V3iPhoneSignUp, V3iPadSignIn, V3iPadSignUp). One viewport: the document never scrolls (lock); only the form column
+ * (desktop) or the body (phone, iPad portrait) may scroll inside itself, as the fallback at 150 % zoom.
+ *
+ *   desktop / iPad L   .split: aside minmax(0,5fr) (#f5f3f0, right hairline, padding 28/40; 24/28 ≤ 1100 wide) with
+ *                      the logo, the board (max(220px, min(45.4545vw − 96px, 100dvh − 260px))) and its caption; the
+ *                      form column minmax(0,6fr), centred (safe), form ≤ 420 px, inputs and buttons 48 px
+ *   ≤ 700 tall         .auth-tall hidden, form gap 12, board up to 100dvh − 200px
+ *   ≤ 620 tall         aside padding 16/28 gap 12, the form column starts at the top; 40 px controls on fine pointers
+ *   iPad portrait      60 px bar (logo, close), the board card (320 px board + caption) above the form, both centred
+ *   phone (≤ 600)      44 px bar (logo, close), the form only (sign-up lists its three points in the header)
+ * Media strings follow the shell's (lib/layout/media-queries.ts): tablet portrait = 601–1100 px wide, portrait.
+ */
+@layer components {
+  html:has(.auth[data-rc-lock]),
+  html:has(.auth[data-rc-lock]) body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+
+  .auth {
+    box-sizing: border-box; height: 100dvh; overflow: hidden; display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: minmax(0, 1fr);
+    background: var(--cb-bg); color: var(--cb-text); font-size: 0.875rem; line-height: 1.5;
+  }
+  .auth-bar { display: none; }
+  .auth-card { display: none; }
+  .auth-phone-only { display: none; }
+
+  .auth-aside {
+    box-sizing: border-box; min-height: 0; display: flex; flex-direction: column; gap: 20px; padding: 28px 40px;
+    background: var(--cb-fill); border-right: 1px solid var(--cb-border);
+  }
+  .auth-aside-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+  .auth-board { aspect-ratio: 1 / 1; width: max(220px, min(calc(45.4545vw - 96px), calc(100dvh - 260px))); max-width: 100%; }
+  .auth-caption { display: flex; flex-direction: column; gap: 6px; max-width: 460px; }
+
+  .auth-main {
+    box-sizing: border-box; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; justify-content: safe center; padding: 28px 40px;
+  }
+  .auth-form { box-sizing: border-box; width: min(420px, 100%); display: flex; flex-direction: column; gap: 16px; font-size: 0.9375rem; }
+  .auth-h1 { margin: 0; font-family: var(--font-serif); font-weight: 400; letter-spacing: -0.01em; font-size: 2.75rem; line-height: 1; }
+  .auth-or {
+    display: flex; align-items: center; gap: 12px; color: var(--cb-text-soft);
+    font: 500 0.6875rem var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .auth-or::before, .auth-or::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--cb-border); }
+  .auth-oauth { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+  .auth-code { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .auth-prebuilt { width: min(440px, 100%); display: flex; flex-direction: column; gap: 16px; }
+
+  @media (max-width: 1100px) { .auth-aside { padding: 24px 28px; } }
+  @media (max-height: 700px) {
+    .auth-tall { display: none !important; }
+    .auth-form { gap: 12px; }
+    .auth-board { width: max(200px, min(calc(45.4545vw - 96px), calc(100dvh - 200px))); }
+  }
+  @media (max-height: 620px) {
+    .auth-aside { padding: 16px 28px; gap: 12px; }
+    .auth-main { padding: 16px 28px; justify-content: flex-start; }
+  }
+
+  /* iPad portrait (and tall narrow windows): bar, board card, form. */
+  @media (min-width: 601px) and (max-width: 1100px) and (orientation: portrait) {
+    .auth { display: flex; flex-direction: column; }
+    .auth-aside { display: none; }
+    .auth-bar {
+      display: flex; flex: none; align-items: center; gap: 8px; height: 60px; padding: 0 24px; box-sizing: border-box;
+      border-bottom: 1px solid var(--cb-border);
+    }
+    .auth-main { flex: 1 1 auto; align-items: stretch; padding: 24px 56px; }
+    .auth-card {
+      display: grid; flex: none; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; align-items: center; width: 100%;
+      box-sizing: border-box; padding: 20px; background: var(--cb-fill); border: 1px solid var(--cb-border);
+      margin-bottom: 28px;
+    }
+    .auth-form { width: 100%; gap: 18px; }
+    .auth-h1 { font-size: 3.25rem; }
+  }
+
+  /* Phones: bar and form only. */
+  @media (max-width: 600px) {
+    .auth { display: flex; flex-direction: column; }
+    .auth-aside, .auth-card { display: none; }
+    .auth-bar {
+      display: flex; flex: none; align-items: center; gap: 8px; box-sizing: content-box; height: 44px;
+      padding: env(safe-area-inset-top) 4px 0 12px;
+    }
+    .auth-main { flex: 1 1 auto; align-items: stretch; justify-content: flex-start; padding: 16px 16px 8px; }
+    .auth-form { width: 100%; }
+    .auth-h1 { font-size: 2.25rem; }
+    .auth-phone-only { display: revert; }
+  }
+}
+
+/*
+ * Control sizes, unlayered on purpose: they must win over the UI kit's height utilities (Button min-h-11/12), which
+ * sit in Tailwind's utilities layer. 48 px on desktop and iPad, 44 px on phones, 40 px on short desktop windows
+ * (fine pointers only, so touch targets stay ≥ 44 px), 56/52 px code boxes.
+ */
+.auth-form .auth-input { height: 48px; }
+.auth-form .auth-btn { min-height: 48px; font-size: 0.9375rem; }
+.auth-form .auth-code .auth-input { height: 56px; text-align: center; font: 500 1.5rem var(--font-mono); padding: 0; }
+@media (max-height: 620px) and (pointer: fine) {
+  .auth-form .auth-input { height: 40px; }
+  .auth-form .auth-btn { min-height: 40px; }
+}
+@media (max-width: 600px) {
+  .auth-form .auth-input { height: 44px; }
+  .auth-form .auth-btn { min-height: 44px; }
+  .auth-form .auth-code .auth-input { height: 52px; }
+}

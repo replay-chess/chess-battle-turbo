@@ -48,6 +48,8 @@ export type AppShellViewProps = {
   banner?: React.ReactNode;
   /** Demo routes: the flags that switch destinations on (live pages read the viewer's flags). */
   navFlags?: NavFlags;
+  /** Phase 11: the cookie bar's server-rendered room (ViewportStage `consentReserve`, verify-2 UI M3). */
+  consentReserve?: React.ReactNode;
 };
 
 /**
@@ -64,6 +66,7 @@ export function AppShellView({
   backTo,
   banner,
   navFlags: navFlagsOverride,
+  consentReserve,
 }: AppShellViewProps): React.JSX.Element {
   const pathname = usePathname() ?? "";
   const router = useRouter();
@@ -123,6 +126,7 @@ export function AppShellView({
     <>
       <ViewportStage
         data-testid="app-shell"
+        consentReserve={consentReserve}
         nav={
           <Sidebar
             user={user}

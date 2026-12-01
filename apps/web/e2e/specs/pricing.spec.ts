@@ -4,8 +4,15 @@ import { test, expect } from "@playwright/test";
  * Pricing page and paywall UI. These run signed out and never reach Dodo.
  * The offer is paid-only with a 7-day free trial (card required, first
  * charge on day 8), so every CTA must say so.
+ *
+ * Phase 11 (interface check R0.1, R0.2): this is the pre-v3 page's spec. It runs where that page is served, the
+ * flags-off project (NEXT_PUBLIC_PUBLIC_V3 off); the v3 page (on-builds, every other project) is covered by
+ * e2e/specs/public/pricing.spec.ts. Both are deleted/merged with the legacy page in the post-flip cleanup.
  */
+const PRE_V3_PAGE = process.env.E2E_FLAGS_OFF === "1" || process.env.NEXT_PUBLIC_PUBLIC_V3 === "off";
+
 test.describe("Pricing @public", () => {
+  test.skip(!PRE_V3_PAGE, "pre-v3 pricing page: served only with NEXT_PUBLIC_PUBLIC_V3 off (public/pricing.spec.ts covers v3)");
   test("preselects the yearly plan at $50", async ({ page }) => {
     await page.goto("/pricing");
     const amount = page.getByTestId("pricing-amount");

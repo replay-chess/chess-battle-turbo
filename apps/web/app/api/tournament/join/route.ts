@@ -4,12 +4,16 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { requireSubscribedUser } from "@/lib/auth/require-subscription";
 import { notifyTournamentEvent } from "@/lib/services/tournament/notify-websocket";
+import { legacyMaintenanceResponse } from "@/lib/api/maintenance";
 
 const joinSchema = z.object({
   tournamentReferenceId: z.string().min(1),
 });
 
 export async function POST(request: NextRequest) {
+  // P11 (phase-11 plan §7.3, D10): no new pairing during an `online`/`all` maintenance window → 503 maintenance.
+  const down = await legacyMaintenanceResponse(request, "/api/tournament/join");
+  if (down) return down;
   try {
     const gate = await requireSubscribedUser(request);
     if (gate.response) return gate.response;

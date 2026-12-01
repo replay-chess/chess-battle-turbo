@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Banner } from "@/components/ui/banner";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { MaintenanceBanner } from "@/components/system/MaintenanceBanner";
 import { notify } from "@/components/ui/toast";
 import { trackSystem } from "@/lib/analytics/system-events";
 import type { PaymentIssueState, ShellUser } from "@/lib/shell/types";
@@ -82,8 +83,19 @@ export function paymentBannerCopy(state: PaymentIssueState, dateLabel: string | 
  * - `expired`: Renew Membership → /pricing?reason=ended. Real expired users are non-members and never see
  *   the shell under the B26 default, so only the demo user reaches it in P1.
  * The date label is preformatted on the server in UTC, so SSR and hydration agree in every time zone.
+ * Phase 11 adds the maintenance notice banner (components/system/MaintenanceBanner.tsx) in front of it.
  */
 export function ShellBanners({ user, demo = false }: { user: ShellUser; demo?: boolean }) {
+  // P11 WP-F (phase-11 plan S20, Q16): the maintenance notice banner sits above the payment banner (never on demos).
+  return (
+    <>
+      {demo ? null : <MaintenanceBanner />}
+      <PaymentBanner user={user} demo={demo} />
+    </>
+  );
+}
+
+function PaymentBanner({ user, demo }: { user: ShellUser; demo: boolean }) {
   const router = useRouter();
   // Server snapshot: not dismissed. A dismissal hides the banner right after hydration.
   const dismissed = useSyncExternalStore(subscribe, readDismissed, () => false);

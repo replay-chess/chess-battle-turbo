@@ -1,0 +1,89 @@
+name: Ops broadcast (maintenance notice / restart notice)
+
+# Phase 11 (plan §7.5 "Ops path", D10; WP-F). Manual only: sends one signed ops message to the socket server of the
+# chosen environment, through the socket's own signing CLI INSIDE the container (src/cli/internal.ts signs with the
+# container's `ops` key: no internal secret ever reaches this workflow or its log).
+#
+#   kind=notice   input `notice` = a SystemNoticeV1 JSON document, or `null` to clear it. The socket keeps it as
+#                 `currentNotice` (new pairings are refused during an `online`/`all` window) and sends `system:notice`
+#                 to every open tab. Edge Config (what the web reads) is written by scripts/system/notice.ts first.
+#   kind=restart  P2's restart notice (`broadcast --in <in_seconds>`) to every live game, without a deploy.
+#
+# Started by `pnpm notice:set|clear|restart --via gh` (apps/web/scripts/system/notice.ts) or from the Actions tab.
+# Runbook: docs/runbooks/maintenance.md. Reuses the deploy secrets (OCI_HOST / OCI_DEV_HOST, OCI_SSH_KEY).
+# The notice text is public by design (it is shown to every visitor); it travels base64-encoded on stdin, never through
+# a shell line.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Socket server"
+        type: choice
+        options: [dev, production]
+        default: dev
+      kind:
+        description: "notice (maintenance notice) or restart (P2 restart notice)"
+        type: choice
+        options: [notice, restart]
+        default: notice
+      notice:
+        description: "kind=notice: the SystemNoticeV1 JSON, or null to clear"
+        type: string
+        default: "null"
+      in_seconds:
+        description: "kind=restart: seconds before the restart (5..600)"
+        type: string
+        default: "30"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ops-broadcast-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  broadcast:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    steps:
+      - name: Check the input
+        id: input
+        env:
+          KIND: ${{ inputs.kind }}
+          NOTICE: ${{ inputs.notice }}
+          IN_SECONDS: ${{ inputs.in_seconds }}
+        run: |
+          set -euo pipefail
+          if [ "$KIND" = "restart" ]; then
+            case "$IN_SECONDS" in ''|*[!0-9]*) echo "::error::in_seconds must be a number"; exit 1;; esac
+            if [ "$IN_SECONDS" -lt 5 ] || [ "$IN_SECONDS" -gt 600 ]; then echo "::error::in_seconds must be 5..600"; exit 1; fi
+            echo "in_seconds=$IN_SECONDS" >> "$GITHUB_OUTPUT"
+            echo "payload=" >> "$GITHUB_OUTPUT"
+          else
+            # JSON syntax only here; the CLI in the container validates it against SystemNoticeV1 before signing.
+            printf '%s' "$NOTICE" | python3 -c 'import json,sys; json.load(sys.stdin)' || { echo "::error::notice is not valid JSON"; exit 1; }
+            echo "payload=$(printf '%s' "$NOTICE" | base64 -w0)" >> "$GITHUB_OUTPUT"
+            echo "in_seconds=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Send through the socket's signing CLI
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          KIND: ${{ inputs.kind }}
+          PAYLOAD: ${{ steps.input.outputs.payload }}
+          IN_SECONDS: ${{ steps.input.outputs.in_seconds }}
+        with:
+          host: ${{ inputs.target == 'production' && secrets.OCI_HOST || secrets.OCI_DEV_HOST }}
+          username: deploy
+          key: ${{ secrets.OCI_SSH_KEY }}
+          envs: KIND,PAYLOAD,IN_SECONDS
+          script_stop: true
+          script: |
+            cd /opt/replay-chess
+            if [ "$KIND" = "restart" ]; then
+              docker compose exec -T websocket node dist/cli/internal.js broadcast --in "$IN_SECONDS"
+            else
+              printf '%s' "$PAYLOAD" | base64 -d | docker compose exec -T websocket node dist/cli/internal.js notice --stdin
+            fi

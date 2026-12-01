@@ -25,7 +25,7 @@ import { verifyInternalRequest } from "@/lib/auth/internal";
 import { testHooksEnabled } from "@/lib/env-server";
 import { assertRateLimitSpec } from "@/lib/rate-limit-db";
 import { withLedgerEligibility } from "@/lib/billing/trial-eligibility";
-import { maintenanceError } from "./maintenance";
+import { maintenanceError, noticeGate } from "./maintenance";
 import { ApiError, isApiError } from "./api-error";
 import { ETAG_TIERS, CacheHeaderError, isPublicTier, lifetimeViolation, requestTierHeaders, tierHeaders } from "./cache";
 import { getRouteDeps, type RouteDeps, type Viewer } from "./context";
@@ -361,6 +361,13 @@ export function route<const E extends EndpointDef>(
       const down = maintenanceError(spec, env, deps.clock());
       if (down) return finish(apiErrorResponse(down, requestId), down.code);
       const now = resolveNow(req.headers, env, deps.clock);
+      // Step 2c (P11 WP-F, phase-11 plan §7.3): the maintenance notice (getOps() memo; exempt ids never read it).
+      // Sessionless routes answer here; session routes once the viewer is read (step 3a), so an admin passes.
+      const noticeDown = await noticeGate(spec, now.getTime());
+      if (noticeDown && !SESSION_MODES.has(spec.auth)) {
+        deps.telemetry.count("maintenance.gate_hit", { kind: "api" });
+        return finish(apiErrorResponse(noticeDown, requestId), noticeDown.code);
+      }
       const rawQuery = rawQueryOf(req);
 
       // Step 3: auth (the session part; viewer read runs in parallel with the limiter below).
@@ -394,6 +401,11 @@ export function route<const E extends EndpointDef>(
 
       if (spec.auth !== "public" && spec.auth !== "optional" && SESSION_MODES.has(spec.auth) && !viewer) {
         throw new ApiError("unauthorized");
+      }
+      // Step 3a (P11 WP-F): the notice's 503 for everyone but an admin.
+      if (noticeDown && viewerRole !== "admin") {
+        deps.telemetry.count("maintenance.gate_hit", { kind: "api" });
+        throw noticeDown;
       }
       if (spec.auth === "member" && viewer && !viewer.entitlement.member && !isPerfBypassRequest(req, env)) {
         // The reason asks the trial ledger while the row says eligible (FIX-2: a ledger hit was told

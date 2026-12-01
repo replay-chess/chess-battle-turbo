@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { COACH_LIMITS } from "./coach-limits";
 import {
+  LEGACY_SALES_FAQS,
   MONEY_BACK_COPY,
+  MONEY_BACK_DAYS,
   PLAN_FEATURES,
+  PLAN_FEATURE_ROWS,
   SALES_FAQS,
   SUBSCRIBER_FAQS,
+  fairUseSummary,
   formatBillingDate,
+  planPriceNote,
 } from "./copy";
 
 describe("billing copy", () => {
@@ -14,16 +20,59 @@ describe("billing copy", () => {
     assert.equal(formatBillingDate("not-a-date"), "—");
   });
 
-  it("exposes a single feature list and both FAQ sets", () => {
+  it("keeps the pre-v3 feature list and FAQ sets the legacy pages read (NEXT_PUBLIC_PUBLIC_V3 off)", () => {
     assert.equal(PLAN_FEATURES.length, 5);
-    assert.ok(SALES_FAQS.length >= 5);
+    assert.ok(LEGACY_SALES_FAQS.length >= 5);
     assert.ok(SUBSCRIBER_FAQS.length >= 5);
-    for (const faq of [...SALES_FAQS, ...SUBSCRIBER_FAQS]) {
+    for (const faq of [...LEGACY_SALES_FAQS, ...SUBSCRIBER_FAQS]) {
       assert.ok(faq.question.length > 0);
       assert.ok(faq.answer.length > 0);
     }
-    assert.match(SALES_FAQS[0]!.answer, /\$4\.99 per month, or \$50 per year/);
+    assert.match(LEGACY_SALES_FAQS[0]!.answer, /\$4\.99 per month, or \$50 per year/);
     assert.match(MONEY_BACK_COPY, /30-day/);
+  });
+});
+
+describe("v3 pricing copy (phase-11 plan S2, D22; interface check R0.7, R0.12)", () => {
+  it("SALES_FAQS: the four design questions with stable ids, the 15-day guarantee, prices from the catalog", () => {
+    assert.deepEqual(
+      SALES_FAQS.map((f) => [f.id, f.question]),
+      [
+        ["cancel", "Can I cancel any time?"],
+        ["trial", "Is there a free trial?"],
+        ["payment", "Who handles payment?"],
+        ["switch", "Switching monthly ↔ yearly?"],
+      ],
+    );
+    assert.equal(MONEY_BACK_DAYS, 15);
+    assert.match(SALES_FAQS[0]!.answer, /15-day money-back guarantee/);
+    assert.match(SALES_FAQS[1]!.answer, /7 days, once per person.*day 8 \(\$4\.99 a month or \$50 a year\)/);
+    const all = SALES_FAQS.map((f) => f.question + " " + f.answer).join("\n");
+    assert.doesNotMatch(all, /30-day|Dodo|Stripe|Polar/, "no old guarantee, no payment provider name");
+  });
+
+  it("PLAN_FEATURE_ROWS: seven rows; the coach row is fair use, never unlimited, and links to /help#fair-use", () => {
+    assert.equal(PLAN_FEATURE_ROWS.length, 7);
+    assert.equal(new Set(PLAN_FEATURE_ROWS.map((r) => r.id)).size, 7);
+    const coach = PLAN_FEATURE_ROWS.find((r) => r.id === "coach")!;
+    assert.equal(coach.detail, "About any move, fair use applies");
+    assert.deepEqual(coach.link, { text: "fair use", href: "/help#fair-use" });
+    assert.ok(coach.detail.includes(coach.link!.text) && coach.shortDetail.includes(coach.link!.text));
+    for (const r of PLAN_FEATURE_ROWS) assert.doesNotMatch(`${r.detail} ${r.shortDetail}`, /unlimited/i, r.id);
+  });
+
+  it("fair-use numbers come from COACH_LIMITS, never hard-coded", () => {
+    assert.equal(
+      fairUseSummary(),
+      `Members can ask up to ${COACH_LIMITS.member.perDay} questions a day and ${COACH_LIMITS.member.perMonth} a month; during the free trial, ${COACH_LIMITS.trial.perDay} a day and ${COACH_LIMITS.trial.perTrial} in total.`,
+    );
+    const changed = { ...COACH_LIMITS, member: { ...COACH_LIMITS.member, perDay: 99 } };
+    assert.match(fairUseSummary(changed), /up to 99 questions a day/);
+  });
+
+  it("price notes per interval", () => {
+    assert.equal(planPriceNote("monthly"), "Billed monthly. Cancel any time.");
+    assert.equal(planPriceNote("yearly"), "About $4.17 a month, billed yearly. Save 16%.");
   });
 });
 
@@ -48,7 +97,7 @@ describe("trial copy", () => {
   });
 
   it("says there is a trial and no free version", () => {
-    const qs = SALES_FAQS.map((f) => f.question + " " + f.answer).join("\n");
+    const qs = LEGACY_SALES_FAQS.map((f) => f.question + " " + f.answer).join("\n");
     assert.match(qs, /7 days are free/);
     assert.match(qs, /no free version|Is there a free version\?/i);
     assert.doesNotMatch(qs, /do not require an account|Try page/);

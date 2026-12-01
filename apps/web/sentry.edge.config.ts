@@ -6,6 +6,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { sentryScrubOptions } from "./lib/sentry/scrub";
 import { tracesSampler } from "./lib/sentry/traces-sampler";
+import { withP11Sampling } from "./lib/sentry/p11";
 
 Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
@@ -14,7 +15,9 @@ Sentry.init({
 
   // Per-route sampling (plan §10.2): billing and webhooks always, health never, pages 1.0
   // on dev, 0.1 otherwise. An incoming socket-server trace keeps its parent's decision.
-  tracesSampler: (ctx) => tracesSampler(ctx),
+  // Phase 11 (plan §10.3; WP-G): the maintenance-notice poll (/api/system/notice) is never traced. Safe with every
+  // switch off: it samples a new route only.
+  tracesSampler: withP11Sampling((ctx) => tracesSampler(ctx)),
 
   // Enable logs to be sent to Sentry
   enableLogs: true,

@@ -20,6 +20,9 @@ import { poolSlot } from "../fixtures/users";
 test.describe.configure({ mode: "serial" });
 test.use({ ...DEVICES["desktop-1440"], timezoneId: "UTC" });
 
+/** Phase 11's maintenance-notice read on mount (plan §5.2 S20): one public, CDN-cached GET per (app) page load. */
+const NOTICE_READ = "/api/system/notice";
+
 /** App requests that run a server function: documents, RSC payloads and /api (not static assets, not third parties). */
 function isInvocation(r: Request, origin: string): boolean {
   const u = new URL(r.url());
@@ -27,6 +30,8 @@ function isInvocation(r: Request, origin: string): boolean {
   if (u.pathname.startsWith("/_next/static") || u.pathname.startsWith("/_next/image") || /\.(js|css|png|svg|woff2?|ico|json|webmanifest)$/.test(u.pathname)) return false;
   // A router prefetch of the shell's nav links is the shell's cost on every page (P1), not the drill's: counted apart.
   if (r.headers()["next-router-prefetch"] === "1") return false;
+  // So is the (app) layout's maintenance-notice read on mount (P11 §5.2 S20; FIX-1): a public, CDN-cached GET.
+  if (u.pathname === NOTICE_READ) return false;
   return r.resourceType() === "document" || u.pathname.startsWith("/api/") || r.headers()["rsc"] === "1" || u.searchParams.has("_rsc");
 }
 
@@ -55,7 +60,16 @@ test.describe("P5 request budgets", { tag: ["@p5"] }, () => {
         await expect(page.locator(ready).first()).toBeVisible({ timeout: 120_000 });
         await settle(page);
         page.off("request", onReq);
-        expect(api, `${path}: the first paint is seeded`).toEqual([]);
+        // Phase 11 (plan §5.2 S20; FIX-1): the (app) layout's notice sync reads GET /api/system/notice once on mount (a
+        // public, CDN-cached read, not the page's data); anything else is still a seeding miss.
+        expect(
+          api.filter((p) => p === NOTICE_READ).length,
+          `${path}: at most one notice read`,
+        ).toBeLessThanOrEqual(1);
+        expect(
+          api.filter((p) => p !== NOTICE_READ),
+          `${path}: the first paint is seeded`,
+        ).toEqual([]);
       });
     }
   });
@@ -81,24 +95,20 @@ test.describe("P5 request budgets", { tag: ["@p5"] }, () => {
           await route.fulfill({ response: res, body });
         },
       );
-      const flight = async (from: string, linkName: string, to: string, ready: string): Promise<number> => {
+      // By href, not by name: a destination's accessible name carries its badge ("Train , new weakness profile" while
+      // P6's lights-up is unseen; verify-2 correctness 6), which an exact name never matched.
+      const flight = async (from: string, to: string, ready: string): Promise<number> => {
         await gotoOk(page, from);
         await settle(page);
         sizes.delete(to);
-        // The Train item's accessible name gains ", {NAV_DOT_LABEL}" while a new Weakness Profile waits (P6's dot):
-        // member A crosses the profile's 20-game threshold once P7's coach specs have analysed its bot games.
-        await page
-          .getByRole("navigation")
-          .getByRole("link", { name: new RegExp(`^${linkName}(?:\\s*,.*)?$`) })
-          .first()
-          .click();
+        await page.getByRole("navigation").locator(`a[href="${to}"]`).filter({ visible: true }).first().click();
         await expect(page.locator(ready).first()).toBeVisible({ timeout: 120_000 });
         await expect.poll(() => sizes.get(to) ?? 0, { timeout: 60_000, message: `${to}: its RSC flight was fetched` }).toBeGreaterThan(0);
         return sizes.get(to)!;
       };
-      const train = await flight("/home", "Train", "/train", '[data-testid="train-hub"]:not([data-state="loading"])');
+      const train = await flight("/home", "/train", '[data-testid="train-hub"]:not([data-state="loading"])');
       expect(train, `/train flight ${train} B`).toBeLessThanOrEqual(12 * 1024);
-      const home = await flight("/train", "Home", "/home", '[data-testid="home"][data-state]');
+      const home = await flight("/train", "/home", '[data-testid="home"][data-state]');
       expect(home, `/home flight ${home} B`).toBeLessThanOrEqual(12 * 1024);
       test.info().annotations.push({ type: "rsc-flight", description: `/train ${train} B, /home ${home} B` });
     });
@@ -195,7 +205,11 @@ test.describe("P6 request budgets", { tag: ["@p6"] }, () => {
     await expect(page.locator('[data-testid="weakness"][data-status="ready"]')).toBeVisible({ timeout: 120_000 });
     await settle(page);
     page.off("request", onReq);
-    expect(reads, "the first paint is seeded").toEqual([]);
+    expect(reads.filter((p) => p === NOTICE_READ).length, "at most one notice read (P11 §5.2)").toBeLessThanOrEqual(1);
+    expect(
+      reads.filter((p) => p !== NOTICE_READ),
+      "the first paint is seeded",
+    ).toEqual([]);
     expect(posts.length, `≤ 1 POST per view: ${posts.join(", ")}`).toBeLessThanOrEqual(1);
     for (const p of posts) expect(p).toBe("POST /api/train/weakness/seen");
 

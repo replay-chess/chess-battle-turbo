@@ -10,6 +10,7 @@ import {
   monthlyEquivalentCents,
   yearlySavings,
 } from "./plans";
+import { COACH_LIMITS } from "./coach-limits";
 import { TRIAL_DAYS } from "./trial-rules";
 
 const SAVINGS = yearlySavings();
@@ -19,7 +20,14 @@ const YEARLY_PER_MONTH = formatPrice(monthlyEquivalentCents(BILLING_PLANS.yearly
 
 export const SUPPORT_EMAIL = "hello@playchess.tech";
 
-/** What every Coaching member gets. Shown on the card and the subscriber view. */
+/**
+ * The money-back guarantee, in days (owner decision, phase-11 interface check R0.7): the pricing FAQ, the Help billing
+ * answer and the Terms all say 15 days. The pre-v3 pages (NEXT_PUBLIC_PUBLIC_V3 off) keep their own wording until the
+ * post-flip cleanup deletes them.
+ */
+export const MONEY_BACK_DAYS = 15;
+
+/** What every Coaching member gets. Pre-v3 pricing card and subscriber view, and the activation aside (P4). */
 export const PLAN_FEATURES: string[] = [
   "Analysis of every Chess.com game you play",
   "Your recurring mistakes, found and ranked",
@@ -56,6 +64,7 @@ export function trialChargeDate(now: Date = new Date()): Date {
   return new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
 }
 
+/** The pre-v3 pricing card's guarantee line (NEXT_PUBLIC_PUBLIC_V3 off only; the v3 pages say MONEY_BACK_DAYS). */
 export const MONEY_BACK_COPY = "30-day money-back guarantee. Cancel anytime.";
 
 export interface FaqItem {
@@ -63,8 +72,105 @@ export interface FaqItem {
   answer: string;
 }
 
-/** Questions a visitor asks before subscribing. */
-export const SALES_FAQS: FaqItem[] = [
+/** A v3 pricing question: `id` is what `pricing_faq_opened.question_id` sends (never the question text). */
+export interface SalesFaq extends FaqItem {
+  id: "cancel" | "trial" | "payment" | "switch";
+}
+
+/**
+ * The pricing questions (V3Pricing, V3iPadPricing: four `<details>` in two columns). The single source for the v3
+ * pricing page, its FAQPage JSON-LD and the Help center's Billing topic (phase-11 plan S2). Provider-neutral: the
+ * payment answer never names the payment provider (it is changing; no provider copy on the public site).
+ */
+export const SALES_FAQS: SalesFaq[] = [
+  {
+    id: "cancel",
+    question: "Can I cancel any time?",
+    answer: `Yes. You keep access until the end of the period you paid for, and you can resume before then. New memberships have a ${MONEY_BACK_DAYS}-day money-back guarantee: write to ${SUPPORT_EMAIL} to ask for a refund.`,
+  },
+  {
+    id: "trial",
+    question: "Is there a free trial?",
+    answer: `Yes, ${TRIAL_DAYS} days, once per person. Checkout needs a card; it is charged on day ${TRIAL_DAYS + 1} (${MONTHLY_PRICE} a month or ${YEARLY_PRICE} a year) unless you cancel before then.`,
+  },
+  {
+    id: "payment",
+    question: "Who handles payment?",
+    answer: "Checkout runs on our payment provider's secure page. We never see your card number.",
+  },
+  {
+    id: "switch",
+    question: "Switching monthly ↔ yearly?",
+    answer: "Upgrading to yearly applies now, prorated. Moving to monthly starts at your renewal date.",
+  },
+];
+
+/** One row of the v3 plan comparison (V3Pricing `v.feat`; the phones use the short pair, V3iPhonePricing). */
+export interface PlanFeatureRow {
+  id: "games" | "review" | "bank" | "weakness" | "puzzles" | "coach" | "lessons";
+  title: string;
+  detail: string;
+  shortTitle: string;
+  shortDetail: string;
+  /** Part of `detail` (and `shortDetail`) that links somewhere: the coach row's "fair use" → /help#fair-use (D22). */
+  link?: { text: string; href: string };
+}
+
+/**
+ * The coach's fair-use caps in one sentence, from COACH_LIMITS (phase-11 plan D22, §8.15): never a hard-coded number.
+ * The pricing row links to the Help answer that prints it; the row's link carries it as its title.
+ */
+export function fairUseSummary(
+  limits: { member: { perDay: number; perMonth: number }; trial: { perDay: number; perTrial: number } } = COACH_LIMITS,
+): string {
+  return `Members can ask up to ${limits.member.perDay} questions a day and ${limits.member.perMonth} a month; during the free trial, ${limits.trial.perDay} a day and ${limits.trial.perTrial} in total.`;
+}
+
+/**
+ * The seven v3 plan rows (V3Pricing). "Ask the coach" is never "Unlimited questions": it reads "About any move, fair use
+ * applies" with "fair use" linking to /help#fair-use (D22, Q11), whose answer renders COACH_LIMITS.
+ */
+export const PLAN_FEATURE_ROWS: readonly PlanFeatureRow[] = [
+  { id: "games", title: "Chess.com games", detail: "Imported and analysed automatically", shortTitle: "Chess.com games", shortDetail: "Auto-analysed" },
+  { id: "review", title: "Coach review", detail: "Every game, key moments explained", shortTitle: "Coach review", shortDetail: "Every game" },
+  { id: "bank", title: "Mistake Bank", detail: "Every mistake saved to replay", shortTitle: "Mistake Bank", shortDetail: "Every mistake" },
+  { id: "weakness", title: "Weakness Profile", detail: "Your recurring patterns, ranked", shortTitle: "Weakness Profile", shortDetail: "All patterns" },
+  { id: "puzzles", title: "Puzzles from your mistakes", detail: "A new set every day", shortTitle: "Mistake puzzles", shortDetail: "New set daily" },
+  {
+    id: "coach",
+    title: "Ask the coach",
+    detail: "About any move, fair use applies",
+    shortTitle: "Ask the coach",
+    shortDetail: "Any move, fair use",
+    link: { text: "fair use", href: "/help#fair-use" },
+  },
+  { id: "lessons", title: "Legend and opening lessons", detail: "The full library", shortTitle: "Legend lessons", shortDetail: "Full library" },
+];
+
+/** The price-card note per interval (V3Pricing `v.note`). */
+export function planPriceNote(plan: "monthly" | "yearly"): string {
+  return plan === "yearly"
+    ? `About ${YEARLY_PER_MONTH} a month, billed yearly. Save ${SAVINGS.percent}%.`
+    : "Billed monthly. Cancel any time.";
+}
+
+/** The landing's mono line under the hero CTAs (V3Landing). */
+export const TRIAL_PRICE_LINE = `${TRIAL_DAYS} days free · then ${MONTHLY_PRICE}/month · cancel any time`;
+
+/** The landing price cards' notes (V3Landing `#pricing`). */
+export const LANDING_PRICE_NOTES = {
+  monthly: "Billed monthly. Everything included.",
+  yearly: `About ${YEARLY_PER_MONTH} a month, billed once a year.`,
+} as const;
+
+/** "−16%": the yearly saving as the toggle and the yearly card print it. */
+export const YEARLY_SAVING_LABEL = `−${SAVINGS.percent}%`;
+
+/**
+ * The pre-v3 pricing page's questions (NEXT_PUBLIC_PUBLIC_V3 off): today's list, unchanged, read by PricingContent.tsx
+ * and the off-build FAQPage JSON-LD. Deleted with the legacy page in the post-flip cleanup.
+ */
+export const LEGACY_SALES_FAQS: FaqItem[] = [
   {
     question: "How much does ReplayChess cost?",
     answer: `Coaching is ${MONTHLY_PRICE} per month, or ${YEARLY_PRICE} per year. Yearly billing works out to ${YEARLY_PER_MONTH} a month and saves ${SAVINGS.percent}% compared with paying monthly.`,

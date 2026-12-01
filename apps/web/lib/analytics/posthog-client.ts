@@ -4,7 +4,13 @@
 // (G5) it held down. Now it is a separate chunk that only loads when NEXT_PUBLIC_POSTHOG_KEY is set: instrumentation-
 // client.ts calls `loadPosthog` once, and the helpers go through `withPosthog`, which runs at once when the client is
 // ready and otherwise queues (bounded) until the init finishes. Without a key nothing is loaded or queued.
+//
+// Phase 11 (plan D6, §8.5; WP-G): with NEXT_PUBLIC_CONSENT_BAR on, the client is also consent-gated: nothing is loaded,
+// queued or captured until the visitor allows analytics (lib/consent/store.ts `analyticsAllowed()`); the boot path
+// (lib/consent/apply.ts) loads it after the choice. With the switch off `analyticsAllowed()` is always true, so this
+// module behaves exactly as before (interface check R0.1).
 import type { PostHog } from "posthog-js";
+import { analyticsAllowed } from "@/lib/consent/store";
 
 /** Calls made before the client finished loading wait here (oldest dropped past the cap). */
 export const POSTHOG_QUEUE_MAX = 100;
@@ -14,7 +20,7 @@ let loading = false;
 const queue: ((ph: PostHog) => void)[] = [];
 
 function enabled(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_POSTHOG_KEY) && typeof window !== "undefined";
+  return Boolean(process.env.NEXT_PUBLIC_POSTHOG_KEY) && typeof window !== "undefined" && analyticsAllowed();
 }
 
 /** Loads and initialises the client once (instrumentation-client.ts), then runs what was queued. */
@@ -59,6 +65,16 @@ export function withPosthog(fn: (ph: PostHog) => void): void {
 /** `posthog.capture` through the lazy client. */
 export function capturePosthog(event: string, props: Record<string, unknown>): void {
   withPosthog((ph) => ph.capture(event, props));
+}
+
+/** The initialised client, or null (not loaded, loading, or no key). For consent changes (lib/consent/apply.ts). */
+export function loadedPosthog(): PostHog | null {
+  return client;
+}
+
+/** Drops whatever waits for the client (a withdrawal must not send what was queued before it). */
+export function clearPosthogQueue(): void {
+  queue.length = 0;
 }
 
 /** Test seam: forget the client and the queue. */

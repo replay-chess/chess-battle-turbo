@@ -14,8 +14,9 @@ describe("P3 route classes", () => {
     ["/r/8kq2xh4m/", "public_static"],
     ["/r", "signed_in"],
     ["/rx/abc", "signed_in"],
-    ["/how-we-grade", "public"],
-    ["/how-we-grade/", "public"],
+    // P11 (p11.ts, phase-11 plan §7.4 step 1) made How we grade a static marketing document: Clerk is skipped.
+    ["/how-we-grade", "public_static"],
+    ["/how-we-grade/", "public_static"],
     ["/how-we-grades", "signed_in"],
     ["/review/cabc", "signed_in"],
     ["/review/cabc/complete", "signed_in"],

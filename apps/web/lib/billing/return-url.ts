@@ -1,7 +1,12 @@
 /**
  * Pure helpers for the URL a checkout returns to. No environment or framework
  * access, so the checkout route stays thin and these rules can be unit tested.
+ *
+ * Phase 11 (plan §8.2, WP-C): the safety checks are the shared core of
+ * lib/navigation/return-to.ts (`parseAppPath`), so checkout and auth return URLs
+ * refuse the same tricks; the checkout allow-list below stays this module's.
  */
+import { parseAppPath, underPrefix } from "@/lib/navigation/return-to";
 
 /**
  * Paths a checkout may return to. Anything else falls back to /pricing so the
@@ -61,12 +66,8 @@ export function resolveAppOrigin(
 
 /** True when `returnPath` is an app-relative path on the allowlist. */
 export function isAllowedReturnPath(returnPath: string | undefined): returnPath is string {
-  return (
-    !!returnPath &&
-    returnPath.startsWith("/") &&
-    !returnPath.startsWith("//") &&
-    RETURN_PATH_PREFIXES.some((prefix) => returnPath.startsWith(prefix))
-  );
+  const url = parseAppPath(returnPath);
+  return !!url && underPrefix(url.pathname, RETURN_PATH_PREFIXES);
 }
 
 /**
@@ -99,19 +100,10 @@ export const ONBOARDING_ACTIVATING_PATH = "/onboarding/activating";
 export function safeActivationPath(raw: string | null | undefined): string | null {
   if (typeof raw !== "string") return null;
   const p = raw.trim();
-  if (!p.startsWith("/") || p.startsWith("//") || p.includes("\\")) return null;
-  if ([...p].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) return null;
-  let url: URL;
-  try {
-    url = new URL(p, "https://replay.invalid");
-  } catch {
-    return null;
-  }
-  if (url.origin !== "https://replay.invalid") return null;
-  const path = url.pathname;
-  if (path.includes("//") || /%2f|%5c/i.test(p.split("?")[0] ?? "")) return null;
-  const allowed = RETURN_PATH_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
-  return allowed ? `${path}${url.search}${url.hash}` : null;
+  // The shared core (plan §8.2) plus this module's extra refusal of encoded slashes in the path.
+  const url = parseAppPath(p);
+  if (!url || /%2f|%5c/i.test(p.split("?")[0] ?? "")) return null;
+  return underPrefix(url.pathname, RETURN_PATH_PREFIXES) ? `${url.pathname}${url.search}${url.hash}` : null;
 }
 
 /**

@@ -56,7 +56,9 @@ function walk(dir: string, out: string[] = []): string[] {
 
 /** The P8 source (OWNERS.yml p08 web globs that hold UI and route code). */
 const P8_DIRS = [
-  "app/(marketing)",
+  // Since the merge with Phase 11 the rest of app/(marketing) and components/marketing are Phase 11's (its own
+  // rules: test/security/p11-*.test.ts); Phase 8's public pages are the (learn) group, its chrome components/learn.
+  "app/(marketing)/(learn)",
   "app/(app)/learn",
   "app/(app)/play/legend",
   "app/api/learn",
@@ -65,7 +67,6 @@ const P8_DIRS = [
   "app/api/openings",
   "app/dev/ui/learn",
   "components/learn",
-  "components/marketing",
   "features/learn",
   "features/legend-practice",
   "lib/learn",

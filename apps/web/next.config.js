@@ -3,7 +3,10 @@ import withPWAInit from "@ducanh2912/next-pwa";
 import createMDX from "@next/mdx";
 import prismaWorkaround from "@prisma/nextjs-monorepo-workaround-plugin";
 import { withSentryConfig } from "@sentry/nextjs";
+import { withBotId } from "botid/next/config";
 import remarkGfm from "remark-gfm";
+import { p11Headers, p11Webpack } from "./config/build/p11.mjs";
+import { pwaHeaders, pwaOptions } from "./config/pwa/p11.mjs";
 import { allRedirects, mediaUrlOf } from "./config/redirects/index.mjs";
 import { allRewrites } from "./config/rewrites/index.mjs";
 
@@ -31,143 +34,9 @@ const withMDX = createMDX({
   },
 });
 
-// The service worker (phase-01 plan 9.3 H8; optimization plan 4.8; P11 D11 owns the offline shell).
-//
-// Precache: nothing until P11. A custom `workboxOptions.exclude` REPLACES next-pwa's default excludes (source maps,
-// non-preload woff2, manifest*.js); with only [/\.wasm$/] here, 148 `.js.map` entries went into the precache, Sentry
-// deletes the maps after its upload, they 404, and every install failed ("bad-precaching-response"): the worker never
-// activated and every page load registered it again. The defaults are back, and the keep-list below admits nothing:
-// the plan precaches only the offline shell (P11: `/offline`, its chunks, fonts, pieces; budget 600 KB), which does
-// not exist yet. Precaching every chunk and public/ file (≈ 10 MB, ≈ 400 requests per visitor and per deploy) is what
-// optimization plan 0.1 row 6 removes. scripts/check-sw-precache.mjs checks the built list (CI, after the build).
-const PRECACHE_KEEP = []; // RegExps over webpack asset names (e.g. "static/chunks/app/layout-<hash>.js"); P11 fills it
-
-// A route whose fetch fails (network lost, connection reset) with nothing cached answers 504, the way a gateway
-// reports an unreachable upstream: the element fails exactly as on a network error (a script's or stylesheet's
-// `error` event, a rejected FontFace.load(), `!res.ok` for the engine's fetch) and the browser logs an ordinary
-// "Failed to load resource". Without this Workbox throws `no-response`, the rejected respondWith reaches the page,
-// and WebKit reports it there as uncaught errors per request ("no-response :: [{url: …woff2}]" and
-// "/localhost:…/x.woff2.", CI run 43246907343). Response.error() is no better on WebKit: it logs "Response served by
-// service worker is an error" and "Cannot load ." as JavaScript errors. The function is copied into sw.js as source,
-// so it uses nothing from this file.
-const NETWORK_ERROR_ON_FAILURE = {
-  handlerDidError: async () =>
-    new Response(null, { status: 504, statusText: "Gateway Timeout", headers: { "x-rc-sw": "network-error" } }),
-};
-
-const withPWA = withPWAInit({
-  dest: "public",
-  // The service worker never caches signed-in HTML, RSC payloads or /api/*
-  // responses: those are per-user documents (phase-01 plan 9.3 H8, 11.3).
-  cacheOnFrontEndNav: false,
-  aggressiveFrontEndNavCaching: false,
-  // The online chip replaces the reload (SPEC D18).
-  reloadOnOnline: false,
-  disable: process.env.NODE_ENV === "development",
-  // Registration is ours (app/components/ServiceWorkerRegistration.tsx, lib/pwa/registerServiceWorker.ts): the
-  // plugin's `window.workbox.register()` left its promise unhandled, so a navigation that cancelled the sw.js load
-  // (WebKit: "SecurityError: Script …/sw.js load failed") surfaced as an uncaught page error.
-  register: false,
-  // No public/ file is precached (see PRECACHE_KEEP above); they load, and runtime-cache, when a page uses them.
-  publicExcludes: ["!**/*"],
-  // The plugin's "start-url" route is a NetworkFirst cache of `/` registered
-  // ahead of everything else (dynamicStartUrl prepends it; cacheStartUrl would
-  // precache it); `/` renders per-user chrome, so both are off.
-  cacheStartUrl: false,
-  dynamicStartUrl: false,
-  // Only the routes below; none of the plugin's defaults. Their catch-alls ("apis", "pages", "pages-rsc*",
-  // "cross-origin") are NetworkFirst caches that store 200s whatever the Cache-Control. Every rule here matches a
-  // static asset by its request destination and path, so a document (any navigation), a fetch/XHR (destination "",
-  // RSC and /api/* included), a socket.io poll and anything else unlisted gets no route at all: the worker does not
-  // answer it and the browser loads it exactly as without a service worker (phase-01 plan 9.3: the SW never stores
-  // authenticated JSON or HTML). Each urlPattern is copied into sw.js as source, so it may use nothing from this
-  // file. scripts/check-sw-routes.mjs checks the built sw.js (CI, after the build).
-  extendDefaultRuntimeCaching: false,
-  workboxOptions: {
-    disableDevLogs: true,
-    // A new deploy's worker takes over at once (next-pwa's defaults, stated): it holds no documents and no
-    // precache, so nothing an open page relies on changes under it; the page moves to the new build on its next
-    // document load, which always comes from the network.
-    skipWaiting: true,
-    clientsClaim: true,
-    exclude: [
-      // next-pwa's defaults (a custom list replaces them): source maps (deleted after the Sentry upload), fonts
-      // the page does not preload, build manifests.
-      /\/_next\/static\/.*(?<!\.p)\.woff2/,
-      /\.map$/,
-      /^manifest.*\.js$/,
-      // The 7 MB engine: runtime-cached by its hashed folder (rc-engine-v18) when a bot game needs it.
-      /\.wasm$/,
-      ({ asset }) => !PRECACHE_KEEP.some((re) => re.test(asset.name)),
-    ],
-    runtimeCaching: [
-      {
-        // The engine (P2 plan 9.3): the hashed same-origin folder and R2's /engine/sf18-<hash>/ are immutable, so
-        // cache-first. The worker fetches the wasm with destination "", so this rule is not limited by destination.
-        urlPattern: ({ url }) => /\/sf18-[0-9a-f]{12}\//.test(url.pathname),
-        handler: "CacheFirst",
-        options: {
-          cacheName: "rc-engine-v18",
-          plugins: [NETWORK_ERROR_ON_FAILURE],
-          expiration: { maxEntries: 10 },
-          cacheableResponse: { statuses: [0, 200] },
-        },
-      },
-      {
-        // Next's hashed build output (optimization plan 4.8: runtime only, max 200 entries).
-        urlPattern: ({ request, url, sameOrigin }) =>
-          sameOrigin &&
-          url.pathname.startsWith("/_next/static/") &&
-          ["script", "style", "font", "worker"].includes(request.destination),
-        handler: "CacheFirst",
-        options: {
-          cacheName: "next-static",
-          plugins: [NETWORK_ERROR_ON_FAILURE],
-          expiration: { maxEntries: 200, maxAgeSeconds: 30 * 24 * 60 * 60 },
-          cacheableResponse: { statuses: [200] },
-        },
-      },
-      {
-        urlPattern: ({ request, url, sameOrigin }) =>
-          sameOrigin && request.destination === "image" && url.pathname === "/_next/image",
-        handler: "StaleWhileRevalidate",
-        options: {
-          cacheName: "next-image",
-          plugins: [NETWORK_ERROR_ON_FAILURE],
-          expiration: { maxEntries: 64, maxAgeSeconds: 24 * 60 * 60 },
-          cacheableResponse: { statuses: [200] },
-        },
-      },
-      {
-        // Image files from public/ (and their R2 redirects). Not /api/* or /og/*: generated images can be private
-        // or revoked (share pages).
-        urlPattern: ({ request, url, sameOrigin }) =>
-          sameOrigin &&
-          request.destination === "image" &&
-          /\.(?:png|jpe?g|gif|svg|webp|avif|ico)$/i.test(url.pathname) &&
-          !url.pathname.startsWith("/api/") &&
-          !url.pathname.startsWith("/og/"),
-        handler: "StaleWhileRevalidate",
-        options: {
-          cacheName: "static-image-assets",
-          plugins: [NETWORK_ERROR_ON_FAILURE],
-          expiration: { maxEntries: 64, maxAgeSeconds: 30 * 24 * 60 * 60 },
-          cacheableResponse: { statuses: [200] },
-        },
-      },
-      {
-        urlPattern: ({ request, url }) => request.destination === "font" && url.hostname === "fonts.gstatic.com",
-        handler: "CacheFirst",
-        options: {
-          cacheName: "google-fonts-webfonts",
-          plugins: [NETWORK_ERROR_ON_FAILURE],
-          expiration: { maxEntries: 4, maxAgeSeconds: 365 * 24 * 60 * 60 },
-          cacheableResponse: { statuses: [0, 200] },
-        },
-      },
-    ],
-  },
-});
+// The service worker (phase-01 plan 9.3 H8; optimization plan 4.8; P11 D11 owns the offline shell): its options
+// and headers live in config/pwa/p11.mjs (owner WP-E, behind NEXT_PUBLIC_PWA_V3; off = today's config unchanged).
+const withPWA = withPWAInit(pwaOptions(process.env));
 
 // Base URL of the R2 media bucket (see lib/media.ts). Its host is allowed for
 // next/image; the public/ media redirects live in config/redirects/p00-legacy.mjs.
@@ -200,9 +69,11 @@ const nextConfig = {
   // The client is bundled into the server chunks, where Prisma looks for schema.prisma and the engine next to the
   // chunk (__dirname) or under the runtime cwd; neither is packages/db on Vercel (/var/task). Prisma's monorepo
   // plugin copies both next to every chunk that holds the client (https://pris.ly/d/engine-not-found-nextjs).
-  webpack(config, { isServer }) {
+  webpack(config, { isServer, nextRuntime, webpack }) {
     if (isServer) config.plugins.push(new prismaWorkaround.PrismaPlugin());
-    return config;
+    // Phase 11 variant points (config/build/p11.mjs; interface check R0.3): NEXT_PUBLIC_PUBLIC_V3=on compiles every
+    // `*.p11-on.tsx` in place of its `*.p11-off.tsx` sibling. Off: nothing changes.
+    return p11Webpack(config, { webpack, isServer, nextRuntime }, process.env);
   },
   // Only use standalone output for Docker builds
   // Amplify uses standard Next.js output
@@ -289,37 +160,8 @@ const nextConfig = {
           },
         ],
       },
-      // Workers (Stockfish WASM + JS) — no cache (prevent stale WASM/JS mismatch)
-      {
-        source: "/workers/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=0, must-revalidate",
-          },
-        ],
-      },
-      // Hashed engine folders (/workers/sf18-<hash>/, phase-02 plan 0.2 and WP-H): the hash changes with the
-      // files, so they are immutable. Listed after the rule above so its Cache-Control wins for these paths.
-      {
-        source: "/workers/sf18-:hash/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
-          },
-        ],
-      },
-      // Service worker + manifest — no cache (need immediate updates)
-      {
-        source: "/(sw.js|manifest.json)",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=0, must-revalidate",
-          },
-        ],
-      },
+      // Workers, the hashed engine folders, the service worker and the manifest (config/pwa/p11.mjs, WP-E).
+      ...pwaHeaders(process.env),
       // Public review shares (phase-03 plan §4.4, §11.3, AP-14): opt-in links, never indexed on any environment. The
       // page also sets `robots` metadata; the header covers the image route and any crawler that skips the HTML.
       // `Referrer-Policy: no-referrer`: the code is a bearer capability, so a link followed from the page (Pricing,
@@ -362,11 +204,18 @@ const nextConfig = {
             (source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }),
           )
         : []),
+      // Phase 11 (§7.4 step 8): auth and system pages are noindex in every environment (NEXT_PUBLIC_PUBLIC_V3 only).
+      ...p11Headers(process.env),
     ];
   },
 };
 
-export default withSentryConfig(withMDX(withPWA(nextConfig)), {
+// Phase 11 (WP-B, plan §7.8 BotID): the BotID proxy rewrites for the contact form's client challenge
+// (instrumentation-client.ts initBotId, app/api/contact checkBotId). NEXT_PUBLIC_PUBLIC_V3 builds only: with the
+// switch off the config is today's.
+const withBot = process.env.NEXT_PUBLIC_PUBLIC_V3 === "on" ? withBotId : (/** @type {any} */ c) => c;
+
+export default withSentryConfig(withBot(withMDX(withPWA(nextConfig))), {
   org: "replay-chess-uf",
   project: "replay-chess-web",
   silent: !process.env.CI,

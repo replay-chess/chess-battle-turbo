@@ -26,6 +26,8 @@
  *    (its pair cap reads game_players_h2h_idx), the finish with the rating fragment and the effective-ratings read. The
  *    viewer read with its ratings LATERAL and Home's widened (h3) read are the "/api/me" and "HOME h3" entries above.
  *
+ * P11 (phase-11 plan §9.3): `p11HotQueries()` adds the contact limit count, the support sweeps and the member search.
+ *
  * Plain EXPLAIN (never executed), so the writes are planned safely; still, only a local or CI Postgres is accepted.
  * Exit 0 = pass; 1 = a missing index or a bad plan (printed); 2 = setup error.
  */
@@ -84,6 +86,8 @@ import { bumpVersionStatement, snapshotUpsertStatement } from "../../analysis-wo
 import { defaultWeaknessSettings } from "../../analysis-worker/src/weakness/settings";
 import { failedMetrics } from "@repo/chess-training/weakness/compute";
 import { healSweepStatement, pruneSnapshotsStatement, weeklyRollStatement } from "../../analysis-worker/src/scheduler/recurring/weakness";
+import { myGamesSql } from "@/lib/data/search";
+import { durableCountsSql, pruneSupportRequestsSql, retryCandidatesSql, sentTodaySql } from "@/lib/support/contact.server";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(WEB, "../..");
@@ -211,6 +215,22 @@ export function p5HotQueries(): P5HotQuery[] {
     { name: "W7 puzzle target visible to the viewer", sql: reportTargetSql(U, { targetType: "puzzle", targetRef: "00abc" }) },
     // m5c: the import purge's Mistake Bank step (import_purge_bank, once per purge batch).
     ...purgeBankQueries(),
+  ];
+}
+
+/**
+ * P11 (phase-11 plan §9.3; FIX-1, verify-1 plan m7): the contact form's durable limit count, the daily send budget, the
+ * support-retry and support-prune sweeps (all on support_requests_createdAt_idx, never a Seq Scan of the table), and
+ * the member search's own games (game_players_userId_endedAt_gameId_idx in index order: no Seq Scan, no Sort).
+ */
+export async function p11HotQueries(): Promise<P5HotQuery[]> {
+  const SUPPORT = ["support_requests"];
+  return [
+    { name: "P11 contact durable limit counts (support_requests_createdAt_idx)", sql: durableCountsSql("a".repeat(32), "ana+x@example.test", NOW), noSeq: SUPPORT },
+    { name: "P11 contact daily send budget (createdAt range)", sql: sentTodaySql(NOW), noSeq: SUPPORT },
+    { name: "P11 support-retry candidates (createdAt range)", sql: retryCandidatesSql(NOW), noSeq: SUPPORT },
+    { name: "P11 support-prune (createdAt < cut-off)", sql: pruneSupportRequestsSql(NOW), noSeq: SUPPORT },
+    { name: "P11 member search: own finished games by opponent (userId, endedAt DESC, gameId DESC)", sql: await myGamesSql(U, "tal_fan", 10) },
   ];
 }
 
@@ -571,7 +591,7 @@ async function main(argv: readonly string[]): Promise<number> {
     else console.log(`P9 indexes: ${p9.length} listed, all present`);
     if (argv.includes("--check-indexes")) return failed ? 1 : 0;
 
-    for (const q of [...p5HotQueries(), ...p6HotQueries(), ...p9HotQueries()]) {
+    for (const q of [...p5HotQueries(), ...p6HotQueries(), ...p9HotQueries(), ...(await p11HotQueries())]) {
       const plan = await db.$transaction(async (tx) => {
         await tx.$executeRawUnsafe("SET LOCAL enable_seqscan = off");
         await tx.$executeRawUnsafe("SET LOCAL enable_sort = off");

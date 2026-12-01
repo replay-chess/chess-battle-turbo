@@ -123,6 +123,9 @@ model User {
   challengesAccepted       Challenge[]      @relation("ChallengesAccepted")
   ratings                  PlayerRating[]
   settings                 UserSettings?
+  // ── M11 (Phase 11): back-relation only. Contact messages hold PII and cascade from User; consent_records keep a plain
+  // userId (no FK, anonymised by the account-deletion transaction).
+  supportRequests          SupportRequest[]
 
   @@index([googleId])
   @@index([email])
@@ -2138,4 +2141,75 @@ model UserSettings {
   user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_settings")
+}
+
+// ══ M11 (Phase 11): consent proof and contact messages (phase-11 plan 6.1-6.5) ═════════════════════════════════════════
+// Additive only: two enums, two tables, four indexes. user_settings.consent belongs to P9 (M9) and is not touched here.
+
+/// M11 (P11). Cookie-consent proof. Append-only, 24-month retention (daily cron prune, plan 7.7).
+/// No FK: rows outlive deleted users (data-model 6: consent records are kept, ids only); the P10 deletion transaction
+/// sets "userId" = NULL.
+model ConsentRecord {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt?
+  /// Random id stored in the rc_consent cookie for signed-out visitors (16 characters).
+  anonId    String?  @db.VarChar(40)
+  /// Policy version, "v1".
+  version   String   @db.VarChar(8)
+  analytics Boolean
+  replay    Boolean
+  marketing Boolean
+  /// accept_all | reject | save
+  method    String   @db.VarChar(16)
+  /// banner | settings
+  source    String   @default("banner") @db.VarChar(12)
+  /// x-vercel-ip-country, 2 letters, may be null
+  country   String?  @db.Char(2)
+  createdAt DateTime @default(now())
+
+  /// The signed-in user's newest choice (the P9 stored-choice adapter) and the audit lookup (plan 6.3).
+  @@index([userId, id(sort: Desc)])
+  @@map("consent_records")
+}
+
+enum SupportTopic {
+  BILLING
+  IMPORTING
+  COACH
+  BUG
+  OTHER
+}
+
+enum SupportStatus {
+  RECEIVED
+  SENT
+  FAILED
+  SPAM
+}
+
+/// M11 (P11). Contact-form messages (V3Contact). Holds PII: 180-day retention, deleted with the account.
+model SupportRequest {
+  id        BigInt        @id @default(autoincrement())
+  userId    BigInt?
+  name      String        @db.VarChar(120)
+  email     String        @db.VarChar(254)
+  topic     SupportTopic
+  message   String        @db.VarChar(5000)
+  /// ContactContextV1 { v:1, path?, ref?, appEnv, deviceClass? } (@repo/db/json contact-context.ts)
+  context   Json?
+  status    SupportStatus @default(RECEIVED)
+  attempts  Int           @default(0) @db.SmallInt
+  /// Resend message id of the support copy
+  emailId   String?       @db.VarChar(64)
+  lastError String?       @db.VarChar(300)
+  /// hex(sha256(RATE_LIMIT_IP_PEPPER || ip))[0:32]; durable rate limit (plan D20) and abuse review
+  ipHash    String?       @db.Char(32)
+  createdAt DateTime      @default(now())
+  sentAt    DateTime?
+  user      User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  /// durable contact limits, cron retry, daily send budget, prune (plan 6.3)
+  @@index([createdAt])
+  @@map("support_requests")
 }

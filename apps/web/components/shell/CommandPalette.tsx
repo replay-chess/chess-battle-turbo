@@ -9,8 +9,10 @@ import { useTheme } from "next-themes";
 import { Command } from "cmdk";
 import {
   BookOpen,
+  CircleHelp,
   Crown,
   CreditCard,
+  History,
   Keyboard,
   LogOut,
   MessageCircle,
@@ -35,24 +37,17 @@ import { trackShell } from "@/lib/analytics/shell-events";
 import { coachSuggestionsQuery, useCoachEntry } from "@/lib/api/queries/coach";
 import { coachTarget, paletteAskPath, reviewRefOf } from "@/lib/coach/links";
 import {
-  CATALOG_LEGENDS_URL,
-  LEGEND_SEARCH_DEBOUNCE_MS,
-  LEGEND_SEARCH_MIN,
   PALETTE_GROUPS,
   buildPaletteRows,
-  catalogLegendRows,
   filterRows,
-  legendRows,
-  legendSearchUrl,
-  parseCatalogLegends,
-  parseLegendSearch,
   askRowLabel,
   PALETTE_ASK_COPY,
   PALETTE_ASK_PLACEHOLDER,
   PALETTE_PLACEHOLDER,
-  type CatalogLegendHit,
   type PaletteRow,
 } from "@/lib/shell/palette";
+// Phase 11 (plan §7.3, WP-D): the palette's server search; today's legend search while NEXT_PUBLIC_PUBLIC_V3 is off.
+import { usePaletteSearch } from "@/lib/api/queries/search";
 import type { NavFlags } from "@/lib/nav/destinations";
 import { useFlag } from "@/lib/flags/client";
 import type { ShellUser } from "@/lib/shell/types";
@@ -78,7 +73,14 @@ const ICONS: Record<string, LucideIcon> = {
   signout: LogOut,
 };
 
-type LegendResult = { query: string; status: "ok" | "failed"; rows: PaletteRow[] };
+/** Server search rows by type (P11 `paletteRowsOf` ids are `<type>-<ref>`); today's legend rows keep the crown. */
+const SEARCH_ICONS: Record<string, LucideIcon> = {
+  legend: Crown,
+  position: Swords,
+  opening: BookOpen,
+  game: History,
+  help: CircleHelp,
+};
 
 const ITEM =
   "flex min-h-12 cursor-pointer items-center gap-3 px-4 py-1 text-body text-cb-text data-[selected=true]:bg-cb-fill forced-colors:data-[selected=true]:outline forced-colors:data-[selected=true]:outline-2 focus-visible:-outline-offset-2";
@@ -111,7 +113,6 @@ export function CommandPalette({
   const online = useOnline();
   const { defer, onCloseAutoFocus } = useDeferredAction();
   const [query, setQuery] = useState("");
-  const [legends, setLegends] = useState<LegendResult | null>(null);
   // P7 (§4.4): Ask mode, for a member with the `coach` flag (`search` otherwise, always).
   const coach = useCoachEntry() && !demo;
   const [mode, setMode] = useState<"search" | "ask">("search");
@@ -124,10 +125,8 @@ export function CommandPalette({
     searchInput.current?.focus();
   }, [mode]);
   const qc = useQueryClient();
-  // Phase 8 L7: with `learn-v3` on the legends come from the catalogue (CAT-1, fetched once while the shell is mounted,
-  // filtered here) and link to `/legends/<slug>`; off, the legacy name search and `/legends/<cuid>`.
+  // Phase 8 L7: with `learn-v3` on the legend rows come from the catalogue (lib/api/queries/search.ts).
   const catalogLegends = useFlag("learn-v3");
-  const catalog = useRef<Promise<CatalogLegendHit[]> | null>(null);
   // Set when a row navigates: focus moves to #main once the pathname changes.
   const navigatedFrom = useRef<string | null>(null);
   const skipFocusRestore = useRef(false);
@@ -138,35 +137,6 @@ export function CommandPalette({
     buildPaletteRows({ me: { referenceId: user.referenceId }, isAdmin: user.isAdmin, theme, demo, flags: navFlags }),
     query,
   );
-
-  useEffect(() => {
-    if (!open || q.length < LEGEND_SEARCH_MIN) return;
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      try {
-        if (catalogLegends) {
-          catalog.current ??= fetch(CATALOG_LEGENDS_URL).then(async (res) => {
-            if (!res.ok) throw new Error(`legends ${res.status}`);
-            return parseCatalogLegends(await res.json());
-          });
-          const all = await catalog.current;
-          if (!controller.signal.aborted) setLegends({ query: q, status: "ok", rows: catalogLegendRows(all, q) });
-          return;
-        }
-        const res = await fetch(legendSearchUrl(q), { signal: controller.signal });
-        if (!res.ok) throw new Error(`legend search ${res.status}`);
-        const hits = parseLegendSearch(await res.json());
-        if (!controller.signal.aborted) setLegends({ query: q, status: "ok", rows: legendRows(hits) });
-      } catch {
-        catalog.current = null;
-        if (!controller.signal.aborted) setLegends({ query: q, status: "failed", rows: [] });
-      }
-    }, LEGEND_SEARCH_DEBOUNCE_MS);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [open, q, catalogLegends]);
 
   // §5.5: opening the palette warms the Ask chips (CO-8, 10 min fresh in memory); never offline.
   useEffect(() => {
@@ -179,17 +149,7 @@ export function CommandPalette({
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [pathname]);
 
-  const searching = q.length >= LEGEND_SEARCH_MIN;
-  const legendState: "none" | "loading" | "offline" | "rows" = !searching
-    ? "none"
-    : !online
-      ? "offline"
-      : legends?.query !== q
-        ? "loading"
-        : legends.status === "failed"
-          ? "offline"
-          : "rows";
-  const legendHits = legendState === "rows" ? (legends?.rows ?? []) : [];
+  const { state: legendState, rows: legendHits, heading: searchHeading, loadingLabel } = usePaletteSearch({ open, query: q, demo, online, catalogLegends });
   const allRows = [...rows, ...legendHits];
   const empty = allRows.length === 0 && legendState !== "loading" && legendState !== "offline";
 
@@ -257,7 +217,7 @@ export function CommandPalette({
   const renderRow = (row: PaletteRow) => {
     const Icon =
       row.group === "legends"
-        ? Crown
+        ? (SEARCH_ICONS[row.id.slice(0, row.id.indexOf("-"))] ?? Crown)
         : row.id === "theme"
           ? theme === "dark"
             ? Sun
@@ -339,7 +299,7 @@ export function CommandPalette({
               );
             })}
             {legendState === "rows" && legendHits.length ? (
-              <Command.Group heading="Legends" className={GROUP}>
+              <Command.Group heading={searchHeading} className={GROUP}>
                 {legendHits.map(renderRow)}
               </Command.Group>
             ) : null}
@@ -350,7 +310,7 @@ export function CommandPalette({
                 className="flex items-center gap-2.5 px-4 py-3 text-ui text-cb-text-soft"
               >
                 <Spinner size="sm" />
-                Searching legends…
+                {loadingLabel}
               </div>
             ) : null}
             {legendState === "offline" ? (

@@ -17,6 +17,7 @@ import { type EndpointDef, rateLimitsOf } from "@repo/contracts/http/endpoint";
 import { HTTP_ENDPOINTS } from "@repo/contracts/http/registry";
 import type { RouteHandler } from "@/lib/api/route";
 import { route } from "@/lib/api/route";
+import { p11SwitchOf } from "@/lib/p11/api-gate";
 import { setBillingProvider } from "@/lib/billing/refresh";
 import { installTestDeps, jsonOf, noParams, request, viewerFixture } from "../helpers/route-harness";
 import { listRouteFiles, loadRouteHandlers, toRegistryPath } from "../helpers/route-modules";
@@ -168,6 +169,18 @@ const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
   "challenges.accept": "test/api/challenges.contract.int.test.ts",
   "challenges.decline": "test/api/challenges.contract.int.test.ts",
   "challenges.cancel": "test/api/challenges.contract.int.test.ts",
+  // P11 return targets (phase-11 plan §12.2): needs a `path` query; 200/204 and 0 statements there, rows in the .int test.
+  "returnTarget.get": "test/api/return-target.test.ts",
+  // P11 consent (phase-11 plan §12.2): real SQL on Docker Postgres, the real limiter (WP-G).
+  "consent.put": "test/api/consent.contract.int.test.ts",
+  "consent.get": "test/api/consent.contract.int.test.ts",
+  // P11 search and feedback (phase-11 plan §12.2; WP-D): a `q` / a body is required; real SQL, the Data Cache and the
+  // real limiter on Docker Postgres.
+  "search.public": "test/api/search.contract.int.test.ts",
+  "search.me": "test/api/search.contract.int.test.ts",
+  "feedback.create": "test/api/feedback.contract.int.test.ts",
+  // P11 WP-B: the contact form writes support_requests and idempotency_keys (Postgres).
+  "contact.create": "test/api/contact.contract.int.test.ts",
 };
 
 /**
@@ -190,10 +203,35 @@ function samplePath(path: string): { url: string; params: Record<string, string>
 }
 
 type Loaded = { def: EndpointDef; handler: RouteHandler; file: string };
+
+/**
+ * Runs `check` for every entry and fails once at the end, listing every entry that failed, so one red entry can never
+ * hide the rest of a matrix (verify-2 security N2).
+ */
+async function forEachEntry(entries: Iterable<Loaded>, check: (entry: Loaded) => Promise<void>): Promise<void> {
+  const failures: string[] = [];
+  for (const entry of entries) {
+    try {
+      await check(entry);
+    } catch (error) {
+      failures.push(`${entry.def.id} (${entry.file}): ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
+    }
+  }
+  assert.deepEqual(failures, [], `${failures.length} endpoint(s) failed:\n${failures.join("\n")}`);
+}
+
+/**
+ * The Phase 11 routes sit behind their deploy switches (lib/p11/api-gate.ts) and answer 404 while a switch is off. The
+ * matrices below must cover them as the on-build serves them, so the switches are on for this file (the handlers read
+ * them per call); each P11 *.contract.int.test.ts proves the off-case 404.
+ */
+const P11_SWITCH_ENV = ["NEXT_PUBLIC_PUBLIC_V3", "NEXT_PUBLIC_CONSENT_BAR", "NEXT_PUBLIC_PWA_V3"] as const;
+const savedSwitches = new Map(P11_SWITCH_ENV.map((name) => [name, process.env[name]]));
 const loaded = new Map<string, Loaded>();
 const unwrapped: { id: string; reason: string }[] = [];
 
 before(async () => {
+  for (const name of P11_SWITCH_ENV) process.env[name] = "on";
   const files = listRouteFiles();
   for (const file of files.filter((f) => f.usesRoute)) {
     const handlers = await loadRouteHandlers(file);
@@ -207,6 +245,10 @@ before(async () => {
 });
 
 after(() => {
+  for (const [name, value] of savedSwitches) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
   if (unwrapped.length) {
     console.log(`contract: ${unwrapped.length} registry entries without a route() handler (authz walker covers them):`);
     for (const u of unwrapped) console.log(`  - ${u.id}: ${u.reason}`);
@@ -257,41 +299,73 @@ describe("contract: registry ↔ route()", () => {
   });
 });
 
+// Review round 3 (brief g): the same walker with every P11 switch OFF, as today's dev site and a flags-off deploy serve
+// it. A gated P11 handler answers 404 not_found before route() runs (no auth, no body, no limiter); every other handler
+// still answers its signed-out 401: the gate can neither hide nor change a non-P11 route.
+describe("contract: P11 switches off", () => {
+  it("every switched P11 route answers 404 not_found; every other user/member/owner/admin route still answers 401", async () => {
+    for (const name of P11_SWITCH_ENV) process.env[name] = "off";
+    const gated: string[] = [];
+    try {
+      await forEachEntry(loaded.values(), async (entry) => {
+        const t = installTestDeps({ env: ENV });
+        try {
+          if (p11SwitchOf(entry.handler)) {
+            gated.push(entry.def.id);
+            await assertErrorEnvelope(await call(entry, entry.def.method === "GET" ? {} : { headers: { "content-type": "application/json" }, body: "{}" }), 404, "not_found");
+          } else if (["user", "member", "owner", "admin"].includes(entry.def.auth)) {
+            await assertErrorEnvelope(await call(entry), 401, "unauthorized");
+          }
+        } finally {
+          t.restore();
+        }
+      });
+    } finally {
+      for (const name of P11_SWITCH_ENV) process.env[name] = "on";
+    }
+    assert.deepEqual(
+      gated.sort(),
+      ["consent.get", "consent.put", "contact.create", "feedback.create", "returnTarget.get", "search.me", "search.public"].sort(),
+      "the gated P11 routes (lib/p11/api-gate.ts)",
+    );
+  });
+});
+
 describe("contract: auth matrix", () => {
   it("signed out → 401 on user/member/owner/admin endpoints", async () => {
-    for (const entry of loaded.values()) {
-      if (!["user", "member", "owner", "admin"].includes(entry.def.auth)) continue;
+    await forEachEntry(loaded.values(), async (entry) => {
+      if (!["user", "member", "owner", "admin"].includes(entry.def.auth)) return;
       const t = installTestDeps({ env: ENV });
       try {
         await assertErrorEnvelope(await call(entry), 401, "unauthorized");
       } finally {
         t.restore();
       }
-    }
+    });
   });
 
   it("internal and cron endpoints → 401 without their credential", async () => {
-    for (const entry of loaded.values()) {
-      if (entry.def.auth !== "internal" && entry.def.auth !== "cron") continue;
+    await forEachEntry(loaded.values(), async (entry) => {
+      if (entry.def.auth !== "internal" && entry.def.auth !== "cron") return;
       const t = installTestDeps({ env: ENV });
       try {
         await assertErrorEnvelope(await call(entry), 401, "unauthorized");
       } finally {
         t.restore();
       }
-    }
+    });
   });
 
   it("non-admin → 403 on admin endpoints", async () => {
-    for (const entry of loaded.values()) {
-      if (entry.def.auth !== "admin") continue;
+    await forEachEntry(loaded.values(), async (entry) => {
+      if (entry.def.auth !== "admin") return;
       const t = installTestDeps({ env: ENV, userId: "user_1", viewer: viewerFixture() });
       try {
         await assertErrorEnvelope(await call(entry), 403, "forbidden");
       } finally {
         t.restore();
       }
-    }
+    });
   });
 
   it("non-member → 402 with each details.reason (throwaway test.member endpoint; no P1 route is member)", async () => {
@@ -317,8 +391,8 @@ describe("contract: auth matrix", () => {
 
 describe("contract: body, rate limit, responses", () => {
   it("malformed JSON → 400 invalid_json and oversize → 413 on every endpoint with a body", async () => {
-    for (const entry of loaded.values()) {
-      if (!entry.def.body) continue;
+    await forEachEntry(loaded.values(), async (entry) => {
+      if (!entry.def.body) return;
       const t = installTestDeps({ env: ENV, userId: "user_1", viewer: viewerFixture({ role: "admin" }) });
       try {
         await assertErrorEnvelope(await call(entry, { headers: authHeaders(entry.def), body: "{nope" }), 400, "invalid_json");
@@ -331,12 +405,12 @@ describe("contract: body, rate limit, responses", () => {
       } finally {
         t.restore();
       }
-    }
+    });
   });
 
   it("429 carries Retry-After equal to retryAfterSec on every rate-limited endpoint", async () => {
-    for (const entry of loaded.values()) {
-      if (!rateLimitsOf(entry.def).length || RATE_LIMIT_AS_REDIRECT.has(entry.def.id)) continue;
+    await forEachEntry(loaded.values(), async (entry) => {
+      if (!rateLimitsOf(entry.def).length || RATE_LIMIT_AS_REDIRECT.has(entry.def.id)) return;
       const t = installTestDeps({
         env: ENV,
         userId: "user_1",
@@ -351,12 +425,12 @@ describe("contract: body, rate limit, responses", () => {
       } finally {
         t.restore();
       }
-    }
+    });
   });
 
   it("happy path: each route() endpoint answers its success status and its body parses with the contract", async () => {
-    for (const entry of loaded.values()) {
-      if (HAPPY_PATH_ELSEWHERE[entry.def.id]) continue;
+    await forEachEntry(loaded.values(), async (entry) => {
+      if (HAPPY_PATH_ELSEWHERE[entry.def.id]) return;
       const t = installTestDeps({ env: ENV, userId: "user_1", viewer: viewerFixture({ role: "admin" }) });
       try {
         const res = await call(entry, entry.def.auth === "webhook" ? signedWebhook(entry.def) : { headers: authHeaders(entry.def) });
@@ -365,7 +439,7 @@ describe("contract: body, rate limit, responses", () => {
         // A public-* success is replayed by the CDN to every client, so it carries no per-request id (FIX-B).
         if (entry.def.cache?.startsWith("public-")) assert.equal(res.headers.get("x-request-id"), null, entry.def.id);
         else assert.ok(res.headers.get("x-request-id"), entry.def.id);
-        if (!entry.def.response || res.status === 204) continue;
+        if (!entry.def.response || res.status === 204) return;
         if (entry.def.responseFormat === "text") {
           entry.def.response.parse(await res.text());
         } else if (entry.def.responseFormat === "legacy") {
@@ -376,12 +450,12 @@ describe("contract: body, rate limit, responses", () => {
       } finally {
         t.restore();
       }
-    }
+    });
   });
 
   it("webhooks: unsigned or forged → 401; a missing secret → 503 not_configured (1B·F4b)", async () => {
-    for (const entry of loaded.values()) {
-      if (entry.def.auth !== "webhook") continue;
+    await forEachEntry(loaded.values(), async (entry) => {
+      if (entry.def.auth !== "webhook") return;
       const t = installTestDeps({ env: ENV });
       try {
         await assertErrorEnvelope(await call(entry, { body: "{}" }), 401, "unauthorized");
@@ -397,7 +471,7 @@ describe("contract: body, rate limit, responses", () => {
       } finally {
         t.restore();
       }
-    }
+    });
   });
 
   it("A1 deep=1 adds db; A5 keeps the legacy top-level mirror; A18 sends Clear-Site-Data cache", async () => {
@@ -423,8 +497,8 @@ describe("contract: body, rate limit, responses", () => {
   });
 
   it("public endpoints never call auth()", async () => {
-    for (const entry of loaded.values()) {
-      if (entry.def.auth !== "public") continue;
+    await forEachEntry(loaded.values(), async (entry) => {
+      if (entry.def.auth !== "public") return;
       const t = installTestDeps({ env: ENV, userId: "user_1" });
       try {
         await call(entry);
@@ -432,6 +506,6 @@ describe("contract: body, rate limit, responses", () => {
       } finally {
         t.restore();
       }
-    }
+    });
   });
 });

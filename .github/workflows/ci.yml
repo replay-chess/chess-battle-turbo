@@ -153,6 +153,13 @@ jobs:
           NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
           DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
           DODO_PAYMENTS_ENVIRONMENT: test_mode
+          # Phase 11 (plan §9.1, interface check R0.1): the v3 site's three build switches, so the P11 budget rows (public
+          # pages ≤ 180 kB, /pricing ≤ 200, auth ≤ 210, /offline, /maintenance and the root 404 ≤ 150, no Clerk / TanStack
+          # Query / zod / posthog-js where refused), the v3 service worker's precache (≤ 600 KB) and its routes are
+          # checked. The deployed sites keep them off until the owner flips them; nightly flags-off proves the off site.
+          NEXT_PUBLIC_PUBLIC_V3: "on"
+          NEXT_PUBLIC_CONSENT_BAR: "on"
+          NEXT_PUBLIC_PWA_V3: "on"
         run: |
           set -o pipefail
           pnpm --filter web build 2>&1 | tee next-build.log
@@ -212,9 +219,10 @@ jobs:
         run: bash scripts/ci/diagnostics.sh env "Postgres service :5432 (no app servers)"
       - run: pnpm --filter @repo/db generate
       - name: Migrate and seed
-        # The integration suites need seed.ts and opening-seed.ts only; the design legends (seed:content) are seeded
-        # in e2e-smoke, where the legend specs run.
-        # P9: the Play hub's legend-position adapter (apps/web/lib/play/legend-source.int.test.ts) reads them, so they are seeded here too.
+        # seed:content writes the design legends and their positions: the P9 Play hub's legend-position adapter
+        # (apps/web/lib/play/legend-source.int.test.ts) and the P11 catalogue adapter suite
+        # (apps/web/lib/data/p11-catalog-source.int.test.ts) read them, and it must run before the suites add users
+        # (the content seed refuses a database with more than 60 users). e2e-smoke seeds them too.
         run: |
           pnpm --filter @repo/db migrate:deploy
           pnpm --filter @repo/db seed
@@ -241,6 +249,7 @@ jobs:
           docker restart "${{ job.services.db.id }}"
           for i in $(seq 1 30); do pg_isready -h localhost -p 5432 && break; sleep 1; done
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"
+          pnpm --filter @repo/db seed:content -- --apply
       - name: Realtime role for the socket and @repo/db suites (packages/db/sql/roles.sql)
         # P2 plan 12.4 / WP-D: the socket's int tests run as replay_realtime (column grants, no gameData) when
         # TEST_REALTIME_DATABASE_URL is set; without it the DB suites of apps/web-socket skip.
@@ -332,9 +341,10 @@ jobs:
   e2e-smoke:
     needs: verify
     runs-on: blacksmith-4vcpu-ubuntu-2404
-    # 45 + the P5 step (≈ 25 min on 4 workers: three bot/analysis games, the puzzle sessions, the day rollover).
-    # P9: + the P9 step (≈ 20 min: two-player queue and challenge games, the shared-position flows).
-    timeout-minutes: 95
+    # 45 + the P5 step (≈ 25 min on 4 workers: three bot/analysis games, the puzzle sessions, the day rollover)
+    # + the P9 step (≈ 20 min: two-player queue and challenge games, the shared-position flows)
+    # + the P11 steps (≈ 20 min: @p11, auth-prebuilt, the service-worker specs).
+    timeout-minutes: 120
     services:
       db:
         image: postgres:17-alpine
@@ -345,6 +355,9 @@ jobs:
       # CI diagnostics: every local server tees its stdout+stderr into this directory (e2e/fixtures/server-logs.ts).
       E2E_LOG_DIR: ${{ github.workspace }}/ci-logs
       CI: "1"
+      # checkout/activating.spec.ts creates (and deletes) one Clerk user per family; local runs never do
+      # (e2e/fixtures/clerk-signup.ts).
+      E2E_ALLOW_SIGNUP: "1"
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
       DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
       BILLING_PAYWALL: "on"
@@ -421,6 +434,23 @@ jobs:
       E2E_USER_P_PASSWORD: ${{ secrets.E2E_USER_P_PASSWORD }}
       E2E_USER_R_EMAIL: ${{ secrets.E2E_USER_R_EMAIL }}
       E2E_USER_R_PASSWORD: ${{ secrets.E2E_USER_R_PASSWORD }}
+      # Phase 11 (plan §12.3): Q (trial used) is read by the pricing and device specs; S (the connected persona with a
+      # real bank) by the offline spec. Both read-only. Without the secrets those tests skip with a reason.
+      E2E_USER_Q_EMAIL: ${{ secrets.E2E_USER_Q_EMAIL }}
+      E2E_USER_Q_PASSWORD: ${{ secrets.E2E_USER_Q_PASSWORD }}
+      E2E_USER_S_EMAIL: ${{ secrets.E2E_USER_S_EMAIL }}
+      E2E_USER_S_PASSWORD: ${{ secrets.E2E_USER_S_PASSWORD }}
+      # Phase 11: the e2e build is the v3 site (the three build switches; playwright.config.ts gives `next dev` the same,
+      # and turns the custom auth flows on with OPS_OVERRIDE, honoured only by test-hook builds).
+      NEXT_PUBLIC_PUBLIC_V3: "on"
+      NEXT_PUBLIC_CONSENT_BAR: "on"
+      NEXT_PUBLIC_PWA_V3: "on"
+      # The contact form sends nothing (rows still go RECEIVED → SENT through the real writer; honoured with the hooks).
+      CONTACT_EMAIL_DRY_RUN: "1"
+      SUPPORT_INBOX: support@example.test
+      EMAIL_FROM: ReplayChess <onboarding@resend.dev>
+      # The pricing `legacy` state comes from a users row holding this catalogue id (the upstream mock's, not Dodo's).
+      DODO_LEGACY_PLAYER_PRODUCT_ID: pdt_ci_legacy
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v5
@@ -428,7 +458,7 @@ jobs:
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Environment (versions, commit, env names, ports)
-        run: bash scripts/ci/diagnostics.sh env "web :3000 (next start), socket main :3002 / fast :3102 / restartable :3103, analysis worker :3003, upstream mock :4010, PostHog sink :4011, puzzle shards :4012, flags-off :3110, Postgres :5432"
+        run: bash scripts/ci/diagnostics.sh env "web :3000 (next start), socket main :3002 / fast :3102 / restartable :3103, analysis worker :3003, upstream mock :4010, PostHog sink :4011, puzzle shards :4012, flags-off :3110, auth-prebuilt :3112, Postgres :5432"
       - run: pnpm --filter web exec playwright install --with-deps chromium webkit
       - name: Random webhook signing keys for this run
         run: |
@@ -501,6 +531,10 @@ jobs:
           echo $! > ../../next-start.pid
           for _ in $(seq 1 60); do curl -fsS http://localhost:3000/api/health > /dev/null && break; sleep 1; done
           AUTHZ_BASE_URL=http://localhost:3000 pnpm exec tsx --test test/authz/walker.test.ts
+          # Phase 11 (plan §9.1): every static marketing document (HTML + flight) ≤ 60 KB compressed. `/` and `/pricing`
+          # run Clerk's middleware, whose development instance answers a cookie-less client with its handshake redirect;
+          # they are measured by Lighthouse (lighthouse-p11) and on the deployed site instead.
+          node scripts/qa/check-document-size.mjs --base http://localhost:3000 /about /help /contact /terms /privacy /cookies /licenses /blog
       - name: Stop next start
         if: always()
         # `pnpm start` forks next-server; stop both so Playwright's webServer gets port 3000.
@@ -598,6 +632,35 @@ jobs:
           E2E_PHASES: "9"
           FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,play-hub-v3:on,online-legend-pool:on
         run: pnpm --filter web exec playwright test --project=chromium --project=play-queue --project=webkit-iphone
+      - name: Keep the P6 step's report and results (the P11 steps write the same folders)
+        if: success() || failure()
+        working-directory: apps/web
+        run: |
+          if [ -d playwright-report ]; then mv playwright-report playwright-report-p6; fi
+          if [ -d test-results ]; then mv test-results test-results-p6; fi
+      - name: P11 public site, auth and system screens (@p11 on chromium, @p11 @smoke on webkit-iphone)
+        # phase-11 plan §12.3: e2e/specs/{public,auth,system,p11}/** on the same v3 build and servers; Clerk is the
+        # development instance (testing token), FAPI errors are stood in at the route, nothing creates a Clerk user (the
+        # stage-B-only steps skip with their reason). Runs even when an earlier step failed.
+        if: success() || failure()
+        env:
+          E2E_PHASES: "11"
+        run: pnpm --filter web exec playwright test --project=chromium --project=webkit-iphone
+      - name: Keep the P11 step's report and results
+        if: success() || failure()
+        working-directory: apps/web
+        run: |
+          if [ -d playwright-report ]; then mv playwright-report playwright-report-p11; fi
+          if [ -d test-results ]; then mv test-results test-results-p11; fi
+      - name: P11 auth-prebuilt (sign-in and sign-up against Clerk's prebuilt components, auth-v3 off)
+        # Its own web server on :3112 (the same build, OPS_OVERRIDE auth_custom_flows=false): the kill switch's fallback.
+        if: success() || failure()
+        run: pnpm --filter web exec playwright test --project=auth-prebuilt
+      - name: P11 service-worker specs (sw-on, the production build with service workers allowed)
+        # offline page and per-user cache, shared device, kill switch (worker-kill transpiled by the spec), update prompt.
+        # The whole sw-on project (every phase's @smoke under the worker first) runs nightly; here only the SW specs.
+        if: success() || failure()
+        run: pnpm --filter web exec playwright test --project=sw-on --no-deps
       - name: Redact the server logs (the report below takes the authz walker's next start log)
         if: always()
         run: bash scripts/ci/diagnostics.sh redact
@@ -612,12 +675,16 @@ jobs:
             apps/web/playwright-report-p6/
             apps/web/playwright-report-p5/
             apps/web/playwright-report-p5/
+            apps/web/playwright-report-p6/
+            apps/web/playwright-report-p11/
             apps/web/test-results/results.json
             apps/web/test-results-smoke/results.json
             apps/web/test-results-p5/results.json
             apps/web/test-results-p6/results.json
             apps/web/test-results-p5/results.json
             apps/web/test-results-p5/results.json
+            apps/web/test-results-p6/results.json
+            apps/web/test-results-p11/results.json
             ci-logs/next-start-authz.log
           retention-days: 14
           if-no-files-found: ignore
@@ -637,12 +704,16 @@ jobs:
             apps/web/playwright-report-p6/
             apps/web/playwright-report-p5/
             apps/web/playwright-report-p5/
+            apps/web/playwright-report-p6/
+            apps/web/playwright-report-p11/
             apps/web/test-results/
             apps/web/test-results-smoke/
             apps/web/test-results-p5/
             apps/web/test-results-p6/
             apps/web/test-results-p5/
             apps/web/test-results-p5/
+            apps/web/test-results-p6/
+            apps/web/test-results-p11/
           retention-days: 7
           if-no-files-found: ignore
 
@@ -1294,3 +1365,95 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+
+  devices-p11:
+    # phase-11 plan §12.3 (WP-I): the 41 P11 boards in every state on their device (ui/p11-states.spec.ts: the demo
+    # routes, distinct states, axe serious/critical, screenshots in the official image only) and the real routes on the
+    # PR tier (layout/p11-viewport.spec.ts: lock screens one viewport, flow screens no sideways scroll, CLS ≤ 0.05, hit
+    # targets, the consent bar never over a board; users R and Q on /pricing; member A's P3 review seed). Nightly
+    # devices-full runs the layout spec on all 40 projects. The v3 build switches are on (as the e2e build).
+    needs: verify
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 45
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      # CI diagnostics: every local server tees its stdout+stderr into this directory (e2e/fixtures/server-logs.ts).
+      E2E_LOG_DIR: ${{ github.workspace }}/ci-logs
+      CI: "1"
+      DEVICES_TIER: pr
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
+      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
+      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      BILLING_PAYWALL: "on"
+      ALLOW_TEST_HOOKS: "1"
+      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,weakness:on
+      OPS_OVERRIDE: '{"flags":{"auth_custom_flows":true}}'
+      NEXT_PUBLIC_PUBLIC_V3: "on"
+      NEXT_PUBLIC_CONSENT_BAR: "on"
+      NEXT_PUBLIC_PWA_V3: "on"
+      E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
+      E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
+      E2E_USER_Q_EMAIL: ${{ secrets.E2E_USER_Q_EMAIL }}
+      E2E_USER_Q_PASSWORD: ${{ secrets.E2E_USER_Q_PASSWORD }}
+      E2E_USER_R_EMAIL: ${{ secrets.E2E_USER_R_EMAIL }}
+      E2E_USER_R_PASSWORD: ${{ secrets.E2E_USER_R_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Environment (versions, commit, env names, ports)
+        run: bash scripts/ci/diagnostics.sh env "devices web :3100 (next build + start), puzzle shards :4012, Postgres :5432"
+      - run: pnpm --filter web exec playwright install --with-deps chromium webkit
+      - name: Migrate and seed the Docker database (the content seed holds the legend the auth return target names)
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+          pnpm --filter @repo/db seed:openings
+          pnpm --filter @repo/db seed:content -- --apply
+      - name: P11 board states (ui projects) and real routes (PR tier), 4 workers (builds .next-devices, serves :3100)
+        run: pnpm --filter web exec playwright test -c playwright.devices.config.ts ui/p11-states.spec.ts layout/p11-viewport.spec.ts
+      - name: P11 real routes of the member (the in-shell 404 frame, the member's /pricing) on the real-route projects
+        if: ${{ !cancelled() }}
+        run: pnpm --filter web exec playwright test -c playwright.devices.config.ts layout/routes.real.ts --grep @p11
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: devices-p11-report
+          path: |
+            apps/web/playwright-report-devices/
+            apps/web/test-results-devices/results.json
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Diagnostics on failure (containers, ports, the last 200 lines of each server log; redacted)
+        if: failure()
+        run: bash scripts/ci/diagnostics.sh failure
+      - name: Upload the diagnostics (server logs, Playwright report, traces, screenshots, results JSON)
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: devices-p11-diagnostics
+          path: |
+            ci-logs/
+            apps/web/playwright-report-devices/
+            apps/web/test-results/
+            apps/web/test-results-devices/
+          retention-days: 7
+          if-no-files-found: ignore

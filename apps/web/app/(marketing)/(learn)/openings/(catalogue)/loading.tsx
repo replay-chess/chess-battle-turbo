@@ -5,7 +5,7 @@
 // /legends).
 import { ViewportStage } from "@/components/layout/ViewportStage";
 import { LearnSubNav } from "@/components/marketing/LearnSubNav";
-import { MarketingTopNav } from "@/components/marketing/TopNav";
+import { MarketingTopNav } from "@/components/learn/LearnTopNav";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 
 export default function OpeningsLoading() {
