@@ -121,7 +121,7 @@ describe("B12 Clerk HTTP client", () => {
     assert.equal(tries, 1 + CLERK_RETRIES_429, "a lasting 429 gives up after the retries");
   });
 
-  it("regression: clerk-metadata-502 — a gateway error is tried again (at most 3 in all); 4xx and 429 are not", async () => {
+  it("regression: clerk-metadata-502 — a gateway error is tried again (at most 3 in all); other 4xx are not (a 429 has its own retries, P9)", async () => {
     const statuses: number[] = [];
     const waits: number[] = [];
     const seq = (codes: number[]) =>
@@ -140,7 +140,7 @@ describe("B12 Clerk HTTP client", () => {
     await assert.rejects(down.mergePublicMetadata("user_x", {} as never), /Clerk PATCH \/users\/user_…\/metadata: 502/);
     assert.equal(statuses.length, CLERK_GATEWAY_ATTEMPTS);
 
-    for (const status of [400, 404, 429]) {
+    for (const status of [400, 404]) {
       statuses.length = 0;
       const api = clerkHttpApi({ key: "sk_test_k", fetchImpl: seq([status]), sleepImpl: async () => {}, spacingMs: 0 });
       await assert.rejects(api.listUsers(["user_x"]), new RegExp(`: ${status}$`));

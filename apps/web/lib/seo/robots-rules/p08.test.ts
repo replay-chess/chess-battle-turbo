@@ -12,9 +12,11 @@ const blocked = (path: string) => ROBOTS_DISALLOW.some((rule) => path.startsWith
 
 describe("P8 robots rules", () => {
   it("appends /learn/lessons, /play/legend and /legacy/ after P1's and P3's lists", () => {
-    assert.deepEqual(ROBOTS_DISALLOW.slice(-3), ["/learn/lessons", "/play/legend", "/legacy/"]);
-    assert.deepEqual(ROBOTS_DISALLOW.slice(0, -3), foldDisallow([p01, p03]));
-    assert.deepEqual(foldDisallow([p01, p03, p08]), [...ROBOTS_DISALLOW]);
+    // Phase 9 appends after these (and reopens /join/): the order is checked on the fold up to P8.
+    const upToP8 = foldDisallow([p01, p03, p08]);
+    assert.deepEqual(upToP8.slice(-3), ["/learn/lessons", "/play/legend", "/legacy/"]);
+    assert.deepEqual(upToP8.slice(0, -3), foldDisallow([p01, p03]));
+    for (const p of ["/learn/lessons", "/play/legend", "/legacy/"]) assert.ok(ROBOTS_DISALLOW.includes(p), p);
   });
 
   it("blocks the member Learn surfaces and the legacy copies", () => {

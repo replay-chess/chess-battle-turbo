@@ -102,13 +102,15 @@ describe("config/redirects/p08.mjs permanent follows APP_ENV", () => {
     );
   });
 
-  it("the registry: P0's host rule first, the /try lines in P0's place, P8's after P3's", () => {
+  it("the registry: P0's host rule first, the /try lines in P0's place, P8's after P3's, P9's after P8's", () => {
     const all = allRedirects({ LEARN_PUBLIC_V3: "on", APP_ENV: "dev" }) as Redirect[];
     assert.equal(all[0]?.has?.[0]?.type, "host");
     const sources = all.map((r) => r.source);
     assert.ok(sources.indexOf("/try") < sources.indexOf("/review"), "the /try rules stay in P0's block");
     assert.ok(sources.indexOf("/review") < sources.indexOf("/openings"), "P8 after P3");
-    assert.equal(all.at(-1)?.source, "/learn");
+    // Phase 9's rules come after P8's (config/redirects/index.mjs PHASES, oldest first): /learn is P8's last.
+    assert.ok(sources.includes("/learn"));
+    assert.ok(sources.lastIndexOf("/openings") < sources.lastIndexOf("/learn"), "/learn closes P8's block");
     const off = allRedirects({ APP_ENV: "dev" }) as Redirect[];
     assert.equal(off.some((r) => r.source === "/openings" || r.source === "/learn"), false);
     assert.equal(off.find((r) => r.source === "/try")?.destination, "/pricing");

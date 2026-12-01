@@ -84,6 +84,9 @@ The `queue:join` ack is a named size exception: ≤ 704 B (`QUEUE_JOIN_ACK_BUDGE
 | `entitlement:changed` | `user` | no | 640 B | `web` | `v`, `entitlement`, `subscriptionUpdatedAt`, `paymentFailed?` |
 | `bank:due_changed` | `user` | no | 120 B | `web`, `wk` | `v`, `bankDue`, `dueRaw`, `total`, `nextAt` |
 | `mistakes:added` | `user` | no | 120 B | `web`, `wk` | `v`, `games`, `added`, `cardsAdded`, `total`, `bankDue` |
+| `weakness:progress` | `user` | no | 180 B | `web`, `wk` | `v`, `pct`, `step`, `etaSec`, `stalled`, `analysed`, `target`, `importDone`, `importTotal` |
+| `weakness:ready` | `user` | no | 160 B | `web`, `wk` | `v`, `snapshotKey`, `status`, `version`, `bumped`, `topLabel` |
+| `review:text_ready` | `user` | no | 120 B | `web`, `wk` | `v`, `gameRef`, `color`, `status`, `promptVersion` |
 | `challenge:accepted` | `user` | no | 120 B | `web` | `v`, `code`, `gameRef`, `by` |
 | `challenge:declined` | `user` | no | 96 B | `web` | `v`, `code`, `by` |
 | `prefs:updated` | `user` | no | 32 B | `web` | `v`, `version` |

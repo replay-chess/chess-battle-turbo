@@ -12,7 +12,6 @@ import { homeQuery } from "@/lib/api/queries/home";
 import { useFlag } from "@/lib/flags/client";
 import { trackTrain } from "@/lib/analytics/train-events";
 import { homeRefetchInvalidator, useHomeEvents } from "@/lib/realtime/handlers/home";
-import { useFlag } from "@/lib/flags/client";
 import { useTrainEvents } from "@/lib/realtime/handlers/train";
 import { useWeaknessEvents } from "@/lib/realtime/handlers/weakness";
 import { homeViewState } from "./copy";

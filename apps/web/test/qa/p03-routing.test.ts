@@ -5,7 +5,6 @@ import { describe, it } from "node:test";
 // The plain .mjs registry next.config.js imports (typed through its JSDoc).
 import { allRedirects } from "../../config/redirects/index.mjs";
 import { redirects as p00 } from "../../config/redirects/p00-legacy.mjs";
-import * as p00 from "../../config/redirects/p00-legacy.mjs";
 
 type Redirect = { source: string; destination: string; permanent: boolean };
 
