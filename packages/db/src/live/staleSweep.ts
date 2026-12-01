@@ -94,7 +94,8 @@ export async function staleSweep(db: SqlClient, options: StaleSweepOptions): Pro
 
 /**
  * Web daily cron (P1 CRON-1): stale bot games → ABORTED, their game_players rows ended, `gamesVersion` bumped once
- * per member. One statement. Run with `$queryRaw`; returns `{ aborted }`.
+ * per member. One statement. P8's legend-practice games (`LEGEND_BOT`) are bot games too: an abandoned one would
+ * otherwise stay IN_PROGRESS for ever and keep being offered as the resumable game (Q-G1). Run with `$queryRaw`; returns `{ aborted }`.
  */
 export function staleBotSweepSql(days: number = STALE_BOT_DAYS): Prisma.Sql {
   return Prisma.sql`
@@ -103,7 +104,7 @@ export function staleBotSweepSql(days: number = STALE_BOT_DAYS): Prisma.Sql {
              "clockRunning" = NULL, "phaseEndsAt" = NULL,
              meta = COALESCE(meta, '{}'::jsonb) || '{"abortedBy":"stale"}'::jsonb,
              "completedAt" = now(), "updatedAt" = now(), "analysisStatus" = 'SKIPPED'
-       WHERE status = 'IN_PROGRESS' AND mode = 'BOT' AND "lastMoveAt" < now() - (${days}::int * interval '1 day')
+       WHERE status = 'IN_PROGRESS' AND mode IN ('BOT', 'LEGEND_BOT') AND "lastMoveAt" < now() - (${days}::int * interval '1 day')
       RETURNING id
     ), gp AS (
       UPDATE game_players SET result = 'ABORTED', "endedAt" = now(), "updatedAt" = now()

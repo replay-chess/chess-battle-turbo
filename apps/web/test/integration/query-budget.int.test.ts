@@ -4,12 +4,14 @@
 // | path                                         | budget | owner        |
 // | GET /api/health                              | 0      | 1B·F1        |
 // | GET /api/health?deep=1                       | 2 (SELECT 1 + limiter upsert) | 1B·F1 |
-// | GET /api/openings, CDN miss, warm data cache | 0 (cold: 1) | 1B·F1   |
+// | GET /api/openings (P8 CAT-3), warm volumes   | 0 (cold: 8, the catalogue version's volumes) | P8 WP-1 |
 // | GET /api/socket-token (viewer stubbed)       | 0      | 1B·F1        |
 // | (app) layout viewer read                     | 1      | 1B·J         |
 // | GET /api/me                                  | 1      | 1B·F4a       |
 // | POST /api/billing/refresh                    | ≤ 4    | 1B·F4a       |
 // | webhook happy path (duplicate: 1)            | ≤ 4    | 1B·F4b       |
+// P8: the catalogue routes read volumes that start with `import "server-only"` (resolvable only by Next.js).
+import "../helpers/server-only-stub";
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { RouteHandler } from "@/lib/api/route";
@@ -63,21 +65,21 @@ describe("query budgets", { skip: url ? false : "TEST_DATABASE_URL not set" }, (
     }
   });
 
-  it("GET /api/openings: cold data cache = 1 statement, warm = 0", async () => {
+  it("GET /api/openings (CAT-3): cold data cache = 8 statements (one per volume), warm = 0", async () => {
     const memo = new Map<string, unknown>();
     const t = installTestDeps({
       overrides: {
         dataCache: (fn, keyParts) => async () => {
           const key = keyParts.join("|");
-          if (!memo.has(key)) memo.set(key, await fn());
-          return memo.get(key) as Awaited<ReturnType<typeof fn>>;
+          if (!memo.has(key)) memo.set(key, JSON.stringify(await fn()));
+          return JSON.parse(memo.get(key) as string) as Awaited<ReturnType<typeof fn>>;
         },
       },
     });
     try {
       const cold = await openings(request("/api/openings"), noParams());
-      assert.equal(cold.status, 200);
-      assert.equal(routeStatements(t.recorded), 1);
+      assert.equal(cold.status, 200, await cold.clone().text());
+      assert.equal(routeStatements(t.recorded), 8);
       const warm = await openings(request("/api/openings"), noParams());
       assert.equal(warm.status, 200);
       assert.equal(routeStatements(t.recorded), 0);

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { QueryClient } from "@tanstack/react-query";
+import { dayKey } from "@repo/chess-training/day";
 import { bankNextPageFixture, bankPageFixture, badgesFixture, homeFixture, sessionPayloadFixture, sessionSummaryFixture, trainTodayFixture } from "@repo/contracts/http/fixtures/p05";
 import { qk } from "../keys";
 import { BADGES_STALE_MS, badgesQuery, HOME_STALE_MS, homeQuery } from "./home";
@@ -19,6 +20,7 @@ import {
   themesQuery,
   TODAY_STALE_MS,
   todayStaleTime,
+  hubDayKey,
   trainSessionPath,
   trainSessionQuery,
   trainTodayQuery,
@@ -62,6 +64,28 @@ describe("train query options", () => {
     assert.equal(todayStaleTime(d, "2026-11-13"), 0);
     assert.equal(todayStaleTime(undefined, "2026-11-13"), TODAY_STALE_MS);
     assert.equal(todayStaleTime(d), TODAY_STALE_MS);
+  });
+
+  it("a day pinned by a zone change stays today's until the local day moves on (any hour of the day)", () => {
+    // Real day keys: a day opened in UTC (day start 04:00) and the member's zone now Asia/Calcutta. Every UTC hour of
+    // one date, so the 00:00–04:00 UTC window (IST already on the next training day, UTC still on the pinned one) is in.
+    const d = trainTodayFixture("default");
+    for (let h = 0; h < 24; h++) {
+      const renderMs = Date.UTC(2026, 10, 19, h, 15);
+      const seededDayKey = dayKey(new Date(renderMs), "UTC", 4); // the server's pinned day
+      const key = (ms: number) => dayKey(new Date(ms), "Asia/Calcutta", 4);
+      const pinned = { ...d, dayKey: seededDayKey };
+      const first = hubDayKey({ seededDayKey, renderDayKey: key(renderMs), localDayKey: key(renderMs + 60_000) });
+      assert.equal(todayStaleTime(pinned, first), TODAY_STALE_MS, `${h}:15 UTC: the seeded plan is fresh at first paint`);
+      // The local day moves on (+24 h): stale at once, as before.
+      const next = hubDayKey({ seededDayKey, renderDayKey: key(renderMs), localDayKey: key(renderMs + 86_400_000) });
+      assert.equal(next, key(renderMs + 86_400_000));
+      assert.equal(todayStaleTime(pinned, next), 0, `${h}:15 UTC: a day later the plan refetches`);
+    }
+    // No pin: the local key, whatever was seeded; nothing seeded yet: the local key.
+    assert.equal(hubDayKey({ seededDayKey: "2026-11-12", renderDayKey: "2026-11-12", localDayKey: "2026-11-12" }), "2026-11-12");
+    assert.equal(hubDayKey({ seededDayKey: undefined, renderDayKey: undefined, localDayKey: "2026-11-13" }), "2026-11-13");
+    assert.equal(hubDayKey({ seededDayKey: "2026-11-12", renderDayKey: undefined, localDayKey: undefined }), undefined);
   });
 
   it("the bank query string drops empty values and the cursor of page 1", () => {

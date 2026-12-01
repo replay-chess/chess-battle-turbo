@@ -4,6 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@repo/db";
 import { logger } from "@/lib/logger";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { after } from "next/server";
+import { revalidateCatalog } from "@/lib/catalog/revalidate";
+import { tagsFor } from "@/lib/catalog/tags";
 
 const createLegendSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -54,6 +57,7 @@ export async function POST(request: NextRequest) {
     });
 
     logger.info("Legend created successfully: " + legend.id);
+    after(() => revalidateCatalog(tagsFor({ kind: "legend", slug: legend.slug }))); // P8 (phase-08 §7.4): purge the catalogue
 
     return NextResponse.json(
       {

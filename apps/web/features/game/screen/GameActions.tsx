@@ -146,8 +146,11 @@ function ResignConfirmBody() {
   );
 }
 
+/** P8: a later phase's in-game buttons for a bot game (legend practice: Restart, assists), in place of Hint/Undo. */
+type BotActions = ((variant: "row" | "bar") => React.ReactNode) | undefined;
+
 /** The action row inside the panel (side mode). */
-export function GameActionRow() {
+export function GameActionRow({ botActions }: { botActions?: BotActions } = {}) {
   const view = useView();
   const h = useHandlers();
   const resignOpen = useGame((g) => g.resignOpen);
@@ -163,7 +166,7 @@ export function GameActionRow() {
       <button type="button" className="g-act g-sq44" onClick={h.next} disabled={!h.canNext} aria-label={BUTTONS.nextMove}>
         <IconNext />
       </button>
-      <PrimaryActions variant="row" />
+      <PrimaryActions variant="row" botActions={botActions} />
       <Popover open={resignOpen && !stack} onOpenChange={(open) => dispatch({ type: "resign", open })}>
         {/* A real box (not display:contents, which has none): the popover is placed against it, next to ⋯
             (plan 4.2 rules 1 and 3). regression: FIX-A — it opened at the viewport's top-left over a8/b8. */}
@@ -180,7 +183,7 @@ export function GameActionRow() {
   );
 }
 
-function PrimaryActions({ variant }: { variant: "row" | "bar" }) {
+function PrimaryActions({ variant, botActions }: { variant: "row" | "bar"; botActions?: BotActions }) {
   const view = useView();
   const h = useHandlers();
   const a = view.actions;
@@ -204,6 +207,7 @@ function PrimaryActions({ variant }: { variant: "row" | "bar" }) {
         </button>
       );
     case "bot":
+      if (botActions) return <>{botActions(variant)}</>;
       return (
         <>
           <button type="button" className={cls2} onClick={h.hint} data-testid={`hint-button${sfx}`}>
@@ -243,7 +247,7 @@ function PrimaryActions({ variant }: { variant: "row" | "bar" }) {
 }
 
 /** BoardStage footer: the bottom control bar on phones and iPad portrait (56/64 px + safe area). */
-export function GameActionBar({ resultSlots }: { resultSlots?: ResultSlots } = {}) {
+export function GameActionBar({ resultSlots, botActions }: { resultSlots?: ResultSlots; botActions?: BotActions } = {}) {
   const view = useView();
   const h = useHandlers();
   const stack = useMediaQuery(STACK_QUERY);
@@ -256,7 +260,8 @@ export function GameActionBar({ resultSlots }: { resultSlots?: ResultSlots } = {
     <div className="g-foot" data-g-stack="" data-testid="game-action-bar">
       {a === "online" || a === "spect" || a === "over" ? (
         <>
-          <button type="button" className="g-foot__btn" onClick={h.prev} disabled={!h.canPrev} aria-label={BUTTONS.previousMove}>
+          {/* WCAG 2.5.3 (axe label-content-name-mismatch): the name begins with the visible "Back". */}
+          <button type="button" className="g-foot__btn" onClick={h.prev} disabled={!h.canPrev} aria-label={`${BUTTONS.back}: ${BUTTONS.previousMove}`}>
             <IconPrev size={18} />
             {BUTTONS.back}
           </button>
@@ -284,7 +289,7 @@ export function GameActionBar({ resultSlots }: { resultSlots?: ResultSlots } = {
           </button>
         </>
       ) : null}
-      {a === "over" ? null : <PrimaryActions variant="bar" />}
+      {a === "over" ? null : <PrimaryActions variant="bar" botActions={botActions} />}
       {a === "spect" || a === "over" ? null : <GameMenu actions={a} variant="bar" />}
       <Sheet open={resignOpen && stack} onOpenChange={(open) => dispatch({ type: "resign", open })}>
         <SheetContent title={RESIGN_TITLE} hideTitle data-testid="resign-confirm-sheet">

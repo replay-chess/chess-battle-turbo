@@ -1,12 +1,13 @@
-// Today's plan end to end (phase-05 plan §12.4 `train-plan.spec.ts`; owner tests T4–T6; §4.2, §4.4, §4.7, §10.1). @p5
+// Today's plan end to end (phase-05 plan Â§12.4 `train-plan.spec.ts`; owner tests T4âT6; Â§4.2, Â§4.4, Â§4.7, Â§10.1). @p5
 //
 // Leased `train-plan` (3 NEW cards from one analysed game due now, streak 4 ending yesterday, no plan built today) on
-// desktop-1440, iPhone and Android at 100 %: /train shows "0 of 2 done" and the streak → Start Today's Plan → the
-// runner (kind daily: the plan's bank step, then its 3 puzzles) → item 1 solved first try (Good suggested, taken),
+// desktop-1440, iPhone and Android at 100 %: /train shows "0 of 3 done" (P8: step 3 is the legend lesson while
+// `learn-v3` is on, as for every e2e member) and the streak â Start Today's Plan â the
+// runner (kind daily: the plan's bank step, then its 3 puzzles) â item 1 solved first try (Good suggested, taken),
 // item 2 with one hint (Hard suggested, overridden to Good), item 3 a wrong move then Show Solution (Again suggested,
-// taken) → the three puzzles solved first try → item 3 comes back once as its pass-2 copy and is solved → the summary
-// ("6 / 6", a 4-row grade table with real interval labels, the themes) → Back to Train → "Done for today",
-// "2 of 2 done", streak 5 (+1 once).
+// taken) â the three puzzles solved first try â item 3 comes back once as its pass-2 copy and is solved â the summary
+// ("6 / 6", a 4-row grade table with real interval labels, the themes) â Back to Train â "Done for today",
+// "2 of 3 done" (the lesson step stays open), streak 5 (+1 once).
 //
 // Telemetry through the sink (X6): `train_session_started {kind: daily, source: plan}` once, `train_item_graded` exactly
 // 7 times (4 bank grades incl. the re-queue, one `overridden: true`; 3 puzzles), `train_session_completed
@@ -49,12 +50,12 @@ const RUNNER_STATES = ["solve", "hint", "wrong", "correct", "solution"] as const
 const INTERVAL = /^(< \d+ min|\d+ (min|hour|hours|day|days|week|weeks|month|months))$/;
 
 for (const device of ["desktop-1440", "iphone", "android"] as const) {
-  test.describe(`today's plan · ${device}@100`, { tag: ["@p5"] }, () => {
+  test.describe(`today's plan Â· ${device}@100`, { tag: ["@p5"] }, () => {
     // The personas live in UTC; a browser in another zone would PATCH the stored zone (the hub syncs it).
     test.use({ ...DEVICES[device], timezoneId: "UTC" });
 
     test(
-      "T4–T6: 0 of 2 → Good / Hard→Good / wrong + solution → Again → puzzles → re-queued once → summary → done, streak +1",
+      "T4âT6: 0 of 2 â Good / HardâGood / wrong + solution â Again â puzzles â re-queued once â summary â done, streak +1",
       {
         tag: [
           ...stateTags("hub", "default"),
@@ -74,7 +75,8 @@ for (const device of ["desktop-1440", "iphone", "android"] as const) {
 
         await gotoOk(page, "/train");
         await expect(page.locator('[data-testid="train-hub"][data-state="default"]')).toBeVisible({ timeout: 120_000 });
-        await expect(page.getByTestId("train-plan-progress")).toHaveText(/0 of 2 done/);
+        await expect(page.getByTestId("train-plan-progress")).toHaveText(/0 of 3 done/);
+        await expect(page.getByTestId("train-plan-step-3")).toHaveAttribute("href", "/learn/lessons/morphy-opera-game?from=plan");
         const streak = page.getByTestId("train-streak").or(page.getByTestId("train-streak-chip")).filter({ visible: true }).first();
         await expect(streak).toContainText("4");
         await noDocumentScroll(page, "hub");
@@ -83,7 +85,7 @@ for (const device of ["desktop-1440", "iphone", "android"] as const) {
           await expect(page.locator('[data-rc-nav] a[href="/train"]').first()).toHaveAttribute("aria-current", "page");
           for (const sub of ["/train/bank", "/train/puzzles"]) await expect(page.locator(`[data-rc-nav] a[href="${sub}"]`).first()).toBeVisible();
         }
-        await telemetry.expect("train_hub_viewed", { state: "default", plan_done: 0, plan_total: 2, streak: 4 }, { count: 1, source: "client" });
+        await telemetry.expect("train_hub_viewed", { state: "default", plan_done: 0, plan_total: 3, streak: 4 }, { count: 1, source: "client" });
 
         await page.locator('[data-testid="train-plan-cta"]:visible, [data-testid="train-sticky-cta-button"]:visible').first().click();
         await page.waitForURL(/\/train\/bank\/session/, { timeout: 120_000 });
@@ -97,7 +99,7 @@ for (const device of ["desktop-1440", "iphone", "android"] as const) {
         forbidSolutions(telemetry, payload.items);
         const items = itemsById(payload);
 
-        // 1: first try → Good suggested, with the real FSRS intervals of a NEW card.
+        // 1: first try â Good suggested, with the real FSRS intervals of a NEW card.
         let id = await nextItem(page, null);
         expect(itemOf(items, id).kind).not.toBe("puzzle");
         await solveItem(page, itemOf(items, id));
@@ -107,14 +109,14 @@ for (const device of ["desktop-1440", "iphone", "android"] as const) {
         expect(labels.again).toBe("< 10 min");
         await grade(page, "good");
 
-        // 2: one hint → Hard suggested, overridden to Good.
+        // 2: one hint â Hard suggested, overridden to Good.
         id = await nextItem(page, id);
         await hint(page);
         await solveItem(page, itemOf(items, id));
         expect(await suggested(page)).toBe("hard");
         await grade(page, "good");
 
-        // 3: a wrong move, then Show Solution → Again suggested.
+        // 3: a wrong move, then Show Solution â Again suggested.
         id = await nextItem(page, id);
         const third = id;
         await playUci(page, wrongMove(itemOf(items, id)));
@@ -161,8 +163,10 @@ for (const device of ["desktop-1440", "iphone", "android"] as const) {
 
         await page.getByTestId("summary-back").click();
         await page.waitForURL(/\/train$/, { timeout: 120_000 });
-        await expect(page.getByTestId("train-plan-progress")).toHaveText(/2 of 2 done/, { timeout: 60_000 });
-        await expect(page.getByText("Done for today").first()).toBeVisible();
+        await expect(page.getByTestId("train-plan-progress")).toHaveText(/2 of 3 done/, { timeout: 60_000 });
+        // P8 (`learn-v3` on): step 3, the legend lesson, is still open, so the hub stays on "Today’s plan" (2 of 3).
+        await expect(page.getByTestId("train-plan-step-3")).toBeVisible();
+        await expect(page.getByText("Done for today")).toHaveCount(0);
         await expect(streak).toContainText("5");
         const profile = await db.profile(userId);
         expect(profile?.dayStreak, "streak +1, once").toBe(5);
@@ -175,11 +179,11 @@ for (const device of ["desktop-1440", "iphone", "android"] as const) {
 }
 
 
-test.describe("perfect session · desktop-1440@100", { tag: ["@p5"] }, () => {
+test.describe("perfect session Â· desktop-1440@100", { tag: ["@p5"] }, () => {
   test.use({ ...DEVICES["desktop-1440"], timezoneId: "UTC" });
 
   test(
-    "three due positions, all first try → \"A perfect session.\"",
+    "three due positions, all first try â \"A perfect session.\"",
     { tag: [...stateTags("summary", "perfect")] },
     async ({ persona, page, reviewDb, telemetry }, testInfo) => {
       test.setTimeout(420_000);

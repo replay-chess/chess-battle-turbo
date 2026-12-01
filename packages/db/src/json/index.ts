@@ -18,3 +18,7 @@ export * from "./training";
 export * from "./weakness";
 // M7 (P7, phase-07 plan 6.5): coach_messages.sentences / fallback / annotations and the nested engine line.
 export * from "./coach";
+// M8 (P8, phase-08 plan 6.1): chess_positions."legendNotes", openings."moveNotes", lesson_progress.checkpoints.
+export * from "./legend-notes";
+export * from "./move-notes";
+export * from "./lesson-checkpoints";

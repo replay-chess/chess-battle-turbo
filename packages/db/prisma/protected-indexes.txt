@@ -39,3 +39,7 @@ coach_messages_streaming_key
 coach_messages_user_client_key
 coach_threads_game_idx
 coach_messages_created_brin
+
+# M8 (P8, phase-08 plan 6.2). The slug / lesson indexes are Prisma @unique / @@index rows, so they are not listed.
+chess_positions_practice_idx
+chess_positions_featured_recent_idx

@@ -1,0 +1,9 @@
+/*
+ * Learn kit motion (P8 plan S8; V3LessonComplete `.star`): each earned star pops in (opacity 0 → 1, scale 0.8 → 1,
+ * 120 ms ease-out) with a 200 ms stagger set inline. None under reduced motion. Imported by StarRating.tsx only.
+ */
+@layer components {
+  .rc-learn-star { display: inline-flex; animation: rc-learn-star 120ms ease-out both; }
+  @keyframes rc-learn-star { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .rc-learn-star { animation: none; } }
+}

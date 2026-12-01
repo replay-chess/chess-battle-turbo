@@ -1,6 +1,6 @@
 [
   {
-    "filePath": "app/(app)/legends/[referenceId]/page.tsx",
+    "filePath": "app/(app)/legacy/legends/[referenceId]/page.tsx",
     "warningCount": 1,
     "errorCount": 0,
     "rules": [
@@ -8,7 +8,7 @@
     ]
   },
   {
-    "filePath": "app/(app)/legends/page.tsx",
+    "filePath": "app/(app)/legacy/legends/page.tsx",
     "warningCount": 1,
     "errorCount": 0,
     "rules": [

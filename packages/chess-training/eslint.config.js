@@ -63,4 +63,27 @@ export default [
       ],
     },
   },
+  {
+    // P8's browser subpaths (phase-08 plan §8.7, §8.8; interface check §1 TRN row): the lesson player imports
+    // `lesson/*`, the line drill `opening/{line,accept,user-color}`. No ts-fsrs and no zod (the contracts' schemas stay
+    // out of the client bundle); `opening/{grade,due-label}` are server-side. `browser-subpaths.test.ts` walks the graph.
+    files: ["src/lesson/*.ts", "src/opening/line.ts", "src/opening/accept.ts", "src/opening/user-color.ts"],
+    ignores: ["src/**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            { name: "ts-fsrs", message: "Browser subpaths never import ts-fsrs; LRN-3 grades on the server." },
+            { name: "zod", message: "Browser subpaths never import zod; the lesson and drill modules use plain types." },
+          ],
+          patterns: [
+            ...SERVER_ONLY,
+            { group: ["../fsrs", "../session", "./grade", "./due-label", "../index"], message: "Server-only module: not from a browser subpath." },
+            { group: ["@repo/contracts", "@repo/contracts/*"], message: "Browser subpaths take plain types, not the contracts (zod)." },
+          ],
+        },
+      ],
+    },
+  },
 ];

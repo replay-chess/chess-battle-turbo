@@ -22,7 +22,7 @@ import { trackTrain } from "@/lib/analytics/train-events";
 import { api } from "@/lib/api/client";
 import { endpoints } from "@/lib/api/endpoints";
 import { qk } from "@/lib/api/keys";
-import { trainTodayQuery } from "@/lib/api/queries/train";
+import { hubDayKey, trainTodayQuery } from "@/lib/api/queries/train";
 import { useFlag } from "@/lib/flags/client";
 import { useTrainEvents } from "@/lib/realtime/handlers/train";
 import { useWeaknessEvents } from "@/lib/realtime/handlers/weakness";
@@ -58,7 +58,12 @@ export function TrainHubScreen({ serverNowMs }: { serverNowMs: number }) {
   const clock = useServerClock(serverNowMs);
   const seeded = qc.getQueryData<TrainToday>(qk.train.today());
   const prefs = seeded?.prefs;
-  const currentDayKey = prefs ? localDayKey(now, prefs.timeZone, prefs.dayStartHour) : undefined;
+  // A day pinned by a zone change (the server's `dayKey` ≠ the new zone's) is today's until the local day moves on.
+  const currentDayKey = hubDayKey({
+    seededDayKey: seeded?.dayKey,
+    renderDayKey: prefs ? localDayKey(serverNowMs, prefs.timeZone, prefs.dayStartHour) : undefined,
+    localDayKey: prefs ? localDayKey(now, prefs.timeZone, prefs.dayStartHour) : undefined,
+  });
   const query = useQuery(trainTodayQuery(currentDayKey));
   const today = query.data;
 

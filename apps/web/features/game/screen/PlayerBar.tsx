@@ -3,6 +3,7 @@
 // A player bar directly above or below the board (plan 4.2, 4.4): avatar, name, rating, the sub line (state,
 // material), the result tag, the opponent's grace ring and the clock. The bar whose clock runs carries the ink rule.
 
+import { UNCALIBRATED_NOTE } from "@repo/game-core/bot/strength";
 import { Avatar } from "@/components/ui/avatar";
 import type { BarView } from "@repo/game-core/client/viewState";
 import type { Side } from "@repo/game-core/machine/types";
@@ -13,7 +14,7 @@ import { useGame, useView } from "./GameContext";
 
 const TAG_TONE = { WON: "win", LOST: "loss", DRAW: "draw" } as const;
 
-export function PlayerBar({ who, pos }: { who: "me" | "opp"; pos: "top" | "bottom" }) {
+export function PlayerBar({ who, pos, playsAs }: { who: "me" | "opp"; pos: "top" | "bottom"; playsAs?: string }) {
   const view = useView();
   const bar: BarView = view.bars[who];
   const side: Side = bar.side;
@@ -50,12 +51,19 @@ export function PlayerBar({ who, pos }: { who: "me" | "opp"; pos: "top" | "botto
     >
       <Avatar name={player.displayName} src={player.avatarUrl} size={32} decorative />
       <span className="g-nm">
-        <span style={{ fontSize: "0.875rem" }}>
+        {/* A bot's strength is approximate until the ladder is calibrated (P2 / D8-9): "≈1400 · strength not yet calibrated". */}
+        <span style={{ fontSize: "0.875rem" }} title={player.isBot && player.rating ? `≈${player.rating} · ${UNCALIBRATED_NOTE}` : undefined}>
           {player.displayName}
           {player.rating && !(player.isBot && player.displayName.includes(String(player.rating))) ? (
             <span className="g-mono g-soft" style={{ fontSize: "0.75rem" }}>
               {" "}
               {player.isBot ? `≈${player.rating}` : player.rating}
+            </span>
+          ) : null}
+          {playsAs ? (
+            <span className="g-soft" style={{ fontSize: "0.75rem" }} data-testid={`player-as-${pos}`}>
+              {" "}
+              · as {playsAs}
             </span>
           ) : null}
         </span>

@@ -55,6 +55,18 @@ export function todayStaleTime(data: TrainToday | undefined, currentDayKey?: str
   return TODAY_STALE_MS;
 }
 
+/**
+ * The training day the hub compares today's plan with (`todayStaleTime`, the plan skeleton). Normally the local day
+ * key. But a zone or day-start change pins the server's day to the old zone until that day ends (`trainClock`), so the
+ * seeded plan can name another day than the new zone's from the first paint (zone Asia/Calcutta, a day opened in UTC:
+ * 00:00–04:00 UTC). Until the local day moves on from the one the page was rendered in, the seeded plan's day is
+ * today's: no refetch at first paint and none on every mount and focus (P8 FIX-3, request-budget.spec "first paint").
+ */
+export function hubDayKey(o: { seededDayKey: string | undefined; renderDayKey: string | undefined; localDayKey: string | undefined }): string | undefined {
+  if (o.localDayKey !== undefined && o.seededDayKey !== undefined && o.localDayKey === o.renderDayKey) return o.seededDayKey;
+  return o.localDayKey;
+}
+
 export function trainTodayQuery(currentDayKey?: string) {
   return queryOptions({
     queryKey: qk.train.today(),

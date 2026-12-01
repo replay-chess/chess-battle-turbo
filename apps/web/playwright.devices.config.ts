@@ -178,6 +178,9 @@ export default defineConfig({
             // the mock LLM, so e2e/devices/coach/** reaches the coach screens and never a real model.
             FLAGS_OVERRIDE: withP7Flags(process.env.FLAGS_OVERRIDE),
             COACH_LLM_PROVIDER: "mock",
+            // P8 (phase-08 plan §12.3, IC §0.6): the public Learn pages switch, at build and start time, as in
+            // playwright.config.ts's test servers (layout/learn.*.spec.ts, ui/learn.a11y.spec.ts, routes.real.ts).
+            LEARN_PUBLIC_V3: "on",
           },
         },
         {

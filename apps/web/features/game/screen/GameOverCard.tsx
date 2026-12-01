@@ -19,9 +19,12 @@ import { IconArrow, IconDownload, IconLink, IconReload, IconShare } from "./icon
 // first open, not with every game page (/game/[ref] First Load JS is held to 600 kB gz by check-bundle-budgets.mjs).
 const LiveGamesSheet = lazy(() => import("./LiveGamesSheet").then((m) => ({ default: m.LiveGamesSheet })));
 
-export type ResultSlot = "rating" | "tournament" | "accuracy" | "bank" | "coach" | "legend";
+// P8 (phase-08 S3, IC §0.16): `legendTeaser` (the legend practice "Coach review" teaser, before P3's `legend` block)
+// and `actions` (a legend game's own action row: it replaces the card's CTA row and share group; the review primary
+// stays).
+export type ResultSlot = "rating" | "tournament" | "accuracy" | "bank" | "coach" | "legendTeaser" | "legend" | "actions";
 export type ResultSlots = Partial<Record<ResultSlot, React.ReactNode>>;
-const SLOT_ORDER: readonly ResultSlot[] = ["rating", "tournament", "accuracy", "bank", "coach", "legend"];
+const SLOT_ORDER: readonly ResultSlot[] = ["rating", "tournament", "accuracy", "bank", "coach", "legendTeaser", "legend"];
 
 export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSlots; inSheet?: boolean }) {
   const headingId = inSheet ? "g-result-h-sheet" : "g-result-h";
@@ -79,81 +82,84 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
               <IconArrow />
             </Link>
           ) : null}
-          <div className="g-cta__row">
-            {aborted && !tournament ? (
-              <Link className="g-btn-p" href={newHref} onClick={() => trackGame("game_over_cta", { cta: "new_game" })}>
-                {BUTTONS.newGame}
-              </Link>
-            ) : null}
-            {ctx.spectator ? (
-              <button type="button" className="g-btn-p" onClick={() => {
-                  trackGame("game_over_cta", { cta: "watch_another" });
-                  setWatchMounted(true);
-                  setWatchOpen(true);
-                }}
-                data-testid="watch-another"
-              >
-                {BUTTONS.watchAnother}
-              </button>
-            ) : null}
-            {canRematch ? (
-              <button
-                type="button"
-                className="g-act"
-                onClick={() => {
-                  trackGame("game_over_cta", { cta: "rematch" });
-                  controller.offerRematch();
-                }}
-                disabled={!oppOnline}
-                data-testid="rematch-button"
-              >
-                <IconReload size={14} />
-                {BUTTONS.rematch}
-              </button>
-            ) : null}
-            {bot && player ? (
-              <>
-                <button type="button" className="g-act" onClick={() => {
+          {slots.actions ? <div data-slot="actions">{slots.actions}</div> : null}
+          {slots.actions ? null : (
+            <div className="g-cta__row">
+              {aborted && !tournament ? (
+                <Link className="g-btn-p" href={newHref} onClick={() => trackGame("game_over_cta", { cta: "new_game" })}>
+                  {BUTTONS.newGame}
+                </Link>
+              ) : null}
+              {ctx.spectator ? (
+                <button type="button" className="g-btn-p" onClick={() => {
+                    trackGame("game_over_cta", { cta: "watch_another" });
+                    setWatchMounted(true);
+                    setWatchOpen(true);
+                  }}
+                  data-testid="watch-another"
+                >
+                  {BUTTONS.watchAnother}
+                </button>
+              ) : null}
+              {canRematch ? (
+                <button
+                  type="button"
+                  className="g-act"
+                  onClick={() => {
                     trackGame("game_over_cta", { cta: "rematch" });
                     controller.offerRematch();
                   }}
-                  data-testid="bot-rematch"
+                  disabled={!oppOnline}
+                  data-testid="rematch-button"
                 >
-                  {BUTTONS.rematchBot(ctx.me === "w" ? "b" : "w")}
+                  <IconReload size={14} />
+                  {BUTTONS.rematch}
                 </button>
-                {controller.restart ? (
+              ) : null}
+              {bot && player ? (
+                <>
                   <button type="button" className="g-act" onClick={() => {
-                      trackGame("game_over_cta", { cta: "restart" });
-                      controller.restart?.();
+                      trackGame("game_over_cta", { cta: "rematch" });
+                      controller.offerRematch();
                     }}
-                    data-testid="bot-restart"
+                    data-testid="bot-rematch"
                   >
-                    {BUTTONS.restart}
+                    {BUTTONS.rematchBot(ctx.me === "w" ? "b" : "w")}
                   </button>
-                ) : null}
-              </>
-            ) : null}
-            {tournament ? (
-              <Link className="g-act" href="/tournaments" onClick={() => trackGame("game_over_cta", { cta: "back_to_tournament" })}>
-                {BUTTONS.backToTournament}
-              </Link>
-            ) : !aborted ? (
-              <Link className="g-act" href={newHref} onClick={() => trackGame("game_over_cta", { cta: "new_game" })} data-testid="new-game">
-                {BUTTONS.newGame}
-              </Link>
-            ) : null}
-            <button
-              type="button"
-              className="g-act g-sq44"
-              onClick={() => setShare((v) => !v)}
-              aria-expanded={share}
-              aria-label={BUTTONS.share}
-              data-testid="share-button"
-            >
-              <IconShare />
-            </button>
-          </div>
-          {share ? (
+                  {controller.restart ? (
+                    <button type="button" className="g-act" onClick={() => {
+                        trackGame("game_over_cta", { cta: "restart" });
+                        controller.restart?.();
+                      }}
+                      data-testid="bot-restart"
+                    >
+                      {BUTTONS.restart}
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+              {tournament ? (
+                <Link className="g-act" href="/tournaments" onClick={() => trackGame("game_over_cta", { cta: "back_to_tournament" })}>
+                  {BUTTONS.backToTournament}
+                </Link>
+              ) : !aborted ? (
+                <Link className="g-act" href={newHref} onClick={() => trackGame("game_over_cta", { cta: "new_game" })} data-testid="new-game">
+                  {BUTTONS.newGame}
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                className="g-act g-sq44"
+                onClick={() => setShare((v) => !v)}
+                aria-expanded={share}
+                aria-label={BUTTONS.share}
+                data-testid="share-button"
+              >
+                <IconShare />
+              </button>
+            </div>
+          )}
+          {share && !slots.actions ? (
             <div role="group" aria-label="Share" className="g-share">
               <button type="button" className="g-act" onClick={copyLink}>
                 <IconLink size={14} />

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { ThemeSwitch } from "./ThemeSwitch";
 
-export type GallerySectionId = "foundations" | "controls" | "overlays" | "shell" | "layout";
+export type GallerySectionId = "foundations" | "controls" | "overlays" | "shell" | "layout" | "learn";
 
 export const GALLERY_SECTIONS: { id: GallerySectionId; title: string }[] = [
   { id: "foundations", title: "Foundations" },
@@ -10,6 +10,7 @@ export const GALLERY_SECTIONS: { id: GallerySectionId; title: string }[] = [
   { id: "overlays", title: "Overlays" },
   { id: "shell", title: "Shell" },
   { id: "layout", title: "Layout" },
+  { id: "learn", title: "Learn" },
 ];
 
 export function GallerySection({

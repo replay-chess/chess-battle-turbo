@@ -10,6 +10,7 @@ import { coachEndpoints } from "./coach";
 import { gamesEndpoints } from "./games";
 import { homeEndpoints } from "./home";
 import { importEndpoints } from "./import";
+import { learnEndpoints } from "./learn";
 import { meEndpoints } from "./me";
 import { onboardingEndpoints } from "./onboarding";
 import { practiceEndpoints } from "./practice";
@@ -27,6 +28,7 @@ export { archiveEndpoints, practiceEndpoints, shareEndpoints };
 export { accountsEndpoints, activationEndpoints, importEndpoints, onboardingEndpoints };
 export { homeEndpoints, reportsEndpoints, trainEndpoints };
 export { coachEndpoints };
+export { learnEndpoints };
 
 /** Areas by name, as the OpenAPI generator tags them. Keys match the file names in this directory. */
 export const REGISTRY_AREAS = {
@@ -39,6 +41,7 @@ export const REGISTRY_AREAS = {
   games: gamesEndpoints,
   home: homeEndpoints,
   import: importEndpoints,
+  learn: learnEndpoints,
   me: meEndpoints,
   onboarding: onboardingEndpoints,
   practice: practiceEndpoints,

@@ -27,7 +27,7 @@ import { assertRateLimitSpec } from "@/lib/rate-limit-db";
 import { withLedgerEligibility } from "@/lib/billing/trial-eligibility";
 import { maintenanceError } from "./maintenance";
 import { ApiError, isApiError } from "./api-error";
-import { ETAG_TIERS, CacheHeaderError, isPublicTier, lifetimeViolation, tierHeaders } from "./cache";
+import { ETAG_TIERS, CacheHeaderError, isPublicTier, lifetimeViolation, requestTierHeaders, tierHeaders } from "./cache";
 import { getRouteDeps, type RouteDeps, type Viewer } from "./context";
 import { ifNoneMatchHit, quoteEtag, strongEtag } from "./etag";
 import { resolveNow } from "./now";
@@ -65,6 +65,18 @@ export type Ctx<P = unknown, Q = unknown, B = unknown> = {
   after: (task: () => unknown) => void;
   /** Server-Timing segments (non-production): mark("dto") records the time since the previous mark. */
   timing: { mark(name: string): void };
+  /**
+   * P8 (IC §0.11): extra `Vercel-Cache-Tag` values for this response (`opening:<slug>`, `openings:c`), appended to the
+   * endpoint's static tags. Public tiers only (a programming error elsewhere).
+   */
+  cacheTags(...tags: string[]): void;
+  /**
+   * P8: the content version this response was built from (`getCatalogVersion()`). On an `immutableWhenCurrent`
+   * endpoint the response is `public-immutable` when the request's `versionParam` equals it, else `public-static`.
+   */
+  cacheVersion(version: string): void;
+  /** P8: answer this `immutableWhenCurrent` response as `public-short` instead (CAT-5 with `q`). */
+  cacheShort(): void;
 };
 
 /** What rateLimitWhen sees: the request before validation (query is the raw search params). */
@@ -265,6 +277,8 @@ export function route<const E extends EndpointDef>(
     const strict = serializeModeFor(env) === "strict";
     const segments: { name: string; dur: number }[] = [];
     let viewerRole: string | null = null;
+    // P8 (IC §0.11): what the handler said about this response's cache (tags, the content version, public-short).
+    const cacheState: { tags: string[]; version: string | null; short: boolean } = { tags: [], version: null, short: false };
 
     const finish = (response: Response, code: string | undefined): Response => {
       const total = deps.perf() - t0;
@@ -273,6 +287,13 @@ export function route<const E extends EndpointDef>(
       // Errors stay `private, no-store` and keep both; the api log line below keeps the id either way.
       const sharedCacheable = isPublicTier(tier) && (response.ok || response.status === 304);
       if (sharedCacheable) response.headers.delete(REQUEST_ID_HEADER);
+      // P8: a catalogue read says how many statements it ran (`dbq=0` when the volumes are warm). A count, not a
+      // timing, so it is safe in a shared cache entry (the plan's Server-Timing `dbq;desc="0"`, §9.1).
+      if (spec.immutableWhenCurrent && sharedCacheable) {
+        const own = response.headers.get("Server-Timing");
+        const dbq = `dbq;desc="${store.dbStatements}"`;
+        response.headers.set("Server-Timing", own ? `${dbq}, ${own}` : dbq);
+      }
       if (env.NEXT_PUBLIC_APP_ENV !== "production" && !sharedCacheable) {
         const timing = [...segments, { name: "db", dur: store.dbMs }, { name: "total", dur: total }];
         // A handler's own entry (respondWith headers, e.g. ACC-2's `cache;desc=hit`) is kept in front of the timings.
@@ -459,6 +480,18 @@ export function route<const E extends EndpointDef>(
             lastMark = at;
           },
         },
+        cacheTags(...tags: string[]) {
+          if (!isPublicTier(tier)) throw new CacheHeaderError(`route(${spec.id}): cacheTags() on a "${tier}" endpoint`);
+          cacheState.tags.push(...tags);
+        },
+        cacheVersion(version: string) {
+          if (!spec.immutableWhenCurrent) throw new CacheHeaderError(`route(${spec.id}): cacheVersion() needs immutableWhenCurrent`);
+          cacheState.version = version;
+        },
+        cacheShort() {
+          if (!spec.immutableWhenCurrent) throw new CacheHeaderError(`route(${spec.id}): cacheShort() needs immutableWhenCurrent`);
+          cacheState.short = true;
+        },
       } as CtxOf<E>;
 
       if (spec.auth === "owner" && !(await spec.owner!(ctx))) throw new ApiError("not_found");
@@ -528,7 +561,15 @@ export function route<const E extends EndpointDef>(
         meta = envelope.meta;
       }
 
-      const headers = new Headers(tierHeaders(spec));
+      // P8 (IC §0.11): the tier this response gets (the static one unless the handler reported a version or asked for
+      // public-short) and its tags (the static ones plus ctx.cacheTags()).
+      const { tier: responseTier, headers: cacheHeaders } = requestTierHeaders(spec, {
+        tags: cacheState.tags,
+        version: cacheState.version,
+        requestVersion: spec.versionParam ? (rawQueryOf(req)[spec.versionParam] ?? null) : null,
+        short: cacheState.short,
+      });
+      const headers = new Headers(cacheHeaders);
       headers.set(REQUEST_ID_HEADER, requestId);
       for (const [name, value] of Object.entries(options.headers ?? {})) {
         if (/^(cache-control|cdn-cache-control|vercel-cdn-cache-control)$/i.test(name)) {
@@ -572,7 +613,7 @@ export function route<const E extends EndpointDef>(
         if (tier !== "sse") headers.set("Content-Type", "application/json; charset=utf-8");
       }
 
-      if (ETAG_TIERS.has(tier)) {
+      if (ETAG_TIERS.has(responseTier)) {
         const etag = options.etag
           ? quoteEtag(options.etag)
           : spec.etag

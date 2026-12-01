@@ -78,7 +78,7 @@ Exports a route file may have: the HTTP methods plus Next's segment config (`dyn
 | Tier | Headers | Use |
 |---|---|---|
 | `public-immutable` | `public, max-age=31536000, immutable` + ETag; the URL must carry `versionParam` | versioned catalogues (P8) |
-| `public-static` | `public, max-age=0, must-revalidate` + `Vercel-CDN-Cache-Control: s-maxage, swr` + `Vercel-Cache-Tag` + ETag; never `Set-Cookie` | `GET /api/openings` |
+| `public-static` | `public, max-age=0, must-revalidate` + `Vercel-CDN-Cache-Control: s-maxage, swr` + `Vercel-Cache-Tag` + ETag; never `Set-Cookie` | `GET /api/openings` (CAT-3; `public-immutable` with the current `?v=`) |
 | `public-short` | CDN 15 s, stale-while-revalidate 60 s | tournament lists (P12), share snapshots (P3) |
 | `private-etag` | `private, no-cache` + ETag, 304 on match | `GET /api/me` |
 | `no-store` (default) | `private, no-store` | everything else, and every error |
@@ -155,7 +155,7 @@ queryClient.invalidateQueries({ queryKey: qk.me() });
 Renders a region from a TanStack result: the designed skeleton while pending, `ErrorState` (inline error with Event ID + Try Again, offline, or the rate-limited countdown) on error without data, `empty` when `isEmpty(data)`, else `children(data)`. Never a spinner alone.
 
 ```tsx
-<QueryState query={useQuery(openingsIndexQuery)} object="openings" fallback={<OpeningsSkeleton />}
+<QueryState query={useQuery(openingIndexQuery("c", v))} object="openings" fallback={<OpeningsSkeleton />}
   isEmpty={(d) => d.openings.length === 0} empty={<EmptyState title="No Openings Yet" />}>
   {(d) => <OpeningsList openings={d.openings} />}
 </QueryState>

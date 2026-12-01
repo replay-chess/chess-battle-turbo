@@ -15,6 +15,7 @@ import { coachClientEvents, coachEvents, coachServerEvents } from "./events/coac
 import { gameClientEvents, gameEvents, gameServerEvents, gameSocketEvents } from "./events/game";
 import { homeClientEvents, homeEvents } from "./events/home";
 import { importEvents, importServerEvents } from "./events/import";
+import { learnClientEvents, learnEvents, learnServerEvents } from "./events/learn";
 import { onboardingClientEvents, onboardingEvents, onboardingServerEvents } from "./events/onboarding";
 import { reviewClientEvents, reviewEvents, reviewServerEvents } from "./events/review";
 import { shellEvents } from "./events/shell";
@@ -71,6 +72,17 @@ export {
   COACH_TOOL_SOURCES,
   COACH_VERIFY_RULES,
 } from "./events/coach";
+export {
+  learnEvents,
+  learnClientEvents,
+  learnServerEvents,
+  LEARN_VISITORS,
+  LEGEND_ENTRY_SOURCES,
+  LESSON_FROM,
+  LESSON_SLOTS,
+  OPENING_SEARCH_KINDS,
+  ECO_FAMILIES,
+} from "./events/learn";
 export { FORBIDDEN_PROPERTY_NAMES, PII_PATTERNS, findPii, type PiiFinding } from "./pii";
 
 export const EVENTS = {
@@ -86,6 +98,7 @@ export const EVENTS = {
   ...homeEvents,
   ...weaknessEvents,
   ...coachEvents,
+  ...learnEvents,
 } as const;
 
 export type Events = typeof EVENTS;
@@ -112,6 +125,8 @@ export type WeaknessClientEventName = keyof typeof weaknessClientEvents;
 export type WeaknessServerEventName = keyof typeof weaknessServerEvents;
 export type CoachClientEventName = keyof typeof coachClientEvents;
 export type CoachServerEventName = keyof typeof coachServerEvents;
+export type LearnClientEventName = keyof typeof learnClientEvents;
+export type LearnServerEventName = keyof typeof learnServerEvents;
 
 /** Super properties PostHog adds to every event (set from NEXT_PUBLIC_APP_ENV). */
 export const COMMON_PROPERTIES = z

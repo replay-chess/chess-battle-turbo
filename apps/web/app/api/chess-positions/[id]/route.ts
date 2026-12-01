@@ -4,6 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@repo/db";
 import { logger } from "@/lib/logger";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { after } from "next/server";
+import { revalidateCatalog } from "@/lib/catalog/revalidate";
+import { tagsFor } from "@/lib/catalog/tags";
 
 // Schema for updating chess position (all fields optional for partial updates)
 const updateChessPositionSchema = z.object({
@@ -355,6 +358,7 @@ export async function PUT(
         },
       },
     });
+    after(() => revalidateCatalog(tagsFor({ kind: "position", slug: updatedPosition.slug }))); // P8 (phase-08 §7.4)
 
     // Convert BigInt IDs to strings
     const positionWithStringIds = {
@@ -428,6 +432,7 @@ export async function DELETE(
     await prisma.chessPosition.delete({
       where: { id: position.id },
     });
+    after(() => revalidateCatalog(tagsFor({ kind: "position", slug: position.slug }))); // P8 (phase-08 §7.4): purge the catalogue
 
     return NextResponse.json({
       success: true,

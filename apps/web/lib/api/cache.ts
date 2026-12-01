@@ -100,3 +100,44 @@ export function lifetimeViolation(tier: CacheTier, headers: Headers): string | n
   }
   return null;
 }
+
+type RequestTierSpec = Pick<EndpointDef, "cache" | "publicStatic" | "publicShort" | "versionParam" | "immutableWhenCurrent">;
+
+/**
+ * P8 (IC §0.11; phase-08 §7.2): the tier and headers of one response.
+ *
+ * - Without `immutableWhenCurrent` the tier is the endpoint's own, and `tags` are appended to its `Vercel-Cache-Tag`.
+ * - With it (`public-static` + `versionParam`): `public-immutable` when the handler reported the version it served
+ *   (`version`) and the request asked for exactly that one (`requestVersion`); `public-short` when the handler asked
+ *   for it (`short`); otherwise `public-static`. Every variant carries the static tags plus `tags`, so a tag purge
+ *   reaches it on the CDN.
+ */
+export function requestTierHeaders(
+  spec: RequestTierSpec,
+  cache: { tags: readonly string[]; version: string | null; requestVersion: string | null; short: boolean },
+): { tier: CacheTier; headers: Record<string, string> } {
+  const tier = cacheTierOf(spec as EndpointDef);
+  const staticTags = spec.publicStatic?.tags ?? spec.publicShort?.tags ?? [];
+  const tags = [...staticTags, ...cache.tags];
+  const withTags = (headers: Record<string, string>) => {
+    if (tags.length) headers["Vercel-Cache-Tag"] = cacheTagHeader(tags);
+    return headers;
+  };
+  if (!spec.immutableWhenCurrent) {
+    const headers = tierHeaders(spec);
+    return { tier, headers: cache.tags.length && isPublicTier(tier) ? withTags(headers) : headers };
+  }
+  if (cache.short) {
+    return {
+      tier: "public-short",
+      headers: withTags({
+        "Cache-Control": "public, max-age=0",
+        "Vercel-CDN-Cache-Control": `public, s-maxage=${PUBLIC_SHORT.sMaxAge}, stale-while-revalidate=${PUBLIC_SHORT.swr}`,
+      }),
+    };
+  }
+  if (cache.version !== null && cache.requestVersion === cache.version) {
+    return { tier: "public-immutable", headers: withTags({ "Cache-Control": `public, max-age=${IMMUTABLE_MAX_AGE}, immutable` }) };
+  }
+  return { tier, headers: withTags(tierHeaders(spec)) };
+}

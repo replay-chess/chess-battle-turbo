@@ -84,10 +84,10 @@ test("a coach request: no body, no q=, no Authorization, no coach text in extra 
   assert.deepEqual(e.contexts, { coach: { failedRules: ["V7"] } });
 });
 
-test("coach pages redact q too; other pages keep it (a search term is not coach text)", () => {
+test("coach pages redact q; since Phase 8 a search term is redacted on every page too (P8 FIX-2: the catalogue search)", () => {
   assert.ok(!JSON.stringify(scrubEvent({ request: { url: `https://app.example/coach?q=${QUESTION}` } })).includes("private"));
   assert.ok(!JSON.stringify(scrubEvent({ request: { url: `https://app.example/review/cabcdefghijklmnopqrstuvw/coach?q=x&ply=36` } })).includes("q=x"));
-  assert.equal(scrubEvent({ request: { url: "https://app.example/openings?q=sicilian" } }).request.url, "https://app.example/openings?q=sicilian");
+  assert.ok(!scrubEvent({ request: { url: "https://app.example/openings?q=sicilian" } }).request.url.includes("sicilian"));
   assert.deepEqual(scrubEvent({ extra: { question: "kept outside the coach" } }).extra, { question: "kept outside the coach" });
 });
 

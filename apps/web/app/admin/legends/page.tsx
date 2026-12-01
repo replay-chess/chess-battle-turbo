@@ -6,6 +6,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
+import { fetchAdminLegends } from "@/lib/api/queries/catalog";
 import { Navbar } from "@/app/components/Navbar";
 import { Plus, Edit2, Save, X, Trash2, Crown, ArrowLeft } from "lucide-react";
 import { motion } from "motion/react";
@@ -75,15 +76,10 @@ export default function LegendsAdmin() {
   const fetchLegends = async () => {
     try {
       logger.debug("Fetching legends...");
-      const response = await fetch("/api/legends");
-      const data = await response.json();
-      logger.debug("API Response: " + JSON.stringify(data));
-      if (data.success) {
-        logger.debug("Setting legends: " + JSON.stringify(data.data.legends));
-        setLegends(data.data.legends);
-      } else {
-        logger.error("API returned unsuccessful:", data);
-      }
+      // P8 (phase-08 §3.2): ADM-6, every legend with the columns this page edits (hidden ones included).
+      const legends = await fetchAdminLegends();
+      logger.debug("Setting legends: " + legends.length);
+      setLegends(legends as unknown as Legend[]);
     } catch (error) {
       logger.error("Error fetching legends:", error);
       toast.error("Failed to fetch legends");

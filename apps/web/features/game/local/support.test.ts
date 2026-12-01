@@ -6,7 +6,7 @@ import { journalKey, type BotJournal } from "@repo/game-core/local/journal";
 import { ApiError } from "@/lib/api/errors";
 import { HintCache, nextHint, numberedSan, tookBackText } from "./hints";
 import { createTabLock, newerClaim, type ChannelLike, type LockMessage } from "./lock";
-import { flushPendingBotCompletes, isFinalCompleteError, markCompleteInFlight } from "./pendingCompletes";
+import { flushPendingBotCompletes, isFinalCompleteError, markCompleteInFlight, ownPendingComplete } from "./pendingCompletes";
 import { listJournals, readJournal, removeJournal, sendCheckpoint, writeJournal, type KeyValueStore } from "./persist";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -209,6 +209,29 @@ test("flush: sent → removed, final refusal → removed, transient → kept, st
   assert.deepEqual(result.kept.sort(), ["busy", "later"]);
   assert.deepEqual(result.pruned.sort(), ["junk", "stale"]);
   assert.deepEqual([...store.map.keys()].sort(), ["rc:bot:busy", "rc:bot:later", "rc:bot:live"]);
+});
+
+test("flush: a ref owned by its open game page is kept until every claim is released (INTEGRATE-2)", async () => {
+  const store = new MemoryStore();
+  writeJournal("open", { ...J, pendingComplete: body }, store);
+  const sent: string[] = [];
+  const deps = {
+    store,
+    now: () => 0,
+    complete: async (ref: string) => {
+      sent.push(ref);
+      return { status: "COMPLETED" as const, outcome: "BLACK" as const, method: "checkmate" as const, analysis: { status: "none" as const, etaSec: null }, comparison: null };
+    },
+  };
+  const first = ownPendingComplete("open");
+  const second = ownPendingComplete("open"); // a remount claims before the previous release
+  first();
+  first(); // a release is idempotent
+  assert.deepEqual((await flushPendingBotCompletes(deps)).kept, ["open"]);
+  assert.deepEqual(sent, []);
+  second();
+  assert.deepEqual((await flushPendingBotCompletes(deps)).sent, ["open"]);
+  assert.deepEqual(sent, ["open"]);
 });
 
 test("final complete errors: 403/404/409/422 only", () => {

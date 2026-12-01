@@ -601,6 +601,117 @@ describe("route(): cache tiers (§7.2.1)", () => {
   });
 });
 
+describe("route(): P8 per-request cache (IC §0.11, phase-08 §7.2)", () => {
+  const catalog = {
+    ...base,
+    cache: "public-static",
+    publicStatic: { sMaxAge: 3_600, swr: 86_400, tags: ["openings"] },
+    versionParam: "v",
+    immutableWhenCurrent: true,
+  } as const satisfies EndpointDef;
+
+  it("public-immutable when the request's v equals the version the handler reports, public-static otherwise", async () => {
+    setup();
+    const GET = route(catalog, async (ctx) => {
+      ctx.cacheVersion("0a1b2c3d");
+      ctx.cacheTags("opening:italian-game", "openings:c");
+      return { rows: [1] };
+    });
+    const current = await GET(request("/api/test?v=0a1b2c3d"), noParams());
+    assert.equal(current.status, 200);
+    assert.equal(current.headers.get("cache-control"), "public, max-age=31536000, immutable");
+    assert.equal(current.headers.get("vercel-cdn-cache-control"), null);
+    assert.equal(current.headers.get("vercel-cache-tag"), "openings,opening:italian-game,openings:c");
+    assert.match(current.headers.get("etag")!, /^"[0-9a-f]{16}"$/);
+    for (const url of ["/api/test", "/api/test?v=ffffffff"]) {
+      const res = await GET(request(url), noParams());
+      assert.equal(res.headers.get("cache-control"), "public, max-age=0, must-revalidate", url);
+      assert.equal(res.headers.get("vercel-cdn-cache-control"), "public, s-maxage=3600, stale-while-revalidate=86400", url);
+      assert.equal(res.headers.get("vercel-cache-tag"), "openings,opening:italian-game,openings:c", url);
+      assert.equal(res.headers.get("x-request-id"), null, url);
+      assert.equal(res.headers.get("set-cookie"), null, url);
+      assert.equal(res.headers.get("vary"), null, url);
+    }
+  });
+
+  it("a handler that reports no version keeps the static tier, even with v", async () => {
+    setup();
+    const GET = route(catalog, async () => ({ rows: [1] }));
+    const res = await GET(request("/api/test?v=0a1b2c3d"), noParams());
+    assert.equal(res.headers.get("cache-control"), "public, max-age=0, must-revalidate");
+    assert.equal(res.headers.get("vercel-cache-tag"), "openings");
+  });
+
+  it("cacheShort(): public-short headers with the tags, no ETag", async () => {
+    setup();
+    const GET = route(catalog, async (ctx) => {
+      ctx.cacheVersion("0a1b2c3d");
+      ctx.cacheShort();
+      return { rows: [1] };
+    });
+    const res = await GET(request("/api/test?v=0a1b2c3d"), noParams());
+    assert.equal(res.headers.get("cache-control"), "public, max-age=0");
+    assert.equal(res.headers.get("vercel-cdn-cache-control"), "public, s-maxage=15, stale-while-revalidate=60");
+    assert.equal(res.headers.get("vercel-cache-tag"), "openings");
+    assert.equal(res.headers.get("etag"), null);
+  });
+
+  it("Server-Timing dbq counts the statements (0 when the volumes are warm), also on a 304", async () => {
+    setup();
+    let statements = 0;
+    const GET = route(catalog, async (ctx) => {
+      for (let i = 0; i < statements; i++) recordQuery(1, false, "$queryRawUnsafe");
+      ctx.cacheVersion("0a1b2c3d");
+      return { rows: [1] };
+    });
+    const warm = await GET(request("/api/test"), noParams());
+    assert.equal(warm.headers.get("server-timing"), 'dbq;desc="0"');
+    statements = 2;
+    const cold = await GET(request("/api/test"), noParams());
+    assert.equal(cold.headers.get("server-timing"), 'dbq;desc="2"');
+    statements = 0;
+    const notModified = await GET(request("/api/test", { headers: { "if-none-match": warm.headers.get("etag")! } }), noParams());
+    assert.equal(notModified.status, 304);
+    assert.equal(notModified.headers.get("server-timing"), 'dbq;desc="0"');
+    // Errors stay private and carry the ordinary timings, not the dbq line.
+    const failing = route(catalog, async () => {
+      throw new ApiError("not_found");
+    });
+    const err = await failing(request("/api/test"), noParams());
+    assert.equal(err.headers.get("cache-control"), "private, no-store");
+    assert.doesNotMatch(err.headers.get("server-timing") ?? "", /dbq/);
+  });
+
+  it("misuse is a programming error: cacheTags on a private tier, cacheVersion/cacheShort without immutableWhenCurrent", async () => {
+    setup({ userId: "u", viewer: viewerFixture() });
+    const tags = route({ ...base, auth: "user" }, async (ctx) => {
+      ctx.cacheTags("x");
+      return {};
+    });
+    assert.equal((await tags(request("/api/test"), noParams())).status, 500);
+    const plain: EndpointDef = { ...base, cache: "public-static", publicStatic: { sMaxAge: 1, swr: 1, tags: ["t"] } };
+    const version = route(plain, async (ctx) => {
+      ctx.cacheVersion("0a1b2c3d");
+      return {};
+    });
+    assert.equal((await version(request("/api/test"), noParams())).status, 500);
+    const short = route(plain, async (ctx) => {
+      ctx.cacheShort();
+      return {};
+    });
+    assert.equal((await short(request("/api/test"), noParams())).status, 500);
+    const extraTags = route(plain, async (ctx) => {
+      ctx.cacheTags("legend:paul-morphy");
+      return {};
+    });
+    assert.equal((await extraTags(request("/api/test"), noParams())).headers.get("vercel-cache-tag"), "t,legend:paul-morphy");
+  });
+
+  it("immutableWhenCurrent without public-static + versionParam fails at module load", () => {
+    assert.throws(() => route({ ...base, immutableWhenCurrent: true }, async () => ({})), /immutableWhenCurrent requires/);
+  });
+});
+
 describe("route(): GET purity (step 8)", () => {
   it("a GET that writes → 500 get_wrote unless it declares the side effect", async () => {
     const rec = setup();

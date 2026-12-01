@@ -24,6 +24,7 @@ import { enqueueJobSql } from "@repo/db/jobs";
 import { parseComparisonFacts, type ComparisonFactsV1 } from "@repo/db/json";
 import { ApiError } from "@/lib/api/api-error";
 import type { Viewer } from "@/lib/auth/viewer";
+import { getPositionExplanation } from "@/lib/data/catalog/explanation";
 import { DataError } from "@/lib/data/errors";
 import type { GamesDb } from "@/lib/games/snapshot.server";
 import { historicalFullName, historicalShortName, insertLegendFactsSql, legendFactsFor, type FactsRowState } from "./legend-facts";
@@ -55,6 +56,11 @@ export async function readLegendRow(
   );
   const row = rows[0];
   if (!row || row.chessPositionId == null) throw new DataError("not_found");
+  // P8 (D8-7, IC §0.23): the explanation is read through getPositionExplanation(): from the media bucket once B4 moved
+  // it (`explanationUrl`), else the inline column this statement already selected (no extra statement either way).
+  if (options.includeExplanation && row.hasExplanation && row.positionRef) {
+    row.explanation = await getPositionExplanation(row.positionRef, { explanationUrl: row.explanationUrl, explanation: row.explanation });
+  }
   return row;
 }
 

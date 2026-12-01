@@ -25,7 +25,7 @@ export const POST = route(gamesEndpoints.create, async (ctx) => {
     rawDb(prisma),
     { userId: viewer.id, key, route: gamesEndpoints.create.id, hash: requestHash(ctx.body), now: ctx.now },
     async () => {
-      const { snapshot, botElo, color } = await createBotGame(prisma, viewer, ctx.body, ctx.now);
+      const { snapshot, botElo, color, legendEvent } = await createBotGame(prisma, viewer, ctx.body, ctx.now);
       // Telemetry (plan §10.1) only for a fresh create, never for an idempotent replay.
       ctx.after(() =>
         captureGameServerEvent(
@@ -35,6 +35,8 @@ export const POST = route(gamesEndpoints.create, async (ctx) => {
             color,
             start_kind: ctx.body.parentGameRef ? "parent" : ctx.body.start.kind,
             reason: ctx.body.reason,
+            // P8 (phase-08 §10.1): a legend practice create adds mode, slug, series_no, entry, study_s.
+            ...(legendEvent ?? {}),
           },
           viewer.ref,
         ),

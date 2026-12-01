@@ -10,6 +10,7 @@ const ROUTES: { id: string; path: string; tags?: string }[] = [
   { id: "overlays", path: "/dev/ui/sections/overlays" },
   { id: "shell", path: "/dev/ui/sections/shell" },
   { id: "layout", path: "/dev/ui/sections/layout" },
+  { id: "learn", path: "/dev/ui/sections/learn", tags: " @p8" },
   { id: "shell-demo", path: "/dev/ui/shell" },
   { id: "stage-demo", path: "/dev/ui/stage" },
 ];

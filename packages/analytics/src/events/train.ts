@@ -8,7 +8,7 @@ import { z } from "zod";
 
 // ── Shared property types (drift-tested against @repo/contracts/http/train in train.test.ts) ────────────────────
 export const TRAIN_ITEM_KINDS = ["mistake", "review_position", "puzzle", "opening_line"] as const;
-export const TRAIN_SESSION_KINDS = ["daily", "bank", "puzzles", "weakness", "practice"] as const;
+export const TRAIN_SESSION_KINDS = ["daily", "bank", "puzzles", "weakness", "practice", "openings"] as const;
 export const TRAIN_SESSION_SOURCES = [
   "hub",
   "plan",

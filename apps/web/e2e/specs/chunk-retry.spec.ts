@@ -7,6 +7,12 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures/console-guard";
 
+/**
+ * A large document of the `(app)` route group whose RSC payload names the (app) layout chunk far in: the legacy openings
+ * catalogue (~8 MB). P8 (D8-1) moved /openings to the public Learn pages outside `(app)`; with LEARN_PUBLIC_V3 on, the
+ * legacy page is still served at its rewrite target /legacy/openings until its parity gate (phase-08 plan §13.4).
+ */
+const LARGE_APP_PAGE = "/legacy/openings";
 const LAZY_CHUNK = /\/_next\/static\/chunks\/\d+\.[0-9a-f]+\.js$/;
 /** The `(app)` route group's layout chunk: one the first paint's RSC payload makes the App Router load at hydration. */
 const ROUTE_CHUNK = /\/_next\/static\/chunks\/app\/\(app\)\/layout-[0-9a-f]+\.js$/;
@@ -43,7 +49,7 @@ test.describe("lazy chunk retry", { tag: ["@p1", "@smoke", "@local-only"] }, () 
     const run = await holdRouteChunk(page, (path) =>
       waitInPage(page, (p) => [...document.scripts].some((s) => s.src.endsWith(p) && typeof s.onerror === "function"), path),
     );
-    await page.goto("/openings", { waitUntil: "load" });
+    await page.goto(LARGE_APP_PAGE, { waitUntil: "load" });
     await run.expectRefetched();
   });
 
@@ -67,7 +73,7 @@ test.describe("lazy chunk retry", { tag: ["@p1", "@smoke", "@local-only"] }, () 
       () => waitInPage(page, () => document.readyState !== "loading", ""),
       () => released(),
     );
-    await page.goto("/openings", { waitUntil: "load" });
+    await page.goto(LARGE_APP_PAGE, { waitUntil: "load" });
     await run.expectRefetched();
   });
 });

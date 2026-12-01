@@ -19,7 +19,15 @@
 //   (keepalive, < 60 KB) and on online/mount (`useOutboxSync()` in the (app) layout).
 //
 // Pure of React: storage, locks, timers and the sender are injectable (outbox.test.ts runs it on fake-indexeddb).
+//
+// P8 (phase-08 plan §5.3 S7/S11, IC §0.21) adds two kinds next to `attempts`, each its own key in the same store and its
+// own flusher under the same per-member Web Lock: `lessonEvents` (u:<userRef>:lessonEvents, LRN-2; the flusher below
+// groups by lesson and run) and `openingDrills` (u:<userRef>:openingDrills, LRN-3; WP-8 registers its flusher). A
+// kind's flusher is registered with `registerOutboxFlusher(kind, fn)` by the module that owns the kind's sender, and
+// `flushRegisteredOutboxes(userRef)` runs every registered one. Sign-out (`clearOutbox`, `clearAllOutboxes`) clears
+// every kind's key and hint.
 import type { AttemptIn, AttemptOut, AttemptsResult } from "@repo/contracts/http/train";
+import type { LessonEvent, LessonProgressBody, LessonProgressOut } from "@repo/contracts/http/learn";
 import { clear, createStore, del, get, promisifyRequest, type UseStore } from "idb-keyval";
 
 export const OUTBOX_DB = "rc-outbox";
@@ -43,7 +51,11 @@ export const RETRY_DELAYS_MS = [1_000, 4_000, 15_000] as const;
  */
 export const UNAUTHORIZED_RETRY_MS = 2_000;
 
-export type OutboxKind = "attempts";
+/** Every queue kind (one IndexedDB key per member and kind). */
+export const OUTBOX_KINDS = ["attempts", "lessonEvents", "openingDrills"] as const;
+export type OutboxKind = (typeof OUTBOX_KINDS)[number];
+/** The kinds other than P5's attempts: queued as `KindEntry`s and flushed by a registered flusher. */
+export type ExtraOutboxKind = Exclude<OutboxKind, "attempts">;
 export type OutboxEntry = { id: string; at: number; attempt: AttemptIn };
 
 /** `u:<userRef>:attempts`. */
@@ -200,10 +212,11 @@ async function removeIds(userRef: string, ids: ReadonlySet<string>, storage: Out
   return stored.length;
 }
 
-/** Sign-out (cdl §6.6): the user's queue goes away after its last flush. */
+/** Sign-out (cdl §6.6): the user's queues (every kind) go away after their last flush. */
 export async function clearOutbox(userRef: string, storage: OutboxStorage = getOutboxStorage()): Promise<void> {
-  await storage.remove(outboxKey(userRef));
+  await Promise.all(OUTBOX_KINDS.map((kind) => storage.remove(outboxKey(userRef, kind))));
   writeHint(userRef, 0);
+  for (const kind of OUTBOX_KINDS) if (kind !== "attempts") writeKindHint(userRef, kind, 0);
   emit(userRef, { type: "change", pending: 0 });
 }
 
@@ -241,7 +254,14 @@ export type OutboxEvent =
   | { type: "paywall"; error: unknown }
   | { type: "unauthorized"; error: unknown }
   | { type: "dropped"; attempt: AttemptIn; reason: "invalid" }
-  | { type: "flushed"; outcome: FlushOutcome };
+  | { type: "flushed"; outcome: FlushOutcome }
+  // P8 kinds.
+  | { type: "kindChange"; kind: ExtraOutboxKind; pending: number }
+  | { type: "lessonResult"; slug: string; runId: string; events: LessonEvent[]; result: LessonProgressOut }
+  | { type: "lessonDropped"; slug: string; runId: string; reason: "conflict" | "not_found" | "invalid"; error: unknown }
+  | { type: "kindFlushed"; kind: ExtraOutboxKind; outcome: KindFlushOutcome }
+  /** A whole extra-kind flush refused by membership (402) or the session (401): the queue is kept. */
+  | { type: "kindDenied"; kind: ExtraOutboxKind; reason: "paywall" | "unauthorized"; error: unknown };
 
 const listeners = new Map<string, Set<(e: OutboxEvent) => void>>();
 
@@ -516,6 +536,314 @@ export function createOutboxScheduler(
       clear(debounce);
       clear(retry);
       debounce = null;
+      retry = null;
+    },
+  };
+}
+
+// ── P8: the other kinds (lessonEvents, openingDrills) ────────────────────────────────────────────────────────────
+
+/** One queued item of an extra kind (`id` unique within the kind's queue). */
+export type KindEntry<T> = { id: string; at: number; item: T };
+
+/** The localStorage hint of an extra kind: `rc.outbox.<userRef>.<kind>` (cleared with the member's hints). */
+export function kindHintKey(userRef: string, kind: ExtraOutboxKind): string {
+  return `${hintKey(userRef)}.${kind}`;
+}
+
+function writeKindHint(userRef: string, kind: ExtraOutboxKind, n: number): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (n > 0) localStorage.setItem(kindHintKey(userRef, kind), String(n));
+    else localStorage.removeItem(kindHintKey(userRef, kind));
+  } catch {
+    // Storage blocked: the kind's owner checks IndexedDB on mount instead.
+  }
+}
+
+/** True when the hint says something of `kind` waits (null: storage blocked, unknown). */
+export function kindHinted(userRef: string, kind: ExtraOutboxKind): boolean | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    return Number(localStorage.getItem(kindHintKey(userRef, kind)) ?? "0") > 0;
+  } catch {
+    return null;
+  }
+}
+
+// The storage keeps any JSON list under a key; the attempts helpers type it as OutboxEntry[]. These two casts are the
+// only place an extra kind's list is read or written.
+async function readKind<T>(storage: OutboxStorage, key: string): Promise<KindEntry<T>[]> {
+  return (await storage.read(key)) as unknown as KindEntry<T>[];
+}
+async function mutateKind<T>(storage: OutboxStorage, key: string, fn: (list: KindEntry<T>[]) => KindEntry<T>[]): Promise<KindEntry<T>[]> {
+  return (await storage.mutate(key, (list) => fn(list as unknown as KindEntry<T>[]) as unknown as OutboxEntry[])) as unknown as KindEntry<T>[];
+}
+
+/**
+ * Adds items of an extra kind (durable before it resolves; an id already queued is replaced; the oldest go first past
+ * `OUTBOX_CAP`). `supersedes(old, added)` drops older queued items a new one makes pointless. Returns how many wait.
+ */
+export async function enqueueKind<T>(
+  userRef: string,
+  kind: ExtraOutboxKind,
+  entries: readonly KindEntry<T>[],
+  opts: { storage?: OutboxStorage; supersedes?: (old: KindEntry<T>, added: KindEntry<T>) => boolean } = {},
+): Promise<number> {
+  const storage = opts.storage ?? getOutboxStorage();
+  const ids = new Set(entries.map((e) => e.id));
+  const stored = await mutateKind<T>(storage, outboxKey(userRef, kind), (list) => {
+    const kept = list.filter((old) => !ids.has(old.id) && !(opts.supersedes && entries.some((added) => opts.supersedes!(old, added))));
+    const next = [...kept, ...entries];
+    return next.length > OUTBOX_CAP ? next.slice(next.length - OUTBOX_CAP) : next;
+  });
+  writeKindHint(userRef, kind, stored.length);
+  emit(userRef, { type: "kindChange", kind, pending: stored.length });
+  return stored.length;
+}
+
+export async function pendingKind<T>(userRef: string, kind: ExtraOutboxKind, storage: OutboxStorage = getOutboxStorage()): Promise<KindEntry<T>[]> {
+  return readKind<T>(storage, outboxKey(userRef, kind));
+}
+
+/** Removes the given ids of `kind`. Returns how many entries still wait. */
+export async function removeKindIds(userRef: string, kind: ExtraOutboxKind, ids: ReadonlySet<string>, storage: OutboxStorage = getOutboxStorage()): Promise<number> {
+  const stored = await mutateKind(storage, outboxKey(userRef, kind), (list) => list.filter((e) => !ids.has(e.id)));
+  writeKindHint(userRef, kind, stored.length);
+  emit(userRef, { type: "kindChange", kind, pending: stored.length });
+  return stored.length;
+}
+
+export type KindFlushOutcome = {
+  status: "empty" | "busy" | "sent" | "beacon" | "retry" | "paywall" | "unauthorized";
+  /** Items that got a terminal answer (applied or dropped) in this flush. */
+  sent: number;
+  /** Items still queued afterwards. */
+  pending: number;
+  retryAfterMs?: number;
+};
+
+/** A kind's flusher (`flushLessonEvents` bound to its sender, WP-8's drill flusher). */
+export type OutboxFlusher = (userRef: string, opts: { keepalive?: boolean }) => Promise<KindFlushOutcome>;
+
+const flushers = new Map<ExtraOutboxKind, OutboxFlusher>();
+
+/** Registers the flusher of an extra kind (the module owning its sender calls this once). Returns the unregister. */
+export function registerOutboxFlusher(kind: ExtraOutboxKind, fn: OutboxFlusher): () => void {
+  flushers.set(kind, fn);
+  return () => {
+    if (flushers.get(kind) === fn) flushers.delete(kind);
+  };
+}
+
+export function registeredOutboxKinds(): ExtraOutboxKind[] {
+  return [...flushers.keys()];
+}
+
+/** Runs every registered flusher for `userRef` (online, visible, mount, session end), one after the other. */
+export async function flushRegisteredOutboxes(userRef: string, opts: { keepalive?: boolean } = {}): Promise<Partial<Record<ExtraOutboxKind, KindFlushOutcome>>> {
+  const out: Partial<Record<ExtraOutboxKind, KindFlushOutcome>> = {};
+  for (const [kind, fn] of [...flushers]) {
+    try {
+      out[kind] = await fn(userRef, opts);
+    } catch {
+      out[kind] = { status: "retry", sent: 0, pending: -1 };
+    }
+  }
+  return out;
+}
+
+// ── lessonEvents (LRN-2) ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** One queued lesson event: `{slug, runId, seq, event}` (plan §5.3 S7), id `<runId>:<seq>` (D8-4). */
+export type LessonOutboxItem = { slug: string; runId: string; event: LessonEvent };
+
+/** LRN-2 accepts at most this many events per request. */
+export const LESSON_BATCH_MAX = 20;
+
+export function lessonEntryId(runId: string, seq: number): string {
+  return `${runId}:${seq}`;
+}
+
+/** A queued `position` of the same lesson run is superseded by a newer one (the server keeps only the last ply). */
+export function supersededPosition(old: KindEntry<LessonOutboxItem>, added: KindEntry<LessonOutboxItem>): boolean {
+  return (
+    old.item.event.type === "position" &&
+    added.item.event.type === "position" &&
+    old.item.slug === added.item.slug &&
+    old.item.runId === added.item.runId &&
+    old.item.event.seq < added.item.event.seq
+  );
+}
+
+/** Queues lesson events (durable first). Returns how many wait. */
+export function enqueueLessonEvents(userRef: string, items: readonly LessonOutboxItem[], opts: { storage?: OutboxStorage; now?: number } = {}): Promise<number> {
+  const at = opts.now ?? Date.now();
+  return enqueueKind<LessonOutboxItem>(
+    userRef,
+    "lessonEvents",
+    items.map((item) => ({ id: lessonEntryId(item.runId, item.event.seq), at, item })),
+    { storage: opts.storage, supersedes: supersededPosition },
+  );
+}
+
+/**
+ * The requests a lesson queue makes (plan §5.3: grouped by lesson; one body per run, ≤ 20 events in seq order). Runs
+ * keep the order they were first queued in, so an older run's events reach the server before a newer run's start.
+ */
+export function lessonBatches(entries: readonly KindEntry<LessonOutboxItem>[]): { slug: string; body: LessonProgressBody; ids: string[] }[] {
+  const groups = new Map<string, KindEntry<LessonOutboxItem>[]>();
+  for (const e of [...entries].sort((a, b) => a.at - b.at)) {
+    const k = `${e.item.slug} ${e.item.runId}`;
+    groups.set(k, [...(groups.get(k) ?? []), e]);
+  }
+  const out: { slug: string; body: LessonProgressBody; ids: string[] }[] = [];
+  for (const list of groups.values()) {
+    const sorted = [...list].sort((a, b) => a.item.event.seq - b.item.event.seq);
+    for (let i = 0; i < sorted.length; i += LESSON_BATCH_MAX) {
+      const chunk = sorted.slice(i, i + LESSON_BATCH_MAX);
+      out.push({
+        slug: chunk[0]!.item.slug,
+        body: { runId: chunk[0]!.item.runId, events: chunk.map((e) => e.item.event) },
+        ids: chunk.map((e) => e.id),
+      });
+    }
+  }
+  return out;
+}
+
+/** Sends one LRN-2 body. `null` = handed to `navigator.sendBeacon` (no answer: the items stay queued, the server dedupes). */
+export type LessonEventsSender = (slug: string, body: LessonProgressBody, opts: { keepalive: boolean }) => Promise<LessonProgressOut | null>;
+
+/** What a failed LRN-2 send means: 409 (the lesson changed) and 404 (gone) and a refused body drop the run's items. */
+export function classifyLessonFailure(err: unknown): { kind: "retry" | "paywall" | "unauthorized" | "conflict" | "not_found" | "invalid"; retryAfterMs?: number } {
+  const e = err as { status?: unknown; code?: unknown } | null;
+  const status = typeof e?.status === "number" ? e.status : 0;
+  const code = typeof e?.code === "string" ? e.code : "";
+  if (status === 409 || code === "conflict") return { kind: "conflict" };
+  if (status === 404 || code === "not_found") return { kind: "not_found" };
+  const base = classifyFailure(err);
+  return base.kind === "invalid" ? { kind: "invalid" } : base;
+}
+
+export type LessonFlushDeps = { send: LessonEventsSender; storage?: OutboxStorage; locks?: LockRunner };
+
+/**
+ * Sends `userRef`'s queued lesson events under the member's outbox lock (the attempts flusher's, so one tab sends one
+ * member's writes at a time). Applied batches leave the queue (`lessonResult`); a 409/404/400 drops that run's batch
+ * (`lessonDropped`); 402/401/network stop and keep everything. With `keepalive` the bodies go by sendBeacon.
+ */
+export async function flushLessonEvents(userRef: string, deps: LessonFlushDeps, opts: { keepalive?: boolean } = {}): Promise<KindFlushOutcome> {
+  const storage = deps.storage ?? getOutboxStorage();
+  const locks = deps.locks ?? browserLocks;
+  const key = outboxKey(userRef, "lessonEvents");
+  const lock = await locks(`rc-outbox:${userRef}`, async (): Promise<KindFlushOutcome> => {
+    let sent = 0;
+    for (let round = 0; round < OUTBOX_CAP; round++) {
+      const entries = await readKind<LessonOutboxItem>(storage, key);
+      if (!entries.length) return { status: sent ? "sent" : "empty", sent, pending: 0 };
+      const batch = lessonBatches(entries)[0]!;
+      let result: LessonProgressOut | null;
+      try {
+        result = await deps.send(batch.slug, batch.body, { keepalive: opts.keepalive === true });
+      } catch (err) {
+        const f = classifyLessonFailure(err);
+        if (f.kind === "conflict" || f.kind === "not_found" || f.kind === "invalid") {
+          await removeKindIds(userRef, "lessonEvents", new Set(batch.ids), storage);
+          emit(userRef, { type: "lessonDropped", slug: batch.slug, runId: batch.body.runId, reason: f.kind, error: err });
+          sent += batch.ids.length;
+          continue;
+        }
+        if (f.kind === "paywall" || f.kind === "unauthorized") emit(userRef, { type: "kindDenied", kind: "lessonEvents", reason: f.kind, error: err });
+        return { status: f.kind, sent, pending: entries.length, retryAfterMs: f.retryAfterMs };
+      }
+      if (result === null) return { status: "beacon", sent, pending: entries.length };
+      await removeKindIds(userRef, "lessonEvents", new Set(batch.ids), storage);
+      emit(userRef, { type: "lessonResult", slug: batch.slug, runId: batch.body.runId, events: batch.body.events, result });
+      sent += batch.ids.length;
+    }
+    const pending = (await readKind(storage, key)).length;
+    return { status: pending ? "retry" : "sent", sent, pending };
+  });
+  const outcome: KindFlushOutcome = lock.ran ? lock.value : { status: "busy", sent: 0, pending: (await readKind(storage, key)).length };
+  emit(userRef, { type: "kindFlushed", kind: "lessonEvents", outcome });
+  return outcome;
+}
+
+/**
+ * A kind's flush scheduler (one per member and kind in a tab): `noteEnqueued(urgent)` flushes now when urgent (a
+ * checkpoint or a completion), else after `idleMs` without another enqueue (30 s for lessons, plan §5.3); a `retry`
+ * outcome tries again after 1 s → 4 s → 15 s (or `Retry-After`), then waits for the next online / visible / mount. An
+ * `unauthorized` outcome (the session token expired; the page's session guard refreshes it) is retried on the same
+ * schedule; `paywall` waits for the next explicit flush (membership resumes elsewhere).
+ */
+export function createKindScheduler(
+  flush: (opts: { keepalive?: boolean }) => Promise<KindFlushOutcome>,
+  opts: { idleMs: number; timers?: Timers },
+): { noteEnqueued(urgent: boolean): void; flush(o?: { keepalive?: boolean }): Promise<KindFlushOutcome>; dispose(): void } {
+  const timers: Timers = opts.timers ?? { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
+  let idle: unknown = null;
+  let retry: unknown = null;
+  let failures = 0;
+  let inflight: Promise<KindFlushOutcome> | null = null;
+  let disposed = false;
+  const clear = (t: unknown) => {
+    if (t !== null) timers.clearTimeout(t);
+  };
+  const run = (o: { keepalive?: boolean } = {}): Promise<KindFlushOutcome> => {
+    if (disposed) return Promise.resolve({ status: "busy", sent: 0, pending: 0 });
+    if (inflight && !o.keepalive) return inflight;
+    clear(idle);
+    idle = null;
+    const p = flush(o).then((outcome) => {
+      if (outcome.status === "retry" || outcome.status === "unauthorized") {
+        const delay = outcome.retryAfterMs ?? RETRY_DELAYS_MS[failures];
+        failures++;
+        clear(retry);
+        retry = null;
+        if (delay !== undefined && !disposed) {
+          retry = timers.setTimeout(() => {
+            retry = null;
+            void run();
+          }, delay);
+        }
+      } else if (outcome.status === "sent" || outcome.status === "empty") {
+        failures = 0;
+      }
+      return outcome;
+    });
+    if (!o.keepalive) {
+      inflight = p;
+      void p.finally(() => {
+        if (inflight === p) inflight = null;
+      });
+    }
+    return p;
+  };
+  return {
+    noteEnqueued(urgent) {
+      if (disposed) return;
+      if (urgent) {
+        void run();
+        return;
+      }
+      clear(idle);
+      idle = timers.setTimeout(() => {
+        idle = null;
+        void run();
+      }, opts.idleMs);
+    },
+    flush(o) {
+      failures = 0;
+      clear(retry);
+      retry = null;
+      return run(o);
+    },
+    dispose() {
+      disposed = true;
+      clear(idle);
+      clear(retry);
+      idle = null;
       retry = null;
     },
   };

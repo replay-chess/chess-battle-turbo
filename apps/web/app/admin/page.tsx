@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
+import { fetchAdminLegends } from "@/lib/api/queries/catalog";
 import { Navbar } from "@/app/components/Navbar";
 import { Crown, ArrowRight, Trophy } from "lucide-react";
 import { motion } from "motion/react";
@@ -133,18 +134,18 @@ export default function AdminDashboard() {
   useEffect(() => {
     async function fetchStats() {
       try {
-        const [legendsRes, positionsRes, tournamentsRes] = await Promise.all([
-          fetch("/api/legends"),
+        // P8 (phase-08 §3.2): every legend, hidden ones included, from ADM-6 (CAT-1 lists visible legends only).
+        const [legends, positionsRes, tournamentsRes] = await Promise.all([
+          fetchAdminLegends(),
           fetch("/api/chess-positions"),
           fetch("/api/tournament?count=true"),
         ]);
 
-        const legendsData = await legendsRes.json();
         const positionsData = await positionsRes.json();
         const tournamentsData = await tournamentsRes.json();
 
         setStats({
-          legends: legendsData.data?.legends?.length || 0,
+          legends: legends.length,
           positions: positionsData.data?.positions?.length || 0,
           tournaments: tournamentsData.data?.count || 0,
         });

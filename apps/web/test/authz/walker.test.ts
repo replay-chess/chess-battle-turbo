@@ -16,6 +16,17 @@ import { LEGACY_ROUTES } from "./legacy-routes";
 const files = listRouteFiles();
 const BASE_URL = process.env.AUTHZ_BASE_URL?.replace(/\/$/, "");
 const SAMPLE_ID = "cabcdefghijklmnopqrstuvwx";
+/**
+ * Public endpoints whose 200 needs a real slug or a required query: the URL a signed-out caller uses (P8, phase-08
+ * plan §7.2: the catalogue rows the P8 pipelines write, as CI's e2e-smoke database has them). Without a row here the
+ * endpoint is called with SAMPLE_ID in every path parameter and no query.
+ */
+const PUBLIC_SAMPLES: Record<string, string> = {
+  "catalog.openings.get": "/api/openings/italian-game",
+  "catalog.openings.index": "/api/openings/index?family=c",
+  "catalog.positions.get": "/api/positions/kasparov-topalov-1999",
+  "catalog.positions.list": "/api/positions?collection=legend-practice",
+};
 
 describe("authz walker: every route file is accounted for", () => {
   it("found the route files", () => {
@@ -95,7 +106,7 @@ describe("authz walker: signed-out calls (AUTHZ_BASE_URL)", { skip: BASE_URL ? f
     const wrong: string[] = [];
     for (const f of files.filter((x) => x.usesRoute)) {
       for (const def of (HTTP_ENDPOINTS as readonly EndpointDef[]).filter((e) => e.path === toRegistryPath(f.urlPath))) {
-        const urlPath = def.path.replace(/\{[^}]+\}/g, SAMPLE_ID);
+        const urlPath = PUBLIC_SAMPLES[def.id] ?? def.path.replace(/\{[^}]+\}/g, SAMPLE_ID);
         const res = await fetch(`${BASE_URL}${urlPath}`, { method: def.method, redirect: "manual" });
         await res.arrayBuffer();
         // A successful public-* response is replayed by the CDN, so it carries no per-request id (lib/api/README.md).

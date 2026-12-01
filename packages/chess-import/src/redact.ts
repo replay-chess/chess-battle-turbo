@@ -13,8 +13,12 @@
 export const USERNAME_PLACEHOLDER = ":username";
 /** What replaces the value of a personal query parameter. */
 export const PARAM_PLACEHOLDER = "[redacted]";
-/** Query parameters whose values are personal: a provider handle or an email. Exact names (case-insensitive). */
-export const PII_PARAM_NAMES: ReadonlySet<string> = new Set(["u", "user", "username", "handle", "email"]);
+/**
+ * Query parameters whose values are personal: a provider handle or an email, and (P8, phase-08 §11 privacy row) `q`,
+ * the text a visitor types into the Learn searches (`/openings?q=`, `/legends?q=`, `/api/openings?q=`), which may be a
+ * name or an email. Exact names (case-insensitive).
+ */
+export const PII_PARAM_NAMES: ReadonlySet<string> = new Set(["u", "user", "username", "handle", "email", "q"]);
 
 const SEGMENT = String.raw`[^/?#&\s"'<>)\]]+`;
 /** Chess.com public API: /pub/player/<u>[/stats|/games/archives|/games/YYYY/MM]. */
@@ -23,8 +27,8 @@ const CHESSCOM_PLAYER = new RegExp(String.raw`(/pub/player/)${SEGMENT}`, "gi");
 const LICHESS_GAMES = new RegExp(String.raw`(/api/games/user/)${SEGMENT}`, "gi");
 /** Lichess public profile: /api/user/<u> on lichess.org (or the e2e mock's /lichess prefix), never our own /api/user/*. */
 const LICHESS_USER = new RegExp(String.raw`((?:lichess\.org|/lichess)/api/user/)${SEGMENT}`, "gi");
-/** `?u=…`, `&email=…`, and their percent-encoded forms inside another parameter (`%3Fu%3D…`, `%26email%3D…`). */
-const PII_PARAM = /((?:[?&]|%3f|%26)(?:u|user|username|handle|email)(?:=|%3d))(?:[^&#\s"'<>%]|%(?!26|23)[0-9a-f]{2})*/gi;
+/** `?u=…`, `&email=…`, `?q=…`, and their percent-encoded forms inside another parameter (`%3Fu%3D…`, `%26email%3D…`). */
+const PII_PARAM = /((?:[?&]|%3f|%26)(?:u|user|username|handle|email|q)(?:=|%3d))(?:[^&#\s"'<>%]|%(?!26|23)[0-9a-f]{2})*/gi;
 
 /** Rewrites provider usernames in URL paths and personal query values; any other string is returned unchanged. */
 export function redactUsernames(value: string): string {

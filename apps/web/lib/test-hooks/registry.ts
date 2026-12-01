@@ -89,6 +89,7 @@ export const TEST_HOOKS: readonly TestHook[] = [
       "/dev/ui/sections/overlays",
       "/dev/ui/sections/shell",
       "/dev/ui/sections/layout",
+      "/dev/ui/sections/learn",
       "/dev/ui/shell",
       "/dev/ui/stage",
       "/dev/ui/data",
@@ -124,6 +125,10 @@ export const TEST_HOOKS: readonly TestHook[] = [
       "/dev/ui/weakness",
       // Phase 7 (phase-07 plan §4.9): the coach screen in each state on the G-01 fixtures, scripted in-memory stream.
       "/dev/ui/coach",
+      // Phase 8 (phase-08 plan §12.3 "Demo routes", §12.8): the Learn demo routes over the real catalogue rows.
+      "/dev/ui/learn/catalogue",
+      "/dev/ui/learn/game",
+      "/dev/ui/learn/lesson",
     ],
   },
   {

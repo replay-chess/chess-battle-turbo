@@ -191,6 +191,200 @@
         ],
         "type": "string"
       },
+      "AdminLegendRow": {
+        "properties": {
+          "achievements": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birthYear": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "type": "string"
+          },
+          "deathYear": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "era": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "eraKey": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EraKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "famousGames": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isVisible": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "nationality": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "peakRating": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "playingStyle": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profilePhotoUrl": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "referenceId": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "shortDescription": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "referenceId",
+          "slug",
+          "name",
+          "era",
+          "eraKey",
+          "profilePhotoUrl",
+          "peakRating",
+          "nationality",
+          "shortDescription",
+          "playingStyle",
+          "birthYear",
+          "deathYear",
+          "achievements",
+          "famousGames",
+          "isActive",
+          "isVisible",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "AdminLegendsQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "limit": {
+            "default": 100,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "AnalyseBody": {
         "properties": {
           "reason": {
@@ -1226,6 +1420,41 @@
         ],
         "type": "object"
       },
+      "CatalogLessonCard": {
+        "properties": {
+          "href": {
+            "maxLength": 140,
+            "pattern": "^\\/learn\\/lessons\\/.*",
+            "type": "string"
+          },
+          "minutes": {
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "sub": {
+            "maxLength": 90,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 90,
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "minutes",
+          "href"
+        ],
+        "type": "object"
+      },
       "CheckoutBody": {
         "additionalProperties": false,
         "properties": {
@@ -1355,6 +1584,15 @@
           "assists"
         ],
         "type": "object"
+      },
+      "CheckpointResult": {
+        "enum": [
+          "first_try",
+          "after_wrong",
+          "hint",
+          "shown"
+        ],
+        "type": "string"
       },
       "CoachAnnotationFrame": {
         "properties": {
@@ -2620,6 +2858,9 @@
               }
             ]
           },
+          "legend": {
+            "$ref": "#/components/schemas/LegendCompleteExtra"
+          },
           "method": {
             "$ref": "#/components/schemas/EndMethod"
           },
@@ -2752,6 +2993,83 @@
           "opponent"
         ],
         "type": "string"
+      },
+      "DrillCompleteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "clientAttemptId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "hintsUsed": {
+            "maximum": 20,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mistakes": {
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reviewedAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "type": "string"
+          },
+          "timeMs": {
+            "maximum": 3600000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clientAttemptId",
+          "mistakes",
+          "hintsUsed",
+          "timeMs",
+          "reviewedAt"
+        ],
+        "type": "object"
+      },
+      "DrillCompleteOut": {
+        "properties": {
+          "card": {
+            "properties": {
+              "created": {
+                "type": "boolean"
+              },
+              "due": {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "type": "string"
+              },
+              "dueLabel": {
+                "maxLength": 40,
+                "type": "string"
+              },
+              "ref": {
+                "maxLength": 40,
+                "type": "string"
+              },
+              "rescheduled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ref",
+              "due",
+              "dueLabel",
+              "created",
+              "rescheduled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "card"
+        ],
+        "type": "object"
       },
       "DuePreview": {
         "properties": {
@@ -3016,6 +3334,15 @@
           "hasBillingPortal"
         ],
         "type": "object"
+      },
+      "EraKey": {
+        "enum": [
+          "romantic",
+          "classical",
+          "soviet",
+          "modern"
+        ],
+        "type": "string"
       },
       "ErrorBody": {
         "properties": {
@@ -3296,6 +3623,9 @@
             ],
             "type": "string"
           },
+          "entry": {
+            "$ref": "#/components/schemas/LegendEntry"
+          },
           "mode": {
             "enum": [
               "BOT",
@@ -3312,7 +3642,8 @@
             "enum": [
               "new",
               "rematch",
-              "restart"
+              "restart",
+              "next"
             ],
             "type": "string"
           },
@@ -3390,6 +3721,25 @@
                 "required": [
                   "kind",
                   "openingRef"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "legend_position",
+                    "type": "string"
+                  },
+                  "slug": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "slug"
                 ],
                 "type": "object"
               }
@@ -3843,6 +4193,9 @@
           },
           "inCheck": {
             "type": "boolean"
+          },
+          "legend": {
+            "$ref": "#/components/schemas/LegendBlock"
           },
           "mode": {
             "enum": [
@@ -5297,6 +5650,17 @@
           "env": {
             "$ref": "#/components/schemas/AppEnv"
           },
+          "features": {
+            "properties": {
+              "learnPlayer": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "learnPlayer"
+            ],
+            "type": "object"
+          },
           "ok": {
             "const": true,
             "type": "boolean"
@@ -6001,6 +6365,317 @@
         ],
         "type": "string"
       },
+      "LegacyPickerLegend": {
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "era": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "playingStyle": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profilePhotoUrl": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "era",
+          "profilePhotoUrl",
+          "description",
+          "playingStyle"
+        ],
+        "type": "object"
+      },
+      "LegacyPickerOpening": {
+        "properties": {
+          "eco": {
+            "maxLength": 8,
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "eco",
+          "name"
+        ],
+        "type": "object"
+      },
+      "LegacyPickersData": {
+        "properties": {
+          "legends": {
+            "items": {
+              "$ref": "#/components/schemas/LegacyPickerLegend"
+            },
+            "type": "array"
+          },
+          "openings": {
+            "items": {
+              "$ref": "#/components/schemas/LegacyPickerOpening"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "legends",
+          "openings"
+        ],
+        "type": "object"
+      },
+      "LegendBlock": {
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/LegendEntry"
+          },
+          "heroLiving": {
+            "type": "boolean"
+          },
+          "heroName": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "heroSide": {
+            "enum": [
+              "w",
+              "b"
+            ],
+            "type": "string"
+          },
+          "legend": {
+            "anyOf": [
+              {
+                "properties": {
+                  "short": {
+                    "maxLength": 20,
+                    "type": "string"
+                  },
+                  "slug": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "slug",
+                  "short"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "properties": {
+                  "slug": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 80,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "slug",
+                  "title"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opponentName": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "seriesNo": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "heroName",
+          "opponentName",
+          "heroSide",
+          "heroLiving",
+          "legend",
+          "seriesNo",
+          "entry",
+          "next"
+        ],
+        "type": "object"
+      },
+      "LegendCard": {
+        "properties": {
+          "eraKey": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EraKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "initials": {
+            "maxLength": 3,
+            "type": "string"
+          },
+          "lessonsCount": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "living": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "playSlug": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "portrait": {
+            "anyOf": [
+              {
+                "properties": {
+                  "credit": {
+                    "maxLength": 160,
+                    "type": "string"
+                  },
+                  "url256": {
+                    "format": "uri",
+                    "type": "string"
+                  },
+                  "url96": {
+                    "format": "uri",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "url96",
+                  "url256",
+                  "credit"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "positionsCount": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ref": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "years": {
+            "maxLength": 16,
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "ref",
+          "name",
+          "initials",
+          "years",
+          "living",
+          "eraKey",
+          "style",
+          "portrait",
+          "positionsCount",
+          "lessonsCount",
+          "playSlug"
+        ],
+        "type": "object"
+      },
       "LegendCompareDTO": {
         "properties": {
           "analysisStatus": {
@@ -6320,6 +6995,98 @@
         },
         "type": "object"
       },
+      "LegendCompleteExtra": {
+        "properties": {
+          "foundLegendMove": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "legendMateMove": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "legendMoveSan": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "properties": {
+                  "slug": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 80,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "slug",
+                  "title"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "teaserKey": {
+            "enum": [
+              "found",
+              "different",
+              "other_side",
+              "graded"
+            ],
+            "type": "string"
+          },
+          "userFirstSan": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "foundLegendMove",
+          "legendMoveSan",
+          "userFirstSan",
+          "legendMateMove",
+          "teaserKey",
+          "next"
+        ],
+        "type": "object"
+      },
       "LegendComputeBody": {
         "additionalProperties": false,
         "properties": {},
@@ -6336,6 +7103,19 @@
           "status"
         ],
         "type": "object"
+      },
+      "LegendEntry": {
+        "enum": [
+          "catalogue",
+          "detail",
+          "legend",
+          "next",
+          "home",
+          "onboarding",
+          "lesson",
+          "playhub"
+        ],
+        "type": "string"
       },
       "LegendLine": {
         "properties": {
@@ -6539,6 +7319,16 @@
         ],
         "type": "object"
       },
+      "LegendsQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "v": {
+            "pattern": "^[0-9a-f]{8}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "LessonCard": {
         "properties": {
           "href": {
@@ -6567,6 +7357,373 @@
           "href"
         ],
         "type": "object"
+      },
+      "LessonProgressBody": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "contentVersion": {
+                      "maximum": 9007199254740991,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "resume": {
+                      "type": "boolean"
+                    },
+                    "seq": {
+                      "maximum": 2000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "type": {
+                      "const": "start",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "seq",
+                    "resume",
+                    "contentVersion"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ply": {
+                      "maximum": 600,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "result": {
+                      "$ref": "#/components/schemas/CheckpointResult"
+                    },
+                    "seq": {
+                      "maximum": 2000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "type": {
+                      "const": "checkpoint",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "seq",
+                    "ply",
+                    "result"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ply": {
+                      "maximum": 600,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "seq": {
+                      "maximum": 2000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "type": {
+                      "const": "position",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "seq",
+                    "ply"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "durationMs": {
+                      "maximum": 14400000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "firstTry": {
+                      "maximum": 20,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "hints": {
+                      "maximum": 20,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "seq": {
+                      "maximum": 2000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "shown": {
+                      "maximum": 20,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "type": {
+                      "const": "complete",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "seq",
+                    "hints",
+                    "shown",
+                    "firstTry",
+                    "durationMs"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          },
+          "runId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId",
+          "events"
+        ],
+        "type": "object"
+      },
+      "LessonProgressOut": {
+        "properties": {
+          "attempts": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bestStars": {
+            "maximum": 3,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lastPly": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "milestone": {
+            "anyOf": [
+              {
+                "enum": [
+                  "first_lesson"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "properties": {
+                  "legendShort": {
+                    "maxLength": 20,
+                    "type": "string"
+                  },
+                  "slug": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 80,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "slug",
+                  "title",
+                  "legendShort"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planDone": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stars": {
+            "anyOf": [
+              {
+                "maximum": 3,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/LessonStatusWire"
+          }
+        },
+        "required": [
+          "status",
+          "lastPly",
+          "stars",
+          "bestStars",
+          "attempts",
+          "milestone",
+          "next",
+          "planDone"
+        ],
+        "type": "object"
+      },
+      "LessonProgressSummary": {
+        "properties": {
+          "legends": {
+            "items": {
+              "properties": {
+                "done": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "legendShort": {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                "legendSlug": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "type": "string"
+                },
+                "lessons": {
+                  "items": {
+                    "properties": {
+                      "bestStars": {
+                        "maximum": 3,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "slug": {
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                        "type": "string"
+                      },
+                      "status": {
+                        "$ref": "#/components/schemas/LessonStatusWire"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "status",
+                      "bestStars"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "nextSlug": {
+                  "anyOf": [
+                    {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "total": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "legendSlug",
+                "legendShort",
+                "done",
+                "total",
+                "nextSlug",
+                "lessons"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "legends"
+        ],
+        "type": "object"
+      },
+      "LessonSlugParams": {
+        "properties": {
+          "slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "LessonStatusWire": {
+        "enum": [
+          "not_started",
+          "in_progress",
+          "completed"
+        ],
+        "type": "string"
+      },
+      "Letter": {
+        "enum": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ],
+        "type": "string"
       },
       "LichessStartQuery": {
         "properties": {
@@ -7656,40 +8813,339 @@
         ],
         "type": "object"
       },
-      "OpeningIndexEntry": {
+      "OpeningCard": {
         "properties": {
           "eco": {
-            "maxLength": 3,
+            "pattern": "^[A-E]\\d{2}$",
             "type": "string"
           },
-          "id": {
-            "pattern": "^c[a-z0-9]{20,31}$",
+          "line": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "placement": {
+            "maxLength": 72,
+            "type": "string"
+          },
+          "sideToMove": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "eco",
+          "name",
+          "line",
+          "placement",
+          "sideToMove"
+        ],
+        "type": "object"
+      },
+      "OpeningDetail": {
+        "properties": {
+          "eco": {
+            "pattern": "^[A-E]\\d{2}$",
+            "type": "string"
+          },
+          "explanationUrl": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "family": {
+            "$ref": "#/components/schemas/Letter"
+          },
+          "fen": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "ideas": {
+            "items": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "plies": {
+            "properties": {
+              "fens": {
+                "items": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "san": {
+                "items": {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "uci": {
+                "items": {
+                  "maxLength": 5,
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "san",
+              "uci",
+              "fens"
+            ],
+            "type": "object"
+          },
+          "slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "userColor": {
+            "$ref": "#/components/schemas/Color"
+          }
+        },
+        "required": [
+          "slug",
+          "eco",
+          "name",
+          "family",
+          "fen",
+          "plies",
+          "ideas",
+          "userColor",
+          "explanationUrl"
+        ],
+        "type": "object"
+      },
+      "OpeningDrill": {
+        "properties": {
+          "eco": {
+            "pattern": "^[A-E]\\d{2}$",
+            "type": "string"
+          },
+          "ideas": {
+            "items": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "intro": {
+            "maxLength": 400,
             "type": "string"
           },
           "name": {
             "maxLength": 200,
             "type": "string"
+          },
+          "plies": {
+            "properties": {
+              "fens": {
+                "items": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "san": {
+                "items": {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "uci": {
+                "items": {
+                  "maxLength": 5,
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "san",
+              "uci",
+              "fens"
+            ],
+            "type": "object"
+          },
+          "slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "startFen": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "userColor": {
+            "$ref": "#/components/schemas/Color"
           }
         },
         "required": [
-          "id",
+          "slug",
           "eco",
-          "name"
+          "name",
+          "startFen",
+          "userColor",
+          "plies",
+          "ideas",
+          "intro"
         ],
         "type": "object"
       },
-      "OpeningsIndexData": {
+      "OpeningDrillParams": {
         "properties": {
-          "openings": {
+          "slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "OpeningIndexData": {
+        "properties": {
+          "rows": {
             "items": {
-              "$ref": "#/components/schemas/OpeningIndexEntry"
+              "prefixItems": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "type": "string"
+                },
+                {
+                  "pattern": "^[A-E]\\d{2}$",
+                  "type": "string"
+                },
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "pattern": "^c[a-z0-9]{20,31}$",
+                  "type": "string"
+                }
+              ],
+              "type": "array"
             },
             "type": "array"
           }
         },
         "required": [
-          "openings"
+          "rows"
         ],
+        "type": "object"
+      },
+      "OpeningIndexQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "$ref": "#/components/schemas/Letter"
+          },
+          "v": {
+            "pattern": "^[0-9a-f]{8}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "family"
+        ],
+        "type": "object"
+      },
+      "OpeningsMeta": {
+        "properties": {
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "OpeningsQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "family": {
+            "$ref": "#/components/schemas/Letter"
+          },
+          "limit": {
+            "default": 48,
+            "maximum": 48,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "q": {
+            "maxLength": 64,
+            "minLength": 2,
+            "type": "string"
+          },
+          "v": {
+            "pattern": "^[0-9a-f]{8}$",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "PageMeta": {
@@ -8143,6 +9599,444 @@
         ],
         "type": "object"
       },
+      "PositionCard": {
+        "properties": {
+          "availableFrom": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "black": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "blurb": {
+            "anyOf": [
+              {
+                "maxLength": 280,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fen": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "heroSide": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "label": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "sideToMove": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "tc": {
+            "$ref": "#/components/schemas/PositionTc"
+          },
+          "themes": {
+            "items": {
+              "pattern": "^[a-z][a-zA-Z]{2,30}$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "white": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "white",
+          "black",
+          "event",
+          "year",
+          "fen",
+          "sideToMove",
+          "heroSide",
+          "themes",
+          "blurb",
+          "tc",
+          "label",
+          "availableFrom"
+        ],
+        "type": "object"
+      },
+      "PositionDetail": {
+        "properties": {
+          "availableFrom": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "black": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "blurb": {
+            "anyOf": [
+              {
+                "maxLength": 280,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ecoCode": {
+            "anyOf": [
+              {
+                "pattern": "^[A-E]\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fen": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "hasExplanation": {
+            "type": "boolean"
+          },
+          "heroSide": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "label": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "legendRefs": {
+            "properties": {
+              "black": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PositionLegendRef"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "white": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PositionLegendRef"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "white",
+              "black"
+            ],
+            "type": "object"
+          },
+          "openingName": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prefixSans": {
+            "maxLength": 2400,
+            "type": "string"
+          },
+          "round": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sideToMove": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "startPly": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tc": {
+            "$ref": "#/components/schemas/PositionTc"
+          },
+          "themes": {
+            "items": {
+              "pattern": "^[a-z][a-zA-Z]{2,30}$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "white": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "white",
+          "black",
+          "event",
+          "year",
+          "fen",
+          "sideToMove",
+          "heroSide",
+          "themes",
+          "blurb",
+          "tc",
+          "label",
+          "availableFrom",
+          "title",
+          "round",
+          "ecoCode",
+          "openingName",
+          "legendRefs",
+          "prefixSans",
+          "startPly",
+          "hasExplanation"
+        ],
+        "type": "object"
+      },
+      "PositionLegendRef": {
+        "properties": {
+          "living": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "living"
+        ],
+        "type": "object"
+      },
+      "PositionTc": {
+        "properties": {
+          "incrementSeconds": {
+            "maximum": 180,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "initialSeconds": {
+            "maximum": 10800,
+            "minimum": 15,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "initialSeconds",
+          "incrementSeconds"
+        ],
+        "type": "object"
+      },
+      "PositionsMeta": {
+        "properties": {
+          "hint": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "themes": {
+            "items": {
+              "properties": {
+                "count": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "key": {
+                  "pattern": "^[a-z][a-zA-Z]{2,30}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "count"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "nextCursor",
+          "themes"
+        ],
+        "type": "object"
+      },
+      "PositionsQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "anyOf": [
+              {
+                "enum": [
+                  "legend-practice",
+                  "featured"
+                ],
+                "type": "string"
+              },
+              {
+                "maxLength": 87,
+                "pattern": "^legend:[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              }
+            ]
+          },
+          "cursor": {
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "q": {
+            "maxLength": 64,
+            "minLength": 2,
+            "type": "string"
+          },
+          "theme": {
+            "pattern": "^[a-z][a-zA-Z]{2,30}$",
+            "type": "string"
+          },
+          "v": {
+            "pattern": "^[0-9a-f]{8}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collection"
+        ],
+        "type": "object"
+      },
       "PracticeContextDTO": {
         "properties": {
           "backHref": {
@@ -8532,6 +10426,46 @@
           "status",
           "resumeFromPly",
           "etaSec"
+        ],
+        "type": "object"
+      },
+      "RevalidateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "tags": {
+            "items": {
+              "maxLength": 110,
+              "pattern": "^[a-z-]+(:[a-z0-9-]+)?$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          },
+          "v": {
+            "const": 1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "v",
+          "tags"
+        ],
+        "type": "object"
+      },
+      "RevalidateResult": {
+        "properties": {
+          "revalidated": {
+            "items": {
+              "maxLength": 110,
+              "pattern": "^[a-z-]+(:[a-z0-9-]+)?$",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "revalidated"
         ],
         "type": "object"
       },
@@ -9700,7 +11634,8 @@
           "bank",
           "puzzles",
           "weakness",
-          "practice"
+          "practice",
+          "openings"
         ],
         "type": "string"
       },
@@ -9758,7 +11693,8 @@
                   "Mistake Bank",
                   "Puzzles",
                   "Weakness drill",
-                  "Practice"
+                  "Practice",
+                  "Opening lines"
                 ],
                 "type": "string"
               }
@@ -10276,6 +12212,20 @@
         ],
         "type": "object"
       },
+      "SlugParams": {
+        "properties": {
+          "slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
       "SocketTokenData": {
         "properties": {
           "expiresAt": {
@@ -10570,6 +12520,9 @@
                 "type": "null"
               }
             ]
+          },
+          "opening": {
+            "$ref": "#/components/schemas/OpeningDrill"
           },
           "orient": {
             "$ref": "#/components/schemas/Color"
@@ -11044,6 +12997,13 @@
               }
             ]
           },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/TrainTodayLessonRow"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
           "mastery": {
             "items": {
               "properties": {
@@ -11080,6 +13040,9 @@
                 "type": "null"
               }
             ]
+          },
+          "openingLines": {
+            "$ref": "#/components/schemas/TrainTodayOpeningLines"
           },
           "plan": {
             "properties": {
@@ -11263,6 +13226,82 @@
         ],
         "type": "object"
       },
+      "TrainTodayLessonRow": {
+        "properties": {
+          "done": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "legendShort": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "legendSlug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "nextSlug": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "legendSlug",
+          "legendShort",
+          "done",
+          "total",
+          "nextSlug"
+        ],
+        "type": "object"
+      },
+      "TrainTodayOpeningLines": {
+        "properties": {
+          "due": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "nextDueLabel": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "due",
+          "total",
+          "nextDueLabel"
+        ],
+        "type": "object"
+      },
       "TrialState": {
         "properties": {
           "active": {
@@ -11381,6 +13420,150 @@
           "code",
           "message"
         ],
+        "type": "object"
+      },
+      "VerifyComputed": {
+        "properties": {
+          "ecoCode": {
+            "anyOf": [
+              {
+                "pattern": "^[A-E]\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "legendMateMove": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "legendMoveSan": {
+            "anyOf": [
+              {
+                "maxLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "legendMoveUci": {
+            "anyOf": [
+              {
+                "maxLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "openingName": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prefixSans": {
+            "anyOf": [
+              {
+                "maxLength": 2400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startPly": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "startPly",
+          "prefixSans",
+          "legendMoveUci",
+          "legendMoveSan",
+          "legendMateMove",
+          "ecoCode",
+          "openingName"
+        ],
+        "type": "object"
+      },
+      "VerifyPositionBody": {
+        "additionalProperties": false,
+        "properties": {
+          "apply": {
+            "default": false,
+            "type": "boolean"
+          },
+          "sourcePgn": {
+            "maxLength": 20480,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "VerifyPositionResult": {
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "computed": {
+            "$ref": "#/components/schemas/VerifyComputed"
+          },
+          "issues": {
+            "items": {
+              "maxLength": 300,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "issues",
+          "computed",
+          "applied"
+        ],
+        "type": "object"
+      },
+      "VersionQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "v": {
+            "pattern": "^[0-9a-f]{8}$",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "WebhookAckData": {
@@ -12735,6 +14918,308 @@
         "x-cache": "no-store",
         "x-class": "W2",
         "x-max-body-bytes": 1024
+      }
+    },
+    "/api/admin/legends": {
+      "get": {
+        "operationId": "admin.legends.list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AdminLegendRow"
+                      },
+                      "maxItems": 100,
+                      "type": "array"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden: `forbidden`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Every legend for the admin pages",
+        "tags": [
+          "catalog"
+        ],
+        "x-auth": "admin",
+        "x-cache": "no-store",
+        "x-class": "R2"
+      }
+    },
+    "/api/admin/positions/{slug}/verify": {
+      "post": {
+        "operationId": "admin.positions.verify",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "apply": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "sourcePgn": {
+                    "maxLength": 20480,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/VerifyPositionResult"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden: `forbidden`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Verifies a legend position against its PGN (and applies the computed columns)",
+        "tags": [
+          "catalog"
+        ],
+        "x-auth": "admin",
+        "x-cache": "no-store",
+        "x-class": "X",
+        "x-max-body-bytes": 24576
       }
     },
     "/api/billing/activation": {
@@ -15133,6 +17618,19 @@
                     ],
                     "type": "string"
                   },
+                  "entry": {
+                    "enum": [
+                      "catalogue",
+                      "detail",
+                      "legend",
+                      "next",
+                      "home",
+                      "onboarding",
+                      "lesson",
+                      "playhub"
+                    ],
+                    "type": "string"
+                  },
                   "mode": {
                     "enum": [
                       "BOT",
@@ -15149,7 +17647,8 @@
                     "enum": [
                       "new",
                       "rematch",
-                      "restart"
+                      "restart",
+                      "next"
                     ],
                     "type": "string"
                   },
@@ -15227,6 +17726,25 @@
                         "required": [
                           "kind",
                           "openingRef"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "kind": {
+                            "const": "legend_position",
+                            "type": "string"
+                          },
+                          "slug": {
+                            "maxLength": 100,
+                            "minLength": 1,
+                            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "slug"
                         ],
                         "type": "object"
                       }
@@ -16814,6 +19332,1017 @@
         "x-max-body-bytes": 1024
       }
     },
+    "/api/internal/revalidate": {
+      "post": {
+        "operationId": "learn.revalidate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "tags": {
+                    "items": {
+                      "maxLength": 110,
+                      "pattern": "^[a-z-]+(:[a-z0-9-]+)?$",
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "v": {
+                    "const": 1,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "v",
+                  "tags"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RevalidateResult"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalToken": []
+          }
+        ],
+        "summary": "Revalidates catalogue cache tags after a content change",
+        "tags": [
+          "catalog"
+        ],
+        "x-auth": "internal",
+        "x-cache": "no-store",
+        "x-class": "I",
+        "x-max-body-bytes": 4096
+      }
+    },
+    "/api/learn/lessons/{slug}/progress": {
+      "post": {
+        "operationId": "learn.lessons.progress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "events": {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "contentVersion": {
+                              "maximum": 9007199254740991,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "resume": {
+                              "type": "boolean"
+                            },
+                            "seq": {
+                              "maximum": 2000,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "start",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "seq",
+                            "resume",
+                            "contentVersion"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "ply": {
+                              "maximum": 600,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "result": {
+                              "enum": [
+                                "first_try",
+                                "after_wrong",
+                                "hint",
+                                "shown"
+                              ],
+                              "type": "string"
+                            },
+                            "seq": {
+                              "maximum": 2000,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "checkpoint",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "seq",
+                            "ply",
+                            "result"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "ply": {
+                              "maximum": 600,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "seq": {
+                              "maximum": 2000,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "position",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "seq",
+                            "ply"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "durationMs": {
+                              "maximum": 14400000,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "firstTry": {
+                              "maximum": 20,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "hints": {
+                              "maximum": 20,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "seq": {
+                              "maximum": 2000,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "shown": {
+                              "maximum": 20,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "complete",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "seq",
+                            "hints",
+                            "shown",
+                            "firstTry",
+                            "durationMs"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "maxItems": 20,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "runId": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "runId",
+                  "events"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LessonProgressOut"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict: `conflict`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Applies a batch of lesson events (start, checkpoint, position, complete)",
+        "tags": [
+          "learn"
+        ],
+        "x-auth": "member",
+        "x-cache": "no-store",
+        "x-class": "W1",
+        "x-max-body-bytes": 8192,
+        "x-rate-limit": [
+          {
+            "bucket": "train-write",
+            "by": "user",
+            "limit": 120,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
+    "/api/learn/openings/{slug}/drill": {
+      "post": {
+        "operationId": "learn.openings.drill",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "clientAttemptId": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "hintsUsed": {
+                    "maximum": 20,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "mistakes": {
+                    "maximum": 50,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "reviewedAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                    "type": "string"
+                  },
+                  "timeMs": {
+                    "maximum": 3600000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "clientAttemptId",
+                  "mistakes",
+                  "hintsUsed",
+                  "timeMs",
+                  "reviewedAt"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DrillCompleteOut"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid_json`, `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict: `conflict`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests: `rate_limited`",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "Saves a finished opening drill as an Opening card review",
+        "tags": [
+          "learn"
+        ],
+        "x-auth": "member",
+        "x-cache": "no-store",
+        "x-class": "W1",
+        "x-max-body-bytes": 4096,
+        "x-rate-limit": [
+          {
+            "bucket": "train-write",
+            "by": "user",
+            "limit": 120,
+            "store": "burst",
+            "windowSec": 60
+          }
+        ]
+      }
+    },
+    "/api/learn/progress": {
+      "get": {
+        "operationId": "learn.progress",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LessonProgressSummary"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payment Required: `subscription_required`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "summary": "The viewer's lesson progress for one legend or all legends",
+        "tags": [
+          "learn"
+        ],
+        "x-auth": "member",
+        "x-cache": "no-store",
+        "x-class": "R1"
+      }
+    },
+    "/api/legacy/pickers": {
+      "get": {
+        "operationId": "catalog.legacy.pickers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LegacyPickersData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "The legacy /play pickers: active visible legends and every active opening",
+        "tags": [
+          "catalog"
+        ],
+        "x-auth": "public",
+        "x-cache": "public-static",
+        "x-class": "P",
+        "x-public-static": {
+          "sMaxAge": 3600,
+          "swr": 86400,
+          "tags": [
+            "legends",
+            "openings"
+          ]
+        }
+      }
+    },
+    "/api/legends": {
+      "get": {
+        "operationId": "catalog.legends",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/LegendCard"
+                      },
+                      "maxItems": 60,
+                      "type": "array"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "Visible legends as catalogue cards",
+        "tags": [
+          "catalog"
+        ],
+        "x-auth": "public",
+        "x-cache": "public-static",
+        "x-class": "P",
+        "x-public-static": {
+          "sMaxAge": 3600,
+          "swr": 86400,
+          "tags": [
+            "legends"
+          ]
+        },
+        "x-version-param": "v"
+      }
+    },
     "/api/me": {
       "get": {
         "operationId": "me.get",
@@ -17425,7 +20954,64 @@
     },
     "/api/openings": {
       "get": {
-        "operationId": "catalog.openings.index",
+        "operationId": "catalog.openings.list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 2,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "family",
+            "required": false,
+            "schema": {
+              "enum": [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 48,
+              "maximum": 48,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}$",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -17433,7 +21019,11 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/OpeningsIndexData"
+                      "items": {
+                        "$ref": "#/components/schemas/OpeningCard"
+                      },
+                      "maxItems": 48,
+                      "type": "array"
                     },
                     "meta": {
                       "$ref": "#/components/schemas/OkMeta"
@@ -17456,6 +21046,21 @@
           "304": {
             "description": "Not Modified (If-None-Match matched the ETag)"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
           "500": {
             "content": {
               "application/json": {
@@ -17473,7 +21078,7 @@
           }
         },
         "security": [],
-        "summary": "Every active opening: id, ECO code and name",
+        "summary": "Opening cards: browse by popularity or search by name, ECO or moves",
         "tags": [
           "catalog"
         ],
@@ -17481,12 +21086,532 @@
         "x-cache": "public-static",
         "x-class": "P",
         "x-public-static": {
-          "sMaxAge": 86400,
-          "swr": 604800,
+          "sMaxAge": 3600,
+          "swr": 86400,
           "tags": [
             "openings"
           ]
-        }
+        },
+        "x-version-param": "v"
+      }
+    },
+    "/api/openings/index": {
+      "get": {
+        "operationId": "catalog.openings.index",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "family",
+            "required": true,
+            "schema": {
+              "enum": [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OpeningIndexData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "One ECO family's mainline openings as compact rows",
+        "tags": [
+          "catalog"
+        ],
+        "x-auth": "public",
+        "x-cache": "public-static",
+        "x-class": "P",
+        "x-public-static": {
+          "sMaxAge": 3600,
+          "swr": 86400,
+          "tags": [
+            "openings"
+          ]
+        },
+        "x-version-param": "v"
+      }
+    },
+    "/api/openings/{slug}": {
+      "get": {
+        "operationId": "catalog.openings.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OpeningDetail"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "One opening with its line, positions and ideas",
+        "tags": [
+          "catalog"
+        ],
+        "x-auth": "public",
+        "x-cache": "public-static",
+        "x-class": "P",
+        "x-public-static": {
+          "sMaxAge": 3600,
+          "swr": 86400,
+          "tags": [
+            "openings"
+          ]
+        },
+        "x-version-param": "v"
+      }
+    },
+    "/api/positions": {
+      "get": {
+        "operationId": "catalog.positions.list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "collection",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "legend-practice",
+                    "featured"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "maxLength": 87,
+                  "pattern": "^legend:[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "theme",
+            "required": false,
+            "schema": {
+              "pattern": "^[a-z][a-zA-Z]{2,30}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 2,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/PositionCard"
+                      },
+                      "maxItems": 50,
+                      "type": "array"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "Legend positions of a collection, with theme counts",
+        "tags": [
+          "catalog"
+        ],
+        "x-auth": "public",
+        "x-cache": "public-static",
+        "x-class": "P",
+        "x-public-static": {
+          "sMaxAge": 3600,
+          "swr": 86400,
+          "tags": [
+            "positions"
+          ]
+        },
+        "x-version-param": "v"
+      }
+    },
+    "/api/positions/{slug}": {
+      "get": {
+        "operationId": "catalog.positions.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PositionDetail"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified (If-None-Match matched the ETag)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request: `validation_failed`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "One legend position (no spoilers)",
+        "tags": [
+          "catalog"
+        ],
+        "x-auth": "public",
+        "x-cache": "public-static",
+        "x-class": "P",
+        "x-public-static": {
+          "sMaxAge": 3600,
+          "swr": 86400,
+          "tags": [
+            "positions"
+          ]
+        },
+        "x-version-param": "v"
       }
     },
     "/api/practice/context": {
@@ -21774,6 +25899,36 @@
                       "mix"
                     ],
                     "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "openings",
+                        "type": "string"
+                      },
+                      "source": {
+                        "enum": [
+                          "hub",
+                          "plan",
+                          "bank",
+                          "review_complete",
+                          "summary",
+                          "nav",
+                          "solve_one",
+                          "home",
+                          "picker",
+                          "deeplink",
+                          "weakness"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "source"
+                    ],
+                    "type": "object"
                   }
                 ]
               }
@@ -24467,6 +28622,9 @@
     },
     {
       "name": "import"
+    },
+    {
+      "name": "learn"
     },
     {
       "name": "me"

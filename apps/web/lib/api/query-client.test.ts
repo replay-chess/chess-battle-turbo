@@ -3,7 +3,7 @@ import { afterEach, test } from "node:test";
 import { ApiError, resetApiErrorDeps, retryQuery, setApiErrorDeps } from "./errors";
 import { DEFAULT_GC_TIME_MS, DEFAULT_STALE_TIME_MS, getQueryClient, makeQueryClient } from "./query-client";
 import { meQuery, ME_GC_TIME_MS, ME_STALE_TIME_MS, setMeEntitlement } from "./queries/me";
-import { openingsIndexQuery } from "./queries/catalog";
+import { legendsQuery, openingIndexQuery } from "./queries/catalog";
 
 const g = globalThis as { window?: unknown };
 
@@ -74,9 +74,14 @@ test("P1 query options: keys and freshness", () => {
   assert.equal(ME_STALE_TIME_MS, 5 * 60_000);
   assert.equal(meQuery.gcTime, ME_GC_TIME_MS);
   assert.equal(ME_GC_TIME_MS, 30 * 60_000);
-  assert.deepEqual(openingsIndexQuery.queryKey, ["catalog", "openings", "index"]);
-  assert.equal(openingsIndexQuery.staleTime, 24 * 60 * 60_000);
-  assert.equal(openingsIndexQuery.refetchOnWindowFocus, false);
+});
+
+test("P8 catalogue query options: versioned keys, never stale, no focus refetch (phase-08 §5.2)", () => {
+  assert.deepEqual(legendsQuery("0a1b2c3d").queryKey, ["catalog", "legends", "0a1b2c3d"]);
+  assert.equal(legendsQuery("0a1b2c3d").staleTime, Infinity);
+  assert.equal(legendsQuery("0a1b2c3d").refetchOnWindowFocus, false);
+  assert.deepEqual(openingIndexQuery("c", "0a1b2c3d").queryKey, ["catalog", "openingIndex", "c", "0a1b2c3d"]);
+  assert.equal(openingIndexQuery("c", "0a1b2c3d").staleTime, Infinity);
 });
 
 test("setMeEntitlement merges into a cached viewer and leaves an empty cache alone", () => {

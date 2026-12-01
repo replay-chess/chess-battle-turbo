@@ -365,11 +365,11 @@ export async function joinViaLink(joiner: Seat, ref: string): Promise<void> {
   await expect(container(joiner.page)).toBeVisible({ timeout: 120_000 });
 }
 
-/** The first featured legend (for the study phase). */
+/** The first listed legend (for the study phase). P8: CAT-1 answers `{ data: LegendCard[] }`, each with its `ref`. */
 export async function firstLegendRef(seat: Seat): Promise<string> {
   const res = await seat.page.request.get("/api/legends");
-  const body = (await res.json()) as { data: { legends: { referenceId: string }[] } };
-  const ref = body.data.legends[0]?.referenceId;
+  const body = (await res.json()) as { data: { ref: string }[] };
+  const ref = body.data[0]?.ref;
   if (!ref) throw new Error("no legends on this database (seed:content)");
   return ref;
 }

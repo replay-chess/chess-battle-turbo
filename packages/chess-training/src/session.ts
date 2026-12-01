@@ -24,8 +24,11 @@ import { composeWeaknessDrill, type DrillSize } from "./weakness/drill";
 
 export { requeueAfterAgain, requeueIndex } from "./grade";
 
-/** `training_sessions.kind` values (P5's four, and P6's weakness drill). */
-export type SessionKind = "daily" | "bank" | "puzzles" | "practice" | "weakness";
+/** `training_sessions.kind` values (P5's four, P6's weakness drill, and Phase 8's OPENINGS, D8-10). */
+export type SessionKind = "daily" | "bank" | "puzzles" | "practice" | "weakness" | "openings";
+
+/** An OPENINGS session holds at most this many due opening lines (phase-08 plan §8.8). */
+export const OPENINGS_SESSION_MAX = 10;
 /** `TrainingItemKind` (the session item JSON's `kind`, `SESSION_ITEM_KINDS_DB`). */
 export type SessionItemKindDb = "MISTAKE" | "REVIEW_POSITION" | "LICHESS_PUZZLE" | "OPENING_LINE";
 
@@ -39,6 +42,13 @@ export interface BankCardIn {
   card: CardRow;
   /** `mistakes."lastPlayedAt"`: NEW cards are taken newest game first. */
   lastPlayedAt: Date;
+}
+
+/** An OPENING-deck card (phase-08 plan §8.8): its key, its due and the skip marker. */
+export interface OpeningCardIn {
+  key: string;
+  due: Date;
+  suspendedUntil: Date | null;
 }
 
 /** A due PUZZLE-deck card of the session's theme (its snapshot comes from the card row). */
@@ -344,6 +354,16 @@ export function interleaveDue<T>(fresh: readonly T[], due: readonly T[]): T[] {
   return out;
 }
 
+// ── The OPENINGS queue ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** Opening cards due at `now` (`due ≤ now`, `suspendedUntil` null or passed), by due ascending (ties: key). */
+export function dueOpeningCards(cards: readonly OpeningCardIn[], now: Date): OpeningCardIn[] {
+  const t = now.getTime();
+  return cards
+    .filter((c) => c.due.getTime() <= t && (c.suspendedUntil === null || c.suspendedUntil.getTime() <= t))
+    .sort((a, b) => a.due.getTime() - b.due.getTime() || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}
+
 // ── buildSession ───────────────────────────────────────────────────────────────────────────────────────────────
 
 export type BuildSessionInputs =
@@ -395,6 +415,15 @@ export type BuildSessionInputs =
       pick: PuzzlePick;
       /** A fixed size (`count`), else the session streams (extends by 10 while 2 remain). */
       count?: number;
+    }
+  | {
+      /**
+       * Phase 8 D8-10: the due OPENING cards (`due ≤ now`, not skipped), oldest due first, at most 10. Never the bank
+       * cap: opening lines do not count toward it (rct-b D6).
+       */
+      kind: "openings";
+      now: Date;
+      cards: readonly OpeningCardIn[];
     }
   | {
       /** "Start Again": the keys of `fromSessionRef`, no previews, never reschedules. */
@@ -519,6 +548,12 @@ function compose(inputs: BuildSessionInputs): SessionPlan {
         theme: inputs.pattern,
         widened: drill.puzzles > 0 ? (inputs.puzzles?.widened ?? null) : null,
       };
+    }
+    case "openings": {
+      const due = dueOpeningCards(inputs.cards, inputs.now).slice(0, OPENINGS_SESSION_MAX);
+      const all = ids(due.length);
+      const items: PlannedItem[] = due.map((c, i) => ({ itemId: all[i]!, key: c.key, kind: "OPENING_LINE", pass: 1, previews: true }));
+      return { ...base, kind: "openings", countsTowardCap: false, items, empty: items.length === 0 ? "caughtup" : null };
     }
     case "practice": {
       const seen = new Set<string>();

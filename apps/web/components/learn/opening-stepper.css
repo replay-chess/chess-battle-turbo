@@ -1,0 +1,20 @@
+/*
+ * S10 opening stepper in stack mode (phones, iPad portrait; phase-08 plan S10 P/A): the board is full width when there is
+ * room, but never at the cost of the panel under it. The panel needs its title and ECO line, the move strip, the start
+ * of the idea and the CTA row (≈ 236 px); BoardStage's stack mode only keeps 64 px for the aside, which let the CTA row
+ * cover the strip on a shorter stage (iPad portrait, phone browsers with toolbars). Scoped to the stepper
+ * (`.rc-learn-s10`); one class more specific than board-stage.css's stack rule, inside the same container condition.
+ * The floor stays 200 px, below the DS README's 220: at 220 the strip is covered on iPhone at 110–125 % zoom (FIX-2
+ * full-tier device run); the strip (the stepper's content) wins over the last 20 px of board.
+ */
+@layer components {
+  @container rc-stage (orientation: portrait) or (width < 590px) {
+    .rc-learn-s10 .rc-stage__in {
+      --rc-board: min(
+        100cqw,
+        var(--rc-board-max),
+        max(200px, 100cqh - var(--rc-bars) - var(--rc-foot) - 236px)
+      );
+    }
+  }
+}

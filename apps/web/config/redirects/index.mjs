@@ -9,9 +9,10 @@
 import * as p00 from "./p00-legacy.mjs";
 import * as p03 from "./p03.mjs";
 import * as p06 from "./p06.mjs";
+import * as p08 from "./p08.mjs";
 
 /** Oldest first; one line per phase file. */
-const PHASES = [p00, p03, p06];
+const PHASES = [p00, p03, p06, p08];
 
 /**
  * @param {Record<string, string | undefined>} env

@@ -160,3 +160,37 @@ export function askChips(suggestions: readonly { label: string }[] | null | unde
   const live = (suggestions ?? []).map((s) => s.label).filter((l) => l.trim() !== "");
   return (live.length ? live : [...STATIC_ASK_CHIPS]).slice(0, 4);
 }
+
+// ── Phase 8 L7: the legends group from the catalogue (CAT-1), on slugs, while `learn-v3` is on ─────────────────────
+/** CAT-1 without `?v=`: the current catalogue (`public-static`), fetched once per palette session. */
+export const CATALOG_LEGENDS_URL = "/api/legends";
+
+export type CatalogLegendHit = { slug: string; name: string };
+
+/** Reads CAT-1's `{ data: LegendCard[] }`; anything else is no legends (no zod in the shell chunk). */
+export function parseCatalogLegends(json: unknown): CatalogLegendHit[] {
+  const data = (json as { data?: unknown } | null)?.data;
+  if (!Array.isArray(data)) return [];
+  return data.filter(
+    (l): l is CatalogLegendHit => Boolean(l) && typeof l.slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(l.slug) && typeof l.name === "string",
+  );
+}
+
+const fold = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
+
+/** Every query word starts a word of the name ("morphy", "paul mor", "Capa"); at most 5 rows, `/legends/<slug>`. */
+export function catalogLegendRows(legends: readonly CatalogLegendHit[], query: string): PaletteRow[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return legends
+    .filter((l) => {
+      const tokens = fold(l.name).split(/[\s\-'.’]+/).filter(Boolean);
+      return words.every((w) => tokens.some((t) => t.startsWith(w)));
+    })
+    .slice(0, LEGEND_SEARCH_MAX)
+    .map((l) => ({ id: `legend-${l.slug}`, group: "legends" as const, title: l.name, hint: "Legend", href: `/legends/${l.slug}` }));
+}

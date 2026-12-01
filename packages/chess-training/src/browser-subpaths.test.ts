@@ -108,6 +108,49 @@ describe("browser subpaths", () => {
     assert.equal(progress.etaText(600), "about 10 minutes left");
   });
 
+  // P8 (phase-08 plan §8.7, §8.8): the lesson player and the line drill. They may use chess.js (both pages have an
+  // interactive board), but never ts-fsrs, zod or the contracts package (whose runtime is zod).
+  const P8_BROWSER = ["lesson/machine", "lesson/stars", "lesson/sentence", "opening/line", "opening/accept", "opening/user-color"];
+  const isZodOrContracts = (pkg: string) => pkg === "zod" || pkg.startsWith("zod/") || pkg === "@repo/contracts" || pkg.startsWith("@repo/contracts/");
+
+  for (const sub of P8_BROWSER) {
+    it(`@repo/chess-training/${sub} reaches no ts-fsrs, zod, contracts, Node built-in, Prisma or database package`, () => {
+      const g = walk(resolve(SRC, `${sub}.ts`));
+      const bad = [...g.packages].filter((p) => forbidden(p) || isZodOrContracts(p));
+      assert.deepEqual(bad, [], `${sub} imports ${bad.join(", ")} (files: ${[...g.files].map((f) => f.replace(SRC, "src")).join(", ")})`);
+      for (const f of g.files) {
+        assert.ok(!/\/(fsrs|session|index)\.ts$/.test(f) && !/\/opening\/(grade|due-label)\.ts$/.test(f), `${sub} reaches the server module ${f}`);
+      }
+    });
+  }
+
+  for (const sub of ["lesson/stars", "lesson/sentence", "opening/user-color"]) {
+    it(`@repo/chess-training/${sub} stays off chess.js (the complete page and the opening detail render without it)`, () => {
+      assert.ok(!walk(resolve(SRC, `${sub}.ts`)).packages.has("chess.js"));
+    });
+  }
+
+  it("opening/grade is the P8 subpath that reaches ts-fsrs (server-side), so the browser checks are not vacuous", () => {
+    const g = walk(resolve(SRC, "opening/grade.ts"));
+    assert.ok(g.packages.has("ts-fsrs"));
+    assert.ok([...g.files].some((f) => f.endsWith("/fsrs.ts")));
+  });
+
+  it("the P8 browser subpaths load and work without ts-fsrs in the module graph", async () => {
+    const stars = await import("./lesson/stars");
+    const sentence = await import("./lesson/sentence");
+    const machine = await import("./lesson/machine");
+    const userColor = await import("./opening/user-color");
+    const accept = await import("./opening/accept");
+    const line = await import("./opening/line");
+    assert.equal(stars.starsFor({ hints: 1, shown: 0 }), 2);
+    assert.equal(sentence.moveLabel(31, "Qb8+"), "16.Qb8+");
+    assert.equal(machine.autoplayDelayMs({ playing: true, phase: "watch", speed: 2 }), 1000);
+    assert.equal(userColor.userColorOf(5), "w");
+    assert.equal(accept.transposes(["Nf3", "Nc6", "e4", "e5"], ["e4", "e5", "Nf3", "Nc6"]), true);
+    assert.equal(line.buildDrill({ pgn: "1. e4 e5 2. Nf3 Nc6 3. Bc4" }).userColor, "w");
+  });
+
   it("the walk does see ts-fsrs through the server barrel (the check is not vacuous)", () => {
     const g = walk(resolve(SRC, "index.ts"));
     assert.ok(g.packages.has("ts-fsrs"));

@@ -1,0 +1,111 @@
+// Catalogue sitemaps (phase-08 plan D8-5, §3.1 sitemaps rows, §12 "the sitemaps validate and list slugs only"): the
+// slug-mode entry builders, the robots.txt list per switch value, and `parseSitemapXml`, the strict structural check of
+// the XML against the sitemap protocol (urlset > url > loc, optional lastmod/changefreq/priority, in that order, escaped).
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  catalogueSitemaps,
+  legendSitemapEntries,
+  openingSitemapEntries,
+  parseSitemapXml,
+  positionSitemapEntries,
+  renderSitemap,
+  sitemapResponse,
+  type SitemapEntry,
+} from "./sitemaps";
+
+const NOW = new Date("2026-11-18T10:00:00Z");
+describe("catalogueSitemaps (robots.txt)", () => {
+  it("off: today's two sitemaps; on: plus the positions sitemap", () => {
+    assert.deepEqual(catalogueSitemaps(false), [
+      "https://www.playchess.tech/sitemap-legends.xml",
+      "https://www.playchess.tech/sitemap-openings.xml",
+    ]);
+    assert.deepEqual(catalogueSitemaps(true), [
+      "https://www.playchess.tech/sitemap-legends.xml",
+      "https://www.playchess.tech/sitemap-openings.xml",
+      "https://www.playchess.tech/sitemap-positions.xml",
+    ]);
+  });
+});
+
+describe("slug-mode entries", () => {
+  it("legends: one /legends/<slug> per visible card", () => {
+    assert.deepEqual(legendSitemapEntries([{ slug: "paul-morphy" }, { slug: "garry-kasparov" }]), [
+      { loc: "https://www.playchess.tech/legends/paul-morphy", changefreq: "monthly", priority: 0.7 },
+      { loc: "https://www.playchess.tech/legends/garry-kasparov", changefreq: "monthly", priority: 0.7 },
+    ]);
+  });
+
+  it("openings: ECO then name order; narrated 0.7, mainline 0.6, variation 0.5", () => {
+    const rows = [
+      { slug: "sicilian-defense", eco: "B20", name: "Sicilian Defense", isMainline: true, hasExplanation: false },
+      { slug: "italian-game", eco: "C50", name: "Italian Game", isMainline: true, hasExplanation: true },
+      { slug: "italian-game-c51", eco: "C51", name: "Italian Game", isMainline: false, hasExplanation: false },
+      { slug: "amar-opening", eco: "A00", name: "Amar Opening", isMainline: true, hasExplanation: false },
+    ];
+    assert.deepEqual(
+      openingSitemapEntries(rows).map((e) => [e.loc.replace("https://www.playchess.tech", ""), e.priority]),
+      [
+        ["/openings/amar-opening", 0.6],
+        ["/openings/sicilian-defense", 0.6],
+        ["/openings/italian-game", 0.7],
+        ["/openings/italian-game-c51", 0.5],
+      ],
+    );
+    assert.equal(openingSitemapEntries(rows).every((e) => e.lastmod === undefined), true);
+  });
+
+  it("positions: verified only, available only, practice set first in priority", () => {
+    const rows = [
+      { slug: "kasparov-topalov-1999", verified: true, availableFrom: null, practiceOrder: 1 },
+      { slug: "opera-game", verified: true, availableFrom: "2026-11-18T09:59:59Z", practiceOrder: 5 },
+      { slug: "upcoming-position", verified: true, availableFrom: "2026-11-18T10:00:01Z", practiceOrder: 6 },
+      { slug: "unverified-legacy-row", verified: false, availableFrom: null, practiceOrder: null },
+      { slug: "featured-position", verified: true, availableFrom: null, practiceOrder: null },
+    ];
+    assert.deepEqual(
+      positionSitemapEntries(rows, NOW).map((e) => [e.loc.replace("https://www.playchess.tech", ""), e.priority]),
+      [
+        ["/legends/positions/kasparov-topalov-1999", 0.8],
+        ["/legends/positions/opera-game", 0.8],
+        ["/legends/positions/featured-position", 0.6],
+      ],
+    );
+  });
+});
+
+describe("renderSitemap + parseSitemapXml", () => {
+  it("is well-formed sitemap XML and escapes", () => {
+    const entries: SitemapEntry[] = [
+      { loc: "https://www.playchess.tech/legends/paul-morphy", changefreq: "monthly", priority: 0.7 },
+      { loc: "https://www.playchess.tech/openings/x?a=1&b=<2>", lastmod: new Date("2026-01-02T03:04:05Z"), priority: 0.5 },
+    ];
+    assert.deepEqual(parseSitemapXml(renderSitemap(entries)), [
+      { loc: "https://www.playchess.tech/legends/paul-morphy", priority: 0.7, lastmod: undefined },
+      { loc: "https://www.playchess.tech/openings/x?a=1&b=<2>", priority: 0.5, lastmod: "2026-01-02T03:04:05.000Z" },
+    ]);
+    assert.deepEqual(parseSitemapXml(renderSitemap([])), []);
+  });
+
+  it("rejects anything that is not the protocol's structure", () => {
+    const ok = renderSitemap([{ loc: "https://www.playchess.tech/legends/paul-morphy", priority: 0.7 }]);
+    for (const bad of [
+      ok.replace('<?xml version="1.0" encoding="UTF-8"?>', ""),
+      ok.replace("</urlset>", ""),
+      ok.replace("<url>", "<url><foo/>"),
+      ok.replace("<priority>0.7</priority>", "<priority>1.5</priority>"),
+      ok.replace("<loc>https://www.playchess.tech/legends/paul-morphy</loc>", "<loc>https://x/a&b</loc>"),
+      ok.replace("</url>", "</url><url><loc>x</loc><priority>0.5</priority><changefreq>monthly</changefreq></url>"),
+      ok.replace("sitemaps.org/schemas/sitemap/0.9", "example.com/other"),
+    ]) {
+      assert.throws(() => parseSitemapXml(bad), /sitemap:/, bad);
+    }
+  });
+
+  it("the response is XML, CDN-cached for an hour", () => {
+    const res = sitemapResponse([]);
+    assert.match(res.headers.get("content-type") ?? "", /^application\/xml/);
+    assert.match(res.headers.get("cache-control") ?? "", /s-maxage=3600/);
+  });
+});

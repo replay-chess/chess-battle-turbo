@@ -87,6 +87,13 @@ export type EndpointDef = {
   publicShort?: { tags: string[] };
   /** Required with "public-immutable" (e.g. "v"). */
   versionParam?: string;
+  /**
+   * P8 (IC §0.11; phase-08 §7.2): a `public-static` endpoint whose responses are `public-immutable` when the request's
+   * `versionParam` equals the version the handler reports (`ctx.cacheVersion(v)`), and `public-static` otherwise
+   * (absent or stale `v`). Requires `cache: "public-static"` and `versionParam`. The response also carries
+   * `Server-Timing: dbq;desc="<statements>"` so a warm catalogue read shows `dbq=0`.
+   */
+  immutableWhenCurrent?: true;
   rateLimit?: RateLimitSpec | RateLimitSpec[];
   /** The only writes a GET may make. */
   sideEffects?: SideEffect[];
@@ -148,6 +155,9 @@ export function endpointProblems(def: EndpointDef): string[] {
   if (tier === "public-static" && !def.publicStatic) problems.push(`cache "public-static" requires publicStatic`);
   if (tier === "public-short" && !def.publicShort) problems.push(`cache "public-short" requires publicShort`);
   if (tier === "public-immutable" && !def.versionParam) problems.push(`cache "public-immutable" requires versionParam`);
+  if (def.immutableWhenCurrent && (tier !== "public-static" || !def.versionParam)) {
+    problems.push(`immutableWhenCurrent requires cache "public-static" and a versionParam`);
+  }
   if (def.publicStatic && tier !== "public-static") problems.push(`publicStatic is set but cache is "${tier}"`);
   if (tier !== "no-store" && tier !== "sse" && def.method !== "GET") problems.push(`cache "${tier}" is only for GET`);
   for (const rl of rateLimitsOf(def)) {

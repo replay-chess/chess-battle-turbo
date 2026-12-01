@@ -7,6 +7,7 @@
 // travels as the Lichess FEN with `setup: [opponentMove]` (the runner auto-plays it).
 import { Prisma } from "@repo/db";
 import { parseMistakeText, type PuzzleSnapshotV1 } from "@repo/db/json";
+import type { OpeningDrill } from "@repo/contracts/http/learn";
 import type {
   BankRow,
   GradePreviews,
@@ -251,7 +252,9 @@ export function coachTextsOver<T extends { hint: string; correct: string; wrongG
 /** What a session item's board needs, whatever its source (a bank card, a puzzle card, or a shard snapshot). */
 export type ItemSource =
   | { kind: "bank"; card: CardRowDb }
-  | { kind: "puzzle"; card: CardRowDb | null; snapshot: PuzzleSnapshotV1 };
+  | { kind: "puzzle"; card: CardRowDb | null; snapshot: PuzzleSnapshotV1 }
+  /** Phase 8 S15: an OPENING card with its opening's drill script (`getDrill(slug)`). */
+  | { kind: "opening"; card: CardRowDb; drill: OpeningDrill };
 
 export type ItemBuild = {
   itemId: string;
@@ -342,6 +345,7 @@ export function trainItemOf(b: ItemBuild, now: Date, timeZone: string, prefs: Sc
       mastery: Math.min(5, Math.max(0, num(r.mastery))),
     };
   }
+  if (b.source.kind === "opening") return openingItemOf(b as ItemBuild & { source: { kind: "opening" } }, now, prefs);
   const { snapshot, card } = b.source;
   const [puzzleId, lichessFen, moves, rating, theme] = snapshot;
   const tokens = splitUci(moves);
@@ -377,6 +381,55 @@ export function trainItemOf(b: ItemBuild, now: Date, timeZone: string, prefs: Sc
     previewAfterAgain: afterAgain,
     cardReps: card ? num(card.reps) : null,
     mastery: card ? Math.min(5, Math.max(0, num(card.mastery))) : null,
+  };
+}
+
+/** "Opening line · Italian Game · C50" (the runner's panel line and the queue list). */
+export function openingSourceLabel(drill: Pick<OpeningDrill, "name" | "eco">): string {
+  const tail = ` · ${drill.eco}`;
+  const head = "Opening line · ";
+  return `${head}${drill.name.slice(0, 80 - head.length - tail.length)}${tail}`;
+}
+
+/**
+ * Phase 8 S15: an OPENING card as a runner item. The board fields are the card's snapshot (the start position, the
+ * line's first ≤ 15 plies, the user colour); `opening` carries the drill the runner mounts (`LineDrill`). The texts are
+ * the drill's: the hint is the family idea, the correct line "Line complete.". Previews as for every card.
+ */
+function openingItemOf(b: ItemBuild & { source: { kind: "opening"; card: CardRowDb; drill: OpeningDrill } }, now: Date, prefs: SchedulePrefs): TrainItem {
+  const { card: r, drill } = b.source;
+  const card = cardRowOf(r);
+  const { preview, afterAgain } = previewsFor(card, b.pass, b.scheduled, now, prefs);
+  const line = drill.plies.uci;
+  if (line.length === 0) throw new Error(`train item ${r.itemKey}: the opening line is empty`);
+  return {
+    itemId: b.itemId,
+    kind: "opening_line",
+    pass: b.pass,
+    cardRef: r.itemKey,
+    puzzleId: null,
+    fen: drill.startFen,
+    setup: [],
+    lastMove: null,
+    solution: line.slice(0, 15),
+    accept: [],
+    orient: drill.userColor,
+    theme: { key: r.theme, label: themeLabel(r.theme) },
+    rating: null,
+    sourceLabel: openingSourceLabel(drill),
+    context: null,
+    text: {
+      hint: (drill.intro || "Play the line from memory.").slice(0, 300),
+      look: null,
+      correct: "Line complete.",
+      wrongGameMove: null,
+      verified: false,
+    },
+    preview,
+    previewAfterAgain: afterAgain,
+    cardReps: num(r.reps),
+    mastery: Math.min(5, Math.max(0, num(r.mastery))),
+    opening: drill,
   };
 }
 

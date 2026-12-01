@@ -8,11 +8,12 @@ import { P04_FLAGS } from "./p04";
 import { P05_FLAGS } from "./p05";
 import { P06_FLAGS } from "./p06";
 import { P07_FLAGS } from "./p07";
+import { P08_FLAGS } from "./p08";
 
 /** Every phase file, in phase order. `flags.test.ts` asserts no key appears in two of them. */
-export const FLAG_REGISTRIES = { p01: P01_FLAGS, p02: P02_FLAGS, p03: P03_FLAGS, p04: P04_FLAGS, p05: P05_FLAGS, p06: P06_FLAGS, p07: P07_FLAGS } as const;
+export const FLAG_REGISTRIES = { p01: P01_FLAGS, p02: P02_FLAGS, p03: P03_FLAGS, p04: P04_FLAGS, p05: P05_FLAGS, p06: P06_FLAGS, p07: P07_FLAGS, p08: P08_FLAGS } as const;
 
-export const FLAGS = { ...P01_FLAGS, ...P02_FLAGS, ...P03_FLAGS, ...P04_FLAGS, ...P05_FLAGS, ...P06_FLAGS, ...P07_FLAGS } as const;
+export const FLAGS = { ...P01_FLAGS, ...P02_FLAGS, ...P03_FLAGS, ...P04_FLAGS, ...P05_FLAGS, ...P06_FLAGS, ...P07_FLAGS, ...P08_FLAGS } as const;
 
 export type FlagKey = keyof typeof FLAGS;
 export type FlagEnv = "dev" | "test" | "production" | "local";

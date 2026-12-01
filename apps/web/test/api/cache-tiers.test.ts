@@ -60,9 +60,12 @@ describe("cache tiers over the registry", () => {
 
   it("P1 reference rows: openings is public-static (tag openings), health no-store, me private-etag", () => {
     const byId = new Map(endpoints.map((e) => [e.id, e]));
-    const openings = byId.get("catalog.openings.index")!;
+    // P8 (phase-08 §7.2): the openings read is CAT-3, public-static with the catalogue's CDN lifetimes, and public-immutable
+    // when the request carries the current version (immutableWhenCurrent).
+    const openings = byId.get("catalog.openings.list")!;
     assert.equal(cacheTierOf(openings), "public-static");
-    assert.deepEqual(openings.publicStatic, { sMaxAge: 86_400, swr: 604_800, tags: ["openings"] });
+    assert.deepEqual(openings.publicStatic, { sMaxAge: 3_600, swr: 86_400, tags: ["openings"] });
+    assert.equal(openings.immutableWhenCurrent, true);
     assert.equal(cacheTierOf(byId.get("health.get")!), "no-store");
     assert.equal(cacheTierOf(byId.get("me.get")!), "private-etag");
   });

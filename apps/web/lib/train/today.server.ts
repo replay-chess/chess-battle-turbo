@@ -21,6 +21,7 @@ import { formatYmd, localDate } from "@repo/chess-training/tz";
 import { themePct } from "@repo/chess-training/mastery";
 import {
   buildDailyPlan,
+  focusTheme,
   keepGoingLabel,
   planCta,
   liveEmptySteps,
@@ -131,6 +132,8 @@ export async function topWeaknessFor(db: TrainDeps["db"], viewer: Viewer, now: D
 
 /** Options of the lit reads: `weakness` = the viewer's flag when the caller already knows it (else it is evaluated). */
 export type LightsUpOptions = { weakness?: boolean };
+import { hubLearnRows } from "./slots/hub-learn.server";
+import { planLessonStep } from "./slots/plan-lesson.server";
 
 // ── Statement (c): the due preview ──────────────────────────────────────────────────────────────────────────────
 export function duePreviewSql(userId: bigint, now: Date, limit = 4): Prisma.Sql {
@@ -195,17 +198,18 @@ export function upsertPlanSql(
 
 async function freezePlan(
   deps: TrainDeps,
-  viewer: Pick<Viewer, "id">,
+  viewer: Viewer,
   state: TrainState,
   themes: readonly ThemeMasteryRow[],
   weakness: TopWeakness | null,
 ): Promise<{ plan: DailyPlanV1; planDone: number }> {
   const { db } = deps;
   const { clock, due, profile } = state;
-  const [dueRows, lastGames, attempts] = await Promise.all([
+  const [dueRows, lastGames, attempts, lesson] = await Promise.all([
     db.$queryRaw<DueCardRow[]>(dueCardsSql(viewer.id, clock.now)),
     due.total === 0 ? db.$queryRaw<LastGameRow[]>(lastGameSql(viewer.id)) : Promise.resolve([] as LastGameRow[]),
     db.$queryRaw<{ deck: string; theme: string; itemKey: string | null }[]>(todaysAttemptsSql(viewer.id, clock.dayStartUtc, clock.dayEndUtc)),
+    planLessonStep(viewer, { focusTheme: focusTheme(planThemesOf(themes)).key, now: clock.now }),
   ]);
   const byKey = new Map(dueRows.map((r) => [r.itemKey, r]));
   const queue: PlanBankCard[] = orderDueQueue(dueRows.map(bankCardIn), clock.now).map((c) => {
@@ -230,6 +234,7 @@ async function freezePlan(
     puzzleRating: profile.puzzleRating,
     // P6: a READY profile focuses step 2 on its first matchable row and says the plan is built from the games.
     ...(weakness ? { weaknessTheme: weakness.focusTheme, weaknessVoice: weakness.focusVoice, basis: "games20" as const } : {}),
+    lesson,
   });
   // The puzzle kill switch (PUZZLES_ENABLED=off) omits the step before the plan is frozen (step indices are bits).
   const plan = validatePlan(puzzlesEnabled() ? built : { ...built, steps: built.steps.filter((s) => s.kind !== "puzzles") });
@@ -302,11 +307,12 @@ function masteryBars(themes: readonly ThemeMasteryRow[]): TrainToday["mastery"] 
 /** R1 (and the hub's first paint): today's frozen plan, streak, due counts and mastery at `now`. */
 export async function getTrainToday(viewer: Viewer, now: Date, deps: TrainDeps = trainDeps(), opts: LightsUpOptions = {}): Promise<TrainToday> {
   const { db } = deps;
-  const [state, previews, themes, weakness] = await Promise.all([
+  const [state, previews, themes, weakness, learn] = await Promise.all([
     loadTrainState(db, viewer, now),
     db.$queryRaw<PreviewRow[]>(duePreviewSql(viewer.id, now)),
     db.$queryRaw<ThemeMasteryRow[]>(themeMasterySql(viewer.id)),
     topWeaknessFor(db, viewer, now, opts.weakness),
+    hubLearnRows(viewer, now, deps),
   ]);
   const { clock, profile, due } = state;
   const stored = parseDailyPlan(state.today?.plan);
@@ -380,5 +386,6 @@ export async function getTrainToday(viewer: Viewer, now: Date, deps: TrainDeps =
     keepGoing: allDone ? { href: keepGoingHref, label: keepGoingLabel(plan.focusTheme) } : null,
     puzzleRating: ratingView(profile),
     prefs: { timeZone: clock.timeZone, dayStartHour: profile.dayStartHour, releaseHour: profile.releaseHour },
+    ...learn,
   };
 }

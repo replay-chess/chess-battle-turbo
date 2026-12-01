@@ -44,6 +44,7 @@ import { isProvisional } from "@repo/chess-training/rating";
 import {
   buildSession,
   extendItems,
+  OPENINGS_SESSION_MAX,
   itemsAfter,
   queueLabel,
   seedOf,
@@ -64,6 +65,7 @@ import { bankCardIn, bankRowsSql, dueCardsSql, planThemesOf, themeMasterySql, ty
 import { loadTrainState, type TrainState } from "./day.server";
 import { asDate, at, dayParam, LOCK_TRAIN_SESSION, memberLockSql, num, trainDeps, type TrainDb, type TrainDeps } from "./db.server";
 import { CARD_COLUMNS, MISTAKE_COLUMNS, cardRowOf, gradeWire, isDueNow, snapshotOfCard, trainItemOf, type CardRowDb, type ItemBuild } from "./dto.server";
+import type { OpeningDrill } from "@repo/contracts/http/learn";
 import {
   primaryThemeOf,
   puzzlesEnabled,
@@ -76,7 +78,7 @@ import { insertProfileSql } from "./profile.server";
 import { themeOptionsOf } from "./themes.server";
 import { assertWeaknessEnabled } from "./weakness.server";
 
-type SessionKindDb = "DAILY" | "BANK" | "PUZZLES" | "WEAKNESS" | "PRACTICE";
+type SessionKindDb = "DAILY" | "BANK" | "PUZZLES" | "WEAKNESS" | "PRACTICE" | "OPENINGS";
 type SessionStatusDb = "ACTIVE" | "COMPLETED" | "ABANDONED";
 type StoredItem = SessionItemsV1["items"][number];
 
@@ -120,6 +122,7 @@ const KIND_WIRE: Record<SessionKindDb, SessionPayload["kind"]> = {
   PUZZLES: "puzzles",
   WEAKNESS: "weakness",
   PRACTICE: "practice",
+  OPENINGS: "openings",
 };
 const STATUS_WIRE: Record<SessionStatusDb, SessionPayload["status"]> = { ACTIVE: "active", COMPLETED: "completed", ABANDONED: "abandoned" };
 const TITLE: Record<SessionKindDb, SessionPayload["header"]["title"]> = {
@@ -128,6 +131,7 @@ const TITLE: Record<SessionKindDb, SessionPayload["header"]["title"]> = {
   PUZZLES: "Puzzles",
   WEAKNESS: "Weakness drill",
   PRACTICE: "Practice",
+  OPENINGS: "Opening lines",
 };
 
 // ── Statements ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -247,7 +251,21 @@ const kindDbOf = (spec: SessionCreate): SessionKindDb =>
         ? "PRACTICE"
         : spec.kind === "weakness"
           ? "WEAKNESS"
-          : "BANK";
+          : spec.kind === "openings"
+            ? "OPENINGS"
+            : "BANK";
+
+/**
+ * Phase 8 (D8-10, S15): the opening-deck helpers live in a server-only module, loaded only by a session that has (or
+ * asks for) OPENING cards, so the P5 paths and their plain-node tests never load it.
+ */
+const openingCards = () => import("./opening-cards.server");
+
+/** The drill script of each OPENING card among `cards` (none: no statement, no import). */
+async function drillsOf(db: TrainDb, userId: bigint, cards: ReadonlyMap<string, CardRowDb>): Promise<ReadonlyMap<string, OpeningDrill>> {
+  if (![...cards.values()].some((c) => c.deck === "OPENING")) return new Map();
+  return (await openingCards()).openingDrillsFor(db, userId, cards.values());
+}
 
 /** The ACTIVE-reuse key (§6.4): sha256 of the normalised spec and the training day, 32 hex characters. */
 export function filterKeyOf(spec: SessionCreate, day: string): string {
@@ -304,6 +322,8 @@ type BuildContext = {
   state: TrainState;
   cards: ReadonlyMap<string, CardRowDb>;
   themes: readonly ThemeMasteryRow[] | null;
+  /** Phase 8 S15: the drill script of each OPENING card (itemKey → drill); empty for the P5 kinds. */
+  drills?: ReadonlyMap<string, OpeningDrill>;
 };
 
 /**
@@ -337,6 +357,8 @@ function itemsOf(
       if (snapshot) build = { itemId: it.id, pass: it.pass, scheduled: scheduledFor(card), source: { kind: "puzzle", card, snapshot } };
     } else if (card && card.deck === "BANK" && card.mistakeRef && !card.hiddenAt) {
       build = { itemId: it.id, pass: it.pass, scheduled: scheduledFor(card), source: { kind: "bank", card } };
+    } else if (card && card.deck === "OPENING" && ctx.drills?.has(card.itemKey)) {
+      build = { itemId: it.id, pass: it.pass, scheduled: scheduledFor(card), source: { kind: "opening", card, drill: ctx.drills.get(card.itemKey)! } };
     }
     if (!build) continue;
     try {
@@ -345,9 +367,11 @@ function itemsOf(
       const label =
         build.source.kind === "bank"
           ? queueLabel((build.source.card.lastOpponentName ?? "").slice(0, 40), Math.max(1, num(build.source.card.moveNumber)), item.theme.label)
-          : kind === "WEAKNESS"
-            ? "Lichess puzzle · matched to your rating"
-            : `Lichess puzzle · ${item.rating ?? ""} · ${item.theme.label}`;
+          : build.source.kind === "opening"
+            ? item.sourceLabel
+            : kind === "WEAKNESS"
+              ? "Lichess puzzle · matched to your rating"
+              : `Lichess puzzle · ${item.rating ?? ""} · ${item.theme.label}`;
       labels.push({ itemId: item.itemId, label: label.slice(0, 80) });
     } catch {
       // A corrupt row (its stored solution is not legal): the item is skipped; the report flow covers it.
@@ -419,7 +443,8 @@ async function readPayload(db: TrainDb, viewer: Pick<Viewer, "id" | "ref">, row:
     row.kind === "PUZZLES" ? db.$queryRaw<ThemeMasteryRow[]>(themeMasterySql(viewer.id)) : Promise.resolve(null),
   ]);
   const graded = gradedOf(attempts);
-  return { payload: payloadOf(row, stored, graded, { viewer, state, cards, themes }), stored, graded };
+  const drills = await drillsOf(db, viewer.id, cards);
+  return { payload: payloadOf(row, stored, graded, { viewer, state, cards, themes, drills }), stored, graded };
 }
 
 // ── R3 ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -508,6 +533,16 @@ async function compose(
     for (const it of storedItemsOf(rows[0])) if (it.p) snapshots.set(it.key, it.p);
     const cards = await cardsFor(db, viewer.id, storedItemsOf(rows[0]));
     return { plan, snapshots, cards, themes: null, size: plan.items.length, mix: false };
+  }
+
+  if (spec.kind === "openings") {
+    // Phase 8 D8-10: the due OPENING cards, oldest due first, at most 10; never the bank cap.
+    const rows = await db.$queryRaw<CardRowDb[]>((await openingCards()).openingSessionCardsSql(viewer.id, clock.now, OPENINGS_SESSION_MAX));
+    const plan = buildSession("openings", {
+      now: clock.now,
+      cards: rows.map((r) => ({ key: r.itemKey, due: asDate(r.due)!, suspendedUntil: asDate(r.suspendedUntil) })),
+    });
+    return { plan, snapshots: new Map(), cards: new Map(rows.map((r) => [r.itemKey, r])), themes: null, size: plan.items.length, mix: false };
   }
 
   if (spec.kind === "puzzles") {
@@ -682,6 +717,8 @@ export async function openSession(viewer: Viewer, spec: SessionCreate, now: Date
     await assertWeaknessEnabled(viewer);
     if (!isWeaknessCandidate(spec.pattern)) throw drillError("unknown_pattern");
   }
+  // Phase 8: SessionKind.OPENINGS is written only behind `learn-v3` (M8b ships a release before the first one).
+  if (kind === "OPENINGS" && !(await (await openingCards()).openingsOn(viewer))) throw new DataError("not_found");
   const [state, themes] = await Promise.all([loadTrainState(db, viewer, now), db.$queryRaw<ThemeMasteryRow[]>(themeMasterySql(viewer.id))]);
   const filterKey = filterKeyOf(spec, state.clock.today);
   const limitRows = await db.$queryRaw<{ n1h: number; oldest: unknown; reuse: string | null }[]>(reuseSql(viewer.id, now, kind, filterKey));
@@ -706,7 +743,7 @@ export async function openSession(viewer: Viewer, spec: SessionCreate, now: Date
   }
 
   const composed = await compose(deps, viewer, spec, state, themes, filterKey, shardDeps);
-  const ctx: BuildContext = { viewer, state, cards: composed.cards, themes: composed.themes };
+  const ctx: BuildContext = { viewer, state, cards: composed.cards, themes: composed.themes, drills: await drillsOf(db, viewer.id, composed.cards) };
   if (composed.plan.items.length === 0 && emptyCandidate) {
     return { payload: payloadOf(emptyCandidate, [], new Set(), ctx, { empty: composed.plan.empty }), created: false };
   }
@@ -908,6 +945,8 @@ export function summaryOf(
       ? `Session summary · ${row.theme ? themePluralLabel(row.theme) : "Puzzles"}`
       : row.kind === "PRACTICE"
         ? "Session summary · Practice"
+        : row.kind === "OPENINGS"
+          ? "Session summary · Opening lines"
         : row.kind === "DAILY" && puzzleTheme
           ? `Session summary · Mistake Bank + ${themeNoun(puzzleTheme)}s`
           : "Session summary · Mistake Bank";
@@ -972,7 +1011,9 @@ export async function getSessionSummary(viewer: Viewer, ref: string, now?: Date,
   ]);
   const row = rows[0];
   if (!row) throw new DataError("not_found");
-  return summaryOf(row, byReviewedAt(attemptRows), mastery, state);
+  const summary = summaryOf(row, byReviewedAt(attemptRows), mastery, state);
+  // Phase 8 S13 L3 (C-05): the legend lesson card (null while `learn-v3` is off); loaded on demand (server-only module).
+  return { ...summary, next: { ...summary.next, lesson: await (await import("@/lib/train/slots/lesson-card.server")).summaryLessonCard(viewer, summary) } };
 }
 
 /**

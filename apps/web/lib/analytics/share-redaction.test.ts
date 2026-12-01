@@ -139,4 +139,22 @@ describe("share code redaction", () => {
     assert.ok(!JSON.stringify(server).includes("tal_fan_77"));
     assert.match(server.request.query_string, /from=palette/);
   });
+  it("P8 (phase-08 §11 privacy, FIX-2): the Learn search text (?q=) never reaches PostHog or Sentry", () => {
+    const ph = posthogRedactShareCodes({
+      properties: { q_len: 22, $current_url: "https://dev.example/openings?q=jane.doe%40mail.example&family=c" },
+    })!;
+    assert.equal(ph.properties.$current_url, "https://dev.example/openings?q=[redacted]&family=c");
+    assert.equal(ph.properties.q_len, 22);
+    const legends = posthogRedactShareCodes({ properties: { $current_url: "https://dev.example/legends?q=my+private+text" } })!;
+    assert.ok(!JSON.stringify(legends).includes("private"));
+    const crumb = sentryShareRedaction.beforeBreadcrumb({ category: "fetch", data: { url: "/api/openings?q=jane.doe%40mail.example&v=3" } });
+    assert.equal(crumb.data.url, "/api/openings?q=[redacted]&v=3");
+    const server = scrubEvent({ request: { url: "https://x/api/openings?q=jane.doe%40mail.example&family=c", query_string: "q=jane.doe%40mail.example&family=c" } } as never) as {
+      request: { url: string; query_string: string };
+    };
+    assert.ok(!JSON.stringify(server).includes("jane.doe"));
+    assert.match(server.request.query_string, /family=c/);
+    // Other parameters that merely start with q stay.
+    assert.equal(posthogRedactShareCodes({ properties: { $current_url: "https://dev.example/x?qty=2" } })!.properties.$current_url, "https://dev.example/x?qty=2");
+  });
 });

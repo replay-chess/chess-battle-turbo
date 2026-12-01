@@ -8,6 +8,7 @@ import { MiniBoard } from "@/components/board/MiniBoard";
 import { buttonVariants } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { cn } from "@/lib/utils";
+import { LessonCardSlot } from "../slots/LessonCardSlot";
 import { CARD } from "../hub/parts";
 import { MasteryDots } from "./BankRow";
 import { EXAMPLE_FEN, type CaughtUpModel } from "./model";
@@ -111,6 +112,7 @@ export function CaughtUp({
           >
             Train {focus.label} While You Wait
           </Link>
+          <LessonCardSlot lesson={page.lesson} variant="caughtup" topTheme={focus.label} className={LINK_ROW} />
           <Link
             href={browseHref}
             onClick={(e) => {

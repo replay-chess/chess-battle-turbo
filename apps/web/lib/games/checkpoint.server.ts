@@ -62,10 +62,14 @@ export function lastClocks(startFen: string, clocksMs: readonly number[]): { w: 
   return out;
 }
 
-/** The player's side, or a 403/404/409 for everyone else (§11.1). */
+/**
+ * The player's side, or a 403/404/409 for everyone else (§11.1). A legend-practice game (`LEGEND_BOT`, phase-08 §11:
+ * "others get 404, never 403") answers a non-player 404, so its ref is not confirmed to exist.
+ */
 export function assertBotPlayer(row: GameRow | null, viewerId: bigint): { row: GameRow; side: Side } {
   if (!row) throw new ApiError("not_found");
   const side: Side | null = row.whitePlayerId === viewerId ? "w" : row.blackPlayerId === viewerId ? "b" : null;
+  if (!side && row.mode === "LEGEND_BOT") throw new ApiError("not_found");
   if (!side) throw new ApiError("forbidden", { message: "You can't change this game." });
   if (!isBotMode(row.mode)) throw new ApiError("conflict", { details: { reason: "not_bot_game" } });
   return { row, side };

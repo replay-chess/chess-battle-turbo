@@ -12,7 +12,10 @@ import type { ResultSlots } from "@/features/game/screen/GameOverCard";
 // scripts/check-bundle-budgets.mjs fails a build whose lazy chunks load CSS.
 import "./game-over-bank.css";
 
-const BankSlot = dynamic(() => import("./GameOverBankSlot").then((m) => m.GameOverBankSlot), { ssr: false });
+// The line's chunk comes from one shared loader, so a page that warms it offline (P8's legend game) warms these chunks.
+import { loadBankSlot } from "./bank-slot-loader";
+
+const BankSlot = dynamic(() => loadBankSlot().then((m) => m.GameOverBankSlot), { ssr: false });
 
 /** The card's slots with the bank line added (train on), or unchanged (train off: no line, no chunk). */
 export function withBankSlot(slots: ResultSlots, train: boolean): ResultSlots {

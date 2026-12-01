@@ -64,11 +64,12 @@ const FLAGS_OFF_PORT = Number(process.env.FLAGS_OFF_PORT ?? 3110 + E2E_PORT_OFFS
 const FLAGS_OFF_OVERRIDE =
   "shell-v3:off,live-protocol-v2:off,game-v3:off,review-v3:off,review-share:off,onboarding-v3:off,import-v3:off," +
   // P5 (phase-05 plan 7.9): Train, Home and the bank's Remove are off with the earlier phases' flags.
-  "train:off,home:off,bank-remove:off," +
   // P6 (phase-06 plan 7.8): the Weakness Profile and its lit slots (hub row, Home line, nav, ⌘K, g w, the Train dot).
   "weakness:off," +
   // P7 (phase-07 plan §12.6): the coach and the review's LLM text are off with them (template lines still render).
-  "coach:off,review-llm-text:off,coach-reasoning:off,coach-legend-chip:off,coach-feedback:off,coach-hint-llm:off,coach-voice:off";
+  "coach:off,review-llm-text:off,coach-reasoning:off,coach-legend-chip:off,coach-feedback:off,coach-hint-llm:off,coach-voice:off," +
+  // P8 (phase-08 plan 7.8, IC §0.7): the member Learn surfaces are off with the earlier phases' flags.
+  "learn-v3:off";
 // Phase 0 has no @smoke tags, so its specs are listed by file. tournament (≈ 10 min) stays in the main run; the
 // bot and friend games cover the game flow here. P2 plan 12.10: with live-protocol-v2 and game-v3 off, the legacy
 // play-with-friend and quick-match specs pass over protocol v1 until the parity gate.
@@ -189,6 +190,13 @@ const grepInvert = [
   ...(process.env.DODO_HOSTED === "1" ? [] : [/@dodo-hosted\b/]),
   // Real-timing copies of the timer specs (*.real.spec.ts) run nightly only (P2 plan 12.6).
   ...(process.env.E2E_SLOW === "1" ? [] : [/@slow\b/]),
+  // P8: the owner test script walks (e2e/specs/learn/owner-script*.spec.ts) run on demand only: E2E_OWNER_SCRIPT=1 on a
+  // web with Learn on, E2E_OWNER_SCRIPT=learn-off on a web with `learn-v3` and LEARN_PUBLIC_V3 off.
+  ...(process.env.E2E_OWNER_SCRIPT === "1"
+    ? [/@owner-script-off\b/]
+    : process.env.E2E_OWNER_SCRIPT === "learn-off"
+      ? [/@owner-script(?!-off)\b/]
+      : [/@owner-script/]),
   ...(process.env.CI && process.env.E2E_INCLUDE_QUARANTINED !== "1" ? quarantine.map((q) => quarantinePattern(q.testId)) : []),
 ];
 
@@ -224,12 +232,12 @@ const blankTelemetry = {
 // import fault table (`IMPORT_FAULTS_ALLOWED=1`, refused by a production worker).
 /**
  * FLAGS_OVERRIDE with the P4 flags on (unless the env already decides them). P5 (phase-05 plan 7.9) adds `train`,
- * `home` and `bank-remove`, P6 (phase-06 plan 7.8) `weakness`: on for every e2e member as on dev, off in the flags-off
- * project.
+ * `home` and `bank-remove`, P6 (phase-06 plan 7.8) `weakness`, P8 (phase-08 plan 7.8) `learn-v3`: on for every e2e
+ * member as on dev, off in the flags-off project.
  */
 function withP4Flags(override: string | undefined): string {
   const entries = (override ?? "").split(",").map((e) => e.trim()).filter(Boolean);
-  for (const flag of ["onboarding-v3", "import-v3", "train", "home", "bank-remove", "weakness"]) {
+  for (const flag of ["onboarding-v3", "import-v3", "train", "home", "bank-remove", "weakness", "learn-v3"]) {
     if (!entries.some((e) => e.startsWith(`${flag}:`))) entries.push(`${flag}:on`);
   }
   // P7 (phase-07 plan §12.5): the coach flags are on for every e2e member (not `coach-voice`: Web Speech has no
@@ -279,6 +287,8 @@ const openrouterFakeServer = {
   url: `http://127.0.0.1:${OPENROUTER_FAKE_PORT}/__health`,
   reuseExistingServer: true,
   timeout: 15_000,
+  // P8 (IC §0.6): the public Learn pages switch (build/start time); the flags-off server sets it "off".
+  LEARN_PUBLIC_V3: "on",
 };
 
 const upstreamServer = {
@@ -438,6 +448,7 @@ const flagsOffServers = (): NonNullable<PlaywrightTestConfig["webServer"]> => [
     env: {
       ...testServerEnv,
       FLAGS_OVERRIDE: FLAGS_OFF_OVERRIDE,
+      LEARN_PUBLIC_V3: "off",
       NEXT_DIST_DIR: ".next-flagsoff",
     },
     reuseExistingServer: process.env.PW_REUSE_SERVER === "1",

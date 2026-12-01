@@ -79,6 +79,20 @@ export interface PlanInputs {
   puzzleRating: number;
   /** P6 switches the basis to "games20"; P5 plans from the bank. */
   basis?: PlanBasis;
+  /** P8 (S13 L2): the legend lesson for step 3, resolved by the server; null or absent = no lesson step. */
+  lesson?: PlanLesson | null;
+}
+
+/** The plan's legend lesson (phase-08 §4 S13 L2; `apps/web/lib/train/slots/plan-lesson.server.ts`). */
+export interface PlanLesson {
+  slug: string;
+  /** "Morphy's Opera Game". */
+  title: string;
+  /** "Development beats material". */
+  idea: string;
+  minutes: number;
+  /** `/learn/lessons/<slug>?from=plan`. */
+  href: string;
 }
 
 /** The plan's bank step holds at most this many cards (frozen at the plan, served live by DAILY: FIX-6). */
@@ -256,9 +270,28 @@ export function puzzlesHref(theme: string, o: { n?: number; source: string }): s
   return `/train/puzzles?${q.toString()}`;
 }
 
+const STEP_LINE_MAX = 80;
+
+/** "Legend lesson: Morphy's Opera Game" over "Development beats material · ~4 min" (the idea cut to fit 80). */
+export function lessonStep(l: PlanLesson): DailyPlanStep {
+  const estMin = Math.min(60, Math.max(1, Math.round(l.minutes)));
+  const tail = ` · ${minutesLabel(estMin)}`;
+  const room = STEP_LINE_MAX - tail.length;
+  const idea = l.idea.length <= room ? l.idea : `${l.idea.slice(0, room - 1).trimEnd()}…`;
+  const title = `Legend lesson: ${l.title}`;
+  return {
+    kind: "lesson",
+    title: title.length <= STEP_LINE_MAX ? title : `${title.slice(0, STEP_LINE_MAX - 1).trimEnd()}…`,
+    subtitle: `${idea}${tail}`,
+    estMin,
+    href: l.href,
+  };
+}
+
 /**
  * Today's plan (§8.10): (1) up to `dueShown` (≤ 10) bank cards from the queue, keys frozen — or, with an empty bank,
- * "Review your last game" / "Import games"; (2) 3 puzzles on the focus theme; (3) the lesson step is P8's (omitted).
+ * "Review your last game" / "Import games"; (2) 3 puzzles on the focus theme; (3) P8's legend lesson when the server
+ * resolved one (`lesson`).
  * A bank with cards but nothing due gets no bank step.
  */
 export function buildDailyPlan(i: PlanInputs): DailyPlan {
@@ -268,6 +301,7 @@ export function buildDailyPlan(i: PlanInputs): DailyPlan {
   else if (i.bankTotal === 0) steps.push(emptyBankStep(i.lastGame));
   const focus = focusTheme(i.themes, i.weaknessTheme, i.weaknessVoice ?? "top_weakness");
   steps.push(puzzleStep(focus.key, focus.source, i.puzzleRating));
+  if (i.lesson) steps.push(lessonStep(i.lesson));
   return {
     v: 1,
     createdAt: i.now.toISOString(),

@@ -86,8 +86,21 @@ test("factories are pure: the same input gives an equal key", () => {
 
 test("P1 keys have their documented shapes", () => {
   assert.deepEqual(qk.me(), ["me"]);
-  assert.deepEqual(qk.catalog.openingsIndex(), ["catalog", "openings", "index"]);
   assert.deepEqual(qk.billing.refresh(), ["billing", "refresh"]);
-  assert.deepEqual(qk.catalog.openings("sic", undefined), ["catalog", "openings", { q: "sic" }]);
   assert.deepEqual(qk.games.list({ tc: "blitz", q: "" }), ["games", "list", { tc: "blitz" }]);
+});
+
+test("P8 catalogue and learn keys have their documented shapes (phase-08 §5.2)", () => {
+  assert.deepEqual(qk.catalog.legends("0a1b2c3d"), ["catalog", "legends", "0a1b2c3d"]);
+  assert.deepEqual(qk.catalog.openings({ q: "sic", v: "0a1b2c3d" }), ["catalog", "openings", { q: "sic", v: "0a1b2c3d" }]);
+  assert.deepEqual(qk.catalog.openings({ family: "c", q: "", v: "0a1b2c3d" }), ["catalog", "openings", { family: "c", v: "0a1b2c3d" }]);
+  assert.deepEqual(qk.catalog.openingIndex("b", "0a1b2c3d"), ["catalog", "openingIndex", "b", "0a1b2c3d"]);
+  assert.deepEqual(qk.catalog.opening("italian-game", "0a1b2c3d"), ["catalog", "opening", "italian-game", "0a1b2c3d"]);
+  assert.deepEqual(qk.catalog.positions({ collection: "legend-practice", v: "0a1b2c3d" }), [
+    "catalog", "positions", { collection: "legend-practice", v: "0a1b2c3d" },
+  ]);
+  assert.deepEqual(qk.catalog.position("opera-game", "0a1b2c3d"), ["catalog", "position", "opera-game", "0a1b2c3d"]);
+  assert.deepEqual(qk.learn.progress("legend:paul-morphy"), ["learn", "progress", "legend:paul-morphy"]);
+  assert.deepEqual(qk.learn.progress("all"), ["learn", "progress", "all"]);
+  assert.equal("openingsIndex" in qk.catalog, false, "P1's openingsIndex() is retired (consistency 8.9)");
 });

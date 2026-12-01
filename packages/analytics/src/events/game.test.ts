@@ -56,6 +56,17 @@ describe("game events", () => {
     assert.equal(gameServerEvents.bot_game_completed.safeParse({ ...completed, pgn: "1. e4" }).success, false);
     assert.equal(gameServerEvents.bot_game_completed.safeParse({ ...completed, result: "won" }).success, false);
   });
+  it("P8: bot_game_started takes the legend practice props (mode, slug, series_no, entry, study_s) and the next reason", () => {
+    const legend = {
+      elo: 1400, color: "w", start_kind: "legend_position", reason: "next",
+      mode: "legend_bot", slug: "kasparov-topalov-1999", series_no: 2, entry: "catalogue", study_s: 30,
+    };
+    assert.equal(gameServerEvents.bot_game_started.safeParse(legend).success, true);
+    assert.equal(gameServerEvents.bot_game_started.safeParse({ ...legend, mode: "bot" }).success, false);
+    assert.equal(gameServerEvents.bot_game_started.safeParse({ ...legend, entry: "elsewhere" }).success, false);
+    assert.equal(gameServerEvents.bot_game_started.safeParse({ ...legend, slug: "Kasparov Topalov" }).success, false);
+    assert.equal(gameServerEvents.bot_game_started.safeParse({ ...legend, uci: "d1d4" }).success, false);
+  });
   // regression: REGRESSION-2 — the socket's events were unregistered ("unregistered event" in the e2e audit).
   it("the socket events parse with the props LiveSession sends (mode, time_class, app_env) and refuse extras", () => {
     const common = { app_env: "test", mode: "friend", time_class: "blitz" };

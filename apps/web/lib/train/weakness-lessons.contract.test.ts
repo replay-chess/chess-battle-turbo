@@ -32,22 +32,32 @@ function payloadWith(lessons: Record<string, WeaknessLesson | null>) {
 }
 
 describe("resolveLessonForPattern (the P8 hand-off)", () => {
-  it("takes one pattern key and answers a promise of a lesson or null; null for every weakness candidate in P6", async () => {
+  it("takes one pattern key (Phase 8 answers it from its published lessons since the merge)", () => {
     assert.equal(typeof resolveLessonForPattern, "function");
     assert.equal(resolveLessonForPattern.length, 1);
-    for (const key of WEAKNESS_CANDIDATES) {
-      const out = resolveLessonForPattern(key);
-      assert.ok(out instanceof Promise, key);
-      const lesson = await out;
-      assert.ok(lesson === null || WeaknessLesson.safeParse(lesson).success, key);
-      assert.equal(lesson, null, `${key}: P6 ships no lessons`);
-    }
   });
 
   it("resolveLessons asks once per distinct pattern and keys the answers by pattern", async () => {
-    const out = await resolveLessons(["fork", "fork", "rc:timePressure"]);
-    assert.deepEqual(Object.keys(out).sort(), ["fork", "rc:timePressure"]);
+    const asked: string[] = [];
+    const lesson = { slug: "morphy-opera-game", title: "The Opera Game", sub: "Paul Morphy, 1858" };
+    const out = await resolveLessons(["fork", "fork", "rc:timePressure"], true, async (p) => {
+      asked.push(p);
+      return p === "fork" ? lesson : null;
+    });
+    assert.deepEqual(asked.sort(), ["fork", "rc:timePressure"]);
+    assert.deepEqual(out, { fork: lesson, "rc:timePressure": null });
+    assert.ok(WeaknessLesson.safeParse(out.fork).success);
+  });
+
+  it("looks nothing up and leaves every slot empty for a viewer without learn-v3", async () => {
+    let calls = 0;
+    const out = await resolveLessons([...WEAKNESS_CANDIDATES], false, async () => {
+      calls += 1;
+      return null;
+    });
+    assert.equal(calls, 0);
     assert.ok(Object.values(out).every((v) => v === null));
+    assert.equal(Object.keys(out).length, new Set(WEAKNESS_CANDIDATES).size);
   });
 });
 

@@ -479,4 +479,30 @@ describe("@repo/db live store (Postgres)", { skip: TEST_URL ? false : "TEST_DATA
     assert.equal((await gameRow(db, g.id)).status, "ABORTED");
     assert.equal((await stats(db, u.id)).version, 1);
   });
+
+  it("CRON-1 sweeps an abandoned LEGEND_BOT game too, and leaves a fresh one alone", async () => {
+    const u = await makeUser(db, "legendbot");
+    const mk = () =>
+      createLiveGame(db, {
+        mode: "LEGEND_BOT",
+        creatorId: u.id,
+        white: { userId: u.id, name: u.name, rating: 1100 },
+        black: null,
+        bot: { elo: 1400 },
+        startingFen: LEGEND_FEN,
+        initialTimeSeconds: 300,
+        incrementSeconds: 3,
+        expiresAt: in1h(),
+      });
+    const stale = await mk();
+    const fresh = await mk();
+    await db.$executeRaw(Prisma.sql`UPDATE games SET "lastMoveAt" = now() - interval '8 days' WHERE id = ${stale.id}`);
+    await db.$queryRaw(staleBotSweepSql());
+    const s = await gameRow(db, stale.id);
+    assert.deepEqual([s.status, s.phase], ["ABORTED", "ENDED"]);
+    const sp = (await playerRows(db, stale.id))[0]!;
+    assert.equal(sp.result, "ABORTED");
+    assert.ok(sp.endedAt, "the member's game_players row is ended");
+    assert.equal((await gameRow(db, fresh.id)).status, "IN_PROGRESS", "a legend game played today is not swept");
+  });
 });

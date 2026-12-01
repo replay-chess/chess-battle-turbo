@@ -107,6 +107,13 @@ jobs:
           PUZZLE_SHARD_BASE_URL: ${{ vars.PUZZLE_SHARD_BASE_URL }}
           PUZZLES_VERSION: v1
         run: pnpm --filter web exec tsx scripts/qa/smoke-puzzle-shards.ts
+      # P8 (phase-08 plan §12.7 "Post-deploy on dev"): every public Learn page and CAT-* read twice: the second answer is
+      # x-vercel-cache HIT, no Set-Cookie, no Vary: Cookie, a Vercel-Cache-Tag and dbq;desc="0". Then the SEO check
+      # (canonical slugs, the redirect map, sitemaps, JSON-LD) against the same deployment.
+      - name: Learn cache (P8)
+        run: pnpm --filter web exec tsx scripts/qa/learn-cache.ts --base "$DEV_URL"
+      - name: SEO check against the dev URL (P8)
+        run: pnpm --filter web test:seo "$DEV_URL" --learn-public=on
       - name: "@smoke against the dev URL"
         env:
           CI: "1"

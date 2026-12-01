@@ -41,6 +41,10 @@
  * RUNNING analysis worker grade them, extract the bank and build the profile (`writeP06Persona`, woken through the
  * web's signed kick: ./p06-deps.ts). `--step weak-computing:ready` (or `weakfail:crash`) runs a persona step on a user
  * already holding that persona. The dev seed of the plan's names is e2e/scripts/seed-weakness.ts.
+ * Phase 8 (e2e/personas/p08.ts, phase-08 plan 6.6): every reset then removes the user's lesson progress
+ * (@repo/db/seed/p08-personas `clearP08State`); a P8 persona writes its own (`writeP08Persona`: lesson progress on the
+ * built Opera lesson, an Italian Game opening card, an unfinished legend game through the bot checkpoint path, or
+ * P5's caught-up state with fork as the focus theme). The domain functions come from their owners (./p08-deps.ts).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -52,6 +56,7 @@ import { P04_PERSONAS, isP04Persona } from "../../e2e/personas/p04";
 import { P05_PERSONAS, isP05Persona } from "../../e2e/personas/p05";
 import { P06_PERSONAS, isP06Persona } from "../../e2e/personas/p06";
 import { P07_PERSONAS, isP07Persona } from "../../e2e/personas/p07";
+import { P08_PERSONAS, isP08Persona } from "../../e2e/personas/p08";
 import { PERSONA_LETTER, letterEmail, poolEmail, POOL_SIZE, roleOfEmail } from "../../e2e/fixtures/users";
 import { computeClaims, type ClaimsRecord } from "../../lib/auth/claims";
 import {
@@ -71,6 +76,7 @@ export const PERSONAS: Record<string, Persona> = {
   ...P05_PERSONAS,
   ...P06_PERSONAS,
   ...P07_PERSONAS,
+  ...P08_PERSONAS,
 };
 
 /** Plan §4 personas row: the user-count tripwire comes from prisma/seed-guards.ts (SPEC 11.2 guard 5, <= 60). */
@@ -178,6 +184,7 @@ export async function resetPersona(target: string, personaName: string, opts: Re
   // A P5 persona's domain functions are loaded and probed before the first write, so a missing module (or a changed
   // signature) fails the reset with nothing written instead of after the user row, games and P4 state are replaced.
   const p05Deps = isP05Persona(persona) ? await (await import("./p05-deps")).loadTrainingDeps() : undefined;
+  const p08Deps = isP08Persona(persona) ? await (await import("./p08-deps")).loadP08Deps() : undefined;
 
   const { PrismaClient } = await import("@repo/db");
   const db = new PrismaClient({ datasourceUrl: url });
@@ -260,6 +267,14 @@ export async function resetPersona(target: string, personaName: string, opts: Re
     const { clearP07State, writeP07Persona } = await import("@repo/db/seed/p07-personas");
     if (isP07Persona(persona)) refs = { ...refs, ...(await writeP07Persona(db, email, persona.p07, { now, log })).refs };
     else await clearP07State(db, email, { log });
+    // Phase 8: clear the user's lesson progress (every reset), then write the P8 persona's.
+    const { clearP08State, writeP08Persona } = await import("@repo/db/seed/p08-personas");
+    if (isP08Persona(persona) && p08Deps) {
+      const p8 = await writeP08Persona(db, email, persona.p08, { now, deps: p08Deps, log });
+      if (p8.gameRef) refs = { ...refs, legendGame: p8.gameRef };
+    } else {
+      await clearP08State(db, email, { log });
+    }
     await syncPersonaClaims(db, email, env.clerkKey, now, log);
     log(`[personas] applied ${persona.name} to ${email}`);
     return { email, persona: persona.name, row, applied: true, refs };

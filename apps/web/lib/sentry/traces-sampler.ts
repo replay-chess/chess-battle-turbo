@@ -15,6 +15,9 @@
 //                                                          after the response, dropNotModifiedPoll)
 //   other /api/train/*                                     0.1 (phase-05 plan §10.2)
 //   /api/coach/*, /coach, /review/<ref>/coach              0.2, and 1.0 when NEXT_PUBLIC_APP_ENV=dev (phase-07 plan §10.2)
+//   P8 catalogue reads (CAT-*: /api/legends, /api/openings*,
+//   /api/positions*, /api/legacy/pickers)                  0.01, 1.0 when NEXT_PUBLIC_APP_ENV=dev (phase-08 §10.2)
+//   /api/learn/* (LRN-*) and POST /api/games (PLAY-1)      0.2, 1.0 when NEXT_PUBLIC_APP_ENV=dev (phase-08 §10.2)
 //   other /api/*                                           0.1
 //   pages                                                  1.0 when NEXT_PUBLIC_APP_ENV=dev, else 0.1
 //
@@ -29,6 +32,10 @@ export const TRAIN_ATTEMPTS_TRACE_RATE = 0.05;
 /** The coach's API and pages (phase-07 plan §10.2: 0.2 in production, 1.0 on dev). */
 export const COACH_TRACE_RATE = 0.2;
 const COACH_PAGE = /^\/(?:coach|review\/[^/]+\/coach)$/;
+/** P8 catalogue reads: high volume and CDN-cached (phase-08 plan §10.2 "CAT-* 0.01 in production"). */
+export const CATALOG_TRACE_RATE = 0.01;
+/** P8 member writes and reads: LRN-* and PLAY-1 (phase-08 plan §10.2 "LRN-* and PLAY-1 0.2"). */
+export const LEARN_TRACE_RATE = 0.2;
 /** Polled routes whose 304 answers are never kept (phase-04 plan §10.2: "0 for import.status 304s"). */
 const NOT_MODIFIED_DROPPED = ["/api/import/status", "/api/train/weakness"] as const;
 /** Conditional GETs of these paths are polls (phase-06 plan §10.2 "0 for the polling fallback"): never sampled. */
@@ -54,6 +61,20 @@ function toPath(value: unknown): string | null {
   }
 }
 
+/** The HTTP method of the span being sampled ("POST"), when the span says it. */
+export function samplingMethod(ctx: SamplerContext): string | null {
+  const attrs = ctx.attributes ?? {};
+  const fromAttr = attrs["http.request.method"] ?? attrs["http.method"];
+  if (typeof fromAttr === "string" && fromAttr) return fromAttr.toUpperCase();
+  const m = typeof ctx.name === "string" ? HTTP_METHOD_PREFIX.exec(ctx.name) : null;
+  return m ? m[1]!.toUpperCase() : null;
+}
+
+/** P8's public catalogue reads (CAT-1…6) and the legacy /play pickers. `/api/legends/*` are P1's admin routes. */
+function isCatalogRead(path: string): boolean {
+  return path === "/api/legends" || under(path, "/api/openings") || under(path, "/api/positions") || path === "/api/legacy/pickers";
+}
+
 /** The request path of the span being sampled, from the richest source available. */
 export function samplingPath(ctx: SamplerContext): string | null {
   const attrs = ctx.attributes ?? {};
@@ -71,7 +92,7 @@ function under(path: string, prefix: string): boolean {
   return path === prefix || path.startsWith(`${prefix}/`);
 }
 
-export function sampleRateForPath(path: string | null, appEnv: string | undefined): number {
+export function sampleRateForPath(path: string | null, appEnv: string | undefined, method: string | null = null): number {
   if (path === null) return DEFAULT_TRACE_RATE;
   if (path.startsWith("/api/health")) return 0;
   if (
@@ -84,6 +105,8 @@ export function sampleRateForPath(path: string | null, appEnv: string | undefine
   }
   if (path === "/api/accounts/lichess/callback") return 1;
   if (under(path, "/api/accounts")) return ACCOUNTS_TRACE_RATE;
+  if (isCatalogRead(path)) return appEnv === "dev" ? 1 : CATALOG_TRACE_RATE;
+  if (under(path, "/api/learn") || (path === "/api/games" && method === "POST")) return appEnv === "dev" ? 1 : LEARN_TRACE_RATE;
   if (under(path, "/api/me")) return DEFAULT_TRACE_RATE;
   if (path === "/api/train/attempts") return TRAIN_ATTEMPTS_TRACE_RATE;
   if (under(path, "/api/coach") || COACH_PAGE.test(path)) return appEnv === "dev" ? 1 : COACH_TRACE_RATE;
@@ -102,7 +125,7 @@ export function isConditionalPoll(ctx: SamplerContext, path: string | null): boo
 export function tracesSampler(ctx: SamplerContext, appEnv: string | undefined = process.env.NEXT_PUBLIC_APP_ENV): number {
   const path = samplingPath(ctx);
   if (isConditionalPoll(ctx, path)) return 0;
-  const rate = sampleRateForPath(path, appEnv);
+  const rate = sampleRateForPath(path, appEnv, samplingMethod(ctx));
   if (rate === 0) return 0;
   return ctx.inheritOrSampleWith ? ctx.inheritOrSampleWith(rate) : rate;
 }

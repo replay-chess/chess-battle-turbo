@@ -78,23 +78,17 @@ test.describe("telemetry @p1 @smoke @local-only", () => {
     await expect(palette).toBeHidden();
 
     await settleClerk(page);
-    // A nav click on Legends (shown while Learn is current): the sidebar on desktop, the SubNav in tab-bar
-    // mode (CI's webkit-iphone project has no sidebar). /openings renders ~3,600 rows: a cold `next dev`
-    // compile of it can take over a minute.
-    await gotoOk(page, "/openings", 150_000);
+    // A nav click inside a section (the section's own items show while it is current): the sidebar on desktop, the
+    // SubNav in tab-bar mode (CI's webkit-iphone project has no sidebar). P8 (D8-1) took Learn out of the member shell,
+    // so the section is Train (P5): /train → Mistake Bank.
+    await gotoOk(page, "/train", 150_000);
     await expect(page.getByTestId("app-shell")).toBeVisible({ timeout: 30_000 });
     const tabBarMode = await page.getByTestId("shell-tabbar").isVisible();
-    const legends = tabBarMode
-      ? page.getByTestId("subnav-item-legends")
-      : page.getByTestId("shell-sidebar").getByTestId("nav-item-legends");
-    await expect(legends).toBeVisible();
-    await legends.click();
-    await page.waitForURL(/\/legends$/);
-    await telemetry.expect(
-      "shell_nav_click",
-      { dest: "legends", surface: tabBarMode ? "subnav" : "sidebar" },
-      { source: "client" },
-    );
+    const bank = tabBarMode ? page.getByTestId("subnav-item-bank") : page.getByTestId("shell-sidebar").getByTestId("nav-item-bank");
+    await expect(bank).toBeVisible();
+    await bank.click();
+    await page.waitForURL(/\/train\/bank$/);
+    await telemetry.expect("shell_nav_click", { dest: "bank", surface: tabBarMode ? "subnav" : "sidebar" }, { source: "client" });
 
     // No captured property holds the query (the fixture's PII check also scans every event after the test).
     const all = await telemetry.events("client");

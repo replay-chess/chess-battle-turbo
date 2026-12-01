@@ -8,6 +8,7 @@ import { z } from "zod";
 import * as accounts from "../src/http/accounts";
 import * as billing from "../src/http/billing";
 import * as coach from "../src/http/coach";
+import * as catalog from "../src/http/catalog";
 import { ALLOWED_STATUSES, ERROR_STATUS, type ErrorCode } from "../src/http/codes";
 import * as common from "../src/http/common";
 import {
@@ -24,10 +25,10 @@ import { ErrorEnvelope, ok } from "../src/http/envelope";
 import * as games from "../src/http/games";
 import * as home from "../src/http/home";
 import * as importStatus from "../src/http/import";
+import * as learn from "../src/http/learn";
 import * as legend from "../src/http/legend";
 import * as me from "../src/http/me";
 import * as onboarding from "../src/http/onboarding";
-import * as openings from "../src/http/openings";
 import * as practice from "../src/http/practice";
 import { areaOf, HTTP_ENDPOINTS } from "../src/http/registry/index";
 import * as reports from "../src/http/reports";
@@ -46,15 +47,16 @@ const SCHEMA_MODULES: Record<string, Record<string, unknown>> = {
   accounts,
   billing,
   coach,
+  catalog,
   common,
   envelope,
   games,
   home,
   importStatus,
+  learn,
   legend,
   me,
   onboarding,
-  openings,
   practice,
   reports,
   review,

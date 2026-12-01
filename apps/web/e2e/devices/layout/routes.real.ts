@@ -105,7 +105,8 @@ test.describe("real routes @p1", () => {
     const ref = ((await me.json()) as { data?: { user?: { ref?: string } } }).data?.user?.ref;
     expect(ref, "the member's ref from /api/me").toBeTruthy();
 
-    for (const path of ["/play", "/tournaments", "/legends", "/openings", `/profile/${ref}`]) {
+    // P8 (D8-1): /legends and /openings left the member shell for the public Learn pages (the P8 test below).
+    for (const path of ["/play", "/tournaments", `/profile/${ref}`]) {
       await test.step(path, async () => {
         await gotoReal(page, path);
         const mode = await shellModeFor(page);
@@ -145,6 +146,39 @@ test.describe("real routes @p1", () => {
         }
       });
     }
+  });
+
+  // P8 (phase-08 plan §12.3 "routes.real.ts additions"): the public Learn pages signed in as a shared member. They are
+  // the same static pages a visitor gets (D8-1): the marketing header with the member's "Play" island, the Learn
+  // sub-nav, no app shell; nothing scrolls sideways. The lesson player (P8b) is a member page: immersive, one viewport.
+  // Read-only: loading the lesson writes nothing (a view is not a start).
+  test("P8 pages: the Learn catalogues as a member, and the lesson player @p8", async ({ page }) => {
+    test.setTimeout(300_000);
+    const project = test.info().project.name;
+    test.skip(!(REAL_ROUTE_PROJECTS as readonly string[]).includes(project), `real routes run on ${REAL_ROUTE_PROJECTS.join(", ")}`);
+    const email = process.env[`E2E_USER_${MEMBER}_EMAIL`];
+    test.skip(!email, `E2E_USER_${MEMBER}_EMAIL is not set (.env.test)`);
+    await signIn(page, email!, process.env[`E2E_USER_${MEMBER}_PASSWORD`] ?? "");
+    for (const path of ["/legends", "/legends/paul-morphy", "/legends/positions", "/openings", "/openings/italian-game"]) {
+      await test.step(path, async () => {
+        const res = await page.goto(path, { waitUntil: "domcontentloaded", timeout: 90_000 });
+        expect(res?.status(), `${path} status`).toBe(200);
+        await expect(page.getByTestId("mkt-nav").first(), `${path}: the marketing header`).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByTestId("app-shell"), `${path}: no member shell on a public page`).toHaveCount(0);
+        await waitForStable(page);
+        const m = await scrollAndMeasure(page);
+        expect(m.scrollW, `${path}: no horizontal page scroll ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.vw + 1);
+      });
+    }
+    await test.step("/learn/lessons/morphy-opera-game", async () => {
+      const res = await page.goto("/learn/lessons/morphy-opera-game", { waitUntil: "domcontentloaded", timeout: 90_000 });
+      expect(res?.status(), "the lesson page").toBe(200);
+      await expect(page.getByTestId("lesson-player")).toBeVisible({ timeout: 60_000 });
+      await waitForStable(page);
+      await expect(page.locator("[data-rc-tabbar]"), "immersive: no tab bar").toBeHidden();
+      const m = await scrollAndMeasure(page);
+      expect(m.scrollW, `the lesson: no horizontal page scroll ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.vw + 1);
+    });
   });
 
   // P3 (phase-03 plan §12.3 "Real-route layer"): member A's seeded review, its legend comparison and the archive. The

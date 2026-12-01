@@ -1,6 +1,6 @@
 // The game-over legend block on real data (phase-03 plan §12.3 `game-over-legend.spec.ts`, §4.7; owner tests T13, T20)
 // on desktop-1440@100 and iphone@100: a bot game from Morphy's Opera position (the content seed's legend position),
-// played in the browser to 12.Ba4 and resigned → the card's `over_legend` block "You matched Morphy for N of M moves…"
+// played in the browser (the member leaves the path with 10.Bd3) and resigned → the card's `over_legend` block "You matched Morphy for N of M moves…"
 // → Replay from Move N opens /practice?game=<ref>&ply=<n> at the position before the member's divergent move (the
 // FEN is replayed from the game's own moves) → Compare with Morphy opens the comparison.
 import { randomUUID } from "node:crypto";

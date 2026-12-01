@@ -5,8 +5,8 @@
 //             CTAs (Play a Game to Fill Your Bank on desktop, Review Your Last Game "not reviewed yet", Import Games From
 //             Chess.com or Lichess) and the faded example card; no lesson card (the slot is P8's and renders nothing).
 //   caughtup  leased `bank-caughtup` (today's 10 reviewed, nothing due; Tomorrow 6 · day 2 3 · day 3 5 · next week 9):
-//             "All caught up", the copy with the cap, Coming up rows (desktop), Browse All 23 Positions → the list; no
-//             lesson card. /train shows the nothingdue hub (Done for today, the next batch line).
+//             "All caught up", the copy with the cap, Coming up rows (desktop), Browse All 23 Positions → the list; P8's
+//             caught-up lesson card (`learn-v3` is on for every e2e member; the full case is learn-lights-up.spec.ts). /train shows the nothingdue hub (Done for today, the next batch line).
 // Each persona's tests run in this file only, serially (two files leasing the same persona must both be serial).
 import {
   DEVICES,
@@ -100,7 +100,7 @@ for (const device of ["desktop-1440", "iphone"] as const) {
           await expect(items.nth(3)).toContainText("Next week");
           await expect(page.getByTestId("bank-caughtup-puzzles")).toHaveText(/^Train .+ While You Wait$/);
         }
-        await expect(page.getByTestId("lesson-card")).toHaveCount(0);
+        await expect(page.getByTestId("lesson-card")).toHaveAttribute("href", "/learn/lessons/morphy-opera-game?from=bank");
         await noDocumentScroll(page, "caught-up bank");
         await telemetry.expect("bank_viewed", { state: "caughtup", total, due: 0 }, { count: 1, source: "client" });
 

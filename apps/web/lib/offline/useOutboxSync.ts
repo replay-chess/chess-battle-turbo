@@ -60,6 +60,8 @@ export function useOutboxSync(userRef: string | null | undefined): void {
     };
 
     const flushIfQueued = (opts?: { keepalive?: boolean }) => {
+      flushLessonsIfQueued(userRef, opts);
+      flushDrillsIfQueued(userRef, opts);
       const hint = hintedPending(userRef);
       if (hint === false && !runtime) return;
       void load().then((rt) => (disposed ? undefined : rt.flush(opts)));
@@ -89,6 +91,32 @@ export function useOutboxSync(userRef: string | null | undefined): void {
       void loading?.then(() => import("./attempts-sync")).then((sync) => sync.disposeAttemptsScheduler(userRef));
     };
   }, [userRef, qc]);
+}
+
+/**
+ * P8 (phase-08 plan §5.3 S7): a lesson queue this tab or an earlier visit left behind (`rc.outbox.<ref>.lessonEvents`)
+ * is sent from any app page, not only from the next lesson: the lesson module registers its flusher on load.
+ */
+function flushLessonsIfQueued(userRef: string, opts?: { keepalive?: boolean }): void {
+  try {
+    if (typeof localStorage === "undefined" || Number(localStorage.getItem(`rc.outbox.${userRef}.lessonEvents`) ?? "0") <= 0) return;
+  } catch {
+    return;
+  }
+  void import("@/features/learn/lesson/useLessonEvents").then((m) => m.lessonScheduler(userRef).flush(opts));
+}
+
+/**
+ * P8 (phase-08 plan §5.3 S11, D8-10): a line drill a member finished offline on a public drill page waits in
+ * `rc.outbox.<ref>.openingDrills`; any app page sends it (the drill runtime registers the kind's flusher on load).
+ */
+function flushDrillsIfQueued(userRef: string, opts?: { keepalive?: boolean }): void {
+  try {
+    if (typeof localStorage === "undefined" || Number(localStorage.getItem(`rc.outbox.${userRef}.openingDrills`) ?? "0") <= 0) return;
+  } catch {
+    return;
+  }
+  void import("@/features/learn/drill/drill-outbox").then((m) => m.drillScheduler(userRef).flush(opts));
 }
 
 /** The layout's one-line mount: `{viewer ? <OutboxSync userRef={viewer.ref} /> : null}`. Renders nothing. */

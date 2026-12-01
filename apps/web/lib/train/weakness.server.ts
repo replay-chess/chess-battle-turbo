@@ -34,6 +34,12 @@ import { seedOf, unseededRow, type RatingSource } from "./profile.server";
 import { asDate, at, num, trainDeps, type TrainDb, type TrainDeps } from "./db.server";
 import { resolveLessons } from "./weakness-lessons.server";
 
+/** Whether this viewer's lesson slots are lit (`learn-v3`); loaded on first use, as the flags are elsewhere in this file. */
+async function lessonSlotsOn(viewer: Viewer): Promise<boolean> {
+  const { learnSlotsOn } = await import("./slots/slot-common.server");
+  return learnSlotsOn(viewer);
+}
+
 // ── Statements ──────────────────────────────────────────────────────────────────────────────────────────────────
 /** Q-W1: the member's latest snapshot (`weakness_snapshots_pkey`, Index Scan Backward, 1 row). */
 export function latestSnapshotSql(userId: bigint): Prisma.Sql {
@@ -377,7 +383,8 @@ export async function readWeakness(viewer: Viewer, now: Date, deps: Pick<TrainDe
   }
 
   const patterns = snapshot?.status === "READY" ? snapshot.metrics.rows.map((r) => r.pattern) : [];
-  const lessons = await resolveLessons(patterns);
+  // S16 (phase-08 plan): the lesson slots are lit only for a viewer with `learn-v3`; without it nothing is looked up.
+  const lessons = await resolveLessons(patterns, patterns.length > 0 && (await lessonSlotsOn(viewer)));
   const payload = buildPayload({
     now,
     timeZone,

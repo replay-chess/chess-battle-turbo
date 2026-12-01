@@ -35,21 +35,26 @@ import { trackShell } from "@/lib/analytics/shell-events";
 import { coachSuggestionsQuery, useCoachEntry } from "@/lib/api/queries/coach";
 import { coachTarget, paletteAskPath, reviewRefOf } from "@/lib/coach/links";
 import {
+  CATALOG_LEGENDS_URL,
   LEGEND_SEARCH_DEBOUNCE_MS,
   LEGEND_SEARCH_MIN,
   PALETTE_GROUPS,
   buildPaletteRows,
+  catalogLegendRows,
   filterRows,
   legendRows,
   legendSearchUrl,
+  parseCatalogLegends,
   parseLegendSearch,
   askRowLabel,
   PALETTE_ASK_COPY,
   PALETTE_ASK_PLACEHOLDER,
   PALETTE_PLACEHOLDER,
+  type CatalogLegendHit,
   type PaletteRow,
 } from "@/lib/shell/palette";
 import type { NavFlags } from "@/lib/nav/destinations";
+import { useFlag } from "@/lib/flags/client";
 import type { ShellUser } from "@/lib/shell/types";
 import { useOnline } from "./OnlineChip";
 import { runSignOut } from "./useAccountActions";
@@ -119,6 +124,10 @@ export function CommandPalette({
     searchInput.current?.focus();
   }, [mode]);
   const qc = useQueryClient();
+  // Phase 8 L7: with `learn-v3` on the legends come from the catalogue (CAT-1, fetched once while the shell is mounted,
+  // filtered here) and link to `/legends/<slug>`; off, the legacy name search and `/legends/<cuid>`.
+  const catalogLegends = useFlag("learn-v3");
+  const catalog = useRef<Promise<CatalogLegendHit[]> | null>(null);
   // Set when a row navigates: focus moves to #main once the pathname changes.
   const navigatedFrom = useRef<string | null>(null);
   const skipFocusRestore = useRef(false);
@@ -135,11 +144,21 @@ export function CommandPalette({
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
+        if (catalogLegends) {
+          catalog.current ??= fetch(CATALOG_LEGENDS_URL).then(async (res) => {
+            if (!res.ok) throw new Error(`legends ${res.status}`);
+            return parseCatalogLegends(await res.json());
+          });
+          const all = await catalog.current;
+          if (!controller.signal.aborted) setLegends({ query: q, status: "ok", rows: catalogLegendRows(all, q) });
+          return;
+        }
         const res = await fetch(legendSearchUrl(q), { signal: controller.signal });
         if (!res.ok) throw new Error(`legend search ${res.status}`);
         const hits = parseLegendSearch(await res.json());
         if (!controller.signal.aborted) setLegends({ query: q, status: "ok", rows: legendRows(hits) });
       } catch {
+        catalog.current = null;
         if (!controller.signal.aborted) setLegends({ query: q, status: "failed", rows: [] });
       }
     }, LEGEND_SEARCH_DEBOUNCE_MS);
@@ -147,7 +166,7 @@ export function CommandPalette({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [open, q]);
+  }, [open, q, catalogLegends]);
 
   // §5.5: opening the palette warms the Ask chips (CO-8, 10 min fresh in memory); never offline.
   useEffect(() => {

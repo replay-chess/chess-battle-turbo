@@ -8,6 +8,10 @@ import { z } from "zod";
 
 const Side = z.enum(["w", "b"]);
 
+/** M8 (P8, plan 6.1): the entries a legend practice game can start from (`GameMetaV1.entry`). */
+export const GAME_META_ENTRIES = ["catalogue", "detail", "legend", "next", "home", "onboarding", "lesson", "playhub"] as const;
+export type GameMetaEntry = (typeof GAME_META_ENTRIES)[number];
+
 export const GameMetaPosition = z.object({
   name: z.string().max(80),
   event: z.string().max(80).nullable(),
@@ -32,6 +36,10 @@ export const GameMetaV1 = z.object({
   premoves: z.object({ w: z.number().int(), b: z.number().int() }).default({ w: 0, b: 0 }),
   abortedBy: z.enum(["w", "b", "timeout", "stale"]).nullable().default(null),
   client: z.object({ build: z.string().max(40) }).optional(),
+  /** M8 (P8, plan 6.1): where a LEGEND_BOT game was started from (D8-8 study rule, telemetry). Optional: older rows lack it. */
+  entry: z.enum(GAME_META_ENTRIES).optional(),
+  /** M8 (P8): a LEGEND_BOT parent aborted by Restart (D8-8); `abortedBy` then holds the member's colour. */
+  restarted: z.boolean().optional(),
 });
 /** Parsed shape (defaults applied). */
 export type GameMetaV1 = z.output<typeof GameMetaV1>;

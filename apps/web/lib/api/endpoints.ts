@@ -9,7 +9,7 @@ type PathOf<I extends EndpointId> = EndpointById<I>["path"];
 
 type EndpointPaths = {
   me: PathOf<"me.get">;
-  openings: PathOf<"catalog.openings.index">;
+  openings: PathOf<"catalog.openings.list">;
   billingRefresh: PathOf<"billing.refresh">;
   sessionClear: PathOf<"session.clear">;
   health: PathOf<"health.get">;
@@ -69,6 +69,7 @@ type EndpointPaths = {
   home: PathOf<"home.get">;
   meBadges: PathOf<"me.badges">;
   reports: PathOf<"reports.create">;
+  // P8: the Learn paths (catalogue, lessons, drills, ADM-6) live in ./endpoints-learn.ts (they ship only with their callers).
 };
 
 export const endpoints = {
@@ -132,7 +133,7 @@ export const endpoints = {
 /** The registry id behind each entry (endpoints.test.ts). */
 export const ENDPOINT_IDS = {
   me: "me.get",
-  openings: "catalog.openings.index",
+  openings: "catalog.openings.list",
   billingRefresh: "billing.refresh",
   sessionClear: "session.clear",
   health: "health.get",

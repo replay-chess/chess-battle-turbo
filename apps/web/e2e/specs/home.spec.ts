@@ -78,8 +78,9 @@ for (const device of ["desktop-1440", "iphone"] as const) {
       await expect(page).toHaveURL(/\/home$/, { timeout: 60_000 });
 
       if (!isPhone(device)) {
-        // G then H (single-key chords need a fine pointer).
-        await gotoOk(page, "/legends");
+        // G then H (single-key chords need a fine pointer), from another page of the member shell (P8 D8-1: /legends is
+        // now a public Learn page with the marketing header, which has no shell chords).
+        await gotoOk(page, "/train");
         await page.locator("body").click({ position: { x: 1, y: 1 } });
         await page.keyboard.press("g");
         await page.keyboard.press("h");
@@ -149,7 +150,8 @@ for (const device of ["desktop-1440", "iphone"] as const) {
       await expect(page.getByTestId("home-greeting")).toHaveText(/^Welcome, .+\.$/);
       await expect(page.getByTestId("home-start-here")).toBeVisible();
       await expect(page.getByTestId("home-start-legend")).toHaveText(/Play the Opera Game/);
-      await expect(page.getByTestId("home-start-legend")).toHaveAttribute("href", /^\/position\//);
+      // P8 L6 (`learn-v3` on for every e2e member): the Opera Game opens the legend practice game.
+      await expect(page.getByTestId("home-start-legend")).toHaveAttribute("href", "/play/legend/opera-game?entry=home");
       await expect(page.getByTestId("home-bank-due")).toHaveText("0 due");
       await expect(page.getByTestId("home-bank-line")).toHaveText("Mistakes from your games land here as puzzles.");
       await expect(page.getByTestId("home-bank-cta")).toHaveText("How It Works");

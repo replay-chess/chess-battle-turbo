@@ -369,3 +369,80 @@ Readings the builders needed where the plan was silent or the code differed. The
 | P7-M2 | When "What should I study this week?" shows | With the `weakness` flag on and a READY snapshot with rows or an INSUFFICIENT one with preliminary rows (P6's Q-W1 `latestSnapshotSql`, one primary-key row read in parallel: CO-8 is the plan's "2 queries", CO-1 general adds it to RT2). Flag off: no read, no chip | `lib/coach/suggestions.server.ts`, `lib/coach/context.server.ts` |
 | P7-M3 | REVIEW_TEXT under P6's per-kind payload ceiling | `PAYLOAD_V_MAX_OF.REVIEW_TEXT = 1`: the claim takes `v ≤ 1` REVIEW_TEXT rows only (a newer build's `v: 2` is never claimed, `readJobPayload` says `newer`), while the engine lane keeps claiming the `v: 2` `weakness_lines` refresh. A REVIEW_TEXT's failure, release and reap never touch its game (the game effects are ANALYZE_GAME-only, as for a lines refresh) | `packages/contracts/src/internal/jobs.ts`, `apps/analysis-worker/src/queue/lanes.merge.int.test.ts` |
 | P7-M4 | REVIEW_TEXT next to RECOMPUTE_WEAKNESS on the I/O lane | Both are I/O kinds that IMPORT_PAUSED never switches off. Only RECOMPUTE_WEAKNESS is one-at-a-time (P6 FIX-1), so REVIEW_TEXT runs on the other slot while a weakness job runs. The interactive `/engine/analyse` lane is its own Stockfish process at normal priority; the weakness line searches run in the niced batch engine inside an analysis or a `weakness_lines` job, bounded by WEAKNESS_LINES_BUDGET_MS and backed by the eval cache, so a busy coach can cut a lines search short (a refresh is armed and resumes from the cache) but never shares or corrupts an engine process | `apps/analysis-worker/src/boot.ts`, `queue/lanes.ts`, `engine/interactive.ts` |
+
+## Phase 8: Learn (legends, legend practice, openings, lessons)
+
+Source: `docs/plan/phase-08-learn-legends-legend-practice-openings-lessons.md` §14.3. Status on 2026-11-19: **the
+defaults stand** (the orchestrator confirmed them for stage A; no owner objection recorded). Full scope, nothing
+trimmed. Stage A was built locally (no CI run, nothing written to Neon); stage B (deploys, backfills on Neon, the
+Firewall check, k6 and Lighthouse on dev) is pending the owner's actions.
+
+| # | Decision | Answer in force | Followed in |
+|---|---|---|---|
+| OD-1 | Legend visibility threshold | `LEGEND_MIN_POSITIONS` (verified positions) = 8 in production once the content copy has run, 1 on dev and in tests; an empty or invalid value is the default | `apps/web/lib/catalog/legends.ts` (D8-15), `turbo.json` globalEnv |
+| OD-2 | Canonical slugs | yes, full names (`paul-morphy`); old ref URLs redirect | B3 `scripts/backfill/catalog-keys.ts`, `config/redirects/p08.mjs` |
+| OD-3 | Catalogue chrome for members | the marketing header with the Play + avatar island | `components/marketing/TopNav.tsx`, `AuthHint.tsx` |
+| OD-4 | Lesson audio in v1 | no (text first; the columns exist, `audioUrl` stays NULL, so the S7 voice key is not built) | `features/learn/lesson/LessonPlayer.tsx` |
+| OD-5 | Legend practice rules | study 30 s on the first game of a series only; no first-move abort; clocks pause while hidden; Restart discards an unfinished game | `lib/games/legend.server.ts`, `packages/game-core/src/local/runner.ts` |
+| OD-6 | Old-prod content export | approved in the plan, **not run in stage A** (it reads the old production project): stage B | — |
+| OD-7 | Lesson accuracy review | the owner reviews; the stage-A Opera lesson was published locally with `--reviewed-by=stage-a-local`, not as the owner's sign-off | `scripts/lessons/build.ts` |
+| OD-8 | Where due opening lines are drilled | the Train hub row "Opening lines · n due" and its own `OPENINGS` session; never counted in the bank | `lib/train/opening-cards.server.ts`, migration `20261118080100_m8b_session_kind_openings` |
+| OD-9 | Copy | no "Included" tag; one name for the Opera Game opponents | the catalogue views |
+| OD-10 | Openings popularity source | the CC0 dump (J8) | `apps/web/scripts/openings/popularity.ts` |
+| OD-11 | "Next lesson" order | legend order from a legend page, the five-game path otherwise | `apps/web/lib/data/learn.ts` (`nextLesson`) |
+| OD-12 | Living legends | kept, "Play This Position", factual copy, initials without a licensed portrait | `lib/catalog/legends.ts` (D8-18) |
+| OD-13 | Schedule | P8a then P8b (both built in this stage A) | — |
+| OD-14 | Firewall variant | variant B (route classes, `api_no_clerk`) until the stage-B dashboard check | `lib/auth/route-classes/p08.ts` |
+
+### Phase 8 stage-A readings (where the build differs from the plan text, with the reason)
+
+| # | Topic | Reading in force | Where |
+|---|---|---|---|
+| P8-1 | `LEGEND_BOT` on the wire | the wire `GameMode` stays `"BOT"` (P2's `wireMode()`); the legend game is recognised by `GameSnapshot.legend` | `packages/game-core/src/snapshot.ts`, `lib/games/snapshot.server.ts` |
+| P8-2 | Public Learn pages | behind the build switch `LEARN_PUBLIC_V3` (`on` serves the new public pages; off rewrites the same URLs to the unchanged legacy pages, moved under `/legacy/*`); member surfaces behind the `learn-v3` flag | `config/rewrites/p08.mjs`, `config/redirects/p08.mjs`, `app/(app)/legacy/*` |
+| P8-3 | Clerk-free catalogue reads | variant B through route-class data (`noClerkApi`), middleware unchanged (it is frozen) | `lib/auth/route-classes/p08.ts` |
+| P8-4 | S1 offline map | not built: the service worker caches static assets only (repo rule, `check-sw-routes.mjs`), so "available offline" and its count are dropped; S1 offline = the banner + Play disabled. For P11 (offline pages) | `components/learn/PositionsBrowser.tsx` |
+| P8-5 | Sign-up target | `/sign-in?redirect_url=…` (the app has no separate sign-up route) | `components/learn/MemberCta.tsx` |
+| P8-6 | Catalogue refs | `LegendCard.ref` and a 4th CAT-6 tuple element (`referenceId`): the callers send the ref on | `packages/contracts/src/http/catalog.ts` |
+| P8-7 | Demo routes | `/dev/ui/learn/{catalogue,game,lesson}`; no drill demo (its two states are real) | `app/dev/ui/learn/*` |
+| P8-8 | Lesson personas | one authored lesson (the Opera Game), so the in-progress persona is that lesson at ply 22 | `packages/db/seed/p08-persona-states.ts` |
+| P8-9 | §9.4 payload budgets | measured over budget (CAT-6 family C, S1/S2 HTML) and reported; no gate added; owner decision (raise the budget or slim the payload) | `handbacks/handback-WP-1.md`, `handback-WP-3.md` (build dir) |
+
+### Readings settled in the Phase 8 first fix round (P8 FIX-1, 2026-11-19)
+
+| # | Topic | Reading in force | Where |
+|---|---|---|---|
+| P8-FX-1 | The legacy `/play` pickers and the admin tournament form | they keep their pre-P8 lists whatever the P8 flags and backfills: every active visible legend and every active opening (variants included), from one public read `GET /api/legacy/pickers` (tags `legends`, `openings`); the catalogue's D8-15, slug and portrait rules apply to the new Learn pages only. Retired with the legacy `/play` (P9) | `app/api/legacy/pickers/route.ts`, `lib/stores/useDataStore.ts` |
+| P8-FX-2 | A non-player completing or checkpointing a legend game | 404 (phase-08 §11 "never 403"); other bot games keep P2's 403 | `lib/games/checkpoint.server.ts` |
+| P8-FX-3 | Abandoned legend games | CRON-1 sweeps `LEGEND_BOT` like `BOT` (aborted after the stale window), so Q-G1 never resumes a dead game | `packages/db/src/live/staleSweep.ts` |
+| P8-FX-4 | Deleting a legend that has lessons (legacy admin) | refused with 409 "unpublish or move its lessons first" (M8 keeps the FK RESTRICT) | `lib/catalog/legend-delete.server.ts` |
+| P8-FX-5 | INT-R from the content scripts | the token is sent only over https (plain http to loopback only). The ring-in-one-header scheme is P1's static `x-internal-token` for every web internal route; moving all of them to HMAC (`ops` kid) is the Q-18 decision for P1/P2 | `scripts/backfill/p08-common.ts` |
+| P8-FX-6 | Sentry sampling of P8 routes | CAT reads 0.01, `/api/learn/*` and `POST /api/games` 0.2 outside dev; 1.0 on dev | `lib/sentry/traces-sampler.ts` |
+
+### Readings settled in the Phase 8 second fix round (P8 FIX-2, 2026-11-19)
+
+| # | Topic | Reading in force | Where |
+|---|---|---|---|
+| P8-FX-7 | "as <name>" on the player bars | follows the member's colour: game 1 is played as the hero, a rematch (colours swapped, §7.3) as the opponent. `LegendBlock` carries `heroSide` for it | `features/legend-practice/plays-as.ts`, `packages/contracts/src/http/games.ts` |
+| P8-FX-8 | §8.5 pause while hidden | P2's runner pauses both clocks; P8 adds the status "Paused while this tab was hidden" on return (an info toast, every layout) when the tab was hidden while the game was being played | `features/legend-practice/HiddenPauseNotice.tsx` |
+| P8-FX-9 | Learn search text in telemetry | `q` is a personal query parameter like `u` and `email`: its value is redacted from PostHog (`$current_url`, `$referrer`), Sentry breadcrumbs, request URLs and query strings (§11 privacy row) | `packages/chess-import/src/redact.ts` (`PII_PARAM_NAMES`) |
+| P8-FX-10 | §10.2 `catalog.volume` span | one span per volume read with `cache: hit\|miss` (the miss carries `bytes`); the builder's own span is `catalog.volume.build`, so the miss rate has its denominator | `lib/data/catalog/volumes.ts` |
+| P8-FX-11 | §10.2 client breadcrumbs | `learn.outbox` (`lessonEvents` / `openingDrills` flush outcome, counts only) and `learn.engine` (the first engine prefetch of a page); never a slug, move, FEN or ref | `lib/learn/breadcrumbs.ts` |
+| P8-FX-12 | §10.2 `route_ready_ms` (S14) | not built: needs a browser performance mark on P2's game screen and a client metric pipe P8 does not own; S14's start is covered by the `games.legend.create` span and `legend_game_started` | owner / P2 |
+| P8-FX-13 | D8-9 / §8.5 "Engine strength" editable in ⋯ before the first move | not built: it needs a write on P2's games API (`Game.botElo` before ply 1) and the runner's elo swap. The level is shown with P2's "≈ · strength not yet calibrated" note | request to P2 |
+| P8-FX-14 | `/openings/eco/<UPPER>` (e.g. `/openings/eco/C`) | stays a 404: a redirect loops (Next matches redirect sources case-insensitively) and an on-demand render overwrote the prerendered lower-case page on case-insensitive file systems. A fix needs a case-sensitive check before routing (middleware, P1) | request to P1 |
+| P8-FX-15 | S3 coach blurb (`CoachLine` with the position's blurb), the top bar's "Your games" link, the iPad-portrait band | not built in stage A: the blurb needs a `LegendBlock.blurb` addition and P2's top bar and phone sheet layout; the strip in the panel keeps "Your games" | owner / P2 |
+| P8-FX-16 | DoD "Middleware: `matcher.test.ts` green" | the route-class tables replace a matcher test (middleware is frozen, P8-3): `lib/auth/route-classes/p08.test.ts` holds the same path table | `lib/auth/route-classes/p08.test.ts` |
+| P8-FX-17 | Phone boards at 393×659 (S1, S10) | the board keeps a floor (S1 and S11 220 px, the DS README floor; S10 200 px, because at 220 its move strip is covered on iPhone at 110–125 % zoom) so the plan's other P/A rules hold (S1: the selected block and the list above the CTA bar; S10: the strip and the CTA row); at ≥ 800 px height the boards are full width (332/380 px). Owner design decision if a larger board should win over the rows | `components/learn/positions-browser.css`, `opening-stepper.css` |
+| P8-FX-18 | S1 on short desktops (height ≤ 620 px, the 300 px aside) | the selected block compacts (title one line, blurb one line), list rows keep their title on one line, and a keyboard step scrolls the new option into the list once it has rendered | `components/learn/PositionsBrowser.tsx`, `positions-browser.css` |
+| P8-FX-19 | The opponents' names (S1/S6/titles, famous games, the bars' "as …") | four spellings of the Opera Game's opponents remain ("Brunswick & Isouard", "Duke of Brunswick & Count Isouard", "Duke Karl & Count Isouard", "Duke Karl of Brunswick and Count Isouard"): an owner copy decision; the stored player name comes from P3's design fixture | owner |
+| P8-FX-20 | `/onboarding/confirm` first-load budget | 140.0 / 140 kB after P8 (0 B headroom): the P6, P7 and P9 merges must re-measure it; any root-layout byte they add turns the blocking gate red (merge order or an owner decision on the P4 row) | `scripts/check-bundle-budgets.mjs` |
+
+### Readings settled in the Phase 8 third fix round (P8 FIX-3, 2026-12-01)
+
+| # | Topic | Reading in force | Where |
+|---|---|---|---|
+| P8-FX-21 | `/openings/eco/<UPPER>` (replaces P8-FX-14) | Not a route, by the plan: §7.2 defines `/openings/eco/[letter]` for `a`…`e` (lower case, `generateStaticParams`, `dynamicParams = false`) and §7.5 maps only `?eco=` (either case) to it. In production (case-sensitive routing) `/openings/eco/C` is a 404; a local `next start` on macOS serves the prerendered `c.html` for it (the file system is case-insensitive; the page's canonical stays `/openings/eco/c`). Links (family chips, JSON-LD breadcrumbs), the `?eco=` redirects, `seo-check.ts` and now the sitemap use lower case only; the five family pages are in `/sitemap.xml` while `LEARN_PUBLIC_V3=on`. An upper-case redirect would need Next's `experimental.caseSensitiveRoutes` (a site-wide change to every custom route) or a middleware check (P1): owner/P1 if ever wanted | `app/sitemap.ts`, `scripts/seo-check.ts` |
+| P8-FX-22 | P5 hub "today" staleness on a pinned day | A zone change pins the server's training day to the old zone until it ends; the hub now treats the seeded plan's `dayKey` as today's until the local day moves on from the one the page was rendered in (`hubDayKey`), so a pinned day no longer refetches `/api/train/today` on every mount and focus (the 00:00–04:00 UTC `request-budget.spec` red). Deterministic case at a fixed server instant in `request-budget.spec.ts` | `lib/api/queries/train.ts`, `components/train/hub/TrainHubScreen.tsx` (P5 files) |
+| P8-FX-23 | Phones at 150 % zoom (262–275 px wide) | Under 300 px the stepper's "Play the Line" and the drill's "Restart" are icon-only (the label stays for screen readers) and the stepper's transport gap is 4 px, so the bars no longer overflow; the S1 error and empty states fit (or scroll inside) the stage at 439 px of height; the S8 complete board keeps 220 px on phones 561–760 px tall (it was `100dvh − 500px`, 182 px at iPhone 125 %; the ≤ 560 px rule still allows 120–200 px, untested by the device layer); S1 phones reserve 388 px for the selected block and three rows | `OpeningStepper.tsx`, `LineDrill.tsx`, `legends/positions/error.tsx`, `PositionsBrowser.tsx`, `lesson.css`, `positions-browser.css` |
+| P8-FX-24 | Remaining phone-zoom conflicts (owner design decision) | S10 board 200–218 px at 110–125 % (220 covers the move strip: P8-FX-17), S11/S10 at 262×439 (board floor + panel + sub-nav exceed the stage), S7 at 150 % (the guess actions sit below the fold of the lesson body; board 183 px at 262×439): each needs a layout choice (drop the Learn sub-nav on short phones, move Hint/Show into the transport, or accept a smaller board). Listed with screenshots in the FIX-3 hand-back | owner |
