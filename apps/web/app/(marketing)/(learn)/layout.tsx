@@ -14,10 +14,12 @@
  * These pages answer only while `LEARN_PUBLIC_V3=on` (config/rewrites/p08.mjs); with the switch off the same URLs are
  * rewritten to the legacy pages under /legacy/*.
  */
+import { LearnQueryProvider } from "@/components/learn/LearnQueryProvider";
+
 export default function LearnLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="contents" data-surface="learn" data-rc-legacy-page="">
-      {children}
+      <LearnQueryProvider>{children}</LearnQueryProvider>
     </div>
   );
 }
