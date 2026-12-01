@@ -102,7 +102,8 @@ export const gameServerEvents = {
       elo: z.number().int().min(400).max(3_200),
       color: z.enum(["w", "b"]),
       // P8 (phase-08 §10.1): `legend_position` and the `next` reason (legend practice).
-      start_kind: z.enum(["initial", "random_position", "legend", "position", "opening", "parent", "legend_position"]),
+      // P9 (WP-G) appends "shared": a bot game from a shared position (`POST /api/games {start: {kind: "shared"}}`).
+      start_kind: z.enum(["initial", "random_position", "legend", "position", "opening", "parent", "legend_position", "shared"]),
       reason: z.enum(["new", "rematch", "restart", "next"]),
       // P8: legend practice games add these (`mode: "legend_bot"`); a plain bot game sends none of them.
       mode: z.enum(["legend_bot"]).optional(),

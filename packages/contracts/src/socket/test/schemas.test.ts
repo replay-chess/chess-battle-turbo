@@ -26,7 +26,9 @@ describe("commands", () => {
       "clock:ping", "draw:accept", "draw:decline", "draw:offer", "game:abort", "game:join", "game:leave", "game:move",
       "game:resign", "game:sync", "live:list", "rematch:accept", "rematch:cancel", "rematch:decline", "rematch:offer",
       "session:refresh_token", "spectate:join", "study:ready",
-    ]);
+      // P9 (phase-09 §7.3)
+      "queue:join", "queue:leave",
+    ].sort());
     assert.equal(isCommandName("game:move"), true);
     assert.equal(isCommandName("make_move"), false);
     assert.equal(isCommandName("toString"), false);
@@ -36,9 +38,12 @@ describe("commands", () => {
     it(`${name}: accepts its fixture and rejects a mutated one`, () => {
       const fixture = COMMAND_FIXTURES[name];
       assert.equal(parseCommand(name, fixture).success, true);
-      const key = Object.keys(fixture)[0] as string;
-      const bad = mutate(fixture, key, { not: "valid" });
-      assert.equal(parseCommand(name, bad).success, false, `${name} accepted a mutated ${key}`);
+      const key = Object.keys(fixture)[0];
+      // P9's queue:leave has no fields to mutate ({}); its refusals are the two lines below.
+      if (key !== undefined) {
+        const bad = mutate(fixture, key, { not: "valid" });
+        assert.equal(parseCommand(name, bad).success, false, `${name} accepted a mutated ${key}`);
+      }
       assert.equal(parseCommand(name, null).success, false);
       assert.equal(parseCommand(name, "e2e4").success, false);
     });
@@ -174,7 +179,7 @@ describe("registry", () => {
     for (const name of [...SERVER_EVENT_NAMES, ...COMMAND_NAMES]) assert.match(name, /^[a-z]+:[a-z_]+$/, name);
   });
 
-  it("the emit registry: P2's test:echo (refused in production), P3's analysis events, P4's, P5's and P6's user events", () => {
+  it("the emit registry: P2's test:echo (refused in production), P3's analysis events, P4's, P5's, P6's and P9's user events", () => {
     assert.deepEqual(Object.keys(EMIT_EVENTS), [
       "test:echo",
       "analysis:queued",
@@ -194,6 +199,9 @@ describe("registry", () => {
       "weakness:progress",
       "weakness:ready",
       "review:text_ready",
+      "challenge:accepted",
+      "challenge:declined",
+      "prefs:updated",
     ]);
     const dev = emitEventFor("test:echo", "dev");
     assert.ok(dev.ok);

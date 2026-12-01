@@ -68,6 +68,56 @@ describe("share code redaction", () => {
     assert.deepEqual(event.request.headers, {}, "the referer header is not allow-listed");
   });
 
+  it("regression: p09-bearer-codes-in-telemetry (verify-1 security F1): challenge and position-share codes are redacted", () => {
+    const H = "https://playchess.tech";
+    const rows: [string, string][] = [
+      [`${H}/join/XTX4FXM1`, `${H}/join/:code`],
+      ["/join/XTX4FXM1", "/join/:code"],
+      [`${H}/s/g8jny9p6?x=1`, `${H}/s/:code?x=1`],
+      ["/play/friend/XTX4FXM1", "/play/friend/:code"],
+      [`${H}/api/challenges/XTX4FXM1/accept`, `${H}/api/challenges/:code/accept`],
+      ["GET /api/challenges/XTX4FXM1", "GET /api/challenges/:code"],
+      ["/api/shared-positions/g8jny9p6", "/api/shared-positions/:code"],
+      [`${H}/og/challenge/XTX4FXM1?v=2`, `${H}/og/challenge/:code?v=2`],
+      ["/og/position/g8jny9p6", "/og/position/:code"],
+      [`${H}/sign-in?redirect_url=%2Fjoin%2FXTX4FXM1&x=1`, `${H}/sign-in?redirect_url=%2Fjoin%2F%3Acode&x=1`],
+      [`/pricing?reason=required&redirect_url=%2Fplay%2Ffriend%2FXTX4FXM1`, `/pricing?reason=required&redirect_url=%2Fplay%2Ffriend%2F%3Acode`],
+      [`/sign-in?redirect_url=%2fs%2fg8jny9p6`, `/sign-in?redirect_url=%2Fs%2F%3Acode`],
+      // Encoded again by the sign-in redirect of a gated page whose redirect_url held the link (verify-2 R2-3).
+      [
+        `/sign-in?redirect_url=http%3A%2F%2Flocalhost%3A3900%2Fonboarding%3Fredirect_url%3D%252Fjoin%252FXTX4FXM1`,
+        `/sign-in?redirect_url=http%3A%2F%2Flocalhost%3A3900%2Fonboarding%3Fredirect_url%3D%252Fjoin%252F%253Acode`,
+      ],
+      [`/sign-in?redirect_url=%252Fjoin%252FXTX4FXM1`, `/sign-in?redirect_url=%252Fjoin%252F%253Acode`],
+      [`/x?a=%25252Fplay%25252Ffriend%25252FXTX4FXM1&b=1`, `/x?a=%25252Fplay%25252Ffriend%25252F%25253Acode&b=1`],
+      [`/x?a=%252Fr%252F7kd0cbpz`, `/x?a=%252Fr%252F%253Acode`],
+      [`/x?a=%252Fapi%252Fshared-positions%252Fg8jny9p6%2526x`, `/x?a=%252Fapi%252Fshared-positions%252F%253Acode%2526x`],
+      [`/x?a=%252Fjoinery%252FXTX4FXM1`, `/x?a=%252Fjoinery%252FXTX4FXM1`],
+      // Not bearer routes: unchanged.
+      ["/api/challenges", "/api/challenges"],
+      ["/play?tab=friend", "/play?tab=friend"],
+      ["/games/s/abc12345", "/games/s/abc12345"],
+      ["/docs/join/abc", "/docs/join/abc"],
+    ];
+    for (const [input, want] of rows) assert.equal(redactSharePath(input), want, input);
+    const event = {
+      event: "$pageview",
+      properties: { $current_url: `${H}/join/XTX4FXM1`, $pathname: "/join/XTX4FXM1", $referrer: `${H}/s/g8jny9p6`, code_hash: "1a2b3c4d" },
+    };
+    assert.deepEqual(posthogRedactShareCodes(event)!.properties, {
+      $current_url: `${H}/join/:code`,
+      $pathname: "/join/:code",
+      $referrer: `${H}/s/:code`,
+      code_hash: "1a2b3c4d",
+    });
+    const sentry = scrubEvent({
+      request: { url: `${H}/api/challenges/XTX4FXM1/accept` },
+      breadcrumbs: [{ data: { url: "/play/friend/XTX4FXM1" } }],
+    } as never) as { request: { url: string }; breadcrumbs: { data: { url: string } }[] };
+    assert.equal(sentry.request.url, `${H}/api/challenges/:code/accept`);
+    assert.equal(sentry.breadcrumbs[0]!.data.url, "/play/friend/:code");
+  });
+
   it("leaves non-plain objects alone and stops at a depth limit", () => {
     const d = new Date(0);
     assert.equal(redactShareDeep(d), d);

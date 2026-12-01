@@ -43,3 +43,10 @@ coach_messages_created_brin
 # M8 (P8, phase-08 plan 6.2). The slug / lesson indexes are Prisma @unique / @@index rows, so they are not listed.
 chess_positions_practice_idx
 chess_positions_featured_recent_idx
+
+# M9 (P9, phase-09 plan 6.3). challenges_code_key, challenges_gameId_key and challenges_creatorId_status_idx are Prisma
+# @unique / @@index rows, so they are not listed.
+challenges_open_idx
+user_settings_reminder_idx
+game_players_h2h_idx
+shares_owner_created_idx

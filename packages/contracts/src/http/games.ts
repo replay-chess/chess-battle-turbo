@@ -7,6 +7,7 @@ import { EndMethod, GameState, TimeClassWire } from "../socket/game";
 import { Color, CursorParam, FenLoose, IsoDateTime, Ref, Slug, Uci } from "./common";
 import { GAMES_PAGE_LIMIT, GAMES_SEARCH_MAX, GAME_RESULT_FILTERS, GAME_TC_FILTERS } from "./plain";
 import { AnalysisStatusWire, GameSourceWire, LegendSummaryDTO, Opening, PlayerKind } from "./review";
+import { ShareCode } from "./share";
 
 // The zod-free /games filter (plain.ts; the client imports it from there).
 export {
@@ -50,6 +51,8 @@ export const GameStart = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("opening"), openingRef: Ref }),
   /** P8 (phase-08 §7.3 PLAY-1): a legend practice position by slug (`LEGEND_BOT` only). */
   z.object({ kind: z.literal("legend_position"), slug: Slug }),
+  /** P9 (phase-09 plan §4.7, §7.1): a live shared position `/s/<code>` (P3's lower-case share code), resolved on the server. */
+  z.object({ kind: z.literal("shared"), code: ShareCode }),
 ]);
 export type GameStart = z.infer<typeof GameStart>;
 

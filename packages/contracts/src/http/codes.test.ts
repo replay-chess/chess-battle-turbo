@@ -8,6 +8,7 @@ import {
   FAIR_USE_SCOPES,
   ERROR_STATUS,
   FORBIDDEN_REASONS,
+  GONE_REASONS,
   ILLEGAL_MOVES_REASONS,
   isErrorCode,
   RATE_LIMIT_REASONS,
@@ -101,9 +102,10 @@ describe("codes", () => {
   });
 
   it("has the P5 rows of phase-05 §0, §5.6, §7.2: session_ended, two validation reasons, the durable 429 reasons, no new code", () => {
+    // Append-only: P9 appends after it (see below).
     assert.deepEqual([...CONFLICT_REASONS].slice(15, 16), ["session_ended"]);
     assert.deepEqual([...VALIDATION_REASONS].slice(2), ["cursor_filter_mismatch", "new_per_day_above_cap"]);
-    assert.deepEqual([...RATE_LIMIT_REASONS], ["daily_puzzle_limit", "session_limit", "report_limit"]);
+    assert.deepEqual([...RATE_LIMIT_REASONS].slice(0, 3), ["daily_puzzle_limit", "session_limit", "report_limit"]);
     assert.equal(new Set(RATE_LIMIT_REASONS).size, RATE_LIMIT_REASONS.length);
     assert.equal(ERROR_CODES.indexOf("gone"), 20, "P5 adds no error code");
     assert.equal(isErrorCode("session_ended"), false, "a conflict reason, not a code");
@@ -128,6 +130,22 @@ describe("codes", () => {
     assert.equal(ERROR_CODES.length, 22, "P8 adds no error code (21 before Phase 7, whose fair_use_limit is the 22nd)");
     assert.equal(isErrorCode("content_version_mismatch"), false, "a conflict reason, not a code");
     assert.equal(isErrorCode("bad_request"), false, "P8 uses no bad_request");
+  });
+
+  it("has the P9 rows of phase-09 §7.2 (R19): three conflict reasons, the gone reasons, two durable 429 reasons, no new code", () => {
+    assert.deepEqual([...CONFLICT_REASONS].slice(16), ["own_link", "live_game", "already_in_game"]);
+    assert.deepEqual([...GONE_REASONS], ["expired", "cancelled", "declined", "creator_unavailable", "revoked"]);
+    assert.deepEqual([...RATE_LIMIT_REASONS].slice(3), ["challenge_daily_limit", "share_daily_limit"]);
+    for (const list of [CONFLICT_REASONS, GONE_REASONS, RATE_LIMIT_REASONS] as readonly (readonly string[])[]) {
+      assert.equal(new Set(list).size, list.length);
+    }
+    // P2's already_started is reused (CHL-3, CHL-5), not registered twice; gone is P3's code.
+    assert.equal(CONFLICT_REASONS.filter((r) => r === "already_started").length, 1);
+    assert.equal(statusFor("gone"), 410);
+    assert.equal(ERROR_CODES.length, 21, "P9 adds no error code");
+    for (const reason of ["own_link", "live_game", "already_in_game", "creator_unavailable", "revoked"]) {
+      assert.equal(isErrorCode(reason), false, `${reason} is a reason, not a code`);
+    }
   });
 
   it("never infers a P2 code from a bare status", () => {

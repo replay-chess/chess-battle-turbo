@@ -186,6 +186,8 @@ describe("scheduler: boot and sleep", () => {
       "coach-stale-sweep",
       "coach-budget",
       "coach-empty-threads",
+      "challenges-expire",
+      "challenges-prune",
       "done",
       "claim",
       "reap",

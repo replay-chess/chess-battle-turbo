@@ -20,6 +20,12 @@ export type ShellUserRecord = EntitlementRecord &
     role: string;
     dodoCustomerId: string | null;
     chessComProfile: { blitzRating: number | null; rapidRating: number | null } | null;
+    /**
+     * P9 (phase-09 plan 4.9 "Shell rating", 8.8): our headline pool ("Blitz 1184", "Blitz 1102?"), null when the member
+     * has no rating row or seed. Built by toShellUserRecord (lib/auth/viewer.ts) from the viewer statement; absent on
+     * records without the ratings LATERAL.
+     */
+    gameRatingLabel?: string | null;
   };
 
 export type ShellSession = {
@@ -32,12 +38,20 @@ export type ShellSessionOptions = {
   now: Date;
   paywallEnabled: boolean;
   catalog: ProductCatalog;
+  /** P9: the viewer's `play-hub-v3` flag. On: the rating chip shows our headline pool; off (default): the Chess.com rating. */
+  playHubV3?: boolean;
 };
 
-function ratingLabel(profile: ShellUserRecord["chessComProfile"]): string | null {
+function chessComLabel(profile: ShellUserRecord["chessComProfile"]): string | null {
   if (profile?.blitzRating) return `Blitz ${profile.blitzRating}`;
   if (profile?.rapidRating) return `Rapid ${profile.rapidRating}`;
   return null;
+}
+
+/** The shell's rating chip: ours with `play-hub-v3` on (when the record carries it), the Chess.com rating otherwise. */
+export function shellRatingLabel(record: Pick<ShellUserRecord, "chessComProfile" | "gameRatingLabel">, playHubV3: boolean): string | null {
+  if (playHubV3 && record.gameRatingLabel !== undefined) return record.gameRatingLabel;
+  return chessComLabel(record.chessComProfile);
 }
 
 /** "Nov 12", always in UTC so the server render and hydration agree. */
@@ -81,7 +95,7 @@ export function paymentIssueStateOf(
   return null;
 }
 
-export function toShellSession(record: ShellUserRecord, { now, paywallEnabled, catalog }: ShellSessionOptions): ShellSession {
+export function toShellSession(record: ShellUserRecord, { now, paywallEnabled, catalog, playHubV3 = false }: ShellSessionOptions): ShellSession {
   const summary = summarizeEntitlement(record, catalog, now);
   const isAdmin = record.role === "ADMIN";
   const member = !paywallEnabled || isAdmin || summary.entitled;
@@ -94,7 +108,7 @@ export function toShellSession(record: ShellUserRecord, { now, paywallEnabled, c
       name: record.name,
       avatarUrl: record.profilePictureUrl,
       isAdmin,
-      ratingLabel: ratingLabel(record.chessComProfile),
+      ratingLabel: shellRatingLabel(record, playHubV3),
       trialDaysLeft: summary.trial.active ? summary.trial.daysLeft : null,
       paymentFailed,
       paymentFailedUntil: summary.currentPeriodEnd,

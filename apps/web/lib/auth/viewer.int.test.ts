@@ -113,6 +113,62 @@ describe("viewer statement (Postgres)", { skip: url ? false : "TEST_DATABASE_URL
     await db.$executeRawUnsafe(`DELETE FROM linked_accounts WHERE "userId" = $1::bigint`, userId.toString());
   });
 
+  it("P9: the game ratings LATERAL and each link's RatingsV1, still one statement; the effective ratings and headline", async () => {
+    const { seedPlayerRatings } = await import("@repo/domain/ratings/seedPlayerRatings");
+    const { getEffectiveRatings } = await import("@repo/domain/ratings/getEffectiveRatings");
+    const { ratingHeadline } = await import("./viewer-dto");
+    const ratings = { v: 1, blitz: { rating: 1184, best: 1231, games: 420 }, rapid: { rating: 1320, best: null, games: 6 } };
+    await db.$executeRawUnsafe(
+      `INSERT INTO linked_accounts ("userId", provider, "externalId", username, "usernameLower", ratings, "importState", "updatedAt")
+       VALUES ($1::bigint, 'CHESSCOM', 'p9v${run}', 'P9v_${run}', 'p9v_${run}', $2::jsonb, 'IDLE', now())`,
+      userId.toString(),
+      JSON.stringify(ratings),
+    );
+    await db.$executeRawUnsafe(`UPDATE users SET "ratingBand" = 'R800_1200' WHERE id = $1::bigint`, userId.toString());
+    // Before any row: the viewer's ratings are the seed rule (Chess.com blitz/rapid, the level for bullet).
+    const logged = new PrismaClient({ datasourceUrl: url, log: [{ emit: "event", level: "query" }] });
+    const statements: string[] = [];
+    (logged as unknown as { $on(e: "query", cb: (q: { query: string }) => void): void }).$on("query", (q) => statements.push(q.query));
+    const first = await queryViewerRecord(logged, googleId);
+    await logged.$disconnect();
+    assert.equal(statements.length, 1, "still one statement");
+    assert.match(statements[0]!, /FROM player_ratings p WHERE p\."userId" = u\.id\) pr ON true/);
+    let v = toViewer(first!, { now: new Date(), paywallEnabled: true, catalog: {} });
+    assert.deepEqual(
+      v.ratings?.map((r) => [r.pool, r.rating, r.rd, r.games, r.source, r.seededFrom]),
+      [
+        ["BULLET", 1000, 300, 0, "seed", "self"],
+        ["BLITZ", 1184, 200, 0, "seed", "chesscom"],
+        ["RAPID", 1320, 250, 0, "seed", "chesscom"],
+      ],
+    );
+    assert.equal(ratingHeadline(v.ratings!), "Blitz 1184?");
+    assert.deepEqual(first?.linkedAccounts[0]?.ratings, ratings);
+
+    // The link's seed rows (the product writer), then a moved Blitz row: the statement reads them back.
+    await seedPlayerRatings(db, userId);
+    await db.$executeRawUnsafe(
+      `UPDATE player_ratings SET rating = 1190.25, rd = 61.5, games = 7, peak = 1201, "updatedAt" = '2026-11-17 18:30:00.250' WHERE "userId" = $1::bigint AND pool = 'BLITZ'`,
+      userId.toString(),
+    );
+    const record = await queryViewerRecord(db, googleId);
+    v = toViewer(record!, { now: new Date(), paywallEnabled: true, catalog: {} });
+    const blitz = v.ratings!.find((r) => r.pool === "BLITZ")!;
+    assert.deepEqual([blitz.rating, blitz.rd, blitz.games, blitz.peak, blitz.source], [1190.25, 61.5, 7, 1201, "row"]);
+    assert.equal(blitz.updatedAt?.toISOString(), "2026-11-17T18:30:00.250Z");
+    assert.equal(ratingHeadline(v.ratings!), "Blitz 1190");
+    // The same values getEffectiveRatings (its own statement) gives the socket token's fallback.
+    const eff = (await getEffectiveRatings(db, [userId])).get(userId)!;
+    for (const r of v.ratings!) {
+      const e = eff.pools[r.pool];
+      assert.deepEqual([r.rating, r.rd, r.games, r.source], [e.rating, e.rd, e.games, e.source], r.pool);
+    }
+    assert.deepEqual(await readViewerRecordById(db, userId), record);
+    await db.$executeRawUnsafe(`DELETE FROM player_ratings WHERE "userId" = $1::bigint`, userId.toString());
+    await db.$executeRawUnsafe(`DELETE FROM linked_accounts WHERE "userId" = $1::bigint`, userId.toString());
+    await db.$executeRawUnsafe(`UPDATE users SET "ratingBand" = NULL WHERE id = $1::bigint`, userId.toString());
+  });
+
   it("no row for an unknown googleId; a user without a profile has null ratings", async () => {
     assert.equal(await queryViewerRecord(db, `user_nobody_${run}`), null);
     await db.chessComProfile.deleteMany({ where: { userId } });

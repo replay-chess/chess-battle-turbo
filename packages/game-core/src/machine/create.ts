@@ -24,6 +24,15 @@ export interface CreateGameInput {
   seats: { w: Seat; b: Seat };
   rematchOf?: string | null;
   createdAt?: number;
+  // ── P9 (phase-09 plan 8.2.6, 8.8); leave them out and the game behaves exactly as in P2 ──
+  /** `meta.source` ("queue" | "challenge"): the header then reads "· rated" / "· casual". */
+  source?: ServerGame["source"];
+  /** Epoch ms (`meta.notBefore`): the game does not start before it, even when both players are in. */
+  notBefore?: number;
+  /** Epoch ms (the queue game's `phaseEndsAt`): a side still missing then ends the game aborted (`no_show`). */
+  joinDeadline?: number;
+  /** Each side's stakes (rated games). */
+  stakes?: ServerGame["stakes"];
 }
 
 const emptyPresence = (): Presence => ({ sockets: [], graceEndsAt: null, detaches: [] });
@@ -83,6 +92,10 @@ export function createGame(input: CreateGameInput, now: number): ServerGame {
     withheld: null,
     acks: [],
     timer: null,
+    ...(input.source !== undefined ? { source: input.source } : {}),
+    ...(input.notBefore !== undefined ? { notBefore: input.notBefore } : {}),
+    ...(input.joinDeadline !== undefined ? { joinDeadline: input.joinDeadline } : {}),
+    ...(input.stakes !== undefined ? { stakes: input.stakes } : {}),
   };
 }
 
@@ -250,6 +263,7 @@ function playerView(s: ServerGame, side: Side): PlayerView {
     graceEndsAt: p.graceEndsAt,
   };
   if (s.study) view.ready = s.study.ready[side];
+  if (seat.provisional !== undefined) view.provisional = seat.provisional;
   return view;
 }
 
@@ -295,7 +309,13 @@ export function projectState(s: ServerGame, viewer: Viewer, now: number): GameSt
     tc: s.tc ? { initialMs: s.tc.initialMs, incrementMs: s.tc.incrementMs, label: tcLabel(tcSeconds) } : null,
     header: {
       left: s.headerLeft,
-      right: headerRight({ mode: s.mode, tc: tcSeconds, role: viewer.role, rematch: !!s.rematchOf }),
+      right: headerRight({
+        mode: s.mode,
+        tc: tcSeconds,
+        role: viewer.role,
+        rematch: !!s.rematchOf,
+        ...(s.source !== undefined ? { rated: s.rated } : {}),
+      }),
     },
     position: s.position,
     startFen: s.startFen,
@@ -323,5 +343,6 @@ export function projectState(s: ServerGame, viewer: Viewer, now: number): GameSt
     result: s.result ? { ...s.result } : null,
   };
   if (s.rematchOf) state.rematchOf = s.rematchOf;
+  if (s.stakes !== undefined && !spectator && viewer.color) state.stakes = s.rated ? s.stakes?.[viewer.color] ?? null : null;
   return state;
 }

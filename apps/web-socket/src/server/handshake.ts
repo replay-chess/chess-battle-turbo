@@ -7,7 +7,7 @@
 //   4. per-user limits (≤ 10 open sockets, ≤ 20 handshakes a minute);
 //   5. `socket.data` = the verified identity. The connection handler joins `user:{sub}` and sends `session:hello`.
 // Refusals are `connect_error` with the message `unauthorized` | `upgrade_required` | `rate_limited`.
-import { verifySocketTokenDetailed } from "@repo/contracts/socket/token";
+import { verifySocketTokenDetailed, type RatingClaim } from "@repo/contracts/socket/token";
 import { PROTOCOL_VERSION } from "@repo/contracts/socket/limits";
 import type { ConnectErrorCode } from "@repo/contracts/socket/codes";
 import type { Socket } from "socket.io";
@@ -28,6 +28,10 @@ export interface SocketData {
   ent: number;
   /** Expiry of the newest token (unix s). A live socket outlives it (plan 7.4.1 step 5). */
   tokenExp: number;
+  /** Issue time of the newest token (unix s): when its `r` claim was true (P9 rating cache). 0 for v1 tokens. */
+  iat?: number;
+  /** P9: the token's `r` claim (pool ratings), when it carried one. */
+  ratings?: RatingClaim;
   e2eRun?: string;
   /** The address the limits count (after `x-forwarded-for` when TRUST_PROXY). */
   ip: string;
@@ -92,7 +96,9 @@ export function createHandshake(deps: HandshakeDeps) {
         role: c.role,
         ent: c.ent,
         tokenExp: c.exp,
+        iat: c.iat,
         ...(c.e2eRun ? { e2eRun: c.e2eRun } : {}),
+        ...(c.r ? { ratings: c.r } : {}),
       };
     } else if (proto === 1) {
       // v1 clients may still hold the legacy `{sub, exp}` token (until WP-E's v2 token ships everywhere).

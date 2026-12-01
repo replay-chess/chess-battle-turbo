@@ -4,6 +4,7 @@
 // The adapters live in src/obs/{logger,metrics,sentry,posthog}.ts and src/persist/{outbox,journal}.ts; src/boot.ts
 // wires them. Tests pass in-memory fakes (test/helpers.ts) behind the same interfaces.
 import type { FinishAnalysis, LiveGameRecord } from "@repo/db/live";
+import type { RatingPair } from "@repo/contracts/socket/events";
 import type { AbortedBy, GameResult, JournalLine, Side, SocketErrorCode } from "@repo/game-core";
 import type { LiveSession } from "./game/LiveSession";
 
@@ -111,6 +112,8 @@ export interface OutboxStats {
 export interface FinishOutcome {
   committed: boolean;
   analysis?: FinishAnalysis | null;
+  /** P9: both players' rating changes of a rated game (`game:result.ratings`); null/absent when casual or not applied. */
+  ratings?: RatingPair | null;
 }
 
 /**

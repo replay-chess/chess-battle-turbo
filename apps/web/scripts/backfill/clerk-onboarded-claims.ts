@@ -47,6 +47,13 @@ import {
 export const CLERK_API = "https://api.clerk.com/v1";
 /** 5 requests per second (plan 6.6 B12). */
 export const CLERK_SPACING_MS = 200;
+/**
+ * A 429 is retried this many times, after `Retry-After` (else 1 s, 2 s, 4 s; at most CLERK_RETRY_MAX_WAIT_MS): the
+ * development instance is shared (e2e runs, staging), so its rate limit can trip a short burst (P9 regression round 2,
+ * red 4: resume-and-guards failed on one 429 and passed alone).
+ */
+export const CLERK_RETRIES_429 = 3;
+export const CLERK_RETRY_MAX_WAIT_MS = 10_000;
 /** Users per Clerk lookup (`GET /users?user_id=…&limit=100`). */
 export const CLERK_LOOKUP_SIZE = 100;
 
@@ -77,7 +84,7 @@ export function clerkHttpApi(opts: {
   let last = 0;
   async function call<T>(pathAndQuery: string, init?: RequestInit): Promise<T> {
     let res: Response;
-    for (let attempt = 1; ; attempt++) {
+    for (let gateway = 1, tooMany = 0; ; ) {
       const gap = last + spacing - Date.now();
       if (last > 0 && gap > 0) await wait(gap);
       last = Date.now();
@@ -86,11 +93,21 @@ export function clerkHttpApi(opts: {
         headers: { Authorization: `Bearer ${opts.key}`, "Content-Type": "application/json" },
       });
       // A gateway error (502/503/504) from Clerk's edge is transient and both calls are idempotent (a read; a merge of
-      // the same metadata): try again after a short pause, at most CLERK_GATEWAY_ATTEMPTS in all. Everything else
-      // (429 included: the spacing is the rate rule) fails at once (regression: clerk-metadata-502, a persona lease in
-      // REGRESSION-6 r5 failed on one 502).
-      if (!CLERK_GATEWAY_STATUSES.has(res.status) || attempt >= CLERK_GATEWAY_ATTEMPTS) break;
-      await wait(CLERK_GATEWAY_PAUSE_MS * attempt);
+      // the same metadata): try again after a short pause, at most CLERK_GATEWAY_ATTEMPTS in all (regression:
+      // clerk-metadata-502, a persona lease in REGRESSION-6 r5 failed on one 502).
+      if (CLERK_GATEWAY_STATUSES.has(res.status) && gateway < CLERK_GATEWAY_ATTEMPTS) {
+        await wait(CLERK_GATEWAY_PAUSE_MS * gateway);
+        gateway += 1;
+        continue;
+      }
+      // P9: a 429 waits for Retry-After (else a doubling pause) and tries again, at most CLERK_RETRIES_429 times.
+      if (res.status === 429 && tooMany < CLERK_RETRIES_429) {
+        const after = Number(res.headers.get("retry-after"));
+        await wait(Math.min(CLERK_RETRY_MAX_WAIT_MS, Number.isFinite(after) && after > 0 ? after * 1000 : 1000 * 2 ** tooMany));
+        tooMany += 1;
+        continue;
+      }
+      break;
     }
     if (!res.ok) {
       const where = (pathAndQuery.split("?")[0] ?? "").replace(/user_[A-Za-z0-9]+/, "user_…");

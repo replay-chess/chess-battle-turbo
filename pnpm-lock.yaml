@@ -203,6 +203,9 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@repo/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@repo/game-core':
         specifier: workspace:*
         version: link:../../packages/game-core
@@ -305,6 +308,9 @@ importers:
       ts-fsrs:
         specifier: 5.4.2
         version: 5.4.2
+      uqr:
+        specifier: 0.1.3
+        version: 0.1.3
       zod:
         specifier: ^4.1.12
         version: 4.1.12
@@ -635,6 +641,46 @@ importers:
       prisma:
         specifier: 6.17.1
         version: 6.17.1(typescript@5.9.2)
+      tsx:
+        specifier: 4.20.6
+        version: 4.20.6
+      typescript:
+        specifier: 5.9.2
+        version: 5.9.2
+
+  packages/domain:
+    dependencies:
+      '@repo/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../db
+      '@repo/game-core':
+        specifier: workspace:*
+        version: link:../game-core
+      chess.js:
+        specifier: 1.4.0
+        version: 1.4.0
+      zod:
+        specifier: 4.1.12
+        version: 4.1.12
+    devDependencies:
+      '@repo/chess-fixtures':
+        specifier: workspace:*
+        version: link:../chess-fixtures
+      '@repo/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+      eslint:
+        specifier: ^9.34.0
+        version: 9.34.0(jiti@2.6.1)
       tsx:
         specifier: 4.20.6
         version: 4.20.6
@@ -7922,6 +7968,9 @@ packages:
     hasBin: true
     peerDependencies:
       browserslist: '>= 4.21.0'
+
+  uqr@0.1.3:
+    resolution: {integrity: sha512-0rjE8iEJe4YmT9TOhwsZtqCMRLc5DXZUI2UEYUUg63ikBkqqE5EYWaI0etFe/5KUcmcYwLih2RND1kq+hrUJXA==}
 
   uri-js@4.4.1:
     resolution: {integrity: sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==}
@@ -16620,6 +16669,8 @@ snapshots:
       browserslist: 4.28.1
       escalade: 3.2.0
       picocolors: 1.1.1
+
+  uqr@0.1.3: {}
 
   uri-js@4.4.1:
     dependencies:

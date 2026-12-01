@@ -21,6 +21,11 @@
  * Each also refuses a Seq Scan over `weakness_snapshots`, `jobs` and `import_runs`; the slice's three sweeps (one
  * bounded batch over every member, Q-W13) may scan `users` and `weakness_snapshots`, never `game_players` or `jobs`.
  *
+ * 3. P9 (phase-09 plan 9.2): every M9 index of packages/db/prisma/protected-indexes.txt (the "# M9" block) exists, and the
+ *    rating hot paths are planned with the same rules (a Seq Scan over player_ratings fails too): the quick-match insert
+ *    (its pair cap reads game_players_h2h_idx), the finish with the rating fragment and the effective-ratings read. The
+ *    viewer read with its ratings LATERAL and Home's widened (h3) read are the "/api/me" and "HOME h3" entries above.
+ *
  * Plain EXPLAIN (never executed), so the writes are planned safely; still, only a local or CI Postgres is accepted.
  * Exit 0 = pass; 1 = a missing index or a bad plan (printed); 2 = setup error.
  */
@@ -28,6 +33,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPrismaClient, Prisma } from "@repo/db";
+import { createMatchedGameSql, finishGameSql } from "@repo/db/live";
+import { acceptChecksSql, acceptUpdateSql } from "@repo/domain/play/acceptChallenge";
+import { insertChallengeSql } from "@repo/domain/play/createChallenge";
+import { challengePublicSql } from "@repo/domain/play/getChallengePublic";
+import { createPositionShareSql, ownerLiveGameSql } from "@repo/domain/shares/sql";
+import { getEffectiveRatingsSql } from "@repo/domain/ratings/getEffectiveRatings";
 import { VIEWER_SQL } from "@/lib/auth/viewer";
 import { continueGamesSql, recentGamesSql, startHereSql, topThemeSql, weekGamesSql, weekPuzzlesSql } from "@/lib/home/home.server";
 import { recentReportsSql, reportTargetSql } from "@/lib/reports/reports.server";
@@ -90,7 +101,9 @@ export const P5_TABLES = [
   "training_profiles",
   "reports",
 ] as const;
-const NO_SEQ = [...P5_TABLES, "game_players"];
+/** P9's tables whose reads must use an index (phase-09 plan 9.2). */
+export const P9_TABLES = ["player_ratings", "challenges", "shares"] as const;
+const NO_SEQ = [...P5_TABLES, ...P9_TABLES, "game_players"];
 const NO_SORT = ["training_cards", "training_attempts", "mistakes", "mistake_occurrences", "game_players"];
 
 export type P5HotQuery = {
@@ -101,7 +114,25 @@ export type P5HotQuery = {
   tieBreak?: boolean;
   /** Tables whose Sort this statement may keep (P3's own rules for its reads; see the entries). */
   allowSort?: string[];
+  /**
+   * Index names the plan must use (P9 §9.2 names the index of each hot statement). An entry that is a list of groups
+   * passes when the plan uses every index of ANY group: a member's live game is found either by the partial open-games
+   * index or by the two per-player indexes, whichever the planner rightly prefers for the data (verify-2 M-1 / N3).
+   */
+  uses?: (string | string[][])[];
 };
+
+/**
+ * A member's live games: the live rows by status (the partial open-games index, or the plain status index, which the
+ * planner prefers while few games are live, as on every realistic database), or both per-player indexes (a BitmapOr,
+ * for a member with few games). Any of them is a correct plan; what the gate forbids is a Seq Scan of `games` (NO_SEQ).
+ * FIX-3: the createMatchedGame busy check reads the same rows (it planned on games_status_idx on reg_int).
+ */
+const LIVE_GAMES_OF_MEMBER: string[][] = [
+  ["games_open_idx"],
+  ["games_status_idx"],
+  ["games_white_player_idx", "games_black_player_idx"],
+];
 
 /** P3's review reads pick the member row with a LATERAL `ORDER BY … LIMIT 1` over the ≤ 2 rows of one game (P3's gate: noSort []). */
 const P3_REVIEW_SORT = ["game_players"];
@@ -268,6 +299,104 @@ export function p6HotQueries(): P5HotQuery[] {
   ];
 }
 
+const INITIAL_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+/** P9's rating hot paths (phase-09 plan 9.2), built by their own builders with sample binds. */
+export function p9HotQueries(): P5HotQuery[] {
+  const startsAt = new Date(NOW.getTime() + 3_000);
+  const side = (userId: bigint, rating: number) => ({
+    userId,
+    rating,
+    rd: 80,
+    volatility: 0.06,
+    games: 6,
+    peak: 1200,
+    peakAt: NOW,
+    seededFrom: null,
+    seedRating: null,
+    seedRd: null,
+    ratingAfter: Math.round(rating),
+    ratingDelta: 8,
+  });
+  return [
+    {
+      name: "P9 createMatchedGame (busy check: the members' live games; pair cap on game_players_h2h_idx; games + 2 game_players, one statement)",
+      uses: [LIVE_GAMES_OF_MEMBER, "game_players_h2h_idx"],
+      sql: createMatchedGameSql({
+        ref: REF,
+        white: { userId: 1n, name: "a", rating: 1184 },
+        black: { userId: 2n, name: "b", rating: 1212 },
+        initialSeconds: 300,
+        incrementSeconds: 3,
+        startingFen: INITIAL_FEN,
+        ratedEligible: true,
+        startsAt,
+        joinDeadline: new Date(startsAt.getTime() + 20_000),
+      }).sql,
+    },
+    {
+      name: "P9 finish with the rating fragment (player_ratings_pkey upsert, one statement)",
+      sql: finishGameSql({
+        gameId: 9n,
+        moves: "e2e4 e7e5",
+        clocksMs: [300_000, 300_000],
+        plyCount: 2,
+        fen: INITIAL_FEN,
+        whiteTimeMs: 290_000,
+        blackTimeMs: 291_000,
+        method: "RESIGNATION",
+        winner: "w",
+        pgn: null,
+        endedAt: NOW,
+        ratings: { pool: "BLITZ", w: side(1n, 1192.4), b: side(2n, 1204.1) },
+      }),
+    },
+    { name: "P9 effective ratings of 2 members (users_pkey, linked_accounts key, player_ratings_pkey)", sql: getEffectiveRatingsSql([1n, 2n]) },
+    // The challenge and share hot paths (plan 9.2; verify-1 plan minor 2: these had no EXPLAIN gate). `challenges` and
+    // `shares` are in NO_SEQ. `uses` names an index only where the plan is not a cost tie on the near-empty CI table:
+    // there the planner picks any of the (equally cheap) challenges indexes, so those entries assert "no Seq Scan".
+    { name: "P9 CHL-3 accept: the conditional UPDATE by code (challenges_code_key)", sql: acceptUpdateSql("ABCD2345", 2n) },
+    { name: "P9 CHL-3 accept checks: live games (games_open_idx or the player indexes), pair cap (game_players_h2h_idx)", sql: acceptChecksSql(2n, 1n), uses: [LIVE_GAMES_OF_MEMBER, "game_players_h2h_idx"] },
+    { name: "P9 CHL-1 create: daily cap, open links, auto-cancel, insert (challenges_creatorId_status_idx)", sql: insertChallengeSql({
+      code: "ABCD2345",
+      creatorId: 1n,
+      start: { startFrom: "START", fen: INITIAL_FEN, chessPositionId: null, shareId: null, rated: { kind: "standard" } },
+      initialSeconds: 300,
+      incrementSeconds: 3,
+      creatorColor: "random",
+      rated: true,
+    }) },
+    { name: "P9 CHL-2 public projection (challenges_code_key)", sql: challengePublicSql("ABCD2345") },
+    { name: "P9 SP-1 durable cap + insert (shares_owner_created_idx)", sql: createPositionShareSql({
+      ownerId: 1n,
+      code: "abcd2345",
+      fen: INITIAL_FEN,
+      chessPositionId: null,
+      gameId: null,
+      ply: null,
+      color: null,
+      title: null,
+      subtitle: "White to move",
+      note: null,
+      themes: [],
+    }), uses: ["shares_owner_created_idx"] },
+    { name: "P9 SP-1 the sharer's live game (games_open_idx or the player indexes)", sql: ownerLiveGameSql(1n), uses: [LIVE_GAMES_OF_MEMBER] },
+  ];
+}
+
+/** The M9 index names (phase-09 plan 6.4): the "# M9" block of packages/db/prisma/protected-indexes.txt. */
+export function p9IndexNames(): string[] {
+  const lines = readFileSync(path.join(ROOT, "packages/db/prisma/protected-indexes.txt"), "utf8").split("\n").map((l) => l.trim());
+  const start = lines.findIndex((l) => l.startsWith("# M9"));
+  if (start < 0) return [];
+  const out: string[] = [];
+  for (const l of lines.slice(start + 1)) {
+    if (/^# M\d/.test(l)) break; // the next migration's block
+    if (/^[a-z][a-z0-9_]*$/i.test(l)) out.push(l);
+  }
+  return out;
+}
+
 /** m5c's purge step (packages/db/prisma/migrations/<MIGRATION>): import_purge_bank's statements as written there. */
 export const PURGE_BANK_MIGRATION = "20261114000300_m5c_purge_mistake_bank";
 
@@ -366,11 +495,20 @@ function walk(node: PlanNode, out: { type: string; relations: string[]; presorte
 }
 
 /** The plan problems of one P5 query (empty = fine). Exported for the unit test. */
-export function p5PlanProblems(plan: PlanNode, q: Pick<P5HotQuery, "tieBreak" | "allowSort" | "noSeq">): string[] {
+export function p5PlanProblems(plan: PlanNode, q: Pick<P5HotQuery, "tieBreak" | "allowSort" | "noSeq" | "uses">): string[] {
   const nodes: { type: string; relations: string[]; presorted: string[] }[] = [];
   walk(plan, nodes);
   const problems: string[] = [];
   const noSeq: readonly string[] = q.noSeq === P6_SWEEP_NO_SEQ ? [...P6_SWEEP_NO_SEQ, "game_players", "training_cards", "training_attempts"] : [...NO_SEQ, ...(q.noSeq ?? [])];
+  const text = JSON.stringify(plan);
+  const used = (index: string) => text.includes(`"Index Name":"${index}"`);
+  for (const entry of q.uses ?? []) {
+    if (typeof entry === "string") {
+      if (!used(entry)) problems.push(`does not use ${entry}`);
+    } else if (!entry.some((group) => group.every(used))) {
+      problems.push(`does not use ${entry.map((g) => g.join(" + ")).join(" or ")}`);
+    }
+  }
   for (const n of nodes) {
     if (n.type === "Seq Scan" && noSeq.includes(n.relations[0] ?? "")) problems.push(`Seq Scan on ${n.relations[0]}`);
     const sorted = n.relations.filter((r) => NO_SORT.includes(r) && !(q.allowSort ?? []).includes(r));
@@ -426,9 +564,14 @@ async function main(argv: readonly string[]): Promise<number> {
       if (missing.length || names.length === 0) failed = true;
       else console.log(`${phase} indexes: ${names.length} listed, all present`);
     }
+    const p9 = p9IndexNames();
+    const missingP9 = p9.filter((n) => !have.has(n));
+    for (const n of missingP9) console.error(`MISSING index ${n} (protected-indexes.txt, M9)`);
+    if (missingP9.length || p9.length === 0) failed = true;
+    else console.log(`P9 indexes: ${p9.length} listed, all present`);
     if (argv.includes("--check-indexes")) return failed ? 1 : 0;
 
-    for (const q of [...p5HotQueries(), ...p6HotQueries()]) {
+    for (const q of [...p5HotQueries(), ...p6HotQueries(), ...p9HotQueries()]) {
       const plan = await db.$transaction(async (tx) => {
         await tx.$executeRawUnsafe("SET LOCAL enable_seqscan = off");
         await tx.$executeRawUnsafe("SET LOCAL enable_sort = off");

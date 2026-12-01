@@ -3,6 +3,7 @@
 // restore resume wait and the post-boot per-IP handshake grace shrink to 2–5 s, so e2e specs (fixture socket server on
 // :3102) see real server deadlines without waiting 30 s. `loadEnv` already refused `fast` outside APP_ENV=test.
 import { DEFAULT_MACHINE_CONFIG, type MachineConfig } from "@repo/game-core";
+import { queueConfigFor, type QueueConfig } from "@repo/game-core/matchmaking/config";
 import {
   CHECKPOINT_MAX_AGE_MS,
   CHECKPOINT_PLIES,
@@ -29,6 +30,11 @@ export interface Timing {
   spectatorsUpdateMinMs: number;
   checkpointPlies: number;
   checkpointMaxAgeMs: number;
+  /**
+   * P9 matchmaking constants (phase-09 plan 8.2.1, 7.9): `fast` widens and merges at 2 s, times out at 6 s, counts down
+   * 1 s and gives a 3 s join window (testing X5). There are no separate QUEUE_* env overrides.
+   */
+  queue: Readonly<QueueConfig>;
 }
 
 /** The fast profile: every timer the plan names in 7.9, scaled to a few seconds. */
@@ -66,6 +72,7 @@ export function timingFor(env: Pick<ServerEnv, "timingProfile" | "overrides">): 
       spectatorsUpdateMinMs: 500,
       checkpointPlies: o.checkpointPlies ?? CHECKPOINT_PLIES,
       checkpointMaxAgeMs: o.checkpointMaxAgeMs ?? 2_000,
+      queue: queueConfigFor("fast"),
     };
   }
   return {
@@ -84,5 +91,6 @@ export function timingFor(env: Pick<ServerEnv, "timingProfile" | "overrides">): 
     spectatorsUpdateMinMs: SPECTATORS_UPDATE_MIN_MS,
     checkpointPlies: o.checkpointPlies ?? CHECKPOINT_PLIES,
     checkpointMaxAgeMs: o.checkpointMaxAgeMs ?? CHECKPOINT_MAX_AGE_MS,
+    queue: queueConfigFor("real"),
   };
 }

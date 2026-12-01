@@ -34,7 +34,7 @@ import type { ShellUserRecord } from "../shell/shell-user";
 import { badgeFactsSql, badgesFrom } from "../train/badges.server";
 import { isPaywallEnabled, membershipOf, type BillingFacts, type MembershipOptions } from "./membership";
 import type { ProvisionFailure } from "./provision-user";
-import { meDataOf, toMeUser } from "./viewer-dto";
+import { meDataOf, ratingHeadline, toMeUser, viewerRatingsOf, type ViewerRatings } from "./viewer-dto";
 
 /** Mirrors ENTITLEMENT_SELECT (lib/billing/entitlement.ts); viewer.test.ts checks the two agree. */
 export const ENTITLEMENT_COLUMNS = [
@@ -170,6 +170,12 @@ export type ViewerRecord = {
    * training_days row) as one json scalar of the same statement. Optional so hand-built records need not carry it.
    */
   badgeFacts?: unknown;
+  /**
+   * P9 (phase-09 plan 7.7, 8.7; interface check 0.16): the member's `player_ratings` rows (≤ 3, one per pool) as the
+   * json array of the statement's last LATERAL. Optional so hand-built records need not carry it; read with
+   * viewerRatingsOf() (lib/auth/viewer-dto.ts), which applies the seed rule to the pools without a row.
+   */
+  gameRatings?: unknown;
 };
 
 /** One linked account of the viewer row (the `MeAccount` source). */
@@ -184,6 +190,8 @@ export type ViewerLinkedAccount = {
   usernameLower?: string;
   /** verifiedAt IS NOT NULL: only verified handles can deny a trial (D4-10). */
   verified?: boolean;
+  /** P9: the provider's ratings (P4 `RatingsV1`, raw jsonb): the game-rating seed rule's input (plan 8.7). */
+  ratings?: unknown;
 };
 
 /** The viewer's active import run, or one finished in the last 24 h (the `MeImport` source). */
@@ -197,7 +205,7 @@ export type ViewerImportRun = {
 };
 
 /** The non-column fields of a ViewerRecord (joins). */
-type ViewerJoinField = "blitzRating" | "rapidRating" | "linkedAccounts" | "importRun" | "badgeFacts";
+type ViewerJoinField = "blitzRating" | "rapidRating" | "linkedAccounts" | "importRun" | "badgeFacts" | "gameRatings";
 
 // Compile-time: ViewerRecord has exactly the statement's columns.
 type _RecordMatchesColumns = [Exclude<keyof ViewerRecord, ViewerColumn | ViewerJoinField>, Exclude<ViewerColumn, keyof ViewerRecord>];
@@ -226,6 +234,9 @@ const ACTIVE_RUN_SQL = `('WAITING_FOR_MEMBERSHIP', 'QUEUED', 'RUNNING')`;
  * training_profiles_pkey, training_days_pkey; lib/train/badges.server.ts), still one round trip with the one bound
  * parameter: its due comparison reads the database clock, while the local day the cap counters belong to is taken in
  * TS from the request clock (`toViewer`'s `now`). `GET /api/me/badges` (R8) runs the same facts at `ctx.now`.
+ * P9 (phase-09 plan 7.7, 9.2 "Viewer read with ratings"; interface check 0.16) adds the game ratings as one more LATERAL
+ * over player_ratings_pkey (≤ 3 rows) and each linked account's `ratings` inside P4's json (the seed rule's input for a
+ * pool without a row), still one statement: the socket token's `r` claim, the shell and Home headline read them.
  */
 function viewerSql(where: string): string {
   return (
@@ -233,16 +244,20 @@ function viewerSql(where: string): string {
     `COALESCE(la.accounts, '[]'::json) AS "linkedAccounts", ` +
     `ir."referenceId" AS "importRef", ir.provider::text AS "importProvider", ir.status::text AS "importStatus", ` +
     `ir.phase AS "importPhase", ir.imported AS "importImported", ir.total AS "importTotal", ` +
-    `${badgeFactsSql("u.id", "(now() AT TIME ZONE 'UTC')")} AS "badgeFacts" ` +
+    `${badgeFactsSql("u.id", "(now() AT TIME ZONE 'UTC')")} AS "badgeFacts", ` +
+    `COALESCE(pr.rows, '[]'::json) AS "gameRatings" ` +
     `FROM users u LEFT JOIN chess_com_profiles c ON c."userId" = u.id ` +
     `LEFT JOIN LATERAL (SELECT json_agg(json_build_object('provider', l.provider::text, 'username', l.username, ` +
     `'status', l.status::text, 'importState', l."importState"::text, 'lastSyncAt', ${isoJson(`l."lastSyncAt"`)}, ` +
     `'nextAllowedSyncAt', ${isoJson(`l."nextAllowedSyncAt"`)}, 'usernameLower', l."usernameLower", ` +
-    `'verified', (l."verifiedAt" IS NOT NULL)) ORDER BY l."linkedAt", l.id) AS accounts ` +
+    `'verified', (l."verifiedAt" IS NOT NULL), 'ratings', l.ratings) ORDER BY l."linkedAt", l.id) AS accounts ` +
     `FROM linked_accounts l WHERE l."userId" = u.id) la ON true ` +
     `LEFT JOIN LATERAL (SELECT r."referenceId", r.provider, r.status, r.phase, r.imported, r.total FROM import_runs r ` +
     `WHERE r."userId" = u.id AND (r.status IN ${ACTIVE_RUN_SQL} OR r."finishedAt" > (now() AT TIME ZONE 'UTC') - interval '1 day') ` +
     `ORDER BY r."createdAt" DESC LIMIT 1) ir ON true ` +
+    `LEFT JOIN LATERAL (SELECT json_agg(json_build_object('pool', p.pool::text, 'rating', p.rating, 'rd', p.rd, ` +
+    `'volatility', p.volatility, 'games', p.games, 'peak', p.peak, 'seededFrom', p."seededFrom", ` +
+    `'updatedAt', ${isoJson(`p."updatedAt"`)}) ORDER BY p.pool) AS rows FROM player_ratings p WHERE p."userId" = u.id) pr ON true ` +
     `WHERE ${where} LIMIT 1`
   );
 }
@@ -280,6 +295,7 @@ export function recordOfRow(row: ViewerRow): ViewerRecord {
       nextAllowedSyncAt: dateOrNull(a.nextAllowedSyncAt),
       ...(typeof a.usernameLower === "string" ? { usernameLower: a.usernameLower } : {}),
       ...(typeof a.verified === "boolean" ? { verified: a.verified } : {}),
+      ...(a.ratings !== undefined ? { ratings: a.ratings } : {}),
     })),
     importRun:
       importRef && importProvider && importStatus
@@ -353,6 +369,13 @@ export type Viewer = {
   ledgerHandles?: { provider: "chesscom" | "lichess"; usernameLower: string; verified: true }[];
   /** P5 (phase-05 §7.3 R8): the nav badges at the request clock, from the viewer statement. */
   badges?: Badges;
+  /**
+   * P9 (phase-09 plan 7.7, 8.7, 8.8): the effective game rating per pool (BULLET, BLITZ, RAPID): the stored row, else
+   * the seed rule, else 1500 / 350. Server-only like the rest of the viewer (never serialised as is): the socket token's
+   * `r` claim and, with `play-hub-v3` on, the shell / Home / MeData headline ("Blitz 1184", "1102?" while provisional).
+   * Set by toViewer() for records from the viewer statement; absent on hand-built records.
+   */
+  ratings?: ViewerRatings;
 };
 
 /** The onboarding columns as the server reads them (DB spellings; the wire view is `MeData.onboarding`). */
@@ -437,6 +460,7 @@ export function toViewer(record: ViewerSource, options: MembershipOptions): View
     ...p4ViewerFields(record, options.now),
     // P6: read with the weakness fact; meDataOf serves it only while the `weakness` flag is on (badgesFor).
     ...(record.badgeFacts !== undefined ? { badges: badgesFrom(record.badgeFacts, record.timeZone ?? "UTC", options.now, { weakness: true }) } : {}),
+    ...(record.gameRatings !== undefined ? { ratings: viewerRatingsOf(record) } : {}),
   };
 }
 
@@ -470,6 +494,8 @@ export function toShellUserRecord(record: ViewerRecord): ShellUserRecord {
       record.blitzRating === null && record.rapidRating === null
         ? null
         : { blitzRating: record.blitzRating, rapidRating: record.rapidRating },
+    // P9: our headline pool, shown instead of the Chess.com rating while `play-hub-v3` is on (toShellSession decides).
+    ...(record.gameRatings !== undefined ? { gameRatingLabel: ratingHeadline(viewerRatingsOf(record)) } : {}),
   };
 }
 

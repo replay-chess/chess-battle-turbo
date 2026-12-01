@@ -6,6 +6,7 @@
 import { rules as p01 } from "./p01";
 import { rules as p03 } from "./p03";
 import { rules as p08 } from "./p08";
+import { rules as p09 } from "./p09";
 
 export type RobotsRuleSet = {
   /** Paths to add to `Disallow`, in output order. */
@@ -15,7 +16,7 @@ export type RobotsRuleSet = {
 };
 
 /** Oldest first; one line per phase file. */
-const PHASES: readonly RobotsRuleSet[] = [p01, p03, p08];
+const PHASES: readonly RobotsRuleSet[] = [p01, p03, p08, p09];
 
 /** Folds the phase rule sets in order. Exported for tests. */
 export function foldDisallow(phases: readonly RobotsRuleSet[]): string[] {

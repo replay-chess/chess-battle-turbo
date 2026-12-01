@@ -257,6 +257,8 @@ describe("HOUSEKEEPING job", () => {
       "coach-stale-sweep",
       "coach-budget",
       "coach-empty-threads",
+      "challenges-expire",
+      "challenges-prune",
       "done",
     ]);
     const ids = h.queue.jobs.map((j) => j.id);

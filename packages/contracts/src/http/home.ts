@@ -104,11 +104,28 @@ export const HomeImport = z.object({
 });
 export type HomeImport = z.infer<typeof HomeImport>;
 
+/**
+ * P9 (phase-09 plan 4.9, R27): the Home rating lines. `headline` is the header stat ("Blitz 1184", "Blitz 1102?" while
+ * provisional); `week` is the This-week line ("Blitz 1176 → 1184 since Monday"), null without a rated game of the
+ * headline pool this local week.
+ */
+export const HomeRatingLabel = z.object({
+  headline: z.string().max(24),
+  week: z.string().max(48).nullable(),
+});
+export type HomeRatingLabel = z.infer<typeof HomeRatingLabel>;
+
 export const HomeData = z.object({
   state: z.enum(["populated", "new_user"]),
   greeting: z.object({ part: z.enum(["morning", "afternoon", "evening"]), name: z.string().max(40) }),
-  /** P9 adds ratingLabel. */
-  stats: z.object({ gamesThisWeek: z.number().int().min(0) }),
+  stats: z.object({
+    gamesThisWeek: z.number().int().min(0),
+    /**
+     * P9: present only while `play-hub-v3` is on for the viewer (absent with it off: the P5 payload unchanged, and an
+     * older client strips nothing it reads); null hides the stat (no rating row and no seed). Optional for version skew.
+     */
+    ratingLabel: HomeRatingLabel.nullable().optional(),
+  }),
   continue: HomeContinue.nullable(),
   startHere: HomeStartHere.nullable(),
   bank: HomeBank,

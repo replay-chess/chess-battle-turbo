@@ -107,7 +107,20 @@ export const EVENT_BUDGET_BYTES: Readonly<Record<string, number>> = {
   "game:ended": 320,
   "rematch:started": 200,
   "game:error": 260,
+  // P9 (phase-09 §7.3, §9.4; measured in test/queue.p9.test.ts, see QUEUE_JOIN_ACK_BUDGET): `queue:matched` with a
+  // 40-character opponent name and a 176-character Clerk avatar URL is 488 B; `game:result` with both players'
+  // rating changes (4-digit ratings, a 2-digit delta) is 277 B.
+  "queue:matched": 512,
+  "game:result": 288,
 };
+
+/**
+ * P9's `queue:join` ack (phase-09 §7.3, §9.4 named exception). Measured, not guessed: with the plan's fields and the
+ * longest legend start the dev database seeds (the Opera Game: 50-character name, its start FEN and P8's 61-character
+ * kebab slug, which the bucket key repeats) the ack is 660 B, and 685 B with the APP_ENV=test `e2eRun` key prefix; the
+ * plan's "≤ 400 B" holds only for the standard start (311 B). The ceiling is 704 B (WP-A1 hand-back).
+ */
+export const QUEUE_JOIN_ACK_BUDGET = 704;
 
 export function eventBudget(event: string): number {
   return EVENT_BUDGET_BYTES[event] ?? DEFAULT_EVENT_BUDGET;

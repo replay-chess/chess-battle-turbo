@@ -6,10 +6,14 @@
 export type ShortcutFlag = "review-v3" | "review-share" | "home" | "train" | "weakness";
 /** Page scopes registered at runtime (`registerReviewShortcuts`) are `review:<area>`, e.g. `review:compare`. */
 /** P5 adds the trainer (bank drill and puzzles) and the Mistake Bank list, registered while those pages are mounted. */
-export type ShortcutScope = "global" | "board" | "review" | `review:${string}` | "trainer" | "bank" | "coach";
+export type ShortcutScope = "global" | "board" | "review" | `review:${string}` | "trainer" | "bank" | "coach" | "play";
 /** "Mod" renders as ⌘ on Apple platforms and Ctrl elsewhere. `flag`: shown only while that flag is on. */
 export type ShortcutRow = { id: string; label: string; keys: string[][]; flag?: ShortcutFlag };
-export type ShortcutSection = { title: string; scope: ShortcutScope; rows: ShortcutRow[]; flag?: ShortcutFlag };
+/**
+ * `takes`: Everywhere bindings this page deliberately takes over while it is mounted (P9: the hub's `/` focuses the
+ * legend search instead of opening the palette). findCollisions accepts exactly those.
+ */
+export type ShortcutSection = { title: string; scope: ShortcutScope; rows: ShortcutRow[]; flag?: ShortcutFlag; takes?: string[] };
 export type ShortcutFlags = { reviewV3?: boolean; reviewShare?: boolean; home?: boolean; train?: boolean; weakness?: boolean };
 
 /**
@@ -185,10 +189,26 @@ function isPageOverride(scope: ShortcutScope, c: Collision): boolean {
 }
 
 /**
- * A page's own section (scope `trainer` or `bank`) in the `?` list while it is mounted. Same rules as
+ * P9 (phase-09 plan §4.1 "Interactions and keys"; features/play/hub/useHubKeys.ts): the Play hub's keys, registered
+ * while the v3 hub is mounted (so only with `play-hub-v3` on). `/` is taken from the palette on the hub.
+ */
+export const PLAY_HUB_SHORTCUTS: ShortcutSection & { scope: "play" } = {
+  title: "On the Play Hub",
+  scope: "play",
+  takes: ["/"],
+  rows: [
+    { id: "play-tabs", label: "Legend, Bot, Friend or Online", keys: [["1"], ["2"], ["3"], ["4"]] },
+    { id: "play-search", label: "Search legend positions (Legend tab)", keys: [["/"]] },
+    { id: "play-primary", label: "Start the game", keys: [["Enter"]] },
+    { id: "play-flip", label: "Flip the preview board", keys: [["F"]] },
+  ],
+};
+
+/**
+ * A page's own section (scope `trainer`, `bank`, `coach` or `play`) in the `?` list while it is mounted. Same rules as
  * registerReviewShortcuts: a collision inside the section or with an Everywhere key throws. Returns the unregister.
  */
-export function registerPageShortcuts(id: string, section: ShortcutSection & { scope: "trainer" | "bank" | "coach" }): () => void {
+export function registerPageShortcuts(id: string, section: ShortcutSection & { scope: "trainer" | "bank" | "coach" | "play" }): () => void {
   const collisions = findCollisions([...SHORTCUT_SECTIONS.filter((s) => s.scope === "global"), section]).filter((c) => !isPageOverride(section.scope, c));
   if (collisions.length) throw new Error(`registerPageShortcuts(${id}): ${collisions.map((c) => `${c.binding} → ${c.ids.join(", ")}`).join("; ")}`);
   registered.set(id, section);
@@ -234,6 +254,10 @@ export function findCollisions(sections: ShortcutSection[]): Collision[] {
       }
     }
   }
+  const taken = new Map<string, Set<string>>();
+  for (const section of sections) {
+    for (const t of section.takes ?? []) taken.set(section.scope, (taken.get(section.scope) ?? new Set()).add(t.toLowerCase()));
+  }
   const out: Collision[] = [];
   for (const scope of byScope.values()) {
     for (const [binding, ids] of scope) if (ids.length > 1) out.push({ binding, ids });
@@ -244,7 +268,7 @@ export function findCollisions(sections: ShortcutSection[]): Collision[] {
       if (name === "global") continue;
       for (const [binding, ids] of scope) {
         const g = global.get(binding);
-        if (g) out.push({ binding, ids: [...g, ...ids] });
+        if (g && !taken.get(name)?.has(binding)) out.push({ binding, ids: [...g, ...ids] });
       }
     }
   }

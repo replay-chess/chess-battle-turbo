@@ -71,3 +71,63 @@ test("headers and small labels (plan 8.19, 4.8)", () => {
 test("study rule ignores the move counters (same as @repo/db derive.ts)", () => {
   assert.equal(studySecondsFor("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3 7"), 0);
 });
+
+// ── P9 (phase-09 plan 8.1, 7.3, 12.1): presets, labels, the rating pool and the rated header ──
+
+import {
+  isTcPreset,
+  longTcLabel,
+  presetLabel,
+  presetOf,
+  presetPool,
+  presetSeconds,
+  ratingPoolOf,
+  TC_PRESET_KEYS,
+  TC_PRESETS,
+} from "../src/rules/timeClass";
+import { ratedWord } from "../src/rules/describe";
+
+test("P9: the nine presets match the design time controls and map to their pools (30+0 stored CLASSICAL, pool RAPID)", () => {
+  assert.deepEqual(TC_PRESET_KEYS, ["1+0", "2+1", "3+0", "3+2", "5+0", "5+3", "10+0", "15+10", "30+0"]);
+  assert.deepEqual(TC_PRESET_KEYS.map(presetSeconds), DESIGN_TIME_CONTROLS);
+  assert.deepEqual(TC_PRESET_KEYS.map((p) => tcLabel(presetSeconds(p))), [...TC_PRESET_KEYS]);
+  assert.deepEqual(TC_PRESET_KEYS.map(presetPool), ["BULLET", "BULLET", "BLITZ", "BLITZ", "BLITZ", "BLITZ", "RAPID", "RAPID", "RAPID"]);
+  assert.deepEqual(
+    TC_PRESET_KEYS.map((p) => poolOf(timeClassOf(presetSeconds(p)))),
+    ["Bullet", "Bullet", "Blitz", "Blitz", "Blitz", "Blitz", "Rapid", "Rapid", "Rapid"],
+  );
+  assert.equal(timeClassOf(presetSeconds("30+0")), "CLASSICAL");
+  assert.equal(ratingPoolOf("CLASSICAL"), "RAPID");
+  assert.equal(ratingPoolOf("classical"), "RAPID");
+  assert.equal(ratingPoolOf("blitz"), "BLITZ");
+  assert.equal(ratingPoolOf("UNTIMED"), null);
+  assert.equal(ratingPoolOf("DAILY"), null);
+  assert.deepEqual(TC_PRESETS["15+10"], [900, 10]);
+});
+
+test("P9: preset labels and lookups", () => {
+  assert.deepEqual(presetLabel("5+3"), { label: "5+3", long: "5 min + 3 s per move" });
+  assert.deepEqual(presetLabel("1+0"), { label: "1+0", long: "1 min per side" });
+  assert.equal(presetLabel("30+0").long, "30 min per side");
+  assert.equal(presetLabel("15+10").long, "15 min + 10 s per move");
+  assert.equal(longTcLabel({ initialSeconds: 45, incrementSeconds: 0 }), "45 s per side");
+  assert.equal(presetOf(tc(300, 3)), "5+3");
+  assert.equal(presetOf(tc(300, 2)), null);
+  assert.equal(presetOf(null), null);
+  assert.equal(isTcPreset("10+0"), true);
+  assert.equal(isTcPreset("10+5"), false);
+  assert.equal(isTcPreset("toString"), false);
+});
+
+test("P9: rated live games say “· rated” / “· casual”; bots keep “· unrated”; games without `rated` read as before", () => {
+  assert.equal(headerRight({ mode: "ONLINE", tc: tc(300, 3), role: "player", rated: true }), "Blitz 5+3 · rated");
+  assert.equal(headerRight({ mode: "ONLINE", tc: tc(300, 3), role: "player", rated: false }), "Blitz 5+3 · casual");
+  assert.equal(headerRight({ mode: "FRIEND", tc: tc(600), role: "player", rated: true }), "Rapid 10+0 · rated");
+  assert.equal(headerRight({ mode: "FRIEND", tc: tc(1800), role: "player", rated: false }), "Rapid 30+0 · casual");
+  assert.equal(headerRight({ mode: "BOT", tc: tc(600), role: "player", botElo: 1400, rated: false }), "vs Engine 1400 · unrated");
+  assert.equal(headerRight({ mode: "ONLINE", tc: tc(300, 3), role: "spectator", rated: true }), "Watching · Blitz 5+3");
+  assert.equal(headerRight({ mode: "ONLINE", tc: tc(300, 3), role: "player" }), "Blitz 5+3 · unrated");
+  assert.equal(headerRight({ mode: "FRIEND", tc: tc(300, 3), role: "player" }), "Friend game · 5+3");
+  assert.equal(ratedWord(true), "rated");
+  assert.equal(ratedWord(false), "casual");
+});

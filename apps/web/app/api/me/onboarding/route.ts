@@ -7,6 +7,9 @@
 //   3 s budget (retried in after() on timeout) and sets the 120 s HMAC cookie `rc_onb` that middleware honours until
 //   the refreshed JWT says `onboarded` (no /games ↔ /onboarding bounce).
 // - Rate limit `onboarding` 60/60 per user (registry entry).
+// - P9 (phase-09 plan 6.6, 8.7): a PATCH that saves the Level step's answer (`ratingBand` / `initialRating`) writes the
+//   member's game-rating seed rows in after() (@repo/domain/ratings seedPlayerRatings, ON CONFLICT DO NOTHING), so the
+//   step stays one statement (§9.1 W1) and a seed never overwrites a rating.
 import { onboardingEndpoints } from "@repo/contracts/http/registry";
 import { fromWire } from "@repo/contracts/http/onboarding";
 import { ApiError } from "@/lib/api/api-error";
@@ -95,5 +98,11 @@ export const PATCH = route(onboardingEndpoints.patch, async (ctx) => {
 
   const result = await runOnboardingWrite(rawDb(prisma), patchOnboardingSql(viewer.id, patch));
   if (!result) throw new ApiError("unauthorized");
+  if (patch.ratingBand !== undefined || patch.initialRating !== undefined) {
+    ctx.after(async () => {
+      const { seedPlayerRatings } = await import("@repo/domain/ratings/seedPlayerRatings");
+      await seedPlayerRatings(rawDb(prisma), viewer.id);
+    });
+  }
   return { onboarding: result.view, timeZone: result.timeZone };
 });

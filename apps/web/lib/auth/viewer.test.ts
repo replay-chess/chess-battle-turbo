@@ -232,13 +232,19 @@ describe("the viewer statement", () => {
     assert.deepEqual([...ENTITLEMENT_COLUMNS].sort(), Object.keys(ENTITLEMENT_SELECT).sort());
   });
 
-  it("one SELECT with a LEFT JOIN on chess_com_profiles and two LATERAL joins, by googleId (or id), bound as $1", () => {
+  it("one SELECT with a LEFT JOIN on chess_com_profiles and three LATERAL joins, by googleId (or id), bound as $1", () => {
     assert.match(VIEWER_SQL, /^SELECT u\."id", u\."referenceId", /);
     assert.match(VIEWER_SQL, /c\."blitzRating", c\."rapidRating", COALESCE\(la\.accounts, '\[\]'::json\) AS "linkedAccounts", /);
     assert.match(VIEWER_SQL, /FROM users u LEFT JOIN chess_com_profiles c ON c\."userId" = u\.id LEFT JOIN LATERAL \(SELECT json_agg\(/);
     assert.match(VIEWER_SQL, /FROM linked_accounts l WHERE l\."userId" = u\.id\) la ON true /);
     assert.match(VIEWER_SQL, /FROM import_runs r WHERE r\."userId" = u\.id AND \(r\.status IN \('WAITING_FOR_MEMBERSHIP', 'QUEUED', 'RUNNING'\) OR r\."finishedAt" > /);
-    assert.match(VIEWER_SQL, /ORDER BY r\."createdAt" DESC LIMIT 1\) ir ON true WHERE u\."googleId" = \$1 LIMIT 1$/);
+    assert.match(VIEWER_SQL, /ORDER BY r\."createdAt" DESC LIMIT 1\) ir ON true LEFT JOIN LATERAL \(SELECT json_agg\(/);
+    // P9 (phase-09 plan 7.7, 9.2; interface check 0.16): the game ratings are the last LATERAL of the same statement
+    // (player_ratings_pkey, ≤ 3 rows), and each linked account carries its RatingsV1 (the seed rule's input).
+    assert.match(VIEWER_SQL, /COALESCE\(pr\.rows, '\[\]'::json\) AS "gameRatings" FROM users u /);
+    assert.match(VIEWER_SQL, /'verified', \(l\."verifiedAt" IS NOT NULL\), 'ratings', l\.ratings\) ORDER BY l\."linkedAt", l\.id\) AS accounts /);
+    assert.match(VIEWER_SQL, /ORDER BY p\.pool\) AS rows FROM player_ratings p WHERE p\."userId" = u\.id\) pr ON true WHERE u\."googleId" = \$1 LIMIT 1$/);
+    assert.equal(VIEWER_SQL.match(/LEFT JOIN LATERAL/g)?.length, 3);
     assert.match(VIEWER_BY_ID_SQL, /WHERE u\.id = \$1::bigint LIMIT 1$/);
     assert.equal(VIEWER_SQL.replace(`u."googleId" = $1`, `u.id = $1::bigint`), VIEWER_BY_ID_SQL);
     for (const c of VIEWER_COLUMNS) assert.ok(VIEWER_SQL.includes(`u."${c}"`) || VIEWER_SQL.includes(`u.${c}::`), c);
@@ -371,5 +377,112 @@ describe("shell parity (plan §8.2, lib/shell/shell-user.ts)", () => {
       assert.equal(shell.user.ratingLabel, v.user.ratingLabel, c.name);
       assert.equal(shell.user.hasBillingPortal, v.entitlement.hasBillingPortal, c.name);
     }
+  });
+});
+
+const { viewerRatingsOf, ratingHeadline, storedRatingsOf, meDataOf } = await import("./viewer-dto");
+
+describe("P9 game ratings (phase-09 plan 7.7, 8.7, 8.8)", () => {
+  const CC = { v: 1, blitz: { rating: 1184, best: 1231, games: 420 }, rapid: { rating: 1320, best: null, games: 6 }, daily: { rating: 1500, best: null, games: 3 } };
+  const LI = { v: 1, bullet: { rating: 1600, best: null, games: 12 }, blitz: { rating: 1500, best: null, games: 80 } };
+  const account = (provider: "CHESSCOM" | "LICHESS", ratings: unknown) => ({
+    provider,
+    username: "knightowl_88",
+    status: "ACTIVE" as const,
+    importState: "IDLE" as const,
+    lastSyncAt: null,
+    nextAllowedSyncAt: null,
+    ratings,
+  });
+  const row = (pool: string, rating: number, games: number, extra: Record<string, unknown> = {}) => ({
+    pool,
+    rating,
+    rd: 62.5,
+    volatility: 0.06,
+    games,
+    peak: games ? Math.round(rating) : null,
+    seededFrom: "chesscom",
+    updatedAt: "2026-11-04T09:30:00.000Z",
+    ...extra,
+  });
+
+  it("rows win, then the seed rule per pool (Chess.com > Lichess − offset > level), else 1500 / 350", () => {
+    const record = viewerRecord({
+      gameRatings: [row("BLITZ", 1190.4, 42)],
+      linkedAccounts: [account("CHESSCOM", CC), account("LICHESS", LI)] as ViewerRecord["linkedAccounts"],
+      initialRating: 1000,
+    });
+    const [bullet, blitz, rapid] = viewerRatingsOf(record);
+    assert.deepEqual(
+      [bullet!.pool, bullet!.rating, bullet!.rd, bullet!.source, bullet!.seededFrom],
+      ["BULLET", 1350, 250, "seed", "lichess"],
+    );
+    assert.deepEqual([blitz!.pool, blitz!.rating, blitz!.rd, blitz!.games, blitz!.source], ["BLITZ", 1190.4, 62.5, 42, "row"]);
+    assert.equal(blitz!.updatedAt?.toISOString(), "2026-11-04T09:30:00.000Z");
+    assert.deepEqual([rapid!.rating, rapid!.rd, rapid!.source, rapid!.seededFrom], [1320, 250, "seed", "chesscom"]);
+    const none = viewerRatingsOf(viewerRecord({ gameRatings: [] }));
+    assert.deepEqual(none.map((r) => [r.pool, r.rating, r.rd, r.games, r.source]), [
+      ["BULLET", 1500, 350, 0, "default"],
+      ["BLITZ", 1500, 350, 0, "default"],
+      ["RAPID", 1500, 350, 0, "default"],
+    ]);
+    const level = viewerRatingsOf(viewerRecord({ gameRatings: [], ratingBand: "R1200_1600" }));
+    assert.deepEqual(level.map((r) => [r.rating, r.rd, r.seededFrom]), [[1400, 300, "self"], [1400, 300, "self"], [1400, 300, "self"]]);
+  });
+
+  it("malformed rows and unknown pools are ignored; an unsynced link counts as linked with no pools", () => {
+    const stored = storedRatingsOf([row("BLITZ", 1200, 3), { pool: "DAILY", rating: 1, rd: 1, volatility: 0.1, games: 1 }, { pool: "RAPID", rating: "x" }, null]);
+    assert.deepEqual(Object.keys(stored), ["BLITZ"]);
+    assert.deepEqual(storedRatingsOf("not an array"), {});
+    const r = viewerRatingsOf(viewerRecord({ gameRatings: [], linkedAccounts: [account("CHESSCOM", null)] as ViewerRecord["linkedAccounts"], initialRating: 900 }));
+    assert.deepEqual(r.map((x) => x.seededFrom), ["self", "self", "self"]);
+  });
+
+  it("the headline: most rated games, ties to Blitz, seeds count with 0, '?' while provisional, hidden with nothing known", () => {
+    const rated = (rows: unknown[]) => ratingHeadline(viewerRatingsOf(viewerRecord({ gameRatings: rows })));
+    assert.equal(rated([row("BLITZ", 1184.4, 42), row("RAPID", 1231, 12), row("BULLET", 1102, 3)]), "Blitz 1184");
+    assert.equal(rated([row("BLITZ", 1184, 2), row("RAPID", 1231, 12)]), "Rapid 1231");
+    assert.equal(rated([row("BULLET", 1102, 3)]), "Bullet 1102?");
+    assert.equal(rated([row("RAPID", 1320, 0), row("BULLET", 1102, 0)]), "Rapid 1320?");
+    assert.equal(rated([]), null);
+    assert.equal(ratingHeadline(viewerRatingsOf(viewerRecord({ gameRatings: [], linkedAccounts: [account("CHESSCOM", CC)] as ViewerRecord["linkedAccounts"] }))), "Blitz 1184?");
+  });
+
+  it("toViewer sets ratings only for statement records; MeData and the shell switch to ours only with play-hub-v3", () => {
+    assert.equal(toViewer(viewerRecord({ blitzRating: 1184 }), opts).ratings, undefined);
+    const record = paid({ blitzRating: 1250, gameRatings: [row("RAPID", 1320.6, 9)] });
+    const v = toViewer(record, opts);
+    assert.equal(v.ratings?.length, 3);
+    assert.equal(v.user.ratingLabel, "Blitz 1250");
+    assert.equal(meDataOf(v, {}, "b").user.ratingLabel, "Blitz 1250");
+    assert.equal(meDataOf(v, { "play-hub-v3": false }, "b").user.ratingLabel, "Blitz 1250");
+    const on = MeData.parse(meDataOf(v, { "play-hub-v3": true }, "b"));
+    assert.equal(on.user.ratingLabel, "Rapid 1321");
+    assert.deepEqual(Object.keys(on.user), ["ref", "code", "name", "email", "avatarUrl", "role", "onboarded", "ratingLabel", "timeZone"]);
+    assert.equal(meDataOf(toViewer(paid({ blitzRating: 1250, gameRatings: [] }), opts), { "play-hub-v3": true }, "b").user.ratingLabel, null);
+
+    const shellRecord = toShellUserRecord(record);
+    assert.equal(shellRecord.gameRatingLabel, "Rapid 1321");
+    assert.equal(toShellSession(shellRecord, opts).user.ratingLabel, "Blitz 1250");
+    assert.equal(toShellSession(shellRecord, { ...opts, playHubV3: false }).user.ratingLabel, "Blitz 1250");
+    assert.equal(toShellSession(shellRecord, { ...opts, playHubV3: true }).user.ratingLabel, "Rapid 1321");
+    // A record without the LATERAL (no gameRatings): the shell keeps the Chess.com label even with the flag on.
+    assert.equal(toShellSession(toShellUserRecord(paid({ blitzRating: 1250 })), { ...opts, playHubV3: true }).user.ratingLabel, "Blitz 1250");
+  });
+
+  it("recordOfRow keeps each linked account's ratings", () => {
+    const folded = recordOfRow({
+      ...omit(viewerRecord(), ["linkedAccounts", "importRun"]),
+      linkedAccounts: [{ provider: "CHESSCOM", username: "k", status: "ACTIVE", importState: "IDLE", lastSyncAt: null, nextAllowedSyncAt: null, ratings: CC }],
+      importRef: null,
+      importProvider: null,
+      importStatus: null,
+      importPhase: null,
+      importImported: null,
+      importTotal: null,
+      gameRatings: [],
+    } as unknown as Parameters<typeof recordOfRow>[0]);
+    assert.deepEqual(folded.linkedAccounts[0]?.ratings, CC);
+    assert.deepEqual(folded.gameRatings, []);
   });
 });

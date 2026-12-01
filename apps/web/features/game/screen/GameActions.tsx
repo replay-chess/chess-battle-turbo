@@ -113,13 +113,16 @@ function GameMenu({ actions, variant }: { actions: ActionsVariant; variant: "row
 function ResignConfirmBody() {
   const controller = useController();
   const dispatch = useDispatch();
-  const ctx = copyCtx(useGame((g) => g.state));
+  const state = useGame((g) => g.state);
+  const ctx = copyCtx(state);
   return (
     <div className="g-pop">
       <span className="g-pop__title" id="g-resign-title">
         {RESIGN_TITLE}
       </span>
-      <span className="g-body">{resignBody(ctx).replace(`${RESIGN_TITLE} `, "")}</span>
+      <span className="g-body" data-testid="resign-body">
+        {resignBody(ctx, state.stakes).replace(`${RESIGN_TITLE} `, "")}
+      </span>
       <div style={{ display: "flex", gap: 6 }}>
         <button
           type="button"

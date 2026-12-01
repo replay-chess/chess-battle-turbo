@@ -31,3 +31,16 @@ test("the 55 design states and the 50 lit ones match @repo/contracts/socket/test
   assert.deepEqual([...DESIGN_STATES].sort(), wire.DESIGN_STATES.map(([name]) => name).sort());
   assert.deepEqual([...LIT_STATES].sort(), [...wire.LIT_STATES].sort());
 });
+// P9: the rating change `game:result` carries (the machine does not emit it; the socket does, after the finish).
+export type _GameResult = Assignable<z.infer<typeof wireEvents.GameResultEvent>, machine.GameResultEvent>;
+
+// P9: the nine time-control presets are game-core's rule; @repo/contracts/http/preferences mirrors them for the API.
+test("TC_PRESETS equal @repo/contracts/http/preferences TC_PRESET_SECONDS, key for key and in the same order", async () => {
+  const prefs = await import("@repo/contracts/http/preferences");
+  const { TC_PRESETS, TC_PRESET_KEYS } = await import("../src/rules/timeClass");
+  assert.deepEqual([...TC_PRESET_KEYS], [...prefs.TC_PRESET_KEYS]);
+  const mirrored = Object.fromEntries(
+    TC_PRESET_KEYS.map((k) => [k, { initialSeconds: TC_PRESETS[k][0], incrementSeconds: TC_PRESETS[k][1] }]),
+  );
+  assert.deepEqual(mirrored, { ...prefs.TC_PRESET_SECONDS });
+});

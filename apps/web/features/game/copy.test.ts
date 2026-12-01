@@ -110,6 +110,12 @@ test("every end method has a result title and method line, for players and spect
   assert.deepEqual(win, { kindLabel: "Victory", title: "You won by checkmate", method: "Checkmate · move 17" });
   const aborted = resultCopy({ kind: "neutral", method: "aborted", winner: null, ply: 0, moveNo: 1, abortedBy: "opponent", spectator: false }, ctx, state);
   assert.equal(aborted.method, "Aborted by martin_k · not rated");
+  // regression: p09-no-show-copy (verify-1 plan M1): a queued game the opponent never joined does not blame the player
+  // who did ("Aborted by {name}"); it reads as plan §4.3 has it.
+  const noShow = resultCopy({ kind: "neutral", method: "aborted", winner: null, ply: 0, moveNo: 1, abortedBy: "no_show", spectator: false }, ctx, state);
+  assert.equal(noShow.method, "Opponent didn't join · not rated");
+  assert.equal(noShow.title, "Game aborted");
+  assert.equal(BUTTONS.findAnotherOpponent, "Find Another Opponent");
 });
 
 test("already-ended line names the winner and the move", () => {

@@ -5,6 +5,7 @@
 import type { Route } from "@playwright/test";
 import { expect, seatLetters, test } from "../../fixtures/games";
 import { gameTags, p2 } from "./tags";
+import { openBotStart } from "../../fixtures/play-start";
 
 const WASM = /\/sf18-[0-9a-f]+\/stockfish-18-lite-single\.wasm(\?|$)/;
 const HOLD_MS = 15_000;
@@ -28,9 +29,9 @@ test.describe("engine on a slow network", { tag: p2("@smoke", "@local-only") }, 
     const loadingAt: number[] = [];
     let start = 0;
 
-    await page.goto("/play", { timeout: 180_000 });
+    const startControl = await openBotStart(page);
     start = Date.now();
-    await page.getByTestId("start-game-button").click();
+    await startControl.click();
     await page.waitForURL(/\/game\//, { timeout: 120_000 });
     await me.waitPhase("bot", 120_000);
 

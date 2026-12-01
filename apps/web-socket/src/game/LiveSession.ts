@@ -23,8 +23,10 @@ import {
 import { ROOM } from "@repo/contracts/socket/rooms";
 import { ANALYSIS_MIN_PLIES } from "@repo/contracts/internal/jobs";
 import type { FinishAnalysis } from "@repo/db/live";
+import type { RatingPair } from "@repo/contracts/socket/events";
 import type { Timing } from "../config/timing";
 import type { FinishOutcome, LivePersistence, Logger, Metrics, Telemetry } from "../ports";
+import type { SessionRating } from "./ratedGame";
 import { SpectatorCounter } from "./spectators";
 import { GameTimer } from "./timers";
 
@@ -36,6 +38,11 @@ export interface SessionIds {
   userIds: { w: bigint | null; b: bigint | null };
   /** Legacy arena: `tournament_game_ended` after the finish commits (plan 6.6.4). */
   tournament: { ref: string; name: string } | null;
+  /**
+   * P9 (phase-09 plan 8.6, 8.8): a rated game's pre-game ratings (both members, the pool, the position handicap), from
+   * which the stakes were computed and the finish computes the new values. Absent or null for casual games.
+   */
+  rating?: SessionRating | null;
 }
 
 export interface SessionDeps {
@@ -52,6 +59,11 @@ export interface SessionDeps {
   onFinished?(session: LiveSession, result: GameResult): void;
   /** A rematch game exists (the registry remembers the parent for the child's GameState.rematchOf). */
   onRematchCreated?(session: LiveSession, newRef: string): void;
+  /**
+   * P9: the game was aborted (the reducer's abortPersist). `absent` = the side(s) that never joined a queue game
+   * (`no_show`); the matchmaker's abort limiter counts them (phase-09 plan 8.2.1 ABORT_LIMIT, 8.2.6).
+   */
+  onAborted?(session: LiveSession, abortedBy: AbortedBy, absent: readonly Side[]): void;
 }
 
 type AckAny = Ack<Record<string, unknown>>;
@@ -199,7 +211,7 @@ export class LiveSession {
         if (effect.result.method === "abandoned") metrics.count("ws.abandon");
         this.trackEnding(persistence.finish(this, effect.result).then(
           (outcome) => {
-            if (outcome.committed && !this.destroyed) this.emitResult(outcome.analysis?.review);
+            if (outcome.committed && !this.destroyed) this.emitResult(outcome.analysis?.review, outcome.ratings ?? null);
             if (outcome.committed) this.deps.onFinished?.(this, effect.result);
             return outcome;
           },
@@ -212,6 +224,11 @@ export class LiveSession {
       }
       case "abortPersist":
         metrics.count("ws.abort", { reason: abortReason(effect.abortedBy) });
+        try {
+          this.deps.onAborted?.(this, effect.abortedBy, effect.absent ?? []);
+        } catch (error) {
+          log.error("onAborted failed", { game: this.ref }, error);
+        }
         this.trackEnding(
           persistence.abort(this, effect.result, effect.abortedBy).catch((error: unknown) => {
             log.error("abort failed", { game: this.ref }, error);
@@ -291,14 +308,14 @@ export class LiveSession {
    * finish statement's jobs fragment did; a persistence without a database (in-memory tests) reports nothing, and the
    * same eligibility rule stands in for it (with no ETA: there is no queue to estimate from).
    */
-  private emitResult(review?: FinishAnalysis["review"]): void {
+  private emitResult(review?: FinishAnalysis["review"], ratings: RatingPair | null = null): void {
     const seq = this._state.seq + 1;
     this._state = { ...this._state, seq };
     const plies = this._state.moves.length;
     this.deps.emit(ROOM.game(this.ref), "game:result", {
       seq,
       ref: this.ref,
-      ratings: null,
+      ratings,
       tournament: null,
       review:
         review ??
@@ -315,6 +332,6 @@ export class LiveSession {
   }
 }
 
-function abortReason(by: AbortedBy): "timeout" | "player" | "stale" {
-  return by === "timeout" || by === "stale" ? by : "player";
+function abortReason(by: AbortedBy): "timeout" | "player" | "stale" | "no_show" {
+  return by === "timeout" || by === "stale" || by === "no_show" ? by : "player";
 }

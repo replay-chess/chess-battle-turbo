@@ -19,6 +19,11 @@ export const sessionCommands: CommandTable = {
     data.name = c.name;
     data.role = c.role;
     ctx.ents.set(data.userRef, c.ent);
+    data.iat = c.iat;
+    // P9: the newest token decides whether this socket may search the rated queue (`r` = play-hub-v3 on).
+    if (c.r) data.ratings = c.r;
+    else delete data.ratings;
+    ctx.ratings?.fromToken(data.userRef, c.r, c.iat * 1000);
     return { ok: true, ent: c.ent };
   },
 };

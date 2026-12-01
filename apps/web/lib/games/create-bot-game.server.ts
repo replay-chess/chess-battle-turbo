@@ -7,11 +7,14 @@
 // The start follows create-ai-game's rules (`:150-232`): an opening → the opening's side; a legend → the legend's
 // side; otherwise the side to move. `color` overrides it; rematch swaps the parent's colour, restart keeps it, and
 // both reuse the parent's start. `botElo` defaults to the viewer's displayed rating for the time class (§8.13).
+// P9 (WP-G) adds `{kind: "shared", code}`: a live shared position (`/s/<code>`), resolved here, never trusted from the
+// client (the FEN comes from the share row).
 import type { GameCreateBody, LegendEntry } from "@repo/contracts/http/games";
 import type { GameMetaV1Input } from "@repo/db/json";
 import { abortGameSql } from "@repo/db/live";
 import { createLiveGameSql, timeClassOf } from "@repo/db/games";
 import { Prisma, type PrismaClient } from "@repo/db";
+import { getSharedStart } from "@repo/domain/shares/getSharePublic";
 import { defaultBotElo } from "@repo/game-core/bot/strength";
 import type { GameSnapshot } from "@repo/game-core/snapshot";
 import { Chess } from "chess.js";
@@ -90,11 +93,35 @@ export function startFromPosition(pos: StartPosition, legendId?: bigint | null):
   return { fen: pos.fen, autoSide, chessPositionId: pos.id, openingId: null, meta: metaForPosition(pos, legendSide) };
 }
 
+/** Placement, side, castling and en passant: two FENs of the same position compare equal whatever their clocks. */
+function fenKey(fen: string): string {
+  return fen.trim().split(/\s+/).slice(0, 4).join(" ");
+}
+
 function fenSideOrStored(pos: StartPosition): Side {
   const stored = pos.sideToMove?.trim().toLowerCase();
   if (stored === "white" || stored === "w") return "w";
   if (stored === "black" || stored === "b") return "b";
   return fenSide(pos.fen);
+}
+
+/** The meta header of a bot game started from a shared raw position (no catalogue players to name). */
+export const SHARED_START_HEADER = "Shared position";
+
+/**
+ * The start of a shared position (P9 `{kind: "shared", code}`, phase-09 plan §4.7): a share made from a catalogue
+ * position keeps that position's start (legend header, prefix, play counter) while its FEN is unchanged; any other
+ * share starts from its FEN with the side to move playing.
+ */
+export function startFromSharedFen(fen: string): ResolvedStart {
+  const moveNo = Number.parseInt(fen.trim().split(/\s+/)[5] ?? "", 10);
+  return {
+    fen,
+    autoSide: fenSide(fen),
+    chessPositionId: null,
+    openingId: null,
+    meta: { v: 1, header: SHARED_START_HEADER, prefixSan: [], prefixStartMoveNo: Number.isFinite(moveNo) && moveNo > 0 ? moveNo : 1, position: null },
+  };
 }
 
 export function startFromInitial(): ResolvedStart {
@@ -165,6 +192,16 @@ export async function resolveStart(db: CreateBotGameDb, start: GameCreateBody["s
       // P8 (phase-08 §7.3, IC §0.14): a legend practice start belongs to LEGEND_BOT games, which lib/games/legend.server.ts
       // creates once `learn-v3` is on; a BOT body that names one is refused like the mode itself.
       throw new ApiError("validation_failed", { details: { reason: "mode_not_available" } });
+    case "shared": {
+      // A live POSITION share only (unknown, revoked or a review share → 404); one statement by shares_code_key.
+      const shared = await getSharedStart(rawDb(db), start.code);
+      if (!shared) throw new ApiError("not_found", { message: "That shared position isn't available." });
+      if (shared.chessPositionId != null) {
+        const pos = await db.chessPosition.findUnique({ where: { id: shared.chessPositionId }, select: START_POSITION_SELECT });
+        if (pos && fenKey(pos.fen) === fenKey(shared.fen)) return startFromPosition(pos);
+      }
+      return startFromSharedFen(shared.fen);
+    }
   }
 }
 

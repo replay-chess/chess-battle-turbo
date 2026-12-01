@@ -3,10 +3,12 @@
 // statuses and descriptions, no emoji, uppercase only through CSS. Typographic apostrophes as in the boards.
 // Deliberate differences from the mocks are listed in plan 4.8 (unrated header, resign copy without stakes,
 // "Analyse game" instead of the coach CTA, disconnect copy without a paused clock, named insufficient material).
+// P9 (phase-09 plan 4.9, 8.8) lights up the stakes in the resign confirm, the result card's rating line, the
+// provisional "1184?" and the game-over New Game targets of the v3 Play hub.
 
 import type { BarView, ResultView, StatusCode, SubCode } from "@repo/game-core/client/viewState";
 import type { Toast } from "@repo/game-core/client/reducer";
-import type { GameState, Side } from "@repo/game-core/machine/types";
+import type { GameStakes, GameState, RatingChange, Side } from "@repo/game-core/machine/types";
 import { describeMaterial, selectionHint } from "@repo/game-core/rules/describe";
 import { parsePlacement, peekChess, sanLine, splitMoves } from "@repo/game-core/rules/chess";
 import type { Square } from "@repo/game-core/rules/chess";
@@ -79,6 +81,8 @@ export const BUTTONS = {
   rematchBot: (side: Side) => `Rematch · as ${colorName(side)}`,
   restart: "Restart",
   newGame: "New Game",
+  /** A queued game the opponent did not join (P9 plan §4.3): back to the queue with the same clock. */
+  findAnotherOpponent: "Find Another Opponent",
   watchAnother: "Watch Another Game",
   backToTournament: "Back to Tournament",
   share: "Share or Download This Game",
@@ -331,9 +335,20 @@ export const BARS = {
 
 // ── resign ──
 
-export function resignBody(c: CopyCtx): string {
-  return c.bot ? "Resign this game? The engine wins." : `Resign this game? ${oppName(c)} wins.`;
+/**
+ * The resign confirm's body. `stakes` is `GameState.stakes` (P9): absent on games from before P9 (today's copy),
+ * null on a casual P9 game, the viewer's rating changes on a rated one. The loss is the exact delta the finish
+ * applies (plan 8.8: the socket computes both with the same function), shown as a positive number of points.
+ */
+export function resignBody(c: CopyCtx, stakes?: GameStakes | null): string {
+  if (c.bot) return "Resign this game? The engine wins.";
+  if (stakes === undefined) return `Resign this game? ${oppName(c)} wins.`;
+  if (stakes === null) return `Resign this game? This game isn’t rated. ${REVIEW_STILL}`;
+  const points = Math.abs(stakes.loss);
+  if (points === 0) return `Resign this game? ${oppName(c)} wins and your rating stays the same. ${REVIEW_STILL}`;
+  return `Resign this game? ${oppName(c)} wins and you lose about ${points} rating ${points === 1 ? "point" : "points"}. ${REVIEW_STILL}`;
 }
+const REVIEW_STILL = "The coach will still review it.";
 export const RESIGN_TITLE = "Resign this game?";
 
 // ── result card ──
@@ -414,7 +429,9 @@ export function resultCopy(r: ResultView, c: CopyCtx, state: GameState): ResultC
           ? "You aborted the game"
           : r.abortedBy === "opponent"
             ? `Aborted by ${opp}`
-            : "No first move within 30 s";
+            : r.abortedBy === "no_show"
+              ? "Opponent didn't join"
+              : "No first move within 30 s";
       return { kindLabel, title: "Game aborted", method: `${why} · not rated` };
     }
   }
@@ -498,4 +515,58 @@ export function plyLabel(state: GameState, absPly: number, sans: readonly string
   if (!san) return "start";
   const no = Math.floor((absPly - 1) / 2) + 1;
   return `${no}${absPly % 2 === 1 ? "." : "…"}${san}`;
+}
+
+// ── ratings (P9, plan 8.8) ──
+
+const POOL_LABEL: Record<RatingChange["pool"], string> = { bullet: "Bullet", blitz: "Blitz", rapid: "Rapid" };
+
+/** "1184", or "1184?" while the rating is provisional (fewer than 5 rated games in the pool). */
+export function ratingValue(rating: number, provisional = false): string {
+  return `${Math.round(rating)}${provisional ? "?" : ""}`;
+}
+
+/** "(+8)", "(−8)" with U+2212, "(0)". */
+export function ratingDeltaText(delta: number): string {
+  if (delta > 0) return `(+${delta})`;
+  if (delta < 0) return `(−${Math.abs(delta)})`;
+  return "(0)";
+}
+
+/**
+ * The result card's rating line: "Blitz 1184 → 1192 (+8)". `provisional` is the state after the game, so a
+ * provisional result reads "Blitz 1500 → 1662? (+162)".
+ */
+export function ratingChangeLine(r: RatingChange): string {
+  return `${POOL_LABEL[r.pool]} ${r.before} → ${ratingValue(r.after, r.provisional)} ${ratingDeltaText(r.delta)}`;
+}
+
+/** The time controls the v3 Play hub accepts in `tc` (phase-09 plan 4.1). */
+const HUB_TIME_CONTROLS: ReadonlySet<string> = new Set(["1+0", "2+1", "3+0", "3+2", "5+0", "5+3", "10+0", "15+10", "30+0"]);
+
+/** "5+3" for a hub time control, else null (untimed, or a control the hub does not offer). */
+export function hubTimeControl(tc: GameState["tc"]): string | null {
+  if (!tc) return null;
+  const label = `${tc.initialMs / 60_000}+${tc.incrementMs / 1_000}`;
+  return HUB_TIME_CONTROLS.has(label) ? label : null;
+}
+
+/**
+ * The game-over New Game target. With `play-hub-v3` off: today's `/play?again=<ref>`. On (plan 4.9): an online game
+ * goes straight back to the queue with the same time control and start (`/play/online?tc=5%2B3&pos=start`), a friend
+ * game to the hub's Friend tab, a bot game to the Bot tab (the Legend tab when it was a legend position).
+ */
+export function newGameHref(state: Pick<GameState, "ref" | "mode" | "tc" | "position">, playHubV3: boolean): string {
+  if (!playHubV3) return `/play?again=${state.ref}`;
+  if (state.mode === "ONLINE") {
+    const tc = hubTimeControl(state.tc);
+    const pos = state.position ? "legend" : "start";
+    // The queue's own URL shape (queueHref: tc, pos, color); a control the queue does not offer → the hub's Online tab.
+    if (!tc) return `/play?${new URLSearchParams({ tab: "online", pos, src: "game_over" }).toString()}`;
+    return `/play/online?${new URLSearchParams({ tc, pos, color: "random" }).toString()}`;
+  }
+  // `src=game_over` tells the hub's play_hub_viewed.source where the member came from (the hub strips it from the URL).
+  if (state.mode === "FRIEND") return "/play?tab=friend&src=game_over";
+  if (state.mode === "BOT") return state.position?.legendSide ? "/play?tab=legend&src=game_over" : "/play?tab=bot&src=game_over";
+  return "/play?src=game_over";
 }

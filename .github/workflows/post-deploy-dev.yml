@@ -118,6 +118,9 @@ jobs:
         env:
           CI: "1"
           E2E_BASE_URL: ${{ env.DEV_URL }}
+          # The e2e remote-database guard (apps/web/e2e/fixtures/remote-db-guard.ts): this job tests the deployed dev
+          # site and its Neon dev branch on purpose.
+          E2E_ALLOW_REMOTE_DB: "1"
           DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
           DIRECT_URL: ${{ secrets.DEV_DATABASE_URL }}
           E2E_TEST_TOKEN: ${{ secrets.E2E_TEST_TOKEN }}

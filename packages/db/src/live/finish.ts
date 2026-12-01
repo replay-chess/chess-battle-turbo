@@ -4,12 +4,14 @@
 //
 // The statement is built from NAMED fragments so later phases append without editing this file's core:
 //   - P3: `"analysisStatus"` in g's SET list + a `jobs` CTE (finish.fragments.p3.ts);
-//   - P9: a `ratings` CTE + extra SET items on gp;
+//   - P9: a `ratings` CTE + extra SET items on gp (finish.fragments.p9.ts; inert unless `input.ratings` is given);
 //   - P12: arena scoring.
-// A fragment is registered with `registerFinishFragment()` at module load of its owner's file.
+// A fragment is registered with `registerFinishFragment()` at module load of its owner's file. Input-driven fragments
+// (P9's) are applied to every statement, after the registered list, and emit nothing without their input.
 import { Prisma } from "#generated";
 import type { GameMetaV1 } from "../json/game-meta";
 import { P3_FINISH_FRAGMENTS } from "./finish.fragments.p3";
+import { P9_FINISH_FRAGMENTS, type FinishRatings } from "./finish.fragments.p9";
 import {
   END_METHOD_TO_DB,
   intMs,
@@ -44,6 +46,11 @@ export interface FinishGameInput {
   metaPatch?: Partial<GameMetaV1>;
   /** Display snapshot for legacy rows whose columns are still NULL (COALESCE; existing values win). */
   display?: { whiteName?: string | null; blackName?: string | null; whiteRating?: number | null; blackRating?: number | null };
+  /**
+   * P9 (plan 8.6): the rated game's new Glicko-2 values for both players, computed by the socket. Written by the `pr`
+   * fragment in this same statement; absent or null for unrated games (the statement is then exactly P2's + P3's).
+   */
+  ratings?: FinishRatings | null;
 }
 
 /** A named piece of the finish statement. Every SQL piece may reference the CTEs `g` and `gp` and the params. */
@@ -56,6 +63,8 @@ export interface FinishFragment {
   playerSet?: (input: FinishGameInput) => Prisma.Sql[];
   /** Body of an extra CTE: `<name> AS (<cte>)`. */
   cte?: (input: FinishGameInput) => Prisma.Sql;
+  /** Input-driven fragments (P9): the fragment contributes nothing when this returns false. Absent = always applies. */
+  when?: (input: FinishGameInput) => boolean;
   /** Extra columns of the final SELECT, e.g. Prisma.sql`(SELECT count(*) FROM p3_jobs)::int AS queued`. */
   select?: (input: FinishGameInput) => Prisma.Sql[];
 }
@@ -79,8 +88,22 @@ function methodOf(method: FinishGameInput["method"]): GameEndMethod {
   return db;
 }
 
+/**
+ * The registered fragments plus the input-driven ones (P9's ratings), each once. The input-driven fragments are not in
+ * `finishFragments()`: they emit nothing unless their input field is set, so every caller gets them without registering.
+ */
+function withInputFragments(extra: readonly FinishFragment[]): readonly FinishFragment[] {
+  const names = new Set(extra.map((f) => f.name));
+  return [...extra, ...P9_FINISH_FRAGMENTS.filter((f) => !names.has(f.name))];
+}
+
+function applies(input: FinishGameInput): (f: FinishFragment) => boolean {
+  return (f) => f.when?.(input) ?? true;
+}
+
 /** Builds the statement. Exported for EXPLAIN and the tests. */
-export function finishGameSql(input: FinishGameInput, extra: readonly FinishFragment[] = fragments): Prisma.Sql {
+export function finishGameSql(input: FinishGameInput, registered: readonly FinishFragment[] = fragments): Prisma.Sql {
+  const extra = withInputFragments(registered).filter(applies(input));
   const method = methodOf(input.method);
   const outcome: GameWinner = outcomeOf(input.winner);
   const metaPatch = JSON.stringify(input.metaPatch ?? {});

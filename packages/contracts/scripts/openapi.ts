@@ -9,6 +9,7 @@ import * as accounts from "../src/http/accounts";
 import * as billing from "../src/http/billing";
 import * as coach from "../src/http/coach";
 import * as catalog from "../src/http/catalog";
+import * as challenges from "../src/http/challenges";
 import { ALLOWED_STATUSES, ERROR_STATUS, type ErrorCode } from "../src/http/codes";
 import * as common from "../src/http/common";
 import {
@@ -29,7 +30,9 @@ import * as learn from "../src/http/learn";
 import * as legend from "../src/http/legend";
 import * as me from "../src/http/me";
 import * as onboarding from "../src/http/onboarding";
+import * as positionShare from "../src/http/position-share";
 import * as practice from "../src/http/practice";
+import * as preferences from "../src/http/preferences";
 import { areaOf, HTTP_ENDPOINTS } from "../src/http/registry/index";
 import * as reports from "../src/http/reports";
 import * as review from "../src/http/review";
@@ -48,6 +51,7 @@ const SCHEMA_MODULES: Record<string, Record<string, unknown>> = {
   billing,
   coach,
   catalog,
+  challenges,
   common,
   envelope,
   games,
@@ -57,7 +61,9 @@ const SCHEMA_MODULES: Record<string, Record<string, unknown>> = {
   legend,
   me,
   onboarding,
+  positionShare,
   practice,
+  preferences,
   reports,
   review,
   share,

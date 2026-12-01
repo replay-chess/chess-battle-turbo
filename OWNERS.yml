@@ -457,17 +457,83 @@ phases:
       - docs/qa/phase-08b-signoff.md
 
   p09:
+    # phase-09 plan §13.2 (WP-A … WP-L; build/phase9 build-plan.md splits). Active from the P9 stage-A build; done at the
+    # P9 sign-off. No `(shared)` route group: the pages live under `(app)` (interface check §0.1). P9's files in registry
+    # directories (keys/play.ts, flags/registry/p09.ts, route-classes/p09.ts, personas/p09.ts, redirects/p09.mjs,
+    # robots-rules/p09.ts, realtime/handlers/{challenge,queue,prefs}.ts, contracts registry/play.ts) are add-only rows
+    # of shared_add_only. The legacy deletion PR (§7.10) removes paths P1 and P2 own and is labelled per file.
     name: Play hub, matchmaking, challenges, ratings
-    status: planned
+    status: active
     weeks: 22-25
     globs:
+      - packages/domain/**
+      - packages/contracts/src/http/challenges.ts
+      - packages/contracts/src/http/position-share.ts
+      - packages/contracts/src/http/preferences.ts
+      - packages/contracts/src/http/play-paths.ts
+      - packages/contracts/src/http/p09-contracts.test.ts
+      - packages/contracts/src/http/fixtures/p09.ts
+      - packages/contracts/src/socket/queue.ts
+      - packages/contracts/src/socket/fixtures/queue.ts
+      - packages/contracts/src/socket/test/*.p9.test.ts
+      - packages/contracts/src/socket/test/socket-events-doc.test.ts
+      - packages/contracts/scripts/socket-events.ts
+      - packages/analytics/src/events/play.ts
+      - packages/analytics/src/events/play.test.ts
+      - packages/db/prisma/migrations/20261118090*/**
+      - packages/db/scripts/roles/*.p9.sql
+      - packages/db/src/live/createMatchedGame.ts
+      - packages/db/src/live/finish.fragments.p9.ts
+      - packages/db/seed/p09-*.ts
+      - packages/game-core/src/matchmaking/**
+      - packages/game-core/src/codes/**
+      - packages/game-core/src/rating/rules.ts
+      - packages/game-core/src/rating/stakes.ts
+      - packages/game-core/src/rating/seed.ts
+      - packages/game-core/src/bot/calibration.json
+      - apps/web-socket/src/queue/**
+      - apps/web-socket/src/game/ratingCache.ts
+      - apps/web-socket/src/game/repairRatings.ts
+      - apps/web-socket/test/queue.int.test.ts
+      - apps/analysis-worker/src/scheduler/recurring/challenges.ts
       - apps/web/features/play/**
-      - apps/web/app/(shared)/**
-      - apps/web/app/play/**
-      - apps/web/app/queue/**
-      - apps/web/app/og/**
-      - apps/web/app/api/@(matchmaking|challenges)/**
+      - apps/web/app/(app)/play/**
+      - apps/web/app/(app)/join/**
+      - apps/web/app/(app)/s/**
+      - apps/web/app/og/challenge/**
+      - apps/web/app/og/position/**
+      - apps/web/app/api/challenges/**
+      - apps/web/app/api/shared-positions/**
+      - apps/web/app/api/me/preferences/**
+      - apps/web/app/dev/ui/play/**
+      - apps/web/lib/play/**
+      - apps/web/lib/prefs/**
+      - apps/web/lib/data/challenges.ts
+      - apps/web/lib/data/shares.ts
+      - apps/web/lib/data/play.ts
+      - apps/web/lib/data/return-targets/play.ts
+      - apps/web/lib/site-url.ts
       - apps/web/lib/api/keys/play.ts
+      - apps/web/lib/flags/registry/p09.ts
+      - apps/web/lib/auth/route-classes/p09.ts
+      - apps/web/lib/auth/route-classes/p09.test.ts
+      - apps/web/lib/realtime/handlers/challenge.ts
+      - apps/web/lib/realtime/handlers/queue.ts
+      - apps/web/lib/realtime/handlers/prefs.ts
+      - apps/web/config/redirects/p09.mjs
+      - apps/web/lib/seo/robots-rules/p09.ts
+      - apps/web/e2e/personas/p09.ts
+      - apps/web/e2e/specs/play/**
+      - apps/web/scripts/p9-preflight.ts
+      - apps/web/scripts/build-legend-pool.ts
+      - apps/web/scripts/backfill/seed-player-ratings.ts
+      - apps/web/test/api/challenges.test.ts
+      - apps/web/test/api/shared-positions.test.ts
+      - apps/web/test/api/og-*.test.ts
+      - apps/web/test/api/redirects.test.ts
+      - apps/web/app/(app)/queue/target*.ts
+      - apps/web/app/(app)/challenge/new/target*.ts
+      - docs/api/socket-events.md
 
   p10:
     name: Profile, settings, membership, notifications

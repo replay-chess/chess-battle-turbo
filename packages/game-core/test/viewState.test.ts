@@ -109,6 +109,18 @@ test("result view and badges: checkmate win/loss, resignation flag, draws on bot
   assert.equal(spect.result?.kind, "neutral");
 });
 
+test("regression: p09-no-show-copy (verify-1 plan M1): a no_show abort is its own result, not the opponent's abort", () => {
+  const { store } = replayTranscript(buildTranscript("over_aborted"));
+  const result = store.state.result!;
+  const view = (abortedBy: "no_show" | "w" | "b") =>
+    deriveViewState({ ...store, state: { ...store.state, result: { ...result, abortedBy } } }, store.state.result!.endedAt);
+  assert.equal(view("no_show").result?.abortedBy, "no_show", "not 'opponent' (it named the player who did join)");
+  assert.equal(view("no_show").result?.kind, "neutral");
+  const me = store.state.you.color!;
+  assert.equal(view(me).result?.abortedBy, "you");
+  assert.equal(view(me === "w" ? "b" : "w").result?.abortedBy, "opponent");
+});
+
 test("modifiers combine: check + premove, low_time + viewing", () => {
   const check = buildTranscript("check");
   assert.ok(replayTranscript(check).view.modifiers.has("check"));

@@ -32,6 +32,8 @@ import {
   greetingText,
   HOME_COPY,
   HOME_LINKS,
+  homeLinks,
+  type HomeLinks,
   importLabel,
   importSub,
   RESULT_LABEL,
@@ -40,6 +42,7 @@ import {
   thumbHref,
   WEEK_DAYS,
   weekLine,
+  weekRatingSentence,
 } from "./copy";
 import "./home.css";
 
@@ -55,10 +58,14 @@ export type HomeViewProps = {
   /** `/profile/<ref>` (See Profile); `#profile` in the demo. */
   profileHref: string;
   track?: HomeTrack;
+  /** `play-hub-v3` (P9): the Play links of the v3 hub. The rating stat and line need no flag: they come with the data. */
+  playHubV3?: boolean;
 };
 
-export function HomeView({ data, profileHref, track = {} }: HomeViewProps) {
+export function HomeView({ data, profileHref, track = {}, playHubV3 = false }: HomeViewProps) {
   const isNew = data.state === "new_user";
+  const links = homeLinks(playHubV3);
+  const rating = data.stats.ratingLabel ?? null;
   return (
     <div className="hm-root" data-rc-lock="" data-testid="home" data-state={data.state}>
       <ScrollRegion label="Home" className="hm">
@@ -66,6 +73,11 @@ export function HomeView({ data, profileHref, track = {} }: HomeViewProps) {
         <h1 className="hm-h1" data-testid="home-greeting">
           {greetingText(data)}
         </h1>
+        {isNew || !rating ? null : (
+          <span className="hm-stat" data-testid="home-rating">
+            {rating.headline}
+          </span>
+        )}
         {isNew ? null : (
           <span className="hm-stat hm-wide" data-testid="home-games-week">
             {gamesThisWeekLabel(data.stats.gamesThisWeek)}
@@ -73,10 +85,10 @@ export function HomeView({ data, profileHref, track = {} }: HomeViewProps) {
         )}
         <span className="hm-head__space" />
         <span className="hm-head__actions hm-actions">
-          <Link className={cn(buttonVariants({ variant: "secondary" }), "hm-wide")} href={HOME_LINKS.playFriend} prefetch={false}>
+          <Link className={cn(buttonVariants({ variant: "secondary" }), "hm-wide")} href={links.playFriend} prefetch={false}>
             {HOME_COPY.playFriend}
           </Link>
-          <Link className={buttonVariants({ variant: "primary" })} href={HOME_LINKS.newGame} prefetch={false} data-testid="home-new-game">
+          <Link className={buttonVariants({ variant: "primary" })} href={links.newGame} prefetch={false} data-testid="home-new-game">
             <Play aria-hidden="true" />
             {HOME_COPY.newGame}
           </Link>
@@ -92,8 +104,8 @@ export function HomeView({ data, profileHref, track = {} }: HomeViewProps) {
           ) : null}
           <div className="hm-trio">
             <BankCard bank={data.bank} isNew={isNew} track={track} />
-            <WeekCard week={data.week} isNew={isNew} profileHref={profileHref} />
-            <PlayCard />
+            <WeekCard week={data.week} isNew={isNew} profileHref={profileHref} ratingLine={weekRatingSentence(rating)} />
+            <PlayCard links={links} />
           </div>
         </div>
         <RecentGames games={data.recent} track={track} />
@@ -270,7 +282,18 @@ export function BankCard({ bank, isNew, track }: { bank: HomeBank; isNew: boolea
   );
 }
 
-export function WeekCard({ week, isNew, profileHref }: { week: HomeWeek; isNew: boolean; profileHref: string }) {
+export function WeekCard({
+  week,
+  isNew,
+  profileHref,
+  ratingLine = null,
+}: {
+  week: HomeWeek;
+  isNew: boolean;
+  profileHref: string;
+  /** P9: "Blitz 1176 → 1184 since Monday." (weekRatingSentence); null hides it. */
+  ratingLine?: string | null;
+}) {
   return (
     <section className="hm-card hm-tile" aria-labelledby="home-week-h" data-testid="home-week">
       <h2 className="hm-lbl" id="home-week-h">
@@ -280,6 +303,11 @@ export function WeekCard({ week, isNew, profileHref }: { week: HomeWeek; isNew: 
         {weekLine(week)}
       </p>
       {isNew ? <p className="hm-tile__line hm-tall">{HOME_COPY.weekNewSub}</p> : null}
+      {!isNew && ratingLine ? (
+        <p className="hm-tile__line hm-tall" data-testid="home-week-rating">
+          {ratingLine}
+        </p>
+      ) : null}
       <div className="hm-week" role="img" aria-label={week.aria} data-testid="home-week-dots">
         {WEEK_DAYS.map((d, i) => (
           <span key={i} aria-hidden="true">
@@ -295,21 +323,21 @@ export function WeekCard({ week, isNew, profileHref }: { week: HomeWeek; isNew: 
   );
 }
 
-export function PlayCard() {
+export function PlayCard({ links = HOME_LINKS }: { links?: HomeLinks }) {
   const btn = cn(buttonVariants({ variant: "secondary" }), "w-full");
   return (
     <section className="hm-card hm-tile hm-play hm-tall" aria-labelledby="home-play-h" data-testid="home-play">
       <h2 className="hm-lbl" id="home-play-h">
         {HOME_COPY.playHeading}
       </h2>
-      <Link className={btn} href={HOME_LINKS.quickMatch} prefetch={false}>
+      <Link className={btn} href={links.quickMatch} prefetch={false} data-testid="home-quick-match">
         <Play aria-hidden="true" />
         {HOME_COPY.quickMatch}
       </Link>
-      <Link className={btn} href={HOME_LINKS.playFriend} prefetch={false}>
+      <Link className={btn} href={links.playFriend} prefetch={false}>
         {HOME_COPY.challengeFriend}
       </Link>
-      <Link className={btn} href={HOME_LINKS.playBot} prefetch={false}>
+      <Link className={btn} href={links.playBot} prefetch={false}>
         {HOME_COPY.playBot}
       </Link>
     </section>

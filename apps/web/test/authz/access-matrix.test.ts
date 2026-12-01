@@ -113,6 +113,19 @@ const REGISTRY_ROWS: [string, AuthMode][] = [
   ["GET /api/learn/progress", "member"],
   ["POST /api/learn/lessons/{slug}/progress", "member"],
   ["POST /api/learn/openings/{slug}/drill", "member"],
+  // Phase 9 (§11.1 of the P9 plan): create and accept need membership; decline needs a session only; cancel and revoke
+  // are any signed-in owner (even lapsed; owner-scoped in the statement → 403); the two link reads are public (never
+  // read a session, CDN-cached); synced preferences are user.
+  ["POST /api/challenges", "member"],
+  ["GET /api/challenges/{code}", "public"],
+  ["POST /api/challenges/{code}/accept", "member"],
+  ["POST /api/challenges/{code}/decline", "user"],
+  ["DELETE /api/challenges/{code}", "user"],
+  ["POST /api/shared-positions", "member"],
+  ["GET /api/shared-positions/{code}", "public"],
+  ["DELETE /api/shared-positions/{code}", "user"],
+  ["GET /api/me/preferences", "user"],
+  ["PATCH /api/me/preferences", "user"],
 ];
 
 /** §11.1 rows still served by legacy handlers: file + method → signed out / signed in non-admin. */

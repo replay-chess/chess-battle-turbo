@@ -1,0 +1,47 @@
+// CHL-1 `POST /api/challenges` (phase-09 plan §7.1, §7.5, §8.9): a member creates a friend challenge link. Member only
+// (402 otherwise, route()); `Idempotency-Key` (UUID v4) required: a replay answers the stored 201 with
+// `Idempotent-Replayed: true`, the same key with another body is 422 idempotency_key_reused, one still running is 409
+// in_flight. Burst limit `challenge-create` 10 / 60 s (registry); the durable 50-a-day cap and the 6th-open-link
+// auto-cancel are counted from the rows inside the create statement (@repo/domain/play createChallenge). Flag
+// `play-hub-v3`: 404 while off for the creator (lib/data/challenges challengeCreateEnabledFor).
+import { playEndpoints } from "@repo/contracts/http/registry";
+// The domain modules directly, not the `server-only` area entry (the tsx route walkers load this file too).
+import { createChallenge } from "@repo/domain/play/createChallenge";
+import { IDEMPOTENCY_REPLAYED_HEADER, readIdempotencyKey, requestHash, withIdempotency } from "@/lib/api/idempotency";
+import { respondWith } from "@/lib/api/respond";
+import { route } from "@/lib/api/route";
+import { ApiError } from "@/lib/api/api-error";
+import { challengeCreateEnabledFor, challengeDeps, toApiError } from "@/lib/data/challenges";
+import { rawDb, rawTransaction } from "@/lib/games/snapshot.server";
+import { prisma } from "@/lib/prisma";
+import { appOrigin } from "@/lib/site-url";
+
+export const dynamic = "force-dynamic";
+
+export const POST = route(playEndpoints.challengeCreate, async (ctx) => {
+  const viewer = ctx.viewer!;
+  if (!(await challengeCreateEnabledFor(viewer))) throw new ApiError("not_found");
+  const key = readIdempotencyKey(ctx.req.headers, { required: true })!;
+  const db = rawDb(prisma);
+  const out = await withIdempotency(
+    db,
+    { userId: viewer.id, key, route: playEndpoints.challengeCreate.id, hash: requestHash(ctx.body), now: ctx.now },
+    async () => {
+      try {
+        const created = await createChallenge(db, { creatorId: viewer.id, body: ctx.body }, {
+          ...challengeDeps(),
+          origin: appOrigin(),
+          transaction: rawTransaction(prisma),
+        });
+        return { status: 201, body: created.data };
+      } catch (err) {
+        throw toApiError(err);
+      }
+    },
+  );
+  return respondWith(out.body, {
+    status: 201,
+    location: `/api/challenges/${out.body.code}`,
+    ...(out.replayed ? { headers: { [IDEMPOTENCY_REPLAYED_HEADER]: "true" } } : {}),
+  });
+});

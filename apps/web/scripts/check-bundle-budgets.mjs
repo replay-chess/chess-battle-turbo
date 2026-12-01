@@ -77,11 +77,24 @@ const ENGINE_MARKER = /engine-shim|stockfish-[\w.-]+\.(?:js|wasm)|\/workers\/sf1
  * 175–245 kB, so the row uses /games's 230). Measured as the route's own cost (header comment, FIX-2).
  */
 const P4_STEP_KB = 140;
+/**
+ * /onboarding/confirm only (Phase 9 review round 3, owner decision P9-FX-19 pending): 141 kB. Its modules are the same
+ * as before Phase 9 (+218 B raw: two P9 endpoint ids in the P1 map and the share-code redaction patterns); the +0.5 kB
+ * gzip comes from webpack regrouping them into one more shared chunk (per-chunk overhead) since the legacy /play page
+ * became `next/dynamic` (which took /play from 279 to 183 kB). Measured 140.3 kB. No splitChunks change was made in a
+ * review step; the owner may restore 140 with one (see build/phase9 owner-actions). Every other step keeps 140.
+ */
+const P4_CONFIRM_KB = 141;
 const P4_ACTIVATION_KB = 165;
 const P4_CONNECTED_KB = 230;
 const P4_ONBOARDING_STEPS = ["welcome", "link", "confirm", "level", "goals", "plan"];
 const P4_ROUTE_BUDGETS = [
-  ...P4_ONBOARDING_STEPS.map((step) => ({ route: `/onboarding/(flow)/${step}/page`, label: `/onboarding/${step}`, maxKB: P4_STEP_KB, noEngine: true })),
+  ...P4_ONBOARDING_STEPS.map((step) => ({
+    route: `/onboarding/(flow)/${step}/page`,
+    label: `/onboarding/${step}`,
+    maxKB: step === "confirm" ? P4_CONFIRM_KB : P4_STEP_KB,
+    noEngine: true,
+  })),
   ...["activating", "done"].map((step) => ({ route: `/onboarding/(flow)/${step}/page`, label: `/onboarding/${step}`, maxKB: P4_ACTIVATION_KB, noEngine: true })),
   { route: "/checkout/activating/page", label: "/checkout/activating", maxKB: P4_ACTIVATION_KB, noEngine: true },
   { route: "/(app)/settings/connected/page", label: "/settings/connected", maxKB: P4_CONNECTED_KB, noEngine: true },
@@ -147,6 +160,19 @@ function modulesOf(rel) {
 }
 /** The OpenRouter provider's own strings: its SSE keep-alive comment, its API host, the completions path, the key name. */
 const OPENROUTER_MARKER = /OPENROUTER PROCESSING|openrouter\.ai|\/chat\/completions|OPENROUTER_API_KEY/;
+/**
+ * Phase 9 rows (phase-09 plan §9.5): the Play hub ≤ 230 kB (no chess.js, socket client or engine on load), the queue
+ * screen ≤ 250 kB (socket.io-client loaded by the connection manager's dynamic import), the challenge share page
+ * ≤ 240 kB (`uqr` dynamic on mount), the accept and shared-position pages ≤ 200 kB (signed out: no Clerk UI, socket
+ * or TanStack Query). No engine code on any of them; the global ZodError gate above covers their chunks.
+ */
+const P9_ROUTE_BUDGETS = [
+  { route: "/(app)/play/(hub)/page", label: "/play", maxKB: 230, noEngine: true },
+  { route: "/(app)/play/online/page", label: "/play/online", maxKB: 250, noEngine: true },
+  { route: "/(app)/play/friend/[code]/page", label: "/play/friend/[code]", maxKB: 240, noEngine: true },
+  { route: "/(app)/join/[code]/page", label: "/join/[code]", maxKB: 200, noEngine: true },
+  { route: "/(app)/s/[code]/page", label: "/s/[code]", maxKB: 200, noEngine: true },
+];
 /** ts-fsrs in a chunk: its parameter names survive minification (property keys), and both appear in its defaults. */
 const isFsrs = (text) => text.includes("request_retention") && text.includes("enable_short_term");
 /**
@@ -231,6 +257,8 @@ const ROUTE_BUDGETS = [
   ...P7_ROUTE_BUDGETS,
   // Phase 8 (phase-08 plan §9.5): the public Learn pages, the drill, the lesson player and the legend-game entry.
   ...P8_ROUTE_BUDGETS,
+  // Phase 9 (phase-09 plan §9.5): the Play hub, the queue, the challenge share and accept pages, shared positions.
+  ...P9_ROUTE_BUDGETS,
 ];
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);

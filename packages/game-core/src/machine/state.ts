@@ -24,6 +24,7 @@ import type {
   Clocks,
   GameMode,
   GameResult,
+  GameStakes,
   MoveAck,
   Phase,
   PositionCard,
@@ -74,6 +75,8 @@ export interface Seat {
   name: string;
   avatarUrl: string | null;
   rating: number | null;
+  /** P9: the seat's pool rating is provisional ("1184?"). Absent for games created before P9. */
+  provisional?: boolean;
 }
 
 export interface Presence {
@@ -83,7 +86,19 @@ export interface Presence {
   detaches: number[];
 }
 
-export type TimerKind = "study_end" | "first_move_deadline" | "flag" | "grace" | "rematch" | "resume";
+/**
+ * `start` and `no_show` (P9, phase-09 plan 8.2.6) exist only for games with a `notBefore` / `joinDeadline` (queue
+ * games): the start of a game whose players both joined before `notBefore`, and the end of a game a player never joined.
+ */
+export type TimerKind =
+  | "study_end"
+  | "first_move_deadline"
+  | "flag"
+  | "grace"
+  | "rematch"
+  | "resume"
+  | "start"
+  | "no_show";
 
 export interface ServerGame {
   v: 1;
@@ -146,6 +161,16 @@ export interface ServerGame {
   acks: { id: string; side: Side; ack: MoveAck }[];
   /** The deadline last handed to the socket (change detection for armTimer/clearTimer). */
   timer: { at: number; kind: TimerKind } | null;
+
+  // ── P9 (phase-09 plan 8.2.6, 8.8). Optional: absent on every game created before P9, which behave as in P2. ──
+  /** `meta.source` of a game created by a P9 flow; with it the header reads "· rated" / "· casual". */
+  source?: "queue" | "challenge";
+  /** Epoch ms (`meta.notBefore`): T1 (waiting → study / first move) never happens before it. */
+  notBefore?: number;
+  /** Epoch ms (`phaseEndsAt` of a queue game): still waiting then → aborted, `abortedBy: "no_show"`. */
+  joinDeadline?: number;
+  /** Each side's stakes on a rated game (computed by the socket with `rating/stakes.ts`); null or absent when casual. */
+  stakes?: { w: GameStakes | null; b: GameStakes | null } | null;
 }
 
 export type MachineInput =
@@ -180,7 +205,8 @@ export type Effect =
   | { type: "journal"; line: JournalLine }
   | { type: "checkpoint"; reason: "move" | "phase" | "freeze" }
   | { type: "finish"; result: GameResult }
-  | { type: "abortPersist"; result: GameResult; abortedBy: AbortedBy }
+  /** `absent` (P9 `no_show` only): the side(s) that never joined, for the socket's abort counter. */
+  | { type: "abortPersist"; result: GameResult; abortedBy: AbortedBy; absent?: Side[] }
   | { type: "createRematch"; offeredBy: Side; acceptedBy: Side }
   | { type: "armTimer"; at: number; kind: TimerKind }
   | { type: "clearTimer" }

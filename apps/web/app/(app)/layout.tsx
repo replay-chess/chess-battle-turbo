@@ -2,6 +2,7 @@ import { HydrationBoundary } from "@tanstack/react-query";
 import { AppShellView } from "@/components/shell/AppShellView";
 import { ChromeProvider } from "@/components/shell/chrome-context";
 import { PendingBotCompletes } from "@/features/game/local/pendingCompletes";
+import { PlayUserEvents } from "@/features/play/challenge/PlayUserEvents";
 import { serverBuildId } from "@/lib/api/context";
 import { OutboxSync } from "@/lib/offline/useOutboxSync";
 import { qk } from "@/lib/api/keys";
@@ -21,6 +22,9 @@ import { chromeModeFor, getShellSession } from "@/lib/shell/get-shell-session";
 //
 // Signed-in viewers also mount <PendingBotCompletes /> (P2 plan 5.3.3): bot results that failed to save are re-sent
 // on the next app load and on `online`. It renders nothing and reads only localStorage until a journal exists.
+//
+// With `play-hub-v3` on, signed-in viewers also mount <PlayUserEvents /> (phase-09 plan §5.5): the challenge accepted /
+// declined toasts and the other-tab "Match found" toast. It renders nothing.
 export default async function AppGroupLayout({ children }: { children: React.ReactNode }) {
   const [viewer, session] = await Promise.all([getViewer(), getShellSession()]);
   const flags = await getFlags(viewer);
@@ -35,6 +39,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
       <ChromeProvider mode={mode}>
         {viewer ? <PendingBotCompletes /> : null}
         {viewer ? <OutboxSync userRef={viewer.ref} /> : null}
+        {viewer && flags["play-hub-v3"] ? <PlayUserEvents /> : null}
         {mode === "shell" && session ? <AppShellView user={session.user}>{children}</AppShellView> : children}
       </ChromeProvider>
     </HydrationBoundary>

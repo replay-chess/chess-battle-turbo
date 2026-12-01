@@ -80,3 +80,80 @@ export const DESIGN_TIME_CONTROLS: readonly TimeControlSeconds[] = [
   { initialSeconds: 900, incrementSeconds: 10 },
   { initialSeconds: 1800, incrementSeconds: 0 },
 ];
+
+// ── P9 (phase-09 plan 8.1): the nine presets by key, their labels, and the rating pool ──
+
+/** The nine time-control presets of the Play hub (phase-09 plan 8.1), key → [initial seconds, increment seconds]. */
+export const TC_PRESETS = {
+  "1+0": [60, 0],
+  "2+1": [120, 1],
+  "3+0": [180, 0],
+  "3+2": [180, 2],
+  "5+0": [300, 0],
+  "5+3": [300, 3],
+  "10+0": [600, 0],
+  "15+10": [900, 10],
+  "30+0": [1800, 0],
+} as const satisfies Record<string, readonly [number, number]>;
+
+export type TcPreset = keyof typeof TC_PRESETS;
+
+/** The preset keys in display order (the same order as `DESIGN_TIME_CONTROLS`). */
+export const TC_PRESET_KEYS = Object.keys(TC_PRESETS) as readonly TcPreset[];
+
+export function isTcPreset(x: unknown): x is TcPreset {
+  return typeof x === "string" && Object.prototype.hasOwnProperty.call(TC_PRESETS, x);
+}
+
+/** The preset's clock as `{initialSeconds, incrementSeconds}`. */
+export function presetSeconds(p: TcPreset): TimeControlSeconds {
+  const [initialSeconds, incrementSeconds] = TC_PRESETS[p];
+  return { initialSeconds, incrementSeconds };
+}
+
+/** The preset key of a clock, or null when it is not one of the nine. */
+export function presetOf(tc: TimeControlSeconds | null): TcPreset | null {
+  if (!tc) return null;
+  for (const key of TC_PRESET_KEYS) {
+    const [i, inc] = TC_PRESETS[key];
+    if (i === tc.initialSeconds && inc === tc.incrementSeconds) return key;
+  }
+  return null;
+}
+
+/** "5 min + 3 s per move"; "1 min per side" without an increment. */
+export function longTcLabel(tc: TimeControlSeconds): string {
+  const base = tc.initialSeconds % 60 === 0 ? `${tc.initialSeconds / 60} min` : `${tc.initialSeconds} s`;
+  return tc.incrementSeconds > 0 ? `${base} + ${tc.incrementSeconds} s per move` : `${base} per side`;
+}
+
+/** `{label: "5+3", long: "5 min + 3 s per move"}`. */
+export function presetLabel(p: TcPreset): { label: TcPreset; long: string } {
+  return { label: p, long: longTcLabel(presetSeconds(p)) };
+}
+
+/** The rating pool, as the `TimeClass` enum value `player_ratings.pool` stores. */
+export type RatingPool = "BULLET" | "BLITZ" | "RAPID";
+
+/**
+ * The rating pool of a stored or wire time class: CLASSICAL (a 30+0 game is stored CLASSICAL) is rated in RAPID;
+ * DAILY and UNTIMED are never rated. Same rule as `poolOf`, in the DB enum's spelling.
+ */
+export function ratingPoolOf(tc: TimeClass | WireTimeClass): RatingPool | null {
+  switch (tc.toUpperCase()) {
+    case "BULLET":
+      return "BULLET";
+    case "BLITZ":
+      return "BLITZ";
+    case "RAPID":
+    case "CLASSICAL":
+      return "RAPID";
+    default:
+      return null;
+  }
+}
+
+/** The rating pool of a preset (1+0, 2+1 Bullet; 3+0 … 5+3 Blitz; 10+0, 15+10, 30+0 Rapid). */
+export function presetPool(p: TcPreset): RatingPool {
+  return ratingPoolOf(timeClassOf(presetSeconds(p)))!;
+}

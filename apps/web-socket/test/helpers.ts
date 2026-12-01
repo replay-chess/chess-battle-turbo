@@ -4,7 +4,7 @@
 // socket.io clients that speak `proto: 2`. Not a test file itself.
 import { randomBytes } from "node:crypto";
 import type { LiveGameRecord } from "@repo/db/live";
-import { parseSocketKeyRing, mintSocketToken } from "@repo/contracts/socket/token";
+import { parseSocketKeyRing, mintSocketToken, type RatingClaim } from "@repo/contracts/socket/token";
 import { io as ioClient, type Socket as ClientSocket } from "socket.io-client";
 import { createSocketServer, type SocketServerHandle } from "../src/app";
 import { loadEnv, type ServerEnv } from "../src/config/env";
@@ -248,10 +248,21 @@ export async function startServer(
   };
 }
 
-export function token(u: User, opts: { ent?: number; env?: "test" | "dev"; keyRing?: string; ttlSec?: number } = {}): string {
+export function token(
+  u: User,
+  opts: { ent?: number; env?: "test" | "dev"; keyRing?: string; ttlSec?: number; r?: RatingClaim } = {},
+): string {
   const ent = opts.ent ?? Math.floor(Date.now() / 1000) + 86_400;
   return mintSocketToken(
-    { sub: u.ref, env: opts.env ?? "test", ent, role: "user", name: u.name, ...(opts.ttlSec ? { ttlSec: opts.ttlSec } : {}) },
+    {
+      sub: u.ref,
+      env: opts.env ?? "test",
+      ent,
+      role: "user",
+      name: u.name,
+      ...(opts.ttlSec ? { ttlSec: opts.ttlSec } : {}),
+      ...(opts.r ? { r: opts.r } : {}),
+    },
     parseSocketKeyRing(opts.keyRing ?? SOCKET_TOKEN_SECRET),
     Date.now(),
   ).token;
@@ -269,7 +280,7 @@ export function client(url: string, auth: Record<string, unknown>): ClientSocket
 export async function connect(
   url: string,
   u: User,
-  opts: { ent?: number } = {},
+  opts: { ent?: number; r?: RatingClaim } = {},
 ): Promise<{ socket: ClientSocket; hello: { bootId: string; useq: number; serverNow: number } }> {
   const socket = client(url, { token: token(u, opts), proto: 2 });
   const hello = waitFor<{ bootId: string; useq: number; serverNow: number }>(socket, "session:hello");

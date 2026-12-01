@@ -1,5 +1,6 @@
 import type { Page, Request, Response } from "@playwright/test";
 import { test, expect, ChessBoardHelper } from "../fixtures";
+import { clickBotStart } from "../fixtures/play-start";
 
 // Client data layer and the 401 / 429 / 500 system UI (phase-01 plan §12.3, 1B·F8; T12–T16).
 //
@@ -82,8 +83,7 @@ test.describe("data layer: request budget @p1 @smoke", () => {
     expect(answered.length, `/api/me reads on a hard load of /help (outside (app)): ${helpReads.join(", ")}; all from ${allFrom.join(", ")}`).toBe(1);
     expect(failedFirst, `only a failed read is read again: ${helpReads.join(", ")}`).toBe(true);
 
-    await page.goto("/play");
-    await page.locator('[data-testid="start-game-button"]').click();
+    await clickBotStart(page);
     await page.waitForURL(/\/game\//, { timeout: 60_000, waitUntil: "commit" });
     const gameUrl = page.url();
 

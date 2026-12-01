@@ -17,57 +17,60 @@ export interface LadderRow {
   weaken: { altPct: number; maxLossCp: number; randomPct: number } | null;
 }
 
+// Calibrated by P9 WP-J (calibration.json): the weakening rows were ~600–1000 points too strong for their numbers on
+// Stockfish's UCI_Elo scale (the 1400 row is the anchor), so they search fewer nodes and weaken far more often; the
+// limit-strength rows moved UCI_Elo so each plays at its shown number at its node budget.
 export const LADDER: readonly LadderRow[] = [
   {
     elo: 400,
     limitStrength: false,
     uciElo: null,
     skill: 0,
-    nodes: 400,
+    nodes: 100,
     multiPv: 4,
-    weaken: { altPct: 0.35, maxLossCp: 300, randomPct: 0.1 },
+    weaken: { altPct: 0.6, maxLossCp: 300, randomPct: 0.41 },
   },
   {
     elo: 600,
     limitStrength: false,
     uciElo: null,
     skill: 1,
-    nodes: 800,
+    nodes: 250,
     multiPv: 4,
-    weaken: { altPct: 0.28, maxLossCp: 250, randomPct: 0.07 },
+    weaken: { altPct: 0.6, maxLossCp: 250, randomPct: 0.31 },
   },
   {
     elo: 800,
     limitStrength: false,
     uciElo: null,
     skill: 2,
-    nodes: 1500,
+    nodes: 500,
     multiPv: 4,
-    weaken: { altPct: 0.2, maxLossCp: 200, randomPct: 0.05 },
+    weaken: { altPct: 0.6, maxLossCp: 200, randomPct: 0.21 },
   },
   {
     elo: 1000,
     limitStrength: false,
     uciElo: null,
     skill: 3,
-    nodes: 3000,
+    nodes: 750,
     multiPv: 3,
-    weaken: { altPct: 0.15, maxLossCp: 150, randomPct: 0.03 },
+    weaken: { altPct: 0.6, maxLossCp: 150, randomPct: 0.2 },
   },
   {
     elo: 1200,
     limitStrength: false,
     uciElo: null,
     skill: 5,
-    nodes: 6000,
+    nodes: 1050,
     multiPv: 3,
-    weaken: { altPct: 0.1, maxLossCp: 120, randomPct: 0 },
+    weaken: { altPct: 0.6, maxLossCp: 120, randomPct: 0.14 },
   },
   { elo: 1400, limitStrength: true, uciElo: 1400, skill: null, nodes: 20_000, multiPv: 1, weaken: null },
-  { elo: 1600, limitStrength: true, uciElo: 1600, skill: null, nodes: 40_000, multiPv: 1, weaken: null },
-  { elo: 1800, limitStrength: true, uciElo: 1800, skill: null, nodes: 70_000, multiPv: 1, weaken: null },
-  { elo: 2000, limitStrength: true, uciElo: 2000, skill: null, nodes: 120_000, multiPv: 1, weaken: null },
-  { elo: 2200, limitStrength: true, uciElo: 2200, skill: null, nodes: 250_000, multiPv: 1, weaken: null },
+  { elo: 1600, limitStrength: true, uciElo: 1520, skill: null, nodes: 40_000, multiPv: 1, weaken: null },
+  { elo: 1800, limitStrength: true, uciElo: 1790, skill: null, nodes: 70_000, multiPv: 1, weaken: null },
+  { elo: 2000, limitStrength: true, uciElo: 2140, skill: null, nodes: 120_000, multiPv: 1, weaken: null },
+  { elo: 2200, limitStrength: true, uciElo: 2340, skill: null, nodes: 250_000, multiPv: 1, weaken: null },
 ];
 
 export const MIN_BOT_ELO = 400;
@@ -200,9 +203,26 @@ export function allowsMateInOne(fen: string, uci: string): boolean {
 }
 
 /**
- * Picks the bot's move (plan 8.13). Limit-strength rungs and any position where the bot has a forced mate play the
- * engine's best line. Otherwise the seeded PRNG decides: `randomPct` → a random legal move, `altPct` → a uniform pick
- * among PV 2–4 losing less than `maxLossCp`; else the best line. A weakened pick never lets the human mate in one.
+ * True when the engine weakens its own choice for this rung (`UCI_LimitStrength`, or a `Skill Level` below 20 with no
+ * weakening layer of ours, as in the floor fallback). Stockfish then answers `bestmove` with its Skill pick, which is
+ * not the first PV line it printed (it swaps the pick in after the last `info`), so the move to play is `bestmove`.
+ */
+export function playsEnginePick(row: LadderRow | EngineSetup): boolean {
+  if (row.weaken) return false;
+  if ("options" in row) {
+    const opt = (name: string) => row.options.find(([k]) => k === name)?.[1];
+    return opt("UCI_LimitStrength") === "true" || Number(opt("Skill Level") ?? 20) < 20;
+  }
+  return row.limitStrength || (row.skill !== null && row.skill < 20);
+}
+
+/**
+ * Picks the bot's move (plan 8.13). A position where the bot has a forced mate plays the engine's best line. A rung
+ * the engine weakens itself (`playsEnginePick`: the limit-strength rungs, the floor fallback) plays the engine's own
+ * pick `engineBest` (its `bestmove`) when the caller passes it and it is legal, else the best line; that pick is what
+ * `UCI_Elo` means, and the calibrated ladder (calibration.json, P9 WP-J) was measured with it. Otherwise the seeded
+ * PRNG decides: `randomPct` → a random legal move, `altPct` → a uniform pick among PV 2–4 losing less than
+ * `maxLossCp`; else the best line. A weakened pick of ours never lets the human mate in one.
  */
 export function chooseBotMove(opts: {
   ref: string;
@@ -210,14 +230,21 @@ export function chooseBotMove(opts: {
   fen: string;
   row: LadderRow | EngineSetup;
   lines: readonly PvLine[];
+  /** The engine's `bestmove` for this search. */
+  engineBest?: string | undefined;
 }): string {
   const best = opts.lines[0];
   if (!best) {
     const legal = new Chess(opts.fen).moves({ verbose: true });
     return legal.length ? toUci(legal[0]!) : "";
   }
+  if (best.mate !== undefined && best.mate > 0) return best.uci;
   const weaken = opts.row.weaken;
-  if (!weaken || (best.mate !== undefined && best.mate > 0)) return best.uci;
+  if (!weaken) {
+    const pick = opts.engineBest;
+    if (pick && pick !== best.uci && playsEnginePick(opts.row) && applyUci(new Chess(opts.fen), pick)) return pick;
+    return best.uci;
+  }
   const rng = mulberry32((hashString(opts.ref) + opts.ply) >>> 0);
   const r = rng();
   const safe = (uci: string) => !allowsMateInOne(opts.fen, uci);
@@ -237,5 +264,23 @@ export function chooseBotMove(opts: {
   return best.uci;
 }
 
-/** "≈1400 · strength not yet calibrated" until P9 calibrates the ladder. */
+/** "≈1400 · strength not yet calibrated" for a row that is not calibrated (`CALIBRATED`). */
 export const UNCALIBRATED_NOTE = "strength not yet calibrated";
+
+/**
+ * Rows measured within ±75 of their shown number (P9 WP-J, apps/web/scripts/calibrate-bots.ts; the measurements,
+ * engine build and knobs are in calibration.json next to this file). A row that is false keeps "≈" and
+ * UNCALIBRATED_NOTE in its tooltip.
+ */
+export const CALIBRATED: Record<number, boolean> = {
+  400: true,
+  600: true,
+  800: true,
+  1000: true,
+  1200: true,
+  1400: true,
+  1600: true,
+  1800: true,
+  2000: true,
+  2200: true,
+};

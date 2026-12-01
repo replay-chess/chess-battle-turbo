@@ -33,6 +33,8 @@ export const RETURN_PATH_PREFIXES: readonly string[] = [
   "/home",
   "/train",
   "/learn",
+  // Phase 9 (phase-09 plan §11.2): a shared position `/s/<code>` (the challenge link `/join/<code>` is covered above).
+  "/s/",
 ];
 
 export const DEFAULT_RETURN_PATH = "/pricing";

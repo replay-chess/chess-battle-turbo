@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ErrorState } from "@/components/data/ErrorState";
 import { homeQuery } from "@/lib/api/queries/home";
+import { useFlag } from "@/lib/flags/client";
 import { trackTrain } from "@/lib/analytics/train-events";
 import { homeRefetchInvalidator, useHomeEvents } from "@/lib/realtime/handlers/home";
 import { useFlag } from "@/lib/flags/client";
@@ -28,6 +29,7 @@ const TRACK: HomeTrack = {
 
 export function HomeScreen({ profileHref }: { profileHref: string }) {
   const q = useQuery(homeQuery());
+  const playHubV3 = useFlag("play-hub-v3");
   useHomeEvents();
   // The bank-count events' Home refetches count as home.refetch{cause: "bank"} (plan §10.2).
   useTrainEvents({ invalidate: BANK_REFETCH });
@@ -43,7 +45,7 @@ export function HomeScreen({ profileHref }: { profileHref: string }) {
     trackTrain("home_viewed", { state: homeViewState(data), due: Math.min(data.bank.due, 10_000), has_continue: data.continue !== null });
   }, [data]);
 
-  if (data) return <HomeView data={data} profileHref={profileHref} track={TRACK} />;
+  if (data) return <HomeView data={data} profileHref={profileHref} track={TRACK} playHubV3={playHubV3} />;
   if (q.isPending) return <HomeSkeleton />;
   return (
     <div className="flex h-full min-h-0 items-center justify-center" data-rc-lock="">

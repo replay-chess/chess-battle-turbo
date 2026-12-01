@@ -18,8 +18,15 @@
 //                    → NULL), the legacy chess_com_profiles row for Chess.com, and with deleteGames marks the link's
 //                    rows (purgeLinkId, m4s) and queues IMPORT_PURGE for exactly those (D2).
 //
-// Side effects after the commit (kick, audit, the legacy dual-write, cache tags, telemetry) are returned as a list of
-// `effects` the route runs in `after()`, so a failed effect never fails the request and tests can inspect them.
+// Side effects after the commit (kick, audit, the legacy dual-write, cache tags, telemetry, P9's rating seed) are
+// returned as a list of `effects` the route runs in `after()`, so a failed effect never fails the request and tests can
+// inspect them.
+//
+// P9 (phase-09 plan 6.6, 8.7): a successful link (a new Chess.com / Lichess link, or a Lichess re-link that refreshes the
+// ratings) carries `seed_ratings`: @repo/domain/ratings `seedPlayerRatings` writes the member's game-rating seed rows
+// from the committed link (INSERT … ON CONFLICT DO NOTHING: a seed never overwrites a rating). It runs after the commit,
+// not inside the transaction, so the P4 statement budget of the link (§9.4: ≤ 7) is unchanged; if it fails, the
+// effective rating still follows the same seed rule in code (the viewer statement, getEffectiveRatings).
 import type { ChessComProfile, ChessComStats } from "@repo/chess-import/chesscom/types";
 import type { LichessAccount } from "@repo/chess-import/lichess/types";
 import { chessComRatings, lichessRatings } from "@repo/chess-import/ratings";
@@ -90,7 +97,8 @@ export type LinkEffect =
   | { kind: "audit"; action: "account.linked" | "account.unlinked" | "account.link_coclaim"; provider: ProviderSlug; meta: Record<string, string | number | boolean> }
   | { kind: "dual_write"; profile: ChessComProfile; stats: ChessComStats }
   | { kind: "revalidate"; tag: string }
-  | { kind: "event"; name: "account_linked" | "account_unlinked"; props: Record<string, string | number | boolean> };
+  | { kind: "event"; name: "account_linked" | "account_unlinked"; props: Record<string, string | number | boolean> }
+  | { kind: "seed_ratings" };
 
 type OnboardingRow = {
   onboardingStep: OnboardingStepDb;
@@ -334,6 +342,7 @@ export async function linkChessCom(input: {
     },
   ];
   if (result.coclaim) effects.push({ kind: "audit", action: "account.link_coclaim", provider: "chesscom", meta: { verified: false } });
+  effects.push({ kind: "seed_ratings" });
   if (result.created.queued) effects.unshift({ kind: "kick", reason: "import" });
   return {
     status: 201,
@@ -387,7 +396,7 @@ export async function linkLichess(input: {
             "countryCode" = ${insert.countryCode}::char(2), "verifiedAt" = COALESCE("verifiedAt", ${UTC(now)}), "updatedAt" = ${UTC(now)}
             WHERE id = ${existing.id}::bigint`);
           if (context === "onboarding") await db.$queryRaw(advanceOnboardingSql(viewer.id, "CONFIRM", null, now));
-          return { kind: "linked", run: null, importing: null, effects: [] };
+          return { kind: "linked", run: null, importing: null, effects: [{ kind: "seed_ratings" }] };
         }
         if (await verifiedElsewhere(db, "LICHESS", externalId, viewer.id)) return { kind: "conflict", reason: "linked_elsewhere" };
         const created = await createLink(db, viewer, insert, context === "onboarding" ? { step: "CONFIRM" } : null, now);
@@ -399,6 +408,7 @@ export async function linkLichess(input: {
             name: "account_linked",
             props: { provider: "lichess", context, is_verified: true, total_rated_games_bucket: bucketOf(insert.totalRatedGames) },
           },
+          { kind: "seed_ratings" },
         ];
         if (created.queued) effects.unshift({ kind: "kick", reason: "import" });
         return { kind: "linked", run: toRunView(created.run), importing: insert.totalRatedGames, effects };

@@ -2368,3 +2368,9 @@ Every finding in the five critiques that concerns this phase, and what this revi
 | AP-07 (`playedAt` rename) | Use one column `playedAt` instead of `endedAt` | Rejected for P12: P12 follows the column P2 ships (`endedAt`, CS R-01); if P2 renames it, P12's two queries follow. The wire field stays `playedAt` | §7.2 TOU-11m |
 | AP-22 (`no-store` vs `no-cache`) | Private routes should revalidate | Rejected for P12's three private reads: they are < 2 KB and change on every event, so revalidation saves nothing; `private-etag` remains available | §7.2 |
 | AP-17 (per-IP handshake guard) | Raise the per-IP limits | Not P12's: P2's handshake guard; arenas add no extra handshakes | — |
+
+
+## Handoff from Phase 9 (recorded 2026-11-19, P9 FIX-1)
+
+- Ratings: `player_ratings` (Glicko-2, pools Bullet / Blitz / Rapid, M9) is written only by the socket's finish statement and repaired by `repairRatings`; tournament games stay unrated unless this phase decides otherwise (P9 `ratedEligible` rules, plan §8.5). The recompute tool (`apps/web/scripts/ratings/recompute.ts`) is the admin's way to rebuild a member's ratings from their games.
+- Moderation: challenge links and position shares are bearer links; admin views must show codes only to admins and never send them to telemetry (P9 FIX-1 redaction covers `/join`, `/s`, `/play/friend`, `/api/challenges`, `/api/shared-positions`, `/og/*`).

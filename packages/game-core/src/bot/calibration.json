@@ -1,0 +1,186 @@
+{
+  "build": "sf18-lite-1a3515d5bd9d",
+  "date": "2026-11-18",
+  "rows": [
+    {
+      "shown": 400,
+      "measured": 352,
+      "ci95": 110,
+      "games": 300,
+      "calibrated": true,
+      "row": {
+        "elo": 400,
+        "limitStrength": false,
+        "uciElo": null,
+        "skill": 0,
+        "nodes": 100,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.6,
+          "maxLossCp": 300,
+          "randomPct": 0.41
+        }
+      }
+    },
+    {
+      "shown": 600,
+      "measured": 554,
+      "ci95": 101,
+      "games": 400,
+      "calibrated": true,
+      "row": {
+        "elo": 600,
+        "limitStrength": false,
+        "uciElo": null,
+        "skill": 1,
+        "nodes": 250,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.6,
+          "maxLossCp": 250,
+          "randomPct": 0.31
+        }
+      }
+    },
+    {
+      "shown": 800,
+      "measured": 833,
+      "ci95": 81,
+      "games": 600,
+      "calibrated": true,
+      "row": {
+        "elo": 800,
+        "limitStrength": false,
+        "uciElo": null,
+        "skill": 2,
+        "nodes": 500,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.6,
+          "maxLossCp": 200,
+          "randomPct": 0.21
+        }
+      }
+    },
+    {
+      "shown": 1000,
+      "measured": 1010,
+      "ci95": 72,
+      "games": 400,
+      "calibrated": true,
+      "row": {
+        "elo": 1000,
+        "limitStrength": false,
+        "uciElo": null,
+        "skill": 3,
+        "nodes": 750,
+        "multiPv": 3,
+        "weaken": {
+          "altPct": 0.6,
+          "maxLossCp": 150,
+          "randomPct": 0.2
+        }
+      }
+    },
+    {
+      "shown": 1200,
+      "measured": 1205,
+      "ci95": 51,
+      "games": 600,
+      "calibrated": true,
+      "row": {
+        "elo": 1200,
+        "limitStrength": false,
+        "uciElo": null,
+        "skill": 5,
+        "nodes": 1050,
+        "multiPv": 3,
+        "weaken": {
+          "altPct": 0.6,
+          "maxLossCp": 120,
+          "randomPct": 0.14
+        }
+      }
+    },
+    {
+      "shown": 1400,
+      "measured": 1400,
+      "ci95": 0,
+      "games": 400,
+      "calibrated": true,
+      "row": {
+        "elo": 1400,
+        "limitStrength": true,
+        "uciElo": 1400,
+        "skill": null,
+        "nodes": 20000,
+        "multiPv": 1,
+        "weaken": null
+      }
+    },
+    {
+      "shown": 1600,
+      "measured": 1575,
+      "ci95": 50,
+      "games": 500,
+      "calibrated": true,
+      "row": {
+        "elo": 1600,
+        "limitStrength": true,
+        "uciElo": 1520,
+        "skill": null,
+        "nodes": 40000,
+        "multiPv": 1,
+        "weaken": null
+      }
+    },
+    {
+      "shown": 1800,
+      "measured": 1765,
+      "ci95": 74,
+      "games": 400,
+      "calibrated": true,
+      "row": {
+        "elo": 1800,
+        "limitStrength": true,
+        "uciElo": 1790,
+        "skill": null,
+        "nodes": 70000,
+        "multiPv": 1,
+        "weaken": null
+      }
+    },
+    {
+      "shown": 2000,
+      "measured": 2035,
+      "ci95": 98,
+      "games": 400,
+      "calibrated": true,
+      "row": {
+        "elo": 2000,
+        "limitStrength": true,
+        "uciElo": 2140,
+        "skill": null,
+        "nodes": 120000,
+        "multiPv": 1,
+        "weaken": null
+      }
+    },
+    {
+      "shown": 2200,
+      "measured": 2186,
+      "ci95": 111,
+      "games": 200,
+      "calibrated": true,
+      "row": {
+        "elo": 2200,
+        "limitStrength": true,
+        "uciElo": 2340,
+        "skill": null,
+        "nodes": 250000,
+        "multiPv": 1,
+        "weaken": null
+      }
+    }
+  ]
+}

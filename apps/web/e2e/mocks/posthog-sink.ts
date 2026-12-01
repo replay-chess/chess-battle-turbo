@@ -22,9 +22,20 @@ export type SinkEvent = {
   event: string;
   distinct_id: string | null;
   properties: Record<string, unknown>;
+  /** Epoch ms the event says it was captured (its `timestamp`), or null. */
+  capturedAt: number | null;
   receivedAt: number;
   path: string;
 };
+
+/**
+ * The time a `?since=` reads: when the event was captured, else when it arrived. A server's batched flush can deliver an
+ * event of the previous test after the next one started (FIX-1: challenge.spec on webkit-iphone counted the chromium
+ * run's challenge_accepted of the same member, "Expected 1, Received 2").
+ */
+export function eventTime(e: Pick<SinkEvent, "capturedAt" | "receivedAt">): number {
+  return e.capturedAt ?? e.receivedAt;
+}
 
 export const DEFAULT_SINK_PORT = 4011;
 const MAX_EVENTS = 10_000;
@@ -67,12 +78,13 @@ export function extractEvents(payload: unknown): Array<Omit<SinkEvent, "received
         : [];
   return list.flatMap((item) => {
     if (!item || typeof item !== "object") return [];
-    const e = item as { event?: unknown; distinct_id?: unknown; properties?: Record<string, unknown> };
+    const e = item as { event?: unknown; distinct_id?: unknown; properties?: Record<string, unknown>; timestamp?: unknown };
     if (typeof e.event !== "string") return [];
     const properties = { ...(e.properties ?? {}) };
     const distinct =
       typeof e.distinct_id === "string" ? e.distinct_id : typeof properties.distinct_id === "string" ? properties.distinct_id : null;
-    return [{ event: e.event, distinct_id: distinct, properties }];
+    const at = typeof e.timestamp === "number" ? e.timestamp : typeof e.timestamp === "string" ? Date.parse(e.timestamp) : NaN;
+    return [{ event: e.event, distinct_id: distinct, properties, capturedAt: Number.isFinite(at) ? at : null }];
   });
 }
 
@@ -99,7 +111,7 @@ export function createPosthogSink() {
         const name = url.searchParams.get("event");
         return json(res, 200, {
           events: events.filter(
-            (e) => e.receivedAt >= since && (!distinctId || e.distinct_id === distinctId) && (!name || e.event === name),
+            (e) => eventTime(e) >= since && (!distinctId || e.distinct_id === distinctId) && (!name || e.event === name),
           ),
         });
       }

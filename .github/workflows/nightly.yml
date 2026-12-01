@@ -178,6 +178,8 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p5.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p6.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p7.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p9.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p9.sql
           echo "E2E_SOCKET_DATABASE_URL=postgresql://replay_realtime:$RT_PW@localhost:5432/replay" >> "$GITHUB_ENV"
           echo "E2E_WORKER_DATABASE_URL=postgresql://replay_worker:$WK_PW@localhost:5432/replay" >> "$GITHUB_ENV"
       - name: Build (test app env, hooks on, sinks on)
@@ -190,6 +192,22 @@ jobs:
       - name: "P7 coach-off project (only the coach flags off: its own `pnpm start` on :3112; plan §12.6)"
         if: matrix.shard == 2
         run: pnpm --filter web exec playwright test --project=coach-off
+      - name: Keep the main step's report and results (the P9 step writes the same folders)
+        if: success() || failure()
+        working-directory: apps/web
+        run: |
+          if [ -d playwright-report ]; then mv playwright-report playwright-report-main; fi
+          if [ -d test-results ]; then mv test-results test-results-main; fi
+      - name: P9 specs with play-hub-v3 on (@p9 incl. @slow real-timing queue specs and the challenge sign-up trial)
+        # phase-09 plan §12.4: queue-timeout.real.spec.ts and challenge-signup-trial.spec.ts are @slow (E2E_SLOW=1 above);
+        # the sign-up spec creates one throwaway `+clerk_test` user in the Clerk development instance (NIGHTLY=1 only).
+        # The main step above leaves @p9 out (play-hub-v3 off there, as on the dev site today).
+        if: success() || failure()
+        env:
+          E2E_PHASES: "9"
+          NIGHTLY: "1"
+          FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,play-hub-v3:on,online-legend-pool:on
+        run: pnpm --filter web exec playwright test --project=chromium --project=play-queue --shard=${{ matrix.shard }}/4
       - if: always()
         uses: actions/upload-artifact@v6
         with:
@@ -197,6 +215,8 @@ jobs:
           path: |
             apps/web/playwright-report/
             apps/web/test-results/results.json
+            apps/web/playwright-report-main/
+            apps/web/test-results-main/results.json
           retention-days: 14
 
   devices-full:
@@ -314,6 +334,9 @@ jobs:
       E2E_NEON_SUSPEND: "1"
       E2E_BASE_URL: https://replay-chess-dev-replaychess007-1069.vercel.app
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      # The e2e remote-database guard (apps/web/e2e/fixtures/remote-db-guard.ts): this job tests the deployed dev
+      # site and its Neon dev branch on purpose.
+      E2E_ALLOW_REMOTE_DB: "1"
       DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
       DIRECT_URL: ${{ secrets.DEV_DATABASE_URL }}
       NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
@@ -377,6 +400,12 @@ jobs:
         # built on other branches), so the P8 boards are gated on their own as P5's are.
         if: success() || failure()
         run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 8 --phase 8 --markdown "$GITHUB_STEP_SUMMARY"
+      - name: P9 design-state coverage (the 20 play boards; missing or unexplained states fail)
+        if: success() || failure()
+        env:
+          # playwright.config.ts lists the @p9 specs only while play-hub-v3 is on (the listing reads FLAGS_OVERRIDE).
+          E2E_PLAY_HUB_V3: "on"
+        run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 9 --phase 9 --markdown "$GITHUB_STEP_SUMMARY"
 
   lighthouse:
     # Lighthouse CI (mobile) on the demo game (phase-02 plan 12.8): LCP ≤ 2.5 s, CLS ≤ 0.02, TBT ≤ 200 ms.
@@ -459,6 +488,58 @@ jobs:
         with:
           name: lighthouse-share
           path: apps/web/lhci-report-share/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  lighthouse-join:
+    # phase-09 plan §12.10: Lighthouse (mobile) on the signed-out /join/<code>: Performance ≥ 90, CLS ≤ 0.05. The code
+    # is the §6.8 dev seed's open challenge; the P9 flags on through the test hooks (the page is play-hub-v3's).
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      CI: "1"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_DEV_WIDGETS: "0"
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      ALLOW_TEST_HOOKS: "1"
+      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,play-hub-v3:on,online-legend-pool:on
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Migrate and seed (the P9 dev seed's challenges)
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+          pnpm --filter @repo/db seed:content -- --apply
+          pnpm --filter web exec tsx ../../packages/db/seed/p09-dev.ts --apply
+      - run: pnpm --filter web build
+      - name: Lighthouse CI (/join)
+        working-directory: apps/web
+        run: npx --yes @lhci/cli@0.14.0 autorun --config=lighthouserc.join.cjs
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: lighthouse-join
+          path: apps/web/lhci-report-join/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -617,6 +698,9 @@ jobs:
       CI: "1"
       E2E_BASE_URL: https://replay-chess-dev-replaychess007-1069.vercel.app
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      # The e2e remote-database guard (apps/web/e2e/fixtures/remote-db-guard.ts): this job tests the deployed dev
+      # site and its Neon dev branch on purpose.
+      E2E_ALLOW_REMOTE_DB: "1"
       DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
       DIRECT_URL: ${{ secrets.DEV_DATABASE_URL }}
       E2E_TEST_TOKEN: ${{ secrets.E2E_TEST_TOKEN }}
@@ -891,6 +975,9 @@ jobs:
       DODO_HOSTED: "1"
       E2E_BASE_URL: https://replay-chess-dev-replaychess007-1069.vercel.app
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      # The e2e remote-database guard (apps/web/e2e/fixtures/remote-db-guard.ts): this job tests the deployed dev
+      # site and its Neon dev branch on purpose.
+      E2E_ALLOW_REMOTE_DB: "1"
       DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
       DIRECT_URL: ${{ secrets.DEV_DATABASE_URL }}
       HASH_PEPPER: ${{ secrets.DEV_HASH_PEPPER }}

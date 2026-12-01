@@ -73,7 +73,7 @@ describe("endpoint registry", () => {
     for (const f of areaFiles) assert.match(index, new RegExp(`from "\\./${f}"`), f);
   });
 
-  it("declares the endpoints of P1 (plan §7.3/§7.4), P2 games (phase-02 §7.1), P3 review, share, archive and practice (phase-03 §7.2), P4 accounts, import, onboarding and activation (phase-04 §7.0), P5 train, home and reports (phase-05 §7.2), P6 weakness (phase-06 §7.1), P7 coach and P8 catalogue, admin, internal and learn (phase-08 §7.0)", () => {
+  it("declares the endpoints of P1 (plan §7.3/§7.4), P2 games (phase-02 §7.1), P3 review, share, archive and practice (phase-03 §7.2), P4 accounts, import, onboarding and activation (phase-04 §7.0), P5 train, home and reports (phase-05 §7.2), P6 weakness (phase-06 §7.1), P7 coach, P8 catalogue, admin, internal and learn (phase-08 §7.0) and P9 challenges, ratings and shared positions (phase-09 §7)", () => {
     assert.deepEqual(HTTP_ENDPOINTS.map((e) => e.id).sort(), [
       "accounts.chesscom.link", "accounts.chesscom.lookup", "accounts.lichess.callback", "accounts.lichess.start",
       "accounts.list", "accounts.sync", "accounts.unlink", "accounts.update",
@@ -82,6 +82,7 @@ describe("endpoint registry", () => {
       "billing.refresh",
       "catalog.legacy.pickers", "catalog.legends", "catalog.openings.get", "catalog.openings.index", "catalog.openings.list",
       "catalog.positions.get", "catalog.positions.list",
+      "challenges.accept", "challenges.cancel", "challenges.create", "challenges.decline", "challenges.get",
       "coach.context", "coach.hint", "coach.messages.create", "coach.messages.feedback", "coach.messages.get",
       "coach.messages.retry", "coach.messages.stop", "coach.suggestions", "coach.threads.messages",
       "cron.daily",
@@ -90,10 +91,13 @@ describe("endpoint registry", () => {
       "import.retry", "import.status",
       "learn.lessons.progress", "learn.openings.drill", "learn.progress", "learn.revalidate",
       "me.badges", "me.games", "me.get", "me.onboarding",
+      "me.preferences.get", "me.preferences.update",
       "practice.context", "reports.create",
       "review.analyse", "review.complete", "review.get", "review.legend", "review.legend.compute", "review.moment",
       "review.pgn", "review.progress", "review.retry", "review.status",
-      "session.clear", "share.create", "share.revoke", "share.update", "socket-token.get", "subscription.get",
+      "session.clear", "share.create", "share.revoke", "share.update",
+      "shared-positions.create", "shared-positions.get", "shared-positions.revoke",
+      "socket-token.get", "subscription.get",
       "train.attempts", "train.bank", "train.cards.remove", "train.cards.skip", "train.prefs", "train.sessions.create",
       "train.sessions.end", "train.sessions.extend", "train.sessions.get", "train.themes", "train.today",
       "train.weakness.get", "train.weakness.recompute", "train.weakness.seen",

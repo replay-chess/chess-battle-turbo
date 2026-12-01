@@ -12,6 +12,11 @@
 // Phase 7 (plan §10.2, D11, DoD "no question text in PostHog"): the palette's Ask puts the member's question in `?q=` on
 // `/coach` and `/review/<ref>/coach`; the same hooks replace its value with `[redacted]` (`redactCoachQuestion`), also
 // percent-encoded inside another URL (a sign-in `redirect_url`).
+// Phase 9 (plan §10, §11.3; verify-1 security F1): challenge codes and position-share codes are bearer capabilities too.
+// `/join/<code>`, `/play/friend/<code>`, `/s/<code>`, `/api/challenges/<code>`, `/api/shared-positions/<code>`,
+// `/og/challenge/<code>` and `/og/position/<code>` become `…/:code` the same way, also URL-encoded (`redirect_url=
+// %2Fjoin%2F<code>`). Those prefixes count only as the first path segment(s) (start of the string, after a host, or
+// after a quote, space, `(`, `=`, `[`, `,`), so prose and other routes keep their text.
 // Pure and dependency-free (besides that pure module): it ships in the browser's instrumentation chunk.
 import { redactDeep, redactUsernames } from "@repo/chess-import/redact";
 
@@ -21,9 +26,26 @@ export const SHARE_CODE_PLACEHOLDER = ":code";
 /** `/r/<code>` with what may follow a path segment (end, `/`, `?`, `#`, `&`, quotes, whitespace, brackets). */
 const SHARE_PATH = /\/r\/[A-Za-z0-9_-]{1,40}(?=$|[/?#&"'\s)\]<>,])/g;
 
-/** `https://x/r/7kd0cbpz/og?v=2` → `https://x/r/:code/og?v=2`; any other string unchanged. */
+/**
+ * Phase 9 bearer routes (plan §7.1, §7.6): `<anchor>/<prefix>/<code>`, the prefix starting the path (string start, a
+ * host, or a delimiter before it). Prefixes: join, s, play/friend, api/challenges, api/shared-positions, og/challenge,
+ * og/position. Literal patterns (no runtime construction): this module ships in every page's instrumentation chunk.
+ */
+const BEARER_PATH =
+  /(^|\/\/[^/\s?#"']+|[\s"'(=[,])\/(join|s|play\/friend|api\/challenges|api\/shared-positions|og\/challenge|og\/position)\/[\w-]{1,40}(?=$|[/?#&"'\s)\]<>,])/g;
+/**
+ * The URL-encoded forms (`redirect_url=%2Fjoin%2FXTX4FXM1`), for the same prefixes and `/r/`, also encoded again
+ * (`%252F…`: a sign-in redirect whose own `redirect_url` held one; verify-2 R2-3). The placeholder keeps the layer.
+ */
+const ENCODED_PATH =
+  /(%(?:25)*)2F(r|join|s|play%(?:25)*2Ffriend|api%(?:25)*2F(?:challenges|shared-positions)|og%(?:25)*2F(?:challenge|position))%(?:25)*2F[\w-]{1,40}(?=$|[%&#"'\s)\]<>,])/gi;
+
+/** `https://x/r/7kd0cbpz/og?v=2` → `https://x/r/:code/og?v=2`, `/join/XTX4FXM1` → `/join/:code`; others unchanged. */
 export function redactSharePath(value: string): string {
-  return value.includes("/r/") ? value.replace(SHARE_PATH, `/r/${SHARE_CODE_PLACEHOLDER}`) : value;
+  let out = value.includes("/r/") ? value.replace(SHARE_PATH, `/r/${SHARE_CODE_PLACEHOLDER}`) : value;
+  if (out.includes("/")) out = out.replace(BEARER_PATH, "$1/$2/:code");
+  if (out.includes("%")) out = out.replace(ENCODED_PATH, (_m, e: string, p: string) => `${e}2F${p}${e}2F${e}3Acode`);
+  return out;
 }
 
 /** What replaces the coach's question. */

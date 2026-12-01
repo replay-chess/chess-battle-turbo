@@ -5,6 +5,7 @@
 // @repo/db, and the socket's queries counted through Prisma's `query` event. Skipped unless TEST_DATABASE_URL is set;
 // refuses any host but localhost (the tests write rows). TEST_REALTIME_DATABASE_URL (the replay_realtime role) is
 // used for the server's own client when set, which proves the role's grants.
+import type { LegendPoolEntry } from "@repo/game-core/matchmaking/types";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -174,6 +175,8 @@ export async function startDbServer(
     restoreWindowMs?: number;
     /** P3: captures the worker kicks (with ANALYSIS_WORKER_URL and a ws key in `env`). */
     kickFetch?: typeof fetch;
+    /** P9: the legend pool (default LEGEND_POOL). */
+    legendPool?: readonly LegendPoolEntry[];
   } = {},
 ): Promise<DbServer> {
   const sql = opts.sql ?? socketDb();
@@ -195,6 +198,7 @@ export async function startDbServer(
     ...(opts.onEmitParse ? { onEmitParse: opts.onEmitParse } : {}),
     ...(opts.restoreWindowMs !== undefined ? { restoreWindowMs: opts.restoreWindowMs } : {}),
     ...(opts.kickFetch ? { kickFetch: opts.kickFetch } : {}),
+    ...(opts.legendPool ? { legendPool: opts.legendPool } : {}),
   });
   const port = await booted.handle.listen(0, "127.0.0.1");
   if (opts.restore !== false) await booted.restore();

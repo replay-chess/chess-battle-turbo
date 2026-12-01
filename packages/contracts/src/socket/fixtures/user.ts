@@ -2,12 +2,17 @@
 // the worker and web tests, and the size tests. `worst` fills every field to its longest realistic value (25-char
 // refs, 7-digit counters, the longest provider and error code, ISO instants, a full entitlement DTO with a payment
 // issue and a scheduled period end), which is what USER_EVENT_BUDGETS are asserted against.
-import type { UserEventName, UserEventPayload } from "../user";
+import { clipDisplayName, type UserEventName, type UserEventPayload } from "../user";
 
 export const USER_FIXTURE_RUN_REF = "cm3p4r8un0001slzpimp4rtq1";
 export const USER_FIXTURE_GAME_REF = "cm3p4g4me0003slzpfirst0g1";
 /** A weakness snapshot key: `{weekStart}.{computedAt epoch ms in base36}` (2026-11-16, computed 2026-11-17 09:30Z). */
 export const USER_FIXTURE_SNAPSHOT_KEY = `2026-11-16.${Date.parse("2026-11-17T09:30:00.000Z").toString(36)}`;
+/** P9: a challenge code and the game its accept created. */
+export const USER_FIXTURE_CHALLENGE_CODE = "8KQ2XM7P";
+export const USER_FIXTURE_CHALLENGE_GAME_REF = "cm3p9chl0004slzpfriend7g2";
+/** A 40-character display name (the token's DISPLAY_NAME_MAX), clipped to the event's 32 bytes. */
+export const USER_FIXTURE_LONG_NAME = "Alexandra Konstantinova-Petrovskaya, Jr.";
 
 /** Typical payloads, as the Done screen sees an import of the design's 480 games. */
 export function userEventFixtures(): { [N in UserEventName]: UserEventPayload<N> } {
@@ -71,6 +76,15 @@ export function userEventFixtures(): { [N in UserEventName]: UserEventPayload<N>
     "weakness:ready": { v: 1, snapshotKey: USER_FIXTURE_SNAPSHOT_KEY, status: "ready", version: 3, bumped: true, topLabel: "Missed forks" },
     // P7 (phase-07 §7.9): the verified LLM text of White's review is written (prompt v1).
     "review:text_ready": { v: 1, gameRef: USER_FIXTURE_GAME_REF, color: "w", status: "ready", promptVersion: 1 },
+    // P9 (phase-09 §7.3): Martin accepted the design's link; someone declined it; a hub change on the phone.
+    "challenge:accepted": {
+      v: 1,
+      code: USER_FIXTURE_CHALLENGE_CODE,
+      gameRef: USER_FIXTURE_CHALLENGE_GAME_REF,
+      by: { displayName: "martin_k" },
+    },
+    "challenge:declined": { v: 1, code: USER_FIXTURE_CHALLENGE_CODE, by: { displayName: "Priya Raman" } },
+    "prefs:updated": { v: 1, version: 13 },
   };
 }
 
@@ -155,5 +169,13 @@ export function worstUserEventFixtures(): { [N in UserEventName]: UserEventPaylo
     },
     // P7: the longest status and the highest prompt version a payload may carry.
     "review:text_ready": { v: 1, gameRef: USER_FIXTURE_GAME_REF, color: "b", status: "fallback", promptVersion: 9_999 },
+    "challenge:accepted": {
+      v: 1,
+      code: USER_FIXTURE_CHALLENGE_CODE,
+      gameRef: USER_FIXTURE_CHALLENGE_GAME_REF,
+      by: { displayName: clipDisplayName(USER_FIXTURE_LONG_NAME) },
+    },
+    "challenge:declined": { v: 1, code: USER_FIXTURE_CHALLENGE_CODE, by: { displayName: clipDisplayName(USER_FIXTURE_LONG_NAME) } },
+    "prefs:updated": { v: 1, version: 2_147_483_647 },
   };
 }

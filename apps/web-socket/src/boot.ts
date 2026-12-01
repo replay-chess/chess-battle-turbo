@@ -6,7 +6,9 @@
 // Database traffic is only: one load per game on the first join, checkpoints/finish of live games, the boot restore
 // list and stale sweep, and the opportunistic sweep after a finish. With no live games the server sends no query
 // at all (plan 7.7), so the Neon compute can scale to zero.
+import type { LegendPoolEntry } from "@repo/game-core/matchmaking/types";
 import type { SqlClient } from "@repo/db/live";
+import type { TransactionRunner } from "./game/repairRatings";
 import { createAnalysisHook } from "./analysis/afterEnd";
 import { createWorkerKicker, type WorkerKicker } from "./analysis/kick";
 import { createSocketServer, type SocketServerHandle } from "./app";
@@ -17,11 +19,16 @@ import { startMetricsPush } from "./obs/metrics";
 import { gamesByPhase } from "./http/metrics";
 import { NOOP_SERVER_TELEMETRY, type ServerTelemetry } from "./obs/posthog";
 import { Journal } from "./persist/journal";
-import { createOutboxPersistence, type OutboxPersistence } from "./persist/outbox";
+import { createOutboxPersistence, type OutboxPersistence, type RatingsApplied } from "./persist/outbox";
+import { RatingCache } from "./game/ratingCache";
+import type { LiveSession } from "./game/LiveSession";
+import { createQueueStore } from "./queue/store";
+import { captureQueueEvent } from "./queue/metrics";
+import { ratingBucketOf } from "./game/ratedGame";
 import { restoreAtBoot, type RestoreReport } from "./persist/restore";
 import type { LogFields, Logger, Metrics } from "./ports";
 
-export type BootDb = SqlClient & { $disconnect(): Promise<void> };
+export type BootDb = SqlClient & { $disconnect(): Promise<void> } & Partial<TransactionRunner>;
 
 export interface BootOptions {
   env: ServerEnv;
@@ -51,6 +58,8 @@ export interface BootOptions {
   onEmitParse?: (event: string) => void;
   /** P3: the worker kick's transport (tests capture the signed kicks); default `fetch` to ANALYSIS_WORKER_URL. */
   kickFetch?: typeof fetch;
+  /** P9: the legend pool (default LEGEND_POOL). Tests inject a pool built from real rows. */
+  legendPool?: readonly LegendPoolEntry[];
 }
 
 export interface BootedServer {
@@ -89,6 +98,28 @@ export async function bootServer(options: BootOptions): Promise<BootedServer> {
     metrics,
     ...(options.kickFetch ? { fetchImpl: options.kickFetch } : {}),
   });
+  // P9: one rating cache for the matchmaker, the session builds and the rated finish (plan 7.7).
+  const ratings = new RatingCache();
+  const onRatingsApplied = (session: LiveSession, applied: RatingsApplied) => {
+    const { rating, values, pair, endedAt } = applied;
+    ratings.set(rating.w.userRef, rating.pool, values.w, endedAt);
+    ratings.set(rating.b.userRef, rating.pool, values.b, endedAt);
+    for (const side of ["w", "b"] as const) {
+      const change = pair[side];
+      captureQueueEvent(telemetry, env.appEnv, "rating_changed", rating[side].userRef, {
+        pool: change.pool,
+        delta: change.delta,
+        before_bucket: ratingBucketOf(change.before),
+        provisional: change.provisional,
+        games: values[side].games,
+      });
+    }
+    if (applied.repaired) {
+      captureQueueEvent(telemetry, env.appEnv, "ratings_repaired", rating.w.userRef, { pool: pair.w.pool });
+      log.warn("ratings repaired after a guard rejection", { game: session.ref });
+    }
+  };
+  const queueStore = createQueueStore({ db, metrics, now });
   const afterEnd = createAnalysisHook({
     kicker,
     emitToUser: (userRef, event, data) => handle?.userRooms.emitToUser(userRef, event, data),
@@ -109,6 +140,8 @@ export async function bootServer(options: BootOptions): Promise<BootedServer> {
     ...(options.outbox ?? {}),
     onEndCommitted: afterEnd,
     onSweepFinished: () => void kicker.kick({ v: 1, reason: "live_end" }),
+    ratingsApply: env.ratingsApply,
+    onRatingsApplied,
   });
 
   handle = createSocketServer({
@@ -120,10 +153,14 @@ export async function bootServer(options: BootOptions): Promise<BootedServer> {
     timing,
     now,
     restored: false,
+    ratings,
+    queueStore,
+    lastStatementAt: () => queueStore.lastStatementAt(),
     ...(options.loopLag ? { loopLag: options.loopLag } : {}),
     ...(options.drainTimeoutMs !== undefined ? { drainTimeoutMs: options.drainTimeoutMs } : {}),
     ...(options.onDrainRequested ? { onDrainRequested: options.onDrainRequested } : {}),
     ...(options.onEmitParse ? { onEmitParse: options.onEmitParse } : {}),
+    ...(options.legendPool ? { legendPool: options.legendPool } : {}),
   });
   const h = handle;
   journal?.startCleanup(() => new Set([...liveRefs(), ...(handle ? handle.registry.deferredRefs() : [])]));

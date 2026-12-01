@@ -16,6 +16,11 @@ function sizeFor(sections: number): "sm" | "lg" | "xl" {
   return "xl";
 }
 
+/**
+ * A row's key cluster. It wraps (right-aligned, at most 60% of the row) instead of overrunning the next column: with
+ * P9's fourth section ("On the Play hub") the 1440 × 900 dialog has four narrow columns (verify-1 UI #8: "Q or R or B
+ * or N" ran into the Review column and labels wrapped one word per line).
+ */
 function Keys({ keys }: { keys: string[][] }) {
   return (
     // Long sequences ("1 or 2 or 3 or 4", "Shift ← or Shift →") wrap inside their column instead of spilling into the

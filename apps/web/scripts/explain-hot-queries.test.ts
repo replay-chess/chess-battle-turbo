@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { p5HotQueries, p5IndexNames, p5PlanProblems, p6HotQueries, PURGE_BANK_MIGRATION, PURGE_BANK_STATEMENTS } from "./explain-hot-queries";
+import { p5HotQueries, p5IndexNames, p5PlanProblems, p6HotQueries, p9HotQueries, p9IndexNames, PURGE_BANK_MIGRATION, PURGE_BANK_STATEMENTS } from "./explain-hot-queries";
 
 const scan = (rel: string, type = "Index Scan") => ({ "Node Type": type, "Relation Name": rel });
 
@@ -61,5 +61,26 @@ describe("P5 explain gate", () => {
     assert.deepEqual(p5PlanProblems(scan("weakness_snapshots", "Seq Scan"), sweep), []);
     assert.deepEqual(p5PlanProblems(scan("game_players", "Seq Scan"), sweep), ["Seq Scan on game_players"]);
     assert.deepEqual(p5PlanProblems(scan("jobs", "Seq Scan"), sweep), ["Seq Scan on jobs"]);
+  });
+});
+
+describe("P9 explain gate (phase-09 plan 9.2)", () => {
+  it("adds the rating hot paths, a Seq Scan over player_ratings fails, and the M9 indexes come from protected-indexes.txt", () => {
+    const names = p9HotQueries().map((q) => q.name);
+    for (const prefix of ["P9 createMatchedGame", "P9 finish with the rating fragment", "P9 effective ratings"]) {
+      assert.ok(names.some((n) => n.startsWith(prefix)), prefix);
+    }
+    assert.deepEqual(p5PlanProblems(scan("player_ratings", "Seq Scan"), {}), ["Seq Scan on player_ratings"]);
+    // A member's live games: the open-games index, or the two player indexes (BitmapOr); one player index is not enough.
+    const idx = (name: string) => ({ "Node Type": "Bitmap Index Scan", "Index Name": name });
+    const live: string[][] = [["games_open_idx"], ["games_white_player_idx", "games_black_player_idx"]];
+    assert.deepEqual(p5PlanProblems({ "Node Type": "Bitmap Heap Scan", Plans: [idx("games_open_idx")] }, { uses: [live] }), []);
+    const or = { "Node Type": "BitmapOr", Plans: [idx("games_white_player_idx"), idx("games_black_player_idx")] };
+    assert.deepEqual(p5PlanProblems({ "Node Type": "Bitmap Heap Scan", Plans: [or] }, { uses: [live] }), []);
+    assert.deepEqual(p5PlanProblems({ "Node Type": "Bitmap Heap Scan", Plans: [idx("games_white_player_idx")] }, { uses: [live] }), [
+      "does not use games_open_idx or games_white_player_idx + games_black_player_idx",
+    ]);
+    assert.deepEqual(p5PlanProblems(scan("games"), { uses: ["games_open_idx"] }), ["does not use games_open_idx"]);
+    assert.deepEqual(p9IndexNames(), ["challenges_open_idx", "user_settings_reminder_idx", "game_players_h2h_idx", "shares_owner_created_idx"]);
   });
 });

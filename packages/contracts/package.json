@@ -9,7 +9,8 @@
     "./http/registry": "./src/http/registry/index.ts",
     "./socket/*": "./src/socket/*.ts",
     "./internal/*": "./src/internal/*.ts",
-    "./limits": "./src/limits.ts"
+    "./limits": "./src/limits.ts",
+    "./moderation/*": "./src/moderation/*.ts"
   },
   "scripts": {
     "test": "tsx --test \"src/**/*.test.ts\"",

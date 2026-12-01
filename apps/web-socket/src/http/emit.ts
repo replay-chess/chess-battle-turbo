@@ -22,6 +22,8 @@ export interface EmitDeps extends InternalAuthDeps {
   metrics: Metrics;
   /** Test spy: called right before `data` is parsed. */
   onParse?(event: string): void;
+  /** After a delivery to a user room (P9 FIX-3: `challenge:accepted` ends the creator's queue search). */
+  onUserEmit?(event: string, userRef: string, data: Record<string, unknown>): void;
 }
 
 /** dedupeKey → expiry (insertion order = expiry order). */
@@ -86,6 +88,16 @@ export function mountEmit(app: Express, deps: EmitDeps): void {
       for (const r of live) {
         if (r.kind === "user") deps.userRooms.emitToUser(r.id, body.event, payload);
         else deps.io.to(r.name).emit(body.event, payload);
+      }
+      if (deps.onUserEmit) {
+        for (const r of live) {
+          if (r.kind !== "user") continue;
+          try {
+            deps.onUserEmit(body.event, r.id, payload);
+          } catch {
+            // A hook never fails a delivery that already went out.
+          }
+        }
       }
       if (key) dedupe.add(key, now);
       deps.metrics.count("ws.emit", { event: body.event, result: "delivered" }, live.length);

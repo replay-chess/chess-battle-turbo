@@ -13,6 +13,7 @@ import { ServerClock } from "../clock/serverClock";
 import type { GameController } from "../controller";
 import { createGameStore, nextClientMoveId, type GameStore } from "../store";
 import { withTelemetry } from "../telemetryLazy";
+import { recordRatingResult } from "./ratingResults";
 
 /** Server events of the game and spectate rooms (plan 7.4.5). `session:hello` is handled by the connection. */
 export const GAME_EVENT_NAMES: readonly ServerEventName[] = [
@@ -235,6 +236,8 @@ export function createLiveController(snapshot: GameState, deps: LiveDeps): LiveC
         rt.on(name, (payload: { ref?: string }) => {
           if (name !== "server:restarting" && payload?.ref !== ref) return;
           validator?.(name, payload);
+          // P9: the result card's rating line (the reducer keeps no game:result state).
+          if (name === "game:result") recordRatingResult(ref, (payload as { ratings?: unknown }).ratings);
           dispatch({ type: "event", event: { name, payload } as ServerEvent, now: Date.now() });
         }),
       );

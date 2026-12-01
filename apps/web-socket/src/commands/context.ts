@@ -7,6 +7,8 @@ import type { Timing } from "../config/timing";
 import type { LiveSession } from "../game/LiveSession";
 import type { SocketIndex } from "../game/presence";
 import type { SessionRegistry } from "../game/SessionRegistry";
+import type { RatingCache } from "../game/ratingCache";
+import type { Matchmaker } from "../queue/Matchmaker";
 import type { Logger, Metrics } from "../ports";
 import type { SocketData } from "../server/handshake";
 import type { UserRooms } from "../server/rooms";
@@ -36,6 +38,10 @@ export interface CommandContext {
   now(): number;
   log: Logger;
   metrics: Metrics;
+  /** P9: the quick-match queue (absent on servers without a database). */
+  queue?: Matchmaker;
+  /** P9: the rating cache (the token's `r` claim on `session:refresh_token`). */
+  ratings?: RatingCache;
 }
 
 export type CommandHandler<N extends CommandName> = (

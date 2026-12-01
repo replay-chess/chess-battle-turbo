@@ -2,7 +2,8 @@
 // (`getViewerRecord()`, lib/auth/viewer.ts, React cache()), so the layout, getViewer() and the qk.me() seed share a
 // single DB statement per render. `toShellSession` stays the pure mapping.
 import { cache } from "react";
-import { getViewerRecord, toShellUserRecord, viewerOptions } from "@/lib/auth/viewer";
+import { getViewer, getViewerRecord, toShellUserRecord, viewerOptions } from "@/lib/auth/viewer";
+import { getFlags } from "@/lib/flags";
 import { toShellSession, type ShellSession } from "./shell-user";
 import type { ChromeMode } from "./types";
 
@@ -13,7 +14,9 @@ import type { ChromeMode } from "./types";
 export const getShellSession = cache(async (): Promise<ShellSession | null> => {
   const record = await getViewerRecord();
   if (!record) return null;
-  return toShellSession(toShellUserRecord(record), await viewerOptions());
+  // P9: the rating chip's source follows `play-hub-v3` (getViewer() and getFlags() are cache()'d: no extra read).
+  const playHubV3 = (await getFlags(await getViewer()))["play-hub-v3"];
+  return toShellSession(toShellUserRecord(record), { ...(await viewerOptions()), playHubV3 });
 });
 
 /**

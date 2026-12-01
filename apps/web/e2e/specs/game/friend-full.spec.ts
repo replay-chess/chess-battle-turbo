@@ -38,7 +38,9 @@ function mainLine(): { uci: string[]; finalFen: string; lastSan: string } {
   return { uci, finalFen: chess.fen(), lastSan: main.san.at(-1)! };
 }
 
-test.describe("friend game", { tag: p2("@smoke", "@local-only") }, () => {
+// `@legacy-play`: the legacy /play friend flow (playwright.config.ts leaves it out with play-hub-v3 on, where a friend
+// game is a challenge link: e2e/specs/play/challenge.spec.ts creates, accepts and plays one).
+test.describe("friend game", { tag: p2("@smoke", "@local-only", "@legacy-play") }, () => {
   test(
     "create from /play on a legend, join by link, study, ready, first move",
     { tag: gameTags("state", ["waiting", "study", "abort", "their_move"]) },

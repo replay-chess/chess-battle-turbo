@@ -17,6 +17,7 @@ import { homeClientEvents, homeEvents } from "./events/home";
 import { importEvents, importServerEvents } from "./events/import";
 import { learnClientEvents, learnEvents, learnServerEvents } from "./events/learn";
 import { onboardingClientEvents, onboardingEvents, onboardingServerEvents } from "./events/onboarding";
+import { playClientEvents, playEvents, playServerEvents } from "./events/play";
 import { reviewClientEvents, reviewEvents, reviewServerEvents } from "./events/review";
 import { shellEvents } from "./events/shell";
 import { systemClientEvents, systemEvents, systemServerEvents } from "./events/system";
@@ -83,6 +84,7 @@ export {
   OPENING_SEARCH_KINDS,
   ECO_FAMILIES,
 } from "./events/learn";
+export { playEvents, playClientEvents, playServerEvents, ratingBucket, CODE_HASH } from "./events/play";
 export { FORBIDDEN_PROPERTY_NAMES, PII_PATTERNS, findPii, type PiiFinding } from "./pii";
 
 export const EVENTS = {
@@ -99,6 +101,7 @@ export const EVENTS = {
   ...weaknessEvents,
   ...coachEvents,
   ...learnEvents,
+  ...playEvents,
 } as const;
 
 export type Events = typeof EVENTS;
@@ -127,6 +130,8 @@ export type CoachClientEventName = keyof typeof coachClientEvents;
 export type CoachServerEventName = keyof typeof coachServerEvents;
 export type LearnClientEventName = keyof typeof learnClientEvents;
 export type LearnServerEventName = keyof typeof learnServerEvents;
+export type PlayClientEventName = keyof typeof playClientEvents;
+export type PlayServerEventName = keyof typeof playServerEvents;
 
 /** Super properties PostHog adds to every event (set from NEXT_PUBLIC_APP_ENV). */
 export const COMMON_PROPERTIES = z

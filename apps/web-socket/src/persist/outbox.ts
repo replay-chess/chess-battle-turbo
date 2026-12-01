@@ -23,6 +23,7 @@ import {
   loadLiveGame,
   loadRestoreCandidates,
   prewarm,
+  ratedRowsOf,
   staleSweep,
   withTransientRetry,
   type LiveGameRecord,
@@ -30,13 +31,29 @@ import {
   type StaleSweepResult,
 } from "@repo/db/live";
 import { buildPgn, type AbortedBy, type GameResult, type Side } from "@repo/game-core";
+import type { RatingPair } from "@repo/contracts/socket/events";
 import type { EndCommitted } from "../analysis/afterEnd";
 import type { Timing } from "../config/timing";
 import type { LiveSession } from "../game/LiveSession";
+import { cachedAfter, finishPlanOf, ratingPairOf, type FinishPlan, type SessionRating } from "../game/ratedGame";
+import type { PoolRating } from "../game/ratingCache";
+import { repairRatings, type RepairResult, type TransactionRunner } from "../game/repairRatings";
 import type { LivePersistence, Logger, Metrics, OutboxStats, RematchOutcome } from "../ports";
 import type { Journal } from "./journal";
 
-type Db = SqlClient & { $disconnect(): Promise<void> };
+type Db = SqlClient & { $disconnect(): Promise<void> } & Partial<TransactionRunner>;
+
+/** P9: what a rated finish applied (the rating cache update, `rating_changed`, `ratings_repaired`). */
+export interface RatingsApplied {
+  rating: SessionRating;
+  pair: RatingPair;
+  /** What each member's pool row now holds. */
+  values: { w: PoolRating; b: PoolRating };
+  /** The guard rejected a row and repairRatings wrote it (plan 8.6). */
+  repaired: boolean;
+  /** Epoch ms of the game's end. */
+  endedAt: number;
+}
 
 export const STATEMENT_BUDGET_MS = 8_000;
 /** The stale sweep is one SELECT plus one statement per stale game (≤ 50): a budget for the whole pass. */
@@ -112,6 +129,13 @@ export interface OutboxDeps {
   onEndCommitted?(session: LiveSession, end: EndCommitted): void;
   /** P3: the stale sweep abandoned games (their finish enqueued analysis jobs): wake the worker. */
   onSweepFinished?(abandoned: readonly string[]): void;
+  /**
+   * P9 RATINGS_APPLY (phase-09 plan 7.9, 14.3). False: rated games finish without the rating fragment and
+   * `game:result.ratings` is null (the recompute tool catches up). Default true.
+   */
+  ratingsApply?: boolean;
+  /** P9: a rated finish applied (or repaired) both members' ratings. Must not throw. */
+  onRatingsApplied?(session: LiveSession, applied: RatingsApplied): void;
 }
 
 export interface OutboxPersistence extends LivePersistence {
@@ -379,6 +403,62 @@ export function createOutboxPersistence(deps: OutboxDeps): OutboxPersistence {
     void sweep();
   };
 
+  /**
+   * After a committed rated finish (plan 8.6): 2 rows written → the planned values; fewer → repairRatings in its own
+   * transaction (counted `ratings.guard_retry`); a replayed finish (an earlier attempt committed, its response lost)
+   * → the planned values, which that attempt wrote. Null when the repair fails too (the recompute tool is the fix).
+   */
+  async function settleRatings(
+    session: LiveSession,
+    rating: SessionRating,
+    plan: FinishPlan,
+    out: Awaited<ReturnType<typeof finishGame>>,
+    result: GameResult,
+  ): Promise<RatingPair | null> {
+    const endedAt = result.endedAt;
+    const rows = ratedRowsOf(out);
+    const planned = (): RatingsApplied => ({
+      rating,
+      pair: ratingPairOf(rating.pool, plan.updates),
+      values: { w: cachedAfter(rating.w, plan.updates.w, endedAt), b: cachedAfter(rating.b, plan.updates.b, endedAt) },
+      repaired: false,
+      endedAt,
+    });
+    let applied: RatingsApplied | null = null;
+    if (!out.finished) {
+      applied = planned();
+    } else if (rows !== null && rows >= 2) {
+      applied = planned();
+    } else {
+      metrics.count("ratings.guard_retry");
+      log.warn("rating guard rejected a row; repairing", { game: session.ref, reason: `rated_rows_${rows ?? 0}` });
+      const dbId = session.ids.dbId;
+      const runner = db.$transaction ? (db as unknown as TransactionRunner) : null;
+      if (runner && dbId !== null) {
+        try {
+          const repaired: RepairResult = await withTransientRetry(
+            () => repairRatings(runner, { gameId: dbId, rating, winner: result.winner, endedAt: new Date(endedAt) }),
+            { reset, onTransient: () => metrics.count("ws.persist.reconnect", { op: "repair" }) },
+          );
+          wrote();
+          applied = { rating, pair: ratingPairOf(rating.pool, repaired.updates), values: repaired.values, repaired: true, endedAt };
+        } catch (error) {
+          metrics.count("ratings.repair_failed");
+          log.error("repairRatings failed; game:result.ratings is null (run the recompute tool)", { game: session.ref }, error);
+        }
+      } else {
+        log.error("repairRatings unavailable (no transaction support)", { game: session.ref });
+      }
+    }
+    if (!applied) return null;
+    try {
+      deps.onRatingsApplied?.(session, applied);
+    } catch (error) {
+      log.error("onRatingsApplied failed", { game: session.ref }, error);
+    }
+    return applied.pair;
+  }
+
   const persistence: OutboxPersistence = {
     load: (ref) => loadSlot(() => run("load", () => loadLiveGame(db, ref))),
 
@@ -411,6 +491,11 @@ export function createOutboxPersistence(deps: OutboxDeps): OutboxPersistence {
       const dbId = session.ids.dbId;
       const method = result.method;
       const pgn = pgnOf(session, result);
+      // P9 (plan 8.6): a rated game's new ratings ride in the same statement (the pr fragment); RATINGS_APPLY=off
+      // finishes it without them.
+      const rating = s.rated && deps.ratingsApply !== false ? (session.ids.rating ?? null) : null;
+      const plan: FinishPlan | null = rating ? finishPlanOf(rating, result.winner, new Date(result.endedAt)) : null;
+      const finishStarted = now();
       const out = await untilCommitted("finish", session.ref, () =>
         run("finish", () =>
           finishGame(db, {
@@ -431,10 +516,12 @@ export function createOutboxPersistence(deps: OutboxDeps): OutboxPersistence {
               whiteRating: s.seats.w.rating,
               blackRating: s.seats.b.rating,
             },
+            ratings: plan?.input ?? null,
           }),
         ),
       );
       if (!out) return { committed: false };
+      if (plan) metrics.sample("ratings.apply_ms", now() - finishStarted);
       if (out.conflict) {
         metrics.count("ws.persist.conflict");
         log.warn("finish conflict: the stored end differs (the DB wins)", { game: session.ref });
@@ -442,8 +529,9 @@ export function createOutboxPersistence(deps: OutboxDeps): OutboxPersistence {
       finishCommitted(session, s.moves.length);
       const committed = out.finished || !out.conflict;
       const analysis = finishAnalysisOf(out, s.moves.length);
+      const ratings = committed && rating && plan ? await settleRatings(session, rating, plan, out, result) : null;
       if (committed) endCommitted(session, { kind: "finish", analysis });
-      return { committed, analysis };
+      return { committed, analysis, ratings };
     },
 
     async abort(session, result: GameResult, abortedBy: AbortedBy) {
