@@ -298,7 +298,7 @@ export function bestRow(m: Pick<MomentDTO, "bestSan">): string {
   return `Best was ${m.bestSan} · green arrow`;
 }
 
-/** The narration / coach text of a moment: the ask while answering, the why after. */
+/** The coach text of a moment: the ask while answering, the why after. */
 export function momentSentences(m: Pick<MomentDTO, "ask" | "why">, phase: MomentPhase): { t: string; v: boolean }[] {
   return isAsking(phase) ? [{ t: m.ask, v: false }] : m.why.map((s) => ({ t: s.t, v: s.v }));
 }

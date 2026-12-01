@@ -185,7 +185,7 @@ test("the In a Review rows are the review page's keys (features/review/keys/hotk
   const bindings = review?.rows.flatMap((r) => r.keys.map((seq) => seq.join(" "))) ?? [];
   assert.deepEqual(
     bindings.sort(),
-    ["←", "→", "Home", "End", "Space", "Enter", "F", "M", "C", "Shift ←", "Shift →", "1", "2", "3", "4", "5", "L", "S", "D"].sort(),
+    ["←", "→", "Home", "End", "Enter", "F", "M", "C", "Shift ←", "Shift →", "1", "2", "3", "4", "5", "L", "S", "D"].sort(),
   );
 });
 

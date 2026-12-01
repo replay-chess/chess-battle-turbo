@@ -1,9 +1,9 @@
 // Review keys (phase-03 plan §4.1 "Interactions and keyboard shortcuts"; rows in the shortcuts dialog's "In a Review"
 // section, lib/shell/keys.ts). Pure: `reviewHotkeyFor(event, ctx)` names the action a keydown means, or null;
 // useReviewHotkeys wires it to one window listener. Same gates as the shell and the game page (SPEC D20, WCAG 2.1.4):
-// letters, Space and Enter need a fine pointer, the Single-Key Shortcuts switch on, no field and no modal; arrows and
+// letters and Enter need a fine pointer, the Single-Key Shortcuts switch on, no field and no modal; arrows and
 // Home/End work with any pointer but never inside a field, a modal or a widget that owns them (the board grid, menus,
-// tabs, the graph's button group). Space and Enter are left to a focused button (it activates itself).
+// tabs, the graph's button group). Enter is left to a focused button (it activates itself).
 
 import type { KeyLike } from "@/lib/shell/key-target";
 
@@ -12,7 +12,6 @@ export type ReviewHotkey =
   | "next"
   | "first"
   | "last"
-  | "narration"
   | "flip"
   | "primary"
   | "tab-moves"
@@ -92,7 +91,6 @@ export function reviewHotkeyFor(e: ReviewKeyLike, ctx: ReviewKeyContext): Review
   }
 
   if (e.repeat || ctx.coarse || !ctx.singleKeyEnabled || ctx.editable || ctx.modalOpen) return null;
-  if (e.key === " " || e.code === "Space") return ctx.onControl ? null : "narration";
   if (e.key === "Enter") return ctx.onControl ? null : "primary";
   if (shift) return null;
   return LETTERS[codeOf(e)] ?? null;

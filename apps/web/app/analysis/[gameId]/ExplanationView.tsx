@@ -1,7 +1,7 @@
 "use client";
 
 import ChessBoard from "../../components/ChessBoard";
-import AudioControls from "./AudioControls";
+import SegmentControls from "./SegmentControls";
 import NarrationDisplay from "./NarrationDisplay";
 import EvalBar from "./EvalBar";
 import type { ExplanationData } from "@/lib/hooks/useExplanationPlayer";
@@ -15,7 +15,7 @@ interface ExplanationViewProps {
   onShare?: () => void;
 }
 
-/** Board + narration + controls only — segment list lives in page's left panel */
+/** Board + segment text + controls only — segment list lives in page's left panel */
 export default function ExplanationView({
   explanation,
   player,
@@ -43,7 +43,6 @@ export default function ExplanationView({
             arrows={player.arrows}
             annotations={player.annotations}
             lastMove={player.lastMove}
-            animatingMove={player.animatingMove}
             squareSize="responsive-md"
           />
         </div>
@@ -52,26 +51,13 @@ export default function ExplanationView({
         {playerColor === "b" ? "Black" : "White"}
       </p>
 
-      {/* Audio/navigation controls — lg:mt-3 keeps timer + share close to board */}
+      {/* Segment navigation — lg:mt-3 keeps share close to board */}
       <div className="w-full mt-2 lg:mt-3">
-        <AudioControls
-          isPlaying={player.isPlaying}
-          isManualMode={player.isManualMode}
-          hasAudio={player.hasAudio}
-          currentTimeRef={player.currentTimeRef}
-          duration={player.duration}
-          isMuted={player.isMuted}
-          playbackRate={player.playbackRate}
+        <SegmentControls
           currentSegmentIndex={player.currentSegmentIndex}
           totalSegments={player.totalSegments}
-          onTogglePlayPause={player.togglePlayPause}
           onNextSegment={player.nextSegment}
           onPrevSegment={player.prevSegment}
-          onToggleMute={player.toggleMute}
-          onSetPlaybackRate={player.setPlaybackRate}
-          onSeekToSegment={player.seekToSegment}
-          onSkipBack={player.skipBack}
-          onSkipForward={player.skipForward}
           extraControls={onShare ? (
             <button
               onClick={onShare}
@@ -93,14 +79,11 @@ export default function ExplanationView({
           ) : undefined}
         />
 
-        {/* Mobile narration — single synced line */}
+        {/* Mobile: the current segment's text */}
         <div className="lg:hidden">
           <NarrationDisplay
             explanation={explanation}
             currentSegmentIndex={player.currentSegmentIndex}
-            currentTimeRef={player.currentTimeRef}
-            isPlaying={player.isPlaying}
-            isManualMode={player.isManualMode}
             hideShowMore
           />
         </div>

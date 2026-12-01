@@ -31,7 +31,6 @@ interface AnalysisData {
 
   // Explanation
   explanation: unknown | null;
-  explanationAudioUrl: string | null;
 
   // Position sharing
   chessPositionReferenceId: string | null;
@@ -256,7 +255,6 @@ export async function GET(
 
     let positionGameMetadata: Record<string, unknown> | null = null;
     let explanation: unknown | null = null;
-    let explanationAudioUrl: string | null = null;
     let chessPositionReferenceId: string | null = null;
 
     if (game.chessPositionId) {
@@ -272,7 +270,6 @@ export async function GET(
           fen: true,
           gameMetadata: true,
           explanation: true,
-          explanationAudioUrl: true,
         },
       });
 
@@ -285,7 +282,6 @@ export async function GET(
         moveNumberStart = chessPosition.moveNumber || 1;
         positionGameMetadata = chessPosition.gameMetadata as Record<string, unknown> | null;
         explanation = chessPosition.explanation;
-        explanationAudioUrl = chessPosition.explanationAudioUrl;
 
         if (chessPosition.pgn) {
           legendMoves = parsePgnFromMoveNumber(
@@ -320,16 +316,12 @@ export async function GET(
             name: true,
             eco: true,
             explanation: true,
-            explanationAudioUrl: true,
           },
         });
 
         if (opening) {
           openingRow = { referenceId: opening.referenceId, name: opening.name, eco: opening.eco };
-          if (!explanation) {
-            explanation = opening.explanation;
-            explanationAudioUrl = opening.explanationAudioUrl;
-          }
+          if (!explanation) explanation = opening.explanation;
         }
       }
     }
@@ -372,7 +364,6 @@ export async function GET(
       openingName,
       openingEco,
       explanation,
-      explanationAudioUrl,
       chessPositionReferenceId,
       openingReferenceId,
     };

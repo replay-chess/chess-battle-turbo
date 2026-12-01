@@ -5,13 +5,11 @@
 //   - the frame for that game invalidates A1 (`qk.review.detail(ref)`) and A2 (`qk.review.status(ref)`): one refetch
 //     each while they are on screen, and the text swaps in place (150 ms fade; the VERIFIED tag when every sentence of
 //     a block passed the verifier);
-//   - `hold: true` (narration playing on the review) keeps the frame and invalidates when the hold ends, so the spoken
-//     text never changes under the voice;
 //   - while the screen shows "THE COACH IS WRITING…" (`queued`), two delayed refetches at +8 s and +20 s cover a missed
 //     frame (socket down or reconnecting), in a visible tab only, then it stops;
 //   - a reconnect that may have missed user-room frames (`session:hello` resync) refetches once while queued.
 // The pure parts are exported for coach.test.ts.
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { ReviewTextReadyEvent } from "@repo/contracts/socket/user";
 import { qk } from "@/lib/api/keys";
@@ -43,8 +41,6 @@ export type ReviewTextOptions = {
   enabled?: boolean;
   /** "THE COACH IS WRITING…" is on screen: the fallback refetches run. */
   queued?: boolean;
-  /** Narration is playing: a frame waits until it is false. */
-  hold?: boolean;
 };
 
 /** Listens to `review:text_ready` for one game while mounted. */
@@ -52,17 +48,6 @@ export function useReviewTextEvents(gameRef: string, options: ReviewTextOptions 
   const qc = useQueryClient();
   const enabled = options.enabled ?? true;
   const queued = options.queued ?? false;
-  const hold = options.hold ?? false;
-  const holdRef = useRef(hold);
-  const pending = useRef(false);
-
-  useEffect(() => {
-    holdRef.current = hold;
-    if (!hold && pending.current) {
-      pending.current = false;
-      applyReviewTextReady(qc, gameRef);
-    }
-  }, [hold, qc, gameRef]);
 
   useEffect(() => {
     const rt = getRealtime();
@@ -71,14 +56,10 @@ export function useReviewTextEvents(gameRef: string, options: ReviewTextOptions 
     const off = rt.on<unknown>(REVIEW_TEXT_EVENT, (frame) => {
       if (!isTextReadyFor(frame, gameRef)) return;
       if (process.env.NODE_ENV !== "production") void loadFrameValidator().then((v) => v?.(REVIEW_TEXT_EVENT, frame));
-      if (holdRef.current) {
-        pending.current = true;
-        return;
-      }
       applyReviewTextReady(qc, gameRef);
     });
     const offHello = rt.onHello((_hello, resync) => {
-      if (resync && queued && !holdRef.current) applyReviewTextReady(qc, gameRef);
+      if (resync && queued) applyReviewTextReady(qc, gameRef);
     });
     return () => {
       off();
@@ -91,7 +72,7 @@ export function useReviewTextEvents(gameRef: string, options: ReviewTextOptions 
     if (!enabled || !queued) return;
     const timers = TEXT_FALLBACK_REFETCH_MS.map((ms) =>
       setTimeout(() => {
-        if (visible() && !holdRef.current) applyReviewTextReady(qc, gameRef);
+        if (visible()) applyReviewTextReady(qc, gameRef);
       }, ms),
     );
     return () => timers.forEach(clearTimeout);

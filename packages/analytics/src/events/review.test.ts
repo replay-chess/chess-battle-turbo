@@ -31,8 +31,6 @@ const client: { [K in keyof typeof reviewClientEvents]: Record<string, unknown> 
   review_summary_viewed: { accuracy_bucket: 80, moments: 3, is_clean: false },
   review_tab_switched: { tab: "moves" },
   eval_graph_jump: { ply_bucket: 30 },
-  narration_played: { context: "summary", speed: 1 },
-  narration_completed: { context: "moment", speed: 1.5 },
   review_started: { moments: 3 },
   moment_viewed: { idx: 1, judgement: "miss" },
   moment_attempt: { idx: 0, correct: true, attempt_no: 2, accepted_as: "alt" },
@@ -104,7 +102,7 @@ describe("review events", () => {
     const expected = [
       "analysis_queued", "analysis_started", "analysis_ready", "analysis_failed",
       "review_opened", "review_summary_viewed", "review_tab_switched", "eval_graph_jump",
-      "narration_played", "narration_completed", "review_started", "moment_viewed", "moment_attempt",
+      "review_started", "moment_viewed", "moment_attempt",
       "moment_plan_picked", "moment_revealed", "moment_show_line", "review_completed", "drill_from_review_clicked",
       "game_over_review_clicked", "game_over_replay_clicked", "analysis_retry_clicked", "analysis_retry_succeeded",
       "pgn_downloaded", "how_we_grade_viewed",
@@ -134,14 +132,10 @@ describe("review events", () => {
     ]);
   });
 
-  it("review narration speeds are the Web Speech rates 1 / 1.25 / 1.5 (plan §8.10); Compare's player keeps 0.75", () => {
-    for (const speed of [1, 1.25, 1.5]) {
-      assert.equal(parseEvent("narration_played", { context: "summary", speed }).ok, true, String(speed));
-      assert.equal(parseEvent("narration_completed", { context: "moment", speed }).ok, true, String(speed));
-    }
-    assert.equal(parseEvent("narration_played", { context: "summary", speed: 0.75 }).ok, false);
+  it("Compare's narration speeds are its audio player's 0.75 / 1 / 1.5; the review's own narration events are gone", () => {
     assert.equal(parseEvent("compare_narration_played", { pct_listened: 40, speed: 0.75, audio_failed: false }).ok, true);
     assert.equal(parseEvent("compare_narration_played", { pct_listened: 40, speed: 1.25, audio_failed: false }).ok, false);
+    for (const name of ["narration_played", "narration_completed"]) assert.equal(name in reviewEvents, false, name);
   });
 
   it("share_page_viewed takes a bare host (or none), never a URL with a path", () => {

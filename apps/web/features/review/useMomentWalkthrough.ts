@@ -100,7 +100,7 @@ export interface MomentWalkthrough {
 }
 
 export function useMomentWalkthrough(): MomentWalkthrough {
-  const { dto, plies, store, refId, demo, narrator, actions } = useReview();
+  const { dto, plies, store, refId, demo, actions } = useReview();
   const qc = useQueryClient();
   const router = useRouter();
   const moments = dto.review?.moments ?? [];
@@ -146,7 +146,6 @@ export function useMomentWalkthrough(): MomentWalkthrough {
       });
       queue({ type: "attempt", ply: m.ply, uci: move.uci, correct: verdict.correct });
       if (verdict.correct && verdict.result) {
-        narrator?.stop();
         v.settleMoment(verdict.result, attemptNo);
         cacheResult(m.ply, verdict.result, attemptNo);
         v.setPhase(verdict.result, { accepted: move.uci, acceptedAs: verdict.acceptedAs, tried: null, triedSan: null, lineN: -1 });
@@ -173,7 +172,6 @@ export function useMomentWalkthrough(): MomentWalkthrough {
       const c = current();
       if (!c || c.v.mode !== "moment" || isAnswered(c.v.phase)) return;
       const { v, m } = c;
-      narrator?.stop();
       trackReview("moment_revealed", { idx: v.momentIndex, attempts: Math.min(50, v.wrong) });
       queue({ type: "revealed", ply: m.ply });
       v.settleMoment("revealed", v.wrong);

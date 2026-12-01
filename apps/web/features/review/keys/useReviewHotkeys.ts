@@ -18,7 +18,6 @@ export interface ReviewHotkeyHandlers {
   lastPly: number;
   /** Moments in the payload (Shift+arrows, Start). */
   moments: number;
-  narration(): void;
   primary(): void;
   tab(tab: "coach" | "moves"): boolean;
   done(): boolean;
@@ -63,9 +62,6 @@ export function useReviewHotkeys(handlers: ReviewHotkeyHandlers): void {
           return true;
         case "flip":
           v.flip();
-          return true;
-        case "narration":
-          h.narration();
           return true;
         case "primary":
           h.primary();

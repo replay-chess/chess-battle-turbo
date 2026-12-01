@@ -8,7 +8,7 @@
 //
 // It owns: the per-instance view store (ply, tab, flip, moments) mirrored to `?tab`, `?ply`, `?m` with
 // history.replaceState (CDL D8); the data flow (useReviewData: the seeded payload, live deltas, A3 on mount, the
-// fallback poller, stall detection, Retry); the narration controller; the auto-advance to the summary on `done`
+// fallback poller, stall detection, Retry); the auto-advance to the summary on `done`
 // (a 300 ms cross-fade; under reduced motion an instant swap with focus on the h2); the keyboard shortcuts; and the
 // review telemetry.
 
@@ -20,8 +20,7 @@ import { afterPaint, analysisEventPly, recordFirstBadge, startAutoAdvanceSpan } 
 import { ReviewProvider, useReview, type ReviewContextValue, type ReviewFlags } from "../context";
 import { useReviewHotkeys } from "../keys/useReviewHotkeys";
 import { clampPly, phaseOf, reviewPlies } from "../model";
-import { isAnswered, isAsking, LINE_STEP_MS, lineOf, momentSentences, PLAN_CHIPS, resumeIndex } from "../moments";
-import { browserSpeech, Narrator } from "../narration";
+import { isAnswered, isAsking, LINE_STEP_MS, lineOf, PLAN_CHIPS, resumeIndex } from "../moments";
 import { reviewCompletePath, reviewSharePath } from "../paths";
 import { downloadPgn } from "../pgn";
 import { bucket10, deviceClass, trackReview } from "../telemetry";
@@ -109,49 +108,13 @@ export function ReviewScreen({
   const writing = useStore(store, (v) => v.writing);
   const writingStep = useStore(store, (v) => v.writingStep);
   const mode = useStore(store, (v) => v.mode);
-  const momentIndex = useStore(store, (v) => v.momentIndex);
   const tab = useStore(store, (v) => v.tab);
-  const momentPhase = useStore(store, (v) => v.phase);
   const phase = phaseOf(dto, writing, writingStep);
 
   // The writing flag only lives while the job runs.
   useEffect(() => {
     if (dto.status !== "running" && store.getState().writing) store.getState().setWriting(false);
   }, [dto.status, store]);
-
-  // ── narration (client only; hidden without the Web Speech API) ──
-  const [narrator, setNarrator] = useState<Narrator | null>(null);
-  useEffect(() => {
-    const speech = browserSpeech();
-    if (!speech) return;
-    const context = () => (store.getState().mode === "moment" ? "moment" : "summary");
-    const n = new Narrator({
-      ...speech,
-      onPlayed: (rate) => trackReview("narration_played", { context: context(), speed: rate }),
-      onCompleted: (rate) => trackReview("narration_completed", { context: context(), speed: rate }),
-    });
-    setNarrator(n);
-    const stop = () => n.stop();
-    window.addEventListener("pagehide", stop);
-    return () => {
-      window.removeEventListener("pagehide", stop);
-      n.destroy();
-    };
-  }, [store]);
-  const moment = mode === "moment" ? dto.review?.moments[momentIndex] : undefined;
-  const narrationKey = moment
-    ? momentSentences(moment, momentPhase)
-        .map((s) => s.t)
-        .join("\n")
-    : (dto.review?.summary.map((s) => s.t).join("\n") ?? "");
-  useEffect(() => {
-    narrator?.setText(narrationKey ? narrationKey.split("\n") : []);
-  }, [narrator, narrationKey]);
-  // It stops on a moment, tab or answer change (the ask becomes the why); a route change unmounts and destroys it.
-  const answered = mode === "moment" && isAnswered(momentPhase);
-  useEffect(() => {
-    narrator?.stop();
-  }, [narrator, mode, momentIndex, tab, answered]);
 
   // ── walkthrough progress (A5): debounced, flushed with keepalive on pagehide / unmount ──
   useReviewProgressSync(refId, store, !demo);
@@ -229,7 +192,6 @@ export function ReviewScreen({
     plies,
     phase,
     store,
-    narrator,
     flags,
     demo,
     lastPly,
@@ -277,7 +239,7 @@ export function ReviewScreen({
 
 /** The keyboard shortcuts, wired to the screen's context. */
 function ReviewKeys() {
-  const { dto, phase, store, narrator, flags, demo, refId, lastPly } = useReview();
+  const { dto, phase, store, flags, demo, refId, lastPly } = useReview();
   const primary = useReviewPrimary();
   const walk = useMomentWalkthrough();
   const router = useRouter();
@@ -287,7 +249,6 @@ function ReviewKeys() {
     store,
     lastPly,
     moments: dto.review?.moments.length ?? 0,
-    narration: () => narrator?.toggle(),
     primary: () => {
       if (primary.kind === "button") {
         if (!primary.disabled) primary.run();

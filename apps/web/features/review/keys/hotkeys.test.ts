@@ -33,13 +33,13 @@ test("arrows work on touch, but not in fields, modals or widgets that own them",
   assert.equal(reviewHotkeyFor(key("Home", "Home"), { ...ctx, arrowWidget: true }), null);
 });
 
-test("letters, Space and Enter need a fine pointer and the single-key switch", () => {
+test("letters and Enter need a fine pointer and the single-key switch; Space is not a review key", () => {
   assert.equal(reviewHotkeyFor(key("f", "KeyF"), ctx), "flip");
   assert.equal(reviewHotkeyFor(key("m", "KeyM"), ctx), "tab-moves");
   assert.equal(reviewHotkeyFor(key("c", "KeyC"), ctx), "tab-coach");
   assert.equal(reviewHotkeyFor(key("d", "KeyD"), ctx), "done");
   assert.equal(reviewHotkeyFor(key("3", "Digit3"), ctx), "plan-3");
-  assert.equal(reviewHotkeyFor(key(" ", "Space"), ctx), "narration");
+  assert.equal(reviewHotkeyFor(key(" ", "Space"), ctx), null);
   assert.equal(reviewHotkeyFor(key("Enter", "Enter"), ctx), "primary");
   assert.equal(reviewHotkeyFor(key("f", "KeyF"), { ...ctx, coarse: true }), null);
   assert.equal(reviewHotkeyFor(key("f", "KeyF"), { ...ctx, singleKeyEnabled: false }), null);

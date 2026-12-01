@@ -29,6 +29,24 @@ test.describe("review routing (stage A)", { tag: ["@p3"] }, () => {
     await expect(page).toHaveURL(new RegExp(`/analysis/${seeded.GAME}$`));
   });
 
+  // The audio narration was removed from game analysis (owner decision 2026-12-02, docs/decisions.md): the legacy page's
+  // Explanation tab steps through the written segments only, and its payload carries no audio URL.
+  test("the legacy /analysis/<ref> explanation has no audio narration", async ({ member, page, seeded }) => {
+    test.setTimeout(180_000);
+    await member("A");
+    const api = await page.request.get(`/api/analysis/${seeded.LEGEND}`);
+    expect(api.status()).toBe(200);
+    const body = (await api.json()) as { data: Record<string, unknown> };
+    expect(Object.keys(body.data)).not.toContain("explanationAudioUrl");
+    await gotoOk(page, `/analysis/${seeded.LEGEND}`);
+    await page.getByRole("button", { name: "Explanation", exact: true }).click({ timeout: 120_000 });
+    const segments = (body.data.explanation as { segments?: unknown[] } | null)?.segments?.length ?? 0;
+    await expect(page.getByText(segments > 0 ? "Segments" : "Position explanation coming soon").first()).toBeVisible();
+    await expect(page.locator("audio")).toHaveCount(0);
+    await expect(page.locator('button[title^="Rewind"], button[title^="Forward"]')).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(0\.5|1|1\.5|2)x$/ })).toHaveCount(0);
+  });
+
   test("the P3 screens link reviews to /review, never /analysis", async ({ member, page, seeded }) => {
     test.setTimeout(180_000);
     await member("A");

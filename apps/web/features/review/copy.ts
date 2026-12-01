@@ -26,9 +26,6 @@ export const BUTTONS = {
   backToGame: "Back to the Game",
   coachTab: "Coach",
   movesTab: "Moves",
-  listen: "Listen to the Coach",
-  pause: "Pause the Coach",
-  resume: "Resume the Coach",
 } as const;
 
 export const COPY = {

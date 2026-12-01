@@ -579,3 +579,18 @@ Bundle budgets (plan §9.1, verify-2 plan m6): the rows are measured by `scripts
 JS, gzip, as the ci.yml gate reads it), not by `next build`'s "First Load JS" column, which adds the shared framework chunks
 and the root layout's CSS-in-JS; the two differ by the same ~50 kB on every row.
 
+
+## Audio narration removed from game analysis (owner decision, 2026-12-02)
+
+The owner: "only audio narration from game analysis should be missing not from legendary chess position explanation".
+Removed: the legacy analysis page's explanation player audio (`/analysis/<ref>`: play/pause, ±5 s, speed, mute, the
+autoplay, the Space/←/→ audio keys, the word-by-word highlight; the explanation now steps segment by segment, as it
+already did for positions without audio), `explanationAudioUrl` from `GET /api/analysis/[gameId]`, and the review
+screen's Web Speech narration (the coach card's play/pause, progress and speed controls, the sentence highlight, Space
+"Play or pause the coach", the events `narration_played` / `narration_completed`, the `review:text_ready` hold while it
+played). Kept: the written explanations and coach text, board sounds, the legend position explanation audio (Compare
+with the legend's Explanation tab, `compare_narration_played`, `chess_positions."explanationAudioUrl"`, R2 audio), lesson
+narration text, and the coach chat's Listen (`coach-voice`, off by default; it shares `features/review/narration.ts`,
+which the coach now imports only with the flag on, so the module no longer counts against the coach route's budget).
+No column is dropped; `openings."explanationAudioUrl"` is no longer read by the app (it is still copied by the content
+seed). A destructive clean-up is a separate owner decision.

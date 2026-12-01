@@ -8,7 +8,7 @@
 //                             worse. Null while the coach is off for the viewer (flag off or not a member), in demos and
 //                             before the analysis is done (D12: the coach answers from the stored analysis).
 //   ReviewCoachLive           the A key's section in the `?` list, the palette's target (⌘K Ask opens this move), and
-//                             `review:text_ready` (D25 a: the verified text swaps in; it waits for the narration).
+//                             `review:text_ready` (D25 a: the verified text swaps in).
 //   CoachTopBarLink           the phone / iPad-portrait top bar's coach icon (V3iPhoneReview).
 //   AskAboutMove              "Ask about this move" in an answered key moment (V3KeyMoments).
 //
@@ -24,7 +24,6 @@ import { REVIEW_COACH_SHORTCUTS } from "@/lib/shell/shortcuts";
 import { useReview } from "../context";
 import { useReviewShortcuts } from "../keys/useReviewShortcuts";
 import { judgementAt } from "../model";
-import { useNarration } from "../useNarration";
 
 // Title Case on buttons and menu items (the P1 rule `features/review/copy.ts` follows; the boards write sentence case).
 export const COACH_COPY = {
@@ -72,14 +71,12 @@ function PaletteTarget() {
   return null;
 }
 
-/** `review:text_ready` for this game (flag `review-llm-text`): swap in the coach's text, after the narration. */
+/** `review:text_ready` for this game (flag `review-llm-text`): swap in the coach's text. */
 function TextLive() {
   const { refId, dto, phase } = useReview();
-  const narration = useNarration();
   useReviewTextEvents(refId, {
     enabled: phase.kind === "done",
     queued: textQueued(dto.review),
-    hold: narration.status === "playing" || narration.status === "paused",
   });
   return null;
 }

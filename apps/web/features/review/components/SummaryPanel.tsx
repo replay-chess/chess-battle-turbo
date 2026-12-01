@@ -1,7 +1,7 @@
 "use client";
 
 // The summary (plan §4.1 `summary.coach`, `summary.noMoments`, `clean`; V3ReviewSummary, V3ReviewClean): the coach
-// card with narration, the primary (Start Review · N Moments, or Done / See Your Best Move), the eval graph, the
+// card, the primary (Start Review · N Moments, or Done / See Your Best Move), the eval graph, the
 // label counts and the phase line. Stack mode (phones, iPad portrait) shows the accuracy line and the opening first,
 // drops the counts table and the phase line (rct-a §3; the counts stay on Complete), and moves the primary to the
 // action bar.

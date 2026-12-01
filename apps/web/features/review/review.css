@@ -80,7 +80,6 @@
   .rv-ib:hover { background: var(--cb-fill); }
   .rv-ib:disabled { color: var(--cb-text-disabled, var(--cb-text-muted)); cursor: not-allowed; background: var(--cb-surface); }
   .rv-ib[aria-expanded="true"], .rv-ib[aria-pressed="true"] { background: var(--cb-accent); color: var(--cb-accent-fg, #fff); border-color: var(--cb-accent); }
-  .rv-ib[data-round] { border-radius: 9999px; }
   .rv-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--cb-border-strong); background: var(--cb-surface); color: var(--cb-text); font: 0.875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; cursor: pointer; white-space: nowrap; }
   .rv-chip:hover { background: var(--cb-fill); }
 
@@ -151,15 +150,7 @@
   .rv-coach { display: flex; gap: 10px; align-items: flex-start; }
   .rv-coach__body { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 auto; }
   .rv-coach__text { margin: 0; font-size: 1rem; line-height: 1.5; }
-  .rv-sent { transition: color 150ms, background-color 150ms; }
-  .rv-coach__text[data-narrating] .rv-sent { color: color-mix(in srgb, var(--cb-text) 50%, transparent); }
-  .rv-coach__text[data-narrating] .rv-sent[data-on] { color: var(--cb-text); background: rgba(235, 185, 60, 0.22); font-weight: 500; }
   .rv-ver { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 2px 6px; border: 1px solid color-mix(in srgb, var(--cb-good) 45%, transparent); color: var(--cb-good); background: var(--cb-surface); font: 500 0.625rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; white-space: nowrap; }
-  .rv-narr { display: flex; align-items: center; gap: 8px; }
-  .rv-narr > .rv-bar { flex: 1 1 auto; }
-  .rv-narr__time { font-size: 0.75rem; color: var(--cb-text-soft); white-space: nowrap; }
-  /* The speed chip is a control: 44 px hit target (plan §4, FIX-1). */
-  .rv-narr > .rv-chip { min-width: 44px; min-height: 44px; justify-content: center; }
 
   /* ── eval graph ── */
   .rv-graph { display: flex; flex-direction: column; gap: 4px; }
@@ -279,6 +270,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     .rv-spin, .rv-fade, .rv-fadein { animation: none; }
-    .rv-bar > span, .rv-evalbar > span, .rv-hevalbar > span, .rv-sent { transition: none; }
+    .rv-bar > span, .rv-evalbar > span, .rv-hevalbar > span { transition: none; }
   }
 }

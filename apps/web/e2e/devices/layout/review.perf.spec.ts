@@ -32,7 +32,7 @@ for (const route of ROUTES) {
     });
     await gotoStable(page, route.path);
     await expect(page.getByTestId(route.ready).filter({ visible: true }).first()).toBeVisible();
-    // Late shifts count too: fonts, the lazy chunks (narration, the menu) and the eval graph settle in this window.
+    // Late shifts count too: fonts, the lazy chunks (the menu) and the eval graph settle in this window.
     await page.waitForTimeout(1_500);
     const cls = await page.evaluate(() => (window as unknown as { __rcCls: number }).__rcCls);
     expect(cls, `cumulative layout shift on ${testInfo.project.name}`).toBeLessThanOrEqual(CLS_BUDGET);

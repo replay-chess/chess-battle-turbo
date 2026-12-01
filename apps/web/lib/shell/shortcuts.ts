@@ -64,7 +64,6 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
     rows: [
       { id: "review-step", label: "Previous or next move", keys: [["←"], ["→"]] },
       { id: "review-ends", label: "First or last move", keys: [["Home"], ["End"]] },
-      { id: "review-narration", label: "Play or pause the coach", keys: [["Space"]] },
       { id: "review-primary", label: "Start, reveal, next moment or finish", keys: [["Enter"]] },
       { id: "review-flip", label: "Flip the board", keys: [["F"]] },
       { id: "review-tabs", label: "Moves or Coach tab", keys: [["M"], ["C"]] },

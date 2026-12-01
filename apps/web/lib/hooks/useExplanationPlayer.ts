@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Chess, Square, PieceSymbol, Color } from "chess.js";
+import { Chess, Square, Color } from "chess.js";
 
 // ===== Types =====
 
@@ -19,27 +19,16 @@ interface ExplanationVisual {
   icon?: string;
   score?: number;
   description?: string;
-  triggerTime?: number;
 }
 
 interface ExplanationSegment {
   visuals: ExplanationVisual[];
   narration: string;
-  startTime: number;
-  endTime: number;
-}
-
-interface ExplanationAlignment {
-  words: string[];
-  startTimes: number[];
-  endTimes: number[];
 }
 
 export interface ExplanationData {
   fen: string;
   segments: ExplanationSegment[];
-  audioFile?: string;
-  alignment?: ExplanationAlignment;
   generatedAt?: string;
 }
 
@@ -72,15 +61,13 @@ type PieceInfo = {
   color: "w" | "b";
 } | null;
 
-const MOVE_ANIM_MS = 500;    // matches ChessBoard CSS transition
-const MOVE_STAGGER_MS = 700; // animation + 200ms pause to see piece land
-
 // ===== Hook =====
 
-export function useExplanationPlayer(
-  explanation: ExplanationData | null,
-  audioUrl: string | null
-) {
+/**
+ * Steps through an authored explanation segment by segment: the board, highlights, arrows, annotations and eval bar
+ * after every visual up to the current segment. The segment's text is read on screen.
+ */
+export function useExplanationPlayer(explanation: ExplanationData | null) {
   const [currentSegmentIndex, setCurrentSegmentIndex] = useState(0);
   const [activeHighlights, setActiveHighlights] = useState<HighlightGroup[]>([]);
   const [activeArrows, setActiveArrows] = useState<ArrowData[]>([]);
@@ -89,38 +76,14 @@ export function useExplanationPlayer(
   const [board, setBoard] = useState<PieceInfo[][]>([]);
   const [turn, setTurn] = useState<Color>("w");
   const [lastMove, setLastMove] = useState<{ from: Square; to: Square } | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [isMuted, setIsMuted] = useState(false);
-  const [playbackRate, setPlaybackRateState] = useState(1);
-
-  const [animatingMove, setAnimatingMove] = useState<{
-    piece: { type: PieceSymbol; color: Color };
-    from: Square;
-    to: Square;
-  } | null>(null);
 
   const chessRef = useRef<Chess | null>(null);
   const moveHistoryRef = useRef<string[]>([]); // FENs for undo support
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const rafRef = useRef<number>(0);
-  const currentTimeRef = useRef(0);
-  const triggeredVisualsRef = useRef<Set<string>>(new Set());
-  const animTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const moveQueueTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const processedSegmentRef = useRef<number>(-1);
-
-  const clearMoveQueue = () => {
-    for (const t of moveQueueTimers.current) clearTimeout(t);
-    moveQueueTimers.current = [];
-  };
 
   const originalFen = explanation?.fen || "";
   const segments = explanation?.segments || [];
   const totalSegments = segments.length;
-  const hasAudio = !!audioUrl;
-  const isManualMode = !hasAudio;
 
   // Initialize chess instance and board
   useEffect(() => {
@@ -141,36 +104,9 @@ export function useExplanationPlayer(
     processedSegmentRef.current = -1;
   }, [originalFen]);
 
-  // Initialize audio element
-  useEffect(() => {
-    if (!audioUrl) {
-      audioRef.current = null;
-      return;
-    }
-    const audio = new Audio(audioUrl);
-    audio.preload = "auto";
-    audioRef.current = audio;
-
-    const handleLoadedMetadata = () => setDuration(audio.duration);
-    const handleEnded = () => {
-      setIsPlaying(false);
-      cancelAnimationFrame(rafRef.current);
-    };
-
-    audio.addEventListener("loadedmetadata", handleLoadedMetadata);
-    audio.addEventListener("ended", handleEnded);
-
-    return () => {
-      audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
-      audio.removeEventListener("ended", handleEnded);
-      audio.pause();
-      audio.src = "";
-    };
-  }, [audioUrl]);
-
-  // Helper: process a single visual command (shared between animated + instant replay)
+  // Helper: process a single visual command
   const applyVisual = useCallback(
-    (visual: ExplanationVisual, animated: boolean): void => {
+    (visual: ExplanationVisual): void => {
       switch (visual.type) {
         case "clearVisuals":
           setActiveHighlights([]);
@@ -230,13 +166,6 @@ export function useExplanationPlayer(
                 moveHistoryRef.current.push(chessRef.current.fen());
                 setBoard(chessRef.current.board());
                 setLastMove({ from: move.from as Square, to: move.to as Square });
-                if (animated) {
-                  setAnimatingMove({
-                    piece: { type: move.piece as PieceSymbol, color: move.color as Color },
-                    from: move.from as Square,
-                    to: move.to as Square,
-                  });
-                }
               }
             } catch {
               // Invalid move — skip
@@ -286,7 +215,7 @@ export function useExplanationPlayer(
 
   // Reset board and visuals to beginning state for a target segment
   const resetToSegment = useCallback(
-    (targetIndex: number, seekTime?: number) => {
+    (targetIndex: number) => {
       if (!originalFen || segments.length === 0) return;
 
       const chess = new Chess(originalFen);
@@ -297,58 +226,24 @@ export function useExplanationPlayer(
       setActiveAnnotations([]);
       setEvalBar(null);
       setLastMove(null);
-      setAnimatingMove(null);
-      triggeredVisualsRef.current.clear();
 
-      // Replay all visuals from segment 0 to targetIndex-1 instantly
+      // Replay all visuals from segment 0 to targetIndex-1
       for (let i = 0; i < targetIndex; i++) {
         const seg = segments[i];
         if (!seg) continue;
         for (const visual of seg.visuals) {
-          applyVisual(visual, false);
+          applyVisual(visual);
         }
       }
 
-      // For the target segment, apply visuals that should have already triggered
+      // The target segment: its other visuals first, then its moves in array order (= legal chess order)
       const targetSegment = segments[targetIndex];
       if (targetSegment) {
-        const effectiveSeekTime = seekTime ?? targetSegment.startTime;
-
-        // Non-showMove visuals: apply independently if their triggerTime has been reached
-        targetSegment.visuals.forEach((visual, i) => {
-          if (visual.type === "showMove") return;
-          const key = `${targetIndex}:${i}`;
-          const shouldApply = isManualMode
-            || (visual.triggerTime !== undefined && visual.triggerTime <= effectiveSeekTime)
-            || (visual.triggerTime === undefined);
-          if (shouldApply) {
-            triggeredVisualsRef.current.add(key);
-            applyVisual(visual, false);
-          }
-        });
-
-        // showMove visuals: enforce array-order (= legal chess order)
-        // Find the latest showMove whose triggerTime has been reached
-        let latestReachedIdx = -1;
-        targetSegment.visuals.forEach((visual, i) => {
-          if (visual.type !== "showMove") return;
-          const shouldApply = isManualMode
-            || (visual.triggerTime !== undefined && visual.triggerTime <= effectiveSeekTime)
-            || (visual.triggerTime === undefined);
-          if (shouldApply) {
-            latestReachedIdx = i;
-          }
-        });
-
-        // Apply all showMoves from 0 to latestReachedIdx in array order (all instant during replay)
-        if (latestReachedIdx >= 0) {
-          for (let i = 0; i <= latestReachedIdx; i++) {
-            const visual = targetSegment.visuals[i];
-            if (!visual || visual.type !== "showMove") continue;
-            const key = `${targetIndex}:${i}`;
-            triggeredVisualsRef.current.add(key);
-            applyVisual(visual, false);
-          }
+        for (const visual of targetSegment.visuals) {
+          if (visual.type !== "showMove") applyVisual(visual);
+        }
+        for (const visual of targetSegment.visuals) {
+          if (visual.type === "showMove") applyVisual(visual);
         }
       }
 
@@ -356,137 +251,15 @@ export function useExplanationPlayer(
       setCurrentSegmentIndex(targetIndex);
       processedSegmentRef.current = targetIndex;
     },
-    [originalFen, segments, applyVisual, isManualMode]
+    [originalFen, segments, applyVisual]
   );
-
-  // rAF loop for audio time sync — triggers visuals at their exact triggerTime
-  useEffect(() => {
-    if (!isPlaying || !audioRef.current) return;
-
-    const tick = () => {
-      const audio = audioRef.current;
-      if (!audio) return;
-
-      const t = audio.currentTime;
-      currentTimeRef.current = t;
-
-      // Find current segment
-      const segIdx = segments.findIndex(
-        (s) => t >= s.startTime && t < s.endTime
-      );
-
-      if (segIdx !== -1) {
-        // Segment changed — reset visual tracking
-        if (segIdx !== processedSegmentRef.current) {
-          triggeredVisualsRef.current.clear();
-          setCurrentSegmentIndex(segIdx);
-          processedSegmentRef.current = segIdx;
-          setAnimatingMove(null);
-          if (animTimeoutRef.current) clearTimeout(animTimeoutRef.current);
-          clearMoveQueue();
-        }
-
-        const segment = segments[segIdx];
-        if (segment) {
-          // 1. Non-showMove visuals — trigger independently at their triggerTime
-          segment.visuals.forEach((visual, i) => {
-            if (visual.type === "showMove") return;
-            const key = `${segIdx}:${i}`;
-            if (triggeredVisualsRef.current.has(key)) return;
-            if (visual.triggerTime !== undefined ? t >= visual.triggerTime : true) {
-              triggeredVisualsRef.current.add(key);
-              applyVisual(visual, false);
-            }
-          });
-
-          // 2. showMove visuals — enforce array-order (= legal chess order)
-          // Find the latest showMove whose triggerTime has been reached
-          let latestReachedIdx = -1;
-          segment.visuals.forEach((visual, i) => {
-            if (visual.type !== "showMove") return;
-            if (visual.triggerTime !== undefined ? t >= visual.triggerTime : true) {
-              latestReachedIdx = i;
-            }
-          });
-
-          // Apply all un-triggered showMoves up to that index, in array order
-          if (latestReachedIdx >= 0) {
-            const pending: { visual: ExplanationVisual; idx: number }[] = [];
-            for (let i = 0; i <= latestReachedIdx; i++) {
-              const visual = segment.visuals[i];
-              if (!visual || visual.type !== "showMove") continue;
-              const key = `${segIdx}:${i}`;
-              if (triggeredVisualsRef.current.has(key)) continue;
-              triggeredVisualsRef.current.add(key);
-              pending.push({ visual, idx: i });
-            }
-
-            if (pending.length > 0) {
-              clearMoveQueue();
-              // Stagger all catch-up moves so the user can see each one animate
-              applyVisual(pending[0]!.visual, true);
-              for (let j = 1; j < pending.length; j++) {
-                const timer = setTimeout(() => {
-                  applyVisual(pending[j]!.visual, true);
-                }, j * MOVE_STAGGER_MS);
-                moveQueueTimers.current.push(timer);
-              }
-              if (animTimeoutRef.current) clearTimeout(animTimeoutRef.current);
-              const finalDelay = (pending.length - 1) * MOVE_STAGGER_MS + MOVE_ANIM_MS + 10;
-              animTimeoutRef.current = setTimeout(
-                () => setAnimatingMove(null), finalDelay
-              );
-            }
-          }
-        }
-      }
-
-      rafRef.current = requestAnimationFrame(tick);
-    };
-
-    rafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [isPlaying, segments, applyVisual]);
-
-  // Playback controls
-  const play = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.play().then(() => setIsPlaying(true)).catch(() => {});
-  }, []);
-
-  const pause = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.pause();
-    setIsPlaying(false);
-    cancelAnimationFrame(rafRef.current);
-  }, []);
-
-  const togglePlayPause = useCallback(() => {
-    if (isPlaying) pause();
-    else play();
-  }, [isPlaying, play, pause]);
 
   const seekToSegment = useCallback(
     (index: number) => {
       if (index < 0 || index >= totalSegments) return;
-
-      const audio = audioRef.current;
-      if (audio && segments[index]) {
-        audio.currentTime = segments[index].startTime;
-        currentTimeRef.current = segments[index].startTime;
-        setCurrentTime(segments[index].startTime);
-      }
-
-      // Clear animation
-      if (animTimeoutRef.current) clearTimeout(animTimeoutRef.current);
-      clearMoveQueue();
-      setAnimatingMove(null);
-
       resetToSegment(index);
     },
-    [totalSegments, segments, resetToSegment]
+    [totalSegments, resetToSegment]
   );
 
   const nextSegment = useCallback(() => {
@@ -499,94 +272,21 @@ export function useExplanationPlayer(
     seekToSegment(prev);
   }, [currentSegmentIndex, seekToSegment]);
 
-  const seekToTime = useCallback(
-    (targetTime: number) => {
-      const audio = audioRef.current;
-      if (!audio || segments.length === 0) return;
-
-      const clampedTime = Math.max(0, Math.min(targetTime, duration));
-
-      // Find segment containing the target time
-      let segIdx = segments.findIndex(
-        (s) => clampedTime >= s.startTime && clampedTime < s.endTime
-      );
-      // Fallback: before all segments → 0, after all → last
-      if (segIdx === -1) {
-        if (clampedTime <= (segments[0]?.startTime ?? 0)) {
-          segIdx = 0;
-        } else {
-          segIdx = segments.length - 1;
-        }
-      }
-
-      audio.currentTime = clampedTime;
-      currentTimeRef.current = clampedTime;
-      setCurrentTime(clampedTime);
-
-      // Clear in-progress animations
-      if (animTimeoutRef.current) clearTimeout(animTimeoutRef.current);
-      clearMoveQueue();
-      setAnimatingMove(null);
-
-      resetToSegment(segIdx, clampedTime);
-    },
-    [segments, duration, resetToSegment]
-  );
-
-  const skipForward = useCallback(
-    () => seekToTime(currentTimeRef.current + 5),
-    [seekToTime]
-  );
-
-  const skipBack = useCallback(
-    () => seekToTime(currentTimeRef.current - 5),
-    [seekToTime]
-  );
-
-  const toggleMute = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.muted = !audio.muted;
-    setIsMuted(audio.muted);
-  }, []);
-
-  const setPlaybackRate = useCallback((rate: number) => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.playbackRate = rate;
-    setPlaybackRateState(rate);
-  }, []);
-
-  // Process first segment on load (manual mode applies all visuals immediately)
+  // Process first segment on load: its visuals apply immediately
   useEffect(() => {
     if (segments.length > 0 && processedSegmentRef.current === -1 && originalFen) {
       processedSegmentRef.current = 0;
-      if (isManualMode) {
-        const segment = segments[0];
-        if (segment) {
-          segment.visuals.forEach((visual, i) => {
-            triggeredVisualsRef.current.add(`0:${i}`);
-            applyVisual(visual, false);
-          });
-        }
+      const segment = segments[0];
+      if (segment) {
+        for (const visual of segment.visuals) applyVisual(visual);
       }
     }
-  }, [segments, originalFen, isManualMode, applyVisual]);
-
-  // Cleanup animation timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (animTimeoutRef.current) clearTimeout(animTimeoutRef.current);
-      clearMoveQueue();
-    };
-  }, []);
+  }, [segments, originalFen, applyVisual]);
 
   // Sync turn whenever board position changes
   useEffect(() => {
     if (chessRef.current) setTurn(chessRef.current.turn());
   }, [board]);
-
-  const currentNarration = segments[currentSegmentIndex]?.narration || "";
 
   return {
     board,
@@ -596,32 +296,13 @@ export function useExplanationPlayer(
     annotations: activeAnnotations,
     evalBar,
     lastMove,
-    animatingMove,
 
-    play,
-    pause,
-    togglePlayPause,
     seekToSegment,
-    seekToTime,
-    skipForward,
-    skipBack,
     nextSegment,
     prevSegment,
 
-    isPlaying,
-    isManualMode,
     currentSegmentIndex,
     totalSegments,
-    currentTime,
-    currentTimeRef,
-    duration,
-    currentNarration,
-
-    setPlaybackRate,
-    playbackRate,
-    toggleMute,
-    isMuted,
-    hasAudio,
 
     explanation,
   };

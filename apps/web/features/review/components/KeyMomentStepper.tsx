@@ -2,7 +2,7 @@
 
 // KeyMomentStepper (phase-03 plan §4.1 `moment.*`; board V3KeyMoments): the panel of one key moment.
 //   header   "Moment 1 of 3 · Move 17" and the progress dots
-//   coach    the ask while answering, the why after (narrated through the coach card)
+//   coach    the ask while answering, the why after (in the coach card)
 //   asking   the wrong-try status ("Not quite: …", role=status), "Play your move on the board, or pick your plan",
 //            the five plan chips (aria-pressed; keys 1–5) and the picked chip's precomputed feedback
 //   answered "You found it: …" (found), the chip feedback, the result rows (You played 17.b3 · Inaccuracy / Best was

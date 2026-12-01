@@ -59,9 +59,6 @@ export function bucket10(n: number): number {
   return Math.max(0, Math.floor(n / 10) * 10);
 }
 
-/** The review narration rates (Web Speech, plan §8.10). */
-const narrationRate = z.union([z.literal(1), z.literal(1.25), z.literal(1.5)]);
-
 // ── Client events (`track()`) ───────────────────────────────────────────────────────────────────────────────────
 export const reviewClientEvents = {
   review_opened: z
@@ -70,9 +67,6 @@ export const reviewClientEvents = {
   review_summary_viewed: z.object({ accuracy_bucket: pctBucket.nullable(), moments, is_clean: z.boolean() }).strict(),
   review_tab_switched: z.object({ tab: z.enum(["coach", "moves"]) }).strict(),
   eval_graph_jump: z.object({ ply_bucket: plyBucket }).strict(),
-  // Web Speech rates of the review narration (plan §8.10: 1, 1.25, 1.5); Compare's audio player uses 0.75/1/1.5.
-  narration_played: z.object({ context: z.enum(["summary", "moment"]), speed: narrationRate }).strict(),
-  narration_completed: z.object({ context: z.enum(["summary", "moment"]), speed: narrationRate }).strict(),
   review_started: z.object({ moments }).strict(),
   moment_viewed: z.object({ idx, judgement: z.enum(JUDGEMENTS) }).strict(),
   moment_attempt: z

@@ -25,7 +25,7 @@ import { TopBarTitle } from "@/components/shell/TopBarTitle";
 import { Button } from "@/components/ui/button";
 import { SkeletonBoard, SkeletonRegion, SkeletonText } from "@/components/ui/skeleton";
 import { notify } from "@/components/ui/toast";
-import { browserSpeech, Narrator, type NarrationState } from "@/features/review/narration";
+import type { NarrationState, Narrator } from "@/features/review/narration";
 import { coachOpenSource, coachPlyBucket, messageAgeSec, trackCoach } from "@/lib/analytics/coach-events";
 import { qk } from "@/lib/api/keys";
 import { retryReviewRequest } from "@/lib/api/mutations/review";
@@ -359,20 +359,28 @@ function CoachLoaded({
     if (keys.length > 0) trackCoach("coach_suggestion_shown", { keys, scope });
   }, [from, scope, plyView, ply, context]);
 
-  // ── Listen (Web Speech, `coach-voice`) ──
+  // ── Listen (Web Speech, `coach-voice`): the speech module loads only with the flag on (§9.1 route budget) ──
   const [narrator, setNarrator] = useState<Narrator | null>(null);
   const [listenKey, setListenKey] = useState<string | null>(null);
   useEffect(() => {
     if (!voice) return;
-    const speech = browserSpeech();
-    if (!speech) return;
-    const n = new Narrator(speech);
-    setNarrator(n);
-    const stopAll = () => n.stop();
-    window.addEventListener("pagehide", stopAll);
+    let n: Narrator | null = null;
+    let gone = false;
+    const stopAll = () => n?.stop();
+    void import("@/features/review/narration").then(
+      (m) => {
+        const speech = m.browserSpeech();
+        if (gone || !speech) return;
+        n = new m.Narrator(speech);
+        setNarrator(n);
+        window.addEventListener("pagehide", stopAll);
+      },
+      () => undefined,
+    );
     return () => {
+      gone = true;
       window.removeEventListener("pagehide", stopAll);
-      n.destroy();
+      n?.destroy();
       setNarrator(null);
     };
   }, [voice]);

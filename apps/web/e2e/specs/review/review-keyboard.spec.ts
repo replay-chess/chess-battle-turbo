@@ -9,7 +9,7 @@ test.describe("review keys · desktop-1440@100", { tag: ["@p3"] }, () => {
   test.describe.configure({ mode: "serial" });
   test.use(DEVICES["desktop-1440"]);
 
-  test("the ? sheet, plies, ends, tabs, flip, narration, moments, line, share; inputs swallow keys", { tag: ["@state:V3ReviewSummary.summary"] }, async ({ member, page, resetProgress, seeded }) => {
+  test("the ? sheet, plies, ends, tabs, flip, no narration, moments, line, share; inputs swallow keys", { tag: ["@state:V3ReviewSummary.summary"] }, async ({ member, page, resetProgress, seeded }) => {
     test.setTimeout(240_000);
     const ref = seeded.archive(3);
     await resetProgress(ref);
@@ -32,6 +32,7 @@ test.describe("review keys · desktop-1440@100", { tag: ["@p3"] }, () => {
     for (const row of ["Previous or next move", "Flip the board", "Moves or Coach tab", "Show the best line", "Share the review"]) {
       await expect(dialog).toContainText(row);
     }
+    await expect(dialog).not.toContainText("Play or pause the coach");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await blur(page);
@@ -46,7 +47,7 @@ test.describe("review keys · desktop-1440@100", { tag: ["@p3"] }, () => {
     await page.keyboard.press("End");
     await expect(board).toHaveAttribute("data-ply", String(last));
 
-    // Tabs, flip, narration.
+    // Tabs, flip; Space plays nothing (the audio narration was removed from game review, owner decision 2026-12-02).
     await page.keyboard.press("m");
     await expect(page.getByTestId("tab-moves")).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("c");
@@ -58,10 +59,8 @@ test.describe("review keys · desktop-1440@100", { tag: ["@p3"] }, () => {
     await expect.poll(isFlipped, { message: "F flips the board" }).toBe(!flipped);
     await page.keyboard.press("f");
     await expect.poll(isFlipped).toBe(flipped);
-    await page.keyboard.press(" ");
-    await expect(page.getByTestId("narration-toggle")).toHaveAttribute("aria-pressed", "true", { timeout: 5_000 });
-    await page.keyboard.press(" ");
-    await expect(page.getByTestId("narration-toggle")).toHaveAttribute("aria-pressed", "false", { timeout: 5_000 });
+    await expect(page.getByTestId("narration")).toHaveCount(0);
+    await expect(page.getByTestId("narration-toggle")).toHaveCount(0);
 
     // Enter starts the walkthrough; Shift+→ / Shift+← move between moments; L after a reveal shows the line.
     await page.keyboard.press("Enter");

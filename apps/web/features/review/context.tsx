@@ -1,13 +1,12 @@
 "use client";
 
-// The review screen's context: the payload (from the query cache), the replayed plies, the per-instance view store,
-// the narration controller and the screen actions. Components read the view store through `useView(selector)`.
+// The review screen's context: the payload (from the query cache), the replayed plies, the per-instance view store
+// and the screen actions. Components read the view store through `useView(selector)`.
 
 import { createContext, useContext } from "react";
 import { useStore } from "zustand";
 import type { ReviewDTO } from "@repo/contracts/http/review";
 import type { Plies, ReviewPhase } from "./model";
-import type { Narrator } from "./narration";
 import type { ReviewView, ReviewViewActions, ReviewViewStore } from "./view-store";
 
 export interface ReviewActions {
@@ -34,7 +33,6 @@ export interface ReviewContextValue {
   plies: Plies;
   phase: ReviewPhase;
   store: ReviewViewStore;
-  narrator: Narrator | null;
   actions: ReviewActions;
   flags: ReviewFlags;
   /** /dev/ui demo: no network, no realtime, links stay on the demo. */
