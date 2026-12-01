@@ -58,9 +58,12 @@ import { fileURLToPath } from "url";
 import { BASE_DEVICES, MOTION_PROJECTS, UI_PROJECTS, ZOOMS, baseDevice, projectName, zoomed } from "./e2e/devices/matrix";
 import { PUZZLE_SHARDS_PORT, puzzleShardEnv } from "./e2e/mocks/puzzle-shards-client";
 import { loggedCommand } from "./e2e/fixtures/server-logs";
+import { assertLocalE2eDatabases } from "./e2e/fixtures/remote-db-guard";
 
 // E2E_ENV_FILE: another env file (outside the repo), as in playwright.config.ts.
 loadEnv({ path: process.env.E2E_ENV_FILE || path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".env.test"), override: true });
+// Loopback databases only unless E2E_ALLOW_REMOTE_DB=1, as in playwright.config.ts (e2e/fixtures/remote-db-guard.ts).
+assertLocalE2eDatabases();
 
 const PR_TIER = new Set(["desktop-1440@100", "desktop-1280@125", "iphone@100", "ipad-portrait@100"]);
 const tier = process.env.DEVICES_TIER === "pr" ? "pr" : "full";

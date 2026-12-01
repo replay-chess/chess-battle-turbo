@@ -31,7 +31,7 @@ import {
   type FinishRatingSide,
   type FinishRatings,
 } from "../src/live";
-import { REALTIME_URL, TEST_URL, assertLocalTestUrl, makeUser, type TestUser } from "./helpers";
+import { REALTIME_URL, TEST_URL, assertLocalTestUrl, makeUser, settleLiveGames, type TestUser } from "./helpers";
 
 /** Plan 8.6 GAME constants (game-core's presets.ts owns the preset; these are the same numbers). */
 const GAME_CFG: GlickoConfig = { tau: 0.75, rdFloor: 45, rdCeil: 350, sigmaMax: 0.1 };
@@ -118,6 +118,8 @@ describe("M9: matched games, the pair cap and ratings in the finish (Postgres)",
 
   async function matched(white: TestUser, black: TestUser, opts: { ref?: string; w?: number; b?: number; tc?: [number, number]; eligible?: boolean } = {}) {
     const [initialSeconds, incrementSeconds] = opts.tc ?? [300, 3];
+    // A member is never in two live games (FIX-3): earlier games of these members end first (unless this is a retry).
+    if (!opts.ref) await settleLiveGames(db, [white.id, black.id]);
     return createMatchedGame(rt, {
       ...(opts.ref ? { ref: opts.ref } : {}),
       white: { userId: white.id, name: white.name, rating: opts.w ?? 1350 },
@@ -240,7 +242,8 @@ describe("M9: matched games, the pair cap and ratings in the finish (Postgres)",
   // ── createMatchedGame ──────────────────────────────────────────────────────────────────────────────────────────
   it("createMatchedGame: ONE statement writes the ONLINE game and both game_players rows with ratingBefore; retry idempotent", async () => {
     const opp = await makeUser(db, "m9opp");
-    const before = await statCalls("%WITH cap AS%INSERT INTO games%");
+    await settleLiveGames(db, [perf.id, opp.id]);
+    const before = await statCalls("%WITH lk AS%cap AS%INSERT INTO games%");
     statements = [];
     const window = startsSoon();
     const created = await createMatchedGame(counted, {
@@ -253,7 +256,7 @@ describe("M9: matched games, the pair cap and ratings in the finish (Postgres)",
       ...window,
     });
     assert.equal(statements.length, 1, `one statement from the socket's client, got ${statements.length}`);
-    assert.equal((await statCalls("%WITH cap AS%INSERT INTO games%")) - before, 1, "pg_stat_statements: one call");
+    assert.equal((await statCalls("%WITH lk AS%cap AS%INSERT INTO games%")) - before, 1, "pg_stat_statements: one call");
     assert.equal(created.created, true);
     assert.equal(created.rated, true);
     assert.equal(created.players, 2);

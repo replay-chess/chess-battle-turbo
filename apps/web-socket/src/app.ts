@@ -189,6 +189,9 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     },
     onAborted: (session, abortedBy, absent) => queue?.noteGameAborted(session, abortedBy, absent),
     onEvict: (ref) => index.forgetGame(ref),
+    // P9 (FIX-3): any session that enters this process (first game:join, spectator, restore, rematch, queue) ends both
+    // players' searches: a player is never in two live games.
+    onAdopted: (session) => queue?.noteGameStarted(session.ref),
   });
   queue = new Matchmaker({
     io,
@@ -314,6 +317,10 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     announceRestart,
     requestDrain: () => (options.onDrainRequested ? options.onDrainRequested() : void shutdown()),
     ...(options.onEmitParse ? { onEmitParse: options.onEmitParse } : {}),
+    // P9 (FIX-3): a friend game started on the web for a member who is searching ends that search at once.
+    onUserEmit: (event, userRef, data) => {
+      if (event === "challenge:accepted" && typeof data.gameRef === "string") matchmaker.noteUserGameStarted(userRef, data.gameRef);
+    },
   });
   if (v1) {
     // The static-token route lives only while v1 does (plan 7.5.1 "Never the static token"), after the signed one.

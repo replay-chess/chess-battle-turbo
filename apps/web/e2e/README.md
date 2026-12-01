@@ -48,6 +48,7 @@ Hook-dependent specs (the `x-rc-fault` buttons on `/dev/ui/data`, the session br
 | Serial specs | `specs/review/serial/**` run in the one-worker `game-serial` project: `hold_queue` holds the whole worker, and every leased persona then lands on pool user 1. |
 | `lapsed-read` | `--project=lapsed-read` serves the same build with `review-lapsed-read:on` (:3111) and runs the `@lapsed-read-on` test of `serial/review-lapsed.spec.ts`. |
 | Another env file | `E2E_ENV_FILE=/abs/path` replaces `.env.test` for both configs, e.g. a copy pointing at a local Docker database for a CI-like run. |
+| Remote databases (guard) | Both configs and the global setup refuse to start when ANY environment value that is a Postgres URL (`DATABASE_URL`, `DIRECT_URL`, `E2E_SOCKET_DATABASE_URL`, `E2E_WORKER_DATABASE_URL`, any other name) is not on a loopback host (`localhost`, `127.0.0.0/8`, `::1`) or cannot be parsed (`fixtures/remote-db-guard.ts`; the error names the variables, never a value). **`E2E_ALLOW_REMOTE_DB=1`** is the one opt-in for a run that targets a remote database on purpose: the post-deploy and nightly jobs against the dev URL set it, and an owner run against the Neon dev branch must too, e.g. `set -a && source .env.test && set +a && E2E_ALLOW_REMOTE_DB=1 npx playwright test`. No env file and no local harness sets it. Never production. (Regression: a run without `E2E_ENV_FILE` loaded `.env.test` and the global setup wrote to the Neon dev branch, P9 WP-D / WP-L.) |
 
 ## Visual tooling
 

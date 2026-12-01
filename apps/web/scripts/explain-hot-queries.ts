@@ -90,8 +90,17 @@ export type P5HotQuery = {
   uses?: (string | string[][])[];
 };
 
-/** A member's live games: the partial open-games index, or both per-player indexes (a BitmapOr). */
-const LIVE_GAMES_OF_MEMBER: string[][] = [["games_open_idx"], ["games_white_player_idx", "games_black_player_idx"]];
+/**
+ * A member's live games: the live rows by status (the partial open-games index, or the plain status index, which the
+ * planner prefers while few games are live, as on every realistic database), or both per-player indexes (a BitmapOr,
+ * for a member with few games). Any of them is a correct plan; what the gate forbids is a Seq Scan of `games` (NO_SEQ).
+ * FIX-3: the createMatchedGame busy check reads the same rows (it planned on games_status_idx on reg_int).
+ */
+const LIVE_GAMES_OF_MEMBER: string[][] = [
+  ["games_open_idx"],
+  ["games_status_idx"],
+  ["games_white_player_idx", "games_black_player_idx"],
+];
 
 /** P3's review reads pick the member row with a LATERAL `ORDER BY … LIMIT 1` over the ≤ 2 rows of one game (P3's gate: noSort []). */
 const P3_REVIEW_SORT = ["game_players"];
@@ -195,7 +204,8 @@ export function p9HotQueries(): P5HotQuery[] {
   });
   return [
     {
-      name: "P9 createMatchedGame (pair cap on game_players_h2h_idx, games + 2 game_players, one statement)",
+      name: "P9 createMatchedGame (busy check: the members' live games; pair cap on game_players_h2h_idx; games + 2 game_players, one statement)",
+      uses: [LIVE_GAMES_OF_MEMBER, "game_players_h2h_idx"],
       sql: createMatchedGameSql({
         ref: REF,
         white: { userId: 1n, name: "a", rating: 1184 },

@@ -19,6 +19,7 @@ import { WORKER_PORT, WORKER_SERVER_COMMAND, WORKER_URL, workerFaultsHonoured, w
 import { UPSTREAM_PORT, upstreamEnv } from "./e2e/mocks/upstream-client";
 import { PUZZLE_SHARDS_PORT, puzzleShardEnv } from "./e2e/mocks/puzzle-shards-client";
 import { loggedCommand } from "./e2e/fixtures/server-logs";
+import { assertLocalE2eDatabases } from "./e2e/fixtures/remote-db-guard";
 
 const WEB_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -27,6 +28,9 @@ const WEB_DIR = path.dirname(fileURLToPath(import.meta.url));
 // E2E_ENV_FILE names another file (an absolute path outside the repo), e.g. .env.test with a local Docker database
 // for a CI-like run on a laptop; it is loaded the same way.
 config({ path: process.env.E2E_ENV_FILE || path.resolve(WEB_DIR, ".env.test"), override: true });
+// Every database of the run must be on a loopback host unless E2E_ALLOW_REMOTE_DB=1 (e2e/fixtures/remote-db-guard.ts):
+// regression e2e-global-setup-reached-neon (P9 WP-D / WP-L). Checked here, before any web server or the global setup.
+assertLocalE2eDatabases();
 // A shifted run (E2E_PORT_OFFSET, e.g. a second git worktree) points the app at its own main socket and worker. `next
 // dev` reads them at runtime; a `next start` build must have been built with the same value (NEXT_PUBLIC_* is inlined).
 if (E2E_PORT_OFFSET) {

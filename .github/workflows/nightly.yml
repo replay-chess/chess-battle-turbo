@@ -289,6 +289,9 @@ jobs:
       E2E_NEON_SUSPEND: "1"
       E2E_BASE_URL: https://replay-chess-dev-replaychess007-1069.vercel.app
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      # The e2e remote-database guard (apps/web/e2e/fixtures/remote-db-guard.ts): this job tests the deployed dev
+      # site and its Neon dev branch on purpose.
+      E2E_ALLOW_REMOTE_DB: "1"
       DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
       DIRECT_URL: ${{ secrets.DEV_DATABASE_URL }}
       NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
@@ -645,6 +648,9 @@ jobs:
       CI: "1"
       E2E_BASE_URL: https://replay-chess-dev-replaychess007-1069.vercel.app
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      # The e2e remote-database guard (apps/web/e2e/fixtures/remote-db-guard.ts): this job tests the deployed dev
+      # site and its Neon dev branch on purpose.
+      E2E_ALLOW_REMOTE_DB: "1"
       DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
       DIRECT_URL: ${{ secrets.DEV_DATABASE_URL }}
       E2E_TEST_TOKEN: ${{ secrets.E2E_TEST_TOKEN }}
@@ -919,6 +925,9 @@ jobs:
       DODO_HOSTED: "1"
       E2E_BASE_URL: https://replay-chess-dev-replaychess007-1069.vercel.app
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      # The e2e remote-database guard (apps/web/e2e/fixtures/remote-db-guard.ts): this job tests the deployed dev
+      # site and its Neon dev branch on purpose.
+      E2E_ALLOW_REMOTE_DB: "1"
       DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
       DIRECT_URL: ${{ secrets.DEV_DATABASE_URL }}
       HASH_PEPPER: ${{ secrets.DEV_HASH_PEPPER }}

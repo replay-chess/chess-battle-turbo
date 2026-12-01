@@ -7,6 +7,9 @@
 //      game (the replay after a dropped response); accepted by someone else → 409 already_started + gameRef;
 //      cancelled / declined / expired → 410 gone.
 //   2. The creator must still be able to play (P1's entitlement rule) → else roll back, 410 creator_unavailable.
+//   2b. Both members' live-game advisory locks (`liveGameLockSql`, held to commit): a quick-match creation for either
+//      of them that runs meanwhile inserts nothing, and step 3 (a new READ COMMITTED snapshot) sees any matched game
+//      that committed before the locks were granted (FIX-3: a player is never in two live games).
 //   3. One statement of checks: the accepter's live human game (`games_open_idx`) → 409 already_in_game + its ref;
 //      for a rated link the creator's live rated game → 409 already_in_game; the pair's finished rated games in 24 h
 //      (`game_players_h2h_idx`, aborted games excluded) → the 4th and later are casual (§8.5 rule 5); whether the
@@ -23,7 +26,7 @@ import { randomInt } from "node:crypto";
 import { Prisma } from "@repo/db";
 import { createLiveGame } from "@repo/db/games";
 import { emptyGameMeta, type GameMetaV1Input } from "@repo/db/json";
-import type { SqlClient } from "@repo/db/live";
+import { liveGameLockSql, type SqlClient } from "@repo/db/live";
 import { PAIR_RATED_CAP } from "@repo/game-core/rating/rules";
 import { ratingPoolOf, timeClassOf } from "@repo/game-core/rules/timeClass";
 import { getEffectiveRatings } from "../ratings/getEffectiveRatings";
@@ -199,6 +202,7 @@ export async function acceptChallenge(db: TransactionRunner, input: AcceptChalle
     const dbNow = new Date(row.dbNow);
     if (!deps.creatorPlays(row, dbNow)) throw gone("creator_unavailable");
 
+    await tx.$executeRaw(liveGameLockSql([me, row.creatorId]));
     const [checks] = await tx.$queryRaw<ChecksRow[]>(acceptChecksSql(me, row.creatorId));
     if (checks?.myLive) throw conflict("already_in_game", checks.myLive);
     if (row.rated && checks?.creatorLiveRated) throw conflict("already_in_game");

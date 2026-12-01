@@ -2,6 +2,7 @@ import { clerkSetup } from "@clerk/testing/playwright";
 import { FullConfig } from "@playwright/test";
 import type { PrismaClient } from "@repo/db";
 import { assertFixtureHealth } from "./fixtures/health";
+import { assertLocalE2eDatabases } from "./fixtures/remote-db-guard";
 import { entitleSharedMembers, restoreReadOnlyUsers } from "./scripts/provision-test-users";
 import { sweepThrowawayUsers } from "./scripts/sweep-throwaway-users";
 
@@ -12,6 +13,9 @@ import { sweepThrowawayUsers } from "./scripts/sweep-throwaway-users";
 // 4. sweep throwaway Clerk users older than 2 h, fail near the Clerk user cap.
 // Escape hatches for local debugging (never in CI): E2E_SKIP_RUN_LOCK=1,
 // E2E_SKIP_ENTITLE=1, E2E_SKIP_HEALTH=1, E2E_SWEEP=0.
+// Step 0, before anything: every database URL must be on a loopback host unless E2E_ALLOW_REMOTE_DB=1 (the
+// workflows that test the deployed dev site, an owner's deliberate run). regression: e2e-global-setup-reached-neon
+// (P9 WP-D / WP-L ran this file against the Neon dev branch of .env.test). playwright.config.ts checks it too.
 
 const RUN_LOCK_KEY = "rc-e2e-dev";
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
@@ -68,6 +72,7 @@ async function takeRunLock(url: string): Promise<(() => Promise<void>) | null> {
 }
 
 export default async function globalSetup(_config: FullConfig) {
+  assertLocalE2eDatabases();
   const letters = "ABCDEFGHIJKLMNOP".split("");
   const required = letters.flatMap((l) => [`E2E_USER_${l}_EMAIL`, `E2E_USER_${l}_PASSWORD`]);
   // E2E_PUBLIC_ONLY=1 runs only the signed-out specs (no Clerk test users needed).

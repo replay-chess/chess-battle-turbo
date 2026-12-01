@@ -89,3 +89,18 @@ export async function playerRows(db: PrismaClient, gameId: bigint) {
 export const OPERA_UCI =
   "e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8";
 export const OPERA_FINAL_FEN = "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17";
+
+/**
+ * Ends (aborts, `stale`, through P2's abortGame) every IN_PROGRESS human game of these members, as the socket would
+ * have by now: since FIX-3 createMatchedGame refuses a member who already plays a live game ("busy"), so a test that
+ * reuses a member (the realistic `perf` member) settles that member's earlier test games first.
+ */
+export async function settleLiveGames(db: PrismaClient, userIds: readonly bigint[]): Promise<number> {
+  const { abortGame } = await import("../src/live");
+  const rows = await db.$queryRaw<{ id: bigint }[]>(Prisma.sql`
+    SELECT id FROM games
+     WHERE status = 'IN_PROGRESS' AND mode IN ('ONLINE', 'FRIEND', 'TOURNAMENT')
+       AND ("whitePlayerId" = ANY(${[...userIds]}::bigint[]) OR "blackPlayerId" = ANY(${[...userIds]}::bigint[]))`);
+  for (const r of rows) await abortGame(db, { gameId: r.id, abortedBy: "stale", endedAt: new Date() });
+  return rows.length;
+}

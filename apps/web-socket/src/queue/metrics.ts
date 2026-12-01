@@ -13,6 +13,9 @@ export const QUEUE_METRICS = {
   createTransient: "ws.queue.create_transient",
   /** A matched game whose statement committed after its budget and that no retry adopted: aborted (stale). */
   orphanAborted: "ws.queue.orphan_aborted",
+  /** createMatchedGame inserted nothing on purpose: a member already plays a live game ("busy") or a friend game for
+   *  one of them is being created ("locked"). FIX-3. */
+  createRefused: "ws.queue.create_refused",
 } as const;
 
 /** The queue size is sampled at most this often per bucket while it is non-empty. */

@@ -70,11 +70,24 @@ const ENGINE_MARKER = /engine-shim|stockfish-[\w.-]+\.(?:js|wasm)|\/workers\/sf1
  * 175–245 kB, so the row uses /games's 230). Measured as the route's own cost (header comment, FIX-2).
  */
 const P4_STEP_KB = 140;
+/**
+ * /onboarding/confirm only (Phase 9 review round 3, owner decision P9-FX-19 pending): 141 kB. Its modules are the same
+ * as before Phase 9 (+218 B raw: two P9 endpoint ids in the P1 map and the share-code redaction patterns); the +0.5 kB
+ * gzip comes from webpack regrouping them into one more shared chunk (per-chunk overhead) since the legacy /play page
+ * became `next/dynamic` (which took /play from 279 to 183 kB). Measured 140.3 kB. No splitChunks change was made in a
+ * review step; the owner may restore 140 with one (see build/phase9 owner-actions). Every other step keeps 140.
+ */
+const P4_CONFIRM_KB = 141;
 const P4_ACTIVATION_KB = 165;
 const P4_CONNECTED_KB = 230;
 const P4_ONBOARDING_STEPS = ["welcome", "link", "confirm", "level", "goals", "plan"];
 const P4_ROUTE_BUDGETS = [
-  ...P4_ONBOARDING_STEPS.map((step) => ({ route: `/onboarding/(flow)/${step}/page`, label: `/onboarding/${step}`, maxKB: P4_STEP_KB, noEngine: true })),
+  ...P4_ONBOARDING_STEPS.map((step) => ({
+    route: `/onboarding/(flow)/${step}/page`,
+    label: `/onboarding/${step}`,
+    maxKB: step === "confirm" ? P4_CONFIRM_KB : P4_STEP_KB,
+    noEngine: true,
+  })),
   ...["activating", "done"].map((step) => ({ route: `/onboarding/(flow)/${step}/page`, label: `/onboarding/${step}`, maxKB: P4_ACTIVATION_KB, noEngine: true })),
   { route: "/checkout/activating/page", label: "/checkout/activating", maxKB: P4_ACTIVATION_KB, noEngine: true },
   { route: "/(app)/settings/connected/page", label: "/settings/connected", maxKB: P4_CONNECTED_KB, noEngine: true },

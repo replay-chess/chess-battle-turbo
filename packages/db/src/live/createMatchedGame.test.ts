@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { INITIAL_FEN } from "../games/derive";
 import { parseGameMeta } from "../json/game-meta";
-import { PAIR_RATED_CAP_PER_DAY, createMatchedGameSql, resolveMatchedGame, type CreateMatchedGameInput } from "./createMatchedGame";
+import { LIVE_GAME_LOCK_CLASS, PAIR_RATED_CAP_PER_DAY, createMatchedGameSql, liveGameLockSql, resolveMatchedGame, type CreateMatchedGameInput } from "./createMatchedGame";
 
 const startsAt = new Date("2026-11-18T09:00:03.000Z");
 const input: CreateMatchedGameInput = {
@@ -25,7 +25,14 @@ describe("createMatchedGame (plan 8.2.7)", () => {
     assert.equal(ref, input.ref);
     const text = sql.text;
     assert.equal(text.split(";").length, 1);
-    assert.match(text, /^\s*WITH cap AS \(/);
+    assert.match(text, /^\s*WITH lk AS \(/);
+    // FIX-3: the members' live-game locks (try, never wait) and the busy check gate the insert.
+    assert.match(text, /pg_try_advisory_xact_lock\(\$\d+::int, \(\$\d+::bigint % 2147483647\)::int\)\s+AND pg_try_advisory_xact_lock/);
+    assert.match(text, /busy AS \(\s*SELECT g\."referenceId" AS ref/);
+    assert.match(text, /g\.status = 'IN_PROGRESS' AND g\.mode IN \('ONLINE', 'FRIEND', 'TOURNAMENT'\)/);
+    assert.match(text, /g\."referenceId" <> \$\d+/);
+    assert.match(text, /WHERE \(SELECT ok FROM lk\) AND NOT EXISTS \(SELECT 1 FROM busy\)\s+ON CONFLICT/);
+    assert.ok(sql.values.includes(LIVE_GAME_LOCK_CLASS));
     assert.match(text, /"opponentUserId" = \$\d+::bigint AND rated\s+AND result IN \('WIN', 'LOSS', 'DRAW'\)/);
     assert.match(text, /"endedAt" > \(now\(\) AT TIME ZONE 'UTC'\) - interval '24 hours'/);
     assert.match(text, /AND \(SELECT n FROM cap\) < \$\d+::int/);
@@ -64,5 +71,17 @@ describe("createMatchedGame (plan 8.2.7)", () => {
     assert.throws(() => resolveMatchedGame({ ...input, black: { ...input.black, userId: 11n } }), /both sides/);
     assert.throws(() => resolveMatchedGame({ ...input, joinDeadline: new Date(startsAt.getTime() - 1) }), /deadline/);
     assert.throws(() => resolveMatchedGame({ ...input, white: { ...input.white, rating: Number.NaN } }), /rating/);
+  });
+});
+
+describe("liveGameLockSql (FIX-3)", () => {
+  it("takes blocking locks in ascending id order, once per member", () => {
+    const sql = liveGameLockSql([9n, 3n, 9n]);
+    assert.equal((sql.text.match(/pg_advisory_xact_lock\(/g) ?? []).length, 2);
+    assert.ok(!/pg_try_/.test(sql.text), "the accept waits for a running creation");
+    const ids = sql.values.filter((v) => typeof v === "bigint");
+    assert.deepEqual(ids, [3n, 9n]);
+    assert.ok(sql.values.includes(LIVE_GAME_LOCK_CLASS));
+    assert.throws(() => liveGameLockSql([]));
   });
 });

@@ -7,9 +7,11 @@
 // namespace, so no two tests' members can pair. Skipped unless TEST_DATABASE_URL is set; refuses any non-local host.
 import { after, afterEach, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { parseKeyRing, signInternal } from "@repo/contracts/internal/auth";
 import { Prisma } from "@repo/db";
 import { createLiveGame } from "@repo/db/games";
-import { finishGame, type FinishGameInput, type SqlClient } from "@repo/db/live";
+import { finishGame, liveGameLockSql, type FinishGameInput, type SqlClient } from "@repo/db/live";
 import { mintSocketToken, parseSocketKeyRing, verifySocketTokenDetailed, type RatingClaim } from "@repo/contracts/socket/token";
 import { QueueJoinOk, QueueMatchedEvent, QueueStatusEvent, QueueTimeoutEvent } from "@repo/contracts/socket/queue";
 import { GameResultEvent } from "@repo/contracts/socket/events";
@@ -162,7 +164,7 @@ function withFaults(sql: CountedDb, faults: Faults): CountedDb {
     get(target, prop, receiver) {
       if (prop === "$queryRaw") {
         return (query: Prisma.Sql) => {
-          if (/WITH cap AS/.test(query.sql)) {
+          if (/WITH lk AS[\s\S]*cap AS/.test(query.sql)) {
             const step = faults.steps.shift();
             if (typeof step === "number") {
               return target.$queryRaw(query).then(async (rows: unknown) => {
@@ -241,7 +243,7 @@ describe("queue (Postgres, fast timings)", { skip: DB_SKIP }, () => {
     const during = (await roleCalls()) - before;
     assert.equal(during, 1, "exactly 1 statement from the first join to queue:matched (pg_stat_statements)");
     assert.equal(server.sql.queries() - queriesBefore, 1, "the server's client sent 1 statement");
-    assert.equal((await roleCalls("%WITH cap AS%INSERT INTO games%")) >= 1, true);
+    assert.equal((await roleCalls("%WITH lk AS%cap AS%INSERT INTO games%")) >= 1, true);
     assert.ok(QueueJoinOk.safeParse(ja).success, "the ack matches the contract");
     assert.equal(ja.range.plusMinus, 100);
     assert.equal(ja.studySeconds, 0);
@@ -812,8 +814,8 @@ describe("queue (Postgres, fast timings)", { skip: DB_SKIP }, () => {
   });
 
   /** A rated friend game of `creator` vs `friend`, as the accept use case writes it (P2's createLiveGame). */
-  async function friendGame(creator: User, friend: User): Promise<{ ref: string }> {
-    return createLiveGame(adminDb(), {
+  async function friendGame(creator: User, friend: User, opts: { rated?: boolean; db?: SqlClient } = {}): Promise<{ ref: string }> {
+    return createLiveGame(opts.db ?? adminDb(), {
       mode: "FRIEND",
       creatorId: creator.id,
       white: { userId: creator.id, name: creator.name, rating: 1500 },
@@ -822,7 +824,7 @@ describe("queue (Postgres, fast timings)", { skip: DB_SKIP }, () => {
       initialTimeSeconds: 300,
       incrementSeconds: 3,
       status: "IN_PROGRESS",
-      rated: true,
+      rated: opts.rated ?? true,
       meta: { v: 1, header: "", prefixSan: [], prefixStartMoveNo: 1, position: null, source: "challenge" },
       expiresAt: new Date(Date.now() + 86_400_000),
     });
@@ -888,7 +890,7 @@ describe("queue (Postgres, fast timings)", { skip: DB_SKIP }, () => {
     assert.equal((await gameOf(ma.gameRef)).rated, false, "the row is casual");
   });
 
-  test("22. regression: a friend game loaded without a game:join hook still blocks the pairing (the createPair check)", async () => {
+  test("22. regression (FIX-3): a friend game that is only in the database (nobody opened it) blocks the pairing: createMatchedGame refuses \"busy\"", async () => {
     const q = server.booted.handle.queue;
     const run = newRun();
     const a = await makeUser("tp1");
@@ -896,21 +898,124 @@ describe("queue (Postgres, fast timings)", { skip: DB_SKIP }, () => {
     const b = await makeUser("tp3");
     const A = await open(server.url, a, { e2eRun: run });
     assert.equal((await join(A, "5+3")).ok, true);
+    // The accept use case committed the game; no socket has loaded it, so this process knows nothing of it.
     const created = await friendGame(a, friend);
-    const opened = await server.booted.handle.registry.open(created.ref);
-    assert.equal(opened.ok, true, JSON.stringify(opened.ok ? "ok" : opened.code));
+    assert.equal(server.booted.handle.registry.get(created.ref), undefined, "not in memory");
     assert.ok(q.entryOf(a.ref), "no hook ran: A still searches");
     const ended = waitFor<any>(A, "game:error", 5_000);
     const B = await open(server.url, b, { e2eRun: run });
     let matched = false;
     B.on("queue:matched", () => (matched = true));
+    A.on("queue:matched", () => (matched = true));
     assert.equal((await join(B, "5+3")).ok, true);
     assert.deepEqual(await ended, { ref: created.ref, code: "already_in_game", message: IN_GAME_MESSAGE });
     assert.equal(q.entryOf(a.ref), null);
-    assert.ok(q.entryOf(b.ref), "B keeps searching");
+    const eb = q.entryOf(b.ref);
+    assert.ok(eb && !eb.pairing, "B keeps searching");
     await delay(300);
     assert.equal(matched, false);
     assert.deepEqual(await liveGamesOf(a), [created.ref], "one live game");
+    assert.deepEqual(await liveGamesOf(b), [], "nothing written for B");
+    assert.ok((server.metrics.counts.get("ws.queue.create_refused{reason=busy}") ?? 0) >= 1, "refused busy");
+    await cmd(B, "queue:leave", {});
+  });
+
+  test("22b. FIX-3: any session start in this process (here a load without game:join) ends both players' searches at once", async () => {
+    const q = server.booted.handle.queue;
+    const run = newRun();
+    const a = await makeUser("ts1");
+    const friend = await makeUser("ts2");
+    const A = await open(server.url, a, { e2eRun: run });
+    assert.equal((await join(A, "5+3")).ok, true);
+    // The friend searches too, in another namespace (so the two never pair with each other).
+    const F = await open(server.url, friend, { e2eRun: newRun() });
+    assert.equal((await join(F, "5+3")).ok, true);
+    const endedF = waitFor<any>(F, "game:error", 5_000);
+    const endedA = waitFor<any>(A, "game:error", 5_000);
+    const created = await friendGame(a, friend);
+    const opened = await server.booted.handle.registry.open(created.ref);
+    assert.equal(opened.ok, true);
+    assert.deepEqual(await endedA, { ref: created.ref, code: "already_in_game", message: IN_GAME_MESSAGE });
+    assert.deepEqual(await endedF, { ref: created.ref, code: "already_in_game", message: IN_GAME_MESSAGE });
+    assert.equal(q.entryOf(a.ref), null, "A's search ended on the load itself");
+    assert.equal(q.entryOf(friend.ref), null, "the friend's search ended too");
+    assert.deepEqual(await liveGamesOf(a), [created.ref]);
+  });
+
+  test("24. FIX-3: a CASUAL friend game blocks too: join → already_in_game, and a searching member is dropped when it starts", async () => {
+    const q = server.booted.handle.queue;
+    const run = newRun();
+    const a = await makeUser("cf1");
+    const friend = await makeUser("cf2");
+    const b = await makeUser("cf3");
+    const A = await open(server.url, a, { e2eRun: run });
+    assert.equal((await join(A, "5+3")).ok, true);
+    const ended = waitFor<any>(A, "game:error", 5_000);
+    const created = await friendGame(a, friend, { rated: false });
+    const F = await open(server.url, friend, { e2eRun: newRun() });
+    assert.equal((await cmd(F, "game:join", { ref: created.ref })).ok, true);
+    assert.deepEqual(await ended, { ref: created.ref, code: "already_in_game", message: IN_GAME_MESSAGE });
+    assert.equal(q.entryOf(a.ref), null);
+    await delay(2_050); // the per-user join window
+    const again = await join(A, "5+3");
+    assert.deepEqual({ ok: again.ok, code: again.code, gameRef: again.gameRef }, { ok: false, code: "already_in_game", gameRef: created.ref });
+    // B searching alone in A's namespace is never paired with A.
+    const B = await open(server.url, b, { e2eRun: run });
+    let matched = false;
+    B.on("queue:matched", () => (matched = true));
+    assert.equal((await join(B, "5+3")).ok, true);
+    await delay(800);
+    assert.equal(matched, false);
+    assert.deepEqual(await liveGamesOf(a), [created.ref], "one live game");
+    await cmd(B, "queue:leave", {});
+  });
+
+  test("25. FIX-3: an accept in flight holds the members' live-game locks: the pairing inserts nothing (\"locked\"), then refuses \"busy\" once it commits", async () => {
+    const q = server.booted.handle.queue;
+    const run = newRun();
+    const a = await makeUser("lk1");
+    const friend = await makeUser("lk2");
+    const b = await makeUser("lk3");
+    const A = await open(server.url, a, { e2eRun: run });
+    assert.equal((await join(A, "5+3")).ok, true);
+    let matched = false;
+    A.on("queue:matched", () => (matched = true));
+    const ended = waitFor<any>(A, "game:error", 8_000);
+    let releaseTx!: () => void;
+    const hold = new Promise<void>((r) => (releaseTx = r));
+    let lockedNow!: () => void;
+    const locked = new Promise<void>((r) => (lockedNow = r));
+    // The accept use case's order: the locks (liveGameLockSql), the checks, createLiveGame; held open while B searches.
+    const accept = adminDb().$transaction(
+      async (tx) => {
+        await tx.$executeRaw(liveGameLockSql([a.id, friend.id]));
+        const g = await friendGame(a, friend, { db: tx as unknown as SqlClient });
+        lockedNow();
+        await hold;
+        return g;
+      },
+      { maxWait: 5_000, timeout: 15_000 },
+    );
+    await locked;
+    const B = await open(server.url, b, { e2eRun: run });
+    B.on("queue:matched", () => (matched = true));
+    assert.equal((await join(B, "5+3")).ok, true);
+    // Several ticks while the accept holds the locks: every attempt is refused "locked", nothing is written.
+    const locked0 = server.metrics.counts.get("ws.queue.create_refused{reason=locked}") ?? 0;
+    await until(() => (server.metrics.counts.get("ws.queue.create_refused{reason=locked}") ?? 0) > locked0, 4_000, "a locked refusal");
+    await delay(1_200);
+    assert.equal(matched, false, "never paired while the friend game is being created");
+    assert.deepEqual(await liveGamesOf(b), [], "nothing written for B");
+    assert.ok(q.entryOf(a.ref) && q.entryOf(b.ref), "both still search while the accept is in flight");
+    releaseTx();
+    const created = await accept;
+    assert.deepEqual(await ended, { ref: created.ref, code: "already_in_game", message: IN_GAME_MESSAGE });
+    await delay(300);
+    assert.equal(matched, false);
+    assert.equal(q.entryOf(a.ref), null);
+    assert.ok(q.entryOf(b.ref), "B keeps searching");
+    assert.deepEqual(await liveGamesOf(a), [created.ref], "one live game");
+    assert.deepEqual(await liveGamesOf(b), []);
     await cmd(B, "queue:leave", {});
   });
 
@@ -1144,5 +1249,60 @@ describe("RATINGS_APPLY=off (plan 7.9, 14.3)", { skip: DB_SKIP }, () => {
     assert.equal(g.status, "COMPLETED");
     assert.equal(await ratingRow(g.whitePlayerId, "BULLET"), null);
     for (const p of await playersOf(g.id)) assert.equal(p.ratingAfter, null);
+  });
+});
+
+/**
+ * FIX-3: the web's `challenge:accepted` (POST /internal/emit to the creator's user room) ends the creator's search at
+ * once, before anyone opens the friend game.
+ */
+describe("queue: a friend game accepted on the web ends the creator's search (Postgres, /internal/emit)", { skip: DB_SKIP }, () => {
+  const k = () => randomBytes(32).toString("base64");
+  const RING = `web:${k()},ops:${k()},wk:${k()}`;
+  let server: DbServer;
+  before(async () => {
+    server = await startDbServer({ env: { INTERNAL_API_SECRET: RING } });
+  });
+  afterEach(() => closeAllClients());
+  after(async () => {
+    await server.close();
+    await disconnectAdmin();
+  });
+
+  test("26. challenge:accepted to a searching creator: game:error already_in_game with the game, the entry is gone", async () => {
+    const q = server.booted.handle.queue;
+    const a = await makeUser("ea1");
+    const friend = await makeUser("ea2");
+    const A = await open(server.url, a, { e2eRun: newRun() });
+    assert.equal((await join(A, "5+3")).ok, true);
+    const ended = waitFor<any>(A, "game:error", 5_000);
+    const toast = waitFor<any>(A, "challenge:accepted", 5_000);
+    const created = await createLiveGame(adminDb(), {
+      mode: "FRIEND",
+      creatorId: a.id,
+      white: { userId: a.id, name: a.name, rating: 1500 },
+      black: { userId: friend.id, name: friend.name, rating: 1500 },
+      startingFen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      initialTimeSeconds: 300,
+      incrementSeconds: 3,
+      status: "IN_PROGRESS",
+      rated: false,
+      meta: { v: 1, header: "", prefixSan: [], prefixStartMoveNo: 1, position: null, source: "challenge" },
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    const body = {
+      v: 1,
+      targets: [{ userRef: a.ref }],
+      event: "challenge:accepted",
+      data: { v: 1, code: "7K3M9QXZ", gameRef: created.ref, by: { displayName: friend.name } },
+    };
+    const raw = JSON.stringify(body);
+    const headers = signInternal({ keys: parseKeyRing(RING), method: "POST", path: "/internal/emit", body: raw, nowMs: Date.now(), kid: "web" });
+    const res = await fetch(`${server.url}/internal/emit`, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: raw });
+    assert.equal(res.status, 202, await res.text());
+    assert.equal((await toast).gameRef, created.ref, "the creator's toast still goes out");
+    assert.deepEqual(await ended, { ref: created.ref, code: "already_in_game", message: IN_GAME_MESSAGE });
+    assert.equal(q.entryOf(a.ref), null);
+    assert.equal(server.booted.handle.registry.get(created.ref), undefined, "no database read: the game is not loaded");
   });
 });

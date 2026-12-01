@@ -301,6 +301,8 @@ export function buildServerGame(
 export interface RegistryDeps extends SessionDeps {
   /** Notified when a session leaves memory (socket index cleanup). */
   onEvict?(ref: string): void;
+  /** P9 (FIX-3): notified when a NEW session enters memory (any path: load, restore, rematch, queue). */
+  onAdopted?(session: LiveSession): void;
   /** P9: the rating cache (a rated row's missing side; members' ids learnt from loads). */
   ratings?: RatingCache;
   /** P9: the legend pool of this process (default LEGEND_POOL; tests inject one built from real rows). */
@@ -456,6 +458,7 @@ export class SessionRegistry {
     const session = new LiveSession(state, ids, this.sessionDeps);
     if (this.draining) session.dispatch({ type: "freeze", reason: "drain" });
     this.sessions.set(state.ref, session);
+    this.deps.onAdopted?.(session);
     return session;
   }
 

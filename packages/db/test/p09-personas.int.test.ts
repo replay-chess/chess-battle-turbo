@@ -15,7 +15,7 @@ import { INITIAL_FEN } from "../src/games";
 import { createMatchedGame, finishGame, ratedRowsOf } from "../src/live";
 import { writeP09Persona } from "../seed/p09-personas";
 import { clearMemberGames } from "../seed/writer";
-import { TEST_URL, assertLocalTestUrl, makeUser, run, type TestUser } from "./helpers";
+import { TEST_URL, assertLocalTestUrl, makeUser, run, settleLiveGames, type TestUser } from "./helpers";
 
 describe("P9 personas (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL not set" }, () => {
   let db: PrismaClient;
@@ -83,6 +83,7 @@ describe("P9 personas (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL
     const email = await emailOf(m.id);
     // A rated quick-match game against the perf member, finished with ratings by the socket's statement.
     const startsAt = new Date(Date.now() + 3000);
+    await settleLiveGames(db, [m.id, perf.id]);
     const g = await createMatchedGame(db, {
       white: { userId: m.id, name: m.name, rating: 1500 },
       black: { userId: perf.id, name: perf.name, rating: 1500 },

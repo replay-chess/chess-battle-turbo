@@ -15,6 +15,7 @@ import type { AckError } from "@repo/contracts/socket/commands";
 import { newGameRef } from "@repo/db/games";
 import { parseGameMeta } from "@repo/db/json";
 import {
+  isMatchedGameRefused,
   resolveMatchedGame,
   type CreateMatchedGameInput,
   type CreateMatchedGameResult,
@@ -270,6 +271,24 @@ export class Matchmaker {
   }
 
   // ── game hooks (wired by app.ts) ─────────────────────────────────────────────────────────────────────────────────
+  /**
+   * A session entered this process (loaded by a first `game:join`, a spectator, the boot restore, a rematch, or this
+   * matchmaker): both players' searches end. Any game start removes its players from every queue (FIX-3).
+   */
+  noteGameStarted(gameRef: string): void {
+    this.dropSearchesOf(gameRef);
+  }
+
+  /**
+   * The web created a live game for `userRef` (`challenge:accepted` to the creator through `/internal/emit`): the
+   * creator's search ends at once, before anyone opens the game. The accepter is covered by the session load of their
+   * `game:join` and, until then, by createMatchedGame's own busy check.
+   */
+  noteUserGameStarted(userRef: string, gameRef: string): void {
+    const e = this.entryOf(userRef);
+    if (e && !e.pairing) this.dropForLiveGame(e, gameRef);
+  }
+
   /** A player's socket joined a game: `ws.match_to_join_ms` for queue games. */
   noteGameJoin(gameRef: string, userRef: string): void {
     this.dropSearchesOf(gameRef);
@@ -353,26 +372,29 @@ export class Matchmaker {
     };
   }
 
-  /** A live (not ended) game the member plays in that blocks a new search: rated, or a queue (ONLINE) game. */
+  /**
+   * A live (not ended) human game the member plays in: it blocks a new search, rated or casual (a player is never in
+   * two live games; the hub disables Find Opponent during any live human game, plan §4 "Game in progress" banner).
+   * Bot games never block. FIX-3 (was: rated or ONLINE only, so a casual friend game let its players be paired).
+   */
   private liveGameOf(userRef: string): string | null {
     for (const session of this.deps.registry.all()) {
       const s = session.state;
-      if (s.phase === "ended") continue;
-      if (!s.rated && s.mode !== "ONLINE") continue;
+      if (!blocksSearch(s)) continue;
       if (s.seats.w.ref === userRef || s.seats.b.ref === userRef) return s.ref;
     }
     return null;
   }
 
   /**
-   * A live game that blocks a search (rated, or a queue game) is played in this process: both players' searches end,
-   * so a member searching in one tab whose friend game starts in another is never paired into a second live game
-   * (plan §11 "one live rated game per user"). regression: verify-2 correctness #1.
+   * A live human game is played in this process: both players' searches end, so a member searching in one tab whose
+   * friend game starts in another is never paired into a second live game (plan §11). regression: verify-2
+   * correctness #1; FIX-3 (any human game, and on every session start, not only a `game:join`).
    */
   private dropSearchesOf(gameRef: string): void {
     if (this.byUser.size === 0) return;
     const s = this.deps.registry.get(gameRef)?.state;
-    if (!s || s.phase === "ended" || (!s.rated && s.mode !== "ONLINE")) return;
+    if (!s || !blocksSearch(s)) return;
     for (const ref of [s.seats.w.ref, s.seats.b.ref]) {
       const e = ref ? this.entryOf(ref) : null;
       if (e && !e.pairing) this.dropForLiveGame(e, gameRef);
@@ -567,6 +589,19 @@ export class Matchmaker {
     } catch (error) {
       a.pairing = false;
       b.pairing = false;
+      if (isMatchedGameRefused(error)) {
+        // Nothing was written (FIX-3). "busy": a member already plays a live game this process has not loaded (a
+        // friend game accepted on the web, a game of another process): that search ends, the other keeps searching.
+        // "locked": a friend game for one of them is being created right now: both stay, the next tick decides.
+        deps.metrics.count(QUEUE_METRICS.createRefused, { reason: error.reason });
+        this.releaseRef(ref); // a same-ref retry found no stored row: an earlier in-doubt statement is given up
+        for (const busy of error.busy) {
+          const e = busy.userId === wId ? white : busy.userId === bId ? black : null;
+          if (e) this.dropForLiveGame(e, busy.gameRef);
+        }
+        deps.log.info("queue: match creation refused", { reason: error.reason, op: "queue_create" });
+        return;
+      }
       a.failures += 1;
       b.failures += 1;
       // Outcome unknown: the next attempt of THIS pair reuses the ref (and the colours); see InDoubt.
@@ -809,6 +844,11 @@ export class Matchmaker {
       deps.log.error("queue: session build failed; the first game:join loads the row", { game: ref }, error);
     }
   }
+}
+
+/** A live human game (not a bot game, not ended): its players may not search or be paired. */
+function blocksSearch(s: { phase: string; mode: string }): boolean {
+  return s.phase !== "ended" && s.mode !== "BOT";
 }
 
 function presetPoolOf(timeClass: string): "bullet" | "blitz" | "rapid" | null {

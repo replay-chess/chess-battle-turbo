@@ -7,6 +7,15 @@
 //   ng   INSERT INTO games … ON CONFLICT ("referenceId") DO NOTHING: the socket generates the ref, so a retry after a lost
 //        response (or a transient Neon error, plan 7.5) inserts nothing and the caller reads the row back
 //   gp   both game_players rows with "ratingBefore" = the rounded pool rating (P9 starts writing Glicko values)
+//   lk   pg_try_advisory_xact_lock on both members' live-game keys (LIVE_GAME_LOCK_CLASS): the accept use case holds the
+//        same keys (liveGameLockSql) from before its checks until it commits, so a friend game being created right
+//        now makes this statement insert nothing (`refused: "locked"`) instead of a second live game
+//   busy another IN_PROGRESS human game (ONLINE, FRIEND, TOURNAMENT) of either member, other than this ref: insert
+//        nothing (`refused: "busy"` with the game) — "a player is never in two live games" (plan §11; FIX-3,
+//        regression: verify-2 correctness #1, a friend game that is in the database but not yet in the socket's memory)
+//
+// Refusals throw MatchedGameRefused; a statement that inserted nothing because the ref already exists still reads the
+// stored row back first (a retry of a creation that committed).
 //
 // The game is IN_PROGRESS in phase WAITING with meta.notBefore = startsAt (the machine leaves `waiting` only then) and
 // "phaseEndsAt" = the join deadline (the `no_show` timer, plan 8.2.6). The legacy NOT NULL columns (creatorId,
@@ -22,6 +31,48 @@ import type { SqlClient, TimeClass } from "./types";
 
 /** Rated games a pair may finish in 24 h; the next one is casual (plan 8.5, inv-play-a Q14, D9). */
 export const PAIR_RATED_CAP_PER_DAY = 3;
+
+/**
+ * The class id (first key) of the per-member live-game advisory locks ("RC09"); the second key is the user id modulo
+ * 2^31 - 1 (the int4 key space of the two-key form never overlaps the one-key bigint form other locks use).
+ */
+export const LIVE_GAME_LOCK_CLASS = 0x52433039;
+
+const lockKey = (userId: bigint) => Prisma.sql`(${userId}::bigint % 2147483647)::int`;
+
+/**
+ * Blocking locks on the members' live-game keys for the rest of the caller's transaction (the accept use case runs it
+ * before its live-game checks, in READ COMMITTED, so those checks see any matched game that committed meanwhile and a
+ * concurrent createMatchedGame for either member refuses). Keys are taken in ascending id order (no deadlock between
+ * two accepts). Run it with `$executeRaw` (the lock functions return void).
+ */
+export function liveGameLockSql(userIds: readonly bigint[]): Prisma.Sql {
+  const ids = [...new Set(userIds.map(String))].map((x) => BigInt(x)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  if (ids.length === 0) throw new Error("liveGameLockSql: no user");
+  // Target-list expressions are evaluated left to right: the keys are taken in this order. Run it with $executeRaw.
+  return Prisma.sql`SELECT ${Prisma.join(ids.map((id) => Prisma.sql`pg_advisory_xact_lock(${LIVE_GAME_LOCK_CLASS}::int, ${lockKey(id)})`))}`;
+}
+
+/** A member of the pair already plays a live game. */
+export interface BusyMember {
+  userId: bigint;
+  gameRef: string;
+}
+
+/** The statement inserted nothing on purpose: a member is busy (another live game) or a friend game is being created. */
+export class MatchedGameRefused extends Error {
+  constructor(
+    readonly reason: "busy" | "locked",
+    readonly busy: readonly BusyMember[],
+  ) {
+    super(`createMatchedGame refused: ${reason}`);
+    this.name = "MatchedGameRefused";
+  }
+}
+
+export function isMatchedGameRefused(error: unknown): error is MatchedGameRefused {
+  return error instanceof MatchedGameRefused;
+}
 
 export interface MatchedSide {
   userId: bigint;
@@ -97,8 +148,19 @@ export function resolveMatchedGame(input: CreateMatchedGameInput) {
 export function createMatchedGameSql(input: CreateMatchedGameInput): { sql: Prisma.Sql; ref: string } {
   const r = resolveMatchedGame(input);
   const now = Prisma.sql`(now() AT TIME ZONE 'UTC')`;
+  const w = r.white.userId;
+  const b = r.black.userId;
   const sql = Prisma.sql`
-    WITH cap AS (
+    WITH lk AS (
+      SELECT pg_try_advisory_xact_lock(${LIVE_GAME_LOCK_CLASS}::int, ${lockKey(w)})
+         AND pg_try_advisory_xact_lock(${LIVE_GAME_LOCK_CLASS}::int, ${lockKey(b)}) AS ok
+    ), busy AS (
+      SELECT g."referenceId" AS ref, g."whitePlayerId" AS wid, g."blackPlayerId" AS bid FROM games g
+       WHERE g.status = 'IN_PROGRESS' AND g.mode IN ('ONLINE', 'FRIEND', 'TOURNAMENT')
+         AND (g."whitePlayerId" IN (${w}::bigint, ${b}::bigint) OR g."blackPlayerId" IN (${w}::bigint, ${b}::bigint))
+         AND g."referenceId" <> ${r.ref}
+       ORDER BY g."createdAt" DESC LIMIT 4
+    ), cap AS (
       SELECT count(*)::int AS n FROM game_players
        WHERE "userId" = ${r.white.userId}::bigint AND "opponentUserId" = ${r.black.userId}::bigint AND rated
          AND result IN ('WIN', 'LOSS', 'DRAW')
@@ -122,6 +184,7 @@ export function createMatchedGameSql(input: CreateMatchedGameInput): { sql: Pris
              ${r.white.name}::varchar(40), ${r.black.name}::varchar(40), ${r.white.rating}::smallint, ${r.black.rating}::smallint,
              ${JSON.stringify(r.meta)}::jsonb, 'REPLAY'::"GameSource",
              ${now}, ${now}, ${now} + (${r.expiresMs}::int * interval '1 millisecond'), ${now}, ${now}
+       WHERE (SELECT ok FROM lk) AND NOT EXISTS (SELECT 1 FROM busy)
       ON CONFLICT ("referenceId") DO NOTHING
       RETURNING id, "referenceId", rated, "whitePlayerId", "blackPlayerId"
     ), gp AS (
@@ -137,7 +200,10 @@ export function createMatchedGameSql(input: CreateMatchedGameInput): { sql: Pris
              AS x(uid, color, opp, opp_name, opp_rating, my_rating)
       RETURNING "gameId"
     )
-    SELECT ng.id, ng."referenceId" AS ref, ng.rated, (SELECT count(*) FROM gp)::int AS players FROM ng`;
+    SELECT ng.id, ng."referenceId" AS ref, ng.rated, (SELECT count(*) FROM gp)::int AS players,
+           (SELECT ok FROM lk) AS "lockOk",
+           (SELECT COALESCE(json_agg(json_build_object('ref', ref, 'w', wid::text, 'b', bid::text)), '[]'::json) FROM busy) AS busy
+      FROM (SELECT 1) AS one LEFT JOIN ng ON true`;
   return { sql, ref: r.ref };
 }
 
@@ -147,13 +213,35 @@ export function createMatchedGameSql(input: CreateMatchedGameInput): { sql: Pris
  */
 export async function createMatchedGame(db: SqlClient, input: CreateMatchedGameInput): Promise<CreateMatchedGameResult> {
   const { sql, ref } = createMatchedGameSql(input);
-  const rows = await db.$queryRaw<{ id: bigint; ref: string; rated: boolean; players: number }[]>(sql);
+  const rows = await db.$queryRaw<
+    {
+      id: bigint | null;
+      ref: string | null;
+      rated: boolean | null;
+      players: number;
+      lockOk: boolean | null;
+      busy: { ref: string; w: string; b: string }[] | null;
+    }[]
+  >(sql);
   const row = rows[0];
-  if (row) return { id: row.id, ref: row.ref, rated: row.rated, created: true, players: row.players };
+  if (row && row.id !== null && row.ref !== null) {
+    return { id: row.id, ref: row.ref, rated: !!row.rated, created: true, players: row.players };
+  }
   const existing = await db.$queryRaw<{ id: bigint; ref: string; rated: boolean; mode: string | null }[]>(Prisma.sql`
     SELECT id, "referenceId" AS ref, rated, mode::text AS mode FROM games WHERE "referenceId" = ${ref}`);
   const stored = existing[0];
-  if (!stored) throw new Error("createMatchedGame: the insert returned no row and the ref does not exist");
+  if (!stored) {
+    if (row && row.lockOk === false) throw new MatchedGameRefused("locked", []);
+    const ids = [input.white.userId, input.black.userId];
+    const busy: BusyMember[] = [];
+    for (const g of row?.busy ?? []) {
+      for (const id of ids) {
+        if ((g.w === String(id) || g.b === String(id)) && !busy.some((x) => x.userId === id)) busy.push({ userId: id, gameRef: g.ref });
+      }
+    }
+    if (busy.length > 0) throw new MatchedGameRefused("busy", busy);
+    throw new Error("createMatchedGame: the insert returned no row and the ref does not exist");
+  }
   if (stored.mode !== "ONLINE") throw new Error(`createMatchedGame: ref ${ref} belongs to a ${stored.mode ?? "legacy"} game`);
   return { id: stored.id, ref: stored.ref, rated: stored.rated, created: false, players: 0 };
 }

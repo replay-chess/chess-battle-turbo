@@ -42,6 +42,8 @@ export interface HttpDeps {
   requestDrain(): void;
   /** Test spy for `/internal/emit` (the data parse). */
   onEmitParse?(event: string): void;
+  /** P9 (FIX-3): an event delivered to a user room through `/internal/emit` (the matchmaker hears `challenge:accepted`). */
+  onUserEmit?(event: string, userRef: string, data: Record<string, unknown>): void;
 }
 
 const LIVE_PHASES = new Set(["study", "first_move", "playing"]);
@@ -69,6 +71,7 @@ export function mountHttp(deps: HttpDeps): void {
     userRooms: deps.userRooms,
     appEnv: deps.appEnv,
     ...(deps.onEmitParse ? { onParse: deps.onEmitParse } : {}),
+    ...(deps.onUserEmit ? { onUserEmit: deps.onUserEmit } : {}),
   });
   mountTournamentEvent(app, { ...auth, tournaments: deps.tournaments, legacyFallback: deps.legacyTournamentFallback });
   mountBroadcast(app, { ...auth, announceRestart: deps.announceRestart });
