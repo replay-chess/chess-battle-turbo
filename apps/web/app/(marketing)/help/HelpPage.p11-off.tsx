@@ -3,10 +3,8 @@ import { ArrowRight, Mail } from "lucide-react";
 import { Navbar } from "@/app/components/Navbar";
 import { Footer } from "@/app/components/Footer";
 import { safeJsonLd } from "@/lib/seo";
-import { getViewer } from "@/lib/auth/viewer";
 import { fairUseHelp } from "@/lib/coach/copy";
 import { effectiveLimits } from "@/lib/coach/limits.server";
-import { getFlags } from "@/lib/flags";
 import { LegacyPublicPage } from "@/components/marketing/LegacyPublicPage";
 
 type HelpItem = { id?: string; question: string; answer: string; href: string; linkLabel: string };
@@ -53,8 +51,7 @@ const helpItems: HelpItem[] = [
 /**
  * P7 (phase-07 plan §4.8, D25 f): "Is there a limit on coach questions?" (`#fair-use`), rendered from `COACH_LIMITS`
  * through `fairUseHelp`, with the same env overrides the quota applies (`effectiveLimits`), so the numbers can never
- * drift from the caps the server enforces. Shown while the `coach`
- * flag is on for the viewer (the coach's paywall and limit notes link here); P11's `content/help.ts` carries the
+ * drift from the caps the server enforces. Shown to every visitor (the coach's paywall and limit notes link here); P11's `content/help.ts` carries the
  * same Q&A.
  */
 function fairUseItem(): HelpItem {
@@ -74,9 +71,11 @@ function faqJsonLd(items: HelpItem[]) {
   };
 }
 
-async function LegacyHelpPage() {
-  const flags = await getFlags(await getViewer());
-  const items = flags.coach ? [...helpItems, fairUseItem()] : helpItems;
+// /help is a `public_static` page since Phase 11 (lib/auth/route-classes/p11.ts): the middleware runs no Clerk for it,
+// so this page must not read the session (staging pass 1a4308c F1: `auth()` here answered 500 for every visitor). The
+// coach's fair-use answer is therefore listed for everyone, as Phase 11's own help content (content/help.ts) does.
+function LegacyHelpPage() {
+  const items = [...helpItems, fairUseItem()];
   return (
     <div className="min-h-screen bg-cb-bg text-cb-text">
       <Navbar />
