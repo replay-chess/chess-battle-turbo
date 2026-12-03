@@ -106,3 +106,13 @@ condition = "AND"
 paths = ['''^apps/web/scripts/backfill/p06-backfills\.int\.test\.ts$''']
 regexTarget = "secret"
 regexes = ['''^p6bf-unanalysed$''']
+
+[[allowlists]]
+# Phase 10 (INTEGRATE-1): the made-up HMAC keys of the unsubscribe / push-click token tests, flagged by the
+# generic-api-key rule's entropy check. Path AND exact value must both match, so a real secret pasted into the file is
+# still reported.
+description = "Fixed test-only token keys in the P10 notification token tests"
+condition = "AND"
+paths = ['''^apps/web/lib/notify/tokens\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^unsubscribe-test-key-0123456789abcdef$''', '''^another-test-key-fedcba9876543210$''']

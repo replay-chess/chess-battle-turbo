@@ -29,6 +29,8 @@ export const SOCKET_ERROR_CODES = [
   // P11 (phase-11 plan §7.5): a new pairing (P9 queue:join, P9 challenge accept, P12 tournament:find_match) refused
   // during an `online` / `all` maintenance window; the ack carries `retryAt`. Running games are never refused.
   "maintenance",
+  // P10 (phase-10 plan §7.4): `presence:watch` past the per-socket cap of watched refs (PRESENCE_WATCH_MAX_PER_SOCKET).
+  "watch_limit",
 ] as const;
 
 export const SocketErrorCode = z.enum(SOCKET_ERROR_CODES);

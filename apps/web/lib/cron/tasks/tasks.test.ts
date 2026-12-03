@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { SubscriptionSnapshot } from "@/lib/billing/entitlement-rules";
 import { CRON_TASKS, cronAuthorized, runCronTasks, type CronContext, type CronTask } from "./index";
+import type { DodoSubscription } from "@/lib/billing/dodo-api";
 import {
+  RECONCILE_BUDGET_MS,
   RECONCILE_CANDIDATES_SQL,
+  RECONCILE_CONCURRENCY,
   RECONCILE_LIMIT,
-  RECONCILE_SPACING_MS,
+  STRANDED_PURGES_SQL,
   createMembershipReconcile,
   outcomeOf,
   type ReconcileCandidate,
@@ -57,6 +59,7 @@ describe("runCronTasks", () => {
         "support-retry",
         "support-prune",
         "consent-prune",
+        "trial-reminder-backstop",
       ],
     );
   });
@@ -78,6 +81,36 @@ describe("runCronTasks", () => {
       tasks: { a: { ok: true, ms: 5, count: 1 }, b: { ok: true, ms: 7, count: 2 } },
       durationMs: 12,
     });
+  });
+
+  // verify-1 M10 (plan §10.2 "Crons"): the P10 tasks check in on their own Sentry monitors.
+  it("tasks with a monitor check in (in_progress → ok | error); the P10 tasks name theirs", async () => {
+    const { ctx } = fakeCtx();
+    const seen: string[] = [];
+    let n = 0;
+    ctx.checkIn = (monitor, status, id) => {
+      seen.push(`${monitor}:${status}${id ? `:${id}` : ""}`);
+      return status === "in_progress" ? `ci${++n}` : undefined;
+    };
+    await runCronTasks(
+      [
+        { name: "m-ok", monitor: "m-ok", run: async () => ({ count: 0 }) },
+        { name: "plain", run: async () => ({ count: 0 }) },
+        {
+          name: "m-bad",
+          monitor: "m-bad",
+          run: async () => {
+            throw new Error("x");
+          },
+        },
+      ],
+      ctx,
+      () => {},
+    );
+    assert.deepEqual(seen, ["m-ok:in_progress", "m-ok:ok:ci1", "m-bad:in_progress", "m-bad:error:ci2"]);
+    const byName = Object.fromEntries(CRON_TASKS.map((t) => [t.name, t.monitor]));
+    assert.equal(byName["membership-reconcile"], "membership-reconcile");
+    assert.equal(byName["trial-reminder-backstop"], "trial-reminder-backstop");
   });
 
   it("a failing task does not stop the next one", async () => {
@@ -159,57 +192,64 @@ describe("sweeps", () => {
   });
 });
 
-describe("membership-reconcile", () => {
-  const snapshot = (id: string): SubscriptionSnapshot => ({
+describe("membership-reconcile (P10 §7.7)", () => {
+  const snapshot = (id: string): DodoSubscription => ({
     subscription_id: id,
     product_id: "pdt_m",
     status: "active",
     next_billing_date: "2026-12-03T00:00:00Z",
     cancel_at_next_billing_date: false,
+    updated_at: "2026-11-02T10:00:00Z",
     customer: { customer_id: "cus_1", email: "a@example.com" },
   });
   const candidates = (n: number): ReconcileCandidate[] =>
     Array.from({ length: n }, (_, i) => ({ id: BigInt(i + 1), subscriptionId: `sub_${i + 1}` }));
+  const marked: bigint[][] = [];
+  const quiet = { reenqueuePurges: async () => 0, onError: () => {}, markChecked: async (ids: bigint[]) => void marked.push([...ids]) };
 
-  it("candidate query targets non-terminal rows an hour past period end, oldest first, limited", () => {
-    assert.match(RECONCILE_CANDIDATES_SQL, /"subscriptionStatus" IN \('active', 'on_hold', 'past_due', 'pending'\)/);
+  it("candidates: non-terminal rows stale for 24 h (or P1's period ended an hour ago), oldest refresh first, limited", () => {
+    assert.match(RECONCILE_CANDIDATES_SQL, /"subscriptionStatus" IN \('active', 'on_hold', 'past_due', 'paused', 'pending'\)/);
+    assert.match(RECONCILE_CANDIDATES_SQL, /GREATEST\("subscriptionUpdatedAt", "billingCheckedAt"\) < \(now\(\) AT TIME ZONE 'UTC'\) - interval '24 hours'/);
     assert.match(RECONCILE_CANDIDATES_SQL, /"currentPeriodEnd" < \(now\(\) AT TIME ZONE 'UTC'\) - interval '1 hour'/);
     assert.match(RECONCILE_CANDIDATES_SQL, /"dodoCustomerId" IS NOT NULL/);
-    assert.match(RECONCILE_CANDIDATES_SQL, /ORDER BY "currentPeriodEnd"\s+LIMIT \$1$/);
+    assert.match(RECONCILE_CANDIDATES_SQL, /ORDER BY GREATEST\("subscriptionUpdatedAt", "billingCheckedAt"\) ASC NULLS FIRST\s+LIMIT \$1$/);
+    assert.match(STRANDED_PURGES_SQL, /"completedAt" IS NULL AND d\."requestedAt" < .* - interval '1 hour'/);
+    assert.match(STRANDED_PURGES_SQL, /j\."dedupeKey" = 'purge:' \|\| d\.id AND j\.status IN \('QUEUED', 'RUNNING'\)/);
   });
 
-  it("picks at most 50 rows and spaces Dodo calls 200 ms apart (fake clock)", async () => {
+  it("checks at most 50 rows with at most 5 provider reads in flight", async () => {
     const f = fakeCtx();
     let askedLimit = 0;
-    const callTimes: number[] = [];
+    let open = 0;
+    let peak = 0;
     const task = createMembershipReconcile({
+      ...quiet,
       enabled: () => true,
       listCandidates: async (limit) => {
         askedLimit = limit;
         return candidates(80); // a misbehaving source returning too many rows
       },
       retrieve: async (id) => {
-        callTimes.push(f.time());
+        open++;
+        peak = Math.max(peak, open);
+        await new Promise((r) => setTimeout(r, 1));
+        open--;
         return snapshot(id);
       },
       apply: async () => "unchanged",
-      onError: () => {},
     });
     const result = await task.run(f.ctx);
     assert.equal(askedLimit, RECONCILE_LIMIT);
-    assert.equal(callTimes.length, 50);
     assert.equal(result.count, 50);
-    for (let i = 1; i < callTimes.length; i++) {
-      assert.ok(callTimes[i]! - callTimes[i - 1]! >= RECONCILE_SPACING_MS, `gap ${i}`);
-    }
-    assert.equal(f.sleeps.length, 49, "no sleep before the first call");
+    assert.equal(peak, RECONCILE_CONCURRENCY);
   });
 
-  it("tallies outcomes and syncs claims in after() only for rows that changed", async () => {
+  it("tallies {checked, changed, failed, …} and syncs claims in after() only for rows that changed", async () => {
     const f = fakeCtx();
     const outcomes: ReconcileOutcome[] = ["changed", "unchanged", "stale", "unmatched", "changed"];
     const synced: bigint[] = [];
     const task = createMembershipReconcile({
+      ...quiet,
       enabled: () => true,
       listCandidates: async () => candidates(5),
       retrieve: async (id) => snapshot(id),
@@ -217,79 +257,97 @@ describe("membership-reconcile", () => {
       syncClaims: async (userId) => {
         synced.push(userId);
       },
-      onError: () => {},
     });
     const result = await task.run(f.ctx);
-    assert.deepEqual(result.detail, {
-      checked: 5,
-      changed: 2,
-      unchanged: 1,
-      stale: 1,
-      unmatched: 1,
-      errors: 0,
-      skipped: 0,
-    });
+    assert.deepEqual(result.detail, { checked: 5, changed: 2, unchanged: 1, stale: 1, unmatched: 1, failed: 0, skipped: 0, purges: 0 });
     assert.deepEqual(synced, [], "claims sync waits for after()");
     for (const fn of f.afterFns) await fn();
-    assert.deepEqual(synced, [1n, 5n]);
+    assert.deepEqual([...synced].sort(), [1n, 5n]);
+    // Every answered read (any outcome but an error) goes to the back of the queue, in one statement.
+    assert.deepEqual(marked.at(-1)?.sort(), [1n, 2n, 3n, 4n, 5n]);
   });
 
-  it("a Dodo failure is counted and the next user still runs; 3 in a row stop the task", async () => {
+  it("a provider failure is counted and the next user still runs; 3 in a row stop the task", async () => {
     const f = fakeCtx();
     const errors: bigint[] = [];
+    // An outage after the second read: every later read fails, so the streak stops the run long before row 30.
     const task = createMembershipReconcile({
+      ...quiet,
+      onError: (userId) => errors.push(userId),
       enabled: () => true,
-      listCandidates: async () => candidates(8),
+      listCandidates: async () => candidates(30),
       retrieve: async (id) => {
-        if (id === "sub_1" || Number(id.slice(4)) >= 3) throw new Error("dodo 503");
+        await new Promise((r) => setTimeout(r, 1));
+        if (id !== "sub_2") throw new Error("provider 503");
         return snapshot(id);
       },
       apply: async () => "changed",
-      onError: (userId) => errors.push(userId),
     });
     const result = await task.run(f.ctx);
-    // 1 fails, 2 ok (resets the streak), 3, 4, 5 fail → stop; 6..8 skipped
-    assert.deepEqual(errors, [1n, 3n, 4n, 5n]);
-    assert.equal(result.detail?.errors, 4);
-    assert.equal(result.detail?.changed, 1);
-    assert.equal(result.detail?.skipped, 3);
+    const detail = result.detail as Record<string, number>;
+    assert.ok(detail.failed! >= 3, "the failures are counted");
+    assert.equal(errors.length, detail.failed);
+    assert.ok(detail.skipped! >= 1, "the streak stopped the run before the end");
+    assert.equal(detail.changed, 1);
   });
 
-  it("stops taking new users at the deadline", async () => {
-    const f = fakeCtx(Date.parse("2026-11-03T04:00:00Z"), 1_000);
+  it("stops taking new users at the 20 s budget or the cron deadline", async () => {
+    const f = fakeCtx(Date.parse("2026-11-03T04:00:00Z"), 60_000);
     const task = createMembershipReconcile({
+      ...quiet,
       enabled: () => true,
       listCandidates: async () => candidates(50),
-      retrieve: async (id) => snapshot(id),
+      retrieve: async (id) => {
+        f.advance(1_000); // every read takes 1 s
+        return snapshot(id);
+      },
       apply: async () => "unchanged",
-      onError: () => {},
     });
     const result = await task.run(f.ctx);
-    // calls at t = 0, 200, 400, 600, 800; the 6th would start at 1000 = deadline
-    assert.equal(result.detail?.checked, 5);
-    assert.equal(result.detail?.skipped, 45);
+    const detail = result.detail as Record<string, number>;
+    assert.ok(detail.checked! <= Math.ceil(RECONCILE_BUDGET_MS / 1_000) + RECONCILE_CONCURRENCY, `checked ${detail.checked}`);
+    assert.equal(detail.checked! + detail.skipped!, 50);
   });
 
-  it("does nothing when disabled (no Dodo key)", async () => {
+  it("applies with the provider object's own time (the compare-and-set event time) and the reconcile source", async () => {
+    const f = fakeCtx();
+    const seen: string[] = [];
+    const task = createMembershipReconcile({
+      ...quiet,
+      enabled: () => true,
+      listCandidates: async () => candidates(1),
+      retrieve: async (id) => snapshot(id),
+      apply: async (s) => {
+        seen.push(String(s.updated_at));
+        return "unchanged";
+      },
+    });
+    await task.run(f.ctx);
+    assert.deepEqual(seen, ["2026-11-02T10:00:00Z"]);
+  });
+
+  it("re-enqueues stranded purges even when billing is not configured", async () => {
     const f = fakeCtx();
     let listed = false;
     const task = createMembershipReconcile({
       enabled: () => false,
+      reenqueuePurges: async () => 2,
+      onError: () => {},
       listCandidates: async () => {
         listed = true;
         return [];
       },
     });
-    assert.deepEqual(await task.run(f.ctx), { count: 0, detail: { disabled: 1 } });
+    assert.deepEqual(await task.run(f.ctx), { count: 0, detail: { disabled: 1, purges: 2 } });
     assert.equal(listed, false);
   });
 
-  it("outcomeOf understands the Phase 0 and the compare-and-set return shapes", () => {
+  it("outcomeOf understands the compare-and-set return shapes", () => {
     assert.equal(outcomeOf(null), "unmatched");
-    assert.equal(outcomeOf({ hasAccess: true }), "changed");
     assert.equal(outcomeOf({ status: "applied", changed: true, userId: 1n }), "changed");
     assert.equal(outcomeOf({ status: "applied", changed: false, userId: 1n }), "unchanged");
     assert.equal(outcomeOf({ status: "stale", userId: 1n }), "stale");
+    assert.equal(outcomeOf({ status: "duplicate", userId: 1n }), "stale");
     assert.equal(outcomeOf({ status: "unmatched" }), "unmatched");
     assert.equal(outcomeOf({ status: "error", error: "cas_exhausted" }), "error");
   });

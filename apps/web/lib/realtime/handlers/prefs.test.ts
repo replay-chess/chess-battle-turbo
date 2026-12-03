@@ -3,7 +3,7 @@
 // taken while subscribed and released on stop, and only a hello with a gap asks for a refetch.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { PREFS_EVENT, prefsUpdatedVersion, subscribePrefsEvents, type PrefsEventTarget } from "./prefs";
+import { attachAppPrefsEvents, detachAppPrefsEvents, PREFS_EVENT, prefsUpdatedVersion, subscribePrefsEvents, type PrefsEventTarget } from "./prefs";
 
 function fakeRealtime() {
   const handlers = new Map<string, (frame: unknown) => void>();
@@ -71,5 +71,40 @@ describe("prefs realtime handler", () => {
     stop();
     assert.deepEqual(rt.holds, []);
     assert.equal(rt.has(PREFS_EVENT), false);
+  });
+
+  // verify-1 C3: the app-wide sync (<PrefsRoot>) must never open the socket by itself: a bot game boots
+  // <RealtimeBoot> and opens no connection by contract (P2's bot-game.spec "no socket connection").
+  it("the app-wide attach listens without a hold (passive), once per connection, and detaches", async () => {
+    const rt = fakeRealtime();
+    const versions: number[] = [];
+    const target: PrefsEventTarget = {
+      onRemoteVersion: async (v) => {
+        versions.push(v);
+        return false;
+      },
+      onResync: async () => {},
+    };
+    const conn = rt as unknown as Parameters<typeof attachAppPrefsEvents>[1];
+    assert.equal(attachAppPrefsEvents(target, conn), true);
+    assert.equal(attachAppPrefsEvents(target, conn), true);
+    assert.deepEqual(rt.holds, [], "no hold: the socket stays as other holds leave it");
+    rt.fire(PREFS_EVENT, { v: 1, version: 9 });
+    assert.deepEqual(versions, [9]);
+    detachAppPrefsEvents(conn);
+    assert.equal(rt.has(PREFS_EVENT), false);
+    assert.equal(attachAppPrefsEvents(null, conn), false);
+  });
+
+  it("an explicit { hold: false } subscription takes no hold; the default takes the user hold", () => {
+    const rt = fakeRealtime();
+    const target: PrefsEventTarget = { onRemoteVersion: async () => false, onResync: async () => {} };
+    const conn = rt as unknown as Parameters<typeof subscribePrefsEvents>[0];
+    const passive = subscribePrefsEvents(conn, target, { hold: false });
+    assert.deepEqual(rt.holds, []);
+    passive();
+    const active = subscribePrefsEvents(conn, target);
+    assert.deepEqual(rt.holds, ["user"]);
+    active();
   });
 });

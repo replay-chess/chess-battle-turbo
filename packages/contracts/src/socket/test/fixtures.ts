@@ -114,6 +114,9 @@ export const COMMAND_FIXTURES: { [N in CommandName]: CommandPayload<N> } = {
   // P9 (phase-09 §7.3): a 5+3 search from the position of the day, resumed after a reconnect.
   "queue:join": { tc: "5+3", position: "legend", color: "random", since: T0 + 612_345 },
   "queue:leave": {},
+  // P10 (phase-10 §7.4): a profile page watching one player with the ticket PLY-7 returned; leaving it.
+  "presence:watch": { targets: [{ userRef: WHITE_REF, ticket: "eyJ0eXAiOiJwcmVzZW5jZSJ9.c2lnbmF0dXJlLW9mLXRoZS10aWNrZXQ" }] },
+  "presence:unwatch": { userRefs: [WHITE_REF] },
 };
 
 /** One valid, worst-case-length payload per game event (3-digit seq and ply, epoch-ms times). */

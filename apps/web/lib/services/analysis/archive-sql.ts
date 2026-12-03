@@ -16,8 +16,11 @@ import { effectiveAnalysisStatusSql } from "./status-sql";
 
 export type ArchiveCursor = { endedAt: string; gameId: string };
 
-/** G1's filter plus the P4 source tab (absent = All). */
-export type ArchiveFilter = GamesFilter & { source?: GameSourceWire };
+/**
+ * G1's filter plus the P4 source tab (absent = All) and P10's profile Games-tab filters (phase-10 §7.1 G1): `srcs` (the
+ * source chips, any of them; absent or empty = all sources) and `legend` (only games against a legend, LEGEND_BOT).
+ */
+export type ArchiveFilter = GamesFilter & { source?: GameSourceWire; srcs?: GameSourceWire[]; legend?: boolean };
 
 const SOURCE_ENUM: Record<GameSourceWire, "REPLAY" | "CHESSCOM" | "LICHESS"> = {
   replay: "REPLAY",
@@ -55,6 +58,12 @@ export function likePattern(q: string): string {
 export function filterConditions(filter: ArchiveFilter): Prisma.Sql[] {
   const out: Prisma.Sql[] = [];
   if (filter.source) out.push(Prisma.sql`gp.source = ${SOURCE_ENUM[filter.source]}::"GameSource"`);
+  // P10: the source chips (a player-row column, so the counts statement needs no join) and the legend checkbox.
+  if (filter.srcs?.length) {
+    const values = [...new Set(filter.srcs)].map((s) => SOURCE_ENUM[s]);
+    out.push(Prisma.sql`gp.source = ANY(${values}::"GameSource"[])`);
+  }
+  if (filter.legend) out.push(Prisma.sql`gp.mode = 'LEGEND_BOT'::"GameMode"`);
   if (filter.result?.length) {
     const values = filter.result.map((r) => RESULT_ENUM[r]);
     out.push(Prisma.sql`gp.result = ANY(${values}::"PlayerResult"[])`);

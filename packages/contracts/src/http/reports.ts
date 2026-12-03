@@ -29,7 +29,8 @@ export const REPORT_DEDUPE_WINDOW_SEC = 86_400;
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const noControl = (s: string) => !CONTROL_CHARS.test(s);
 
-export const ReportBody = z.strictObject({
+/** P5's branch (a Mistake Bank position or a puzzle). Unchanged by P10; `ReportBody` below is the union. */
+export const ContentReportBody = z.strictObject({
   targetType: z.enum(REPORT_TARGETS),
   /** A mistake's referenceId, or a Lichess puzzle id. */
   targetRef: z.string().min(1).max(64).refine(noControl, { message: "No control characters" }),
@@ -37,7 +38,44 @@ export const ReportBody = z.strictObject({
   note: z.string().max(REPORT_NOTE_MAX).refine(noControl, { message: "No control characters" }).optional(),
   fen: FenLoose,
 });
+export type ContentReportBody = z.infer<typeof ContentReportBody>;
+
+// ── P10 (phase-10 plan §7.1 SYS-6, §7.2, D16): player and game reports into the same table and handler ──────────
+/** P10's targets (the DB enum `ReportTarget` already has USER and GAME). */
+export const PLAYER_REPORT_TARGETS = ["user", "game"] as const;
+/** Player report reasons (DB `ReportReason` already has CHEATING, ABUSE, INAPPROPRIATE_NAME, OTHER). */
+export const USER_REPORT_REASONS = ["cheating", "abuse", "inappropriate_name", "other"] as const;
+export const GAME_REPORT_REASONS = ["cheating", "abuse", "other"] as const;
+
+/** A player (`targetRef` = their userRef). */
+export const UserReportBody = z.strictObject({
+  targetType: z.literal("user"),
+  targetRef: Ref,
+  reason: z.enum(USER_REPORT_REASONS),
+  note: z.string().max(REPORT_NOTE_MAX).refine(noControl, { message: "No control characters" }).optional(),
+});
+export type UserReportBody = z.infer<typeof UserReportBody>;
+
+/** A game the viewer played (`targetRef` = gameRef) against `reportedUserRef`. */
+export const GameReportBody = z.strictObject({
+  targetType: z.literal("game"),
+  targetRef: Ref,
+  reportedUserRef: Ref,
+  reason: z.enum(GAME_REPORT_REASONS),
+  note: z.string().max(REPORT_NOTE_MAX).refine(noControl, { message: "No control characters" }).optional(),
+});
+export type GameReportBody = z.infer<typeof GameReportBody>;
+
+/**
+ * SYS-6 body: a discriminated union on `targetType`. P5's `mistake` / `puzzle` branch is `ContentReportBody`
+ * (one schema, two literal values), P10 adds `user` and `game`.
+ */
+export const ReportBody = z.discriminatedUnion("targetType", [ContentReportBody, UserReportBody, GameReportBody]);
 export type ReportBody = z.infer<typeof ReportBody>;
+/** True for P5's branch. */
+export function isContentReport(body: ReportBody): body is ContentReportBody {
+  return body.targetType === "mistake" || body.targetType === "puzzle";
+}
 
 /** 201 for a new report; 200 with `duplicate: true` when the viewer reported this target in the last 24 h. */
 export const ReportResult = z.object({ ref: Ref, duplicate: z.boolean() });

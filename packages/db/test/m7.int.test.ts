@@ -630,4 +630,48 @@ describe("M7 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
     // active ×6 (any flag, any period end), a scheduled cancel with a future end ×1, on_hold and past_due with a future end ×2 each
     assert.equal(js.filter(Boolean).length, 6 + 1 + 2 + 2);
   });
+
+  it("P10 (D6): a pause window removes access in both forms, exactly like the web's isInPauseWindow", async () => {
+    const now = new Date();
+    const day = 86_400_000;
+    const future = new Date(now.getTime() + 30 * day);
+    // [pausedFrom, pausedUntil): before, inside (from = now counts), at the end (until = now: access back), after, unset.
+    const windows: { from: Date | null; until: Date | null }[] = [
+      { from: new Date(now.getTime() + day), until: new Date(now.getTime() + 31 * day) },
+      { from: new Date(now.getTime() - 2 * day), until: new Date(now.getTime() + 28 * day) },
+      { from: now, until: new Date(now.getTime() + 30 * day) },
+      { from: new Date(now.getTime() - 30 * day), until: now },
+      { from: new Date(now.getTime() - 40 * day), until: new Date(now.getTime() - 10 * day) },
+      { from: null, until: null },
+    ];
+    const ids: bigint[] = [];
+    const rows: { status: string; cancel: boolean; end: Date; from: Date | null; until: Date | null }[] = [];
+    for (const status of ["active", "past_due", "cancelled"]) {
+      for (const w of windows) {
+        const u = await makeUser(db, "m7pause", { stats: false });
+        const r = { status, cancel: status === "cancelled", end: future, from: w.from, until: w.until };
+        await db.$executeRaw(Prisma.sql`
+          UPDATE users SET "subscriptionStatus" = ${r.status}, "cancelAtPeriodEnd" = ${r.cancel},
+                 "currentPeriodEnd" = (${r.end.toISOString()}::timestamptz AT TIME ZONE 'UTC'),
+                 "pausedFrom" = (${r.from?.toISOString() ?? null}::timestamptz AT TIME ZONE 'UTC'),
+                 "pausedUntil" = (${r.until?.toISOString() ?? null}::timestamptz AT TIME ZONE 'UTC') WHERE id = ${u.id}`);
+        ids.push(u.id);
+        rows.push(r);
+      }
+    }
+    const viaPrisma = await db.$queryRaw<{ id: bigint; e: boolean }[]>(Prisma.sql`
+      SELECT u.id, ${entitledSql("u", now)} AS e FROM users u WHERE u.id = ANY(${ids}::bigint[]) ORDER BY u.id`);
+    const viaText = await db.$queryRawUnsafe<{ id: bigint; e: boolean }[]>(
+      `SELECT usr.id, ${entitledSqlText("usr", "$2::timestamp")} AS e FROM users usr WHERE usr.id = ANY($1::bigint[]) ORDER BY usr.id`,
+      ids,
+      now.toISOString().replace("T", " ").replace("Z", ""),
+    );
+    const js = rows.map((r) =>
+      isEntitled({ subscriptionStatus: r.status, cancelAtPeriodEnd: r.cancel, currentPeriodEnd: r.end, pausedFrom: r.from, pausedUntil: r.until }, now),
+    );
+    assert.deepEqual(viaPrisma.map((r) => r.e), js);
+    assert.deepEqual(viaText.map((r) => r.e), js);
+    // Per status: the two windows that contain `now` deny; the other four keep access.
+    assert.deepEqual(js, [true, false, false, true, true, true, true, false, false, true, true, true, true, false, false, true, true, true]);
+  });
 });

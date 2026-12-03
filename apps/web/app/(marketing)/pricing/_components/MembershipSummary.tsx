@@ -3,7 +3,8 @@
 // charge), and "Manage Billing" → /settings/membership. Admin and BILLING_PAYWALL=off get the same view with a dev tag.
 import { Tag } from "@/components/ui/tag";
 import { PlanCta } from "@/components/billing/PlanCta";
-import { MANAGE_HREF, type MembershipSummary as Summary } from "@/lib/billing/pricing-state";
+import type { MembershipSummary as Summary } from "@/lib/billing/pricing-state";
+import { useManageBilling } from "@/lib/billing/useManageBilling";
 
 export function MembershipSummary({
   summary,
@@ -17,6 +18,8 @@ export function MembershipSummary({
   /** The phone/iPad plan card: no Manage Billing here (the bottom bar carries it). */
   compact?: boolean;
 }) {
+  // P10 (WP4, P11 swap): Settings › Membership with `account-v3` on, today's portal link with it off.
+  const manage = useManageBilling();
   return (
     <div className="flex flex-col gap-2" data-testid="pricing-membership">
       <span className="text-overline flex items-center justify-between gap-2">
@@ -35,7 +38,7 @@ export function MembershipSummary({
       </span>
       {summary.note ? <span className="text-xs text-cb-text-soft">{summary.note}</span> : null}
       {compact ? null : (
-        <PlanCta href={MANAGE_HREF} variant="secondary" icon="external" data-testid="pricing-manage">
+        <PlanCta href={manage.href} variant="secondary" icon={manage.external ? "external" : "forward"} data-testid="pricing-manage">
           Manage Billing
         </PlanCta>
       )}

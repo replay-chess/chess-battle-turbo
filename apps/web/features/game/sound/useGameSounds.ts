@@ -3,12 +3,14 @@
 // Plays the game sounds (P2 plan 4.6.2) while the screen's sound pref is on (`M`, the ⋯ menu; `rc:sound:v1`).
 // The bank is unlocked by the first pointer or key gesture on the page, never at mount. Cues come from comparing
 // consecutive store states (sound/events.ts), so live, bot and demo controllers all sound the same.
+// Phase 10 (plan §4.8, §13 WP2.5): cues go through the app's sound engine (lib/sound/engine.ts), which applies the
+// synced master volume, Board sounds and Low-time tick switches when `account-v3` is on (and nothing otherwise).
 
 import { useEffect, useRef } from "react";
 import { useLowTimeAlert } from "../clock/useLowTimeAlert";
 import { useController, usePrefs } from "../screen/GameContext";
 import { soundCues } from "./events";
-import { getSoundBank } from "./sounds";
+import { getSoundEngine } from "@/lib/sound/engine";
 
 export function useGameSounds(): void {
   const controller = useController();
@@ -21,10 +23,10 @@ export function useGameSounds(): void {
   // First gesture → unlock (create the AudioContext, fetch and decode the files once per tab).
   useEffect(() => {
     if (!sound) return;
-    const bank = getSoundBank();
-    if (bank.unlocked) return;
+    const engine = getSoundEngine();
+    if (engine.unlocked) return;
     const unlock = () => {
-      void bank.unlock();
+      void engine.unlock();
       remove();
     };
     const opts = { capture: true, passive: true } as const;
@@ -43,13 +45,13 @@ export function useGameSounds(): void {
         if (!on.current) return;
         const cues = soundCues(prev, next);
         if (!cues.length) return;
-        const bank = getSoundBank();
-        for (const c of cues) bank.play(c.name, c.gain);
+        const engine = getSoundEngine();
+        for (const c of cues) engine.play(c.name, c.gain, "board");
       }),
     [controller],
   );
 
   useLowTimeAlert(() => {
-    if (on.current) getSoundBank().play("tenseconds");
+    if (on.current) getSoundEngine().play("tenseconds", 1, "lowTime");
   });
 }

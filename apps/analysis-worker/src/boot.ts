@@ -9,12 +9,12 @@
 import { randomBytes } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import { JOB_PRIORITY, P3_JOB_KINDS, P4_JOB_KINDS, P5_JOB_KINDS, P6_JOB_KINDS, P7_JOB_KINDS, PAYLOAD_V_MAX, type JobKind } from "@repo/contracts/internal/jobs";
+import { JOB_PRIORITY, P3_JOB_KINDS, P4_JOB_KINDS, P5_JOB_KINDS, P6_JOB_KINDS, P7_JOB_KINDS, P10_JOB_KINDS, PAYLOAD_V_MAX, type JobKind } from "@repo/contracts/internal/jobs";
 import type { WorkerReadyResponse } from "@repo/contracts/internal/kick";
 import { ENGINE_PROFILE } from "@repo/chess-analysis/version";
 import { EvalCache } from "./cache/evalcache";
 import { ensureSeed } from "./cache/seed";
-import type { WorkerEnv } from "./config/env";
+import { describeAccount, type WorkerEnv } from "./config/env";
 import { createDb, type Db } from "./db/client";
 import { engineFactory, EnginePool, type Engine } from "./engine";
 import { createHttpServer } from "./http/server";
@@ -51,6 +51,7 @@ import { Scheduler } from "./scheduler/scheduler";
 import { Emitter, type EmitSink } from "./socket/emit";
 import { WeaknessProgressEmitter } from "./weakness/progressEmitter";
 import { LagPause, LoadProbe } from "./socket/load";
+import { socketPresence } from "./socket/presence";
 
 /** The scheduler waits this long for the running job to release itself on SIGTERM (compose grace is 30 s). */
 export const STOP_GRACE_MS = 25_000;
@@ -72,6 +73,12 @@ export interface WorkerOverrides {
   providerFetch?: FetchLike;
   /** P7: the interactive engine's process (tests: a fake); default = the batch engine's factory (same binary). */
   interactiveEngineFactory?: () => Engine;
+  /**
+   * P10 test seam (FIX-1, verify-1 tests-quality 8): the notification drains of this worker take only these members'
+   * rows. `notifications` is one shared table, so a test worker draining it unscoped took (and, with NOTIFY_SENDING off
+   * under APP_ENV=test, SKIPPED) the rows of int files running beside it. Never set by a real boot.
+   */
+  notifyScopeUserIds?: readonly string[];
 }
 
 export interface RunningWorker {
@@ -240,6 +247,11 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
     if (coach.llm.baseUrlIgnored) log.warn("OPENROUTER_BASE_URL is ignored outside APP_ENV dev/test");
   }
   configureReviewTextEnqueue(coach.reviewLlmText, coach.reviewTextLimits);
+  // P10 (phase-10 plan §7.8-7.10): the account and notification kinds; names and states only, never a secret.
+  log.info("account jobs", describeAccount(env.account));
+  if (env.appEnv === "production" && env.account.email.transport === "dry-run") {
+    log.warn("EMAIL_TRANSPORT is dry-run in production: emails are recorded, not sent (set RESEND_API_KEY and EMAIL_FROM)");
+  }
   const handlers =
     o.handlers ??
     defaultHandlers({
@@ -257,15 +269,27 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
         budgetFloorMicroUsd: coach.budget.floorMicroUsd,
         limits: coach.reviewTextLimits,
       },
+      // P10-WP4: the worker → web calls (INT-P2/P3, and INT-P1 for WP5) sign with the worker's own ring (kid `wk`).
+      account: {
+        settings: env.account,
+        keys: env.internalKeys,
+        fetchImpl: o.fetchImpl,
+        events,
+        ...(o.notifyScopeUserIds ? { scopeUserIds: o.notifyScopeUserIds } : {}),
+        // FIX-1 (plan §8.11): REVIEW_READY skips a member with a live socket (the socket's /internal/presence).
+        ...(env.wsInternalUrl ? { online: socketPresence({ baseUrl: env.wsInternalUrl, keys: env.internalKeys, nowMs: () => clock.now(), fetchImpl: o.fetchImpl }) } : {}),
+      },
     });
   // The engine lane: the analysis kinds and P5's EXTRACT_MISTAKES (its line searches use the engine).
   const kinds: JobKind[] = [...P3_JOB_KINDS, ...P5_JOB_KINDS].filter((k) => handlers[k] !== undefined);
   // The I/O lane claims the import kinds this build handles (none with IMPORT_PAUSED), P6's RECOMPUTE_WEAKNESS and P7's
-  // REVIEW_TEXT (D24), which IMPORT_PAUSED never switches off (interface check §0.8).
+  // REVIEW_TEXT (D24), which IMPORT_PAUSED never switches off (interface check §0.8), and P10's account and notification
+  // kinds (rows exist only for members with `account-v3` on).
   const ioKinds: JobKind[] = [
     ...(env.imports.paused ? [] : P4_JOB_KINDS.filter((k) => handlers[k] !== undefined)),
     ...P6_JOB_KINDS.filter((k) => handlers[k] !== undefined),
     ...P7_JOB_KINDS.filter((k) => handlers[k] !== undefined),
+    ...P10_JOB_KINDS.filter((k) => handlers[k] !== undefined),
   ];
   const evalCacheMaxBytes = env.evalCache.maxGb * 1024 ** 3;
 

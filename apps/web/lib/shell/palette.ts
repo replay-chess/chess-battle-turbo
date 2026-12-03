@@ -53,7 +53,7 @@ export function buildPaletteRows({
 }): PaletteRow[] {
   const go = (key: "play" | "tournaments" | "legends" | "openings" | "profile", hint?: string): PaletteRow => {
     const d = destination(key);
-    return { id: key, group: "goto", title: d.label, hint, href: destinationHref(d, me, { demo }) };
+    return { id: key, group: "goto", title: d.label, hint, href: destinationHref(d, me, { demo, flags }) };
   };
   const rows: PaletteRow[] = [
     go("play", "G then P"),
@@ -64,7 +64,7 @@ export function buildPaletteRows({
       ? [{ id: "weakness", group: "goto" as const, title: destination("weakness").label, hint: "G then W", href: demo ? "#weakness" : WEAKNESS_PALETTE_HREF }]
       : []),
     go("profile"),
-    { id: "membership", group: "goto", title: "Membership", href: membershipHref(me, demo) },
+    { id: "membership", group: "goto", title: "Membership", href: membershipHref(me, demo, flags) },
     { id: "find-opponent", group: "actions", title: "Find an Opponent · 5+3", href: QUICK_MATCH_HREF },
     { id: "challenge", group: "actions", title: "Challenge a Friend", href: "/challenge/new" },
     { id: "shortcuts", group: "actions", title: "Keyboard Shortcuts", hint: "?", action: "shortcuts" },

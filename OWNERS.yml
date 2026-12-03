@@ -537,16 +537,56 @@ phases:
 
   p10:
     name: Profile, settings, membership, notifications
-    status: planned
+    # phase-10 plan §13 (WP0-WP6; build/phase10 build-plan.md splits). Active from the P10 stage-A build; done at the P10
+    # sign-off. P10's files in registry directories (keys/account.ts, flags/registry/p10.ts, route-classes/p10.ts,
+    # redirects/p10.mjs, personas/p10.ts, contracts registry/account.ts, realtime/handlers/{profile,blocks,membership,
+    # account,milestones}.ts) are add-only rows above; its edits of shared single files are listed in the hand-backs.
+    status: active
     weeks: 32-36
     globs:
       - apps/web/lib/profile/**
       - apps/web/lib/notify/**
       - apps/web/lib/prefs/**
       - apps/web/lib/r2/**
+      - apps/web/lib/p10/**
+      - apps/web/lib/milestones/**
+      - apps/web/lib/account/**
+      - apps/web/lib/presence/**
+      - apps/web/lib/sound/**
+      - apps/web/lib/billing/@(membership-view|pause-rules|proration-estimate|format)*
       - apps/web/worker/push.ts
-      - apps/web/app/(app)/@(settings|membership|profile)/**
-      - apps/web/app/api/@(profile|settings|notifications)/**
+      - apps/web/app/(app)/@(settings|membership|profile|u)/**
+      - apps/web/app/(marketing)/p/**
+      - apps/web/app/email/**
+      - apps/web/app/api/@(profile|settings|notifications|players|usernames|push|email)/**
+      - apps/web/app/api/me/@(profile|avatar|username|push-subscriptions|blocks|export|deletion-preview|rating-history|stats|milestones|players)/**
+      - apps/web/app/api/me/games/@(review-batch|export.pgn)/**
+      - apps/web/app/api/billing/@(membership|details|invoices|portal)/**
+      - apps/web/app/api/subscription/pause/**
+      - apps/web/app/api/subscription/payment-method/**
+      - apps/web/app/api/internal/@(account-purge|billing)/**
+      - apps/web/app/api/dev/@(billing|jobs|push-sink|notifications|account-deletions|fixtures)/**
+      - apps/web/app/dev/ui/account/**
+      - apps/web/features/@(profile|settings|membership|notifications|account)/**
+      - apps/web/e2e/specs/account/**
+      - apps/web/e2e/devices/account/**
+      - packages/contracts/src/http/@(players|profile|profile.rules|notifications|account)*.ts
+      - packages/contracts/src/http/p10-contracts.test.ts
+      - packages/contracts/src/socket/presence.ts
+      - packages/contracts/src/internal/account.ts
+      - packages/analytics/src/events/account*.ts
+      - packages/db/prisma/migrations/20261202*/**
+      - packages/db/scripts/roles/*.p10.sql
+      - packages/db/seed/p10-*.ts
+      - packages/domain/src/@(account|milestones|notify|presence)/**
+      - apps/analysis-worker/src/jobs/@(account|notify)/**
+      - apps/analysis-worker/src/scheduler/recurring/p10-*.ts
+      - apps/web-socket/src/presence/**
+      - apps/analysis-worker/src/notify/**
+      - perf/k6/src/scenarios/@(account-reads|guest-profile|prefs-write|notify-burst|delete-heavy).ts
+      - perf/k6/setup/@(notify-burst|push-mock).ts
+      - docs/perf/p10-plans.md
+      - docs/qa/phase-10-signoff.md
 
   p11:
     name: Public site, auth, system screens, PWA

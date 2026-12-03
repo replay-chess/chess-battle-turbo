@@ -24,6 +24,12 @@ export interface EmitDeps extends InternalAuthDeps {
   onParse?(event: string): void;
   /** After a delivery to a user room (P9 FIX-3: `challenge:accepted` ends the creator's queue search). */
   onUserEmit?(event: string, userRef: string, data: Record<string, unknown>): void;
+  /**
+   * Events whose `onUserEmit` side effect must run for every user target, live or not (P10 verify-2 N1: presence
+   * revocation on `blocks:changed` and `profile:updated` when the member has no socket at that moment). For these the
+   * payload is parsed even when no room has a socket.
+   */
+  hookAlways?(event: string): boolean;
 }
 
 /** dedupeKey → expiry (insertion order = expiry order). */
@@ -73,9 +79,10 @@ export function mountEmit(app: Express, deps: EmitDeps): void {
         if (!room || !allowedKinds.includes(room.kind)) return sendError(res, 400, "validation_failed");
         rooms.push({ ...room, name });
       }
-      // AP-10: drop rooms nobody is in before any parse work.
+      // AP-10: drop rooms nobody is in before any parse work (unless the event's hook must run for absent members).
       const live = rooms.filter((r) => roomSize(deps.io, r.name) > 0);
-      if (live.length === 0) {
+      const hookAll = deps.onUserEmit !== undefined && (deps.hookAlways?.(body.event) ?? false) && rooms.some((r) => r.kind === "user");
+      if (live.length === 0 && !hookAll) {
         deps.metrics.count("ws.emit", { event: body.event, result: "empty" });
         if (key) dedupe.add(key, now);
         res.status(202).json({ delivered: 0 } satisfies EmitResponse);
@@ -90,7 +97,7 @@ export function mountEmit(app: Express, deps: EmitDeps): void {
         else deps.io.to(r.name).emit(body.event, payload);
       }
       if (deps.onUserEmit) {
-        for (const r of live) {
+        for (const r of hookAll ? rooms : live) {
           if (r.kind !== "user") continue;
           try {
             deps.onUserEmit(body.event, r.id, payload);
@@ -100,6 +107,11 @@ export function mountEmit(app: Express, deps: EmitDeps): void {
         }
       }
       if (key) dedupe.add(key, now);
+      if (live.length === 0) {
+        deps.metrics.count("ws.emit", { event: body.event, result: "empty" });
+        res.status(202).json({ delivered: 0 } satisfies EmitResponse);
+        return;
+      }
       deps.metrics.count("ws.emit", { event: body.event, result: "delivered" }, live.length);
       res.status(202).json({ delivered: live.length } satisfies EmitResponse);
     }),

@@ -255,9 +255,11 @@ test.describe("cookie consent", () => {
 
     // Device 1: sign in without a consent cookie and with no stored choice, so the bar shows and is answered (one path,
     // FIX-1, verify-1 tests m4: it used to branch on what earlier runs had stored for B). The stored choice is the
-    // newest consent_records row of B, which only these tests write: B's rows are removed first (local Postgres only).
+    // stored in B's user_settings.consent (P10's swap of P11's stand-in; consent_records is the audit trail), which only
+    // these tests write: B's stored choice and records are removed first (local Postgres only; verify-2 B1).
     await withLocalDb(async (db) => {
       await db.$executeRaw`DELETE FROM consent_records WHERE "userId" = (SELECT id FROM users WHERE email = ${email})`;
+      await db.$executeRaw`UPDATE user_settings SET consent = NULL WHERE "userId" = (SELECT id FROM users WHERE email = ${email})`;
     });
     const one = await browser.newContext();
     const two = await browser.newContext();

@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, it } from "node:test";
 import type { PlayPrefs, PrefsData, PrefsPatchInput } from "@repo/contracts/http/preferences";
 import { PREFS_PATCH_DEBOUNCE_MS } from "@repo/contracts/http/play-paths";
+import { prefsSectionDefaults } from "@repo/contracts/http/preferences.plain";
 import { createPrefsStore, setPlayPref, type PrefsStore } from "./store";
 import { changedLeaves, createPrefsSync, parsePrefsMessage, SIBLING_SAVED_GRACE_MS, type PrefsChannel, type PrefsSync, type Timers } from "./sync";
 
@@ -41,7 +42,7 @@ function memoryServer(initial: { play: PlayPrefs; version: number }) {
   const state = { play: { ...initial.play } as Record<string, unknown>, version: initial.version };
   const log: { method: "PATCH" | "GET"; body?: PrefsPatchInput }[] = [];
   const doc = (): PrefsData => ({
-    prefs: { v: 1, board: {}, pieces: {}, sound: {}, appearance: {}, notifications: {}, play: { ...state.play } as PlayPrefs },
+    prefs: { v: 1, ...prefsSectionDefaults(), play: { ...state.play } as PlayPrefs },
     version: state.version,
     updatedAt: new Date(Date.UTC(2026, 10, 18, 9, 0, state.version)).toISOString(),
   });

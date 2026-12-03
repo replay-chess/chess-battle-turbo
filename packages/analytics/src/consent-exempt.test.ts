@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { CONSENT_EXEMPT, EVENTS, isConsentExempt } from "./index";
+import { accountClientEvents } from "./events/account";
 import { accountsClientEvents } from "./events/accounts";
 import { authClientEvents } from "./events/auth";
 import { billingClientEvents } from "./events/billing";
@@ -50,6 +51,7 @@ const CLIENT = new Set(
     coachClientEvents,
     learnClientEvents,
     playClientEvents,
+    accountClientEvents,
   ].flatMap((r) => Object.keys(r)),
 );
 

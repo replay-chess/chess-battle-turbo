@@ -188,6 +188,13 @@ describe("scheduler: boot and sleep", () => {
       "coach-empty-threads",
       "challenges-expire",
       "challenges-prune",
+      // P10-WP5's p10-housekeeping: the three prunes and the R2_SWEEP arm ride in the same batch.
+      "p10-prune",
+      "p10-prune",
+      "p10-prune",
+      "p10-r2-sweep-arm",
+      "p10-reminder-minutes",
+      "p10-milestones-backstop",
       "done",
       "claim",
       "reap",

@@ -26,6 +26,21 @@
 //              GET /dodo/pay/{session}                          the hosted checkout, paid at once: creates the
 //                                                               subscription, 302s to `return_url` and delivers the
 //                                                               signed `subscription.active` webhook to the web app
+//              P10 (membership, through the web's provider seam lib/billing/dodo-api.ts; every call recorded in
+//              `requests`, so a spec or an int test proves which calls a route made — "no GET reaches the provider"):
+//              PATCH /dodo/subscriptions/{id}                   next_billing_date (D6 pause), pause, status (cancel now),
+//                                                               cancel_at_next_billing_date + cancel_reason/feedback/comment
+//                                                               → `subscription.updated` webhook
+//              POST /dodo/subscriptions/{id}/change-plan(/preview)   upgrade now (prorated, a `payment.succeeded`) or a
+//                                                               scheduled change at the renewal; the preview's amount =
+//                                                               target price − the unused part of the period
+//              DELETE /dodo/subscriptions/{id}/change-plan/scheduled
+//              POST /dodo/subscriptions/{id}/update-payment-method   → `payment_link` to GET /dodo/pay-method/{token}
+//                                                               (302 back to `return_url`, the failed renewal paid)
+//              GET /dodo/customers/{id}/payment-methods         the saved test card (visa 4242, 08/28)
+//              GET /dodo/payments?customer_id=, GET /dodo/payments/{id}, GET /dodo/invoices/payments/{id} (a PDF)
+//              POST /dodo/customers/{id}/customer-portal/session → `link` to GET /dodo/portal/{customer} (an HTML page)
+//              PATCH /dodo/customers/{id}                        the customer's email (recorded in `customerEmails`)
 //
 // Handles drive the Chess.com answers: `notfound…`/`nobody…`/`knightowl88xx…` → 404, `closed…` → a closed (private)
 // profile, `quiet…` (`quiet_rook`) → 410 Gone (a closed account), `empty…` → a profile with no games,
@@ -33,9 +48,11 @@
 // fallback), `boom…` → 503; anything else → the knightowl_88 fixture renamed to that handle.
 //
 // Control (tests): POST /__mock/fault {provider, status, times?, match?}, POST /__mock/lichess {username?, deny?, auto?,
-// gamesPerSec?}, POST /__mock/dodo {email?, webhookDelayMs?, webhook?, decline?, pendingUntilWebhook?} (with `email`: for
+// gamesPerSec?}, POST /__mock/dodo {email?, webhookDelayMs?, webhook?, decline?, pendingUntilWebhook?, changeDecline?,
+// paymentLinkOnUpgrade?} (with `email`: for
 // that customer only, so parallel specs do not share it), GET /__mock/state (requests, revoked tokens, sessions,
-// subscriptions, webhooks, max concurrency per provider and caller, `authOnExport`), POST /__mock/delay {provider, ms,
+// subscriptions, webhooks, max concurrency per provider and caller, `authOnExport`), POST /__mock/dodo/seed {subscription,
+// payments?} (P10: a subscription the web's rows already name, e.g. a persona's synthetic one), POST /__mock/delay {provider, ms,
 // match} (a slow upstream for the paths matching `match`), POST /__mock/reset, GET /__health.
 // `/__control` is the plan's name for the same: GET = the state, POST {fault?, lichess?, dodo?, reset?}.
 //
@@ -173,7 +190,18 @@ type Delay = { provider: Provider; ms: number; match: RegExp };
  * `pendingUntilWebhook`: the subscription reads `pending` from the REST API until its webhook is delivered, so the
  * app's Dodo self-heal (activation after 6 s) cannot finish the activation early (the stalled / poll specs).
  */
-type DodoControl = { webhookDelayMs: number; webhook: boolean; decline: boolean; pendingUntilWebhook: boolean };
+type DodoControl = {
+  webhookDelayMs: number;
+  webhook: boolean;
+  decline: boolean;
+  pendingUntilWebhook: boolean;
+  /** P10: a plan change for this customer is declined (422 with a provider message → the app's 409 payment_declined). */
+  changeDecline?: boolean;
+  /** P10: an upgrade answers a `payment_link` (3DS) instead of charging at once. */
+  paymentLinkOnUpgrade?: boolean;
+};
+/** P10: one payment of a customer (the billing card's invoices). */
+type Payment = { payment_id: string; customer_id: string; subscription_id: string | null; total_amount: number; currency: string; status: string; created_at: string };
 type Session = {
   id: string;
   customerId: string;
@@ -210,6 +238,12 @@ export class UpstreamState {
   sessions = new Map<string, Session>();
   subscriptions = new Map<string, Subscription>();
   webhooks: { type: string; subscriptionId: string; status: number | null; at: number }[] = [];
+  /** P10: payments by customer (checkout charges, upgrades, card updates). */
+  payments: Payment[] = [];
+  /** P10: customer → the email the web pushed (INT-P3). */
+  customerEmails = new Map<string, string>();
+  /** P10: card-update tokens → subscription + return URL. */
+  methodTokens = new Map<string, { subscriptionId: string; returnUrl: string }>();
 
   reset(): void {
     Object.assign(this, new UpstreamState());
@@ -520,6 +554,7 @@ async function dodo(req: IncomingMessage, res: ServerResponse, p: string, url: U
         state.subscriptions.set(subscription.subscription_id, subscription);
         s.subscriptionId = subscription.subscription_id;
         s.paid = true;
+        recordPayment(state, subscription, s.trialDays > 0 ? 0 : priceOf(s.productId));
         if (control.webhook) {
           setTimeout(() => void deliverWebhook(web, "subscription.active", subscription, state), control.webhookDelayMs);
         }
@@ -550,8 +585,219 @@ async function dodo(req: IncomingMessage, res: ServerResponse, p: string, url: U
     if (req.method === "PATCH") {
       const body = JSON.parse((await readBody(req)) || "{}") as Json;
       if (typeof body.cancel_at_next_billing_date === "boolean") s.cancel_at_next_billing_date = body.cancel_at_next_billing_date;
+      // P10: the D6 deferral, the provider pause, cancel now, the cancellation reason.
+      if (typeof body.next_billing_date === "string") s.next_billing_date = new Date(body.next_billing_date).toISOString();
+      if (typeof body.pause === "boolean") {
+        s.status = body.pause ? "paused" : "active";
+        s.paused_at = body.pause ? new Date().toISOString() : null;
+      }
+      if (body.status === "cancelled") {
+        s.status = "cancelled";
+        s.cancel_at_next_billing_date = false;
+      }
+      for (const k of ["cancel_reason", "cancellation_feedback", "cancellation_comment"]) if (typeof body[k] === "string") s[k] = body[k];
+      touch(s);
+      await webhookFor(web, "subscription.updated", s, state);
       return json(res, 200, s);
     }
+  }
+  return p10Dodo(req, res, p, url, state, web);
+}
+
+// ── P10 Dodo calls ────────────────────────────────────────────────────────────────────────────────────────────────
+function priceOf(productId: string | undefined): number {
+  if (productId && productId === process.env.DODO_PRODUCT_ID_YEARLY) return 5000;
+  if (productId && productId === process.env.DODO_LEGACY_PLAYER_PRODUCT_ID) return 800;
+  return 499;
+}
+
+function touch(s: Subscription): void {
+  s.updated_at = new Date().toISOString();
+}
+
+function recordPayment(state: UpstreamState, s: Subscription, amount: number, status = "succeeded"): Payment {
+  const payment: Payment = {
+    payment_id: `pay_mock_${randomUUID().replaceAll("-", "").slice(0, 16)}`,
+    customer_id: s.customer.customer_id,
+    subscription_id: s.subscription_id,
+    total_amount: amount,
+    currency: "USD",
+    status,
+    created_at: new Date().toISOString(),
+  };
+  state.payments.push(payment);
+  return payment;
+}
+
+/** The webhook a provider would send for a change, when this customer gets webhooks (P4's control). */
+async function webhookFor(web: string, type: string, s: Subscription, state: UpstreamState): Promise<void> {
+  const control = state.dodoControlFor(s.customer.email);
+  if (!control.webhook) return;
+  setTimeout(() => void deliverWebhook(web, type, s, state), Math.min(control.webhookDelayMs, 200));
+}
+
+/** The unused part of the current period, as the provider prorates it (whole days). */
+function unusedCredit(s: Subscription, nowMs: number): { cents: number; days: number } {
+  const end = Date.parse(String(s.next_billing_date));
+  const year = s.payment_frequency_interval === "Year";
+  const start = new Date(end);
+  if (year) start.setUTCFullYear(start.getUTCFullYear() - 1);
+  else start.setUTCMonth(start.getUTCMonth() - 1);
+  const length = end - start.getTime();
+  const left = Math.max(0, Math.min(end - nowMs, length));
+  const cents = length > 0 ? Math.round((left / length) * priceOf(String(s.product_id))) : 0;
+  return { cents, days: Math.floor(left / 86_400_000) };
+}
+
+function previewOf(s: Subscription, productId: string, effectiveAt: string, nowMs: number): Json {
+  const target = priceOf(productId);
+  const immediate = effectiveAt === "immediately";
+  const credit = immediate ? unusedCredit(s, nowMs).cents : 0;
+  const total = immediate ? Math.max(0, target - credit) : 0;
+  const yearly = productId === process.env.DODO_PRODUCT_ID_YEARLY;
+  const next = immediate ? new Date(nowMs + (yearly ? 365 : 30) * 86_400_000).toISOString() : String(s.next_billing_date);
+  return {
+    immediate_charge: {
+      effective_at: new Date(nowMs).toISOString(),
+      line_items: [
+        { type: "subscription", name: yearly ? "Coaching · yearly" : "Coaching · monthly", quantity: 1, unit_price: target, tax: 0 },
+        ...(credit ? [{ type: "proration", name: "Unused time", quantity: 1, unit_price: -credit, tax: 0 }] : []),
+      ],
+      summary: { currency: "USD", total_amount: total, tax: 0, customer_credits: -credit },
+    },
+    new_plan: { product_id: productId, next_billing_date: next, status: "active" },
+  };
+}
+
+const INVOICE_PDF = Buffer.from(
+  "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" +
+    "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+  "latin1",
+);
+
+async function p10Dodo(req: IncomingMessage, res: ServerResponse, p: string, url: URL, state: UpstreamState, web: string): Promise<void> {
+  const now = Date.now();
+  const change = /^\/subscriptions\/([A-Za-z0-9_]+)\/change-plan(\/preview|\/scheduled)?$/.exec(p);
+  if (change) {
+    const s = state.subscriptions.get(change[1]!);
+    if (!s) return json(res, 404, { code: "NOT_FOUND" });
+    if (change[2] === "/scheduled" && req.method === "DELETE") {
+      s.scheduled_change = null;
+      touch(s);
+      await webhookFor(web, "subscription.updated", s, state);
+      return json(res, 200, {});
+    }
+    if (req.method !== "POST") return json(res, 405, { code: "METHOD_NOT_ALLOWED" });
+    const body = JSON.parse((await readBody(req)) || "{}") as Json;
+    const productId = String(body.product_id ?? "");
+    const effectiveAt = String(body.effective_at ?? "immediately");
+    if (change[2] === "/preview") return json(res, 200, previewOf(s, productId, effectiveAt, now));
+    const control = state.dodoControlFor(s.customer.email);
+    if (control.changeDecline) return json(res, 422, { code: "PAYMENT_DECLINED", message: "Your card was declined (test)." });
+    if (effectiveAt === "next_billing_date") {
+      s.scheduled_change = { product_id: productId, effective_at: s.next_billing_date };
+    } else {
+      if (control.paymentLinkOnUpgrade) {
+        const port = new URL(`http://${req.headers.host ?? "localhost"}`).port;
+        return json(res, 200, { payment_link: `http://localhost${port ? `:${port}` : ""}/dodo/portal/${s.customer.customer_id}`, payment_id: null });
+      }
+      const amount = Number((previewOf(s, productId, effectiveAt, now).immediate_charge as Json & { summary: { total_amount: number } }).summary.total_amount);
+      const yearly = productId === process.env.DODO_PRODUCT_ID_YEARLY;
+      s.product_id = productId;
+      s.payment_frequency_interval = yearly ? "Year" : "Month";
+      s.recurring_pre_tax_amount = priceOf(productId);
+      s.next_billing_date = new Date(now + (yearly ? 365 : 30) * 86_400_000).toISOString();
+      s.scheduled_change = null;
+      recordPayment(state, s, amount);
+    }
+    touch(s);
+    await webhookFor(web, "subscription.updated", s, state);
+    return json(res, 200, { payment_link: null });
+  }
+  const method = /^\/subscriptions\/([A-Za-z0-9_]+)\/update-payment-method$/.exec(p);
+  if (method && req.method === "POST") {
+    const s = state.subscriptions.get(method[1]!);
+    if (!s) return json(res, 404, { code: "NOT_FOUND" });
+    // The SDK sends the `payment_method` object itself as the body ({type, return_url}).
+    const body = JSON.parse((await readBody(req)) || "{}") as { return_url?: string; payment_method?: { return_url?: string } };
+    const token = `pm_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+    const returnUrl = body.return_url ?? body.payment_method?.return_url ?? `${web}/settings/membership?payment=updated`;
+    state.methodTokens.set(token, { subscriptionId: s.subscription_id, returnUrl });
+    const port = new URL(`http://${req.headers.host ?? "localhost"}`).port;
+    return json(res, 200, {
+      payment_link: `http://localhost${port ? `:${port}` : ""}/dodo/pay-method/${token}`,
+      expires_on: new Date(now + 3_600_000).toISOString(),
+    });
+  }
+  const payMethod = /^\/pay-method\/([A-Za-z0-9_]+)$/.exec(p);
+  if (payMethod && req.method === "GET") {
+    const t = state.methodTokens.get(payMethod[1]!);
+    if (!t) return json(res, 404, { code: "NOT_FOUND" });
+    state.methodTokens.delete(payMethod[1]!);
+    const s = state.subscriptions.get(t.subscriptionId);
+    if (s && (s.status === "on_hold" || s.status === "past_due")) {
+      // The saved card pays the failed renewal at once.
+      s.status = "active";
+      touch(s);
+      const payment = recordPayment(state, s, priceOf(String(s.product_id)));
+      await webhookFor(web, "subscription.active", s, state);
+      void payment;
+    }
+    res.writeHead(302, { location: t.returnUrl });
+    res.end();
+    return;
+  }
+  const methods = /^\/customers\/([A-Za-z0-9_]+)\/payment-methods$/.exec(p);
+  if (methods && req.method === "GET") {
+    return json(res, 200, {
+      items: [
+        {
+          payment_method_id: `pm_card_${methods[1]}`,
+          payment_method: "card",
+          last_used_at: new Date(now - 86_400_000).toISOString(),
+          card: { card_network: "visa", last4_digits: "4242", expiry_month: "08", expiry_year: "2028", card_type: "credit" },
+        },
+      ],
+    });
+  }
+  if (p === "/payments" && req.method === "GET") {
+    const customerId = url.searchParams.get("customer_id");
+    const items = state.payments
+      .filter((x) => !customerId || x.customer_id === customerId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, Number(url.searchParams.get("page_size") ?? 12))
+      .map((x) => ({ ...x, customer: { customer_id: x.customer_id } }));
+    return json(res, 200, { items });
+  }
+  const payment = /^\/payments\/([A-Za-z0-9_]+)$/.exec(p);
+  if (payment && req.method === "GET") {
+    const x = state.payments.find((y) => y.payment_id === payment[1]);
+    if (!x) return json(res, 404, { code: "NOT_FOUND" });
+    return json(res, 200, { ...x, customer: { customer_id: x.customer_id } });
+  }
+  const invoice = /^\/invoices\/payments\/([A-Za-z0-9_]+)$/.exec(p);
+  if (invoice && req.method === "GET") {
+    if (!state.payments.some((y) => y.payment_id === invoice[1])) return json(res, 404, { code: "NOT_FOUND" });
+    res.writeHead(200, { "content-type": "application/pdf", "content-length": String(INVOICE_PDF.length) });
+    res.end(INVOICE_PDF);
+    return;
+  }
+  const portal = /^\/customers\/([A-Za-z0-9_]+)\/customer-portal\/session$/.exec(p);
+  if (portal && req.method === "POST") {
+    const port = new URL(`http://${req.headers.host ?? "localhost"}`).port;
+    return json(res, 200, { link: `http://localhost${port ? `:${port}` : ""}/dodo/portal/${portal[1]}` });
+  }
+  const portalPage = /^\/portal\/([A-Za-z0-9_]+)$/.exec(p);
+  if (portalPage && req.method === "GET") {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(`<!doctype html><title>Billing portal (mock)</title><h1>Billing portal (mock)</h1><p data-customer="${portalPage[1]}">Test customer</p>`);
+    return;
+  }
+  const customer = /^\/customers\/([A-Za-z0-9_]+)$/.exec(p);
+  if (customer && req.method === "PATCH") {
+    const body = JSON.parse((await readBody(req)) || "{}") as { email?: string };
+    if (typeof body.email === "string") state.customerEmails.set(customer[1]!, body.email);
+    return json(res, 200, { customer_id: customer[1], email: body.email ?? null });
   }
   json(res, 404, { code: "NOT_FOUND" });
 }
@@ -576,7 +822,17 @@ export function createUpstreamServer(options: { web?: string; state?: UpstreamSt
           dodo: state.dodo,
           // No email addresses in the state dump (the customer is identified by its id).
           sessions: [...state.sessions.values()].map((s) => ({ id: s.id, customerId: s.customerId, productId: s.productId, trialDays: s.trialDays, paid: s.paid, subscriptionId: s.subscriptionId })),
-          subscriptions: [...state.subscriptions.values()].map((s) => ({ id: s.subscription_id, status: s.status })),
+          subscriptions: [...state.subscriptions.values()].map((s) => ({
+            id: s.subscription_id,
+            status: s.status,
+            nextBillingDate: s.next_billing_date ?? null,
+            productId: s.product_id ?? null,
+            cancelAtNextBillingDate: s.cancel_at_next_billing_date ?? null,
+            scheduledChange: s.scheduled_change ?? null,
+            cancellationFeedback: s.cancellation_feedback ?? null,
+          })),
+          payments: state.payments.map((x) => ({ id: x.payment_id, customerId: x.customer_id, amount: x.total_amount, status: x.status })),
+          customerEmailUpdates: [...state.customerEmails.keys()],
           webhooks: state.webhooks,
         });
       }
@@ -604,6 +860,25 @@ export function createUpstreamServer(options: { web?: string; state?: UpstreamSt
       if (p === "/__mock/lichess" && req.method === "POST") {
         Object.assign(state.lichess, JSON.parse((await readBody(req)) || "{}"));
         return json(res, 200, state.lichess);
+      }
+      if (p === "/__mock/dodo/seed" && req.method === "POST") {
+        // P10: a subscription the web's rows already name (a persona's synthetic subscription), plus its payments.
+        const b = JSON.parse((await readBody(req)) || "{}") as { subscription?: Subscription; payments?: Partial<Payment>[] };
+        if (!b.subscription?.subscription_id || !b.subscription.customer?.customer_id) return json(res, 422, { error: "subscription with customer required" });
+        state.subscriptions.set(b.subscription.subscription_id, { ...b.subscription });
+        state.customers.set(b.subscription.customer.email.toLowerCase(), b.subscription.customer.customer_id);
+        for (const x of b.payments ?? []) {
+          state.payments.push({
+            payment_id: x.payment_id ?? `pay_mock_${randomUUID().replaceAll("-", "").slice(0, 16)}`,
+            customer_id: b.subscription.customer.customer_id,
+            subscription_id: b.subscription.subscription_id,
+            total_amount: x.total_amount ?? 499,
+            currency: x.currency ?? "USD",
+            status: x.status ?? "succeeded",
+            created_at: x.created_at ?? new Date().toISOString(),
+          });
+        }
+        return json(res, 200, { ok: true });
       }
       if (p === "/__mock/dodo" && req.method === "POST") {
         const b = JSON.parse((await readBody(req)) || "{}") as Partial<DodoControl> & { email?: string; clear?: boolean };

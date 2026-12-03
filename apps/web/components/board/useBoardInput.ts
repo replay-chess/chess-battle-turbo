@@ -90,6 +90,19 @@ interface LongPress {
 
 const uci = (from: Sq, to: Sq, p?: PromotionPiece) => `${from}${to}${p ?? ""}`;
 
+/**
+ * Phase 10 (plan §4.6 "Moving pieces"): the synced Move input, Always promote to a queen and Tap twice to confirm.
+ * Absent = P2's behaviour (both, the picker, no confirmation).
+ */
+export interface BoardInputPrefs {
+  /** "click": no dragging; "drag": no click-click moves (a click on a target deselects); "both". */
+  mode: "click" | "drag" | "both";
+  /** Promotions skip the picker and choose the queen. */
+  autoQueen: boolean;
+  /** Touch and pen only: the first tap on a target marks it, the second tap on it plays the move. */
+  tapConfirm: boolean;
+}
+
 function pointSquare(rect: DOMRect, x: number, y: number, orientation: Side): Sq | null {
   if (!rect.width || !rect.height) return null;
   return squareAtPoint((x - rect.left) / rect.width, (y - rect.top) / rect.height, orientation);
@@ -103,6 +116,7 @@ export function useBoardInput({
   allowDrawArrows,
   fenKey,
   callbacks,
+  prefs,
 }: {
   rootRef: RefObject<HTMLDivElement | null>;
   ctx: InputContext;
@@ -111,6 +125,7 @@ export function useBoardInput({
   allowDrawArrows: boolean;
   fenKey: string;
   callbacks: BoardInputCallbacks;
+  prefs?: BoardInputPrefs;
 }) {
   const [selected, setSelected] = useState<Selection | null>(null);
   const [promo, setPromo] = useState<PendingPromotion | null>(null);
@@ -123,6 +138,8 @@ export function useBoardInput({
     marks: {},
   });
   const [preview, setPreview] = useState<DrawnArrow | null>(null);
+  const [confirm, setConfirm] = useState<{ fen: string; from: Sq; to: Sq } | null>(null);
+  const mode = prefs?.mode ?? "both";
 
   const drag = useRef<DragState | null>(null);
   const draw = useRef<DrawState | null>(null);
@@ -173,7 +190,9 @@ export function useBoardInput({
         select(null);
         return;
       case "move":
-        if (action.promotion) {
+        if (action.promotion && prefs?.autoQueen) {
+          emit(action.from, action.to, "q", action.mode, isInstant);
+        } else if (action.promotion) {
           select(null);
           setPromo({ from: action.from, to: action.to, mode: action.mode, instant: isInstant });
           callbacks.onPromotionOpen?.(action.from, action.to);
@@ -289,13 +308,23 @@ export function useBoardInput({
     if (!sq) return;
 
     if (sel && sq === sel.sq) {
-      startDrag(e, rect, sel, true);
+      if (mode === "click") select(null);
+      else startDrag(e, rect, sel, true);
       return;
     }
-    const action = decideClick(ctx, selected, sq);
+    let action = decideClick(ctx, selected, sq);
+    if (action.type === "move" && mode === "drag") action = { type: "deselect" };
+    if (action.type === "move" && prefs?.tapConfirm && e.pointerType !== "mouse") {
+      const pending = confirm && confirm.fen === fenKey && confirm.from === action.from && confirm.to === action.to;
+      if (!pending) {
+        setConfirm({ fen: fenKey, from: action.from, to: action.to });
+        return;
+      }
+    }
+    if (confirm) setConfirm(null);
     apply(action, false);
     if (action.type === "select") {
-      startDrag(e, rect, action.sel, false);
+      if (mode !== "click") startDrag(e, rect, action.sel, false);
       return;
     }
     if ((action.type === "none" || action.type === "locked") && allowDrawArrows && e.pointerType === "touch") {
@@ -445,6 +474,8 @@ export function useBoardInput({
     drawnArrows: drawn.arrows,
     drawnMarks: drawn.marks,
     preview,
+    /** The target waiting for its confirming tap (Tap twice to confirm). */
+    confirmTarget: confirm && confirm.fen === fenKey && sel?.sq === confirm.from ? confirm.to : null,
     handlers: {
       onPointerDown,
       onPointerMove,

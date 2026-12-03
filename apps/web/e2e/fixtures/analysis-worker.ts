@@ -155,5 +155,18 @@ export function workerServerEnv(opts: { strict?: boolean; sinkPort?: number; env
   const enginePath = env.ENGINE_PATH || devFile.ENGINE_PATH;
   if (engine === "stockfish" && enginePath) out.ENGINE_PATH = enginePath;
   if (env.E2E_WORKER_FAULT) out.WORKER_FAULT = env.E2E_WORKER_FAULT;
+  // P10 (phase-10 plan §12.5 notifications.spec "Send a test"): with a LOCAL VAPID pair and the click secret in the run
+  // env, the local worker sends Web Push (APP_ENV=test defaults NOTIFY_SENDING to off). It can only reach the local
+  // push sink (DEV-3, a loopback http endpoint; real push services are https and never get a subscription in e2e);
+  // email stays on the dry-run transport. Never against the dev branch (local only).
+  if (local && env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.PUSH_CLICK_SECRET) {
+    out.VAPID_PUBLIC_KEY = env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    out.VAPID_PRIVATE_KEY = env.VAPID_PRIVATE_KEY;
+    out.VAPID_SUBJECT = "mailto:e2e@example.com";
+    out.PUSH_CLICK_SECRET = env.PUSH_CLICK_SECRET;
+    if (env.UNSUBSCRIBE_SECRET) out.UNSUBSCRIBE_SECRET = env.UNSUBSCRIBE_SECRET;
+    out.NOTIFY_SENDING = "on";
+    out.EMAIL_TRANSPORT = "dry-run";
+  }
   return out;
 }

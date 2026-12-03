@@ -1,5 +1,5 @@
 import { defineEndpoint } from "../endpoint";
-import { BillingRefreshData, LegacySubscriptionResponse } from "../billing";
+import { BillingRefreshDataV10, LegacySubscriptionResponse } from "../billing";
 
 export const billingEndpoints = {
   /** A19. Pulls the subscription from Dodo and applies it with the compare-and-set. */
@@ -11,7 +11,8 @@ export const billingEndpoints = {
     class: "X",
     cache: "no-store",
     rateLimit: { bucket: "billing-refresh", limit: 10, windowSec: 60, by: "user" },
-    response: BillingRefreshData,
+    // P10: P4's body plus the derived `membership` (optional until WP4 extends the handler, phase-10 BIL-15).
+    response: BillingRefreshDataV10,
     errors: ["not_configured"],
     summary: "Re-reads the membership from the billing provider",
   }),

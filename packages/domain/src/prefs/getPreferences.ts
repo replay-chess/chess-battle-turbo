@@ -42,7 +42,8 @@ export function readPreferences(raw: unknown): PreferencesV1 {
   const out = PreferencesV1.parse({});
   for (const section of OTHER_SECTIONS) {
     const parsed = PreferencesV1.shape[section].safeParse(doc[section]);
-    if (parsed.success) out[section] = parsed.data;
+    // P10 typed the five sections (CT/http/preferences.ts), so the per-section write goes through the record view.
+    if (parsed.success) (out as Record<string, unknown>)[section] = parsed.data;
   }
   const play = isRecord(doc.play) ? doc.play : {};
   const kept: Record<string, unknown> = {};

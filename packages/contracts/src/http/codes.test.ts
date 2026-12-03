@@ -53,11 +53,13 @@ describe("codes", () => {
       gone: 410,
       // P7
       fair_use_limit: 429,
+      // P10
+      reverification_required: 403,
     });
     // Ledger order is append-only too: P1's and P2's codes keep their positions.
     assert.deepEqual(ERROR_CODES.slice(16, 21), ["in_flight", "idempotency_key_reused", "illegal_position", "illegal_moves", "gone"]);
-    assert.deepEqual([...SUBSCRIPTION_REASONS], ["trial_available", "trial_used", "expired", "payment_failed"]);
-    assert.deepEqual([...FORBIDDEN_REASONS], ["cooldown"]);
+    assert.deepEqual([...SUBSCRIPTION_REASONS].slice(0, 4), ["trial_available", "trial_used", "expired", "payment_failed"]);
+    assert.deepEqual([...FORBIDDEN_REASONS].slice(0, 1), ["cooldown"]);
   });
 
   it("has the P2 rows of phase-02 §0.2", () => {
@@ -104,7 +106,7 @@ describe("codes", () => {
   it("has the P5 rows of phase-05 §0, §5.6, §7.2: session_ended, two validation reasons, the durable 429 reasons, no new code", () => {
     // Append-only: P9 appends after it (see below).
     assert.deepEqual([...CONFLICT_REASONS].slice(15, 16), ["session_ended"]);
-    assert.deepEqual([...VALIDATION_REASONS].slice(2), ["cursor_filter_mismatch", "new_per_day_above_cap"]);
+    assert.deepEqual([...VALIDATION_REASONS].slice(2, 4), ["cursor_filter_mismatch", "new_per_day_above_cap"]);
     assert.deepEqual([...RATE_LIMIT_REASONS].slice(0, 3), ["daily_puzzle_limit", "session_limit", "report_limit"]);
     assert.equal(new Set(RATE_LIMIT_REASONS).size, RATE_LIMIT_REASONS.length);
     assert.equal(ERROR_CODES.indexOf("gone"), 20, "P5 adds no error code");
@@ -127,25 +129,47 @@ describe("codes", () => {
   it("has the P8 rows of phase-08 §7.3: content_version_mismatch and drill_not_available, appended, no new code", () => {
     assert.deepEqual([...CONFLICT_REASONS].slice(16, 18), ["content_version_mismatch", "drill_not_available"]);
     assert.equal(new Set(CONFLICT_REASONS).size, CONFLICT_REASONS.length);
-    assert.equal(ERROR_CODES.length, 22, "P8 adds no error code (21 before Phase 7, whose fair_use_limit is the 22nd)");
+    assert.equal(ERROR_CODES.indexOf("fair_use_limit"), 21, "P8 adds no error code (21 before Phase 7, whose fair_use_limit is the 22nd)");
     assert.equal(isErrorCode("content_version_mismatch"), false, "a conflict reason, not a code");
     assert.equal(isErrorCode("bad_request"), false, "P8 uses no bad_request");
   });
 
   it("has the P9 rows of phase-09 §7.2 (R19): three conflict reasons, the gone reasons, two durable 429 reasons, no new code", () => {
-    assert.deepEqual([...CONFLICT_REASONS].slice(18), ["own_link", "live_game", "already_in_game"]);
+    assert.deepEqual([...CONFLICT_REASONS].slice(18, 21), ["own_link", "live_game", "already_in_game"]);
     assert.deepEqual([...GONE_REASONS], ["expired", "cancelled", "declined", "creator_unavailable", "revoked"]);
-    assert.deepEqual([...RATE_LIMIT_REASONS].slice(3), ["challenge_daily_limit", "share_daily_limit"]);
+    assert.deepEqual([...RATE_LIMIT_REASONS].slice(3, 5), ["challenge_daily_limit", "share_daily_limit"]);
     for (const list of [CONFLICT_REASONS, GONE_REASONS, RATE_LIMIT_REASONS] as readonly (readonly string[])[]) {
       assert.equal(new Set(list).size, list.length);
     }
     // P2's already_started is reused (CHL-3, CHL-5), not registered twice; gone is P3's code.
     assert.equal(CONFLICT_REASONS.filter((r) => r === "already_started").length, 1);
     assert.equal(statusFor("gone"), 410);
-    assert.equal(ERROR_CODES.length, 22, "P9 adds no error code (the 22nd is Phase 7's fair_use_limit)");
+    assert.equal(ERROR_CODES.indexOf("fair_use_limit"), 21, "P9 adds no error code (the 22nd is Phase 7's fair_use_limit)");
     for (const reason of ["own_link", "live_game", "already_in_game", "creator_unavailable", "revoked"]) {
       assert.equal(isErrorCode(reason), false, `${reason} is a reason, not a code`);
     }
+  });
+
+  it("has the P10 rows of phase-10 §5.6: reverification_required → 403 appended, paused, the 16 conflict reasons", () => {
+    assert.equal(statusFor("reverification_required"), 403);
+    assert.equal(ERROR_CODES.length, 23, "P10 adds exactly one code");
+    assert.equal(ERROR_CODES[22], "reverification_required");
+    // A bare 403 stays `forbidden`; the step-up code is never inferred from a status.
+    assert.equal(codeForStatus(403), "forbidden");
+    assert.deepEqual([...SUBSCRIPTION_REASONS].slice(4), ["paused"]);
+    assert.deepEqual([...CONFLICT_REASONS].slice(21), [
+      "username_taken", "in_game", "last_admin", "hosting_tournament", "already_paused", "paused_recently",
+      "trial_active", "not_active", "same_plan", "already_cancelling", "nothing_to_resume", "ended",
+      "no_scheduled_change", "subscription_disabled", "avatar_missing", "payment_declined",
+    ]);
+    assert.deepEqual([...FORBIDDEN_REASONS].slice(1), ["profile_private"]);
+    assert.deepEqual([...VALIDATION_REASONS].slice(4), ["reserved", "invalid", "self", "confirm_mismatch"]);
+    assert.deepEqual([...RATE_LIMIT_REASONS].slice(5), ["export_daily_limit"]);
+    for (const list of [CONFLICT_REASONS, FORBIDDEN_REASONS, VALIDATION_REASONS, RATE_LIMIT_REASONS, SUBSCRIPTION_REASONS] as readonly (readonly string[])[]) {
+      assert.equal(new Set(list).size, list.length);
+    }
+    // The plan's banned upstream names stay banned: a refresh failure is `upstream_unavailable {kind:"refresh"}`.
+    assert.equal(isErrorCode("payment_declined"), false, "a conflict reason (an answer from the provider), not a code");
   });
 
   it("never infers a P2 code from a bare status", () => {

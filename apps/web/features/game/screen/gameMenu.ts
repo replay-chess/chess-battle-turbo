@@ -9,10 +9,16 @@ export interface GameMenuItems {
   abort: boolean;
   /** Bot games only: Offer Draw moves into the menu once two plies are played. */
   botDraw: boolean;
+  /** Phase 10 (plan §4.19, D19): "Board settings" opens the board sheet over the game; only with `account-v3`. */
+  boardSettings: boolean;
   label: string;
 }
 
-export function gameMenuItems(actions: ActionsVariant, plies: number): GameMenuItems {
+/** The menu item's name (P2 handoff H-05). */
+export const BOARD_SETTINGS_ITEM = "Board settings";
+
+export function gameMenuItems(actions: ActionsVariant, plies: number, opts: { boardSettings?: boolean } = {}): GameMenuItems {
+  const boardSettings = opts.boardSettings === true;
   const resign = actions === "online" || actions === "bot";
   // Bot games (no first-move window): Abort while fewer than two plies are played, then Offer Draw (D).
   const abort = actions === "abort" || (actions === "bot" && plies < 2);
@@ -23,6 +29,7 @@ export function gameMenuItems(actions: ActionsVariant, plies: number): GameMenuI
     ...(botDraw ? [BUTTONS.offerDraw] : []),
     BUTTONS.flip,
     BUTTONS.soundItem,
+    ...(boardSettings ? [BOARD_SETTINGS_ITEM] : []),
   ]);
-  return { resign, abort, botDraw, label };
+  return { resign, abort, botDraw, boardSettings, label };
 }

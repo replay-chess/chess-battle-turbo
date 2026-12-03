@@ -6,6 +6,7 @@
  */
 import type { StoreSubscription } from "@/lib/stores/useUserStore";
 import type { EntitlementSummary } from "./entitlement-rules";
+import { formatDateLong } from "./format";
 import { BILLING_PLANS, type PlanKey } from "./plans";
 
 /** Plan keys as stored on the entitlement summary. */
@@ -300,13 +301,22 @@ export function formatMinorUnits(amount: number, currency: string | null): strin
   }
 }
 
-/** Formats an ISO timestamp as "Sep 10, 2026". Returns "—" for bad input. */
-export function formatMembershipDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+/**
+ * Formats an ISO timestamp as a membership date in the viewer's locale and time zone (P10 §8.1): "12 Nov 2026"
+ * (en-GB), "Nov 12, 2026" (en-US). The defaults keep the legacy call `formatMembershipDate(iso)` exactly as before
+ * (en-US in the runtime's zone). Returns "—" for bad input.
+ */
+export function formatMembershipDate(
+  iso: string | null | undefined,
+  locale: string = "en-US",
+  timeZone?: string,
+): string {
+  return formatDateLong(iso, locale, timeZone);
 }
+
+// P10 pure rules, re-exported so the subscription routes keep one import for every self-service decision.
+export { decidePause, decideUnpause, isPauseEligible, addMonthsUtc, type PauseDecision, type UnpauseDecision } from "./pause-rules";
+export { estimateProration, type ProrationEstimate, type ProrationInput } from "./proration-estimate";
 
 /**
  * Folds the entitlement a membership route returned into the user store's

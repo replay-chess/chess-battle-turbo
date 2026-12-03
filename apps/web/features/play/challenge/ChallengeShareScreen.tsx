@@ -53,6 +53,24 @@ export function ChallengeShareScreen({ initial, url, options, to, nowMs, demoSta
   const dto = data ?? initial;
   const [now, setNow] = useState(nowMs);
   const [local, setLocal] = useState<"copied" | "error" | null>(null);
+  // P10 (plan §4.11 "challenge share waiting: Tell me when they join"): offered only while the browser can still be
+  // asked and P10's prompt host is mounted (account-v3 on); features/notifications/auto-prompt.ts.
+  const [canNotify, setCanNotify] = useState(false);
+  useEffect(() => {
+    if (demo) return;
+    let off: (() => void) | null = null;
+    let live = true;
+    void import("@/features/notifications/auto-prompt").then((m) => {
+      if (!live) return;
+      setCanNotify(m.canOfferNotifPrompt());
+      // The app-wide host mounts after hydration: ask again when it does (verify-2 TQ7).
+      off = m.onNotifPromptHostChange(() => setCanNotify(m.canOfferNotifPrompt()));
+    });
+    return () => {
+      live = false;
+      off?.();
+    };
+  }, [demo]);
   const socket = useConnection();
   const cancel = useCancelChallenge(dto.code);
   const create = useCreateChallenge({ navigate: false });
@@ -172,6 +190,21 @@ export function ChallengeShareScreen({ initial, url, options, to, nowMs, demoSta
             </span>
           </span>
         </div>
+        {canNotify ? (
+          <div>
+            <Button
+              variant="secondary"
+              data-testid="challenge-notify-me"
+              onClick={() => {
+                void import("@/features/notifications/auto-prompt").then((m) => {
+                  if (!m.maybeOpenNotifPrompt("challenge")) setCanNotify(false);
+                });
+              }}
+            >
+              {SHARE_COPY.notifyMe}
+            </Button>
+          </div>
+        ) : null}
         <div>
           <Button
             variant="text"

@@ -135,3 +135,30 @@ describe("syncClerkClaims", () => {
     assert.deepEqual(calls.warnings, [["claims_sync_failed", { user: "5", status: "404" }]]);
   });
 });
+
+describe("the paused claim (P10 §11.4, D6)", () => {
+  const paid = { subscriptionId: "sub", subscriptionStatus: "active", currentPeriodEnd: FUTURE };
+  const window = { pausedFrom: new Date("2026-11-01T00:00:00Z"), pausedUntil: new Date("2026-12-01T00:00:00Z") };
+
+  it("inside the window: not entitled, paused, NOT lapsed (the middleware sends them to Membership, not /pricing)", () => {
+    const c = computeClaims(rec({ ...paid, ...window }), NOW);
+    assert.equal(c.entitled, false);
+    assert.equal(c.paused, true);
+    assert.equal(c.lapsed, false);
+  });
+
+  it("outside the window: no paused key at all (members who never paused need no Clerk write)", () => {
+    const c = computeClaims(rec({ ...paid, ...window }), new Date("2026-12-02T00:00:00Z"));
+    assert.equal(c.entitled, true);
+    assert.equal("paused" in c, false);
+    assert.equal(claimsMatch({ ...c }, c), true);
+  });
+
+  it("a stale paused:true in Clerk mismatches and the write sets paused:false (Clerk merges keys)", async () => {
+    const claims = computeClaims(rec(paid), NOW);
+    assert.equal(claimsMatch({ ...claims, paused: true }, claims), false);
+    const { d, calls } = deps({ metadata: { ...claims, paused: true } });
+    assert.equal(await syncClerkClaimsDetailed(1n, d), "updated");
+    assert.equal(calls.updates[0]![1].paused, false);
+  });
+});

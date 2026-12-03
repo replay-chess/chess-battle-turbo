@@ -24,10 +24,12 @@ describe("entitled-sql", () => {
     assert.equal(
       text,
       `COALESCE(u."subscriptionStatus" = 'active' OR (u."subscriptionStatus" = 'cancelled' AND u."cancelAtPeriodEnd" AND u."currentPeriodEnd" > ${UTC_NOW_SQL})` +
-        ` OR (u."subscriptionStatus" IN ('on_hold', 'past_due') AND u."currentPeriodEnd" > ${UTC_NOW_SQL}), false)`,
+        ` OR (u."subscriptionStatus" IN ('on_hold', 'past_due') AND u."currentPeriodEnd" > ${UTC_NOW_SQL}), false)` +
+        // P10 (D6): the pause window.
+        ` AND NOT COALESCE(u."pausedFrom" <= ${UTC_NOW_SQL} AND ${UTC_NOW_SQL} < u."pausedUntil", false)`,
     );
-    assert.match(entitledSqlText("usr", "$2"), /usr\."currentPeriodEnd" > \$2\), false\)$/);
-    assert.match(entitledSqlText("u", "$1::timestamp"), /> \$1::timestamp\), false\)$/);
+    assert.match(entitledSqlText("usr", "$2"), /usr\."currentPeriodEnd" > \$2\), false\) AND NOT COALESCE\(usr\."pausedFrom" <= \$2 AND \$2 < usr\."pausedUntil", false\)$/);
+    assert.match(entitledSqlText("u", "$1::timestamp"), /> \$1::timestamp\), false\) AND NOT COALESCE\(u\."pausedFrom" <= \$1::timestamp AND \$1::timestamp < u\."pausedUntil", false\)$/);
   });
 
   it("refuses an alias or a clock that is not an identifier / the UTC clock / a $n parameter", () => {

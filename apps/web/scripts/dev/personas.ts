@@ -58,6 +58,7 @@ import { P06_PERSONAS, isP06Persona } from "../../e2e/personas/p06";
 import { P07_PERSONAS, isP07Persona } from "../../e2e/personas/p07";
 import { P08_PERSONAS, isP08Persona } from "../../e2e/personas/p08";
 import { P09_PERSONAS, isP09Persona } from "../../e2e/personas/p09";
+import { P10_PERSONAS, isP10Persona, p10Slots } from "../../e2e/personas/p10";
 import { PERSONA_LETTER, letterEmail, poolEmail, POOL_SIZE, roleOfEmail } from "../../e2e/fixtures/users";
 import { computeClaims, type ClaimsRecord } from "../../lib/auth/claims";
 import {
@@ -79,6 +80,7 @@ export const PERSONAS: Record<string, Persona> = {
   ...P07_PERSONAS,
   ...P08_PERSONAS,
   ...P09_PERSONAS,
+  ...P10_PERSONAS,
 };
 
 /** Plan §4 personas row: the user-count tripwire comes from prisma/seed-guards.ts (SPEC 11.2 guard 5, <= 60). */
@@ -290,6 +292,20 @@ export async function resetPersona(target: string, personaName: string, opts: Re
     }
     // Phase 9 (e2e/personas/p09.ts, phase-09 plan 6.8): a P9 persona removes its challenge links, rating rows and position shares.
     if (isP09Persona(persona)) await (await import("@repo/db/seed/p09-personas")).writeP09Persona(db, email, persona.p09, { log });
+    // Phase 10 (e2e/personas/p10.ts, phase-10 plan 6.10): every reset clears the user's P10 rows and M10 columns
+    // (@repo/db/seed/p10-personas `clearP10State`; M4's failed-renewal columns stay when a P4 persona just wrote them);
+    // a P10 persona writes its own (`writeP10Persona`: username, billing extras, real CC0 games graded by the running
+    // worker, milestones, the deletion fixture's link and reports; rival and delete play the pool slot partner).
+    if (isP10Persona(persona)) {
+      const { writeP10Persona } = await import("@repo/db/seed/p10-personas");
+      const { getP10PersonaState } = await import("@repo/db/seed/p10-persona-states");
+      const kick = getP10PersonaState(persona.p10).online ? await (await import("./p06-deps")).loadWorkerKick() : undefined;
+      const { slot, partner } = p10Slots(email);
+      const p10 = await writeP10Persona(db, email, persona.p10, { now, slot, partnerEmail: partner?.email, partnerSlot: partner?.slot, kick, log });
+      refs = { ...refs, ...Object.fromEntries(p10.gameRefs.map((r, i) => [`p10-game-${String(i + 1).padStart(2, "0")}`, r])) };
+    } else {
+      await (await import("@repo/db/seed/p10-personas")).clearP10State(db, email, { log, keepPaymentFailure: p04Name !== undefined });
+    }
     await syncPersonaClaims(db, email, env.clerkKey, now, log);
     log(`[personas] applied ${persona.name} to ${email}`);
     return { email, persona: persona.name, row, applied: true, refs };

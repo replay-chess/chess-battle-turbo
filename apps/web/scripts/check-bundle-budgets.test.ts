@@ -63,6 +63,11 @@ const ROUTES = [
   "/(app)/play/friend/[code]/page",
   "/(app)/join/[code]/page",
   "/(app)/s/[code]/page",
+  // Phase 10 (§9.4)
+  "/(app)/u/[username]/page",
+  "/(marketing)/p/[username]/page",
+  "/(app)/profile/edit/page",
+  ...["(all)", "board", "pieces", "appearance", "sounds", "notifications", "training", "account", "membership"].map((s) => `/(app)/settings/${s}/page`),
 ];
 
 /** One webpack chunk file holding one module of about `kb` kB gzipped. */
@@ -162,6 +167,72 @@ describe("check-bundle-budgets", () => {
       assert.ok(out.stdout.includes(`${label} First Load JS`) && out.stdout.includes("is over its budget"), out.stdout);
       assert.doesNotMatch(out.stdout, /not blocking|reported/);
     }
+  });
+
+  it("fails the build for a P10 route over its budget (§9.4: /u ≤ 250, /p ≤ 180, Settings 230-260, /profile/edit ≤ 230)", () => {
+    for (const [route, label, limit] of [
+      ["/(app)/u/[username]/page", "/u/[username]", 250],
+      ["/(marketing)/p/[username]/page", "/p/[username]", 180],
+      ["/(app)/profile/edit/page", "/profile/edit", 230],
+      ["/(app)/settings/(all)/page", "/settings", 260],
+      ["/(app)/settings/board/page", "/settings/board", 260],
+      ["/(app)/settings/pieces/page", "/settings/pieces", 260],
+      ["/(app)/settings/appearance/page", "/settings/appearance", 260],
+      ["/(app)/settings/sounds/page", "/settings/sounds", 230],
+      ["/(app)/settings/notifications/page", "/settings/notifications", 230],
+      ["/(app)/settings/training/page", "/settings/training", 230],
+      ["/(app)/settings/account/page", "/settings/account", 240],
+      ["/(app)/settings/membership/page", "/settings/membership", 240],
+    ] as const) {
+      // Within budget (shared 50 kB + own 10 kB) the row is reported with its budget; shared + an own chunk of the
+      // whole limit is over it.
+      const under = run(dist({}));
+      assert.equal(under.status, 0, `${label} under: ${under.stdout}`);
+      assert.match(under.stdout, new RegExp(`\\| ${label.replace(/[[\]/]/g, "\\$&")} First Load JS \\| [\\d.]+ kB \\(budget ${limit} kB`));
+      const out = run(dist({ [route]: limit - 45 }));
+      assert.equal(out.status, 1, `${label}: ${out.stdout}`);
+      assert.ok(out.stdout.includes(`${label} First Load JS`) && out.stdout.includes(`is over its budget ${limit} kB`), out.stdout);
+    }
+    // A missing P10 page fails (the pages exist in every build; account-v3 decides at request time).
+    const dir = dist({});
+    const manifestFile = path.join(dir, "app-build-manifest.json");
+    const manifest = JSON.parse(require("node:fs").readFileSync(manifestFile, "utf8")) as { pages: Record<string, string[]> };
+    delete manifest.pages["/(app)/settings/membership/page"];
+    writeFileSync(manifestFile, JSON.stringify(manifest));
+    const missing = run(dir);
+    assert.equal(missing.status, 1, missing.stdout);
+    assert.ok(missing.stdout.includes("route /settings/membership (/(app)/settings/membership/page) is not in app-build-manifest.json"), missing.stdout);
+  });
+
+  it("fails the build when Notifications loads web-push or the guest profile loads the shell, the socket client or chess.js", () => {
+    const withChunk = (route: string, text: string) => {
+      const dir = dist({});
+      writeFileSync(path.join(dir, "static", "chunks", "lib.js"), text);
+      const manifestFile = path.join(dir, "app-build-manifest.json");
+      const manifest = JSON.parse(require("node:fs").readFileSync(manifestFile, "utf8")) as { pages: Record<string, string[]> };
+      manifest.pages[route]!.push("static/chunks/lib.js");
+      writeFileSync(manifestFile, JSON.stringify(manifest));
+      return run(dir);
+    };
+    const webPush = "throw new Error('The GCM API Key should be a non-empty string or null.')";
+    const notif = withChunk("/(app)/settings/notifications/page", webPush);
+    assert.equal(notif.status, 1, notif.stdout);
+    assert.ok(notif.stdout.includes("/settings/notifications loads web-push in static/chunks/lib.js"), notif.stdout);
+    const GUEST = "/(marketing)/p/[username]/page";
+    for (const [lib, text] of [
+      ["socket.io-client", 'this.onError("xhr poll error",e)'],
+      ["clerk", 'const p="@clerk/clerk-react";'],
+      ["chess.js", 'throw new Error("Invalid FEN: piece data is invalid; \'/\'-delimited rows")'],
+      ["posthog-js", 'console.log("[PostHog.js]",e)'],
+    ] as const) {
+      const out = withChunk(GUEST, text);
+      assert.equal(out.status, 1, `${lib}: ${out.stdout}`);
+      assert.ok(out.stdout.includes(`/p/[username] loads ${lib} in static/chunks/lib.js`), out.stdout);
+    }
+    // TanStack Query is allowed on the guest profile (its tabs read the public player endpoints); the signed-in
+    // Settings pages may load Clerk, the socket client and Query (the (app) shell).
+    assert.equal(withChunk(GUEST, 'throw new Error("Missing queryFn")').status, 0);
+    assert.equal(withChunk("/(app)/settings/account/page", 'const p="@clerk/clerk-react";this.onError("xhr poll error",e)').status, 0);
   });
 
   it("fails the build for a P5 route over its page-specific budget (Home/Train/bank/summary ≤ 100, runners ≤ 155)", () => {

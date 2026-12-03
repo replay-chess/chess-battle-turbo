@@ -18,6 +18,7 @@ import { TABBAR_MQ } from "@/lib/layout/media-queries";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 import { CONSENT_EST_ATTR } from "@/lib/consent/hint";
 import { ConsentBarView, type Placement } from "./ConsentBarView";
+import { CONSENT_SLOT_READY_ATTR, CONSENT_SLOT_READY_EVENT } from "./slot-ready";
 
 export { CONSENT_BAR_TEXT } from "./ConsentBarView";
 
@@ -34,16 +35,25 @@ export type ConsentBarProps = {
  * display:none ancestor, and the bar portalled there had no height (verify-2 UI M1). The slot itself is `empty:hidden`
  * until the bar is in it, so its parent tells whether it is rendered.
  */
-export function findRenderedSlot(root: Pick<Document, "querySelectorAll">): HTMLElement | null {
+export function findRenderedSlot(root: Pick<Document, "querySelectorAll">, opts: { hydrated?: boolean } = {}): HTMLElement | null {
   for (const el of root.querySelectorAll<HTMLElement>("[data-rc-consent-slot]")) {
     const host = el.parentElement;
-    if (host && host.getClientRects().length > 0) return el;
+    if (!host || host.getClientRects().length === 0) continue;
+    // A slot whose segment has not hydrated yet is not a portal target: React would find the bar as a node the server
+    // never sent (#418; components/consent/ConsentSlotReady.tsx). `hydrated: false` asks for it anyway.
+    if (opts.hydrated !== false && !el.hasAttribute(CONSENT_SLOT_READY_ATTR)) continue;
+    return el;
   }
   return null;
 }
 
 function findSlot(): HTMLElement | null {
   return typeof document === "undefined" ? null : findRenderedSlot(document);
+}
+
+/** A drawn slot exists but its segment is still hydrating: the bar waits for it (rendering nothing meanwhile). */
+function slotHydrating(): boolean {
+  return typeof document !== "undefined" && findRenderedSlot(document) === null && findRenderedSlot(document, { hydrated: false }) !== null;
 }
 
 export function ConsentBar({ onAccept, onReject, onPreferences }: ConsentBarProps) {
@@ -53,6 +63,17 @@ export function ConsentBar({ onAccept, onReject, onPreferences }: ConsentBarProp
   // drawn "fixed" for one commit first: that commit published a fixed bar's room and the shell's locked page shrank and
   // grew back (verify-2 UI M3, the /home continue board bounce).
   const [slot, setSlot] = useState<HTMLElement | null>(() => findSlot());
+  const [waiting, setWaiting] = useState(() => slotHydrating());
+  useEffect(() => {
+    const ready = () => {
+      setSlot(findSlot());
+      setWaiting(false);
+    };
+    window.addEventListener(CONSENT_SLOT_READY_EVENT, ready);
+    // The marker may have landed between this component's first render and this effect.
+    if (findSlot()) ready();
+    return () => window.removeEventListener(CONSENT_SLOT_READY_EVENT, ready);
+  }, []);
   const ref = useRef<HTMLDivElement>(null);
 
   // The app shell's slot comes and goes with client navigations between route groups.
@@ -110,5 +131,6 @@ export function ConsentBar({ onAccept, onReject, onPreferences }: ConsentBarProp
     />
   );
 
+  if (waiting) return null;
   return placement === "slot" && slot ? createPortal(bar, slot) : bar;
 }

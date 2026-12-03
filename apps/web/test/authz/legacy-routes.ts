@@ -39,7 +39,6 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
   { file: "app/api/chess/move/route.ts", method: "POST", anonymous: 401, signedInNonAdmin: 403, owner: "P2" },
   // Standalone until it moves onto route({ ...systemEndpoints.cronDaily }) (F5 follow-up); bearer only.
   { file: "app/api/cron/daily/route.ts", method: "GET", anonymous: 401, owner: "1B·F5" },
-  { file: "app/api/customer-portal/route.ts", method: "GET", anonymous: 401, owner: "P10" },
   { file: "app/api/legends/[id]/route.ts", method: "GET", anonymous: 404, owner: "P8" },
   { file: "app/api/legends/[id]/route.ts", method: "PUT", anonymous: 401, signedInNonAdmin: 403, owner: "P12" },
   { file: "app/api/legends/[id]/route.ts", method: "DELETE", anonymous: 401, signedInNonAdmin: 403, owner: "P12" },
@@ -51,13 +50,7 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
   { file: "app/api/matchmaking/create-match-request/route.ts", method: "POST", anonymous: 401, signedInNonAdmin: 402, owner: "P9" },
   { file: "app/api/matchmaking/match-status/route.ts", method: "GET", anonymous: 401, owner: "P9" },
   { file: "app/api/position/[referenceId]/route.ts", method: "GET", anonymous: 404, owner: "P8" },
-  { file: "app/api/profile/[referenceId]/route.ts", method: "GET", anonymous: 404, owner: "P10" },
   { file: "app/api/scraper/positions/import/route.ts", method: "POST", anonymous: 401, signedInNonAdmin: 403, owner: "P12" },
-  { file: "app/api/subscription/cancel/route.ts", method: "POST", anonymous: 401, owner: "P10" },
-  { file: "app/api/subscription/change-plan/preview/route.ts", method: "POST", anonymous: 401, owner: "P10" },
-  { file: "app/api/subscription/change-plan/route.ts", method: "POST", anonymous: 401, owner: "P10" },
-  { file: "app/api/subscription/change-plan/route.ts", method: "DELETE", anonymous: 401, owner: "P10" },
-  { file: "app/api/subscription/resume/route.ts", method: "POST", anonymous: 401, owner: "P10" },
   // A6: user (legacy handler, DB-only after 1B·F4a).
   { file: "app/api/subscription/route.ts", method: "GET", anonymous: 401, signedInNonAdmin: 200, owner: "P10" },
   { file: "app/api/tournament/[tournamentReferenceId]/route.ts", method: "GET", anonymous: 404, owner: "P12" },
@@ -92,4 +85,14 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
   // P6 test hook (phase-06 plan §7.10): 404 without x-e2e-token (every walker request), and always in production.
   { file: "app/api/dev/emit/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P6 WP8 (test hook)" },
   { file: "app/api/dev/emit/route.ts", method: "POST", anonymous: 404, signedInNonAdmin: 404, owner: "P6 WP8 (test hook)" },
+  // P10-WP3A test hooks (dev-push-sink, dev-notifications): 404 without testHooksEnabled() and x-e2e-token (the sink's
+  // push POST needs only testHooksEnabled(): the worker is the caller).
+  { file: "app/api/dev/push-sink/[token]/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP3A (test hook)" },
+  { file: "app/api/dev/push-sink/[token]/route.ts", method: "POST", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP3A (test hook)" },
+  { file: "app/api/dev/notifications/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP3A (test hook)" },
+  { file: "app/api/dev/billing/simulate/route.ts", method: "POST", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP4 (test hook)" },
+  // P10-WP5 test hooks (DEV-2, DEV-5, DEV-6): testHooksEnabled() + x-e2e-token, 404 otherwise (as /api/dev/notifications).
+  { file: "app/api/dev/jobs/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP5 (test hook)" },
+  { file: "app/api/dev/account-deletions/latest/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP5 (test hook)" },
+  { file: "app/api/dev/fixtures/game/route.ts", method: "POST", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP5 (test hook)" },
 ];

@@ -12,6 +12,7 @@ import { ClockChip } from "../clock/ClockChip";
 import { colorName, copyCtx, ratingValue, subText } from "../copy";
 import { DisconnectRing } from "./DisconnectRing";
 import { useGame, useView } from "./GameContext";
+import { usePrefs } from "@/lib/prefs/store";
 
 const TAG_TONE = { WON: "win", LOST: "loss", DRAW: "draw" } as const;
 
@@ -21,6 +22,8 @@ export function PlayerBar({ who, pos, playsAs }: { who: "me" | "opp"; pos: "top"
   const side: Side = bar.side;
   const player = useGame((g) => g.state.players[side]);
   const ctx = copyCtx(useGame((g) => g.state));
+  // Phase 10 (Settings › Pieces "Show material difference"; on without account-v3).
+  const materialOn = usePrefs((p) => p.pieces.materialDiff);
 
   if (bar.state === "skel") {
     return (
@@ -35,7 +38,7 @@ export function PlayerBar({ who, pos, playsAs }: { who: "me" | "opp"; pos: "top"
     );
   }
 
-  const sub = subText(bar, ctx);
+  const sub = subText(materialOn ? bar : { ...bar, material: 0 }, ctx);
   const pulse = bar.state === "thinking" || bar.state === "waiting" || bar.state === "reconnecting";
   const warn = bar.state === "disconnected" || bar.state === "reconnecting";
   const ring = who === "opp" && view.zone === "disc" && player.graceEndsAt !== null && !player.online;

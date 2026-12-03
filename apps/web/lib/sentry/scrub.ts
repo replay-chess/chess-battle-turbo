@@ -26,8 +26,11 @@ export const SENTRY_HEADER_ALLOWLIST: ReadonlySet<string> = new Set([
   "rsc",
 ]);
 
-/** Query parameter names whose values are dropped (tokens, tickets, keys, emails). */
-const SECRET_PARAM = /token|secret|key|jwt|ticket|code|password|session|auth|email|__clerk|signature/i;
+/**
+ * Query parameter names whose values are dropped (tokens, tickets, keys, emails; `t`, exactly: P10's one-click
+ * unsubscribe token, verify-1 F3, also a lone `query_string` without the path that names it).
+ */
+const SECRET_PARAM = /token|secret|key|jwt|ticket|code|password|session|auth|email|__clerk|signature|^t$/i;
 export const REDACTED = "[redacted]";
 
 type Dict = Record<string, unknown>;

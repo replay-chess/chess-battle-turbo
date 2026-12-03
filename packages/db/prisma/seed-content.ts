@@ -293,8 +293,10 @@ async function main() {
         {
           ownerId,
           participantIds: TOURNAMENT_FIXTURE_PARTICIPANT_EMAILS.map(idOf),
-          tournaments: existing,
-          participants: existingParts,
+          // C3 (P10): both columns are nullable now; the query filters on the owner, and a participant row whose
+          // member was deleted (userId NULL) is not one of the fixture's.
+          tournaments: existing.flatMap((t) => (t.createdByUserId === null ? [] : [{ ...t, createdByUserId: t.createdByUserId }])),
+          participants: existingParts.flatMap((p) => (p.userId === null ? [] : [{ ...p, userId: p.userId }])),
         },
         new Date(),
       ));

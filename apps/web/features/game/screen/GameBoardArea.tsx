@@ -4,7 +4,7 @@
 // (`data-game-started`, `data-player-color`, `data-current-turn`) plus `data-phase` (the primary design state),
 // `data-ply`, `data-role` and `data-mode`.
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Board } from "@/components/board/Board";
 import type { BadgeKind, BoardBadge, BoardGhost, PieceCode, Side as BoardSide, Sq } from "@/components/board/types";
 import { absPly } from "@repo/game-core/client/reducer";
@@ -17,6 +17,8 @@ import { withTelemetry } from "../telemetryLazy";
 // Eager, not lazy: the input renders on the server, and a lazy one was a streamed Suspense segment whose hidden server
 // copy could outlive a client render of it (two `move-input`s; see GameScreen.tsx).
 import GameMoveInput from "./GameMoveInput";
+import { addPremove, nextQueued, premoveLimit, virtualFen, type QueuedMove } from "@/features/settings/premove-queue";
+import { usePrefs as useSyncedPrefs } from "@/lib/prefs/store";
 
 const BADGE_LABEL: Record<"mate" | "win" | "flag" | "draw", string> = {
   mate: "Checkmated king",
@@ -40,9 +42,31 @@ export function GameBoardArea() {
   const me = ctx.me;
   const b = view.board;
 
-  const orientation: BoardSide = flipped ? other(b.orientation) : b.orientation;
+  // Phase 10 (Settings › Board; plan §4.6, §13 WP2.4): orientation "Always White", Move input, auto-queen, tap to
+  // confirm and Premoves (Off / One / Up to 3; timed games against people only: bot games keep P2's one premove).
+  // Without account-v3 every value is the default, i.e. P2's behaviour.
+  const boardPrefs = useSyncedPrefs((p) => p.board);
+  const human = state.mode !== "BOT";
+  const limit = human ? premoveLimit(boardPrefs.premove) : 1;
+  const [queue, setQueue] = useState<QueuedMove[]>([]);
+  const baseOrientation: BoardSide = boardPrefs.orientation === "white" ? "w" : b.orientation;
+  const orientation: BoardSide = flipped ? other(baseOrientation) : baseOrientation;
   const mover = b.input === "move" ? me : null;
-  const premover = b.input === "premove" ? me : null;
+  const premover = b.input === "premove" && limit > 0 ? me : null;
+  const reducerPremove = b.ghost?.kind === "premove" ? b.ghost : null;
+  const premoveFen = reducerPremove ? virtualFen(b.fen, [reducerPremove, ...queue]) : b.fen;
+  // The reducer's slot is free again on the opponent's turn: hand it the next queued premove if still pseudo-legal.
+  useEffect(() => {
+    if (!queue.length || b.input !== "premove" || reducerPremove || !me) return;
+    const next = nextQueued(queue, (q) => (premoveDestsFor(b.fen, me).get(q.from) ?? []).includes(q.to));
+    setQueue(next.queue);
+    if (next.send) controller.setPremove({ from: next.send.from as Sq, to: next.send.to as Sq, uci: next.send.uci, ...(next.send.promotion ? { promotion: next.send.promotion } : {}) });
+  }, [queue, b.input, b.fen, reducerPremove, me, controller]);
+  const queuedHighlights: Partial<Record<Sq, string>> = {};
+  for (const q of queue) {
+    queuedHighlights[q.from as Sq] = "rgba(138, 90, 18, 0.28)";
+    queuedHighlights[q.to as Sq] = "rgba(138, 90, 18, 0.28)";
+  }
   const now = () => Date.now();
 
   let ghost: BoardGhost | null = null;
@@ -84,9 +108,18 @@ export function GameBoardArea() {
         mover={mover}
         premover={premover}
         dests={destsCallback(mover ? legalDestsFor(b.fen) : EMPTY)}
-        premoveDests={destsCallback(premover ? premoveDestsFor(b.fen, me) : EMPTY)}
+        premoveDests={destsCallback(premover ? premoveDestsFor(premoveFen, me) : EMPTY)}
         onMove={(m) => controller.move(m)}
-        onPremove={(m) => controller.setPremove(m)}
+        onPremove={(m) => {
+          if (!m) {
+            setQueue([]);
+            controller.setPremove(null);
+            return;
+          }
+          const r = addPremove(queue, m, reducerPremove !== null, limit);
+          setQueue(r.queue);
+          if (r.toReducer) controller.setPremove(m);
+        }}
         onIllegal={(from, to) => dispatch({ type: "illegal", from, to, now: now() })}
         onLockedAttempt={
           state.phase === "study"
@@ -103,6 +136,8 @@ export function GameBoardArea() {
         badges={badges}
         arrows={hintArrow ? [{ from: hintArrow.from as Sq, to: hintArrow.to as Sq, color: hintArrow.color }] : undefined}
         allowDrawArrows={state.you.role === "player" && state.phase !== "ended"}
+        highlights={queue.length ? queuedHighlights : undefined}
+        inputPrefs={{ mode: boardPrefs.input as "click" | "drag" | "both", autoQueen: boardPrefs.autoQueen, tapConfirm: boardPrefs.tapConfirm }}
         dimmed={b.dimmed || viewing}
         animationMs={animate ? 180 : 0}
         label={boardLabel(ctx)}

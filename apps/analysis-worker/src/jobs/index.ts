@@ -12,6 +12,17 @@ import { weaknessRecomputeHandler } from "./weakness-recompute";
 import { defaultImportSettings } from "../import/settings";
 import { reviewTextHandler, type ReviewTextDeps } from "./review-text";
 import type { HandlerMap } from "./runner";
+// P10 (phase-10 plan §7.8): the account and notification kinds, all on the I/O lane (account/deps.ts holds their boot deps).
+import { accountPurgeHandler } from "./account/account-purge";
+import { accountSyncHandler } from "./account/dodo-customer-sync";
+import { exportBuildHandler } from "./account/export-build";
+import { milestonesEvaluateHandler } from "./account/milestones-evaluate";
+import type { AccountDeps } from "./account/deps";
+import { pauseEdgeHandler } from "./account/pause-edge";
+import { r2SweepHandler } from "./account/r2-sweep";
+import { notifyDispatchHandler } from "./notify/dispatch";
+import { notifyRemindersHandler } from "./notify/reminders";
+import { notifyWeeklyHandler } from "./notify/weekly";
 
 export interface HandlerDeps extends AnalyzeDeps {
   store: AnalyzeDeps["store"] & LegendCompareStore;
@@ -24,6 +35,11 @@ export interface HandlerDeps extends AnalyzeDeps {
   mistakesAdded?: MistakesAddedCoalescer;
   /** P7: REVIEW_TEXT (I/O lane, jobs/review-text.ts); without it the worker runs no REVIEW_TEXT and the rows wait. */
   reviewText?: ReviewTextDeps;
+  /**
+   * P10: the account and notification kinds (I/O lane). Producers write these rows only for members with `account-v3`
+   * on, so with the flag off there is nothing of these kinds to claim; without the deps the rows wait.
+   */
+  account?: AccountDeps;
 }
 
 export function defaultHandlers(deps: HandlerDeps): HandlerMap {
@@ -67,6 +83,19 @@ export function defaultHandlers(deps: HandlerDeps): HandlerMap {
         }
       : {}),
     ...(deps.reviewText ? { REVIEW_TEXT: reviewTextHandler({ ...deps.reviewText, events: deps.reviewText.events ?? deps.events, book: deps.reviewText.book ?? deps.book }) } : {}),
+    ...(deps.account
+      ? {
+          MILESTONES_EVALUATE: milestonesEvaluateHandler(deps.account),
+          NOTIFY_DISPATCH: notifyDispatchHandler(deps.account),
+          NOTIFY_REMINDERS: notifyRemindersHandler(deps.account),
+          NOTIFY_WEEKLY: notifyWeeklyHandler(deps.account),
+          MEMBERSHIP_PAUSE_EDGE: pauseEdgeHandler(deps.account),
+          R2_SWEEP: r2SweepHandler(deps.account),
+          EXPORT_BUILD: exportBuildHandler(deps.account),
+          ACCOUNT_PURGE: accountPurgeHandler(deps.account),
+          DODO_CUSTOMER_SYNC: accountSyncHandler(deps.account),
+        }
+      : {}),
   };
 }
 

@@ -65,6 +65,19 @@ export function trialDaysLeft(trialEndsAt: Date | null, now: Date = new Date()):
 }
 
 /**
+ * The trial day shown on the membership strip ("DAY 3 OF 7"), P10 §8.2: `min(TRIAL_DAYS, floor(elapsed days) + 1)`.
+ * Days are 24-hour periods from the start instant, not local calendar days, so a DST change inside the trial moves
+ * neither the day number nor `trialDaysLeft`, and for a non-integer elapsed time `day + daysLeft = TRIAL_DAYS + 1`.
+ * Null without a start; 1 before the start instant (clock skew).
+ */
+export function trialDayNumber(trialStartedAt: Date | null, now: Date = new Date()): number | null {
+  if (!trialStartedAt) return null;
+  const elapsed = now.getTime() - trialStartedAt.getTime();
+  if (elapsed <= 0) return 1;
+  return Math.min(TRIAL_DAYS, Math.floor(elapsed / DAY_MS) + 1);
+}
+
+/**
  * Whether a Dodo subscription is still inside its free trial: it was created
  * with trial days and the trial window has not passed yet.
  */

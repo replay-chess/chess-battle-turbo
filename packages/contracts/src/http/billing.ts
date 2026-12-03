@@ -1,5 +1,22 @@
 import { z } from "zod";
 import { Entitlement } from "./me";
+import {
+  BILLING_INVOICE_MAX,
+  CANCEL_COMMENT_MAX,
+  CANCEL_FEEDBACK_VALUES,
+  CANCEL_OFFERS,
+  ENTITLEMENT_CAUSES,
+  MEMBERSHIP_ACTION_KEYS,
+  MEMBERSHIP_NOTES,
+  MEMBERSHIP_VIEW_STATES,
+  PAUSE_MONTHS,
+  PAUSE_PHASES,
+  RESUME_WHAT,
+  SWITCH_PLAN_KEYS,
+  VIEW_PLAN_KEYS,
+  VIEW_PLAN_NAMES,
+  INVOICE_STATUSES,
+} from "./billing.plain";
 
 /** A plan change waiting for the renewal date (a yearly → monthly downgrade). */
 export const ScheduledPlanChange = z.object({
@@ -97,3 +114,205 @@ export const DODO_ACTIVATION_LIMIT = { bucket: "dodo-activation", limit: 1, wind
 export { PENDING_CHECKOUT_TTL_MS } from "./p04-plain";
 /** BIL-2 asks Dodo only after the return has waited this long (the webhook usually wins). */
 export const ACTIVATION_DODO_AFTER_MS = 6_000;
+
+// ── P10 (phase-10 plan §7.1 BIL-3…15, §7.2, §8.1-8.5; D6, D13): the membership view model, billing details and the
+// membership action bodies. Provider-neutral by construction (payments move to another provider after the feature
+// phases): nothing here names the provider. The zod-free halves (state list, plan keys, pause months, cancel
+// offers, feedback values) live in ./billing.plain.ts so client chunks import them without zod.
+export * from "./billing.plain";
+
+/**
+ * The 13-state view (12 designed + `paused`). `loading` / `error` are client states. P1's `MembershipState`
+ * (me.ts) is a different, coarser enum and keeps its name (plan §0.2).
+ */
+export const MembershipViewState = z.enum(MEMBERSHIP_VIEW_STATES);
+export type MembershipViewState = z.infer<typeof MembershipViewState>;
+
+const IsoNullable = z.iso.datetime().nullable();
+const SwitchPlanKey = z.enum(SWITCH_PLAN_KEYS);
+
+/** BIL-3 `GET /api/billing/membership` (DB only) and the `membership` of every action response. */
+export const MembershipView = z.strictObject({
+  state: MembershipViewState,
+  plan: z.strictObject({
+    key: z.enum(VIEW_PLAN_KEYS).nullable(),
+    name: z.enum(VIEW_PLAN_NAMES).nullable(),
+    priceCents: z.number().int().nullable(),
+    currency: z.literal("USD"),
+    interval: z.enum(["month", "year"]).nullable(),
+  }),
+  periodEnd: IsoNullable,
+  cancelAtPeriodEnd: z.boolean(),
+  cancelledAt: IsoNullable,
+  trial: z.strictObject({
+    active: z.boolean(),
+    used: z.boolean(),
+    startedAt: IsoNullable,
+    endsAt: IsoNullable,
+    /** 1-based day of the trial in the viewer's zone (§8.2); null outside a trial. */
+    day: z.number().int().nullable(),
+    daysLeft: z.number().int(),
+  }),
+  scheduledChange: z.strictObject({ planKey: SwitchPlanKey, effectiveAt: z.iso.datetime() }).nullable(),
+  /** D6: `[from, until)` is "no access"; `scheduled` until `from`. */
+  pause: z.strictObject({ phase: z.enum(PAUSE_PHASES), from: z.iso.datetime(), until: z.iso.datetime() }).nullable(),
+  payment: z.strictObject({ lastFailedAt: IsoNullable, reason: z.string().max(200).nullable(), nextRetryAt: IsoNullable }),
+  actions: z.strictObject({
+    switchTo: z.array(SwitchPlanKey).max(2),
+    ...(Object.fromEntries(MEMBERSHIP_ACTION_KEYS.map((k) => [k, z.boolean()])) as Record<
+      (typeof MEMBERSHIP_ACTION_KEYS)[number],
+      z.ZodBoolean
+    >),
+  }),
+  notes: z.array(z.enum(MEMBERSHIP_NOTES)).max(MEMBERSHIP_NOTES.length),
+  /** "Coaching · monthly" (the Settings row). */
+  summary: z.string().max(80),
+  freshness: z.strictObject({ source: z.literal("db"), subscriptionUpdatedAt: IsoNullable }),
+});
+export type MembershipView = z.infer<typeof MembershipView>;
+
+/** BIL-4 `GET /api/billing/details`: degraded `{card:null, invoices:[], degraded:true}` on a provider timeout (still 200). */
+export const BillingDetails = z.strictObject({
+  card: z
+    .strictObject({
+      network: z.string().max(40),
+      last4: z.string().length(4),
+      expMonth: z.string().max(2),
+      expYear: z.string().max(4),
+      declined: z.boolean(),
+    })
+    .nullable(),
+  invoices: z
+    .array(
+      z.strictObject({
+        paymentId: z.string().max(80),
+        date: z.iso.datetime(),
+        description: z.string().max(120),
+        amountCents: z.number().int(),
+        currency: z.string().max(3),
+        status: z.enum(INVOICE_STATUSES),
+        invoiceUrl: z.url().nullable(),
+      }),
+    )
+    .max(BILLING_INVOICE_MAX),
+  degraded: z.boolean(),
+});
+export type BillingDetails = z.infer<typeof BillingDetails>;
+
+/** BIL-5 path params. */
+export const InvoiceParams = z.object({ paymentId: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/) });
+export type InvoiceParams = z.infer<typeof InvoiceParams>;
+
+/** BIL-14 `POST /api/billing/portal`. */
+export const PortalBody = z.strictObject({ returnPath: z.string().max(512).regex(/^\/(?!\/)/).optional() });
+export type PortalBody = z.infer<typeof PortalBody>;
+export const PortalData = z.object({ url: z.url() });
+export type PortalData = z.infer<typeof PortalData>;
+
+/** BIL-7 / BIL-8 body. */
+export const ChangePlanBody = z.strictObject({ plan: SwitchPlanKey });
+export type ChangePlanBody = z.infer<typeof ChangePlanBody>;
+
+/** BIL-7 answer. `paymentLink` when the provider needs the member to confirm a charge. */
+export const ChangePlanData = z.object({
+  membership: MembershipView,
+  message: z.string().max(300),
+  change: z.enum(["upgrade", "downgrade"]),
+  paymentLink: z.url().nullable(),
+});
+export type ChangePlanData = z.infer<typeof ChangePlanData>;
+
+/** The provider preview as the switch modal shows it (`PlanChangePreview`, subscription-action-rules.ts). */
+export const PlanChangePreviewDTO = z.object({
+  immediateChargeCents: z.number().int().nullable(),
+  currency: z.string().max(3).nullable(),
+  taxCents: z.number().int().nullable(),
+  customerCreditsCents: z.number().int().nullable(),
+  effectiveAt: z.string().nullable(),
+  lineItems: z
+    .array(
+      z.object({
+        type: z.string(),
+        name: z.string().nullable(),
+        description: z.string().nullable(),
+        quantity: z.number().nullable(),
+        unitPriceCents: z.number().int().nullable(),
+        prorationFactor: z.number().nullable(),
+        taxCents: z.number().int().nullable(),
+      }),
+    )
+    .max(20),
+  newPlan: z.object({
+    productId: z.string().nullable(),
+    planKey: z.enum(VIEW_PLAN_KEYS).nullable(),
+    interval: z.enum(["month", "year"]).nullable(),
+    priceCents: z.number().int().nullable(),
+    nextBillingDate: z.string().nullable(),
+    status: z.string().nullable(),
+  }),
+});
+export type PlanChangePreviewDTO = z.infer<typeof PlanChangePreviewDTO>;
+
+/** BIL-8 answer: the provider preview plus the change kind and the local estimate (§8.3) for `preview_unavailable`. */
+export const PlanChangePreviewData = z.object({
+  preview: PlanChangePreviewDTO.nullable(),
+  change: z.enum(["upgrade", "downgrade"]),
+  estimate: z.object({ amountCents: z.number().int(), currency: z.literal("USD"), effectiveAt: z.iso.datetime() }).nullable(),
+});
+export type PlanChangePreviewData = z.infer<typeof PlanChangePreviewData>;
+
+/** BIL-9 / BIL-11 / BIL-12 / BIL-10 answers. */
+export const MembershipActionData = z.object({ membership: MembershipView, message: z.string().max(300) });
+export type MembershipActionData = z.infer<typeof MembershipActionData>;
+export const MembershipOnlyData = z.object({ membership: MembershipView });
+export type MembershipOnlyData = z.infer<typeof MembershipOnlyData>;
+
+/** BIL-10 `POST /api/subscription/cancel`. */
+export const CancelBody = z.strictObject({
+  feedback: z.enum(CANCEL_FEEDBACK_VALUES),
+  comment: z.string().trim().max(CANCEL_COMMENT_MAX).optional(),
+  offerShown: z.enum(CANCEL_OFFERS),
+});
+export type CancelBody = z.infer<typeof CancelBody>;
+
+/** BIL-11 `POST /api/subscription/resume`: a cancellation (default) or a scheduled/active pause. */
+export const ResumeBody = z.strictObject({ what: z.enum(RESUME_WHAT).optional() });
+export type ResumeBody = z.infer<typeof ResumeBody>;
+
+/** BIL-12 `POST /api/subscription/pause` (D6: one month in v1). */
+export const PauseBody = z.strictObject({ months: z.literal(PAUSE_MONTHS) });
+export type PauseBody = z.infer<typeof PauseBody>;
+
+/** BIL-13 `POST /api/subscription/payment-method`. */
+export const PaymentMethodBody = z.strictObject({});
+export type PaymentMethodBody = z.infer<typeof PaymentMethodBody>;
+export const PaymentMethodData = z.object({ paymentLink: z.url(), expiresOn: z.iso.datetime().nullable() });
+export type PaymentMethodData = z.infer<typeof PaymentMethodData>;
+
+/** BIL-15 `POST /api/billing/refresh` body (`{}`; strict so a typo is a 400). */
+export const BillingRefreshBody = z.strictObject({});
+
+/** `502 upstream_unavailable` details for the billing routes (provider-neutral: `provider` is always "billing"). */
+export const BillingUpstreamDetails = z.object({
+  kind: z.enum(["timeout", "refresh", "error"]),
+  provider: z.literal("billing"),
+  membership: MembershipView.optional(),
+});
+export type BillingUpstreamDetails = z.infer<typeof BillingUpstreamDetails>;
+
+/** DEV-1 `POST /api/dev/billing/simulate?state=` (test hook). */
+export const SIMULATE_STATES = ["past_due", "paused", "switching", "expired"] as const;
+export const SimulateQuery = z.object({ state: z.enum(SIMULATE_STATES) });
+export type SimulateQuery = z.infer<typeof SimulateQuery>;
+export const SimulateData = z.object({ membership: MembershipView });
+
+/** The causes `entitlement:changed` may carry (socket/user.ts extends P4's event with them). */
+export const EntitlementCause = z.enum(ENTITLEMENT_CAUSES);
+export type EntitlementCause = z.infer<typeof EntitlementCause>;
+
+/**
+ * BIL-15 answer under P10: P4's `BillingRefreshData` plus the derived `membership` (optional, so the P4 handler stays
+ * valid until WP4 extends it; the membership screen reads `membership` when present).
+ */
+export const BillingRefreshDataV10 = BillingRefreshData.extend({ membership: MembershipView.optional() });
+export type BillingRefreshDataV10 = z.infer<typeof BillingRefreshDataV10>;

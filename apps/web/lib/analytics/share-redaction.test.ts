@@ -9,6 +9,7 @@ import {
   redactCoachQuestion,
   redactShareDeep,
   redactSharePath,
+  redactUnsubscribeToken,
   replayShareRedaction,
   sentryShareRedaction,
 } from "./share-redaction";
@@ -206,5 +207,22 @@ describe("share code redaction", () => {
     assert.match(server.request.query_string, /family=c/);
     // Other parameters that merely start with q stay.
     assert.equal(posthogRedactShareCodes({ properties: { $current_url: "https://dev.example/x?qty=2" } })!.properties.$current_url, "https://dev.example/x?qty=2");
+  });
+
+  it("regression: p10-unsubscribe-token-in-telemetry (verify-1 security F3): the one-click token never reaches PostHog or Sentry", () => {
+    // An unsubscribe token's shape (three base64url parts), built so no secret scanner mistakes the fixture for one.
+    const TOKEN = ["u".repeat(24), "p".repeat(10), "s".repeat(30)].join(".");
+    const page = `https://replaychess.example/email/unsubscribe?t=${TOKEN}`;
+    assert.equal(redactUnsubscribeToken(page), "https://replaychess.example/email/unsubscribe?t=[redacted]");
+    assert.equal(redactUnsubscribeToken(`/api/email/unsubscribe?x=1&t=${TOKEN}&y=2`), "/api/email/unsubscribe?x=1&t=[redacted]&y=2");
+    assert.equal(
+      redactUnsubscribeToken(`/sign-in?redirect_url=%2Femail%2Funsubscribe%3Ft%3D${TOKEN}%26a%3D1`),
+      "/sign-in?redirect_url=%2Femail%2Funsubscribe%3Ft%3D[redacted]%26a%3D1",
+    );
+    assert.equal(redactUnsubscribeToken("/settings?t=keep"), "/settings?t=keep", "other routes keep their t");
+    const ph = posthogRedactShareCodes({ event: "$pageview", properties: { $current_url: page, $referrer: page }, $set: {}, $set_once: {} })!;
+    assert.ok(!JSON.stringify(ph).includes(TOKEN), JSON.stringify(ph));
+    const se = scrubEvent({ request: { url: `https://replaychess.example/api/email/unsubscribe?t=${TOKEN}`, query_string: `t=${TOKEN}` } } as never) as unknown;
+    assert.ok(!JSON.stringify(se).includes(TOKEN), JSON.stringify(se));
   });
 });

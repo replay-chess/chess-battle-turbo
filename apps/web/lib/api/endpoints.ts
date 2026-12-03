@@ -70,6 +70,7 @@ type EndpointPaths = {
   meBadges: PathOf<"me.badges">;
   reports: PathOf<"reports.create">;
   // P8: the Learn paths (catalogue, lessons, drills, ADM-6) live in ./endpoints-learn.ts (they ship only with their callers).
+  // P10: the profile, settings, notification, account and membership paths live in ./endpoints-account.ts (same reason).
   // P9 challenges, shared positions and preferences (`{code}` filled with fillPath()).
   challenges: PathOf<"challenges.create">;
   challenge: PathOf<"challenges.get">;

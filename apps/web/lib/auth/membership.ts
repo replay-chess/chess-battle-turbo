@@ -7,6 +7,7 @@
 // payment-banner state comes from the same function (`paymentIssueStateOf`, lib/shell/shell-user.ts), so the shell
 // and /api/me can't disagree (lib/shell/shell-user.test.ts checks it).
 import type { SubscriptionReason } from "@repo/contracts/http/codes";
+import { MEMBERSHIP_PATH } from "@repo/contracts/http/billing.plain";
 import type { Entitlement, MembershipState, PaymentIssue, SubscriptionStatus } from "@repo/contracts/http/me";
 import {
   GRACE_STATUSES,
@@ -73,6 +74,8 @@ export type Membership = {
  * subscription ever existed; none otherwise.
  */
 export function membershipStateOf(summary: EntitlementSummary): MembershipState {
+  // P10 (D6): inside a pause window (set only by P10's pause, behind `account-v3`).
+  if (summary.paused) return "paused";
   if (summary.trial.active) return "trial";
   if (summary.entitled) {
     if (summary.status && GRACE_STATUSES.includes(summary.status as RuleStatus)) return "grace";
@@ -174,6 +177,8 @@ export type ReasonInput = {
  */
 export function reasonFor(viewer: ReasonInput): SubscriptionReason {
   const e = viewer.entitlement;
+  // P10 §11.4: a paused member resumes from the membership page (upgradeUrlFor("paused")).
+  if (e.state === "paused") return "paused";
   if (e.state === "none") return e.trial.eligible ? "trial_available" : "trial_used";
   if (e.paymentIssue?.state === "expired") return "payment_failed";
   if (e.state === "lapsed" && e.trial.used && viewer.billing?.neverPaid) return "trial_used";
@@ -182,12 +187,15 @@ export function reasonFor(viewer: ReasonInput): SubscriptionReason {
 
 /** The B26 default paywall page for a reason: `required` for the trial offer, `ended` for every lapse. */
 export function upgradeUrlFor(reason: SubscriptionReason): string {
+  // P10 (phase-10 §11.4): a paused member resumes from the membership page, never from /pricing.
+  if (reason === "paused") return MEMBERSHIP_PATH;
   return reason === "trial_available" ? "/pricing?reason=required" : "/pricing?reason=ended";
 }
 
 /** `upgradeUrlFor(reason)` plus `redirect_url` (a same-site path only; anything else is dropped). */
 export function paywallUrlFor(reason: SubscriptionReason, returnTo?: string | null): string {
   const base = upgradeUrlFor(reason);
+  if (reason === "paused") return base;
   if (!returnTo || !returnTo.startsWith("/") || returnTo.startsWith("//") || returnTo.startsWith("/\\")) return base;
   return `${base}&redirect_url=${encodeURIComponent(returnTo)}`;
 }

@@ -33,6 +33,8 @@ import { marketingClientEvents, marketingEvents } from "./events/marketing";
 import { offlineClientEvents, offlineEvents } from "./events/offline";
 import { pricingClientEvents, pricingEvents } from "./events/pricing";
 import { pwaClientEvents, pwaEvents } from "./events/pwa";
+// Phase 10 (phase-10 plan §10.1): profile, settings, notifications, account and membership.
+import { accountClientEvents, accountEvents, accountServerEvents } from "./events/account";
 
 export { shellEvents, DESTINATION_KEYS, NAV_SURFACES, ACCOUNT_ACTIONS } from "./events/shell";
 export { systemEvents, systemClientEvents, systemServerEvents } from "./events/system";
@@ -139,6 +141,24 @@ export {
   PWA_UPDATE_SOURCES,
   PWA_WAITED_MS_BUCKETS,
 } from "./events/pwa";
+export {
+  accountEvents,
+  accountClientEvents,
+  accountServerEvents,
+  ACCOUNT_DEVICES,
+  ACCOUNT_MEMBER_STATES,
+  PROFILE_MODES,
+  PROFILE_TABS,
+  PROFILE_POOLS,
+  PROFILE_EDIT_FIELDS,
+  SETTINGS_SECTIONS,
+  NOTIFY_CHANNEL_KEYS,
+  NOTIF_ENTRIES,
+  MEMBERSHIP_ACTIONS,
+  CANCEL_REASONS,
+  CANCEL_STEPS,
+  SOUND_TESTS,
+} from "./events/account";
 export { FORBIDDEN_PROPERTY_NAMES, PII_PATTERNS, findPii, type PiiFinding } from "./pii";
 export { CONSENT_EXEMPT, CONSENT_EXEMPT_REGISTRIES, isConsentExempt } from "./consent-exempt";
 
@@ -166,6 +186,7 @@ export const EVENTS = {
   ...maintenanceEvents,
   ...consentEvents,
   ...pwaEvents,
+  ...accountEvents,
 } as const;
 
 export type Events = typeof EVENTS;
@@ -206,6 +227,8 @@ export type OfflineClientEventName = keyof typeof offlineClientEvents;
 export type MaintenanceClientEventName = keyof typeof maintenanceClientEvents;
 export type ConsentClientEventName = keyof typeof consentClientEvents;
 export type PwaClientEventName = keyof typeof pwaClientEvents;
+export type AccountClientEventName = keyof typeof accountClientEvents;
+export type AccountServerEventName = keyof typeof accountServerEvents;
 /** Every P11 client event (the consent-gated `track()` of lib/analytics/track.ts, WP-G). */
 export type P11ClientEventName =
   | LandingClientEventName

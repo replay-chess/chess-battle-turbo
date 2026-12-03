@@ -206,3 +206,22 @@ async function expectMarketingChromeSignedOut(page: Page, path: string) {
   expect(await page.locator("html").getAttribute("data-rc-auth"), `${path}: no pre-paint auth hint`).toBeNull();
   await expect(page.getByRole("region", { name: /cookie/i }), `${path}: no consent bar`).toHaveCount(0);
 }
+
+// Phase 10 WP2 (plan §13 WP2 acceptance "flag off → /settings behaves as today and the in-game item is hidden"): with
+// `account-v3` off (FLAGS_OFF_OVERRIDE) no Settings page exists beyond P4's /settings/connected, the preferences
+// bootstrap writes nothing onto <html>, and a game's ⋯ menu has no "Board settings".
+test.describe("account-v3 off: settings @p10", () => {
+  test("no Settings sections, no prefs bootstrap, no Board settings item", async ({ authedPage: page }) => {
+    test.setTimeout(240_000);
+    for (const path of ["/settings", "/settings/board", "/settings/pieces", "/settings/sounds", "/settings/appearance", "/settings/training"]) {
+      const res = await page.goto(path, { waitUntil: "domcontentloaded", timeout: 60_000 });
+      expect(res?.status(), path).toBe(404);
+    }
+    await page.goto("/play", { waitUntil: "domcontentloaded", timeout: 60_000 });
+    await expect(page.locator("html")).not.toHaveAttribute("data-prefs-ready", "");
+    expect(await page.locator("html").getAttribute("data-board-theme"), "no synced board theme on <html>").toBeNull();
+    const res = await page.goto("/game/does-not-exist?modal=board-settings", { waitUntil: "domcontentloaded", timeout: 60_000 });
+    expect(res?.status()).toBeLessThan(500);
+    await expect(page.getByTestId("board-settings-sheet")).toHaveCount(0);
+  });
+});

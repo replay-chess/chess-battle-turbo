@@ -4,9 +4,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PREFS_MAX_BYTES, PrefsPatchBody, PreferencesV1 } from "@repo/contracts/http/preferences";
-import { DERIVED_COLUMNS, DERIVED_SOURCES, deriveColumns, derivedColumnsTouched, sectionsOf } from "./deriveColumns";
+import { DERIVED_COLUMNS, DERIVED_SOURCES, derivedColumnsTouched, derivedSetItems, sectionsOf } from "./deriveColumns";
 import { prefsDataOf, preferencesSql, prefsVersionSql, readPreferences } from "./getPreferences";
-import { isEmptyPatch, mergeStoredPrefs, patchPreferencesSql, playPatchParts } from "./patchPreferences";
+import {
+  isEmptyPatch,
+  mergeStoredPrefs,
+  patchPreferences,
+  patchPreferencesDerivedSql,
+  patchPreferencesSql,
+  playPatchParts,
+  prefsWriteBaseSql,
+  writesNotifications,
+} from "./patchPreferences";
 
 describe("prefs: reading a stored document", () => {
   it("no row → the zod defaults, version 0, updatedAt null", () => {
@@ -35,10 +44,14 @@ describe("prefs: reading a stored document", () => {
     assert.deepEqual(readPreferences({ play: "nope", board: 3 }).play, {});
   });
 
-  it("tolerant: another phase's sections are read permissively (their leaves pass through)", () => {
-    const p = readPreferences({ board: { theme: "walnut", coords: "outside" }, notifications: { reminderTime: "19:00" } });
-    assert.deepEqual(p.board, { theme: "walnut", coords: "outside" });
-    assert.deepEqual(p.notifications, { reminderTime: "19:00" });
+  // P10 replaced P9's permissive placeholders for these sections with typed schemas (CT/http/preferences.ts, phase-10
+  // §7.2): a stored leaf is kept, a missing or invalid one reads its default, an unknown one is not returned.
+  it("tolerant: P10's sections keep their stored leaves and default the rest", () => {
+    const defaults = PreferencesV1.parse({});
+    const p = readPreferences({ board: { theme: "walnut", coords: "outside", bogus: 1 }, notifications: { reminderTime: "19:00" } });
+    assert.deepEqual(p.board, { ...defaults.board, theme: "walnut", coords: "outside" });
+    assert.equal(p.notifications.reminderTime, "19:00");
+    assert.deepEqual(p.pieces, defaults.pieces);
   });
 
   it("the read and the probe are one parameterised statement on the primary key", () => {
@@ -50,13 +63,14 @@ describe("prefs: reading a stored document", () => {
 });
 
 describe("prefs: the patch", () => {
-  it("the contract strips unknown keys and other sections; an invalid botStrength is refused", () => {
+  // P10 (phase-10 §7.2) widened the patch to its sections, so `board` is kept; unknown keys and sections still go.
+  it("the contract strips unknown keys and sections; an invalid botStrength is refused", () => {
     const body = PrefsPatchBody.parse({
-      patch: { play: { botStrength: 1600, colour: "w", tc: null }, board: { theme: "walnut" }, junk: true },
+      patch: { play: { botStrength: 1600, colour: "w", tc: null }, board: { theme: "walnut", bogus: 1 }, junk: true },
       baseVersion: 3,
       extra: "x",
     });
-    assert.deepEqual(body, { patch: { play: { botStrength: 1600, tc: null } }, baseVersion: 3 });
+    assert.deepEqual(body, { patch: { play: { botStrength: 1600, tc: null }, board: { theme: "walnut" } }, baseVersion: 3 });
     assert.equal(PrefsPatchBody.safeParse({ patch: { play: { botStrength: 1500 } }, baseVersion: 0 }).success, false);
     assert.equal(PrefsPatchBody.safeParse({ patch: { play: { tc: "4+2" } }, baseVersion: 0 }).success, false);
     assert.equal(PrefsPatchBody.safeParse({ patch: {}, baseVersion: -1 }).success, false);
@@ -112,20 +126,101 @@ describe("prefs: the patch", () => {
   });
 });
 
+describe("prefs: P10 sections (phase-10 §5.3, §8.10)", () => {
+  it("isEmptyPatch / writesNotifications look at every section, at any depth", () => {
+    assert.equal(isEmptyPatch({ board: {} }), true);
+    assert.equal(isEmptyPatch({ notifications: { channels: {} } }), true);
+    assert.equal(isEmptyPatch({ board: { theme: "walnut" } }), false);
+    assert.equal(isEmptyPatch({ notifications: { channels: { challenge: { push: false } } } }), false);
+    assert.equal(writesNotifications({ board: { theme: "walnut" } }), false);
+    assert.equal(writesNotifications({ notifications: { reminderTime: "08:00" } }), true);
+  });
+
+  it("merge: deep per leaf in every section; unknown stored keys survive", () => {
+    const stored = { v: 1, board: { theme: "graphite", future: 1 }, notifications: { channels: { challenge: { push: true, email: false } }, x: 1 } };
+    const merged = mergeStoredPrefs(stored, {
+      board: { theme: "walnut" },
+      notifications: { channels: { challenge: { email: true } }, quietHours: { enabled: false } },
+    });
+    assert.deepEqual(merged, {
+      v: 1,
+      board: { theme: "walnut", future: 1 },
+      notifications: { channels: { challenge: { push: true, email: true } }, x: 1, quietHours: { enabled: false } },
+    });
+  });
+
+  it("a flat-section patch is still ONE statement: jsonb_set per section with the leaves as one jsonb parameter", () => {
+    const sql = patchPreferencesSql(9n, { board: { theme: "walnut", coords: "outside" }, sound: { volume: 0 } });
+    assert.match(sql.text, /jsonb_set\(.*'\{board\}'/s);
+    assert.match(sql.text, /'\{sound\}'/);
+    assert.doesNotMatch(sql.text, /'\{pieces\}'|'\{play\}'/, "only the written sections");
+    assert.ok(sql.values.includes('{"theme":"walnut","coords":"outside"}'));
+    assert.ok(sql.values.includes('{"volume":0}'));
+    assert.equal((sql.text.match(/;/g) ?? []).length, 0);
+    assert.throws(() => patchPreferencesSql(9n, { notifications: { reminderTime: "08:00" } }), /derived path/);
+  });
+
+  it("the notifications path: a read of prefs + zone, then a conditional upsert with every derived column", () => {
+    assert.match(prefsWriteBaseSql(4n).text, /FROM users u LEFT JOIN user_settings s ON s."userId" = u.id/);
+    const values = { reminderUtcMinute: 810, quietStartUtcMinute: 1_050, quietEndUtcMinute: 150, emailOptIns: ["WEEKLY_PROGRESS"], pushOptIns: ["CHALLENGE"] };
+    const sql = patchPreferencesDerivedSql(4n, { v: 1 }, values, 7);
+    assert.match(sql.text, /WHERE user_settings."prefsVersion" = \$\d+/);
+    for (const c of DERIVED_COLUMNS) assert.match(sql.text, new RegExp(`"${c}"`));
+    assert.ok(sql.values.includes(7));
+    assert.ok(sql.values.includes(810));
+  });
+
+  it("the notifications path retries on a moved version and passes the merged section + zone to the derivation", async () => {
+    const queries: string[] = [];
+    let reads = 0;
+    const db = {
+      async $queryRaw<T>(q: { text: string; values: unknown[] }): Promise<T> {
+        queries.push(q.text.trim().slice(0, 12));
+        if (/FROM users u LEFT JOIN/.test(q.text)) {
+          reads++;
+          return [{ timeZone: "Asia/Kolkata", prefs: { v: 1 }, version: reads, reminderUtcMinute: 900, hasRow: true }] as T;
+        }
+        // The first conditional upsert loses the race (no row), the second lands.
+        return (reads === 1 ? [] : [{ prefs: { v: 1, notifications: { reminderTime: "08:00" } }, version: 3, updatedAt: new Date(0) }]) as T;
+      },
+      async $executeRaw() {
+        return 0;
+      },
+    };
+    const seen: { tz: string; time: string }[] = [];
+    const out = await patchPreferences(db as never, 4n, { notifications: { reminderTime: "08:00" } }, {
+      now: new Date("2026-12-02T10:00:00Z"),
+      derive: (n, tz) => {
+        seen.push({ tz, time: n.reminderTime });
+        return { reminderUtcMinute: 150, quietStartUtcMinute: null, quietEndUtcMinute: null, emailOptIns: [], pushOptIns: [] };
+      },
+    });
+    assert.equal(reads, 2, "re-read after the lost race");
+    assert.deepEqual(seen, [{ tz: "Asia/Kolkata", time: "08:00" }, { tz: "Asia/Kolkata", time: "08:00" }]);
+    assert.equal(out.changed, true);
+    assert.equal(out.data.version, 3);
+    assert.deepEqual(out.derived, { values: { reminderUtcMinute: 150, quietStartUtcMinute: null, quietEndUtcMinute: null, emailOptIns: [], pushOptIns: [] }, previousReminderUtcMinute: 900 });
+    await assert.rejects(patchPreferences(db as never, 4n, { notifications: { reminderTime: "08:00" } }), /needs the derivation/);
+  });
+});
+
 describe("prefs: derived columns", () => {
-  it("every derived column reads the notifications section; a play patch touches none", () => {
-    assert.deepEqual([...DERIVED_COLUMNS].sort(), ["emailOptIns", "quietEndUtcMinute", "quietStartUtcMinute", "reminderUtcMinute"]);
+  it("every derived column reads the notifications section; a play or board patch touches none", () => {
+    assert.deepEqual([...DERIVED_COLUMNS].sort(), ["emailOptIns", "pushOptIns", "quietEndUtcMinute", "quietStartUtcMinute", "reminderUtcMinute"]);
     for (const c of DERIVED_COLUMNS) assert.equal(DERIVED_SOURCES[c], "notifications");
     const patch = { play: { botStrength: 1600 as const } };
     assert.deepEqual(sectionsOf(patch), ["play"]);
     assert.deepEqual(derivedColumnsTouched(patch), []);
-    assert.deepEqual(deriveColumns(patch), []);
+    assert.deepEqual(derivedColumnsTouched({ board: { theme: "walnut" } }), []);
     assert.deepEqual(sectionsOf({}), []);
+    assert.deepEqual(derivedColumnsTouched({ notifications: { reminderTime: "19:00" } }), [...DERIVED_COLUMNS]);
   });
 
-  it("a section that feeds a derived column without a registered rule fails loudly (never a stale column)", () => {
-    const widened = { notifications: { reminderTime: "19:00" } } as unknown as Parameters<typeof deriveColumns>[0];
-    assert.deepEqual(derivedColumnsTouched(widened), ["reminderUtcMinute", "quietStartUtcMinute", "quietEndUtcMinute", "emailOptIns"]);
-    assert.throws(() => deriveColumns(widened), /reminderUtcMinute is derived from a section this patch writes/);
+  it("the SET items: smallint minutes (NULL when off) and text[] opt-ins", () => {
+    const items = derivedSetItems({ reminderUtcMinute: null, quietStartUtcMinute: 1_320, quietEndUtcMinute: 480, emailOptIns: [], pushOptIns: ["MISTAKES_DUE"] });
+    assert.equal(items.length, DERIVED_COLUMNS.length);
+    assert.match(items[0]!.text, /"reminderUtcMinute" = NULL/);
+    assert.match(items[1]!.text, /::smallint/);
+    assert.match(items[4]!.text, /"pushOptIns" = \$1::text\[\]/);
   });
 });

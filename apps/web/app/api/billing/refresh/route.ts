@@ -12,11 +12,19 @@ import { toLegacySubscription } from "@/lib/auth/viewer-dto";
 import { defaultRefreshDeps, getBillingProvider, refreshMembership } from "@/lib/billing/refresh";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 15;
+export const maxDuration = 30; // phase-10 plan §7.1 BIL-15
 
 export const POST = route(billingEndpoints.refresh, async (ctx) => {
   // auth "user": route() answered 401 already when there is no viewer.
   const viewer = ctx.viewer!;
+  // P10 BIL-15 (phase-10 plan §7.1, §7.3): with `account-v3` on, the one subscription is read through the provider seam
+  // and applied with its own time as the event time; the answer also carries the re-derived `membership`.
+  // The flag read goes straight to lib/flags (no server-only service module on this P1 route's import path).
+  const { getFlags } = await import("@/lib/flags");
+  if ((await getFlags(viewer))["account-v3"]) {
+    const { refreshMembershipV10 } = await import("@/lib/billing/refresh");
+    return refreshMembershipV10(viewer, ctx.now);
+  }
   const provider = await getBillingProvider();
   if (!provider) throw new ApiError("not_configured", { message: "Billing is not configured.", details: { provider: "dodo" } });
 

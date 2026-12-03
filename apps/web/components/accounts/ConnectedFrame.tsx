@@ -17,6 +17,8 @@ import { TopBarTitle } from "@/components/shell/TopBarTitle";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { INTRO, SAVED_STATUS } from "./copy";
+import { useInSettingsShell } from "@/features/settings/embed";
+import { SettingsDetail } from "@/features/settings/SettingsDetail";
 
 // Marketing chrome only (signed-in non-members): kept out of the shell route's first-load JS.
 const Navbar = dynamic(() => import("@/app/components/Navbar").then((m) => m.Navbar));
@@ -43,6 +45,7 @@ export function ConnectedFrame({
 }) {
   const ctxChrome = useChrome();
   const chrome = chromeOverride ?? ctxChrome;
+  const embedded = useInSettingsShell();
   const savedChip = (className: string) => (
     <span role="status" className={cn("inline-flex min-h-6 items-center", className)} data-testid="settings-connected-saved">
       {saved ? (
@@ -87,6 +90,17 @@ export function ConnectedFrame({
       </div>
     </>
   );
+
+  // Phase 10 (plan §4.14): inside the Settings shell (`account-v3`) only the section panel renders here.
+  if (embedded) {
+    return (
+      <div className="contents" data-testid="settings-connected" data-state={boardState}>
+        <SettingsDetail title={CONNECTED_TITLE} pill={savedChip("")} testId="settings-section-connected">
+          {body}
+        </SettingsDetail>
+      </div>
+    );
+  }
 
   if (chrome === "marketing") {
     return (

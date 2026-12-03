@@ -6,6 +6,7 @@ import {
   isTrialEligible,
   trialDaysLeft,
   trialFieldsFromSnapshot,
+  trialDayNumber,
   decideTrial,
 } from "./trial-rules";
 
@@ -104,4 +105,42 @@ test("decideTrial asks the ledger only when the row is eligible", async () => {
   assert.equal(probes, 3);
   assert.deepEqual(await decideTrial({ ...fresh, trialStartedAt: now }, probe(true, "email")), { trial: false, reason: "row" });
   assert.equal(probes, 3, "a returning member costs no ledger statement");
+});
+
+test("trialDayNumber is floor(elapsed days) + 1 (P10 §8.2)", () => {
+  const start = new Date("2026-10-14T09:30:00Z");
+  assert.equal(trialDayNumber(start, start), 1);
+  assert.equal(trialDayNumber(start, new Date(start.getTime() + day - 1)), 1);
+  assert.equal(trialDayNumber(start, new Date(start.getTime() + day)), 2);
+  assert.equal(trialDayNumber(start, new Date(start.getTime() + 2.4 * day)), 3);
+  assert.equal(trialDayNumber(null, now), null);
+  assert.equal(trialDayNumber(start, new Date(start.getTime() - 5_000)), 1);
+});
+
+test("trialDayNumber + trialDaysLeft = 8 for every non-integer elapsed time of a 7-day trial", () => {
+  const start = new Date("2026-10-14T09:30:00Z");
+  const end = new Date(start.getTime() + TRIAL_DAYS * day);
+  for (let h = 1; h < TRIAL_DAYS * 24; h += 5) {
+    const at = new Date(start.getTime() + h * 60 * 60 * 1000 + 17_000);
+    assert.equal(trialDayNumber(start, at)! + trialDaysLeft(end, at), 8, `hour ${h}`);
+  }
+});
+
+test("trialDayNumber caps at day 7, also after the trial ended", () => {
+  const start = new Date("2026-10-14T09:30:00Z");
+  assert.equal(trialDayNumber(start, new Date(start.getTime() + 6.99 * day)), 7);
+  assert.equal(trialDayNumber(start, new Date(start.getTime() + 7 * day)), 7);
+  assert.equal(trialDayNumber(start, new Date(start.getTime() + 30 * day)), 7);
+});
+
+test("trialDayNumber and trialDaysLeft ignore a DST change inside the trial (America/New_York, 1 Nov 2026)", () => {
+  // Starts 19:00 EDT on 29 Oct (23:00 UTC); clocks go back at 02:00 EDT on Sun 1 Nov. 24-hour days, not local days.
+  const start = new Date("2026-10-29T23:00:00Z");
+  const end = new Date(start.getTime() + TRIAL_DAYS * day);
+  const afterChange = new Date("2026-11-02T22:59:00Z"); // 17:59 EST on 2 Nov = 3 days 23 h 59 min after the start
+  assert.equal(trialDayNumber(start, afterChange), 4);
+  assert.equal(trialDaysLeft(end, afterChange), 4);
+  const exactlyFour = new Date(start.getTime() + 4 * day); // 18:00 EST: one wall-clock hour earlier than the start time
+  assert.equal(trialDayNumber(start, exactlyFour), 5);
+  assert.equal(trialDaysLeft(end, exactlyFour), 3);
 });

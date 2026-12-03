@@ -21,13 +21,18 @@ const CATALOGUE: { id: string; file: string; maxDuration: number; routeHandler: 
   { id: "ACC-7", file: "app/api/import/status/route.ts", maxDuration: 10, routeHandler: true },
   { id: "ACC-8", file: "app/api/import/[ref]/retry/route.ts", maxDuration: 10, routeHandler: true },
   { id: "ME-4", file: "app/api/me/onboarding/route.ts", maxDuration: 10, routeHandler: true },
-  { id: "ME-1", file: "app/api/me/route.ts", maxDuration: 10, routeHandler: true },
+  // ME-1 (GET, 10) and P10's ME-15 (DELETE, 30) share one file; Vercel's limit is per file: the larger one (FIX-1).
+  { id: "ME-1/ME-15", file: "app/api/me/route.ts", maxDuration: 30, routeHandler: true },
   { id: "BIL-1", file: "app/api/checkout/route.ts", maxDuration: 30, routeHandler: true },
   { id: "BIL-2", file: "app/api/billing/activation/route.ts", maxDuration: 15, routeHandler: true },
   { id: "WH-1", file: "app/api/webhook/dodo-payments/route.ts", maxDuration: 15, routeHandler: true },
   { id: "DEV-1", file: "app/api/dev/import-fault/route.ts", maxDuration: 10, routeHandler: false },
   // P1's cron (CHANGE in P4: task files only): not route() yet, as contract.test.ts records; out of P4's scope.
   { id: "CRON-1", file: "app/api/cron/daily/route.ts", maxDuration: 60, routeHandler: false },
+  // P10 (phase-10 plan §7.1; verify-1 m12, m13): BIL-15 refresh 30, the token endpoints ME-17b and ME-18 10.
+  { id: "BIL-15", file: "app/api/billing/refresh/route.ts", maxDuration: 30, routeHandler: true },
+  { id: "ME-17b", file: "app/api/email/unsubscribe/route.ts", maxDuration: 10, routeHandler: true },
+  { id: "ME-18", file: "app/api/push/clicked/route.ts", maxDuration: 10, routeHandler: true },
 ];
 
 const MAX_DURATION = /export\s+const\s+maxDuration\s*=\s*(\d+)\s*;/;

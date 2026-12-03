@@ -40,6 +40,14 @@ export const KICK_REASONS = [
   // P7 (phase-07 §7.8, D24): `review_text` after the review page's lazy REVIEW_TEXT enqueue (and its dev backfill),
   // so a sleeping I/O lane wakes for it.
   "review_text",
+  // P10 (phase-10 §0.2, §7.8): `notify` after a NOTIFY_DISPATCH / NOTIFY_REMINDERS upsert (with `runAt`), `export`
+  // after ME-13a, `purge` after DELETE /api/me, `milestones` after a debounced MILESTONES_EVALUATE, `pause_edge` after
+  // a pause is scheduled (the edge rows carry their own `runAt`).
+  "notify",
+  "export",
+  "purge",
+  "milestones",
+  "pause_edge",
 ] as const;
 export type KickReason = (typeof KICK_REASONS)[number];
 

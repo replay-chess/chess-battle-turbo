@@ -7,9 +7,16 @@
 import { useGameHotkeys } from "../keys/useGameHotkeys";
 import { useGameSounds } from "../sound/useGameSounds";
 import { LiveRegions } from "./LiveRegions";
+import { BoardSettingsHost } from "@/features/settings/BoardSettingsHost";
 
 export function GameExtensions(): React.ReactNode {
   useGameHotkeys();
   useGameSounds();
-  return <LiveRegions />;
+  return (
+    <>
+      <LiveRegions />
+      {/* Phase 10 (plan §4.19): the ⋯ › Board settings sheet, loaded on demand with `account-v3` on. */}
+      <BoardSettingsHost />
+    </>
+  );
 }

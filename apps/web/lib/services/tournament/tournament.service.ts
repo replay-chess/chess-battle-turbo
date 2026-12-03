@@ -15,6 +15,17 @@ const DEFAULT_FEN =
   "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 /**
+ * C3 (P10): a deleted member leaves tournaments."createdByUserId" and finished tournament_participants."userId" NULL
+ * (SET NULL), with the standings row's name kept in "displayName". The wire shape stays a user object: an empty
+ * referenceId (never a viewer's) and the snapshot name.
+ */
+export const DELETED_PLAYER_NAME = "Deleted player";
+type PublicUser = { referenceId: string; name: string; profilePictureUrl: string | null };
+export function userOrDeleted(user: PublicUser | null, displayName: string | null = null): PublicUser {
+  return user ?? { referenceId: "", name: displayName ?? DELETED_PLAYER_NAME, profilePictureUrl: null };
+}
+
+/**
  * Fetch tournament by referenceId with participants + user info, sorted by points
  */
 export async function getTournamentByRef(referenceId: string) {
@@ -298,7 +309,7 @@ export function serializeTournament(tournament: NonNullable<Awaited<ReturnType<t
     endsAt: tournament.endsAt?.toISOString() ?? null,
     completedAt: tournament.completedAt?.toISOString() ?? null,
     createdAt: tournament.createdAt.toISOString(),
-    createdBy: tournament.createdBy,
+    createdBy: userOrDeleted(tournament.createdBy),
     opening: tournament.opening,
     legend: tournament.legend,
     chessPosition: tournament.chessPosition
@@ -318,7 +329,7 @@ export function serializeTournament(tournament: NonNullable<Awaited<ReturnType<t
       gamesPlayed: p.gamesPlayed,
       isSearching: p.isSearching,
       joinedAt: p.joinedAt.toISOString(),
-      user: p.user,
+      user: userOrDeleted(p.user, p.displayName),
     })),
     participantCount: tournament._count.participants,
   };
@@ -377,7 +388,7 @@ export async function getCurrentUserParticipant(
     gamesPlayed: participant.gamesPlayed,
     isSearching: participant.isSearching,
     joinedAt: participant.joinedAt.toISOString(),
-    user: participant.user,
+    user: userOrDeleted(participant.user, participant.displayName),
   };
 }
 
@@ -397,7 +408,7 @@ export async function searchTournamentParticipants(
     gamesPlayed: number;
     isSearching: boolean;
     joinedAt: Date;
-    userReferenceId: string;
+    userReferenceId: string | null;
     name: string;
     profilePictureUrl: string | null;
     rank: bigint;
@@ -405,10 +416,12 @@ export async function searchTournamentParticipants(
     WITH ranked AS (
       SELECT tp."referenceId", tp.points, tp.wins, tp.losses, tp.draws,
              tp."gamesPlayed", tp."isSearching", tp."joinedAt",
-             u."referenceId" AS "userReferenceId", u.name, u."profilePictureUrl",
+             u."referenceId" AS "userReferenceId",
+             COALESCE(u.name, tp."displayName", ${DELETED_PLAYER_NAME}) AS name, u."profilePictureUrl",
              ROW_NUMBER() OVER (ORDER BY tp.points DESC, tp.wins DESC, tp."gamesPlayed" ASC) AS rank
       FROM tournament_participants tp
-      JOIN users u ON u.id = tp."userId"
+      -- C3 (P10): a deleted member's finished row keeps its place in the ranking (userId NULL)
+      LEFT JOIN users u ON u.id = tp."userId"
       WHERE tp."tournamentId" = ${tournamentId}
     )
     SELECT * FROM ranked WHERE name ILIKE ${'%' + query + '%'} LIMIT 20
@@ -425,7 +438,7 @@ export async function searchTournamentParticipants(
     isSearching: r.isSearching,
     joinedAt: r.joinedAt instanceof Date ? r.joinedAt.toISOString() : String(r.joinedAt),
     user: {
-      referenceId: r.userReferenceId,
+      referenceId: r.userReferenceId ?? "",
       name: r.name,
       profilePictureUrl: r.profilePictureUrl,
     },

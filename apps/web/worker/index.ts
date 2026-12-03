@@ -9,3 +9,4 @@ import "./pages";
 import "./update";
 import "./purge";
 import "./sync";
+import "./push";

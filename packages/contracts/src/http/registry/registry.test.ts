@@ -105,6 +105,18 @@ describe("endpoint registry", () => {
       // P11 (phase-11 §7.1); appended, so the list above stays as each phase wrote it.
       "consent.get", "consent.put", "contact.create", "feedback.create", "returnTarget.get", "search.me", "search.public",
       "system.notice",
+      // P10 (phase-10 §7.1); appended.
+      "billing.details", "billing.invoice", "billing.membership", "billing.portal", "customerPortal.get",
+      "email.unsubscribe", "internal.accountPurge", "internal.billing.customerSync", "internal.billing.pauseEdge",
+      "me.avatar.uploadUrl", "me.blocks.create", "me.blocks.delete", "me.delete", "me.deletionPreview",
+      "me.export.create", "me.export.download", "me.export.get", "me.games.exportPgn", "me.games.reviewBatch",
+      "me.milestones", "me.players.search", "me.profile.get", "me.profile.update", "me.push.create", "me.push.delete",
+      "me.push.list", "me.push.test", "me.ratingHistory", "me.stats", "me.username.update",
+      "players.games", "players.get", "players.milestones", "players.ratingHistory", "players.search", "players.stats",
+      "players.viewer", "profile.alias", "push.clicked",
+      "subscription.cancel", "subscription.changePlan", "subscription.changePlan.cancel", "subscription.changePlan.preview",
+      "subscription.pause", "subscription.paymentMethod", "subscription.resume",
+      "usernames.availability",
     ].sort());
     const me = getEndpoint("me.get");
     assert.equal(me.path, "/api/me");

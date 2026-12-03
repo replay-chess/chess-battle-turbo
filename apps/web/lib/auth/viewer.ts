@@ -48,6 +48,23 @@ export const ENTITLEMENT_COLUMNS = [
   "subscriptionUpdatedAt",
   "trialStartedAt",
   "trialEndsAt",
+  // P10 (D6): the pause window (isEntitled reads it).
+  "pausedFrom",
+  "pausedUntil",
+] as const;
+
+/**
+ * P10 (phase-10 plan §5.2 "Membership", §8.1): the M10 billing columns `deriveMembershipView` reads, in the same viewer
+ * statement so the membership page and BIL-3 cost 0 extra statements.
+ */
+export const MEMBERSHIP_COLUMNS = [
+  "scheduledPlanKey",
+  "scheduledChangeAt",
+  "pausedAt",
+  "lastPausedAt",
+  "lastPaymentFailedAt",
+  "lastPaymentFailureReason",
+  "membershipEndedAt",
 ] as const;
 
 /** P4 onboarding columns of the viewer row (phase-04 plan §7.2 `GET /api/me`, interface-check §0.10). */
@@ -81,6 +98,8 @@ export const VIEWER_COLUMNS = [
   ...ENTITLEMENT_COLUMNS,
   // P4 (phase-04 plan §7.2, R-03): onboarding v3, the member's zone and the pending checkout (WP-C owns these lines).
   ...ONBOARDING_COLUMNS,
+  // P10 (WP4): the membership view's columns.
+  ...MEMBERSHIP_COLUMNS,
 ] as const;
 
 export type ViewerColumn = (typeof VIEWER_COLUMNS)[number];
@@ -110,6 +129,8 @@ export const VIEWER_SELECT = {
   subscriptionUpdatedAt: true,
   trialStartedAt: true,
   trialEndsAt: true,
+  pausedFrom: true,
+  pausedUntil: true,
   onboardingStep: true,
   onboardedAt: true,
   ratingBand: true,
@@ -119,6 +140,13 @@ export const VIEWER_SELECT = {
   dailyMinutes: true,
   timeZone: true,
   pendingCheckoutAt: true,
+  scheduledPlanKey: true,
+  scheduledChangeAt: true,
+  pausedAt: true,
+  lastPausedAt: true,
+  lastPaymentFailedAt: true,
+  lastPaymentFailureReason: true,
+  membershipEndedAt: true,
 } as const satisfies Record<ViewerColumn, true>;
 
 /** One row of the viewer statement. */
@@ -147,6 +175,16 @@ export type ViewerRecord = {
   subscriptionUpdatedAt: Date | null;
   trialStartedAt: Date | null;
   trialEndsAt: Date | null;
+  /** P10 (D6, M10): optional so hand-built records (tests, fixtures) need not carry them. */
+  pausedFrom?: Date | null;
+  pausedUntil?: Date | null;
+  scheduledPlanKey?: string | null;
+  scheduledChangeAt?: Date | null;
+  pausedAt?: Date | null;
+  lastPausedAt?: Date | null;
+  lastPaymentFailedAt?: Date | null;
+  lastPaymentFailureReason?: string | null;
+  membershipEndedAt?: Date | null;
   /** P4: `OnboardingStep` (DB spelling). */
   onboardingStep: OnboardingStepDb;
   onboardedAt: Date | null;
@@ -352,6 +390,11 @@ export type Viewer = {
     subscriptionId: string | null;
     subscriptionProductId: string | null;
     summary: EntitlementSummary;
+    /**
+     * P10 (WP4): the viewer row's billing columns `deriveMembershipView` reads (lib/billing/membership.server.ts
+     * `membershipRowOf`). Optional so hand-built viewers need not carry it.
+     */
+    row?: ViewerBillingRow;
   };
   /** M1: bumped by every write that changes the member's game list (P3 archive ETag). */
   gamesVersion: number;
@@ -377,6 +420,27 @@ export type Viewer = {
    */
   ratings?: ViewerRatings;
 };
+
+/** P10: the billing columns of the viewer row (never serialised as is). */
+export type ViewerBillingRow = Pick<
+  ViewerRecord,
+  | "plan"
+  | "planInterval"
+  | "subscriptionId"
+  | "subscriptionStatus"
+  | "subscriptionProductId"
+  | "currentPeriodEnd"
+  | "cancelAtPeriodEnd"
+  | "subscriptionUpdatedAt"
+  | "trialStartedAt"
+  | "trialEndsAt"
+  | "role"
+  | "dodoCustomerId"
+  | "timeZone"
+  | (typeof MEMBERSHIP_COLUMNS)[number]
+  | "pausedFrom"
+  | "pausedUntil"
+>;
 
 /** The onboarding columns as the server reads them (DB spellings; the wire view is `MeData.onboarding`). */
 export type ViewerOnboarding = {
@@ -455,6 +519,30 @@ export function toViewer(record: ViewerSource, options: MembershipOptions): View
       subscriptionId: record.subscriptionId,
       subscriptionProductId: record.subscriptionProductId,
       summary,
+      row: {
+        plan: record.plan,
+        planInterval: record.planInterval,
+        subscriptionId: record.subscriptionId,
+        subscriptionStatus: record.subscriptionStatus,
+        subscriptionProductId: record.subscriptionProductId,
+        currentPeriodEnd: record.currentPeriodEnd,
+        cancelAtPeriodEnd: record.cancelAtPeriodEnd,
+        subscriptionUpdatedAt: record.subscriptionUpdatedAt,
+        trialStartedAt: record.trialStartedAt,
+        trialEndsAt: record.trialEndsAt,
+        role: record.role,
+        dodoCustomerId: record.dodoCustomerId,
+        timeZone: record.timeZone ?? "UTC",
+        pausedFrom: record.pausedFrom ?? null,
+        pausedUntil: record.pausedUntil ?? null,
+        scheduledPlanKey: record.scheduledPlanKey ?? null,
+        scheduledChangeAt: record.scheduledChangeAt ?? null,
+        pausedAt: record.pausedAt ?? null,
+        lastPausedAt: record.lastPausedAt ?? null,
+        lastPaymentFailedAt: record.lastPaymentFailedAt ?? null,
+        lastPaymentFailureReason: record.lastPaymentFailureReason ?? null,
+        membershipEndedAt: record.membershipEndedAt ?? null,
+      },
     },
     gamesVersion: record.gamesVersion ?? 0,
     ...p4ViewerFields(record, options.now),
@@ -490,6 +578,10 @@ export function toShellUserRecord(record: ViewerRecord): ShellUserRecord {
     subscriptionUpdatedAt: record.subscriptionUpdatedAt,
     trialStartedAt: record.trialStartedAt,
     trialEndsAt: record.trialEndsAt,
+    // P10 (D6, verify-2 UI N5): the pause window, so a paused member gets the same non-member chrome as the pages
+    // that gate them (the middleware's /settings/membership redirect, the Account-only Settings list).
+    pausedFrom: record.pausedFrom ?? null,
+    pausedUntil: record.pausedUntil ?? null,
     chessComProfile:
       record.blitzRating === null && record.rapidRating === null
         ? null

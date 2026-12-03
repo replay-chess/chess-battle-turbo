@@ -16,6 +16,7 @@ import { BILLING_PLANS, formatPrice } from "@/lib/billing/plans";
 
 /** Where the paywall returns to; only a same-site path is kept (anything else drops `redirect_url`). */
 export function renewHref(reason: SubscriptionReason, redirectPath: string | null | undefined): string {
+  // `paused` → /settings/membership (P10 §11.4; paywallUrlFor answers it).
   return paywallUrlFor(reason, redirectPath ?? null);
 }
 
@@ -41,6 +42,8 @@ export function renewLabel(reason: SubscriptionReason, opts: { withPrice?: boole
     case "trial_used":
     case "expired":
       return opts.withPrice ? `Renew · ${renewPriceLabel(opts.price)}` : "Renew";
+    case "paused":
+      return "Resume Membership";
   }
 }
 

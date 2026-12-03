@@ -43,7 +43,8 @@ export const COACH_TOOLS = ["analyse_position", "play_moves", "square_facts", "l
 export const COACH_TOOL_SOURCES = ["storage", "worker", "local"] as const;
 /** The verifier's rule ids (PKG/chess-analysis/src/verify, §8.4). */
 export const COACH_VERIFY_RULES = ["V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9", "V10", "V11"] as const;
-export const COACH_PAYWALL_REASONS = ["trial_available", "trial_used", "expired", "payment_failed"] as const;
+// P10 appended `paused` (phase-10 §11.4; the drift test keeps this equal to SUBSCRIPTION_REASONS).
+export const COACH_PAYWALL_REASONS = ["trial_available", "trial_used", "expired", "payment_failed", "paused"] as const;
 export const COACH_PAYWALL_TRIGGERS = ["http_402", "entitlement_event", "on_load"] as const;
 export const COACH_JUDGEMENTS = [
   "brilliant",

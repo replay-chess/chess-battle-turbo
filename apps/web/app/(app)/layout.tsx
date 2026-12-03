@@ -18,6 +18,7 @@ import { ConsentSeed, ConsentSlotReserve } from "@/components/consent/ConsentApp
 import { consentSeedFor } from "@/lib/consent/seed.server";
 import { CONSENT_BAR } from "@/lib/p11/switches";
 import { AppPwaRoots } from "../_p11/app-pwa.pwa-off";
+import { PrefsBootstrap } from "@/lib/prefs/PrefsBootstrap";
 
 // Picks the chrome once per render (SPEC D2): members get the app shell while `shell-v3` is on, everyone else
 // gets the page's own marketing Navbar and Footer. Never redirects: the public catalogue pages (legends, openings,
@@ -52,6 +53,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
     <AppProviders>
       <HydrationBoundary state={dehydrateFor(qc)}>
         <ChromeProvider mode={mode}>
+          <PrefsBootstrap />
           {viewer ? <PendingBotCompletes /> : null}
           {viewer ? <OutboxSync userRef={viewer.ref} /> : null}
           {viewer && flags["play-hub-v3"] ? <PlayUserEvents /> : null}

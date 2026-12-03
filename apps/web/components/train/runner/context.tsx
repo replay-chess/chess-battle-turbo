@@ -5,12 +5,12 @@
 import { createContext, useContext } from "react";
 import type { BoardMove } from "@/components/board/types";
 import type { GradeKey } from "@repo/chess-training/grade";
-import type { ReportBody } from "@repo/contracts/http/reports";
+import type { ContentReportBody } from "@repo/contracts/http/reports";
 import { useStore } from "zustand";
 import type { RunnerState, RunnerStore } from "@/features/train/runner-store";
 
 /** The report reasons (`@repo/contracts/http/reports`, the one source; type-only). */
-export type ReportReason = ReportBody["reason"];
+export type ReportReason = ContentReportBody["reason"];
 
 export type RunnerUi = {
   /** Which ⋯ menu is open: the panel's or the phone control bar's (both exist; CSS shows one). */

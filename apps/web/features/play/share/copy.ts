@@ -40,6 +40,8 @@ export const PAYWALL_COPY = {
   trial_used: { eyebrow: "Membership ended", body: "Your free trial has been used. Renew to play this position against a friend or the engine." },
   expired: { eyebrow: "Membership ended", body: "Your membership has ended. Renew to play this position against a friend or the engine." },
   payment_failed: { eyebrow: "Payment issue", body: "Your last payment didn't go through. Update your payment method to play this position." },
+  // P10 (phase-10 §11.4): inside a pause window (only reachable with `account-v3` on).
+  paused: { eyebrow: "Membership paused", body: "Your membership is paused. Resume it to play this position against a friend or the engine." },
 } as const;
 
 /** The Share Position dialog (§4.8). */

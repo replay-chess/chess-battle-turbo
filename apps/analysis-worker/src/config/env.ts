@@ -23,6 +23,10 @@
 //   COACH_TEXT_MODEL required for openrouter, COACH_MODEL_PRICES / COACH_OPENROUTER_PROVIDER_PREFS parsed); the
 //   breaker budget (COACH_DAILY_BUDGET_FLOOR_USD, COACH_BUDGET_PER_MEMBER_USD, COACH_DAILY_BUDGET_MAX_USD) and the
 //   interactive engine (ENGINE_INTERACTIVE_NODES_DEFAULT / _MAX, ENGINE_INTERACTIVE_IDLE_MS) out of range.
+// - P10 (phase-10 plan §7.10; build plan WP0-SCHEMA): EMAIL_TRANSPORT=resend without RESEND_API_KEY or EMAIL_FROM, or
+//   with APP_ENV=test; only some of the three VAPID_* names; a short UNSUBSCRIBE_SECRET / PUSH_CLICK_SECRET /
+//   HASH_PEPPER; a malformed ACCOUNT_DATA_KEYS ring; R2_ENDPOINT (the local S3 fake) with APP_ENV=production; only some
+//   of the R2 credentials; WEB_APP_URL not https in production; REMINDER_MAX_RUNS_PER_DAY outside 1..1440.
 import {
   parseKeyRing,
   restrictKeyRing,
@@ -101,6 +105,172 @@ export interface WorkerEnv {
   weakness: WeaknessSettings;
   /** P7 (phase-07 plan §7.8, §7.11, §8.9): the coach's worker side. */
   coach: CoachSettings;
+  /** P10 (phase-10 plan §7.8-7.10): the account and notification jobs' settings (deps.account). */
+  account: AccountSettings;
+}
+
+/**
+ * P10 worker settings (phase-10 plan §7.10). Every secret is optional at boot: the stubs and the jobs that need one
+ * end their row `skipped: "not_configured"` instead of failing the whole worker, so a worker image can ship before the
+ * owner has set the keys (stage B owner actions). Values are never logged; `describeAccount` prints names and states.
+ */
+export interface AccountSettings {
+  /** NOTIFY_SENDING (default on, off with APP_ENV=test): off = notification rows are kept and marked SKIPPED "sending_off". */
+  sending: boolean;
+  /**
+   * EMAIL_TRANSPORT: `resend` (the production default once RESEND_API_KEY is set) or `dry-run` (the default elsewhere:
+   * records the message, never calls Resend).
+   */
+  email: { transport: "resend" | "dry-run"; resendApiKey: string | null; from: string | null };
+  /** VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT: all three or none (none = push is not configured). */
+  vapid: { publicKey: string; privateKey: string; subject: string } | null;
+  /** REMINDER_MAX_RUNS_PER_DAY (default 24): the Neon wake cap for reminder minutes (§8.11 merge rule). */
+  reminderMaxRunsPerDay: number;
+  /** UNSUBSCRIBE_SECRET / PUSH_CLICK_SECRET: HMAC keys of the signed links (≥ 32 characters each). */
+  unsubscribeSecret: string | null;
+  pushClickSecret: string | null;
+  /** R2 (export ZIPs to the private bucket, avatar/export sweeps); null = no credentials. */
+  r2: {
+    accountId: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    bucket: string | null;
+    privateBucket: string | null;
+    /** R2_ENDPOINT: a local S3-compatible fake (never in production); default https://<account>.r2.cloudflarestorage.com */
+    endpoint: string;
+  } | null;
+  /** POSTHOG_PERSONAL_API_KEY + POSTHOG_PROJECT_ID: the person-delete step of ACCOUNT_PURGE; null = step skipped. */
+  posthogAdmin: { personalApiKey: string; projectId: string } | null;
+  /** ACCOUNT_DATA_KEYS `kid:base64key,…` (32-byte keys, the first one seals): AccountDeletion.emailEnc. */
+  accountDataKeys: { kid: string; key: Buffer }[];
+  /** WEB_APP_URL: absolute links in emails and export downloads (no trailing slash). */
+  webAppUrl: string | null;
+  /** HASH_PEPPER (= P4's trial-ledger pepper): AccountDeletion hashes. */
+  hashPepper: string | null;
+}
+
+/** The shortest accepted HMAC secret / pepper (32 random bytes as hex or base64 are longer). */
+export const ACCOUNT_SECRET_MIN_LENGTH = 32;
+/** REMINDER_MAX_RUNS_PER_DAY default (plan §8.11). */
+export const REMINDER_MAX_RUNS_PER_DAY_DEFAULT = 24;
+
+/** Parses ACCOUNT_DATA_KEYS (`kid:base64key,…`). Messages name the variable and the position, never key material. */
+export function parseAccountDataKeys(value: string | null): { kid: string; key: Buffer }[] {
+  if (value === null) return [];
+  const out: { kid: string; key: Buffer }[] = [];
+  const parts = value.split(",").map((p) => p.trim()).filter(Boolean);
+  parts.forEach((part, i) => {
+    const colon = part.indexOf(":");
+    const kid = colon > 0 ? part.slice(0, colon) : "";
+    const raw = colon > 0 ? part.slice(colon + 1) : "";
+    if (!/^[a-z0-9]{1,16}$/.test(kid)) throw new EnvError(`ACCOUNT_DATA_KEYS entry ${i + 1}: the kid must be 1-16 chars of a-z, 0-9`);
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) throw new EnvError(`ACCOUNT_DATA_KEYS entry ${i + 1}: the key is not base64`);
+    const key = Buffer.from(raw, "base64");
+    if (key.length !== 32) throw new EnvError(`ACCOUNT_DATA_KEYS entry ${i + 1}: the key must be 32 bytes`);
+    if (out.some((k) => k.kid === kid)) throw new EnvError(`ACCOUNT_DATA_KEYS entry ${i + 1}: duplicate kid`);
+    out.push({ kid, key });
+  });
+  return out;
+}
+
+function secret(raw: RawEnv, name: string): string | null {
+  const v = str(raw, name);
+  if (v !== null && v.length < ACCOUNT_SECRET_MIN_LENGTH) {
+    throw new EnvError(`${name} must be at least ${ACCOUNT_SECRET_MIN_LENGTH} characters`);
+  }
+  return v;
+}
+
+/** P10's worker settings (phase-10 plan §7.10). Exported for the tests; loadEnv calls it. */
+export function parseAccountSettings(raw: RawEnv, appEnv: AppEnvName): AccountSettings {
+  const resendApiKey = str(raw, "RESEND_API_KEY");
+  const from = str(raw, "EMAIL_FROM");
+  // Default: Resend in production once its key is set (a worker image may ship before the owner sets it: dry-run until
+  // then, logged as a warning at boot), dry-run everywhere else.
+  const transportRaw = (str(raw, "EMAIL_TRANSPORT") ?? (appEnv === "production" && resendApiKey !== null ? "resend" : "dry-run")).toLowerCase();
+  if (transportRaw !== "resend" && transportRaw !== "dry-run") throw new EnvError("EMAIL_TRANSPORT must be resend or dry-run");
+  const transport = transportRaw;
+  if (transport === "resend") {
+    if (appEnv === "test") throw new EnvError("EMAIL_TRANSPORT=resend is refused with APP_ENV=test (use dry-run)");
+    if (resendApiKey === null) throw new EnvError("EMAIL_TRANSPORT=resend needs RESEND_API_KEY");
+    if (from === null) throw new EnvError("EMAIL_TRANSPORT=resend needs EMAIL_FROM");
+  }
+  if (from !== null && !/<[^<>@\s]+@[^<>@\s]+>$|^[^<>@\s]+@[^<>@\s]+$/.test(from)) {
+    throw new EnvError("EMAIL_FROM must be an address or `Name <address>`");
+  }
+
+  const vapidNames = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"] as const;
+  const vapidValues = vapidNames.map((n) => str(raw, n));
+  const vapidSet = vapidValues.filter((v) => v !== null).length;
+  if (vapidSet !== 0 && vapidSet !== 3) throw new EnvError("VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT go together");
+  const [publicKey, privateKey, subject] = vapidValues;
+  if (subject && !/^(mailto:[^\s@]+@[^\s@]+|https:\/\/\S+)$/.test(subject)) {
+    throw new EnvError("VAPID_SUBJECT must be a mailto: or https: URL");
+  }
+  for (const [name, v] of [["VAPID_PUBLIC_KEY", publicKey], ["VAPID_PRIVATE_KEY", privateKey]] as const) {
+    if (v && !/^[A-Za-z0-9_-]+=*$/.test(v)) throw new EnvError(`${name} must be base64url`);
+  }
+
+  const r2Names = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"] as const;
+  const r2Values = r2Names.map((n) => str(raw, n));
+  const r2Set = r2Values.filter((v) => v !== null).length;
+  if (r2Set !== 0 && r2Set !== 3) throw new EnvError("R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY go together");
+  const endpointOverride = httpUrl(raw, "R2_ENDPOINT");
+  if (endpointOverride !== null && appEnv === "production") {
+    throw new EnvError("R2_ENDPOINT is a local S3 fake override: it is refused with APP_ENV=production");
+  }
+  const [accountId, accessKeyId, secretAccessKey] = r2Values;
+  const r2 =
+    accountId && accessKeyId && secretAccessKey
+      ? {
+          accountId,
+          accessKeyId,
+          secretAccessKey,
+          bucket: str(raw, "R2_BUCKET"),
+          privateBucket: str(raw, "R2_PRIVATE_BUCKET"),
+          endpoint: endpointOverride ?? `https://${accountId}.r2.cloudflarestorage.com`,
+        }
+      : null;
+
+  const personalApiKey = str(raw, "POSTHOG_PERSONAL_API_KEY");
+  const projectId = str(raw, "POSTHOG_PROJECT_ID");
+  if ((personalApiKey === null) !== (projectId === null)) {
+    throw new EnvError("POSTHOG_PERSONAL_API_KEY and POSTHOG_PROJECT_ID go together");
+  }
+  if (projectId !== null && !/^\d{1,12}$/.test(projectId)) throw new EnvError("POSTHOG_PROJECT_ID must be a number");
+
+  const webAppUrl = httpUrl(raw, "WEB_APP_URL");
+  if (webAppUrl !== null && appEnv === "production" && !webAppUrl.startsWith("https://")) {
+    throw new EnvError("WEB_APP_URL must be https with APP_ENV=production");
+  }
+
+  return {
+    sending: flag(raw, "NOTIFY_SENDING", appEnv !== "test"),
+    email: { transport, resendApiKey, from },
+    vapid: publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null,
+    reminderMaxRunsPerDay: int(raw, "REMINDER_MAX_RUNS_PER_DAY", 1, 1440) ?? REMINDER_MAX_RUNS_PER_DAY_DEFAULT,
+    unsubscribeSecret: secret(raw, "UNSUBSCRIBE_SECRET"),
+    pushClickSecret: secret(raw, "PUSH_CLICK_SECRET"),
+    r2,
+    posthogAdmin: personalApiKey && projectId ? { personalApiKey, projectId } : null,
+    accountDataKeys: parseAccountDataKeys(str(raw, "ACCOUNT_DATA_KEYS")),
+    webAppUrl,
+    hashPepper: secret(raw, "HASH_PEPPER"),
+  };
+}
+
+/** What boot logs about the account settings: names and states only, never a value. */
+export function describeAccount(a: AccountSettings): Record<string, string | number | boolean> {
+  return {
+    sending: a.sending,
+    emailTransport: a.email.transport,
+    push: a.vapid !== null,
+    r2: a.r2 === null ? "off" : a.r2.endpoint.endsWith(".r2.cloudflarestorage.com") ? "r2" : "override",
+    posthogDelete: a.posthogAdmin !== null,
+    accountDataKids: a.accountDataKeys.map((k) => k.kid).join(",") || "none",
+    reminderMaxRunsPerDay: a.reminderMaxRunsPerDay,
+    linksSigned: a.unsubscribeSecret !== null && a.pushClickSecret !== null,
+  };
 }
 
 /** P7 worker settings (phase-07 plan §7.11). */
@@ -390,6 +560,7 @@ export function loadEnv(raw: RawEnv = process.env): WorkerEnv {
     },
     weakness: parseWeaknessSettings(raw, appEnv),
     coach: parseCoachSettings(raw, appEnv),
+    account: parseAccountSettings(raw, appEnv),
   };
 }
 

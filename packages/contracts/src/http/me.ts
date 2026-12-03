@@ -4,8 +4,8 @@ import { IsoDateTime, Ref } from "./common";
 import { OnboardingView } from "./onboarding";
 import { Badges } from "./train";
 
-/** P10 appends "paused". */
-export const MembershipState = z.enum(["member", "trial", "grace", "cancelling", "lapsed", "none"]);
+/** P10 appended "paused" (phase-10 §0.2: inside a pause window, D6; the 13-state view is billing.ts MembershipViewState). */
+export const MembershipState = z.enum(["member", "trial", "grace", "cancelling", "lapsed", "none", "paused"]);
 export type MembershipState = z.infer<typeof MembershipState>;
 
 export const PaymentIssue = z.object({

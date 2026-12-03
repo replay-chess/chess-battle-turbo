@@ -30,6 +30,7 @@ import { TournamentManager } from "./legacy/TournamentManager";
 import { createLoopLag, type LoopLag } from "./obs/metrics";
 import { drainSessions } from "./persist/drain";
 import { Matchmaker } from "./queue/Matchmaker";
+import { PresenceRegistry, presenceActivityOf } from "./presence/PresenceRegistry";
 import type { QueueStore } from "./queue/store";
 import {
   NOOP_METRICS,
@@ -103,6 +104,8 @@ export interface SocketServerHandle {
   queue: Matchmaker;
   /** P9: pool ratings and member ids learnt from tokens, loads and finishes. */
   ratings: RatingCache;
+  /** P10: profile presence (phase-10 plan §7.4; in memory, no DB). */
+  presence: PresenceRegistry;
   /** Null when PROTOCOL_V1 is off. */
   v1: V1Runtime | null;
   /** Event-loop lag (health, metrics push). */
@@ -168,6 +171,8 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
   const ents = new EntitlementStore();
   const tournaments = new TournamentManager(io, log);
   const ratings = options.ratings ?? new RatingCache();
+  // P10 (plan §7.4): profile presence, fed by the connection lifecycle and the session hooks below (no DB).
+  const presence = new PresenceRegistry({ now, send: (socketId, state) => io.to(socketId).emit("presence:state", state) });
   // The registry's end hooks reach the matchmaker, which needs the registry: created right after it.
   let queue: Matchmaker | null = null;
   const registry = new SessionRegistry({
@@ -186,12 +191,23 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
       const t = session.ids.tournament;
       if (t) tournaments.emitGameEnded(t.ref, { gameReferenceId: session.ref, result: result.method });
       queue?.noteGameEnded(session); // P9: recent opponents (plan 8.2.1 RECENT_OPPONENT_MS)
+      presence.gameEnded(session.ref); // P10: the players' "playing Blitz 5+3" activity ends
     },
     onAborted: (session, abortedBy, absent) => queue?.noteGameAborted(session, abortedBy, absent),
-    onEvict: (ref) => index.forgetGame(ref),
+    onEvict: (ref) => {
+      index.forgetGame(ref);
+      presence.gameEnded(ref);
+    },
     // P9 (FIX-3): any session that enters this process (first game:join, spectator, restore, rematch, queue) ends both
     // players' searches: a player is never in two live games.
-    onAdopted: (session) => queue?.noteGameStarted(session.ref),
+    onAdopted: (session) => {
+      queue?.noteGameStarted(session.ref);
+      // P10: a live game is its players' presence activity (spectatable for quick and tournament games, §8.8).
+      if (session.phase !== "ended") {
+        const { w, b } = session.state.seats;
+        presence.gameStarted(session.ref, [w.ref, b.ref].filter((r): r is string => typeof r === "string" && r.length > 0), presenceActivityOf(session.state));
+      }
+    },
   });
   queue = new Matchmaker({
     io,
@@ -221,11 +237,12 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
 
   const v1 = env.protocolV1 ? createV1Runtime(options.v1) : null;
 
-  const ctx: CommandContext = { io, env, timing, registry, index, userRooms, ents, now, log, metrics, queue: matchmaker, ratings };
+  const ctx: CommandContext = { io, env, timing, registry, index, userRooms, ents, now, log, metrics, queue: matchmaker, ratings, presence };
 
   io.on("connection", (socket) => {
     const data = socket.data as SocketData;
     void socket.join(ROOM.user(data.userRef));
+    presence.connected(data.userRef, socket.id);
     if (data.proto === 2 || data.ent > ctx.ents.get(data.userRef)) ents.set(data.userRef, data.ent);
     if (data.ratings) ratings.fromToken(data.userRef, data.ratings, (data.iat ?? 0) * 1000);
     tournaments.attach(socket);
@@ -247,6 +264,7 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
       releaseHandshake(limiter, data);
       metrics.count("ws.disconnect", { reason, proto: data.proto });
       matchmaker.disconnected(socket);
+      presence.disconnected(data.userRef, socket.id);
       for (const ref of index.refsOf(socket.id)) detachFrom(ctx, socket, ref);
     });
   });
@@ -274,6 +292,7 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     if (closing) return closing;
     closing = (async () => {
       clearInterval(limiterPrune);
+      presence.stop();
       // A drain nobody announced (a bare SIGTERM: a manual container restart, a host reboot) still tells every game
       // it is a server restart before the sockets close, so players see "Server restarting" and the restart zone,
       // not a plain disconnect (D11). The deploy workflow's notice (`broadcast --in 30`) already did this.
@@ -317,10 +336,23 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     announceRestart,
     requestDrain: () => (options.onDrainRequested ? options.onDrainRequested() : void shutdown()),
     ...(options.onEmitParse ? { onEmitParse: options.onEmitParse } : {}),
+    presence,
     // P9 (FIX-3): a friend game started on the web for a member who is searching ends that search at once.
     onUserEmit: (event, userRef, data) => {
       if (event === "challenge:accepted" && typeof data.gameRef === "string") matchmaker.noteUserGameStarted(userRef, data.gameRef);
+      // P10 (plan §7.4): the blocker's own room saw `blocks:changed`: re-read that member's block set at once, and end
+      // presence between the member and everyone in it, both ways, refusing the tickets signed before (§8.7, §11.2;
+      // verify-1 F2: a watch started before the block must not keep flowing for the life of the socket).
+      if (event === "blocks:changed") {
+        void matchmaker.blocksChanged(userRef).then((refs) => {
+          for (const other of refs ?? []) presence.revokePair(userRef, other);
+        });
+      }
+      // A profile that turned private: nobody watches it any more, and tickets signed before are refused.
+      if (event === "profile:updated" && data.private === true) presence.revokeTarget(userRef);
     },
+    // verify-2 N1: the presence revocations above run even when the member has no socket open at that moment.
+    hookAlways: (event) => event === "blocks:changed" || event === "profile:updated",
   });
   if (v1) {
     // The static-token route lives only while v1 does (plan 7.5.1 "Never the static token"), after the signed one.
@@ -353,6 +385,7 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     tournaments,
     queue: matchmaker,
     ratings,
+    presence,
     v1,
     loopLag,
     get restored() {

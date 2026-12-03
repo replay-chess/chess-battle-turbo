@@ -10,7 +10,7 @@
 //   signed-out CTA, so a signed-out visitor never sees a skeleton;
 // - on an error the signed-out CTA is kept (never claim "member" on error, CDL §6.2 rule 2).
 import { MANAGE_BILLING } from "./manage-billing";
-import { PAGELESS_SETTINGS } from "@/lib/p11/settings-adapter";
+import { pagelessSettings } from "@/lib/p11/settings-adapter";
 import type { Entitlement, MeUser } from "@repo/contracts/http/me";
 import { BILLING_PLANS, DEFAULT_PLAN, LEGACY_PLAYER_PRICE_CENTS, formatPrice, isPlanKey, type PlanKey } from "./plans";
 
@@ -200,7 +200,6 @@ export const NO_INDEX_PAGE: ReadonlySet<string> = new Set([
   "/join",
   "/join-tournament",
   "/position",
-  "/profile",
   "/review",
   "/tournament",
   "/train/session",
@@ -218,6 +217,9 @@ export const NO_INDEX_PAGE: ReadonlySet<string> = new Set([
   "/s",
   "/og/challenge",
   "/og/position",
+  // Phase 10: /profile became a page (307 to /@{username}); /u/{username} and /p/{username} (the /@ rewrites) have none.
+  "/u",
+  "/p",
 ]);
 
 /**
@@ -225,15 +227,16 @@ export const NO_INDEX_PAGE: ReadonlySet<string> = new Set([
  * `/play` → `/`; `/review/<ref>` → `/`, since `/review` is not a page: FIX-1, verify-1 UI m2). Null when there is no
  * safe return path (the island then calls `history.back()`).
  */
-export function goBackHref(redirectUrl: string | null): string | null {
+export function goBackHref(redirectUrl: string | null, opts: { accountV3?: boolean } = {}): string | null {
   if (!redirectUrl) return null;
+  // P10-WP5 swap (lib/p11/settings-adapter.ts): /settings is a page exactly when `account-v3` is on for the viewer.
+  const pageless = pagelessSettings(opts.accountV3 === true);
   const pathname = redirectUrl.split(/[?#]/)[0] ?? "";
   const parts = pathname.split("/").filter(Boolean);
   if (parts.length === 0) return null;
   for (let n = parts.length - 1; n > 0; n--) {
     const parent = `/${parts.slice(0, n).join("/")}`;
-    // PAGELESS_SETTINGS: P10's /settings hub is not in this base (cross-phase adapter, verify-2 UI m5).
-    if (!NO_INDEX_PAGE.has(parent) && !PAGELESS_SETTINGS.has(parent)) return parent;
+    if (!NO_INDEX_PAGE.has(parent) && !pageless.has(parent)) return parent;
   }
   return "/";
 }

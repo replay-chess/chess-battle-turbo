@@ -1,0 +1,141 @@
+/* The profile page (phase-10 plan §4.0, §4.1 "Layout per device"): one viewport (the root carries data-rc-lock; the tab
+   panel is the only scroller), the header 120 px on desktop, a compact header on phones, the two-column Overview at
+   ≥ 900 px, and the short-viewport rule (≤ 620 px high, 150 % zoom): the meta line and linked chips hide. Content is
+   capped at 1280 px and centred (80 % zoom). Tokens only (DS tokens.json); no literal colours. */
+.pf-root {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: 16px 24px 0;
+  gap: 12px;
+}
+.pf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+/* The name block keeps ≥ 11rem; when the actions do not fit beside it (a phone at 125-150 % zoom) they wrap below. */
+.pf-head > .min-w-0 { flex-basis: 11rem; }
+.pf-actions { flex-wrap: wrap; flex-shrink: 1; min-width: 0; max-width: 100%; }
+.pf-av-sm { display: none; }
+.pf-dot {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--color-cb-good);
+  box-shadow: 0 0 0 2px var(--color-cb-bg);
+}
+.pf-meta { margin-top: 4px; text-transform: uppercase; letter-spacing: var(--tracking-label); }
+.pf-meta-narrow { display: none; }
+.pf-panel {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 24px;
+}
+.pf-panel-fill { overflow: hidden; display: flex; flex-direction: column; padding-bottom: 0; }
+.pf-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 16px;
+  align-items: start;
+}
+.pf-stats-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 16px;
+  align-items: start;
+}
+.pf-phone-only { display: none; }
+.pf-private {
+  max-width: 560px;
+}
+
+/* iPad landscape / rail: the right column narrows to 360 px. */
+@media (max-width: 1194px) {
+  .pf-overview { grid-template-columns: minmax(0, 1fr) 360px; }
+}
+
+/* iPad portrait and below: one column. */
+@media (max-width: 900px) {
+  .pf-root { padding: 12px 16px 0; }
+  .pf-overview, .pf-stats-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The phone header's edit icon (shown below 600 px only). */
+.pf-edit-icon { display: none; }
+
+/* Phones (tab-bar mode): compact header, phone-only controls, no Strengths / Milestones cards on the Overview. */
+@media (max-width: 600px) {
+  .pf-av-lg { display: none; }
+  .pf-av-sm { display: inline-flex; }
+  .pf-meta-wide { display: none; }
+  .pf-meta-narrow { display: inline; }
+  .pf-chips { display: none !important; }
+  .pf-desktop-only { display: none !important; }
+  .pf-phone-only { display: block; }
+  .pf-col-side { display: none !important; }
+  .pf-actions [data-testid="profile-edit"] { min-height: 44px; }
+  /* The edit icon instead of the "Edit profile" button (§4.1 phone header; verify-1 UI 13). */
+  .pf-edit { min-width: 44px; padding-inline: 0; justify-content: center; }
+  .pf-edit-icon { display: inline-block; }
+  .pf-edit-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* Short viewports (150 % zoom on a laptop): the meta line and linked chips hide. */
+@media (max-height: 620px) {
+  .pf-meta, .pf-chips { display: none !important; }
+  .pf-root { gap: 8px; padding-top: 8px; }
+}
+
+/* Profile edit (§4.4). */
+.pe-root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  max-width: 1040px;
+  margin-inline: auto;
+}
+.pe-body {
+  display: grid;
+  grid-template-columns: minmax(0, 560px) 320px;
+  gap: 32px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 24px;
+  justify-content: center;
+}
+.pe-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--color-cb-border);
+  background: var(--color-cb-bg);
+}
+@media (max-width: 900px) {
+  .pe-body { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; }
+  .pe-foot { padding: 12px 16px; }
+}

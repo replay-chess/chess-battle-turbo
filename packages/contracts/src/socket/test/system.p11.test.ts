@@ -86,9 +86,10 @@ describe("BroadcastBody (P2 restart + P11 notice)", () => {
 describe("socket ack codes", () => {
   it("adds maintenance (append-only)", () => {
     assert.ok(isSocketErrorCode("maintenance"));
-    assert.equal(SOCKET_ERROR_CODES.at(-1), "maintenance");
+    // P10 appended `watch_limit` after it.
+    assert.equal(SOCKET_ERROR_CODES.indexOf("maintenance"), 20);
     // P9's two codes (already_in_game, invalid) sit between P2's last code and this one.
     assert.equal(SOCKET_ERROR_CODES.indexOf("internal"), 17, "P2's codes keep their order");
-    assert.deepEqual(SOCKET_ERROR_CODES.slice(18), ["already_in_game", "invalid", "maintenance"]);
+    assert.deepEqual(SOCKET_ERROR_CODES.slice(18, 21), ["already_in_game", "invalid", "maintenance"]);
   });
 });

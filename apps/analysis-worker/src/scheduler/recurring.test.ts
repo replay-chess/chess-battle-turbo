@@ -100,10 +100,12 @@ describe("HOUSEKEEPING job", () => {
     const db = new CountingDb(queue);
     const metrics = new Metrics({ workerId: "w", bootId: "00000001", version: "0", profile: "sf18-v1" }, clock.now());
     const checkIns: CronStatus[] = [];
+    const monitors: string[] = [];
     const telemetry: Telemetry = {
       ...noopTelemetry,
-      cronCheckIn: (_m, status) => {
-        checkIns.push(status);
+      cronCheckIn: (m, status) => {
+        if (m === "housekeeping") checkIns.push(status);
+        monitors.push(`${m}:${status}`);
         return "check-in-1";
       },
     };
@@ -139,7 +141,7 @@ describe("HOUSEKEEPING job", () => {
       await clock.advance(sliceTimeoutMs ?? 0);
       return result;
     };
-    return { clock, queue, metrics, checkIns, go };
+    return { clock, queue, metrics, checkIns, monitors, go };
   }
 
   it("runs every slice in order, inserts tomorrow's row once, and finishes DONE with check-ins", async () => {
@@ -186,6 +188,26 @@ describe("HOUSEKEEPING job", () => {
     assert.equal(tomorrow?.dedupeKey, "housekeeping:2026-11-12");
     assert.deepEqual(h.checkIns, ["in_progress", "error"]);
     assert.equal(h.metrics.lastHousekeepingAtMs, null);
+  });
+
+  // verify-1 M10 (plan §10.2 "Crons"): the P10 planner slices check in on their own monitor.
+  it("p10-* slices: their own `p10-planner` monitor, error when one of them failed, absent without P10 slices", async () => {
+    const good: RecurringSlice = { id: "p10-good", run: async () => undefined };
+    const bad: RecurringSlice = {
+      id: "p10-bad",
+      run: async () => {
+        throw new Error("boom");
+      },
+    };
+    const okRun = harness([good]);
+    await okRun.go();
+    assert.deepEqual(okRun.monitors, ["housekeeping:in_progress", "p10-planner:in_progress", "p10-planner:ok", "housekeeping:ok"]);
+    const failRun = harness([good, bad]);
+    await failRun.go();
+    assert.ok(failRun.monitors.includes("p10-planner:error"), failRun.monitors.join(","));
+    const none = harness([{ id: "plain", run: async () => undefined }]);
+    await none.go();
+    assert.ok(!none.monitors.some((m) => m.startsWith("p10-planner")));
   });
 
   it("a slice that runs past 60 s is recorded as failed and the rest continue", async () => {
@@ -259,6 +281,13 @@ describe("HOUSEKEEPING job", () => {
       "coach-empty-threads",
       "challenges-expire",
       "challenges-prune",
+      // P10-WP5's p10-housekeeping: the three prunes and the R2_SWEEP arm ride in the same batch.
+      "p10-prune",
+      "p10-prune",
+      "p10-prune",
+      "p10-r2-sweep-arm",
+      "p10-reminder-minutes",
+      "p10-milestones-backstop",
       "done",
     ]);
     const ids = h.queue.jobs.map((j) => j.id);

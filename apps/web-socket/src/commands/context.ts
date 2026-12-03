@@ -9,6 +9,7 @@ import type { SocketIndex } from "../game/presence";
 import type { SessionRegistry } from "../game/SessionRegistry";
 import type { RatingCache } from "../game/ratingCache";
 import type { Matchmaker } from "../queue/Matchmaker";
+import type { PresenceRegistry } from "../presence/PresenceRegistry";
 import type { Logger, Metrics } from "../ports";
 import type { SocketData } from "../server/handshake";
 import type { UserRooms } from "../server/rooms";
@@ -42,6 +43,8 @@ export interface CommandContext {
   queue?: Matchmaker;
   /** P9: the rating cache (the token's `r` claim on `session:refresh_token`). */
   ratings?: RatingCache;
+  /** P10: profile presence (`presence:watch` / `presence:unwatch`, plan §7.4). */
+  presence?: PresenceRegistry;
 }
 
 export type CommandHandler<N extends CommandName> = (

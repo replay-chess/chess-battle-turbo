@@ -4,10 +4,11 @@ import { ApiError } from "@/lib/api/api-error";
 import { route } from "@/lib/api/route";
 import { recordAccountCreated } from "@/lib/auth/account-created";
 import { NEW_USER_CLAIMS, syncClerkClaims } from "@/lib/auth/claims";
-import { clerkEventTime, handleClerkEvent, type ClerkEvent, type ClerkOutcome } from "@/lib/webhooks/clerk-events";
+import { clerkEventTime, type ClerkEvent, type ClerkOutcome } from "@/lib/webhooks/clerk-events";
 import { processWebhook, safeLogError, WebhookHandlerError } from "@/lib/webhooks/record";
 
-export const maxDuration = 15;
+// P10: 30 s (was 15): `user.deleted` runs the account deletion transaction (plan §7.1 ME-15 maxDuration 30).
+export const maxDuration = 30;
 
 /** New users get the default claims directly (no read of Clerk first); a failure is only a warning. */
 async function writeNewUserClaims(outcome: ClerkOutcome): Promise<void> {
@@ -62,7 +63,9 @@ export const POST = route({ ...webhookEndpoints.clerk, rawBody: true }, async ({
       eventTime: clerkEventTime(body, req.headers.get("svix-timestamp")),
       payload: null,
       receivedAt: now,
-      handle: () => handleClerkEvent(event),
+      // P10 (phase-10 plan §7.5): username on create, email sync on update, hard delete on delete, each behind
+      // `account-v3` for that member; with the flag off this is exactly P1's handleClerkEvent.
+      handle: async () => (await import("@/lib/account/clerk-webhook.server")).handleClerkEventV3(event, { now, eventId, after }),
       after,
       userRefOf: (outcome) => outcome.userRef,
       onProcessed: (outcome) => {

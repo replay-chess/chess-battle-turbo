@@ -12,6 +12,7 @@ import type { CoachFeedback } from "@repo/contracts/http/coach";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { STOPPED_CAPTION } from "@/lib/coach/copy";
+import { useCoachVoiceEnabled } from "@/lib/sound/voice";
 
 // The ⋯ menu and its report popover load on first need (flag `coach-feedback`): the menu, popover and toggle
 // primitives stay out of the coach's first load (§9.1 route budget).
@@ -45,6 +46,8 @@ export function CoachAnswerActions({
   /** Null hides the ⋯ menu (flag `coach-feedback` off, or nothing stored to report). */
   onReport: ((f: CoachFeedback) => void) | null;
 }) {
+  // Phase 10 (Settings › Sounds and voice, "Read coach lines aloud"): off hides Listen; true without account-v3.
+  const voiceOn = useCoachVoiceEnabled();
   return (
     <div className="co-actions co-fade" data-testid="coach-answer-actions">
       {stopped ? (
@@ -63,7 +66,7 @@ export function CoachAnswerActions({
           {shown ? "Hide arrows" : "Show on board"}
         </Button>
       ) : null}
-      {listening !== null ? (
+      {listening !== null && voiceOn ? (
         <Button
           variant="secondary"
           size="sm"

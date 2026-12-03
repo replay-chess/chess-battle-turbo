@@ -235,11 +235,13 @@ One row per route (or family of routes that share boards and class). **Boards** 
 | `/s/[code]` | V3PositionShare | P9 | `play-hub-v3` | public | signed_in (default) | `(shared)` | `noindex`. **Done** (`p09.ts` `/s/(.*)`; page in `(app)`) |
 | `/@[username]` | V4ProfileOther, V4ProfileOtherGuest, V4ProfilePrivate | P10 | `account-v3` | public | signed_in (default) | rewrite | middleware rewrite: signed in → `/u/[username]`, guest → `/p/[username]` |
 | `/u/[username]` | V4Profile (+4 devices), V4ProfileGames, V4ProfileStats, V4ProfileOther | P10 | `account-v3` | signed_in | signed_in (default) | `(app)` | `/profile` → 307 `/@{me}`; `/profile/[referenceId]` legacy |
-| `/p/[username]` | V4ProfileOtherGuest, V4ProfilePrivate | P10 | `account-v3` | public | signed_in (default) | `(public)` | ISR, `noindex` |
+| `/p/[username]` | V4ProfileOtherGuest, V4ProfilePrivate | P10 | `account-v3` | public | signed_in (default) | `(marketing)` | ISR, `noindex`; class `public_static` in `p10.ts` (reads no session, D1); no `(public)` group (decisions D-P11-4) |
 | `/profile/edit` | V4ProfileEdit | P10 | `account-v3` | signed_in | public | `(app)` | P1 classifies `/profile/(.*)` public; P10 adds the pattern |
-| `/settings`, `/settings/{board,pieces,sounds,training,appearance,notifications}` | V4Settings (+4), V4SettingsBoard (+4), V4SettingsPieces, V4SettingsSounds, V4SettingsAppearance, V4SettingsNotifications, V3NotifPrompt | P10 | `account-v3` | member | signed_in (default) | `(app)` |  |
+| `/settings`, `/settings/{board,pieces,sounds,training,appearance,notifications}` | V4Settings (+4), V4SettingsBoard (+4), V4SettingsPieces, V4SettingsSounds, V4SettingsAppearance, V4SettingsNotifications, V3NotifPrompt | P10 | `account-v3` | member | signed_in (default) | `(app)` | middleware class stays `signed_in`; the page sends a non-member to `/settings/account` (§11.1; `p10.ts` `NON_MEMBER_ALLOWED`) |
 | `/settings/account` | V4SettingsAccount, V4DeleteAccount | P10 | `account-v3` | signed_in | signed_in (default) | `(app)` | signed in, not member (IS §1.5) |
 | `/settings/membership` | V4Membership (+4 devices), V4MembershipTrial, V4MembershipCancelling, V4MembershipPastDue, V4MembershipFree, V4PlanSwitch, V4CancelSub | P10 | `account-v3` | signed_in | signed_in (default) | `(app)` | signed in, not member (IS §1.5) |
+| `/email/unsubscribe` | — (no board; UI kit, plan ME-17a) | P10 | — | public_static | signed_in (default) | root `app/email` | the bulk emails' unsubscribe page: verifies the signed token (no database, no session), only asks; the button POSTs ME-17b; `noindex`, `no-store` |
+| `/dev/ui/account/[screen]` | every P10 board's states (`?state=`; screens in `app/dev/ui/account/screens/index.ts`) | P10 | — | public (dev only) | public | root `app/dev` | fails closed outside dev/test; walked state by state by `e2e/devices/account/p10-states.spec.ts` |
 | `/` | V3Landing (+iPhone, iPad) | P11 | `public-v3` | public | public | `(marketing)` | signed-in visitors → `/home` (cheap Clerk check) |
 | `/pricing` | V3Pricing (+iPhone, iPad), V3PaywallHard (`?reason=required`), V3PaywallSoft (`?reason=ended`) | P11 | `public-v3` | public | public | `(marketing)` | member gate target |
 | `/about`, `/press`, `/careers`, `/community` | V3About | P11 | `public-v3` | public_static | public | `(marketing)` |  |
@@ -275,9 +277,56 @@ The P1 classifier is deliberately narrow: it only knows today's URLs. Each row b
 | P8 | `/learn/lessons/*` | **public** (P1 `/learn(.*)`) | member | the P1 public pattern is broader than the target; P8 must add a member pattern that wins over `/learn(.*)` |
 | P9 | `/join/[code]` | **member** | public | the accept page has a signed-out state (`V3ChallengeAcceptGuest`) and an OG preview. **Done** (`p09.ts`; the §3 lists moved `/join/x` to public) |
 | P9 | `/s/[code]` | signed-in (default) | public | shared positions open signed out. **Done** (`p09.ts`) |
-| P10 | `/@[username]`, `/p/[username]` | signed-in (default) | public | guest profile (rewrite) |
-| P10 | `/profile/edit` | **public** (P1 `/profile/(.*)`) | signed-in | the legacy public-profile pattern must narrow to `/profile/[referenceId]` |
-| P10 | `/settings` sections other than account, connected and membership | signed-in (default) | member | settings for paying features |
+| P10 | `/@[username]`, `/p/[username]` | signed-in (default) | public | guest profile (rewrite). **Done** (`p10.ts`, with `account-v3` on at the edge): `/@:username` public (Clerk runs: the rewrite depends on the session), `/p/*` and `/email/unsubscribe` `public_static` (no session read, D1) |
+| P10 | `/profile/edit` | **public** (P1 `/profile/(.*)`) | signed-in | the legacy public-profile pattern must narrow to `/profile/[referenceId]`. **Done** (`p10.ts` lists `/profile/edit` signed-in; the newest phase wins) |
+| P10 | `/settings` sections other than account, connected and membership | signed-in (default) | member | settings for paying features. **Done differently**: the class stays signed-in (`p10.ts` lists `/settings(.*)`), because a non-member goes to `/settings/account` (§11.1), not to /pricing as the middleware member gate would send them; the pages check `NON_MEMBER_ALLOWED` |
+
+### 5.1 Phase 10 lists (machine-readable; `account-v3` on at the edge)
+
+`lib/auth/route-classes/p10.ts` adds these classes only while `account-v3` may be on at the edge (`accountV3AtEdge`: the honoured `FLAGS_OVERRIDE` value, else on, the pages and handlers then decide per viewer). With `account-v3:off` in the override (the flags-off project) the classifier answers exactly as the §3 lists. `p10.test.ts` reads each list below (marker `<!-- route-classes:p10:<class> -->`, same format as §3) and checks the classifier with the P10 lists on. Pattern syntax gained `:name` (exactly one path segment) for these lists. Middleware additionally rewrites `/@{username}` to `/u/{username}` (signed in) or `/p/{username}` (signed out), and sends a paused member (claim `md.paused`) on a member page to `/settings/membership` when the member gate is on.
+
+<!-- route-classes:p10:public -->
+```text
+/@knightowl_88
+```
+
+<!-- route-classes:p10:public_static -->
+```text
+/p/knightowl_88
+/email/unsubscribe
+```
+
+<!-- route-classes:p10:signed_in -->
+```text
+/u/knightowl_88
+/profile
+/profile/edit
+/settings
+/settings/account
+/settings/board
+/settings/membership
+/settings/connected
+```
+
+<!-- route-classes:p10:api_no_clerk -->
+```text
+# PLY-1…6 (auth "public", public-static) and the two token-authenticated endpoints
+/api/players/search
+/api/players/knightowl_88
+/api/players/knightowl_88/rating-history
+/api/players/knightowl_88/games
+/api/players/knightowl_88/stats
+/api/players/knightowl_88/milestones
+/api/email/unsubscribe
+/api/push/clicked
+```
+
+<!-- route-classes:p10:api -->
+```text
+# PLY-7 and PLY-8 read the session: Clerk runs
+/api/players/knightowl_88/me
+/api/me/players/search
+```
 | P11 | `/reset-password`, `/licenses`, `/offline`, `/maintenance` | signed-in (default) | public | system and auth pages must render signed out. **Done** in `p11.ts`: `/reset-password`, `/sso-callback` public; `/licenses`, `/offline`, `/maintenance` and the static marketing documents (`/about`, `/help`, `/contact`, legal, `/blog/*`, `/press`, `/careers`, `/community`, `/how-we-grade`) `public_static` (Clerk skipped, D5); `/` and `/pricing` stay `public` (R0.6); `/api/search`, `/api/return-target`, `/api/system/notice` `api_no_clerk`; the scanner also answers `/.well-known/*` (except `security.txt`, `apple-app-site-association`) and `/vendor` |
 | P12 | `/tournaments`, `/t/*` | **member** / signed-in (default) | public | tournaments are visible to everyone (P12 D12-9); joining needs membership |
 
@@ -300,6 +349,7 @@ Static redirects live in `apps/web/config/redirects/pNN.mjs` (one file per phase
 | `/join/<cuid>` (legacy game invite) | `/game/[ref]` or the accept page | P9 | same `/join/[code]` page |
 | `/profile` | `/@{me.username}` | P10 | 307 |
 | `/profile/[referenceId]` | `/@{username}` | P10 | legacy 308 |
+| `/membership` | `/settings/membership` | P10 | `config/redirects/p10.mjs`, 308 on every environment (the source never existed, so no browser holds an answer; P9's rule) |
 | `/tournaments/:slug` | `/t/:slug` | P12 | `config/redirects/p12.mjs` |
 | `/tournament/:ref` | `/t/<slug>` | P12 | `app/tournament/[ref]/route.ts` |
 | `/join-tournament/:code` | `/t/<slug>/join?c=…&i=…` | P12 | `app/join-tournament/[code]/route.ts` |

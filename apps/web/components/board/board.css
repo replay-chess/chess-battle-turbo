@@ -335,4 +335,27 @@
   .rc-board[data-instant] .rc-bd-fade { animation: none; }
   .rc-board[data-instant] .rc-bd-from,
   .rc-board[data-instant] .rc-bd-fade { display: none; }
+
+  /*
+   * Phase 10 (plan §4.6, §4.7): the synced Board and Pieces settings, as attributes on <html> written by the
+   * pre-paint bootstrap and <PrefsRoot> (lib/prefs/apply-css.ts). No attribute (signed out, account-v3 off) = the
+   * rules above, unchanged. Thumbnails keep their own look.
+   */
+  html[data-board-coords="off"] .rc-bd-coords { display: none; }
+  html[data-board-coords="outside"] .rc-board:not([data-thumb]) { overflow: visible; }
+  html[data-board-coords="outside"] .rc-bd-coord { color: var(--cb-text-soft); }
+  html[data-board-coords="outside"] .rc-bd-coord[data-kind="rank"] { left: -1.4em !important; }
+  html[data-board-coords="outside"] .rc-bd-coord[data-kind="file"] { bottom: -1.5em !important; }
+  html[data-board-last="off"] .rc-board:not([data-thumb]) .rc-bd-last { display: none; }
+  html[data-board-legal="off"] .rc-bd-dot,
+  html[data-board-legal="off"] .rc-bd-cap { display: none; }
+  html[data-piece-shadow="flat"] .rc-bd-piece,
+  html[data-piece-shadow="flat"] .rc-bd-from,
+  html[data-piece-shadow="flat"] .rc-bd-fade { filter: none; }
+  html[data-piece-size="large"] .rc-board:not([data-thumb]) :is(.rc-bd-piece, .rc-bd-from, .rc-bd-fade) { padding: 3.5%; }
+  html[data-piece-anim="fast"] .rc-board { --rc-bd-ms: 90ms; }
+  html[data-piece-anim="off"] .rc-board { --rc-bd-ms: 1ms; }
+  html[data-piece-anim="off"] .rc-bd-piece[data-slide],
+  html[data-piece-anim="off"] .rc-bd-from { animation: none; }
+  .rc-board:not([data-thumb]) .rc-bd-grid { filter: brightness(var(--board-dim, 1)); }
 }

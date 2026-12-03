@@ -46,7 +46,14 @@ function spoilers(p: FxPosition): string[] {
   return [...forms];
 }
 
-function assertClean(where: string, text: string, forms: readonly string[]) {
+/**
+ * Next's build-asset paths (`/_next/static/chunks/…/page-8b2c3b5b14504dca.js`) end in content hashes: hex that can spell a
+ * UCI move ("c3b5") by chance, differently in every build. They carry no position data, so they are left out of the scan.
+ */
+const BUILD_ASSET = /(?:\/_next\/)?static\/(?:chunks|css|media)\/[^"'\\\s]+/g;
+
+function assertClean(where: string, raw: string, forms: readonly string[]) {
+  const text = raw.replace(BUILD_ASSET, "");
   for (const f of forms) expect(text.includes(f), `${where} contains the legend move "${f}"`).toBe(false);
   for (const key of ["legendMoveUci", "legendMoveSan", "legendMateMove"]) expect(text.includes(key), `${where} contains ${key}`).toBe(false);
 }

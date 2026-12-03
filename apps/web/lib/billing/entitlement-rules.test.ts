@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   fieldsFromSnapshot,
   isEntitled,
+  isInPauseWindow,
   pickPrimarySubscription,
   shouldApplySnapshot,
   summarizeEntitlement,
@@ -298,5 +299,110 @@ describe("summarizeEntitlement", () => {
     assert.equal(summary.entitled, false);
     assert.equal(summary.trial.active, false);
     assert.equal(summary.trial.used, true);
+  });
+});
+
+describe("isEntitled inside a pause window (P10 D6)", () => {
+  const FROM = new Date("2026-11-12T00:00:00Z");
+  const UNTIL = new Date("2026-12-12T00:00:00Z");
+  const paused = (overrides: Partial<EntitlementRecord> = {}) =>
+    record({ subscriptionStatus: "active", currentPeriodEnd: UNTIL, pausedFrom: FROM, pausedUntil: UNTIL, ...overrides });
+
+  it("is true before the window starts", () => {
+    assert.equal(isEntitled(paused(), new Date(FROM.getTime() - 1)), true);
+  });
+
+  it("is false from the first millisecond of the window up to the last", () => {
+    assert.equal(isEntitled(paused(), FROM), false);
+    assert.equal(isEntitled(paused(), new Date("2026-11-30T12:00:00Z")), false);
+    assert.equal(isEntitled(paused(), new Date(UNTIL.getTime() - 1)), false);
+  });
+
+  it("is true again at pausedUntil (the window is half open)", () => {
+    assert.equal(isEntitled(paused(), UNTIL), true);
+  });
+
+  it("ignores a half-set window", () => {
+    const at = new Date("2026-11-20T00:00:00Z");
+    assert.equal(isEntitled(paused({ pausedUntil: null }), at), true);
+    assert.equal(isEntitled(paused({ pausedFrom: null }), at), true);
+  });
+
+  it("removes access for grace and scheduled-cancel statuses inside the window too", () => {
+    const at = new Date("2026-11-20T00:00:00Z");
+    assert.equal(isEntitled(paused({ subscriptionStatus: "on_hold" }), at), false);
+    assert.equal(isEntitled(paused({ subscriptionStatus: "cancelled", cancelAtPeriodEnd: true }), at), false);
+  });
+
+  it("leaves rows without pause columns exactly as before", () => {
+    assert.equal(isEntitled(record({ subscriptionStatus: "active" }), NOW), true);
+    assert.equal(isEntitled(record({ subscriptionStatus: "paused" }), NOW), false);
+  });
+
+  it("isInPauseWindow reports the same half-open window", () => {
+    assert.equal(isInPauseWindow({ pausedFrom: FROM, pausedUntil: UNTIL }, new Date(FROM.getTime() - 1)), false);
+    assert.equal(isInPauseWindow({ pausedFrom: FROM, pausedUntil: UNTIL }, FROM), true);
+    assert.equal(isInPauseWindow({ pausedFrom: FROM, pausedUntil: UNTIL }, UNTIL), false);
+    assert.equal(isInPauseWindow({ pausedFrom: null, pausedUntil: null }, FROM), false);
+  });
+});
+
+describe("p10FieldsFromSnapshot (P10 §7.5)", () => {
+  const catalog = { monthly: "pdt_m", yearly: "pdt_y" };
+  const snap = (over: Partial<import("./entitlement-rules").SubscriptionSnapshot> = {}) => ({
+    subscription_id: "sub_1",
+    product_id: "pdt_y",
+    status: "active",
+    next_billing_date: "2027-10-30T09:00:00.000Z",
+    cancel_at_next_billing_date: false,
+    customer: { customer_id: "cus_1", email: "a@example.com" },
+    ...over,
+  });
+  const none = { pausedFrom: null, pausedUntil: null };
+
+  it("a scheduled change to a sold plan → its key and date; none → cleared; absent key → untouched", async () => {
+    const { p10FieldsFromSnapshot } = await import("./entitlement-rules");
+    assert.deepEqual(p10FieldsFromSnapshot(snap({ scheduled_change: { product_id: "pdt_m", effective_at: "2027-10-30T09:00:00.000Z" } }), catalog, none), {
+      scheduledPlanKey: "monthly",
+      scheduledChangeAt: new Date("2027-10-30T09:00:00.000Z"),
+    });
+    assert.deepEqual(p10FieldsFromSnapshot(snap({ scheduled_change: null }), catalog, none), { scheduledPlanKey: null, scheduledChangeAt: null });
+    assert.deepEqual(p10FieldsFromSnapshot(snap({ scheduled_change: { product_id: "pdt_other", effective_at: "2027-10-30T09:00:00.000Z" } }), catalog, none), {
+      scheduledPlanKey: null,
+      scheduledChangeAt: null,
+    });
+    assert.deepEqual(p10FieldsFromSnapshot(snap(), catalog, none), {});
+  });
+
+  it("the provider's paused-at; the pause window cleared after a renewal past pausedUntil or a terminal status, kept otherwise", async () => {
+    const { p10FieldsFromSnapshot } = await import("./entitlement-rules");
+    const window = { pausedFrom: new Date("2026-11-12T09:00:00Z"), pausedUntil: new Date("2026-12-12T09:00:00Z") };
+    assert.deepEqual(p10FieldsFromSnapshot(snap({ paused_at: "2026-11-12T09:00:00Z" }), catalog, none), { pausedAt: new Date("2026-11-12T09:00:00Z") });
+    // The D6 deferral itself (next billing = pausedUntil) keeps the window.
+    assert.deepEqual(p10FieldsFromSnapshot(snap({ next_billing_date: "2026-12-12T09:00:00Z" }), catalog, window), {});
+    assert.deepEqual(p10FieldsFromSnapshot(snap({ next_billing_date: "2027-01-12T09:00:00Z" }), catalog, window), { pausedFrom: null, pausedUntil: null });
+    assert.deepEqual(p10FieldsFromSnapshot(snap({ status: "cancelled", next_billing_date: "2026-12-12T09:00:00Z" }), catalog, window), { pausedFrom: null, pausedUntil: null });
+  });
+
+  it("summarizeEntitlement marks `paused` only inside the window (absent otherwise, so P4's summaries are unchanged)", async () => {
+    const { summarizeEntitlement } = await import("./entitlement-rules");
+    const record = {
+      plan: "player",
+      planInterval: "month",
+      subscriptionId: "sub_1",
+      subscriptionStatus: "active",
+      subscriptionProductId: "pdt_m",
+      currentPeriodEnd: new Date("2026-12-12T09:00:00Z"),
+      cancelAtPeriodEnd: false,
+      subscriptionUpdatedAt: null,
+      pausedFrom: new Date("2026-11-12T09:00:00Z"),
+      pausedUntil: new Date("2026-12-12T09:00:00Z"),
+    };
+    const inside = summarizeEntitlement(record, catalog, new Date("2026-11-20T00:00:00Z"));
+    assert.equal(inside.paused, true);
+    assert.equal(inside.entitled, false);
+    const before = summarizeEntitlement(record, catalog, new Date("2026-11-01T00:00:00Z"));
+    assert.equal("paused" in before, false);
+    assert.equal(before.entitled, true);
   });
 });

@@ -6,6 +6,7 @@ import { withSentryConfig } from "@sentry/nextjs";
 import { withBotId } from "botid/next/config";
 import remarkGfm from "remark-gfm";
 import { p11Headers, p11Webpack } from "./config/build/p11.mjs";
+import { appRouteManifestExclude } from "./config/build/sentry-route-manifest.mjs";
 import { pwaHeaders, pwaOptions } from "./config/pwa/p11.mjs";
 import { allRedirects, mediaUrlOf } from "./config/redirects/index.mjs";
 import { allRewrites } from "./config/rewrites/index.mjs";
@@ -196,6 +197,15 @@ const nextConfig = {
         ],
       },
       { source: "/play/friend/:code", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // P10 (verify-1 security F3): the one-click unsubscribe page carries its bearer token in `?t=`; nothing it links to
+      // or loads may learn it.
+      {
+        source: "/email/unsubscribe",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
       // Non-production builds are never indexed (P1-17, SEC-3). The middleware sets this header on everything it
       // handles; these are the API routes its matcher skips (they never run Clerk), so they get it here instead,
       // with the same value as lib/auth/route-classes/rules.ts ROBOTS_VALUE.
@@ -222,16 +232,13 @@ export default withSentryConfig(withBot(withMDX(withPWA(nextConfig))), {
   widenClientFileUpload: true,
   tunnelRoute: "/monitoring",
   automaticVercelMonitors: true,
-  // The client route manifest (transaction names) leaves out the /dev/** test-hook pages: they answer 404 in production
-  // (lib/test-hooks/registry.ts, prod-guard.spec.ts), and the list ships twice in every page's first load. P7 on P6
-  // added /dev/ui/coach and /dev/ui/weakness and pushed /onboarding/confirm 0.2 kB over its 140 kB budget; this takes
-  // ≈ 0.4 kB gz off every route instead of raising a budget.
-  routeManifestInjection: { exclude: [/^\/dev(\/|$)/] },
   // Sentry injects its route manifest (every app route, for parameterised transaction names) twice into the JS every
-  // route downloads. /dev/** is 404 in production and /legacy/** (P8's LEARN_PUBLIC_V3 switch) is a rewrite target the
-  // address bar never shows, so neither can name a transaction: leaving them out keeps the shared First Load JS
-  // within the onboarding rows (INTEGRATE-2).
-  routeManifestInjection: { exclude: [/^\/dev(\/|$)/, /^\/legacy(\/|$)/] },
+  // route downloads. /dev/** is 404 in production (lib/test-hooks/registry.ts, prod-guard.spec.ts) and /legacy/** (P8's
+  // LEARN_PUBLIC_V3 switch) is a rewrite target the address bar never shows, so neither can name a transaction (P7 on
+  // P6, INTEGRATE-2). Static routes that no dynamic pattern matches name their transaction the same way unlisted
+  // (config/build/sentry-route-manifest.mjs), so they are left out too (phase 10): smaller First Load JS everywhere,
+  // identical transaction names.
+  routeManifestInjection: { exclude: appRouteManifestExclude() },
   // Keep the client maps of an attribution build (NEXT_BUNDLE_SOURCEMAPS=1); every other build keeps Sentry's default.
   ...(process.env.NEXT_BUNDLE_SOURCEMAPS === "1" && { sourcemaps: { deleteSourcemapsAfterUpload: false } }),
 });

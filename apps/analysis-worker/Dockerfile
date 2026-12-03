@@ -54,6 +54,7 @@ COPY packages/eslint-config/package.json ./packages/eslint-config/
 COPY packages/analytics/package.json ./packages/analytics/
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/db/package.json ./packages/db/
+COPY packages/domain/package.json ./packages/domain/
 COPY packages/chess-analysis/package.json ./packages/chess-analysis/
 COPY packages/chess-fixtures/package.json ./packages/chess-fixtures/
 # P4: the import library and the rules package it replays with (both bundled into dist/)
@@ -79,6 +80,7 @@ COPY --from=deps /app/packages ./packages
 COPY packages/analytics ./packages/analytics
 COPY packages/contracts ./packages/contracts
 COPY packages/db ./packages/db
+COPY packages/domain ./packages/domain
 COPY packages/chess-analysis ./packages/chess-analysis
 COPY packages/chess-fixtures ./packages/chess-fixtures
 COPY packages/chess-import ./packages/chess-import

@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { ConsentSlotReady } from "@/components/consent/ConsentSlotReady";
 import { CONSENT_BAR } from "@/lib/p11/switches";
 import { SEGMENT_SLOT_KEY } from "@/lib/react/segment-slot";
 import { cn } from "@/lib/utils";
@@ -88,6 +89,8 @@ export function ViewportStage({
             {consentSlot}
           </div>
         ) : null}
+        {/* The slot's hydration marker: the lazy bar portals into the slot only after it (P10 FIX-1, #418). */}
+        {CONSENT_BAR ? <ConsentSlotReady /> : null}
         {CONSENT_BAR && consentReserve ? (
           <div className="sticky bottom-0 min-w-0" data-rc-consent-reserve="">
             {consentReserve}

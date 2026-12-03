@@ -1,0 +1,243 @@
+/**
+ * The membership reads and the provider-backed billing routes (phase-10 plan §7.1 BIL-3/4/5/14/15, the portal alias,
+ * DEV-1; §12.2 `billing-refresh.test.ts`, `billing-details.test.ts`) on a real Postgres, with the provider reached
+ * through the real seam (the SDK) pointed at the in-process upstream mock (test/helpers/membership-world.ts). Members'
+ * billing rows are written by the compare-and-set from subscriptions the mock holds too.
+ *
+ *   - BIL-3 is DB only: the mock records ZERO provider requests (the spy), and the ETag answers 304;
+ *   - BIL-15 applies the provider object with its own time; an OLDER provider `updated_at` than the stored source time
+ *     changes nothing (compare-and-set); a provider outage answers 502 `{kind:"refresh"}` with the stored view;
+ *   - BIL-4: card + invoices from the provider; a provider delay past 4 s → 200 `degraded: true`;
+ *   - BIL-5: the member's own invoice streams a PDF (`private, no-store`, attachment); another customer's → 404;
+ *   - BIL-14 + the alias: a portal session URL / a 302 to it; no customer → 404 `no_customer` / 302 to the page;
+ *   - `account-v3` off → BIL-3 404, and the legacy alias is today's handler;
+ *   - DEV-1 puts the caller's row into past_due / paused / switching / expired through the product's writers.
+ * Skipped unless TEST_DATABASE_URL is set.
+ */
+import "../helpers/server-only-stub";
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { BillingDetails, MembershipView } from "@repo/contracts/http/billing";
+import { ok } from "@repo/contracts/http/envelope";
+import type { RouteHandler } from "@/lib/api/route";
+import { membershipWorld, TEST_URL, type MembershipWorld } from "../helpers/membership-world";
+
+describe("P10 membership reads and provider routes (Postgres + upstream mock)", { skip: TEST_URL ? false : "TEST_DATABASE_URL not set" }, () => {
+  let w!: MembershipWorld;
+  const H: Record<string, RouteHandler> = {};
+
+  before(async () => {
+    w = await membershipWorld();
+    H.membership = (await import("@/app/api/billing/membership/route")).GET as RouteHandler;
+    H.details = (await import("@/app/api/billing/details/route")).GET as RouteHandler;
+    H.invoice = (await import("@/app/api/billing/invoices/[paymentId]/route")).GET as RouteHandler;
+    H.portal = (await import("@/app/api/billing/portal/route")).POST as RouteHandler;
+    H.alias = (await import("@/app/api/customer-portal/route")).GET as unknown as RouteHandler;
+    H.refresh = (await import("@/app/api/billing/refresh/route")).POST as RouteHandler;
+  });
+
+  after(async () => {
+    await w?.teardown();
+  });
+
+  it("BIL-3: the view comes from the database only — no request reaches the provider — and answers 304 on its ETag", async () => {
+    const m = await w.member({ plan: "monthly", periodEndDays: 20 });
+    const viewer = await w.viewerOf(m.id);
+    const mark = w.state.requests.length;
+    const r = await w.call(H.membership!, viewer, { path: "/api/billing/membership" });
+    assert.equal(r.res.status, 200);
+    const view = ok(MembershipView).parse(r.json).data;
+    assert.equal(view.state, "active");
+    assert.equal(view.plan.key, "monthly");
+    assert.deepEqual(view.actions.switchTo, ["yearly"]);
+    assert.equal(view.actions.pause, true);
+    assert.equal(view.freshness.source, "db");
+    const etag = r.res.headers.get("etag");
+    assert.ok(etag, "private-etag");
+    assert.match(r.res.headers.get("cache-control") ?? "", /private/);
+    const again = await w.call(H.membership!, viewer, { path: "/api/billing/membership", headers: { "if-none-match": etag } });
+    assert.equal(again.res.status, 304);
+    assert.deepEqual(w.requestsSince(mark), [], "BIL-3 made no provider request");
+  });
+
+  it("BIL-3: 404 while account-v3 is off for the viewer", async () => {
+    const m = await w.member();
+    w.setFlag(false);
+    try {
+      const r = await w.call(H.membership!, await w.viewerOf(m.id), { path: "/api/billing/membership" });
+      assert.equal(r.res.status, 404);
+    } finally {
+      w.setFlag(true);
+    }
+  });
+
+  it("BIL-15: the provider object is applied with its own time; an older updated_at changes nothing (compare-and-set)", async () => {
+    const m = await w.member({ plan: "monthly" });
+    // The provider moved on (the member cancelled at the provider's portal): newer updated_at → applied.
+    const sub = w.state.subscriptions.get(m.subscriptionId)!;
+    sub.cancel_at_next_billing_date = true;
+    sub.updated_at = new Date().toISOString();
+    const r1 = await w.call(H.refresh!, await w.viewerOf(m.id), { method: "POST", path: "/api/billing/refresh", body: {} });
+    assert.equal(r1.res.status, 200, JSON.stringify(r1.json));
+    const d1 = (r1.json as { data: { membership: { state: string }; refreshed: boolean } }).data;
+    assert.equal(d1.refreshed, true);
+    assert.equal(d1.membership.state, "cancelling");
+    assert.ok(w.emits.some((e) => e.event === "entitlement:changed" && e.targets[0]?.userRef === m.ref), "the write fanned out");
+    // An older provider object (an out-of-order read) must not roll the row back.
+    sub.cancel_at_next_billing_date = false;
+    sub.updated_at = new Date(Date.now() - 3_600_000).toISOString();
+    const r2 = await w.call(H.refresh!, await w.viewerOf(m.id), { method: "POST", path: "/api/billing/refresh", body: {} });
+    assert.equal(r2.res.status, 200);
+    assert.equal((r2.json as { data: { membership: { state: string } } }).data.membership.state, "cancelling");
+    const row = await w.db.user.findUniqueOrThrow({ where: { id: m.id }, select: { cancelAtPeriodEnd: true } });
+    assert.equal(row.cancelAtPeriodEnd, true);
+  });
+
+  it("BIL-15: a provider outage answers 502 {kind: refresh} with the stored view", async () => {
+    const m = await w.member();
+    w.state.faults.push({ provider: "dodo", status: 503, times: 4, match: new RegExp(m.subscriptionId) });
+    try {
+      const r = await w.call(H.refresh!, await w.viewerOf(m.id), { method: "POST", path: "/api/billing/refresh", body: {} });
+      assert.equal(r.res.status, 502);
+      const err = (r.json as { error: { code: string; details: { kind: string; membership: { state: string } } } }).error;
+      assert.equal(err.code, "upstream_unavailable");
+      assert.equal(err.details.kind, "refresh");
+      assert.equal(err.details.membership.state, "active");
+    } finally {
+      w.state.faults = w.state.faults.filter((f) => !f.match?.test(m.subscriptionId));
+    }
+  });
+
+  it("BIL-4: the card and the payments come from the provider; a delay past 4 s answers 200 degraded", async () => {
+    const m = await w.member({ plan: "yearly" });
+    const r = await w.call(H.details!, await w.viewerOf(m.id), { path: "/api/billing/details" });
+    assert.equal(r.res.status, 200, JSON.stringify(r.json));
+    const d = ok(BillingDetails).parse(r.json).data;
+    assert.equal(d.degraded, false);
+    assert.deepEqual(d.card && { last4: d.card.last4, network: d.card.network, declined: d.card.declined }, { last4: "4242", network: "visa", declined: false });
+    assert.equal(d.invoices.length, 1);
+    assert.equal(d.invoices[0]!.description, "Coaching · yearly");
+    assert.equal(d.invoices[0]!.status, "paid");
+
+    const slow = await w.member();
+    w.state.delays.push({ provider: "dodo", ms: 4_600, match: new RegExp(`customers/${slow.customerId}`) });
+    try {
+      const t0 = Date.now();
+      const r2 = await w.call(H.details!, await w.viewerOf(slow.id), { path: "/api/billing/details" });
+      assert.equal(r2.res.status, 200);
+      const d2 = ok(BillingDetails).parse(r2.json).data;
+      assert.deepEqual(d2, { card: null, invoices: [], degraded: true });
+      assert.ok(Date.now() - t0 < 6_000, "gave up after about 4 s");
+      assert.ok(w.events.some((e) => e.event === "billing_degraded" && e.who === slow.ref));
+    } finally {
+      w.state.delays = [];
+    }
+  });
+
+  it("BIL-5: the member's own invoice streams as a private PDF attachment; another customer's payment is 404", async () => {
+    const a = await w.member();
+    const b = await w.member();
+    const own = w.state.payments.find((p) => p.customer_id === a.customerId)!;
+    const theirs = w.state.payments.find((p) => p.customer_id === b.customerId)!;
+    const r = await w.call(H.invoice!, await w.viewerOf(a.id), { path: `/api/billing/invoices/${own.payment_id}`, params: { paymentId: own.payment_id } });
+    assert.equal(r.res.status, 200);
+    assert.equal(r.res.headers.get("content-type"), "application/pdf");
+    assert.match(r.res.headers.get("content-disposition") ?? "", /^attachment;/);
+    assert.equal(r.res.headers.get("cache-control"), "private, no-store");
+    assert.match(Buffer.from(await r.res.arrayBuffer()).toString("latin1"), /^%PDF-1\.4/);
+    const other = await w.call(H.invoice!, await w.viewerOf(a.id), { path: `/api/billing/invoices/${theirs.payment_id}`, params: { paymentId: theirs.payment_id } });
+    assert.equal(other.res.status, 404);
+  });
+
+  it("reconcile (§7.7): a stale row (refreshed > 24 h ago) is re-read through the seam and applied by the compare-and-set", async () => {
+    const m = await w.member({ plan: "monthly" });
+    await w.db.$executeRawUnsafe(`UPDATE users SET "subscriptionUpdatedAt" = (now() AT TIME ZONE 'UTC') - interval '3 days' WHERE id = $1`, m.id);
+    const candidates = await w.db.$queryRawUnsafe<{ id: bigint }[]>(
+      (await import("@/lib/cron/tasks/membership-reconcile")).RECONCILE_CANDIDATES_SQL.replace("LIMIT $1", "LIMIT 100000"),
+    );
+    assert.ok(candidates.some((c) => c.id === m.id), "the stale row is a candidate (users_billing_reconcile_idx query)");
+    // The provider moved on without a webhook reaching us: the member cancelled at the provider.
+    const sub = w.state.subscriptions.get(m.subscriptionId)!;
+    sub.cancel_at_next_billing_date = true;
+    sub.updated_at = new Date().toISOString();
+    const { createMembershipReconcile } = await import("@/lib/cron/tasks/membership-reconcile");
+    const synced: bigint[] = [];
+    const afterFns: (() => unknown)[] = [];
+    const task = createMembershipReconcile({
+      // Only this test's row (the shared database holds other members the mock does not know); the provider read and
+      // the apply are the production ones.
+      listCandidates: async () => [{ id: m.id, subscriptionId: m.subscriptionId }],
+      syncClaims: async (id) => void synced.push(id),
+      reenqueuePurges: async () => 0,
+    });
+    const now = Date.now();
+    const result = await task.run({ now: new Date(now), clock: () => Date.now(), sleep: async () => undefined, after: (fn) => void afterFns.push(fn), deadlineMs: now + 60_000 });
+    assert.deepEqual(result.detail, { checked: 1, changed: 1, unchanged: 0, stale: 0, unmatched: 0, failed: 0, skipped: 0, purges: 0 });
+    for (const fn of afterFns) await fn();
+    assert.deepEqual(synced, [m.id]);
+    const row = await w.db.user.findUniqueOrThrow({ where: { id: m.id }, select: { cancelAtPeriodEnd: true, subscriptionSourceAt: true } });
+    assert.equal(row.cancelAtPeriodEnd, true);
+    assert.equal(row.subscriptionSourceAt?.toISOString(), new Date(String(sub.updated_at)).toISOString(), "the provider's own time is the source time");
+    // Run again: nothing newer at the provider → unchanged.
+    const again = await task.run({ now: new Date(), clock: () => Date.now(), sleep: async () => undefined, after: () => undefined, deadlineMs: Date.now() + 60_000 });
+    assert.equal((again.detail as { unchanged: number }).unchanged, 1);
+  });
+
+  // verify-2 C3: a read that changed nothing used to leave the row's place in the queue, so the same oldest rows were
+  // re-read every day and the rest (P1's "period ended an hour ago" heal rows among them) starved behind them.
+  it("reconcile: an unchanged re-read stamps billingCheckedAt and leaves the queue; a heal row behind it comes next", async () => {
+    const quiet = await w.member({ plan: "monthly" });
+    const heal = await w.member({ plan: "monthly" });
+    await w.db.$executeRawUnsafe(`UPDATE users SET "subscriptionUpdatedAt" = (now() AT TIME ZONE 'UTC') - interval '300 days', "billingCheckedAt" = NULL WHERE id = $1`, quiet.id);
+    // A lost renewal webhook: the period ended two hours ago; refreshed more recently than `quiet`.
+    await w.db.$executeRawUnsafe(
+      `UPDATE users SET "subscriptionUpdatedAt" = (now() AT TIME ZONE 'UTC') - interval '200 days', "billingCheckedAt" = NULL,
+              "currentPeriodEnd" = (now() AT TIME ZONE 'UTC') - interval '2 hours' WHERE id = $1`,
+      heal.id,
+    );
+    const { createMembershipReconcile, RECONCILE_CANDIDATES_SQL } = await import("@/lib/cron/tasks/membership-reconcile");
+    const order = async () =>
+      (await w.db.$queryRawUnsafe<{ id: bigint }[]>(RECONCILE_CANDIDATES_SQL.replace("LIMIT $1", "LIMIT 100000")))
+        .map((c) => c.id)
+        .filter((id) => id === quiet.id || id === heal.id);
+    assert.deepEqual(await order(), [quiet.id, heal.id], "oldest first");
+    // A one-row day (the real read + apply + mark): `quiet` is read, nothing changed at the provider.
+    const task = createMembershipReconcile({
+      listCandidates: async (limit) => {
+        const first = (await order()).slice(0, Math.min(limit, 1))[0]!;
+        return [{ id: first, subscriptionId: first === quiet.id ? quiet.subscriptionId : heal.subscriptionId }];
+      },
+      syncClaims: async () => undefined,
+      reenqueuePurges: async () => 0,
+    });
+    const run = () => task.run({ now: new Date(), clock: () => Date.now(), sleep: async () => undefined, after: () => undefined, deadlineMs: Date.now() + 60_000 });
+    const day1 = await run();
+    assert.equal((day1.detail as { checked: number }).checked, 1);
+    const [checked] = await w.db.$queryRawUnsafe<{ at: Date | null }[]>(`SELECT "billingCheckedAt" AS at FROM users WHERE id = $1`, quiet.id);
+    assert.ok(checked?.at && Date.now() - checked.at.getTime() < 60_000, "the read stamped billingCheckedAt");
+    // `quiet` was confirmed: no longer stale for 24 h, out of the queue; the heal row is first now.
+    assert.deepEqual(await order(), [heal.id]);
+    await run();
+    // The heal row stays eligible (its period end), but behind anything not confirmed since.
+    const [healChecked] = await w.db.$queryRawUnsafe<{ at: Date | null }[]>(`SELECT "billingCheckedAt" AS at FROM users WHERE id = $1`, heal.id);
+    assert.ok(healChecked?.at, "the heal row was read on day 2");
+  });
+
+  it("BIL-14 and the alias: a portal session for the viewer's own customer; none yet → 404 no_customer / 302 to the page", async () => {
+    const m = await w.member();
+    const r = await w.call(H.portal!, await w.viewerOf(m.id), { method: "POST", path: "/api/billing/portal", body: {} });
+    assert.equal(r.res.status, 200);
+    assert.match((r.json as { data: { url: string } }).data.url, new RegExp(`/dodo/portal/${m.customerId}$`));
+    const alias = await w.call(H.alias!, await w.viewerOf(m.id), { path: "/api/customer-portal" });
+    assert.equal(alias.res.status, 302);
+    assert.match(alias.res.headers.get("location") ?? "", new RegExp(`/dodo/portal/${m.customerId}$`));
+
+    const fresh = await w.makeUser();
+    const none = await w.call(H.portal!, await w.viewerOf(fresh.id), { method: "POST", path: "/api/billing/portal", body: {} });
+    assert.equal(none.res.status, 404);
+    assert.equal((none.json as { error: { details: { reason: string } } }).error.details.reason, "no_customer");
+    const aliasNone = await w.call(H.alias!, await w.viewerOf(fresh.id), { path: "/api/customer-portal" });
+    assert.equal(aliasNone.res.status, 302);
+    assert.match(aliasNone.res.headers.get("location") ?? "", /\/settings\/membership$/);
+  });
+});

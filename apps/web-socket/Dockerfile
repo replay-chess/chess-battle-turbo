@@ -17,6 +17,7 @@ COPY apps/web-socket/package.json ./apps/web-socket/
 COPY packages/typescript-config ./packages/typescript-config
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/db/package.json ./packages/db/
+COPY packages/domain/package.json ./packages/domain/
 COPY packages/game-core/package.json ./packages/game-core/
 COPY packages/chess-fixtures/package.json ./packages/chess-fixtures/
 # @repo/db devDepends on @repo/chess-analysis (P3 seeds and backfills), so the frozen install needs its manifest
@@ -45,6 +46,7 @@ COPY --from=deps /app/packages ./packages
 # Copy source code (the packages' sources over their installed node_modules)
 COPY packages/contracts ./packages/contracts
 COPY packages/db ./packages/db
+COPY packages/domain ./packages/domain
 COPY packages/game-core ./packages/game-core
 COPY packages/chess-fixtures ./packages/chess-fixtures
 COPY packages/chess-analysis ./packages/chess-analysis

@@ -9,7 +9,7 @@
  * `membership-reconcile` cron task (when their compare-and-set wrote), the Clerk `user.created`
  * webhook, and `scripts/backfill/sync-clerk-claims.ts`.
  */
-import { isEntitled, type EntitlementCore } from "@/lib/billing/entitlement-rules";
+import { isEntitled, isInPauseWindow, type EntitlementCore } from "@/lib/billing/entitlement-rules";
 
 export interface RcPublicMetadata {
   v: 1;
@@ -18,10 +18,17 @@ export interface RcPublicMetadata {
   lapsed: boolean;
   trialUsed: boolean;
   role: "ADMIN" | "USER";
+  /**
+   * P10 (§11.4, D6): true inside a pause window; the middleware sends a paused member from member pages to
+   * /settings/membership. A missing key reads as false, so members who never paused need no Clerk write.
+   */
+  paused?: boolean;
 }
 
 /** The keys this module owns inside `publicMetadata`. Anything else there is left alone. */
 export const CLAIM_KEYS = ["v", "onboarded", "entitled", "lapsed", "trialUsed", "role"] as const satisfies readonly (keyof RcPublicMetadata)[];
+/** P10: compared as a boolean (absent = false) and written only when it differs. */
+export const PAUSED_CLAIM = "paused" as const;
 
 /** Claims of a user row Clerk has not heard about yet (the `user.created` webhook writes these). */
 export const NEW_USER_CLAIMS: RcPublicMetadata = Object.freeze({
@@ -39,6 +46,9 @@ export type ClaimsRecord = EntitlementCore & {
   role: string;
   subscriptionId: string | null;
   trialStartedAt: Date | null;
+  /** P10 (D6): optional so records selected before M10 still type. */
+  pausedFrom?: Date | null;
+  pausedUntil?: Date | null;
 };
 
 /** Prisma `select` for `ClaimsRecord` plus what `syncClerkClaims` needs. */
@@ -53,27 +63,39 @@ export const CLAIMS_SELECT = {
   currentPeriodEnd: true,
   cancelAtPeriodEnd: true,
   trialStartedAt: true,
+  pausedFrom: true,
+  pausedUntil: true,
 } as const;
 
 /** Pure: `entitled = isEntitled(record, now)`; `lapsed = !entitled && (trialUsed || subscriptionId != null)`. */
 export function computeClaims(record: ClaimsRecord, now: Date): RcPublicMetadata {
   const entitled = isEntitled(record, now);
   const trialUsed = record.trialStartedAt !== null && record.trialStartedAt !== undefined;
+  const paused = isInPauseWindow(record, now);
   return {
     v: 1,
     onboarded: Boolean(record.onboarded),
     entitled,
-    lapsed: !entitled && (trialUsed || record.subscriptionId !== null),
+    // A paused member is not "lapsed" (the paywall would send them to /pricing): the pause claim routes them instead.
+    lapsed: !entitled && !paused && (trialUsed || record.subscriptionId !== null),
     trialUsed,
     role: record.role === "ADMIN" ? "ADMIN" : "USER",
+    ...(paused ? { paused: true } : {}),
   };
+}
+
+/** What `syncClerkClaims` writes: the claims, plus `paused: false` when Clerk still holds a stale `paused: true`. */
+export function claimsToWrite(current: unknown, claims: RcPublicMetadata): RcPublicMetadata {
+  const md = current && typeof current === "object" ? (current as Record<string, unknown>) : {};
+  if (claims.paused !== true && md[PAUSED_CLAIM] === true) return { ...claims, paused: false };
+  return claims;
 }
 
 /** True when `current` (a user's publicMetadata) already holds exactly `claims` for our keys. */
 export function claimsMatch(current: unknown, claims: RcPublicMetadata): boolean {
   if (!current || typeof current !== "object") return false;
   const md = current as Record<string, unknown>;
-  return CLAIM_KEYS.every((key) => md[key] === claims[key]);
+  return CLAIM_KEYS.every((key) => md[key] === claims[key]) && (md[PAUSED_CLAIM] === true) === (claims.paused === true);
 }
 
 export type ClaimsSyncResult = "updated" | "unchanged" | "skipped" | "failed";
@@ -131,7 +153,7 @@ export async function syncClerkClaimsDetailed(userId: bigint, deps?: ClaimsDeps)
     const claims = computeClaims(user, d.now());
     const current = await d.getMetadata(user.googleId);
     if (claimsMatch(current, claims)) return "unchanged";
-    await d.updateMetadata(user.googleId, claims);
+    await d.updateMetadata(user.googleId, claimsToWrite(current, claims));
     return "updated";
   } catch (err) {
     const status = err && typeof err === "object" && "status" in err ? String((err as { status: unknown }).status) : "none";

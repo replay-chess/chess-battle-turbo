@@ -84,6 +84,9 @@ describe("the I/O lane runs REVIEW_TEXT while the engine lane is blocked (Postgr
   it("REVIEW_TEXT is DONE in well under the 10 s an analysis search holds the engine", async () => {
     const white = await makeUser(env.owner, "lw");
     const black = await makeUser(env.owner, "lb");
+    // P7 review round 3 (FIX-3 B1) writes the model text for entitled members only (else TEMPLATE): the reviewed side
+    // is a paying member, as on the review page this test stands for.
+    await env.owner.query(`UPDATE users SET "subscriptionStatus" = 'active' WHERE id = $1::bigint`, [white.id]);
     const game = async () => {
       const g = await makeGame(env.owner, white, black, { plyCount: G01.length, analysisStatus: "QUEUED" });
       await env.owner.query(`UPDATE games SET moves = $2, "plyCount" = $3, "timeClass" = 'BLITZ' WHERE id = $1`, [g.id, G01.join(" "), G01.length]);

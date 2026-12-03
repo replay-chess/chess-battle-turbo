@@ -51,10 +51,18 @@ test("wasm, build manifests and server files fail; present assets pass and count
   assert.match(over.problems[0]!, /over the/);
 });
 
-// The real build, when one is present (CI runs the script itself after `pnpm --filter web build`).
+// The real build, when one is present (CI runs the script itself after `pnpm --filter web build`). public/sw.js is
+// written by whichever build ran last, so the check runs only when it was written by the dist this run reads
+// (NEXT_DIST_DIR, else .next): that dist's BUILD_ID is the revision of the sw.js page entries. Another build's sw.js is
+// skipped, never compared with this dist's files (P10 FIX-1, regression red 2: a local run with several dists).
 const builtSw = path.join(WEB_DIR, "public/sw.js");
 const builtNext = path.join(WEB_DIR, process.env.NEXT_DIST_DIR || ".next");
-test("the built sw.js precaches only files that exist, and no source map", { skip: !existsSync(builtSw) || !existsSync(builtNext) }, () => {
+function swSkipReason(): string | false {
+  if (!existsSync(builtSw) || !existsSync(path.join(builtNext, "BUILD_ID"))) return "no build";
+  const id = readFileSync(path.join(builtNext, "BUILD_ID"), "utf8").trim();
+  return readFileSync(builtSw, "utf8").includes(`revision:"${id}"`) ? false : "public/sw.js was written by another build";
+}
+test("the built sw.js precaches only files that exist, and no source map", { skip: swSkipReason() }, () => {
   const { entries } = readPrecache(readFileSync(builtSw, "utf8"));
   const { problems } = checkPrecache(entries, { next: builtNext, public: path.join(WEB_DIR, "public") });
   assert.deepEqual(problems, []);

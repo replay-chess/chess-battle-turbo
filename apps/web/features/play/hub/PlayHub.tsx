@@ -45,6 +45,7 @@ import {
   HUB_TITLE,
   LIMIT_ENDED_TEXT,
   LIMIT_PAYMENT_TEXT,
+  LIMIT_PAUSED_TEXT,
   LIMIT_TRIAL_TEXT,
   LIVE_GAME_NOTE,
   NOTES,
@@ -98,12 +99,13 @@ export type HubFailure =
 /** `/dev/ui/play/hub`: a fixed state, no requests. */
 export type HubDemo = { state?: "creating" | "error" | "limit"; reason?: SubscriptionReason; offline?: boolean; query?: string };
 
-const SUBSCRIPTION_REASONS: readonly SubscriptionReason[] = ["trial_available", "trial_used", "expired", "payment_failed"];
+const SUBSCRIPTION_REASONS: readonly SubscriptionReason[] = ["trial_available", "trial_used", "expired", "payment_failed", "paused"];
 const LIMIT_TEXT: Record<SubscriptionReason, string> = {
   trial_available: LIMIT_TRIAL_TEXT,
   trial_used: LIMIT_ENDED_TEXT,
   expired: LIMIT_ENDED_TEXT,
   payment_failed: LIMIT_PAYMENT_TEXT,
+  paused: LIMIT_PAUSED_TEXT,
 };
 
 /** What a failed create means on the hub (§5.6 hub column). */

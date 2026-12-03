@@ -5,6 +5,7 @@ import {
   serializeTournament,
   getCurrentUserParticipant,
   searchTournamentParticipants,
+  userOrDeleted,
 } from "@/lib/services/tournament/tournament.service";
 import { notifyTournamentEvent } from "@/lib/services/tournament/notify-websocket";
 import { prisma } from "@/lib/prisma";
@@ -103,7 +104,7 @@ export async function GET(
         currentUserParticipant,
         activeGames: activeGames.map((g) => ({
           referenceId: g.referenceId,
-          creator: g.creator,
+          creator: userOrDeleted(g.creator),
           opponent: g.opponent,
           startedAt: g.startedAt?.toISOString() ?? null,
         })),

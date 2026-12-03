@@ -30,6 +30,7 @@ export const COOKIE_INVENTORY: readonly InventoryEntry[] = [
   { name: "rc_onb_next", kind: "cookie", category: "essential", provider: "ReplayChess", purpose: "Where to continue after setup.", lifetime: "Until setup ends" },
   { name: "rc_act", kind: "cookie", category: "essential", provider: "ReplayChess", purpose: "Lets you into the app right after you start a membership, before your sign-in refreshes.", lifetime: "2 minutes" },
   { name: "rc_lichess_pkce", kind: "cookie", category: "essential", provider: "ReplayChess", purpose: "Protects the Lichess connection step.", lifetime: "10 minutes" },
+  { name: "rc_pv", kind: "cookie", category: "essential", provider: "ReplayChess", purpose: "Which version of your synced settings this browser already holds, so pages load them without a flash.", lifetime: "1 year" },
   { name: "theme", kind: "localStorage", category: "essential", provider: "ReplayChess", purpose: "Your light or dark theme.", lifetime: "Until you clear it" },
   { name: "rc-*", kind: "localStorage", category: "essential", provider: "ReplayChess", purpose: "Your app preferences and unsent work (board settings, shortcuts, banners you closed, training answers waiting to sync).", lifetime: "Until you clear it" },
   { name: "rc:*", kind: "localStorage", category: "essential", provider: "ReplayChess", purpose: "Sound and narration settings, and when to remind you about installing the app.", lifetime: "Until you clear it" },

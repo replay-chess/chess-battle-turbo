@@ -13,6 +13,10 @@ export const USER_FIXTURE_CHALLENGE_CODE = "8KQ2XM7P";
 export const USER_FIXTURE_CHALLENGE_GAME_REF = "cm3p9chl0004slzpfriend7g2";
 /** A 40-character display name (the token's DISPLAY_NAME_MAX), clipped to the event's 32 bytes. */
 export const USER_FIXTURE_LONG_NAME = "Alexandra Konstantinova-Petrovskaya, Jr.";
+/** P10: a data export job and the board's username (`knightowl_88`); a 20-character username for the worst case. */
+export const USER_FIXTURE_EXPORT_REF = "cm3p10xp0rt0005slzpdata7z1";
+export const USER_FIXTURE_USERNAME = "knightowl_88";
+export const USER_FIXTURE_LONG_USERNAME = "a_twenty_char_handle";
 
 /** Typical payloads, as the Done screen sees an import of the design's 480 games. */
 export function userEventFixtures(): { [N in UserEventName]: UserEventPayload<N> } {
@@ -85,6 +89,12 @@ export function userEventFixtures(): { [N in UserEventName]: UserEventPayload<N>
     },
     "challenge:declined": { v: 1, code: USER_FIXTURE_CHALLENGE_CODE, by: { displayName: "Priya Raman" } },
     "prefs:updated": { v: 1, version: 13 },
+    // P10 (phase-10 §5.4): a profile edit on another device, a block from the profile menu, the export the worker
+    // built, and the first milestone of a new member.
+    "profile:updated": { v: 1, fields: ["displayName", "avatar"] },
+    "blocks:changed": { v: 1, username: USER_FIXTURE_USERNAME, blocked: true },
+    "export:ready": { v: 1, jobRef: USER_FIXTURE_EXPORT_REF, expiresAt: "2026-11-24T09:30:00.000Z" },
+    "milestone:awarded": { v: 1, kind: "GAMES_PLAYED", key: "10", title: "10 games played", detail: "Your first ten games on ReplayChess." },
   };
 }
 
@@ -142,6 +152,8 @@ export function worstUserEventFixtures(): { [N in UserEventName]: UserEventPaylo
       },
       subscriptionUpdatedAt: "2026-12-10T09:30:00.000Z",
       paymentFailed: true,
+      // P10: the longest cause.
+      cause: "scheduled_change",
     },
     "bank:due_changed": { v: 1, bankDue: 99_999, dueRaw: 99_999, total: 99_999, nextAt: "2026-12-31T08:00:00.000Z" },
     "mistakes:added": { v: 1, games: 99_999, added: 99_999, cardsAdded: 99_999, total: 99_999, bankDue: 99_999 },
@@ -177,5 +189,16 @@ export function worstUserEventFixtures(): { [N in UserEventName]: UserEventPaylo
     },
     "challenge:declined": { v: 1, code: USER_FIXTURE_CHALLENGE_CODE, by: { displayName: clipDisplayName(USER_FIXTURE_LONG_NAME) } },
     "prefs:updated": { v: 1, version: 2_147_483_647 },
+    // P10: every profile field; a 20-character username; a milestone at the schema limits (80 / 120 characters).
+    "profile:updated": { v: 1, fields: ["displayName", "avatar", "bio", "country", "visibility", "username", "timeZone"] },
+    "blocks:changed": { v: 1, username: USER_FIXTURE_LONG_USERNAME, blocked: false },
+    "export:ready": { v: 1, jobRef: USER_FIXTURE_EXPORT_REF, expiresAt: "2026-12-31T23:59:59.999Z" },
+    "milestone:awarded": {
+      v: 1,
+      kind: "x".repeat(40),
+      key: "k".repeat(80),
+      title: "T".repeat(80),
+      detail: "D".repeat(120),
+    },
   };
 }

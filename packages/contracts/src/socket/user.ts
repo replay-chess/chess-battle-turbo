@@ -11,6 +11,8 @@ import { ProviderSlug, ImportErrorCode } from "../http/accounts";
 import { Ref } from "../http/common";
 import { Entitlement } from "../http/me";
 import { ProgressStepKey } from "../http/weakness";
+import { ENTITLEMENT_CAUSES } from "../http/billing.plain";
+import { USERNAME_RE } from "../http/profile.rules";
 
 const Count = z.int().min(0);
 
@@ -84,6 +86,11 @@ export const EntitlementChangedEvent = z.object({
   entitlement: Entitlement,
   subscriptionUpdatedAt: z.iso.datetime().nullable(),
   paymentFailed: z.boolean().optional(),
+  /**
+   * P10 (phase-10 §5.4, plan §0.2 "one event"): why it changed. `payment_*` also stales `qk.billing.details()`;
+   * `pause_start` / `pause_end` come from the pause-edge job (INT-P2). Optional: P4's emitters send none.
+   */
+  cause: z.enum(ENTITLEMENT_CAUSES).optional(),
 });
 export type EntitlementChangedEvent = z.infer<typeof EntitlementChangedEvent>;
 
@@ -252,6 +259,59 @@ export const PrefsUpdatedEvent = z.object({
 });
 export type PrefsUpdatedEvent = z.infer<typeof PrefsUpdatedEvent>;
 
+// ── P10 (phase-10 plan §5.4, §7.4): profile, blocks, export and milestone events ──────────────────────────────────
+// The web (kid `web`) emits `profile:updated` (ME-6b, ME-7, P5 W8 on a zone change) and `blocks:changed` (ME-12a/b,
+// to the blocker's own room only: the blocked user is never told); the worker (kid `wk`) emits `export:ready`
+// (EXPORT_BUILD) and `milestone:awarded` (MILESTONES_EVALUATE).
+export const PROFILE_FIELDS = ["displayName", "avatar", "bio", "country", "visibility", "username", "timeZone"] as const;
+export type ProfileField = (typeof PROFILE_FIELDS)[number];
+
+/** Stale `qk.me()`, `qk.profile.mine()` and `qk.players.public(self)` in every tab and device. */
+export const ProfileUpdatedEvent = z.object({
+  v: z.literal(1),
+  fields: z.array(z.enum(PROFILE_FIELDS)).min(1).max(PROFILE_FIELDS.length),
+  /**
+   * Set when `fields` has "visibility": the profile is now private. The socket then drops every presence watch of
+   * this member and refuses the tickets signed before (verify-1 F2); public again: nothing to do.
+   */
+  private: z.boolean().optional(),
+});
+export type ProfileUpdatedEvent = z.infer<typeof ProfileUpdatedEvent>;
+
+/** Patch `qk.players.viewer(username).blocked`; the socket drops its cached block set for this user (Matchmaker). */
+export const BlocksChangedEvent = z.object({
+  v: z.literal(1),
+  username: z.string().regex(USERNAME_RE),
+  blocked: z.boolean(),
+});
+export type BlocksChangedEvent = z.infer<typeof BlocksChangedEvent>;
+
+/** `setQueryData(qk.account.exportStatus(), ready)` + the "Your data export is ready" toast. */
+export const ExportReadyEvent = z.object({
+  v: z.literal(1),
+  jobRef: Ref,
+  expiresAt: z.iso.datetime(),
+});
+export type ExportReadyEvent = z.infer<typeof ExportReadyEvent>;
+/** One frame per export (a retried emit is not shown twice). */
+export function exportReadyDedupeKey(jobRef: string): string {
+  return `export:ready:${jobRef}`;
+}
+
+/** The achievement toast; stale `qk.mine.milestones()` and `qk.players.public(self)`. */
+export const MilestoneAwardedEvent = z.object({
+  v: z.literal(1),
+  kind: z.string().max(40),
+  key: z.string().max(80),
+  title: z.string().max(80),
+  detail: z.string().max(120).nullable(),
+});
+export type MilestoneAwardedEvent = z.infer<typeof MilestoneAwardedEvent>;
+/** One frame per awarded milestone. */
+export function milestoneAwardedDedupeKey(userRef: string, kind: string, key: string): string {
+  return `milestone:${userRef}:${kind}:${key}`;
+}
+
 // ── Registry input (registry.ts spreads these into EMIT_EVENTS with `to: ["user"]`, `seq: false`) ──────────────
 export const USER_EVENTS = {
   "import:progress": ImportProgressEvent,
@@ -266,6 +326,11 @@ export const USER_EVENTS = {
   "challenge:accepted": ChallengeAcceptedEvent,
   "challenge:declined": ChallengeDeclinedEvent,
   "prefs:updated": PrefsUpdatedEvent,
+  // P10
+  "profile:updated": ProfileUpdatedEvent,
+  "blocks:changed": BlocksChangedEvent,
+  "export:ready": ExportReadyEvent,
+  "milestone:awarded": MilestoneAwardedEvent,
 } as const;
 export type UserEventName = keyof typeof USER_EVENTS;
 export type UserEventPayload<N extends UserEventName> = z.output<(typeof USER_EVENTS)[N]>;
@@ -283,6 +348,10 @@ export const USER_EVENT_NAMES = Object.keys(USER_EVENTS) as UserEventName[];
  * READY frame is 112 B).
  * P9 (phase-09 §7.3, §9.4 "≤ 120 B", asserted by test/user.p9.test.ts with a 25-character ref and a 32-byte name):
  * challenge:accepted 119 B, challenge:declined 81 B, prefs:updated 26 B (a 10-digit version).
+ * P10 (phase-10 §5.4; asserted by test/user.p4.test.ts at the schema limits): profile:updated with all seven fields
+ * 92 B (108 B with FIX-1's `private`), blocks:changed with a 20-character username 57 B, export:ready 84 B, milestone:awarded with a 40-character
+ * kind, an 80-character key and title and a 120-character detail 369 B (the toast copy needs the room);
+ * entitlement:changed with `cause: "scheduled_change"` 574 B, inside P4's 640 B.
  */
 export const USER_EVENT_BUDGETS = {
   "import:progress": 192,
@@ -298,4 +367,8 @@ export const USER_EVENT_BUDGETS = {
   "challenge:accepted": 120,
   "challenge:declined": 96,
   "prefs:updated": 32,
+  "profile:updated": 120,
+  "blocks:changed": 64,
+  "export:ready": 96,
+  "milestone:awarded": 384,
 } as const satisfies Record<UserEventName, number>;

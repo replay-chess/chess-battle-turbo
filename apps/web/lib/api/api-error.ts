@@ -34,6 +34,8 @@ export const DEFAULT_ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   gone: "This is no longer available.",
   // Phase 7 ledger row (@repo/contracts/http/codes): the coach's day, month, trial or cost cap.
   fair_use_limit: "You've reached the fair-use limit for now. It resets soon.",
+  // Phase 10 ledger row (@repo/contracts/http/codes): DELETE /api/me without a fresh Clerk step-up.
+  reverification_required: "Confirm it's you to continue.",
 };
 
 export type ApiErrorInit = {

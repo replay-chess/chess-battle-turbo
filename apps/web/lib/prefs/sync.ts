@@ -13,15 +13,58 @@
 //                  device that saved, and its sibling tabs told over BroadcastChannel first, never refetch. While a
 //                  PATCH of this tab is in flight the check waits for its answer (the event may be its own echo).
 //   resync         after a reconnect gap (P2's hello rule) one refetch, since an event may have been missed.
+//
+// Phase 10 (plan §5.2 "Change a control", §5.3, §4.5 save pill): the same engine carries the board, pieces, sound,
+// appearance and notifications leaves (`sectionsPending`) in the same PATCH and the same sibling messages. The app-wide
+// instance (<PrefsBootstrap>) also reports a status for the Settings save pill (`onStatus`: saving → saved, or
+// retrying ×3 at 1 s, 3 s, 9 s → failed "Saved on this device · Couldn't sync"); `retryMs` is empty by default, so the
+// Play hub's provider keeps P9's behaviour (a failure waits for the next change or load).
 import type { PlayPrefs, PlayPrefsPatch, PrefsData, PrefsPatchInput } from "@repo/contracts/http/preferences";
 import { PREFS_BROADCAST_CHANNEL, PREFS_PATCH_DEBOUNCE_MS } from "@repo/contracts/http/play-paths";
 import { shouldRefetchPrefs } from "@/features/play/api/prefs";
-import { applyServerPrefs, applySiblingChange, hasPending, type PrefsSeed, type PrefsState, type PrefsStorage, type PrefsStore } from "./store";
+import { getLeaf, leafPaths, setLeaf, type PrefsDoc } from "./merge";
+import {
+  applyServerPrefs,
+  applySiblingChange,
+  hasPending,
+  sectionsOfDoc,
+  type PrefsSeed,
+  type PrefsState,
+  type PrefsStorage,
+  type PrefsStore,
+  type SectionPrefs,
+  type SectionsPatch,
+} from "./store";
 
-/** Sibling-tab messages on BroadcastChannel('rc-prefs'). `u` = the member's ref (another member's tab ignores them). */
+/**
+ * Sibling-tab messages on BroadcastChannel('rc-prefs'). `u` = the member's ref (another member's tab ignores them).
+ * `sections` (Phase 10) is optional so a tab of the previous release still understands the message.
+ */
 export type PrefsMessage =
-  | { t: "change"; from: string; u: string; patch: PlayPrefsPatch }
-  | { t: "saved"; from: string; u: string; play: PlayPrefs; version: number; updatedAt: string | null };
+  | {
+      t: "change";
+      from: string;
+      u: string;
+      patch: PlayPrefsPatch;
+      sections?: SectionsPatch;
+    }
+  | {
+      t: "saved";
+      from: string;
+      u: string;
+      play: PlayPrefs;
+      version: number;
+      updatedAt: string | null;
+      sections?: SectionPrefs;
+    };
+
+/** What the Settings save pill shows (phase-10 §4.5). */
+export type PrefsSyncStatus =
+  | { state: "idle" }
+  | { state: "saving" }
+  | { state: "saved"; at: number; keys: string[] }
+  | { state: "retrying"; attempts: number }
+  | { state: "failed"; attempts: number };
 
 export interface PrefsChannel {
   postMessage(message: PrefsMessage): void;
@@ -47,6 +90,14 @@ export interface PrefsSyncDeps {
   storage?: PrefsStorage | null;
   /** Called with every server document the store took (the app writes `qk.prefs()`). */
   onServer?(data: PrefsData): void;
+  /** Retry delays after a failed PATCH (the app passes PREFS_SYNC_RETRY_MS); empty: no retry (P9's behaviour). */
+  retryMs?: readonly number[];
+  /** Status changes (the app-wide instance drives the save pill). */
+  onStatus?(status: PrefsSyncStatus): void;
+  /** The leaf paths of every successful PATCH (telemetry `settings_changed {section, keys}`; keys only, no values). */
+  onSaved?(paths: string[]): void;
+  /** Epoch ms (tests). */
+  now?: () => number;
 }
 
 export interface PrefsSync {
@@ -56,6 +107,8 @@ export interface PrefsSync {
   onRemoteVersion(version: number): Promise<boolean>;
   /** A reconnect after a gap: one refetch. */
   onResync(): Promise<void>;
+  /** "Retry" on the save pill (and `online`): the retry count starts over and the pending leaves go now. */
+  retry(): Promise<void>;
   /** PATCHes sent and refetches made (telemetry and tests). */
   readonly stats: { patches: number; refetches: number };
   dispose(): void;
@@ -94,6 +147,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** A sibling's message for this member, validated; null for our own, another member's or a malformed one. */
 export function parsePrefsMessage(data: unknown, selfId: string, userRef: string): PrefsMessage | null {
   if (!isRecord(data) || typeof data.from !== "string" || data.from === selfId || data.u !== userRef) return null;
+  if (data.sections !== undefined && !isRecord(data.sections)) return null;
   if (data.t === "change" && isRecord(data.patch)) return data as PrefsMessage;
   if (
     data.t === "saved" &&
@@ -121,8 +175,27 @@ export function changedLeaves(prev: PlayPrefsPatch, next: PlayPrefsPatch): PlayP
   return any ? (out as PlayPrefsPatch) : null;
 }
 
+/** The section leaves whose pending value changed from `prev` to `next` (a local change), or null when none did. */
+export function changedSectionLeaves(prev: SectionsPatch, next: SectionsPatch): SectionsPatch | null {
+  if (prev === next) return null;
+  let out: PrefsDoc = {};
+  let any = false;
+  for (const path of leafPaths(next)) {
+    const value = getLeaf(next, path);
+    if (JSON.stringify(getLeaf(prev, path)) === JSON.stringify(value)) continue;
+    out = setLeaf(out, path, value);
+    any = true;
+  }
+  return any ? (out as SectionsPatch) : null;
+}
+
 export function seedOf(data: PrefsData): PrefsSeed {
-  return { play: data.prefs.play, version: data.version, updatedAt: data.updatedAt };
+  return {
+    play: data.prefs.play,
+    version: data.version,
+    updatedAt: data.updatedAt,
+    sections: sectionsOfDoc(data.prefs),
+  };
 }
 
 export function createPrefsSync(store: PrefsStore, deps: PrefsSyncDeps): PrefsSync {
@@ -142,6 +215,17 @@ export function createPrefsSync(store: PrefsStore, deps: PrefsSyncDeps): PrefsSy
   let inFlight: Promise<void> | null = null;
   let remoteWhileInFlight = -1;
   let disposed = false;
+  const retryMs = deps.retryMs ?? [];
+  const now = deps.now ?? Date.now;
+  let failures = 0;
+  let retryTimer: unknown = null;
+  const status = (s: PrefsSyncStatus) => {
+    try {
+      deps.onStatus?.(s);
+    } catch {
+      // A status listener never breaks the sync.
+    }
+  };
 
   const post = (message: PrefsMessage) => {
     try {
@@ -151,8 +235,8 @@ export function createPrefsSync(store: PrefsStore, deps: PrefsSyncDeps): PrefsSy
     }
   };
 
-  const take = (data: PrefsData, sent?: PlayPrefsPatch): boolean => {
-    const applied = applyServerPrefs(store, seedOf(data), sent, storage);
+  const take = (data: PrefsData, sent?: PlayPrefsPatch, sentSections?: SectionsPatch): boolean => {
+    const applied = applyServerPrefs(store, seedOf(data), sent, storage, sentSections);
     if (applied) deps.onServer?.(data);
     return applied;
   };
@@ -185,14 +269,53 @@ export function createPrefsSync(store: PrefsStore, deps: PrefsSyncDeps): PrefsSy
     }
     const state: PrefsState = store.getState();
     if (!hasPending(state)) return;
+    if (retryTimer !== null) {
+      timers.clear(retryTimer);
+      retryTimer = null;
+    }
     const sent: PlayPrefsPatch = { ...state.pending };
+    const sentSections: SectionsPatch = JSON.parse(JSON.stringify(state.sectionsPending ?? {})) as SectionsPatch;
+    const hasPlay = Object.values(sent).some((v) => v !== undefined);
+    const patch = {
+      ...(hasPlay ? { play: sent } : {}),
+      ...sentSections,
+    } as PrefsPatchInput["patch"];
     stats.patches += 1;
+    status({ state: "saving" });
     inFlight = (async () => {
       try {
-        const data = await deps.send({ patch: { play: sent }, baseVersion: state.version });
-        if (take(data, sent)) post({ t: "saved", from: tabId, u: userRef, play: data.prefs.play, version: data.version, updatedAt: data.updatedAt });
+        const data = await deps.send({ patch, baseVersion: state.version });
+        failures = 0;
+        if (take(data, sent, sentSections)) {
+          post({
+            t: "saved",
+            from: tabId,
+            u: userRef,
+            play: data.prefs.play,
+            version: data.version,
+            updatedAt: data.updatedAt,
+            sections: sectionsOfDoc(data.prefs),
+          });
+        }
+        const keys = [...leafPaths(hasPlay ? { play: sent } : {}), ...leafPaths(sentSections)];
+        status({ state: "saved", at: now(), keys });
+        deps.onSaved?.(keys);
       } catch {
-        // Failure keeps the local value and shows nothing; the leaves stay pending (and persisted).
+        // Failure keeps the local value; the leaves stay pending (and persisted). With retries, the next attempt is
+        // scheduled; after the last one the pill says "Couldn't sync" until Retry, `online` or the next change.
+        failures += 1;
+        if (failures <= retryMs.length && !disposed) {
+          status({ state: "retrying", attempts: failures });
+          retryTimer = timers.set(
+            () => {
+              retryTimer = null;
+              void flush();
+            },
+            retryMs[failures - 1]!,
+          );
+        } else {
+          status({ state: "failed", attempts: failures });
+        }
       }
     })();
     try {
@@ -209,8 +332,15 @@ export function createPrefsSync(store: PrefsStore, deps: PrefsSyncDeps): PrefsSy
 
   const unsubscribe = store.subscribe((next, prev) => {
     const changed = changedLeaves(prev.pending, next.pending);
-    if (!changed) return;
-    post({ t: "change", from: tabId, u: userRef, patch: changed });
+    const changedSections = changedSectionLeaves(prev.sectionsPending, next.sectionsPending);
+    if (!changed && !changedSections) return;
+    post({
+      t: "change",
+      from: tabId,
+      u: userRef,
+      patch: changed ?? {},
+      ...(changedSections ? { sections: changedSections } : {}),
+    });
     schedule();
   });
 
@@ -218,9 +348,17 @@ export function createPrefsSync(store: PrefsStore, deps: PrefsSyncDeps): PrefsSy
     channel.onmessage = (event) => {
       const message = parsePrefsMessage(event.data, tabId, userRef);
       if (!message) return;
-      if (message.t === "change") applySiblingChange(store, message.patch);
+      if (message.t === "change") applySiblingChange(store, message.patch, message.sections);
       // The sibling already wrote its answer to its own query cache; here only the store takes it.
-      else applyServerPrefs(store, { play: message.play, version: message.version, updatedAt: message.updatedAt }, undefined, storage);
+      else {
+        const seed: PrefsSeed = {
+          play: message.play,
+          version: message.version,
+          updatedAt: message.updatedAt,
+        };
+        if (message.sections) seed.sections = sectionsOfDoc(message.sections);
+        applyServerPrefs(store, seed, undefined, storage);
+      }
     };
   }
 
@@ -253,11 +391,25 @@ export function createPrefsSync(store: PrefsStore, deps: PrefsSyncDeps): PrefsSy
     async onResync() {
       await refetch();
     },
+    async retry() {
+      failures = 0;
+      if (retryTimer !== null) {
+        timers.clear(retryTimer);
+        retryTimer = null;
+      }
+      if (timer !== null) {
+        timers.clear(timer);
+        timer = null;
+      }
+      await flush();
+    },
     stats,
     dispose() {
       disposed = true;
       if (timer !== null) timers.clear(timer);
       timer = null;
+      if (retryTimer !== null) timers.clear(retryTimer);
+      retryTimer = null;
       unsubscribe();
       if (channel) {
         channel.onmessage = null;

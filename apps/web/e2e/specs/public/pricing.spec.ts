@@ -17,6 +17,7 @@ import { expect, test as telemetryTest } from "../../fixtures/telemetry";
 import { signInViaPricing as signIn } from "./_lib/sign-in";
 import { e2eDatabaseUrl } from "../review/_lib/review";
 import { userKey } from "../../../lib/rate-limit-db";
+import { ACCOUNT_V3_ON } from "../../fixtures/account-v3";
 
 const test = mergeTests(authTest, telemetryTest);
 // Every page here is served by a shared `next dev` while other packages build: triple the per-test budget (Playwright's
@@ -219,8 +220,8 @@ test.describe("pricing v3 signed in @p11", () => {
     await expect(membership).toContainText("$4.99");
     await expect(visible(page, "pricing-membership-line")).toHaveText(/^Monthly · (renews|ends) \d{1,2} [A-Z][a-z]{2}$/);
     const manage = isMobile ? visible(page, "pricing-cta") : visible(page, "pricing-manage");
-    // Today's billing portal until P10's Settings · Membership (lib/billing/manage-billing.ts, FIX-1).
-    await expect(manage).toHaveAttribute("href", "/api/customer-portal");
+    // The billing portal with account-v3 off; P10's Settings · Membership with it on (lib/billing/manage-billing.ts).
+    await expect(manage).toHaveAttribute("href", ACCOUNT_V3_ON ? "/settings/membership" : "/api/customer-portal");
     await expect(page.getByTestId("plan-toggle")).toHaveCount(0);
   });
 

@@ -378,6 +378,16 @@ describe("shell parity (plan §8.2, lib/shell/shell-user.ts)", () => {
       assert.equal(shell.user.hasBillingPortal, v.entitlement.hasBillingPortal, c.name);
     }
   });
+
+  it("a member inside a pause window is not a member for the shell either (P10 D6; verify-2 UI N5)", () => {
+    const paused = paid({ pausedFrom: at(-2 * DAY), pausedUntil: at(20 * DAY) } as Partial<ViewerRecord>);
+    const v = toViewer(paused, opts);
+    assert.equal(v.entitlement.member, false);
+    assert.equal(toShellSession(toShellUserRecord(paused), opts).member, false, "marketing chrome, as the pages that gate them");
+    // A pause scheduled for later keeps the member shell.
+    const later = paid({ pausedFrom: at(5 * DAY), pausedUntil: at(35 * DAY) } as Partial<ViewerRecord>);
+    assert.equal(toShellSession(toShellUserRecord(later), opts).member, true);
+  });
 });
 
 const { viewerRatingsOf, ratingHeadline, storedRatingsOf, meDataOf } = await import("./viewer-dto");

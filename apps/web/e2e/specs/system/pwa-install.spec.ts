@@ -21,8 +21,13 @@ const PROMPT = "pwa-install";
 const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
 const TOAST_SNOOZED = "We’ll ask again in 14 days.";
 const TOAST_INSTALLED = "ReplayChess is installed. Open it from your apps.";
-// Until P10's Settings · Notifications row exists the iOS toast is the snooze line (install-copy.ts, FIX-1).
-const TOAST_IOS = TOAST_SNOOZED;
+/**
+ * P10 (cross-phase swap, install-copy.ts `iosDismissedToast`): with `account-v3` on for the server under test (the same
+ * reading as playwright.config.ts P10_FLAGS_ON) the iOS toast points at Settings · Notifications' Install row; with it
+ * off (the flags-off project) it is the snooze line.
+ */
+const P10_ACCOUNT_ON = !/(?:^|,)\s*account-v3:off\b/.test(process.env.FLAGS_OVERRIDE ?? "") && process.env.E2E_ACCOUNT_V3 !== "off";
+const TOAST_IOS = P10_ACCOUNT_ON ? "You can install any time from Settings · Notifications." : TOAST_SNOOZED;
 
 type Seed = { visits?: number; firstGameDone?: boolean };
 

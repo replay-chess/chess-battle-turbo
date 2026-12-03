@@ -6,11 +6,13 @@ import { logger } from "@/lib/logger";
 import {
   fieldsFromSnapshot,
   isEntitled,
+  p10FieldsFromSnapshot,
   providerTimeOf,
   shouldApplySnapshot,
   summarizeEntitlement,
   type EntitlementRecord,
   type EntitlementSummary,
+  type P10SnapshotFields,
   type SnapshotFields,
   type SubscriptionSnapshot,
 } from "./entitlement-rules";
@@ -32,6 +34,9 @@ export const ENTITLEMENT_SELECT = {
   subscriptionUpdatedAt: true,
   trialStartedAt: true,
   trialEndsAt: true,
+  // P10 (D6): the pause window removes access (isEntitled), so every entitlement read carries it.
+  pausedFrom: true,
+  pausedUntil: true,
 } as const;
 
 /** What the compare-and-set reads: the entitlement columns plus the match keys and the ordering key. */
@@ -42,6 +47,10 @@ export const SNAPSHOT_USER_SELECT = {
   dodoCustomerId: true,
   subscriptionSourceAt: true,
   ...ENTITLEMENT_SELECT,
+  // P10 §7.5: the M10 columns a snapshot also writes (changesAnything compares them).
+  scheduledPlanKey: true,
+  scheduledChangeAt: true,
+  pausedAt: true,
 } as const;
 
 export type SnapshotUser = EntitlementRecord & {
@@ -53,10 +62,13 @@ export type SnapshotUser = EntitlementRecord & {
   subscriptionSourceAt: Date | null;
   trialStartedAt: Date | null;
   trialEndsAt: Date | null;
+  scheduledPlanKey?: string | null;
+  scheduledChangeAt?: Date | null;
+  pausedAt?: Date | null;
 };
 
 /** The columns one apply may write (besides `subscriptionUpdatedAt`, the write time). */
-export type SnapshotWrite = SnapshotFields & {
+export type SnapshotWrite = SnapshotFields & P10SnapshotFields & {
   trialStartedAt?: Date;
   trialEndsAt?: Date;
   dodoCustomerId?: string;
@@ -99,13 +111,16 @@ export type ApplyOutcome =
 export interface ApplyOptions {
   /** Provider time of the snapshot (webhook timestamp). Null/absent for an API read without one. */
   eventTime?: Date | null;
-  /** Where the snapshot came from, for logs. */
-  source: "webhook" | "api";
+  /** Where the snapshot came from, for logs (P10 adds the reconcile task and the dev simulate hook). */
+  source: ApplySource;
   /** Prefer this user when the caller already knows them. */
   userId?: bigint;
   /** Write time for `subscriptionUpdatedAt` and the summary clock (tests). Default: now. */
   now?: Date;
 }
+
+/** Where an applied snapshot came from. */
+export type ApplySource = "webhook" | "api" | "reconcile" | "dev";
 
 /** The two statements the compare-and-set needs. Prisma in production; a fake in unit tests. */
 export interface SnapshotStore {
@@ -161,7 +176,12 @@ export type AppliedChange = {
   after: EntitlementSummary;
   /** The provider time of the snapshot, else the write time. */
   eventTime: Date;
-  source: "webhook" | "api";
+  source: ApplySource;
+  /**
+   * P10 §5.4: why the client's view changed — `scheduled_change` when only the scheduled plan change moved, else
+   * `snapshot`.
+   */
+  cause: "snapshot" | "scheduled_change";
 };
 
 export interface ApplyDeps {
@@ -217,6 +237,22 @@ function sameValue(a: unknown, b: unknown): boolean {
 export function changesAnything(user: object, data: object): boolean {
   const current = user as Record<string, unknown>;
   return Object.entries(data).some(([key, value]) => value !== undefined && !sameValue(current[key], value));
+}
+
+/**
+ * P10 §5.4 `entitlement:changed.cause` of a write that landed: `scheduled_change` when the entitlement the client shows
+ * is the same and only the scheduled plan change moved; `snapshot` otherwise.
+ */
+export function applyCause(
+  user: Pick<SnapshotUser, "scheduledPlanKey" | "scheduledChangeAt">,
+  data: P10SnapshotFields,
+  before: EntitlementSummary,
+  after: EntitlementSummary,
+): "snapshot" | "scheduled_change" {
+  const scheduledMoved =
+    (data.scheduledPlanKey !== undefined && !sameValue(user.scheduledPlanKey ?? null, data.scheduledPlanKey)) ||
+    (data.scheduledChangeAt !== undefined && !sameValue(user.scheduledChangeAt ?? null, data.scheduledChangeAt));
+  return scheduledMoved && JSON.stringify(before) === JSON.stringify(after) ? "scheduled_change" : "snapshot";
 }
 
 /** How many times a lost compare-and-set re-reads before giving up (plan §8.11). */
@@ -311,8 +347,11 @@ export async function applySubscriptionSnapshot(
     // Record the first (and only) free trial. Never moves once set.
     const trial = trialFieldsFromSnapshot(user, snapshot);
     const customerId = keys.customerId;
+    // P10 §7.5: the scheduled plan change, the provider's paused-at, and the pause window cleared after a renewal.
+    const p10 = p10FieldsFromSnapshot(snapshot, getProductCatalog(), user);
     const data: SnapshotWrite = {
       ...fields,
+      ...p10,
       ...(trial ?? {}),
       // Backfill the customer link only when the row has none.
       ...(customerId && !user.dodoCustomerId ? { dodoCustomerId: customerId } : {}),
@@ -334,9 +373,10 @@ export async function applySubscriptionSnapshot(
       });
       const before = summarizeUserEntitlement(user, now);
       const entitlement = summarizeUserEntitlement({ ...user, ...data, subscriptionUpdatedAt: now }, now);
+      const cause = applyCause(user, data, before, entitlement);
       if (afterApplied) {
         try {
-          afterApplied({ userId: user.id, userRef: user.referenceId, before, after: entitlement, eventTime: sourceAt ?? now, source: options.source });
+          afterApplied({ userId: user.id, userRef: user.referenceId, before, after: entitlement, eventTime: sourceAt ?? now, source: options.source, cause });
         } catch (err) {
           // The write landed; a failing hook must not turn it into an error (the fan-out is best-effort, §8.5.4).
           log("warn", "[billing] post-apply hook failed", { user: String(user.id), error: err instanceof Error ? err.name : "unknown" });

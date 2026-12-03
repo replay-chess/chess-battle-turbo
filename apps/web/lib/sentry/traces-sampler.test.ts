@@ -143,3 +143,13 @@ test("P8: catalogue reads at 0.01, LRN-* and PLAY-1 at 0.2, all 1.0 on dev (phas
   assert.equal(tracesSampler({ attributes: { "http.request.method": "POST", "url.path": "/api/games" } }, "production"), LEARN_TRACE_RATE);
   assert.equal(samplingMethod({ name: "post /api/games" }), "POST");
 });
+
+test("P10 (plan §10.2; verify-1 M10): DELETE /api/me at 1.0, the push click and the one-click unsubscribe at 0", () => {
+  assert.equal(sampleRateForPath("/api/me", "production", "DELETE"), 1);
+  assert.equal(tracesSampler({ name: "DELETE /api/me" }, "production"), 1);
+  assert.equal(sampleRateForPath("/api/me", "production", "GET"), DEFAULT_TRACE_RATE);
+  for (const p of ["/api/push/clicked", "/api/email/unsubscribe"]) {
+    assert.equal(sampleRateForPath(p, "production", "POST"), 0, p);
+    assert.equal(sampleRateForPath(p, "dev", "GET"), 0, p);
+  }
+});

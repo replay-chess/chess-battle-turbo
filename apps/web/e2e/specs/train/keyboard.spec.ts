@@ -23,6 +23,7 @@ import {
   test,
   waitForSession,
 } from "./_lib/train";
+import { ACCOUNT_V3_ON } from "../../fixtures/account-v3";
 
 test.use({ ...DEVICES["desktop-1440"], timezoneId: "UTC" });
 
@@ -105,17 +106,29 @@ test(
     await expect(picker).toBeHidden();
     await expect(page.getByTestId("trainer-theme-button")).toBeFocused();
 
-    // The single-key switch off: H, S and T do nothing.
-    await page.evaluate(() => localStorage.setItem("rc-single-key-shortcuts", "0"));
-    await page.reload();
-    await nextItem(page, null);
-    const hintsBefore = (await telemetry.events("client")).filter((e) => e.event === "train_hint_used").length;
-    await body(page);
-    for (const k of ["h", "s", "t"]) await page.keyboard.press(k);
-    await page.waitForTimeout(1_000);
-    await expect(page.getByTestId("trainer-themes")).toBeHidden();
-    await expect(gradeBar(page)).toBeHidden();
-    expect((await telemetry.events("client")).filter((e) => e.event === "train_hint_used").length).toBe(hintsBefore);
-    await page.evaluate(() => localStorage.removeItem("rc-single-key-shortcuts"));
+    // The single-key switch off: H, S and T do nothing. With account-v3 (P10 §7.2) the switch is the synced
+    // preference `appearance.singleKeyShortcuts` (the device key only moved in once), so it is turned off through the
+    // member's preferences and back on afterwards; without it, the device key as before (verify-2 B1).
+    const singleKeys = async (on: boolean) => {
+      if (ACCOUNT_V3_ON) {
+        const r = await page.request.patch("/api/me/preferences", { data: { patch: { appearance: { singleKeyShortcuts: on } }, baseVersion: 0 } });
+        expect(r.status()).toBe(200);
+      } else if (on) await page.evaluate(() => localStorage.removeItem("rc-single-key-shortcuts"));
+      else await page.evaluate(() => localStorage.setItem("rc-single-key-shortcuts", "0"));
+    };
+    await singleKeys(false);
+    try {
+      await page.reload();
+      await nextItem(page, null);
+      const hintsBefore = (await telemetry.events("client")).filter((e) => e.event === "train_hint_used").length;
+      await body(page);
+      for (const k of ["h", "s", "t"]) await page.keyboard.press(k);
+      await page.waitForTimeout(1_000);
+      await expect(page.getByTestId("trainer-themes")).toBeHidden();
+      await expect(gradeBar(page)).toBeHidden();
+      expect((await telemetry.events("client")).filter((e) => e.event === "train_hint_used").length).toBe(hintsBefore);
+    } finally {
+      await singleKeys(true);
+    }
   },
 );

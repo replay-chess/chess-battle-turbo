@@ -1,6 +1,18 @@
+// BIL-7 `POST` / BIL-9 `DELETE /api/subscription/change-plan` (phase-10 plan §7.1, §8.3). With `account-v3` on:
+// route() handlers through the provider seam — POST needs an Idempotency-Key (a replay answers the stored body),
+// answers `{membership, message, change, paymentLink}`, past due → 402 `payment_update_required`, a provider decline →
+// 409 `payment_declined` with the provider's message; DELETE answers `{membership}` or 409 `no_scheduled_change`.
+// With it off: the legacy handlers below, unchanged.
+import { accountEndpoints } from "@repo/contracts/http/registry"
+import type { ChangePlanData } from "@repo/contracts/http/billing"
+import { IDEMPOTENCY_REPLAYED_HEADER, readIdempotencyKey, requestHash, withIdempotency } from "@/lib/api/idempotency"
+import { respondWith } from "@/lib/api/respond"
+import { route } from "@/lib/api/route"
+import { withAccountV3 } from "@/lib/billing/account-v3-route"
+import { actionDeps, cancelPlanChange, changePlan } from "@/lib/billing/membership-actions.server"
+import { accountV3Gate } from "@/lib/services/profile"
 import { isSubscriptionInTrial } from "@/lib/billing/trial-rules"
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@clerk/nextjs/server"
 import { z } from "zod"
 import { dodo } from "@/lib/dodo"
 import { logger } from "@/lib/logger"
@@ -32,7 +44,9 @@ const changePlanBodySchema = z.object({
  * unused part of the current period credited. Downgrades (yearly -> monthly)
  * are scheduled for the renewal date so nothing already paid for is lost.
  */
-export async function POST(req: NextRequest) {
+async function legacyPOST(req: NextRequest) {
+  // Loaded on call (the P10 route() handler next to it must stay importable under plain Node in the int tests).
+  const { auth } = await import("@clerk/nextjs/server")
   const { userId } = await auth()
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -97,7 +111,9 @@ export async function POST(req: NextRequest) {
 }
 
 /** DELETE: cancel a scheduled (not yet applied) plan change. */
-export async function DELETE() {
+async function legacyDELETE() {
+  // Loaded on call (the P10 route() handler next to it must stay importable under plain Node in the int tests).
+  const { auth } = await import("@clerk/nextjs/server")
   const { userId } = await auth()
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -128,3 +144,23 @@ export async function DELETE() {
     }),
   )
 }
+
+const p10POST = route({ ...accountEndpoints.subscriptionChangePlan, gate: accountV3Gate }, async (ctx) => {
+  const viewer = ctx.viewer!
+  const key = readIdempotencyKey(ctx.req.headers, { required: true })!
+  const deps = await actionDeps(ctx.now)
+  const [{ prisma }, { rawDb }] = await Promise.all([import("@/lib/prisma"), import("@/lib/games/snapshot.server")])
+  const out = await withIdempotency<ChangePlanData>(
+    rawDb(prisma),
+    { userId: viewer.id, key, route: accountEndpoints.subscriptionChangePlan.id, hash: requestHash(ctx.body), now: ctx.now },
+    async () => ({ status: 200, body: await changePlan(viewer, ctx.body.plan, deps) }),
+  )
+  return respondWith(out.body, out.replayed ? { headers: { [IDEMPOTENCY_REPLAYED_HEADER]: "true" } } : {})
+})
+
+const p10DELETE = route({ ...accountEndpoints.subscriptionChangePlanCancel, gate: accountV3Gate }, async (ctx) =>
+  cancelPlanChange(ctx.viewer!, await actionDeps(ctx.now)),
+)
+
+export const POST = withAccountV3(p10POST, legacyPOST)
+export const DELETE = withAccountV3(p10DELETE, legacyDELETE)

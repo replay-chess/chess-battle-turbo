@@ -1,5 +1,14 @@
+// ALIAS `GET /api/customer-portal` (phase-10 plan §7.1, one release; registered GET side effect `portal_session`).
+// With `account-v3` on: route() — a portal session through the provider seam for the viewer's own customer, 302 to it;
+// no customer yet → 302 to /settings/membership (BIL-14 `POST /api/billing/portal` is the real call). With it off:
+// the legacy handler below, unchanged.
+import { accountEndpoints } from "@repo/contracts/http/registry"
+import { MEMBERSHIP_PATH } from "@repo/contracts/http/billing.plain"
+import { route } from "@/lib/api/route"
+import { withAccountV3 } from "@/lib/billing/account-v3-route"
+import { portalUrl, requireBillingApi } from "@/lib/billing/membership-actions.server"
+import { accountV3Gate } from "@/lib/services/profile"
 import { NextResponse } from "next/server"
-import { auth } from "@clerk/nextjs/server"
 import { prisma } from "@/lib/prisma"
 import { dodo } from "@/lib/dodo"
 import { describeDodoError, errorResponse } from "@/lib/billing/subscription-actions"
@@ -11,7 +20,9 @@ import { describeDodoError, errorResponse } from "@/lib/billing/subscription-act
  * the query string is read, so a portal session can never be opened for
  * somebody else's customer ID.
  */
-export async function GET(req: Request) {
+async function legacyGET(req: Request) {
+  // Loaded on call (the P10 route() handler next to it must stay importable under plain Node in the int tests).
+  const { auth } = await import("@clerk/nextjs/server")
   const { userId } = await auth()
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -35,3 +46,14 @@ export async function GET(req: Request) {
     return errorResponse(describeDodoError(err, "open the billing portal"))
   }
 }
+
+const p10GET = route({ ...accountEndpoints.customerPortal, gate: accountV3Gate }, async (ctx) => {
+  const viewer = ctx.viewer!
+  if (!viewer.billing.dodoCustomerId) {
+    return NextResponse.redirect(new URL(MEMBERSHIP_PATH, ctx.req.url), 302)
+  }
+  const url = await portalUrl(viewer, await requireBillingApi())
+  return NextResponse.redirect(url, 302)
+})
+
+export const GET = withAccountV3(p10GET, legacyGET)

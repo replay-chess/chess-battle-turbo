@@ -35,6 +35,7 @@ export async function GET(req: Request): Promise<Response> {
   }
 
   const start = Date.now();
+  const sentry = await import("@sentry/nextjs").catch(() => null);
   const data = await runCronTasks(CRON_TASKS, {
     now: new Date(start),
     clock: Date.now,
@@ -43,6 +44,11 @@ export async function GET(req: Request): Promise<Response> {
       await fn();
     }),
     deadlineMs: start + CRON_SOFT_BUDGET_MS,
+    // P10 (plan §10.2): Sentry cron monitors for the tasks that name one (membership-reconcile, trial-reminder-backstop).
+    checkIn: (monitor, status, checkInId) =>
+      status === "in_progress"
+        ? sentry?.captureCheckIn({ monitorSlug: monitor, status })
+        : sentry?.captureCheckIn({ checkInId: checkInId ?? "", monitorSlug: monitor, status }),
   });
 
   return NextResponse.json({ data }, { status: 200, headers });

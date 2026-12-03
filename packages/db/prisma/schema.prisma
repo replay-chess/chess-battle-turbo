@@ -98,6 +98,10 @@ model User {
   lastPaymentFailedAt      DateTime?
   /// provider failure code, never a message with PII
   lastPaymentFailureReason String?          @db.VarChar(120)
+  /// the provider time of the last payment.succeeded (P10, account-v3): an older payment.failed is not recorded
+  lastPaymentSucceededAt   DateTime?
+  /// the last membership-reconcile read of the subscription (P10): the task's queue order with subscriptionUpdatedAt
+  billingCheckedAt         DateTime?
   linkedAccounts           LinkedAccount[]
   importRuns               ImportRun[]
   // ── M5 (Phase 5): back-relations only; timeZone already exists (M4). Every P5 private row cascades from User.
@@ -127,6 +131,37 @@ model User {
   // userId (no FK, anonymised by the account-deletion transaction).
   supportRequests          SupportRequest[]
 
+  // ── M10 (Phase 10, phase-10 plan 6.2): public identity, billing columns, back-relations. Expand-only.
+  /// Display casing, e.g. "knightowl_88". Uniqueness and lookups use usernameKey.
+  username          String?           @db.VarChar(20)
+  /// lower(username). Required for every user after backfill B8 (application-enforced; NOT NULL in a later contract step).
+  usernameKey       String?           @unique @db.VarChar(20)
+  usernameChangedAt DateTime?
+  /// User-owned; the UI shows displayName ?? name (Clerk).
+  displayName       String?           @db.VarChar(24)
+  bio               String?           @db.VarChar(160)
+  countryCode       String?           @db.Char(2)
+  /// User-owned upload (R2, immutable URL); the UI shows avatarUrl ?? profilePictureUrl (Clerk).
+  avatarUrl         String?           @db.VarChar(300)
+  avatarKey         String?           @db.VarChar(120)
+  visibility        ProfileVisibility @default(PUBLIC)
+  scheduledPlanKey  String?           @db.VarChar(32)
+  scheduledChangeAt DateTime?
+  /// The provider's own paused_at (only if the D6 fallback, a provider-side pause, is used)
+  pausedAt          DateTime?
+  /// Local pause window [pausedFrom, pausedUntil): isEntitled() is false inside it (D6)
+  pausedFrom        DateTime?
+  pausedUntil       DateTime?
+  /// One pause per 12 months
+  lastPausedAt      DateTime?
+  usernameHistory   UsernameHistory[]
+  milestones        UserMilestone[]
+  blocksMade        UserBlock[]        @relation("Blocker")
+  blocksReceived    UserBlock[]        @relation("Blocked")
+  pushSubscriptions PushSubscription[]
+  notifications     Notification[]
+  dataExports       DataExportJob[]
+
   @@index([googleId])
   @@index([email])
   @@index([code])
@@ -139,7 +174,8 @@ model User {
 model Game {
   id                    BigInt        @id @default(autoincrement())
   referenceId           String        @unique @default(cuid())
-  creatorId             BigInt
+  /// C3 (P10): nullable; deleting the creator keeps a game another member played (SetNull, NOT VALID then VALIDATE)
+  creatorId             BigInt?
   opponentId            BigInt?
   status                GameStatus    @default(WAITING_FOR_OPPONENT)
   result                GameResult?
@@ -159,8 +195,8 @@ model Game {
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
   tournamentId          BigInt?
-  creator               User          @relation("CreatorGames", fields: [creatorId], references: [id], onDelete: Cascade)
-  opponent              User?         @relation("OpponentGames", fields: [opponentId], references: [id], onDelete: Cascade)
+  creator               User?         @relation("CreatorGames", fields: [creatorId], references: [id], onDelete: SetNull)
+  opponent              User?         @relation("OpponentGames", fields: [opponentId], references: [id], onDelete: SetNull)
   winner                User?         @relation("WinnerGames", fields: [winnerId], references: [id])
   opening               Opening?      @relation("OpeningGames", fields: [openingId], references: [id], onDelete: SetNull)
   tournament            Tournament?   @relation("TournamentGames", fields: [tournamentId], references: [id], onDelete: SetNull)
@@ -719,6 +755,13 @@ enum JobKind {
   HOUSEKEEPING
   /// M5 (P5, migration m5a, own file): the Mistake Bank backfill. Two releases: N knows it, N+1 writes it.
   EXTRACT_MISTAKES
+  /// M10a (P10, own file 20261202100000_m10a_job_kinds; phase-10 plan 6.1, 7.8). Written only behind account-v3.
+  MILESTONES_EVALUATE
+  NOTIFY_DISPATCH
+  NOTIFY_REMINDERS
+  NOTIFY_WEEKLY
+  MEMBERSHIP_PAUSE_EDGE
+  R2_SWEEP
 }
 
 enum JobStatus {
@@ -1023,7 +1066,8 @@ model Tournament {
   openingId           BigInt?
   legendId            BigInt?
   chessPositionId     BigInt?
-  createdByUserId     BigInt
+  /// C3 (P10): nullable; a deleted host's tournament stays (SetNull)
+  createdByUserId     BigInt?
   scheduledStartAt    DateTime @default(now())
   startedAt           DateTime?
   endsAt              DateTime?
@@ -1031,7 +1075,7 @@ model Tournament {
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
 
-  createdBy       User                    @relation("TournamentCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  createdBy       User?                   @relation("TournamentCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
   opening         Opening?                @relation(fields: [openingId], references: [id], onDelete: SetNull)
   legend          Legend?                  @relation(fields: [legendId], references: [id], onDelete: SetNull)
   chessPosition   ChessPosition?          @relation(fields: [chessPositionId], references: [id], onDelete: SetNull)
@@ -1048,7 +1092,8 @@ model TournamentParticipant {
   id             BigInt    @id @default(autoincrement())
   referenceId    String    @unique @default(cuid())
   tournamentId   BigInt
-  userId         BigInt
+  /// C3 (P10): nullable; finished standings survive account deletion (SetNull) with displayName as the name
+  userId         BigInt?
   points         Decimal   @default(0) @db.Decimal(5, 1)
   wins           Int       @default(0)
   losses         Int       @default(0)
@@ -1058,9 +1103,12 @@ model TournamentParticipant {
   searchingSince DateTime?
   joinedAt       DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+  /// M10 (P10 owns it; P12 uses ADD COLUMN IF NOT EXISTS if it merges first): name snapshot so finished standings
+  /// survive account deletion (C3 makes userId nullable)
+  displayName    String?   @db.VarChar(40)
 
   tournament    Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@unique([tournamentId, userId])
   @@index([tournamentId, points(sort: Desc)])
@@ -2137,6 +2185,8 @@ model UserSettings {
   emailOptIns         String[] @default([])
   /// P11 D7 writes it; P10 keeps it when it adds pushOptIns
   consent             Json?
+  /// M10 (P10): NotificationKind values with push on (derived from prefs.notifications by lib/prefs/derived.ts)
+  pushOptIns          String[] @default([])
   updatedAt           DateTime @updatedAt
   user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -2212,4 +2262,217 @@ model SupportRequest {
   /// durable contact limits, cron retry, daily send budget, prune (plan 6.3)
   @@index([createdAt])
   @@map("support_requests")
+}
+
+// ══ M10 (Phase 10): profile, settings, membership, notifications (phase-10 plan 6.1-6.5) ═════════════════════════════
+// Expand-only apart from C3 (the four user FKs above become SET NULL, two files of their own, owner-confirmed). The
+// six JobKind values are m10a (own file). Raw SQL Prisma does not model (eight partial indexes, user_settings
+// fillfactor) lives in 20261202100100_m10_account_area and prisma/protected-indexes.txt; role grants live in
+// scripts/roles/*.p10.sql.
+
+enum ProfileVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+/// Every kind P10-P12 need, declared once (data-model 4).
+enum NotificationKind {
+  CHALLENGE
+  TOURNAMENT_STARTING
+  TOURNAMENT_NEW
+  REVIEW_READY
+  MISTAKES_DUE
+  WEEKLY_PROGRESS
+  IMPORT_DONE
+  TRIAL_ENDING
+  PAYMENT_FAILED
+  PRODUCT_NEWS
+  ACCOUNT
+  TEST
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  SKIPPED
+  FAILED
+}
+
+enum ExportStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+  EXPIRED
+}
+
+/// M10. Old handles redirect (308) and stay reserved for 90 days.
+model UsernameHistory {
+  /// lower(old username)
+  oldKey    String   @id @db.VarChar(20)
+  /// display casing, for the redirect target lookup log
+  oldName   String   @db.VarChar(20)
+  userId    BigInt
+  changedAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("username_history")
+}
+
+/// M10. Achieved and in-progress milestones. Definitions are code (shared by the web and the worker).
+model UserMilestone {
+  id         BigInt    @id @default(autoincrement())
+  userId     BigInt
+  /// e.g. "REVIEWS_100", "RATING_PEAK"
+  kind       String    @db.VarChar(40)
+  /// e.g. pool "blitz", legend slug
+  key        String    @default("") @db.VarChar(60)
+  title      String    @db.VarChar(80)
+  detail     String?   @db.VarChar(160)
+  /// mini board
+  fen        String?   @db.VarChar(100)
+  href       String?   @db.VarChar(200)
+  progress   Int       @default(0)
+  target     Int       @default(1)
+  achievedAt DateTime?
+  /// toast/notification sent once
+  notifiedAt DateTime?
+  defVersion Int       @default(1) @db.SmallInt
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, key])
+  @@index([userId, achievedAt(sort: Desc)])
+  @@map("user_milestones")
+}
+
+/// M10. A block hides each member from the other (search, pairing, challenges).
+model UserBlock {
+  blockerId BigInt
+  blockedId BigInt
+  createdAt DateTime @default(now())
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
+}
+
+/// M10. One row per browser/device push endpoint.
+model PushSubscription {
+  id            BigInt    @id @default(autoincrement())
+  /// API id
+  referenceId   String    @unique @default(cuid())
+  userId        BigInt
+  endpoint      String    @unique @db.VarChar(1024)
+  p256dh        String    @db.VarChar(120)
+  auth          String    @db.VarChar(40)
+  /// "web" | "ios_pwa" | "android" | "desktop"
+  platform      String    @db.VarChar(16)
+  userAgent     String?   @db.VarChar(200)
+  failures      Int       @default(0) @db.SmallInt
+  lastSuccessAt DateTime?
+  disabledAt    DateTime?
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+/// M10. One logical notification = send log + per-channel delivery state (+ inbox fields for a later inbox).
+model Notification {
+  id          BigInt           @id @default(autoincrement())
+  /// used in the signed click URL
+  referenceId String           @unique @default(cuid())
+  userId      BigInt
+  kind        NotificationKind
+  /// e.g. "mistakes_due:<userRef>:2026-11-02": every producer is idempotent
+  dedupeKey   String           @unique @db.VarChar(120)
+  title       String           @db.VarChar(120)
+  body        String           @db.VarChar(300)
+  url         String?          @db.VarChar(300)
+  /// ≤ 1 KB, per kind
+  data        Json?
+  /// deferred past quiet hours
+  runAt       DateTime         @default(now())
+  pushStatus  DeliveryStatus   @default(SKIPPED)
+  emailStatus DeliveryStatus   @default(SKIPPED)
+  attempts    Int              @default(0) @db.SmallInt
+  lastError   String?          @db.VarChar(300)
+  sentAt      DateTime?
+  readAt      DateTime?
+  clickedAt   DateTime?
+  createdAt   DateTime         @default(now())
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+/// M10. User-visible export status (B5 pattern; the work is Job kind EXPORT_BUILD).
+model DataExportJob {
+  id          BigInt       @id @default(autoincrement())
+  referenceId String       @unique @default(cuid())
+  userId      BigInt
+  status      ExportStatus @default(QUEUED)
+  requestedAt DateTime     @default(now())
+  startedAt   DateTime?
+  readyAt     DateTime?
+  /// readyAt + 7 days
+  expiresAt   DateTime?
+  /// exports/{userRef}/{referenceId}.zip (private bucket)
+  r2Key       String?      @db.VarChar(200)
+  bytes       Int?
+  /// { games, reviews, mistakes } for the email
+  counts      Json?
+  error       String?      @db.VarChar(300)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, requestedAt(sort: Desc)])
+  @@map("data_export_jobs")
+}
+
+/// M10. Durable daily email budget (D17). Logged on purpose: UNLOGGED tables empty on every Neon suspend.
+model EmailBudgetDay {
+  /// UTC day
+  day   DateTime @id @db.Date
+  total Int      @default(0)
+  bulk  Int      @default(0)
+
+  @@map("email_budget_days")
+}
+
+/// M10. Deletion outbox for external clean-up. No PII; survives the user row (no FK). data-model 5.10.
+model AccountDeletion {
+  id                 String    @id @default(cuid())
+  /// sha256hex(HASH_PEPPER + "\n" + "u:" + referenceId)
+  userRefHash        String    @db.Char(64)
+  /// = trialLedgerEmailHash(email) (P4 lib/billing/trial-ledger.ts, HASH_PEPPER)
+  emailHash          String    @db.Char(64)
+  /// nulled when clerk_delete is done
+  clerkUserId        String?   @db.VarChar(64)
+  dodoCustomerId     String?   @db.VarChar(64)
+  /// nulled when dodo_cancel is done
+  dodoSubscriptionId String?   @db.VarChar(64)
+  /// only if P4 stores tokens (it does not: F-API-3); stays null
+  lichessTokenEnc    Bytes?
+  /// Email address kept only until confirmation_email is sent, sealed with ACCOUNT_DATA_KEYS
+  emailEnc           Bytes?
+  /// ["avatars/<ref>/", "exports/<ref>/"]
+  r2Prefixes         String[]  @default([])
+  /// = old referenceId, nulled after posthog_delete
+  posthogDistinctId  String?   @db.VarChar(40)
+  /// "user" | "clerk" | "admin"
+  source             String    @db.VarChar(8)
+  /// { dodo_cancel, clerk_delete, lichess_revoke, r2_delete, posthog_delete, confirmation_email }:
+  ///   { status: "pending"|"done"|"skipped"|"failed", attempts, lastError, doneAt }
+  steps              Json      @default("{}")
+  requestedAt        DateTime  @default(now())
+  completedAt        DateTime?
+  lastError          String?   @db.VarChar(500)
+
+  @@map("account_deletions")
 }

@@ -2,6 +2,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { safeJsonLd } from "@/lib/seo";
+import { redirectToHandleWhenV3 } from "./v3-redirect";
 
 interface Props {
   params: Promise<{ referenceId: string }>;
@@ -72,6 +73,8 @@ async function ProfileJsonLd({ params }: { params: Promise<{ referenceId: string
 }
 
 export default async function ProfileLayout({ params, children }: Props) {
+  // P10: `account-v3` on → 308 to `/@{username}` (before the loading.tsx boundary, so the status is a real 308).
+  await redirectToHandleWhenV3((await params).referenceId);
   return (
     <>
       <ProfileJsonLd params={params} />

@@ -83,6 +83,7 @@ import { isWeaknessMember, isWeaknessTrialing, loadWeaknessContext, scopeOf } fr
 import { ensureWeaknessCoverage } from "../weakness/coverage";
 import { importTriggerStatement } from "../weakness/triggers";
 import { throwIfAborted, type JobContext, type JobHandler, type JobOutcome } from "./types";
+import { milestonesTriggerStatement } from "./account/after-analysis";
 
 /** The run's `seen` is written at most this often while reading (§9.4 "reading progress ≈ 1 per 5 s"). */
 export const READING_DB_EVERY_MS = 5_000;
@@ -559,6 +560,9 @@ class ImportSync {
     }
     // P6 (§7.4.1): a sync that added games arms the member's recompute 2 minutes out (its first analyses land
     // meanwhile), as the last statement of the finish batch (coalesced; the I/O lane's drain-end summary reads its runAt).
+    // P10 (§7.8 MILESTONES_EVALUATE triggers; FIX-1 verify-1 m15): a run that added games re-evaluates the member's
+    // milestones (debounced, enrolled members only), in the same finish batch.
+    if (this.newRows > 0) statements.push(milestonesTriggerStatement([String(c.account.userId)], nowMs, "import"));
     const weaknessTrigger =
       this.deps.weakness && this.newRows > 0 ? importTriggerStatement(c.account.userId, nowMs, this.deps.weakness.settings) : null;
     if (weaknessTrigger) statements.push(weaknessTrigger);

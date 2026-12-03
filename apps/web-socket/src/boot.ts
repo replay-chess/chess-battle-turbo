@@ -179,6 +179,7 @@ export async function bootServer(options: BootOptions): Promise<BootedServer> {
             gamesByPhase: gamesByPhase(h.registry),
             outboxDepth: o.depth,
             outboxOldestMs: o.oldestMs,
+            presenceWatchers: h.presence.totalWatches(),
           };
         },
       })

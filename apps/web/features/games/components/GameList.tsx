@@ -38,6 +38,11 @@ export type GameListProps = {
   onLoadNext: () => void;
   onRetryNext: () => void;
   listRef?: React.Ref<HTMLDivElement>;
+  /**
+   * P10 (phase-10 plan §4.1 "Games: bulk mode", WP1): multi-select. The listbox is `aria-multiselectable`, a row is
+   * selected when its ref is in `selected`, a click or Space toggles the active row, ⌘/Ctrl+A selects every loaded row.
+   */
+  multi?: { selected: ReadonlySet<string>; onToggle: (ref: string) => void; onSelectAll: () => void } | null;
 };
 
 export function GameList({
@@ -54,6 +59,7 @@ export function GameList({
   onLoadNext,
   onRetryNext,
   listRef,
+  multi,
 }: GameListProps) {
   "use no memo";
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -118,10 +124,21 @@ export function GameList({
       aria-label="Games"
       aria-busy={busy || undefined}
       aria-activedescendant={active ? gameOptionId(listId, active.ref) : undefined}
+      aria-multiselectable={multi ? true : undefined}
       tabIndex={0}
       data-rc-scroll=""
       data-testid="games-list"
       onKeyDown={(e) => {
+        if (multi && e.key === " " && active) {
+          e.preventDefault();
+          multi.onToggle(active.ref);
+          return;
+        }
+        if (multi && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
+          e.preventDefault();
+          multi.onSelectAll();
+          return;
+        }
         const canCompare = Boolean(active?.hasComparison);
         if (apply(listKeyAction(e, selectedIndex, rows.length, canCompare))) e.preventDefault();
       }}
@@ -139,8 +156,13 @@ export function GameList({
               row={row}
               id={gameOptionId(listId, row.ref)}
               index={item.index}
-              selected={item.index === selectedIndex}
-              onPick={(i) => onSelect(i, "pointer")}
+              selected={multi ? multi.selected.has(row.ref) : item.index === selectedIndex}
+              onPick={(i) => {
+                if (multi) {
+                  onSelect(i, "key");
+                  multi.onToggle(row.ref);
+                } else onSelect(i, "pointer");
+              }}
               onOpen={(i) => onOpen(i, "review")}
               measureRef={virtualizer.measureElement}
               style={{ position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${item.start}px)` }}

@@ -53,6 +53,7 @@ export const GATED_PAGE_PREFIXES: readonly string[] = [
   "/tournament",
   "/tournaments",
   "/train",
+  "/u",
   "/onboarding",
   "/checkout",
   "/analysis",

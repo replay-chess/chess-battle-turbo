@@ -309,13 +309,14 @@ describe("jobs enqueue (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_UR
       const j = (await enqueueJob(one, {
         kind: "EXPORT_BUILD",
         priority: JOB_PRIORITY.BACKLOG,
-        payload: { v: 1 },
+        // P10 gave EXPORT_BUILD its payload schema (CT/internal/jobs.ts ExportBuildPayloadV1).
+        payload: { v: 1, userId: "1", exportRef: "tz-export" },
         dedupeKey: key,
       }))!;
       assert.ok(near(j.runAt.getTime()), `runAt ${j.runAt.toISOString()} is now in UTC`);
       const at = new Date("2026-11-12T21:00:00.000Z");
       const k2 = `test:${run}:tz2`;
-      const j2 = (await enqueueJob(one, { kind: "EXPORT_BUILD", priority: JOB_PRIORITY.BACKLOG, payload: { v: 1 }, dedupeKey: k2, runAt: at }))!;
+      const j2 = (await enqueueJob(one, { kind: "EXPORT_BUILD", priority: JOB_PRIORITY.BACKLOG, payload: { v: 1, userId: "1", exportRef: "tz-export-2" }, dedupeKey: k2, runAt: at }))!;
       assert.equal(j2.runAt.toISOString(), at.toISOString());
       assert.equal((await job(k2))!.runAtMs, at.getTime());
     } finally {
@@ -391,8 +392,10 @@ describe("enqueueJob conflict policies (Postgres)", { skip: TEST_URL ? false : "
   });
 
   it("a job without a dedupeKey is always a new row", async () => {
-    const one = (await enqueueJob(app, { kind: "EXPORT_BUILD", priority: JOB_PRIORITY.BACKLOG, payload: { v: 1, run } }))!;
-    const two = (await enqueueJob(app, { kind: "EXPORT_BUILD", priority: JOB_PRIORITY.BACKLOG, payload: { v: 1, run } }))!;
+    // The same (P10-valid) EXPORT_BUILD payload twice: without a dedupeKey nothing merges them.
+    const payload = { v: 1 as const, userId: "1", exportRef: "no-dedupe-export" };
+    const one = (await enqueueJob(app, { kind: "EXPORT_BUILD", priority: JOB_PRIORITY.BACKLOG, payload }))!;
+    const two = (await enqueueJob(app, { kind: "EXPORT_BUILD", priority: JOB_PRIORITY.BACKLOG, payload }))!;
     assert.notEqual(one.id, two.id);
     assert.ok(one.created && two.created);
   });
