@@ -2,9 +2,9 @@
 
 /**
  * LineDrill (P8 plan S11, §8.8, `V3LearnOpenings`): play one side of an opening line from memory. The other side
- * replies by itself 400 ms after each correct move; a wrong move stays on the board for 600 ms with red squares and
- * the status "{san} is a fine move, but it isn't the Italian. {idea}", then slides back (instantly under reduced
- * motion); "Show the Move" draws a blue arrow. A move is correct when its UCI is the line's, or when it reaches the
+ * replies by itself 400 ms after each correct move; a wrong move stays on the board for 600 ms with red squares, then
+ * slides back (instantly under reduced motion), and its status "{san} is a fine move, but it isn't the Italian. {idea}"
+ * (`role="status"`) stays until the next move, hint or restart; "Show the Move" draws a blue arrow. A move is correct when its UCI is the line's, or when it reaches the
  * same EPD (a transposition, rct-b L7). Black-side lines start with White's first move playing by itself.
  *
  * Everything runs locally: the script (`OpeningDrill`, from the cached `getDrill(slug)`) has every FEN, and the
@@ -328,8 +328,10 @@ export function LineDrill({ drill, surface, title, eyebrow, titleLevel = 1, stud
         {drillIdea(state, script)}
       </p>
       <div role="status" data-testid="drill-status">
-        {state.wrong ? (
-          <p className="m-0 border border-cb-bad/30 bg-cb-bad/6 px-3.5 py-3 text-ui leading-[1.45]">{state.wrong.status}</p>
+        {state.notice ? (
+          <p className="m-0 border border-cb-bad/30 bg-cb-bad/6 px-3.5 py-3 text-ui leading-[1.45]" data-testid="drill-wrong-status">
+            {state.notice}
+          </p>
         ) : kitFailed ? (
           <p className="m-0 border border-cb-bad/30 bg-cb-bad/6 px-3.5 py-3 text-ui leading-[1.45]">
             The board didn&apos;t load. Check your connection and reload the page.

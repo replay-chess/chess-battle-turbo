@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoAxeViolations, setTheme } from "../../devices/a11y";
+import { SIGN_UP_PATH_RE } from "../../fixtures/p11-build";
 
 const ROUTE = "/dev/ui/sections/learn";
 const REVIEW_DIR = process.env.LEARN_REVIEW_DIR ?? "";
@@ -141,7 +142,7 @@ test.describe("Learn kit @p8 @public", () => {
     { kind: "member", claims: { md: md(true, false) }, href: /^\/play\/legend\/opera-game\?entry=detail$/ },
     { kind: "lapsed", claims: { md: md(false, true) }, href: /^\/pricing\?reason=ended&redirect_url=/ },
     { kind: "none", claims: { md: md(false, false) }, href: /^\/pricing\?reason=required&redirect_url=/ },
-    { kind: "out", claims: null, href: /^\/sign-in\?redirect_url=/ },
+    { kind: "out", claims: null, href: new RegExp(`^${SIGN_UP_PATH_RE}\\?redirect_url=`) },
   ] as const;
 
   for (const c of CASES) {

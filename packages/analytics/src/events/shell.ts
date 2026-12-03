@@ -38,6 +38,8 @@ export const ACCOUNT_ACTIONS = [
   "privacy",
   "terms",
   "signout",
+  // P11 (plan S21 `gone`: "Cookie settings" in the footers, Settings › Privacy and the account menu).
+  "cookies",
 ] as const;
 
 export const shellEvents = {

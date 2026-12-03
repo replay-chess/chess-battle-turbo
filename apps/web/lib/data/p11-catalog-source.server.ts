@@ -14,7 +14,7 @@
 // `openings`, `openings:<letter>`. The loaders compose the volumes in memory. Until P8 adds revalidateTag() to the admin
 // writes, entries also expire after a day (CATALOG_REVALIDATE_SEC); P8's loaders use tags only (D8-17).
 //
-// Slugs: today's rows have no slug column (P8's M8 adds one), so slugs are derived with P8 §8.1's rules (legends:
+// Slugs: P8's M8 `slug` column when the row has one (assignSlugs); otherwise derived with P8 §8.1's rules (legends:
 // slugify(name); positions: slugify("<white> <black> <year>"); openings: the shortest line of a name owns
 // slugify(name), the others get "-<eco>"; collisions "-2", "-3" in id order). Every loader that takes a slug also
 // accepts the row's referenceId (today's URLs: /legends/<ref>, /position/<ref>, /openings/<ref>), and every DTO carries
@@ -46,7 +46,7 @@ import {
   prefixToPosition,
   sansOf,
   scoreOpening,
-  slugAllocator,
+  assignSlugs,
   slugify,
   yearsOf,
   type Color,
@@ -155,7 +155,8 @@ export const LETTERS: readonly Letter[] = ["a", "b", "c", "d", "e"];
 export const PRACTICE_SET_MAX = 30;
 export const OPENING_SEARCH_MAX = 48;
 const PREFIX_SANS_MAX = 2400;
-const KEY = "p11-catalog-v1";
+// v2: the volumes carry P8's stored slugs (assignSlugs); the Data Cache outlives deploys, so v1 entries must not be read.
+const KEY = "p11-catalog-v2";
 
 /** Today's URLs for a catalogue row (P8 swaps these to its slug routes). */
 export const catalogHref = {
@@ -191,20 +192,21 @@ type LegendSqlRow = {
   bio: string | null;
   visible: boolean;
   positionsCount: number;
+  slug: string | null;
 };
 
 /** Every active legend (slugs are assigned over all of them in id order, so hiding one never renames another). */
 async function loadLegendsVolume(): Promise<LegendVolumeRow[]> {
   const rows = await rawDb(prisma).$queryRaw<LegendSqlRow[]>(Prisma.sql`
     SELECT l."referenceId" AS ref, l.name, l.era, l."birthYear", l."deathYear", l."playingStyle" AS style,
-           l."shortDescription" AS bio, l."isVisible" AS visible,
+           l."shortDescription" AS bio, l."isVisible" AS visible, l.slug,
            (SELECT count(*)::int FROM chess_positions p
              WHERE p."isActive" AND (p."whitePlayerId" = l.id OR p."blackPlayerId" = l.id)) AS "positionsCount"
       FROM legends l
      WHERE l."isActive"
      ORDER BY l.id`);
-  const next = slugAllocator();
-  return rows.map((r) => ({ ...r, slug: next(slugify(r.name)) }));
+  const slugs = assignSlugs(rows, (r) => r.slug, (r) => slugify(r.name));
+  return rows.map((r, i) => ({ ...r, slug: slugs[i]! }));
 }
 
 type PositionSqlRow = {
@@ -224,6 +226,7 @@ type PositionSqlRow = {
   hasExplanation: boolean;
   whiteLegendRef: string | null;
   blackLegendRef: string | null;
+  slug: string | null;
 };
 
 const THEME = /^[a-z][a-zA-Z]{2,30}$/;
@@ -244,18 +247,25 @@ async function loadPositionsVolume(): Promise<PositionVolumeRow[]> {
     SELECT p."referenceId" AS ref, p."isActive" AS active, p.fen, p."sideToMove", p.pgn, p."moveNumber",
            p."whitePlayerName" AS white, p."blackPlayerName" AS black, p."tournamentName" AS event, p."eventDate",
            p."positionType", p."positionContext" AS context, p.featured, (p.explanation IS NOT NULL) AS "hasExplanation",
-           wl."referenceId" AS "whiteLegendRef", bl."referenceId" AS "blackLegendRef"
+           wl."referenceId" AS "whiteLegendRef", bl."referenceId" AS "blackLegendRef", p.slug
       FROM chess_positions p
       LEFT JOIN legends wl ON wl.id = p."whitePlayerId"
       LEFT JOIN legends bl ON bl.id = p."blackPlayerId"
      ORDER BY p.id`);
-  const next = slugAllocator();
+  const slugs = assignSlugs(
+    rows,
+    (r) => r.slug,
+    (r) => {
+      const year = r.eventDate ? r.eventDate.getUTCFullYear() : null;
+      return slugify([r.white?.trim() ?? "", r.black?.trim() ?? "", year].filter(Boolean).join(" ")) || slugify(r.event ?? "") || slugify(r.ref);
+    },
+  );
   const out: PositionVolumeRow[] = [];
-  for (const r of rows) {
+  for (const [i, r] of rows.entries()) {
     const year = r.eventDate ? r.eventDate.getUTCFullYear() : null;
     const white = r.white?.trim() ?? "";
     const black = r.black?.trim() ?? "";
-    const slug = next(slugify([white, black, year].filter(Boolean).join(" ")) || slugify(r.event ?? "") || slugify(r.ref));
+    const slug = slugs[i]!;
     if (!r.active) continue;
     const side = colorOf(r.sideToMove);
     const prefix = prefixToPosition(r.pgn, r.fen);
@@ -300,8 +310,8 @@ type OpeningIndexEntry = [ref: string, slug: string, letter: Letter, mainline: 0
 
 /** P8 §8.1 opening slugs over every active opening (needs the whole table: the shortest line of a name owns its slug). */
 async function loadOpeningSlugIndex(): Promise<OpeningIndexEntry[]> {
-  const rows = await rawDb(prisma).$queryRaw<{ ref: string; eco: string; name: string; moveCount: number }[]>(Prisma.sql`
-    SELECT "referenceId" AS ref, eco, name, "moveCount" FROM openings WHERE "isActive" ORDER BY id`);
+  const rows = await rawDb(prisma).$queryRaw<{ ref: string; eco: string; name: string; moveCount: number; slug: string | null }[]>(Prisma.sql`
+    SELECT "referenceId" AS ref, eco, name, "moveCount", slug FROM openings WHERE "isActive" ORDER BY id`);
   const byName = new Map<string, typeof rows>();
   for (const r of rows) {
     const group = byName.get(r.name);
@@ -314,11 +324,10 @@ async function loadOpeningSlugIndex(): Promise<OpeningIndexEntry[]> {
     const owner = [...group].sort((a, b) => a.moveCount - b.moveCount || a.eco.localeCompare(b.eco))[0]!;
     mainline.add(owner.ref);
   }
-  const next = slugAllocator();
-  // Mainlines claim their base slug first, so a variant can never take it.
-  const slugs = new Map<string, string>();
-  for (const r of rows) if (mainline.has(r.ref)) slugs.set(r.ref, next(slugify(r.name)));
-  for (const r of rows) if (!mainline.has(r.ref)) slugs.set(r.ref, next(`${slugify(r.name)}-${r.eco.toLowerCase()}`));
+  // Stored slugs first (assignSlugs); then mainlines claim their base slug, so a variant can never take it.
+  const ordered = [...rows.filter((r) => mainline.has(r.ref)), ...rows.filter((r) => !mainline.has(r.ref))];
+  const assigned = assignSlugs(ordered, (r) => r.slug, (r) => (mainline.has(r.ref) ? slugify(r.name) : `${slugify(r.name)}-${r.eco.toLowerCase()}`));
+  const slugs = new Map(ordered.map((r, i) => [r.ref, assigned[i]!]));
   return rows.map((r) => [r.ref, slugs.get(r.ref)!, r.eco.charAt(0).toLowerCase() as Letter, mainline.has(r.ref) ? 1 : 0]);
 }
 

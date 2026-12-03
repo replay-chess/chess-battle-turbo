@@ -38,7 +38,9 @@ export function FeatureTable({ planHeader }: { planHeader: React.ReactNode }) {
         <tr>
           <th scope="col" className="border-b border-cb-border px-[18px] py-4 text-left align-top font-normal [@media(max-height:860px)]:py-3">
             <span className="text-overline">What&apos;s included</span>
-            <p className="m-0 mt-2 text-[0.8125rem] text-cb-text-soft [@media(max-height:760px)]:hidden">Prices in USD. Taxes may apply at checkout.</p>
+            {/* Shown at every height: the row is as tall as the price header beside it (price, CTA, terms), so hiding
+                the note below 760 px saved nothing and left the cell empty (staging pass 8-9-11 m3). */}
+            <p className="m-0 mt-2 text-[0.8125rem] text-cb-text-soft">Prices in USD. Taxes may apply at checkout.</p>
           </th>
           <th scope="col" className={`border-t-2 border-b border-t-cb-accent border-b-cb-border px-[18px] py-4 text-left align-top font-normal [@media(max-height:860px)]:py-3 ${PLAN}`}>
             {planHeader}

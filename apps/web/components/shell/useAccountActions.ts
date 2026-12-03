@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import { useTheme } from "next-themes";
 import {
+  Cookie,
   CreditCard,
   Download,
   FileText,
@@ -25,6 +26,8 @@ import { membershipHref } from "@/lib/nav/destinations";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { getQueryClient } from "@/lib/api/query-client";
 import { signOutEverywhere, type SignOutClerk } from "@/lib/auth/sign-out";
+import { openCookieSettings } from "@/components/consent/open-cookie-settings";
+import { CONSENT_BAR } from "@/lib/p11/switches";
 import type { ShellUser } from "@/lib/shell/types";
 import { trackShell, type AccountActionId } from "@/lib/analytics/shell-events";
 
@@ -176,6 +179,23 @@ export function useAccountActions(user: ShellUser, { demo = false }: { demo?: bo
     { id: "help", label: "Help", icon: LifeBuoy, href: "/help", separatorBefore: true, run: () => track("help") },
     { id: "privacy", label: "Privacy", icon: Shield, href: "/privacy", run: () => track("privacy") },
     { id: "terms", label: "Terms", icon: FileText, href: "/terms", run: () => track("terms") },
+  );
+  // P11 (plan S21 `gone`): the account menu reopens the cookie preferences, like the footers do. The marketing footer
+  // is not on the app's pages, so a member had no way back to the choice there (staging pass 8-9-11 m11). A dialog:
+  // it opens once the menu has closed.
+  if (CONSENT_BAR) {
+    items.push({
+      id: "cookies",
+      label: "Cookie Settings",
+      icon: Cookie,
+      deferred: true,
+      run: () => {
+        track("cookies");
+        if (!demo) openCookieSettings("menu");
+      },
+    });
+  }
+  items.push(
     {
       id: "signout",
       label: "Sign Out",

@@ -25,7 +25,7 @@ describe("PWA_V3 options", () => {
     assert.deepEqual(o.publicExcludes, ["!**/*"]);
   });
 
-  it("route order: rc-public, the navigation NetworkOnly (with options, so next-pwa adds the fallback), then today's assets", () => {
+  it("route order: rc-public, the navigation NetworkOnly (with its own failure plugin), then today's assets", () => {
     const names = o.workboxOptions.runtimeCaching.map((r) => r.options?.cacheName);
     assert.deepEqual(names, ["rc-public", "rc-nav", "rc-engine-v18", "next-static", "next-image", "static-image-assets", "google-fonts-webfonts"]);
     const nav = o.workboxOptions.runtimeCaching[1]!;
@@ -33,6 +33,28 @@ describe("PWA_V3 options", () => {
     const u = (p: string) => new URL(`https://app.example${p}`);
     assert.equal(nav.urlPattern({ request: { mode: "navigate" }, url: u("/games"), sameOrigin: true }), true);
     assert.equal(nav.urlPattern({ request: { mode: "cors" }, url: u("/api/me"), sameOrigin: true }), false);
+  });
+
+  // regression: sw-offline-while-online (staging pass 8-9-11 M2): one rejected fetch answered "You're Offline" at once.
+  it("both document routes recover a failed fetch through worker/navigation.ts (self.rcRecoverNavigation), not straight to /offline", async () => {
+    for (const r of o.workboxOptions.runtimeCaching.slice(0, 2)) {
+      const plugins = (r.options as { plugins?: { handlerDidError?: (ctx: unknown) => Promise<unknown> }[] }).plugins ?? [];
+      assert.deepEqual(plugins, [pwa.RECOVER_NAVIGATION], r.options?.cacheName);
+    }
+    const g = globalThis as unknown as { self?: unknown };
+    const had = "self" in g;
+    const prev = g.self;
+    const calls: string[] = [];
+    try {
+      g.self = { rcRecoverNavigation: async () => (calls.push("recover"), "page"), fallback: async () => (calls.push("fallback"), "offline") };
+      assert.equal(await pwa.RECOVER_NAVIGATION.handlerDidError({ request: {}, error: new TypeError("x") } as never), "page");
+      g.self = { fallback: async () => (calls.push("fallback"), "offline") };
+      assert.equal(await pwa.RECOVER_NAVIGATION.handlerDidError({ request: {}, error: new TypeError("x") } as never), "offline", "an old worker file: next-pwa's fallback");
+      assert.deepEqual(calls, ["recover", "fallback"]);
+    } finally {
+      if (had) g.self = prev;
+      else delete g.self;
+    }
   });
 
   it("rc-public holds the static marketing pages only; never /, /pricing or the per-user catalogue", () => {

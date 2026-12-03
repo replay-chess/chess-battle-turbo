@@ -44,11 +44,17 @@ test.describe("error pages @p11", () => {
     await expect(frame.getByTestId("not-found-path")).toHaveText("404 · /blog/no-such-section/no-such-post");
     await expect(frame.getByRole("list", { name: "Popular pages" }).getByRole("link")).toHaveText([/Play/, /How coaching works/, /Pricing/]);
     const search = frame.getByRole("searchbox", { name: "Search ReplayChess" });
+    // regression: not-found-search-layout-shift (staging pass 8-9-11 m4): the list keeps the room of four rows, so the
+    // centred column (heading, field) never moves as the results change.
+    const top = async () => Math.round((await frame.getByRole("heading", { level: 1, name: "Page Not Found" }).boundingBox())!.y);
+    const resting = await top();
     await search.fill("pricing");
     await expect(frame.getByRole("list", { name: "Search results" }).getByRole("link").first()).toContainText("Pricing");
     await expect(frame.getByTestId("not-found-live")).toHaveText(/\d+ results?/);
+    expect(await top(), "results").toBe(resting);
     await search.fill("zzqqxx");
     await expect(frame.getByText("Nothing matches “zzqqxx”. The help center has guides for every page.")).toBeVisible();
+    expect(await top(), "no results").toBe(resting);
     await search.press("Escape");
     await expect(search).toHaveValue("");
     await search.fill("pricing");

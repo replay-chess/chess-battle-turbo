@@ -10,3 +10,10 @@ export const V3_SITE = !off("NEXT_PUBLIC_PUBLIC_V3");
 export const CONSENT_BAR_SITE = !off("NEXT_PUBLIC_CONSENT_BAR");
 /** NEXT_PUBLIC_PWA_V3: the v3 service worker (first load not claimed), /offline, the install and update prompts. */
 export const PWA_V3_SITE = !off("NEXT_PUBLIC_PWA_V3");
+/**
+ * Where a signed-out trial CTA creates the account (lib/auth/sign-up-path.ts): `/sign-up` on a v3-site build, Clerk's
+ * `/sign-in` without it (`/sign-up` is a 404 there). Escaped for a RegExp.
+ */
+export const SIGN_UP_PATH_RE = V3_SITE ? "\\/sign-up" : "\\/sign-in";
+/** The same path, unescaped (`/sign-up` or `/sign-in`), for exact href checks. */
+export const SIGN_UP_PATH = V3_SITE ? "/sign-up" : "/sign-in";

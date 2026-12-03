@@ -321,3 +321,45 @@ test.describe("marketing telemetry @p11 @public", () => {
     await telemetry.expect("contact_viewed", { topic_param: "other" }, { source: "client", count: 1 });
   });
 });
+
+// regression: phone-header-no-menu (staging pass 8-9-11 m10): signed out on a phone, the header had the logo and Sign
+// In only, so Learn, Blog and Pricing were reachable from the footer alone. The menu button opens the four sections.
+test.describe("phone header menu @p11 @public", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  for (const path of ["/", "/about"]) {
+    test(`${path}: Menu opens Coaching, Learn, Blog, Pricing; Escape closes it; a link navigates`, async ({ page }) => {
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      const button = page.getByTestId("mkt-phone-menu").filter({ visible: true });
+      await expect(button).toHaveAttribute("aria-expanded", "false");
+      const box = (await button.boundingBox())!;
+      expect(Math.min(box.width, box.height), "a 44 px target").toBeGreaterThanOrEqual(44);
+      await button.click();
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      const list = page.getByTestId("mkt-phone-menu-list").filter({ visible: true });
+      await expect(list.getByRole("link")).toHaveText(["Coaching", "Learn", "Blog", "Pricing"]);
+      await page.keyboard.press("Escape");
+      await expect(list).toHaveCount(0);
+      await expect(button).toBeFocused();
+      await button.click();
+      await page.getByTestId("mkt-phone-menu-list").filter({ visible: true }).getByRole("link", { name: "Pricing" }).click();
+      await page.waitForURL(/\/pricing$/);
+      const sw = await page.evaluate(() => document.scrollingElement!.scrollWidth - innerWidth);
+      expect(sw, "no horizontal scroll").toBeLessThanOrEqual(0);
+    });
+  }
+});
+
+// regression: about-no-footer-short-laptop (staging pass 8-9-11 m11): at 1440×682 the compact footer (and its Cookie
+// settings) was dropped from 700 px of height down, leaving /about with no way back to the cookie choice.
+test.describe("compact footer on a short laptop @p11 @public", () => {
+  test.use({ viewport: { width: 1440, height: 682 } });
+  test("/about keeps the footer with Cookie settings, legal line without a placeholder, and does not scroll", async ({ page }) => {
+    await page.goto("/about", { waitUntil: "domcontentloaded" });
+    const footer = page.getByTestId("mkt-footer-compact");
+    await expect(footer).toBeVisible();
+    await expect(footer.getByRole("button", { name: "Cookie settings" })).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("Legal entity name");
+    await oneViewport(page);
+  });
+});

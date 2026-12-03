@@ -5,6 +5,7 @@
 // Each module installs its own listeners when it runs inside a service worker (sw-types.ts `serviceWorkerScope`) and
 // keeps a pure core for its unit test. P10 appends `import "./push";` (its push and notificationclick handlers).
 import "./user";
+import "./navigation";
 import "./pages";
 import "./update";
 import "./purge";

@@ -3,13 +3,15 @@
 // A navigation to one of OFFLINE_ALLOW is answered here, ahead of Workbox's routes (this file is importScripts'd
 // before them, so its fetch listener runs first and only claims these navigations):
 //   - no current user (./user.ts: nobody said who is signed in, Clerk says nobody is, or the session changed since):
-//     a plain network fetch, never read from or written to any cache; offline → the precached /offline page;
+//     a plain network fetch, never read from or written to any cache; a failed fetch → ./navigation.ts (retries while
+//     the browser is online, then the precached /offline page);
 //   - a current user: NetworkFirst in `rc-pages:u:<ref>` with a 4 s network timeout, one entry per path (the query is
 //     ignored, so `/play?tab=bot` hits the cached `/play`). Only a 200 that was not redirected is stored; a maintenance
 //     answer (503 + x-rc-maintenance) counts as a failure (./maintenance.ts), so the cached page is served and never
 //     overwritten; with nothing cached the maintenance page itself is shown.
 // Pure core `handlePage(request, deps)` (worker/pages.test.ts); the listener at the bottom wires it to the worker.
 import { isMaintenanceResponse } from "./maintenance";
+import { recoverNavigation } from "./navigation";
 import { serviceWorkerScope, type CachesLike, type ExtendableEventLike } from "./sw-types";
 import { currentUser, pagesCacheName } from "./user";
 
@@ -54,6 +56,10 @@ export interface PageDeps {
   timeoutMs?: number;
   /** Injectable timer (tests). */
   delay?: (ms: number) => Promise<void>;
+  /** `navigator.onLine !== false` (./navigation.ts: retries only while online). Default: online. */
+  online?: () => boolean;
+  /** The retry waits of ./navigation.ts (tests). */
+  retryDelay?: (ms: number) => Promise<void>;
 }
 
 async function offlineFallback(caches: CachesLike): Promise<Response> {
@@ -61,7 +67,17 @@ async function offlineFallback(caches: CachesLike): Promise<Response> {
   return page ?? new Response(null, { status: 504, statusText: "Gateway Timeout", headers: { "x-rc-sw": "network-error" } });
 }
 
-type NetResult = { kind: "response"; res: Response } | { kind: "failed"; res: Response | null };
+type NetResult = { kind: "response"; res: Response } | { kind: "failed"; res: Response | null; error?: unknown };
+
+/** A failed fetch with nothing cached: ./navigation.ts retries while online, then the /offline page. */
+function recover(request: Request, error: unknown, deps: PageDeps): Promise<Response> {
+  return recoverNavigation(request, error, {
+    fetch: deps.fetch,
+    online: deps.online ?? (() => true),
+    fallback: () => offlineFallback(deps.caches),
+    delay: deps.retryDelay,
+  });
+}
 
 /** Answers an allow-listed navigation. Never rejects. */
 export async function handlePage(request: Request, deps: PageDeps): Promise<Response> {
@@ -69,8 +85,8 @@ export async function handlePage(request: Request, deps: PageDeps): Promise<Resp
   if (!ref) {
     try {
       return await deps.fetch(request);
-    } catch {
-      return offlineFallback(deps.caches);
+    } catch (error) {
+      return recover(request, error, deps);
     }
   }
 
@@ -82,7 +98,7 @@ export async function handlePage(request: Request, deps: PageDeps): Promise<Resp
       if (isStorable(res)) await cache.put(key, res.clone()).catch(() => undefined);
       return { kind: "response", res };
     },
-    (): NetResult => ({ kind: "failed", res: null }),
+    (error: unknown): NetResult => ({ kind: "failed", res: null, error }),
   );
 
   const delay = deps.delay ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -98,8 +114,8 @@ export async function handlePage(request: Request, deps: PageDeps): Promise<Resp
   }
   const settled = first === "timeout" ? await network : first;
   if (settled.kind === "response") return settled.res;
-  // Nothing cached: the maintenance page if that is what the server said, else the offline page.
-  return settled.res ?? offlineFallback(deps.caches);
+  // Nothing cached: the maintenance page if that is what the server said, else retry, then the offline page.
+  return settled.res ?? recover(request, settled.error, deps);
 }
 
 const scope = serviceWorkerScope();
@@ -113,6 +129,7 @@ if (scope) {
         caches: scope.caches,
         fetch: (r) => scope.fetch(r),
         user: () => currentUser(scope.caches, origin, scope.cookieStore),
+        online: () => (globalThis as { navigator?: { onLine?: boolean } }).navigator?.onLine !== false,
         waitUntil: (p) => ev.waitUntil(p.catch(() => undefined)),
       }),
     );
