@@ -1,6 +1,14 @@
+// BIL-8 `POST /api/subscription/change-plan/preview` (phase-10 plan §7.1, §8.3). With `account-v3` on: route() through
+// the provider seam with a 4 s timeout (502 `{kind:"timeout"}` → the modal's `preview_unavailable` with the local
+// estimate); a downgrade or a trial switch costs nothing today and makes no provider call; the answer is
+// `{preview, change, estimate}`. Read-only at the provider. With it off: the legacy handler below, unchanged.
+import { accountEndpoints } from "@repo/contracts/http/registry"
+import { route } from "@/lib/api/route"
+import { withAccountV3 } from "@/lib/billing/account-v3-route"
+import { actionDeps, previewPlanChange } from "@/lib/billing/membership-actions.server"
+import { accountV3Gate } from "@/lib/services/profile"
 import { isSubscriptionInTrial } from "@/lib/billing/trial-rules"
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@clerk/nextjs/server"
 import { z } from "zod"
 import { dodo } from "@/lib/dodo"
 import { PLAN_KEYS, resolvePlanFromProductId } from "@/lib/billing/plans"
@@ -25,7 +33,9 @@ const previewBodySchema = z.object({
  * POST: what a plan change would cost right now, without applying it. The
  * upgrade modal shows this before the member confirms.
  */
-export async function POST(req: NextRequest) {
+async function legacyPOST(req: NextRequest) {
+  // Loaded on call (the P10 route() handler next to it must stay importable under plain Node in the int tests).
+  const { auth } = await import("@clerk/nextjs/server")
   const { userId } = await auth()
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -84,3 +94,14 @@ export async function POST(req: NextRequest) {
     return errorResponse(describeDodoError(err, "preview the plan change"))
   }
 }
+
+const p10POST = route({ ...accountEndpoints.subscriptionChangePlanPreview, gate: accountV3Gate }, async (ctx) => {
+  const out = await previewPlanChange(ctx.viewer!, ctx.body.plan, await actionDeps(ctx.now))
+  return {
+    preview: out.preview ? { ...out.preview, newPlan: { ...out.preview.newPlan, planKey: out.preview.newPlan.planKey } } : null,
+    change: out.change,
+    estimate: out.estimate,
+  }
+})
+
+export const POST = withAccountV3(p10POST, legacyPOST)

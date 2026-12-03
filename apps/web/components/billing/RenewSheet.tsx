@@ -12,6 +12,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import type { SubscriptionReason } from "@repo/contracts/http/codes";
 import { buttonVariants } from "@/components/ui/button";
 import { paywallUrlFor } from "@/lib/auth/membership";
+import { useFlag } from "@/lib/flags/client";
 import { BILLING_PLANS, formatPrice } from "@/lib/billing/plans";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,12 @@ export const DEFAULT_RENEW_PRICE_LABEL = `${formatPrice(BILLING_PLANS.monthly.pr
 
 /** The update-payment target until P10's `POST /api/billing/portal` (WEB/app/api/customer-portal/route.ts). */
 export const CUSTOMER_PORTAL_PATH = "/api/customer-portal";
+
+/**
+ * P10's membership page (= MEMBERSHIP_PATH of @repo/contracts/http/billing.plain; a literal here because the coach chunk
+ * imports no contracts module at runtime, AP-12).
+ */
+export const MEMBERSHIP_PAGE_PATH = "/settings/membership";
 
 /** "Not now" sublabels (owner decision D1 / B26): the default hard paywall, and the read-only option. */
 export const NOT_NOW_SUBLABEL = "Your games and reviews are saved";
@@ -55,12 +62,24 @@ export function renewSheetCopy(reason: SubscriptionReason, priceLabel: string = 
         body: `Ask the coach about every game for ${TRIAL_DAYS} days, free. Cancel any time.`,
         primary: `Start ${TRIAL_DAYS}-day free trial`,
       };
+    // P10 (phase-10 §11.4): inside a pause window; the primary goes to /settings/membership (paywallUrlFor).
+    case "paused":
+      return {
+        heading: "Your membership is paused",
+        body: "Resume your membership to keep asking the coach; your games, reviews and Mistake Bank are saved.",
+        primary: "Resume membership",
+      };
   }
 }
 
-/** Where the primary action goes: the B26 paywall page with `redirect_url`, or the customer portal. */
-export function renewHref(reason: SubscriptionReason, redirectUrl: string | null | undefined): string {
-  return reason === "payment_failed" ? CUSTOMER_PORTAL_PATH : paywallUrlFor(reason, redirectUrl);
+/**
+ * Where the primary action goes: the B26 paywall page with `redirect_url`, or the customer portal. P10 (WP4, the P7
+ * swap): with `account-v3` on a failed payment goes to Settings › Membership (its Update payment action) instead of the
+ * side-effecting portal GET; flag off → exactly today's target.
+ */
+export function renewHref(reason: SubscriptionReason, redirectUrl: string | null | undefined, accountV3 = false): string {
+  if (reason === "payment_failed") return accountV3 ? MEMBERSHIP_PAGE_PATH : CUSTOMER_PORTAL_PATH;
+  return paywallUrlFor(reason, redirectUrl);
 }
 
 export type RenewSheetSecondary = {
@@ -125,7 +144,8 @@ export function RenewSheet({
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const copy = renewSheetCopy(reason, priceLabel);
-  const href = renewHref(reason, redirectUrl);
+  const accountV3 = useFlag("account-v3");
+  const href = renewHref(reason, redirectUrl, accountV3);
 
   useEffect(() => {
     if (autoFocus) headingRef.current?.focus({ preventScroll: true });
@@ -150,7 +170,7 @@ export function RenewSheet({
         {copy.heading}
       </h2>
       <p className="m-0 text-sm text-cb-text/70">{copy.body}</p>
-      {reason === "payment_failed" ? (
+      {href === CUSTOMER_PORTAL_PATH ? (
         <a href={href} className={primaryClass} data-testid="renew-primary" onClick={onPrimary}>
           {copy.primary}
         </a>

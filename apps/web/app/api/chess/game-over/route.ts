@@ -154,9 +154,11 @@ export async function POST(request: NextRequest) {
           select: { referenceId: true, status: true, result: true },
         });
 
-        await updateUserStats(tx, game.creatorId, game.opponentId, validatedData.result);
+        // C3 (P10): creatorId is nullable now (a deleted creator's games are kept). A game in progress cannot lose its
+        // creator (the deletion refuses while a live game exists), so a null here only skips the creator's stats.
+        if (game.creatorId !== null) await updateUserStats(tx, game.creatorId, game.opponentId, validatedData.result);
 
-        if (game.tournamentId && game.opponentId) {
+        if (game.tournamentId && game.creatorId !== null && game.opponentId) {
           await updateTournamentStandings(
             tx,
             game.tournamentId,

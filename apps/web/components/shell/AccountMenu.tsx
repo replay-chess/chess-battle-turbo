@@ -2,8 +2,11 @@
 
 import { Fragment, useState } from "react";
 import Link from "next/link";
+import { Settings } from "lucide-react";
 import { Menu, MenuContent, MenuItem, MenuLinkItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { useFlag } from "@/lib/flags/client";
+import { accountMenuItemsV3 } from "@/lib/nav/destinations";
 import type { ShellUser } from "@/lib/shell/types";
 import { cn } from "@/lib/utils";
 import { useAccountInstall } from "./AccountInstall.pwa-off";
@@ -24,7 +27,13 @@ function AccountHeader({ user }: { user: ShellUser }) {
   );
 }
 
-function Icon({ item }: { item: AccountItem }) {
+/** P10: the menu also carries the `account-v3` Settings link, which is not one of the shell's tracked actions. */
+type MenuEntry = Omit<AccountItem, "id"> & { id: AccountItem["id"] | "settings" };
+
+/** P10 (plan §13.0, WP0 0.4): the Settings link the menu leads with while `account-v3` is on. */
+const SETTINGS_ITEM: MenuEntry = { id: "settings", label: "Settings", icon: Settings };
+
+function Icon({ item }: { item: Pick<AccountItem, "icon"> }) {
   const I = item.icon;
   return <I aria-hidden="true" size={16} strokeWidth={2} className="text-cb-text-soft" />;
 }
@@ -47,7 +56,10 @@ export function AccountMenu({
 }) {
   const actions = useAccountActions(user, { demo });
   // "Install App": today's item and IOSInstallModal, or with NEXT_PUBLIC_PWA_V3 the v3 install prompt (variant point).
-  const { items, dialog: modal } = useAccountInstall(actions.items, actions.iosInstall, demo);
+  const { items: baseItems, dialog: modal } = useAccountInstall(actions.items, actions.iosInstall, demo);
+  // P10: with `account-v3` Settings, Membership (/settings/membership) and Connected Accounts lead; off → unchanged.
+  const accountV3 = useFlag("account-v3");
+  const items: MenuEntry[] = accountV3 ? accountMenuItemsV3<MenuEntry>(baseItems, SETTINGS_ITEM, demo) : baseItems;
   const { defer, onCloseAutoFocus } = useDeferredAction();
   const [sheetOpen, setSheetOpen] = useState(false);
 

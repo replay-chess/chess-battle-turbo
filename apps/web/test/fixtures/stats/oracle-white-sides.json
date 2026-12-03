@@ -1,0 +1,111 @@
+{
+  "about": "§12.7 stats fixture: the White side of six P3 accuracy-oracle games (packages/chess-analysis/fixtures/oracle, Lichess CC0) as game_players rows: phaseAccuracy from P3's phaseAccuracy() (2 decimals, −1 = phase not reached) and the moves per phase (STATS_V1 slots 1-3). Expected per-phase weighted accuracy worked out by hand below (Σ acc·moves / Σ moves, rounded to 0.1); youWithoutStats = the plain mean used before the stats column existed.",
+  "rows": [
+    {
+      "oracle": "0E2JOKCO",
+      "color": "w",
+      "phaseAccuracy": [
+        72.97,
+        95.66,
+        99.46
+      ],
+      "phaseMoves": [
+        12,
+        17,
+        4
+      ]
+    },
+    {
+      "oracle": "41EMOt8L",
+      "color": "w",
+      "phaseAccuracy": [
+        98.82,
+        97.51,
+        -1
+      ],
+      "phaseMoves": [
+        9,
+        27,
+        0
+      ]
+    },
+    {
+      "oracle": "5VvNDqqZ",
+      "color": "w",
+      "phaseAccuracy": [
+        90.29,
+        74.55,
+        90.35
+      ],
+      "phaseMoves": [
+        11,
+        14,
+        53
+      ]
+    },
+    {
+      "oracle": "6LZ7Bh1M",
+      "color": "w",
+      "phaseAccuracy": [
+        88.99,
+        83.58,
+        91.39
+      ],
+      "phaseMoves": [
+        9,
+        15,
+        14
+      ]
+    },
+    {
+      "oracle": "7yb6UNWK",
+      "color": "w",
+      "phaseAccuracy": [
+        97.42,
+        59.54,
+        53.01
+      ],
+      "phaseMoves": [
+        20,
+        7,
+        7
+      ]
+    },
+    {
+      "oracle": "GEKQhN74",
+      "color": "w",
+      "phaseAccuracy": [
+        98.0,
+        72.07,
+        52.12
+      ],
+      "phaseMoves": [
+        8,
+        14,
+        35
+      ]
+    }
+  ],
+  "expected": {
+    "opening": {
+      "you": 91.2,
+      "analysed": 6,
+      "youWithoutStats": 91.1
+    },
+    "middlegame": {
+      "you": 84.9,
+      "analysed": 6,
+      "youWithoutStats": 80.5
+    },
+    "endgame": {
+      "you": 76.6,
+      "analysed": 5,
+      "youWithoutStats": 77.3
+    }
+  },
+  "working": {
+    "opening": "(72.97×12 + 98.82×9 + 90.29×11 + 88.99×9 + 97.42×20 + 98.0×8) / (12 + 9 + 11 + 9 + 20 + 8) = 6291.52 / 69 = 91.1814 → 91.2",
+    "middlegame": "(95.66×17 + 97.51×27 + 74.55×14 + 83.58×15 + 59.54×7 + 72.07×14) / (17 + 27 + 14 + 15 + 7 + 14) = 7982.15 / 94 = 84.9165 → 84.9",
+    "endgame": "(99.46×4 + 90.35×53 + 91.39×14 + 53.01×7 + 52.12×35) / (4 + 53 + 14 + 7 + 35) = 8661.12 / 113 = 76.6471 → 76.6"
+  }
+}

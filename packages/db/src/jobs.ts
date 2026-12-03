@@ -312,6 +312,70 @@ SELECT x.id, x.status::text, x.priority, x.attempts, (extract(epoch FROM x."runA
  WHERE x."dedupeKey" = ${dedupeKey} AND NOT EXISTS (SELECT 1 FROM j)`;
 }
 
+/**
+ * The ANALYZE_GAME enqueue of `enqueueAnalysisSql` for many games in ONE statement (phase-10 plan §7.3 P10-1 "one
+ * batched statement"): the same eligibility guard, the same `raise` conflict rule (never a regrade revive), the same
+ * QUEUED flip and one gamesVersion bump per member whose game flipped; one result row per game that has a job (the new
+ * or raised one, or the existing row the policy left alone, `kept`). Games must be distinct; one priority and reason
+ * for the whole batch; `fairSeq` per game.
+ */
+export function enqueueAnalysisBatchSql(inputs: readonly EnqueueAnalysisInput[]): Prisma.Sql {
+  if (inputs.length === 0) throw new Error("jobs: an empty analysis batch");
+  const priority = inputs[0]!.priority;
+  const reason = inputs[0]!.reason;
+  if (reason === "regrade") throw new Error("jobs: a regrade is never batched");
+  if (inputs.some((i) => i.priority !== priority || i.reason !== reason)) throw new Error("jobs: one priority and reason per batch");
+  if (new Set(inputs.map((i) => i.gameId)).size !== inputs.length) throw new Error("jobs: a game twice in one batch");
+  const checked = inputs.map((i) => {
+    const payload = AnalyzeGamePayloadV1.parse({ v: 1, gameId: i.gameId.toString(), gameRef: i.gameRef, reason });
+    const v = validate({ kind: "ANALYZE_GAME", priority, payload, dedupeKey: analyzeDedupeKey(i.gameId), fairSeq: i.fairSeq ?? 0, onConflict: "raise" });
+    return { gameId: i.gameId.toString(), key: analyzeDedupeKey(i.gameId), payload: JSON.stringify(v.payload), fairSeq: v.fairSeq, maxAttempts: v.maxAttempts };
+  });
+  return Prisma.sql`WITH input AS (
+  SELECT * FROM unnest(${checked.map((c) => c.gameId)}::bigint[], ${checked.map((c) => c.key)}::text[], ${checked.map((c) => c.payload)}::jsonb[],
+                       ${checked.map((c) => c.fairSeq)}::int[], ${checked.map((c) => c.maxAttempts)}::int[])
+         AS t("gameId", "dedupeKey", payload, "fairSeq", "maxAttempts")
+), j AS (
+  INSERT INTO jobs (kind, priority, "fairSeq", "dedupeKey", "userId", "gameId", payload, "runAt", "maxAttempts")
+  SELECT 'ANALYZE_GAME'::"JobKind", ${priority}::smallint, i."fairSeq", i."dedupeKey"::varchar(120), NULL::bigint, i."gameId", i.payload,
+         (now() AT TIME ZONE 'UTC'), i."maxAttempts"::smallint
+    FROM input i JOIN games eg ON eg.id = i."gameId"
+   WHERE eg.status = 'COMPLETED' AND eg."plyCount" >= ${ANALYSIS_MIN_PLIES} AND eg."analysisStatus" <> 'SKIPPED'
+  ${conflictClause("raise", false)}
+  RETURNING "gameId", ${RETURNING}
+), g AS (
+  UPDATE games SET "analysisStatus" = 'QUEUED'
+    FROM j
+   WHERE games.id = j."gameId"
+     AND (games."analysisStatus" = 'NONE' OR (games."analysisStatus" = 'DONE' AND j.status = 'QUEUED'))
+  RETURNING games.id
+), uv AS (
+  UPDATE users u SET "gamesVersion" = u."gamesVersion" + 1
+   WHERE u.id IN (SELECT gp."userId" FROM game_players gp JOIN g ON g.id = gp."gameId")
+  RETURNING u.id
+)
+SELECT j."gameId"::text AS "gameId", j.id, j.status, j.priority, j.attempts, j."runAtMs", j.created,
+       EXISTS (SELECT 1 FROM g WHERE g.id = j."gameId") AS "statusChanged", (SELECT count(*) FROM uv)::int AS bumped, false AS kept
+  FROM j
+UNION ALL
+SELECT x."gameId"::text, x.id, x.status::text, x.priority, x.attempts, (extract(epoch FROM x."runAt") * 1000)::float8, false, false, 0, true
+  FROM jobs x JOIN input i ON x."dedupeKey" = i."dedupeKey"
+ WHERE NOT EXISTS (SELECT 1 FROM j WHERE j."gameId" = x."gameId")`;
+}
+
+/** Runs enqueueAnalysisBatchSql: the result per game id (a game with no row is `ineligible`). One statement. */
+export async function enqueueAnalysisBatch(db: SqlClient, inputs: readonly EnqueueAnalysisInput[]): Promise<Map<string, EnqueueAnalysisResult>> {
+  const out = new Map<string, EnqueueAnalysisResult>();
+  if (inputs.length === 0) return out;
+  const rows = await db.$queryRaw<(JobRow & { gameId: string; statusChanged: boolean; kept: boolean })[]>(enqueueAnalysisBatchSql(inputs));
+  for (const row of rows) {
+    const job = toJob(row);
+    out.set(row.gameId, row.kept ? { outcome: "unchanged", job } : { outcome: job.created ? "created" : "updated", job, statusChanged: row.statusChanged });
+  }
+  for (const i of inputs) if (!out.has(i.gameId.toString())) out.set(i.gameId.toString(), { outcome: "ineligible" });
+  return out;
+}
+
 interface AnalysisRow extends JobRow {
   changed: number | string;
   bumped: number | string;

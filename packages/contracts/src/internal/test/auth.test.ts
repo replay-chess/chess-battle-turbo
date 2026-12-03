@@ -226,8 +226,11 @@ describe("internal auth: per-kid allow-lists", () => {
     }
   });
 
-  it("web reaches emit, the tournament alias and metrics; ws and unknown kids reach nothing", () => {
-    assert.deepEqual([...INTERNAL_POLICY.web.paths].sort(), ["/internal/emit", "/internal/metrics", "/internal/tournament-event"]);
+  it("web reaches emit, the tournament alias, metrics and (P10 FIX-1) presence; ws and unknown kids reach nothing", () => {
+    assert.deepEqual([...INTERNAL_POLICY.web.paths].sort(), ["/internal/emit", "/internal/metrics", "/internal/presence", "/internal/tournament-event"]);
+    // P10 (plan §8.11): the presence query is the web's and the worker's only; ops never learns who is online.
+    assert.equal(kidMayCall("wk", "/internal/presence"), true);
+    assert.equal(kidMayCall("ops", "/internal/presence"), false);
     for (const path of INTERNAL_PATHS) {
       assert.equal(kidMayCall("ws", path), false, path);
       assert.equal(kidMayCall("evil", path), false, path);

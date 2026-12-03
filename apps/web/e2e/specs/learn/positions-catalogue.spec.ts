@@ -68,9 +68,17 @@ async function hydrated(page: Page): Promise<void> {
  * Waits until clerk-js (the root layout's provider, from Clerk's CDN) has finished its setup. Cutting the network
  * while that setup fetch is in flight makes Clerk itself log "TypeError: Failed to fetch" (third-party, not the page
  * under test), which the console guard rightly refuses; the offline state is about the page once it is up.
+ * Since Phase 11's marketing shell, a signed-out visitor's public Learn page mounts no ClerkProvider at all (no clerk-js
+ * script once hydrated): then there is no setup fetch to wait for.
  */
 async function clerkLoaded(page: Page): Promise<void> {
-  await page.waitForFunction(() => (window as unknown as { Clerk?: { loaded?: boolean } }).Clerk?.loaded === true, null, { timeout: 60_000 });
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { Clerk?: { loaded?: boolean } }).Clerk?.loaded === true ||
+      (!(window as unknown as { Clerk?: unknown }).Clerk && !document.querySelector('script[src*="clerk"]')),
+    null,
+    { timeout: 60_000 },
+  );
 }
 
 test.describe("positions catalogue (S1) @p8", () => {

@@ -15,6 +15,7 @@
 //   402 payment_update_required → the billing portal (the hook); 503 not_configured, 429 and the rest → inline.
 // Telemetry (§10.1): pricing_viewed, paywall_shown, pricing_plan_toggled, pricing_cta_clicked, pricing_faq_opened
 // (P4's checkout_start_failed is sent by the hook).
+import { useManageBilling } from "@/lib/billing/useManageBilling";
 import { useAuth } from "@clerk/nextjs";
 import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
@@ -139,7 +140,10 @@ export function PricingStateIsland({ footer }: { footer?: React.ReactNode }) {
     ? derivePricingState({ signedIn: true, me: me.data, meStatus: "success", query }).base
     : undefined;
   const state = derivePricingState({ signedIn, me: me.data ?? null, meStatus, query, previous });
-  const cta = pricingCta(state, me.data ?? null, redirectUrl);
+  // P10 (WP4, P11 swap): a member's Manage Billing goes to Settings › Membership while `account-v3` is on.
+  const manage = useManageBilling();
+  const baseCta = pricingCta(state, me.data ?? null, redirectUrl);
+  const cta = baseCta.kind === "manage" ? { ...baseCta, href: manage.href } : baseCta;
   const target = useReturnLabel(state.banner === "required" ? redirectUrl : null);
 
   const checkout = useStartCheckout();
@@ -214,7 +218,8 @@ export function PricingStateIsland({ footer }: { footer?: React.ReactNode }) {
       banner={{
         destination: target.label,
         startPhrase: state.base === "trial_used" ? "Start your membership" : "Start your 7-day free trial",
-        goBackHref: goBackHref(redirectUrl),
+        // P10-WP5: /settings is a page exactly with `account-v3` on for the viewer (lib/p11/settings-adapter.ts).
+        goBackHref: goBackHref(redirectUrl, { accountV3: me.data?.flags?.["account-v3"] === true }),
         onRetry: cta.kind === "checkout" ? startCheckout : undefined,
         retryHref: cta.kind === "sign_up" || cta.kind === "onboarding" ? cta.href : null,
         endedOn: endedOnLabel(me.data?.entitlement, shortDate),

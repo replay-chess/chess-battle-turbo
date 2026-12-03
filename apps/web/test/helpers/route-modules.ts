@@ -61,7 +61,9 @@ export async function loadRouteHandlers(file: RouteFile): Promise<Partial<Record
   const mod = (await import(pathToFileURL(path.join(WEB, file.file)).href)) as Record<string, unknown>;
   const handlers: Partial<Record<HttpMethodName, RouteHandler>> = {};
   for (const method of HTTP_METHODS) {
-    const h = mod[method] as RouteHandler | undefined;
+    const exported = mod[method] as (RouteHandler & { v3?: RouteHandler }) | undefined;
+    // P10's flag-switched billing routes (lib/billing/account-v3-route.ts): the route() handler is their `.v3`.
+    const h = typeof exported?.v3 === "function" && exported.v3.spec ? exported.v3 : exported;
     if (typeof h === "function" && h.spec) handlers[method] = h;
   }
   return handlers;

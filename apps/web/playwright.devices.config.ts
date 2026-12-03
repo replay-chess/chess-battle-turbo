@@ -2,6 +2,7 @@
  * Device x zoom suites (SPEC D7, 5.2; 04 §8.3).
  *
  *   40 layout projects  `<device>@<zoom%>`   testMatch layout/** and game/** (P2's game one-viewport + visual)
+ *                                            (+ coach/** P7, account/** P10)
  *    4 UI projects      ui-desktop, ui-iphone, ui-android, ui-ipad   testMatch ui/**
  *    2 motion projects  ui-desktop-motion, ui-iphone-motion          testMatch ui/overlays.spec.ts
  *
@@ -83,8 +84,8 @@ const layoutProjects: Project[] = BASE_DEVICES.flatMap((d) =>
     // devices-full shards and the update-snapshots workflow pick them up (REGRESSION-2; was a WP-I request to P1).
     // P7 (phase-07 plan §12.5): coach/** (layout, a11y, visual) runs on the layout projects, tiered like layout/**.
     const testMatch = REAL_ROUTE_PROJECTS.has(name)
-      ? ["layout/**/*.spec.ts", "game/**/*.spec.ts", "coach/**/*.spec.ts", "layout/routes.real.ts"]
-      : ["layout/**/*.spec.ts", "game/**/*.spec.ts", "coach/**/*.spec.ts"];
+      ? ["layout/**/*.spec.ts", "game/**/*.spec.ts", "coach/**/*.spec.ts", "account/**/*.spec.ts", "layout/routes.real.ts"]
+      : ["layout/**/*.spec.ts", "game/**/*.spec.ts", "coach/**/*.spec.ts", "account/**/*.spec.ts"];
     return { name, testMatch, grepInvert: LAB_TAG, ...zoomed(d, z) };
   }),
 ).filter((p) => tier === "full" || PR_TIER.has(p.name!));
@@ -110,7 +111,8 @@ const motionProjects: Project[] = MOTION_PROJECTS.map(({ name, device }) => {
 /** FLAGS_OVERRIDE plus the P7 coach flags (not `coach-voice`) where the env does not decide them. */
 function withP7Flags(override: string | undefined): string {
   const entries = (override ?? "").split(",").map((e) => e.trim()).filter(Boolean);
-  for (const flag of ["coach", "review-llm-text", "coach-reasoning", "coach-legend-chip", "coach-feedback", "coach-hint-llm"]) {
+  // P10 (phase-10 plan §12.6): `account-v3` on, so e2e/devices/account/** reaches the account area.
+  for (const flag of ["coach", "review-llm-text", "coach-reasoning", "coach-legend-chip", "coach-feedback", "coach-hint-llm", "account-v3"]) {
     if (!entries.some((e) => e.startsWith(`${flag}:`))) entries.push(`${flag}:on`);
   }
   return entries.join(",");

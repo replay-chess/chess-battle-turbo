@@ -50,6 +50,9 @@ export const CREATE_FAILED_MESSAGE = "Couldn't start the game. Try again.";
 /** `game:error {code: "already_in_game"}` to a search whose member started a live game elsewhere (a friend game). */
 export const IN_GAME_MESSAGE = "You have a game in progress.";
 
+/** P10 (phase-10 plan §7.4): how long a member's block set is trusted without a re-read. */
+export const BLOCK_CACHE_MS = 60_000;
+
 export interface MatchmakerDeps {
   io: Server;
   registry: SessionRegistry;
@@ -106,6 +109,13 @@ export class Matchmaker {
   private readonly joins = new Map<string, number[]>();
   /** Members whose `queue:join` is awaiting its identity read: a parallel join answers `rate_limited` (verify-2 R2-1). */
   private readonly joining = new Set<string>();
+  /**
+   * P10 (phase-10 plan §7.4): userRef → the refs the member blocked or was blocked by (both directions), read on
+   * `queue:join` and kept BLOCK_CACHE_MS; re-read at once when the member's own room sees `blocks:changed`, and again
+   * when it is older than that while the member still searches. Two members are never paired when either set names the
+   * other.
+   */
+  private readonly blocks = new Map<string, { refs: Set<string>; at: number; loading: boolean }>();
   readonly colors = new ColorHistory();
   readonly aborts: AbortLimiter;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -162,9 +172,17 @@ export class Matchmaker {
       }
       if (!identity) return fail("not_member");
       deps.ratings.fromIdentity(userRef, identity, deps.now());
+      // P10: the identity read carries the block set (no second statement on a cold join).
+      if (identity.blocks) this.blocks.set(userRef, { refs: identity.blocks, at: deps.now(), loading: false });
       if (!socket.connected) return fail("internal");
     } else if (prewarmDue(deps.lastStatementAt(), started)) {
       deps.store.prewarm();
+    }
+    // P10: the member's block set before the entry can be paired (cached BLOCK_CACHE_MS; a warm join whose set is
+    // stale reads it alone).
+    if (!this.blocksFresh(userRef, deps.now())) {
+      await this.loadBlocks(userRef);
+      if (!socket.connected) return fail("internal");
     }
 
     const now = deps.now();
@@ -284,6 +302,66 @@ export class Matchmaker {
    * creator's search ends at once, before anyone opens the game. The accepter is covered by the session load of their
    * `game:join` and, until then, by createMatchedGame's own busy check.
    */
+  /** P10: `blocks:changed` passed through the member's own room: re-read their block set now. */
+  async blocksChanged(userRef: string): Promise<Set<string> | null> {
+    // A fresh read even when another load is in flight (that one may predate the block): the caller (app.ts) also
+    // revokes presence between the member and every ref it returns (verify-1 F2).
+    const store = this.deps.store;
+    if (!store?.blocks) return null;
+    try {
+      const refs = await store.blocks(userRef);
+      this.blocks.set(userRef, { refs, at: this.deps.now(), loading: false });
+      return refs;
+    } catch (error) {
+      this.deps.log.warn("queue block read failed", { user: userRef, reason: error instanceof Error ? error.name : "unknown" });
+      return null;
+    }
+  }
+
+  /**
+   * P10 (verify-2 N1): the targets `watcherRef` may watch, read from Postgres at watch time (public, no block either
+   * way), so a ticket alone is never enough after a block or a profile turning private, even when the blocker had no
+   * socket when it happened or the server restarted since. Null without a store that can answer (in-memory tests);
+   * an empty set when the read fails (presence fails closed).
+   */
+  async presenceAllowed(watcherRef: string, targets: readonly string[]): Promise<Set<string> | null> {
+    const store = this.deps.store;
+    if (!store?.presenceAllowed) return null;
+    if (targets.length === 0) return new Set();
+    try {
+      return await store.presenceAllowed(watcherRef, targets);
+    } catch (error) {
+      this.deps.log.warn("presence gate read failed", { user: watcherRef, reason: error instanceof Error ? error.name : "unknown" });
+      return new Set();
+    }
+  }
+
+  /** P10: true when either member blocked the other (as far as the cached sets know). */
+  isBlocked(a: string, b: string): boolean {
+    return (this.blocks.get(a)?.refs.has(b) ?? false) || (this.blocks.get(b)?.refs.has(a) ?? false);
+  }
+
+  private blocksFresh(userRef: string, now: number): boolean {
+    const entry = this.blocks.get(userRef);
+    return entry !== undefined && now - entry.at < BLOCK_CACHE_MS;
+  }
+
+  /** Reads one member's block set; a failed read keeps the previous set (or none) and is logged. */
+  private async loadBlocks(userRef: string): Promise<void> {
+    const store = this.deps.store;
+    if (!store?.blocks) return;
+    const current = this.blocks.get(userRef);
+    if (current?.loading) return;
+    this.blocks.set(userRef, { refs: current?.refs ?? new Set(), at: current?.at ?? 0, loading: true });
+    try {
+      const refs = await store.blocks(userRef);
+      this.blocks.set(userRef, { refs, at: this.deps.now(), loading: false });
+    } catch (error) {
+      this.blocks.set(userRef, { refs: current?.refs ?? new Set(), at: current?.at ?? 0, loading: false });
+      this.deps.log.warn("queue block read failed", { user: userRef, reason: error instanceof Error ? error.name : "unknown" });
+    }
+  }
+
   noteUserGameStarted(userRef: string, gameRef: string): void {
     const e = this.entryOf(userRef);
     if (e && !e.pairing) this.dropForLiveGame(e, gameRef);
@@ -437,6 +515,13 @@ export class Matchmaker {
     this.aborts.prune(now);
     for (const [ref, at] of this.recentPairs) if (now - at >= this.deps.cfg.RECENT_OPPONENT_MS) this.recentPairs.delete(ref);
     this.pruneJoins(now);
+    for (const [ref, entry] of this.blocks) {
+      if (!this.byUser.has(ref)) {
+        if (now - entry.at >= BLOCK_CACHE_MS && !entry.loading) this.blocks.delete(ref);
+      } else if (now - entry.at >= BLOCK_CACHE_MS) {
+        void this.loadBlocks(ref);
+      }
+    }
     const sample = now - this.lastSizeSampleAt >= QUEUE_SIZE_EVERY_MS;
     for (const key of [...this.buckets.keys()]) {
       const bucket = this.buckets.get(key);
@@ -467,7 +552,7 @@ export class Matchmaker {
           const at = this.recentPairs.get(pairKey(a.userRef, b.userRef));
           return at === undefined ? null : now - at;
         },
-        isBlocked: () => false,
+        isBlocked: (a, b) => this.isBlocked(a.userRef, b.userRef),
       });
     } catch (error) {
       this.deps.log.error("queue tick failed", { reason: key }, error);

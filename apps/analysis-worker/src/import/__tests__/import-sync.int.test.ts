@@ -316,6 +316,36 @@ describe("IMPORT_SYNC (Postgres, mock upstream)", { skip: skipInt }, () => {
     assert.equal((cur!.archives as { months: Record<string, { done: boolean }> }).months["2026/11"]!.done, false, "the current month is never done");
   });
 
+  // P10 (§7.8 MILESTONES_EVALUATE "import finished"; FIX-1 verify-1 m15): a run that added games re-arms the
+  // enrolled member's milestone evaluation in its finish batch (debounced 60 s, trigger "import"); a member with no P10
+  // state gets none.
+  it("3b: an import that added games arms MILESTONES_EVALUATE {trigger: import} for an enrolled member only", async () => {
+    const w = world();
+    w.upstream.addChessComFixture();
+    const enrolled = await w.member("paying", "m3a");
+    await w.q(
+      `INSERT INTO user_milestones ("userId", kind, key, title, progress, target, "defVersion", "updatedAt")
+       VALUES ($1, 'REVIEWS_100', '', 'First 100 games reviewed', 0, 100, 1, now() AT TIME ZONE 'UTC')`,
+      [enrolled.id],
+    );
+    const la = await w.link(enrolled, "CHESSCOM", "KnightOwl_88");
+    const run = await w.run(enrolled, la, "CHESSCOM", "INITIAL");
+    await w.job(la, run.id, "INITIAL");
+    assert.equal(await w.runNext(ME), "done");
+    const armed = await w.q(`SELECT payload, "dedupeKey" FROM ${env.schema}.jobs WHERE kind = 'MILESTONES_EVALUATE' AND "userId" = $1`, [enrolled.id]);
+    assert.equal(armed.length, 1);
+    assert.equal((armed[0]!.payload as { trigger: string }).trigger, "import");
+    assert.equal(armed[0]!.dedupeKey, `ms:${enrolled.id}`, "the member's one coalesced (debounced) row");
+
+    // A member with no P10 state (not enrolled) gets none from the same kind of run.
+    const plain = await w.member("paying", "m3b");
+    const la2 = await w.link(plain, "CHESSCOM", "KnightOwl_88");
+    const run2 = await w.run(plain, la2, "CHESSCOM", "INITIAL");
+    await w.job(la2, run2.id, "INITIAL");
+    assert.equal(await w.runNext(ME), "done");
+    assert.equal((await w.q(`SELECT 1 FROM ${env.schema}.jobs WHERE kind = 'MILESTONES_EVALUATE' AND "userId" = $1`, [plain.id])).length, 0);
+  });
+
   // ── 4. a failure mid-run, then the retry ───────────────────────────────────────────────────────────────────────
   it("4: a 503 after the first month fails attempt 1 (saved games kept); attempt 2 resumes without duplicates", async () => {
     const w = world();

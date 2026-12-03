@@ -98,12 +98,16 @@ describe("enqueueJobSql validation", () => {
         payload: { v: 1, linkedAccountId: "7", runId: "11", trigger: "INITIAL" },
       }),
     );
-    // A kind without a schema yet (P7's EXPORT_BUILD) is checked for an integer v only.
-    assert.throws(() => enqueueJobSql({ kind: "EXPORT_BUILD", priority: JOB_PRIORITY.BACKLOG, payload: { v: 0 } }));
-    assert.doesNotThrow(() => enqueueJobSql({ kind: "EXPORT_BUILD", priority: JOB_PRIORITY.BACKLOG, payload: { v: 1, runId: "r1" } }));
+    // P10 gave the last schema-less kinds (EXPORT_BUILD, ACCOUNT_PURGE, DODO_CUSTOMER_SYNC) their payload schemas
+    // (CT/internal/jobs.ts ExportBuildPayloadV1 …): a payload of the old integer-v-only shape is refused now.
+    assert.throws(() => enqueueJobSql({ kind: "EXPORT_BUILD", priority: JOB_PRIORITY.EXPORT_BUILD, payload: { v: 0 } }));
+    assert.throws(() => enqueueJobSql({ kind: "EXPORT_BUILD", priority: JOB_PRIORITY.EXPORT_BUILD, payload: { v: 1, runId: "r1" } }));
+    assert.doesNotThrow(() =>
+      enqueueJobSql({ kind: "EXPORT_BUILD", priority: JOB_PRIORITY.EXPORT_BUILD, payload: { v: 1, userId: "7", exportRef: "cexport1" } }),
+    );
   });
 
-  it("writes maxAttempts per kind (ANALYZE_GAME 4, LEGEND_COMPARE 3, HOUSEKEEPING 2, others the default 4)", () => {
+  it("writes maxAttempts per kind (ANALYZE_GAME 4, LEGEND_COMPARE 3, HOUSEKEEPING 2, P10's EXPORT_BUILD 3)", () => {
     assert.ok(enqueueJobSql(housekeeping()).values.includes(2));
     const legend = enqueueJobSql({
       kind: "LEGEND_COMPARE",
@@ -111,8 +115,8 @@ describe("enqueueJobSql validation", () => {
       payload: { v: 1, gameId: "7", userId: "9", gameRef: "cabc" },
     });
     assert.ok(legend.values.includes(3));
-    const other = enqueueJobSql({ kind: "EXPORT_BUILD", priority: JOB_PRIORITY.BACKLOG, payload: { v: 1 } });
-    assert.ok(other.values.includes(4));
+    const exportBuild = enqueueJobSql({ kind: "EXPORT_BUILD", priority: JOB_PRIORITY.EXPORT_BUILD, payload: { v: 1, userId: "7", exportRef: "cexport1" } });
+    assert.ok(exportBuild.values.includes(3));
     assert.ok(enqueueJobSql(housekeeping({ maxAttempts: 7 })).values.includes(7));
   });
 

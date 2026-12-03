@@ -111,6 +111,25 @@ export const LoadResponse = z.object({
 });
 export type LoadResponse = z.infer<typeof LoadResponse>;
 
+// ── POST /internal/presence (kids `web`, `wk`; P10 §8.11, FIX-1) ───────────────────────────────────────────────
+/** At most this many refs per presence query. */
+export const PRESENCE_QUERY_MAX = 50;
+/**
+ * Which of these members have a live socket now (the socket's in-memory presence, no I/O). The web asks it before the
+ * CHALLENGE notification (the creator watching the game start needs none), the worker before REVIEW_READY (a member
+ * on the site sees the review land). Answered from memory; a caller that cannot reach the socket treats everyone as
+ * offline (it notifies).
+ */
+export const PresenceQuery = z.strictObject({
+  v: z.literal(1),
+  userRefs: z.array(Ref).min(1).max(PRESENCE_QUERY_MAX),
+  /** A fresh value per request: two identical queries in one second would otherwise be one signature (replay 401). */
+  nonce: z.string().min(1).max(40),
+});
+export type PresenceQuery = z.infer<typeof PresenceQuery>;
+export const PresenceAnswer = z.object({ v: z.literal(1), online: z.array(Ref).max(PRESENCE_QUERY_MAX) });
+export type PresenceAnswer = z.infer<typeof PresenceAnswer>;
+
 // ── GET /health, GET /ready (no auth) ───────────────────────────────────────────────────────────────────────────
 export const HealthResponse = z.object({ ok: z.boolean(), loopLagMs: z.number().min(0) });
 export type HealthResponse = z.infer<typeof HealthResponse>;

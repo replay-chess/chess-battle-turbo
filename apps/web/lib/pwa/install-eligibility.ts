@@ -150,8 +150,17 @@ export function readDismissed(store: KV | null): DismissedV1 {
 export function snoozeInstall(store: KV | null, now: number, { iosSteps = false }: { iosSteps?: boolean } = {}): DismissedV1 {
   const next: DismissedV1 = { ...readDismissed(store), pwaInstallSnoozeUntil: now + INSTALL_SNOOZE_MS };
   if (iosSteps) next.iosStepsDismissedAt = now;
+  // Other owners keep their own keys in the same document (P10's notification prompt and time-zone banner,
+  // features/notifications/dismissals.ts): merge into the stored object instead of replacing it.
+  let doc: Record<string, unknown> = {};
   try {
-    store?.setItem(DISMISSED_KEY, JSON.stringify(next));
+    const raw = JSON.parse(store?.getItem(DISMISSED_KEY) ?? "{}") as unknown;
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) doc = raw as Record<string, unknown>;
+  } catch {
+    doc = {};
+  }
+  try {
+    store?.setItem(DISMISSED_KEY, JSON.stringify({ ...doc, ...next }));
   } catch {
     // Storage blocked (private mode): the snooze lasts for this page.
   }

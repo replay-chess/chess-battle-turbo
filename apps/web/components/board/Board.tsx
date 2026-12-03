@@ -64,6 +64,7 @@ export function Board(props: BoardProps) {
     enabled,
     allowDrawArrows: enabled && allowDrawArrows,
     fenKey,
+    prefs: props.inputPrefs,
     callbacks: {
       onMove: props.onMove,
       onPremove: props.onPremove,
@@ -97,7 +98,8 @@ export function Board(props: BoardProps) {
       const piece = view.bySq.get(sq);
       const code = placement.get(sq);
       const mark = marks[sq];
-      const highlight = props.highlights?.[sq] ?? (mark ? mark : undefined);
+      const highlight =
+        input.confirmTarget === sq ? "rgba(201, 162, 39, 0.55)" : (props.highlights?.[sq] ?? (mark ? mark : undefined));
       const colour = code ? (pieceColor(code) === "w" ? "white" : "black") : null;
       return {
         sq,

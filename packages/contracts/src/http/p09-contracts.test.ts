@@ -57,6 +57,7 @@ import {
   TC_PRESET_SECONDS,
   TcPreset,
 } from "./preferences";
+import { prefsSectionDefaults } from "./preferences.plain";
 import { getEndpoint, HTTP_ENDPOINTS } from "./registry/index";
 import { playEndpoints } from "./registry/play";
 import { SHARE_CODE_ALPHABET, shareCacheTag, ShareCode } from "./share";
@@ -207,11 +208,12 @@ describe("preferences", () => {
     refused(TcPreset, "4+2", "4+2");
   });
 
-  it("PreferencesV1 parses {} to defaults and keeps P10's sections permissively; play leaves are validated", () => {
+  it("PreferencesV1 parses {} to defaults and reads P10's sections (P10 replaced the placeholders); play leaves are validated", () => {
     const empty = PreferencesV1.parse({});
-    assert.deepEqual(empty, { v: 1, board: {}, pieces: {}, sound: {}, appearance: {}, notifications: {}, play: {} });
+    // P10 (phase-10 §7.2) replaced P9's permissive placeholders with its sections, each defaulted.
+    assert.deepEqual(empty, { v: 1, ...prefsSectionDefaults(), play: {} });
     const withP10 = PreferencesV1.parse({ board: { theme: "walnut", coords: "inside" }, sound: { volume: 60 }, play: { tc: "5+3" } });
-    assert.deepEqual(withP10.board, { theme: "walnut", coords: "inside" }, "a P10 row still parses here");
+    assert.deepEqual(withP10.board, { ...prefsSectionDefaults().board, theme: "walnut", coords: "inside" }, "a P10 row still parses here");
     refused(PreferencesV1, { play: { botStrength: 1000 } }, "not a slider stop");
     refused(PreferencesV1, { play: { lastTab: "arena" } }, "not a tab");
     refused(PreferencesV1, { v: 2 }, "v");
@@ -221,13 +223,14 @@ describe("preferences", () => {
     assert.deepEqual(PlayPrefs.parse({ tc: "5+3", unknown: 1 }), { tc: "5+3" }, "unknown play leaves are stripped");
   });
 
-  it("the patch writes play leaves only: other sections and unknown keys are stripped, null resets a leaf", () => {
+  it("the patch keeps play leaves (null resets one) and P10's sections; unknown sections and keys are stripped", () => {
     const body = PrefsPatchBody.parse({
       patch: { play: { tc: "3+2", botStrength: null }, board: { theme: "walnut" }, train: { cap: 3 } },
       baseVersion: 12,
       extra: true,
     });
-    assert.deepEqual(body, { patch: { play: { tc: "3+2", botStrength: null } }, baseVersion: 12 });
+    // P10 widened PreferencesV1Patch to a deep partial of its sections (phase-10 §7.2); `train` is no section.
+    assert.deepEqual(body, { patch: { play: { tc: "3+2", botStrength: null }, board: { theme: "walnut" } }, baseVersion: 12 });
     refused(PrefsPatchBody, { patch: { play: { tc: "4+2" } }, baseVersion: 0 }, "invalid leaf → 400");
     refused(PrefsPatchBody, { patch: {}, baseVersion: -1 }, "baseVersion");
     assert.deepEqual(PreferencesV1Patch.parse({}), {});

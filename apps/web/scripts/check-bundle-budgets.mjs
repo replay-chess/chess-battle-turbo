@@ -13,7 +13,7 @@
 //      and the engine stay lazy chunks; phase-03 plan §9.6 for the review, archive, practice, share and How we grade
 //      routes; phase-04 plan §9.6 for onboarding, activation and Connected accounts; phase-05 plan §9.5 for Home,
 //      phase-06 plan §9.3 for the Weakness Profile; phase-08 plan §9.5 for the Learn pages, which also refuse chess.js,
-//      socket.io, motion and clerk-js where listed);
+//      socket.io, motion and clerk-js where listed; phase-10 plan §9.4 for the profiles, profile edit and Settings);
 //      Phase 11 (phase-11 plan §9.1) adds the public-site rows: marketing pages ≤ 180 kB, /pricing ≤ 200 kB, the auth
 //      pages ≤ 210 kB, /offline, /maintenance and the root 404 ≤ 150 kB, each refusing the chunks its page must not load
 //      (chess.js, socket.io-client, posthog-js, Clerk, TanStack Query, zod). They apply to builds with
@@ -184,6 +184,35 @@ const P9_ROUTE_BUDGETS = [
   { route: "/(app)/s/[code]/page", label: "/s/[code]", maxKB: 200, noEngine: true },
 ];
 /**
+ * Phase 10 rows (phase-10 plan §9.4). The pages exist in every build (`account-v3` only decides at request time whether
+ * they answer or 404), so the rows are hard. The own profile and other players' profiles `/u/[username]` ≤ 250 kB (the
+ * rating chart is hand-written SVG; the Games tab, the Report dialog and the bulk toolbar are lazy); the guest profile
+ * `/p/[username]` ≤ 180 kB, the marketing budget, without the shell (Clerk) or the socket client; the board and pieces pages ≤ 260 kB (P2's
+ * board is in the app chunk, the preview is a static FEN); Sounds, Notifications, Training and Profile edit ≤ 230 kB;
+ * Account and Membership ≤ 240 kB (the delete modal, the username editor and the plan switch / cancel flows are lazy).
+ * The Settings index and Appearance have no §9.4 row: they get the app list cap of optimization §5.7 (≤ 260 kB) that
+ * §9.4's heading names. No engine code anywhere; `web-push` is worker-only and never in a client chunk of Notifications
+ * (§9.4 "no web-push on the client"). zod (check 2) and the Query devtools (check 3) are refused in every client chunk.
+ */
+const P10_APP_LIST_KB = 260;
+const p10Row = (page, label, maxKB, refuse) => ({ route: `/(app)/${page}/page`, label, maxKB, noEngine: true, ...(refuse && { refuse }) });
+const P10_ROUTE_BUDGETS = [
+  p10Row("u/[username]", "/u/[username]", 250),
+  // The guest profile sits in (marketing) under P11's header: the marketing refusals less TanStack Query (its tabs read
+  // the public player endpoints through P8's LearnQueryProvider, as the public Learn islands do).
+  { route: "/(marketing)/p/[username]/page", label: "/p/[username]", maxKB: 180, noEngine: true, refuse: ["chess.js", "socket.io-client", "posthog-js", "clerk", "zod"] },
+  p10Row("profile/edit", "/profile/edit", 230),
+  p10Row("settings/(all)", "/settings", P10_APP_LIST_KB),
+  p10Row("settings/board", "/settings/board", 260),
+  p10Row("settings/pieces", "/settings/pieces", 260),
+  p10Row("settings/appearance", "/settings/appearance", P10_APP_LIST_KB),
+  p10Row("settings/sounds", "/settings/sounds", 230),
+  p10Row("settings/notifications", "/settings/notifications", 230, ["web-push"]),
+  p10Row("settings/training", "/settings/training", 230),
+  p10Row("settings/account", "/settings/account", 240),
+  p10Row("settings/membership", "/settings/membership", 240),
+];
+/**
  * Phase 11 rows (phase-11 plan §9.1; build plan WP0-SHELL, hard since WP-I). `p11: true` rows apply to
  * NEXT_PUBLIC_PUBLIC_V3=on builds only, and fail when the route is absent or still the pre-v3 page (LEGACY_PAGE_MARKER).
  * `refuse` lists the chunk families the page must not load (FORBIDDEN below).
@@ -231,6 +260,8 @@ const FORBIDDEN = {
   clerk: (t) => /@clerk\/(?:clerk-react|nextjs|shared)/.test(t),
   "tanstack-query": (t) => t.includes("Missing queryFn"),
   zod: (t) => isZod(t),
+  // Phase 10 (§9.4): the push sender's own error text (web-push sends from the worker only).
+  "web-push": (t) => t.includes("The GCM API Key should be a non-empty string"),
 };
 /** Today's marketing Navbar (app/components/Navbar.tsx): its test id marks a page that is still the pre-v3 page. */
 const LEGACY_PAGE_MARKER = "marketing-navbar";
@@ -323,6 +354,8 @@ const ROUTE_BUDGETS = [
   ...P8_ROUTE_BUDGETS,
   // Phase 9 (phase-09 plan §9.5): the Play hub, the queue, the challenge share and accept pages, shared positions.
   ...P9_ROUTE_BUDGETS,
+  // Phase 10 (phase-10 plan §9.4): profiles, profile edit and the Settings pages.
+  ...P10_ROUTE_BUDGETS,
   // Phase 11 (phase-11 plan §9.1): the public site, auth and system pages (ON builds; pending until their pages exist).
   ...P11_ROUTE_BUDGETS,
 ];

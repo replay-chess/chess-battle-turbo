@@ -112,6 +112,8 @@ export const EVENT_BUDGET_BYTES: Readonly<Record<string, number>> = {
   // rating changes (4-digit ratings, a 2-digit delta) is 277 B.
   "queue:matched": 512,
   "game:result": 288,
+  // P10 (phase-10 §7.4; ./presence.ts PRESENCE_STATE_BUDGET, measured in test/presence.p10.test.ts).
+  "presence:state": 192,
 };
 
 /**

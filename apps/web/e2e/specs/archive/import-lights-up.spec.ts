@@ -19,6 +19,7 @@ import {
   uniqueHandle,
   waitHydrated,
 } from "../onboarding/_lib/p04";
+import { ACCOUNT_V3_ON } from "../../fixtures/account-v3";
 
 test.describe.configure({ mode: "serial" });
 test.use(DEVICES["desktop-1440"]);
@@ -62,9 +63,10 @@ test(
     const before = await page.request.get("/api/me/games?limit=0");
     expect(before.status()).toBe(200);
     const own = Number(((await before.json()) as { meta?: { counts?: { all?: number } } }).meta?.counts?.all ?? 0);
+    // With account-v3 (P10 §3.2, §7.1 ALIAS) /api/profile/{ref} answers PLY-1's public body, not the legacy games list.
     const legacyBefore = await page.request.get(`/api/profile/${me.ref}`);
     expect(legacyBefore.status()).toBe(200);
-    const legacyOwn = ((await legacyBefore.json()) as { data: { games: unknown[] } }).data.games.length;
+    const legacyOwn = ACCOUNT_V3_ON ? 0 : ((await legacyBefore.json()) as { data: { games: unknown[] } }).data.games.length;
 
     await gotoOk(page, "/settings/connected");
     await waitHydrated(page, '[data-testid="account-chesscom-lookup"]');
@@ -121,8 +123,16 @@ test(
     // The legacy profile API: the imported games are COMPLETED with this member as creator, but are not "played".
     const res = await page.request.get(`/api/profile/${me.ref}`);
     expect(res.status()).toBe(200);
-    const body = (await res.json()) as { data: { games: unknown[] } };
-    expect(body.data.games, "the pool user's own Replay games only, none of the imported ones").toHaveLength(legacyOwn);
+    if (ACCOUNT_V3_ON) {
+      // P10's alias: the member's public player body (PLY-1) under the deprecation headers, never the legacy list.
+      expect(res.headers()["deprecation"]).toBe("true");
+      const body = (await res.json()) as { data: { player: { username: string } } };
+      expect(body.data.player.username).toBeTruthy();
+      expect(res.headers()["link"] ?? "").toContain(`/api/players/${body.data.player.username}`);
+    } else {
+      const body = (await res.json()) as { data: { games: unknown[] } };
+      expect(body.data.games, "the pool user's own Replay games only, none of the imported ones").toHaveLength(legacyOwn);
+    }
 
     // The source tabs on the open page (no reload) count the import.
     await expect(tid(page, "games-source-tabs")).toBeVisible({ timeout: 30_000 });

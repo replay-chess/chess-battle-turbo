@@ -148,3 +148,18 @@ describe("paywall URLs and the switch", () => {
     assert.equal(isPaywallEnabled({ BILLING_PAYWALL: "on" }), true);
   });
 });
+
+describe("paused (P10 §11.4, D6)", () => {
+  it("inside a pause window: state `paused`, not a member, the 402 reason `paused` → the membership page", () => {
+    const m = membershipOf(sub({ subscriptionStatus: "active", currentPeriodEnd: at(28 * DAY), pausedFrom: at(-2 * DAY), pausedUntil: at(28 * DAY) }), opts);
+    assert.equal(m.entitlement.state, "paused");
+    assert.equal(m.entitlement.entitled, false);
+    assert.equal(m.entitlement.member, false);
+    assert.equal(reasonFor(m), "paused");
+  });
+  it("a pause that has not started yet changes nothing", () => {
+    const m = membershipOf(sub({ subscriptionStatus: "active", currentPeriodEnd: at(10 * DAY), pausedFrom: at(10 * DAY), pausedUntil: at(40 * DAY) }), opts);
+    assert.equal(m.entitlement.state, "member");
+    assert.equal(m.entitlement.entitled, true);
+  });
+});

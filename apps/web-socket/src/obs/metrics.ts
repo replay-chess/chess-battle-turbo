@@ -138,6 +138,8 @@ export interface ProcessGauges {
   gamesByPhase: Record<string, number>;
   outboxDepth: number;
   outboxOldestMs: number;
+  /** P10 (plan §10.2 `presence.watchers`; FIX-1): presence watches held (watching sockets × targets). */
+  presenceWatchers?: number;
 }
 
 export interface MetricsPushOptions {
@@ -171,6 +173,7 @@ export function startMetricsPush(options: MetricsPushOptions): { stop(): void; p
     for (const [phase, n] of Object.entries(g.gamesByPhase)) sink.gauge("ws.games", n, { ...base, phase });
     sink.gauge("ws.outbox.depth", g.outboxDepth, base);
     sink.gauge("ws.outbox.oldest_ms", g.outboxOldestMs, base, "millisecond");
+    if (g.presenceWatchers !== undefined) sink.gauge("presence.watchers", g.presenceWatchers, base);
     sink.gauge("ws.rss_mb", Math.round(process.memoryUsage().rss / 1048576), base, "megabyte");
   };
   const handle = setInterval(pushNow, options.everyMs ?? 60_000);

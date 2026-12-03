@@ -2,6 +2,7 @@ import { devices, type Locator, type Page } from "@playwright/test";
 import { test, expect } from "../fixtures";
 import { playIsHub, playLandmark, playStartControl } from "../fixtures/play-start";
 import { V3_SITE } from "../fixtures/p11-build";
+import { ACCOUNT_V3_ON } from "../fixtures/account-v3";
 
 /** The signed-out home page's top bar: the v3 landing's (Phase 11, FIX-1) or today's marketing Navbar on off-builds. */
 const HOME_NAV = V3_SITE ? "mkt-topnav" : "marketing-navbar";
@@ -183,11 +184,19 @@ test.describe("App shell for members @p1", () => {
     await gotoApp(page, "/play");
     await expectShell(page);
     await page.getByTestId("nav-item-profile").click();
-    await page.waitForURL(/\/profile\/[^/?#]+/);
+    // P10 (plan §3.1, §12.8 P1): with account-v3 the own profile is `/@{username}`; a member without a username yet
+    // (the shared letter users before backfill B8) goes through `/profile`, whose page sends them to the legacy one.
+    await page.waitForURL(ACCOUNT_V3_ON ? /\/(@[^/?#]+|profile\/[^/?#]+)$/ : /\/profile\/[^/?#]+/);
     await expect(page.getByTestId("nav-item-profile")).toHaveAttribute("aria-current", "page");
 
     await openAccountMenu(page);
     await page.getByTestId("account-item-membership").click();
+    if (ACCOUNT_V3_ON) {
+      // P10 (plan §4.15): Membership is its own Settings page, not an anchor on the profile.
+      await page.waitForURL(/\/settings\/membership$/);
+      await expect(page.getByTestId("mb-plan")).toBeVisible({ timeout: 30_000 });
+      return;
+    }
     const section = page.getByTestId("membership-section");
     await expect(section).toBeVisible({ timeout: 30_000 });
     await expect
@@ -406,6 +415,12 @@ test.describe("Phone shell (Pixel 7) @p1", () => {
     await expectShell(page);
     await openAccountSheet(page);
     await page.getByTestId("account-item-account").click();
+    if (ACCOUNT_V3_ON) {
+      // P10 (FIX-2, verify-2 UI N13): one account surface: the item opens Settings › Account, not Clerk's modal.
+      await page.waitForURL(/\/settings\/account$/, { timeout: 30_000 });
+      await expect(page.locator(".cl-userProfile-root")).toHaveCount(0);
+      return;
+    }
 
     const profile = page.locator(".cl-userProfile-root");
     await expect(profile).toBeVisible({ timeout: 30_000 });

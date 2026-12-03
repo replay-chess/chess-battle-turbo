@@ -87,7 +87,9 @@ export function AppShellView({
   const train = useFlag("train");
   // P6: the Weakness Profile section (with `train`), its chord and palette row, and the Train dot.
   const weakness = useFlag("weakness");
-  const navFlags: NavFlags = navFlagsOverride ?? { "review-v3": reviewV3, home, train, weakness };
+  // P10: Settings, the /@{username} profile and G U / G S with `account-v3` (lib/nav/destinations.ts).
+  const accountV3 = useFlag("account-v3");
+  const navFlags: NavFlags = navFlagsOverride ?? { "review-v3": reviewV3, home, train, weakness, "account-v3": accountV3 };
   const trainDot = useTrainDot(navFlags.train === true && navFlags.weakness === true);
   const me = { referenceId: user.referenceId };
   const currentOverride = useCurrentOverride();

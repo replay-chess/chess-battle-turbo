@@ -17,9 +17,26 @@ import { realClock } from "../clock";
 import { insertJob, jobRow, makeGame, makeUser, run, setupInt, skipInt, type IntEnv } from "../../testing/pg";
 import { RECURRING_SLICES } from ".";
 import { HOUSEKEEPING_HOUR_UTC } from "./housekeeping-plan";
+import { anyZoneChanges, dstWindow } from "./p10-dst";
+import { isWeeklyPlanningDay } from "./p10-weekly";
 
 const ME = "int-hk-00000001";
 const DAY = 86_400;
+
+/**
+ * A round trip of the P10 slices (phase-10 §7.8): p10-dst's reads/rewrite of `user_settings` and p10-reminders' planned
+ * NOTIFY_REMINDERS rows. They read the SHARED `public.user_settings` (only the tables of PRIVATE_TABLES are per file),
+ * so whether they run depends on rows other int files wrote; the test counts them apart and checks each against the
+ * data it saw (verify-2 TQ2).
+ */
+function isP10Trip(ss: readonly Statement[]): boolean {
+  return ss.every((s) => s.text.includes("user_settings") || s.values.includes("NOTIFY_REMINDERS") || s.values.includes("NOTIFY_WEEKLY"));
+}
+
+/** HOUSEKEEPING's own monitor; the P10 slices check in under `p10-planner` (FIX-1 M10). */
+function housekeepingCheckIns(t: RecordingTelemetry): string[] {
+  return t.checkIns.filter((c) => c.monitor === "housekeeping").map((c) => c.status);
+}
 
 describe("HOUSEKEEPING slices (Postgres)", { skip: skipInt }, () => {
   let env: IntEnv;
@@ -98,9 +115,25 @@ describe("HOUSEKEEPING slices (Postgres)", { skip: skipInt }, () => {
     const telemetry = new RecordingTelemetry();
     const job = await claimJob(env.db, ME, ["HOUSEKEEPING"], 1);
     assert.equal(job?.id, hk);
-    const trips0 = env.db.counters.roundTrips;
+    // The run's round trips, recorded per trip on the worker's own connection.
+    const trips: Statement[][] = [];
+    const inner = pgDriver(env.workerUrl);
+    const db = new CountingDb({
+      run(ss: readonly Statement[], tx: boolean): Promise<Row[][]> {
+        trips.push([...ss]);
+        return inner.run(ss, tx);
+      },
+      close: () => inner.close(),
+    });
+    const reminderMinutes = Number(
+      (await env.owner.query(`SELECT count(*)::int AS n FROM user_settings WHERE "reminderUtcMinute" IS NOT NULL`)).rows[0].n,
+    );
+    const dstWindowOpen = (() => {
+      const w = dstWindow(new Date());
+      return anyZoneChanges(w.from, w.to);
+    })();
     const result = await runJob(job!, {
-      db: env.db,
+      db,
       clock,
       log: silentLogger,
       metrics,
@@ -117,8 +150,19 @@ describe("HOUSEKEEPING slices (Postgres)", { skip: skipInt }, () => {
       isWatched: () => false,
       takeFault: () => null,
     });
+    await db.close();
     assert.equal(result, "done");
-    assert.equal(env.db.counters.roundTrips - trips0, 2, "the day's batch + one regrade enqueue batch");
+    const p10Trips = trips.filter(isP10Trip);
+    assert.equal(trips.length - p10Trips.length, 2, "the day's batch + one regrade enqueue batch");
+    // p10-reminders: its read rides in the day's batch; its planned rows are ONE more trip, only when some member has a
+    // reminder minute. p10-dst: no query at all unless some zone changes its offset in the window (≤ 3 trips then).
+    const reminderTrips = p10Trips.filter((ss) => ss.some((x) => x.values.includes("NOTIFY_REMINDERS")));
+    assert.equal(reminderTrips.length, reminderMinutes > 0 ? 1 : 0, "one planning insert batch when a reminder minute exists");
+    // p10-weekly: one planning batch at most, and only on its planning day (zones with a weekly opt-in).
+    const weeklyTrips = p10Trips.filter((ss) => ss.some((x) => x.values.includes("NOTIFY_WEEKLY")));
+    assert.ok(weeklyTrips.length <= (isWeeklyPlanningDay(new Date()) ? 1 : 0), `p10-weekly trips ${weeklyTrips.length}`);
+    const dstTrips = p10Trips.length - reminderTrips.length - weeklyTrips.length;
+    assert.ok(dstWindowOpen ? dstTrips <= 3 : dstTrips === 0, `p10-dst trips ${dstTrips} (window open: ${dstWindowOpen})`);
 
     const ids = (await env.owner.query(`SELECT id::text AS id FROM ${env.schema}.jobs`)).rows.map((r) => r.id);
     for (const gone of [doneOld, failedOld, cancelledOld]) assert.ok(!ids.includes(gone), `job ${gone} pruned`);
@@ -154,9 +198,11 @@ describe("HOUSEKEEPING slices (Postgres)", { skip: skipInt }, () => {
       ])
     ).rows;
     assert.deepEqual(planned, [{ s: "QUEUED" }], "the next 21:00 UTC run is planned");
+    assert.deepEqual(housekeepingCheckIns(telemetry), ["in_progress", "ok"]);
     assert.deepEqual(
-      telemetry.checkIns.map((c) => c.status),
+      telemetry.checkIns.filter((c) => c.monitor === "p10-planner").map((c) => c.status),
       ["in_progress", "ok"],
+      "the P10 slices' own monitor",
     );
   });
 
@@ -230,10 +276,7 @@ describe("HOUSEKEEPING slices (Postgres)", { skip: skipInt }, () => {
       assert.equal(db.counters.retries, 1);
       assert.equal(result, "done");
       assert.equal((await jobRow(env, hk)).status, "DONE");
-      assert.deepEqual(
-        telemetry.checkIns.map((c) => c.status),
-        ["in_progress", "ok"],
-      );
+      assert.deepEqual(housekeepingCheckIns(telemetry), ["in_progress", "ok"]);
       const revived = await jobRow(env, analyzeJob);
       assert.equal(revived.status, "QUEUED", "the regrade follow-up still enqueued the outdated analysis");
       assert.equal((revived.payload as { reason: string }).reason, "regrade");

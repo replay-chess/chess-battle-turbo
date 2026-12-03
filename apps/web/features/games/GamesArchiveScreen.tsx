@@ -13,7 +13,10 @@
 //   `import:*` events; the list itself follows `games:changed`).
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { notify } from "@/components/ui/toast";
+import { exportPgnHref, newIdempotencyKey, reviewBatchRequest } from "@/features/profile/data";
 import { useImportStatus } from "@/lib/api/queries/imports";
 import { useMe } from "@/lib/api/queries/me";
 import { useFlag } from "@/lib/flags/client";
@@ -103,6 +106,80 @@ export function GamesArchiveScreen() {
 
   useArchiveLive();
 
+  // P10 (phase-10 plan §4.1 "Games: bulk mode", §5.2 "Bulk review" / "Export PGN"; WP1): with `account-v3` on, a member
+  // gets [Select] → "N selected" [Send to coach review] [Export PGN] [Clear]. The selection is a Set of refs kept
+  // across filter changes; a review sends a fresh Idempotency-Key and the list refetches (rows show Queued, then the
+  // socket moves them to done); the export is a plain download of `export.pgn?refs=…`.
+  const accountV3 = useFlag("account-v3");
+  const member = useMe((m) => m.entitlement.member).data === true;
+  const bulkOn = accountV3 && member;
+  const qc = useQueryClient();
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [sendingReview, setSendingReview] = useState(false);
+  const exportLink = useRef<HTMLAnchorElement | null>(null);
+  const togglePick = (ref: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(ref)) next.delete(ref);
+      else next.add(ref);
+      return next;
+    });
+  const sendReview = async () => {
+    const refs = [...picked].slice(0, 50);
+    if (!refs.length) return;
+    setSendingReview(true);
+    try {
+      const out = await reviewBatchRequest(refs, newIdempotencyKey());
+      notify.success(out.queued > 0 ? `${out.queued} ${out.queued === 1 ? "game" : "games"} sent for review` : "Those games are already reviewed.");
+      setPicked(new Set());
+      setSelecting(false);
+      void qc.invalidateQueries({ queryKey: archiveListQuery(filter).queryKey });
+    } catch {
+      notify.error("Couldn't send the games for review. Try again.");
+    } finally {
+      setSendingReview(false);
+    }
+  };
+  const bulk = bulkOn
+    ? {
+        toggle: (
+          <Button
+            variant="secondary"
+            size="sm"
+            pressed={selecting}
+            onClick={() => {
+              if (selecting) setPicked(new Set());
+              setSelecting(!selecting);
+            }}
+            data-testid="games-bulk-select"
+          >
+            {selecting ? "Done" : "Select"}
+          </Button>
+        ),
+        toolbar: selecting ? (
+          <div role="toolbar" aria-label={`${picked.size} selected`} className="flex flex-wrap items-center gap-2 border-b border-cb-border p-2" data-testid="games-bulk">
+            <span className="text-ui text-cb-text" data-testid="games-bulk-count">{`${picked.size} selected`}</span>
+            <Button size="sm" disabled={picked.size === 0} loading={sendingReview} onClick={() => void sendReview()} data-testid="games-bulk-review">
+              Send to coach review
+            </Button>
+            <Button size="sm" variant="secondary" disabled={picked.size === 0} onClick={() => exportLink.current?.click()} data-testid="games-bulk-export">
+              Export PGN
+            </Button>
+            <Button size="sm" variant="text" onClick={() => setPicked(new Set())}>
+              Clear
+            </Button>
+            <a ref={exportLink} href={exportPgnHref([...picked].slice(0, 500))} download className="hidden" aria-hidden tabIndex={-1}>
+              Export PGN
+            </a>
+          </div>
+        ) : null,
+        multi: selecting
+          ? { selected: picked, onToggle: togglePick, onSelectAll: () => setPicked(new Set(rows.map((r) => r.ref))) }
+          : null,
+      }
+    : null;
+
   // P4 slots: source tabs and the import banner (only while `import-v3` is on).
   const importOn = useFlag("import-v3");
   const linked = useMe((m) => (m.accounts ?? []).map((a) => a.provider)).data ?? [];
@@ -182,6 +259,7 @@ export function GamesArchiveScreen() {
       importBanner={importBanner}
       importHref={importOn ? CONNECTED_HREF : null}
       linkedProviders={linked}
+      bulk={bulk}
     />
   );
 }

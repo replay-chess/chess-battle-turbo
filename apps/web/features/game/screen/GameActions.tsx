@@ -16,7 +16,10 @@ import { useMediaQuery } from "@/components/ui/use-media-query";
 import { BUTTONS, copyCtx, RESIGN_TITLE, resignBody } from "../copy";
 import { useController, useDispatch, useGame, usePrefs, useView } from "./GameContext";
 import { GameOverCard, type ResultSlots } from "./GameOverCard";
-import { gameMenuItems } from "./gameMenu";
+import { BOARD_SETTINGS_ITEM, gameMenuItems } from "./gameMenu";
+import { openBoardSettings } from "@/features/settings/board-sheet-url";
+import { useFlag } from "@/lib/flags/client";
+import { Settings2 } from "lucide-react";
 import {
   IconDraw,
   IconFlag,
@@ -68,7 +71,8 @@ function useHandlers() {
 function GameMenu({ actions, variant }: { actions: ActionsVariant; variant: "row" | "bar" }) {
   const h = useHandlers();
   const plies = useGame((g) => absPly(g.state) - g.state.startPly);
-  const { resign: canResign, abort: canAbort, botDraw: canBotDraw, label } = gameMenuItems(actions, plies);
+  const boardSettingsOn = useFlag("account-v3");
+  const { resign: canResign, abort: canAbort, botDraw: canBotDraw, boardSettings, label } = gameMenuItems(actions, plies, { boardSettings: boardSettingsOn });
   return (
     <Menu modal={false}>
       <MenuTrigger asChild>
@@ -105,6 +109,11 @@ function GameMenu({ actions, variant }: { actions: ActionsVariant; variant: "row
         <MenuItem icon={<IconSound />} onSelect={h.sound} shortcut="M">
           {BUTTONS.sound(h.soundOn)}
         </MenuItem>
+        {boardSettings ? (
+          <MenuItem icon={<Settings2 />} onSelect={openBoardSettings} data-testid="board-settings-menu-item">
+            {BOARD_SETTINGS_ITEM}
+          </MenuItem>
+        ) : null}
       </MenuContent>
     </Menu>
   );

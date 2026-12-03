@@ -10,7 +10,7 @@ import type {
   ChallengePublicStatus,
 } from "../challenges";
 import type { SharePositionCreateData, SharePublic } from "../position-share";
-import type { PrefsData } from "../preferences";
+import { prefsSectionDefaults, type PrefsData } from "../preferences";
 
 export const P09_CHALLENGE_CODE = "8KQ2XM7P";
 export const P09_CREATOR_REF = "cm1a7rt0q0002ls8d9x0k4vze";
@@ -138,7 +138,7 @@ export function shareCreateFixture(): SharePositionCreateData {
 export function prefsFixture(state: "fresh" | "saved" = "saved"): PrefsData {
   if (state === "fresh") {
     return {
-      prefs: { v: 1, board: {}, pieces: {}, sound: {}, appearance: {}, notifications: {}, play: {} },
+      prefs: { v: 1, ...prefsSectionDefaults(), play: {} },
       version: 0,
       updatedAt: null,
     };
@@ -146,11 +146,7 @@ export function prefsFixture(state: "fresh" | "saved" = "saved"): PrefsData {
   return {
     prefs: {
       v: 1,
-      board: {},
-      pieces: {},
-      sound: {},
-      appearance: {},
-      notifications: {},
+      ...prefsSectionDefaults(),
       play: {
         lastTab: "online",
         tc: "5+3",

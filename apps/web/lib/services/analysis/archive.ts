@@ -61,8 +61,9 @@ export function encodeArchiveCursor(row: Pick<ArchiveRow, "endedAt" | "gameId">)
 
 /** The parsed G1 query (the RSC builds the same from its searchParams with `gamesFilterOf`). */
 export function archiveRequestOf(query: GamesQuery): ArchiveRequest {
+  const filter = withSource(gamesFilterOf({ q: query.q, result: query.result, tc: query.tc, moments: query.moments }), query.source);
   return {
-    filter: withSource(gamesFilterOf({ q: query.q, result: query.result, tc: query.tc, moments: query.moments }), query.source),
+    filter: withProfileFilters(filter, query.src, query.legend === true),
     cursor: decodeArchiveCursor(query.cursor),
     limit: query.limit,
   };
@@ -79,11 +80,26 @@ function withSource(filter: GamesFilter, source: string | undefined): ArchiveFil
   return source && (GAME_SOURCES_WIRE as readonly string[]).includes(source) ? { ...filter, source: source as GameSourceWire } : filter;
 }
 
+/**
+ * P10 (phase-10 §7.1 G1): the profile Games tab's source chips (`src=replay,chesscom`, unknown values dropped, every
+ * source = no condition) and the legend checkbox. Absent → the filter unchanged (the P3 archive never sends them).
+ */
+export function withProfileFilters(filter: ArchiveFilter, src: string | undefined, legend: boolean): ArchiveFilter {
+  const out: ArchiveFilter = { ...filter };
+  const srcs = [...new Set((src ?? "").split(",").map((s) => s.trim()))].filter((s): s is GameSourceWire =>
+    (GAME_SOURCES_WIRE as readonly string[]).includes(s),
+  );
+  if (srcs.length > 0 && srcs.length < GAME_SOURCES_WIRE.length) out.srcs = srcs.sort();
+  if (legend) out.legend = true;
+  return out;
+}
+
 /** The filter of a `/games?…` URL for the RSC (unknown values dropped, a 1-character search ignored): G1's parsing. */
 export function parseGamesFilter(sp: SearchParams): ArchiveFilter {
   const moments = (firstOf(sp.moments) ?? "").trim().toLowerCase();
   const filter = gamesFilterOf({ q: firstOf(sp.q), result: firstOf(sp.result), tc: firstOf(sp.tc), moments: TRUTHY.has(moments) });
-  return withSource(filter, firstOf(sp.source));
+  const legend = TRUTHY.has((firstOf(sp.legend) ?? "").trim().toLowerCase());
+  return withProfileFilters(withSource(filter, firstOf(sp.source)), firstOf(sp.src), legend);
 }
 
 /** `g<gamesVersion>-<fnv1a64>` (quoted by route()). The source tab joins the hash only when one is picked. */
@@ -91,9 +107,11 @@ export function archiveEtag(gamesVersion: number, req: ArchiveRequest, nowMs: nu
   const cursor = req.cursor ? `${req.cursor.endedAt}|${req.cursor.gameId}` : "";
   const year = new Date(nowMs).getUTCFullYear();
   const source = req.filter.source ? `#source=${req.filter.source}` : "";
+  // P10: the profile filters join the hash only when set (an unchanged P3 request keeps its tag).
+  const profile = `${req.filter.srcs?.length ? `#src=${req.filter.srcs.join(",")}` : ""}${req.filter.legend ? "#legend" : ""}`;
   // The row dates are in the viewer's zone (D9): a zone change changes the labels.
   const zone = timeZone === "UTC" ? "" : `#tz=${timeZone}`;
-  return `g${gamesVersion}-${fnv1a64(`${gamesFilterToSearch(req.filter)}#${cursor}#${req.limit}#${year}${source}${zone}`)}`;
+  return `g${gamesVersion}-${fnv1a64(`${gamesFilterToSearch(req.filter)}#${cursor}#${req.limit}#${year}${source}${profile}${zone}`)}`;
 }
 
 /** The zone the archive dates are printed in: the member's (Home's rule, `timeZoneOf`), else UTC. */

@@ -181,7 +181,12 @@ test.describe("P5 request budgets", { tag: ["@p5"] }, () => {
     await expect(page.getByTestId("train-header")).toContainText("Friday");
     await settle(page);
     page.off("request", onReq);
-    expect(api, "/train: the first paint is seeded, the pinned day is today's").toEqual([]);
+    // Phase 11's notice read on mount, as in the first-paint test above (the base's FIX-1 exempted it there only).
+    expect(api.filter((p) => p === NOTICE_READ).length, "/train: at most one notice read").toBeLessThanOrEqual(1);
+    expect(
+      api.filter((p) => p !== NOTICE_READ),
+      "/train: the first paint is seeded, the pinned day is today's",
+    ).toEqual([]);
   });
 });
 

@@ -651,7 +651,11 @@ export type SkipBody = z.infer<typeof SkipBody>;
 export const SkipResult = z.object({ suspendedUntil: IsoDT, label: z.string().max(16) });
 export type SkipResult = z.infer<typeof SkipResult>;
 
-/** The only writer of training prefs (consistency 10.5 a). `newPerDay ≤ bankDailyCap` is checked against the stored row. */
+/**
+ * The only writer of training prefs (consistency 10.5 a). `newPerDay ≤ bankDailyCap` is checked against the stored row.
+ * P10 (phase-10 §7.2) writes all six fields from Settings › Training through this patch; the options its screen offers
+ * are `TRAIN_SETTINGS_OPTIONS` (preferences.plain.ts), a subset of these ranges, so P5's ranges stay as they are.
+ */
 export const TrainPrefsPatch = z
   .strictObject({
     timeZone: TimeZone.optional(),

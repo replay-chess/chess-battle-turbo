@@ -25,7 +25,7 @@ import { ArchiveHeaderFrame } from "./ArchiveHeaderFrame";
 import { AsideSkeleton, GhostRows } from "./ArchiveSkeleton";
 import { FilterControl } from "./FilterControl";
 import { GameAside } from "./GameAside";
-import { GameList } from "./GameList";
+import { GameList, type GameListProps } from "./GameList";
 import { ImportBanner } from "./ImportBanner";
 import { CARD, GRID, GRID_SINGLE, PAGE } from "./layout";
 import { SearchField } from "./SearchField";
@@ -81,6 +81,11 @@ export type GamesArchiveViewProps = {
   importHref?: string | null;
   /** P4: providers the member linked (a provider tab's empty copy says "They appear here as they import"). */
   linkedProviders?: readonly ("chesscom" | "lichess")[];
+  /**
+   * P10 (phase-10 plan §4.1 "Games: bulk mode", WP1; `account-v3` + member): the [Select]/[Done] toggle beside the
+   * filter, the "N selected" toolbar above the list (null outside bulk mode) and the list's multi-select.
+   */
+  bulk?: { toggle: React.ReactNode; toolbar: React.ReactNode | null; multi: GameListProps["multi"] } | null;
 };
 
 /** The archive's listbox id (its options are `${GAMES_LIST_ID}-<ref>`, GameRow gameOptionId). */
@@ -194,6 +199,7 @@ export function GamesArchiveView(props: GamesArchiveViewProps) {
       }
     />
   );
+  const bulkToggle = props.bulk?.toggle ?? null;
 
   if (noGamesAtAll) {
     return (
@@ -230,10 +236,13 @@ export function GamesArchiveView(props: GamesArchiveViewProps) {
   return (
     <div data-rc-lock="" className={PAGE} data-testid="games-archive" data-state={state}>
       {header}
+      {/* Bulk mode is desktop and iPad only (phase-10 plan §4.1): phones keep the tap-to-review list. */}
+      {bulkToggle ? <div className="flex justify-end px-1 pb-2 [@media(max-width:600px)]:hidden">{bulkToggle}</div> : null}
       {tabs}
       <div className={GRID} {...panelProps}>
         <section aria-label="Games" className={cn(CARD, "relative flex flex-col")} aria-busy={phase === "loading" || undefined}>
           {banner}
+          {props.bulk?.toolbar ?? null}
           {hairline ? (
             <span
               aria-hidden="true"
@@ -286,6 +295,7 @@ export function GamesArchiveView(props: GamesArchiveViewProps) {
               listId={listId}
               listRef={listRef}
               rows={rows}
+              multi={props.bulk?.multi ?? null}
               selectedIndex={listIndex}
               onSelect={(i, via) => {
                 const row = rows[i];

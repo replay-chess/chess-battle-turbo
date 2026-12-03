@@ -568,11 +568,18 @@ body {
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  html:not([data-motion="full"]) *, html:not([data-motion="full"]) *::before, html:not([data-motion="full"]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+/* Phase 10 (plan §4.9): Settings › Appearance "Motion: Reduce" applies the same rule whatever the OS says ("Full"
+   above lifts the OS setting; "Match system" = no override). */
+html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }
 
 /* Footer directory-badge carousel (see app/components/DirectoryBadges.tsx). */
@@ -607,3 +614,37 @@ body {
   :root { --cb-border: rgba(0, 0, 0, 0.3); }
   .dark { --cb-border: rgba(255, 255, 255, 0.35); }
 }
+
+/*
+ * Phase 10 (plan §4.6, §4.9): board themes and the dark-mode board dim, from <html data-board-theme> /
+ * <html data-board-dim> (lib/prefs/apply-css.ts). Graphite is the ReplayChess default: the :root values above, so no
+ * block (and no attribute: account-v3 off) looks exactly as before. Colours from DR/V4SettingsBoard.dc.html.
+ */
+html[data-board-theme="walnut"] {
+  --board-light-edge: #ddd4c3;
+  --board-light-center: #e9e2d4;
+  --board-dark-edge: #836c5a;
+  --board-dark-center: #8f7865;
+  --board-coordinate-light: rgba(110, 88, 70, 0.85);
+  --board-coordinate-dark: rgba(233, 226, 212, 0.85);
+}
+html[data-board-theme="sage"] {
+  --board-light-edge: #d6dac9;
+  --board-light-center: #e3e6d8;
+  --board-dark-edge: #6b7b5f;
+  --board-dark-center: #77876a;
+  --board-coordinate-light: rgba(95, 110, 82, 0.85);
+  --board-coordinate-dark: rgba(227, 230, 216, 0.85);
+}
+html[data-board-theme="contrast"] {
+  --board-light-edge: #ece5d6;
+  --board-light-center: #f6f1e6;
+  --board-dark-edge: #243f58;
+  --board-dark-center: #2c4a66;
+  --board-coordinate-light: #2c4a66;
+  --board-coordinate-dark: #f6f1e6;
+  --board-last-move: rgba(232, 170, 40, 0.6);
+  --board-last-move-dark: rgba(232, 170, 40, 0.6);
+}
+html.dark[data-board-dim="on"] { --board-dim: 0.85; }
+

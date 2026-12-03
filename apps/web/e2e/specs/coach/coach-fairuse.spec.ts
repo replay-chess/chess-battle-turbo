@@ -54,7 +54,10 @@ for (const device of ["desktop-1440", "iphone"] as const satisfies readonly Coac
         await expect(link).toHaveAttribute("href", "/help#fair-use");
         await link.click();
         await page.waitForURL(/\/help#fair-use$/, { timeout: 60_000 });
-        await expect(page.locator("#fair-use")).toBeVisible({ timeout: 30_000 });
+        // Phase 11's Help Center resolves `#fair-use` to its answer `a-fair-use` and opens it (HelpSearch deep links).
+        const answer = page.locator("#a-fair-use");
+        await expect(answer).toBeVisible({ timeout: 30_000 });
+        await expect(answer).toHaveAttribute("open", "");
       },
     );
 

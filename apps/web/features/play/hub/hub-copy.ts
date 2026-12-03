@@ -32,6 +32,8 @@ export const DAILY_CAP_TEXT = "You've created a lot of links today. Try again to
 export const LIMIT_TRIAL_TEXT = "Start your 7-day free trial to play.";
 export const LIMIT_ENDED_TEXT = "Your membership has ended. Your free trial has been used, so renew to play legend positions and get new reviews.";
 export const LIMIT_PAYMENT_TEXT = "Your last payment didn't go through. Update your payment method to play.";
+/** P10 (phase-10 §11.4): inside a pause window (only reachable with `account-v3` on). */
+export const LIMIT_PAUSED_TEXT = "Your membership is paused. Resume it to play.";
 
 export const LEGEND_LABEL = "Legendary Positions";
 export const SEARCH_PLACEHOLDER = "Search legends…";

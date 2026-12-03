@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { TournamentStatus } from "@repo/db";
+import { userOrDeleted } from "@/lib/services/tournament/tournament.service";
 
 export async function GET(request: NextRequest) {
   try {
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
           endsAt: t.endsAt?.toISOString() ?? null,
           completedAt: t.completedAt?.toISOString() ?? null,
           createdAt: t.createdAt.toISOString(),
-          createdBy: t.createdBy,
+          createdBy: userOrDeleted(t.createdBy),
           participantCount: t._count.participants,
           gameCount: t._count.games,
         })),

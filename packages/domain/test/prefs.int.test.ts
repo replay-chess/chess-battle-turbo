@@ -10,6 +10,7 @@ import { randomBytes } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { Prisma, PrismaClient, createPrismaClient } from "@repo/db";
 import { PERF_USER } from "@repo/db/seed/perf-archive";
+import { PreferencesV1 } from "@repo/contracts/http/preferences";
 import { getPreferences, getPrefsVersion } from "../src/prefs/getPreferences";
 import { patchPreferences } from "../src/prefs/patchPreferences";
 
@@ -137,7 +138,8 @@ describe("prefs use cases (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE
     const out = await patchPreferences(app, u, { play: { botStrength: 2000 } });
     assert.equal(out.data.version, 5);
     assert.deepEqual(out.data.prefs.play, { tc: "3+0", botStrength: 2000 });
-    assert.deepEqual(out.data.prefs.board, { theme: "walnut" });
+    // P10 (phase-10 §7.2) typed the board section: the stored leaf is kept, every other board leaf reads its default.
+    assert.deepEqual(out.data.prefs.board, { ...PreferencesV1.parse({}).board, theme: "walnut" });
     const row = (await stored(u))!;
     assert.deepEqual(row.prefs, { v: 1, board: { theme: "walnut" }, training: { weakness: { months: 6 } }, play: { tc: "3+0", fromTheFuture: "x", botStrength: 2000 } });
     assert.equal(row.reminder, 810);

@@ -95,6 +95,10 @@ function under(path: string, prefix: string): boolean {
 export function sampleRateForPath(path: string | null, appEnv: string | undefined, method: string | null = null): number {
   if (path === null) return DEFAULT_TRACE_RATE;
   if (path.startsWith("/api/health")) return 0;
+  // P10 (plan §10.2; verify-1 M10): the one-click unsubscribe and the push click are token endpoints hit from mail and
+  // notifications (never sampled); the account deletion is always traced.
+  if (path === "/api/push/clicked" || path === "/api/email/unsubscribe") return 0;
+  if (path === "/api/me" && method === "DELETE") return 1;
   if (
     under(path, "/api/webhook") ||
     under(path, "/api/checkout") ||

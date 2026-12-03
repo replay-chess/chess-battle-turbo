@@ -11,6 +11,12 @@ import { pruneShares } from "./prune-shares";
 import { regradeSweep } from "./regrade-sweep";
 import { trainingHygiene } from "./training-hygiene";
 import { weaknessSlice } from "./weakness";
+// P10 (phase-10 plan §7.8): DST before reminders (the reminder minutes it plans must already be shifted).
+import { p10Dst } from "./p10-dst";
+import { p10Housekeeping } from "./p10-housekeeping";
+import { p10Milestones } from "./p10-milestones";
+import { p10Reminders } from "./p10-reminders";
+import { p10Weekly } from "./p10-weekly";
 import type { RecurringSlice } from "./types";
 
 export const RECURRING_SLICES: readonly RecurringSlice[] = [
@@ -24,6 +30,11 @@ export const RECURRING_SLICES: readonly RecurringSlice[] = [
   weaknessSlice,
   coachHousekeeping(),
   challengesSlice,
+  p10Housekeeping,
+  p10Dst,
+  p10Reminders,
+  p10Weekly,
+  p10Milestones,
   housekeepingPlan,
 ];
 

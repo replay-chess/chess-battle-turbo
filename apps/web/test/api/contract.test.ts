@@ -19,6 +19,8 @@ import type { RouteHandler } from "@/lib/api/route";
 import { route } from "@/lib/api/route";
 import { p11SwitchOf } from "@/lib/p11/api-gate";
 import { setBillingProvider } from "@/lib/billing/refresh";
+import { WORKER_SIGNED_ROUTE_IDS } from "@/lib/auth/internal-worker";
+import { parseKeyRing, signInternal } from "@repo/contracts/internal/auth";
 import { installTestDeps, jsonOf, noParams, request, viewerFixture } from "../helpers/route-harness";
 import { listRouteFiles, loadRouteHandlers, toRegistryPath } from "../helpers/route-modules";
 
@@ -35,12 +37,15 @@ const OPENINGS = [
   $queryRawUnsafe: async () => [{ count: 1, resetAt: new Date(Date.now() + 60_000) }],
   $executeRawUnsafe: async () => 1,
 };
-process.env.INTERNAL_API_SECRET ||= "contract-test-internal-secret";
+// P10: a key ring (the socket's internal token compares the whole string, as before) that also holds the worker's `wk`
+// key, so the worker-signed P10 internal routes (lib/auth/internal-worker.ts) pass their header stage here.
+process.env.INTERNAL_API_SECRET ||= `web:${randomBytes(32).toString("base64")},wk:${randomBytes(32).toString("base64")}`;
 // P7: the coach routes' flag gate (route() `gate`, P7-R36) answers 404 before the body and the limiter; the walk opens
 // it (the test-hook flag override) so their 400 / 413 / 429 stages are checked like every other route's.
 process.env.NEXT_PUBLIC_APP_ENV ||= "test";
 process.env.ALLOW_TEST_HOOKS = "1";
-process.env.FLAGS_OVERRIDE = "coach:on";
+// P10: the account-v3 gate of the P10 routes is opened the same way.
+process.env.FLAGS_OVERRIDE = "coach:on,account-v3:on";
 // POST /api/billing/refresh (1B·F4a) reads Dodo through this seam: a reachable provider with no subscriptions.
 setBillingProvider({ findCustomerIdByEmail: async () => null, listSubscriptions: async () => [] });
 
@@ -169,6 +174,58 @@ const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
   "challenges.accept": "test/api/challenges.contract.int.test.ts",
   "challenges.decline": "test/api/challenges.contract.int.test.ts",
   "challenges.cancel": "test/api/challenges.contract.int.test.ts",
+  // P10 notifications (phase-10 plan §12.2 push/unsubscribe): real SQL on Docker Postgres, real members and devices.
+  "me.push.list": "test/api/push.int.test.ts",
+  "me.push.create": "test/api/push.int.test.ts",
+  "me.push.delete": "test/api/push.int.test.ts",
+  "me.push.test": "test/api/push.int.test.ts",
+  "email.unsubscribe": "test/api/unsubscribe.int.test.ts",
+  // P10 profiles (phase-10 plan §12.2 WP1 rows): real SQL on Docker Postgres, games played through the live writers,
+  // the real Next data cache, an S3-compatible fake for the avatar (players-world.ts, helpers/s3-fake.ts).
+  "players.get": "test/api/players.int.test.ts",
+  "players.ratingHistory": "test/api/players.int.test.ts",
+  "players.games": "test/api/players.int.test.ts",
+  "players.stats": "test/api/players.int.test.ts",
+  "players.milestones": "test/api/players.int.test.ts",
+  "players.search": "test/api/players.int.test.ts",
+  "profile.alias": "test/api/players.int.test.ts",
+  "players.viewer": "test/api/players-me.int.test.ts",
+  "me.players.search": "test/api/players-me.int.test.ts",
+  "me.ratingHistory": "test/api/me-profile.int.test.ts",
+  "me.stats": "test/api/me-profile.int.test.ts",
+  "me.milestones": "test/api/me-profile.int.test.ts",
+  "me.profile.get": "test/api/me-profile.int.test.ts",
+  "me.profile.update": "test/api/me-profile.int.test.ts",
+  // P10-WP4 membership (phase-10 §12.2): the provider through the seam at the upstream mock and real billing rows.
+  "billing.membership": "test/api/billing-membership.int.test.ts",
+  "billing.details": "test/api/billing-membership.int.test.ts",
+  "billing.invoice": "test/api/billing-membership.int.test.ts",
+  "billing.portal": "test/api/billing-membership.int.test.ts",
+  "billing.refresh": "test/api/billing-membership.int.test.ts",
+  "customerPortal.get": "test/api/billing-membership.int.test.ts",
+  "subscription.pause": "test/api/subscription-pause.int.test.ts",
+  "subscription.paymentMethod": "test/api/subscription-pause.int.test.ts",
+  "subscription.changePlan": "test/api/subscription-pause.int.test.ts",
+  "subscription.changePlan.preview": "test/api/subscription-pause.int.test.ts",
+  "subscription.changePlan.cancel": "test/api/subscription-pause.int.test.ts",
+  "subscription.cancel": "test/api/subscription-pause.int.test.ts",
+  "subscription.resume": "test/api/subscription-pause.int.test.ts",
+  "internal.billing.pauseEdge": "test/api/subscription-pause.int.test.ts",
+  "internal.billing.customerSync": "test/api/subscription-pause.int.test.ts",
+  "me.avatar.uploadUrl": "test/api/me-profile.int.test.ts",
+  "me.blocks.create": "test/api/blocks.int.test.ts",
+  "me.blocks.delete": "test/api/blocks.int.test.ts",
+  "me.games.reviewBatch": "test/api/review-batch.int.test.ts",
+  "me.games.exportPgn": "test/api/review-batch.int.test.ts",
+  // P10-WP5 (account): DB-backed happy paths, asserted on Docker Postgres in their .int tests.
+  "usernames.availability": "test/api/me-username.int.test.ts",
+  "me.username.update": "test/api/me-username.int.test.ts",
+  "me.export.create": "test/api/me-export.int.test.ts",
+  "me.export.get": "test/api/me-export.int.test.ts",
+  "me.export.download": "test/api/me-export.int.test.ts",
+  "me.deletionPreview": "test/api/me-delete.int.test.ts",
+  "me.delete": "test/api/me-delete.int.test.ts",
+  "internal.accountPurge": "test/api/me-delete.int.test.ts",
   // P11 return targets (phase-11 plan §12.2): needs a `path` query; 200/204 and 0 statements there, rows in the .int test.
   "returnTarget.get": "test/api/return-target.test.ts",
   // P11 consent (phase-11 plan §12.2): real SQL on Docker Postgres, the real limiter (WP-G).
@@ -272,6 +329,10 @@ async function assertErrorEnvelope(res: Response, status: number, code?: string)
 
 function authHeaders(def: EndpointDef): Record<string, string> {
   if (def.auth === "cron") return { authorization: `Bearer ${ENV.CRON_SECRET}` };
+  // P10: the worker-signed internal routes take the worker's HMAC headers (kid `wk`); the handler checks the body.
+  if (def.auth === "internal" && WORKER_SIGNED_ROUTE_IDS.has(def.id)) {
+    return signInternal({ keys: parseKeyRing(ENV.INTERNAL_API_SECRET!), kid: "wk", method: def.method, path: def.path, body: "", nowMs: Date.now() });
+  }
   if (def.auth === "internal") return { "x-internal-token": ENV.INTERNAL_API_SECRET! };
   return {};
 }
@@ -377,7 +438,8 @@ describe("contract: auth matrix", () => {
       expired: viewerFixture({ entitlement: { member: false, state: "lapsed", trial: { used: true, eligible: false }, neverPaid: false } }),
       payment_failed: viewerFixture({ entitlement: { member: false, state: "lapsed", paymentIssue: { state: "expired" } } }),
     } as const;
-    for (const reason of SUBSCRIPTION_REASONS) {
+    // P10 appended `paused` (a pause window, phase-10 §11.4); its 402 case is asserted by P10's membership tests.
+    for (const reason of SUBSCRIPTION_REASONS.filter((r): r is keyof typeof viewers => r !== "paused")) {
       const t = installTestDeps({ env: ENV, userId: "user_1", viewer: viewers[reason] });
       try {
         const error = await assertErrorEnvelope(await call(entry), 402, "subscription_required");

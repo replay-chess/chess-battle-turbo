@@ -77,6 +77,7 @@ import { fromInitialPosition, planPositions, type PositionPlan } from "./positio
 import { ProgressStream } from "./progress";
 import { medianDepth, Searcher, type PositionEval } from "./search";
 import type { AnalysisStore } from "./store";
+import { accountHookEnabled, afterAnalysis } from "../jobs/account/after-analysis";
 import type { AnalysisArrays, AnalysisIdentity, ComparisonWrite, GameMember, LoadedGame, MemberWrite } from "./types";
 
 /**
@@ -575,7 +576,7 @@ class Run {
         comparisons: comparisons.filter((c) => c.ready || !this.inserted(c.userId, facts)),
         chessPositionId: game.legend?.chessPositionId ?? null,
         result: { plies: n, resumedFrom: resume.graded, pass2: searched, regrade: false },
-        extensions: [...plan.statements, ...linesRefreshArm(game, linesCut)],
+        extensions: [...plan.statements, ...linesRefreshArm(game, linesCut), ...(accountHookEnabled(this.deps) ? afterAnalysis({ members: game.members, gameId: game.id, gameRef: game.ref, reason: ctx.payload.reason, waitedMs: ctx.clock.now() - ctx.job.createdAtMs, nowMs: ctx.clock.now() }) : [])],
       }),
     );
     reportCommitted(plan, extensionRows, { metrics: ctx.metrics, telemetry: ctx.telemetry, events: this.deps.events, batchMs: ctx.clock.now() - batchMs0 });

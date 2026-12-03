@@ -50,3 +50,14 @@ challenges_open_idx
 user_settings_reminder_idx
 game_players_h2h_idx
 shares_owner_created_idx
+
+# M10 (P10, phase-10 plan 6.4). The Prisma @unique / @@index rows (users_usernameKey_key, notifications_dedupeKey_key,
+# user_milestones_*, push_subscriptions_*, data_export_jobs_userId_requestedAt_idx, …) are not listed.
+# user_settings_reminder_idx is M9's (listed above); M10 re-states it with IF NOT EXISTS.
+users_username_prefix_idx
+notifications_pending_idx
+account_deletions_open_idx
+users_billing_reconcile_idx
+users_trial_ending_idx
+data_export_jobs_ready_idx
+reports_reported_user_idx

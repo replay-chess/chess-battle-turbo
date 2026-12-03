@@ -1,7 +1,41 @@
+// ALIAS `GET /api/profile/{referenceId}` (phase-10 plan §3.2, §7.1 "ALIAS"): with `account-v3` on (for anon: the route
+// reads no session) it resolves the ref to the username and answers PLY-1's public body with `Deprecation: true`, CDN
+// cached under `player:{usernameKey}` like PLY-1; P13 deletes it. With the flag off it is today's legacy route,
+// unchanged (`legacyProfileGet` below, served `private, no-store`), so the legacy profile page keeps working.
 import { NextRequest, NextResponse } from "next/server";
+import { playerCacheTag } from "@repo/contracts/http/players";
+import { accountEndpoints } from "@repo/contracts/http/registry";
+import { Prisma } from "@repo/db";
+import { ApiError } from "@/lib/api/api-error";
+import { respondWith } from "@/lib/api/respond";
+import { route } from "@/lib/api/route";
+import { getPublicPlayer } from "@/lib/data/players";
+import { rawDb } from "@/lib/games/snapshot.server";
+import { accountV3For } from "@/lib/services/profile";
 import { prisma } from "../../../../lib/prisma";
 import { ValidationError } from "@/lib/errors/validation-error";
 import { logger } from "@/lib/logger";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 10;
+
+export const GET = route(accountEndpoints.profileAlias, async (ctx) => {
+  if (!(await accountV3For(null))) {
+    const legacy = await legacyProfileGet(ctx.req, { params: Promise.resolve({ referenceId: ctx.params.referenceId }) });
+    legacy.headers.set("Cache-Control", "private, no-store");
+    return legacy;
+  }
+  const db = rawDb(prisma);
+  const rows = await db.$queryRaw<{ usernameKey: string | null }[]>(
+    Prisma.sql`SELECT "usernameKey" FROM users WHERE "referenceId" = ${ctx.params.referenceId} AND "isActive" LIMIT 1`,
+  );
+  const key = rows[0]?.usernameKey;
+  if (!key) throw new ApiError("not_found", { message: "No player with that profile." });
+  ctx.cacheTags(playerCacheTag(key));
+  const result = await getPublicPlayer(db, key, ctx.now);
+  if (result.kind !== "found") throw new ApiError("not_found", { message: "No player with that profile." });
+  return respondWith(result.body, { headers: { Deprecation: "true", Link: `</api/players/${result.body.player.username}>; rel="successor-version"` } });
+});
 
 const GAME_PLAYER_SELECT = {
   referenceId: true,
@@ -10,7 +44,7 @@ const GAME_PLAYER_SELECT = {
   code: true,
 } as const;
 
-export async function GET(
+async function legacyProfileGet(
   request: NextRequest,
   { params }: { params: Promise<{ referenceId: string }> }
 ) {

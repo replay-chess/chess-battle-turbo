@@ -227,6 +227,8 @@ export const INTERNAL_PATHS = [
   "/internal/drain",
   "/internal/metrics",
   "/internal/load",
+  // P10 (FIX-1, plan §8.11): who of these members has a live socket (CHALLENGE / REVIEW_READY skip online members).
+  "/internal/presence",
 ] as const;
 export type InternalPath = (typeof INTERNAL_PATHS)[number];
 
@@ -246,11 +248,12 @@ export type KidPolicy = {
  * needs the web key.
  */
 export const INTERNAL_POLICY: Readonly<Record<InternalKid, KidPolicy>> = {
-  web: { paths: ["/internal/emit", "/internal/tournament-event", "/internal/metrics"], events: "all" },
+  web: { paths: ["/internal/emit", "/internal/tournament-event", "/internal/metrics", "/internal/presence"], events: "all" },
   wk: {
-    paths: ["/internal/emit", "/internal/load"],
+    paths: ["/internal/emit", "/internal/load", "/internal/presence"],
     // P5 (phase-05 §7.4, §11): `mistakes:*` for the EXTRACT_MISTAKES backfill's coalesced `mistakes:added`.
-    events: ["analysis:*", "import:*", "weakness:*", "bank:*", "mistakes:*", "compare:*", "review:*", "games:changed", "export:ready"],
+    // P10 (phase-10 §5.4, §7.4): `export:ready` (EXPORT_BUILD) and `milestone:awarded` (MILESTONES_EVALUATE).
+    events: ["analysis:*", "import:*", "weakness:*", "bank:*", "mistakes:*", "compare:*", "review:*", "games:changed", "export:ready", "milestone:awarded"],
   },
   ops: { paths: ["/internal/broadcast", "/internal/drain", "/internal/metrics"], events: [] },
   ws: { paths: [], events: [] },

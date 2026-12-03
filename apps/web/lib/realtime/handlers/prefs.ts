@@ -9,6 +9,15 @@
 //
 // Mounted by <PrefsProvider> (WEB/lib/prefs/PrefsProvider.tsx), which only the v3 hub renders (`play-hub-v3`); it takes
 // the "user" hold while mounted.
+//
+// Phase 10 (plan §5.3, §5.4 `prefs:updated`): the app-wide sync (<PrefsRoot>, `account-v3`) subscribes through
+// `attachAppPrefsEvents`, once per realtime connection: <PrefsRoot> calls it at mount, and pages that boot the socket
+// later (Settings, a game) call it again through <PrefsRealtime/>; a second call for the same connection is a no-op.
+// That app-wide subscription is PASSIVE: it listens without taking a hold, so it never opens the socket by itself and
+// hears `prefs:updated` only while another feature (home, a live game, the queue, Settings) holds the connection.
+// A hold here would connect every page that boots <RealtimeBoot>, bot and legend games included, which open no
+// socket by contract (P2; `bot-game.spec.ts` "no socket connection", verify-1 C3). Settings, where another device's
+// change must show live, takes its own "user" hold in <PrefsRealtime hold/>.
 import { useEffect } from "react";
 import { getRealtime, type RealtimeConnection } from "../connection";
 import { loadFrameValidator } from "../validate.dev";
@@ -38,9 +47,12 @@ function validateDev(payload: unknown): void {
 
 type Realtime = Pick<RealtimeConnection, "acquire" | "on" | "noteUseq" | "onHello">;
 
-/** Subscribes the target to the user room's prefs events; returns the stop function (releases the hold). */
-export function subscribePrefsEvents(rt: Realtime, target: PrefsEventTarget): () => void {
-  const release = rt.acquire("user");
+/**
+ * Subscribes the target to the user room's prefs events; returns the stop function (releases the hold). With
+ * `{ hold: false }` it only listens: the socket stays as other holds leave it.
+ */
+export function subscribePrefsEvents(rt: Realtime, target: PrefsEventTarget, opts: { hold?: boolean } = {}): () => void {
+  const release = opts.hold === false ? () => {} : rt.acquire("user");
   const off = rt.on<Frame>(PREFS_EVENT, (frame) => {
     if (frame && typeof frame === "object" && typeof frame.useq === "number") rt.noteUseq(frame.useq);
     validateDev(frame);
@@ -64,4 +76,25 @@ export function usePrefsEvents(target: PrefsEventTarget | null): void {
     if (!rt || !target) return;
     return subscribePrefsEvents(rt, target);
   }, [target]);
+}
+
+const attached = new WeakMap<object, () => void>();
+
+/**
+ * Subscribes the app-wide prefs sync to the current realtime connection, once per connection (idempotent), without a
+ * hold (passive, see the header). Returns true when a subscription exists afterwards (false: no connection booted in
+ * this tab yet).
+ */
+export function attachAppPrefsEvents(target: PrefsEventTarget | null, rt: Realtime | null = getRealtime()): boolean {
+  if (!rt || !target) return false;
+  if (attached.has(rt)) return true;
+  attached.set(rt, subscribePrefsEvents(rt, target, { hold: false }));
+  return true;
+}
+
+/** Drops every app-wide subscription made by `attachAppPrefsEvents` for this connection (sign-out, unmount). */
+export function detachAppPrefsEvents(rt: Realtime | null = getRealtime()): void {
+  if (!rt) return;
+  attached.get(rt)?.();
+  attached.delete(rt);
 }

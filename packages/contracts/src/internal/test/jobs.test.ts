@@ -34,6 +34,8 @@ describe("job priorities and bands", () => {
     assert.deepEqual(JOB_PRIORITY, {
       USER_OPENED: 100, IMPORT_SYNC_MANUAL: 100, GAME_ENDED: 80, IMPORT_SYNC_INITIAL: 60, REVIEW_BATCH: 60,
       IMPORT_NEWEST: 50, WEAKNESS: 20, IMPORT_PURGE: 20, IMPORT_SYNC_DAILY: 15, BACKLOG: 10, HOUSEKEEPING: 0,
+      // P10 (jobs.p10.test.ts)
+      ACCOUNT_PURGE: 90, EXPORT_BUILD: 70, PAUSE_EDGE: 60, NOTIFY: 30, ACCOUNT_SYNC: 20, MILESTONES: 10,
     });
     assert.ok(JOB_PRIORITY.USER_OPENED > JOB_PRIORITY.GAME_ENDED);
     assert.ok(JOB_PRIORITY.GAME_ENDED > JOB_PRIORITY.BACKLOG);
@@ -52,8 +54,8 @@ describe("job priorities and bands", () => {
   });
 
   it("kinds: the M3 enum, of which P3 runs three, each with its attempt cap", () => {
-    // M3 created ten kinds; P5's m5a appends EXTRACT_MISTAKES (jobs.p5.test.ts).
-    assert.equal(JOB_KINDS.length, 11);
+    // M3 created ten kinds; P5's m5a appends EXTRACT_MISTAKES (jobs.p5.test.ts); P10's m10a six more (jobs.p10.test.ts).
+    assert.equal(JOB_KINDS.length, 17);
     assert.equal(JOB_KINDS[10], "EXTRACT_MISTAKES");
     assert.equal(new Set(JOB_KINDS).size, JOB_KINDS.length);
     assert.equal((JOB_KINDS as readonly string[]).includes("HOURLY_TICK"), false, "P3-D22: no hourly tick");

@@ -11,6 +11,7 @@
 // - The owner stops it on a moment, tab or route change and on `pagehide` (`stop()`).
 // The controller is a tiny external store (subscribe/getSnapshot) for useSyncExternalStore; the speech engine is
 // injected, so the state machine is unit-tested without a browser.
+import { coachVoiceSettings } from "@/lib/sound/voice";
 
 export const NARRATION_RATES = [1, 1.25, 1.5] as const;
 export type NarrationRate = (typeof NARRATION_RATES)[number];
@@ -218,7 +219,7 @@ export class Narrator {
         return;
       }
       const u = this.deps.makeUtterance(this.sentences[i]!);
-      u.rate = this.state.rate;
+      u.rate = this.state.rate * coachVoiceSettings().rate;
       u.lang = "en-US";
       if (this.voice) u.voice = this.voice;
       u.onstart = () => {

@@ -16,6 +16,7 @@
 // throws, it runs after the response). Re-running the whole fan-out for the same change is harmless: the release only
 // moves WAITING rows, the ledger write merges, the backlog release finds nothing new, the end date only moves forward.
 // Steps need one read of the user (role, email, handles, …); the dependencies are injected for the tests.
+import type { EntitlementCauseName } from "@repo/contracts/http/billing.plain";
 import type { EntitlementChangedEvent } from "@repo/contracts/socket/user";
 import { entitlementOf, isPaywallEnabled } from "@/lib/auth/membership";
 import type { EntitlementSummary } from "./entitlement-rules";
@@ -28,7 +29,9 @@ export type FanoutInput = {
   before: EntitlementSummary | null;
   after: EntitlementSummary;
   eventTime: Date;
-  source: "webhook" | "api";
+  source: "webhook" | "api" | "reconcile" | "dev";
+  /** P10 §5.4: why it changed (P4's callers send none: the emit then carries `snapshot`). */
+  cause?: EntitlementCauseName;
 };
 
 /** The one read the fan-out needs. */
@@ -165,6 +168,7 @@ export async function onEntitlementApplied(
       v: 1,
       entitlement: d.toWire(input.after, u, now),
       subscriptionUpdatedAt: u.subscriptionUpdatedAt ? u.subscriptionUpdatedAt.toISOString() : null,
+      ...(input.cause ? { cause: input.cause } : {}),
     });
     if (!ok) throw new Error("emit_refused");
   });
@@ -214,7 +218,16 @@ export async function onEntitlementApplied(
  * Never throws.
  */
 export async function onPaymentEffects(
-  input: { userId: bigint; userRef: string; paymentFailed: boolean; releaseBacklog: boolean },
+  input: {
+    userId: bigint;
+    userRef: string;
+    paymentFailed: boolean;
+    releaseBacklog: boolean;
+    /** P10 §7.5: a successful payment also tells the open tabs (cause `payment_succeeded`). */
+    paymentSucceeded?: boolean;
+    /** P10 §5.4: carry `cause` on the emits (the webhook passes true; P4's callers send none). */
+    withCause?: boolean;
+  },
   deps?: FanoutDeps,
 ): Promise<{ ran: FanoutStep[]; failed: FanoutStep[] }> {
   const d = deps ?? (await defaultFanoutDeps());
@@ -229,12 +242,31 @@ export async function onPaymentEffects(
         entitlement: d.toWire(summary, user, d.now()),
         subscriptionUpdatedAt: user.subscriptionUpdatedAt ? user.subscriptionUpdatedAt.toISOString() : null,
         paymentFailed: true,
+        ...(input.withCause ? { cause: "payment_failed" as const } : {}),
       });
       if (!ok) throw new Error("emit_refused");
       ran.push("emit");
     } catch (err) {
       failed.push("emit");
       d.log("warn", "[billing] payment-failure emit failed", { user: String(input.userId), error: err instanceof Error ? err.message : "unknown" });
+    }
+  }
+  // P10 §7.5 `payment.succeeded`: the cleared failure reaches every open tab (stales the billing details).
+  if (input.paymentSucceeded && !input.paymentFailed) {
+    try {
+      const [user, summary] = await Promise.all([d.readUser(input.userId), d.readSummary(input.userId)]);
+      if (!user || !summary) throw new Error("user_missing");
+      const ok = await d.emit(input.userRef, {
+        v: 1,
+        entitlement: d.toWire(summary, user, d.now()),
+        subscriptionUpdatedAt: user.subscriptionUpdatedAt ? user.subscriptionUpdatedAt.toISOString() : null,
+        cause: "payment_succeeded",
+      });
+      if (!ok) throw new Error("emit_refused");
+      ran.push("emit");
+    } catch (err) {
+      failed.push("emit");
+      d.log("warn", "[billing] payment-success emit failed", { user: String(input.userId), error: err instanceof Error ? err.message : "unknown" });
     }
   }
   if (input.releaseBacklog) {

@@ -10,12 +10,14 @@
 //   4. cookie-authenticated cross-site API mutation → 403 envelope;
 //   5. Clerk: (P11) the maintenance document gate and the auth-page rule; public pages pass; any other page needs a
 //      session (→ sign-in); API calls always pass (handlers 401/402);
+//      (P10, account-v3) before that: `/@{username}` rewrite and the paused member's redirect (route-classes/p10.ts);
 //   6. (MIDDLEWARE_MEMBER_GATE=on) member pages: claim md.entitled === false → /pricing?reason=required|ended.
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { MW_START_HEADER, REQUEST_ID_HEADER, requestIdFrom } from "@/lib/api/request-id";
 import { classify, type RouteClass } from "@/lib/auth/route-classes";
 import { isAnonymousWriteApi } from "@/lib/auth/route-classes/p11";
+import { accountV3AtEdge, p10EdgeRule } from "@/lib/auth/route-classes/p10";
 import {
   CROSS_SITE_MESSAGE,
   PATHNAME_HEADER,
@@ -46,6 +48,9 @@ type Prepared = { cls: RouteClass; requestId: string; forward: Headers };
 const prepared = new WeakMap<Request, Prepared>();
 
 const docLimiter = createDocLimiter();
+
+/** P10: `account-v3` as the edge can know it (lib/auth/route-classes/p10.ts accountV3AtEdge; the same value p10.ts classes with). */
+const P10_EDGE = accountV3AtEdge(process.env);
 
 function prepare(req: NextRequest): Prepared {
   const cls = classify(req.nextUrl.pathname);
@@ -85,6 +90,29 @@ const withClerk = clerkMiddleware(async (auth, req) => {
     if (authPage) return authPage;
   }
   // ── end P11 block ──
+
+  // ── P10 profile rewrite and paused gate (phase-10 plan D1, §11.4; interface check §0.9). The only P10 block in this
+  // file: the rules are lib/auth/route-classes/p10.ts p10EdgeRule (unit-tested). `/@{username}` → `/u/…` signed in,
+  // `/p/…` signed out; a paused member on a member page → /settings/membership. With `account-v3` off at the edge
+  // (accountV3AtEdge) it is skipped and nothing changes.
+  if (P10_EDGE && p.cls !== "api") {
+    const { userId, sessionClaims } = await auth();
+    const action = p10EdgeRule({
+      pathname: req.nextUrl.pathname,
+      cls: p.cls,
+      signedIn: Boolean(userId),
+      md: sessionClaims?.md,
+      memberGate: memberGateEnabled(process.env),
+      accountV3: P10_EDGE,
+    });
+    if (action && "rewrite" in action) {
+      const url = req.nextUrl.clone();
+      url.pathname = action.rewrite;
+      return NextResponse.rewrite(url, { request: { headers: p.forward } });
+    }
+    if (action && "redirect" in action) return NextResponse.redirect(new URL(action.redirect, req.url), 302);
+  }
+  // ── end P10 block ──
 
   // API routes: middleware never redirects; handlers answer 401/402/403.
   if (p.cls === "api" || p.cls === "public") return pass(p);

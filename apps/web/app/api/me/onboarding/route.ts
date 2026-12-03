@@ -49,6 +49,19 @@ async function syncClaimsWithin(userId: bigint, ms: number): Promise<boolean> {
   }
 }
 
+/**
+ * P10 (verify-2 C2): a zone written by onboarding re-derives the member's notification minutes on the committed zone
+ * (nothing without notification prefs, i.e. with account-v3 off), and a moved reminder minute gets its run upserted.
+ */
+async function rederiveAfterZoneWrite(viewer: { id: bigint }, now: Date): Promise<void> {
+  const [{ rederiveForStoredZone }, { reminderMinuteMoved, upsertReminderRun }] = await Promise.all([
+    import("@/lib/prefs/zone-change.server"),
+    import("@/lib/prefs/reminder-run.server"),
+  ]);
+  const reminder = await prisma.$transaction((tx) => rederiveForStoredZone(rawDb(tx), viewer.id, now));
+  if (reminder && reminderMinuteMoved(reminder.previous, reminder.next)) await upsertReminderRun(reminder.next, now, { db: prisma });
+}
+
 export const PATCH = route(onboardingEndpoints.patch, async (ctx) => {
   // auth "user": route() answered 401 already when there is no viewer.
   const viewer = ctx.viewer!;
@@ -59,6 +72,7 @@ export const PATCH = route(onboardingEndpoints.patch, async (ctx) => {
     const result = await runOnboardingWrite(rawDb(prisma), completeOnboardingSql(viewer.id, body.timeZone));
     if (!result) throw new ApiError("unauthorized");
     ctx.timing.mark("write");
+    if (body.timeZone !== undefined) ctx.after(() => rederiveAfterZoneWrite(viewer, ctx.now));
 
     const synced = await syncClaimsWithin(viewer.id, CLAIMS_SYNC_BUDGET_MS);
     if (!synced) {
@@ -98,6 +112,7 @@ export const PATCH = route(onboardingEndpoints.patch, async (ctx) => {
 
   const result = await runOnboardingWrite(rawDb(prisma), patchOnboardingSql(viewer.id, patch));
   if (!result) throw new ApiError("unauthorized");
+  if (patch.timeZone !== undefined) ctx.after(() => rederiveAfterZoneWrite(viewer, ctx.now));
   if (patch.ratingBand !== undefined || patch.initialRating !== undefined) {
     ctx.after(async () => {
       const { seedPlayerRatings } = await import("@repo/domain/ratings/seedPlayerRatings");

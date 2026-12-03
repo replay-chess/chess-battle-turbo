@@ -292,7 +292,9 @@ export async function ensureSeedUser(db: SqlClient, spec: SeedUserSpec, apply: b
       INSERT INTO users ("referenceId", code, "googleId", email, name, "isActive", onboarded, "createdAt", "updatedAt")
       VALUES (${ref}, ${spec.code}, ${spec.googleId}, ${spec.email}, ${spec.name}, true, true,
               (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC'))
-      ON CONFLICT (email) DO NOTHING
+      -- Any unique key (email, referenceId, googleId, code: all derived from the email): two writers creating the
+      -- same seed user at once must not fail on whichever index sees the duplicate first (P10 FIX-1, verify-1 TQ5).
+      ON CONFLICT DO NOTHING
       RETURNING id
     )
     INSERT INTO user_stats ("referenceId", "userId", "updatedAt")

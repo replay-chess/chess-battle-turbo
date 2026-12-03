@@ -29,6 +29,8 @@ import { feedbackEndpoints } from "./feedback";
 import { returnTargetEndpoints } from "./return-target";
 import { searchEndpoints } from "./search";
 import { systemNoticeEndpoints } from "./system-notice";
+// Phase 10 (phase-10 plan §7.1): profiles, settings, notifications, account and membership.
+import { accountEndpoints } from "./account";
 
 export { billingEndpoints, catalogEndpoints, gamesEndpoints, meEndpoints, realtimeEndpoints, systemEndpoints, webhookEndpoints };
 export { reviewEndpoints };
@@ -39,6 +41,7 @@ export { coachEndpoints };
 export { learnEndpoints };
 export { playEndpoints };
 export { consentEndpoints, contactEndpoints, feedbackEndpoints, returnTargetEndpoints, searchEndpoints, systemNoticeEndpoints };
+export { accountEndpoints };
 
 /** Areas by name, as the OpenAPI generator tags them. Keys match the file names in this directory. */
 export const REGISTRY_AREAS = {
@@ -69,6 +72,7 @@ export const REGISTRY_AREAS = {
   "return-target": returnTargetEndpoints,
   search: searchEndpoints,
   "system-notice": systemNoticeEndpoints,
+  account: accountEndpoints,
 } as const;
 
 type AreaEntries = { [A in keyof typeof REGISTRY_AREAS]: (typeof REGISTRY_AREAS)[A][keyof (typeof REGISTRY_AREAS)[A]] };

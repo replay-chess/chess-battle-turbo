@@ -101,7 +101,7 @@ describe("M5 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
   });
   after(async () => db.$disconnect());
 
-  it("the M5 enums carry the plan's values; JobKind ends with EXTRACT_MISTAKES (m5a)", async () => {
+  it("the M5 enums carry the plan's values; JobKind: EXTRACT_MISTAKES (m5a), then only P10 m10a kinds", async () => {
     const rows = await db.$queryRaw<{ t: string; v: string[] }[]>(Prisma.sql`
       SELECT t.typname AS t, array_agg(e.enumlabel ORDER BY e.enumsortorder) AS v FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid
        WHERE t.typname IN ('MistakeSource','GamePhase','TrainingDeck','TrainingItemKind','CardState','FsrsGrade','SessionKind',
@@ -121,7 +121,17 @@ describe("M5 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
     assert.deepEqual(by.ReportTarget, ["USER", "GAME", "MISTAKE", "PUZZLE", "LESSON", "POSITION", "COACH_MESSAGE"]);
     assert.equal(by.ReportReason!.length, 8);
     assert.deepEqual(by.ReportStatus, ["OPEN", "ACTIONED", "DISMISSED"]);
-    assert.equal(by.JobKind!.at(-1), "EXTRACT_MISTAKES");
+    // m5a appended EXTRACT_MISTAKES last; only P10's m10a kinds follow it (ADD VALUE never reorders).
+    const jobKinds = by.JobKind!;
+    assert.deepEqual(jobKinds.slice(jobKinds.indexOf("EXTRACT_MISTAKES")), [
+      "EXTRACT_MISTAKES",
+      "MILESTONES_EVALUATE",
+      "NOTIFY_DISPATCH",
+      "NOTIFY_REMINDERS",
+      "NOTIFY_WEEKLY",
+      "MEMBERSHIP_PAUSE_EDGE",
+      "R2_SWEEP",
+    ]);
   });
 
   it("game_players.bankVersion defaults to 0 (smallint, not null); nothing was added to users", async () => {

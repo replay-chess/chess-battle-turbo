@@ -107,6 +107,14 @@ jobs:
       SUPPORT_INBOX: support@example.test
       EMAIL_FROM: ReplayChess <onboarding@resend.dev>
       DODO_LEGACY_PLAYER_PRODUCT_ID: pdt_ci_legacy
+      # Phase 10 (phase-10 plan §7.10-§7.11, §12.11): no real send ever leaves CI. The worker records email in its dry-run
+      # transport and creates notification rows without sending (NOTIFY_SENDING=off; the notification spec's local push
+      # sink is the one exception, test hook dev-push-sink). Exports go to R2_PRIVATE_BUCKET only through the specs' fake.
+      EMAIL_TRANSPORT: dry-run
+      NOTIFY_SENDING: "off"
+      PAUSE_MODE: defer
+      R2_PRIVATE_BUCKET: replay-chess-private-ci
+      VAPID_SUBJECT: mailto:hello@playchess.tech
       E2E_USER_Q_EMAIL: ${{ secrets.E2E_USER_Q_EMAIL }}
       E2E_USER_Q_PASSWORD: ${{ secrets.E2E_USER_Q_PASSWORD }}
       E2E_USER_S_EMAIL: ${{ secrets.E2E_USER_S_EMAIL }}
@@ -168,6 +176,23 @@ jobs:
           echo "::add-mask::$pepper"
           echo "SIGNED_COOKIE_SECRET=$cookie" >> "$GITHUB_ENV"
           echo "HASH_PEPPER=$pepper" >> "$GITHUB_ENV"
+          # P10: the unsubscribe and push-click HMAC keys, the AccountDeletion sealing ring and one VAPID pair, random per
+          # run (web and worker read the same values; nothing secret is committed). The VAPID pair is a P-256 key as
+          # `web-push generate-vapid-keys` prints it (public = 0x04‖x‖y, private = d, both base64url).
+          unsub="$(openssl rand -hex 32)"
+          click="$(openssl rand -hex 32)"
+          ring="ci:$(openssl rand -base64 32)"
+          read -r vapid_pub vapid_priv < <(node -e 'const { generateKeyPairSync } = require("node:crypto"); const j = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }); console.log(Buffer.concat([Buffer.from([4]), Buffer.from(j.x, "base64url"), Buffer.from(j.y, "base64url")]).toString("base64url"), j.d)')
+          echo "::add-mask::$unsub"
+          echo "::add-mask::$click"
+          echo "::add-mask::$ring"
+          echo "::add-mask::$vapid_priv"
+          echo "UNSUBSCRIBE_SECRET=$unsub" >> "$GITHUB_ENV"
+          echo "PUSH_CLICK_SECRET=$click" >> "$GITHUB_ENV"
+          echo "ACCOUNT_DATA_KEYS=$ring" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_VAPID_PUBLIC_KEY=$vapid_pub" >> "$GITHUB_ENV"
+          echo "VAPID_PUBLIC_KEY=$vapid_pub" >> "$GITHUB_ENV"
+          echo "VAPID_PRIVATE_KEY=$vapid_priv" >> "$GITHUB_ENV"
       - name: Migrate and seed the Docker database
         # seed:content: the design legends for friend-full and the G-STUDY fixture (as in ci.yml e2e-smoke).
         run: |
@@ -199,6 +224,8 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p7.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p9.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p9.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p10.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p10.sql
           echo "E2E_SOCKET_DATABASE_URL=postgresql://replay_realtime:$RT_PW@localhost:5432/replay" >> "$GITHUB_ENV"
           echo "E2E_WORKER_DATABASE_URL=postgresql://replay_worker:$WK_PW@localhost:5432/replay" >> "$GITHUB_ENV"
       - name: Build (test app env, hooks on, sinks on)
@@ -448,6 +475,12 @@ jobs:
         # docs/qa/design-states.overrides.json; the listing includes the sw-on projects (E2E_SW_ON=1).
         if: success() || failure()
         run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 11 --phase 11 --markdown "$GITHUB_STEP_SUMMARY"
+      - name: P10 design-state coverage (the 39 account boards; missing or unexplained states fail)
+        # phase-10 plan §12.11 / §15: every state tagged @state (real data) or @demo (e2e/devices/account/p10-states.spec.ts)
+        # with a reason in docs/qa/design-states.overrides.json; the @p10 specs are listed only while account-v3 is on,
+        # which playwright.config.ts does unless FLAGS_OVERRIDE says account-v3:off.
+        if: success() || failure()
+        run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 10 --phase 10 --markdown "$GITHUB_STEP_SUMMARY"
 
   lighthouse:
     # Lighthouse CI (mobile) on the demo game (phase-02 plan 12.8): LCP ≤ 2.5 s, CLS ≤ 0.02, TBT ≤ 200 ms.

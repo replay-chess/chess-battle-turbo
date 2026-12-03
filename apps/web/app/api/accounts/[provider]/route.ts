@@ -16,6 +16,8 @@ import { route } from "@/lib/api/route";
 import { runLinkEffects } from "@/lib/accounts/effects";
 import { requireImportFlag } from "@/lib/accounts/flag";
 import { setAutoImport, unlinkAccount } from "@/lib/accounts/link-service";
+import { reminderMinuteMoved, upsertReminderRun } from "@/lib/prefs/reminder-run.server";
+import type { ZoneReminderEffect } from "@/lib/prefs/zone-change.server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
@@ -23,7 +25,19 @@ export const maxDuration = 15;
 export const PATCH = route(accountsEndpoints.update, async (ctx) => {
   const viewer = ctx.viewer!;
   await requireImportFlag(viewer);
-  return setAutoImport({ viewer, provider: ctx.params.provider, autoImport: ctx.body.autoImport, timeZone: ctx.body.timeZone, now: ctx.now });
+  const effects: { reminder: ZoneReminderEffect | null } = { reminder: null };
+  const view = await setAutoImport({ viewer, provider: ctx.params.provider, autoImport: ctx.body.autoImport, timeZone: ctx.body.timeZone, now: ctx.now, effects });
+  // P10 (verify-2 C2): a zone change moved the reminder minute → the run inside the planned window, as W8 does.
+  const reminder = effects.reminder;
+  if (reminder && reminderMinuteMoved(reminder.previous, reminder.next)) {
+    const now = ctx.now;
+    ctx.after(async () => {
+      const [{ getFlags }, { prisma }] = await Promise.all([import("@/lib/flags"), import("@/lib/prisma")]);
+      if (!(await getFlags(viewer))["account-v3"]) return;
+      await upsertReminderRun(reminder.next as number, now, { db: prisma });
+    });
+  }
+  return view;
 });
 
 export const DELETE = route(accountsEndpoints.unlink, async (ctx) => {

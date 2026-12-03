@@ -2,7 +2,7 @@
 // on (the prebuilt <SignIn> has its own reset step). A signed-in visitor sees a short panel instead of the form (no
 // middleware redirect).
 import type { Metadata } from "next";
-import { SETTINGS_ACCOUNT } from "@/lib/p11/settings-adapter";
+import { settingsAccountFor } from "@/lib/p11/settings-adapter";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuthShell } from "@/components/auth/AuthShell";
@@ -27,6 +27,8 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
   const { returnPath } = await returnOf(sp);
   const { auth } = await import("@clerk/nextjs/server");
   const { userId } = await auth();
+  // P10-WP5 swap: Settings · Account is a page exactly when `account-v3` is on for this viewer.
+  const SETTINGS_ACCOUNT = settingsAccountFor(userId ? await accountV3ForSignedIn() : false);
   return (
     <AuthShell aside={resetAside()} closeHref={closeHrefFor(returnPath)}>
       {userId ? (
@@ -41,7 +43,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
               .
             </p>
           ) : (
-            // P10's Settings · Account is not in this base (lib/p11/settings-adapter.ts): today's way to reset.
+            // `account-v3` off: no Settings · Account page (lib/p11/settings-adapter.ts), so today's way to reset.
             <p className="m-0 text-cb-text-soft">
               You&apos;re signed in. To reset your password, sign out, then choose Forgot password on the sign-in page.
             </p>
@@ -52,4 +54,11 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
       )}
     </AuthShell>
   );
+}
+
+/** `account-v3` for the signed-in viewer (false when the row cannot be loaded). */
+async function accountV3ForSignedIn(): Promise<boolean> {
+  const [{ getViewer }, { getFlags }] = await Promise.all([import("@/lib/auth/viewer"), import("@/lib/flags")]);
+  const viewer = await getViewer();
+  return viewer ? (await getFlags(viewer))["account-v3"] === true : false;
 }

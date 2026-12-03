@@ -14,6 +14,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import { Webhook } from "standardwebhooks";
 import type { PrismaClient } from "@repo/db";
 import { throwawayEmail } from "../fixtures/users";
+import { ACCOUNT_V3_ON } from "../fixtures/account-v3";
 
 const DODO_KEY = process.env.DODO_PAYMENTS_WEBHOOK_KEY ?? "";
 const CLERK_SECRET = process.env.CLERK_WEBHOOK_SIGNING_SECRET ?? "";
@@ -189,7 +190,17 @@ test.describe("webhooks @p1 @local-only", () => {
 
     const deleted = clerkEvent("user.deleted", { id: clerkId, object: "user", deleted: true });
     expect((await post(request, "/api/webhook/clerk", deleted, svixHeaders(eventId("c3"), deleted))).status).toBe(200);
-    expect((await db.user.findUniqueOrThrow({ where: { googleId: clerkId } })).isActive).toBe(false);
+    if (ACCOUNT_V3_ON) {
+      // P10 (plan §7.5, §8.12): with account-v3 a Clerk-side deletion runs the account deletion: the row is gone and
+      // the outbox row records the source (no Clerk step: the user is already gone at Clerk).
+      expect(await db.user.findUnique({ where: { googleId: clerkId } })).toBeNull();
+      const outbox = await db.$queryRawUnsafe<{ source: string; clerkUserId: string | null }[]>(
+        `SELECT source, "clerkUserId" FROM account_deletions WHERE "emailHash" IS NOT NULL ORDER BY "requestedAt" DESC LIMIT 1`,
+      );
+      expect(outbox[0]).toEqual({ source: "clerk", clerkUserId: null });
+    } else {
+      expect((await db.user.findUniqueOrThrow({ where: { googleId: clerkId } })).isActive).toBe(false);
+    }
 
     const other = clerkEvent("session.created", { id: "sess_x" });
     expect((await post(request, "/api/webhook/clerk", other, svixHeaders(eventId("c4"), other))).status).toBe(200);

@@ -50,6 +50,8 @@ async function viewerReferenceId(): Promise<string | null> {
 }
 
 const PRIVATE_NO_STORE = { "Cache-Control": "private, no-store" };
+/** The creator side of a game whose creator deleted their account (C3: games."creatorId" SET NULL). */
+const DELETED_CREATOR = { referenceId: "", name: "Deleted player", code: "", profilePictureUrl: null } as const;
 
 export async function GET(
   request: NextRequest,
@@ -113,9 +115,12 @@ export async function GET(
       );
     }
 
+    // C3 (P10): a deleted creator leaves the game with creatorId NULL; the side reads as "Deleted player" with no ref
+    // (an empty ref never equals a viewer's).
+    const creator = game.creator ?? DELETED_CREATOR;
     const isParticipant =
       viewerRef !== null &&
-      (game.creator.referenceId === viewerRef || game.opponent?.referenceId === viewerRef);
+      (creator.referenceId === viewerRef || game.opponent?.referenceId === viewerRef);
     const full = internal || isParticipant;
 
     // Transform to match GameData interface
@@ -123,7 +128,7 @@ export async function GET(
       success: true,
       data: {
         referenceId: game.referenceId,
-        creatorId: game.creator.referenceId,
+        creatorId: creator.referenceId,
         opponentId: game.opponent?.referenceId ?? null,
         chessPositionId: game.chessPositionId?.toString() ?? null,
         startingFen: game.startingFen,
@@ -136,10 +141,10 @@ export async function GET(
           ? (game.gameData as Record<string, unknown> | undefined)
           : inviteGameData(game.gameData),
         creator: {
-          userReferenceId: game.creator.referenceId,
-          name: game.creator.name,
-          code: game.creator.code,
-          profilePictureUrl: game.creator.profilePictureUrl,
+          userReferenceId: creator.referenceId,
+          name: creator.name,
+          code: creator.code,
+          profilePictureUrl: creator.profilePictureUrl,
         },
         ...(game.opponent && {
           opponent: {

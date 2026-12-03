@@ -1,6 +1,13 @@
+// BIL-10 `POST /api/subscription/cancel` (phase-10 plan §7.1 "KEEP + fields", §8.5). With `account-v3` on: route()
+// with the P10 body `{feedback, comment?, offerShown}`, the provider call through the seam, `{membership, message}`,
+// 409 `already_cancelling` / `ended`. With it off: the legacy handler below, unchanged (MembershipModal).
+import { accountEndpoints } from "@repo/contracts/http/registry"
+import { route } from "@/lib/api/route"
+import { withAccountV3 } from "@/lib/billing/account-v3-route"
+import { actionDeps, cancelMembership } from "@/lib/billing/membership-actions.server"
+import { accountV3Gate } from "@/lib/services/profile"
 import { isSubscriptionInTrial } from "@/lib/billing/trial-rules"
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@clerk/nextjs/server"
 import { z } from "zod"
 import { dodo } from "@/lib/dodo"
 import { logger } from "@/lib/logger"
@@ -26,7 +33,9 @@ const cancelBodySchema = z.object({
  * The subscription is never cancelled immediately: the member keeps access
  * until the date they already paid for, and can resume before then.
  */
-export async function POST(req: NextRequest) {
+async function legacyPOST(req: NextRequest) {
+  // Loaded on call (the P10 route() handler next to it must stay importable under plain Node in the int tests).
+  const { auth } = await import("@clerk/nextjs/server")
   const { userId } = await auth()
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -82,3 +91,9 @@ export async function POST(req: NextRequest) {
       : "Your subscription will end at the close of the current period.",
   )
 }
+
+const p10POST = route({ ...accountEndpoints.subscriptionCancel, gate: accountV3Gate }, async (ctx) =>
+  cancelMembership(ctx.viewer!, ctx.body, await actionDeps(ctx.now)),
+)
+
+export const POST = withAccountV3(p10POST, legacyPOST)

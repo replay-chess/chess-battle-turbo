@@ -360,6 +360,31 @@ export class FakeQueue implements Driver {
       this.log.push("challenges-prune");
       return [{ deleted: 0 }];
     }
+    // P10's planner slices (recurring/p10-*.ts): the fake has no user_settings, training days or tournaments, so the
+    // reminder minutes read is empty (nothing to plan) and the milestone backstop arms nothing. p10-dst queries only on
+    // a day some zone changes its offset, p10-weekly only on Saturday/Sunday runs.
+    if (t.includes(`SELECT "reminderUtcMinute" AS minute, count(*)::int AS n FROM user_settings`)) {
+      this.log.push("p10-reminder-minutes");
+      return [];
+    }
+    if (t.includes("'trigger', 'backstop'")) {
+      this.log.push("p10-milestones-backstop");
+      return [{ armed: 0 }];
+    }
+    if (t.includes(`SELECT DISTINCT COALESCE(u."timeZone", 'UTC') AS tz`)) {
+      this.log.push("p10-weekly-zones");
+      return [];
+    }
+    // P10-WP5's p10-housekeeping (recurring/p10-housekeeping.ts): the fake has no notifications, username history, email
+    // budget days, exports or avatars, so the prunes delete nothing and the day's R2_SWEEP row is not armed.
+    if (t.includes("DELETE FROM notifications") || t.includes("DELETE FROM username_history") || t.includes("DELETE FROM email_budget_days")) {
+      this.log.push("p10-prune");
+      return [{ deleted: 0 }];
+    }
+    if (t.includes(`'R2_SWEEP'::"JobKind"`)) {
+      this.log.push("p10-r2-sweep-arm");
+      return [{ armed: 0 }];
+    }
     throw new Error(`FakeQueue: unexpected statement: ${t.slice(0, 80)}`);
   }
 }

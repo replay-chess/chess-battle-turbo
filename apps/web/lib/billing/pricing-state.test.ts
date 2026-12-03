@@ -177,9 +177,11 @@ describe("pricing copy helpers", () => {
     assert.equal(goBackHref("/"), null);
     // FIX-1 (verify-1 UI m2): a parent with no page of its own is skipped.
     assert.equal(goBackHref("/game/cm3x9q2k10001abcdefghij"), "/");
-    // P10's /settings hub is not in this base (lib/p11/settings-adapter.ts, verify-2 UI m5).
+    // P10's /settings hub is a page exactly with `account-v3` on (lib/p11/settings-adapter.ts, P10-WP5 swap).
     assert.equal(goBackHref("/settings/membership"), "/");
     assert.equal(goBackHref("/settings/connected"), "/");
+    assert.equal(goBackHref("/settings/membership", { accountV3: true }), "/settings");
+    assert.equal(goBackHref("/settings/account?modal=delete-account", { accountV3: true }), "/settings");
     assert.equal(goBackHref("/review/cm3x9q2k10001abcdefghij?m=2"), "/");
     assert.equal(goBackHref("/train/session/abc"), "/train");
     assert.equal(goBackHref("/train/bank/session"), "/train/bank");

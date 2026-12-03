@@ -59,8 +59,13 @@ export const POST = route({ ...webhookEndpoints.dodo, rawBody: true }, async ({ 
             userRef: outcome.userRef,
             paymentFailed: outcome.paymentFailed === true,
             releaseBacklog: outcome.releaseBacklog === true,
+            withCause: true,
           });
         }
+        // P10 §7.5 (lib/billing/webhook-p10.ts): the billing-details purge, TRIAL_ENDING / PAYMENT_FAILED producers
+        // (account-v3 per member), the cleared failure on a successful payment, refund/dispute audit rows.
+        const { onP10WebhookEffects } = await import("@/lib/billing/webhook-p10");
+        await onP10WebhookEffects(event, outcome);
       },
     });
     return { received: true as const, duplicate };

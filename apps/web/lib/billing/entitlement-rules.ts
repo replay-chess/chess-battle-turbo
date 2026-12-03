@@ -34,13 +34,19 @@ export interface EntitlementRecord {
    * object's own update time. Never `now()`. The compare-and-set key of `applySubscriptionSnapshot`.
    */
   subscriptionSourceAt?: Date | null;
+  /**
+   * M10 (P10, D6): a pause window. Access stops at `pausedFrom` (the end of the paid period) and returns at
+   * `pausedUntil`; outside the window the columns change nothing. Optional so rows selected before M10 still type.
+   */
+  pausedFrom?: Date | null;
+  pausedUntil?: Date | null;
 }
 
 /** The columns `isEntitled` reads. */
 export type EntitlementCore = Pick<EntitlementRecord, "subscriptionStatus" | "cancelAtPeriodEnd" | "currentPeriodEnd">;
 
 /** What a Dodo snapshot sets on the user row. Timestamps are added by the writer (`entitlement.ts`). */
-export type SnapshotFields = Omit<EntitlementRecord, "subscriptionUpdatedAt" | "subscriptionSourceAt">;
+export type SnapshotFields = Omit<EntitlementRecord, "subscriptionUpdatedAt" | "subscriptionSourceAt" | "pausedFrom" | "pausedUntil">;
 
 /**
  * Statuses that keep access until the paid period runs out. A failed renewal
@@ -65,9 +71,23 @@ export const TERMINAL_STATUSES: readonly SubscriptionStatus[] = [
   "failed",
 ];
 
+/** True while `now` is inside the pause window `[pausedFrom, pausedUntil)` (P10 §8.1). */
+export function isInPauseWindow(
+  record: Pick<EntitlementRecord, "pausedFrom" | "pausedUntil">,
+  now: Date = new Date(),
+): boolean {
+  const from = record.pausedFrom;
+  const until = record.pausedUntil;
+  if (!from || !until) return false;
+  return from.getTime() <= now.getTime() && now.getTime() < until.getTime();
+}
+
 export function isEntitled(record: EntitlementCore & Partial<EntitlementRecord>, now: Date = new Date()): boolean {
   const status = record.subscriptionStatus as SubscriptionStatus | null;
   if (!status) return false;
+  // A paused membership (P10 D6) keeps its Dodo status `active` while the next charge is deferred; the window
+  // itself is what removes access.
+  if (isInPauseWindow(record, now)) return false;
   if (status === "active") return true;
   if (status === "cancelled") {
     // Dodo keeps a period-end cancellation `active` with
@@ -98,7 +118,49 @@ export interface SubscriptionSnapshot {
   trial_period_days?: number | null;
   /** A plan change waiting for the renewal date (Dodo lists carry it). */
   scheduled_change?: { product_id: string; effective_at: string | Date } | null;
+  /** P10 (D6 fallback): the provider's own paused-at, when its pause is used. */
+  paused_at?: string | Date | null;
   customer: { customer_id: string; email: string; name?: string };
+}
+
+/** The M10 billing columns a snapshot also writes (P10 §7.5). Absent keys are left as stored. */
+export type P10SnapshotFields = {
+  scheduledPlanKey?: string | null;
+  scheduledChangeAt?: Date | null;
+  pausedAt?: Date | null;
+  pausedFrom?: null;
+  pausedUntil?: null;
+};
+
+/**
+ * P10 §7.5 `subscription.*`: the scheduled plan change (product → plan key; only monthly/yearly are switch targets),
+ * the provider's paused-at, and the local pause window cleared once the provider renewed after it (`next_billing_date >
+ * pausedUntil`) or the subscription ended. A snapshot that does not carry `scheduled_change` / `paused_at` (an older
+ * payload) leaves those columns as stored.
+ */
+export function p10FieldsFromSnapshot(
+  snapshot: SubscriptionSnapshot,
+  catalog: ProductCatalog,
+  current: Pick<EntitlementRecord, "pausedFrom" | "pausedUntil">,
+): P10SnapshotFields {
+  const out: P10SnapshotFields = {};
+  if (snapshot.scheduled_change !== undefined) {
+    const change = snapshot.scheduled_change;
+    const key = change ? resolvePlanFromProductId(change.product_id, catalog)?.planKey : null;
+    const at = change ? toDate(change.effective_at) : null;
+    out.scheduledPlanKey = (key === "monthly" || key === "yearly") && at ? key : null;
+    out.scheduledChangeAt = out.scheduledPlanKey ? at : null;
+  }
+  if (snapshot.paused_at !== undefined) out.pausedAt = toDate(snapshot.paused_at);
+  if (current.pausedUntil) {
+    const next = toDate(snapshot.next_billing_date);
+    const ended = TERMINAL_STATUSES.includes(snapshot.status as SubscriptionStatus);
+    if (ended || (next && next.getTime() > current.pausedUntil.getTime())) {
+      out.pausedFrom = null;
+      out.pausedUntil = null;
+    }
+  }
+  return out;
 }
 
 function toDate(value: string | Date | undefined | null): Date | null {
@@ -239,6 +301,8 @@ export interface EntitlementSummary {
     endsAt: string | null;
     daysLeft: number;
   };
+  /** P10 (D6): present (true) only inside a pause window `[pausedFrom, pausedUntil)`; absent otherwise. */
+  paused?: true;
 }
 
 /** Optional trial columns, present when the caller selected them. */
@@ -280,5 +344,6 @@ export function summarizeEntitlement(
       endsAt: trialRecord.trialEndsAt ? trialRecord.trialEndsAt.toISOString() : null,
       daysLeft: trialActive ? trialDaysLeft(trialRecord.trialEndsAt, now) : 0,
     },
+    ...(isInPauseWindow(record, now) ? { paused: true as const } : {}),
   };
 }

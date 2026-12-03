@@ -2,7 +2,7 @@
 //
 // - recordConsent: the proof row and, for a signed-in user, the stored choice, in one transaction batch.
 //     signed in  → INSERT consent_records ("userId", version, analytics, replay, marketing, method, source, country)
-//                  (+ the P9 user_settings upsert once it exists: lib/consent/stored-choice.server.ts)
+//                  + the user_settings.consent upsert (lib/consent/stored-choice.server.ts; P10 swap)
 //     signed out → INSERT … ("anonId", …) only when a category is on; a rejection writes nothing (nothing to prove)
 // - getStoredConsent: the signed-in user's stored choice (one indexed read; signed out never reaches the DB).
 // - pruneConsentRecords: the daily cron's 24-month retention (§7.7, §11 "PII retention").
@@ -14,7 +14,7 @@ import { CONSENT_VERSION, type ConsentChoice } from "@/lib/consent/cookie";
 /** consent_records are kept 24 months (plan §6.3, §11). */
 export const CONSENT_RETENTION_MONTHS = 24;
 
-export type ConsentDb = Pick<PrismaClient, "consentRecord" | "$transaction">;
+export type ConsentDb = Pick<PrismaClient, "consentRecord" | "userSettings" | "$transaction">;
 
 export type RecordConsentInput = {
   userId: bigint | null;

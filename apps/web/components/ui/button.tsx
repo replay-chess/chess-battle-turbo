@@ -21,7 +21,9 @@ const variants = cva(
         secondary: SECONDARY,
         text: "px-1 gap-1.5 bg-transparent text-cb-text underline underline-offset-3 decoration-current/25 hover:decoration-current disabled:text-cb-text-disabled",
         danger:
-          "bg-cb-danger text-white font-medium px-4.5 hover:bg-cb-danger-hover disabled:bg-cb-danger/35 aria-disabled:bg-cb-danger/35",
+          // Disabled: the fill fades and so does the label (in dark mode a white label on the faded fill read as enabled:
+          // P10 verify-1 UI 19, the Delete account confirm before the username matches).
+          "bg-cb-danger text-white font-medium px-4.5 hover:bg-cb-danger-hover disabled:bg-cb-danger/35 aria-disabled:bg-cb-danger/35 disabled:text-white/55 aria-disabled:text-white/55",
         "danger-outline": `${SECONDARY} text-cb-bad border-cb-bad/45`,
         control: `${SECONDARY} text-ui px-2.5 min-w-0 aria-expanded:bg-cb-accent aria-expanded:text-cb-accent-fg aria-expanded:border-cb-accent`,
       },

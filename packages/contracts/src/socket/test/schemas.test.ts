@@ -28,6 +28,8 @@ describe("commands", () => {
       "session:refresh_token", "spectate:join", "study:ready",
       // P9 (phase-09 §7.3)
       "queue:join", "queue:leave",
+      // P10 (phase-10 §7.4)
+      "presence:watch", "presence:unwatch",
     ].sort());
     assert.equal(isCommandName("game:move"), true);
     assert.equal(isCommandName("make_move"), false);
@@ -141,7 +143,9 @@ describe("events", () => {
 
   it("presence:update keeps P2's name (P10's watcher event is presence:state)", () => {
     assert.ok("presence:update" in GAME_EVENTS);
-    assert.equal("presence:state" in SERVER_EVENTS, false);
+    // P10 registered `presence:state` as its own server event (to the watchers), never a game-room event.
+    assert.ok("presence:state" in SERVER_EVENTS);
+    assert.equal("presence:state" in GAME_EVENTS, false);
   });
 });
 
@@ -202,13 +206,18 @@ describe("registry", () => {
       "challenge:accepted",
       "challenge:declined",
       "prefs:updated",
+      // P10 (phase-10 §5.4)
+      "profile:updated",
+      "blocks:changed",
+      "export:ready",
+      "milestone:awarded",
     ]);
     const dev = emitEventFor("test:echo", "dev");
     assert.ok(dev.ok);
     assert.equal(dev.schema.safeParse({ text: "hi" }).success, true);
     assert.deepEqual(emitEventFor("test:echo", "production"), { ok: false, reason: "unknown" });
     assert.deepEqual(emitEventFor("move:applied", "dev"), { ok: false, reason: "unknown" }, "game events are never emitted over HTTP");
-    // A later phase's event (P10 presence) is not registered yet; P4 registered entitlement:changed (user.p4.test.ts).
+    // P10's presence:state is sent by the socket server to its watchers, never over HTTP.
     assert.deepEqual(emitEventFor("presence:state", "dev"), { ok: false, reason: "unknown" });
   });
 

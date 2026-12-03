@@ -3,11 +3,34 @@
 // `@repo/db`, so the DB layer and `@repo/domain` import these schemas from contracts.
 //
 // P9 owns the `play` section (the hub's remembered choices, R12: `botStrength` lives here, there is no `train`
-// section). The other sections belong to P10 (phase-10 plan §7.2): P9 reads them permissively (unknown leaves kept,
-// so a row P10 writes later still parses here) and never writes them, so `PreferencesV1Patch` carries `play` only and
-// strips everything else (unknown keys are stripped, never refused: a client one release ahead keeps working).
+// section). The other sections belong to P10 (phase-10 plan §7.2), which replaced P9's permissive placeholders with
+// their schemas and widened `PreferencesV1Patch` to a deep partial of them (unknown keys are stripped, never refused:
+// a client one release ahead keeps working). There is no `training` section: P6 keeps the weakness scope on
+// `training_profiles` (P10 interface check §0.5).
 import { z } from "zod";
 import { IsoDateTime } from "./common";
+import { CHANNEL_DEFAULTS, CHANNEL_KEYS, QUIET_END, QUIET_START, REMINDER_TIMES, REMINDER_TIME_DEFAULT, type ChannelKey } from "./notifications.plain";
+import {
+  APPEARANCE_DEFAULTS,
+  APPEARANCE_THEMES,
+  BOARD_COORDS,
+  BOARD_DEFAULTS,
+  BOARD_INPUTS,
+  BOARD_ORIENTATIONS,
+  BOARD_PREMOVES,
+  BOARD_THEMES,
+  LANGUAGES,
+  MOTION_MODES,
+  PIECES_DEFAULTS,
+  PIECE_ANIMATIONS,
+  PIECE_SETS,
+  PIECE_SHADOWS,
+  PIECE_SIZES,
+  SOUND_DEFAULTS,
+  VOICE_RATES,
+} from "./preferences.plain";
+
+export * from "./preferences.plain";
 
 /** The nine hub time controls ("minutes+increment"), in the hub's display order (V3PlayHub). */
 export const TC_PRESET_KEYS = ["1+0", "2+1", "3+0", "3+2", "5+0", "5+3", "10+0", "15+10", "30+0"] as const;
@@ -58,16 +81,104 @@ export const PlayPrefs = z.object({
 });
 export type PlayPrefs = z.infer<typeof PlayPrefs>;
 
-/** A section another phase owns (P10): read permissively, unknown leaves kept, never written by P9. */
-const ForeignSection = z.looseObject({});
+// ── P10's sections (phase-10 plan §7.2, §4.6-4.10; interface check §0.2) ─────────────────────────────────────────
+// They replace P9's five `ForeignSection` placeholders. Every leaf has a default and falls back to it when the stored
+// value is invalid (`.catch`), so one bad leaf never resets its section; unknown keys are stripped (a P9-era
+// `notifications.timezone` leaf is ignored: `users."timeZone"` is the only stored zone, plan §0.2). The zod-free
+// option lists and defaults are in ./preferences.plain.ts (client chunks import that module).
+const leaf = <T extends z.ZodType>(schema: T, fallback: z.output<T>) => schema.default(fallback as never).catch(fallback as never);
+const enumLeaf = <const V extends readonly [string, ...string[]]>(values: V, fallback: V[number]) => leaf(z.enum(values), fallback as never);
 
+export const BoardPrefs = z.object({
+  theme: enumLeaf(BOARD_THEMES, BOARD_DEFAULTS.theme),
+  coords: enumLeaf(BOARD_COORDS, BOARD_DEFAULTS.coords),
+  lastMove: leaf(z.boolean(), BOARD_DEFAULTS.lastMove),
+  legalMoves: leaf(z.boolean(), BOARD_DEFAULTS.legalMoves),
+  orientation: enumLeaf(BOARD_ORIENTATIONS, BOARD_DEFAULTS.orientation),
+  input: enumLeaf(BOARD_INPUTS, BOARD_DEFAULTS.input),
+  premove: enumLeaf(BOARD_PREMOVES, BOARD_DEFAULTS.premove),
+  autoQueen: leaf(z.boolean(), BOARD_DEFAULTS.autoQueen),
+  tapConfirm: leaf(z.boolean(), BOARD_DEFAULTS.tapConfirm),
+});
+export type BoardPrefs = z.infer<typeof BoardPrefs>;
+
+export const PiecesPrefs = z.object({
+  set: enumLeaf(PIECE_SETS, PIECES_DEFAULTS.set),
+  shadow: enumLeaf(PIECE_SHADOWS, PIECES_DEFAULTS.shadow),
+  size: enumLeaf(PIECE_SIZES, PIECES_DEFAULTS.size),
+  animation: enumLeaf(PIECE_ANIMATIONS, PIECES_DEFAULTS.animation),
+  materialDiff: leaf(z.boolean(), PIECES_DEFAULTS.materialDiff),
+});
+export type PiecesPrefs = z.infer<typeof PiecesPrefs>;
+
+const Volume = z.number().int().min(0).max(100);
+export const SoundPrefs = z.object({
+  volume: leaf(Volume, SOUND_DEFAULTS.volume),
+  board: leaf(z.boolean(), SOUND_DEFAULTS.board),
+  lowTimeTick: leaf(z.boolean(), SOUND_DEFAULTS.lowTimeTick),
+  coachVoice: leaf(z.boolean(), SOUND_DEFAULTS.coachVoice),
+  voiceRate: enumLeaf(VOICE_RATES, SOUND_DEFAULTS.voiceRate),
+});
+export type SoundPrefs = z.infer<typeof SoundPrefs>;
+
+export const AppearancePrefs = z.object({
+  theme: enumLeaf(APPEARANCE_THEMES, APPEARANCE_DEFAULTS.theme),
+  dimBoardInDark: leaf(z.boolean(), APPEARANCE_DEFAULTS.dimBoardInDark),
+  motion: enumLeaf(MOTION_MODES, APPEARANCE_DEFAULTS.motion),
+  language: enumLeaf(LANGUAGES, APPEARANCE_DEFAULTS.language),
+  /** P1's ShortcutsDialog switch, now synced. */
+  singleKeyShortcuts: leaf(z.boolean(), APPEARANCE_DEFAULTS.singleKeyShortcuts),
+});
+export type AppearancePrefs = z.infer<typeof AppearancePrefs>;
+
+const ChannelPair = z.object({ push: z.boolean(), email: z.boolean() });
+export type ChannelPair = z.infer<typeof ChannelPair>;
+const channel = (key: ChannelKey) =>
+  z
+    .object({ push: leaf(z.boolean(), CHANNEL_DEFAULTS[key].push), email: leaf(z.boolean(), CHANNEL_DEFAULTS[key].email) })
+    .prefault({})
+    .catch({ ...CHANNEL_DEFAULTS[key] });
+
+export const NotificationChannels = z.object({
+  challenge: channel("challenge"),
+  tournament_start: channel("tournament_start"),
+  tournament_new: channel("tournament_new"),
+  review_ready: channel("review_ready"),
+  mistakes_due: channel("mistakes_due"),
+  weekly_progress: channel("weekly_progress"),
+  product_news: channel("product_news"),
+});
+export type NotificationChannels = z.infer<typeof NotificationChannels>;
+
+/**
+ * A reminder time: one of REMINDER_TIMES, or (test hook `debug-reminder`, plan §7.11) any "HH:MM". The PATCH route
+ * refuses a non-product time outside non-production apps (isNonProdApp), so production documents hold the four only.
+ */
+export const DEBUG_REMINDER_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const ReminderTime = z.union([z.enum(REMINDER_TIMES), z.string().regex(DEBUG_REMINDER_TIME_RE)]);
+
+export const NotificationPrefs = z.object({
+  channels: NotificationChannels.prefault({}).catch(() => NotificationChannels.parse({})),
+  reminderTime: leaf(ReminderTime, REMINDER_TIME_DEFAULT),
+  quietHours: z
+    .object({
+      enabled: leaf(z.boolean(), true),
+      start: leaf(z.literal(QUIET_START), QUIET_START),
+      end: leaf(z.literal(QUIET_END), QUIET_END),
+    })
+    .prefault({})
+    .catch({ enabled: true, start: QUIET_START, end: QUIET_END }),
+});
+export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
+
+// A missing section parses to its defaults; a non-object section falls back to them.
 export const PreferencesV1 = z.object({
   v: z.literal(1).default(1),
-  board: ForeignSection.default({}),
-  pieces: ForeignSection.default({}),
-  sound: ForeignSection.default({}),
-  appearance: ForeignSection.default({}),
-  notifications: ForeignSection.default({}),
+  board: BoardPrefs.prefault({}).catch(() => BoardPrefs.parse({})),
+  pieces: PiecesPrefs.prefault({}).catch(() => PiecesPrefs.parse({})),
+  sound: SoundPrefs.prefault({}).catch(() => SoundPrefs.parse({})),
+  appearance: AppearancePrefs.prefault({}).catch(() => AppearancePrefs.parse({})),
+  notifications: NotificationPrefs.prefault({}).catch(() => NotificationPrefs.parse({})),
   play: PlayPrefs.default({}),
 });
 export type PreferencesV1 = z.infer<typeof PreferencesV1>;
@@ -88,8 +199,61 @@ export const PlayPrefsPatch = z.object({
 });
 export type PlayPrefsPatch = z.infer<typeof PlayPrefsPatch>;
 
-/** Deep partial of the sections P9 writes. Other sections and unknown keys are stripped (not refused). */
-export const PreferencesV1Patch = z.object({ play: PlayPrefsPatch.optional() });
+// P10's patch sections: a deep partial (a value sets the leaf; absent leaves it alone; no `null` resets, every P10 leaf
+// has a default). Type errors are refused (400 `validation_failed`), unknown keys stripped.
+export const BoardPrefsPatch = z.object({
+  theme: z.enum(BOARD_THEMES).optional(),
+  coords: z.enum(BOARD_COORDS).optional(),
+  lastMove: z.boolean().optional(),
+  legalMoves: z.boolean().optional(),
+  orientation: z.enum(BOARD_ORIENTATIONS).optional(),
+  input: z.enum(BOARD_INPUTS).optional(),
+  premove: z.enum(BOARD_PREMOVES).optional(),
+  autoQueen: z.boolean().optional(),
+  tapConfirm: z.boolean().optional(),
+});
+export const PiecesPrefsPatch = z.object({
+  set: z.enum(PIECE_SETS).optional(),
+  shadow: z.enum(PIECE_SHADOWS).optional(),
+  size: z.enum(PIECE_SIZES).optional(),
+  animation: z.enum(PIECE_ANIMATIONS).optional(),
+  materialDiff: z.boolean().optional(),
+});
+export const SoundPrefsPatch = z.object({
+  volume: Volume.optional(),
+  board: z.boolean().optional(),
+  lowTimeTick: z.boolean().optional(),
+  coachVoice: z.boolean().optional(),
+  voiceRate: z.enum(VOICE_RATES).optional(),
+});
+export const AppearancePrefsPatch = z.object({
+  theme: z.enum(APPEARANCE_THEMES).optional(),
+  dimBoardInDark: z.boolean().optional(),
+  motion: z.enum(MOTION_MODES).optional(),
+  language: z.enum(LANGUAGES).optional(),
+  singleKeyShortcuts: z.boolean().optional(),
+});
+const ChannelPatch = z.object({ push: z.boolean().optional(), email: z.boolean().optional() });
+export const NotificationPrefsPatch = z.object({
+  channels: z
+    .object(Object.fromEntries(CHANNEL_KEYS.map((k) => [k, ChannelPatch.optional()])) as Record<ChannelKey, z.ZodOptional<typeof ChannelPatch>>)
+    .optional(),
+  reminderTime: ReminderTime.optional(),
+  quietHours: z.object({ enabled: z.boolean().optional() }).optional(),
+});
+
+/**
+ * Deep partial of every section (P10 widened P9's `{ play }`). Unknown sections and keys are stripped (not refused).
+ * `play` is P9's patch exactly (its `null` resets).
+ */
+export const PreferencesV1Patch = z.object({
+  board: BoardPrefsPatch.optional(),
+  pieces: PiecesPrefsPatch.optional(),
+  sound: SoundPrefsPatch.optional(),
+  appearance: AppearancePrefsPatch.optional(),
+  notifications: NotificationPrefsPatch.optional(),
+  play: PlayPrefsPatch.optional(),
+});
 export type PreferencesV1Patch = z.infer<typeof PreferencesV1Patch>;
 
 // ── ME-3a `GET /api/me/preferences` → PrefsData (ETag = version); ME-3b `PATCH` PrefsPatchBody → PrefsData ──────────

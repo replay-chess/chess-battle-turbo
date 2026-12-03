@@ -117,5 +117,7 @@ export interface BoardProps {
   label: string;
   /** Default "chess-board". */
   testId?: string;
+  /** Phase 10: the synced Move input / auto-queen / tap-to-confirm settings (absent = P2's behaviour). */
+  inputPrefs?: import("./useBoardInput").BoardInputPrefs;
   className?: string;
 }

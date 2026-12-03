@@ -23,7 +23,8 @@ import { KICK_BODY_MAX_BYTES, KickBodyV1 } from "../kick";
 describe("P5 job kinds", () => {
   it("EXTRACT_MISTAKES is appended to JobKind and run by this build with 3 attempts", () => {
     assert.deepEqual([...P5_JOB_KINDS], ["EXTRACT_MISTAKES"]);
-    assert.equal(JOB_KINDS.at(-1), "EXTRACT_MISTAKES");
+    // P10's m10a appends six kinds after it (jobs.p10.test.ts).
+    assert.equal(JOB_KINDS.at(-7), "EXTRACT_MISTAKES");
     // P6 appends RECOMPUTE_WEAKNESS after the P5 kinds (jobs.p6.test.ts).
     assert.deepEqual([...RUN_JOB_KINDS].slice(0, P3_JOB_KINDS.length + P4_JOB_KINDS.length + P5_JOB_KINDS.length), [
       ...P3_JOB_KINDS,

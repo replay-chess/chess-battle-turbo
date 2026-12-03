@@ -11,6 +11,7 @@ import { fail, type CommandContext, type CommandHandler, type CommandTable } fro
 import { drawCommands } from "./draw";
 import { gameCommands } from "./game";
 import { queueCommands } from "../queue/handlers";
+import { presenceCommands } from "../presence/presence-handlers";
 import { liveCommands } from "./live";
 import { rematchCommands } from "./rematch";
 import { sessionCommands } from "./session";
@@ -27,6 +28,7 @@ export const COMMAND_TABLE: CommandTable = {
   ...clockCommands,
   ...sessionCommands,
   ...queueCommands,
+  ...presenceCommands,
 };
 
 type Reply = (response: unknown) => void;

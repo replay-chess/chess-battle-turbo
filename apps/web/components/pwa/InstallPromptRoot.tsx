@@ -33,7 +33,8 @@ import {
 } from "@/lib/pwa/install-eligibility";
 import { promptInstall, usePwaInstall } from "@/lib/pwa/usePwaInstall";
 import { useActivity } from "@/lib/system/activity";
-import { INSTALL_COPY, IOS_DISMISSED_TOAST } from "./install-copy";
+import { useFlag } from "@/lib/flags/client";
+import { INSTALL_COPY, iosDismissedToast } from "./install-copy";
 
 export { openInstallPrompt, type InstallPromptSource } from "./open-install-prompt";
 
@@ -46,6 +47,7 @@ type Phase = "prompt" | "installing";
 export function InstallPromptRoot() {
   const pwa = usePwaInstall();
   const presentation = useOverlayPresentation("pwa_install");
+  const iosDismissed = iosDismissedToast(useFlag("account-v3"));
   const request = useOverlayStore((s) => s.requests.pwa_install);
   const pathname = useOverlayStore((s) => s.context.pathname);
   const firstGameDone = useActivity((s) => s.firstGameDone);
@@ -145,16 +147,16 @@ export function InstallPromptRoot() {
     case "ios":
       return (
         <IosInstallSheet
-          onGotIt={() => snooze("steps_done", IOS_DISMISSED_TOAST, true)}
-          onNotNow={() => snooze("snoozed", IOS_DISMISSED_TOAST, true)}
+          onGotIt={() => snooze("steps_done", iosDismissed, true)}
+          onNotNow={() => snooze("snoozed", iosDismissed, true)}
         />
       );
     case "ipad":
       return (
         <InstallPopover
           variant="ipad"
-          onGotIt={() => snooze("steps_done", IOS_DISMISSED_TOAST, true)}
-          onNotNow={() => snooze("snoozed", IOS_DISMISSED_TOAST, true)}
+          onGotIt={() => snooze("steps_done", iosDismissed, true)}
+          onNotNow={() => snooze("snoozed", iosDismissed, true)}
         />
       );
     default:

@@ -9,7 +9,15 @@
 // The note is stored as text (rendered escaped by P12's admin queue). P10 adds the `user` / `game` branches here.
 import { Prisma } from "@repo/db";
 import { newGameRef } from "@repo/db/games";
-import { REPORT_DAILY, type ReportBody, type ReportResult } from "@repo/contracts/http/reports";
+import {
+  REPORT_DAILY,
+  isContentReport,
+  type ContentReportBody,
+  type GameReportBody,
+  type ReportBody,
+  type ReportResult,
+  type UserReportBody,
+} from "@repo/contracts/http/reports";
 import { ApiError } from "@/lib/api/api-error";
 import type { Viewer } from "@/lib/auth/viewer";
 import { DataError } from "@/lib/data/errors";
@@ -17,12 +25,80 @@ import { asDate, at, LOCK_REPORT, memberLockSql, num, trainDeps, type TrainDeps 
 
 const TARGET_DB = { mistake: "MISTAKE", puzzle: "PUZZLE" } as const;
 
+// ── P10 (phase-10 plan §7.3 SYS-6, D16): player and game reports ───────────────────────────────────────────────────
+// `user`: the reported player by userRef. `game`: a game the VIEWER played against `reportedUserRef`. Both store
+// `reportedUserId` (P12's moderation queue reads `reports_reported_user_idx`); the 24-hour duplicate rule is "same
+// reporter, same reportedUserId", and the durable 20-a-day limit is shared with P5's branch (one per-member lock).
+// Live only with `account-v3` on for the viewer (off: the target is not one this handler can see → 404).
+
+export type PlayerReportBody = UserReportBody | GameReportBody;
+
+/** The reported user (active, by ref) and, for a game report, the game when the viewer played it against them. */
+export function playerReportTargetSql(viewerId: bigint, body: PlayerReportBody): Prisma.Sql {
+  const userRef = body.targetType === "user" ? body.targetRef : body.reportedUserRef;
+  const game =
+    body.targetType === "game"
+      ? Prisma.sql`(SELECT g."referenceId" FROM games g
+           JOIN game_players me ON me."gameId" = g.id AND me."userId" = ${viewerId}
+           JOIN game_players them ON them."gameId" = g.id AND them."userId" = u.id
+          WHERE g."referenceId" = ${body.targetRef} LIMIT 1)`
+      : Prisma.sql`NULL::text`;
+  return Prisma.sql`SELECT u.id, ${game} AS "gameRef" FROM users u WHERE u."referenceId" = ${userRef} AND u."isActive" LIMIT 1`;
+}
+
+/** The viewer's reports of the last 24 h (count, oldest) and an earlier report of the same player. */
+export function recentPlayerReportsSql(viewerId: bigint, now: Date, reportedUserId: bigint): Prisma.Sql {
+  return Prisma.sql`SELECT count(*)::int AS n24, min("createdAt") AS oldest,
+      (array_agg("referenceId" ORDER BY "createdAt") FILTER (WHERE "reportedUserId" = ${reportedUserId}
+         AND "targetType" IN ('USER'::"ReportTarget", 'GAME'::"ReportTarget")))[1] AS "dupRef"
+    FROM reports WHERE "reporterId" = ${viewerId} AND "createdAt" > ${at(now)} - make_interval(secs => ${REPORT_DAILY.windowSec}::int)`;
+}
+
+/** The `account-v3` check of the player branches (a seam for tests; the route passes nothing). */
+export type PlayerReportFlag = (viewer: Viewer) => Promise<boolean>;
+const defaultPlayerReportFlag: PlayerReportFlag = async (viewer) => {
+  const { getFlags } = await import("@/lib/flags");
+  return (await getFlags(viewer))["account-v3"];
+};
+
+async function createPlayerReport(
+  viewer: Viewer,
+  body: PlayerReportBody,
+  now: Date,
+  deps: TrainDeps,
+  flag: PlayerReportFlag,
+): Promise<{ status: 200 | 201; body: ReportResult }> {
+  if (!(await flag(viewer))) throw new DataError("not_found");
+  const userRef = body.targetType === "user" ? body.targetRef : body.reportedUserRef;
+  if (userRef === viewer.ref) throw new ApiError("validation_failed", { message: "You can't report yourself.", details: { reason: "self" } });
+  const found = (await deps.db.$queryRaw<{ id: bigint; gameRef: string | null }[]>(playerReportTargetSql(viewer.id, body)))[0];
+  if (!found) throw new DataError("not_found");
+  if (body.targetType === "game" && !found.gameRef) throw new DataError("not_found");
+  const reportedUserId = BigInt(found.id);
+  return deps.tx(async (db) => {
+    await db.$queryRaw(memberLockSql(LOCK_REPORT, viewer.id));
+    const r = (await db.$queryRaw<{ n24: number; oldest: unknown; dupRef: string | null }[]>(recentPlayerReportsSql(viewer.id, now, reportedUserId)))[0];
+    if (r?.dupRef) return { status: 200 as const, body: { ref: r.dupRef, duplicate: true } };
+    if (num(r?.n24) >= REPORT_DAILY.limit) {
+      const oldest = asDate(r?.oldest) ?? now;
+      const retryAfterSec = Math.max(1, Math.ceil((oldest.getTime() + REPORT_DAILY.windowSec * 1000 - now.getTime()) / 1000));
+      throw new ApiError("rate_limited", { retryAfterSec, details: { reason: "report_limit" } });
+    }
+    const ref = newGameRef(now.getTime());
+    const targetType = body.targetType === "user" ? "USER" : "GAME";
+    await db.$executeRaw(Prisma.sql`INSERT INTO reports ("referenceId", "reporterId", "targetType", "targetRef", "reportedUserId", reason, note, status, "createdAt")
+      VALUES (${ref}, ${viewer.id}, ${targetType}::"ReportTarget", ${body.targetRef}, ${reportedUserId}, ${body.reason.toUpperCase()}::"ReportReason",
+              ${body.note ?? null}, 'OPEN', ${at(now)})`);
+    return { status: 201 as const, body: { ref, duplicate: false } };
+  });
+}
+
 /**
  * The stored `targetRef` of a target, as a scalar SQL expression: a puzzle's Lichess id as sent; a mistake's
  * referenceId, found by that referenceId or by the viewer's card key (`training_cards_userId_itemKey_key`, then
  * `mistakes_pkey`). NULL when the mistake is not the viewer's.
  */
-export function targetRefExpr(userId: bigint, body: Pick<ReportBody, "targetType" | "targetRef">): Prisma.Sql {
+export function targetRefExpr(userId: bigint, body: Pick<ContentReportBody, "targetType" | "targetRef">): Prisma.Sql {
   if (body.targetType === "puzzle") return Prisma.sql`${body.targetRef}::text`;
   return Prisma.sql`(SELECT m."referenceId" FROM mistakes m
       WHERE m."userId" = ${userId}
@@ -32,7 +108,7 @@ export function targetRefExpr(userId: bigint, body: Pick<ReportBody, "targetType
 }
 
 /** The viewer's reports of the last 24 h: count, the oldest, and an earlier report of this target. */
-export function recentReportsSql(userId: bigint, now: Date, body: Pick<ReportBody, "targetType" | "targetRef">): Prisma.Sql {
+export function recentReportsSql(userId: bigint, now: Date, body: Pick<ContentReportBody, "targetType" | "targetRef">): Prisma.Sql {
   const target = TARGET_DB[body.targetType];
   return Prisma.sql`SELECT count(*)::int AS n24, min("createdAt") AS oldest,
       (array_agg("referenceId" ORDER BY "createdAt") FILTER (WHERE "targetType" = ${target}::"ReportTarget" AND "targetRef" = ${targetRefExpr(userId, body)}))[1] AS "dupRef"
@@ -40,7 +116,7 @@ export function recentReportsSql(userId: bigint, now: Date, body: Pick<ReportBod
 }
 
 /** Whether the viewer may report the target, and its stored `targetRef` (null when not visible). */
-export function reportTargetSql(userId: bigint, body: Pick<ReportBody, "targetType" | "targetRef">): Prisma.Sql {
+export function reportTargetSql(userId: bigint, body: Pick<ContentReportBody, "targetType" | "targetRef">): Prisma.Sql {
   if (body.targetType === "mistake") return Prisma.sql`SELECT ${targetRefExpr(userId, body)} AS ref`;
   const key = `p_${body.targetRef}`;
   return Prisma.sql`SELECT CASE WHEN (
@@ -51,7 +127,15 @@ export function reportTargetSql(userId: bigint, body: Pick<ReportBody, "targetTy
     ) THEN ${body.targetRef}::text END AS ref`;
 }
 
-export async function createReport(viewer: Viewer, body: ReportBody, now: Date, deps: TrainDeps = trainDeps()): Promise<{ status: 200 | 201; body: ReportResult }> {
+export async function createReport(
+  viewer: Viewer,
+  body: ReportBody,
+  now: Date,
+  deps: TrainDeps = trainDeps(),
+  playerFlag: PlayerReportFlag = defaultPlayerReportFlag,
+): Promise<{ status: 200 | 201; body: ReportResult }> {
+  // P10's `user` / `game` branches (phase-10 §7.3 SYS-6).
+  if (!isContentReport(body)) return createPlayerReport(viewer, body, now, deps, playerFlag);
   const target = TARGET_DB[body.targetType];
   const visible = await deps.db.$queryRaw<{ ref: string | null }[]>(reportTargetSql(viewer.id, body));
   const targetRef = visible[0]?.ref;

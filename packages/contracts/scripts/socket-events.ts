@@ -9,7 +9,7 @@ import { z } from "zod";
 import { INTERNAL_KIDS, kidMayEmit } from "../src/internal/auth";
 import { COMMAND_NAMES, COMMANDS } from "../src/socket/commands";
 import { DEFAULT_EVENT_BUDGET, QUEUE_JOIN_ACK_BUDGET } from "../src/socket/limits";
-import { EMIT_EVENTS, type EmitEventSpec, type EventSpec, GAME_EVENT_SPECS, QUEUE_EVENT_SPECS, SYSTEM_EVENT_SPECS } from "../src/socket/registry";
+import { EMIT_EVENTS, type EmitEventSpec, type EventSpec, GAME_EVENT_SPECS, PRESENCE_EVENT_SPECS, QUEUE_EVENT_SPECS, SYSTEM_EVENT_SPECS } from "../src/socket/registry";
 
 /** Top-level fields of an object schema: `name` or `name?` (optional), in declaration order. */
 function fieldsOf(schema: z.ZodType): string {
@@ -85,6 +85,7 @@ export function renderSocketEvents(): string {
   table("Queue events (socket server, P9)", QUEUE_EVENT_SPECS, false);
   table("User-room events (`POST /internal/emit`)", EMIT_EVENTS, true);
   table("System events (socket server, signed ops broadcast, P11)", SYSTEM_EVENT_SPECS, false);
+  table("Presence events (socket server, to ticket-holding watchers, P10)", PRESENCE_EVENT_SPECS, false);
   return `${lines.join("\n")}`;
 }
 

@@ -4,6 +4,8 @@ import { trainEndpoints } from "@repo/contracts/http/registry";
 import { route } from "@/lib/api/route";
 import { bankDueNow, emitBankDueChanged } from "@/lib/train/events.server";
 import { endSession } from "@/lib/train/sessions.server";
+import { enqueueMilestones } from "@/lib/notify/producers.server";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 10;
@@ -14,5 +16,7 @@ export const POST = route(trainEndpoints.sessionEnd, async (ctx) => {
   if (out.ended && (out.kind === "BANK" || out.kind === "DAILY")) {
     ctx.after(async () => emitBankDueChanged(viewer.ref, await bankDueNow(viewer, ctx.now), ctx.now));
   }
+  // P10 (phase-10 plan §7.8): STREAK_7 / BANK_FIXED_50 move with training; account-v3 is checked for the member.
+  if (out.ended) ctx.after(() => enqueueMilestones(prisma, { userId: viewer.id, trigger: "session", now: ctx.now }).catch(() => undefined));
   return out.summary;
 });

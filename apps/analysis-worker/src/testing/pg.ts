@@ -122,6 +122,13 @@ export interface TestUser {
   ref: string;
 }
 
+/**
+ * Every user this test file created (a live array: node:test runs each file in its own process). P10 int files boot
+ * their worker with `notifyScopeUserIds: createdUserIds`, so its notification drains never take the rows of the int
+ * files running beside it (FIX-1, verify-1 tests-quality 8).
+ */
+export const createdUserIds: string[] = [];
+
 export async function makeUser(owner: pg.Pool, label: string): Promise<TestUser> {
   n++;
   const ref = `cw${run}${String(n).padStart(4, "0")}`.slice(0, 26).padEnd(21, "0");
@@ -130,6 +137,7 @@ export async function makeUser(owner: pg.Pool, label: string): Promise<TestUser>
      VALUES ($1, $2, $3, $4, $5, now()) RETURNING id::text AS id`,
     [ref, `code-${run}-${n}`, `google-${run}-${n}`, `${label}-${run}-${n}@test.invalid`, `${label}_${n}`.slice(0, 40)],
   );
+  createdUserIds.push(rows[0]!.id);
   return { id: rows[0]!.id, ref };
 }
 

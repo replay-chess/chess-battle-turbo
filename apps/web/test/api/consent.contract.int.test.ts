@@ -175,6 +175,9 @@ describe("PUT/GET /api/consent (Postgres)", { skip: url ? false : "TEST_DATABASE
     const rows = await db.consentRecord.findMany({ where: { userId }, orderBy: { id: "asc" } });
     assert.equal(rows.length, 2, "signed-in rejections are stored too (proof for an account)");
     assert.ok(rows.every((r) => r.anonId === null));
+    // P10 swap: the stored choice is user_settings.consent (the newest choice, ISO `at` of that choice).
+    const stored = await db.userSettings.findUnique({ where: { userId }, select: { consent: true } });
+    assert.deepEqual(stored?.consent, { v: 1, analytics: true, replay: false, marketing: false, at: "2026-11-05T12:05:00.000Z", source: "settings" });
 
     t = installTestDeps({ userId: clerkId, viewer });
     try {

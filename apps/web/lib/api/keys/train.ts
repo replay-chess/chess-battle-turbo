@@ -23,5 +23,7 @@ export const trainKeys = {
     /** R4 GET /api/train/themes. */
     themes: () => ["train", "themes"] as const,
     weakness: () => ["train", "weakness"] as const,
+    /** P10 Settings › Training: P5's TrainingProfile prefs (seeded by the RSC, written by `PATCH /api/train/prefs`). */
+    prefs: () => ["train", "prefs"] as const,
   },
 };

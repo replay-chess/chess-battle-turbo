@@ -1,5 +1,6 @@
 import { defineConfig, devices, type PlaywrightTestConfig } from "@playwright/test";
 import { config } from "dotenv";
+import { randomBytes } from "crypto";
 import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import path from "path";
@@ -67,6 +68,12 @@ if (FLAGS_OFF) process.env.E2E_FLAGS_OFF = "1";
 /** play-hub-v3 on for the server under test (the FLAGS_OVERRIDE it is started with), or declared for a remote run. */
 const P9_FLAGS_ON =
   /(?:^|,)\s*play-hub-v3:on\b/.test(process.env.FLAGS_OVERRIDE ?? "") || process.env.E2E_PLAY_HUB_V3 === "on";
+/**
+ * P10: account-v3 on for the server under test. withP4Flags() turns it on unless the env's FLAGS_OVERRIDE says
+ * `account-v3:off` (P10_FLAGS=off in the phase harness), or the remote site declares it off (E2E_ACCOUNT_V3=off).
+ */
+const P10_FLAGS_ON =
+  !/(?:^|,)\s*account-v3:off\b/.test(process.env.FLAGS_OVERRIDE ?? "") && process.env.E2E_ACCOUNT_V3 !== "off";
 const FLAGS_OFF_PORT = Number(process.env.FLAGS_OFF_PORT ?? 3110 + E2E_PORT_OFFSET);
 /**
  * A local run may serve flags-off from a production build made with every P11 switch off (FLAGS_OFF_DIST_DIR, e.g.
@@ -86,7 +93,10 @@ const FLAGS_OFF_OVERRIDE =
   "learn-v3:off," +
   // P9 (phase-09 plan §12.0 X11): the Play hub, queue, challenges and shared positions are off with the earlier flags,
   // so the legacy /play, /queue and /challenge/new pages (quick-match, play-with-friend) run until the deletion PR.
-  "play-hub-v3:off,online-legend-pool:off";
+  "play-hub-v3:off,online-legend-pool:off," +
+  // P10 (phase-10 plan §7.11; build plan §A rule 4): the account area is off with them, so middleware, nav, the profile
+  // and membership UI are exactly today's (lib/auth/route-classes/p10.ts reads the same override at the edge).
+  "account-v3:off";
 // Phase 0 has no @smoke tags, so its specs are listed by file. tournament (≈ 10 min) stays in the main run; the
 // bot and friend games cover the game flow here. P2 plan 12.10: with live-protocol-v2 and game-v3 off, the legacy
 // play-with-friend and quick-match specs pass over protocol v1 until the parity gate.
@@ -247,6 +257,9 @@ const grepInvert = [
   // E2E_PLAY_HUB_V3=on). A run with it off — the earlier phases' steps, against the site as it is today — leaves them
   // out instead of failing them. The flags-off project picks its own files (legacy-redirects.spec.ts runs there).
   ...(FLAGS_OFF || P9_FLAGS_ON ? [] : [/@p9\b/]),
+  // P10 (phase-10 plan §12.5): the @p10 specs need account-v3 on (every e2e server has it through withP4Flags unless the
+  // env turns it off); a run with it off leaves them out instead of failing them. E2E_PHASES=10 selects them.
+  ...(FLAGS_OFF || P10_FLAGS_ON ? [] : [/@p10\b/]),
   // The legacy /play flows the Play hub replaces (phase-09 plan §3, §12.4; verify-1 plan M3): quick-match and
   // play-with-friend (replaced by queue-match.spec / challenge.spec), P2's friend-full (a friend game is a challenge
   // link now: challenge.spec plays one to its end) and shell 13 (the legacy friend modal). They need the legacy page, so
@@ -304,7 +317,8 @@ const blankTelemetry = {
  */
 function withP4Flags(override: string | undefined): string {
   const entries = (override ?? "").split(",").map((e) => e.trim()).filter(Boolean);
-  for (const flag of ["onboarding-v3", "import-v3", "train", "home", "bank-remove", "weakness", "learn-v3"]) {
+  // P10 (phase-10 plan §7.11, build plan §A rule 4): `account-v3` on for every e2e member, off in the flags-off project.
+  for (const flag of ["onboarding-v3", "import-v3", "train", "home", "bank-remove", "weakness", "learn-v3", "account-v3"]) {
     if (!entries.some((e) => e.startsWith(`${flag}:`))) entries.push(`${flag}:on`);
   }
   // P7 (phase-07 plan §12.5): the coach flags are on for every e2e member (not `coach-voice`: Web Speech has no
@@ -336,8 +350,43 @@ const p4WebEnv = {
   DODO_PAYMENTS_ENVIRONMENT: "test_mode",
 };
 
+/**
+ * P10 WP1: the local S3-compatible fake for R2 (e2e/mocks/s3-fake-server.ts; avatar uploads, profile-edit.spec.ts).
+ * Throwaway test values, never real R2: p10WebEnv honours R2_ENDPOINT only with the test hooks on outside production.
+ */
+const S3_FAKE_PORT = 4023 + E2E_PORT_OFFSET;
+const s3FakeEnv = {
+  R2_ACCOUNT_ID: "p10e2eaccount",
+  R2_ACCESS_KEY_ID: "p10e2e-access-key-id",
+  R2_SECRET_ACCESS_KEY: "p10e2e-not-a-secret-fake-only",
+  R2_BUCKET: "media-test",
+  // P10-WP5: data exports (ZIPs written by the worker's EXPORT_BUILD, downloaded through ME-13c's presigned GET).
+  R2_PRIVATE_BUCKET: "private-test",
+  R2_ENDPOINT: `http://127.0.0.1:${S3_FAKE_PORT}`,
+  NEXT_PUBLIC_MEDIA_URL: `http://127.0.0.1:${S3_FAKE_PORT}/_media`,
+};
+for (const [k, v] of Object.entries(s3FakeEnv)) process.env[k] ??= v;
+/**
+ * P10-WP5 (account deletion and export, phase-10 plan §7.10, §8.12, §8.13): the web seals the deleted member's address
+ * with ACCOUNT_DATA_KEYS and the worker's ACCOUNT_PURGE opens it for the confirmation email (dry-run transport), so both
+ * processes need the same ring: one made-up test key per Playwright run (never a real key); every server inherits it.
+ * WEB_APP_URL lets the worker call the web's purge steps (INT-P1, signed `wk`) and write export links; HASH_PEPPER is
+ * the trial-ledger pepper the deletion hashes use (the run env normally sets it).
+ */
+process.env.ACCOUNT_DATA_KEYS ??= `e2e:${randomBytes(32).toString("base64")}`;
+process.env.WEB_APP_URL ??= `http://localhost:${3000 + E2E_PORT_OFFSET}`;
+process.env.HASH_PEPPER ??= `e2e-pepper-${randomBytes(16).toString("hex")}`;
+const s3FakeServer = {
+  command: loggedCommand("s3-fake", `npx tsx e2e/mocks/s3-fake-server.ts --port ${S3_FAKE_PORT}`),
+  port: S3_FAKE_PORT,
+  env: s3FakeEnv,
+  reuseExistingServer: true,
+  timeout: 15_000,
+};
+
 const testServerEnv = {
   ...blankTelemetry,
+  ...s3FakeEnv,
   ...p4WebEnv,
   // Phase 11: the v3 site (the switches) with the custom auth flows (`auth-v3`), as the e2e builds are built.
   ...P11_SWITCHES_ON,
@@ -354,6 +403,10 @@ const testServerEnv = {
   POSTHOG_HOST: `http://127.0.0.1:${SINK_PORT}`,
   POSTHOG_PROJECT_KEY: process.env.POSTHOG_PROJECT_KEY || "phc_e2e_local_sink",
   ...coachLlmEnv,
+  // P8 (IC §0.6): the public Learn pages switch (build/start time); the flags-off server sets it "off". The base merge
+  // had left this line in the OpenRouter fake's server object, so `next start` ran without it: the middleware (which
+  // reads it at start) classed `/position/<ref>` as a member page while the build-time rewrites had the switch on.
+  LEARN_PUBLIC_V3: "on",
 };
 
 /** P7: the local OpenRouter fake (only with E2E_OPENROUTER_FAKE=1). */
@@ -362,8 +415,6 @@ const openrouterFakeServer = {
   url: `http://127.0.0.1:${OPENROUTER_FAKE_PORT}/__health`,
   reuseExistingServer: true,
   timeout: 15_000,
-  // P8 (IC §0.6): the public Learn pages switch (build/start time); the flags-off server sets it "off".
-  LEARN_PUBLIC_V3: "on",
 };
 
 const upstreamServer = {
@@ -424,6 +475,9 @@ const workerServer = () => ({
     ...workerServerEnv({ sinkPort: SINK_PORT }),
     // P4: providers through the mock (the worker's own base), the import fault table, the shared pepper.
     ...upstreamEnv("worker"),
+    // P10: the worker writes exports to (and the purge/sweep lists) the same S3 fake as the web. Explicit, like the
+    // web's testServerEnv: a run env that blanks the developer's R2_* names would otherwise leave the worker without R2.
+    ...s3FakeEnv,
     IMPORT_FAULTS_ALLOWED: "1",
     BILLING_PAYWALL: "on",
     ...(process.env.HASH_PEPPER ? { HASH_PEPPER: process.env.HASH_PEPPER } : {}),
@@ -461,6 +515,7 @@ const localServers = (): NonNullable<PlaywrightTestConfig["webServer"]> => [
   workerServer(),
   sinkServer,
   puzzleShardServer,
+  s3FakeServer,
 ];
 
 // lapsed-read: the main test build with review-lapsed-read on, on its own port (CI: `pnpm start` of the same build;

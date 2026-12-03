@@ -4,12 +4,18 @@
 // own_link, already_in_game + gameRef), 410 gone (expired, cancelled, declined, creator_unavailable), 404.
 // After a new accept: `challenge:accepted` to the creator's user room (internalFetch, kid web), the cached projection
 // purged (`challenge:<code>`), and the server events `challenge_accepted` and `game_created`.
+// P10 (phase-10 plan §7.4, §8.11): creator and accepter who block each other (either way) get 410 `creator_unavailable`
+// (the block is never revealed), and the creator gets a CHALLENGE notification (push/email per their switches, only with
+// `account-v3` on for the creator).
 import { playEndpoints } from "@repo/contracts/http/registry";
 // The domain modules directly, not the `server-only` area entry (the tsx route walkers load this file too).
 import { acceptChallenge } from "@repo/domain/play/acceptChallenge";
 import { route } from "@/lib/api/route";
+import { ApiError } from "@/lib/api/api-error";
 import { capturePlayServerEvent, challengeDeps, emitChallengeEvent, purgeChallenge, toApiError } from "@/lib/data/challenges";
+import { challengeBlocked, notifyChallengeAccepted } from "@/lib/notify/producers.server";
 import { rawDb } from "@/lib/games/snapshot.server";
+import { getFlags } from "@/lib/flags";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +23,10 @@ export const dynamic = "force-dynamic";
 export const POST = route(playEndpoints.challengeAccept, async (ctx) => {
   const viewer = ctx.viewer!;
   const code = ctx.params.code;
+  // P10's block check only with account-v3 on for the accepter (verify-2 m11: no extra statement with the flag off).
+  if ((await getFlags(viewer))["account-v3"] && (await challengeBlocked(prisma, code, viewer.id))) {
+    throw new ApiError("gone", { details: { reason: "creator_unavailable" } });
+  }
   try {
     const out = await acceptChallenge(
       { $transaction: (fn, options) => prisma.$transaction((tx) => fn(rawDb(tx)), options) },
@@ -27,6 +37,13 @@ export const POST = route(playEndpoints.challengeAccept, async (ctx) => {
       purgeChallenge(ctx, code);
       ctx.after(async () => {
         await emitChallengeEvent({ event: "challenge:accepted", code, creatorRef: out.creatorRef, byName: viewer.user.name, gameRef: out.gameRef });
+        // P10 (plan §8.11; verify-1 M7): only a creator with no live socket is notified (one watching sees it live). The
+        // socket is asked only after the producer's gate passed (the creator has account-v3).
+        const creatorOnline = async () => {
+          const { onlineUsers } = await import("@/lib/presence/online.server");
+          return (await onlineUsers([out.creatorRef])).has(out.creatorRef);
+        };
+        await notifyChallengeAccepted(prisma, { creatorRef: out.creatorRef, byName: viewer.user.name, code, gameRef: out.gameRef, now: ctx.now, creatorOnline });
         const pool = out.pool ? (out.pool.toLowerCase() as "bullet" | "blitz" | "rapid") : null;
         await capturePlayServerEvent(
           "challenge_accepted",

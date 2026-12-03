@@ -1,7 +1,11 @@
 import { useSyncExternalStore } from "react";
+import { onAppStoreChange, peekAppPrefsStore, setSectionPref } from "@/lib/prefs/store";
 
 // "Single-Key Shortcuts" preference (SPEC 8.2 ShortcutsDialog). Stored as "0"/"1"
 // in localStorage, default on. Phase 9 moves the switch to Settings › Board.
+// Phase 10 (plan §7.2 `appearance.singleKeyShortcuts`): with the app-wide preferences store mounted (`account-v3`),
+// the synced leaf is the authority (the old key moved in once, lib/prefs/migrate-legacy.ts) and the switch writes it;
+// without the store the device key works exactly as before.
 
 export const SINGLE_KEY_STORAGE_KEY = "rc-single-key-shortcuts";
 
@@ -23,6 +27,12 @@ function read(): boolean {
 }
 
 export function setSingleKeyEnabled(enabled: boolean): void {
+  const store = peekAppPrefsStore();
+  if (store) {
+    setSectionPref(store, "appearance.singleKeyShortcuts", enabled);
+    for (const listener of listeners) listener();
+    return;
+  }
   try {
     window.localStorage.setItem(SINGLE_KEY_STORAGE_KEY, enabled ? "1" : "0");
   } catch {
@@ -33,6 +43,8 @@ export function setSingleKeyEnabled(enabled: boolean): void {
 }
 
 function snapshot(): boolean {
+  const store = peekAppPrefsStore();
+  if (store) return store.getState().prefs.appearance.singleKeyShortcuts;
   return memoryValue ?? read();
 }
 
@@ -42,9 +54,17 @@ function subscribe(listener: () => void) {
     if (e.key === SINGLE_KEY_STORAGE_KEY || e.key === null) listener();
   };
   window.addEventListener("storage", onStorage);
+  let unsubStore = peekAppPrefsStore()?.subscribe(listener) ?? null;
+  const offAnnounce = onAppStoreChange(() => {
+    unsubStore?.();
+    unsubStore = peekAppPrefsStore()?.subscribe(listener) ?? null;
+    listener();
+  });
   return () => {
     listeners.delete(listener);
     window.removeEventListener("storage", onStorage);
+    unsubStore?.();
+    offAnnounce();
   };
 }
 

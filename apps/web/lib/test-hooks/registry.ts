@@ -159,6 +159,18 @@ export const TEST_HOOKS: readonly TestHook[] = [
       "/dev/ui/p11/maintenance",
       "/dev/ui/p11/consent",
       "/dev/ui/p11/pwa-install",
+      // Phase 10 (phase-10 plan §13 WP0 0.7, §7.11): the account-area demo routes (`?state=`), one per screen.
+      "/dev/ui/account",
+      "/dev/ui/account/profile",
+      "/dev/ui/account/settings",
+      "/dev/ui/account/training",
+      "/dev/ui/account/membership",
+      "/dev/ui/account/plan-switch",
+      "/dev/ui/account/cancel",
+      "/dev/ui/account/delete",
+      "/dev/ui/account/notif-prompt",
+      "/dev/ui/account/notify",
+      "/dev/ui/account/board-sheet",
     ],
   },
   {
@@ -521,6 +533,113 @@ export const TEST_HOOKS: readonly TestHook[] = [
     // it, even in a test build (verify-2 security N4).
     proof: { by: "unit", test: "lib/pwa/test-sw.test.ts" },
   },
+  // ── Phase 10 (phase-10 plan §7.1 DEV-1…6, §7.11, §12.5; /dev/ui/account/* is in the dev-routes entry above). Every
+  // route answers 404 unless testHooksEnabled() AND `x-e2e-token` equals E2E_TEST_TOKEN (the plan's `isNonProd()` +
+  // token, with the registry's stricter guard), and acts on the CALLER's own rows only. ──
+  {
+    kind: "route",
+    id: "dev-billing-simulate",
+    phase: 10,
+    guard: "testHooksEnabled",
+    description:
+      "DEV-1 POST /api/dev/billing/simulate?state=past_due|paused|switching|expired: a synthetic subscription snapshot " +
+      "applied to the caller's row through applySubscriptionSnapshot(…, {source: \"dev\"}) (the membership states in e2e " +
+      "without a payment provider). x-e2e-token only",
+    files: "app/api/dev/billing/**",
+    paths: ["/api/dev/billing/simulate"],
+  },
+  {
+    kind: "route",
+    id: "dev-jobs",
+    phase: 10,
+    guard: "testHooksEnabled",
+    description: "DEV-2 GET /api/dev/jobs?mine=1: the caller's job rows (kind, status, runAt, dedupe key; no payload secrets). x-e2e-token only",
+    files: "app/api/dev/jobs/**",
+    paths: ["/api/dev/jobs"],
+  },
+  {
+    kind: "route",
+    id: "dev-push-sink",
+    phase: 10,
+    guard: "testHooksEnabled",
+    description:
+      "DEV-3 POST /api/dev/push-sink/{token}: the local push endpoint e2e push subscriptions point at (the worker's " +
+      "web-push request lands here instead of a browser push service); the spec reads what arrived. x-e2e-token for reads",
+    files: "app/api/dev/push-sink/**",
+    paths: ["/api/dev/push-sink/prod-guard"],
+  },
+  {
+    kind: "route",
+    id: "dev-notifications",
+    phase: 10,
+    guard: "testHooksEnabled",
+    description:
+      "DEV-4 GET /api/dev/notifications?kind: the caller's notification rows and the email dry-run transport's records " +
+      "(subject, kind, unsubscribe link; never another user's). x-e2e-token only",
+    files: "app/api/dev/notifications/**",
+    paths: ["/api/dev/notifications"],
+  },
+  {
+    kind: "route",
+    id: "dev-account-deletions",
+    phase: 10,
+    guard: "testHooksEnabled",
+    description:
+      "DEV-5 GET /api/dev/account-deletions/latest: the newest account_deletions row the caller's e2e run created (step " +
+      "states only; hashes and sealed fields never leave the server). x-e2e-token only",
+    files: "app/api/dev/account-deletions/**",
+    paths: ["/api/dev/account-deletions/latest"],
+  },
+  {
+    kind: "route",
+    id: "dev-fixtures-game",
+    phase: 10,
+    guard: "testHooksEnabled",
+    description:
+      "DEV-6 POST /api/dev/fixtures/game: one finished game for the caller from a committed CC0 PGN (packages/chess-fixtures), " +
+      "written through the product's own game writer, for the profile and bulk-action specs. x-e2e-token only",
+    files: "app/api/dev/fixtures/**",
+    paths: ["/api/dev/fixtures/game"],
+  },
+  {
+    kind: "data",
+    id: "debug-reminder",
+    phase: 10,
+    guard: "isNonProdApp",
+    description:
+      "Settings › Notifications `?debugReminder=1` adds a \"+20 min\" reminder time option (plan §7.11) so the reminder " +
+      "pipeline is testable within one session; outside non-production apps the parameter is ignored",
+    value: "?debugReminder=1",
+    proof: { by: "unit", test: "features/notifications/debug-reminder.test.ts" },
+  },
+  {
+    kind: "env",
+    id: "r2-endpoint",
+    phase: 10,
+    guard: "testHooksEnabled",
+    description:
+      "R2_ENDPOINT points the web's presigned R2 URLs (avatars, export downloads) at a local S3-compatible fake. The web " +
+      "honours it only with testHooksEnabled() (lib/p10/env.server.ts) and ignores it otherwise; the worker refuses to boot " +
+      "with it under APP_ENV=production (apps/analysis-worker/src/config/env.ts)",
+    env: "R2_ENDPOINT",
+    prodGuardValue: "http://127.0.0.1:5024",
+    proof: { by: "unit", test: "lib/p10/env.server.test.ts" },
+  },
+  {
+    kind: "data",
+    id: "p10-persona-resets",
+    phase: 10,
+    guard: "isNonProdApp",
+    description:
+      "The P10 lease-pool personas (phase-10 plan §6.10): profile, rival, username cooldown, export, notifications, trial, " +
+      "paid monthly, past due, paused, switching, training and the deletion fixture. Applied by scripts/dev/personas.ts on " +
+      "pool users only (never 17-24), and only to the dev endpoint or a local Docker Postgres (prisma/seed-guards.ts); no " +
+      "build reads them",
+    value:
+      "p10-profile, p10-rival, p10-username, p10-export, p10-notify, p10-trial, p10-paid-monthly, p10-pastdue, p10-paused, " +
+      "p10-switching, p10-training, p10-delete",
+    proof: { by: "unit", test: "scripts/dev/personas.test.ts" },
+  },
 ];
 
 /**
@@ -541,6 +660,10 @@ export const KILL_SWITCHES = [
   // of getOps() (lib/system/ops.ts). Real in production, so an ops control and not a test hook.
   { env: "MAINTENANCE_MODE", off: "off", note: "env fallback notice: active | scheduled (with MAINTENANCE_STARTS_AT / MAINTENANCE_ENDS_AT)" },
   { env: "MAINTENANCE_SOURCE", off: "edge", note: "env = never read Edge Config (the switch if reads near the Hobby quota, or Edge Config is down)" },
+  // Phase 10 (phase-10 plan §7.10-§7.11): ops controls of the account area, real in production.
+  { env: "NOTIFY_SENDING", off: "off", note: "worker: notification rows are still created; the dispatcher marks them SKIPPED `sending_off` (no push, no email)" },
+  { env: "EMAIL_TRANSPORT", off: "dry-run", note: "worker: emails are rendered and recorded, never sent (the default until RESEND_API_KEY is set)" },
+  { env: "PAUSE_MODE", off: "off", note: "web: no pause offer on the membership page or the cancel modal (D6); `defer` default, `provider` fallback" },
 ] as const;
 
 /**

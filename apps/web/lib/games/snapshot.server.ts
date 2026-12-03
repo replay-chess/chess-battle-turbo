@@ -60,7 +60,8 @@ export type GameRow = {
   mode: GameRecord["mode"];
   rated: boolean;
   timeClass: GameRecord["timeClass"];
-  creatorId: bigint;
+  /** NULL once the creator deleted their account (C3, P10: games."creatorId" ON DELETE SET NULL). */
+  creatorId: bigint | null;
   opponentId: bigint | null;
   whitePlayerId: bigint | null;
   blackPlayerId: bigint | null;

@@ -11,6 +11,7 @@ import * as p03 from "./p03";
 import * as p05 from "./p05";
 import * as p08 from "./p08";
 import * as p09 from "./p09";
+import * as p10 from "./p10";
 import * as p11 from "./p11";
 
 export type RouteClass = "scanner" | "public" | "public_static" | "member" | "signed_in" | "api" | "api_no_clerk";
@@ -28,7 +29,7 @@ export interface RouteClassSet {
 }
 
 /** Oldest first; add one line per phase file. */
-const PHASES: readonly RouteClassSet[] = [p01, p03, p05, p08, p09, p11];
+const PHASES: readonly RouteClassSet[] = [p01, p03, p05, p08, p09, p10, p11];
 
 /**
  * Probe paths no real route uses (CA AP-33): answered 404 before Clerk. No route ends in .php/.env/.git/.asp(x)/.bak/
@@ -40,6 +41,9 @@ export const SCANNER =
 
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 const escape = (s: string) => s.replace(ESCAPE, "\\$&");
+/** P10: ":name" stands for exactly one path segment ("/@:username", "/api/players/:username/games"). */
+const PARAM = /:[A-Za-z][A-Za-z0-9]*/;
+const escapeLiteral = (s: string) => s.split(PARAM).map(escape).join("[^/]+");
 
 /** Strips one trailing slash ("/play/" → "/play"); "/" stays "/". */
 export function normalizePath(pathname: string): string {
@@ -48,14 +52,15 @@ export function normalizePath(pathname: string): string {
 
 /**
  * "/x" exact; "/x(.*)" = /x or anything below it (segment boundary: "/play(.*)" never matches /playlist);
- * "/x/(.*)" = anything below /x only. Any other regex syntax is rejected so a list can't hide a surprise.
+ * "/x/(.*)" = anything below /x only; ":name" (P10) = exactly one segment ("/@:username" matches /@ann, not /@ann/x).
+ * Any other regex syntax is rejected so a list can't hide a surprise.
  */
 export function compilePattern(pattern: string): RegExp {
   if (!pattern.startsWith("/")) throw new Error(`route pattern must start with "/": ${pattern}`);
   let body: string;
-  if (pattern.endsWith("/(.*)")) body = `${escape(pattern.slice(0, -5))}/.*`;
-  else if (pattern.endsWith("(.*)")) body = `${escape(normalizePath(pattern.slice(0, -4)))}(?:/.*)?`;
-  else body = escape(normalizePath(pattern));
+  if (pattern.endsWith("/(.*)")) body = `${escapeLiteral(pattern.slice(0, -5))}/.*`;
+  else if (pattern.endsWith("(.*)")) body = `${escapeLiteral(normalizePath(pattern.slice(0, -4)))}(?:/.*)?`;
+  else body = escapeLiteral(normalizePath(pattern));
   if (/[()]/.test(pattern.replace(/\(\.\*\)$/, ""))) throw new Error(`unsupported route pattern: ${pattern}`);
   return new RegExp(`^${body}$`);
 }

@@ -433,14 +433,33 @@ export async function fetchSocketToken(): Promise<SocketToken | null> {
 // ── the tab singleton (created by RealtimeBoot) ──
 
 let instance: RealtimeConnection | null = null;
+const bootListeners = new Set<(rt: RealtimeConnection) => void>();
 
 export function getRealtime(): RealtimeConnection | null {
   return instance;
 }
 
+/**
+ * P10 (FIX-1): `fn` runs when the tab's singleton is created later (a soft navigation onto a page with a
+ * <RealtimeBoot>), deferred to a microtask so it never runs inside that render. App-wide passive listeners
+ * (lib/realtime/handlers/prefs.ts, milestones.ts) attach through it; they take no hold.
+ */
+export function onRealtimeBooted(fn: (rt: RealtimeConnection) => void): () => void {
+  bootListeners.add(fn);
+  return () => {
+    bootListeners.delete(fn);
+  };
+}
+
 /** Creates the singleton once per tab (idempotent); later calls only seed a newer token. */
 export function bootRealtime(cfg: RealtimeConfig, token: SocketToken | null): RealtimeConnection {
-  if (!instance) instance = new RealtimeConnection(cfg);
+  if (!instance) {
+    const created = new RealtimeConnection(cfg);
+    instance = created;
+    if (bootListeners.size) queueMicrotask(() => {
+      for (const l of bootListeners) l(created);
+    });
+  }
   instance.seedToken(token);
   return instance;
 }

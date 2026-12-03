@@ -257,6 +257,14 @@ export const GamesQuery = z.object({
   limit: z.coerce.number().int().min(0).max(GAMES_PAGE_LIMIT).default(GAMES_PAGE_LIMIT),
   /** P4 (phase-04 §4.11): one source tab (`replay`, `chesscom`, `lichess`); absent = All. */
   source: GameSourceWire.optional(),
+  /** P10 (phase-10 §7.1 G1, WP1): csv of `replay,chesscom,lichess` (the profile Games tab's source chips). */
+  src: z
+    .string()
+    .max(30)
+    .regex(/^(replay|chesscom|lichess)(,(replay|chesscom|lichess))*$/)
+    .optional(),
+  /** P10: `1`/`true` = only games against a legend (`mode = LEGEND_BOT`). */
+  legend: z.stringbool().optional(),
 });
 export type GamesQuery = z.infer<typeof GamesQuery>;
 

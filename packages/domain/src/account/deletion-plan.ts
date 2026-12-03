@@ -1,0 +1,241 @@
+// Account deletion as data (phase-10 plan §8.12, D7): the pre-flight blockers, the confirmation rule, the masked
+// email, the ordered statements of the one deletion transaction, and the ACCOUNT_PURGE step machine the worker runs
+// afterwards (every retry is a future-dated job row, never a sleep). Pure: the web's `account-deletion` service runs
+// the transaction plan and the worker's purge job applies `applyStepResult`; both read the same definitions.
+//
+// Provider-neutral step name: `billing_cancel` is the plan's `dodo_cancel` (CT/internal/account.ts WEB_PURGE_STEPS).
+// Imported by path (`@repo/domain/account/deletion-plan`). Pure, no `server-only` guard.
+
+export type DeletionSource = "user" | "clerk" | "admin";
+export type DeletionBlocker = "in_game" | "last_admin" | "hosting_tournament";
+
+/** The purge steps in execution order. `billing_cancel` and `clerk_delete` run on the web (INT-P1). */
+export const PURGE_STEPS = [
+  "billing_cancel",
+  "clerk_delete",
+  "lichess_revoke",
+  "r2_delete",
+  "posthog_delete",
+  "confirmation_email",
+] as const;
+export type PurgeStep = (typeof PURGE_STEPS)[number];
+export type StepStatus = "pending" | "done" | "skipped" | "failed";
+
+export interface StepState {
+  status: StepStatus;
+  attempts: number;
+  lastError: string | null;
+  doneAt: string | null;
+}
+export type PurgeSteps = Record<PurgeStep, StepState>;
+
+/** A step failing this many times is fatal (Sentry `fatal`; for `billing_cancel` the member could still be charged). */
+export const PURGE_MAX_ATTEMPTS = 10;
+/** Back-off of a failed step's next attempt: 1 min, 5 min, 30 min, 2 h, then 6 h. */
+export const PURGE_BACKOFF_SEC = [60, 300, 1800, 7200, 21600] as const;
+
+/** Subscription statuses with nothing left to cancel. */
+const TERMINAL = new Set(["cancelled", "expired", "failed"]);
+
+// ── Pre-flight ───────────────────────────────────────────────────────────────────────────────────────────────────
+export interface PreflightFacts {
+  /** Games IN_PROGRESS where the user is white or black. */
+  liveGames: number;
+  role: string;
+  /** count(users WHERE role = ADMIN AND isActive). */
+  adminCount: number;
+  /** Tournaments the user created that are in the lobby or scheduled. */
+  hostedOpenTournaments: number;
+}
+
+/** The blockers in the order the modal lists them (409 `in_game` → `last_admin` → `hosting_tournament`). */
+export function deletionBlockers(f: PreflightFacts): DeletionBlocker[] {
+  const out: DeletionBlocker[] = [];
+  if (f.liveGames > 0) out.push("in_game");
+  if (f.role === "ADMIN" && f.adminCount <= 1) out.push("last_admin");
+  if (f.hostedOpenTournaments > 0) out.push("hosting_tournament");
+  return out;
+}
+
+/** `source = user` must type the username exactly (case included); other sources need no confirmation. */
+export function confirmationMatches(source: DeletionSource, confirm: string | null | undefined, username: string | null): boolean {
+  if (source !== "user") return true;
+  return typeof confirm === "string" && username !== null && confirm === username;
+}
+
+/** "r••••@gmail.com": the first character of the local part and the domain (the modal and the success toast). */
+export function maskEmail(email: string | null | undefined): string {
+  if (!email) return "";
+  const at = email.lastIndexOf("@");
+  if (at <= 0) return "••••";
+  const local = email.slice(0, at);
+  return `${Array.from(local)[0]}••••${email.slice(at)}`;
+}
+
+// ── Initial steps ────────────────────────────────────────────────────────────────────────────────────────────────
+export interface StepFacts {
+  source: DeletionSource;
+  subscriptionId: string | null;
+  subscriptionStatus: string | null;
+  /** A third-party token to revoke (P4 keeps none today, so this is false and the step is skipped). */
+  hasLichessToken: boolean;
+  /** An address to send the confirmation to. */
+  hasEmail: boolean;
+}
+
+function step(status: StepStatus): StepState {
+  return { status, attempts: 0, lastError: null, doneAt: null };
+}
+
+/** §8.12 2b: `clerk` skips `clerk_delete` (Clerk already deleted the user); no live subscription skips the cancel. */
+export function initialPurgeSteps(f: StepFacts): PurgeSteps {
+  const liveSubscription = !!f.subscriptionId && !TERMINAL.has(f.subscriptionStatus ?? "");
+  return {
+    billing_cancel: step(liveSubscription ? "pending" : "skipped"),
+    clerk_delete: step(f.source === "clerk" ? "skipped" : "pending"),
+    lichess_revoke: step(f.hasLichessToken ? "pending" : "skipped"),
+    r2_delete: step("pending"),
+    posthog_delete: step("pending"),
+    confirmation_email: step(f.hasEmail ? "pending" : "skipped"),
+  };
+}
+
+/** The R2 prefixes the `r2_delete` step lists and deletes. */
+export function r2Prefixes(userRef: string): string[] {
+  return [`avatars/${userRef}/`, `exports/${userRef}/`];
+}
+
+// ── Step machine ─────────────────────────────────────────────────────────────────────────────────────────────────
+export type StepResult = { ok: true; skipped?: boolean } | { ok: false; error: string };
+
+export interface StepTransition {
+  state: StepState;
+  /** When to try again (a future-dated job row), or null when the step is settled. */
+  retryAt: Date | null;
+  /** The step failed `PURGE_MAX_ATTEMPTS` times: raise a fatal error with the deletion id and stop retrying. */
+  fatal: boolean;
+}
+
+/** Applies one attempt's result to a step (each written with its own `jsonb_set`). */
+export function applyStepResult(prev: StepState, result: StepResult, now: Date): StepTransition {
+  const attempts = prev.attempts + 1;
+  if (result.ok) {
+    return {
+      state: { status: result.skipped ? "skipped" : "done", attempts, lastError: null, doneAt: now.toISOString() },
+      retryAt: null,
+      fatal: false,
+    };
+  }
+  const lastError = result.error.slice(0, 500);
+  if (attempts >= PURGE_MAX_ATTEMPTS) {
+    return { state: { status: "failed", attempts, lastError, doneAt: null }, retryAt: null, fatal: true };
+  }
+  const backoff = PURGE_BACKOFF_SEC[Math.min(attempts - 1, PURGE_BACKOFF_SEC.length - 1)]!;
+  return {
+    state: { status: "pending", attempts, lastError, doneAt: null },
+    retryAt: new Date(now.getTime() + backoff * 1000),
+    fatal: false,
+  };
+}
+
+/** The next step to run (in order), or null when every step is settled. */
+export function nextPurgeStep(steps: PurgeSteps): PurgeStep | null {
+  return PURGE_STEPS.find((s) => steps[s].status === "pending") ?? null;
+}
+
+/** `completedAt` is set when every step is `done` or `skipped`. */
+export function isPurgeComplete(steps: PurgeSteps): boolean {
+  return PURGE_STEPS.every((s) => steps[s].status === "done" || steps[s].status === "skipped");
+}
+
+// ── The transaction plan (§8.12 step 2) ──────────────────────────────────────────────────────────────────────────
+export interface PlannedStatement {
+  id: string;
+  /** a: ledger, b: outbox row, c: anonymise shared rows, d: delete own rows, e: delete the user, f: job, g: audit. */
+  phase: "a" | "b" | "c" | "d" | "e" | "f" | "g";
+  /** SQL with `$1` = users.id; null where the service builds the statement from its own values (a, b, f, g). */
+  sql: string | null;
+  /** Statements that need a table that may not exist in an older schema; the service skips them then. */
+  optionalTable?: string;
+}
+
+export const DELETED_PLAYER_NAME = "Deleted player";
+
+/**
+ * The ordered statements of the deletion transaction (`SET LOCAL statement_timeout = '25s'` first). Phases c-e are
+ * fixed SQL; the service supplies a, b, f and g with its own parameters (hashes, sealed email, the purge job, the
+ * audit row) at the marked positions.
+ */
+export const DELETION_TRANSACTION: readonly PlannedStatement[] = [
+  { id: "statement_timeout", phase: "a", sql: "SET LOCAL statement_timeout = '25s'" },
+  { id: "trial_ledger", phase: "a", sql: null },
+  { id: "account_deletions", phase: "b", sql: null },
+  {
+    id: "games_white_name",
+    phase: "c",
+    sql: `UPDATE games SET "whiteName" = '${DELETED_PLAYER_NAME}', "whiteRating" = NULL WHERE "whitePlayerId" = $1`,
+  },
+  {
+    id: "games_black_name",
+    phase: "c",
+    sql: `UPDATE games SET "blackName" = '${DELETED_PLAYER_NAME}', "blackRating" = NULL WHERE "blackPlayerId" = $1`,
+  },
+  {
+    id: "game_players_opponent_name",
+    phase: "c",
+    sql:
+      // game_players."opponentUserId" has no FK (P10-WP0-SCHEMA): nulled here, not by a cascade.
+      `UPDATE game_players SET "opponentName" = '${DELETED_PLAYER_NAME}', "opponentRating" = NULL, "opponentUserId" = NULL ` +
+      `WHERE "gameId" IN (SELECT "gameId" FROM game_players WHERE "userId" = $1) AND "userId" <> $1`,
+  },
+  {
+    id: "finished_participants_name",
+    phase: "c",
+    sql:
+      `UPDATE tournament_participants tp SET "displayName" = '${DELETED_PLAYER_NAME}' FROM tournaments t ` +
+      `WHERE tp."tournamentId" = t.id AND tp."userId" = $1 AND t.status = 'COMPLETED'`,
+  },
+  {
+    id: "reports_unlink_resolved",
+    phase: "c",
+    sql: `UPDATE reports SET "reportedUserId" = NULL WHERE "reportedUserId" = $1 AND status <> 'OPEN'`,
+  },
+  { id: "reports_delete_open", phase: "c", sql: `DELETE FROM reports WHERE "reportedUserId" = $1 AND status = 'OPEN'` },
+  {
+    id: "consent_records_unlink",
+    phase: "c",
+    sql: `UPDATE consent_records SET "userId" = NULL WHERE "userId" = $1`,
+    optionalTable: "consent_records",
+  },
+  {
+    id: "games_only_theirs",
+    phase: "d",
+    sql:
+      `DELETE FROM games g WHERE g.id IN (SELECT gp."gameId" FROM game_players gp WHERE gp."userId" = $1) ` +
+      `AND NOT EXISTS (SELECT 1 FROM game_players o WHERE o."gameId" = g.id AND o."userId" <> $1) ` +
+      `AND (g."whitePlayerId" IS NULL OR g."whitePlayerId" = $1) AND (g."blackPlayerId" IS NULL OR g."blackPlayerId" = $1)`,
+  },
+  { id: "shares", phase: "d", sql: `DELETE FROM shares WHERE "ownerId" = $1` },
+  {
+    id: "open_participations",
+    phase: "d",
+    sql:
+      `DELETE FROM tournament_participants tp USING tournaments t WHERE tp."tournamentId" = t.id AND tp."userId" = $1 ` +
+      // TournamentStatus has LOBBY | ACTIVE | COMPLETED | CANCELLED (the plan's 'IN_PROGRESS' is not a value).
+      `AND t.status IN ('LOBBY', 'ACTIVE')`,
+  },
+  {
+    id: "queued_jobs",
+    phase: "d",
+    // JobStatus has no WAITING (the plan's name): a queued row is QUEUED; a RUNNING one finishes and finds no user.
+    sql: `DELETE FROM jobs WHERE "userId" = $1 AND status = 'QUEUED' AND kind <> 'ACCOUNT_PURGE'`,
+  },
+  { id: "user", phase: "e", sql: `DELETE FROM users WHERE id = $1` },
+  { id: "purge_job", phase: "f", sql: null },
+  { id: "audit_log", phase: "g", sql: null },
+];
+
+/** `jobs.dedupeKey` of the purge job. */
+export function purgeJobDedupeKey(deletionId: string): string {
+  return `purge:${deletionId}`;
+}

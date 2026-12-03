@@ -28,7 +28,19 @@ export type UpstreamState = {
   maxConcurrency: Record<string, number>;
   authOnExport: number;
   sessions: { id: string; customerId: string; productId: string; trialDays: number; paid: boolean; subscriptionId: string | null }[];
-  subscriptions: { id: string; status: string }[];
+  subscriptions: {
+    id: string;
+    status: string;
+    nextBillingDate?: string | null;
+    productId?: string | null;
+    cancelAtNextBillingDate?: boolean | null;
+    scheduledChange?: { product_id: string; effective_at: string } | null;
+    cancellationFeedback?: string | null;
+  }[];
+  /** P10: payments by customer (the billing card's invoices). */
+  payments?: { id: string; customerId: string; amount: number; status: string }[];
+  /** P10: customers whose email the web pushed (INT-P3); ids only. */
+  customerEmailUpdates?: string[];
   webhooks: { type: string; subscriptionId: string; status: number | null; at: number }[];
 };
 
@@ -54,8 +66,28 @@ export const upstream = {
   clearDelays: (provider: "chesscom" | "lichess" | "dodo", match?: string) => call("/__mock/delay", { provider, clear: true, ...(match ? { match } : {}) }),
   clearFaults: (provider: "chesscom" | "lichess" | "dodo") => call("/__mock/fault", { provider, clear: true }),
   /** Dodo behaviour for one customer (the checkout's email): webhook delay, no webhook, a declined payment. */
-  dodoFor: (email: string, control: { webhookDelayMs?: number; webhook?: boolean; decline?: boolean; pendingUntilWebhook?: boolean; clear?: boolean }) =>
-    call("/__mock/dodo", { email, ...control }),
+  dodoFor: (
+    email: string,
+    control: {
+      webhookDelayMs?: number;
+      webhook?: boolean;
+      decline?: boolean;
+      pendingUntilWebhook?: boolean;
+      /** P10: plan changes are declined (→ 409 payment_declined). */
+      changeDecline?: boolean;
+      /** P10: an upgrade answers a payment link instead of charging. */
+      paymentLinkOnUpgrade?: boolean;
+      clear?: boolean;
+    },
+  ) => call("/__mock/dodo", { email, ...control }),
+  /**
+   * P10: registers a subscription the web's rows already name (a persona's synthetic subscription), with its payments,
+   * so the membership routes reach it through the provider seam.
+   */
+  seedSubscription: (
+    subscription: Record<string, unknown> & { subscription_id: string; customer: { customer_id: string; email: string } },
+    payments: { payment_id?: string; total_amount?: number; status?: string; created_at?: string }[] = [],
+  ) => call("/__mock/dodo/seed", { subscription, payments }),
   subscription: (id: string) => call<Record<string, unknown> & { subscription_id: string; customer: { customer_id: string; email: string } }>(`/dodo/subscriptions/${encodeURIComponent(id)}`),
   /** Requests to `provider` whose path contains `fragment` (e.g. a spec's own handle). */
   async requestsFor(provider: UpstreamRequest["provider"], fragment: string, caller?: UpstreamRequest["caller"]): Promise<UpstreamRequest[]> {

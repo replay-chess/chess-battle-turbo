@@ -1,17 +1,17 @@
-// The `user_settings` columns derived from `prefs` (data-model §5.2, phase-09 plan §6.2, api-design ME-3b): the worker's
-// reminder and digest jobs read `reminderUtcMinute`, `quietStartUtcMinute`, `quietEndUtcMinute` and `emailOptIns`, so
-// they never parse JSON. A PATCH recomputes a derived column only when it writes a section that column reads, in the
-// same statement as the merge (patchPreferences.ts).
+// The `user_settings` columns derived from `prefs` (data-model §5.2, phase-09 plan §6.2, phase-10 plan §8.10): the
+// worker's reminder, digest and dispatch jobs read `reminderUtcMinute`, `quietStartUtcMinute`, `quietEndUtcMinute`,
+// `emailOptIns` and `pushOptIns`, so they never parse JSON. Every one of them is computed from the `notifications`
+// section plus `users."timeZone"`, so a PATCH recomputes them only when it writes that section, in the same write as
+// the merge (patchPreferences.ts); P5's W8 recomputes them when the zone changes (WEB/lib/train/prefs.server.ts).
 //
-// Every derived column reads the `notifications` section (plus `users."timeZone"`), which Phase 10 owns (phase-10 plan
-// §8.10, `lib/prefs/derived.ts`). Phase 9's patch carries the `play` section only (PreferencesV1Patch), so a P9 PATCH
-// derives nothing and leaves every derived column exactly as it is: a hub preference change never clears a reminder
-// minute or an opt-in list another writer set. Phase 10 adds its sections' rules to DERIVATIONS.
+// The values come from one function the caller injects (`DeriveNotificationColumns`; the web passes
+// `WEB/lib/prefs/derived.ts#deriveNotificationColumns`, the one implementation the B12 backfill and the planner's DST
+// slice use too). This module only turns them into SET items: @repo/domain cannot import the web app.
 import { Prisma } from "@repo/db";
-import type { PreferencesV1Patch } from "@repo/contracts/http/preferences";
+import type { NotificationPrefs, PreferencesV1Patch } from "@repo/contracts/http/preferences";
 
-/** The derived columns of `user_settings` (M9). */
-export const DERIVED_COLUMNS = ["reminderUtcMinute", "quietStartUtcMinute", "quietEndUtcMinute", "emailOptIns"] as const;
+/** The derived columns of `user_settings` (M9 + M10's `pushOptIns`). */
+export const DERIVED_COLUMNS = ["reminderUtcMinute", "quietStartUtcMinute", "quietEndUtcMinute", "emailOptIns", "pushOptIns"] as const;
 export type DerivedColumn = (typeof DERIVED_COLUMNS)[number];
 
 /** A top-level section of PreferencesV1. */
@@ -23,16 +23,20 @@ export const DERIVED_SOURCES: Readonly<Record<DerivedColumn, PrefsSection>> = {
   quietStartUtcMinute: "notifications",
   quietEndUtcMinute: "notifications",
   emailOptIns: "notifications",
+  pushOptIns: "notifications",
 };
 
-/** One derived column's SET item, computed from the patch. */
-export type Derivation = (patch: PreferencesV1Patch) => Prisma.Sql;
+/** The values of every derived column for one member. */
+export interface DerivedValues {
+  reminderUtcMinute: number | null;
+  quietStartUtcMinute: number | null;
+  quietEndUtcMinute: number | null;
+  emailOptIns: string[];
+  pushOptIns: string[];
+}
 
-/**
- * The derivations a PATCH can run, by section. Empty in Phase 9: the only section P9 writes (`play`) feeds no derived
- * column. Phase 10 registers the `notifications` rules here (its §8.10 formulas).
- */
-export const DERIVATIONS: Readonly<Partial<Record<DerivedColumn, Derivation>>> = {};
+/** The derivation the caller injects: the parsed section (defaults applied), the member's IANA zone, the instant. */
+export type DeriveNotificationColumns = (notifications: NotificationPrefs, timeZone: string, now: Date) => DerivedValues;
 
 /** The sections a patch writes (a section key present with a value). */
 export function sectionsOf(patch: PreferencesV1Patch): PrefsSection[] {
@@ -45,15 +49,15 @@ export function derivedColumnsTouched(patch: PreferencesV1Patch): DerivedColumn[
   return DERIVED_COLUMNS.filter((column) => written.has(DERIVED_SOURCES[column]));
 }
 
-/**
- * The `SET` items the PATCH statement adds for the derived columns (none for a `play`-only patch). A touched column with
- * no registered derivation is a programming error (a section was made writable without its rule), so it throws instead
- * of leaving a stale column behind.
- */
-export function deriveColumns(patch: PreferencesV1Patch): Prisma.Sql[] {
-  return derivedColumnsTouched(patch).map((column) => {
-    const derive = DERIVATIONS[column];
-    if (!derive) throw new Error(`deriveColumns: ${column} is derived from a section this patch writes, but has no derivation`);
-    return derive(patch);
-  });
+const smallint = (v: number | null) => (v === null ? Prisma.sql`NULL` : Prisma.sql`${v}::smallint`);
+
+/** The SET items for every derived column (`"col" = value`), in DERIVED_COLUMNS order. */
+export function derivedSetItems(values: DerivedValues): Prisma.Sql[] {
+  return [
+    Prisma.sql`"reminderUtcMinute" = ${smallint(values.reminderUtcMinute)}`,
+    Prisma.sql`"quietStartUtcMinute" = ${smallint(values.quietStartUtcMinute)}`,
+    Prisma.sql`"quietEndUtcMinute" = ${smallint(values.quietEndUtcMinute)}`,
+    Prisma.sql`"emailOptIns" = ${values.emailOptIns}::text[]`,
+    Prisma.sql`"pushOptIns" = ${values.pushOptIns}::text[]`,
+  ];
 }

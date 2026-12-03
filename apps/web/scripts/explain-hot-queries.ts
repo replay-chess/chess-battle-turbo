@@ -28,10 +28,21 @@
  *
  * P11 (phase-11 plan §9.3): `p11HotQueries()` adds the contact limit count, the support sweeps and the member search.
  *
+ * P10 (phase-10 plan §9.1, §6.5): every M10 index of protected-indexes.txt (the "# M10" block) exists, and
+ * `p10HotQueries()` plans the profile reads (header by usernameKey, ratings, rated rows, links, milestones, strengths,
+ * the viewer statement on game_players_h2h_idx, the search on users_username_prefix_idx, the Stats CTE), the prefs
+ * write, the export check, and the worker's notification statements (the drain claim on notifications_pending_idx, the
+ * reminder minutes and candidates, trained-today, the email budget reservation) from their own builders. A Seq Scan
+ * over `users`, `notifications`, `user_settings`, `push_subscriptions`, `data_export_jobs`, `user_milestones` or
+ * `game_players` fails (plan §9.1: "fails on a Seq Scan over game_players, users or notifications").
+ * `--capture-p10 <file.md>` instead writes the plan's EXPLAIN (ANALYZE, BUFFERS) capture of those statements on the
+ * database's heaviest member (the most game_players rows; plain EXPLAIN for the writes, which are never executed) to
+ * <file.md> (docs/perf/p10-plans.md), with the natural plans (no planner switches).
+ *
  * Plain EXPLAIN (never executed), so the writes are planned safely; still, only a local or CI Postgres is accepted.
  * Exit 0 = pass; 1 = a missing index or a bad plan (printed); 2 = setup error.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPrismaClient, Prisma } from "@repo/db";
@@ -88,6 +99,12 @@ import { failedMetrics } from "@repo/chess-training/weakness/compute";
 import { healSweepStatement, pruneSnapshotsStatement, weeklyRollStatement } from "../../analysis-worker/src/scheduler/recurring/weakness";
 import { myGamesSql } from "@/lib/data/search";
 import { durableCountsSql, pruneSupportRequestsSql, retryCandidatesSql, sentTodaySql } from "@/lib/support/contact.server";
+// P10's own builders: the worker's notification statements and the domain's prefs write here; the web's profile,
+// export and username builders (`import "server-only"` modules) are loaded by p10HotQueries() after the stub.
+import { patchPreferencesSql } from "@repo/domain/prefs/patchPreferences";
+import { claimStatement } from "../../analysis-worker/src/notify/dispatcher";
+import { reserveEmailStatement } from "../../analysis-worker/src/notify/budget";
+import { reminderCandidatesStatement, reminderMinutesStatement, trainedTodayStatement } from "../../analysis-worker/src/jobs/notify/reminders";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(WEB, "../..");
@@ -404,10 +421,55 @@ export function p9HotQueries(): P5HotQuery[] {
   ];
 }
 
+/** P10's tables whose hot reads must use an index (phase-10 plan §9.1). */
+export const P10_TABLES = ["users", "notifications", "user_settings", "push_subscriptions", "data_export_jobs", "user_milestones"] as const;
+
+/** P10's hot paths (phase-10 plan §9.1), built by their own builders with sample binds. */
+export async function p10HotQueries(b: { userId: bigint; otherId: bigint; key: string } = { userId: 1n, otherId: 2n, key: "p10a_01" }): Promise<P5HotQuery[]> {
+  await import("../test/helpers/server-only-stub");
+  const { linkedAccountsSql, milestonesSql, playerHeaderSql, playerRatingsSql, playerSearchSql, ratedRowsSql, strengthsSql, viewerRelationSql } = await import("@/lib/data/players");
+  const { playerStatsSql } = await import("@/lib/data/player-stats");
+  const { latestExportSql } = await import("@/lib/services/export");
+  const { freeKeysSql, usernameFactsSql } = await import("@/lib/services/username");
+  const since = new Date(NOW.getTime() - 90 * 86_400_000);
+  const noSeq = [...P10_TABLES];
+  return [
+    // Equality on "usernameKey" is served by its unique index or by the partial text_pattern_ops one (equal cost on a
+    // small table): either is an index path; the gate's point is no Seq Scan of users.
+    { name: "P10 PLY-1 header by usernameKey (users_usernameKey_key or users_username_prefix_idx)", sql: playerHeaderSql(b.key), noSeq, uses: [[["users_usernameKey_key"], ["users_username_prefix_idx"]]] },
+    { name: "P10 PLY-1 ratings (player_ratings_pkey)", sql: playerRatingsSql(b.userId), noSeq },
+    { name: "P10 PLY-2/ME-19 rated rows of 90 days (game_players userId, endedAt)", sql: ratedRowsSql(b.userId, since, true, "blitz"), noSeq },
+    { name: "P10 PLY-1 linked accounts", sql: linkedAccountsSql(b.userId), noSeq },
+    { name: "P10 PLY-5 milestones (user_milestones by userId)", sql: milestonesSql(b.userId), noSeq },
+    { name: "P10 PLY-1 strengths (weakness_snapshots_pkey prefix)", sql: strengthsSql(b.userId, false), noSeq: [...noSeq, "weakness_snapshots"] },
+    { name: "P10 PLY-7 viewer bits: blocks + h2h (game_players_h2h_idx), one statement", sql: viewerRelationSql(b.otherId, b.userId), noSeq, uses: ["game_players_h2h_idx"] },
+    { name: "P10 PLY-6 / ME-search prefix search (users_username_prefix_idx)", sql: playerSearchSql(b.key.slice(0, 4), 8, b.otherId, new Date()), noSeq, uses: ["users_username_prefix_idx"] },
+    { name: "P10 PLY-4 / ME-20 Stats CTE (game_players userId, endedAt range)", sql: playerStatsSql(b.userId, "blitz", NOW, true), noSeq },
+    { name: "P10 ME-3b prefs write (user_settings_pkey)", sql: patchPreferencesSql(b.userId, { board: { theme: "walnut" } }), noSeq },
+    { name: "P10 ME-13a latest export, locked (data_export_jobs_userId_requestedAt_idx)", sql: latestExportSql(b.userId, true), noSeq },
+    { name: "P10 ME-12 username facts (users_usernameKey_key, history)", sql: usernameFactsSql(b.userId, b.key, true), noSeq },
+    { name: "P10 ME-11 free keys (users_usernameKey_key, history)", sql: freeKeysSql([b.key, `${b.key}x`], b.userId, NOW), noSeq },
+    { name: "P10 drain claim (notifications_pending_idx, FOR UPDATE SKIP LOCKED)", sql: claimStatement(NOW.getTime()), noSeq, uses: ["notifications_pending_idx"] },
+    { name: "P10 reminder minutes (user_settings_reminder_idx, index only)", sql: reminderMinutesStatement(), noSeq },
+    { name: "P10 reminder candidates of a minute (user_settings_reminder_idx, training_cards by userId)", sql: reminderCandidatesStatement([810], NOW.getTime(), null), noSeq },
+    { name: "P10 trained today (training_days_pkey)", sql: trainedTodayStatement([{ userId: String(b.userId), day: "2026-12-02" }]), noSeq },
+    { name: "P10 email budget reservation (email_budget_days_pkey)", sql: reserveEmailStatement(true), noSeq },
+  ];
+}
+
+/** The M10 index names (phase-10 plan 6.4): the "# M10" block of packages/db/prisma/protected-indexes.txt. */
+export function p10IndexNames(): string[] {
+  return protectedBlock("# M10");
+}
+
 /** The M9 index names (phase-09 plan 6.4): the "# M9" block of packages/db/prisma/protected-indexes.txt. */
 export function p9IndexNames(): string[] {
+  return protectedBlock("# M9");
+}
+
+function protectedBlock(header: string): string[] {
   const lines = readFileSync(path.join(ROOT, "packages/db/prisma/protected-indexes.txt"), "utf8").split("\n").map((l) => l.trim());
-  const start = lines.findIndex((l) => l.startsWith("# M9"));
+  const start = lines.findIndex((l) => l.startsWith(header));
   if (start < 0) return [];
   const out: string[] = [];
   for (const l of lines.slice(start + 1)) {
@@ -565,6 +627,55 @@ function localUrl(): string {
   return url;
 }
 
+/** The ANALYZE capture of the P10 statements (`--capture-p10 <file.md>`): reads executed, writes planned only. */
+async function captureP10(db: ReturnType<typeof createPrismaClient>, out: string): Promise<void> {
+  const heavy = await db.$queryRawUnsafe<{ id: bigint; n: number; key: string | null }[]>(
+    `SELECT gp."userId" AS id, count(*)::int AS n, u."usernameKey" AS key FROM game_players gp JOIN users u ON u.id = gp."userId"
+      WHERE gp."userId" IS NOT NULL GROUP BY gp."userId", u."usernameKey" ORDER BY 2 DESC LIMIT 1`,
+  );
+  const other = await db.$queryRawUnsafe<{ id: bigint; key: string }[]>(
+    `SELECT id, "usernameKey" AS key FROM users WHERE "usernameKey" IS NOT NULL ORDER BY id LIMIT 1`,
+  );
+  if (!heavy[0] || !other[0]) throw new Error("capture-p10 needs a member with games and one with a username");
+  const counts = await db.$queryRawUnsafe<{ t: string; n: number }[]>(
+    `SELECT 'users' AS t, count(*)::int AS n FROM users UNION ALL SELECT 'games', count(*)::int FROM games
+     UNION ALL SELECT 'game_players', count(*)::int FROM game_players UNION ALL SELECT 'notifications', count(*)::int FROM notifications
+     UNION ALL SELECT 'user_settings', count(*)::int FROM user_settings UNION ALL SELECT 'training_cards', count(*)::int FROM training_cards`,
+  );
+  const binds = { userId: heavy[0].id, otherId: other[0].id === heavy[0].id ? heavy[0].id + 1n : other[0].id, key: heavy[0].key ?? other[0].key };
+  const lines = [
+    "# Phase 10 query plans (phase-10 plan §9.1)",
+    "",
+    "Generated by `apps/web/scripts/explain-hot-queries.ts --capture-p10` (the statements come from the product's own",
+    "builders, `p10HotQueries()`). `EXPLAIN (ANALYZE, BUFFERS)` for the reads; the writes (prefs PATCH, the drain claim, the",
+    "budget reservation, the locked export check) are planned only (`EXPLAIN`), never executed. Natural plans: no planner",
+    "switch. The CI gate (`ci.yml` \"P5 hot-query gate\", the same script without the flag) plans every statement with",
+    "`enable_seqscan` and `enable_sort` off and fails on a Seq Scan over a P10 table or `game_players`.",
+    "",
+    `Database: a local Docker Postgres 17 of the stage-A harness (never Neon). Member: the one with the most \`game_players\` rows (${heavy[0].n}).`,
+    "",
+    "| Table | Rows |",
+    "|---|---|",
+    ...counts.map((c) => `| ${c.t} | ${c.n} |`),
+    "",
+    "Stage B re-captures on the dev branch's perf data (`--scale 100`, data-model §13.6) and replaces this file.",
+    "",
+  ];
+  for (const q of await p10HotQueries(binds)) {
+    const text = typeof q.sql === "string" ? q.sql : q.sql.text;
+    const values = typeof q.sql === "string" ? [] : [...q.sql.values];
+    // The repo's SQL writes keywords upper case: any UPDATE / INSERT INTO / DELETE FROM / FOR UPDATE is a write.
+    const write = /\b(UPDATE|INSERT INTO|DELETE FROM)\b/.test(text);
+    const rows = await db.$transaction(async (tx) => {
+      const r = await tx.$queryRawUnsafe<{ "QUERY PLAN": string }[]>(`EXPLAIN ${write ? "" : "(ANALYZE, BUFFERS) "}${text}`, ...values);
+      return r.map((x) => x["QUERY PLAN"]);
+    });
+    lines.push(`## ${q.name}`, "", write ? "_Planned only (a write)._" : "_ANALYZE, BUFFERS._", "", "```", ...rows, "```", "");
+  }
+  writeFileSync(out, lines.join("\n"));
+  console.log(`P10 plans: ${out}`);
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   let url: string;
   try {
@@ -576,6 +687,11 @@ async function main(argv: readonly string[]): Promise<number> {
   const db = createPrismaClient({ datasourceUrl: url });
   let failed = false;
   try {
+    const capture = argv.indexOf("--capture-p10");
+    if (capture >= 0) {
+      await captureP10(db, path.resolve(argv[capture + 1] ?? path.join(ROOT, "docs/perf/p10-plans.md")));
+      return 0;
+    }
     const rows = await db.$queryRawUnsafe<{ n: string }[]>(`SELECT indexname AS n FROM pg_indexes WHERE schemaname = 'public'`);
     const have = new Set(rows.map((r) => r.n));
     for (const [phase, names] of [["P5", p5IndexNames()], ["P6", p6IndexNames()]] as const) {
@@ -589,9 +705,14 @@ async function main(argv: readonly string[]): Promise<number> {
     for (const n of missingP9) console.error(`MISSING index ${n} (protected-indexes.txt, M9)`);
     if (missingP9.length || p9.length === 0) failed = true;
     else console.log(`P9 indexes: ${p9.length} listed, all present`);
+    const p10 = p10IndexNames();
+    const missingP10 = p10.filter((n) => !have.has(n));
+    for (const n of missingP10) console.error(`MISSING index ${n} (protected-indexes.txt, M10)`);
+    if (missingP10.length || p10.length === 0) failed = true;
+    else console.log(`P10 indexes: ${p10.length} listed, all present`);
     if (argv.includes("--check-indexes")) return failed ? 1 : 0;
 
-    for (const q of [...p5HotQueries(), ...p6HotQueries(), ...p9HotQueries(), ...(await p11HotQueries())]) {
+    for (const q of [...p5HotQueries(), ...p6HotQueries(), ...p9HotQueries(), ...(await p10HotQueries()), ...(await p11HotQueries())]) {
       const plan = await db.$transaction(async (tx) => {
         await tx.$executeRawUnsafe("SET LOCAL enable_seqscan = off");
         await tx.$executeRawUnsafe("SET LOCAL enable_sort = off");

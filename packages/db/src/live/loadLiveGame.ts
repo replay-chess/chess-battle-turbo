@@ -90,8 +90,9 @@ export interface LiveGameRecord {
   endMethod: GameEndMethod | null;
   outcome: GameWinner | null;
   botElo: number | null;
-  /** Legacy columns: who created the row and who joined (bot user for legacy bot games). */
-  creatorId: bigint;
+  /** Legacy columns: who created the row and who joined (bot user for legacy bot games). NULL once that member
+   *  deleted their account (C3, P10: games."creatorId" ON DELETE SET NULL). */
+  creatorId: bigint | null;
   opponentId: bigint | null;
   rematchOfId: bigint | null;
   /** The parent game's referenceId (GameState.rematchOf), so a rematch child loaded after a restart keeps it. */
@@ -142,7 +143,7 @@ interface Row {
   endMethod: GameEndMethod | null;
   outcome: GameWinner | null;
   botElo: number | null;
-  creatorId: bigint;
+  creatorId: bigint | null;
   opponentId: bigint | null;
   rematchOfId: bigint | null;
   rematchOfRef: string | null;

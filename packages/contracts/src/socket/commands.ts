@@ -18,6 +18,7 @@ import {
   Uci,
 } from "./game";
 import { LIVE_LIST_MAX, MAX_GAME_PLIES, SOCKET_TOKEN_MAX_CHARS } from "./limits";
+import { PRESENCE_WATCH_RATE, PresenceUnwatchCommand, PresenceUnwatchOk, PresenceWatchCommand, PresenceWatchOk } from "./presence";
 import { QUEUE_JOIN_MIN_INTERVAL_MS, QueueJoinCommand, QueueJoinOk, QueueLeaveCommand, QueueLeaveOk } from "./queue";
 
 const EpochMs = z.number().int().min(0);
@@ -164,6 +165,16 @@ export const COMMANDS = {
     rate: { limit: 1, windowMs: QUEUE_JOIN_MIN_INTERVAL_MS },
   }),
   "queue:leave": command({ payload: QueueLeaveCommand, ok: QueueLeaveOk, errors: [], rate: null }),
+  // ── P10 profile presence (phase-10 plan §7.4; schemas in ./presence.ts). Entitled sockets only (`ent=true`,
+  // architecture X18): a user-room-only socket answers `not_member`. More than PRESENCE_WATCH_MAX_PER_SOCKET watched
+  // refs answers `watch_limit`; an invalid or expired ticket only drops that target from `states`.
+  "presence:watch": command({
+    payload: PresenceWatchCommand,
+    ok: PresenceWatchOk,
+    errors: ["not_member", "watch_limit"],
+    rate: PRESENCE_WATCH_RATE,
+  }),
+  "presence:unwatch": command({ payload: PresenceUnwatchCommand, ok: PresenceUnwatchOk, errors: [], rate: null }),
 } as const satisfies Record<string, CommandSpec & { ack: z.ZodType }>;
 
 /** Rematch offers per game (not per time window): REMATCH_MAX_OFFERS in limits.ts. Draw offers: by cooldown. */

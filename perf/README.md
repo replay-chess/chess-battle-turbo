@@ -221,6 +221,52 @@ cd ../.. && pnpm exec tsx perf/compare.ts --phase 11
 | 2026-11-19 | `p11-public-local-b5ad278.json`: local smoke (search 2/s, the others 1/s, 20 s) against the P11 e2e build (`next start`, the three switches on) on Docker Postgres 17, k6 0.57 in Docker | search MISS p95 33.1 ms, return-target p95 38.5 ms, notice p95 36.8 ms, 0 errors; `/` and `/pricing` answered the Clerk development instance's handshake (307) to the cookie-less client, counted apart. **Pass** (smoke only; the dev run at the plan's rates is stage B). |
 | 2026-11-19 | `p11-public-static-docs-local-b5ad278.json`: `P11_ONLY=documents P11_DOCS=/about,/help,/blog`, 2/s for 15 s | documents p95 16.6 ms, 0 errors. **Pass** (smoke). |
 
+## Phase 10: profile, settings, membership, notifications (phase-10 plan §9.7, §12.10)
+
+| Scenario | Users | Load | Gates |
+|---|---|---|---|
+| `account-reads.js` | signed-in members (`ACCT_USER_EMAILS`), looking at public members (`ACCT_PLAYERS`, the p10-profile / p10-rival handles) | `ACCT_VUS` (50) for `ACCT_DURATION` (3m), one read every 1–2 s: PLY-1, PLY-7, PLY-3 page 1 and with two filters, PLY-4, BIL-3 and `GET /api/me/preferences` (the last two with `If-None-Match`) | `account_read` p95 < 200 ms overall (abort) and per name, errors < 0.5 % |
+| `guest-profile.js` | none (signed out) | 30 s warm-up, then `GUEST_VUS` (100) for `GUEST_DURATION` (2m) on `GUEST_PLAYERS` (20 handles): `/@{u}` and every fourth time PLY-1 | document and PLY-1 p95 < 150 ms (abort), errors < 0.5 %, on Vercel `x-vercel-cache` HIT ≥ 90 % (`GUEST_EXPECT_CDN`); the Clerk dev handshake is counted apart |
+| `prefs-write.js` | members (`PREFS_USER_EMAILS`, ≥ VUs × 30 / 120: the `prefs` limit) | `PREFS_VUS` (30) for `PREFS_DURATION` (3m): a PATCH of 1–3 random boolean leaves every 2 s, each VU on its own leaves of a shared member | PATCH p95 < 200 ms (abort), `prefs_lost_leaves` = 0 (every PATCH answer and every tenth GET holds the VU's last value of each of its leaves), errors < 0.5 % |
+| `notify-burst.js` | the perf members `perf-notify-<n>` planted by `setup/notify-burst.ts` | 1,000 MISTAKES_DUE rows due at one instant, pushed by the worker (real web-push encryption and VAPID) to `setup/push-mock.ts` | every row pushed (`notify_drained` = 1), last push − due instant < 60 s, socket `loopLagMs` p99 < 100 ms during the burst |
+| `delete-heavy.js` | 5 throwaway Clerk development users with the 2,000-game fixture (`seed/perf-archive.ts --email`), tokens taken right after Clerk's step-up | one `DELETE /api/me` per member, then DEV-5 until the purge completes | DELETE p95 < 1.5 s, every deletion 200, every purge complete (≤ `DEL_PURGE_TIMEOUT`) |
+
+Dev only, inside the 60 % Hobby quota rule; never production. `delete-heavy` deletes the accounts it is given: only
+throwaway users made for it (never pool users 1-24, never a shared letter); a token minted through the Backend API
+has no recent verification, so its members sign in and pass the step-up in a browser first (owner, stage B). The
+notify burst on the dev VM uses the VM's loopback mock (`--endpoint http://127.0.0.1:5024`) and the dev worker; the
+setup refuses any other push host. Query plans: `docs/perf/p10-plans.md` (`apps/web/scripts/explain-hot-queries.ts
+--capture-p10`).
+
+```sh
+cd perf/k6 && pnpm run build
+CLERK_SECRET_KEY=sk_test_… ACCT_USER_EMAILS=<pool logins> ACCT_PLAYERS=<handles> k6 run dist/account-reads.js \
+  -e WEB_APP_URL=https://<dev url> -e RESULT_FILE=../results/p10-account-reads-$(git rev-parse --short HEAD).json
+GUEST_PLAYERS=<20 handles> k6 run dist/guest-profile.js -e WEB_APP_URL=https://<dev url> \
+  -e RESULT_FILE=../results/p10-guest-profile-$(git rev-parse --short HEAD).json
+CLERK_SECRET_KEY=sk_test_… PREFS_USER_EMAILS=<≥ 8 pool logins> k6 run dist/prefs-write.js -e WEB_APP_URL=https://<dev url> \
+  -e RESULT_FILE=../results/p10-prefs-write-$(git rev-parse --short HEAD).json
+# on the dev VM (worker and socket there), with the dev database's DIRECT_URL and the web's INTERNAL_API_SECRET in the env:
+npx tsx perf/k6/setup/push-mock.ts --port 5024 &
+npx tsx perf/k6/setup/notify-burst.ts --rows 1000 --members 50 --endpoint http://127.0.0.1:5024 --lead 20   # prints NOTIFY_DUE_AT_MS
+k6 run -e NOTIFY_DUE_AT_MS=<printed> -e SOCKET_HEALTH_URL=http://127.0.0.1:<socket port>/health dist/notify-burst.js \
+  -e RESULT_FILE=../results/p10-notify-burst-$(git rev-parse --short HEAD).json
+npx tsx perf/k6/setup/notify-burst.ts --cleanup
+DEL_TOKENS=<jwts> DEL_CONFIRMS=<usernames> DEL_REFS=<user refs> E2E_TEST_TOKEN=… k6 run dist/delete-heavy.js \
+  -e WEB_APP_URL=https://<dev url> -e RESULT_FILE=../results/p10-delete-heavy-$(git rev-parse --short HEAD).json
+cd ../.. && pnpm exec tsx perf/compare.ts --phase 10
+```
+
+**Results**
+
+| Date | Run | Result |
+|---|---|---|
+| 2026-12-02 | `p10-account-reads-local-1a4308ca.json`: local smoke (4 VUs, 40 s; pool users 1-4 with Clerk DEVELOPMENT sessions looking at 4 public P10 persona handles) against the P10 e2e build (`next start`, `account-v3` on) on Docker Postgres 17 (`replay`), k6 0.57 in Docker | all reads p95 23.0 ms; PLY-1 / PLY-7 / PLY-3 / PLY-3 filtered / PLY-4 / BIL-3 / ME-3a each p95 ≤ 30 ms; 304 on every repeat; 0 errors. **Pass** (smoke; the first run of the session had 6 non-200 answers on PLY-3/PLY-4 whose statuses were not logged; the scenario now logs them, and two re-runs had 0). |
+| 2026-12-02 | `p10-guest-profile-local-1a4308ca.json`: 5 VUs, 30 s after 5 s, `GUEST_PATH=/p/` (the ISR page) on 20 public handles, same build | document p95 12.9 ms, PLY-1 p95 10.6 ms, `x-nextjs-cache` HIT 96.9 %, 0 errors. **Pass** (smoke). With `/@{u}` every cookie-less document got the Clerk development instance's handshake (307, counted apart, as in p11.ts): the `/@` path's HIT share is a stage-B check on the dev URL. |
+| 2026-12-02 | `p10-prefs-write-local-1a4308ca.json`: 6 VUs on 2 members (3 VUs per member on disjoint leaves), 60 s, same build | PATCH p95 79.8 ms, **0 lost leaves**, 0 rate limited, 0 errors (a 4-VU, 40 s run: p95 31.1 ms, 0 lost). **Pass** (smoke; 30 VUs on ≥ 8 members on dev is stage B). |
+| 2026-12-02 | `p10-notify-burst-local-1a4308ca.json`: 1,000 MISTAKES_DUE rows over 50 perf members, planted with `setup/notify-burst.ts` (the worker's statements) and drained by the stack's worker (from source, real web-push encryption and VAPID) into `setup/push-mock.ts` on :5024 | 1,000 of 1,000 pushed, last push 0.5 s after the due instant, socket `loopLagMs` p99 2 ms (socket and worker on one machine). **Pass** (local; the dev-VM run with its 1 OCPU is stage B). The burst's rows and subscriptions were removed afterwards (`--cleanup`). |
+| — | `delete-heavy.js` | not run in stage A: it needs throwaway Clerk users that just passed step-up (no Clerk user is created in stage A). The same gate on the service runs in `apps/web/test/integration/account-deletion.int.test.ts` (the transaction on the 2,000-game member, p95 ≤ 1.5 s over 5 runs). |
+
 ## Infrastructure (legacy perf environment)
 
 | Component | URL / Address |

@@ -1,10 +1,24 @@
 // Single source of truth for the app shell's destinations (SPEC 8.2; 03 §6.2).
 // Sidebar, rail, tab bar, SubNav, Back, the palette and the chords all read it.
 import { BookOpen, Crosshair, House, Play, RotateCcw, Settings, UserRound, type LucideIcon } from "lucide-react";
+import { MEMBERSHIP_PATH } from "@repo/contracts/http/billing.plain";
 import type { FlagKey } from "../flags/registry";
 import type { DestinationKey } from "../shell/types";
 
-export type Me = { referenceId: string };
+/** `username` (P10): the handle behind `/@{username}`; optional, so every older caller keeps compiling unchanged. */
+export type Me = { referenceId: string; username?: string | null };
+
+/**
+ * P10 (phase-10 plan §3.1 destinations row, §13 WP0 0.4): what a destination becomes while a flag is on for the viewer.
+ * Every field is optional; an absent one keeps the destination's own. Read through `hrefOf` / `matchOf` / `chordOf`
+ * (or the functions below that take `flags`); with the flag off nothing changes.
+ */
+export type DestinationVariant = {
+  flag: FlagKey;
+  href?: (me: Me) => string;
+  match?: (pathname: string, me: Me) => boolean;
+  chord?: string;
+};
 
 export type Destination = {
   key: DestinationKey;
@@ -25,6 +39,8 @@ export type Destination = {
    */
   flag?: FlagKey;
   showInTabBar: boolean;
+  /** P10: the destination while `variant.flag` is on (Profile → `/@{username}`, chord G U). */
+  variant?: DestinationVariant;
 };
 
 /** The viewer's flags that switch destinations on (the shell reads them with useFlag()). */
@@ -61,14 +77,46 @@ function detailOf(pathname: string, base: string): boolean {
   return p.startsWith(`${base}/`) && p.length > base.length + 1;
 }
 
-const never = () => false;
-
 function matchesTournaments(pathname: string): boolean {
   return under(pathname, "/tournaments") || under(pathname, "/tournament") || under(pathname, "/join-tournament");
 }
 
 function isOwnProfile(pathname: string, me: Me): boolean {
   return Boolean(me.referenceId) && under(pathname, `/profile/${encodeURIComponent(me.referenceId)}`);
+}
+
+/** P10 flag of the account area (lib/flags/registry/p10.ts). */
+export const ACCOUNT_V3: FlagKey = "account-v3";
+
+/** P10 own-profile link: `/@{username}`, or `/profile` (its page 307s to `/@{me}`) while the shell has no username. */
+export function profileHrefV3(me: Me): string {
+  return me.username ? `/@${encodeURIComponent(me.username)}` : "/profile";
+}
+
+/** P10 profile match (plan §3.1 destinations row): `/u/*`, `/@*` (the address bar keeps `/@x`), `/profile` and below. */
+function matchesProfileV3(pathname: string): boolean {
+  const p = normalizePath(pathname);
+  return under(p, "/u") || /^\/@[^/]+$/.test(p) || under(p, "/profile");
+}
+
+/** The variant that applies to `d` for these flags, or null. */
+function variantOf(d: Destination, flags?: NavFlags): DestinationVariant | null {
+  return d.variant && flags?.[d.variant.flag] === true ? d.variant : null;
+}
+
+/** `d`'s href for this viewer and flags (the P10 variant's while its flag is on). */
+export function hrefOf(d: Destination, me: Me, flags?: NavFlags): string {
+  return (variantOf(d, flags)?.href ?? d.href)(me);
+}
+
+/** Whether `pathname` is `d` for this viewer and flags. */
+export function matchOf(d: Destination, pathname: string, me: Me, flags?: NavFlags): boolean {
+  return (variantOf(d, flags)?.match ?? d.match)(pathname, me);
+}
+
+/** `d`'s chord for these flags ("g u" for Profile only with `account-v3`). */
+export function chordOf(d: Destination, flags?: NavFlags): string | undefined {
+  return variantOf(d, flags)?.chord ?? d.chord;
 }
 
 export const DESTINATIONS: Destination[] = [
@@ -216,14 +264,20 @@ export const DESTINATIONS: Destination[] = [
     match: isOwnProfile,
     enabled: true,
     showInTabBar: true,
+    // P10 (plan §3.1): with `account-v3` the profile is `/@{username}`, current on every profile URL, chord G U.
+    variant: { flag: ACCOUNT_V3, href: profileHrefV3, match: matchesProfileV3, chord: "g u" },
   },
   {
     key: "settings",
     label: "Settings",
     href: () => "/settings",
     icon: Settings,
-    match: never,
+    // P10 (plan §3.1): on with `account-v3` (P1 shipped it off), current under /settings, chord G S. Off: never shown,
+    // so its match is never asked.
+    match: (p) => under(p, "/settings"),
+    chord: "g s",
     enabled: false,
+    flag: ACCOUNT_V3,
     showInTabBar: false,
   },
 ];
@@ -259,7 +313,7 @@ export function tabBarDestinations(flags?: NavFlags): Destination[] {
 export function currentDestinations(pathname: string, me: Me, flags?: NavFlags): Set<DestinationKey> {
   const out = new Set<DestinationKey>();
   for (const d of enabledDestinations(flags)) {
-    if (!d.match(pathname, me)) continue;
+    if (!matchOf(d, pathname, me, flags)) continue;
     out.add(d.key);
     if (d.parent) out.add(d.parent);
   }
@@ -396,25 +450,54 @@ export function brandHref(flags?: NavFlags): string {
 export function destinationChords(flags?: NavFlags): Record<string, string> {
   const out: Record<string, string> = {};
   for (const d of enabledDestinations(flags)) {
-    const m = d.chord ? /^g ([a-z])$/.exec(d.chord) : null;
-    if (m) out[`Key${m[1]!.toUpperCase()}`] = d.href({ referenceId: "" });
+    const chord = chordOf(d, flags);
+    const m = chord ? /^g ([a-z])$/.exec(chord) : null;
+    if (m) out[`Key${m[1]!.toUpperCase()}`] = hrefOf(d, { referenceId: "" }, flags);
   }
   return out;
 }
 
 /** Demo and preview routes turn hrefs built from the referenceId into hashes (no 404 links). */
-export function destinationHref(d: Destination, me: Me, opts: { demo?: boolean; preview?: boolean } = {}): string {
+export function destinationHref(
+  d: Destination,
+  me: Me,
+  opts: { demo?: boolean; preview?: boolean; flags?: NavFlags } = {},
+): string {
   if (opts.preview) return `#${d.key}`;
   if (opts.demo && d.key === "profile") return "#profile";
-  return d.href(me);
+  return hrefOf(d, me, opts.flags);
 }
 
-export function membershipHref(me: Me, demo = false): string {
-  return demo ? "#membership" : `/profile/${encodeURIComponent(me.referenceId)}#membership`;
+/** P10: with `account-v3` the membership page in the settings shell (plan §4.15, `MEMBERSHIP_PATH`). */
+export function membershipHref(me: Me, demo = false, flags?: NavFlags): string {
+  if (demo) return "#membership";
+  if (flags?.[ACCOUNT_V3] === true) return MEMBERSHIP_PATH;
+  return `/profile/${encodeURIComponent(me.referenceId)}#membership`;
 }
 
 /** "Trial · 5 days left" / "Trial · 1 day left". Days are rounded up and never 0 (C §6). */
 export function trialLabel(daysLeft: number): string {
   const days = Math.max(1, Math.ceil(daysLeft));
   return `Trial · ${days} ${days === 1 ? "day" : "days"} left`;
+}
+
+/** The fields of an account-menu item the P10 reordering reads (components/shell/useAccountActions.ts AccountItem). */
+export type AccountMenuLink = { id: string; href?: string; afterClose?: () => void; run?: () => void; deferred?: boolean; disabled?: boolean };
+
+/**
+ * P10 account menu (plan §13.0 AccountMenu row, WP0 0.4), applied by AccountMenu.tsx while `account-v3` is on: Settings
+ * first, then Membership as a plain link to `/settings/membership` (no `#membership` scroll: the page is the target),
+ * then Connected Accounts when the menu has it (it needs `import-v3`); every other item keeps its place. Demo routes
+ * keep their hashes. Off, the menu is not passed through here at all.
+ */
+export function accountMenuItemsV3<T extends AccountMenuLink>(items: readonly T[], settings: T, demo = false): T[] {
+  const membership = items.find((i) => i.id === "membership");
+  const connected = items.find((i) => i.id === "connected");
+  // "Account" is Settings › Account, not Clerk's profile modal: one account-management surface (verify-2 UI N13).
+  const toSettingsAccount = (i: T): T => (i.id === "account" && !demo ? { ...i, href: "/settings/account", run: undefined, deferred: false, disabled: false } : i);
+  const rest = items.filter((i) => i.id !== "membership" && i.id !== "connected" && i.id !== settings.id).map(toSettingsAccount);
+  const lead: T[] = [{ ...settings, href: demo ? "#settings" : destination("settings").href({ referenceId: "" }) }];
+  if (membership) lead.push(demo ? membership : { ...membership, href: MEMBERSHIP_PATH, afterClose: undefined });
+  if (connected) lead.push(connected);
+  return [...lead, ...rest];
 }

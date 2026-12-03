@@ -34,6 +34,9 @@ export const ERROR_STATUS = {
   // `retryAfterSec` (seconds until the reset) and `details: { resetsAt, scope }` (FAIR_USE_SCOPES). The burst limit
   // stays `rate_limited`; P7 reuses `in_flight` and the conflict reasons `analysis_not_done` / `already_completed`.
   fair_use_limit: 429,
+  // P10 (phase-10 plan §5.6, §7.1 ME-15): `DELETE /api/me` without a fresh Clerk step-up (≤ 10 min); the client's
+  // `useReverification()` shows Clerk's dialog and retries once. P12 reuses it.
+  reverification_required: 403,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
@@ -46,7 +49,14 @@ export const ALLOWED_STATUSES = [400, 401, 402, 403, 404, 409, 410, 412, 413, 42
 export type ErrorStatus = (typeof ALLOWED_STATUSES)[number];
 
 /** details.reason for 402 subscription_required (plan §8.3). P10 appends "paused". */
-export const SUBSCRIPTION_REASONS = ["trial_available", "trial_used", "expired", "payment_failed"] as const;
+export const SUBSCRIPTION_REASONS = [
+  "trial_available",
+  "trial_used",
+  "expired",
+  "payment_failed",
+  // P10 (phase-10 plan §11.4): inside a pause window; `reactToApiError` sends the member to /settings/membership.
+  "paused",
+] as const;
 export type SubscriptionReason = (typeof SUBSCRIPTION_REASONS)[number];
 
 /**
@@ -89,6 +99,26 @@ export const CONFLICT_REASONS = [
   "own_link",
   "live_game",
   "already_in_game",
+  // P10 (phase-10 plan §5.6): ME-7 `username_taken`; ME-15 `in_game` / `last_admin` / `hosting_tournament`; BIL-7…13
+  // `already_paused`, `paused_recently`, `trial_active`, `not_active`, `same_plan`, `already_cancelling`,
+  // `nothing_to_resume`, `ended`, `no_scheduled_change`, `payment_declined` (an answer from the provider, not an
+  // outage); ME-10b `subscription_disabled`; ME-6b `avatar_missing` (the uploaded object is not there).
+  "username_taken",
+  "in_game",
+  "last_admin",
+  "hosting_tournament",
+  "already_paused",
+  "paused_recently",
+  "trial_active",
+  "not_active",
+  "same_plan",
+  "already_cancelling",
+  "nothing_to_resume",
+  "ended",
+  "no_scheduled_change",
+  "subscription_disabled",
+  "avatar_missing",
+  "payment_declined",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
@@ -101,7 +131,11 @@ export const GONE_REASONS = ["expired", "cancelled", "declined", "creator_unavai
 export type GoneReason = (typeof GONE_REASONS)[number];
 
 /** details.reason for 403 forbidden. Append-only. */
-export const FORBIDDEN_REASONS = ["cooldown"] as const;
+export const FORBIDDEN_REASONS = [
+  "cooldown",
+  // P10 (phase-10 plan §5.6, §8.7): PLY-2…5 for a PRIVATE target (the client shows the lock card).
+  "profile_private",
+] as const;
 export type ForbiddenReason = (typeof FORBIDDEN_REASONS)[number];
 
 /**
@@ -114,6 +148,12 @@ export const VALIDATION_REASONS = [
   // P5 (phase-05 plan §7.2): R2 a cursor minted for other filters; W8 `newPerDay` above the stored `bankDailyCap`.
   "cursor_filter_mismatch",
   "new_per_day_above_cap",
+  // P10 (phase-10 plan §7.1): ME-7 `reserved` / `invalid` usernames; ME-12a and SYS-6 `self` (blocking or reporting
+  // yourself); ME-15 `confirm_mismatch` (the typed username does not match).
+  "reserved",
+  "invalid",
+  "self",
+  "confirm_mismatch",
 ] as const;
 export type ValidationReason = (typeof VALIDATION_REASONS)[number];
 
@@ -130,6 +170,8 @@ export const RATE_LIMIT_REASONS = [
   // `shares` of kind POSITION (20 / 24 h, SP-1); the body also carries `details.window: "day"`.
   "challenge_daily_limit",
   "share_daily_limit",
+  // P10 (phase-10 plan §7.3 ME-13a): one data export per 24 h, counted from the `data_export_jobs` row.
+  "export_daily_limit",
 ] as const;
 export type RateLimitReason = (typeof RATE_LIMIT_REASONS)[number];
 
@@ -151,6 +193,7 @@ const NOT_INFERRED_FROM_STATUS: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
   "illegal_position",
   "illegal_moves",
   "fair_use_limit",
+  "reverification_required",
 ]);
 
 /** The HTTP status for a code. */

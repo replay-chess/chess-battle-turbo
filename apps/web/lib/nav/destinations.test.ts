@@ -22,6 +22,14 @@ import {
   trialLabel,
   visibleKeys,
   type ShellMode,
+  // P10
+  accountMenuItemsV3,
+  chordOf,
+  destinationHref,
+  hrefOf,
+  matchOf,
+  membershipHref,
+  topLevelDestinations,
 } from "./destinations";
 
 const me = { referenceId: "ref" };
@@ -436,4 +444,100 @@ test("reachability with every flag on: every enabled key in at most 2 activation
       for (const k of enabled) assert.ok(seen.has(k), `${mode}: ${k} unreachable from ${start} in 2 steps`);
     }
   }
+});
+
+// ── P10 (phase-10 plan §3.1 destinations row, §13 WP0 0.4): Settings, Profile and Membership with `account-v3` ──────────
+const V3 = { "account-v3": true } as const;
+const meV3 = { referenceId: "ref", username: "knightowl_88" };
+
+test("account-v3 off: Settings hidden, Profile and Membership exactly as before, no G U / G S", () => {
+  for (const flags of [undefined, {}, { "account-v3": false }, ALL_ON]) {
+    assert.equal(enabledDestinations(flags).some((d) => d.key === "settings"), false);
+    assert.equal(destinationHref(destination("profile"), meV3, { flags }), "/profile/ref");
+    assert.equal(membershipHref(meV3, false, flags), "/profile/ref#membership");
+    assert.equal(keys(currentDestinations("/settings", meV3, flags)).includes("settings"), false);
+    assert.equal(keys(currentDestinations("/u/knightowl_88", meV3, flags)).includes("profile"), false);
+    assert.equal(keys(currentDestinations("/@knightowl_88", meV3, flags)).includes("profile"), false);
+    assert.deepEqual(keys(currentDestinations("/profile/ref", meV3, flags)).includes("profile"), true);
+    const chords = destinationChords(flags);
+    assert.equal(chords.KeyU, undefined);
+    assert.equal(chords.KeyS, undefined);
+  }
+  assert.equal(membershipHref(meV3), "/profile/ref#membership");
+  assert.equal(membershipHref(meV3, true, V3), "#membership", "demo routes keep the hash");
+});
+
+test("account-v3 on: Settings top-level (not in the tab bar), Profile → /@{username}, Membership → /settings/membership", () => {
+  const top = topLevelDestinations(V3).map((d) => d.key);
+  assert.ok(top.includes("settings"));
+  assert.deepEqual(tabBarDestinations(V3).map((d) => d.key), ["play", "learn", "profile"]);
+  assert.equal(destinationHref(destination("settings"), meV3, { flags: V3 }), "/settings");
+  assert.equal(destinationHref(destination("profile"), meV3, { flags: V3 }), "/@knightowl_88");
+  assert.equal(destinationHref(destination("profile"), { referenceId: "ref" }, { flags: V3 }), "/profile", "no username yet → /profile (307 to /@me)");
+  assert.equal(hrefOf(destination("profile"), { referenceId: "ref", username: "a b" }, V3), "/@a%20b");
+  assert.equal(destinationHref(destination("profile"), meV3, { flags: V3, demo: true }), "#profile");
+  assert.equal(destinationHref(destination("settings"), meV3, { flags: V3, preview: true }), "#settings");
+  assert.equal(membershipHref(meV3, false, V3), "/settings/membership");
+});
+
+test("account-v3 on: current on every profile URL and under /settings", () => {
+  for (const p of ["/u/knightowl_88", "/u/someone", "/@knightowl_88", "/@someone/", "/profile", "/profile/edit", "/profile/ref"]) {
+    assert.ok(currentDestinations(p, meV3, V3).has("profile"), p);
+  }
+  for (const p of ["/user", "/@a/b", "/profiles", "/play"]) assert.equal(currentDestinations(p, meV3, V3).has("profile"), false, p);
+  for (const p of ["/settings", "/settings/board", "/settings/connected", "/settings/membership"]) {
+    assert.deepEqual(keys(currentDestinations(p, meV3, V3)), ["settings"], p);
+  }
+  assert.equal(currentDestinations("/settingsx", meV3, V3).has("settings"), false);
+  assert.ok(matchOf(destination("profile"), "/@x", meV3, V3));
+  assert.equal(matchOf(destination("profile"), "/@x", meV3), false);
+});
+
+test("account-v3 on: chords G U → the own profile and G S → Settings, next to the others; still one chord per key", () => {
+  assert.deepEqual(destinationChords(V3), { KeyP: "/play", KeyL: "/legends", KeyU: "/profile", KeyS: "/settings" });
+  assert.deepEqual(destinationChords({ ...ALL_ON, ...V3 }), {
+    KeyH: "/home",
+    KeyP: "/play",
+    KeyM: "/train/bank",
+    KeyW: "/train/weakness",
+    KeyL: "/legends",
+    KeyR: "/games",
+    KeyU: "/profile",
+    KeyS: "/settings",
+  });
+  assert.equal(chordOf(destination("profile")), undefined);
+  assert.equal(chordOf(destination("profile"), V3), "g u");
+  assert.equal(chordOf(destination("settings"), V3), "g s");
+  const used = DESTINATIONS.flatMap((d) => [chordOf(d, { ...ALL_ON, ...V3 })].filter((c): c is string => Boolean(c)));
+  assert.equal(new Set(used).size, used.length);
+});
+
+test("account-v3 account menu: Settings, Membership (/settings/membership, no hash scroll), Connected first; the rest in order", () => {
+  const scroll = () => undefined;
+  type Item = { id: string; href?: string; afterClose?: () => void };
+  const items: Item[] = [
+    { id: "membership", href: "/profile/ref#membership", afterClose: scroll },
+    { id: "billing" },
+    { id: "connected", href: "/settings/connected" },
+    { id: "account" },
+    { id: "theme" },
+    { id: "help", href: "/help" },
+    { id: "signout" },
+  ];
+  const settings: Item = { id: "settings" };
+  const out = accountMenuItemsV3(items, settings);
+  assert.deepEqual(out.map((i) => i.id), ["settings", "membership", "connected", "billing", "account", "theme", "help", "signout"]);
+  assert.equal(out[0]!.href, "/settings");
+  assert.equal(out[1]!.href, "/settings/membership");
+  assert.equal(out[1]!.afterClose, undefined);
+  assert.equal(out[2]!.href, "/settings/connected");
+  // verify-2 UI N13: "Account" opens Settings › Account (a link), not Clerk's profile modal.
+  assert.equal(out[4]!.href, "/settings/account");
+  assert.equal((out[4] as { run?: unknown }).run, undefined);
+  // Without import-v3 the menu has no Connected Accounts item; nothing invents one (the page 404s without the flag).
+  assert.deepEqual(accountMenuItemsV3(items.filter((i) => i.id !== "connected"), settings).map((i) => i.id), ["settings", "membership", "billing", "account", "theme", "help", "signout"]);
+  // Demo routes keep hashes, and a second pass does not duplicate Settings.
+  const demo = accountMenuItemsV3(items, settings, true);
+  assert.deepEqual([demo[0]!.href, demo[1]!.href], ["#settings", "/profile/ref#membership"]);
+  assert.equal(accountMenuItemsV3(out, settings).filter((i) => i.id === "settings").length, 1);
 });

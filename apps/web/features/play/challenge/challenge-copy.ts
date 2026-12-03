@@ -114,6 +114,8 @@ export const SHARE_COPY = {
   qrCaption: "Scan to join on a phone.",
   share: "Share…",
   waitingSub: "The board opens for both of you when they join.",
+  /** P10 (plan §4.11): opens the notification prompt from the share page. */
+  notifyMe: "Tell me when they join",
   cancel: "Cancel Challenge",
   joined: "Your friend joined",
   goToBoard: "Go to the Board",

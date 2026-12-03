@@ -9,6 +9,7 @@ import { z } from "zod";
 import { ANALYSIS_EVENTS, ANALYSIS_EVENT_BUDGETS, type AnalysisEventName } from "./analysis";
 import { GAME_EVENTS, type GameEventName } from "./events";
 import { eventBudget } from "./limits";
+import { PRESENCE_EVENTS, PRESENCE_STATE_BUDGET, type PresenceEventName } from "./presence";
 import { QUEUE_EVENTS, type QueueEventName } from "./queue";
 import type { RoomKind } from "./rooms";
 import { SYSTEM_EVENT_BUDGETS, SYSTEM_EVENTS, type SystemEventName } from "./system";
@@ -16,9 +17,10 @@ import { USER_EVENTS, USER_EVENT_BUDGETS, type UserEventName } from "./user";
 
 /**
  * Where an event goes. `sender` = only the socket that caused it; `all-games` = every game and spectate room;
- * `all-sockets` = every connected socket, including user-room-only (`ent=false`) ones (P11 `system:notice`).
+ * `all-sockets` = every connected socket, including user-room-only (`ent=false`) ones (P11 `system:notice`);
+ * `watchers` = the sockets that watch a user's presence with a valid ticket (P10 `presence:state`, ./presence.ts).
  */
-export type EventRoute = RoomKind | "sender" | "all-games" | "all-sockets";
+export type EventRoute = RoomKind | "sender" | "all-games" | "all-sockets" | "watchers";
 
 export type EventSpec = {
   readonly schema: z.ZodType;
@@ -69,6 +71,12 @@ export const QUEUE_EVENT_SPECS = {
   "queue:timeout": queueSpec("queue:timeout", ["sender"]),
   "queue:moved": queueSpec("queue:moved", ["sender"]),
 } as const satisfies Record<QueueEventName, EventSpec>;
+
+// ── P10 presence (phase-10 plan §7.4; ./presence.ts). Emitted by the socket server itself to the watching sockets,
+// never through /internal/emit; coalesced to ≤ 1 per 2 s per target.
+export const PRESENCE_EVENT_SPECS = {
+  "presence:state": { schema: PRESENCE_EVENTS["presence:state"], to: ["watchers"], seq: false, budget: PRESENCE_STATE_BUDGET },
+} as const satisfies Record<PresenceEventName, EventSpec>;
 
 // ── Emit events (fan-out through POST /internal/emit) ───────────────────────────────────────────────────────────
 /** Dev/test round-trip event for emit.int.test.ts and the post-deploy check. Refused when APP_ENV=production. */
@@ -121,6 +129,12 @@ export const EMIT_EVENTS = {
   "challenge:accepted": userSpec("challenge:accepted"),
   "challenge:declined": userSpec("challenge:declined"),
   "prefs:updated": userSpec("prefs:updated"),
+  // P10 (phase-10 plan §5.4, §7.4): the web (kid `web`) emits profile and block changes; the worker (kid `wk`) the
+  // export and milestone events. `entitlement:changed` (P4, above) gained an optional `cause`.
+  "profile:updated": userSpec("profile:updated"),
+  "blocks:changed": userSpec("blocks:changed"),
+  "export:ready": userSpec("export:ready"),
+  "milestone:awarded": userSpec("milestone:awarded"),
 } as const satisfies Record<string, EmitEventSpec>;
 
 export type EmitEventName = keyof typeof EMIT_EVENTS;
@@ -137,7 +151,7 @@ export const SYSTEM_EVENT_SPECS = {
 } as const satisfies Record<SystemEventName, EventSpec>;
 
 /** Every server → client event. */
-export const SERVER_EVENTS = { ...GAME_EVENT_SPECS, ...QUEUE_EVENT_SPECS, ...EMIT_EVENTS, ...SYSTEM_EVENT_SPECS } as const;
+export const SERVER_EVENTS = { ...GAME_EVENT_SPECS, ...QUEUE_EVENT_SPECS, ...EMIT_EVENTS, ...SYSTEM_EVENT_SPECS, ...PRESENCE_EVENT_SPECS } as const;
 export type ServerEventName = keyof typeof SERVER_EVENTS;
 export type ServerEventPayload<N extends ServerEventName> = z.output<(typeof SERVER_EVENTS)[N]["schema"]>;
 export const SERVER_EVENT_NAMES = Object.keys(SERVER_EVENTS) as ServerEventName[];

@@ -28,6 +28,8 @@ Every command is acked (`{ ok: true, … }` or `AckError`); every command may al
 | `session:refresh_token` | `token` | `unauthorized` | 1 / 10 s |
 | `queue:join` | `tc`, `position`, `color`, `since?` | `not_member`, `already_in_game`, `draining`, `invalid`, `not_allowed` | 1 / 2 s |
 | `queue:leave` | `{}` | — | shared bucket only |
+| `presence:watch` | `targets` | `not_member`, `watch_limit` | 5 / 10 s |
+| `presence:unwatch` | `userRefs` | — | shared bucket only |
 
 The `queue:join` ack is a named size exception: ≤ 704 B (`QUEUE_JOIN_ACK_BUDGET`).
 
@@ -81,7 +83,7 @@ The `queue:join` ack is a named size exception: ≤ 704 B (`QUEUE_JOIN_ACK_BUDGE
 | `import:progress` | `user` | no | 192 B | `web`, `wk` | `v`, `runRef`, `provider`, `phase`, `seen`, `imported`, `total`, `analysed` |
 | `import:finished` | `user` | no | 256 B | `web`, `wk` | `v`, `runRef`, `provider`, `imported`, `skipped`, `total`, `newGames`, `analysisQueued`, `analysed`, `firstReviewGameRef` |
 | `import:failed` | `user` | no | 192 B | `web`, `wk` | `v`, `runRef`, `provider`, `code`, `retryAt`, `imported`, `total` |
-| `entitlement:changed` | `user` | no | 640 B | `web` | `v`, `entitlement`, `subscriptionUpdatedAt`, `paymentFailed?` |
+| `entitlement:changed` | `user` | no | 640 B | `web` | `v`, `entitlement`, `subscriptionUpdatedAt`, `paymentFailed?`, `cause?` |
 | `bank:due_changed` | `user` | no | 120 B | `web`, `wk` | `v`, `bankDue`, `dueRaw`, `total`, `nextAt` |
 | `mistakes:added` | `user` | no | 120 B | `web`, `wk` | `v`, `games`, `added`, `cardsAdded`, `total`, `bankDue` |
 | `weakness:progress` | `user` | no | 180 B | `web`, `wk` | `v`, `pct`, `step`, `etaSec`, `stalled`, `analysed`, `target`, `importDone`, `importTotal` |
@@ -90,10 +92,20 @@ The `queue:join` ack is a named size exception: ≤ 704 B (`QUEUE_JOIN_ACK_BUDGE
 | `challenge:accepted` | `user` | no | 120 B | `web` | `v`, `code`, `gameRef`, `by` |
 | `challenge:declined` | `user` | no | 96 B | `web` | `v`, `code`, `by` |
 | `prefs:updated` | `user` | no | 32 B | `web` | `v`, `version` |
+| `profile:updated` | `user` | no | 120 B | `web` | `v`, `fields`, `private?` |
+| `blocks:changed` | `user` | no | 64 B | `web` | `v`, `username`, `blocked` |
+| `export:ready` | `user` | no | 96 B | `web`, `wk` | `v`, `jobRef`, `expiresAt` |
+| `milestone:awarded` | `user` | no | 384 B | `web`, `wk` | `v`, `kind`, `key`, `title`, `detail` |
 
 ## System events (socket server, signed ops broadcast, P11)
 
 | Event | To | seq | Budget | Fields |
 |---|---|---|---|---|
 | `system:notice` | `all-sockets` | no | 640 B | — |
+
+## Presence events (socket server, to ticket-holding watchers, P10)
+
+| Event | To | seq | Budget | Fields |
+|---|---|---|---|---|
+| `presence:state` | `watchers` | no | 192 B | `userRef`, `online`, `activity?` |
 

@@ -41,7 +41,7 @@
     "seed:bench": "tsx seed/bench.ts",
     "seed:public-share": "tsx seed/public-share.ts",
     "test": "tsx --test \"prisma/**/*.test.ts\" \"src/**/*.test.ts\" \"scripts/**/*.test.ts\" \"seed/**/*.test.ts\"",
-    "test:int": "tsx --test \"test/**/*.int.test.ts\"",
+    "test:int": "tsx --test --test-concurrency=1 \"test/**/*.int.test.ts\"",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
@@ -56,6 +56,7 @@
     "@repo/chess-fixtures": "workspace:*",
     "@repo/chess-import": "workspace:*",
     "@repo/chess-training": "workspace:*",
+    "@repo/game-core": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "22.15.3",
     "prisma": "6.17.1",

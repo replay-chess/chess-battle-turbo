@@ -36,6 +36,10 @@ export type RateLimitSpec = {
  * `oauth_link` = OAU-2 `GET /api/accounts/lichess/callback` writing the link (a provider redirect cannot POST);
  * `release_waiting` = ACC-7 `GET /api/import/status` releasing a member's imports parked WAITING_FOR_MEMBERSHIP (the
  * fan-out's release, idempotent) when the fan-out after their payment was lost (FIX-1).
+ *
+ * P10 (phase-10 §7.1): `portal_session` = the one-release alias `GET /api/customer-portal` creating a billing-portal
+ * session and redirecting to it; `pgn_stream_log` = P10-2 `GET /api/me/games/export.pgn` recording the export in
+ * `audit_logs` (a count only) as the stream ends.
  */
 export type SideEffect =
   | "provision_user"
@@ -45,7 +49,9 @@ export type SideEffect =
   | "legend_facts"
   | "billing_snapshot"
   | "oauth_link"
-  | "release_waiting";
+  | "release_waiting"
+  | "portal_session"
+  | "pgn_stream_log";
 export const SIDE_EFFECTS = [
   "provision_user",
   "cron",
@@ -55,6 +61,8 @@ export const SIDE_EFFECTS = [
   "billing_snapshot",
   "oauth_link",
   "release_waiting",
+  "portal_session",
+  "pgn_stream_log",
 ] as const satisfies readonly SideEffect[];
 
 /**

@@ -16,6 +16,7 @@ import {
 import type { z } from "zod";
 import type { importServerEvents, reviewServerEvents, trainServerEvents, weaknessServerEvents } from "@repo/analytics";
 import type { coachServerEvents } from "@repo/analytics";
+import type { accountServerEvents } from "@repo/analytics";
 import { PostHog } from "posthog-node";
 import type { AppEnvName } from "../config/env";
 import type { Logger } from "./log";
@@ -29,6 +30,11 @@ type WorkerTrainEventName = "mistakes_extracted";
 /** P7's worker event (phase-07 plan §10.1): `review_text_generated`, one per REVIEW_TEXT job. */
 type WorkerCoachEventName = "review_text_generated";
 /**
+ * P10's worker events (phase-10 plan §10.1, server events): `notification_sent` / `notification_failed` per medium of a
+ * notification the dispatcher settled, `data_export_ready` per finished export.
+ */
+type WorkerAccountEventName = "notification_sent" | "notification_failed" | "data_export_ready";
+/**
  * P3's analysis events, P4's import events (phase-04 plan 10.1, `importServerEvents`), P5's extraction event, P6's
  * recompute events (phase-06 plan §10.1: `weakness_snapshot_computed`, `weakness_first_ready`,
  * `weakness_recompute_failed`) and P7's review-text event.
@@ -38,12 +44,14 @@ export type WorkerEventName =
   | ImportServerEventName
   | WorkerTrainEventName
   | WeaknessServerEventName
-  | WorkerCoachEventName;
+  | WorkerCoachEventName
+  | WorkerAccountEventName;
 type WorkerEventSchemas = Pick<typeof reviewServerEvents, WorkerReviewEventName> &
   typeof importServerEvents &
   Pick<typeof trainServerEvents, WorkerTrainEventName> &
   typeof weaknessServerEvents &
-  Pick<typeof coachServerEvents, WorkerCoachEventName>;
+  Pick<typeof coachServerEvents, WorkerCoachEventName> &
+  Pick<typeof accountServerEvents, WorkerAccountEventName>;
 export type WorkerEventProps<N extends WorkerEventName> = z.input<WorkerEventSchemas[N]>;
 
 export interface ProductEvents {

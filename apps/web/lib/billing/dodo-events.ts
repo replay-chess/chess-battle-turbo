@@ -23,6 +23,9 @@ export const subscriptionSnapshotSchema = z.object({
   created_at: z.union([z.string(), z.date()]).optional(),
   payment_frequency_interval: z.string().optional(),
   trial_period_days: z.number().int().nullable().optional(),
+  // P10 §7.5: the scheduled plan change and the provider's paused-at (absent keys leave the stored columns alone).
+  scheduled_change: z.object({ product_id: z.string().min(1), effective_at: z.union([z.string(), z.date()]) }).nullable().optional(),
+  paused_at: z.union([z.string(), z.date()]).nullable().optional(),
   customer: z.object({
     customer_id: z.string().min(1),
     email: z.string(),
@@ -193,9 +196,14 @@ WHERE "googleId" = $1 OR "dodoCustomerId" = $2 OR "subscriptionId" = $3 OR lower
 ORDER BY ("googleId" = $1) IS TRUE DESC, ("dodoCustomerId" = $2) IS TRUE DESC, ("subscriptionId" = $3) IS TRUE DESC, id
 LIMIT 1`;
 
-/** Plan 7.5.3: the failure time only moves forward (an out-of-order older failure writes nothing). */
+/**
+ * Plan 7.5.3: the failure time only moves forward (an out-of-order older failure writes nothing). P10 (verify-2 C1): nor
+ * is a failure older than the last recorded success (`lastPaymentSucceededAt`, written by P10's webhook effects for
+ * account-v3 members; NULL otherwise, so the flag-off path is unchanged).
+ */
 export const RECORD_FAILURE_SQL = `UPDATE users SET "lastPaymentFailedAt" = $2::timestamp(3), "lastPaymentFailureReason" = $3
-WHERE id = $1 AND ("lastPaymentFailedAt" IS NULL OR "lastPaymentFailedAt" < $2::timestamp(3))`;
+WHERE id = $1 AND ("lastPaymentFailedAt" IS NULL OR "lastPaymentFailedAt" < $2::timestamp(3))
+  AND ("lastPaymentSucceededAt" IS NULL OR "lastPaymentSucceededAt" < $2::timestamp(3))`;
 
 /** Plan 7.5.3: an INITIAL import run exists and no backlog job was ever queued for the user. */
 export const BACKLOG_PENDING_SQL = `SELECT EXISTS (SELECT 1 FROM import_runs r WHERE r."userId" = $1 AND r.trigger = 'INITIAL')

@@ -5,12 +5,13 @@
 // | the form card (`minmax(0,1fr) minmax(0,520px)`, gap 64), the compact footer. iPad portrait and phones: one column
 // that scrolls (details, then the form), the full footer at the end. The email address is SUPPORT_EMAIL (plan Q5:
 // hello@playchess.tech until the owner names a support address); "Manage billing" is the membership settings page
-// (lib/billing/manage-billing.ts: today's billing portal until P10's Settings · Membership; pricing links the same place).
+// (lib/billing/manage-billing.ts via ManageBillingLink: Settings › Membership with `account-v3` on, today's billing portal
+// with it off; pricing links the same place).
 import Link from "next/link";
 import { MarketingFooter } from "@/components/marketing/Footer";
 import { MKT_LABEL } from "@/components/marketing/styles";
 import { SUPPORT_EMAIL } from "@/lib/billing/copy";
-import { MANAGE_BILLING } from "@/lib/billing/manage-billing";
+import { ManageBillingLink } from "@/components/billing/ManageBillingLink";
 import { cn } from "@/lib/utils";
 import { ContactForm, type ContactFormState } from "./ContactForm";
 
@@ -36,15 +37,7 @@ export function ContactView({ demoState }: { demoState?: ContactFormState }) {
               <dt className={cn(MKT_LABEL, "self-center")}>Billing</dt>
               <dd className="m-0 self-center">
                 Invoices and cards are in{" "}
-                {MANAGE_BILLING.external ? (
-                  <a href={MANAGE_BILLING.href} target="_blank" rel="noopener noreferrer" className={LINK}>
-                    Manage billing
-                  </a>
-                ) : (
-                  <Link href={MANAGE_BILLING.href} prefetch={false} className={LINK}>
-                    Manage billing
-                  </Link>
-                )}
+                <ManageBillingLink className={LINK}>Manage billing</ManageBillingLink>
               </dd>
               <dt className={cn(MKT_LABEL, "self-center")}>Answers</dt>
               <dd className="m-0">

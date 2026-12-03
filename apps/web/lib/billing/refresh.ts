@@ -190,3 +190,32 @@ export async function defaultRefreshDeps(provider: BillingProvider, now: Date): 
     },
   };
 }
+
+// ── P10 BIL-15 (phase-10 plan §7.1, §7.3) ────────────────────────────────────────────────────────────────────────────
+// With `account-v3` on, `POST /api/billing/refresh` reads through the provider seam (lib/billing/dodo-api.ts, so test
+// builds reach the upstream mock): the member's one subscription (or, without one, the customer's primary) is retrieved
+// and applied with the compare-and-set using the provider object's own time; the answer is P4's body plus the
+// re-derived `membership`. A provider failure → 502 `upstream_unavailable {kind:"refresh"}` carrying the stored view.
+// Server-only modules load lazily (this file stays importable by the unit tests).
+export async function refreshMembershipV10(
+  viewer: import("@/lib/auth/viewer").Viewer,
+  now: Date,
+): Promise<import("@repo/contracts/http/billing").BillingRefreshDataV10> {
+  const [actions, { entitlementOf, isPaywallEnabled }, { toLegacySubscription }, { summarizeUserEntitlement }] = await Promise.all([
+    import("./membership-actions.server"),
+    import("@/lib/auth/membership"),
+    import("@/lib/auth/viewer-dto"),
+    import("./entitlement"),
+  ]);
+  const deps = await actions.actionDeps(now);
+  const out = await actions.refreshFromProvider(viewer, deps);
+  const row = await actions.readBillingRow(deps.db, viewer.id);
+  const summary = summarizeUserEntitlement(row, now);
+  const paywall = isPaywallEnabled();
+  return {
+    entitlement: entitlementOf(summary, { role: row.role, dodoCustomerId: row.dodoCustomerId, now, paywallEnabled: paywall }),
+    refreshed: out.refreshed,
+    legacy: toLegacySubscription(summary, { customerId: row.dodoCustomerId, productId: row.subscriptionProductId, paywall }),
+    membership: out.membership,
+  };
+}

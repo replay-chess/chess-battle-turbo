@@ -6,6 +6,8 @@ export const billingKeys = {
     refresh: () => ["billing", "refresh"] as const,
     membership: () => ["billing", "membership"] as const,
     preview: (plan: "monthly" | "yearly") => ["billing", "preview", plan] as const,
+    /** P10 BIL-4 `GET /api/billing/details`: card + invoices (stale on `entitlement:changed {cause: payment_*}`). */
+    details: () => ["billing", "details"] as const,
     activation: (sessionId: string) => ["billing", "activation", sessionId] as const,
   },
 };

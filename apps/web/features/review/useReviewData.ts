@@ -96,6 +96,9 @@ export function useReviewData(
     onEvent: (name, payload) => {
       lastEventAt.current = Date.now();
       options.onEvent?.(name, payload);
+      // P10 (plan §4.11): a review finishing while the member watches is the prompt's `review_complete` moment (asked
+      // once per device, only with account-v3 on and push still undecided; features/notifications/auto-prompt.ts).
+      if (name === "analysis:done") void import("@/features/notifications/auto-prompt").then((m) => m.maybeOpenNotifPrompt("review_complete"));
     },
   });
 

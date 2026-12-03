@@ -17,8 +17,8 @@
 //
 // Prisma DateTime columns are timestamp(3) without zone, stored in UTC, so "now" is (now() AT TIME ZONE 'UTC') or the
 // caller's business clock converted the same way. The query reads users."subscriptionStatus", "cancelAtPeriodEnd" and
-// "currentPeriodEnd" only (replay_worker has SELECT on exactly those through replay_worker.p4.sql) and is served by
-// users_subscriptionStatus_idx.
+// "currentPeriodEnd" (replay_worker has SELECT on those through replay_worker.p4.sql) and, since P10, the pause window
+// "pausedFrom" / "pausedUntil" (replay_worker.p10.sql), and is served by users_subscriptionStatus_idx.
 import { Prisma } from "#generated";
 import type { SqlClient } from "../live/types";
 
@@ -51,7 +51,9 @@ export function entitledSqlText(alias = "u", nowSql: string = UTC_NOW_SQL): stri
     `COALESCE(${a}."subscriptionStatus" = '${ENTITLED_ACTIVE_STATUS}'` +
     ` OR (${a}."subscriptionStatus" = '${ENTITLED_SCHEDULED_CANCEL_STATUS}' AND ${a}."cancelAtPeriodEnd"` +
     ` AND ${a}."currentPeriodEnd" > ${nowSql})` +
-    ` OR (${a}."subscriptionStatus" IN (${graceList}) AND ${a}."currentPeriodEnd" > ${nowSql}), false)`
+    ` OR (${a}."subscriptionStatus" IN (${graceList}) AND ${a}."currentPeriodEnd" > ${nowSql}), false)` +
+    // P10 (D6): inside a pause window [pausedFrom, pausedUntil) nobody is entitled (the web's isInPauseWindow).
+    ` AND NOT COALESCE(${a}."pausedFrom" <= ${nowSql} AND ${nowSql} < ${a}."pausedUntil", false)`
   );
 }
 
@@ -64,7 +66,8 @@ export function entitledSql(alias = "u", at?: Date): Prisma.Sql {
     OR (${Prisma.raw(`${a}."subscriptionStatus"`)} = ${ENTITLED_SCHEDULED_CANCEL_STATUS} AND ${Prisma.raw(`${a}."cancelAtPeriodEnd"`)}
         AND ${Prisma.raw(`${a}."currentPeriodEnd"`)} > ${now})
     OR (${Prisma.raw(`${a}."subscriptionStatus"`)} IN (${Prisma.join([...ENTITLED_GRACE_STATUSES])})
-        AND ${Prisma.raw(`${a}."currentPeriodEnd"`)} > ${now}), false)`;
+        AND ${Prisma.raw(`${a}."currentPeriodEnd"`)} > ${now}), false)
+    AND NOT COALESCE(${Prisma.raw(`${a}."pausedFrom"`)} <= ${now} AND ${now} < ${Prisma.raw(`${a}."pausedUntil"`)}, false)`;
 }
 
 /** `SELECT count(*)::int AS n FROM users u WHERE <entitled>`. */

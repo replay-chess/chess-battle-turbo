@@ -17,6 +17,9 @@
 // `/og/challenge/<code>` and `/og/position/<code>` become `…/:code` the same way, also URL-encoded (`redirect_url=
 // %2Fjoin%2F<code>`). Those prefixes count only as the first path segment(s) (start of the string, after a host, or
 // after a quote, space, `(`, `=`, `[`, `,`), so prose and other routes keep their text.
+// Phase 10 (verify-1 security F3): the one-click unsubscribe token (`/email/unsubscribe?t=…`, `/api/email/unsubscribe?t=…`)
+// is a one-year bearer capability over the member's email settings; its `t` value becomes `[redacted]` the same way
+// (plain or percent-encoded inside another URL).
 // Pure and dependency-free (besides that pure module): it ships in the browser's instrumentation chunk.
 import { redactDeep, redactUsernames } from "@repo/chess-import/redact";
 
@@ -63,9 +66,20 @@ export function redactCoachQuestion(value: string): string {
   return /coach/i.test(value) ? value.replace(COACH_Q, `$1${COACH_QUESTION_PLACEHOLDER}`) : value;
 }
 
-/** Share codes, the coach's question, then provider usernames and personal query values (`?u=`, `email=`). */
+/**
+ * `t` of an unsubscribe URL (`/email/unsubscribe`, `/api/email/unsubscribe`; plain or percent-encoded): group 1 is
+ * everything up to `t=`, the value runs to the next `&` / `#` (or their encoded forms) or the end of the URL.
+ */
+const UNSUBSCRIBE_T = /((?:\/|%2f)unsubscribe(?:\?|%3f)(?:[^#\s"'<>]*?(?:&|%26))?t(?:=|%3d))(?:[^&#\s"'<>%]|%(?!26|23)[0-9a-f]{2})*/gi;
+
+/** `/email/unsubscribe?t=Y21…&x=1` → `/email/unsubscribe?t=[redacted]&x=1`; any other string unchanged. */
+export function redactUnsubscribeToken(value: string): string {
+  return /unsubscribe/i.test(value) ? value.replace(UNSUBSCRIBE_T, `$1${COACH_QUESTION_PLACEHOLDER}`) : value;
+}
+
+/** Share codes, the coach's question, unsubscribe tokens, then provider usernames and personal query values (`?u=`, `email=`). */
 export function redactTelemetryString(value: string): string {
-  return redactUsernames(redactCoachQuestion(redactSharePath(value)));
+  return redactUsernames(redactUnsubscribeToken(redactCoachQuestion(redactSharePath(value))));
 }
 
 /**

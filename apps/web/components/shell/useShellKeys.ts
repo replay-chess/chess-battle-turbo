@@ -70,11 +70,12 @@ export function useShellKeys({
   const home = navFlags?.home === true;
   const train = navFlags?.train === true;
   const weakness = navFlags?.weakness === true;
+  const accountV3 = navFlags?.["account-v3"] === true;
 
   useEffect(() => {
-    const id = `${reviewV3}/${home}/${train}/${weakness}`;
+    const id = `${reviewV3}/${home}/${train}/${weakness}/${accountV3}`;
     if (chords.current?.id !== id) {
-      const table = { ...shellChords({ reviewV3 }), ...destinationChords({ "review-v3": reviewV3, home, train, weakness }) };
+      const table = { ...shellChords({ reviewV3 }), ...destinationChords({ "review-v3": reviewV3, home, train, weakness, "account-v3": accountV3 }) };
       chords.current = { id, machine: createChordMachine({ timeoutMs: CHORD_TIMEOUT_MS, chords: table }) };
     }
     const machine = chords.current.machine;
@@ -127,5 +128,5 @@ export function useShellKeys({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [paletteOpen, shortcutsOpen, setPaletteOpen, setShortcutsOpen, navigate, demo, reviewV3, home, train, weakness]);
+  }, [paletteOpen, shortcutsOpen, setPaletteOpen, setShortcutsOpen, navigate, demo, reviewV3, home, train, weakness, accountV3]);
 }

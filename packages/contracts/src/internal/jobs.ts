@@ -18,6 +18,14 @@ export const JOB_PRIORITY = {
   IMPORT_SYNC_DAILY: 15,
   BACKLOG: 10,
   HOUSEKEEPING: 0,
+  // P10 (phase-10 plan §6.1, §7.8). ACCOUNT_SYNC is the plan's DODO_SYNC under a provider-neutral name (the payment
+  // provider moves to Polar; JobKind DODO_CUSTOMER_SYNC is M3's and keeps its name until that migration).
+  ACCOUNT_PURGE: 90,
+  EXPORT_BUILD: 70,
+  PAUSE_EDGE: 60,
+  NOTIFY: 30,
+  ACCOUNT_SYNC: 20,
+  MILESTONES: 10,
 } as const;
 export type JobPriorityName = keyof typeof JOB_PRIORITY;
 export type JobPriority = (typeof JOB_PRIORITY)[JobPriorityName];
@@ -55,6 +63,13 @@ export const JOB_KINDS = [
   // P5 (phase-05 plan §6.6 m5a): the Mistake Bank backfill / re-extraction. Its own migration file (an enum value
   // cannot be used in the transaction that adds it), and two releases: N knows the value, N+1 writes it.
   "EXTRACT_MISTAKES",
+  // P10 (phase-10 plan §6.1 m10a): six values in their own migration file (20261202100000_m10a_job_kinds).
+  "MILESTONES_EVALUATE",
+  "NOTIFY_DISPATCH",
+  "NOTIFY_REMINDERS",
+  "NOTIFY_WEEKLY",
+  "MEMBERSHIP_PAUSE_EDGE",
+  "R2_SWEEP",
 ] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 export const JobKindSchema = z.enum(JOB_KINDS);
@@ -94,10 +109,28 @@ export const P7_JOB_KINDS = ["REVIEW_TEXT"] as const satisfies readonly JobKind[
 export type P7JobKind = (typeof P7_JOB_KINDS)[number];
 
 /**
- * Every kind a worker of this build runs (the engine lane's P3 and P5 kinds plus the I/O lane's P4, P6 and P7 kinds).
+ * The kinds P10 runs (phase-10 plan §7.8), all on the I/O lane, registered by the worker's `deps.account` group. Three
+ * exist since M3 (EXPORT_BUILD, ACCOUNT_PURGE, DODO_CUSTOMER_SYNC); six come with m10a. Producers write them only for
+ * members with `account-v3` on, so with the flag off no row of these kinds exists to claim.
  */
-export const RUN_JOB_KINDS = [...P3_JOB_KINDS, ...P4_JOB_KINDS, ...P5_JOB_KINDS, ...P6_JOB_KINDS, ...P7_JOB_KINDS] as const;
-export type RunJobKind = P3JobKind | P4JobKind | P5JobKind | P6JobKind | P7JobKind;
+export const P10_JOB_KINDS = [
+  "MILESTONES_EVALUATE",
+  "NOTIFY_DISPATCH",
+  "NOTIFY_REMINDERS",
+  "NOTIFY_WEEKLY",
+  "MEMBERSHIP_PAUSE_EDGE",
+  "R2_SWEEP",
+  "EXPORT_BUILD",
+  "ACCOUNT_PURGE",
+  "DODO_CUSTOMER_SYNC",
+] as const satisfies readonly JobKind[];
+export type P10JobKind = (typeof P10_JOB_KINDS)[number];
+
+/**
+ * Every kind a worker of this build runs (the engine lane's P3 and P5 kinds plus the I/O lane's P4, P6, P7 and P10 kinds).
+ */
+export const RUN_JOB_KINDS = [...P3_JOB_KINDS, ...P4_JOB_KINDS, ...P5_JOB_KINDS, ...P6_JOB_KINDS, ...P7_JOB_KINDS, ...P10_JOB_KINDS] as const;
+export type RunJobKind = P3JobKind | P4JobKind | P5JobKind | P6JobKind | P7JobKind | P10JobKind;
 
 export const JOB_STATUSES = ["QUEUED", "RUNNING", "DONE", "FAILED", "CANCELLED"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
@@ -118,6 +151,17 @@ export const JOB_MAX_ATTEMPTS = {
   RECOMPUTE_WEAKNESS: 3,
   // P7 (phase-07 §7.8): the first try, then 30 s and 2 min (REVIEW_TEXT_BACKOFF_SEC); terminal → `textStatus` FALLBACK.
   REVIEW_TEXT: 3,
+  // P10 (phase-10 plan §7.8 "Retries"). NOTIFY_DISPATCH retries per notification row (4 attempts on the row itself), so
+  // the drain job gets 3 like the other notify kinds; ACCOUNT_PURGE retries per step with future-dated rows (10 each).
+  MILESTONES_EVALUATE: 3,
+  NOTIFY_DISPATCH: 3,
+  NOTIFY_REMINDERS: 3,
+  NOTIFY_WEEKLY: 3,
+  MEMBERSHIP_PAUSE_EDGE: 5,
+  R2_SWEEP: 2,
+  EXPORT_BUILD: 3,
+  ACCOUNT_PURGE: 10,
+  DODO_CUSTOMER_SYNC: 5,
 } as const satisfies Record<RunJobKind, number>;
 
 /**
@@ -246,6 +290,15 @@ export const PAYLOAD_V_MAX_OF = {
   EXTRACT_MISTAKES: 1,
   RECOMPUTE_WEAKNESS: 1,
   REVIEW_TEXT: 1,
+  MILESTONES_EVALUATE: 1,
+  NOTIFY_DISPATCH: 1,
+  NOTIFY_REMINDERS: 1,
+  NOTIFY_WEEKLY: 1,
+  MEMBERSHIP_PAUSE_EDGE: 1,
+  R2_SWEEP: 1,
+  EXPORT_BUILD: 1,
+  ACCOUNT_PURGE: 1,
+  DODO_CUSTOMER_SYNC: 1,
 } as const satisfies Record<RunJobKind, number>;
 /**
  * The highest payload version this build reads of any kind (the claim's filter). A claimed row whose `v` is above its
@@ -405,7 +458,149 @@ export const ReviewTextPayloadV1 = z.object({
 });
 export type ReviewTextPayloadV1 = z.infer<typeof ReviewTextPayloadV1>;
 
-/** The payload schema of each kind a worker of this build runs (P3/P5 engine lane, P4/P6/P7 I/O lane). */
+// ── P10 (phase-10 plan §7.8): dedupe keys and payloads of the account and notification kinds ───────────────────
+/** A UTC minute of the day, 0..1439 (`user_settings."reminderUtcMinute"`). */
+export const UtcMinute = z.int().min(0).max(1439);
+/** An ISO week, `yyyy-Www` (the weekly digest's dedupe). */
+export const IsoWeek = z.string().regex(/^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/);
+/** An IANA zone name as stored in `users."timeZone"` (VarChar 64). */
+export const TimeZoneName = z.string().min(1).max(64).regex(/^[A-Za-z0-9_+\-/]+$/);
+/** An `account_deletions.id` (cuid). */
+export const DeletionId = z.string().regex(/^[a-z0-9]{20,32}$/);
+
+function userIdText(userId: Id, fn: string): string {
+  const s = String(userId);
+  if (!/^[1-9][0-9]{0,18}$/.test(s)) throw new Error(`${fn}: "${s}" is not a user id`);
+  return s;
+}
+function dayText(day: string, fn: string): string {
+  if (!IsoDay.safeParse(day).success) throw new Error(`${fn}: "${day}" is not yyyy-mm-dd`);
+  return day;
+}
+
+/** `ms:<userId>`: the ONE debounced MILESTONES_EVALUATE row per member (re-armed after it finishes). */
+export function milestonesDedupeKey(userId: Id): string {
+  return `ms:${userIdText(userId, "milestonesDedupeKey")}`;
+}
+
+/** `notify-drain:<yyyy-mm-ddThh:mm>`: one NOTIFY_DISPATCH drain per UTC minute of a notification's runAt. */
+export function notifyDrainDedupeKey(runAt: Date): string {
+  if (Number.isNaN(runAt.getTime())) throw new Error("notifyDrainDedupeKey: invalid date");
+  return `notify-drain:${runAt.toISOString().slice(0, 16)}`;
+}
+
+/** `rem:<UTC date>:<minute>`: one NOTIFY_REMINDERS run per UTC day and reminder minute. */
+export function remindersDedupeKey(day: string, minute: number): string {
+  if (!UtcMinute.safeParse(minute).success) throw new Error(`remindersDedupeKey: bad minute ${minute}`);
+  return `rem:${dayText(day, "remindersDedupeKey")}:${minute}`;
+}
+
+/**
+ * `rem:<UTC date>:<minute>:dst<run minute>`: the p10-dst slice's scoped NOTIFY_REMINDERS run of the members stored at
+ * `minute` whose local reminder time falls at the UTC minute `runMinute` on that day (the day their zone changes offset).
+ */
+export function remindersDstDedupeKey(day: string, minute: number, runMinute: number): string {
+  if (!UtcMinute.safeParse(runMinute).success) throw new Error(`remindersDstDedupeKey: bad minute ${runMinute}`);
+  return `${remindersDedupeKey(day, minute)}:dst${runMinute}`;
+}
+
+/** `wk:<tz>:<isoWeek>`: one NOTIFY_WEEKLY run per time zone and ISO week. */
+export function weeklyDedupeKey(timeZone: string, isoWeek: string): string {
+  if (!TimeZoneName.safeParse(timeZone).success) throw new Error(`weeklyDedupeKey: bad zone "${timeZone}"`);
+  if (!IsoWeek.safeParse(isoWeek).success) throw new Error(`weeklyDedupeKey: bad week "${isoWeek}"`);
+  return `wk:${timeZone}:${isoWeek}`;
+}
+
+export const PAUSE_EDGES = ["start", "end"] as const;
+export type PauseEdge = (typeof PAUSE_EDGES)[number];
+
+/** `pause:<userId>:<edge>:<UTC date of the edge>`: one MEMBERSHIP_PAUSE_EDGE row per pause edge. */
+export function pauseEdgeDedupeKey(userId: Id, edge: PauseEdge, day: string): string {
+  if (!(PAUSE_EDGES as readonly string[]).includes(edge)) throw new Error(`pauseEdgeDedupeKey: bad edge ${String(edge)}`);
+  return `pause:${userIdText(userId, "pauseEdgeDedupeKey")}:${edge}:${dayText(day, "pauseEdgeDedupeKey")}`;
+}
+
+/** `cron:R2_SWEEP:<UTC date>`: one R2_SWEEP per day, planned with HOUSEKEEPING. */
+export function r2SweepDedupeKey(day: string): string {
+  return `cron:R2_SWEEP:${dayText(day, "r2SweepDedupeKey")}`;
+}
+
+/** `export:<userId>:<UTC date>`: one EXPORT_BUILD per member and day (the 24 h limit itself is the export row). */
+export function exportDedupeKey(userId: Id, day: string): string {
+  return `export:${userIdText(userId, "exportDedupeKey")}:${dayText(day, "exportDedupeKey")}`;
+}
+
+/** `purge:<accountDeletionId>`: the ACCOUNT_PURGE row of one deletion (each step retry re-arms it in the future). */
+export function accountPurgeDedupeKey(deletionId: string): string {
+  if (!DeletionId.safeParse(deletionId).success) throw new Error(`accountPurgeDedupeKey: bad deletion id "${deletionId}"`);
+  return `purge:${deletionId}`;
+}
+
+/** `dodocust:<userId>` (plan §7.8): the customer sync of one member at the payment provider. */
+export function accountSyncDedupeKey(userId: Id): string {
+  return `dodocust:${userIdText(userId, "accountSyncDedupeKey")}`;
+}
+
+/** Why a MILESTONES_EVALUATE row was (re)armed (§7.8 triggers). */
+export const MILESTONE_TRIGGERS = ["analysis", "import", "session", "tournament", "backfill", "backstop"] as const;
+export type MilestoneTrigger = (typeof MILESTONE_TRIGGERS)[number];
+
+/** MILESTONES_EVALUATE: `silent` (B14) awards without toasts or notifications; `rerun` set on a RUNNING row. */
+export const MilestonesEvaluatePayloadV1 = z.object({
+  v: z.literal(1),
+  userId: BigIntString,
+  trigger: z.enum(MILESTONE_TRIGGERS),
+  silent: z.boolean().optional(),
+  rerun: z.boolean().optional(),
+});
+export type MilestonesEvaluatePayloadV1 = z.infer<typeof MilestonesEvaluatePayloadV1>;
+
+/** NOTIFY_DISPATCH: drains every due notification; the minute is informational (the dedupe key's). */
+export const NotifyDispatchPayloadV1 = z.object({ v: z.literal(1), minute: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/) });
+export type NotifyDispatchPayloadV1 = z.infer<typeof NotifyDispatchPayloadV1>;
+
+/**
+ * NOTIFY_REMINDERS: the members whose reminder falls on this UTC minute of this UTC day. `users` (optional, the p10-dst
+ * slice's DST runs, verify-2 C5a) narrows the run to those members of the minute: on the day a zone's offset changes,
+ * a member's local reminder time falls on a different UTC minute than the stored one before the next recompute.
+ */
+export const NotifyRemindersPayloadV1 = z.object({
+  v: z.literal(1),
+  day: IsoDay,
+  minute: UtcMinute,
+  users: z.array(BigIntString).min(1).max(1000).optional(),
+});
+export type NotifyRemindersPayloadV1 = z.infer<typeof NotifyRemindersPayloadV1>;
+
+/** NOTIFY_WEEKLY: the digest of the members in one zone for one ISO week. */
+export const NotifyWeeklyPayloadV1 = z.object({ v: z.literal(1), timeZone: TimeZoneName, isoWeek: IsoWeek });
+export type NotifyWeeklyPayloadV1 = z.infer<typeof NotifyWeeklyPayloadV1>;
+
+/** MEMBERSHIP_PAUSE_EDGE: `start` at pausedFrom, `end` at pausedUntil + 6 h (D6). */
+export const PauseEdgePayloadV1 = z.object({ v: z.literal(1), userId: BigIntString, edge: z.enum(PAUSE_EDGES) });
+export type PauseEdgePayloadV1 = z.infer<typeof PauseEdgePayloadV1>;
+
+/** R2_SWEEP: expired exports and orphaned avatars of one day's run. */
+export const R2SweepPayloadV1 = z.object({ v: z.literal(1), day: IsoDay });
+export type R2SweepPayloadV1 = z.infer<typeof R2SweepPayloadV1>;
+
+/** EXPORT_BUILD: the `data_export_jobs` row (referenceId) of one member. */
+export const ExportBuildPayloadV1 = z.object({
+  v: z.literal(1),
+  userId: BigIntString,
+  exportRef: z.string().min(1).max(40),
+});
+export type ExportBuildPayloadV1 = z.infer<typeof ExportBuildPayloadV1>;
+
+/** ACCOUNT_PURGE: the outbox row of one deletion (the user row is gone; no PII here). */
+export const AccountPurgePayloadV1 = z.object({ v: z.literal(1), deletionId: DeletionId });
+export type AccountPurgePayloadV1 = z.infer<typeof AccountPurgePayloadV1>;
+
+/** DODO_CUSTOMER_SYNC (priority ACCOUNT_SYNC): push the member's name and email to the payment provider's customer. */
+export const AccountSyncPayloadV1 = z.object({ v: z.literal(1), userId: BigIntString });
+export type AccountSyncPayloadV1 = z.infer<typeof AccountSyncPayloadV1>;
+
+/** The payload schema of each kind a worker of this build runs (P3/P5 engine lane, P4/P6/P7/P10 I/O lane). */
 export const JOB_PAYLOADS = {
   ANALYZE_GAME: z.union([AnalyzeGamePayloadV1, AnalyzeGamePayloadV2]),
   LEGEND_COMPARE: LegendComparePayloadV1,
@@ -415,6 +610,15 @@ export const JOB_PAYLOADS = {
   EXTRACT_MISTAKES: ExtractMistakesPayloadV1,
   RECOMPUTE_WEAKNESS: RecomputeWeaknessPayloadV1,
   REVIEW_TEXT: ReviewTextPayloadV1,
+  MILESTONES_EVALUATE: MilestonesEvaluatePayloadV1,
+  NOTIFY_DISPATCH: NotifyDispatchPayloadV1,
+  NOTIFY_REMINDERS: NotifyRemindersPayloadV1,
+  NOTIFY_WEEKLY: NotifyWeeklyPayloadV1,
+  MEMBERSHIP_PAUSE_EDGE: PauseEdgePayloadV1,
+  R2_SWEEP: R2SweepPayloadV1,
+  EXPORT_BUILD: ExportBuildPayloadV1,
+  ACCOUNT_PURGE: AccountPurgePayloadV1,
+  DODO_CUSTOMER_SYNC: AccountSyncPayloadV1,
 } as const satisfies Record<RunJobKind, z.ZodType>;
 export type JobPayload<K extends RunJobKind> = z.infer<(typeof JOB_PAYLOADS)[K]>;
 

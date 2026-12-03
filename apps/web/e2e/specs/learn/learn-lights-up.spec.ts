@@ -193,7 +193,9 @@ test.describe("learn lights up", { tag: ["@p8", "@local-only"] }, () => {
   test("S16 (C-07): the weakness rows link the lesson of their pattern @p6-merged", async ({ page, persona, reviewDb }) => {
     test.skip(!P6_MERGED, "Phase 6's weakness page is not in this base; the patch p6-lessons-for-weakness.patch lights it up");
     test.setTimeout(240_000);
-    await persona("member");
+    // P6's `weak-member` (real CC0 games graded by the e2e worker): with P6 merged, the weakness page lists pattern rows
+    // only past its 20-game floor, which the plain `member` persona (one reviewed game) never reaches.
+    await persona("weak-member");
     await refreshSessionClaims(page);
     const themes = (await reviewDb.$queryRaw<{ themes: string[] }[]>`SELECT themes FROM lessons WHERE "isPublished" = true`).flatMap((r) => r.themes);
     await gotoOk(page, "/train/weakness");

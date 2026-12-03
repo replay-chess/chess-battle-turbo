@@ -7,6 +7,7 @@
 // therefore consent-exempt, and no client registry is; `consent-reject.spec.ts` uses this to tell the two apart
 // ("the server sink holds only consentExempt events"). A new server registry is added here; the test beside this file
 // fails when a registry of EVENTS is neither listed here nor a client registry.
+import { accountServerEvents } from "./events/account";
 import { accountsServerEvents } from "./events/accounts";
 import { authServerEvents } from "./events/auth";
 import { billingServerEvents } from "./events/billing";
@@ -38,6 +39,8 @@ export const CONSENT_EXEMPT_REGISTRIES = {
   coach: coachServerEvents,
   learn: learnServerEvents,
   play: playServerEvents,
+  // Phase 10 (phase-10 plan §10.1 "S" events).
+  account: accountServerEvents,
 } as const;
 
 /** Every event name with `consentExempt: true`. */

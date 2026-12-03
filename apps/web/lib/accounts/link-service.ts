@@ -54,6 +54,7 @@ import { rawDb } from "@/lib/games/snapshot.server";
 import { enqueueImport } from "@/lib/jobs/import";
 import { extractCountryCode } from "@repo/chess-import/chesscom/map";
 import { suggestBand } from "@/lib/onboarding/suggest-band";
+import { rederiveForStoredZone, type ZoneReminderEffect } from "@/lib/prefs/zone-change.server";
 import { profileView } from "./preview";
 
 // ── Seam ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -511,6 +512,8 @@ export async function setAutoImport(input: {
   autoImport: boolean;
   timeZone?: string;
   now: Date;
+  /** Filled when the zone changed: the reminder minute before and after the P10 re-derive (verify-2 C2), for after(). */
+  effects?: { reminder: ZoneReminderEffect | null };
 }): Promise<LinkedAccountView> {
   const { viewer, provider, autoImport, now } = input;
   await deps.transaction(async (db) => {
@@ -523,9 +526,15 @@ export async function setAutoImport(input: {
         FOR NO KEY UPDATE OF la`);
     const account = locked[0];
     if (!account) throw new DataError("not_found");
-    const zone = await db.$queryRaw<{ timeZone: string }[]>(Prisma.sql`UPDATE users SET "timeZone" = COALESCE(${input.timeZone ?? null}::varchar(64), "timeZone")
-         WHERE id = ${viewer.id}::bigint RETURNING "timeZone"`);
+    const zone = await db.$queryRaw<{ timeZone: string; previous: string | null }[]>(Prisma.sql`UPDATE users u SET "timeZone" = COALESCE(${input.timeZone ?? null}::varchar(64), u."timeZone")
+         FROM (SELECT "timeZone" AS previous FROM users WHERE id = ${viewer.id}::bigint) o
+         WHERE u.id = ${viewer.id}::bigint RETURNING u."timeZone", o.previous`);
     const row = { ...account, timeZone: zone[0]!.timeZone };
+    // A zone change re-derives the P10 notification minutes on the new zone (none without notification prefs).
+    if (input.timeZone && zone[0]!.previous !== zone[0]!.timeZone) {
+      const reminder = await rederiveForStoredZone(db, viewer.id, now);
+      if (input.effects) input.effects.reminder = reminder;
+    }
     const id = BigInt(row.id);
     const next = autoImport ? nextAutoSyncAt(row.timeZone, now, row.lastSyncOkAt ? new Date(row.lastSyncOkAt) : null, id) : null;
     await db.$executeRaw(Prisma.sql`UPDATE linked_accounts SET "autoImport" = ${autoImport}, "nextAutoSyncAt" = ${next ? UTC(next) : null},

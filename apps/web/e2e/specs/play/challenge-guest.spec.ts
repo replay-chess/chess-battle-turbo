@@ -5,6 +5,8 @@
 import { signIn } from "../../fixtures/auth";
 import { dbFixtureUnavailable, endStaleLiveGames } from "../../fixtures/db";
 import { recordClientTelemetry } from "../../fixtures/games";
+import { CONSENT_BAR_SITE } from "../../fixtures/p11-build";
+import { addDefaultConsentCookie } from "../../fixtures/telemetry";
 import { abortAtFirstMove, clickReady, createChallenge, expect, gotoOk, test } from "./_lib/challenge";
 
 test.describe("challenge, signed out @p9", () => {
@@ -23,6 +25,9 @@ test.describe("challenge, signed out @p9", () => {
     const path = `/join/${code}`;
 
     const guest = await browser.newContext();
+    // Phase 11 gates client events on consent (fixtures/telemetry.ts X6): a context the spec makes itself needs the
+    // default analytics consent cookie, as the fixture's own contexts have.
+    if (CONSENT_BAR_SITE) await addDefaultConsentCookie(guest, testInfo.project.use.baseURL);
     // The guest's client events (the growth loop's first steps, §10.3) go to the test's recorder and the PII audit.
     await recordClientTelemetry(guest, [_telemetryRecorder.client]);
     telemetry.forbid(code);

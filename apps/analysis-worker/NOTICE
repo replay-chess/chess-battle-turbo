@@ -36,3 +36,6 @@ npm dependencies
 - The worker's production dependency tree is checked by `pnpm --filter @repo/chess-analysis license-check` (no
   AGPL/GPL npm packages; CI step "Licence gate for the grading library and the worker").
 - better-sqlite3 (MIT) bundles SQLite (public domain).
+- Phase 10 (account area): web-push 3.6.7 (MPL-2.0, file-level copyleft; used unmodified as a dependency, sends
+  the web pushes), archiver 7.0.1 (MIT, the data-export ZIP), @aws-sdk/lib-storage 3.1159.0 (Apache-2.0, the
+  export's multipart upload to R2).

@@ -226,7 +226,7 @@ describe("ME-3a/b preferences (Postgres)", { skip: TEST_URL ? false : "TEST_DATA
     assert.equal(late.prefs.play.botStrength, 2000);
   });
 
-  it("unknown keys and other sections are stripped, not refused; nothing of them is stored", async () => {
+  it("unknown keys are stripped, not refused; the board section is stored (P10)", async () => {
     const m = await member("strip");
     const d = await data(
       (
@@ -236,8 +236,11 @@ describe("ME-3a/b preferences (Postgres)", { skip: TEST_URL ? false : "TEST_DATA
       ).res,
     );
     assert.deepEqual(d.prefs.play, { botStrength: 1200 });
-    assert.deepEqual(d.prefs.board, {});
-    assert.deepEqual((await storedRow(m.id))!.prefs, { v: 1, play: { botStrength: 1200 } });
+    // P10 (phase-10 §7.2, §5.3) typed the board section and extended the writer: the contract KEEPS `board.theme` and
+    // the writer stores it (every other board leaf reads its default); unknown keys are still dropped.
+    const { PreferencesV1 } = await import("@repo/contracts/http/preferences");
+    assert.deepEqual(d.prefs.board, { ...PreferencesV1.parse({}).board, theme: "walnut" });
+    assert.deepEqual((await storedRow(m.id))!.prefs, { v: 1, play: { botStrength: 1200 }, board: { theme: "walnut" } });
   });
 
   it("an invalid botStrength (or tc) → 400 validation_failed and nothing is written", async () => {

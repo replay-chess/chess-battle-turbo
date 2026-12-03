@@ -1,0 +1,114 @@
+// The Membership copy (phase-10 plan §4.15-4.17): every state's plan card on views DERIVED from fixture rows
+// (./fixtures.ts → deriveMembershipView), the board's exact lines; the actions per state; the dialogs' words; the
+// provider is never named; the refund wording lives in one constant.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { CANCEL_FEEDBACK_VALUES } from "@repo/contracts/http/billing.plain";
+import {
+  CANCEL_REASON_LABELS,
+  REFUND_POLICY,
+  cancelKeepNote,
+  cardLine,
+  includedList,
+  pastDueBanner,
+  planActions,
+  planCardCopy,
+  switchUnavailableText,
+  trialStrip,
+} from "./copy";
+import { DEMO_NOW, DEMO_TZ, demoView } from "./fixtures";
+
+const ctx = { timeZone: DEMO_TZ, now: DEMO_NOW };
+const card = (state: string) => planCardCopy(demoView(state), ctx);
+const labels = (state: string) => planActions(demoView(state)).map((a) => a.label);
+
+describe("plan card per state (§4.15 table)", () => {
+  it("active / active_yearly / legacy", () => {
+    assert.deepEqual(card("active"), { title: "Coaching", line: "$4.99 a month", sub: "Renews on 12 Nov 2026" });
+    assert.deepEqual(card("active_yearly"), { title: "Coaching · yearly", line: "$50 a year", sub: "Renews on 30 Oct 2027" });
+    assert.deepEqual(card("legacy"), { title: "Original plan", line: "$8 a month, billed monthly", sub: "Renews on 12 Nov 2026 · grandfathered, no change unless you ask" });
+    assert.deepEqual(labels("active"), ["Switch to yearly · save 16%", "Manage billing", "Cancel membership"]);
+    assert.deepEqual(labels("active_yearly"), ["Switch to monthly", "Manage billing", "Cancel membership"]);
+    assert.deepEqual(labels("legacy"), ["Move to Coaching at $4.99", "Manage billing", "Cancel membership"]);
+  });
+
+  it("trial: day 3 of 7, 5 days left, first charge 21 Oct (day + daysLeft = 8)", () => {
+    assert.deepEqual(card("trial"), {
+      title: "Coaching",
+      line: "Trial · 5 days left · first charge $4.99 on 21 Oct",
+      sub: "Cancel before 21 Oct and you won't be charged. One free trial per person.",
+    });
+    assert.deepEqual(trialStrip(demoView("trial"), ctx), { text: "DAY 3 OF 7 · FIRST CHARGE 21 OCT", label: "Day 3 of 7", day: 3, of: 7 });
+    assert.deepEqual(labels("trial"), ["Switch to yearly · save 16%", "Manage billing", "Cancel trial"]);
+  });
+
+  it("trial_cancelled / cancelling / switching", () => {
+    assert.deepEqual(card("trial_cancelled"), { title: "Coaching", line: "Your trial ends on 21 Oct", sub: "You won't be charged. Everything works until then." });
+    assert.deepEqual(labels("trial_cancelled"), ["Keep my trial", "Manage billing"]);
+    assert.deepEqual(card("cancelling"), {
+      title: "Coaching",
+      line: "Ends on 12 Nov 2026",
+      sub: "You cancelled on 15 Oct. Everything stays until then; nothing more is charged.",
+    });
+    assert.deepEqual(labels("cancelling"), ["Resume membership", "Manage billing"]);
+    assert.deepEqual(card("switching"), { title: "Coaching · yearly", line: "$50 a year until 30 Oct 2027", sub: "Then $4.99 a month. The switch happens at renewal." });
+    assert.deepEqual(labels("switching"), ["Keep yearly", "Manage billing"]);
+  });
+
+  it("past_due: the banner without a retry date (unknown), Update payment + Get support", () => {
+    assert.deepEqual(card("past_due"), { title: "Coaching", line: "Payment issue", sub: "Access until 12 Nov 2026 while we retry" });
+    assert.equal(pastDueBanner(demoView("past_due"), ctx), "Your card was declined on 12 Oct. We're retrying it. You keep your membership until 12 Nov.");
+    assert.deepEqual(labels("past_due"), ["Update payment", "Get support"]);
+  });
+
+  it("expired / free: renew or start the trial, the + list", () => {
+    assert.deepEqual(card("expired"), {
+      title: "Coaching",
+      line: "Ended on 12 Oct 2026",
+      sub: "Your free trial has been used. Your games, reviews and Mistake Bank are all still here",
+    });
+    assert.deepEqual(labels("expired"), ["Renew · $4.99 a month", "Billing history"]);
+    assert.deepEqual(card("free"), { title: "No membership", line: "Checkout not finished", sub: "Start your 7-day free trial to analyse your games" });
+    assert.deepEqual(labels("free"), ["Start 7-day free trial", "See what's included"]);
+    assert.deepEqual(includedList(demoView("free")), { title: "Your membership includes", mark: "plus" });
+    assert.deepEqual(includedList(demoView("active")), { title: "Included in your membership", mark: "check" });
+  });
+
+  it("paused: active and scheduled phases (D6 copy: the skipped month is the one at the pause start)", () => {
+    assert.deepEqual(card("paused"), {
+      title: "Coaching",
+      line: "Paused until 14 Nov",
+      sub: "No charge in October. Everything resumes on 14 Nov. Your games and Mistake Bank stay as they are.",
+    });
+    assert.deepEqual(labels("paused"), ["Resume now", "Manage billing"]);
+    assert.deepEqual(card("paused_scheduled"), { title: "Coaching", line: "Pause starts 12 Nov · resumes 12 Dec", sub: "Everything works until 12 Nov. No charge in November." });
+    assert.deepEqual(labels("paused_scheduled"), ["Cancel pause", "Manage billing"]);
+  });
+});
+
+describe("billing card, dialogs", () => {
+  it("card line (declined while past due)", () => {
+    assert.equal(cardLine({ network: "visa", last4: "4242", expMonth: "08", expYear: "2028", declined: false }), "Visa ending 4242 · expires 08/28");
+    assert.equal(cardLine({ network: "visa", last4: "4242", expMonth: "08", expYear: "2028", declined: true }), "Visa ending 4242 · declined");
+    assert.equal(cardLine(null), "No card on file yet");
+  });
+
+  it("the cancel reasons follow CANCEL_FEEDBACK_VALUES; the keep note carries the one refund sentence", () => {
+    assert.deepEqual(Object.keys(CANCEL_REASON_LABELS), [...CANCEL_FEEDBACK_VALUES]);
+    assert.equal(cancelKeepNote(demoView("active"), false, ctx), `You keep your membership until 12 Nov 2026. ${REFUND_POLICY}`);
+    assert.equal(cancelKeepNote(demoView("trial"), true, ctx), "Your trial ends on 21 Oct. You won't be charged.");
+    assert.equal(switchUnavailableText(2, "yearly"), "We couldn't get an exact amount from our payment provider. You will be charged $50 minus your unused time, about $2. The receipt shows the exact figure.");
+  });
+
+  it("is provider-neutral: no copy names the payment provider, and the refund wording is in one place", () => {
+    const src = readFileSync(new URL("./copy.ts", import.meta.url), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/^\s*\/\/.*$/gm, "");
+    assert.equal(/dodo/i.test(src), false, "no copy names the provider");
+    assert.equal(src.split("money back").length - 1, 1, "the refund wording is one string (REFUND_POLICY)");
+    // verify-1 m18: the published Terms promise a MONEY_BACK_DAYS-day guarantee; the membership copy never says otherwise.
+    assert.equal(/no refund/i.test(src), false);
+    assert.match(REFUND_POLICY, /within 15 days/);
+  });
+});

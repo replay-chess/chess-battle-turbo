@@ -21,6 +21,7 @@ import { consentPrune } from "./consent";
 import { supportPrune, supportRetry } from "./support";
 import { webhookRetention } from "./webhook-retention";
 import { workerAlive } from "./worker-alive";
+import { trialReminderBackstop } from "./trial-reminder-backstop";
 
 export type CronContext = {
   /** Start time of the run. */
@@ -33,6 +34,11 @@ export type CronContext = {
   after: (fn: () => unknown) => void;
   /** Epoch ms after which long tasks stop picking up new work. */
   deadlineMs: number;
+  /**
+   * P10 (plan §10.2 "Crons"; FIX-1): a Sentry cron check-in for tasks that name a `monitor` (the route passes
+   * Sentry's captureCheckIn; absent: no check-ins). Returns the check-in id of an `in_progress`.
+   */
+  checkIn?: (monitor: string, status: "in_progress" | "ok" | "error", checkInId?: string) => string | undefined;
 };
 
 export type CronTaskResult = {
@@ -43,6 +49,8 @@ export type CronTaskResult = {
 
 export type CronTask = {
   name: string;
+  /** P10: the Sentry cron monitor slug this task checks in on (FIX-1). */
+  monitor?: string;
   run(ctx: CronContext): Promise<CronTaskResult>;
 };
 
@@ -72,6 +80,7 @@ export const CRON_TASKS: readonly CronTask[] = [
   supportRetry, // P11 (phase-11 §7.7): contact emails that failed, inside the daily send budget
   supportPrune, // P11: contact messages older than 180 days
   consentPrune, // P11 (WP-G): consent proof rows older than 24 months
+  trialReminderBackstop, // P10 (phase-10 §7.7, §8.17): missing TRIAL_ENDING rows for trials ending in 24–72 h
 ];
 
 /** Route budget: `maxDuration = 60`; long tasks stop taking new work after this many ms. */
@@ -98,8 +107,10 @@ export async function runCronTasks(
   const report: Record<string, CronTaskReport> = {};
   for (const task of tasks) {
     const t0 = ctx.clock();
+    const checkInId = task.monitor ? ctx.checkIn?.(task.monitor, "in_progress") : undefined;
     try {
       const result = await task.run(ctx);
+      if (task.monitor) ctx.checkIn?.(task.monitor, "ok", checkInId);
       report[task.name] = {
         ok: true,
         ms: ctx.clock() - t0,
@@ -107,6 +118,7 @@ export async function runCronTasks(
         ...(result.detail ? { detail: result.detail } : {}),
       };
     } catch (err) {
+      if (task.monitor) ctx.checkIn?.(task.monitor, "error", checkInId);
       report[task.name] = { ok: false, ms: ctx.clock() - t0 };
       await onError(task.name, err);
     }

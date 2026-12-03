@@ -134,14 +134,15 @@ describe("P8 auth matrix (Postgres)", { skip: url ? false : "TEST_DATABASE_URL n
   });
 
   it("member routes: a non-member → 402 with each reason (lapsed → expired: B26 hard stop, progress kept)", async () => {
-    const viewers: Record<(typeof SUBSCRIPTION_REASONS)[number], Viewer> = {
+    const viewers: Record<Exclude<(typeof SUBSCRIPTION_REASONS)[number], "paused">, Viewer> = {
       trial_available: w.viewerOf(owner, { entitlement: { member: false, state: "none", trial: { used: false, eligible: true } } }),
       trial_used: w.viewerOf(owner, { entitlement: { member: false, state: "lapsed", trial: { used: true, eligible: false }, neverPaid: true } }),
       expired: w.viewerOf(owner, { entitlement: { member: false, state: "lapsed", trial: { used: true, eligible: false }, neverPaid: false } }),
       payment_failed: w.viewerOf(owner, { entitlement: { member: false, state: "lapsed", paymentIssue: { state: "expired" } } }),
     };
     for (const c of member) {
-      for (const reason of SUBSCRIPTION_REASONS) {
+      // P10 appended `paused` (a pause window, phase-10 §11.4); its 402 case is asserted by P10's membership tests.
+      for (const reason of SUBSCRIPTION_REASONS.filter((r): r is keyof typeof viewers => r !== "paused")) {
         const r = await send(c, { viewer: viewers[reason] });
         assert.equal(r.res.status, 402, `${c.id} ${reason}`);
         const err = await codeOf(r);

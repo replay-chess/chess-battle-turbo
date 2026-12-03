@@ -64,3 +64,4 @@ export { norm, type Filters, type FilterValue } from "./norm";
 export type { GamesFilter } from "./game";
 export type { PracticeKey } from "./practice";
 export type { BankFilter } from "./train";
+export type { PlayerGamesFilter } from "./account";

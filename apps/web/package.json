@@ -59,6 +59,7 @@
     "@vercel/edge-config": "1.5.1",
     "@vercel/functions": "3.10.4",
     "@vercel/speed-insights": "^2.0.0",
+    "aws4fetch": "1.0.20",
     "botid": "^1.5.11",
     "chess.js": "^1.4.0",
     "class-variance-authority": "^0.7.1",

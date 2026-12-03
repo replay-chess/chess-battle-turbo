@@ -24,6 +24,9 @@ import { wasRetried, type Row, type Statement } from "../db/client";
 import { JobError, throwIfAborted, type JobHandler } from "./types";
 import type { WeaknessSettings } from "../weakness/settings";
 
+/** The Sentry cron monitor of the P10 planner slices (phase-10 plan §10.2). */
+export const P10_PLANNER_MONITOR = "p10-planner";
+
 /** Each slice's `run()` gets this long (§7.7). */
 export const SLICE_TIMEOUT_MS = 60_000;
 
@@ -60,6 +63,10 @@ export function housekeepingHandler(
     kind: "HOUSEKEEPING",
     async run(ctx) {
       const checkInId = ctx.telemetry.cronCheckIn("housekeeping", "in_progress");
+      // P10 (plan §10.2 "Crons"; FIX-1 verify-1 M10): the P10 planner slices (p10-*) get their own daily monitor, ok
+      // only when none of them failed.
+      const p10Slices = slices.filter((sl) => sl.id.startsWith("p10-")).map((sl) => sl.id);
+      const p10CheckIn = p10Slices.length ? ctx.telemetry.cronCheckIn(P10_PLANNER_MONITOR, "in_progress") : undefined;
       const startedMs = ctx.clock.now();
       const hctx: HousekeepingCtx = {
         db: ctx.db,
@@ -143,6 +150,10 @@ export function housekeepingHandler(
           ctx.log.error("housekeeping slice follow-up failed", { slice: slice.id, error });
           ctx.telemetry.captureException(error, { kind: "HOUSEKEEPING", slice: slice.id });
         }
+      }
+      if (p10Slices.length) {
+        const p10Failed = failed.some((f) => f === "batch" || p10Slices.includes(f.split(".")[0]!));
+        ctx.telemetry.cronCheckIn(P10_PLANNER_MONITOR, p10Failed ? "error" : "ok", p10CheckIn);
       }
       if (!ok) {
         ctx.telemetry.cronCheckIn("housekeeping", "error", checkInId);
