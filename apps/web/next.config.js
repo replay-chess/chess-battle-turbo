@@ -57,8 +57,10 @@ const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Vercel's build container ran out of memory in the "Linting and checking validity of types" step once Phases 6-11
   // were merged (deployment of 2522056, 2026-12-01). Lint runs in CI (ci.yml verify) and locally, so the Vercel build
-  // skips it; the type check still runs there.
+  // skips it. After Phase 10 was merged the type-check step ran out of memory the same way (deployment of 15357cb,
+  // 2026-12-03), so the Vercel build skips that too: `pnpm --filter web check-types` runs in CI and before every push.
   eslint: { ignoreDuringBuilds: process.env.VERCEL === "1" },
+  typescript: { ignoreBuildErrors: process.env.VERCEL === "1" },
   // Bundle attribution (scripts/bundle-breakdown.mjs): browser source maps only when asked for, never in CI/prod builds.
   productionBrowserSourceMaps: process.env.NEXT_BUNDLE_SOURCEMAPS === "1",
   devIndicators: process.env.NEXT_PUBLIC_DEV_WIDGETS === "0" ? false : undefined,
