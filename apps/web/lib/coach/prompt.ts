@@ -140,16 +140,15 @@ export function afterDropped(text: string): string | null {
 export const DRAFT_DROP_LIMIT = 2;
 export type DraftVerdict = "accept" | "regenerate" | "fallback";
 /**
- * What to do with a draft once it has ended: `shown` verified sentences, `dropped` failed ones. A first draft is kept
- * with at least 2 verified sentences, at most 1 dropped and its first sentence intact (else retracted and regenerated);
- * a second draft is kept with its first sentence intact and 2 verified sentences, or 1 and at most 1 dropped (else the
- * fallback).
+ * What to do with a draft once it has ended: `shown` verified sentences, `dropped` failed ones. FIX-C round 6 (run 4:
+ * 9 of 22 answers showed sentences and then took them back): a sentence that reached the member is FINAL, so a draft
+ * that showed anything is kept (its failed sentences were never shown; the answer ends where it stops). Only a draft
+ * that showed nothing is regenerated (attempt 1) or becomes the fallback (attempt 2). A draft whose first sentence
+ * fails ends at once (`firstDropped`), so nothing of it is ever shown.
  */
-export function draftVerdict(shown: number, dropped: number, attempt: 1 | 2, firstDropped = false): DraftVerdict {
-  if (dropped === 0) return shown > 0 ? "accept" : attempt === 1 ? "regenerate" : "fallback";
-  // The first sentence usually carries the answer: a draft that lost it is not kept as it stands.
-  if (attempt === 1) return shown >= 2 && dropped <= 1 && !firstDropped ? "accept" : "regenerate";
-  return !firstDropped && (shown >= 2 || (shown >= 1 && dropped <= 1)) ? "accept" : "fallback";
+export function draftVerdict(shown: number, _dropped: number, attempt: 1 | 2): DraftVerdict {
+  if (shown > 0) return "accept";
+  return attempt === 1 ? "regenerate" : "fallback";
 }
 
 export type PromptInput = {

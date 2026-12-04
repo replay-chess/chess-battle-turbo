@@ -231,15 +231,15 @@ export interface LabelledFacts {
   /** The move played from the asked position. */
   movePlayed: LabelledMove | null;
   /** The engine's whole stored line from the asked position (move numbers, both sides). */
-  bestLine: { by: "you" | "your opponent"; line: string; evalAfterFirstMove: string | null; material: string } | null;
+  bestLine: { by: "you" | "your opponent"; line: string; evalAfterFirstMove: string | null; material: string; materialSteps?: string[] } | null;
   /** The engine's whole stored line after the move played (why it was answered). */
-  replyLine: { by: "you" | "your opponent"; line: string; material: string } | null;
+  replyLine: { by: "you" | "your opponent"; line: string; material: string; materialSteps?: string[] } | null;
   /** FIX-C round 5: the side to move is in check, and from what ("you are in check from Qb1"). */
   check: string | null;
   /** Pins in the asked position and after the first moves above ("Be4 pins Nf3 to Kg2"). */
   pins: { where: string; pins: string[] }[];
   /** Attackers and the defenders that can legally recapture, for the squares the moves above touch. */
-  squares: { square: string; piece: string; attackers: string[]; defenders: string[]; attacks: string[] }[];
+  squares: { square: string; piece: string; attackers: string[]; defenders: string[]; pinnedDefenders?: string[]; attacks: string[] }[];
   /** Where the game was decided (only these moves may be called game-deciding). */
   story: { result: "win" | "loss" | "draw" | null; endMethod: string | null; decidedBy: string | null; keyMoments: string[] };
   /** Opening facts, when the question is about the opening or the position is early. */
@@ -717,9 +717,16 @@ export function labelledFacts(input: CoachGameInput, ply: number, turn: TurnInpu
       ? { move: plyText(input, ply), by: who(ply), judgement: judgementName(input.judgements[ply] ?? 0), evalBefore: evalFact(input.evals[ply], user), evalAfter: evalFact(input.evals[ply + 1], user) }
       : null;
   const bestSans = lineAt(ply);
-  const bestLine = bestSans.length ? { by: who(ply), line: numbered(ply, bestSans), evalAfterFirstMove: evalFact(input.evals[ply], user), material: lineMaterial(fen, bestSans, user) } : null;
+  // Only lines whose count changes more than once carry the steps (a single change is the line's own total).
+  const withSteps = <T extends object>(o: T, steps: string[]): T & { materialSteps?: string[] } => (steps.length > 1 ? { ...o, materialSteps: steps } : o);
+  const moveName = (p0: number) => (i: number, san: string) => numberedLine(input, p0 + i, [san]).join(" ").split(" ")[0] ?? san;
+  const bestLine = bestSans.length
+    ? withSteps({ by: who(ply), line: numbered(ply, bestSans), evalAfterFirstMove: evalFact(input.evals[ply], user), material: lineMaterial(fen, bestSans, user) }, lineMaterialSteps(fen, bestSans, user, moveName(ply)))
+    : null;
   const replySans = ply < n ? lineAt(ply + 1) : [];
-  const replyLine = replySans.length ? { by: who(ply + 1), line: numbered(ply + 1, replySans), material: lineMaterial(r.fens[ply + 1] as string, replySans, user) } : null;
+  const replyLine = replySans.length
+    ? withSteps({ by: who(ply + 1), line: numbered(ply + 1, replySans), material: lineMaterial(r.fens[ply + 1] as string, replySans, user) }, lineMaterialSteps(r.fens[ply + 1] as string, replySans, user, moveName(ply + 1)))
+    : null;
   const check = (() => {
     const b = new Chess(fen);
     if (!b.inCheck()) return null;
@@ -777,6 +784,11 @@ export function labelledFacts(input: CoachGameInput, ply: number, turn: TurnInpu
         piece: `${pc.color === user ? "your" : "your opponent's"} ${label(x.fen, sq)}`,
         attackers: attackersOf(x.fen, sq, enemy).map((a) => label(x.fen, a)),
         defenders: guardsOf(x.fen, sq, pc.color).map((a) => label(x.fen, a)),
+        // FIX-C round 6: defenders that are pinned (they guard the square but cannot legally take back); only when any.
+        ...(() => {
+          const pinned = attackersOf(x.fen, sq, pc.color).filter((a) => !guardsOf(x.fen, sq, pc.color).includes(a)).map((a) => label(x.fen, a));
+          return pinned.length ? { pinnedDefenders: pinned } : {};
+        })(),
         attacks,
       });
     }
@@ -827,6 +839,28 @@ export function lineMaterial(fen: string, sans: readonly string[], user: Color):
   const opp = them.length ? `your opponent loses ${them.join(", ")}` : "your opponent loses nothing";
   const change = end === start ? "no change in the balance" : end > start ? `you gain ${pawns(end - start)}` : `you lose ${pawns(end - start)} overall`;
   return `along this line ${you} and ${opp}: ${change}; at its end ${side(end)}`;
+}
+
+/**
+ * FIX-C round 6 (run 4 F2-F4: the model quoted part of a line with the whole line's total): the balance after each
+ * move of a line that changes it ("after 9…Bxg5: you are 3 pawns' worth down"), so a quoted prefix has its own count.
+ */
+export function lineMaterialSteps(fen: string, sans: readonly string[], user: Color, numbered: (i: number, san: string) => string): string[] {
+  const c = new Chess(fen);
+  const out: string[] = [];
+  let prev = materialBalance(fen, user);
+  const words = (v: number) => (v === 0 ? "level" : `you ${Math.abs(v)} ${v > 0 ? "up" : "down"}`);
+  sans.forEach((san, i) => {
+    try {
+      c.move(san);
+    } catch {
+      return;
+    }
+    const now = materialBalance(c.fen(), user);
+    if (now !== prev) out.push(`${numbered(i, san)}: ${words(now)}`);
+    prev = now;
+  });
+  return out;
 }
 
 /** Both blocks of one question. */

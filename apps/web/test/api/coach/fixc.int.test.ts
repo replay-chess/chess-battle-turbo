@@ -72,6 +72,40 @@ describe("FIX-C: code answers, stored text first, re-ask after a stop (Postgres,
     assert.ok(ms < 3_000, `stored text in ${Math.round(ms)} ms`);
   });
 
+  it("FIX-C round 6: a review moment whose why is still template text (unverified) → the bank's verified text, not the model", async () => {
+    // Run 4: the bank card's "Analyse with the Coach" went to the model because the ply was a review moment and only the
+    // review's verified why was looked at (here: none).
+    const game = await w.db.game.findUniqueOrThrow({ where: { referenceId: refs.GAME! }, select: { id: true } });
+    const reviews = await w.db.$queryRaw<{ color: string; content: { moments?: { ply: number; why?: { t: string; v: boolean }[] }[] } | null }[]>(
+      Prisma.sql`SELECT color, content FROM player_reviews WHERE "gameId" = ${game.id}`,
+    );
+    for (const rv of reviews) {
+      if (!rv.content?.moments) continue;
+      const content = { ...rv.content, moments: rv.content.moments.map((m) => (m.ply === 36 ? { ...m, why: (m.why ?? [{ t: "Qd2 let Rxf5 pass.", v: false }]).map((x) => ({ ...x, v: false })) } : m)) };
+      await w.db.$executeRaw(Prisma.sql`UPDATE player_reviews SET content = ${JSON.stringify(content)}::jsonb WHERE "gameId" = ${game.id} AND color = ${rv.color}`);
+    }
+    const r = await w.ask(member, g01Ask(refs.GAME!, { kind: "explain", chipKey: undefined, question: "Explain 19.Qd2 again" }));
+    assert.equal(r.status, 200, r.text);
+    assert.equal(frameOf(r.frames, "meta")?.data.model, "stored", "the bank's verified text, no model call");
+    assert.deepEqual(
+      framesOf(r.frames, "sentence").map((s) => s.data.text),
+      ["19.Qd2 missed Rxf5.", "19.Rxf5 wins a whole piece.", "Nothing of Black's defends the bishop on f5."],
+    );
+  });
+
+  it("FIX-C round 6: a chip reuses the verified answer to the same question typed earlier (run 4 Q20)", async () => {
+    const m = await w.member("fixc-chipreuse");
+    const game = (await w.games(m, ["GAME"])).GAME!;
+    const typed = await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "why was 19.Qd2 a miss" }));
+    assert.equal(typed.status, 200, typed.text);
+    assert.ok(framesOf(typed.frames, "sentence").length > 0);
+    const chip = await w.ask(m, g01Ask(game));
+    assert.equal(chip.status, 200, chip.text);
+    assert.equal(frameOf(chip.frames, "meta")?.data.replay, true, "the typed answer, reused");
+    assert.deepEqual(framesOf(chip.frames, "sentence").map((s) => s.data.text), framesOf(typed.frames, "sentence").map((s) => s.data.text));
+    assert.equal(frameOf(chip.frames, "done")?.data.counted, false);
+  });
+
   it("the same question re-sent after a Stop that showed nothing is asked again (not a replay of 'stopped')", async () => {
     const body = g01Ask(refs.GAME!, { kind: "typed", chipKey: undefined, question: "What's the plan here?" });
     const first = await w.ask(member, body);

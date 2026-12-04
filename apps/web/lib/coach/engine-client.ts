@@ -16,6 +16,7 @@ import {
   type EngineAnalyseBodyInput,
 } from "@repo/contracts/internal/engine";
 import { InternalFetchConfigError } from "@/lib/internal/fetch";
+import { logger } from "@/lib/logger";
 import { workerOrigin, workerSignature } from "@/lib/services/analysis/kick";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -40,7 +41,7 @@ export type EngineFailure =
 
 export type EngineResult =
   | { ok: true; result: EngineAnalyseResponse; ms: number }
-  | { ok: false; reason: EngineFailure; status?: number; at?: number; ms: number };
+  | { ok: false; reason: EngineFailure; status?: number; at?: number; ms: number; detail?: string };
 
 export type EngineTransport = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -87,13 +88,13 @@ export async function analysePosition(input: EngineAnalyseBodyInput, options: En
   const parsed = EngineAnalyseBody.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "bad_response", ms: elapsed() };
   const origin = workerOrigin(env);
-  if (!origin) return { ok: false, reason: "not_configured", ms: elapsed() };
+  if (!origin) return { ok: false, reason: "not_configured", detail: "ANALYSIS_WORKER_URL is not set", ms: elapsed() };
   const text = JSON.stringify(parsed.data);
   let headers: Record<string, string>;
   try {
     headers = { ...workerSignature(env, "POST", ENGINE_ANALYSE_PATH, text, (options.nowMs ?? Date.now)()), "content-type": "application/json" };
   } catch (err) {
-    if (err instanceof InternalFetchConfigError) return { ok: false, reason: "not_configured", ms: elapsed() };
+    if (err instanceof InternalFetchConfigError) return { ok: false, reason: "not_configured", detail: "INTERNAL_API_SECRET has no webwk key", ms: elapsed() };
     throw err;
   }
   const budget = AbortSignal.timeout(options.timeoutMs ?? ENGINE_CLIENT_TIMEOUT_MS);
@@ -107,7 +108,7 @@ export async function analysePosition(input: EngineAnalyseBodyInput, options: En
     } catch (err) {
       if (options.signal?.aborted) return { ok: false, reason: "aborted", ms: elapsed() };
       if (attempt === 1 && !budget.aborted && isConnectError(err)) continue;
-      return { ok: false, reason: "unavailable", ms: elapsed() };
+      return { ok: false, reason: "unavailable", detail: budget.aborted ? `no answer within ${options.timeoutMs ?? ENGINE_CLIENT_TIMEOUT_MS} ms` : isConnectError(err) ? "connect error" : "fetch failed", ms: elapsed() };
     }
     let body: unknown = null;
     try {
@@ -119,10 +120,26 @@ export async function analysePosition(input: EngineAnalyseBodyInput, options: En
       const result = EngineAnalyseResponse.safeParse(body);
       return result.success ? { ok: true, result: result.data, ms: elapsed() } : { ok: false, reason: "bad_response", status: res.status, ms: elapsed() };
     }
-    return { ok: false, status: res.status, ...failureOf(res.status, body), ms: elapsed() };
+    const f = failureOf(res.status, body);
+    const detail =
+      res.status === 401 ? "the worker refused the signature (401: the webwk key, the signed path or the clock)" : res.status === 403 ? "the worker does not allow this caller (403)" : undefined;
+    return { ok: false, status: res.status, ...f, ...(detail ? { detail } : {}), ms: elapsed() };
   }
-  return { ok: false, reason: "unavailable", ms: elapsed() };
+  return { ok: false, reason: "unavailable", detail: "connect error twice", ms: elapsed() };
+}
+
+/**
+ * FIX-C round 6 (run 4: a legal what-if on dev got "the engine could not evaluate"): one server log line per failed
+ * engine call, with the reason in names only (which env name is missing, the status, the time), never a key or URL.
+ */
+export function logEngineFailure(r: EngineResult, purpose: string): void {
+  if (r.ok || r.reason === "aborted") return;
+  logger.warn("coach.engine_call_failed", { purpose, reason: r.reason, status: r.status ?? null, ms: r.ms, detail: r.detail ?? null });
 }
 
 /** The production engine client (env from the process). */
-export const workerEngine: EngineClient = (body, opts) => analysePosition(body, opts?.signal ? { signal: opts.signal } : {});
+export const workerEngine: EngineClient = async (body, opts) => {
+  const r = await analysePosition(body, opts?.signal ? { signal: opts.signal } : {});
+  logEngineFailure(r, body.reqId?.split("-")[0] ?? "engine");
+  return r;
+};

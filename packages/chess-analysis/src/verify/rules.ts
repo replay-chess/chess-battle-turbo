@@ -40,6 +40,17 @@ import {
   type ResolvedMove,
 } from "./positions";
 
+/** The squares strictly between two squares on a rank, file or diagonal (empty when not aligned). */
+function betweenSquares(a: string, b: string): string[] {
+  const ax = "abcdefgh".indexOf(a[0]!), ay = Number(a[1]);
+  const bx = "abcdefgh".indexOf(b[0]!), by = Number(b[1]);
+  const dx = Math.sign(bx - ax), dy = Math.sign(by - ay);
+  if (!(ax === bx || ay === by || Math.abs(bx - ax) === Math.abs(by - ay))) return [];
+  const out: string[] = [];
+  for (let x = ax + dx, y = ay + dy; x !== bx || y !== by; x += dx, y += dy) out.push(`${"abcdefgh"[x]}${y}`);
+  return out;
+}
+
 /** Whether the piece on `from` attacks `to` by its movement alone (pins and checks ignored; sliders need a clear path). */
 function pseudoAttacks(fen: string, from: string, to: string): boolean {
   const p = pieceAt(fen, from);
@@ -673,7 +684,9 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
               if (r.kind === "defend" && op && op.color !== sp.color) continue;
               // FIX-C: a defence counts only when the recapture is legal (a piece pinned to its king off the line does
               // not defend) and through a battery (x-ray); an attack is chess.js geometry.
-              const guards = r.kind === "defend" ? guardsOf : attackersOf;
+              // A pinned defender counts only when the sentence says it is pinned (it cannot take back).
+              const pinnedSaid = /\bpinned\b|\bcan(?:not|'t)\s+(?:legally\s+)?take\s+back\b/i.test(claims.text);
+              const guards = r.kind === "defend" ? (pinnedSaid ? attackersOf : guardsOf) : attackersOf;
               const now = guards(fen, O.sq, sp.color);
               // "only the a4 pawn defends it", "attacked by the bishop alone": no other piece of that side does.
               const only = /\bonly\b[^.;,]{0,24}$/i.test(claims.text.slice(Math.max(0, r.start - 40), r.start)) || /^[^.;,]{0,40}\b(?:alone|only)\b/i.test(claims.text.slice(r.start, r.start + 48));
@@ -681,8 +694,12 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
                 results.push(false);
                 continue;
               }
-              const was = S.before && O.type ? guards(S.before, O.sq, sp.color) : null;
-              results.push(now.includes(S.sq) || (was !== null && now.some((sq) => sq !== S.sq && !was.includes(sq))));
+              // A discovered attack or defence: a piece that newly REACHES the square because the move opened its line.
+              // A pin the move released (run 4 F6: 15.Be3 blocks Ba7's pin, so f2 can take back on g3) is not the
+              // move defending g3: it says what the move blocks.
+              const wasGeo = S.before && O.type ? attackersOf(S.before, O.sq, sp.color) : null;
+              const nowGeo = attackersOf(fen, O.sq, sp.color);
+              results.push(now.includes(S.sq) || (wasGeo !== null && now.some((sq) => sq !== S.sq && nowGeo.includes(sq) && !wasGeo.includes(sq))));
             }
             break;
           }
@@ -732,7 +749,11 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
               const own = pieceAt(fen, O.sq);
               // FIX-C: "undefended" also when no defender can legally recapture (a pinned defender does not count).
               const unguarded = own !== null && own.type !== "k" && guardsOf(fen, O.sq, own.color).length === 0;
-              results.push(r.kind === "hanging" ? hanging : hanging || isUndefended(fen, O.sq) || unguarded);
+              // FIX-C round 6 (decided, run 4 Q17): "has no defenders" / "undefended" is absolute: no piece guards the
+              // square at all, a pinned one included. Qualified ("no defender that can take back", "its only defender
+              // … is pinned", "no working defender") means no legal recapture.
+              const qualified = /\b(?:that|which)\s+can\s+(?:legally\s+)?(?:take|recapture)|\bcan\s+(?:legally\s+)?take\s+(?:it\s+)?back|\b(?:working|real|effective|legal|usable)\s+defenders?\b|\bonly\s+defender\b[^.;]{0,60}\bpinned\b/i.test(claims.text);
+              results.push(r.kind === "hanging" ? hanging : qualified ? isUndefended(fen, O.sq) || unguarded : isUndefended(fen, O.sq));
             }
             break;
           }
@@ -869,6 +890,59 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     }
     if (!cap || gain === null || gain <= 0) failures.push({ rule: "V6", token: ft.text, reason: cap ? "the capture does not win material" : "no capture to check" });
   }
+  /** The quoted line (≥ 2 resolved moves of one run) that ends nearest before `pos`, or null. */
+  const quotedRunBefore = (pos: number): { first: ResolvedMove; last: ResolvedMove; run: number } | null => {
+    let best: { first: ResolvedMove; last: ResolvedMove; run: number; end: number } | null = null;
+    for (const run of new Set(claims.sans.map((t) => t.run))) {
+      const idx = claims.sans.map((t, k) => ({ t, k })).filter((x) => x.t.run === run && resolved[x.k]);
+      if (idx.length < 2) continue;
+      const lastTok = idx[idx.length - 1]!;
+      if (lastTok.t.end > pos) continue;
+      if (!best || lastTok.t.end > best.end) best = { first: resolved[idx[0]!.k]!.move, last: resolved[lastTok.k]!.move, run, end: lastTok.t.end };
+    }
+    return best ? { first: best.first, last: best.last, run: best.run } : null;
+  };
+
+  // FIX-C round 6 (run 4 F1, Q22): "you trade queens", "simply trading that bishop off": along the quoted line (else
+  // the move before the claim and the stored line after it, 4 plies) both sides lose a piece of that kind.
+  for (const tc of claims.tradeClaims) {
+    const q = quotedRunBefore(tc.start) ?? (() => {
+      const near = nearestMove(tc.start);
+      return near ? { first: near.move, last: near.move, run: -1 } : null;
+    })();
+    if (!q) {
+      failures.push({ rule: "V6", token: tc.text, reason: "no line to check the trade against" });
+      continue;
+    }
+    const runMoves = q.run >= 0 ? claims.sans.flatMap((t, k) => (t.run === q.run && resolved[k] ? [resolved[k]!.move] : [])) : [q.first];
+    const traded = (moves: readonly { color: Color; captured: PieceType | null }[]) => {
+      const lost = { w: 0, b: 0 } as Record<Color, number>;
+      for (const mv of moves) if (mv.captured === tc.piece) lost[mv.color === "w" ? "b" : "w"] += 1;
+      return lost.w >= 1 && lost.b >= 1;
+    };
+    // The quoted line; for a single move, also every stored line through it and from the position after it (3 plies).
+    const afterEpd = epdOf(q.last.fenAfter);
+    const candidates: (readonly { color: Color; captured: PieceType | null }[])[] = [runMoves];
+    if (runMoves.length < 2) {
+      for (const o of occurrencesOf(c, q.first)) candidates.push([q.first, ...c.lines[o.line]!.moves.slice(o.k + 1, o.k + 4)]);
+      for (const l of c.lines) if (l.moves.length && epdOf(l.startFen) === afterEpd) candidates.push([q.first, ...l.moves.slice(0, 3)]);
+    }
+    if (!candidates.some(traded)) failures.push({ rule: "V6", token: tc.text, reason: "not a trade: one side does not lose that piece" });
+  }
+  // "After 23.Rd6 the engine liked …": the move was played (a game move).
+  for (const ap of claims.afterPlayed) {
+    const tok = claims.sans.findIndex((t) => t.start >= ap.start && t.end <= ap.start + ap.text.length);
+    const m = tok >= 0 ? resolved[tok]?.move : null;
+    const played = !!m && occurrencesOf(c, m).some((o) => o.source === "game");
+    if (!played) failures.push({ rule: "V13", token: ap.text.trim().slice(0, 40), reason: "that move was not played in the game" });
+  }
+  // "15.Be3 blocks the pin": the move lands between the pinner and the pinned piece of a pin of the position before.
+  for (const pb of claims.pinBlocks) {
+    const near = nearestMove(pb.start);
+    const ok = !!near && pinsIn(near.move.fenBefore, PIN_OPTS).some((pin) => pseudoAttacks(near.move.fenBefore, pin.pinner, pin.pinned) && betweenSquares(pin.pinner, pin.pinned).includes(near.move.to));
+    if (!ok) failures.push({ rule: "V5", token: pb.text, reason: "the move does not block a pin" });
+  }
+
   /** "9…Nxe4 … loses material: it runs into 9…Nxe4 10.Bh6+ … 13.Bg7": the count along the line the sentence quotes for that move. */
   const quotedLineDelta = (m0: ResolvedMove, run: number | null, unsized = false): number | null => {
     const quoted = [...new Set(claims.sans.map((t) => t.run))]
@@ -905,9 +979,20 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
       if (!ok) failures.push({ rule: "V6", token: mc.text, reason: "the piece is not lost once the exchange settles" });
       continue;
     }
-    if (mc.verb === "up" || mc.verb === "down") {
+    if (mc.verb === "up" || mc.verb === "down" || mc.verb === "level") {
       const color = ownerColor(mc.side, user) ?? user;
-      const sign = mc.verb === "up" ? 1 : -1;
+      const sign = mc.verb === "up" ? 1 : mc.verb === "down" ? -1 : 0;
+      // FIX-C round 6 (run 4 F2-F4: a line quoted only in part, given the whole line's total): a count said of a
+      // quoted line is the balance at the LAST move quoted (or the change over the quoted moves), nothing else.
+      const quoted = quotedRunBefore(mc.start);
+      if (quoted) {
+        const end = materialBalance(quoted.last.fenAfter, color);
+        const change = end - materialBalance(quoted.first.fenBefore, color);
+        const m = (b: number) => (mc.verb === "level" ? b === 0 : mc.amount === "any" ? Math.sign(b) === sign : b === sign * mc.amount);
+        const okq = m(end) || m(change);
+        if (mc.negated ? okq : !okq) failures.push({ rule: "V6", token: mc.text, reason: `at the end of the quoted line the balance is ${end > 0 ? "+" : ""}${end} for that side` });
+        continue;
+      }
       // "You are a piece down" is the balance of a position the sentence refers to, or (after a move or the
       // what-if: "you are now a piece down") the change of balance since the asked position.
       const base = materialBalance(scope.askedFen, color);
@@ -917,7 +1002,7 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
         const b = materialBalance(fen, color);
         return fen === scope.askedFen ? [b] : [b, b - base];
       });
-      const matches = (b: number) => (mc.amount === "any" ? Math.sign(b) === sign : b === sign * mc.amount);
+      const matches = (b: number) => (mc.verb === "level" ? b === 0 : mc.amount === "any" ? Math.sign(b) === sign : b === sign * mc.amount);
       ok = mc.negated ? !hits.some(matches) : hits.some(matches);
     } else {
       let deltas = new Set<number>();
@@ -1393,8 +1478,10 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
       if (en.kind === "minor") return k.size > 0 && [...k].every((x) => x === "b" || x === "n");
       return k.size === 1 && k.has(en.kind);
     };
-    const runEnds = [...new Set(claims.sans.map((t) => t.run))].map((r) => claims.sans.flatMap((t, k) => (t.run === r && resolved[k] ? [resolved[k]!.move.fenAfter] : [])).pop()).filter((f): f is string => !!f);
-    const fens = uniq([...fensAt(en.start), ...runEnds]);
+    // The position the claim is about: the move it follows (round 6, live r26: "… 30.Kxf1 Rxe5, and even after 31.fxe5
+    // the resulting rook endgame" is after 31.fxe5, not at the end of the line quoted before it).
+    const near = nearestMove(en.start);
+    const fens = near && near.end <= en.start ? [near.move.fenAfter] : uniq([...fensAt(en.start)]);
     if (!fens.some(fits)) failures.push({ rule: "V5", token: en.text, reason: "not that kind of ending" });
   }
   // FIX-C (two-player test): who resigned, left, ran out of time or was mated is the game's ending, from this side.

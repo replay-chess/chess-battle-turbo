@@ -101,6 +101,12 @@ export type JsonResult<T> = {
   emptyRetry?: boolean;
   /** Set when the answer had no content because every `max_tokens` went to reasoning (outcome `max_tokens`). */
   emptyReason?: EmptyReason | null;
+  /** FIX-C round 6: `reasoning.max_tokens` of the answering request (null = the effort form was sent). */
+  reasoningBudget?: number | null;
+  /** FIX-C round 6: the request's `max_tokens` (content budget + reasoning budget; doubled on the one budget retry). */
+  maxTokensSent?: number | null;
+  /** FIX-C round 6: the call was retried once with a doubled budget after an answer cut (or empty) at `max_tokens`. */
+  budgetRetry?: boolean;
 };
 
 export type WorkerLlm = {
@@ -136,6 +142,12 @@ export type WorkerOpenRouterSettings = {
   promptCache: boolean;
   /** COACH_TEXT_EFFORT (default low): `reasoning.effort` of every request (FIX-C D: always sent). */
   effort: ReasoningEffort;
+  /**
+   * FIX-C round 6 (COACH_TEXT_REASONING_TOKENS, default 2000; 0 = the effort form): `reasoning.max_tokens`, with the
+   * request's `max_tokens` = the answer's own budget + this, so the reasoning can never eat the answer. Models that
+   * must reason (GLM 5.3 rejects effort "none"/"minimal" and `enabled: false` with HTTP 400) still leave the JSON room.
+   */
+  reasoningTokens?: number;
   timeoutMs: number;
 };
 
@@ -207,21 +219,26 @@ export function createOpenRouterTextClient(settings: WorkerOpenRouterSettings, d
     const started = now();
     const model = settings.textModel;
     const format = responseSchema(req.schema);
+    const contentTokens = req.maxTokens ?? TEXT_MAX_TOKENS_DEFAULT;
+    /** The reasoning budget form (round 6); false after the provider rejected `reasoning.max_tokens`. */
+    let budgetMode = (settings.reasoningTokens ?? 0) > 0;
+    const reasoningBudget = settings.reasoningTokens ?? 0;
+    let budgetRetried = false;
     let body: ChatRequest = {
       ...modelFields(model, settings.textFallbackModels),
       messages: [{ role: "system", content: [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }] }, ...req.messages],
       stream: false,
-      max_tokens: req.maxTokens ?? TEXT_MAX_TOKENS_DEFAULT,
+      max_tokens: budgetMode ? contentTokens + reasoningBudget : contentTokens,
       response_format: { type: "json_schema", json_schema: { name: req.schemaName, strict: format.strict, schema: format.schema } },
-      // FIX-C D: always explicit (the EffortPlan may change or drop it per model).
-      reasoning: { effort: settings.effort },
+      // FIX-C D: always explicit (the EffortPlan may change or drop it per model); round 6: a token budget when set.
+      reasoning: budgetMode ? { max_tokens: reasoningBudget } : { effort: settings.effort },
     };
     const provider = providerFor(body, settings.providerPrefs);
     if (provider) body.provider = provider;
     if (!settings.promptCache) body = stripCapability(body, "cache_control");
     const known = applyKnownCapabilities(body, model, caps);
     const plan = new EffortPlan(caps, [model, ...settings.textFallbackModels.filter((m) => m !== model)], known.request.reasoning ? settings.effort : null);
-    body = plan.apply(known.request);
+    body = budgetMode ? known.request : plan.apply(known.request);
     const dropped: Capability[] = [...known.dropped];
     let attempts = 0;
     let retries = 0;
@@ -235,6 +252,9 @@ export function createOpenRouterTextClient(settings: WorkerOpenRouterSettings, d
       effort: plan.current,
       effortFallbacks: [...plan.fallbacks],
       emptyRetry: plan.emptyRetried,
+      reasoningBudget: budgetMode && body.reasoning ? reasoningBudget : null,
+      maxTokensSent: body.max_tokens ?? null,
+      budgetRetry: budgetRetried,
     });
 
     for (;;) {
@@ -296,11 +316,22 @@ export function createOpenRouterTextClient(settings: WorkerOpenRouterSettings, d
               ...effortFields(),
               emptyReason: empty ? EMPTY_REASON_MAX_TOKENS : null,
             };
-            // FIX-C D: every max_tokens went to reasoning: ONE retry at a lower effort (the first answer is still paid).
-            if (empty && plan.lowerAfterEmpty()) {
+            // FIX-C round 6: an answer cut at max_tokens (empty, or JSON cut short): ONE retry with the whole budget
+            // doubled (the reasoning cap unchanged), which leaves the answer room even when a provider does not
+            // honour the cap. A lower effort is tried first only when the model is known to accept it (the old
+            // ladder stepped to "none"/"minimal", which reasoning-mandatory models reject). The first answer is paid.
+            const cut = empty || result.outcome === "max_tokens";
+            if (cut && !budgetMode && empty && plan.lowerAfterEmpty()) {
               carry = { usage, cost };
               emptyFirst = result;
               body = plan.apply(body);
+              continue;
+            }
+            if (cut && !budgetRetried) {
+              budgetRetried = true;
+              carry = { usage, cost };
+              emptyFirst = result;
+              body = { ...body, max_tokens: 2 * (body.max_tokens ?? contentTokens) };
               continue;
             }
             return result;
@@ -311,7 +342,13 @@ export function createOpenRouterTextClient(settings: WorkerOpenRouterSettings, d
         error = classifyError({ status: signal.aborted ? 408 : 502, message: signal.aborted ? "request timed out" : "connection failed" });
       }
 
-      if (plan.onError(error)) {
+      // Round 6: a provider that rejects `reasoning.max_tokens` gets the effort form (the budget stays in max_tokens).
+      if (budgetMode && (error.kind === "capability" || error.kind === "bad_request") && error.status === 400 && /reasoning|max_tokens|thinking/i.test(`${error.message} ${error.detail ?? ""}`) && !/mandatory|cannot be disabled/i.test(error.message)) {
+        budgetMode = false;
+        body = plan.apply({ ...body, reasoning: { effort: settings.effort } });
+        continue;
+      }
+      if (!budgetMode && plan.onError(error)) {
         // A rejected effort value: the next accepted one (remembered per model), or no `reasoning` after the last step.
         body = plan.apply(body);
         continue;

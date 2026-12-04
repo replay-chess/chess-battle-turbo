@@ -58,8 +58,11 @@ describe("worker llmConfigFromEnv", () => {
     assert.equal(createWorkerLlm(llmConfigFromEnv({}, "test")).name, "mock");
     const cfg = llmConfigFromEnv(OR, "production");
     assert.equal(createWorkerLlm(cfg).name, "openrouter");
-    assert.equal(describeLlm(cfg), "openrouter local-fake/text effort low");
+    // FIX-C round 6: the reasoning budget (COACH_TEXT_REASONING_TOKENS, default 2000); 0 sends the effort form.
+    assert.equal(describeLlm(cfg), "openrouter local-fake/text reasoning 2000 tokens");
+    assert.equal(describeLlm(llmConfigFromEnv({ ...OR, COACH_TEXT_REASONING_TOKENS: "0" }, "test")), "openrouter local-fake/text effort low");
+    assert.throws(() => llmConfigFromEnv({ ...OR, COACH_TEXT_REASONING_TOKENS: "lots" }, "test"), /COACH_TEXT_REASONING_TOKENS/);
     assert.ok(!describeLlm(cfg).includes("secret"));
-    assert.equal(describeLlm(llmConfigFromEnv({ ...OR, OPENROUTER_BASE_URL: "http://127.0.0.1:4713/api/v1" }, "test")), "openrouter local-fake/text effort low (local base URL)");
+    assert.equal(describeLlm(llmConfigFromEnv({ ...OR, OPENROUTER_BASE_URL: "http://127.0.0.1:4713/api/v1" }, "test")), "openrouter local-fake/text reasoning 2000 tokens (local base URL)");
   });
 });

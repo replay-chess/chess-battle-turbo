@@ -435,15 +435,19 @@ describe("FIX-C D: reasoning effort", () => {
     assert.equal(confirmed.onError(bare), false, "a value the model answered with is never guessed away");
   });
 
-  it("EffortPlan: the empty-answer retry goes to the lowest value under the one used, once; a rejection inside it stays under it", () => {
+  it("EffortPlan: the empty-answer retry steps down only to a value the model is known to accept, once (FIX-C round 6)", () => {
+    // Run 4 on dev: GLM 5.3 answered "low" with no content; the old step went to "none", then "minimal", and both are
+    // HTTP 400 ("Reasoning is mandatory"). Without a known-accepted lower value there is no step (the client retries
+    // with a doubled token budget instead).
+    const unknown = new EffortPlan(new CapabilityMap(), [A], "low");
+    assert.equal(unknown.lowerAfterEmpty(), false, "no lower value is known to be accepted");
+    assert.equal(unknown.current, "low");
     const map = new CapabilityMap();
+    map.markEffortAccepted(A, "minimal");
     const plan = new EffortPlan(map, [A], "low");
     assert.equal(plan.lowerAfterEmpty(), true);
-    assert.equal(plan.current, "none");
-    assert.deepEqual(plan.fallbacks.at(-1), { from: "low", to: "none", reason: "max_tokens_no_content" });
-    assert.equal(plan.onError(classifyError({ status: 400, error: { code: 400, message: "effort none is not supported" } })), true);
     assert.equal(plan.current, "minimal");
-    assert.equal(plan.onError(classifyError({ status: 400, error: { code: 400, message: "effort minimal is not supported" } })), false, "low is not lower than low");
+    assert.deepEqual(plan.fallbacks.at(-1), { from: "low", to: "minimal", reason: "max_tokens_no_content" });
     assert.equal(plan.lowerAfterEmpty(), false, "once per call");
     const lowest = new EffortPlan(new CapabilityMap(), [A], "none");
     assert.equal(lowest.lowerAfterEmpty(), false, "nothing under none");

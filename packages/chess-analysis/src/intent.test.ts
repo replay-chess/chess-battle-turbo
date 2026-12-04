@@ -102,3 +102,18 @@ describe("chipFeedback", () => {
     assert.equal(chipFeedback(it1, "x".repeat(400)).trade, "Right instinct. Rxf5 wins the bishop on f5.");
   });
 });
+
+describe("FIX-C round 6: run 4's template rules", () => {
+  it("a rook that attacks pieces next to the king does not 'aim at the king' (23.Rd6 hits Nf6 and Qc6)", () => {
+    const r = intentOf("1r5r/pP3pkp/2q2np1/4Q3/4P3/8/PPP3PP/3R1R1K w - - 1 23", "d1d6");
+    assert.notEqual(r.fact, "aims the rook at the king");
+    assert.equal(r.fact, "challenges the queen on c6");
+  });
+  it("'leaves you with doubled pawns' only when every recapture doubles them (5.O-O Nxd3: 6.Qxd3 does not)", async () => {
+    const { Chess } = await import("chess.js");
+    const { consequenceSentence } = await import("./text/why");
+    const c = new Chess();
+    for (const m of ["e4", "c6", "d4", "d6", "Nf3", "Nd7", "Bd3", "Ne5"]) c.move(m);
+    assert.equal(consequenceSentence({ fenBefore: c.fen(), playedUci: "e1g1", replyUci: "e5d3", member: "w" } as never), null);
+  });
+});

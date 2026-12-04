@@ -34,7 +34,8 @@ export function estimateTokens(text: string): number {
 
 /** §8.2 size targets. */
 export const GAME_BLOCK_MAX_TOKENS = 3000;
-export const TURN_BLOCK_MAX_TOKENS = 800;
+/** 800 in §8.2; 900 since FIX-C round 6 (each line's material by prefix, its total, the pinned defenders). */
+export const TURN_BLOCK_MAX_TOKENS = 900;
 
 /** Block 3: the game (or general) facts, cached per thread. */
 export function gameFactsBlock(facts: GameFacts | GeneralFacts): string {

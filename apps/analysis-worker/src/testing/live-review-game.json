@@ -1,0 +1,245 @@
+{
+ "gameId": "1",
+ "ref": "live-review-game",
+ "startingFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+ "startPly": 0,
+ "moves": "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6b8 d2d4 b8d7 b1d2 c8b7 b3c2 f8e8 d2f1 e7f8",
+ "timeClass": "RAPID",
+ "endMethod": "RESIGNATION",
+ "ecoCode": "C95",
+ "openingName": "Ruy Lopez: Closed, Breyer",
+ "userId": "1",
+ "userRef": "live-review-user",
+ "timeZone": "UTC",
+ "result": "LOSS",
+ "entitled": true,
+ "ratingBefore": null,
+ "analysis": {
+  "version": 1,
+  "engine": "fake/sf18-v1",
+  "evals": [
+   13,
+   -15,
+   14,
+   -15,
+   104,
+   -15,
+   285,
+   -15,
+   304,
+   -106,
+   300,
+   -92,
+   112,
+   -99,
+   115,
+   -102,
+   109,
+   -102,
+   113,
+   -108,
+   111,
+   -102,
+   111,
+   -113,
+   103,
+   -97,
+   87
+  ],
+  "second": [
+   13,
+   -13,
+   14,
+   -13,
+   14,
+   -14,
+   114,
+   -14,
+   100,
+   -15,
+   91,
+   -13,
+   88,
+   -15,
+   89,
+   -15,
+   88,
+   -92,
+   87,
+   -108,
+   91,
+   -90,
+   103,
+   -111,
+   94,
+   -94,
+   85
+  ],
+  "best": [
+   1544,
+   2226,
+   1923,
+   2043,
+   2325,
+   3387,
+   2721,
+   3388,
+   2712,
+   1837,
+   2712,
+   1837,
+   2325,
+   1837,
+   3409,
+   1837,
+   3409,
+   1837,
+   3409,
+   1530,
+   2331,
+   1764,
+   2331,
+   1837,
+   2325,
+   1841,
+   2325
+  ],
+  "judgements": [
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   12,
+   12,
+   12
+  ],
+  "lines": {
+   "23": {
+    "d": 196,
+    "pv": "f6e4",
+    "alts": []
+   },
+   "24": {
+    "d": 182,
+    "pv": "f3e5",
+    "alts": [
+     "d4e5"
+    ]
+   },
+   "25": {
+    "d": 168,
+    "pv": "b7e4",
+    "alts": [
+     "e5d4",
+     "f6e4"
+    ]
+   }
+  },
+  "middlegamePly": null,
+  "endgamePly": null,
+  "done": true
+ },
+ "content": {
+  "v": 1,
+  "source": "template",
+  "bestPly": null,
+  "isClean": false,
+  "moments": [
+   {
+    "pv": "f3e5",
+    "ask": "Move 13. The position is still close. What would you play?",
+    "ply": 24,
+    "why": [
+     {
+      "t": "Nxe5 aims the knight at the king.",
+      "v": false
+     },
+     {
+      "t": "You lose about 18 win% points, so this is a blunder.",
+      "v": false
+     }
+    ],
+    "plan": {
+     "trade": "You were thinking: trade. The engine\u2019s idea here was to attack: Nxe5 aims the knight at the king.",
+     "attack": "Right instinct. Nxe5 aims the knight at the king.",
+     "defend": "You were thinking: defend. The engine\u2019s idea here was to attack: Nxe5 aims the knight at the king.",
+     "unsure": "The engine\u2019s idea here was to attack: Nxe5.",
+     "improve": "You were thinking: improve a piece. The engine\u2019s idea here was to attack: Nxe5 aims the knight at the king."
+    },
+    "accept": [
+     "f3e5",
+     "d4e5"
+    ],
+    "intent": "attack",
+    "bestUci": "f3e5",
+    "winAfter": 41.2,
+    "judgement": 12,
+    "playedUci": "d2f1",
+    "winBefore": 59.4,
+    "mistakeRef": null
+   }
+  ],
+  "summary": [
+   {
+    "t": "You played at 39 accuracy; your opponent at 40.",
+    "v": false
+   },
+   {
+    "t": "The game turned on move 13, when Nf1 missed Nxe5.",
+    "v": false
+   },
+   {
+    "t": "1 moment is worth a second look.",
+    "v": false
+   }
+  ],
+  "headline": "Blunder \u00b7 move 13",
+  "coachLine": {
+   "t": "The game turned on move 13, when Nf1 missed Nxe5.",
+   "v": false
+  },
+  "phaseLine": "Opening slipped \u00b7 middlegame not reached \u00b7 endgame not reached",
+  "bestDecision": null
+ },
+ "textStatus": "TEMPLATE",
+ "promptVersion": null,
+ "planChips": null,
+ "legend": null,
+ "mistakes": [
+  {
+   "ref": "live-mistake-24",
+   "ply": 24,
+   "fen": "r2q1rk1/1bpnbppp/p2p1n2/1p2p3/3PP3/2P2N1P/PPBN1PP1/R1BQR1K1 b - - 4 12",
+   "setupUci": "f8e8",
+   "solution": "f3e5",
+   "playedUci": "d2f1",
+   "refuteUci": "b7e4",
+   "cpBest": 103,
+   "mateBest": null,
+   "theme": "opening"
+  }
+ ],
+ "spend": {
+  "spent": 0,
+  "budget": null
+ }
+}

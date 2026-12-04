@@ -116,8 +116,10 @@ describe("worker OpenRouter client", () => {
     await ctl("/__mock/scenario", { name: "http-403-moderation" });
     const mod = await client().llm.completeJson(req());
     assert.deepEqual([mod.outcome, mod.refusalCategory], ["refusal", "moderation"]);
-    await ctl("/__mock/scenario", { name: "max-tokens" });
-    assert.equal((await client().llm.completeJson(req())).outcome, "max_tokens");
+    // FIX-C round 6: an answer cut at max_tokens gets ONE retry with a doubled budget; cut twice → outcome max_tokens.
+    await ctl("/__mock/scenario", { name: "max-tokens", times: 2 });
+    const cut = await client().llm.completeJson(req());
+    assert.deepEqual([cut.outcome, cut.budgetRetry, cut.attempts], ["max_tokens", true, 2]);
   });
 
   it("429 (Retry-After 1 s), 503 and a 200 carrying only an error are retried; 402 is not", async () => {
@@ -225,24 +227,55 @@ describe("worker OpenRouter client: reasoning effort (FIX-C D)", () => {
     assert.equal(caps.isOff(A, "reasoning"), true);
   });
 
-  it("max_tokens with no content → ONE retry at the lowest effort (paid usage summed); a second empty answer → outcome max_tokens with emptyReason", async () => {
+  it("FIX-C round 6: max_tokens with no content → ONE retry with the budget doubled (no step to an effort the model may reject); paid usage summed", async () => {
     const ok = scripted((_b, n) => (n === 1 ? reasoningOnly() : answer(JSON.stringify(ANSWER))));
     const fixed = await ok.llm.completeJson(req());
     assert.equal(fixed.outcome, "ok");
-    assert.deepEqual(ok.bodies.map((b) => b.reasoning?.effort), ["low", "none"]);
-    assert.deepEqual([fixed.emptyRetry, fixed.emptyReason, fixed.effort], [true, null, "none"]);
-    assert.deepEqual(fixed.effortFallbacks, [{ from: "low", to: "none", reason: "max_tokens_no_content" }]);
+    assert.deepEqual(ok.bodies.map((b) => [b.reasoning?.effort, (b as { max_tokens?: number }).max_tokens]), [["low", 2000], ["low", 4000]]);
+    assert.deepEqual([fixed.budgetRetry, fixed.emptyRetry, fixed.emptyReason, fixed.effort], [true, true, null, "low"]);
     assert.deepEqual([fixed.usage.promptTokens, fixed.usage.completionTokens, fixed.usage.reasoningTokens], [200, 2020, 2000], "both calls are paid");
     assert.deepEqual(fixed.cost, { microUsd: 200 + 2020, source: "price" });
+
+    // A lower value the model is KNOWN to accept is tried first.
+    const caps = new CapabilityMap();
+    caps.markEffortAccepted(A, "minimal");
+    const lower = scripted((_b, n) => (n === 1 ? reasoningOnly() : answer(JSON.stringify(ANSWER))), {}, caps);
+    const viaLower = await lower.llm.completeJson(req());
+    assert.deepEqual([lower.bodies.map((b) => b.reasoning?.effort), viaLower.outcome], [["low", "minimal"], "ok"]);
 
     const empty = scripted(() => reasoningOnly());
     const gaveUp = await empty.llm.completeJson(req());
     assert.equal(empty.bodies.length, 2, "exactly one retry");
-    assert.deepEqual([gaveUp.outcome, gaveUp.emptyReason, gaveUp.emptyRetry, gaveUp.attempts], ["max_tokens", "max_tokens_no_content", true, 2]);
+    assert.deepEqual([gaveUp.outcome, gaveUp.emptyReason, gaveUp.attempts], ["max_tokens", "max_tokens_no_content", 2]);
 
-    const cut = scripted(() => answer('{"summary":["You were', "length"));
-    const partial = await cut.llm.completeJson(req());
-    assert.deepEqual([cut.bodies.length, partial.outcome, partial.emptyReason], [1, "max_tokens", null], "cut JSON is not an empty answer: no retry");
+    // JSON cut short at the limit (run 4's first call) is retried with the doubled budget too.
+    const cut = scripted((_b, n) => (n === 1 ? answer('{"summary":["You were', "length") : answer(JSON.stringify(ANSWER))));
+    const whole = await cut.llm.completeJson(req());
+    assert.deepEqual([cut.bodies.length, whole.outcome, whole.budgetRetry], [2, "ok", true]);
+  });
+
+  it("FIX-C round 6: a reasoning budget (COACH_TEXT_REASONING_TOKENS) → reasoning.max_tokens, max_tokens = answer + budget, never an effort the model may reject", async () => {
+    const glm = (b: Body) =>
+      b.reasoning?.effort === "none" || b.reasoning?.effort === "minimal" || (b.reasoning as { enabled?: boolean } | undefined)?.enabled === false
+        ? json(400, { error: { code: 400, message: "Reasoning is mandatory for this endpoint and cannot be disabled." } })
+        : answer(JSON.stringify(ANSWER));
+    const { llm, bodies } = scripted(glm, { reasoningTokens: 2000 });
+    const r = await llm.completeJson({ ...req(), maxTokens: 2000 });
+    assert.equal(r.outcome, "ok");
+    assert.deepEqual(bodies.map((b) => [b.reasoning, (b as { max_tokens?: number }).max_tokens]), [[{ max_tokens: 2000 }, 4000]]);
+    assert.deepEqual([r.reasoningBudget, r.maxTokensSent, r.budgetRetry], [2000, 4000, false]);
+
+    // Run 4: all of the first budget went to reasoning; the retry doubles the whole budget, the cap unchanged.
+    const twice = scripted((_b, n) => (n === 1 ? reasoningOnly() : answer(JSON.stringify(ANSWER))), { reasoningTokens: 2000 });
+    const fixed = await twice.llm.completeJson({ ...req(), maxTokens: 2000 });
+    assert.deepEqual(twice.bodies.map((b) => [b.reasoning, (b as { max_tokens?: number }).max_tokens]), [[{ max_tokens: 2000 }, 4000], [{ max_tokens: 2000 }, 8000]]);
+    assert.equal(fixed.outcome, "ok");
+
+    // A provider that rejects reasoning.max_tokens: the effort form, the budget kept in max_tokens.
+    const noCap = scripted((b) => ((b.reasoning as { max_tokens?: number } | undefined)?.max_tokens ? json(400, { error: { code: 400, message: "reasoning.max_tokens is not supported" } }) : answer(JSON.stringify(ANSWER))), { reasoningTokens: 2000 });
+    const viaEffort = await noCap.llm.completeJson({ ...req(), maxTokens: 2000 });
+    assert.deepEqual(noCap.bodies.map((b) => [b.reasoning, (b as { max_tokens?: number }).max_tokens]), [[{ max_tokens: 2000 }, 4000], [{ effort: "low" }, 4000]]);
+    assert.equal(viaEffort.outcome, "ok");
   });
 
   it("the lowered retry failing before any answer: the empty first answer stands (paid), no error", async () => {
