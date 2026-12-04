@@ -5,6 +5,7 @@
 // screen's lifecycle and action events (game_viewed … shortcut_used) are sent by apps/web/features/game/telemetry.ts
 // from the store's transitions (FIX-A: they were neither registered nor sent).
 import { z } from "zod";
+import { catalogSlug } from "../catalog-slug";
 
 export const GAME_OVER_CTAS = ["rematch", "new_game", "analyse", "watch_another", "back_to_tournament", "restart"] as const;
 
@@ -107,7 +108,7 @@ export const gameServerEvents = {
       reason: z.enum(["new", "rematch", "restart", "next"]),
       // P8: legend practice games add these (`mode: "legend_bot"`); a plain bot game sends none of them.
       mode: z.enum(["legend_bot"]).optional(),
-      slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80).optional(),
+      slug: catalogSlug(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 80).optional(),
       series_no: z.number().int().min(1).max(10_000).optional(),
       entry: z.enum(["catalogue", "detail", "legend", "next", "home", "onboarding", "lesson", "playhub"]).optional(),
       study_s: z.number().int().min(0).max(120).optional(),

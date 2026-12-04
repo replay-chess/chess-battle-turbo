@@ -1,8 +1,10 @@
 // The share screen's state machine (phase-03 plan §4.3 "States"; V3RvShare `generating | ready` + the plan's
 // `copied`, `error`, `rate_limited`, `revoked`). Pure and unit-tested; the screen dispatches into it.
+// `idle` (2026-12-03 staging, old N5): with no live link, opening the screen creates nothing; the public link is made
+// only when the member presses Create Link (as Phase 9's Share This Position does).
 import type { ShareDTO } from "@repo/contracts/http/share";
 
-export type ShareStatus = "generating" | "ready" | "error" | "rate_limited" | "revoked";
+export type ShareStatus = "idle" | "generating" | "ready" | "error" | "rate_limited" | "revoked";
 
 export interface ShareState {
   status: ShareStatus;
@@ -28,11 +30,13 @@ export type ShareAction =
   | { type: "toggle"; showUsername: boolean }
   | { type: "toggled"; share: ShareDTO }
   | { type: "toggle_failed"; showUsername: boolean }
+  /** The checkbox before any link exists (idle): local only, used by Create Link. */
+  | { type: "username"; showUsername: boolean }
   | { type: "revoke" }
   | { type: "revoke_failed" };
 
 export function initialShareState(share: ShareDTO | null, showUsername: boolean): ShareState {
-  return { status: share ? "ready" : "generating", share, showUsername: share?.showUsername ?? showUsername, copied: false, retryAfterSec: null, busy: false };
+  return { status: share ? "ready" : "idle", share, showUsername: share?.showUsername ?? showUsername, copied: false, retryAfterSec: null, busy: false };
 }
 
 export function shareReducer(s: ShareState, a: ShareAction): ShareState {
@@ -58,17 +62,20 @@ export function shareReducer(s: ShareState, a: ShareAction): ShareState {
       return { ...s, share: a.share, showUsername: a.share.showUsername, busy: false };
     case "toggle_failed":
       return { ...s, showUsername: a.showUsername, busy: false };
+    case "username":
+      return s.status === "idle" ? { ...s, showUsername: a.showUsername } : s;
     case "revoke":
       return { ...s, status: "revoked", copied: false, busy: true };
     case "revoke_failed":
-      return { ...s, status: s.share ? "ready" : "generating", busy: false };
+      return { ...s, status: s.share ? "ready" : "idle", busy: false };
   }
 }
 
 /** Which controls are live in each state (§4.3: Copy PGN works while generating; the link actions need the link). */
-export function controlsFor(s: Pick<ShareState, "status" | "busy">): { link: boolean; pgn: boolean; toggle: boolean; stop: boolean } {
+export function controlsFor(s: Pick<ShareState, "status" | "busy">): { link: boolean; pgn: boolean; toggle: boolean; stop: boolean; create: boolean } {
   const ready = s.status === "ready";
-  return { link: ready, pgn: s.status !== "revoked", toggle: ready && !s.busy, stop: ready && !s.busy };
+  const idle = s.status === "idle";
+  return { link: ready, pgn: s.status !== "revoked", toggle: (ready && !s.busy) || idle, stop: ready && !s.busy, create: idle && !s.busy };
 }
 
 /** "Try again in 3 h." / "Try again in 12 min." / "Try again in 45 s." (the daily cap's long waits). */

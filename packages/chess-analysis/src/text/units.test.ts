@@ -9,7 +9,7 @@ import { encodeCp, encodeMate, J, NO_SECOND } from "../codec";
 import { intentOf } from "../intent";
 import { replaySan, uciOf } from "../replay";
 import { askText, threatFact } from "./ask";
-import { bestDecisionText, CLEAN_LOSS_LINE, moveText } from "./clean";
+import { bestDecisionText, CLEAN_LOSS_LINE, cleanLossEndOf, cleanLossLine, moveText } from "./clean";
 import { COACH_LINE_MAX, coachLineText } from "./coachline";
 import { headlineText, type HeadlineInput } from "./headline";
 import { seeExchange, see } from "../see";
@@ -337,6 +337,33 @@ describe("coach line (§8.7, COV C-02)", () => {
     );
     assert.equal(coachLineText({ ...base, legendFinish: null, isClean: true, result: "loss" }), CLEAN_LOSS_LINE);
     assert.equal(coachLineText({ ...base, legendFinish: null }), NOTHING_TO_FIX);
+  });
+
+  // 2026-12-03 staging (old m10): after the member's own resignation of a clean game the line said "the result came
+  // from elsewhere"; the ending is named when it is known.
+  it("a clean loss names how it ended: resignation, flag, abandonment; unknown keeps the generic line", () => {
+    const base = { legendFinish: null, turningPoint: null, isClean: true, bestDecision: null, result: "loss" as const };
+    assert.equal(coachLineText({ ...base, end: "resignation" }), "You kept the balance; the game ended by resignation, not on the board.");
+    assert.equal(coachLineText({ ...base, end: "timeout" }), "You kept the balance; the clock decided this one.");
+    assert.equal(coachLineText({ ...base, end: "abandoned" }), "You kept the balance; the game ended when you left it.");
+    assert.equal(coachLineText({ ...base, end: null }), CLEAN_LOSS_LINE);
+    assert.equal(cleanLossLine(cleanLossEndOf("RESIGNATION")), "You kept the balance; the game ended by resignation, not on the board.");
+    assert.equal(cleanLossEndOf("TIMEOUT"), "timeout");
+    assert.equal(cleanLossEndOf("ABANDONED"), "abandoned");
+    assert.equal(cleanLossEndOf("CHECKMATE"), null);
+    assert.equal(cleanLossEndOf(null), null);
+    const summary = summarySentences({
+      accuracy: 98,
+      oppAccuracy: 64,
+      phaseAccuracy: [98, -1, -1],
+      turningPoint: null,
+      momentsCount: 0,
+      isClean: true,
+      result: "loss",
+      end: "resignation",
+    }).map((x) => x.t);
+    assert.equal(summary.at(-1), "You kept the balance; the game ended by resignation, not on the board.");
+    assert.ok(!summary.some((t) => t.includes("came from elsewhere")));
   });
 
   it("a candidate over 160 characters falls through", () => {

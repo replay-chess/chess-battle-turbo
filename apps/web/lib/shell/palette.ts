@@ -32,8 +32,8 @@ export const QUICK_MATCH_HREF = "/queue?time=300&increment=3";
 export const WEAKNESS_PALETTE_HREF = "/train/weakness?from=palette";
 
 /**
- * The Phase 1 rows, in curated order. No Home, My Games, Mistake Bank, Review
- * or Ask-the-Coach rows: those destinations don't exist yet. P6 (phase-06 plan §7.8) adds "Weakness Profile"
+ * The Phase 1 rows, in curated order. Home, Train, Mistake Bank and Review join with their flags (`home`, `train`,
+ * `review-v3`), as the sidebar shows them (staging 2026-12-03 N1). P6 (phase-06 plan §7.8) adds "Weakness Profile"
  * (G then W) while the viewer has `train` and `weakness` on; hidden otherwise ("no dead links").
  */
 export function buildPaletteRows({
@@ -51,18 +51,25 @@ export function buildPaletteRows({
   /** The shell's destination flags (P6: the Weakness Profile row). */
   flags?: NavFlags;
 }): PaletteRow[] {
-  const go = (key: "play" | "tournaments" | "legends" | "openings" | "profile", hint?: string): PaletteRow => {
+  type GoKey = "home" | "play" | "tournaments" | "train" | "bank" | "legends" | "openings" | "review" | "profile";
+  const go = (key: GoKey, hint?: string): PaletteRow => {
     const d = destination(key);
     return { id: key, group: "goto", title: d.label, hint, href: destinationHref(d, me, { demo, flags }) };
   };
+  const lit = (key: "home" | "train" | "bank" | "review", hint?: string): PaletteRow[] =>
+    isEnabled(destination(key), flags) ? [go(key, hint)] : [];
   const rows: PaletteRow[] = [
+    ...lit("home", "G then H"),
     go("play", "G then P"),
     go("tournaments"),
+    ...lit("train"),
+    ...lit("bank", "G then M"),
     go("legends", "G then L"),
     go("openings"),
     ...(isEnabled(destination("weakness"), flags)
       ? [{ id: "weakness", group: "goto" as const, title: destination("weakness").label, hint: "G then W", href: demo ? "#weakness" : WEAKNESS_PALETTE_HREF }]
       : []),
+    ...lit("review", "G then R"),
     go("profile"),
     { id: "membership", group: "goto", title: "Membership", href: membershipHref(me, demo, flags) },
     { id: "find-opponent", group: "actions", title: "Find an Opponent · 5+3", href: QUICK_MATCH_HREF },

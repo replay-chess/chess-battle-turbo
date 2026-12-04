@@ -11,7 +11,10 @@
 //      of them that runs meanwhile inserts nothing, and step 3 (a new READ COMMITTED snapshot) sees any matched game
 //      that committed before the locks were granted (FIX-3: a player is never in two live games).
 //   3. One statement of checks: the accepter's live human game (`games_open_idx`) → 409 already_in_game + its ref;
-//      for a rated link the creator's live rated game → 409 already_in_game; the pair's finished rated games in 24 h
+//      the creator's game in progress (any human mode, rated or casual link) → 409 already_in_game without a ref
+//      (fix-b, staging M7: plan §8.9 step 3 checked rated only, so a casual link accepted while the creator played a
+//      rated game put the creator in two live games; FIX-3's rule is "a player is never in two live games"). The
+//      creator's own WAITING legacy invites do not count (no game is being played); the pair's finished rated games in 24 h
 //      (`game_players_h2h_idx`, aborted games excluded) → the 4th and later are casual (§8.5 rule 5); whether the
 //      accepter's account is under an hour old (`challenge_accepted.signed_up_from_link`).
 //   4. Both effective ratings in one statement (`getEffectiveRatings`: the stored row or the seed rule).
@@ -130,26 +133,26 @@ export function acceptReadBackSql(code: string): Prisma.Sql {
 interface ChecksRow {
   pair: number;
   myLive: string | null;
-  creatorLiveRated: string | null;
+  creatorLive: string | null;
   newAccount: boolean;
 }
 
-/** The accepter's live game, the creator's live rated game, the pair cap count and the account age, in one statement. */
+/** The accepter's live game, the creator's game in progress, the pair cap count and the account age, in one statement. */
 export function acceptChecksSql(me: bigint, creator: bigint): Prisma.Sql {
-  const live = (who: bigint, ratedOnly: boolean) => Prisma.sql`
+  // `playingOnly`: IN_PROGRESS only (the creator's own unexpired WAITING legacy invite is not a game being played).
+  const live = (who: bigint, playingOnly: boolean) => Prisma.sql`
     SELECT g."referenceId" FROM games g
      WHERE g.status IN ('WAITING_FOR_OPPONENT', 'IN_PROGRESS')
        AND (g."whitePlayerId" = ${who} OR g."blackPlayerId" = ${who})
        AND g.mode IN ('ONLINE', 'FRIEND', 'TOURNAMENT')
-       AND (g.status = 'IN_PROGRESS' OR g."expiresAt" > ${NOW_UTC})
-       ${ratedOnly ? Prisma.sql`AND g.rated` : Prisma.empty}
+       AND ${playingOnly ? Prisma.sql`g.status = 'IN_PROGRESS'` : Prisma.sql`(g.status = 'IN_PROGRESS' OR g."expiresAt" > ${NOW_UTC})`}
      ORDER BY g."createdAt" DESC LIMIT 1`;
   return Prisma.sql`
     SELECT (SELECT count(*)::int FROM game_players
              WHERE "userId" = ${creator} AND "opponentUserId" = ${me} AND rated
                AND result IN ('WIN', 'LOSS', 'DRAW') AND "endedAt" > ${NOW_UTC} - interval '24 hours') AS pair,
            (${live(me, false)}) AS "myLive",
-           (${live(creator, true)}) AS "creatorLiveRated",
+           (${live(creator, true)}) AS "creatorLive",
            COALESCE((SELECT "createdAt" > ${NOW_UTC} - interval '1 hour' FROM users WHERE id = ${me}), false) AS "newAccount"`;
 }
 
@@ -205,7 +208,7 @@ export async function acceptChallenge(db: TransactionRunner, input: AcceptChalle
     await tx.$executeRaw(liveGameLockSql([me, row.creatorId]));
     const [checks] = await tx.$queryRaw<ChecksRow[]>(acceptChecksSql(me, row.creatorId));
     if (checks?.myLive) throw conflict("already_in_game", checks.myLive);
-    if (row.rated && checks?.creatorLiveRated) throw conflict("already_in_game");
+    if (checks?.creatorLive) throw conflict("already_in_game");
     const rated = row.rated && (checks?.pair ?? 0) < PAIR_RATED_CAP;
 
     const pool = poolOfRow(row);

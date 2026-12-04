@@ -121,11 +121,22 @@ export function ChallengeAcceptScreen({ code, dto, state, viewer, paywall, legac
   // the creator, colour and clock under "This Game Doesn't Exist"): neutral bars over the dimmed start position.
   const dead = shown === "unavailable";
   const live = dead ? null : dto;
-  const mySide = live ? inviteeSide(live) : null;
+  // `own_link`: the viewer IS the creator, so the creator's bar is the viewer's own (bottom) and the other seat is the
+  // friend who has not joined yet (as on the share page). Before, the creator showed in both bars (staging m16).
+  const own = shown === "own_link" && live !== null;
+  const mySide = live ? (own ? creatorSideOf(live) : inviteeSide(live)) : null;
   const orientation = mySide ?? "w";
   const clock = live ? clockLabel(live.tc.initialSeconds) : "–";
   const waiting = shown === "default" || shown === "logged_out" || shown === "paywalled" || shown === "joining";
-  const top = live ? (
+  const top = own ? (
+    <ChallengeBar
+      initials="?"
+      name={ACCEPT_COPY.friendName}
+      sub={ACCEPT_COPY.friendJoins}
+      clock={clock}
+      testId="challenge-bar-creator"
+    />
+  ) : live ? (
     <ChallengeBar
       initials={live.creator.initials}
       avatarUrl={live.creator.avatarUrl}
@@ -190,7 +201,8 @@ export function ChallengeAcceptScreen({ code, dto, state, viewer, paywall, legac
               ) : undefined
             }
           >
-            {ACCEPT_COPY.inGame}
+            {/* No game to return to: it is the creator who is playing (fix-b, staging M7), not the viewer. */}
+            {failure.gameRef ? ACCEPT_COPY.inGame : ACCEPT_COPY.creatorInGame(name)}
           </Banner>
         ) : failure?.kind === "failed" ? (
           <Banner tone="bad" live="assertive" data-testid="challenge-accept-failed">
@@ -317,13 +329,17 @@ export function ChallengeAcceptScreen({ code, dto, state, viewer, paywall, legac
       </div>
     );
   } else {
+    // An expired link says so (staging pass 8-9-11: "This Game Doesn't Exist" for a link that simply ran out). The
+    // state stays `unavailable` (§4.5); only an expired public status changes the copy. A lapsed creator's link
+    // (`unavailable`) and a cancelled one keep the neutral copy: their reason is never shown.
+    const expired = !legacy && dto?.status === "expired";
     body = (
-      <div role="alert" className="flex flex-col gap-2.5" data-testid="challenge-unavailable">
+      <div role="alert" className="flex flex-col gap-2.5" data-testid="challenge-unavailable" data-reason={expired ? "expired" : undefined}>
         <span className="ch-lbl" data-tone="bad">
-          {ACCEPT_COPY.unavailableEyebrow}
+          {expired ? ACCEPT_COPY.expiredEyebrow : ACCEPT_COPY.unavailableEyebrow}
         </span>
-        <h1 className="ch-h1">{ACCEPT_COPY.unavailableTitle}</h1>
-        <p className="m-0 ch-soft">{legacy ? ACCEPT_COPY.legacyBody : ACCEPT_COPY.unavailableBody}</p>
+        <h1 className="ch-h1">{expired ? ACCEPT_COPY.expiredTitle : ACCEPT_COPY.unavailableTitle}</h1>
+        <p className="m-0 ch-soft">{legacy ? ACCEPT_COPY.legacyBody : expired ? ACCEPT_COPY.expiredBody : ACCEPT_COPY.unavailableBody}</p>
         <div>
           <Button asChild variant="primary">
             <Link href={viewer ? "/play?tab=online" : "/"}>{ACCEPT_COPY.findAnother}</Link>

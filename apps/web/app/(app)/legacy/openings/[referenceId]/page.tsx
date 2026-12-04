@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { plural } from "@/components/learn/legend-format";
 import { BASE_URL, safeJsonLd } from "@/lib/seo";
 import { Navbar } from "@/app/components/Navbar";
 import { Footer } from "@/app/components/Footer";
@@ -127,7 +128,7 @@ export default async function OpeningDetailPage({ params }: Props) {
                   style={{ fontFamily: "'Geist', sans-serif" }}
                   className="text-[10px] text-cb-text-faint uppercase tracking-wider"
                 >
-                  {opening.moveCount} plies · {opening.sideToMove} to move
+                  {plural(opening.moveCount, "ply", "plies")} · {opening.sideToMove} to move
                 </span>
               </div>
               <h1

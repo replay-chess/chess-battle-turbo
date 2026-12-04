@@ -29,6 +29,7 @@ import { acceptMoves, pass2Candidates } from "@repo/chess-analysis/moments";
 import { regradeAnalysis } from "@repo/chess-analysis/regrade";
 import { replayUci, type Replay } from "@repo/chess-analysis/replay";
 import type { LineFacts } from "@repo/chess-analysis/review";
+import { cleanLossEndOf } from "@repo/chess-analysis/text/clean";
 import { analysisEngine, ENGINE_PROFILE, GRADING_VERSION, profileOf } from "@repo/chess-analysis/version";
 import { checkpointSpacing, isCheckpointPly } from "@repo/contracts/http/plain";
 import { ANALYSIS_MIN_PLIES, bandOf, streamsProgress } from "@repo/contracts/internal/jobs";
@@ -506,6 +507,7 @@ class Run {
         members: game.members.map((m) => ({
           side: m.color,
           result: memberResult(m),
+          end: m.result === "LOSS" ? cleanLossEndOf(game.endMethod) : null,
           legend: this.legendFor(m, facts, game),
         })),
       }),
@@ -873,6 +875,7 @@ class Run {
         members: game.members.map((m) => ({
           side: m.color,
           result: memberResult(m),
+          end: m.result === "LOSS" ? cleanLossEndOf(game.endMethod) : null,
           legend: this.legendFor(m, facts, game),
         })),
         isBook: (epd) => book.book.has(epd),

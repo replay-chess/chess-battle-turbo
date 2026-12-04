@@ -20,12 +20,22 @@ import {
   type StartPosition,
 } from "@/lib/games/start.server";
 import { rawDb } from "@/lib/games/snapshot.server";
+import { liveGameLockSql } from "@repo/db/live";
+import { readPlayingGames } from "@/lib/play/live-game";
 import { getDefaultFen } from "./position-selector";
 
 const DEMO_USER_CODE = "DEMO_PLAYER_001";
 const QUEUE_TIMEOUT_SECONDS = 60;
 const TIGHT_RATING_RANGE = 200;
 const WIDE_RATING_RANGE = 400;
+
+/** The member is playing a human game (409 already_in_game + its ref at the route). */
+export class AlreadyInGameError extends Error {
+  constructor(readonly gameRef: string) {
+    super("Finish your current game first.");
+    this.name = "AlreadyInGameError";
+  }
+}
 
 /**
  * Creates a new matchmaking request and attempts immediate matching
@@ -64,6 +74,10 @@ export async function createMatchRequest(
   if (existingEntry) {
     throw new Error("User already has an active queue entry");
   }
+
+  // 2b. One live game per player (fix-b, staging M7): no search while playing a human game.
+  const [playing] = await readPlayingGames(rawDb(prisma), [user.id]);
+  if (playing) throw new AlreadyInGameError(playing.ref);
 
   // 3. Determine time control type and get rating
   const timeControlType = getTimeControlType(input.initialTimeSeconds);
@@ -197,6 +211,12 @@ async function tryFindMatch(params: {
             AND "timeControlSeconds" = ${params.timeControlSeconds}
             AND "incrementSeconds" = ${params.incrementSeconds}
             AND "expiresAt" > NOW()
+            AND NOT EXISTS (
+              SELECT 1 FROM games g
+               WHERE g.status IN ('WAITING_FOR_OPPONENT', 'IN_PROGRESS') AND g.status = 'IN_PROGRESS'
+                 AND g.mode IN ('ONLINE', 'FRIEND', 'TOURNAMENT')
+                 AND (g."whitePlayerId" = matchmaking_queue."userId" OR g."blackPlayerId" = matchmaking_queue."userId")
+            )
             AND (
               rating IS NULL
               OR rating BETWEEN ${params.rating - WIDE_RATING_RANGE}
@@ -220,6 +240,12 @@ async function tryFindMatch(params: {
             AND "timeControlSeconds" = ${params.timeControlSeconds}
             AND "incrementSeconds" = ${params.incrementSeconds}
             AND "expiresAt" > NOW()
+            AND NOT EXISTS (
+              SELECT 1 FROM games g
+               WHERE g.status IN ('WAITING_FOR_OPPONENT', 'IN_PROGRESS') AND g.status = 'IN_PROGRESS'
+                 AND g.mode IN ('ONLINE', 'FRIEND', 'TOURNAMENT')
+                 AND (g."whitePlayerId" = matchmaking_queue."userId" OR g."blackPlayerId" = matchmaking_queue."userId")
+            )
           ORDER BY
             CASE WHEN rating IS NULL THEN 0 ELSE 1 END,
             "createdAt" ASC
@@ -229,6 +255,15 @@ async function tryFindMatch(params: {
 
     const opponent = opponents[0] ?? null;
     if (!opponent) {
+      return null;
+    }
+
+    // One live game per player (fix-b, staging M7): both members' live-game locks (the keys the accept use case and
+    // the socket matchmaker take), then a fresh check that neither is playing a human game; a busy pair is not matched
+    // (the caller keeps searching; the candidate filter above already skips members in a game).
+    const db = rawDb(tx);
+    await db.$executeRaw(liveGameLockSql([params.userId, opponent.userId]));
+    if ((await readPlayingGames(db, [params.userId, opponent.userId])).length > 0) {
       return null;
     }
 

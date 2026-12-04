@@ -8,6 +8,7 @@
 // P6 lights up (phase-06 plan §7.1.5; DR/V3TrainHub "Weakness drills" row and the Theme mastery "Weakness profile"
 // link): the row renders only when R1 carries `allTraining.weakness` (flag on and a READY profile); the link only when
 // the screen passes `weaknessHref` (flag on). Without them the markup is P5's.
+import { Fragment } from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Check, Flame, Landmark, Puzzle, Target } from "lucide-react";
 import type { DuePreview, LastMove, PlanStep, TrainToday } from "@repo/contracts/http/train";
@@ -15,6 +16,7 @@ import { MiniBoard } from "@/components/board/MiniBoard";
 import type { Sq } from "@/components/board/types";
 import { ProgressBar } from "@/components/ui/progress";
 import { Tag } from "@/components/ui/tag";
+import { handleSegments } from "@/lib/ui/handle-breaks";
 import { cn } from "@/lib/utils";
 import { LegendLessonsRow } from "./LegendLessonsRow";
 import { OpeningLinesRow } from "./OpeningLinesRow";
@@ -147,12 +149,19 @@ function DueThumb({ p, onFollow, hideWide }: { p: DuePreview; onFollow?: () => v
     >
       <MiniBoard fen={p.fen} orientation={p.orient} size={56} lastMove={lastMoveSquares(p.lastMove)} label={p.label} className="shrink-0" />
       {/* Narrow cards (1152–1280 px, zoom) wrap the theme and the opponent and keep the move number on its own line:
-          nothing is cut to an ellipsis (FIX-1 the move number, FIX-2 the opponent; a 30-character handle has no spaces,
-          so it may break anywhere). */}
+          nothing is cut to an ellipsis (FIX-1 the move number, FIX-2 the opponent). A handle has no spaces: it wraps at its
+          seams (after _ - . and before a capital, `handleSegments`), and only a seamless handle longer than the line
+          breaks anywhere (staging m4: "FairChess_on_YouTub / e"). */}
       <span className="flex min-w-0 flex-col">
         <span className="line-clamp-2 text-overline break-words text-cb-text">{p.themeLabel}</span>
         <span className="text-ui text-cb-text-soft [overflow-wrap:anywhere]" data-testid="train-due-thumb-opponent">
-          vs {p.opponent}
+          vs{" "}
+          {handleSegments(p.opponent).map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 ? <wbr /> : null}
+              {part}
+            </Fragment>
+          ))}
         </span>
         <span className="text-ui whitespace-nowrap text-cb-text-soft">move {p.moveNo}</span>
       </span>

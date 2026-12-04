@@ -107,6 +107,8 @@ export interface LoadedGame {
   completedAtMs: number | null;
   ecoCode: string | null;
   openingName: string | null;
+  /** games."endMethod" (enum text): the clean-loss line names a resignation, a flag or an abandonment. */
+  endMethod?: string | null;
   members: GameMember[];
   analysis: StoredAnalysis | null;
   legend: LegendSource | null;

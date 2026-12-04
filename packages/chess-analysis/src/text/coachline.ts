@@ -8,7 +8,7 @@
 //   4. "Nothing big to fix in this one."
 // A candidate longer than COACH_LINE_MAX falls through to the next rule.
 
-import { CLEAN_LOSS_LINE, moveText } from "./clean";
+import { cleanLossLine, moveText, type CleanLossEnd } from "./clean";
 import { NOTHING_TO_FIX, type MemberResult } from "./summary";
 
 export const COACH_LINE_MAX = 160;
@@ -20,6 +20,8 @@ export interface CoachLineInput {
   isClean: boolean;
   bestDecision: string | null;
   result: MemberResult | null;
+  /** How a lost game ended (the clean-loss line names it); omitted = unknown. */
+  end?: CleanLossEnd | null;
 }
 
 export function coachLineText(c: CoachLineInput): string {
@@ -30,7 +32,7 @@ export function coachLineText(c: CoachLineInput): string {
     candidates.push(`${moveText(l.ply, l.startPly, l.san)} finished it the way ${l.name} did${when}.`);
   }
   candidates.push(c.turningPoint);
-  if (c.isClean) candidates.push(c.bestDecision ?? (c.result === "loss" ? CLEAN_LOSS_LINE : null));
+  if (c.isClean) candidates.push(c.bestDecision ?? (c.result === "loss" ? cleanLossLine(c.end) : null));
   for (const s of candidates) if (s && s.length <= COACH_LINE_MAX) return s;
   return NOTHING_TO_FIX;
 }

@@ -9,6 +9,7 @@
 // Adding a phase's events: create src/events/<area>.ts, spread it into EVENTS
 // below, and add its test beside it.
 import { z } from "zod";
+import { catalogSlugKeys } from "./catalog-slug";
 import { accountsClientEvents, accountsEvents, accountsServerEvents } from "./events/accounts";
 import { billingClientEvents, billingEvents, billingServerEvents } from "./events/billing";
 import { coachClientEvents, coachEvents, coachServerEvents } from "./events/coach";
@@ -160,6 +161,7 @@ export {
   SOUND_TESTS,
 } from "./events/account";
 export { FORBIDDEN_PROPERTY_NAMES, PII_PATTERNS, findPii, type PiiFinding } from "./pii";
+export { CATALOG_SLUG, catalogSlug, catalogSlugKeys, slugOf } from "./catalog-slug";
 export { CONSENT_EXEMPT, CONSENT_EXEMPT_REGISTRIES, isConsentExempt } from "./consent-exempt";
 
 export const EVENTS = {
@@ -253,6 +255,17 @@ export const COMMON_PROPERTY_NAMES = Object.keys(COMMON_PROPERTIES.shape) as Arr
 
 export function isEventName(name: string): name is EventName {
   return Object.prototype.hasOwnProperty.call(EVENTS, name);
+}
+
+const slugKeyCache = new Map<string, ReadonlySet<string>>();
+/** The properties an event declares as published-catalogue slugs (`catalogSlug`); empty for an unknown event. */
+export function catalogSlugKeysOf(name: string): ReadonlySet<string> {
+  let keys = slugKeyCache.get(name);
+  if (!keys) {
+    keys = new Set(isEventName(name) ? catalogSlugKeys(EVENTS[name]) : []);
+    slugKeyCache.set(name, keys);
+  }
+  return keys;
 }
 
 /** Property names declared by an event's schema. */

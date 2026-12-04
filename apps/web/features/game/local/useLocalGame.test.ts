@@ -85,6 +85,8 @@ interface Rig {
   checkpoints: { rev: number; mode: string; plies: number }[];
   completes: CompleteBody[];
   created: GameCreateInput[];
+  /** The `onError` of each create (fails it, as a rejected POST /api/games would). */
+  createFailed: (() => void)[];
   tracked: { name: string; props: Record<string, unknown> }[];
   engineCalls: { reply: number; best: number; evaluate: number };
   bus: Bus;
@@ -123,6 +125,7 @@ function rig(
     checkpoints: [],
     completes: [],
     created: [],
+    createFailed: [],
     tracked: [],
     engineCalls: { reply: 0, best: 0, evaluate: 0 },
     bus,
@@ -156,7 +159,10 @@ function rig(
   let lockN = 0;
   const ctl = createLocalController(snap, {
     engine,
-    createGame: (b) => r.created.push(b),
+    createGame: (b, onError) => {
+      r.created.push(b);
+      r.createFailed.push(onError ?? (() => {}));
+    },
     complete:
       opts.complete ??
       (async (b) => {
@@ -241,6 +247,20 @@ test("Hint twice: piece, then arrow + SAN; a third press repeats uncounted; a mo
   assert.equal(g.journal.get(REF)?.assists.hints, 2);
   g.ctl.move(mv("g1f3"));
   assert.equal(view(g.ctl).bot?.hint, null);
+  g.detach();
+});
+
+test("Hint pressed while viewing an earlier ply returns to the live position and shows the hint there", async () => {
+  const g = rig(snapshot(), { replies: ["e7e5"], best: "g1f3" });
+  g.ctl.move(mv("e2e4"));
+  await advance(900);
+  assert.equal(moves(g.ctl), "e2e4 e7e5");
+  g.ctl.store.dispatch({ type: "view", ply: 1 });
+  assert.equal(view(g.ctl).view, 1, "viewing 1.e4");
+  g.ctl.hint!();
+  assert.equal(view(g.ctl).view, null, "back to live at once");
+  await settle();
+  assert.equal(view(g.ctl).bot?.hint?.text, "Hint 1 of 2: look at your knight.");
   g.detach();
 });
 
@@ -420,6 +440,28 @@ test("page hidden on your turn pauses your clock; the bot never moves while hidd
   g.detach();
 });
 
+test("regression: staging m17 — hiding the page journals the running clock, and a reload resumes it (no time given back)", async () => {
+  const g = rig(snapshot(), { replies: ["e7e5"] });
+  g.ctl.move(mv("e2e4"));
+  await advance(900);
+  assert.equal(moves(g.ctl), "e2e4 e7e5");
+  await advance(9_000); // White thinks 9 s on a running clock
+  const live = view(g.ctl).state.clocks;
+  const expected = live.w - (t - live.at);
+  g.ctl.setHidden(true);
+  const j = g.journal.get(REF);
+  assert.equal(j?.running?.side, "w");
+  assert.equal(j?.running?.ply, 2);
+  assert.ok(Math.abs((j?.running?.ms ?? 0) - expected) < 5, "the journal holds the clock as of the hide");
+  g.detach();
+  await advance(20_000); // the reload takes a while: not charged (owner Q6)
+  const again = rig(snapshot(), { journal: g.journal });
+  const c = view(again.ctl).state.clocks;
+  assert.equal(c.run, "w");
+  assert.ok(Math.abs(c.w - (j?.running?.ms ?? 0)) < 5, `resumed at ${c.w}, not the last move's clock`);
+  again.detach();
+});
+
 test("checkpoints: a keepalive fetch every 10 plies; none when nothing changed", async () => {
   const g = rig(snapshot());
   for (let i = 0; i < 5; i++) {
@@ -580,10 +622,17 @@ test("engine failure shows the engine error; Try again (sync) retries and the bo
   detach();
 });
 
-test("Rematch and Restart create a new bot game from this one (colours handled by the server)", () => {
+test("Rematch and Restart create a new bot game from this one (colours handled by the server); one create at a time with a busy state", () => {
   const g = rig(snapshot({ initialTimeSeconds: 180, incrementSeconds: 2 } as Partial<GameRecord>));
   g.ctl.offerRematch();
+  // regression: staging m13 — the create is visible while in flight, and a second press does not start another game.
+  assert.equal(view(g.ctl).bot?.creating, "rematch");
   g.ctl.restart!();
+  assert.equal(g.created.length, 1, "Restart waits while the rematch is being created");
+  g.createFailed[0]!(); // the rematch failed: the buttons come back
+  assert.equal(view(g.ctl).bot?.creating, null);
+  g.ctl.restart!();
+  assert.equal(view(g.ctl).bot?.creating, "restart");
   assert.deepEqual(g.created, [
     { mode: "BOT", parentGameRef: REF, reason: "rematch", tc: { initialSeconds: 180, incrementSeconds: 2 } },
     { mode: "BOT", parentGameRef: REF, reason: "restart", tc: { initialSeconds: 180, incrementSeconds: 2 } },

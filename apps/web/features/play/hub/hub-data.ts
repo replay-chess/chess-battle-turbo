@@ -6,13 +6,15 @@ import type { Side } from "@repo/contracts/socket/game";
 import type { PlayPrefs } from "@repo/contracts/http/preferences";
 import type { LegendPoolEntry } from "@repo/game-core/matchmaking/types";
 import { startIsRated } from "@repo/game-core/rating/rules";
-import type { RatingPool } from "@repo/game-core/rules/timeClass";
-import type { PositionCard } from "@/lib/play/legend-play";
+import { presetOf, type RatingPool, type TcPreset } from "@repo/game-core/rules/timeClass";
+import { fenKey, type PositionCard } from "@/lib/play/legend-play";
 import type { HubOverrides, HubPosition } from "./hub-state";
 import { positionName, positionSub, themeLabel } from "./hub-copy";
 
 /** A Legend list row (the card fields the hub shows). */
 export type HubPositionCard = HubPosition & {
+  /** The position's own clock as a hub preset ("3+2"), or null when it is not one of the nine (P8 practice games use it). */
+  tc: TcPreset | null;
   name: string;
   sub: string;
   theme: string | null;
@@ -39,6 +41,11 @@ export type HubSource = "nav" | "home" | "game_over" | "deeplink";
 
 export type HubInitial = {
   positions: HubPositionCard[];
+  /**
+   * The Legend CTA opens Phase 8's practice route `/play/legend/<slug>` (`learn-v3` on: `positions` are P8's verified
+   * practice set by P8 slug); false: a bot game from the position (`positions` are the pre-P8 list by referenceId).
+   */
+  legendPractice: boolean;
   /** Practice positions a Friend challenge may be rated from (balanced: in `LEGEND_POOL`). */
   ratedSlugs: string[];
   /** Null when the Online legend option is hidden (flag off, or fewer than 3 balanced positions). */
@@ -64,6 +71,7 @@ export function toHubCard(card: PositionCard): HubPositionCard {
     slug: card.slug,
     fen: card.fen,
     heroSide: card.heroSide,
+    tc: presetOf(card.tc),
     name: positionName(card),
     sub: positionSub(card),
     theme: themeLabel(card.themes),
@@ -112,6 +120,8 @@ export function hubSource(src: string | undefined, hasParams: boolean): HubSourc
 /** What the loader read (or a test, or the demo route, built). */
 export type HubSources = {
   practice: readonly PositionCard[];
+  /** `practice` is Phase 8's catalogue and the Legend CTA plays P8's route (`HubInitial.legendPractice`). */
+  legendPractice: boolean;
   legendPool: readonly LegendPoolEntry[];
   /** `online-legend-pool`. */
   legendPoolFlag: boolean;
@@ -134,17 +144,20 @@ export function buildHubInitial(src: HubSources, deps: { positionOfTheDay: <T>(n
   const nowMs = src.now.getTime();
   const positions = src.practice.filter((c) => c.availableFrom === null || Date.parse(c.availableFrom) <= nowMs).map(toHubCard);
   // `LEGEND_POOL` holds the balanced positions only (|cp| ≤ 150, generated); a Friend game from one of them may be rated.
+  // The pool names the slugs of the reader it was generated from: a card of the other slug space matches by FEN.
   const balanced = src.legendPool.filter((e) => startIsRated({ kind: "legend", balanceCp: e.balanceCp }));
-  const ratedSlugs = positions.filter((p) => balanced.some((e) => e.slug === p.slug)).map((p) => p.slug);
+  const balancedFens = new Set(balanced.map((e) => fenKey(e.fen)));
+  const ratedSlugs = positions.filter((p) => balanced.some((e) => e.slug === p.slug) || balancedFens.has(fenKey(p.fen))).map((p) => p.slug);
   let pod: HubPodPosition | null = null;
   if (src.legendPoolFlag && deps.usable(balanced)) {
     const entry = deps.positionOfTheDay(src.now, balanced);
-    pod = toPod(entry, positions.find((p) => p.slug === entry.slug) ?? null);
+    pod = toPod(entry, positions.find((p) => p.slug === entry.slug || fenKey(p.fen) === fenKey(entry.fen)) ?? null);
   }
   const src0 = Array.isArray(src.params.src) ? src.params.src[0] : src.params.src;
   const hasParams = Object.keys(src.params).some((k) => k !== "src");
   return {
     positions,
+    legendPractice: src.legendPractice,
     ratedSlugs,
     pod,
     ratings: hubRatings(src.viewer.ratings),

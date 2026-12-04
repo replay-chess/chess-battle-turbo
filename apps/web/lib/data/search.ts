@@ -94,9 +94,21 @@ export function filterPositions(q: string, positions: readonly PositionHit[], hr
   return out;
 }
 
-/** Openings arrive pre-ranked (P8 §8.9); re-scored on the title, and an ECO or moves hit keeps at least 1. */
+/**
+ * Openings arrive pre-ranked (P8 §8.9); re-scored on the title, and an ECO or moves hit keeps at least 1. The catalogue
+ * names several positions alike (three "Ruy Lopez: Morphy Defense" rows: C70 and two C78 move orders): a search row
+ * shows the name, so only the best-ranked opening of each name is kept (staging 2026-12-03 m18, the palette listed the
+ * name twice). The others stay one click away on that opening's family page.
+ */
 export function openingResults(q: string, openings: readonly OpeningHit[], href: SearchDeps["href"]["opening"]): Ranked[] {
-  return openings.map((o) => ({
+  const names = new Set<string>();
+  const unique = openings.filter((o) => {
+    const key = o.name.trim().toLowerCase();
+    if (names.has(key)) return false;
+    names.add(key);
+    return true;
+  });
+  return unique.map((o) => ({
     type: "opening" as const,
     ref: cut(o.slug, 80),
     title: cut(o.name, 120),

@@ -15,7 +15,7 @@
 
 import type { GradeRule } from "../classify";
 import { evalFor, isMateEval, J, moveNo, type Color, type JudgementCode } from "../codec";
-import { CLEAN_LOSS_LINE } from "./clean";
+import { cleanLossLine, type CleanLossEnd } from "./clean";
 import { COLOR_NAME, other, play, replyLoss, sentence, tradePhrase, type Sentence } from "./facts";
 import { PHASE_NAMES } from "./phase";
 
@@ -74,6 +74,8 @@ export interface SummaryInput {
   momentsCount: number;
   isClean: boolean;
   result: MemberResult | null;
+  /** How a lost game ended (the clean-loss line names it); omitted = unknown. */
+  end?: CleanLossEnd | null;
 }
 
 function accuracySentences(s: SummaryInput): string[] {
@@ -95,7 +97,7 @@ function accuracySentences(s: SummaryInput): string[] {
 function closeSentence(s: SummaryInput): string {
   if (s.momentsCount === 1) return "1 moment is worth a second look.";
   if (s.momentsCount > 1) return `${s.momentsCount} moments are worth a second look.`;
-  if (s.isClean && s.result === "loss") return CLEAN_LOSS_LINE;
+  if (s.isClean && s.result === "loss") return cleanLossLine(s.end);
   return NOTHING_TO_FIX;
 }
 

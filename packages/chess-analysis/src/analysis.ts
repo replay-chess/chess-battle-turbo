@@ -22,6 +22,7 @@ import { pickMoments } from "./moments";
 import { replayUci, type Replay } from "./replay";
 import { bestMoveOf, buildReviewContent, type LineFacts, type ReviewContent } from "./review";
 import type { MemberResult } from "./text/summary";
+import type { CleanLossEnd } from "./text/clean";
 import { winSeries } from "./winpct";
 
 /** LineV1.pv is ≤ 200 characters. */
@@ -39,6 +40,8 @@ export interface StoredLine {
 export interface AnalysisMember {
   side: Color;
   result: MemberResult | null;
+  /** How the game ended for this member when they lost (text/clean.ts cleanLossEndOf); omitted = unknown. */
+  end?: CleanLossEnd | null;
   /** The member's legend comparison facts (legend games only) and the legend game's year. */
   legend?: { facts: ComparisonFacts; year: number | null } | null;
 }
@@ -163,6 +166,7 @@ export function gradeAnalysis(input: AnalysisInput): AnalysisResult {
       lines,
       side: m.side,
       result: m.result,
+      end: m.end ?? null,
       accuracy,
       phaseAccuracy: phase[m.side],
       division,

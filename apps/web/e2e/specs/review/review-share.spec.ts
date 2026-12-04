@@ -139,4 +139,46 @@ test.describe("share analysis", { tag: ["@p3"] }, () => {
       }
     },
   );
+
+  // 2026-12-03 staging (old N5): opening Share created the public link at once (A10 on mount). The screen now waits
+  // for Create Link; nothing is written before. Member A's archive-07 (no other spec shares it).
+  test("opening Share creates nothing until Create Link", async ({ member, page, reviewDb, seeded }) => {
+    test.setTimeout(180_000);
+    const ref = seeded.archive(7);
+    await reviewDb.$executeRaw`
+      UPDATE shares SET "revokedAt" = now()
+       WHERE "revokedAt" IS NULL AND "gameId" = (SELECT id FROM games WHERE "referenceId" = ${ref})`;
+    const shares = async () =>
+      Number(
+        (
+          await reviewDb.$queryRaw<{ n: bigint }[]>`
+            SELECT count(*) AS n FROM shares WHERE "gameId" = (SELECT id FROM games WHERE "referenceId" = ${ref})`
+        )[0]?.n ?? 0,
+      );
+    const before = await shares();
+    const posts: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "POST" && new URL(r.url()).pathname === `/api/review/${ref}/share`) posts.push(r.url());
+    });
+    await member("A");
+    await gotoOk(page, `/review/${ref}/share`);
+    const screen = page.getByTestId("share-screen");
+    await expect(screen).toHaveAttribute("data-state", "idle");
+    await expect(page.getByTestId("share-idle")).toContainText("Nothing is public yet");
+    await expect(page.getByTestId("share-copy-pgn")).toBeEnabled();
+    // The username choice before a link exists is local (no PATCH, no link).
+    await page.getByTestId("share-show-username").click();
+    await expect(page.getByTestId("share-preview-title")).toContainText("A Replay Chess player");
+    await page.waitForTimeout(3_000);
+    expect(posts, "no A10 on open").toEqual([]);
+    expect(await shares(), "no share row on open").toBe(before);
+
+    await page.getByTestId("share-create").click();
+    await expect(screen).toHaveAttribute("data-state", "ready", { timeout: 60_000 });
+    expect(posts).toHaveLength(1);
+    expect(await shares()).toBe(before + 1);
+    await expect(page.getByTestId("share-link")).toHaveValue(/\/r\/[a-z0-9]+$/);
+    await page.getByTestId("share-stop").click();
+    await expect(page.getByTestId("share-revoked")).toBeVisible();
+  });
 });

@@ -224,6 +224,17 @@ describe("telemetry audit", () => {
   });
 });
 
+describe("telemetry audit: catalogue slugs (fix-b 2026-12-04)", () => {
+  it("a typed search is not a leak when a later event names the catalogue position that contains it", () => {
+    const legend = { slug: "kasparov-topalov-1999", color: "hero", bot_elo: 1400, tc_initial_s: 300, tc_increment_s: 3, series_no: 1, reason: "new", entry: "playhub", study_s: 30 };
+    const ok = auditEvents([{ source: "server", event: "legend_practice_started", props: legend, ts: 0 }], ["Kasparov"]);
+    assert.deepEqual(ok, []);
+    // The typed text sent as the slug itself, or in a property that is not a catalogue slug, still fails.
+    const leak = auditEvents([{ source: "server", event: "legend_practice_started", props: { ...legend, slug: "kasparov" }, ts: 0 }], ["Kasparov"]);
+    assert.ok(leak.some((p) => p.includes("PII (forbidden)")), leak.join("\n"));
+  });
+});
+
 describe("console guard: the router's RSC fetch cut by a full-page navigation (WebKit)", () => {
   it("regression: webkit-rsc-abort: excuses a same-origin `_rsc` fetch, as WebKit and Playwright word it", () => {
     for (const t of [

@@ -149,6 +149,10 @@ export const ACCEPT_COPY = {
   unavailableEyebrow: "Unavailable",
   unavailableTitle: "This Game Doesn't Exist",
   unavailableBody: "It may have been cancelled, or the link is mistyped.",
+  /** `unavailable` for an expired link (the only dead-link reason the page names: expiry is not private). */
+  expiredEyebrow: "Link expired",
+  expiredTitle: "This Link Has Expired",
+  expiredBody: "Challenge links last 24 hours. Ask your friend for a new one.",
   legacyBody: "This link is from an older version of ReplayChess. Ask your friend for a new one.",
   findAnother: "Find Another Game",
   startedEyebrow: "Already started",
@@ -165,9 +169,14 @@ export const ACCEPT_COPY = {
   startTrial: "New Here? Start a 7-Day Free Trial",
   comeBack: "You'll come straight back to this challenge.",
   inGame: "Finish your current game first.",
+  /** 409 already_in_game without a ref: the creator is playing another game (CHL-3). */
+  creatorInGame: (name: string) => `${name} is in another game right now. Try again when it ends.`,
   returnToGame: "Return to Game",
   failed: "Couldn't accept. Try again.",
   you: "You",
+  /** `own_link`: the empty seat across from the creator (the share page's wording). */
+  friendName: "Your friend",
+  friendJoins: "joins from your link",
   /** The neutral opponent bar of `unavailable` (no details of the dead link). */
   opponent: "Opponent",
 } as const;

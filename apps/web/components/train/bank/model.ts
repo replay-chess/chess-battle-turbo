@@ -237,9 +237,20 @@ export function footerOf(page: BankPage, view: BankView, day: string | null): st
   return `${later} more scheduled for later days${tail}`;
 }
 
-/** "4 due" / "23 in bank" beside the tabs. */
-export function countLabel(visible: number, view: BankView): string {
-  return view === "due" ? `${visible} due` : `${visible} in bank`;
+/** "4 due" / "23 in bank" beside the tabs; `more` ("50+ due") when the total is unknown and more rows can load. */
+export function countLabel(n: number, view: BankView, more = false): string {
+  const v = `${n}${more ? "+" : ""}`;
+  return view === "due" ? `${v} due` : `${v} in bank`;
+}
+
+/**
+ * The count beside the tabs, the same number as the selected tab's (staging N3: a large bank read "Due · 413 /
+ * All · 416" on the tabs but "50 in bank" beside them, the size of the first loaded page). `tabCount` is the tab's own
+ * count (`Due · n` / `All · n`), null while the server does not know it (a large bank under a filter): then the loaded
+ * rows are counted, with "+" while more pages can load.
+ */
+export function listCountLabel(view: BankView, tabCount: number | null, loaded: number, hasMore: boolean): string {
+  return tabCount !== null ? countLabel(tabCount, view) : countLabel(loaded, view, hasMore);
 }
 
 /** "Show 4 Positions" / "Show 1 Position"; "Show Positions" while the count is unknown (a large bank). */

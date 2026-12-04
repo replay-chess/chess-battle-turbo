@@ -47,7 +47,11 @@
   @container rc-stage (width < 600px) {
     [data-rc-trainer] .rc-stage__in {
       --rc-bar-h: 56px;                                  /* the phone status block */
-      --rc-strip-min: 200px;                             /* the sheet keeps the coach and the grade bar in view */
+      /* The sheet keeps the coach and the grade bar in view: 200 px where the board is width-bound anyway (every real
+         phone at 100 %: 393×852 leaves the sheet 327 px), but on a phone that is wide for its height it takes only what
+         a full-width board leaves, down to the 140 px a short phone's sheet has (below). A fixed 200 px held a 316 px
+         board in a 531×682 window over an empty 200 px sheet during the solve (staging m9, 2026-12-03). */
+      --rc-strip-min: clamp(140px, 100cqh - var(--rc-bars) - var(--rc-foot) - (100cqw - 32px), 200px);
       --rc-board-max: calc(100cqw - 32px);               /* 16 px each side (V3iPhonePuzzle 358 of 393) */
     }
     [data-rc-trainer] .rc-stage__in[data-footer] { --rc-foot: calc(64px + var(--safe-bottom)); }

@@ -26,6 +26,8 @@ export const GAME_OVER_FRESH_MS = 60_000;
 
 export const GAME_OVER_COPY = {
   coachCta: "See What the Coach Thinks",
+  /** The same CTA while the AI coach (`coach` flag) is off: no coach promise (2026-12-03 staging, old N9). */
+  reviewCta: "See Your Review",
   openReview: "Open Review",
   analysing: (pct: number) => `Analysing · ${pct}%`,
   paused: "Review paused · retrying",
@@ -37,6 +39,12 @@ export const GAME_OVER_COPY = {
   progressLabel: "Analysing your game",
   ready: "Analysis ready",
 } as const;
+
+/** The primary link's label: the coach CTA (coach flag on) or the plain review CTA; Open Review otherwise. */
+export function primaryLabel(kind: "coach" | "open", coachOn: boolean): string {
+  if (kind !== "coach") return GAME_OVER_COPY.openReview;
+  return coachOn ? GAME_OVER_COPY.coachCta : GAME_OVER_COPY.reviewCta;
+}
 
 // ── seeding ─────────────────────────────────────────────────────────────────────────────────────────────────────
 export type ReviewSeed = {

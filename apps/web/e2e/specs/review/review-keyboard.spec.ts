@@ -95,4 +95,39 @@ test.describe("review keys · desktop-1440@100", { tag: ["@p3"] }, () => {
     await expect(page).toHaveURL(new RegExp(`/review/${ref}$`));
     await expect(page.getByTestId("tab-coach")).toHaveAttribute("aria-selected", "true");
   });
+
+  // 2026-12-03 staging (old m5): after a tab was CLICKED, ←/→/Home switched the Coach/Moves tabs instead of stepping
+  // the game. The tablist owns the arrows only while it has keyboard focus (WAI-ARIA tabs); a pointer activation
+  // hands focus to the tab panel, so the plan's stepping keys (§4.1) work again.
+  test("a clicked tab leaves ←/→/Home stepping the game; the focused tablist keeps its arrow keys", async ({ member, page, seeded }) => {
+    test.setTimeout(120_000);
+    const ref = seeded.archive(3);
+    await member("A");
+    await openReview(page, ref);
+    await expect(page.getByTestId("review-screen")).toHaveAttribute("data-status", "done");
+    const board = page.getByTestId("review-board");
+    const last = Number(await board.getAttribute("data-ply"));
+    const moves = page.getByTestId("tab-moves");
+    const coach = page.getByTestId("tab-coach");
+
+    await moves.click();
+    await expect(moves).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowLeft");
+    await expect(board).toHaveAttribute("data-ply", String(last - 1));
+    await expect(moves).toHaveAttribute("aria-selected", "true");
+    await coach.click();
+    await expect(coach).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Home");
+    await expect(board).toHaveAttribute("data-ply", "-1");
+    await page.keyboard.press("ArrowRight");
+    await expect(board).toHaveAttribute("data-ply", "0");
+    await expect(coach).toHaveAttribute("aria-selected", "true");
+
+    // Keyboard focus on a tab: ←/→ move between the tabs and leave the ply alone.
+    await coach.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(moves).toHaveAttribute("aria-selected", "true");
+    await expect(moves).toBeFocused();
+    await expect(board).toHaveAttribute("data-ply", "0");
+  });
 });

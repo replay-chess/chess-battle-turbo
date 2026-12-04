@@ -17,9 +17,10 @@ import type {
   PhaseW,
   TrainItem,
 } from "@repo/contracts/http/train";
-import { explainItem, type ExplainKind } from "@repo/chess-training/explain";
+import { explainItem, stepHints, type ExplainInput, type ExplainKind } from "@repo/chess-training/explain";
 import { newCardRow, previewAfterAgain, previewAll, type CardRow, type SchedulePrefs } from "@repo/chess-training/fsrs";
 import { dayLabel, playedAtLabel } from "@repo/chess-training/labels";
+import { puzzleWindow } from "@repo/chess-training/session";
 import type { CardState } from "@repo/chess-training/mastery";
 import { themeLabel } from "@repo/chess-training/themes";
 import { Chess } from "chess.js";
@@ -262,9 +263,24 @@ export type ItemBuild = {
   /** False for a practice item (no previews, no FSRS effect). */
   scheduled: boolean;
   source: ItemSource;
+  /** The member's puzzle rating now (puzzles' source line); null or absent when unknown. */
+  memberRating?: number | null;
 };
 
-const PUZZLE_SOURCE_LABEL = "Lichess puzzle · matched to your rating";
+/**
+ * A puzzle's source line, true for THIS puzzle (staging old m10: "matched to your rating" on a 2232 puzzle at 1744).
+ * A missed puzzle back on its FSRS schedule says so; a new one is "matched" only inside the selector's first window
+ * [R − 100, R + 150] (`puzzleWindow(R, 0)`, §8.6); a puzzle from a widened window (few candidates near R) says on
+ * which side of the rating it lies. Without the member's rating nothing is claimed.
+ */
+export function puzzleSourceLabel(puzzleRating: number, memberRating: number | null | undefined, card: Pick<CardRowDb, "reps"> | null): string {
+  if (card && num(card.reps) > 0) return "Lichess puzzle · back for review";
+  if (memberRating === null || memberRating === undefined || !Number.isFinite(memberRating)) return "Lichess puzzle";
+  const w = puzzleWindow(memberRating, 0);
+  if (puzzleRating > w.to) return "Lichess puzzle · above your rating";
+  if (puzzleRating < w.from) return "Lichess puzzle · below your rating";
+  return "Lichess puzzle · matched to your rating";
+}
 
 /** The Lichess puzzle's solver: the side NOT to move in the Lichess FEN (the setup move is the opponent's). */
 function solverOf(fen: string): "w" | "b" {
@@ -288,7 +304,7 @@ export function trainItemOf(b: ItemBuild, now: Date, timeZone: string, prefs: Sc
     const fen = positionAfter(r.fen, r.setupUci);
     const solution = splitUci(r.solution);
     const kind = r.kind === "REVIEW_POSITION" ? "review_position" : "mistake";
-    const explained = explainItem({
+    const input: ExplainInput = {
       fen,
       solution,
       playedUci: r.playedUci,
@@ -297,7 +313,8 @@ export function trainItemOf(b: ItemBuild, now: Date, timeZone: string, prefs: Sc
       mateBest: r.mateBest,
       theme: r.theme,
       kind: kind as ExplainKind,
-    });
+    };
+    const explained = explainItem(input);
     // P7 (phase-07 plan §4.7): the coach's verified text replaces the read-time template when REVIEW_TEXT wrote it.
     const texts = coachTextsOver(explained, parseMistakeText(r.mistakeTexts));
     const card = cardRowOf(r);
@@ -334,6 +351,7 @@ export function trainItemOf(b: ItemBuild, now: Date, timeZone: string, prefs: Sc
         : null,
       text: {
         hint: texts.hint.slice(0, 300),
+        stepHints: stepHintsOf(texts.hint, input, solution),
         look: null,
         correct: texts.correct.slice(0, 400),
         wrongGameMove: texts.wrongGameMove ? texts.wrongGameMove.slice(0, 400) : null,
@@ -351,7 +369,8 @@ export function trainItemOf(b: ItemBuild, now: Date, timeZone: string, prefs: Sc
   const tokens = splitUci(moves);
   const setup = tokens[0]!;
   const solution = tokens.slice(1);
-  const texts = explainItem({ fen: positionAfter(lichessFen, setup), solution, theme, kind: "puzzle" });
+  const input: ExplainInput = { fen: positionAfter(lichessFen, setup), solution, theme, kind: "puzzle" };
+  const texts = explainItem(input);
   const fsrsCard = card ? cardRowOf(card) : { ...newCardRow(now), fuzzKey: `p_${puzzleId}` };
   const { preview, afterAgain } = previewsFor(fsrsCard, b.pass, b.scheduled, now, prefs);
   return {
@@ -368,10 +387,11 @@ export function trainItemOf(b: ItemBuild, now: Date, timeZone: string, prefs: Sc
     orient: solverOf(lichessFen),
     theme: { key: theme, label: themeLabel(theme) },
     rating: Math.round(rating),
-    sourceLabel: PUZZLE_SOURCE_LABEL,
+    sourceLabel: puzzleSourceLabel(Math.round(rating), b.memberRating, card),
     context: null,
     text: {
       hint: texts.hint.slice(0, 300),
+      stepHints: stepHintsOf(texts.hint, input, solution),
       look: texts.look ? texts.look.slice(0, 300) : null,
       correct: texts.correct.slice(0, 400),
       wrongGameMove: null,
@@ -382,6 +402,18 @@ export function trainItemOf(b: ItemBuild, now: Date, timeZone: string, prefs: Sc
     cardReps: card ? num(card.reps) : null,
     mastery: card ? Math.min(5, Math.max(0, num(card.mastery))) : null,
   };
+}
+
+/**
+ * The hint before each of the member's moves on the wire (`TrainItemText.stepHints`): the first is the item's hint (P7's
+ * verified text when it replaced the template), the later ones the explainer's, worded from the position at that step
+ * (staging old M3: one start-position hint was reused after the board moved on). Only the plies the wire `solution`
+ * keeps (15) are covered.
+ */
+function stepHintsOf(first: string, input: ExplainInput, solution: readonly string[]): string[] {
+  const kept = solution.slice(0, 15);
+  const later = stepHints({ ...input, solution: kept }).slice(1);
+  return [first, ...later].slice(0, 8).map((h) => h.slice(0, 300));
 }
 
 /** "Opening line · Italian Game · C50" (the runner's panel line and the queue list). */

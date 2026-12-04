@@ -7,6 +7,7 @@
 // Reused events are NOT redefined here: `bot_game_started` (P2, P8 props in events/game.ts), `legend_compare_opened`
 // (P3), `engine_init` (P2) and `train_session_started` (P5, `kind: "openings"` from WP-8).
 import { z } from "zod";
+import { catalogSlug } from "../catalog-slug";
 
 export const LEARN_VISITORS = ["out", "none", "lapsed", "member"] as const;
 export const LEGEND_ENTRY_SOURCES = ["catalogue", "detail", "legend", "next", "home", "onboarding", "lesson", "playhub"] as const;
@@ -17,10 +18,8 @@ export const OPENING_SEARCH_KINDS = ["eco", "moves", "name"] as const;
 export const ECO_FAMILIES = ["a", "b", "c", "d", "e"] as const;
 
 const count = (max = 10_000) => z.number().int().min(0).max(max);
-const slug = z
-  .string()
-  .max(100)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+/** A published catalogue slug (position, lesson, opening, legend): never free text (catalog-slug.ts). */
+const slug = catalogSlug(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 100);
 const visitor = z.enum(LEARN_VISITORS);
 const seconds = count(86_400);
 const stars = z.number().int().min(0).max(3);

@@ -22,6 +22,13 @@ export interface BotJournal {
   startedAt: number;
   assists: { hints: number; undos: number };
   updatedAt: number;
+  /**
+   * The side whose clock runs and its remaining ms at `updatedAt`, valid for the position after `ply` plies (fix-b,
+   * staging m17). Written on every change and again when the page hides (reload, tab switch): the time already spent
+   * on the current turn is kept, so a reload no longer gives it back (4:51 became 4:55). Optional: older journals
+   * resume at the clock of the last move, as before.
+   */
+  running?: { side: "w" | "b"; ply: number; ms: number };
   /** Set when `complete` failed after its retries; flushed by the pending-completes queue. */
   pendingComplete?: CompleteBody;
 }
@@ -63,6 +70,9 @@ export function parseJournal(raw: string | null | undefined): BotJournal | null 
     assists: { hints: a.hints as number, undos: a.undos as number },
     updatedAt: j.updatedAt,
   };
+  const run = j.running as Record<string, unknown> | undefined;
+  if (run && (run.side === "w" || run.side === "b") && Number.isInteger(run.ply) && (run.ply as number) >= 0 && Number.isInteger(run.ms) && (run.ms as number) >= 0)
+    out.running = { side: run.side, ply: run.ply as number, ms: run.ms as number };
   if (j.pendingComplete && typeof j.pendingComplete === "object")
     out.pendingComplete = j.pendingComplete as CompleteBody;
   return out;

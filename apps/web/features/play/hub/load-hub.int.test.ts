@@ -38,6 +38,8 @@ describe("the hub's first paint (Postgres)", { skip: url ? false : "TEST_DATABAS
     const [practice, live, prefs] = await Promise.all([readPracticePositions(rawDb(db)), readLiveGameFor(rawDb(db), ids.me, now), getPreferences(rawDb(db), ids.me)]);
     const src: HubSources = {
       practice: practice.items,
+      // learn-v3 off: the pre-P8 list (legend-source.p8.int.test.ts covers the P8 catalogue side).
+      legendPractice: false,
       legendPool: LEGEND_POOL,
       legendPoolFlag: flag,
       liveGame: live ? { ref: live.ref, opponentName: live.opponentName } : null,
@@ -88,6 +90,9 @@ describe("the hub's first paint (Postgres)", { skip: url ? false : "TEST_DATABAS
     assert.deepEqual([sel.tab, sel.tc, sel.onlinePos, sel.color, sel.strength], ["online", "5+3", "start", "random", 1200]);
     assert.equal(sel.position?.slug, hub.positions[0]!.slug);
     assert.equal(hub.source, "nav");
+    assert.equal(hub.legendPractice, false);
+    // Every card carries its own clock (a hub preset for the seeded positions: 5+3, 10+0, 3+2).
+    for (const p of hub.positions) assert.ok(p.tc === null || /^\d+\+\d+$/.test(p.tc), p.slug);
   });
 
   it("saved choices (patchPreferences) select the tab, the clock and the strength; the URL still wins", async () => {

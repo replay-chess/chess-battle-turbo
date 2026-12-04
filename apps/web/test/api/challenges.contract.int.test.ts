@@ -239,6 +239,7 @@ describe("challenges CHL-1…5: contract (Postgres)", { skip: url ? false : "TES
     for (const [k, billing] of [
       ["creator", "member"], ["bob", "member"], ["cara", "member"], ["dan", "member"], ["lapsed", "lapsed"], ["never", "never"],
       ["capper", "member"], ["racer", "member"], ["opener", "member"], ["pairA", "member"], ["pairB", "member"], ["idem", "member"], ["gone", "member"],
+      ["busyC", "member"], ["busyO", "member"], ["busyX", "member"],
     ] as const) {
       U[k] = await user(k, billing);
     }
@@ -522,6 +523,24 @@ describe("challenges CHL-1…5: contract (Postgres)", { skip: url ? false : "TES
     assert.deepEqual(busy.details, { reason: "already_in_game", gameRef: won.gameRef });
     assert.equal((await row(other.code)).status, "OPEN", "the refused accept rolled back");
     await finishWithOpera(won.gameRef);
+  });
+
+  it("regression: staging M7 — a casual link accepted while its creator plays a rated game is 409 already_in_game (no second live game)", async () => {
+    // busyC plays a rated friend game with busyO (accepted through CHL-3), then opens a CASUAL link; busyX accepts.
+    const ratedLink = await created(U.busyC!, { ...START, rated: true });
+    const playing = await accepted(ratedLink.code, U.busyO!);
+    const casual = await created(U.busyC!, { ...START, rated: false });
+    const refused = await errorOf((await accept(casual.code, U.busyX!)).res, 409, "conflict");
+    assert.deepEqual(refused.details, { reason: "already_in_game" }, "no gameRef: the accepter is not the one in a game");
+    assert.equal((await row(casual.code)).status, "OPEN", "the refused accept rolled back");
+    const live = await db.$queryRaw<{ n: number }[]>(Prisma.sql`
+      SELECT count(*)::int AS n FROM games WHERE status = 'IN_PROGRESS' AND (${U.busyC!.id} IN ("whitePlayerId", "blackPlayerId"))`);
+    assert.equal(live[0]!.n, 1, "the creator is in exactly one live game");
+    // Once that game ends, the same link is accepted.
+    await finishWithOpera(playing.data.gameRef);
+    const ok2 = await accepted(casual.code, U.busyX!);
+    assert.equal(ok2.data.rated, false);
+    await abortWith(ok2.data.gameRef);
   });
 
   it("own link 409; expired 410 (GET expired); cancelled 410; a lapsed creator → unavailable and 410 creator_unavailable", async () => {

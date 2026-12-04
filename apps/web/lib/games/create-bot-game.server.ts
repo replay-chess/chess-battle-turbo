@@ -35,8 +35,8 @@ import {
   metaForPosition,
   openingSide,
   randomStartPosition,
-  ratingFor,
 } from "./start.server";
+import { displayedRatingFor, type PoolRatings } from "./displayed-rating";
 
 /** The legacy bot user (seeded; `create-ai-game` used it as the opponent). Kept as `opponentId` for legacy readers. */
 export const BOT_USER_CODE = "CHESS_BOT_001";
@@ -244,11 +244,13 @@ export async function createBotGame(
   body: GameCreateBody,
   now: Date,
   random: () => number = Math.random,
+  /** The viewer's P9 pool ratings when `play-hub-v3` is on (the displayed rating, lib/games/displayed-rating.ts). */
+  poolRatings: PoolRatings = null,
 ): Promise<CreateBotGameResult> {
   if (body.mode === "LEGEND_BOT") {
     // P8 (phase-08 §7.3, IC §0.14): with `learn-v3` on, a legend practice game (lib/games/legend.server.ts).
     const legend = await import("./legend.server");
-    if (await legend.legendPracticeOn(viewer)) return legend.createLegendGame(db, viewer, body, now, random);
+    if (await legend.legendPracticeOn(viewer)) return legend.createLegendGame(db, viewer, body, now, random, poolRatings);
     throw new ApiError("validation_failed", {
       message: "Legend games are not available yet.",
       fields: { mode: "Not available yet" },
@@ -260,7 +262,7 @@ export async function createBotGame(
   const timeClass = timeClassOf(body.tc);
   const [start, profile, bot] = await Promise.all([
     parent ? Promise.resolve(startFromParent(parent)) : resolveStart(db, body.start),
-    body.botElo !== undefined || parent?.botElo != null
+    (body.botElo !== undefined || parent?.botElo != null) && poolRatings
       ? Promise.resolve(null)
       : db.chessComProfile.findUnique({
           where: { userId: viewer.id },
@@ -271,7 +273,7 @@ export async function createBotGame(
   assertLegalFen(start.fen);
 
   const color = resolveColor(body.color, start.autoSide, body.reason, parent, random);
-  const myRating = ratingFor(profile, timeClass);
+  const myRating = displayedRatingFor(poolRatings, profile, timeClass);
   const botElo = body.botElo ?? parent?.botElo ?? defaultBotElo(myRating);
   const me = { userId: viewer.id, name: viewer.user.name, rating: myRating };
   const { sql, ref } = createLiveGameSql({

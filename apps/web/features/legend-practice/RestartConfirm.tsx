@@ -52,6 +52,8 @@ function RestartBody({ onKeep, onRestart }: { onKeep: () => void; onRestart: () 
 export function LegendInGameActions({ legend, variant }: { legend: LegendBlock; variant: "row" | "bar" }) {
   const controller = useController() as ReturnType<typeof useController> & AssistController;
   const moves = useGame((g) => g.state.moves);
+  // The create in flight (fix-b, staging m13): Restart took ~5 s with no feedback.
+  const creating = useGame((g) => g.bot?.creating ?? null);
   const startFen = useGame((g) => g.state.startFen);
   const me = useGame((g) => g.state.you.color ?? "w");
   const [confirm, setConfirm] = useState(false);
@@ -76,9 +78,17 @@ export function LegendInGameActions({ legend, variant }: { legend: LegendBlock; 
   };
 
   const restartButton = (
-    <button type="button" className={cls} onClick={askRestart} data-testid={`legend-restart${sfx}`} data-legend={legend.slug}>
+    <button
+      type="button"
+      className={cls}
+      onClick={askRestart}
+      disabled={creating !== null}
+      aria-busy={creating === "restart" || undefined}
+      data-testid={`legend-restart${sfx}`}
+      data-legend={legend.slug}
+    >
       <IconReload size={size} />
-      {BUTTONS.restart}
+      {creating === "restart" ? BUTTONS.starting : BUTTONS.restart}
     </button>
   );
 

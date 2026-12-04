@@ -1,14 +1,15 @@
 // The Play hub's legend-practice seam, client-safe half (phase-09 plan §2.3 row P8, §4.1 Legend tab; P9
-// interface-check §6). Phase 8 (`/play/legend/[slug]`, `LEGEND_BOT`, the catalogue DTOs) is built in parallel with
-// Phase 9, so this module and its server half (`legend-source.ts`) are the ONE place the hub, the challenge and share
-// creators and the queue's bot fallback touch legend positions. The types carry Phase 8's planned field names
-// (phase-08 plan §7.1 `PositionCard` / `PositionDetail`); the play target is today's P2 route:
+// interface-check §6). This module and its server half (`legend-source.ts`) are the ONE place the hub, the challenge
+// and share creators and the queue's bot fallback touch legend positions. The types carry Phase 8's field names
+// (phase-08 plan §7.1 `PositionCard` / `PositionDetail`). Two play targets, chosen per call by `practice`:
 //
-//   today  POST /api/games {mode: "BOT", start: {kind: "position", positionRef: <slug>}} → /game/<ref>
-//          (LEGEND_BOT is refused with mode_not_available until P8's flag), or the legacy page /position/<slug>
-//   P8     /play/legend/<slug>?entry=playhub&color=&tc= (P8 creates the game idempotently)
+//   practice (the slug is a Phase 8 catalogue slug; the hub with `learn-v3` on)
+//          /play/legend/<slug>?entry=playhub&color=w|b — P8's entry route (S14): study phase, "Legend practice",
+//          Next Position; it resumes an unfinished game or creates one (PLAY-1 `LEGEND_BOT`, the position's clock)
+//   bot    (a `ChessPosition.referenceId`: `learn-v3` off, challenges, shares, the queue's legend pool)
+//          POST /api/games {mode: "BOT", start: {kind: "position", positionRef}} → /game/<ref>
 //
-// The swap is `build/phase9/handbacks/p8-swap.patch`. No zod, no server imports: the hub's client bundle imports it.
+// No zod, no server imports: the hub's client bundle imports it.
 import type { GameCreateInput } from "@repo/contracts/http/games";
 import type { Side } from "@repo/contracts/socket/game";
 
@@ -17,7 +18,7 @@ export type PositionTc = { initialSeconds: number; incrementSeconds: number };
 
 /** Phase 8's planned public card (`CT/http/catalog.ts` `PositionCard`). No `pgn`, no `legendMove*` (spoilers). */
 export type PositionCard = {
-  /** P8: the editorial slug. Today: `ChessPosition.referenceId` (a cuid, accepted by P9's `PositionSlug`). */
+  /** P8's editorial slug (the catalogue), or `ChessPosition.referenceId` (a cuid) from the pre-P8 reader. */
   slug: string;
   white: string;
   black: string;
@@ -69,10 +70,12 @@ export type LegendPlayOptions = {
   from: LegendFrom;
   /** Bot strength (ladder step); the server picks the viewer's level when absent. */
   botElo?: number;
+  /**
+   * The slug is a Phase 8 catalogue slug and P8's practice route serves this member (`learn-v3` on): play through
+   * `/play/legend/<slug>`. Absent or false: a bot game from the position (`slug` is a `referenceId`).
+   */
+  practice?: boolean;
 };
-
-/** P8's route exists (`/play/legend/[slug]`): flipped by the swap patch, never by a flag. */
-export const LEGEND_ROUTE_READY = false;
 
 const sideOf = (color: Side | "random", random: () => number): Side =>
   color === "random" ? (random() < 0.5 ? "w" : "b") : color;
@@ -83,12 +86,12 @@ export function tcKey(tc: PositionTc): string {
 }
 
 /**
- * The page that plays a legend position. Today the legacy position page (it offers "Play vs Bot" through the same
- * POST /api/games); after the swap P8's entry route with `entry`, `color` and `tc`.
+ * Phase 8's entry route for a practice position: `entry=playhub` (P8's `LegendEntry` for every Phase 9 surface) and
+ * the colour (a random choice resolved here; P8's page takes `w` or `b` only). P8 plays every practice game at the
+ * position's own clock (PLAY-1 `LEGEND_BOT`), so no `tc` is sent.
  */
-export function legendPlayHref(slug: string, opts: LegendPlayOptions, random: () => number = Math.random): string {
-  if (!LEGEND_ROUTE_READY) return `/position/${encodeURIComponent(slug)}`;
-  const q = new URLSearchParams({ entry: opts.from, color: sideOf(opts.color, random), tc: tcKey(opts.tc) });
+export function legendPlayHref(slug: string, opts: Pick<LegendPlayOptions, "color">, random: () => number = Math.random): string {
+  const q = new URLSearchParams({ entry: "playhub", color: sideOf(opts.color, random) });
   return `/play/legend/${encodeURIComponent(slug)}?${q.toString()}`;
 }
 
@@ -105,17 +108,24 @@ export function startLegendBotBody(slug: string, opts: LegendPlayOptions, random
 }
 
 /**
- * What the Legend CTA does: create the game here (today: POST the body, then go to `/game/<ref>`), or navigate to
- * P8's entry page, which creates it. The hub calls only this, so the swap changes no hub code.
+ * What the Legend CTA does: navigate to P8's entry page, which creates (or resumes) the practice game, or create a bot
+ * game from the position here (POST the body, then go to `/game/<ref>`). Callers use only this.
  */
 export type LegendPlayTarget =
   | { kind: "create"; body: GameCreateInput; gameHref: (ref: string) => string }
   | { kind: "navigate"; href: string };
 
 export function legendPlayTarget(slug: string, opts: LegendPlayOptions, random: () => number = Math.random): LegendPlayTarget {
-  if (LEGEND_ROUTE_READY) return { kind: "navigate", href: legendPlayHref(slug, opts, random) };
+  if (opts.practice) return { kind: "navigate", href: legendPlayHref(slug, opts, random) };
   return { kind: "create", body: startLegendBotBody(slug, opts, random), gameHref: (ref) => `/game/${encodeURIComponent(ref)}` };
 }
+
+/**
+ * A position's identity across the two slug spaces (P8 slug, referenceId): the FEN's placement, side, castling and
+ * en-passant fields. The generated `LEGEND_POOL` names the slugs of the reader it was built from; a hub card or a
+ * challenge in the other space finds its pool entry by this key.
+ */
+export const fenKey = (fen: string): string => fen.trim().split(/\s+/).slice(0, 4).join(" ");
 
 const fold = (s: string): string =>
   s

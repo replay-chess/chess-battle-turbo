@@ -20,6 +20,7 @@ import {
   strengthValueText,
   themeLabel,
 } from "./hub-copy";
+import { fenKey as fenKeyOf } from "@/lib/play/legend-play";
 import { buildHubInitial, hubRatings, hubSource, toHubCard, type HubSources } from "./hub-data";
 import { HUB_DEMO_POOL, HUB_DEMO_POSITIONS } from "./hub-fixtures";
 import { initialOverrides } from "./hub-state";
@@ -76,6 +77,7 @@ describe("hub-copy", () => {
 describe("hub-data", () => {
   const base = (over: Partial<HubSources> = {}): HubSources => ({
     practice: HUB_DEMO_POSITIONS,
+    legendPractice: true,
     legendPool: HUB_DEMO_POOL,
     legendPoolFlag: true,
     liveGame: null,
@@ -102,6 +104,21 @@ describe("hub-data", () => {
     assert.equal(buildHubInitial(base({ legendPoolFlag: false }), deps()).pod, null);
     assert.equal(buildHubInitial(base({ legendPool: HUB_DEMO_POOL.slice(0, 2) }), deps()).pod, null);
     assert.deepEqual(a.ratedSlugs, HUB_DEMO_POOL.map((e) => e.slug));
+  });
+
+  it("a pool generated in the other slug space still marks its positions rated-eligible and names the pod (by FEN)", () => {
+    const refPool = HUB_DEMO_POOL.map((e, i) => ({ ...e, slug: `cmwlpq4ci000${i}sl68rkpyh937`, fen: e.fen.replace(/ \d+ \d+$/, " 0 1") }));
+    const a = buildHubInitial(base({ legendPool: refPool }), deps());
+    assert.deepEqual(a.ratedSlugs, HUB_DEMO_POOL.map((e) => e.slug));
+    assert.ok(a.pod && a.pod.name === toHubCard(HUB_DEMO_POSITIONS.find((p) => fenKeyOf(p.fen) === fenKeyOf(a.pod!.fen))!).name);
+    assert.equal(a.legendPractice, true);
+    assert.equal(buildHubInitial(base({ legendPractice: false }), deps()).legendPractice, false);
+  });
+
+  it("each card carries its own clock as a hub preset (P8 practice games are played at it)", () => {
+    assert.equal(toHubCard(HUB_DEMO_POSITIONS[1]!).tc, "5+3");
+    assert.equal(toHubCard({ ...HUB_DEMO_POSITIONS[1]!, tc: { initialSeconds: 180, incrementSeconds: 2 } }).tc, "3+2");
+    assert.equal(toHubCard({ ...HUB_DEMO_POSITIONS[1]!, tc: { initialSeconds: 420, incrementSeconds: 1 } }).tc, null);
   });
 
   it("cards scheduled for later never reach the picker", () => {

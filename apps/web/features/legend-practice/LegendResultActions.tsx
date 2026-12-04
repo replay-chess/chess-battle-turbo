@@ -42,22 +42,20 @@ export function LegendResultActions({ legend }: { legend: LegendBlock }) {
   const ref = useGame((g) => g.state.ref);
   const me = useGame((g) => g.state.you.color ?? "w");
   const aborted = useGame((g) => g.state.result?.method === "aborted");
+  const creating = useGame((g) => g.bot?.creating ?? null);
   const [share, setShare] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [busy, setBusy] = useState<"rematch" | "restart" | null>(null);
   const swapped = me === "w" ? "b" : "w";
   const back = backLink(legend);
   const next = legend.next;
 
   const rematch = () => {
-    if (busy) return;
-    setBusy("rematch");
+    if (creating) return;
     toast(REMATCH_TOAST(swapped), { id: `legend-rematch:${ref}` });
     controller.offerRematch();
   };
   const restart = () => {
-    if (busy) return;
-    setBusy("restart");
+    if (creating) return;
     controller.restart?.();
   };
   const goNext = () => {
@@ -92,12 +90,13 @@ export function LegendResultActions({ legend }: { legend: LegendBlock }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }} data-testid="legend-result-actions">
       <div className="g-cta__row">
-        <button type="button" className="g-act" onClick={rematch} disabled={busy !== null} data-testid="legend-rematch">
-          {BUTTONS.rematchBot(swapped)}
+        {/* The controller's create in flight (fix-b, staging m13): cleared again when it fails (a local flag stayed set). */}
+        <button type="button" className="g-act" onClick={rematch} disabled={creating !== null} aria-busy={creating === "rematch" || undefined} data-testid="legend-rematch">
+          {creating === "rematch" ? BUTTONS.starting : BUTTONS.rematchBot(swapped)}
         </button>
-        <button type="button" className="g-act" onClick={restart} disabled={busy !== null} data-testid="legend-restart-over">
+        <button type="button" className="g-act" onClick={restart} disabled={creating !== null} aria-busy={creating === "restart" || undefined} data-testid="legend-restart-over">
           <IconReload size={14} />
-          {BUTTONS.restart}
+          {creating === "restart" ? BUTTONS.starting : BUTTONS.restart}
         </button>
       </div>
       {aborted ? null : (

@@ -24,7 +24,7 @@ type DemoState = (typeof STATES)[number];
  *   tab=<legend|bot|friend|online>   state=<default|loading|search_empty|creating|error|limit>
  *   reason=<trial_available|trial_used> (limit)   live=1 a game in progress   opponent=<name> the profile-link hint
  *   legendPool=0 the Online legend option hidden   offline=1 the CTAs need a connection   stress=1 the longest names
- *   positions=0 no legend positions at all   chrome=none no app shell
+ *   positions=0 no legend positions at all   chrome=none no app shell   practice=1 the Legend tab on P8's practice route
  */
 export default async function PlayHubDemoPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const p = await searchParams;
@@ -39,6 +39,9 @@ export default async function PlayHubDemoPage({ searchParams }: { searchParams: 
   const initial = buildHubInitial(
     {
       practice,
+      // practice=1: the Legend tab as a `learn-v3` member sees it (P8's practice route: the position's clock, locked,
+      // and the practice note). Default off: the design boards (and the p09 visual baselines) show the pre-P8 tab.
+      legendPractice: one(p.practice) === "1",
       legendPool: one(p.legendPool) === "0" ? [] : HUB_DEMO_POOL,
       legendPoolFlag: true,
       liveGame: one(p.live) === "1" ? { ref: "cm3p9livegame0001demo00001", opponentName: stress ? "Maximiliana_Kowalska" : "martin_k" } : null,

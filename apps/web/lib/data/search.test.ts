@@ -8,6 +8,7 @@ import {
   allowedTypes,
   gameSubtitle,
   likePattern,
+  openingResults,
   rank,
   searchCatalogWith,
   type GameHit,
@@ -150,8 +151,36 @@ describe("searchCatalogWith", () => {
   });
 });
 
+describe("openingResults", () => {
+  it("one row per opening name: the best-ranked of the catalogue's same-named positions (staging m18)", () => {
+    const morphy = (slug: string, eco: string, line: string): OpeningHit => ({
+      slug,
+      ref: slug,
+      eco,
+      name: "Ruy Lopez: Morphy Defense",
+      line,
+      placement: "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R",
+      sideToMove: "w",
+    });
+    const rows = openingResults(
+      "morphy",
+      [
+        morphy("ruy-lopez-morphy-defense", "C70", "1.e4 e5 2.Nf3 Nc6 3.Bb5 a6"),
+        { ...morphy("ruy-lopez-morphy-defense-c78", "C78", "1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O"), name: "ruy lopez: morphy defense " },
+        morphy("ruy-lopez-morphy-defense-c78-2", "C78", "1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 b5 5.Bb3 Nf6 6.O-O"),
+        { ...morphy("ruy-lopez-morphy-defense-caro-variation", "C70", "1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 b5"), name: "Ruy Lopez: Morphy Defense, Caro Variation" },
+      ],
+      (o) => `/openings/${o.slug}`,
+    );
+    assert.deepEqual(
+      rows.map((r) => r.ref),
+      ["ruy-lopez-morphy-defense", "ruy-lopez-morphy-defense-caro-variation"],
+    );
+  });
+});
+
 describe("rank", () => {
-  const r = (type: "page" | "legend" | "help", title: string, score: number) => ({ type, ref: title, title, subtitle: "", href: "/", score });
+  const r =(type: "page" | "legend" | "help", title: string, score: number) => ({ type, ref: title, title, subtitle: "", href: "/", score });
 
   it("score first, then type order (page, legend, position, opening, help, game), then title", () => {
     const out = rank([[r("help", "A help", 3), r("legend", "B legend", 3), r("page", "C page", 2), r("page", "B page", 3)]], 10);

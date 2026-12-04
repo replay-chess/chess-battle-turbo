@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sessionPayloadFixture } from "@repo/contracts/http/fixtures/p05";
 import type { TrainItem } from "@repo/contracts/http/train";
-import { initialRun, isUserTurn, MARK, step, timerFor, viewOf, type ItemRun } from "./machine";
+import { stepHints } from "@repo/chess-training/explain";
+import { Chess } from "chess.js";
+import { hintAt, initialRun, isUserTurn, LATER_STEP_HINT, MARK, step, timerFor, viewOf, type ItemRun } from "./machine";
 import { judgeMove, prepareItem, type PreparedItem } from "./validate";
 
 const bank = sessionPayloadFixture("bank");
@@ -229,4 +231,32 @@ test("tried (browser pass D2): false until a move is played or the solution is s
   assert.equal(viewOf(rxf5, p, step(p, step(p, run, { type: "move", uci: "d1d2" }), { type: "retry" })).tried, true, "Try Again keeps it");
   assert.equal(viewOf(rxf5, p, step(p, run, { type: "move", uci: "f1f5" })).tried, true, "a right first move");
   assert.equal(viewOf(rxf5, p, step(p, run, { type: "show_solution" })).tried, true, "Show Solution");
+});
+
+test("hint at a later step names the board at that step, never the first move's piece (staging old M3)", () => {
+  const p = prep(fork);
+  const start = new Chess(fork.fen);
+  start.move({ from: fork.setup[0]!.slice(0, 2), to: fork.setup[0]!.slice(2, 4) });
+  const hints = stepHints({ fen: start.fen(), solution: fork.solution, theme: fork.theme.key, kind: "puzzle" });
+  const item: TrainItem = { ...fork, text: { ...fork.text, stepHints: [fork.text.hint, ...hints.slice(1)] } };
+  // Nc7+ Kd8: the member's second move (Nxd5) starts from c7, where the knight now stands.
+  let run = play(p, initialRun(p), { type: "setup_done" }, { type: "move", uci: "b5c7" }, { type: "reply_done" }, { type: "hint" });
+  let v = viewOf(item, p, run);
+  assert.equal(v.rings.c7, MARK.hintRing);
+  assert.equal(v.coach?.text, hints[1]);
+  assert.match(v.coach!.text, /on c7\b/);
+  assert.doesNotMatch(v.coach!.text, /on b5\b/);
+  assert.equal(v.coach?.verified, true);
+  run = step(p, run, { type: "hint" });
+  assert.equal(viewOf(item, p, run).coach?.text, `${hints[1]} The arrow shows the move.`);
+  // A wrong move at the later step: the fallback line uses that step's hint too.
+  run = play(p, initialRun(p), { type: "setup_done" }, { type: "move", uci: "b5c7" }, { type: "reply_done" }, { type: "move", uci: "a1b1" });
+  assert.deepEqual(viewOf(item, p, run).coach, { text: `Not the move. ${hints[1]}`, tone: "bad", verified: false });
+  // An item without step hints (built before they existed): no piece named, and no VERIFIED tag.
+  run = play(p, initialRun(p), { type: "setup_done" }, { type: "move", uci: "b5c7" }, { type: "reply_done" }, { type: "hint" });
+  v = viewOf(fork, p, run);
+  assert.deepEqual(v.coach, { text: LATER_STEP_HINT, tone: "idle", verified: false });
+  assert.notEqual(v.coach?.text, fork.text.hint);
+  // The first move keeps the item's own hint.
+  assert.deepEqual(hintAt(item, 0), { text: fork.text.hint, verified: fork.text.verified });
 });

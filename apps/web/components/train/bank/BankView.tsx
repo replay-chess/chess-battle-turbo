@@ -36,11 +36,11 @@ import {
   bodyOf,
   caughtUpOf,
   clearedFilters,
-  countLabel,
   ctaOf,
   footerOf,
   groupRows,
   headerTags,
+  listCountLabel,
   isFiltered,
   nextBatchTag,
   poolOf,
@@ -337,7 +337,7 @@ export function BankView(props: BankViewProps) {
                 data-testid="bank-tabs"
               />
               <span className="ml-auto font-mono text-xs whitespace-nowrap text-cb-text-soft" data-testid="bank-count">
-                {countLabel(visible.length, tab)}
+                {listCountLabel(tab, tab === "due" ? dueCount : allCount, visible.length, Boolean(props.hasNext))}
               </span>
               <BankFilter
                 filter={filter}

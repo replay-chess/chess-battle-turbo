@@ -18,7 +18,7 @@ import { followedLegend, followedToTheEnd, type ComparisonFacts } from "./legend
 import { bestPly, isCleanGame, pickMoments, trimPv, worstMoment, type MomentPick } from "./moments";
 import type { Replay } from "./replay";
 import { askText } from "./text/ask";
-import { bestDecisionText } from "./text/clean";
+import { bestDecisionText, type CleanLossEnd } from "./text/clean";
 import { coachLineText } from "./text/coachline";
 import { playLine, sentence, type Sentence } from "./text/facts";
 import { headlineText } from "./text/headline";
@@ -82,6 +82,8 @@ export interface ReviewBuildInput {
   lines: Readonly<Record<number, LineFacts>>;
   side: Color;
   result: MemberResult | null;
+  /** How the game ended for a member who lost (clean-loss wording); omitted = unknown. */
+  end?: CleanLossEnd | null;
   /** Game accuracy per colour (unrounded). */
   accuracy: { w: number | null; b: number | null };
   /** The member's phase accuracy (−1 = not reached). */
@@ -199,6 +201,7 @@ export function buildReviewContent(input: ReviewBuildInput): ReviewContent {
     momentsCount: moments.length,
     isClean,
     result: input.result,
+    end: input.end ?? null,
   });
 
   const facts = input.legend?.facts ?? null;
@@ -218,6 +221,7 @@ export function buildReviewContent(input: ReviewBuildInput): ReviewContent {
     isClean,
     bestDecision,
     result: input.result,
+    end: input.end ?? null,
   });
 
   const fills = picks.filter((p) => p.fill).length;

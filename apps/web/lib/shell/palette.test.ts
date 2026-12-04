@@ -121,6 +121,39 @@ test("parseLegendSearch reads data.legends and tolerates junk", () => {
   assert.equal(legendSearchUrl(" morphy "), "/api/legends/search?name=morphy");
 });
 
+// Staging 2026-12-03 N1: Home, Train, Mistake Bank and Review join the palette with their destination flags.
+test("Home, Train, Mistake Bank and Review rows: each only with its flag, in sidebar terms", () => {
+  assert.deepEqual(
+    rows().filter((r) => ["home", "train", "bank", "review"].includes(r.id)),
+    [],
+    "flags off: no dead links",
+  );
+  const on = rows({ flags: { home: true, train: true, weakness: true, "review-v3": true } });
+  assert.deepEqual(on.filter((r) => r.group === "goto").map((r) => r.id), [
+    "home",
+    "play",
+    "tournaments",
+    "train",
+    "bank",
+    "legends",
+    "openings",
+    "weakness",
+    "review",
+    "profile",
+    "membership",
+  ]);
+  const pick = (id: string) => on.find((r) => r.id === id);
+  assert.deepEqual(pick("home"), { id: "home", group: "goto", title: "Home", hint: "G then H", href: "/home" });
+  assert.deepEqual(pick("train"), { id: "train", group: "goto", title: "Train", hint: undefined, href: "/train" });
+  assert.deepEqual(pick("bank"), { id: "bank", group: "goto", title: "Mistake Bank", hint: "G then M", href: "/train/bank" });
+  assert.deepEqual(pick("review"), { id: "review", group: "goto", title: "Review", hint: "G then R", href: "/games" });
+  assert.deepEqual(filterRows(on, "bank").map((r) => r.id), ["bank"]);
+  assert.deepEqual(
+    rows({ flags: { home: true } }).filter((r) => ["home", "train", "bank", "review"].includes(r.id)).map((r) => r.id),
+    ["home"],
+  );
+});
+
 // P6 (phase-06 plan §7.8, §12.4 lights-up): "Weakness Profile" (G then W) only with `train` and `weakness` on.
 test("the Weakness Profile row: only with train and weakness on, after Openings, ?from=palette", () => {
   for (const flags of [undefined, { train: true }, { weakness: true }, { train: true, weakness: false }, { train: false, weakness: true }]) {

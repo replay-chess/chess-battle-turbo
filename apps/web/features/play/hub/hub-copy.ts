@@ -23,6 +23,11 @@ export const NOTES = {
   friend: "Your friend picks up the link; no account needed to view.",
 } as const;
 
+/** The Legend tab when its CTA opens Phase 8's practice route (`learn-v3`): a study phase, the position's own clock. */
+export const LEGEND_PRACTICE_NOTE = "Legend practice: study the position, then play it at its own clock.";
+/** The Legend CTA while the search hides every position or the selected one (nothing to play is in view). */
+export const PICK_POSITION_NOTE = "Pick a position from the list to play it.";
+
 export const OFFLINE_NOTE = "Needs a connection";
 export const LIVE_GAME_NOTE = "Finish your current game first.";
 

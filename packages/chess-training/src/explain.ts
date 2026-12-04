@@ -532,6 +532,31 @@ export function explainItem(input: ExplainInput): ExplainTexts {
 }
 
 /**
+ * The hint before each of the member's moves in the solution: index k is the hint in the position before the member's
+ * k-th move (solution ply 2k), worded from THAT position and the rest of the line. A multi-move item must never reuse the
+ * first move's hint later on: "Look at your knight on h7" after the knight was traded and the queen stands on h7
+ * (staging pass bc28075a, old M3). The bank's game facts (`playedUci`, `refuteUci`) belong to the first move only, so
+ * later steps use the board alone. Index 0 equals `explainItem(input).hint`. Stops at the first illegal solution move;
+ * throws, like `explainItem`, when the first one is not legal.
+ */
+export function stepHints(input: ExplainInput): string[] {
+  const played = playLine(input.fen, input.solution);
+  if (!played || !played.moves[0]) throw new Error(`explain: ${input.solution[0] ?? "(none)"} is not legal in ${input.fen}`);
+  const out: string[] = [];
+  for (let ply = 0; ply < played.moves.length; ply += 2) {
+    const best = played.moves[ply]!;
+    const stepInput: ExplainInput =
+      ply === 0
+        ? input
+        : { ...input, fen: best.before, solution: input.solution.slice(ply), playedUci: null, refuteUci: null, cpBest: null, mateBest: null };
+    const me = sideToMove(stepInput.fen);
+    const c: Ctx = { input: stepInput, me, opp: other(me), best, after: new Chess(best.after), line: played.moves.slice(ply), ev: null };
+    out.push(hintText(c));
+  }
+  return out;
+}
+
+/**
  * The line for a wrong move other than the game move (puzzles; §8.12 "wrong, other move"): what the move attacks and
  * what to look for instead. Falls back to "Not the move. {hint}" (`verified: false`) when nothing specific is true.
  */

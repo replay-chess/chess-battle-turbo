@@ -15,6 +15,7 @@ import { route } from "@/lib/api/route";
 import { createBotGame } from "@/lib/games/create-bot-game.server";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
+import { getFlags } from "@/lib/flags";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,10 @@ export const POST = route(gamesEndpoints.create, async (ctx) => {
     rawDb(prisma),
     { userId: viewer.id, key, route: gamesEndpoints.create.id, hash: requestHash(ctx.body), now: ctx.now },
     async () => {
-      const { snapshot, botElo, color, legendEvent } = await createBotGame(prisma, viewer, ctx.body, ctx.now);
+      // The member's displayed rating on the game (fix-b, staging m15): P9's pool rating while play-hub-v3 is on (the
+      // shell's and the hub's number), the legacy Chess.com profile rating while it is off.
+      const poolRatings = (await getFlags(viewer))["play-hub-v3"] === true ? (viewer.ratings ?? null) : null;
+      const { snapshot, botElo, color, legendEvent } = await createBotGame(prisma, viewer, ctx.body, ctx.now, Math.random, poolRatings);
       // Telemetry (plan §10.1) only for a fresh create, never for an idempotent replay.
       ctx.after(() =>
         captureGameServerEvent(

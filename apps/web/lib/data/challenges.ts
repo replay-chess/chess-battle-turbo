@@ -36,6 +36,7 @@ import type { Viewer } from "@/lib/auth/viewer";
 import { isEntitled } from "@/lib/billing/entitlement-rules";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { internalFetch } from "@/lib/internal/fetch";
+import { fenKey } from "@/lib/play/legend-play";
 import type { PositionForPlay } from "@/lib/play/legend-source";
 import { prisma } from "@/lib/prisma";
 import { LEGEND_POOL } from "@repo/game-core/matchmaking/legend-pool";
@@ -64,8 +65,15 @@ export function creatorPlays(billing: CreatorBilling, now: Date, env: Readonly<R
  * The engine balance of a practice position when it is in the verified LEGEND_POOL (WP-C's generated list, |cp| ≤ 150):
  * only those legend starts are rated-eligible (§8.3, §8.5 rule 3). A position outside the pool is casual.
  */
-export function legendBalanceCp(slug: string, pool: readonly { slug: string; balanceCp: number }[] = LEGEND_POOL): number | null {
-  return pool.find((e) => e.slug === slug)?.balanceCp ?? null;
+export function legendBalanceCp(
+  slug: string,
+  pool: readonly { slug: string; fen: string; balanceCp: number }[] = LEGEND_POOL,
+  fen?: string,
+): number | null {
+  // The generated pool names the slugs of the reader it was built from (referenceIds or P8 slugs): a position from the
+  // other slug space finds its entry by FEN (legend-play `fenKey`).
+  const key = fen ? fenKey(fen) : null;
+  return pool.find((e) => e.slug === slug || (key !== null && fenKey(e.fen) === key))?.balanceCp ?? null;
 }
 
 /** A practice position as a challenge stores and previews it (the P8 adapter's play DTO). */
@@ -80,7 +88,7 @@ export function legendStartOf(p: PositionForPlay): LegendStart {
     afterLabel: card?.afterLabel ?? null,
     fen: p.fen,
   };
-  return { slug: p.slug, fen: p.fen, positionId: BigInt(p.positionId), balanceCp: legendBalanceCp(p.slug), preview, meta: p.meta };
+  return { slug: p.slug, fen: p.fen, positionId: BigInt(p.positionId), balanceCp: legendBalanceCp(p.slug, LEGEND_POOL, p.fen), preview, meta: p.meta };
 }
 
 type LegendSource = (slug: string) => Promise<PositionForPlay | null>;

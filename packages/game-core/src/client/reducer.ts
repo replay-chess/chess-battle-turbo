@@ -94,6 +94,8 @@ export interface BotView {
   otherTab: boolean;
   /** The engine files are still downloading (bytes so far / size, 0 = unknown): "loading", not an engine failure. */
   engineLoading?: { loaded: number; total: number } | null;
+  /** A Rematch / Restart create is in flight (fix-b, staging m13: the buttons show a busy state until the new game opens). */
+  creating?: "rematch" | "restart" | null;
 }
 
 export interface ClientGame {
