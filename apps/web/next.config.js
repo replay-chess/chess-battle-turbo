@@ -87,6 +87,10 @@ const nextConfig = {
   ...(process.env.USE_STANDALONE === "true" && { output: "standalone" }),
   experimental: {
     reactCompiler: true,
+    // The Vercel build container (8 GB) ran out of memory in the compile step after the round-2 fixes (deployment of
+    // b7bea71, 2026-12-04), as it had in lint and type-check before. Next's webpack memory optimisations trade a little
+    // compile time for a lower peak; the output is the same, so only the Vercel build opts in.
+    ...(process.env.VERCEL === "1" && { webpackMemoryOptimizations: true }),
   },
   // PostHog is proxied through /ingest so ad blockers don't drop events
   // (https://posthog.com/docs/advanced/proxy/nextjs)
@@ -247,4 +251,7 @@ export default withSentryConfig(withBot(withMDX(withPWA(nextConfig))), {
   routeManifestInjection: { exclude: appRouteManifestExclude() },
   // Keep the client maps of an attribution build (NEXT_BUNDLE_SOURCEMAPS=1); every other build keeps Sentry's default.
   ...(process.env.NEXT_BUNDLE_SOURCEMAPS === "1" && { sourcemaps: { deleteSourcemapsAfterUpload: false } }),
+  // A Vercel build without SENTRY_AUTH_TOKEN cannot upload source maps ("No auth token provided"), so generating them
+  // only costs build memory there (see webpackMemoryOptimizations above). With a token the default stands.
+  ...(process.env.VERCEL === "1" && !process.env.SENTRY_AUTH_TOKEN && process.env.NEXT_BUNDLE_SOURCEMAPS !== "1" && { sourcemaps: { disable: true } }),
 });
