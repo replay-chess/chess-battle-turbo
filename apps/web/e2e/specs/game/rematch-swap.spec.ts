@@ -3,6 +3,7 @@
 // "…accepted. Colours swapped: you play Black." toast.
 import { byColor, expect, snapshot, test } from "../../fixtures/games";
 import { gameTags, p2 } from "./tags";
+import { clearLiveGames } from "../play/_lib/queue";
 
 test.describe("rematch", { tag: p2("@local-only") }, () => {
   test(
@@ -47,4 +48,33 @@ test.describe("rematch", { tag: p2("@local-only") }, () => {
       expect(snap.status).toBe("IN_PROGRESS");
     },
   );
+
+  // regression: staging 2026-12-04 m2 — a rematch from the STANDARD start (no study phase) showed no "Colours swapped"
+  // toast: the test above only covers the legend start, whose rematch has a study phase.
+  test("offer, accept, colours swapped: a standard-start rematch tells the offerer too", { tag: gameTags("state", ["rematch_first"]) }, async ({ seat, seedGame }) => {
+    // Other seats than the test above: its rematch stays live (WAITING) for I and J, and the socket's one-live-game rule
+    // would refuse this rematch for them.
+    await clearLiveGames(["E", "D"]);
+    const a = await seat("E");
+    const b = await seat("D");
+    const g = await seedGame("G-THREEFOLD", a, b);
+    await Promise.all([a.open(g.ref), b.open(g.ref)]);
+    const s = await byColor(a, b);
+    await s.w.board.playValidMove("w");
+    await s.b.waitPhase("abort");
+    await s.b.board.playValidMove("b");
+    await s.w.page.waitForTimeout(500);
+    await s.w.board.resign();
+    await s.w.waitPhase("over_resign_loss");
+
+    await s.w.page.getByTestId("rematch-button").click();
+    await s.b.waitPhase("over_rematch_received");
+    await s.b.page.getByTestId("accept-rematch").click();
+    for (const p of [s.w.page, s.b.page]) await p.waitForURL((u) => u.pathname.startsWith("/game/") && !u.pathname.endsWith(g.ref), { timeout: 60_000 });
+    await expect.poll(() => s.w.color(), { timeout: 60_000 }).toBe("b");
+    // The offerer (old White, now Black) is told; the one who accepted is not.
+    await expect(s.w.page.getByTestId("game-toast")).toContainText(/accepted\. Colours swapped: you play Black\./i, { timeout: 30_000 });
+    await expect(s.b.page.getByTestId("game-toast").filter({ hasText: /Colours swapped/i })).toHaveCount(0);
+  });
 });
+

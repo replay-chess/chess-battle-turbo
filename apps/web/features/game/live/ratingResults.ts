@@ -23,14 +23,15 @@ const isChange = (v: unknown): v is RatingChange => {
   );
 };
 
-/** Records a `game:result` frame's ratings (null on casual games: nothing to record). */
-export function recordRatingResult(ref: string, ratings: unknown): void {
+/** Records a `game:result` frame's ratings (null on casual games: nothing to record). True when it recorded some. */
+export function recordRatingResult(ref: string, ratings: unknown): boolean {
   const pair = ratings as { w?: unknown; b?: unknown } | null | undefined;
-  if (!pair || !isChange(pair.w) || !isChange(pair.b)) return;
+  if (!pair || !isChange(pair.w) || !isChange(pair.b)) return false;
   byRef.delete(ref);
   byRef.set(ref, { w: pair.w, b: pair.b });
   while (byRef.size > MAX_GAMES) byRef.delete(byRef.keys().next().value as string);
   for (const l of listeners) l();
+  return true;
 }
 
 export function ratingResultOf(ref: string): RatingPair | null {

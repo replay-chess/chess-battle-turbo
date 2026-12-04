@@ -78,7 +78,14 @@ export function parseJournal(raw: string | null | undefined): BotJournal | null 
   return out;
 }
 
-/** Resume order (plan 5.3.2): the journal if its rev is newer than the server snapshot's, else the snapshot. */
+/**
+ * Resume order (plan 5.3.2): the journal if its rev is newer than the server snapshot's, else the snapshot. At the SAME
+ * rev the journal wins when it carries the running clock: the page's hide sends its line to the server (beacon), so
+ * after a reload the snapshot is exactly as new as the journal but only knows the clock as of the last move; taking it
+ * gave back the time spent on the current turn plus the increment (2026-12-04 staging, m17 round 2: 14:52 → 15:11).
+ */
 export function chooseResume(journal: BotJournal | null, snapshotRev: number): "journal" | "snapshot" {
-  return journal && journal.rev > snapshotRev ? "journal" : "snapshot";
+  if (!journal) return "snapshot";
+  if (journal.rev > snapshotRev) return "journal";
+  return journal.rev === snapshotRev && journal.running ? "journal" : "snapshot";
 }

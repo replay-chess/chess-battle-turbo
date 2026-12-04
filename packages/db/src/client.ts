@@ -34,6 +34,47 @@ export function createPrismaClient(options: CreatePrismaClientOptions = {}): Pri
 }
 
 /**
+ * Pool bounds the web adds to its pooled `DATABASE_URL` when the URL does not set them itself (fix-r2, staging
+ * 2026-12-04 F2/M3: navigations of 19-21 s, 503s after 8-10 s). The Rust engine's defaults leave one wait unbounded:
+ * without `socket_timeout` a statement written to a pooled connection the network silently dropped (an idle Fluid
+ * compute instance resumed after minutes; a NAT that forgot the flow) waits for the kernel to give up, minutes later.
+ *   - `max_idle_connection_lifetime=60`: an idle pooled connection older than 60 s is closed and re-opened instead of
+ *     being reused, so a request never meets a connection that sat idle past a NAT / load-balancer idle timeout
+ *     (AWS NAT: 350 s; the engine's default lifetime is 300 s).
+ *   - `socket_timeout=30`: a statement that gets no answer at all is abandoned after 30 s (P1008 → the read retry in
+ *     apps/web/lib/prisma.ts). Above every statement budget the app uses on purpose (the role's statement_timeout is
+ *     15 s, account deletion's SET LOCAL is 25 s), so a slow but alive statement is never cut.
+ *   - `connect_timeout=10`, `pool_timeout=10`: the engine's own 5 s / 10 s defaults written down (architecture E6/§1.12
+ *     asks 15/15 for the dev URL; a URL that states them keeps its values).
+ * Parameters already in the URL always win; a URL that does not parse is returned unchanged.
+ */
+export const POOL_BOUNDS: Readonly<Record<string, string>> = {
+  max_idle_connection_lifetime: "60",
+  socket_timeout: "30",
+  connect_timeout: "10",
+  pool_timeout: "10",
+};
+
+/** `url` with every POOL_BOUNDS parameter it does not set. Never throws; never logs the URL. */
+export function withPoolBounds(url: string | undefined, bounds: Readonly<Record<string, string>> = POOL_BOUNDS): string | undefined {
+  if (!url) return url;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url;
+  }
+  if (!/^postgres(ql)?:$/i.test(parsed.protocol)) return url;
+  let changed = false;
+  for (const [k, v] of Object.entries(bounds)) {
+    if (parsed.searchParams.has(k)) continue;
+    parsed.searchParams.set(k, v);
+    changed = true;
+  }
+  return changed ? parsed.toString() : url;
+}
+
+/**
  * Dev-only global cache: a dev server that hot-reloads its modules reuses the client under `key` instead of
  * opening a new pool on every reload (https://pris.ly/d/help/next-js-best-practices). In production every call
  * runs `create` (module scope keeps one instance per process anyway).

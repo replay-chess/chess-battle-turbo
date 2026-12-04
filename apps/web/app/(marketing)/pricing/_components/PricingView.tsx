@@ -95,7 +95,7 @@ export function PricingView({ state, model, membership, banner, onPlanChange, on
           </div>
 
           <div className="hidden min-[56.25rem]:block">
-            <FeatureTable planHeader={planHeader} />
+            <FeatureTable planHeader={planHeader} member={member} />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[56.25rem]:hidden">

@@ -26,6 +26,7 @@ import {
   prefsPatchOf,
   previewSide,
   resolveSelection,
+  shownRatingPool,
   tabOfDigit,
   TC_CHIPS,
   type HubContext,
@@ -216,3 +217,19 @@ describe("hub-state: what the CTA sends", () => {
     assert.equal(friendSharePath("8KQ2XM7P", "martin_k"), "/play/friend/8KQ2XM7P?to=martin_k");
   });
 });
+
+// regression: staging 2026-12-04 m15 — the Legend tab's chip read the selected chip's pool ("2711?", Rapid 15+10) for a
+// 5+3 position played at Blitz ("2800" in the game).
+describe("shownRatingPool", () => {
+  const positions = [{ slug: "opera-game", tc: "5+3" as const }, { slug: "no-clock", tc: null }];
+  const legend = (slug: string) => ({ tab: "legend" as const, pool: "RAPID" as const, position: { slug } as never });
+  it("the Legend tab with the practice route: the position's own clock's pool", () => {
+    assert.equal(shownRatingPool(legend("opera-game"), positions, true), "BLITZ");
+  });
+  it("otherwise the selected time control's pool", () => {
+    assert.equal(shownRatingPool(legend("opera-game"), positions, false), "RAPID", "learn-v3 off: the hub's clock is used");
+    assert.equal(shownRatingPool(legend("no-clock"), positions, true), "RAPID");
+    assert.equal(shownRatingPool({ tab: "online", pool: "BULLET", position: null }, positions, true), "BULLET");
+  });
+});
+

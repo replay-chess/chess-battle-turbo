@@ -20,7 +20,7 @@ import { INITIAL_FEN } from "@repo/game-core/constants";
 import { ratedEligible, type RatedStart } from "@repo/game-core/rating/rules";
 import { presetSeconds, timeClassOf } from "@repo/game-core/rules/timeClass";
 import { CHALLENGE_STARTS, type ChallengeStartDb } from "./challengeState";
-import { ChallengeError, notFound } from "./errors";
+import { ChallengeError, conflict, notFound } from "./errors";
 import { NOW_UTC, getChallengePublic, type ChallengeReadDeps, type ChallengeRecord } from "./getChallengePublic";
 
 export interface CreateChallengeDeps extends ChallengeReadDeps {
@@ -157,12 +157,30 @@ export function dailyCapError(row: Pick<InsertRow, "oldest" | "dbNow">): Challen
   return new ChallengeError("rate_limited", { retryAfterSec, details: { window: "day", reason: "challenge_daily_limit" } });
 }
 
+/**
+ * The creator's human game in progress (`games_open_idx`; ONLINE / FRIEND / TOURNAMENT, IN_PROGRESS), newest first.
+ * fix-r2 (staging 2026-12-04 F1): accepting a link is refused while the CREATOR plays (acceptChallenge step 3), so a
+ * link made during a live game could never be accepted; the create is refused the same way (409 already_in_game +
+ * the game to return to), as `queue:join` and accept refuse. A WAITING legacy invite and bot / legend-bot games never
+ * count (the same rule as acceptChecksSql's `creatorLive`).
+ */
+export function creatorPlayingSql(creatorId: bigint): Prisma.Sql {
+  return Prisma.sql`
+    SELECT g."referenceId" AS ref FROM games g
+     WHERE g.status IN ('WAITING_FOR_OPPONENT', 'IN_PROGRESS') AND g.status = 'IN_PROGRESS'
+       AND (g."whitePlayerId" = ${creatorId} OR g."blackPlayerId" = ${creatorId})
+       AND g.mode IN ('ONLINE', 'FRIEND', 'TOURNAMENT')
+     ORDER BY g."createdAt" DESC LIMIT 1`;
+}
+
 export async function createChallenge(
   db: SqlClient,
   input: { creatorId: bigint; body: ChallengeCreateBody },
   deps: CreateChallengeDeps,
 ): Promise<CreateChallengeResult> {
   const { body } = input;
+  const playing = await db.$queryRaw<{ ref: string }[]>(creatorPlayingSql(input.creatorId));
+  if (playing[0]) throw conflict("already_in_game", playing[0].ref);
   const start = await resolveStart(db, body, deps);
   const { initialSeconds, incrementSeconds } = presetSeconds(body.tc);
   const rated =

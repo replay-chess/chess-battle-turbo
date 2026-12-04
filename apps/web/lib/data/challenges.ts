@@ -142,6 +142,8 @@ export const getChallengeForCreator = cache(async (viewerId: bigint, code: strin
 export function toApiError(err: unknown): unknown {
   if (!isChallengeError(err)) return err;
   return new ApiError(err.code, {
+    // fix-r2 (F1): the one sentence the hub, the share page and the accept page show for a member who is playing.
+    ...(err.details?.reason === "already_in_game" ? { message: "Finish your current game first." } : {}),
     ...(err.details ? { details: err.details } : {}),
     ...(err.retryAfterSec !== undefined ? { retryAfterSec: err.retryAfterSec } : {}),
   });

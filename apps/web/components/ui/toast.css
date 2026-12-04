@@ -26,3 +26,16 @@
   [data-sonner-toast] [data-close-button] { display: none; }
   html:has([data-rc-controls]) [data-sonner-toast] [data-button] { display: none; }
 }
+
+/* The trainer in side mode (desktop, iPad landscape): the top-right corner is its panel's header (theme picker, Mistake
+   Bank, the menu), so the grade toast "Back in 4 days" sat on those controls for its 3 s (staging 2026-12-04). There
+   the toaster is centred over the board column's top label bar, which holds text only. Tab-bar mode is unchanged (the
+   toasts sit above the control bar there). */
+@media not ((max-width: 600px) or ((max-width: 900px) and (orientation: portrait))) {
+  html:has([data-rc-trainer]) [data-sonner-toaster][data-x-position="right"][data-y-position="top"] {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    top: calc(8px + var(--safe-top));
+  }
+}

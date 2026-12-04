@@ -12,6 +12,7 @@ import {
   OPS_MEMO_ERROR_MS,
   OPS_MEMO_IDLE_MS,
   OPS_MEMO_SCHEDULED_MS,
+  OPS_READ_TIMEOUT_MS,
   parseOpsOverride,
   type EdgeOpsItems,
 } from "./ops";
@@ -116,6 +117,35 @@ describe("getOps: adaptive memo (D10)", () => {
     assert.equal(h.reads, 3);
     assert.equal(h.warnings.length, 1, "the failure is reported once");
     assert.doesNotMatch(h.warnings[0]!, /edge-config\.example|token/, "never the connection string");
+  });
+
+  it("regression: staging 2026-12-04 F2 — a read that hangs is given up after the budget (last good value, retried later)", async () => {
+    let hang = false;
+    let reads = 0;
+    let now = T0;
+    const warnings: string[] = [];
+    const ops = createOps({
+      env: () => ({ EDGE_CONFIG: "https://edge-config.example/ecfg_test?token=t", MAINTENANCE_MODE: "active" }),
+      now: () => now,
+      readEdgeConfig: async () => {
+        reads += 1;
+        if (hang) return new Promise<EdgeOpsItems>(() => undefined);
+        return { notice: { ...NOTICE, mode: "scheduled" } };
+      },
+      testHooksEnabled,
+      warn: (m) => warnings.push(m),
+      readTimeoutMs: 30,
+    });
+    assert.equal((await ops.getOps()).notice?.mode, "scheduled");
+    hang = true;
+    now += OPS_MEMO_ACTIVE_MS * 10;
+    const t0 = Date.now();
+    const got = await ops.getOps();
+    assert.ok(Date.now() - t0 < 1_000, "the request is not held by the hung read");
+    assert.equal(got.notice?.mode, "scheduled", "the last good value answers");
+    assert.equal(reads, 2);
+    assert.equal(warnings.length, 1);
+    assert.ok(OPS_READ_TIMEOUT_MS <= 2_000);
   });
 
   it("a failed first read falls back to the env", async () => {

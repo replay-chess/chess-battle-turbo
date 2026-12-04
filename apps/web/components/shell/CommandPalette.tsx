@@ -158,6 +158,7 @@ export function CommandPalette({
     loadingLabel,
     failure: searchFailure,
     retry: retrySearch,
+    searchNow,
   } = usePaletteSearch({ open, query: q, demo, online, catalogLegends });
   const allRows = [...rows, ...legendHits];
   const empty = allRows.length === 0 && legendState !== "loading" && legendState !== "offline" && legendState !== "error";
@@ -308,10 +309,13 @@ export function CommandPalette({
                 }
                 // Enter with no row to select: while searching it opens the first result once it arrives; on a
                 // failed search it retries (cmdk keeps Enter whenever a row is highlighted).
+                // The rows on screen always answer the typed query (lib/api/queries/search.ts), so the pending Enter
+                // opens a result of exactly this query; before the debounce fired the search starts now (fix-r2).
                 if (e.key === "Enter" && !e.nativeEvent.isComposing && allRows.length === 0) {
                   if (legendState === "loading") {
                     e.preventDefault();
                     setEnterFor(q);
+                    searchNow();
                   } else if (legendState === "error") {
                     e.preventDefault();
                     retrySearch();

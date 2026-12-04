@@ -187,6 +187,12 @@ test.describe("ratings @p9", () => {
           [emailB, "BLITZ", b1.after, 1],
         ]);
 
+        // The shell's rating follows at once on both screens, without a navigation (regression: staging 2026-12-04 m1:
+        // the sidebar kept the old rating until the next page).
+        await expect(visible(A, "shell-rating")).toContainText(`Blitz ${a1.after}?`, { timeout: 30_000 });
+        await expect(visible(B, "shell-rating")).toContainText(`Blitz ${b1.after}?`, { timeout: 30_000 });
+        expect(new URL(A.url()).pathname).toBe(`/game/${ref1}`);
+
         // A reload keeps the line: it is read from the game_players rows now, not from the live game:result
         // (regression: rating-line-after-reload, verify-1 plan minor 8).
         await A.reload();

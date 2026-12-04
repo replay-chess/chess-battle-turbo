@@ -259,9 +259,32 @@ test.describe("sign in · prebuilt (auth-v3 off) @p11", () => {
     await clerkLoaded(page);
     await page.locator("input[name=identifier]").fill(email);
     await page.locator(".cl-formButtonPrimary").first().click();
+    // regression: staging 2026-12-04 — once the credentials were accepted, the empty first step ("Continue to
+    // ReplayChess", the identifier field) showed again for ~3 s before the destination loaded. From here on the page
+    // reports, from every DOM change until it is replaced, whether that field is visible and whether the pending
+    // status shows.
+    const seen = { identifierAgain: false, signingIn: false };
+    await page.exposeBinding("rcSignInSeen", (_src, kind: "identifier" | "signing") => {
+      if (kind === "identifier") seen.identifierAgain = true;
+      else seen.signingIn = true;
+    });
     await page.locator("input[name=password]").fill(password);
+    await page.evaluate(() => {
+      const report = (window as unknown as { rcSignInSeen: (k: string) => void }).rcSignInSeen;
+      const visible = (el: Element | null) => !!el && (el as HTMLElement).offsetParent !== null;
+      const check = () => {
+        if (!location.pathname.startsWith("/sign-in")) return;
+        if (visible(document.querySelector('[data-testid="auth-signing-in"]'))) report("signing");
+        // The first step only: the identifier field with no password or code step on screen.
+        const id = document.querySelector("input[name=identifier]");
+        if (visible(id) && !document.querySelector("input[name=password]") && !document.querySelector("input[autocomplete='one-time-code']")) report("identifier");
+      };
+      new MutationObserver(check).observe(document.body, { subtree: true, childList: true, attributes: true });
+    });
     await page.locator(".cl-formButtonPrimary").first().click();
     await passSecondFactor(page);
     await expect(page).toHaveURL(/\/train(\?|$)/, { timeout: 120_000 });
+    expect(seen.identifierAgain, "the empty first step never shows again after the credentials").toBe(false);
+    expect(seen.signingIn, "the page says it is signing in until the destination loads").toBe(true);
   });
 });

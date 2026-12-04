@@ -22,6 +22,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
  *   stress=1                120 plies, 20-character names, three-digit move numbers, the longest header
  *   flip=1                  board flipped     freeze=1   the server clock stands still
  *   toasts=auto             toasts clear after 4 s (default: they stay, so toast-led states stay put)
+ *   rated=1                 the result card's rating line ("Blitz 1184 → 1192 (+8)")
  *   chrome=none             no app shell      debug=1    state / zone / actions / board-size readout
  *   device=auto             accepted for the device suite; the viewport decides the layout
  */
@@ -45,6 +46,7 @@ export default async function GameDemoPage({ searchParams }: { searchParams: Pro
     freeze: one(p.freeze) === "1",
     toasts: one(p.toasts) === "auto" ? "auto" : "hold",
     debug: one(p.debug) === "1",
+    rated: one(p.rated) === "1",
   };
   // A new key per parameter set: client-side navigation between states rebuilds the fixture and the controller.
   const key = JSON.stringify(props);

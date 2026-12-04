@@ -5,6 +5,7 @@
 // COACH_LIMITS; the link's title carries the same numbers.
 import Link from "next/link";
 import { PLAN_FEATURE_ROWS, fairUseSummary, type PlanFeatureRow } from "@/lib/billing/copy";
+import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 
 /** A row's detail with its link part ("fair use") as a link. */
 export function FeatureDetail({ row, short = false }: { row: PlanFeatureRow; short?: boolean }) {
@@ -27,7 +28,7 @@ const CELL =
   "h-12 border-b border-cb-border-subtle px-[18px] text-left text-[0.9375rem] font-normal [@media(min-height:861px)_and_(max-height:940px)]:h-11 [@media(min-height:761px)_and_(max-height:860px)]:h-[38px] [@media(min-height:641px)_and_(max-height:760px)]:h-[34px] [@media(max-height:640px)]:h-[30px] [@media(max-height:640px)]:text-[0.8125rem]";
 const PLAN = "border-x border-x-cb-accent bg-cb-accent/4";
 
-export function FeatureTable({ planHeader }: { planHeader: React.ReactNode }) {
+export function FeatureTable({ planHeader, member = false }: { planHeader: React.ReactNode; member?: boolean }) {
   return (
     <table aria-label="Plan comparison" className="w-full table-fixed border-collapse border border-cb-border bg-cb-surface" data-testid="pricing-table">
       <colgroup>
@@ -36,11 +37,19 @@ export function FeatureTable({ planHeader }: { planHeader: React.ReactNode }) {
       </colgroup>
       <thead>
         <tr>
-          <th scope="col" className="border-b border-cb-border px-[18px] py-4 text-left align-top font-normal [@media(max-height:860px)]:py-3">
+          {/* The row is as tall as the price header beside it (price, CTA, terms). The cell says what the rows below
+              mean (the narrow layouts' "How it works" line) and sits on the rows, as their column header; with only
+              the label and the tax note at its top it left ~120 px blank at 1440 (staging 2026-12-04). */}
+          <th
+            scope="col"
+            className="border-b border-cb-border px-[18px] py-4 text-left align-bottom font-normal [@media(max-height:860px)]:py-3"
+            data-testid="pricing-included-head"
+          >
             <span className="text-overline">What&apos;s included</span>
-            {/* Shown at every height: the row is as tall as the price header beside it (price, CTA, terms), so hiding
-                the note below 760 px saved nothing and left the cell empty (staging pass 8-9-11 m3). */}
-            <p className="m-0 mt-2 text-[0.8125rem] text-cb-text-soft">Prices in USD. Taxes may apply at checkout.</p>
+            <p className="m-0 mt-2 max-w-[28ch] text-[0.9375rem] leading-snug [@media(max-height:760px)]:text-[0.8125rem]">
+              Everything is included from day one.{member ? null : ` Try it free for ${TRIAL_DAYS} days; a card is needed at checkout.`}
+            </p>
+            <p className="m-0 mt-1.5 text-[0.8125rem] text-cb-text-soft">Prices in USD. Taxes may apply at checkout.</p>
           </th>
           <th scope="col" className={`border-t-2 border-b border-t-cb-accent border-b-cb-border px-[18px] py-4 text-left align-top font-normal [@media(max-height:860px)]:py-3 ${PLAN}`}>
             {planHeader}

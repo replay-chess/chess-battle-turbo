@@ -462,6 +462,32 @@ test("regression: staging m17 — hiding the page journals the running clock, an
   again.detach();
 });
 
+test("regression: staging m17 (round 2) — the hide's checkpoint makes the server as new as the journal; the reload still resumes the running clock", async () => {
+  // 15+10: the first two plies start the clocks, White thinks 9 s, the page reloads. The hide sends the line to the
+  // server (beacon), so the next page's snapshot has the journal's rev: round 1 then took the snapshot (rev not newer)
+  // and the clock went back to the last move's value plus the increment (14:52 → 15:11 on dev).
+  const tc = { initialTimeSeconds: 900, incrementSeconds: 10, whiteTimeMs: 900_000, blackTimeMs: 900_000 } as Partial<GameRecord>;
+  const g = rig(snapshot(tc), { replies: ["e7e5"] });
+  g.ctl.move(mv("e2e4"));
+  await advance(900);
+  assert.equal(moves(g.ctl), "e2e4 e7e5");
+  await advance(9_000);
+  const live = view(g.ctl).state.clocks;
+  const shown = live.w - (t - live.at);
+  const atMove = live.w; // what a snapshot of the checkpoint holds: White's clock after the last move
+  g.ctl.setHidden(true);
+  const j = g.journal.get(REF)!;
+  assert.ok(g.checkpoints.some((c) => c.mode === "beacon" && c.rev === j.rev), "the hide sent the journal's line to the server");
+  g.detach();
+  await advance(20_000);
+  const server = snapshot({ ...tc, moves: "e2e4 e7e5", whiteTimeMs: atMove, clockRunning: "WHITE", lastMoveAt: t - 20_000, meta: { rev: j.rev } } as Partial<GameRecord>);
+  const again = rig(server, { journal: g.journal });
+  const c = view(again.ctl).state.clocks;
+  assert.equal(c.run, "w");
+  assert.ok(c.w <= shown + 5, `resumed at ${c.w} ms; the clock showed ${shown} ms before the reload (it must never go up)`);
+  again.detach();
+});
+
 test("checkpoints: a keepalive fetch every 10 plies; none when nothing changed", async () => {
   const g = rig(snapshot());
   for (let i = 0; i < 5; i++) {

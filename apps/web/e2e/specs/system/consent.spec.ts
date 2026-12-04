@@ -248,6 +248,49 @@ test.describe("cookie consent", () => {
     expect(w.ingest.length).toBe(ingestBefore);
   });
 
+  // regression: staging 2026-12-04 major 1 — Accept all → Reject on the same page: PostHog re-created its cookie and
+  // localStorage key within 5 s (a new $sesid) and POSTed /ingest 5 times in 30 s (two 503s, then 200 with
+  // retry_count=1). Needs a build with a (fake) PostHog key: E2E_TELEMETRY_KEYS=1 (bin/build-e2e.sh
+  // NEXT_PUBLIC_POSTHOG_KEY=phc_…); without a key PostHog never loads and the test is skipped.
+  test("Accept all then Reject on one page: no /ingest request for 30 s (retries included), nothing re-created, nothing after a reload", { tag: ["@p11", "@local-only"] }, async ({ page, context }, testInfo) => {
+    test.skip(!KEYS_BUILD, "needs a build with a PostHog key (E2E_TELEMETRY_KEYS=1)");
+    testInfo.setTimeout(120_000);
+    const ingest: { at: number; url: string }[] = [];
+    let answered = 0;
+    // /ingest answers 503 twice (so posthog-js has batches waiting for a retry), then 200.
+    await context.route("**/ingest/**", (route) => {
+      ingest.push({ at: Date.now(), url: route.request().url() });
+      answered++;
+      return route.fulfill(answered <= 2 ? { status: 503, body: "" } : { status: 200, contentType: "application/json", body: "{}" });
+    });
+    // A page with the compact footer's Cookie settings in view (the staging pass used /about at 1440).
+    await page.goto("/too-many-requests");
+    await bar(page).getByRole("button", { name: "Accept all" }).click();
+    await expect(bar(page)).toBeHidden();
+    await expect.poll(() => ingest.length, { message: "PostHog sends after Accept all", timeout: 20_000 }).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("ph_")))).toBe(true);
+
+    await page.getByRole("contentinfo").getByRole("button", { name: "Cookie settings" }).click();
+    await prefs(page).getByRole("button", { name: "Reject non-essential" }).click();
+    await expect(prefs(page)).toBeHidden();
+    const rejectedAt = Date.now();
+    const phKeys = async () => ({
+      cookies: (await context.cookies()).filter((c) => c.name.startsWith("ph_") || c.name === "rc_ft").map((c) => c.name),
+      storage: await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((k) => k.startsWith("ph_") || k.startsWith("__ph_"))),
+    });
+    // Watch the network for 30 s while the page lives (posthog-js batches every 3 s and retries failed batches).
+    await page.mouse.move(10, 10);
+    await page.waitForTimeout(30_000);
+    const after = ingest.filter((r) => r.at > rejectedAt + 250);
+    expect(after.map((r) => r.url), "no /ingest request after Reject").toEqual([]);
+    expect(await phKeys(), "nothing re-created after Reject").toEqual({ cookies: [], storage: [] });
+
+    await page.reload();
+    await page.waitForTimeout(3_000);
+    expect(ingest.filter((r) => r.at > rejectedAt + 250)).toEqual([]);
+    expect(await phKeys(), "nothing after a reload").toEqual({ cookies: [], storage: [] });
+  });
+
   // regression: account-menu-cookie-settings (staging pass 8-9-11 m11): plan S21 lists "Cookie settings" in the account
   // menu too; the app's pages have no marketing footer, so a member had no way back to the choice there.
   test("signed in: the account menu's Cookie Settings opens the preferences", { tag: ["@p11", "@local-only"] }, async ({ page }) => {

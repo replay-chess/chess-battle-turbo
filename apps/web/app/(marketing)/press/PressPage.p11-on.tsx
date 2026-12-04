@@ -3,7 +3,7 @@
 // Static. The facts are the product's today, from their sources (catalog prices, the trial, the repository's MIT
 // licence, the founder already named in the root JSON-LD); the old "Free · Player plan" line is gone (no free plan).
 // Press quotes are owner content (OwnerContent, R0.11). The directory badges live here now (lazy images).
-import { OwnerContent } from "@/components/marketing/OwnerContent";
+import { OwnerContent, ownerContentOf } from "@/components/marketing/OwnerContent";
 import { MKT_LABEL } from "@/components/marketing/styles";
 import { SUPPORT_EMAIL } from "@/lib/billing/copy";
 import { BILLING_PLANS, formatPrice } from "@/lib/billing/plans";
@@ -91,9 +91,11 @@ export function PressPage() {
           ))}
         </ul>
       </Section>
-      <Section title="Quotes">
-        <OwnerContent slot="press-quote" />
-      </Section>
+      {ownerContentOf("press-quote") ? (
+        <Section title="Quotes">
+          <OwnerContent slot="press-quote" />
+        </Section>
+      ) : null}
       <Section title="Listed on">
         <DirectoryBadges />
       </Section>

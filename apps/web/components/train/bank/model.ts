@@ -154,8 +154,11 @@ export type RowGroup = { id: "due" | "later" | "rows"; header: string | null; ro
  * below the due rows), the due group (on either tab) says how many of them today serves: "Due · 125 · 10 today, 115 on
  * later days", so the tab's count (every due row) and the header's "10 due today" read as one story.
  */
-export function groupRows(rows: readonly BankRow[], view: BankView, servedToday?: number): RowGroup[] {
-  const capped = (n: number) => {
+export function groupRows(rows: readonly BankRow[], view: BankView, servedToday?: number, dueTotal?: number | null): RowGroup[] {
+  // 2026-12-04 staging (N3 round 2): the due count is the bank's (the Due tab's `Due · n`, every due card), never the
+  // rows loaded so far: a 420-card bank read "Due · 420" on the tab but "DUE · 50 · 10 today, 40 on later days" here.
+  const capped = (loaded: number) => {
+    const n = typeof dueTotal === "number" && dueTotal >= loaded ? dueTotal : loaded;
     const today = servedToday === undefined ? n : Math.max(0, Math.min(n, servedToday));
     return today >= n ? null : `Due · ${n} · ${today} today, ${n - today} on later days`;
   };
@@ -232,9 +235,11 @@ export function nextBatchTag(nb: NextBatch | null, day: string | null): string |
 /** The list footer (design `.lfoot`). */
 export function footerOf(page: BankPage, view: BankView, day: string | null): string {
   if (view === "all") return `Sorted by next review · FSRS keeps it to ${capOf(page)} a day`;
-  const later = Math.max(0, page.counts.all - page.counts.due);
+  // The positions the Due tab does not list: not due yet (all − every due card). It used to subtract today's capped
+  // count, so 410 overdue cards the tab lists read as "410 more scheduled for later days" (2026-12-04 staging, N3).
+  const later = Math.max(0, page.counts.all - Math.max(page.counts.dueRaw, page.counts.due));
   const tail = page.nextBatch ? ` · next batch ${day ?? page.nextBatch.atLabel}` : "";
-  return `${later} more scheduled for later days${tail}`;
+  return later > 0 ? `${later} more scheduled for later days${tail}` : `Nothing else is scheduled${tail}`;
 }
 
 /** "4 due" / "23 in bank" beside the tabs; `more` ("50+ due") when the total is unknown and more rows can load. */
@@ -402,9 +407,15 @@ export function pageAfterRemovals(page: BankPage, sourceRows: readonly BankRow[]
   return { ...page, state, counts };
 }
 
-/** The header's tags ("4 due today", "23 in bank"). */
+/**
+ * The header's tags ("4 due today", "23 in bank"). When the daily cap holds due cards back, the first tag says both
+ * numbers ("10 today · 420 due"): "10 due today" beside a "Due · 420" tab read as a contradiction (2026-12-04 staging,
+ * N3). Counts: `all` every position in the bank; `dueRaw` every due position (review date reached); `due` how many of
+ * them today's reviews serve under the daily cap.
+ */
 export function headerTags(page: BankPage): { due: string; total: string } {
-  return { due: `${page.counts.due} due today`, total: `${page.counts.all} in bank` };
+  const { due, dueRaw, all } = page.counts;
+  return { due: dueRaw > due ? `${due} today · ${dueRaw} due` : `${due} due today`, total: `${all} in bank` };
 }
 
 /** W2's body for the list CTA: the active filters (none → no filter), practice when nothing is due. */

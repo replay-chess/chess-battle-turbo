@@ -2,4 +2,4 @@
 // Re-exports the generated client (PrismaClient, Prisma namespace, enums, model types). Run
 // `pnpm --filter @repo/db generate` after install or after a schema change.
 export * from "#generated";
-export { createPrismaClient, cachedPrismaClient, type CreatePrismaClientOptions } from "./client";
+export { createPrismaClient, cachedPrismaClient, withPoolBounds, POOL_BOUNDS, type CreatePrismaClientOptions } from "./client";

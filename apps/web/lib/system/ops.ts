@@ -36,6 +36,13 @@ export const OPS_MEMO_SCHEDULED_MS = 120_000;
 export const OPS_MEMO_ACTIVE_MS = 60_000;
 /** After a failed Edge Config read. */
 export const OPS_MEMO_ERROR_MS = 60_000;
+/**
+ * The longest an Edge Config read may hold a request (fix-r2, staging 2026-12-04 F2/M3: the middleware's document gate
+ * awaits getOps() on a memo miss, and every request of the instance waits on that one in-flight read). A slower read
+ * counts as failed: the last good value (or the env fallback) answers and the read is tried again after
+ * OPS_MEMO_ERROR_MS.
+ */
+export const OPS_READ_TIMEOUT_MS = 1_500;
 /** The env fallback's default window length. */
 export const ENV_NOTICE_DEFAULT_MS = 60 * 60 * 1000;
 /** The env fallback notice's id and copy (the 503 message of plan §7.3). */
@@ -57,6 +64,8 @@ export type OpsDeps = {
   testHooksEnabled: (env: Env) => boolean;
   /** Reported once per distinct problem (never a value, only what went wrong). */
   warn: (message: string) => void;
+  /** The read budget (tests); default OPS_READ_TIMEOUT_MS. */
+  readTimeoutMs?: number;
 };
 
 /** The memo window for a value (D10). */
@@ -155,7 +164,11 @@ export function createOps(deps: OpsDeps) {
       return { value: { notice, flags: { ...DEFAULT_OPS_FLAGS }, source: "env" }, ttl: memoWindowMs(notice) };
     }
     try {
-      const items = await deps.readEdgeConfig();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("edge config read timed out")), deps.readTimeoutMs ?? OPS_READ_TIMEOUT_MS);
+      });
+      const items = await Promise.race([deps.readEdgeConfig(), timeout]).finally(() => clearTimeout(timer));
       const notice = parseNotice(items.notice);
       if (items.notice != null && !notice) warnOnce("ops: the Edge Config notice is not a valid SystemNoticeV1; ignored");
       const value: Ops = { notice, flags: parseOpsFlags(items.flags), source: "edge" };

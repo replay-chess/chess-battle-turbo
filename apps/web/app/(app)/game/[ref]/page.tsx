@@ -8,6 +8,7 @@ import { getViewer } from "@/lib/auth/viewer";
 import { pageGateRedirect } from "@/lib/auth/guards";
 import { getFlags } from "@/lib/flags";
 import { getGameSnapshot } from "@/lib/games/snapshot.server";
+import { withOwnProvisional } from "@/lib/games/displayed-rating";
 import { GameScreen } from "@/features/game/screen/GameScreen";
 import { SeedRatingResult } from "@/features/game/live/SeedRatingResult";
 import { rawDb } from "@/lib/games/snapshot.server";
@@ -41,7 +42,7 @@ export default async function GamePage({ params }: { params: Promise<{ ref: stri
     <>
       {ratings ? <SeedRatingResult gameRef={ref} ratings={ratings} /> : null}
       <GameScreen
-        snapshot={snapshot}
+        snapshot={flags["play-hub-v3"] ? withOwnProvisional(snapshot, viewer.ratings) : snapshot}
         flags={{ gameV3: flags["game-v3"], liveProtocolV2: flags["live-protocol-v2"] }}
         viewerRef={viewer.ref}
       />

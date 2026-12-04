@@ -159,14 +159,23 @@ const isGuessing = (s: Pick<LessonState, "phase">) => s.phase === "guess" || s.p
 const nextIsCheckpoint = (lesson: LessonScript, pl: number) => pl < lesson.endPly && !!stepAt(lesson, pl + 1)?.checkpoint;
 
 /**
- * The resume point of a member's progress row (S7, §8.7): only an IN_PROGRESS row of the same `contentVersion`
- * resumes (a content change resets it); `ply` is its `lastPly` (null → the start, still a resume: no attempt counted).
+ * The resume point of a member's progress row (S7, §8.7): an IN_PROGRESS row of the same `contentVersion` resumes (a
+ * content change resets it); `ply` is its `lastPly` (null → the start, still a resume: no attempt counted).
+ *
+ * A COMPLETED row resumes too while a replay of it is unfinished: `complete` clears `lastPly`, and only a later run's
+ * `position` events set it again, so a non-null `lastPly` on a completed lesson is a replay the member left mid-way.
+ * Acceptance 10 ("leave a lesson at move 12 and reopen it: it resumes at move 12") holds for a replay as well; before,
+ * a member who had finished the lesson once restarted at the intro every time (2026-12-04 staging, Learn minor 5).
+ * A completed lesson with no replay in progress still opens at the start.
  */
 export function resumePoint(
   progress: { status: string; lastPly: number | null; contentVersion: number | null } | null | undefined,
   lesson: Pick<LessonScript, "contentVersion">,
 ): { ply: number | null } | undefined {
-  if (!progress || progress.status.toLowerCase() !== "in_progress") return undefined;
+  if (!progress) return undefined;
+  const status = progress.status.toLowerCase();
+  const replaying = status === "completed" && progress.lastPly !== null;
+  if (status !== "in_progress" && !replaying) return undefined;
   if (progress.contentVersion !== lesson.contentVersion) return undefined;
   return { ply: progress.lastPly };
 }

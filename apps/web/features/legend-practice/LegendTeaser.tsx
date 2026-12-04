@@ -8,7 +8,8 @@
 //   graded      "The coach has graded every move of this game."
 // Before `complete` answers (about 300 ms) a one-line skeleton; while the result waits in P2's offline queue,
 // "Saved offline · the coach will review it when you're back online" (`saved_offline`). A reload of a finished game
-// has no reveal in the page (the snapshot never carries the legend move): it shows the `graded` line.
+// has no reveal in the page (the snapshot never carries the legend move): it shows the `graded` line. No move of the
+// member's, or a game too short to review: teaser-copy.ts (2026-12-04 staging, minor 4).
 // The spoiler rule (§11): nothing here exists before the game ended; the reveal comes only from PLAY-4.
 
 import { useSyncExternalStore } from "react";
@@ -16,30 +17,7 @@ import type { LegendBlock, LegendCompleteExtra } from "@repo/contracts/http/game
 import { splitMoves } from "@repo/game-core/rules/chess";
 import { useGame } from "@/features/game/screen/GameContext";
 import { useLegendReveal } from "./legend-slots";
-
-export const SAVED_OFFLINE_TEXT = "Saved offline · the coach will review it when you're back online";
-
-/** The teaser headline for a reveal (§S3 copy). */
-export function teaserHead(extra: Pick<LegendCompleteExtra, "teaserKey" | "legendMoveSan" | "userFirstSan">, heroName: string): string {
-  switch (extra.teaserKey) {
-    case "found":
-      return `You found ${extra.legendMoveSan ?? "the move"}, the move ${heroName} played.`;
-    case "different":
-      return extra.userFirstSan && extra.legendMoveSan
-        ? `You played ${extra.userFirstSan}. ${heroName} played ${extra.legendMoveSan} here.`
-        : `${heroName} played ${extra.legendMoveSan ?? "a different move"} here.`;
-    case "other_side":
-      return "You played the other side this time.";
-    case "graded":
-      return "The coach has graded every move of this game.";
-  }
-}
-
-/** "The full review grades all 7 of your moves, marks the key moments and shows what to play instead." */
-export function teaserBody(memberMoves: number): string {
-  const graded = memberMoves === 1 ? "your move" : memberMoves === 0 ? "the game" : `all ${memberMoves} of your moves`;
-  return `The full review grades ${graded}, marks the key moments and shows what to play instead.`;
-}
+import { teaserCopy } from "./teaser-copy";
 
 /** ", just like Morphy" when the member mated at the move the legend game ended in mate (§8.5). */
 export function justLike(extra: Pick<LegendCompleteExtra, "legendMateMove"> | null, mateMoveNo: number | null, heroName: string): string | null {
@@ -64,16 +42,14 @@ export function LegendTeaser({ legend }: { legend: LegendBlock }) {
     const first = g.state.startFen.trim().split(/\s+/)[1] === "b" ? "b" : "w";
     return splitMoves(g.state.moves).filter((_, i) => (i % 2 === 0) === (first === me)).length;
   });
+  const plies = useGame((g) => splitMoves(g.state.moves).length);
   const reveal = useLegendReveal(ref);
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   if (!result || result.method === "aborted") return null;
 
   const mated = result.method === "checkmate" && winner === me ? Math.floor((result.ply - 1) / 2) + 1 : null;
   const like = justLike(reveal, mated, legend.heroName);
-  let head: React.ReactNode;
-  if (reveal) head = teaserHead(reveal, legend.heroName);
-  else if (!online) head = SAVED_OFFLINE_TEXT;
-  else head = null;
+  const { head, body } = teaserCopy({ reveal, memberMoves, plies, heroName: legend.heroName, online });
 
   return (
     <div
@@ -98,7 +74,9 @@ export function LegendTeaser({ legend }: { legend: LegendBlock }) {
           {like}
         </span>
       ) : null}
-      <span className="g-body">{teaserBody(memberMoves)}</span>
+      <span className="g-body" data-testid="legend-teaser-body">
+        {body}
+      </span>
     </div>
   );
 }

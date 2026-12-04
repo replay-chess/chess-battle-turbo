@@ -11,7 +11,7 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, Crosshair, Download, GitCompareArrows, Info, MessageCircle, RefreshCcw, Share } from "lucide-react";
 import { Menu, MenuContent, MenuItem, MenuLinkItem, MenuTrigger } from "@/components/ui/menu";
@@ -26,7 +26,9 @@ import { MenuButton } from "./MenuButton";
 import { COACH_COPY, useReviewCoachHref } from "./ReviewCoach";
 import { useBoardPosition } from "./ReviewBoardColumn";
 
-const SharePositionDialog = dynamic(() => import("@/features/play/share/SharePositionDialog"), { ssr: false });
+// One loader for the stub and the preload (a second import() of a module can land in another chunk file).
+const loadShareDialog = () => import("@/features/play/share/SharePositionDialog");
+const SharePositionDialog = dynamic(loadShareDialog, { ssr: false });
 
 /** "Move 23 · White to move" for the dialog's preview (the share's own subtitle is written by the server). */
 function moveLine(fen: string): string {
@@ -53,6 +55,11 @@ export default function ReviewMenu({ testId = "review-menu" }: { testId?: string
   // Share Position (P9): the game position on the board (a walkthrough's tries are not on the game path).
   const sharePositions = useFlag("play-hub-v3") && !demo;
   const [shareOpen, setShareOpen] = useState(false);
+  // Opening the dialog from a menu item (staging 2026-12-04, m10: the first tap on Share Position did nothing, the
+  // second opened it): the menu hands focus back to ⋯ as it closes, and on a first open the lazy dialog mounted around
+  // that moment, so the focus move could land outside the modal and dismiss it. The chunk is fetched when the menu
+  // opens, and the menu does not take focus back when it closes to open the dialog (the dialog takes it).
+  const toDialog = useRef(false);
   const board = useBoardPosition();
   const flipped = useView((v) => v.flipped);
   const { plies } = useReview();
@@ -60,11 +67,25 @@ export default function ReviewMenu({ testId = "review-menu" }: { testId?: string
 
   return (
     <>
-      <Menu open={open} onOpenChange={setOpen}>
+      <Menu
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (next && sharePositions) void loadShareDialog().catch(() => undefined);
+        }}
+      >
         <MenuTrigger asChild>
           <MenuButton aria-haspopup="menu" data-testid={testId} />
         </MenuTrigger>
-        <MenuContent aria-label="Review options" minWidth={240}>
+        <MenuContent
+          aria-label="Review options"
+          minWidth={240}
+          onCloseAutoFocus={(e) => {
+            if (!toDialog.current) return;
+            toDialog.current = false;
+            e.preventDefault();
+          }}
+        >
           <MenuItem icon={<RefreshCcw />} onSelect={flip} data-testid="menu-flip">
             {BUTTONS.flip}
           </MenuItem>
@@ -74,7 +95,15 @@ export default function ReviewMenu({ testId = "review-menu" }: { testId?: string
             </MenuItem>
           ) : null}
           {sharePositions ? (
-            <MenuItem icon={<Crosshair />} disabled={!done} onSelect={() => setShareOpen(true)} data-testid="menu-share-position">
+            <MenuItem
+              icon={<Crosshair />}
+              disabled={!done}
+              onSelect={() => {
+                toDialog.current = true;
+                setShareOpen(true);
+              }}
+              data-testid="menu-share-position"
+            >
               {DIALOG_COPY.menuItem}
             </MenuItem>
           ) : null}

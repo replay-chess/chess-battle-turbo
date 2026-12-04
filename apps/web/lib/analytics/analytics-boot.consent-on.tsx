@@ -11,8 +11,10 @@ export function bootAnalytics(): void {
   if (typeof document === "undefined" || !HAS_CONSENT_COOKIE.test(document.cookie)) return;
   void Promise.all([import("@/lib/consent/store"), import("@/lib/consent/apply")])
     .then(([{ getConsent }, { bootConsent }]) => {
+      // Every stored choice, analytics off included: bootConsent deletes PostHog keys a rejected visitor still holds
+      // (fix-r2, staging 2026-12-04 major 1: only an allowing choice reached it, so a reload kept the ph_ cookie).
       const consent = getConsent();
-      if (consent && (consent.analytics || consent.replay)) bootConsent(consent);
+      if (consent) bootConsent(consent);
     })
     .catch(() => undefined);
 }

@@ -3,6 +3,7 @@
 // Variant point: compiled in place of ./app-pwa.pwa-off.tsx (config/build/p11.mjs, tag `pwa`).
 import { AppSwBoot } from "@/components/pwa/AppSwBoot";
 import { InstallPromptRoot } from "@/components/pwa/InstallPromptRoot";
+import { SavedCopyNotice } from "@/components/pwa/SavedCopyNotice";
 import { UpdatePromptRoot } from "@/components/system/UpdatePromptRoot";
 
 export function AppPwaRoots({ userRef }: { userRef: string | null }) {
@@ -10,6 +11,7 @@ export function AppPwaRoots({ userRef }: { userRef: string | null }) {
     <>
       <AppSwBoot userRef={userRef} />
       <UpdatePromptRoot />
+      <SavedCopyNotice />
       <InstallPromptRoot />
     </>
   );

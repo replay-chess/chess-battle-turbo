@@ -140,10 +140,44 @@ export async function createChallengeRequest(body: ChallengeCreateInput, idempot
 }
 
 /** CHL-3. */
-export async function acceptChallengeRequest(code: string): Promise<ChallengeAcceptData> {
+export async function acceptChallengeRequest(code: string, init: { timeoutMs?: number } = {}): Promise<ChallengeAcceptData> {
   const schema = process.env.NODE_ENV === "production" ? undefined : ChallengeAcceptSchema;
-  const { data } = await api(challengePath(endpoints.challengeAccept, code), { method: "POST", schema });
+  const { data } = await api(challengePath(endpoints.challengeAccept, code), { method: "POST", schema, ...init });
   return data as ChallengeAcceptData;
+}
+
+/** The first accept attempt's budget: the use case is one short transaction (plan §8.9 maxWait 2 s + timeout 5 s). */
+export const ACCEPT_FIRST_TIMEOUT_MS = 9_000;
+
+/**
+ * Whether a failed accept is worth one automatic retry: the request may never have reached the server or the answer was
+ * lost (timeout, network) or the server could not finish (5xx). CHL-3 is naturally idempotent — the accepter's repeat
+ * answers 200 with the same gameRef, a still-running first attempt holds the row lock so the repeat waits for it — so a
+ * retry can never make a second game. 4xx answers (409/410/402/404) are decisions, never retried.
+ */
+export function acceptRetryable(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return false;
+  if (err.code === "timeout" || err.code === "network") return true;
+  return err.status >= 500 && err.status <= 599;
+}
+
+/**
+ * CHL-3 with one automatic retry (fix-r2, staging 2026-12-04 F2: "Joining…" hung ~15 s, then "Couldn't accept"; a
+ * second press worked at once). The first attempt gets ACCEPT_FIRST_TIMEOUT_MS; `onRetry` lets the page say "Still
+ * joining…" while the second (default budget) runs.
+ */
+export async function acceptWithRetry(
+  code: string,
+  onRetry: () => void = () => undefined,
+  send: (init: { timeoutMs?: number }) => Promise<ChallengeAcceptData> = (init) => acceptChallengeRequest(code, init),
+): Promise<ChallengeAcceptData> {
+  try {
+    return await send({ timeoutMs: ACCEPT_FIRST_TIMEOUT_MS });
+  } catch (err) {
+    if (!acceptRetryable(err)) throw err;
+    onRetry();
+    return send({});
+  }
 }
 
 /** CHL-4 (204; a repeat is 204 too). */
@@ -195,12 +229,15 @@ export function useCreateChallenge(options: { navigate?: boolean; paywall?: "inl
   });
 }
 
-/** CHL-3: on 200 the game is prefetched and replaces the accept page; the share page's cached copy goes stale. */
-export function useAcceptChallenge(code: string) {
+/**
+ * CHL-3: on 200 the game is prefetched and replaces the accept page; the share page's cached copy goes stale. One
+ * automatic retry on a timeout / network error / 5xx (acceptWithRetry); `onRetry` is called when it starts.
+ */
+export function useAcceptChallenge(code: string, onRetry?: () => void) {
   const queryClient = useQueryClient();
   const router = useRouter();
   return useMutation({
-    mutationFn: () => acceptChallengeRequest(code),
+    mutationFn: () => acceptWithRetry(code, onRetry),
     onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: qk.games.challenge(code), refetchType: "none" });
       void queryClient.invalidateQueries({ queryKey: qk.home(), refetchType: "none" });

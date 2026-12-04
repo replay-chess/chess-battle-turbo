@@ -91,8 +91,10 @@
   }
   .lc-panel { flex: 1 1 auto; min-height: 0; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
   @container rc-stage (height <= 620px) { .lc-panel { padding: 12px; gap: 10px; } }
-  .lc-foot { flex: none; padding: 12px 16px; border-top: 1px solid var(--cb-border); display: flex; gap: 6px; }
-  .lc-foot > :first-child { flex: 1 1 auto; }
+  /* Wraps when the actions are wider than the panel: at 1024×591 (330 px aside) Practice from Here, Share, Ask and
+     Another Position need 474 px and "Another Position" was cut off (staging 2026-12-04). */
+  .lc-foot { flex: none; padding: 12px 16px; border-top: 1px solid var(--cb-border); display: flex; flex-wrap: wrap; gap: 6px; }
+  .lc-foot > * { flex: 1 1 auto; }
 
   /* ── the narration player ── */
   .lc-player { display: flex; align-items: center; gap: 12px; }

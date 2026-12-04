@@ -19,7 +19,10 @@ import { QueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/errors";
 import { qk } from "@/lib/api/keys";
 import {
+  ACCEPT_FIRST_TIMEOUT_MS,
   acceptChallengeRequest,
+  acceptRetryable,
+  acceptWithRetry,
   canonicalOptions,
   cancelChallengeRequest,
   challengeQuery,
@@ -176,6 +179,46 @@ describe("challenge requests (CHL-1…5)", () => {
     assert.ok(gone instanceof ApiError && gone.code === "gone" && gone.reason === "expired");
     assert.equal(conflictGameRef(gone), null);
     assert.equal(conflictGameRef(new Error("x")), null);
+  });
+
+  it("regression: staging 2026-12-04 F2 — accept retries once on a timeout / network error / 5xx, never on a 4xx decision", async () => {
+    const timeout = new ApiError({ status: 0, code: "timeout", path: "/api/challenges/X/accept" });
+    const network = new ApiError({ status: 0, code: "network", path: "/api/challenges/X/accept" });
+    const unavailable = new ApiError({ status: 503, code: "unavailable", path: "/api/challenges/X/accept" });
+    const inGame = new ApiError({ status: 409, code: "conflict", details: { reason: "already_in_game" }, path: "/api/challenges/X/accept" });
+    const gone = new ApiError({ status: 410, code: "gone", details: { reason: "expired" }, path: "/api/challenges/X/accept" });
+    assert.deepEqual([timeout, network, unavailable].map(acceptRetryable), [true, true, true]);
+    assert.deepEqual([inGame, gone, new Error("x")].map(acceptRetryable), [false, false, false]);
+
+    // The first attempt times out (the hung "Joining…"), the retry answers the same game: one onRetry, two sends.
+    const budgets: (number | undefined)[] = [];
+    let retries = 0;
+    const data = await acceptWithRetry("8KQ2XM7P", () => retries++, async (init) => {
+      budgets.push(init.timeoutMs);
+      if (budgets.length === 1) throw timeout;
+      return challengeAcceptFixture();
+    });
+    assert.deepEqual(data, challengeAcceptFixture());
+    assert.equal(retries, 1);
+    assert.deepEqual(budgets, [ACCEPT_FIRST_TIMEOUT_MS, undefined], "the first attempt is bounded below the default 15 s");
+    assert.ok(ACCEPT_FIRST_TIMEOUT_MS < 15_000);
+
+    // A decision is shown at once: no retry.
+    let sends = 0;
+    const refused = await acceptWithRetry("8KQ2XM7P", () => retries++, async () => {
+      sends++;
+      throw inGame;
+    }).catch((e: unknown) => e);
+    assert.equal(refused, inGame);
+    assert.equal(sends, 1);
+    // Two failures: the second error is the answer (the page shows "Couldn't accept. Try again.").
+    sends = 0;
+    const twice = await acceptWithRetry("8KQ2XM7P", undefined, async () => {
+      sends++;
+      throw sends === 1 ? timeout : unavailable;
+    }).catch((e: unknown) => e);
+    assert.equal(twice, unavailable);
+    assert.equal(sends, 2);
   });
 
   it("challengeQuery uses qk.games.challenge and the 10 s CDN window, refetching on focus", () => {

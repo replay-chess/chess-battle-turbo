@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { challengePublicFixture } from "@repo/contracts/http/fixtures/p09";
 import {
+  joinPageTitle,
   acceptBody,
   acceptEyebrow,
   challengesYou,
@@ -73,5 +74,21 @@ describe("challenge copy", () => {
     assert.equal(paywallLine("trial_available", "martin_k"), "Start your 7-day free trial to accept martin_k's challenge.");
     assert.equal(paywallLine("trial_used", "martin_k"), "Your membership has ended. Renew to play martin_k.");
     assert.equal(paywallLine("expired", "martin_k"), "Your membership has ended. Renew to play martin_k.");
+  });
+});
+
+// regression: staging 2026-12-04 m3 — a cancelled link's tab still said "<name> challenges you".
+describe("joinPageTitle", () => {
+  it("names the creator only while the link is open", () => {
+    const open = challengePublicFixture("open");
+    const name = open.creator.displayName;
+    assert.equal(joinPageTitle(open), `${name} challenges you · ReplayChess`);
+    assert.equal(joinPageTitle({ ...open, status: "expired" }), "This Link Has Expired · ReplayChess");
+    for (const status of ["cancelled", "declined", "unavailable"] as const) {
+      const t = joinPageTitle({ ...open, status });
+      assert.equal(t, "This Game Doesn’t Exist · ReplayChess", status);
+      assert.ok(!t.includes(name), status);
+    }
+    assert.equal(joinPageTitle({ ...open, status: "accepted" }), "Someone Else Joined First · ReplayChess");
   });
 });
