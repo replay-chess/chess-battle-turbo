@@ -377,7 +377,11 @@ export function deriveViewState(g: ClientGame, serverNow: number): ViewState {
   if (primary === "study_reconnect") toast = { code: "study_reconnect", kind: "warn", at: 0 };
   // "martin_k accepted. Colours swapped: you play Black." stays up through the rematch's study phase, for the player
   // who OFFERED only: the one who accepted knows (FIX-A: both saw "<offerer> accepted").
-  if (primary === "rematch_study" && !toast && !g.acceptedRematch)
+  // fix-r2 (staging 2026-12-04 m2): a rematch from the standard start has no study phase (plan §4.3 row 7 assumed one),
+  // so the offerer never saw it: it also stays up through the rematch's first-move window until the first move.
+  const rematchOpening =
+    primary === "rematch_study" || (player && s.phase === "first_move" && !!s.rematchOf && plies === 0 && !connDown);
+  if (rematchOpening && !toast && !g.acceptedRematch)
     toast = { code: "rematch_accepted", kind: "good", at: 0, params: { color: me } };
 
   // ── status line ──

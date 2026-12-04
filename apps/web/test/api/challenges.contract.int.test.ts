@@ -132,7 +132,7 @@ describe("challenges CHL-1…5: contract (Postgres)", { skip: url ? false : "TES
     assert.equal(body.error.code, code);
     const reason = (body.error.details as { reason?: string } | undefined)?.reason;
     if (reason) reasons.add(reason);
-    return body.error as { code: string; details?: Record<string, unknown>; retryAfterSec?: number };
+    return body.error as { code: string; message: string; details?: Record<string, unknown>; retryAfterSec?: number };
   }
 
   const create = (who: Who | null, body: unknown, key: string | null = randomUUID(), extra: { realRateLimit?: boolean } = {}) =>
@@ -526,10 +526,11 @@ describe("challenges CHL-1…5: contract (Postgres)", { skip: url ? false : "TES
   });
 
   it("regression: staging M7 — a casual link accepted while its creator plays a rated game is 409 already_in_game (no second live game)", async () => {
-    // busyC plays a rated friend game with busyO (accepted through CHL-3), then opens a CASUAL link; busyX accepts.
+    // busyC opens a CASUAL link, then plays a rated friend game with busyO (accepted through CHL-3); busyX accepts the
+    // casual link meanwhile. (fix-r2 F1: the casual link is made BEFORE the game: a create while playing is refused.)
     const ratedLink = await created(U.busyC!, { ...START, rated: true });
-    const playing = await accepted(ratedLink.code, U.busyO!);
     const casual = await created(U.busyC!, { ...START, rated: false });
+    const playing = await accepted(ratedLink.code, U.busyO!);
     const refused = await errorOf((await accept(casual.code, U.busyX!)).res, 409, "conflict");
     assert.deepEqual(refused.details, { reason: "already_in_game" }, "no gameRef: the accepter is not the one in a game");
     assert.equal((await row(casual.code)).status, "OPEN", "the refused accept rolled back");
@@ -541,6 +542,23 @@ describe("challenges CHL-1…5: contract (Postgres)", { skip: url ? false : "TES
     const ok2 = await accepted(casual.code, U.busyX!);
     assert.equal(ok2.data.rated, false);
     await abortWith(ok2.data.gameRef);
+  });
+
+  it("regression: staging 2026-12-04 F1 — a member playing a human game cannot create a new link (409 already_in_game + gameRef)", async () => {
+    const link = await created(U.busyC!, { ...START, rated: true });
+    const playing = await accepted(link.code, U.busyO!);
+    const before = await db.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM challenges WHERE "creatorId" = ${U.busyC!.id}`);
+    for (const who of [U.busyC!, U.busyO!]) {
+      const refused = await errorOf((await create(who, { ...START, rated: false })).res, 409, "conflict");
+      assert.deepEqual(refused.details, { reason: "already_in_game", gameRef: playing.data.gameRef }, "the creator is sent back to the game");
+      assert.equal(refused.message, "Finish your current game first.");
+    }
+    const after = await db.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM challenges WHERE "creatorId" = ${U.busyC!.id}`);
+    assert.equal(after[0]!.n, before[0]!.n, "no link was written");
+    // Once the game ends, links are created again.
+    await finishWithOpera(playing.data.gameRef);
+    const again = await created(U.busyC!, { ...START, rated: false });
+    assert.match(again.code, /^[A-Z0-9]{8}$/);
   });
 
   it("own link 409; expired 410 (GET expired); cancelled 410; a lapsed creator → unavailable and 410 creator_unavailable", async () => {

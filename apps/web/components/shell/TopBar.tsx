@@ -64,8 +64,11 @@ export function TopBar({
           wordmarkClassName="flex-1"
         />
       )}
-      {/* Title slot: a detail screen (the game's "Blitz 5+3 · unrated") portals its header text here (TopBarTitle). */}
-      <div id={TOPBAR_TITLE_ID} data-testid="shell-topbar-title" className="min-w-0 max-w-[55%] shrink truncate empty:hidden" />
+      {/* Title slot: a detail screen (the game's "Blitz 5+3 · unrated") portals its header text here (TopBarTitle). It
+          takes what it needs before the Back label does, leaving Back its chevron (80 px: chevron, avatar, gaps): at
+          55 % "VS ENGINE 400 · UNRAT…" (360) and "OPERA GAME · CHALLENGE 1/3…" (390) were cut while "‹ Play" kept
+          room it did not need (staging 2026-12-04). */}
+      <div id={TOPBAR_TITLE_ID} data-testid="shell-topbar-title" className="min-w-0 max-w-[calc(100%-5rem)] shrink truncate empty:hidden" />
       <AccountMenu
         user={user}
         demo={demo || preview}

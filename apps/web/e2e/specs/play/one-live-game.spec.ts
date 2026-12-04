@@ -1,9 +1,12 @@
 // One live game per player (phase-09 plan §4.1 "Game in progress" banner, §8.9 accept, FIX-3 "a player is never in two
 // live games"; regression: staging pass 8-9-11 M7). L and M play a friend game (L's link, accepted by M through the
 // real CHL-3); L's hub shows "You have a game in progress" with Return to Game and Online is disabled; /play/online
-// sends L to the game; L's second, casual link accepted by N is refused (409 already_in_game: N sees that L is in
-// another game) and nothing is written; once L's game ends the same link is accepted. Bot games stay unlimited (plan:
-// "Unlimited bot games"), so L's Play the Bot still answers 201. Data: the run's database (users L, M, N).
+// sends L to the game; L's second, casual link (made before the game) accepted by N is refused (409 already_in_game: N
+// sees that L is in another game) and nothing is written; once L's game ends the same link is accepted. Bot games stay
+// unlimited (plan: "Unlimited bot games"), so L's Play the Bot still answers 201. Data: the run's database (users L, M, N).
+// fix-r2 (staging 2026-12-04 F1): a NEW link while L plays is refused too — the Friend tab shows the banner with Create
+// Challenge Link disabled, CHL-1 answers 409 already_in_game + the game, and a hub page rendered before the game started
+// turns into the banner on its first click (no link, no 10 s "Creating game…").
 import { clearLiveGames } from "./_lib/queue";
 import { clickReady, createChallenge, expect, gotoOk, pageFetch, test } from "./_lib/challenge";
 
@@ -24,6 +27,13 @@ test.describe("one live game per player @p9", () => {
     await gotoOk(M, "/home");
 
     const first = await createChallenge(L, { startFrom: "start", tc: "10+0", color: "white", rated: false });
+    // L's second (casual) link and a Friend-tab hub page, both made before the game starts.
+    const second = await createChallenge(L, { startFrom: "start", tc: "10+0", color: "random", rated: false });
+    const staleHub = await L.context().newPage();
+    await gotoOk(staleHub, "/play?tab=friend");
+    await expect(staleHub.locator('[data-testid="play-hub"][data-ready]')).toHaveCount(1, { timeout: 90_000 });
+    await expect(staleHub.getByTestId("hub-live-game")).toHaveCount(0);
+    await expect(staleHub.getByTestId("hub-cta")).toBeEnabled();
     const acc = await pageFetch<{ data: { gameRef: string } }>(M, `/api/challenges/${first.code}/accept`, { method: "POST", body: {} });
     expect(acc.status, JSON.stringify(acc.body)).toBe(200);
     const gameRef = acc.body.data.gameRef;
@@ -37,12 +47,36 @@ test.describe("one live game per player @p9", () => {
     await expect(L.getByTestId("hub-live-game-return")).toHaveAttribute("href", `/game/${gameRef}`);
     await expect(L.getByTestId("hub-cta")).toBeDisabled();
 
+    // F1: the Friend tab is blocked the same way (banner, Create Challenge Link disabled with the note).
+    await gotoOk(L, "/play?tab=friend");
+    await expect(L.locator('[data-testid="play-hub"][data-ready]')).toHaveCount(1, { timeout: 90_000 });
+    await expect(L.getByTestId("hub-live-game")).toBeVisible();
+    await expect(L.getByTestId("hub-cta")).toBeDisabled();
+    await expect(L.getByTestId("hub-cta-note")).toHaveText("Finish your current game first.");
+    // F1: CHL-1 itself refuses (409 already_in_game + the game); nothing is written (challenges.contract.int.test.ts).
+    const refusedCreate = await pageFetch<{ error: { code: string; message: string; details: Record<string, unknown> } }>(L, "/api/challenges", {
+      method: "POST",
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: { startFrom: "start", tc: "10+0", color: "random", rated: false },
+    });
+    expect(refusedCreate.status, JSON.stringify(refusedCreate.body)).toBe(409);
+    expect(refusedCreate.body.error.details).toEqual({ reason: "already_in_game", gameRef });
+    expect(refusedCreate.body.error.message).toBe("Finish your current game first.");
+    // F1: the hub page rendered before the game: its click answers at once with the banner, no link, no navigation.
+    const t0 = Date.now();
+    await staleHub.getByTestId("hub-cta").click();
+    await expect(staleHub.getByTestId("hub-live-game")).toBeVisible({ timeout: 10_000 });
+    expect(Date.now() - t0, "no 10 s Creating game…").toBeLessThan(10_000);
+    await expect(staleHub.getByTestId("hub-live-game-return")).toHaveAttribute("href", `/game/${gameRef}`);
+    await expect(staleHub.getByTestId("hub-cta")).toBeDisabled();
+    await expect(staleHub).toHaveURL(/\/play(\?|$)/);
+    await staleHub.close();
+
     // The queue page sends a busy member to the game.
     await L.goto("/play/online?tc=5%2B3&pos=start&color=random", { timeout: 120_000 });
     await L.waitForURL((u) => u.pathname === `/game/${gameRef}`, { timeout: 60_000 });
 
-    // A second (casual) link of L, accepted by N while L plays: refused, nothing written.
-    const second = await createChallenge(L, { startFrom: "start", tc: "10+0", color: "random", rated: false });
+    // The second (casual) link of L, accepted by N while L plays: refused, nothing written.
     await gotoOk(N, `/join/${second.code}`);
     await expect(N.getByTestId("challenge-accept-page")).toHaveAttribute("data-state", "default");
     await clickReady(N, "challenge-accept");

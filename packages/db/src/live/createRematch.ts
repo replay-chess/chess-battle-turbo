@@ -11,6 +11,11 @@
 // Idempotent: a parent has at most one rematch child (NOT EXISTS on the partial games_rematch_of_idx), so a retry
 // after a lost response returns the existing child with `created: false` instead of a second game.
 // Reads named columns only: the socket role (sql/roles.sql) cannot read games."gameData".
+//
+// Ratings (fix-r2, staging 2026-12-04 m4): the new game's rating snapshot (games.whiteRating/blackRating and both
+// game_players rows' ratingBefore / opponentRating) is each player's CURRENT pool rating (the player_ratings row of the
+// parent's pool, Classical rated in Rapid), not the parent's snapshot: after a rated parent the rematch rows in the
+// archive and Home showed the ratings from before the first game. A player with no row keeps the parent's number.
 import { Prisma } from "#generated";
 import { newGameRef } from "../games/ref";
 import type { SqlClient } from "./types";
@@ -42,7 +47,15 @@ export function createRematchSql(input: CreateRematchInput & { newRef: string })
     WITH src AS (
       SELECT p.id, p.mode, p.rated, p."timeClass", p."whitePlayerId", p."blackPlayerId", p."startingFen", p."startPly",
              p."studySeconds", p."initialTimeSeconds", p."incrementSeconds", p."chessPositionId", p."openingId", p.meta,
-             p."whiteName", p."blackName", p."whiteRating", p."blackRating", p."whiteTitle", p."blackTitle"
+             p."whiteName", p."blackName", p."whiteTitle", p."blackTitle",
+             COALESCE((SELECT round(r.rating)::int FROM player_ratings r
+                        WHERE r."userId" = p."whitePlayerId"
+                          AND r.pool::text = (CASE p."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE p."timeClass"::text END)),
+                      p."whiteRating") AS "whiteRating",
+             COALESCE((SELECT round(r.rating)::int FROM player_ratings r
+                        WHERE r."userId" = p."blackPlayerId"
+                          AND r.pool::text = (CASE p."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE p."timeClass"::text END)),
+                      p."blackRating") AS "blackRating"
         FROM games p
        WHERE p.id = ${input.parentId} AND p.status = 'COMPLETED' AND p.mode IN ('FRIEND', 'ONLINE')
          AND NOT EXISTS (SELECT 1 FROM games c WHERE c."rematchOfId" = p.id)

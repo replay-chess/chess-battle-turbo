@@ -19313,7 +19313,7 @@
                 }
               }
             },
-            "description": "Conflict: `in_flight`",
+            "description": "Conflict: `conflict`, `in_flight`",
             "headers": {
               "x-request-id": {
                 "$ref": "#/components/headers/RequestId"

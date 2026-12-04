@@ -36,7 +36,8 @@ const TABLE: Record<string, [string, string, string | null, string | null]> = {
   study_reconnect: ["study", "study", null, "study_reconnect"],
   abort: ["abort", "abort", null, null],
   rematch_study: ["study", "study", null, "rematch_accepted"],
-  rematch_first: ["abort", "disabled", null, null],
+  // fix-r2 (staging 2026-12-04 m2): a rematch without a study phase keeps "X accepted. Colours swapped…" until the first move.
+  rematch_first: ["abort", "disabled", null, "rematch_accepted"],
   rematch_your: ["abort", "abort", null, null],
   your_move: ["", "online", null, null],
   their_move: ["", "online", null, null],
@@ -226,3 +227,15 @@ test("regression: FIX-A — the player who accepted the rematch gets no 'X accep
   );
   assert.notEqual(hinted.status?.code, "hint");
 });
+
+test("regression: staging 2026-12-04 m2 — a rematch from the standard start (no study phase) tells the offerer, until the first move", () => {
+  const t = buildTranscript("rematch_first");
+  const { store, view } = replayTranscript(JSON.parse(JSON.stringify(t)) as ClientTranscript);
+  assert.equal(store.state.phase, "first_move");
+  assert.equal(view.toast?.code, "rematch_accepted", "the offerer is told the colours swapped");
+  assert.equal(deriveViewState({ ...store, acceptedRematch: true }, t.t0 + t.serverNow).toast, null, "the accepter knows");
+  const moved = buildTranscript("rematch_your");
+  const after = replayTranscript(JSON.parse(JSON.stringify(moved)) as ClientTranscript);
+  assert.notEqual(after.view.toast?.code, "rematch_accepted", "gone once a move is made");
+});
+

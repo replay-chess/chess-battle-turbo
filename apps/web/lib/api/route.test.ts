@@ -97,6 +97,16 @@ describe("route(): request id and headers (step 1)", () => {
     const prod = await GET(request("/api/test"), noParams());
     assert.equal(prod.headers.get("server-timing"), null);
   });
+  it("fix-r2 (staging 2026-12-04 F2): Server-Timing names the middleware lag and the statement count", async () => {
+    setup();
+    const GET = route(base, async () => ({ ok: true }));
+    const res = await GET(request("/api/test", { headers: { "x-mw-start": String(FIXED_NOW - 42) } }), noParams());
+    const st = res.headers.get("server-timing") ?? "";
+    assert.match(st, /^mwlag;dur=42\b/, st);
+    assert.match(st, /dbn;dur=0\b/, st);
+    const plain = await GET(request("/api/test"), noParams());
+    assert.doesNotMatch(plain.headers.get("server-timing") ?? "", /mwlag/, "no middleware stamp, no lag entry");
+  });
   it("keeps a handler's own Server-Timing entry in front of the timings, and alone in production", async () => {
     setup();
     const GET = route(base, async () => respondWith({ ok: true }, { headers: { "Server-Timing": "cache;desc=hit" } }));

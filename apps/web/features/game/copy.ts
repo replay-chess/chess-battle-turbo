@@ -41,6 +41,7 @@ const oppName = (c: CopyCtx) => c.names[other(c.me)];
 // ── buttons and labels (Title Case) ──
 
 export const BUTTONS = {
+  moreBelow: "More Below",
   offerDraw: "Offer Draw",
   offerSent: "Offer Sent",
   hint: "Hint",

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiError, failureKindOf } from "../errors";
-import { PALETTE_SEARCH_FAILURE_COPY, SEARCH_TIMEOUT_MS, paletteSearchStateOf } from "./search";
+import { PALETTE_SEARCH_FAILURE_COPY, SEARCH_TIMEOUT_MS, paletteSearchStateOf, searchResultsStateOf } from "./search";
 
 const err = (status: number, code: ConstructorParameters<typeof ApiError>[0]["code"]) => new ApiError({ status, code });
 
@@ -62,3 +62,45 @@ describe("paletteSearchStateOf", () => {
     assert.ok(SEARCH_TIMEOUT_MS < 15_000);
   });
 });
+
+// regression: staging 2026-12-04 major 3 — results kept from the previous query (keepPreviousData) are never "current",
+// so the palette never shows them as selectable rows of the typed query.
+describe("searchResultsStateOf (fix-r2)", () => {
+  const facts = (over: Partial<Parameters<typeof searchResultsStateOf>[0]> = {}) =>
+    searchResultsStateOf({
+      q: "anderssen",
+      typedQ: "anderssen",
+      data: [{ type: "legend", ref: "adolf-anderssen", title: "Adolf Anderssen", href: "/legends/adolf-anderssen" }] as never,
+      isPending: false,
+      isPlaceholderData: false,
+      isSuccess: true,
+      isError: false,
+      isFetching: false,
+      error: null,
+      retry: () => undefined,
+      searchNow: () => undefined,
+      ...over,
+    });
+  it("the answer of the typed query is current", () => {
+    const s = facts();
+    assert.equal(s.current, true);
+    assert.equal(s.loading, false);
+  });
+  it("the previous query's rows while the next loads are not current", () => {
+    const s = facts({ isPlaceholderData: true, data: [{ type: "legend", ref: "garry-kasparov", title: "Garry Kasparov", href: "/legends/garry-kasparov" }] as never });
+    assert.equal(s.current, false);
+    assert.equal(s.loading, true);
+  });
+  it("typed ahead of the debounce: not current, loading", () => {
+    const s = facts({ q: "kasparov", typedQ: "anderssen" });
+    assert.equal(s.current, false);
+    assert.equal(s.loading, true);
+  });
+  it("a failed search is not current", () => {
+    assert.equal(facts({ isSuccess: false, isError: true, data: undefined }).current, false);
+  });
+  it("paletteSearchStateOf: no current rows while waiting → loading (a spinner, nothing to select)", () => {
+    assert.equal(paletteSearchStateOf({ searching: true, online: true, waiting: true, failure: null, hasRows: false }), "loading");
+  });
+});
+

@@ -48,6 +48,11 @@ export interface LiveDeps {
   onJoinFailure(code: JoinFailure): void;
   /** Called once when the game ends while this page is open (plan 5.2.9). */
   onEnded?(ref: string): void;
+  /**
+   * A rated game's `game:result` arrived with both rating changes (fix-r2, staging 2026-12-04 m1): the shell's rating
+   * (server-rendered in the (app) layout) and the cached me/home are out of date from now on.
+   */
+  onRatings?(ref: string): void;
   /** Defaults to the tab singleton. */
   realtime?: () => RealtimeConnection | null;
 }
@@ -237,7 +242,7 @@ export function createLiveController(snapshot: GameState, deps: LiveDeps): LiveC
           if (name !== "server:restarting" && payload?.ref !== ref) return;
           validator?.(name, payload);
           // P9: the result card's rating line (the reducer keeps no game:result state).
-          if (name === "game:result") recordRatingResult(ref, (payload as { ratings?: unknown }).ratings);
+          if (name === "game:result" && recordRatingResult(ref, (payload as { ratings?: unknown }).ratings)) deps.onRatings?.(ref);
           dispatch({ type: "event", event: { name, payload } as ServerEvent, now: Date.now() });
         }),
       );

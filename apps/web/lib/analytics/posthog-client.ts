@@ -32,6 +32,12 @@ export function loadPosthog(
   loading = true;
   void importer()
     .then(({ default: ph }) => {
+      // Consent withdrawn while the client was loading (Accept all, then Reject before the chunk arrived): never start it.
+      if (!enabled()) {
+        loading = false;
+        queue.length = 0;
+        return;
+      }
       init(ph);
       client = ph;
       for (const fn of queue.splice(0)) {

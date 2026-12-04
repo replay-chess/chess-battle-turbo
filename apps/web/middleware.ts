@@ -42,7 +42,7 @@ import { cookieSecureFor } from "@/lib/onboarding/claim-cookie";
 import { isDocumentNavigation, onboardingGate } from "@/lib/onboarding/guard";
 import { maintenanceGate } from "@/lib/system/maintenance-gate";
 
-type Prepared = { cls: RouteClass; requestId: string; forward: Headers };
+type Prepared = { cls: RouteClass; requestId: string; forward: Headers; startedAt: number };
 
 /** What the outer function computed, handed to the Clerk handler (Clerk passes the same request object through). */
 const prepared = new WeakMap<Request, Prepared>();
@@ -61,7 +61,7 @@ function prepare(req: NextRequest): Prepared {
   if (cls !== "api" && cls !== "api_no_clerk") {
     forward.set(PATHNAME_HEADER, returnPathOf(req.nextUrl.pathname, req.nextUrl.search));
   }
-  return { cls, requestId, forward };
+  return { cls, requestId, forward, startedAt: Date.now() };
 }
 
 const pass = (p: Prepared) => NextResponse.next({ request: { headers: p.forward } });
@@ -155,6 +155,10 @@ function finish(res: Response, p: Prepared): Response {
     res.headers.set(REQUEST_ID_HEADER, p.requestId);
   }
   if (noindexFor(process.env)) res.headers.set(ROBOTS_HEADER, ROBOTS_VALUE);
+  // fix-r2 (staging 2026-12-04 F2/M3): the middleware's own time (Clerk's session check, the maintenance gate's Edge
+  // Config read) as a Server-Timing entry outside production, next to route()'s auth/app/db/total entries on API
+  // responses, so a slow page or call can be told apart: edge (mw), function start (route()'s mwlag) or the handler.
+  if (process.env.NEXT_PUBLIC_APP_ENV !== "production") res.headers.append("Server-Timing", `mw;dur=${Date.now() - p.startedAt}`);
   return res;
 }
 

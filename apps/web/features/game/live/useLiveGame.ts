@@ -32,6 +32,14 @@ export function useLiveGame(snapshot: GameState, onJoinFailure: (code: JoinFailu
         router.prefetch(reviewHref(ref, reviewV3Ref.current, { from: "game_over" }));
         void queryClient.invalidateQueries({ queryKey: qk.games.all(), refetchType: "none" });
       },
+      // fix-r2 (staging 2026-12-04 m1): the new rating is stored once game:result arrives; the shell's rating line is
+      // rendered by the (app) layout on the server, so the page refreshes its server parts (client state is kept), and
+      // the cached me/home answers are refetched.
+      onRatings: () => {
+        void queryClient.invalidateQueries({ queryKey: qk.me() });
+        void queryClient.invalidateQueries({ queryKey: qk.home(), refetchType: "none" });
+        router.refresh();
+      },
     }),
   );
 

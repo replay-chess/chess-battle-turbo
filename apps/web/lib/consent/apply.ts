@@ -6,9 +6,16 @@
 //                  advanced_disable_feature_flags, disable_session_recording, … }) → register(super props); after a
 //                  withdrawal on the same page: opt_in_capturing(). The first-touch cookie rc_ft (UTM + landing
 //                  path, 30 days) is written only now.
-//   analytics off  (withdraw) opt_out_capturing(); reset(); drop the queue; delete every ph_* cookie and
-//                  local/session storage key, and rc_ft. Also on a first rejection and on every load whose stored
-//                  choice has analytics off: keys left from before the bar are deleted.
+//   analytics off  (withdraw) stop the running instance (stopPosthog: opted out by default from now on, persistence
+//                  off, opt_out_capturing(), every queued or retrying request dropped at send time; never reset(),
+//                  which clears the opt-out and starts a new persisted session); drop our own queue; delete every ph_*
+//                  cookie and local/session storage key, and rc_ft. Also on a first rejection and on every load whose
+//                  stored choice has analytics off (analytics-boot.consent-on.tsx now calls bootConsent for it): keys
+//                  left from before the bar are deleted.
+//                  fix-r2 (staging 2026-12-04 major 1): Accept all → Reject on one page re-created the ph_ cookie and
+//                  localStorage key within seconds (a new $sesid) and kept POSTing /ingest. posthog-js reads its
+//                  opt-out from storage: reset() deleted it, and so did our storage clean-up, so the instance was
+//                  opted in again; already-failed batches kept retrying (retry_count=1).
 //   replay on      Sentry.lazyLoadIntegration("replayIntegration") → addIntegration(replay({ mask all text, inputs
 //                  and media })); sampled only on error (replaysOnErrorSampleRate 1.0, session rate 0, set at init).
 //   replay off     getReplay()?.stop().
@@ -202,13 +209,64 @@ function writeFirstTouch(deps: ApplyDeps): void {
   jar.cookie = `${FIRST_TOUCH_COOKIE}=${encodeURIComponent(firstTouchValue(loc.pathname, loc.search))}; Max-Age=${FIRST_TOUCH_MAX_AGE_SEC}; Path=/; SameSite=Lax${secure}`;
 }
 
+/** The send-time gate posthog-js consults before every request (its server rate limiter). */
+type SendGate = { isServerRateLimited?: (batchKey?: string) => boolean };
+const stoppedGates = new WeakMap<object, SendGate["isServerRateLimited"]>();
+
+function sendGateOf(ph: PostHog): SendGate | null {
+  const gate = (ph as unknown as { rateLimiter?: SendGate }).rateLimiter;
+  return gate && typeof gate.isServerRateLimited === "function" ? gate : null;
+}
+
+/**
+ * Stops a loaded PostHog instance on this page (a withdrawal). Each step on its own guard: telemetry never breaks the
+ * app.
+ *   1. `opt_out_capturing_by_default` + `opt_out_persistence_by_default`: with the opt-out marker deleted from storage
+ *      (our clean-up), the instance stays opted out and writes nothing (posthog-js reads its consent from storage).
+ *   2. `opt_out_capturing()`: no new event, persistence disabled.
+ *   3. Every request it still holds (the 3 s batch, batches waiting for a retry after a 503) is dropped where it would
+ *      be sent: posthog-js asks `rateLimiter.isServerRateLimited()` before each send and drops a limited batch without
+ *      retrying it (posthog-js has no public shutdown).
+ */
+export function stopPosthog(ph: PostHog): void {
+  try {
+    ph.set_config({ opt_out_capturing_by_default: true, opt_out_persistence_by_default: true });
+  } catch {
+    // older client: the opt-out below still applies
+  }
+  try {
+    ph.opt_out_capturing();
+  } catch {
+    // Telemetry never breaks the app.
+  }
+  const gate = sendGateOf(ph);
+  if (gate && !stoppedGates.has(ph)) {
+    stoppedGates.set(ph, gate.isServerRateLimited);
+    gate.isServerRateLimited = () => true;
+  }
+}
+
+/** Undoes stopPosthog (consent given again on the same page): sends allowed again, opted in. */
+export function restartPosthog(ph: PostHog): void {
+  const gate = sendGateOf(ph);
+  const original = stoppedGates.get(ph);
+  if (gate && original) gate.isServerRateLimited = original;
+  stoppedGates.delete(ph);
+  try {
+    ph.set_config({ opt_out_capturing_by_default: false, opt_out_persistence_by_default: false });
+  } catch {
+    // older client
+  }
+  ph.opt_in_capturing();
+}
+
 function enableAnalytics(deps: ApplyDeps, now: boolean): void {
   const key = deps.posthogKey;
   writeFirstTouch(deps);
   const existing = deps.loadedPosthog();
   if (existing) {
     // Loaded earlier on this page and withdrawn since: capture again.
-    existing.opt_in_capturing();
+    restartPosthog(existing);
     return;
   }
   if (!key) return;
@@ -220,14 +278,7 @@ function enableAnalytics(deps: ApplyDeps, now: boolean): void {
 function withdrawAnalytics(deps: ApplyDeps): void {
   deps.clearPosthogQueue();
   const ph = deps.loadedPosthog();
-  if (ph) {
-    try {
-      ph.opt_out_capturing();
-      ph.reset();
-    } catch {
-      // Telemetry never breaks the app.
-    }
-  }
+  if (ph) stopPosthog(ph);
   clearPosthogStorage(deps);
 }
 

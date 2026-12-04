@@ -204,6 +204,8 @@ interface Ctx {
   after: Chess;
   line: Move[];
   ev: string | null;
+  /** The plies played since the previous hint (the member's previous move and the reply); empty at the first step. */
+  since?: readonly Move[];
 }
 
 function mateLine(c: Ctx): string | null {
@@ -397,12 +399,29 @@ function bestAction(c: Ctx): { text: string; target: Target | null } {
 
 // ── Assembly ───────────────────────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * The file a rook or queen moves along, in words that are true on the board (2026-12-04 staging, old M3 leftover: a
+ * VERIFIED follow-up hint read "What can it see now that the g-pawn is gone?" where no g-pawn had been: the rook had
+ * just left g7). "Now that …" names only what the plies since the previous hint really did: a piece that left a
+ * square the slider now passes over. Without that (the first step: the history before the position is not
+ * known) the note states what the file is NOW: open (no pawns) or half-open (no pawn of the member's), or nothing.
+ */
 function rookFileNote(c: Ctx): string {
   if (c.best.piece !== "r" && c.best.piece !== "q") return "";
   if (c.best.from[0] !== c.best.to[0]) return "";
   const file = c.best.from[0]!;
+  const lo = Math.min(Number(c.best.from[1]), Number(c.best.to[1]));
+  const hi = Math.max(Number(c.best.from[1]), Number(c.best.to[1]));
+  // The squares the slider passes over (strictly between its from and to squares).
+  const onLine = (sq: string) => sq[0] === file && Number(sq[1]) > lo && Number(sq[1]) < hi;
+  const since = c.since ?? [];
+  for (let i = since.length - 1; i >= 0; i--) {
+    const m = since[i]!;
+    if (onLine(m.from) && !onLine(m.to)) return ` now that the ${NAME[m.piece]} has left ${m.from}`;
+  }
   const start = board(c.input.fen);
-  return start && pawnsOnFile(start, c.me, file) === 0 ? ` now that the ${file}-pawn is gone` : "";
+  if (!start || pawnsOnFile(start, c.me, file) > 0) return "";
+  return pawnsOnFile(start, c.opp, file) === 0 ? ` along the open ${file}-file` : ` along the half-open ${file}-file`;
 }
 
 function hintText(c: Ctx): string {
@@ -550,7 +569,8 @@ export function stepHints(input: ExplainInput): string[] {
         ? input
         : { ...input, fen: best.before, solution: input.solution.slice(ply), playedUci: null, refuteUci: null, cpBest: null, mateBest: null };
     const me = sideToMove(stepInput.fen);
-    const c: Ctx = { input: stepInput, me, opp: other(me), best, after: new Chess(best.after), line: played.moves.slice(ply), ev: null };
+    const since = ply >= 2 ? played.moves.slice(ply - 2, ply) : [];
+    const c: Ctx = { input: stepInput, me, opp: other(me), best, after: new Chess(best.after), line: played.moves.slice(ply), ev: null, since };
     out.push(hintText(c));
   }
   return out;

@@ -76,6 +76,18 @@ export function acceptBody(dto: Dto): string {
 /** "{name} challenges you" (the h1 and the page title). */
 export const challengesYou = (dto: Pick<Dto, "creator">): string => `${dto.creator.displayName} challenges you`;
 
+/**
+ * The `/join/<code>` tab title by the link's public status (fix-r2, staging 2026-12-04 m3: a cancelled link kept
+ * "<name> challenges you" in the tab while the card read "This Game Doesn't Exist"). Only an open link names the
+ * creator; an expired one says so (expiry is not private, §4.5); every other dead link reads like an unknown code.
+ */
+export function joinPageTitle(dto: Pick<ChallengePublic, "creator" | "status">): string {
+  if (dto.status === "open") return `${challengesYou(dto)} · ReplayChess`;
+  if (dto.status === "expired") return "This Link Has Expired · ReplayChess";
+  if (dto.status === "accepted") return "Someone Else Joined First · ReplayChess";
+  return "This Game Doesn’t Exist · ReplayChess";
+}
+
 /** "1212", "1102?" (provisional) or "" (no rating yet). */
 export function ratingText(card: Pick<ChallengePublic["creator"], "rating" | "provisional">): string {
   if (card.rating == null) return "";
@@ -141,6 +153,8 @@ export const ACCEPT_COPY = {
   accept: "Accept Challenge",
   decline: "Decline",
   joining: "Joining…",
+  /** The automatic second attempt after a slow or failed first one (fix-r2 F2). */
+  stillJoining: "Still joining…",
   declined: "Challenge declined.",
   fromLabel: "From",
   timeLabel: "Time",

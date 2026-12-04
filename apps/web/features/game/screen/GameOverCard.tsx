@@ -8,7 +8,7 @@
 // `game:result.ratings`; mono 0.75rem in the title column as on the V3Game board) and, with `play-hub-v3` on, the
 // New Game target (newGameHref in copy.ts).
 
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ReviewPrimaryLazy } from "@/features/review/game-over/lazy";
 import { trackGame } from "@/lib/analytics/game-events";
@@ -17,7 +17,7 @@ import { gamePgnHref } from "@/lib/api/queries/games";
 import { BUTTONS, copyCtx, newGameHref, ratingChangeLine, resultCopy } from "../copy";
 import { useRatingResult } from "../live/ratingResults";
 import { useController, useGame, useView } from "./GameContext";
-import { IconArrow, IconDownload, IconLink, IconReload, IconShare } from "./icons";
+import { IconArrow, IconDownload, IconLink, IconNext, IconReload, IconShare } from "./icons";
 
 // "Watch another game" opens for spectators of an ended game only: its dialog and the live-list query load on the
 // first open, not with every game page (/game/[ref] First Load JS is held to 600 kB gz by check-bundle-budgets.mjs).
@@ -30,7 +30,61 @@ export type ResultSlot = "rating" | "tournament" | "accuracy" | "bank" | "coach"
 export type ResultSlots = Partial<Record<ResultSlot, React.ReactNode>>;
 const SLOT_ORDER: readonly ResultSlot[] = ["rating", "tournament", "accuracy", "bank", "coach", "legendTeaser", "legend"];
 
+/** The nearest scroller of the card: the zone itself (side mode), the stage aside (phones) or a sheet's body. */
+function scrollerOf(el: HTMLElement): HTMLElement | null {
+  for (let n: HTMLElement | null = el; n; n = n.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1) return n;
+    if (n.matches("[data-rc-aside]")) return null;
+  }
+  return null;
+}
+
+/**
+ * "More below" (staging 2026-12-04, F4): the card's CTA block is pinned to the bottom of its scroller (game.css), so
+ * its slots (rating, coach line, a legend's comparison) can sit under it, out of sight. The cue says so and scrolls.
+ * True while part of the CARD (not the move strip after it) is below the scroller's bottom edge.
+ */
+function useMoreBelow(ref: React.RefObject<HTMLElement | null>): [boolean, () => void] {
+  const [more, setMore] = useState(false);
+  const scroller = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const zone = ref.current;
+    if (!zone) return;
+    let sc: HTMLElement | null = null;
+    const check = () => {
+      const next = scrollerOf(zone);
+      if (next !== sc) {
+        sc?.removeEventListener("scroll", check);
+        next?.addEventListener("scroll", check, { passive: true });
+        sc = next;
+        scroller.current = next;
+      }
+      if (!sc) return setMore(false);
+      const hidden = sc === zone ? sc.scrollHeight - sc.clientHeight - sc.scrollTop : zone.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom;
+      setMore(hidden > 8);
+    };
+    check();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(check) : null;
+    ro?.observe(zone);
+    const aside = zone.closest("[data-rc-aside]");
+    if (aside) ro?.observe(aside);
+    return () => {
+      sc?.removeEventListener("scroll", check);
+      ro?.disconnect();
+    };
+  }, [ref]);
+  const scroll = () => {
+    const sc = scroller.current;
+    if (!sc) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    sc.scrollBy({ top: Math.max(48, sc.clientHeight * 0.6), behavior: reduce ? "auto" : "smooth" });
+  };
+  return [more, scroll];
+}
+
 export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSlots; inSheet?: boolean }) {
+  const zoneRef = useRef<HTMLDivElement>(null);
+  const [moreBelow, scrollMore] = useMoreBelow(zoneRef);
   const headingId = inSheet ? "g-result-h-sheet" : "g-result-h";
   const controller = useController();
   const view = useView();
@@ -71,7 +125,7 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   };
 
   return (
-    <div className="g-zone" style={{ gap: 12 }} data-testid={inSheet ? "zone-result-sheet" : "zone-result"}>
+    <div ref={zoneRef} className="g-zone" style={{ gap: 12 }} data-g-result-zone="" data-testid={inSheet ? "zone-result-sheet" : "zone-result"}>
       <div className="g-result" data-kind={r.kind} role="region" aria-labelledby={headingId} data-testid={inSheet ? "game-result-sheet" : "game-result"}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span className="g-lbl">{text.kindLabel}</span>
@@ -89,6 +143,15 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
         </div>
         {SLOT_ORDER.map((k) => (slots[k] ? <div key={k} data-slot={k}>{slots[k]}</div> : null))}
         <div className="g-cta">
+          {moreBelow ? (
+            // Pointer only: keyboard and screen-reader users reach the slots in reading order (the CTAs come last).
+            <div className="g-morecue" aria-hidden="true">
+              <button type="button" tabIndex={-1} onClick={scrollMore} data-testid={inSheet ? "result-more-below-sheet" : "result-more-below"}>
+                {BUTTONS.moreBelow}
+                <IconNext size={12} />
+              </button>
+            </div>
+          ) : null}
           {player && !aborted && reviewV3 ? <ReviewPrimaryLazy /> : null}
           {player && !aborted && !reviewV3 ? (
             <Link className="g-btn-p" href={`/analysis/${state.ref}`} style={{ minHeight: 48 }} prefetch={false} onClick={() => trackGame("game_over_cta", { cta: "analyse" })} data-testid="analyse-game">

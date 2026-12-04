@@ -49,17 +49,20 @@ export function TopLabelBar({
         {rating}
         {streakReset ? <span className="tr-reset"> · streak reset</span> : null}
       </span>
+      {/* Phones: the status has the first line to itself ("Keep going: White to move" was cut to "Keep going: White
+          to …" beside the rating, which wrapped to "Rating 1715 · / Streak 0"; staging 2026-12-04), the theme and
+          source share the second line with the rating, which never wraps. */}
       <div className="tr-lbar__phone" aria-hidden="true">
+        <span className="tr-lbar__status">{status}</span>
         <div className="tr-lbar__phone-row">
-          <span className="tr-lbar__status">{status}</span>
+          <span className="tr-lbl tr-lbar__src2">
+            {item.theme.label} · {item.sourceLabel}
+          </span>
           <span className="tr-lbar__rating tr-mono">
             {phone.lead}
             {phone.reset ? <span className="tr-reset">{phone.lead ? " · streak reset" : "Streak reset"}</span> : null}
           </span>
         </div>
-        <span className="tr-lbl tr-lbar__src2">
-          {item.theme.label} · {item.sourceLabel}
-        </span>
       </div>
     </div>
   );

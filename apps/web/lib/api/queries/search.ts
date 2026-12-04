@@ -59,20 +59,30 @@ export function searchQuery(scope: SearchScope, q: string) {
 
 /** `value` once it has stopped changing for `ms`. */
 export function useDebouncedValue<T>(value: T, ms: number): T {
+  return useFlushableDebounce(value, ms)[0];
+}
+
+/** useDebouncedValue plus `flush()`, which settles on the current value now (Enter before the debounce fired). */
+export function useFlushableDebounce<T>(value: T, ms: number): [T, () => void] {
   const [settled, setSettled] = useState(value);
   useEffect(() => {
     const id = window.setTimeout(() => setSettled(value), ms);
     return () => window.clearTimeout(id);
   }, [value, ms]);
-  return settled;
+  return [settled, () => setSettled(value)];
 }
 
 export type SearchResultsState = {
   /** The normalised query the results answer (may trail the typed one while a new answer loads). */
   q: string;
   results: SearchResult[];
-  /** True while the newest query has no answer yet. */
+  /** True while the newest query has no answer yet (the debounce not fired yet included). */
   loading: boolean;
+  /**
+   * True when `results` answer the TYPED query itself (fix-r2, staging 2026-12-04 major 3): with keepPreviousData the
+   * results of the previous query stay while the next loads, and acting on them opened the wrong page.
+   */
+  current: boolean;
   failed: boolean;
   /** The failure (an ApiError) while `failed`. */
   error: unknown;
@@ -80,24 +90,63 @@ export type SearchResultsState = {
   retrying: boolean;
   /** Asks again now (a Retry control). */
   retry: () => void;
+  /** Searches the typed query now, without waiting for the debounce. */
+  searchNow: () => void;
 };
 
 const noop = () => {};
 
 /** The server results for a typed query: debounced 150 ms, ≥ 2 characters, previous rows kept while loading. */
 export function useSearchResults(scope: SearchScope, typed: string, opts: { enabled?: boolean } = {}): SearchResultsState {
-  const q = useDebouncedValue(normaliseQ(typed), SEARCH_DEBOUNCE_MS);
-  const enabled = (opts.enabled ?? true) && q.length >= SEARCH_MIN_CHARS;
+  const typedQ = normaliseQ(typed);
+  const [q, flush] = useFlushableDebounce(typedQ, SEARCH_DEBOUNCE_MS);
+  const on = opts.enabled ?? true;
+  const enabled = on && q.length >= SEARCH_MIN_CHARS;
   const query = useQuery({ ...searchQuery(scope, q), enabled });
-  if (!enabled) return { q, results: [], loading: false, failed: false, error: null, retrying: false, retry: noop };
-  return {
+  // A typed query long enough to search whose debounce has not fired yet is loading, not "no results".
+  if (!enabled) {
+    const waiting = on && typedQ.length >= SEARCH_MIN_CHARS;
+    return { q, results: [], loading: waiting, current: false, failed: false, error: null, retrying: false, retry: noop, searchNow: flush };
+  }
+  return searchResultsStateOf({
     q,
-    results: query.data ?? [],
-    loading: query.isPending || query.isPlaceholderData || normaliseQ(typed) !== q,
-    failed: query.isError,
+    typedQ,
+    data: query.data,
+    isPending: query.isPending,
+    isPlaceholderData: query.isPlaceholderData,
+    isSuccess: query.isSuccess,
+    isError: query.isError,
+    isFetching: query.isFetching,
     error: query.error,
-    retrying: query.isError && query.isFetching,
     retry: () => void query.refetch(),
+    searchNow: flush,
+  });
+}
+
+/** The state of a search from its query's facts (pure; useSearchResults). */
+export function searchResultsStateOf(f: {
+  q: string;
+  typedQ: string;
+  data: SearchResult[] | undefined;
+  isPending: boolean;
+  isPlaceholderData: boolean;
+  isSuccess: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  error: unknown;
+  retry: () => void;
+  searchNow: () => void;
+}): SearchResultsState {
+  return {
+    q: f.q,
+    results: f.data ?? [],
+    loading: f.isPending || f.isPlaceholderData || f.typedQ !== f.q,
+    current: f.isSuccess && !f.isPlaceholderData && f.typedQ === f.q,
+    failed: f.isError,
+    error: f.error,
+    retrying: f.isError && f.isFetching,
+    retry: f.retry,
+    searchNow: f.searchNow,
   };
 }
 
@@ -118,6 +167,8 @@ export type PaletteSearch = {
   failure: Exclude<FailureKind, "offline"> | null;
   /** Asks again (the error row's Retry). */
   retry: () => void;
+  /** Searches the typed query now (Enter before the debounce fired). */
+  searchNow: () => void;
 };
 
 /** The palette's search state from the search's own facts (pure; both palette searches use it). */
@@ -239,6 +290,7 @@ function usePaletteLegendSearch({ open, query, online, catalogLegends = false }:
     loadingLabel: "Searching legends…",
     failure,
     retry: () => setAttempt((n) => n + 1),
+    searchNow: noop,
   };
 }
 
@@ -246,20 +298,25 @@ function usePaletteLegendSearch({ open, query, online, catalogLegends = false }:
 function usePaletteServerSearch({ open, query, demo, online }: PaletteSearchInput): PaletteSearch {
   const search = useSearchResults(demo ? "public" : "member", query, { enabled: open });
   const kind = search.failed ? failureKindOf(search.error, online) : null;
+  // Only rows that answer the typed query are shown, so neither a click nor Enter can open the previous query's result
+  // (fix-r2, staging 2026-12-04 major 3: "anderssen" + Enter opened Kasparov's page, the "kasparov" rows kept by
+  // keepPreviousData while the new search loaded). The palette shows "Searching…" meanwhile.
+  const current = search.current ? search.results : [];
   const state = paletteSearchStateOf({
     searching: normaliseQ(query).length >= SEARCH_MIN_CHARS,
     online,
     waiting: search.loading || search.retrying,
     failure: kind,
-    hasRows: search.results.length > 0,
+    hasRows: current.length > 0,
   });
   return {
     state,
-    rows: state === "rows" ? paletteRowsOf(search.results) : [],
+    rows: state === "rows" ? paletteRowsOf(current) : [],
     heading: "Search",
     loadingLabel: "Searching…",
     failure: state === "error" && kind && kind !== "offline" ? kind : null,
     retry: search.retry,
+    searchNow: search.searchNow,
   };
 }
 

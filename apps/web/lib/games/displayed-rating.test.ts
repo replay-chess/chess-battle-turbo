@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { effectiveRating, SEED_POOLS } from "@repo/game-core/rating/seed";
 import { ratingHeadline } from "@/lib/auth/viewer-dto";
-import { displayedRatingFor } from "./displayed-rating";
+import { replayTranscript } from "@repo/game-core/testing/harness";
+import { buildTranscript } from "@repo/game-core/testing/scenarios";
+import { displayedRatingFor, withOwnProvisional } from "./displayed-rating";
 
 // The staging member: a linked Chess.com account far above the seed clamp (Blitz 3275, Rapid 2711), no rated game yet.
 const chesscom = { blitz: { rating: 3275, games: 400 }, rapid: { rating: 2711, games: 40 }, bullet: { rating: 3100, games: 900 } };
@@ -33,3 +35,33 @@ describe("displayedRatingFor", () => {
     assert.equal(displayedRatingFor(null, null, "BLITZ"), null);
   });
 });
+
+// regression: staging 2026-12-04 m5/m15 — a bot / legend game showed "2800" while the hub and the shell said "2800?".
+describe("withOwnProvisional (the one rating rule: '?' wherever the member's current pool rating shows)", () => {
+  const bot = () => {
+    const s = replayTranscript(buildTranscript("bot")).store.state;
+    const me = s.you.color!;
+    return { ...s, timeClass: "blitz" as const, players: { ...s.players, [me]: { ...s.players[me], rating: 2800, provisional: undefined } } };
+  };
+  it("a bot game's own seat gets the pool's provisional mark; the engine's seat is untouched", () => {
+    const s = bot();
+    const me = s.you.color!;
+    const out = withOwnProvisional(s, pools);
+    assert.equal(out.players[me].provisional, true, "no rated Blitz game yet: provisional");
+    const them = me === "w" ? "b" : "w";
+    assert.deepEqual(out.players[them], s.players[them]);
+  });
+  it("five rated games: no mark", () => {
+    const rated = pools.map((p) => (p.pool === "BLITZ" ? { ...p, games: 5, source: "row" as const } : p));
+    const s = bot();
+    assert.equal(withOwnProvisional(s, rated).players[s.you.color!].provisional, false);
+  });
+  it("flag off (null), a live game (the socket marks it) or no rating: unchanged", () => {
+    const s = bot();
+    assert.equal(withOwnProvisional(s, null), s);
+    assert.equal(withOwnProvisional({ ...s, mode: "ONLINE" }, pools).players[s.you.color!].provisional, undefined);
+    const noRating = { ...s, players: { ...s.players, [s.you.color!]: { ...s.players[s.you.color!], rating: null } } };
+    assert.equal(withOwnProvisional(noRating, pools), noRating);
+  });
+});
+

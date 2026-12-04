@@ -1,8 +1,9 @@
-// OwnerContent (interface check R0.11; phase-11 plan Q5): the one placeholder for content only the owner can author
-// (the founding story, team bios, testimonials, press quotes, the legal entity, counsel's clause text, dates). Never
-// invented copy: outside production builds it draws a clearly marked neutral box that names what is missing, so the
-// layout holds the space the boards give it; in a production build (`NEXT_PUBLIC_APP_ENV=production`) it renders
-// nothing at all. The list of slots is the owner action in the WP-B hand-back (OWNER_CONTENT_SLOTS).
+// OwnerContent (interface check R0.11; phase-11 plan Q5): the one slot for content only the owner can author (the
+// founding story, team bios, testimonials, press quotes, the legal entity, counsel's clause text, dates). Never invented
+// copy, and never a placeholder on a page: until the owner writes a slot's text into OWNER_CONTENT it renders nothing in
+// EVERY build, and the pages hide the sections that would be left empty (2026-12-04 staging: /about on dev showed
+// "[Founding story · …]" and "[Team member · name, role and one line]"; the dev deployment is not production, so the
+// marked boxes reached visitors). The list of slots is the owner action in the WP-B hand-back (OWNER_CONTENT_SLOTS).
 //
 // Server component, no JavaScript. `inline` for a slot inside a sentence or a line (a date), block otherwise.
 import { cn } from "@/lib/utils";
@@ -22,8 +23,17 @@ export const OWNER_CONTENT_SLOTS = {
 
 export type OwnerContentSlot = keyof typeof OWNER_CONTENT_SLOTS;
 
-/** True in a production build: owner placeholders render nothing there. */
-export const OWNER_CONTENT_HIDDEN = process.env.NEXT_PUBLIC_APP_ENV === "production";
+/**
+ * The owner's authored text per slot (empty until the owner provides it; a `note` variant of a slot is keyed
+ * `<slot>:<note>`). A slot without text renders nothing anywhere.
+ */
+export const OWNER_CONTENT: Readonly<Partial<Record<OwnerContentSlot | `${OwnerContentSlot}:${string}`, string>>> = {};
+
+/** The owner's text for a slot (and note), or null while it is missing. */
+export function ownerContentOf(slot: OwnerContentSlot, note?: string): string | null {
+  const text = (note ? OWNER_CONTENT[`${slot}:${note}`] : undefined) ?? OWNER_CONTENT[slot];
+  return text && text.trim() ? text : null;
+}
 
 export function OwnerContent({
   slot,
@@ -37,25 +47,10 @@ export function OwnerContent({
   inline?: boolean;
   className?: string;
 }) {
-  if (OWNER_CONTENT_HIDDEN) return null;
-  const text = `[${note ?? OWNER_CONTENT_SLOTS[slot]}]`;
-  if (inline) {
-    return (
-      <span data-owner-content={slot} className={cn("border border-dashed border-cb-border-strong px-1 font-mono text-[0.75em] text-cb-text-soft", className)}>
-        {text}
-      </span>
-    );
-  }
-  return (
-    <div
-      data-owner-content={slot}
-      role="note"
-      aria-label="Owner content placeholder"
-      className={cn("border border-dashed border-cb-border-strong bg-cb-surface px-3 py-2 font-mono text-xs leading-relaxed text-cb-text-soft", className)}
-    >
-      {text}
-    </div>
-  );
+  const text = ownerContentOf(slot, note);
+  if (!text) return null;
+  if (inline) return <span className={className}>{text}</span>;
+  return <p className={cn("m-0", className)}>{text}</p>;
 }
 
 export default OwnerContent;

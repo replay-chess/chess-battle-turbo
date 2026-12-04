@@ -8,6 +8,8 @@
 // too). With the flag off the legacy shell still shows the Chess.com profile rating, and so does the game.
 import { ratingPoolOf, type TimeClass } from "@repo/game-core/rules/timeClass";
 import type { EffectiveRating } from "@repo/game-core/rating/seed";
+import { isProvisional } from "@repo/game-core/rating/game";
+import type { GameState } from "@repo/game-core/machine/types";
 import { ratingFor, type RatingProfile } from "./start.server";
 
 /** null = the legacy source (play-hub-v3 off); otherwise the viewer's effective ratings per pool. */
@@ -20,4 +22,32 @@ export function displayedRatingFor(poolRatings: PoolRatings | undefined, profile
     return r && r.source !== "default" ? Math.round(r.rating) : null;
   }
   return ratingFor(profile ?? undefined, timeClass);
+}
+
+/**
+ * The one rating rule (fix-r2, staging 2026-12-04 m4/m5/m15), for every surface that shows a member's rating:
+ *   - the number is the member's EFFECTIVE rating (the player_ratings row, else the seed rule) of ONE pool, rounded;
+ *   - the pool is the pool of the time control the surface is about: a game (its own time class: Classical counts as
+ *     Rapid), the hub's chip (the time control on screen, a legend position's own clock included); the shell and
+ *     Home show the headline pool and name it ("Blitz 2780?");
+ *   - a game keeps the snapshot taken when it was created (games.whiteRating/blackRating = game_players.ratingBefore;
+ *     a rematch takes the ratings of that moment too, never its parent's); a rated game's result shows before → after;
+ *   - "?" follows the pool's provisional state (fewer than 5 rated games) wherever the number is the member's current
+ *     pool rating: the shell, Home, the hub and the bars of a game being played (live games: the socket; bot and legend
+ *     games: withOwnProvisional below). Archive rows show the stored snapshot number without "?".
+ * With `play-hub-v3` off the legacy Chess.com profile rating stays, with no "?".
+ *
+ * A bot / legend game's own seat gets the pool's provisional mark (the socket marks live games; local games never meet
+ * it, so a member saw "2800" in the game and "2800?" on the hub). The engine's seat is untouched.
+ */
+export function withOwnProvisional<S extends GameState>(snapshot: S, poolRatings: PoolRatings | undefined): S {
+  if (!poolRatings || snapshot.mode !== "BOT" || snapshot.you.role !== "player") return snapshot;
+  const side = snapshot.you.color;
+  if (!side) return snapshot;
+  const seat = snapshot.players[side];
+  if (seat.isBot || seat.rating === null || seat.provisional !== undefined) return snapshot;
+  const pool = ratingPoolOf(snapshot.timeClass);
+  const r = pool ? poolRatings.find((x) => x.pool === pool) : undefined;
+  if (!r || r.source === "default") return snapshot;
+  return { ...snapshot, players: { ...snapshot.players, [side]: { ...seat, provisional: isProvisional(r.games) } } };
 }

@@ -106,6 +106,8 @@
   .g-btn-p:disabled { opacity: 0.45; cursor: not-allowed; }
   .g-btn-t { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px; border: 0; background: transparent; color: var(--cb-text); font: 0.875rem var(--font-geist-sans, system-ui), system-ui, sans-serif; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--cb-border-strong); }
   .g-btn-t:disabled { color: var(--cb-text-muted); cursor: default; text-decoration: none; }
+  /* Touch: 44 px like every other control ("I'm Ready" was 36 px tall on phones, staging 2026-12-04). */
+  @media (pointer: coarse) { .g-btn-t { min-height: 44px; } }
   .g-inp { flex: 1 1 auto; min-width: 0; height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--cb-border-strong); background: var(--cb-surface); color: var(--cb-text); font: 0.8125rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; }
 
   /* ── move list ── */
@@ -163,6 +165,20 @@
   .g-cta__row { display: flex; flex-wrap: wrap; gap: 6px; }
   .g-cta__row > :not(.g-sq44) { flex: 1 1 0; min-width: max-content; }
   .g-share { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; animation: g-in 160ms; }
+  /* The card's CTA block stays on screen (staging 2026-12-04, F4 / m6: a legend card's Rematch … Share and a bot card's
+     Share sat below a 252–266 px scroller on real phones, with nothing saying so). It is pinned to the bottom of the
+     card's scroller, the stage aside on phones and the zone itself on desktop (below), and the slots above it scroll
+     under it; GameOverCard's "More below" cue (.g-morecue) shows while part of the card is out of sight. */
+  .g-cta { position: sticky; bottom: 0; z-index: 2; background: var(--cb-surface); }
+  .g-morecue { position: absolute; left: 0; right: 0; bottom: 100%; height: 40px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; pointer-events: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--g-cue-bg, var(--cb-surface)) 0%, transparent), var(--g-cue-bg, var(--cb-surface)) 80%); }
+  .g-morecue > button { pointer-events: auto; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px; background: var(--cb-surface); border: 1px solid var(--cb-border-strong); font: 500 0.625rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
+  .g-morecue svg { transform: rotate(90deg); }
+  /* Side mode: the result zone shrinks and scrolls before the move list under it goes below five rows (1440×683: the
+     list was a 12 px strip under a tall card, staging 2026-12-04). Stack mode undoes this (the aside scrolls there). */
+  [data-g-result-zone] { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  /* The list takes what the card leaves (basis 0), never less than five rows: with `auto` a long list shrank with the
+     card in proportion and the card's title scrolled out of its own zone at 1440×683 (round 2). */
+  .g-side:has([data-g-result-zone]) .g-moves { flex: 1 1 0; min-height: 136px; }
 
   /* the offer-bar / toast dock (GamePanel): no box of its own in side mode; stack mode pins it (below) */
   .g-dock { display: contents; }
@@ -196,6 +212,10 @@
        scrolled to the bottom edge (one-viewport over_rematch_* on iphone@100 / ipad-portrait@100). The card has its
        own room in that state (the board gives way, above). */
     .g-side:has(.g-result) > .g-dock { position: static; margin-top: 0; }
+    /* The aside is the card's scroller here: the zone takes its content height; the pinned CTA block spans the zone's
+       padding and sits on the page background (the panel has none in stack mode). */
+    [data-g-result-zone] { flex: none; overflow: visible; }
+    .rc-stage__aside .g-cta { --g-cue-bg: var(--cb-bg); background: var(--cb-bg); margin: 0 -16px -10px; padding: 6px 16px 10px; }
   }
   [data-g-stack].g-strip, [data-g-stack].g-foot { display: none !important; }
   @container rc-stage (orientation: portrait) or (width < 590px) {
@@ -209,10 +229,14 @@
      toolbar) gave the board everything and left the card a 0–64 px strip it could only be scrolled through.
      Stages ≤ 460 px tall keep the folded layout and the Result sheet (below). iPad portrait keeps the V3iPadPGame
      760 px board. regression: staging M1 (2026-12-03, "result card squeezed into a 64 px strip"). */
-  @container rc-stage ((orientation: portrait) or (width < 590px)) and (width < 600px) and (height > 460px) {
+  /* Round 2 (staging 2026-12-04, F4): 40 % was not enough on real phones for the taller cards (a legend practice
+     card with its comparison, a bot card with the review and bank slots: 590–610 px of content in a 252–266 px
+     region), and iPad portrait gave its card the 64 px strip. The card now gets at least 320 px (title, a slot line and
+     the pinned CTA block) wherever the board can keep its floor, and iPad portrait follows the same rule. */
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (height > 460px) {
     .rc-stage__in:has(> .rc-stage__aside .g-result) {
       --g-over-free: calc(100cqh - var(--rc-bars) - var(--rc-foot));
-      --rc-strip-min: max(0px, min(max(64px, 0.4 * var(--g-over-free)), var(--g-over-free) - 222px));
+      --rc-strip-min: max(0px, min(max(320px, 0.4 * var(--g-over-free)), var(--g-over-free) - 222px));
     }
   }
   /* ResultSheet trigger: only on stages so short that the board takes all the height and the result card under it
@@ -230,6 +254,7 @@
   @media (max-height: 760px) { .g-tall { display: none !important; } }
 
   @media (prefers-reduced-motion: reduce) {
+    .g-morecue > button { transition: none; }
     .g-dotp, .g-big5, .g-toast, .g-ibar, .g-sk::after, .g-spin, .g-share, .g-viewbtn[data-flash] { animation: none; }
     .g-ring .g-ring__bar, .g-clk { transition: none; }
   }

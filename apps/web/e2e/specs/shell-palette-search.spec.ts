@@ -117,4 +117,44 @@ test.describe("Palette search failures @p1 @p11", () => {
     await expect(page.getByTestId("command-palette")).toBeHidden({ timeout: 30_000 });
     await expect(page).not.toHaveURL(/\/play(\?|$)/, { timeout: 30_000 });
   });
+
+  // regression: staging 2026-12-04 major 3 — "kasparov" answered; the input replaced with "anderssen" and Enter pressed
+  // ~0.45 s later: the palette opened Kasparov's page (the previous query's rows, kept while the new search loaded) and
+  // aborted the "anderssen" request. The round-1 test above typed one query and only checked that the URL changed.
+  test("Enter after replacing the query opens a result of the NEW query, never the previous one's", async ({ authedPage: page }) => {
+    test.setTimeout(90_000);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Only the "anderssen" answer is held (as a slow server would): the "kasparov" rows are on screen meanwhile.
+    await routeSearch(page, async (route) => {
+      if (/anderssen/i.test(decodeURIComponent(route.request().url()))) await held;
+      await route.continue();
+    });
+    const input = await openPalette(page);
+    await input.fill("kasparov");
+    const palette = page.getByTestId("command-palette");
+    await expect(palette.getByRole("option", { name: /Kasparov/ }).first()).toBeVisible({ timeout: 15_000 });
+    await input.fill("anderssen");
+    await page.waitForTimeout(450);
+    await expect(palette.getByRole("option", { name: /Kasparov/ }), "no row of the previous query stays selectable").toHaveCount(0);
+    await input.press("Enter");
+    await page.waitForTimeout(1_000);
+    await expect(page, "Enter never navigates on a stale row").toHaveURL(/\/play(\?|$)/);
+    release();
+    await expect(palette).toBeHidden({ timeout: 30_000 });
+    await expect(page).toHaveURL(/anderssen/i, { timeout: 30_000 });
+    expect(page.url()).not.toMatch(/kasparov|morphy/i);
+  });
+
+  test("Enter before the debounce fired searches at once (never “No pages or actions match”)", async ({ authedPage: page }) => {
+    test.setTimeout(90_000);
+    const input = await openPalette(page);
+    await input.pressSequentially("anderssen", { delay: 0 });
+    await input.press("Enter");
+    await expect(page.getByTestId("command-palette")).not.toContainText("No pages or actions match");
+    await expect(page.getByTestId("command-palette")).toBeHidden({ timeout: 30_000 });
+    await expect(page).toHaveURL(/anderssen/i, { timeout: 30_000 });
+  });
 });

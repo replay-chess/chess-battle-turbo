@@ -295,7 +295,15 @@ export function route<const E extends EndpointDef>(
         response.headers.set("Server-Timing", own ? `${dbq}, ${own}` : dbq);
       }
       if (env.NEXT_PUBLIC_APP_ENV !== "production" && !sharedCacheable) {
-        const timing = [...segments, { name: "db", dur: store.dbMs }, { name: "total", dur: total }];
+        // fix-r2: `mwlag` = middleware start → handler start (a cold function start or a queue shows here), next to the
+        // statement count, so a slow call is attributed from its headers alone.
+        const timing = [
+          ...(lag !== null ? [{ name: "mwlag", dur: lag }] : []),
+          ...segments,
+          { name: "db", dur: store.dbMs },
+          { name: "dbn", dur: store.dbStatements },
+          { name: "total", dur: total },
+        ];
         // A handler's own entry (respondWith headers, e.g. ACC-2's `cache;desc=hit`) is kept in front of the timings.
         const own = response.headers.get("Server-Timing");
         response.headers.set("Server-Timing", own ? `${own}, ${serverTimingHeader(timing)}` : serverTimingHeader(timing));

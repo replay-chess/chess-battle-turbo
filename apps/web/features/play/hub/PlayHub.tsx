@@ -25,7 +25,7 @@ import { presetPool, presetSeconds } from "@repo/game-core/rules/timeClass";
 import { BoardStage } from "@/components/layout/BoardStage";
 import { useOnline } from "@/components/shell/OnlineChip";
 import { Banner } from "@/components/ui/banner";
-import { useCreateChallenge } from "@/features/play/api/challenges";
+import { conflictGameRef, useCreateChallenge } from "@/features/play/api/challenges";
 import { ApiError } from "@/lib/api/errors";
 import { qk } from "@/lib/api/keys";
 import { createBotGameRequest, idempotencyKeyFor } from "@/lib/api/mutations/games";
@@ -70,6 +70,7 @@ import {
   prefsPatchOf,
   previewSide,
   resolveSelection,
+  shownRatingPool,
   sideChoice,
   START_FEN,
   tabOfDigit,
@@ -171,6 +172,10 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
   const [failure, setFailure] = useState<HubFailure | null>(demoFailure(demo));
   const [flipped, setFlipped] = useState(false);
   const [navigating, setNavigating] = useState(false);
+  // fix-r2 (F1): a game that started after this page rendered (a 409 already_in_game from the create): the banner and the
+  // blocked CTAs follow it exactly as for a live game the server rendered.
+  const [lateLive, setLateLive] = useState<HubInitial["liveGame"]>(null);
+  const liveGame = initial.liveGame ?? lateLive;
   // `data-ready` once hydrated: specs wait for it before a key or a click (server markup ignores both).
   const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
 
@@ -179,7 +184,9 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
   const ratedSlugs = new Set(initial.ratedSlugs);
   const shown = filterPositions(initial.positions, query);
   const preview = previewOf(sel, initial);
-  const rating = initial.ratings[sel.pool];
+  // The chip's pool is the pool of the time control on screen (fix-r2, staging 2026-12-04 m15: the Legend tab showed the
+  // selected chip's pool "2711?" for a 5+3 position played at Blitz "2800"): a legend position's own clock included.
+  const rating = initial.ratings[shownRatingPool(sel, initial.positions, initial.legendPractice)];
 
   const createGame = useMutation({
     mutationFn: async (body: GameCreateInput) => createBotGameRequest(body, await idempotencyKeyFor(body)),
@@ -239,6 +246,12 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
 
   const fail = (err: unknown) => {
     setNavigating(false);
+    const liveRef = err instanceof ApiError && err.details?.reason === "already_in_game" ? conflictGameRef(err) : null;
+    if (liveRef) {
+      trackHub("play_create_failed", { tab: sel.tab, code: "conflict" });
+      setLateLive({ ref: liveRef, opponentName: null });
+      return;
+    }
     const f = failureOf(err);
     setFailure(f);
     trackHub("play_create_failed", { tab: sel.tab, code: err instanceof ApiError ? err.code : "network" });
@@ -246,7 +259,9 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
   };
 
   const legendAvailable = initial.positions.length > 0;
-  const liveBlocksOnline = sel.tab === "online" && initial.liveGame !== null;
+  // One live human game at a time (plan §4.1 banner; fix-r2 F1): Online's search and the Friend tab's new link are both
+  // refused while the member plays one (queue:join, POST /api/challenges and accept all answer already_in_game).
+  const liveBlocksOnline = (sel.tab === "online" || sel.tab === "friend") && liveGame !== null;
   // Play This Position plays only a position the member can see selected: none when the search hides the selection
   // (or every position), so a hidden earlier choice is never started by accident.
   const legendHidden = sel.tab === "legend" && (!sel.position || !shown.some((p) => p.slug === sel.position!.slug));
@@ -418,7 +433,7 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
             />
             <div className="hub-scroll rc-scroll" role="region" aria-label="Game options" tabIndex={0}>
               <h1 className="hub-h1">{HUB_TITLE}</h1>
-              {initial.liveGame ? <LiveGameBanner gameRef={initial.liveGame.ref} opponentName={initial.liveGame.opponentName} /> : null}
+              {liveGame ? <LiveGameBanner gameRef={liveGame.ref} opponentName={liveGame.opponentName} /> : null}
               {notice ? <div data-testid="hub-notice">{notice}</div> : null}
               <HubTabs tab={sel.tab} onTab={onTab} disabled={busy}>
                 {banners}
