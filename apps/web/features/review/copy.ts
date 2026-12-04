@@ -2,6 +2,7 @@
 // V3iPadLReview, V3iPadPReview). P1 rules: Title Case on buttons, tabs and menu items; sentence case for descriptions,
 // statuses and toasts; every number in a string is computed, never typed. Pure strings only: no React, no zod.
 import type { AnalysisStatusWire } from "@repo/contracts/http/review";
+import { CLEAN_LOSS_LINE, CLEAN_LOSS_LINES } from "@repo/chess-analysis/text/clean";
 
 export const BUTTONS = {
   retry: "Retry Analysis",
@@ -141,3 +142,13 @@ export { QUALITY_LABEL } from "./quality-labels";
 
 /** "Black" / "White". */
 export const COLOUR_NAME = { w: "White", b: "Black" } as const;
+
+/**
+ * The clean-game note: congratulation and the best decision, or the clean-loss template (no congratulation). The
+ * coach card above already closes a clean loss with a clean-loss sentence (the worker's summary): then the note
+ * shows the lead only, so the same sentence is not read twice (2026-12-03 staging, old m10).
+ */
+export function cleanText(lost: boolean, bestDecision: string | null, summary: readonly { t: string }[] = []): string {
+  if (lost) return summary.some((s) => CLEAN_LOSS_LINES.includes(s.t)) ? COPY.cleanLead : `${COPY.cleanLead} ${CLEAN_LOSS_LINE}`;
+  return bestDecision ? `${COPY.cleanLead} ${bestDecision}` : COPY.cleanLead;
+}

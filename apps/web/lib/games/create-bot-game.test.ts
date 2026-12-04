@@ -1,6 +1,7 @@
 // lib/games/create-bot-game.server.ts + start.server.ts (phase-02 plan §12.1): colour resolution (auto for opening,
 // legend, position and initial), default Elo, startPly, and the meta header / prefix / position card from fixtures.
 import assert from "node:assert/strict";
+import { effectiveRating, SEED_POOLS } from "@repo/game-core/rating/seed";
 import { describe, it } from "node:test";
 import type { GameCreateBody } from "@repo/contracts/http/games";
 import { startPlyOf } from "@repo/db/games";
@@ -255,7 +256,7 @@ describe("createBotGame (fake client)", () => {
       opening: { findFirst: async () => null },
       legend: { findUnique: async () => null },
     };
-    return { db: db as unknown as CreateBotGameDb, sql };
+    return { db: db as unknown as CreateBotGameDb, sql, inserted: () => created };
   }
   const viewer = { id: 5n, user: { name: "Ann" } };
   const body = (b: Partial<GameCreateBody>): GameCreateBody => ({
@@ -294,6 +295,20 @@ describe("createBotGame (fake client)", () => {
     assert.equal(out.snapshot.players.w.isBot, true);
     assert.equal(sql.filter((s) => s.includes("INSERT INTO games")).length, 1);
     assert.ok(sql.some((s) => s.includes("INSERT INTO game_players")));
+  });
+
+  it("regression: staging m15 — with play-hub-v3's pool ratings the member's rating on the game is the shell's (2800 seed), not the raw Chess.com 3275", async () => {
+    const chesscom = { blitz: { rating: 3275, games: 400 }, rapid: { rating: 2711, games: 40 } };
+    const pools = SEED_POOLS.map((pool) => effectiveRating(pool, null, { chesscom, lichess: null, initialRating: null, ratingBand: null }));
+    const blitzTc = { tc: { initialSeconds: 300, incrementSeconds: 3 } };
+    const on = fakeDb({ bulletRating: null, blitzRating: 3275, rapidRating: 2711 });
+    await createBotGame(on.db, viewer, body({ ...blitzTc, color: "w", botElo: 1200 }), new Date(0), Math.random, pools);
+    assert.ok(on.inserted()!.values.includes(2800), "the shell's Blitz 2800? is written");
+    assert.ok(!on.inserted()!.values.includes(3275), "never the raw Chess.com rating");
+    // play-hub-v3 off: the legacy Chess.com rating (the legacy shell's), also when the strength is given.
+    const off = fakeDb({ bulletRating: null, blitzRating: 3275, rapidRating: 2711 });
+    await createBotGame(off.db, viewer, body({ ...blitzTc, color: "w", botElo: 1200 }), new Date(0));
+    assert.ok(off.inserted()!.values.includes(3275));
   });
 
   it("LEGEND_BOT is 400 validation_failed {reason: mode_not_available} until P8", async () => {

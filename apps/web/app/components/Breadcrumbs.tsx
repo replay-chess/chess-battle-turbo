@@ -71,7 +71,19 @@ const icons = {
   info: <Info className="w-3 h-3" />,
 };
 
-function getBreadcrumbs(
+/**
+ * The URL the visitor sees for the path Next rendered. With LEARN_PUBLIC_V3 off, `/learn/*`, `/legends/*`,
+ * `/openings/*` are rewritten to their `/legacy/*` copies (config/rewrites/p08.mjs): a static legacy page is rendered
+ * at build time for `/legacy/learn/openings`, while the browser's `usePathname()` is `/learn/openings`. The crumbs
+ * differed between the two and every load of /learn/openings and /learn/legends threw React #418 (staging pass
+ * bc28075a M2, switches off). Both sides now build the crumbs from the visible path.
+ */
+export function visiblePathname(pathname: string | null): string {
+  const p = pathname ?? "/";
+  return p === "/legacy" || p.startsWith("/legacy/") ? p.slice("/legacy".length) || "/" : p;
+}
+
+export function getBreadcrumbs(
   pathname: string,
   currentLabel?: string,
 ): BreadcrumbItem[] {
@@ -302,7 +314,7 @@ function getBreadcrumbs(
 }
 
 export const Breadcrumbs = ({ currentLabel }: { currentLabel?: string }) => {
-  const pathname = usePathname();
+  const pathname = visiblePathname(usePathname());
 
   // Hide breadcrumbs on specific routes
   if (

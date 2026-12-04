@@ -15814,6 +15814,14 @@
               }
             ]
           },
+          "stepHints": {
+            "items": {
+              "maxLength": 300,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
           "verified": {
             "type": "boolean"
           },
@@ -19313,7 +19321,7 @@
                 }
               }
             },
-            "description": "Conflict: `in_flight`",
+            "description": "Conflict: `conflict`, `in_flight`",
             "headers": {
               "x-request-id": {
                 "$ref": "#/components/headers/RequestId"

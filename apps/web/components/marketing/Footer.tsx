@@ -3,16 +3,18 @@
 //
 // Full (scrolling pages): brand + "Chess coaching built from your own games.", Product, Learn, Company, Legal columns,
 // a "More" line (Press, Careers, Community) and the bottom row. Compact (one-viewport pages): one 40 px line, hidden
-// below 700 px of height (the boards' `.tall`). The legal entity name of the boards' "[COMPANY NAME] · [YEAR]" is
-// owner-authored content (interface check R0.11): an <OwnerContent slot="company-name"> placeholder, which renders
-// nothing in production builds until the owner writes it (WP-B hand-back owner actions).
+// below 620 px of height (a 900 px screen at 150 % zoom). The boards' `.tall` rule dropped it from 700 px, which on a
+// 1440×682 laptop left /about with no footer and no "Cookie settings" while half the screen was empty (staging pass
+// 8-9-11 m11); the one-viewport pages scroll their own content region, so the 40 px only shortens that region. The legal entity name of the boards' "[COMPANY NAME] · [YEAR]" is
+// owner-authored (interface check R0.11): lib/site/legal-entity.ts `LEGAL_ENTITY_NAME`, left out of the line while
+// unset (the dev site printed the placeholder "[Legal entity name]", staging pass 8-9-11 m1).
 // Links keep 44 px rows on touch screens of any width (iPad portrait), 20 px rows only with a fine pointer from sm up.
 import Link from "next/link";
 import { CONSENT_BAR } from "@/lib/p11/switches";
+import { footerLegalLine } from "@/lib/site/legal-entity";
 import { cn } from "@/lib/utils";
 import { CookieSettingsButton } from "./CookieSettingsButton";
 import { COMPACT_FOOTER_LINKS, FOOTER_COLUMNS, FOOTER_MORE, PROVIDER_ROUTE } from "./nav";
-import { OwnerContent } from "./OwnerContent";
 import { MKT_LABEL } from "./styles";
 
 const LINK = "tap-target text-sm text-cb-text-secondary no-underline hover:text-cb-text inline-flex min-h-11 items-center sm:pointer-fine:min-h-0";
@@ -24,7 +26,7 @@ export function MarketingFooter({ variant = "full", className }: { variant?: "fu
       <footer
         data-testid="mkt-footer-compact"
         className={cn(
-          "flex h-10 flex-none items-center gap-[18px] border-t border-cb-border px-8 text-xs text-cb-text-soft max-sm:hidden [@media(max-height:700px)]:hidden",
+          "flex h-10 flex-none items-center gap-[18px] border-t border-cb-border px-8 text-xs text-cb-text-soft max-sm:hidden vh620:hidden",
           className,
         )}
       >
@@ -69,9 +71,7 @@ export function MarketingFooter({ variant = "full", className }: { variant?: "fu
         ))}
       </div>
       <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-x-4 font-mono text-xs text-cb-text-soft">
-        <span>
-          ♟ ReplayChess · {BUILD_YEAR} <OwnerContent slot="company-name" inline />
-        </span>
+        <span data-testid="mkt-footer-legal">{footerLegalLine(BUILD_YEAR)}</span>
         {CONSENT_BAR ? <CookieSettingsButton className="font-mono text-xs text-cb-text-soft" /> : null}
       </div>
     </footer>

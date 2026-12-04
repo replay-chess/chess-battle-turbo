@@ -46,7 +46,7 @@ export function isCompleteDemoState(s: string | undefined): s is CompleteDemoSta
 }
 
 /** `/dev/ui/review/share?state=` (V3RvShare `generating | ready` + the plan's new states). */
-export const SHARE_DEMO_STATES = ["generating", "ready", "copied", "error", "rate_limited", "revoked"] as const;
+export const SHARE_DEMO_STATES = ["idle", "generating", "ready", "copied", "error", "rate_limited", "revoked"] as const;
 export type ShareDemoState = (typeof SHARE_DEMO_STATES)[number];
 
 export function isShareDemoState(s: string | undefined): s is ShareDemoState {

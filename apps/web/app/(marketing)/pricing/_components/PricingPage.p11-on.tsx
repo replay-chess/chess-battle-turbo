@@ -23,6 +23,9 @@ export function PricingPage(_props: PricingPageProps) {
       <Suspense fallback={<PricingFallback footer={footer} />}>
         <PricingStateIsland footer={footer} />
       </Suspense>
+      {/* From 900 px wide the panel ends without the full footer (it shows on the narrow layouts only): the compact
+          line keeps Terms, Privacy and Cookie settings on the page (staging 2026-12-04: /pricing at 1440 had none). */}
+      <MarketingFooter variant="compact" className="max-[899px]:hidden" />
     </main>
   );
 }

@@ -66,7 +66,9 @@ test.describe("live analysis", { tag: ["@p3", "@smoke", "@local-only"] }, () => 
 
       const cta = page.getByTestId("review-coach-cta").filter({ visible: true });
       await expect(cta).toBeVisible({ timeout: 180_000 });
-      await expect(cta).toHaveText(/See What the Coach Thinks/);
+      // The coach promise only with the AI coach on (withP4Flags turns it on unless the env says coach:off; N9).
+      const coachOn = !/(?:^|,)\s*coach:off\b/.test(process.env.FLAGS_OVERRIDE ?? "");
+      await expect(cta).toHaveText(coachOn ? /See What the Coach Thinks/ : /See Your Review/);
       await expect(page.getByTestId("review-coach-line").filter({ visible: true })).toBeVisible();
       await expect(page.getByTestId("review-accuracy").filter({ visible: true })).toContainText(/Accuracy \d+/i);
       await cta.click();

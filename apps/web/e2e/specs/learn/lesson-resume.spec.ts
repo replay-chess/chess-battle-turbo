@@ -37,3 +37,52 @@ test(
     expect(await legendIslandPill(page, browser)).toBe(" · 0 of 1");
   },
 );
+
+// regression: lesson-replay-restarts (2026-12-04 staging pass, Learn minor 5): a member who had finished the Opera lesson
+// left a replay mid-challenge and came back to the intro ("Play Lesson" at the start). The plan's resume rule (S7,
+// acceptance 10) holds for a replay too: `complete` clears the row's lastPly, a replay's position events set it again.
+test(
+  "a replay of a completed lesson, left mid-way, resumes at its last ply @p8",
+  { tag: ["@p8", "@local-only", "@state:V3LessonPlayer.resume"] },
+  async ({ page }, testInfo) => {
+    // A whole run and most of a replay, one autoplay step at a time under the paused clock (each step refreshes the
+    // session and waits for the worker's registration, which the paused clock holds back: ~9 s a step).
+    test.setTimeout(900_000);
+    await lease(page, testInfo, "learn-fresh");
+    await installPausedClock(page);
+    const lesson = new LessonPage(page);
+
+    // Finish the lesson once (the coach shows every move: the quickest complete run).
+    await lesson.open();
+    await lesson.primary().click();
+    for (let i = 0; i < 3; i++) {
+      await lesson.playUntilGuess();
+      await lesson.fresh();
+      await page.getByTestId("lesson-show").click();
+    }
+    await expect(lesson.player).toHaveAttribute("data-phase", "done");
+    await lesson.finish();
+
+    // A completed lesson with no replay in progress opens at the start.
+    await lesson.open();
+    expect(await lesson.ply()).toBe(18);
+    await expect(lesson.primary()).toHaveText("Play Lesson");
+
+    // Replay: answer challenge 1, play on to challenge 2, leave (the answer's flush and the idle flush save lastPly).
+    await lesson.primary().click();
+    await lesson.playUntilGuess();
+    await lesson.move("d1", "d7");
+    await lesson.playUntilGuess();
+    const left = await lesson.ply();
+    expect(left).toBeGreaterThan(24);
+    const saved = page.waitForResponse((r) => r.url().includes("/api/learn/lessons/morphy-opera-game/progress") && r.status() === 200);
+    await lesson.fresh();
+    await page.clock.runFor(30_000);
+    await saved;
+
+    await lesson.open();
+    expect(await lesson.ply(), "the replay resumes where it was left, not at the intro").toBe(left);
+    // A resume at a checkpoint opens in `guess` (S7).
+    await expect(lesson.player).toHaveAttribute("data-phase", "guess");
+  },
+);

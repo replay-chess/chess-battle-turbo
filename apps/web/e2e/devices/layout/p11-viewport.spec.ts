@@ -525,8 +525,9 @@ test.describe("P11 first-visit consent on public pages @p11", () => {
     await expect(bar).toBeVisible();
     await page.waitForTimeout(400);
     const top = (await bar.boundingBox())!.y;
-    // At a height of 700 px or less the board drops the footer ("tall" class): the page's own content ends above the bar.
-    const short = (page.viewportSize()?.height ?? 0) <= 700;
+    // Below 620 px of height (150 % zoom) the footer is dropped (MarketingFooter compact): the page's own content ends
+    // above the bar. From 621 px it stays, with Cookie settings (staging pass 8-9-11 m11).
+    const short = (page.viewportSize()?.height ?? 0) <= 620;
     const target = page.locator(short ? "#mkt-content" : '[data-testid="mkt-footer-compact"], [data-testid="mkt-footer"]').filter({ visible: true }).first();
     const box = (await target.boundingBox())!;
     expect(box.y + box.height, `/about: ends above the bar (top ${top})`).toBeLessThanOrEqual(top + 0.5);

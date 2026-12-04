@@ -204,6 +204,8 @@ interface Ctx {
   after: Chess;
   line: Move[];
   ev: string | null;
+  /** The plies played since the previous hint (the member's previous move and the reply); empty at the first step. */
+  since?: readonly Move[];
 }
 
 function mateLine(c: Ctx): string | null {
@@ -397,12 +399,29 @@ function bestAction(c: Ctx): { text: string; target: Target | null } {
 
 // ── Assembly ───────────────────────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * The file a rook or queen moves along, in words that are true on the board (2026-12-04 staging, old M3 leftover: a
+ * VERIFIED follow-up hint read "What can it see now that the g-pawn is gone?" where no g-pawn had been: the rook had
+ * just left g7). "Now that …" names only what the plies since the previous hint really did: a piece that left a
+ * square the slider now passes over. Without that (the first step: the history before the position is not
+ * known) the note states what the file is NOW: open (no pawns) or half-open (no pawn of the member's), or nothing.
+ */
 function rookFileNote(c: Ctx): string {
   if (c.best.piece !== "r" && c.best.piece !== "q") return "";
   if (c.best.from[0] !== c.best.to[0]) return "";
   const file = c.best.from[0]!;
+  const lo = Math.min(Number(c.best.from[1]), Number(c.best.to[1]));
+  const hi = Math.max(Number(c.best.from[1]), Number(c.best.to[1]));
+  // The squares the slider passes over (strictly between its from and to squares).
+  const onLine = (sq: string) => sq[0] === file && Number(sq[1]) > lo && Number(sq[1]) < hi;
+  const since = c.since ?? [];
+  for (let i = since.length - 1; i >= 0; i--) {
+    const m = since[i]!;
+    if (onLine(m.from) && !onLine(m.to)) return ` now that the ${NAME[m.piece]} has left ${m.from}`;
+  }
   const start = board(c.input.fen);
-  return start && pawnsOnFile(start, c.me, file) === 0 ? ` now that the ${file}-pawn is gone` : "";
+  if (!start || pawnsOnFile(start, c.me, file) > 0) return "";
+  return pawnsOnFile(start, c.opp, file) === 0 ? ` along the open ${file}-file` : ` along the half-open ${file}-file`;
 }
 
 function hintText(c: Ctx): string {
@@ -529,6 +548,32 @@ export function explainItem(input: ExplainInput): ExplainTexts {
     costText: playedSan ? costTextOf(c, playedSan) : null,
     verified: correct.specific && (wrong?.specific ?? true),
   };
+}
+
+/**
+ * The hint before each of the member's moves in the solution: index k is the hint in the position before the member's
+ * k-th move (solution ply 2k), worded from THAT position and the rest of the line. A multi-move item must never reuse the
+ * first move's hint later on: "Look at your knight on h7" after the knight was traded and the queen stands on h7
+ * (staging pass bc28075a, old M3). The bank's game facts (`playedUci`, `refuteUci`) belong to the first move only, so
+ * later steps use the board alone. Index 0 equals `explainItem(input).hint`. Stops at the first illegal solution move;
+ * throws, like `explainItem`, when the first one is not legal.
+ */
+export function stepHints(input: ExplainInput): string[] {
+  const played = playLine(input.fen, input.solution);
+  if (!played || !played.moves[0]) throw new Error(`explain: ${input.solution[0] ?? "(none)"} is not legal in ${input.fen}`);
+  const out: string[] = [];
+  for (let ply = 0; ply < played.moves.length; ply += 2) {
+    const best = played.moves[ply]!;
+    const stepInput: ExplainInput =
+      ply === 0
+        ? input
+        : { ...input, fen: best.before, solution: input.solution.slice(ply), playedUci: null, refuteUci: null, cpBest: null, mateBest: null };
+    const me = sideToMove(stepInput.fen);
+    const since = ply >= 2 ? played.moves.slice(ply - 2, ply) : [];
+    const c: Ctx = { input: stepInput, me, opp: other(me), best, after: new Chess(best.after), line: played.moves.slice(ply), ev: null, since };
+    out.push(hintText(c));
+  }
+  return out;
 }
 
 /**

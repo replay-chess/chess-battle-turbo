@@ -20,6 +20,7 @@ import { divide, type Division } from "../divider";
 import { replayUci, type Replay } from "../replay";
 import { sanOrNull } from "../text/facts";
 import { decisivePly } from "../text/why";
+import { endedBy, endingSentence } from "../text/ending";
 import {
   attackersOf,
   defendersOf,
@@ -131,6 +132,12 @@ export interface GameFacts {
     userColor: "white" | "black";
     result: "win" | "loss" | "draw" | null;
     endMethod: string | null;
+    /**
+     * FIX-C (two-player test): how the game ended, said from this member's side ("You resigned.", "Your opponent left
+     * the game and did not come back, so you won."), and who brought it about. Null when it cannot be said truthfully.
+     */
+    ending: string | null;
+    endedBy: "you" | "your opponent" | null;
     timeClass: string | null;
     opening: { eco: string | null; name: string } | null;
     ratingBand: string | null;
@@ -517,6 +524,8 @@ export function buildGameFacts(input: CoachGameInput): GameFacts {
       userColor: COLOR_WORD[input.userColor],
       result: input.result,
       endMethod: input.endMethod && /^[A-Z_]{2,32}$/.test(input.endMethod) ? input.endMethod : null,
+      ending: endingSentence(input.endMethod, input.result),
+      endedBy: endedBy(input.endMethod, input.result),
       timeClass:
         input.timeClass && (TIME_CLASSES as readonly string[]).includes(input.timeClass) ? input.timeClass.toLowerCase() : null,
       opening,
@@ -961,6 +970,7 @@ export function buildVerifyScope(input: CoachGameInput, turn: TurnInput, extras:
     decisive: decisiveMoves(input),
     turning: turningMoves(input),
     endMethods: [input.endMethod],
+    endings: [{ method: input.endMethod, result: input.result, userColor: input.userColor }],
     questionMoves: [...turn.question.text.matchAll(/(?<![\w.])(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?([KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|O-O(?:-O)?)(?![\w])/g)].map((m) => (m[1] as string).replace(/[+#]+$/, "")),
   };
 }
@@ -1029,6 +1039,8 @@ export interface GeneralFacts {
   recentGames: {
     gameRef: string;
     result: "win" | "loss" | "draw" | null;
+    /** FIX-C: how it ended, from this member's side (`text/ending.ts`). */
+    ending: string | null;
     userColor: "white" | "black";
     opening: { eco: string | null; name: string } | null;
     accuracy: number | null;
@@ -1066,6 +1078,7 @@ export function buildGeneralFacts(input: GeneralInput): GeneralFacts {
     return {
       gameRef: g.ref,
       result: g.result,
+      ending: endingSentence(g.endMethod, g.result),
       userColor: COLOR_WORD[g.userColor],
       opening: facts.game.opening,
       accuracy: g.accuracy === null ? null : Math.round(g.accuracy),
@@ -1137,6 +1150,7 @@ export function buildGeneralScope(input: GeneralInput, askedFen: string, userCol
     decisive: input.recentGames.slice(0, GENERAL_GAMES).flatMap((g) => decisiveMoves(g)),
     turning: input.recentGames.slice(0, GENERAL_GAMES).flatMap((g) => turningMoves(g)),
     endMethods: input.recentGames.slice(0, GENERAL_GAMES).map((g) => g.endMethod),
+    endings: input.recentGames.slice(0, GENERAL_GAMES).map((g) => ({ method: g.endMethod, result: g.result, userColor: g.userColor })),
   };
 }
 

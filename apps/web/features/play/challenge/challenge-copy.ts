@@ -76,6 +76,18 @@ export function acceptBody(dto: Dto): string {
 /** "{name} challenges you" (the h1 and the page title). */
 export const challengesYou = (dto: Pick<Dto, "creator">): string => `${dto.creator.displayName} challenges you`;
 
+/**
+ * The `/join/<code>` tab title by the link's public status (fix-r2, staging 2026-12-04 m3: a cancelled link kept
+ * "<name> challenges you" in the tab while the card read "This Game Doesn't Exist"). Only an open link names the
+ * creator; an expired one says so (expiry is not private, §4.5); every other dead link reads like an unknown code.
+ */
+export function joinPageTitle(dto: Pick<ChallengePublic, "creator" | "status">): string {
+  if (dto.status === "open") return `${challengesYou(dto)} · ReplayChess`;
+  if (dto.status === "expired") return "This Link Has Expired · ReplayChess";
+  if (dto.status === "accepted") return "Someone Else Joined First · ReplayChess";
+  return "This Game Doesn’t Exist · ReplayChess";
+}
+
 /** "1212", "1102?" (provisional) or "" (no rating yet). */
 export function ratingText(card: Pick<ChallengePublic["creator"], "rating" | "provisional">): string {
   if (card.rating == null) return "";
@@ -141,6 +153,8 @@ export const ACCEPT_COPY = {
   accept: "Accept Challenge",
   decline: "Decline",
   joining: "Joining…",
+  /** The automatic second attempt after a slow or failed first one (fix-r2 F2). */
+  stillJoining: "Still joining…",
   declined: "Challenge declined.",
   fromLabel: "From",
   timeLabel: "Time",
@@ -149,6 +163,10 @@ export const ACCEPT_COPY = {
   unavailableEyebrow: "Unavailable",
   unavailableTitle: "This Game Doesn't Exist",
   unavailableBody: "It may have been cancelled, or the link is mistyped.",
+  /** `unavailable` for an expired link (the only dead-link reason the page names: expiry is not private). */
+  expiredEyebrow: "Link expired",
+  expiredTitle: "This Link Has Expired",
+  expiredBody: "Challenge links last 24 hours. Ask your friend for a new one.",
   legacyBody: "This link is from an older version of ReplayChess. Ask your friend for a new one.",
   findAnother: "Find Another Game",
   startedEyebrow: "Already started",
@@ -165,9 +183,14 @@ export const ACCEPT_COPY = {
   startTrial: "New Here? Start a 7-Day Free Trial",
   comeBack: "You'll come straight back to this challenge.",
   inGame: "Finish your current game first.",
+  /** 409 already_in_game without a ref: the creator is playing another game (CHL-3). */
+  creatorInGame: (name: string) => `${name} is in another game right now. Try again when it ends.`,
   returnToGame: "Return to Game",
   failed: "Couldn't accept. Try again.",
   you: "You",
+  /** `own_link`: the empty seat across from the creator (the share page's wording). */
+  friendName: "Your friend",
+  friendJoins: "joins from your link",
   /** The neutral opponent bar of `unavailable` (no details of the dead link). */
   opponent: "Opponent",
 } as const;

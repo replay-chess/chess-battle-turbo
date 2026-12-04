@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Prisma } from "@repo/db";
 import { prisma } from "@/lib/prisma";
+import { plural } from "@/components/learn/legend-format";
 import { Navbar } from "@/app/components/Navbar";
 import { Footer } from "@/app/components/Footer";
 import { ChromeBox, MarketingOnly } from "@/components/shell/chrome-context";
@@ -178,7 +179,7 @@ export default async function OpeningsPage({ searchParams }: Props) {
                               style={{ fontFamily: "'Geist', sans-serif" }}
                               className="text-[10px] text-cb-text-faint"
                             >
-                              {opening.moveCount} plies
+                              {plural(opening.moveCount, "ply", "plies")}
                             </span>
                           </div>
                           <h3

@@ -11,6 +11,7 @@ import { trackGame } from "@/lib/analytics/game-events";
 import { COARSE_MQ } from "@/lib/layout/media-queries";
 import { MODAL_OPEN_SELECTOR, isEditableTarget } from "@/lib/shell/key-target";
 import { singleKeyEnabledNow } from "@/lib/shell/prefs";
+import type { GameController } from "../controller";
 import { useController, usePrefs } from "../screen/GameContext";
 import { viewSourceFor } from "../viewState";
 import { withTelemetry } from "../telemetryLazy";
@@ -25,6 +26,49 @@ function closest(target: EventTarget | null, selector: string): boolean {
   return target instanceof Element && target.closest(selector) !== null;
 }
 
+export type PlyHotkey = Extract<GameHotkey, "prev" | "next" | "first" | "last">;
+
+/** ←/→/↑/↓: steps the viewed ply (null = live). False when there is nowhere to go. */
+export function stepPly(controller: GameController, key: PlyHotkey): boolean {
+  const { store } = controller;
+  const g = store.getState();
+  const s = g.state;
+  const live = absPly(s);
+  const current = g.view ?? live;
+  const view = (to: number) => store.dispatch({ type: "view", ply: to >= live ? null : Math.max(s.startPly, to) });
+  switch (key) {
+    case "prev":
+      if (current <= s.startPly) return false;
+      view(current - 1);
+      return true;
+    case "next":
+      if (g.view === null) return false;
+      view(current + 1);
+      return true;
+    case "first":
+      if (current <= s.startPly) return false;
+      view(s.startPly);
+      return true;
+    case "last":
+      if (g.view === null) return false;
+      view(live);
+      return true;
+  }
+}
+
+/**
+ * ↑/↓ on the ⋯ menu button. Radix opens a menu on ArrowDown at its trigger (the optional WAI-ARIA menu-button key);
+ * on the game page ↑/↓ mean first/latest move everywhere outside a widget (plan 4.6.1), so after a pointer-opened
+ * menu closes and focus returns to its button, the first ↓ must still jump to the latest move. Enter and Space keep
+ * opening the menu. Returns true when the key was handled (the caller prevents Radix's default).
+ */
+export function menuButtonPlyKey(controller: GameController, e: { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): boolean {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return false;
+  if (stepPly(controller, e.key === "ArrowDown" ? "last" : "first")) withTelemetry((t) => t.trackShortcut(e.key === "ArrowDown" ? "last" : "first"));
+  return true;
+}
+
 export function useGameHotkeys(): void {
   const controller = useController();
   const prefs = usePrefs();
@@ -35,26 +79,12 @@ export function useGameHotkeys(): void {
       const { store } = controller;
       const g = store.getState();
       const s = g.state;
-      const live = absPly(s);
-      const current = g.view ?? live;
-      const view = (to: number) => store.dispatch({ type: "view", ply: to >= live ? null : Math.max(s.startPly, to) });
       switch (key) {
         case "prev":
-          if (current <= s.startPly) return false;
-          view(current - 1);
-          return true;
         case "next":
-          if (g.view === null) return false;
-          view(current + 1);
-          return true;
         case "first":
-          if (current <= s.startPly) return false;
-          view(s.startPly);
-          return true;
         case "last":
-          if (g.view === null) return false;
-          view(live);
-          return true;
+          return stepPly(controller, key);
         case "flip":
           setFlipped(!flipped);
           trackGame("flip_board", { on: !flipped });

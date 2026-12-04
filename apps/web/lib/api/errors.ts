@@ -72,6 +72,32 @@ export function isApiError(err: unknown): err is ApiError {
   return err instanceof ApiError;
 }
 
+/**
+ * Why a request failed, as an inline message tells it (staging 2026-12-03 M3: a 503 was shown as "needs a
+ * connection"). `offline` only when the browser says so or api() refused for it; a network error while the browser is
+ * online, a 5xx (503 unavailable, 502 upstream) and an HTML error page are the server's (`server`); `timeout` is
+ * api()'s own budget; `rate_limited` is a 429; anything else (4xx, a contract mismatch, a non-ApiError) is `other`.
+ * `aborted` is null: nothing failed, the caller cancelled.
+ */
+export type FailureKind = "offline" | "timeout" | "server" | "rate_limited" | "other";
+
+export function failureKindOf(err: unknown, browserOnline: boolean): FailureKind | null {
+  if (err instanceof ApiError && err.code === "aborted") return null;
+  if (!browserOnline) return "offline";
+  if (!(err instanceof ApiError)) return "other";
+  switch (err.code) {
+    case "offline":
+      return "offline";
+    case "timeout":
+      return "timeout";
+    case "network":
+      return "server";
+    case "rate_limited":
+      return "rate_limited";
+  }
+  return err.status >= 500 ? "server" : "other";
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Response → ApiError
 // ---------------------------------------------------------------------------------------------------------------

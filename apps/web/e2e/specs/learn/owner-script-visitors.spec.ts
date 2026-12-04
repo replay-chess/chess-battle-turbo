@@ -11,6 +11,7 @@ import { expect, test as telemetryTest } from "../../fixtures/telemetry";
 import { e2eDatabaseUrl } from "../review/_lib/review";
 import { DEVICES, type DeviceName } from "../review/_lib/devices";
 import { drillMove, ITALIAN_USER_MOVES, positionsCta, shot, visible } from "./_lib/owner-script";
+import { SIGN_UP_PATH_RE } from "../../fixtures/p11-build";
 
 const test = mergeTests(authTest, telemetryTest);
 test.describe.configure({ mode: "serial" });
@@ -135,7 +136,7 @@ for (const device of ["desktop-1440", "android"] as DeviceName[]) {
             await expect(cta, `${url} CTA ${i}`).toHaveAttribute("data-visitor", "out");
             await expect(cta.locator('[data-cta-label="out"]'), `${url} CTA ${i}`).toHaveText(TRIAL);
             const href = (await cta.getAttribute("href")) ?? "";
-            expect(href, `${url} CTA ${i}`).toMatch(/^\/sign-in\?redirect_url=/);
+            expect(href, `${url} CTA ${i}`).toMatch(new RegExp(`^${SIGN_UP_PATH_RE}\\?redirect_url=`));
             const back = new URL(href, "http://localhost").searchParams.get("redirect_url") ?? "";
             if (/^\/play\/legend\/[a-z0-9-]+\?entry=/.test(back)) plays++;
           }
@@ -146,10 +147,10 @@ for (const device of ["desktop-1440", "android"] as DeviceName[]) {
         await page.goto("/legends/garry-kasparov");
         await expect(page.getByText(/Play as Kasparov/)).toHaveCount(0);
         await expect(page.getByTestId("legend-hero").locator('[data-cta-label="member"]').first()).toHaveText("Play This Position");
-        // The sign-in page keeps the way back (the click the owner makes).
+        // The sign-up page (sign-in on a build without /sign-up) keeps the way back (the click the owner makes).
         await visible(page, "legend-hero").locator("[data-visitor]").first().click();
-        await page.waitForURL(/\/sign-in\?redirect_url=%2Fplay%2Flegend%2F/, { timeout: 60_000 });
-        await shot(page, testInfo, device, "r03-sign-in-from-kasparov");
+        await page.waitForURL(new RegExp(`${SIGN_UP_PATH_RE}\\?redirect_url=%2Fplay%2Flegend%2F`), { timeout: 60_000 });
+        await shot(page, testInfo, device, "r03-sign-up-from-kasparov");
       });
 
       await test.step("4. the Italian drill on /learn/openings, signed out, one wrong move, then the trial line", async () => {

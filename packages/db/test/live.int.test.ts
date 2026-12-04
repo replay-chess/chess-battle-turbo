@@ -416,6 +416,57 @@ describe("@repo/db live store (Postgres)", { skip: TEST_URL ? false : "TEST_DATA
     assert.deepEqual([again?.id, again?.created], [r.id, false]);
   });
 
+  it("regression: staging 2026-12-04 m4 — a rematch's rating snapshot is the players' current pool ratings, not the parent's", async () => {
+    const w = await makeUser(db, "qw");
+    const bl = await makeUser(db, "qb");
+    const parent = await createLiveGame(db, {
+      mode: "ONLINE",
+      creatorId: w.id,
+      white: { userId: w.id, name: w.name, rating: 2800 },
+      black: { userId: bl.id, name: bl.name, rating: 2600 },
+      startingFen: INITIAL_FEN,
+      initialTimeSeconds: 300,
+      incrementSeconds: 3,
+      expiresAt: in1h(),
+    });
+    await finishGame(rt, {
+      gameId: parent.id, moves: "", clocksMs: [], plyCount: 0, fen: INITIAL_FEN, whiteTimeMs: 1, blackTimeMs: 1,
+      method: "resignation", winner: "w", pgn: null, endedAt: new Date(),
+    });
+    // The parent moved both Blitz ratings (as the finish's rating fragment does): White 2845, Black 2555.
+    await db.$executeRaw(Prisma.sql`
+      INSERT INTO player_ratings ("userId", pool, rating, rd, volatility, games, "updatedAt")
+      VALUES (${w.id}, 'BLITZ', 2845.4, 120, 0.06, 1, now()), (${bl.id}, 'BLITZ', 2554.6, 120, 0.06, 1, now())`);
+    const r = await createRematch(rt, { parentId: parent.id, offererId: bl.id, accepterId: w.id });
+    assert.equal(r?.created, true);
+    const row = await gameRow(db, r!.id);
+    // Colours swapped: Black (2555) now plays White.
+    assert.deepEqual([row.whiteRating, row.blackRating], [2555, 2845]);
+    const players = await db.$queryRaw<{ color: string; ratingBefore: number | null; opponentRating: number | null }[]>(Prisma.sql`
+      SELECT color, "ratingBefore", "opponentRating" FROM game_players WHERE "gameId" = ${r!.id} ORDER BY color DESC`);
+    assert.deepEqual(players.map((p) => [p.color, p.ratingBefore, p.opponentRating]), [["w", 2555, 2845], ["b", 2845, 2555]]);
+  });
+
+  it("regression: staging M7 — no rematch while either player is playing another human game (one live game per player)", async () => {
+    const w = await makeUser(db, "mw");
+    const bl = await makeUser(db, "mb");
+    const other = await makeUser(db, "mo");
+    const parent = await playingGame(w, bl);
+    await finishGame(rt, {
+      gameId: parent.id, moves: "", clocksMs: [], plyCount: 0, fen: INITIAL_FEN, whiteTimeMs: 1, blackTimeMs: 1,
+      method: "resignation", winner: "b", pgn: null, endedAt: new Date(),
+    });
+    // Between the end and the rematch accept, Black started another live human game.
+    const elsewhere = await playingGame(other, bl);
+    assert.equal((await gameRow(db, elsewhere.id)).status, "IN_PROGRESS");
+    assert.equal(await createRematch(rt, { parentId: parent.id, offererId: w.id, accepterId: bl.id }), null, "refused: Black is busy");
+    assert.equal((await db.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM games WHERE "rematchOfId" = ${parent.id}`))[0]!.n, 0);
+    // Once that game is over, the rematch goes through.
+    await abortGame(rt, { gameId: elsewhere.id, abortedBy: "timeout", endedAt: new Date() });
+    const r = await createRematch(rt, { parentId: parent.id, offererId: w.id, accepterId: bl.id });
+    assert.equal(r?.created, true);
+  });
+
   it("restore list and stale sweep (Q7: abort < 2 plies after 30 min, abandon after 2 h)", async () => {
     const w = await makeUser(db, "sw");
     const bl = await makeUser(db, "sb");

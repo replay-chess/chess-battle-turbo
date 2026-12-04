@@ -328,6 +328,8 @@ export interface Claims {
   endings: { kind: "p" | "n" | "b" | "r" | "q" | "pawn" | "minor"; start: number; text: string }[];
   /** FIX-C round 5: "the move just played, 20…Bxe4" (V13). */
   justPlayed: { start: number; text: string }[];
+  /** FIX-C: "your opponent abandoned", "you resigned", "you were mated" (V13 against the game's ending). */
+  endClaims: { kind: "resignation" | "abandoned" | "timeout" | "checkmate"; actor: Exclude<Owner, null>; negated: boolean; start: number; text: string }[];
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -1720,6 +1722,25 @@ export function extractClaims(sentence: string): Claims {
   const addsDefender: { square: string; start: number; text: string }[] = [];
   // "the knight on f3 cannot simply take back": the piece reaches the capture square at all (pins aside).
   const takeBacks: { square: string; start: number; text: string }[] = [];
+  // FIX-C (two-player test): "the turning point came when your opponent abandoned": who ended the game, and how.
+  const endClaims: { kind: "resignation" | "abandoned" | "timeout" | "checkmate"; actor: Exclude<Owner, null>; negated: boolean; start: number; text: string }[] = [];
+  const kindOfVerb = (v: string): "resignation" | "abandoned" | "timeout" | "checkmate" => {
+    const w = v.toLowerCase();
+    if (/resign/.test(w)) return "resignation";
+    if (/abandon|left|leave|quit|walked/.test(w)) return "abandoned";
+    if (/time|flag/.test(w)) return "timeout";
+    return "checkmate";
+  };
+  const flipActor = (a: Exclude<Owner, null>): Exclude<Owner, null> => (a === "user" ? "opponent" : a === "opponent" ? "user" : a === "w" ? "b" : "w");
+  for (const m of text.matchAll(/\b(you|your opponent|the opponent|white|black)\s+(?:(?:had|has|have|then|just|simply|finally|eventually|later|soon|did|does|do|didn't|doesn't|don't|never|not)\s+)*(?:(?:went\s+on|chose|decided)\s+to\s+)?(resigned|resigns|resign|abandoned|abandons|abandon|left\s+the\s+game|leaves\s+the\s+game|leave\s+the\s+game|quit|walked\s+away|ran\s+out\s+of\s+time|runs?\s+out\s+of\s+time|flagged|timed\s+out|lost\s+on\s+time|(?:were|was|got|get|gets|is|are)\s+(?:check)?mated|(?:check)?mated)\b(?!\s+(?:the|your|his|her|their|a|an|this|that|its|my)\b(?!\s+game\b))/gi)) {
+    const verb = m[2] as string;
+    const passive = /^(?:were|was|got|get|gets|is|are)\s/i.test(verb);
+    const subject = subjectOf(m[1] as string);
+    endClaims.push({ kind: kindOfVerb(verb), actor: passive ? flipActor(subject) : subject, negated: negatedBefore(text, m.index ?? 0) || /\b(?:not|never|n't)\b/i.test(m[0]), start: m.index ?? 0, text: m[0] });
+  }
+  for (const m of text.matchAll(/\b(your|your opponent's|the opponent's|white's|black's)\s+(resignation|abandonment|flag|time\s+loss)\b/gi)) {
+    endClaims.push({ kind: kindOfVerb(m[2] as string), actor: possessiveOwner(m[1] as string), negated: negatedBefore(text, m.index ?? 0), start: m.index ?? 0, text: m[0] });
+  }
   // "The move just played, 20…Bxe4": the game move that led to the asked position.
   const justPlayed: { start: number; text: string }[] = [];
   for (const m of text.matchAll(/\b(?:(?:the\s+)?move\s+(?:you\s+|your\s+opponent\s+)?just\s+played|(?:was|has\s+been)\s+just\s+played|the\s+last\s+move(?:\s+played)?)\b/gi)) justPlayed.push({ start: m.index ?? 0, text: m[0] });
@@ -1877,6 +1898,7 @@ export function extractClaims(sentence: string): Claims {
     positionAfters,
     endings,
     justPlayed,
+    endClaims,
   };
 }
 

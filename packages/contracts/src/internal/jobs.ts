@@ -255,7 +255,8 @@ export function weaknessDedupeKey(userId: Id): string {
  * (apps/analysis-worker/src/prompts/review-system-v1.ts, `REVIEW_PROMPT_VERSION`) and the web's enqueue
  * (apps/web/lib/review/enqueue-review-text.ts) both read this one constant. Raise it with any change to that prompt.
  */
-export const REVIEW_TEXT_PROMPT_VERSION = 1;
+// 2: FIX-C (two-player test): the game facts' "ending" / "endedBy" and the rule on who ended the game.
+export const REVIEW_TEXT_PROMPT_VERSION = 2;
 
 /**
  * `review_text:<gameId>:<color>:v<promptVersion>`: one REVIEW_TEXT row per game side and prompt version (phase-07

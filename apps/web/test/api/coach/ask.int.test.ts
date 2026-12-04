@@ -73,7 +73,7 @@ describe("CO-3 ask (Postgres, SSE)", { skip: url ? false : "TEST_DATABASE_URL no
     assert.equal(row.status, "COMPLETE");
     assert.equal(row.verified, true);
     assert.equal(row.model, "mock");
-    assert.equal(row.promptVersion, 4, "FIX-C round 5: PROMPT_VERSION 4");
+    assert.equal(row.promptVersion, 5, "FIX-C: PROMPT_VERSION 5 (the game ending)");
     assert.ok((row.firstSentenceMs ?? -1) >= 0);
     assert.ok((row.costMicroUsd ?? 0) > 0);
     assert.deepEqual(

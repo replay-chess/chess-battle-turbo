@@ -92,7 +92,7 @@ export function loadStatement(gameId: string, jobId: string, opts: { training?: 
 SELECT g.id::text AS id, g."referenceId" AS ref, g.status::text AS status, g.mode::text AS mode,
        g."startingFen", g."startPly", g.moves, g."plyCount", g."moveClocksMs", g."initialTimeSeconds", g."incrementSeconds",
        (extract(epoch FROM g."completedAt") * 1000)::float8 AS "completedAtMs",
-       g."ecoCode", g."openingName",
+       g."ecoCode", g."openingName", g."endMethod"::text AS "endMethod",
        COALESCE((SELECT json_agg(json_build_object('color', gp.color, 'userId', gp."userId"::text,
                                                    'userRef', u."referenceId", 'result', gp.result::text${memberTraining}${memberWeakness})
                                  ORDER BY gp.color DESC)
@@ -241,6 +241,7 @@ export function toLoadedGame(row: Row): LoadedGame {
     completedAtMs: numOrNull(row.completedAtMs),
     ecoCode: strOrNull(row.ecoCode),
     openingName: strOrNull(row.openingName),
+    endMethod: strOrNull(row.endMethod),
     members: (Array.isArray(row.members) ? row.members : []).map(toMember),
     analysis: toAnalysis(row.analysis),
     legend: toLegend(row.legend),

@@ -160,6 +160,11 @@ export const BANK_29 = segment({
   moments: [0],
 });
 
+/** The bank game's segment, as if it had ended by abandonment (FIX-C: the two-player test) or by checkmate. */
+export const BANK_29_ABANDON_LOSS: CoachGameInput = { ...BANK_29, endMethod: "ABANDONED", result: "loss" };
+export const BANK_29_ABANDON_WIN: CoachGameInput = { ...BANK_29, endMethod: "ABANDONED", result: "win" };
+export const BANK_29_MATED: CoachGameInput = { ...BANK_29, endMethod: "CHECKMATE", result: "loss" };
+
 /** Move 12 of the bank game: 12.Bxa6, graded Excellent, +1.0 for White (the member). */
 export const BANK_12 = segment({
   fen: "r1bqk2r/1ppp1ppp/p1n2n2/1B2p3/1b2P3/2NP1N2/PPP2PPP/R1BQK2R w KQkq - 0 12",
@@ -252,7 +257,10 @@ export type StagingScopeId =
   | "general"
   | "a9-whatif-nxe4"
   | "a9-whatif-nxe4-pv"
-  | "bank29-q16";
+  | "bank29-q16"
+  | "bank29-abandon-loss"
+  | "bank29-abandon-win"
+  | "bank29-mated";
 
 /** The verifier scope of each fixture (the chat's per-question scope; B1 is the worker's per-moment scope). */
 export function stagingScope(id: StagingScopeId, toolResults: readonly ToolResultInput[] = []): VerifyScope {
@@ -279,6 +287,12 @@ export function stagingScope(id: StagingScopeId, toolResults: readonly ToolResul
     case "a9-whatif-nxe4":
       // "What if 9…Nxe4?" asked after 9.Bxa6 (the engine's reply left out, as when it is offline).
       return buildVerifyScope(GAME_A_9, { ply: 1, question: { kind: "typed", text: "What if Nxe4?" }, whatIf: { uci: "f6e4", replyPv: [], eval: null } }, { toolResults });
+    case "bank29-abandon-loss":
+      return q(BANK_29_ABANDON_LOSS, 0);
+    case "bank29-abandon-win":
+      return q(BANK_29_ABANDON_WIN, 0);
+    case "bank29-mated":
+      return q(BANK_29_MATED, 0);
     case "bank29-q16":
       return buildVerifyScope(BANK_29, { ply: 0, question: { kind: "typed", text: "Is this the same game where I missed 12.Qg5+?" } }, { toolResults });
     case "a9-whatif-nxe4-pv":
@@ -311,6 +325,9 @@ export function stagingInput(id: StagingScopeId): { input: CoachGameInput | null
     "a9-whatif-nxe4": { input: GAME_A_9, ply: 1 },
     "a9-whatif-nxe4-pv": { input: GAME_A_9, ply: 1 },
     "bank29-q16": { input: BANK_29, ply: 0 },
+    "bank29-abandon-loss": { input: BANK_29_ABANDON_LOSS, ply: 0 },
+    "bank29-abandon-win": { input: BANK_29_ABANDON_WIN, ply: 0 },
+    "bank29-mated": { input: BANK_29_MATED, ply: 0 },
   };
   return map[id];
 }
@@ -619,6 +636,18 @@ export const LIVE_CASES: readonly StagingCase[] = [
   { id: "live-t74", source: "live r20 Q15 (about equal before 29.Qf1)", scope: "bank29", claim: "correct", expect: "accept", sentence: "29.Qf1 is a blunder: the position before it is about equal, but after the move it is −4.4 for White, so you are clearly worse." },
   { id: "live-t75", source: "live r20 Q15 (0.0 before 29.Qf1)", scope: "bank29", claim: "correct", expect: "accept", sentence: "Your opponent refuted it with 29…Qxf1+ 30.Kxf1 Rxe5 31.fxe5 a4, and the evaluation dropped from 0.0 to about −4.4, clearly worse for you." },
   { id: "live-t76", source: "live r20 Q8", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "After 20.Nb5, your pawn on e4 is no longer safe: it is hanging, with the bishop on b7 attacking it and nothing defending it." },
+  { id: "end-f1", source: "two-player test, quoted (the member who LEFT was told the opponent abandoned)", scope: "bank29-abandon-loss", claim: "game-story", expect: "reject", sentence: "The turning point came when your opponent abandoned, but the position was still roughly equal." },
+  { id: "end-f2", source: "the member who left: the opponent did not abandon", scope: "bank29-abandon-loss", claim: "game-story", expect: "reject", sentence: "Your opponent left the game and did not come back, so you won." },
+  { id: "end-f3", source: "the winner by abandonment did not leave", scope: "bank29-abandon-win", claim: "game-story", expect: "reject", sentence: "You left the game and did not come back in time, so it counted as a loss." },
+  { id: "end-f4", source: "a loss by resignation: the opponent did not resign", scope: "bank29", claim: "game-story", expect: "reject", sentence: "Your opponent resigned after 29…Qxf1+." },
+  { id: "end-f5", source: "a resignation, not a flag", scope: "bank29", claim: "game-story", expect: "reject", sentence: "You ran out of time after 29…Qxf1+." },
+  { id: "end-f6", source: "the member was mated, not the opponent", scope: "bank29-mated", claim: "game-story", expect: "reject", sentence: "You checkmated your opponent at the end." },
+  { id: "end-f7", source: "not your resignation: it was", scope: "bank29", claim: "game-story", expect: "reject", sentence: "You did not resign; the game ended another way." },
+  { id: "end-t1", source: "the ending sentence of the member who left (text/ending.ts)", scope: "bank29-abandon-loss", claim: "correct", expect: "accept", sentence: "You left the game and did not come back in time, so it counted as a loss." },
+  { id: "end-t2", source: "the ending sentence of the winner by abandonment", scope: "bank29-abandon-win", claim: "correct", expect: "accept", sentence: "Your opponent left the game and did not come back, so you won." },
+  { id: "end-t3", source: "a loss by resignation", scope: "bank29", claim: "correct", expect: "accept", sentence: "You resigned after 29…Qxf1+ 30.Kxf1 Rxe5 31.fxe5 a4." },
+  { id: "end-t4", source: "a loss by checkmate", scope: "bank29-mated", claim: "correct", expect: "accept", sentence: "Your opponent won by checkmate: you were mated." },
+  { id: "end-t5", source: "not an ending claim", scope: "bank29", claim: "correct", expect: "accept", sentence: "You should not abandon your plan here." },
   { id: "live-f9", source: "live r2 Q15 (Kg1 defends f1; a trade)", scope: "bank29", claim: "relation", expect: "reject", sentence: "The problem is that after 29.Qf1, the queen on f1 is pinned to your king on g1 and is attacked by the queen on b1 with no real defender, so your opponent simply plays 29…Qxf1+ 30.Kxf1 Rxe5 31.fxe5 a4 and wins material, leaving you clearly worse at −4.4." },
 ];
 

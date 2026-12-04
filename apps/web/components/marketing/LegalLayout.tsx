@@ -7,13 +7,14 @@
 //   switcher and the "Contents" list; right the article, which scrolls inside itself; the compact footer below.
 // - iPad portrait and phones: the page scrolls (inside the shell), the contents list is a collapsible <details>, and
 //   the full footer ends the page.
-// - Owner content (dates, counsel's clauses, the template note) goes through OwnerContent: a marked box outside
-//   production, nothing in production builds (interface check R0.11).
+// - Owner content (dates, counsel's clauses) goes through OwnerContent, which renders only text the owner wrote
+//   (interface check R0.11): never a bracket placeholder. A section with nothing but missing owner content is left
+//   out, from the article and the contents list (2026-12-04 staging: placeholders reached the dev site).
 import Link from "next/link";
 import { CookieSettingsButton } from "@/components/consent/CookieSettingsButton";
 import { MarketingFooter } from "@/components/marketing/Footer";
-import { OWNER_CONTENT_HIDDEN, OwnerContent } from "@/components/marketing/OwnerContent";
-import { LEGAL_NAV, type Block, type Inline, type LegalDoc } from "@/content/legal/types";
+import { OwnerContent, ownerContentOf } from "@/components/marketing/OwnerContent";
+import { LEGAL_NAV, type Block, type Inline, type LegalDoc, type LegalSection } from "@/content/legal/types";
 import { cn } from "@/lib/utils";
 
 const LINK = "text-cb-text underline decoration-current/25 underline-offset-3 hover:decoration-current";
@@ -115,10 +116,20 @@ function DocSwitcher({ current }: { current: LegalDoc["id"] }) {
   );
 }
 
+/** A block that shows something: anything but an owner slot the owner has not written yet. */
+function blockShows(b: Block): boolean {
+  return b.kind !== "owner" || ownerContentOf(b.slot, b.note) !== null;
+}
+
+/** The sections a visitor sees: a section whose blocks are all missing owner content is left out. */
+export function visibleSections(doc: LegalDoc): LegalSection[] {
+  return doc.sections.filter((s) => s.blocks.some(blockShows));
+}
+
 function Contents({ doc }: { doc: LegalDoc }) {
   return (
     <ol className="m-0 flex list-none flex-col p-0">
-      {doc.sections.map((s, i) => (
+      {visibleSections(doc).map((s, i) => (
         <li key={s.id}>
           <a
             href={`#${s.id}`}
@@ -170,23 +181,18 @@ export function LegalLayout({ doc }: { doc: LegalDoc }) {
             <h1 id="legal-title" className="m-0 font-serif text-[2.75rem] leading-none font-normal max-sm:text-[2.25rem]">
               {doc.title}
             </h1>
-            {OWNER_CONTENT_HIDDEN ? null : (
+            {ownerContentOf("legal-dates", "updated") && ownerContentOf("legal-dates", "effective") ? (
               <p className="mt-2.5 mb-4 font-mono text-xs text-cb-text-soft">
-                LAST UPDATED <OwnerContent slot="legal-dates" note="DATE" inline /> · EFFECTIVE <OwnerContent slot="legal-dates" note="DATE" inline />
+                LAST UPDATED <OwnerContent slot="legal-dates" note="updated" inline /> · EFFECTIVE <OwnerContent slot="legal-dates" note="effective" inline />
               </p>
-            )}
-            <OwnerContent
-              slot="legal-clause"
-              note="Template only. Final text comes from counsel; the layout holds any length, with the contents list on the left."
-              className="mb-2"
-            />
-            {doc.sections.map((s, i) => (
+            ) : null}
+            {visibleSections(doc).map((s, i) => (
               <section key={s.id} aria-labelledby={s.id}>
                 <h2 id={s.id} className="mt-[22px] mb-1.5 scroll-mt-4 text-base font-medium">
                   <span className="mr-2">{i + 1}.</span>
                   {s.title}
                 </h2>
-                {s.blocks.map((b, j) => (
+                {s.blocks.filter(blockShows).map((b, j) => (
                   <BlockView key={j} block={b} />
                 ))}
               </section>

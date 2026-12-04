@@ -9,6 +9,7 @@ import React, { useEffect, useState, useRef } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { toastAlreadyInGame } from "./already-in-game";
 import { cn, getInitials } from "@/lib/utils";
 import { logger } from "@/lib/logger";
 import { useRequireSubscription } from "@/lib/hooks/useRequireSubscription";
@@ -114,6 +115,11 @@ export function LegacyJoinPage({ gameReferenceId }: { gameReferenceId: string })
 
       const data = await response.json();
 
+      if (toastAlreadyInGame(data, (href) => router.push(href))) {
+        setJoining(false);
+        autoJoinAttempted.current = true;
+        return;
+      }
       if (!data.success) {
         throw new Error(data.error || "Failed to join game");
       }

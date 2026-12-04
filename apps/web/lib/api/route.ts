@@ -32,7 +32,7 @@ import { getRouteDeps, type RouteDeps, type Viewer } from "./context";
 import { ifNoneMatchHit, quoteEtag, strongEtag } from "./etag";
 import { resolveNow } from "./now";
 import { isPaged, pagedEnvelope, shouldCountTotal, type Paged } from "./paged";
-import { mapPrismaError, withConnectionRetry } from "./prisma-errors";
+import { mapPrismaError, withConnectionRetry, withReadRetry } from "./prisma-errors";
 import { REQUEST_ID_HEADER, mwLagMs, requestIdFrom } from "./request-id";
 import { apiErrorResponse, errorResponse, isRouteResult, type RouteResult } from "./respond";
 import { serialize, serializeModeFor } from "./serialize";
@@ -295,7 +295,15 @@ export function route<const E extends EndpointDef>(
         response.headers.set("Server-Timing", own ? `${dbq}, ${own}` : dbq);
       }
       if (env.NEXT_PUBLIC_APP_ENV !== "production" && !sharedCacheable) {
-        const timing = [...segments, { name: "db", dur: store.dbMs }, { name: "total", dur: total }];
+        // fix-r2: `mwlag` = middleware start → handler start (a cold function start or a queue shows here), next to the
+        // statement count, so a slow call is attributed from its headers alone.
+        const timing = [
+          ...(lag !== null ? [{ name: "mwlag", dur: lag }] : []),
+          ...segments,
+          { name: "db", dur: store.dbMs },
+          { name: "dbn", dur: store.dbStatements },
+          { name: "total", dur: total },
+        ];
         // A handler's own entry (respondWith headers, e.g. ACC-2's `cache;desc=hit`) is kept in front of the timings.
         const own = response.headers.get("Server-Timing");
         response.headers.set("Server-Timing", own ? `${own}, ${serverTimingHeader(timing)}` : serverTimingHeader(timing));
@@ -385,9 +393,13 @@ export function route<const E extends EndpointDef>(
       const preCtx: PreCtx = { req, requestId, now, clerkUserId, rawQuery };
       const limited = limits.length > 0 && (!spec.rateLimitWhen || spec.rateLimitWhen(preCtx));
 
+      // The viewer read is the request's first statement, so it is the one that meets a pooled connection Neon closed
+      // while the compute was suspended (P1017) or a compute still waking (P1001). It runs before the handler, for
+      // every method, and only reads (first-sign-in provisioning is idempotent), so it gets the same one retry as a GET
+      // handler; without it a stale connection answered 503 `unavailable` (staging 2026-12-03 M3).
       const viewerPromise: Promise<Viewer | null> =
         SESSION_MODES.has(spec.auth) && clerkUserId
-          ? deps.getViewer().finally(() => segments.push({ name: "auth", dur: deps.perf() - tAuth }))
+          ? withReadRetry(() => deps.getViewer(), deps.sleep).finally(() => segments.push({ name: "auth", dur: deps.perf() - tAuth }))
           : Promise.resolve(null);
       const tRl = deps.perf();
       // Step 4: rate limit, in parallel with the viewer read (keys need only the JWT user id or the IP).

@@ -9,6 +9,7 @@ import { useTheme } from "next-themes";
 import { Command } from "cmdk";
 import {
   BookOpen,
+  CircleAlert,
   CircleHelp,
   Crown,
   CreditCard,
@@ -29,6 +30,7 @@ import {
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
@@ -47,7 +49,7 @@ import {
   type PaletteRow,
 } from "@/lib/shell/palette";
 // Phase 11 (plan §7.3, WP-D): the palette's server search; today's legend search while NEXT_PUBLIC_PUBLIC_V3 is off.
-import { usePaletteSearch } from "@/lib/api/queries/search";
+import { PALETTE_SEARCH_FAILURE_COPY, usePaletteSearch } from "@/lib/api/queries/search";
 import type { NavFlags } from "@/lib/nav/destinations";
 import { useFlag } from "@/lib/flags/client";
 import type { ShellUser } from "@/lib/shell/types";
@@ -149,14 +151,41 @@ export function CommandPalette({
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [pathname]);
 
-  const { state: legendState, rows: legendHits, heading: searchHeading, loadingLabel } = usePaletteSearch({ open, query: q, demo, online, catalogLegends });
+  const {
+    state: legendState,
+    rows: legendHits,
+    heading: searchHeading,
+    loadingLabel,
+    failure: searchFailure,
+    retry: retrySearch,
+    searchNow,
+  } = usePaletteSearch({ open, query: q, demo, online, catalogLegends });
   const allRows = [...rows, ...legendHits];
-  const empty = allRows.length === 0 && legendState !== "loading" && legendState !== "offline";
+  const empty = allRows.length === 0 && legendState !== "loading" && legendState !== "offline" && legendState !== "error";
+  // Enter while "Searching…" with no row to select (staging 2026-12-03 M3: a dead key): remember the query and open its
+  // first result when it arrives; a failure or an empty answer drops the wish.
+  const [enterFor, setEnterFor] = useState<string | null>(null);
+  const pendingEnter = enterFor !== null && enterFor === q ? enterFor : null;
+  if (enterFor !== null && (enterFor !== q || legendState === "error" || legendState === "offline" || legendState === "none")) {
+    setEnterFor(null);
+  }
+  const firstHit = legendHits[0];
+  // The newest select() (a plain function of each render) for the arrival effect below.
+  const selectLatest = useRef<(row: PaletteRow) => void>(() => {});
+  useEffect(() => {
+    selectLatest.current = select;
+  });
+  useEffect(() => {
+    if (pendingEnter === null || legendState !== "rows") return;
+    setEnterFor(null);
+    if (firstHit) selectLatest.current(firstHit);
+  }, [pendingEnter, legendState, firstHit]);
 
   function setOpen(next: boolean) {
     if (!next) {
       setQuery("");
       setMode("search");
+      setEnterFor(null);
     }
     onOpenChange(next);
   }
@@ -278,6 +307,20 @@ export function CommandPalette({
                   e.preventDefault();
                   setMode("ask");
                 }
+                // Enter with no row to select: while searching it opens the first result once it arrives; on a
+                // failed search it retries (cmdk keeps Enter whenever a row is highlighted).
+                // The rows on screen always answer the typed query (lib/api/queries/search.ts), so the pending Enter
+                // opens a result of exactly this query; before the debounce fired the search starts now (fix-r2).
+                if (e.key === "Enter" && !e.nativeEvent.isComposing && allRows.length === 0) {
+                  if (legendState === "loading") {
+                    e.preventDefault();
+                    setEnterFor(q);
+                    searchNow();
+                  } else if (legendState === "error") {
+                    e.preventDefault();
+                    retrySearch();
+                  }
+                }
               }}
               data-testid="command-palette-input"
               placeholder={coach ? PALETTE_ASK_PLACEHOLDER : PALETTE_PLACEHOLDER}
@@ -310,7 +353,21 @@ export function CommandPalette({
                 className="flex items-center gap-2.5 px-4 py-3 text-ui text-cb-text-soft"
               >
                 <Spinner size="sm" />
-                {loadingLabel}
+                {pendingEnter !== null ? "Opening the first result…" : loadingLabel}
+              </div>
+            ) : null}
+            {legendState === "error" && searchFailure ? (
+              <div
+                role="status"
+                data-testid="palette-search-error"
+                data-failure={searchFailure}
+                className="flex items-center gap-2.5 px-4 py-2 text-ui text-cb-text-soft"
+              >
+                <CircleAlert aria-hidden="true" size={14} className="shrink-0" />
+                <span className="min-w-0 flex-1">{PALETTE_SEARCH_FAILURE_COPY[searchFailure]}</span>
+                <Button variant="text" size="sm" onClick={retrySearch} data-testid="palette-search-retry">
+                  Retry
+                </Button>
               </div>
             ) : null}
             {legendState === "offline" ? (

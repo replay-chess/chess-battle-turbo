@@ -2,11 +2,13 @@
 
 // The phone header (phase-11 plan §4.0 P/A; V3iPhoneLanding, V3iPhonePricing): on `/` the logo + "Sign In" (or
 // "Play"); on a sub-page a back-arrow title bar ("Pricing") whose back button returns to the previous page of this
-// site, else to `/`. A client island for `usePathname()` and `history.back()`.
+// site, else to `/`. A client island for `usePathname()` and `history.back()`. Both end with the section menu
+// (./PhoneMenu.tsx), so Coaching, Learn, Blog and Pricing are one tap away on a phone too.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AuthHint } from "./AuthHint";
 import { phoneTitleFor } from "./nav";
+import { PhoneMenu } from "./PhoneMenu";
 
 export function PhoneBar({ logo, title: titleOverride }: { logo: React.ReactNode; /** Overrides the path's title (null: none). */ title?: string | null }) {
   const pathname = usePathname() ?? "/";
@@ -18,6 +20,7 @@ export function PhoneBar({ logo, title: titleOverride }: { logo: React.ReactNode
         {logo}
         <span className="flex-auto" />
         <AuthHint />
+        <PhoneMenu />
       </div>
     );
   }
@@ -40,7 +43,7 @@ export function PhoneBar({ logo, title: titleOverride }: { logo: React.ReactNode
         </svg>
       </Link>
       <span className="flex-auto text-center font-mono text-label font-medium uppercase tracking-[0.12em] text-cb-text-soft">{title}</span>
-      <span className="w-11" aria-hidden="true" />
+      <PhoneMenu />
     </div>
   );
 }

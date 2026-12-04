@@ -6,18 +6,30 @@ import { controlsFor, displayLink, imageDownloadUrl, initialShareState, shareRed
 
 const share = shareFixture();
 
-test("generating → created (image warming) → ready; copied lasts until reset", () => {
+// 2026-12-03 staging (old N5): opening the screen created the public link at once. With no live link it is idle until
+// the member presses Create Link; the username choice before that is local.
+test("no live link: idle, nothing created; the username choice is local; Create Link is the only way to a link", () => {
   let s = initialShareState(null, true);
-  assert.equal(s.status, "generating");
-  assert.deepEqual(controlsFor(s), { link: false, pgn: true, toggle: false, stop: false }, "Copy PGN works while generating");
+  assert.equal(s.status, "idle");
+  assert.deepEqual(controlsFor(s), { link: false, pgn: true, toggle: true, stop: false, create: true });
+  s = shareReducer(s, { type: "username", showUsername: false });
+  assert.deepEqual([s.status, s.showUsername, s.share], ["idle", false, null]);
+  assert.equal(shareReducer(s, { type: "image_ready" }).status, "idle", "no link, no ready");
   s = shareReducer(s, { type: "create" });
+  assert.deepEqual([s.status, s.busy, controlsFor(s).create], ["generating", true, false]);
+});
+
+test("generating → created (image warming) → ready; copied lasts until reset", () => {
+  let s = shareReducer(initialShareState(null, true), { type: "create" });
+  assert.equal(s.status, "generating");
+  assert.deepEqual(controlsFor(s), { link: false, pgn: true, toggle: false, stop: false, create: false }, "Copy PGN works while generating");
   assert.equal(s.busy, true);
   s = shareReducer(s, { type: "created", share });
   assert.equal(s.status, "generating", "the image still warms");
-  assert.equal(shareReducer(initialShareState(null, true), { type: "image_ready" }).status, "generating", "no link, no ready");
+  assert.equal(shareReducer(shareReducer(initialShareState(null, true), { type: "create" }), { type: "image_ready" }).status, "generating", "no link, no ready");
   s = shareReducer(s, { type: "image_ready" });
   assert.equal(s.status, "ready");
-  assert.deepEqual(controlsFor(s), { link: true, pgn: true, toggle: true, stop: true });
+  assert.deepEqual(controlsFor(s), { link: true, pgn: true, toggle: true, stop: true, create: false });
   s = shareReducer(s, { type: "copied" });
   assert.equal(s.copied, true);
   assert.equal(shareReducer(s, { type: "copy_reset" }).copied, false);
@@ -48,6 +60,7 @@ test("username toggle is optimistic and rolls back; stop sharing is optimistic a
   assert.equal(r.status, "revoked");
   assert.equal(controlsFor(r).pgn, false);
   assert.equal(shareReducer(r, { type: "revoke_failed" }).status, "ready");
+  assert.equal(shareReducer(shareReducer(initialShareState(null, true), { type: "revoke" }), { type: "revoke_failed" }).status, "idle");
 });
 
 test("helpers: the wait label, the X intent, the download URL and the shown link", () => {

@@ -23,6 +23,7 @@ import {
   moveNumberOf,
   replayLink,
   statusFromSeed,
+  primaryLabel,
 } from "./model";
 import { seedReviewStatus, seedReviewStatusFromComplete } from "./seed";
 
@@ -69,6 +70,10 @@ describe("gameOverModel", () => {
     assert.deepEqual(m.accuracy, { kind: "done", label: "Accuracy 91 · 1 moment to learn from" });
     assert.equal(m.coachLine, line);
     assert.equal(GAME_OVER_COPY.coachCta, "See What the Coach Thinks");
+    // N9 (2026-12-03 staging): no coach promise while the AI coach is off.
+    assert.equal(primaryLabel("coach", true), "See What the Coach Thinks");
+    assert.equal(primaryLabel("coach", false), "See Your Review");
+    assert.equal(primaryLabel("open", true), "Open Review");
     const long = gameOverModel({ status: status({ analysis: { status: "done" }, review: { coachLine: "x".repeat(200) } }), plies: 34, fresh: false });
     assert.equal(long.coachLine?.length, 160);
   });

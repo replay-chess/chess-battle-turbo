@@ -8,7 +8,7 @@ import { legendPoolUsable, positionOfTheDay } from "@repo/game-core/matchmaking/
 import type { Viewer } from "@/lib/auth/viewer";
 import { getLiveGameFor } from "@/lib/data/play";
 import { getPlayPrefs } from "@/lib/data/prefs";
-import { practicePositions } from "@/lib/play/legend-source";
+import { hubPractice } from "@/lib/play/legend-source";
 import { buildHubInitial, type HubInitial } from "./hub-data";
 import { initialOverrides } from "./hub-state";
 
@@ -18,10 +18,13 @@ export async function loadHub(
   params: Record<string, string | string[] | undefined>,
   now: Date,
 ): Promise<HubInitial> {
-  const [practice, liveGame, prefs] = await Promise.all([practicePositions(), getLiveGameFor(viewer), getPlayPrefs(viewer)]);
+  // The Legend list: Phase 8's verified practice set (P8 slugs, CTA → /play/legend/<slug>) with `learn-v3` on, else the
+  // pre-P8 list (referenceIds, CTA → a bot game from the position).
+  const [practice, liveGame, prefs] = await Promise.all([hubPractice(flags["learn-v3"] === true, now), getLiveGameFor(viewer), getPlayPrefs(viewer)]);
   return buildHubInitial(
     {
       practice: practice.items,
+      legendPractice: practice.practice,
       legendPool: LEGEND_POOL,
       legendPoolFlag: flags["online-legend-pool"] === true,
       liveGame: liveGame ? { ref: liveGame.ref, opponentName: liveGame.opponentName } : null,

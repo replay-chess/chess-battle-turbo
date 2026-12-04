@@ -45,6 +45,8 @@ const FROZEN: Readonly<Record<number, string>> = {
   3: "70e65b507c2cbcabb0c52e2b503c8f9a38155a3af358500aca925731fb0d5da0",
   // FIX-C round 5: rule 16 (material only as a line's "material" says; "check"; evals before a move).
   4: "962610c2b321d6376dc5f8efb581a79d4e28a9804eb2b6bea59609d8f0dafd37",
+  // FIX-C (two-player test): rule 17 and the game block's "ending" / "endedBy" (who ended the game, from this side).
+  5: "08b42012d67f124eeaf1579217c9df780e2f2fac7ae37b0138f259c69d0a65dd",
 };
 
 function frozenBytes(): string {

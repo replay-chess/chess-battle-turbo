@@ -9,7 +9,7 @@ import { notFound } from "next/navigation";
 import { challengeImagePath } from "@repo/contracts/http/play-paths";
 import { acceptPageState, type ServerAcceptState } from "@repo/domain/play/challengeState";
 import { ChallengeAcceptScreen } from "@/features/play/challenge/ChallengeAcceptScreen";
-import { acceptBody, challengesYou, tcTitle } from "@/features/play/challenge/challenge-copy";
+import { acceptBody, joinPageTitle, tcTitle } from "@/features/play/challenge/challenge-copy";
 import { LegacyJoinLoader } from "@/features/play/legacy/LegacyJoinLoader";
 import { getViewer } from "@/lib/auth/viewer";
 import { reasonFor } from "@/lib/auth/membership";
@@ -37,7 +37,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (target.kind !== "challenge") return { title: { absolute: "You’ve Been Challenged · ReplayChess" }, robots, referrer };
   const record = await getChallengeRecord(target.code);
   if (!record) return { title: { absolute: UNAVAILABLE_TITLE }, robots, referrer };
-  const title = `${challengesYou(record.dto)} · ReplayChess`;
+  const title = joinPageTitle(record.dto);
+  // A dead link's tab says what the card says, and shares no details (§4.5: the reason is never shown).
+  if (record.dto.status !== "open") return { title: { absolute: title }, robots, referrer };
   const description = `${tcTitle(record.dto.tc)} · ${acceptBody(record.dto)}`.slice(0, 200);
   const image = appUrl(challengeImagePath(target.code));
   return {

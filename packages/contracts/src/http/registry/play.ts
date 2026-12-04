@@ -49,7 +49,8 @@ export const playEndpoints = {
     body: ChallengeCreateBody,
     response: ChallengeCreateData,
     status: 201,
-    errors: ["not_found", "illegal_position", "idempotency_key_reused", "in_flight"],
+    // fix-r2 (F1): 409 `conflict` already_in_game (+ gameRef) while the creator plays a human game.
+    errors: ["not_found", "conflict", "illegal_position", "idempotency_key_reused", "in_flight"],
     maxBodyBytes: 1_024,
     summary: "Creates a friend challenge link",
   }),

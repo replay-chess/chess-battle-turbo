@@ -30,6 +30,12 @@ test(
       await lesson.move("d1", "d3");
       await expect(lesson.text()).toHaveText(`Not Morphy's move: Rd3. ${HINT_25}`);
       await expect(page.getByTestId("lesson-stars-line")).toHaveText("3 of 3 stars so far");
+      // regression: lesson-movelist-spoiler (staging pass 8-9-11 M5): the move list stops at the ply on the board, so
+      // the answer and the later challenges are not on the page while the member guesses.
+      const moves = page.getByTestId("lesson-moves");
+      await expect(moves.locator('[aria-current="step"]')).toHaveText("12…Rd8");
+      for (const answer of ["13.Rxd7", "16.Qb8+", "17.Rd8#"]) await expect(moves).not.toContainText(answer);
+      expect(await page.content()).not.toContain(">13.Rxd7<");
     });
 
     await test.step("Show Me plays 13.Rxd7: shown costs a star", async () => {

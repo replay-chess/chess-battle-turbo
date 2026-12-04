@@ -33,7 +33,8 @@ import { rawDb, type GamesDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
 
 /** Bumped when a volume's row shape changes, so an old Data Cache entry is never read with the new code. */
-const VOLUME_SCHEMA = "v1";
+// v2: the legends volume carries `playableCount` (staging pass 8-9-11 m5).
+const VOLUME_SCHEMA = "v2";
 
 export const LETTERS: readonly Letter[] = ["a", "b", "c", "d", "e"];
 
@@ -95,6 +96,10 @@ export async function buildLegendsVolume(db: Db = db0()): Promise<LegendVolumeRo
            (SELECT count(*) FROM chess_positions p
              WHERE p."isActive" AND p."verifiedAt" IS NOT NULL AND (p."whitePlayerId" = l.id OR p."blackPlayerId" = l.id))::int
              AS "positionsCount",
+           (SELECT count(*) FROM chess_positions p
+             WHERE p."isActive" AND p."verifiedAt" IS NOT NULL AND p.slug IS NOT NULL
+               AND ((p."whitePlayerId" = l.id AND COALESCE(p."heroSide", 'w') = 'w')
+                 OR (p."blackPlayerId" = l.id AND COALESCE(p."heroSide", 'b') = 'b')))::int AS "playableCount",
            (SELECT count(*) FROM lessons s WHERE s."legendId" = l.id AND s."isPublished")::int AS "lessonsCount",
            (SELECT p.slug FROM chess_positions p
              WHERE p."isActive" AND p."verifiedAt" IS NOT NULL AND p.slug IS NOT NULL

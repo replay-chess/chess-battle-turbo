@@ -365,12 +365,16 @@ describe("resume", () => {
     }
   });
 
-  it("resumePoint: only an in-progress row of the same contentVersion resumes", () => {
+  it("resumePoint: an in-progress row, or an unfinished replay of a completed one, of the same contentVersion resumes", () => {
     assert.deepEqual(resumePoint({ status: "in_progress", lastPly: 24, contentVersion: 3 }, L), { ply: 24 });
     assert.deepEqual(resumePoint({ status: "IN_PROGRESS", lastPly: null, contentVersion: 3 }, L), { ply: null });
     assert.equal(resumePoint({ status: "in_progress", lastPly: 24, contentVersion: 2 }, L), undefined, "a content change resets the resume point");
     assert.equal(resumePoint({ status: "completed", lastPly: null, contentVersion: 3 }, L), undefined);
     assert.equal(resumePoint(null, L), undefined);
+    // regression: lesson-replay-restarts (2026-12-04 staging, Learn minor 5): a member who had finished the lesson left a
+    // replay mid-challenge and came back to the intro. `complete` clears lastPly; a later run's position sets it again.
+    assert.deepEqual(resumePoint({ status: "COMPLETED", lastPly: 24, contentVersion: 3 }, L), { ply: 24 }, "an unfinished replay resumes");
+    assert.equal(resumePoint({ status: "COMPLETED", lastPly: 24, contentVersion: 2 }, L), undefined, "a content change still resets it");
   });
 });
 

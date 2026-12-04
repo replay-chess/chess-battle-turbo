@@ -47,7 +47,11 @@
   @container rc-stage (width < 600px) {
     [data-rc-trainer] .rc-stage__in {
       --rc-bar-h: 56px;                                  /* the phone status block */
-      --rc-strip-min: 200px;                             /* the sheet keeps the coach and the grade bar in view */
+      /* The sheet keeps the coach and the grade bar in view: 200 px where the board is width-bound anyway (every real
+         phone at 100 %: 393×852 leaves the sheet 327 px), but on a phone that is wide for its height it takes only what
+         a full-width board leaves, down to the 140 px a short phone's sheet has (below). A fixed 200 px held a 316 px
+         board in a 531×682 window over an empty 200 px sheet during the solve (staging m9, 2026-12-03). */
+      --rc-strip-min: clamp(140px, 100cqh - var(--rc-bars) - var(--rc-foot) - (100cqw - 32px), 200px);
       --rc-board-max: calc(100cqw - 32px);               /* 16 px each side (V3iPhonePuzzle 358 of 393) */
     }
     [data-rc-trainer] .rc-stage__in[data-footer] { --rc-foot: calc(64px + var(--safe-bottom)); }
@@ -123,15 +127,14 @@
   @container rc-stage (width < 600px) {
     .tr-lbar__side { display: none !important; }
     .tr-lbar__phone { display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%; height: 100%; padding: 0 16px; box-sizing: border-box; min-width: 0; }
-    .tr-lbar__phone-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
-    .tr-lbar__status { font-size: 1.25rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; max-width: 65%; }
-    /* the rating line gives way to the status on narrow phones and at 150 % zoom */
-    /* the rating line wraps to a second line rather than losing "streak reset" (FIX-2); two 11 px lines are the status
-       line's height, so the block keeps its 56 px (44 px on a short phone) */
-    .tr-lbar__phone .tr-lbar__rating { font-size: 0.6875rem; line-height: 1.2; flex: 1 1 0; min-width: 0; overflow: hidden; text-align: right; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    /* Line 1: the status alone, whole. Line 2: the theme · source (it wraps to a second line rather than losing its
+       end, FIX-2) and the rating · streak on the right, which never wraps (staging 2026-12-04: "Rating 1715 · /
+       Streak 0" and "Keep going: White to …"). 24 + 2 + 2 × 12.5 px: the block keeps its 56 px. */
+    .tr-lbar__phone-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; min-width: 0; }
+    .tr-lbar__status { font-size: 1.25rem; line-height: 1.2; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .tr-lbar__phone .tr-lbar__rating { font-size: 0.6875rem; line-height: 1.25; flex: none; text-align: right; white-space: nowrap; }
     .tr-lbar__phone .tr-lbl { font-size: 0.625rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    /* "FORKS · LICHESS PUZZLE · MATCHED TO YOUR RATING" wraps to a second line rather than losing its end (FIX-2) */
-    .tr-lbar__phone .tr-lbar__src2 { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }
+    .tr-lbar__phone .tr-lbar__src2 { flex: 1 1 0; min-width: 0; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }
   }
   @container rc-stage (width < 600px) and (height <= 620px) {
     /* the 44 px status block of a short phone has room for one line */

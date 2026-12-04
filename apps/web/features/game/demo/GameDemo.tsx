@@ -7,6 +7,7 @@
 import { useState, useSyncExternalStore } from "react";
 import type { DesignState } from "@repo/game-core/client/viewState";
 import type { Side } from "@repo/game-core/machine/types";
+import { SeedRatingResult } from "../live/SeedRatingResult";
 import { GameView } from "../screen/GameView";
 import { viewSourceFor } from "../viewState";
 import { createDemoController } from "./controller";
@@ -22,7 +23,14 @@ export type GameDemoProps = {
   freeze: boolean;
   toasts: "hold" | "auto";
   debug: boolean;
+  /** `rated=1`: the result card's rating line, as a finished rated game shows it (device suite: the rated card). */
+  rated?: boolean;
 };
+
+const DEMO_RATINGS = {
+  w: { pool: "blitz", before: 1184, after: 1192, delta: 8, provisional: false },
+  b: { pool: "blitz", before: 1212, after: 1204, delta: -8, provisional: false },
+} as const;
 
 export function GameDemo(p: GameDemoProps) {
   const [{ fixture, controller }] = useState(() => {
@@ -38,6 +46,7 @@ export function GameDemo(p: GameDemoProps) {
       data-demo-lit={fixture.lit ? "true" : "false"}
       data-demo-viewer={fixture.viewer}
     >
+      {p.rated ? <SeedRatingResult gameRef={fixture.game.state.ref} ratings={DEMO_RATINGS} /> : null}
       <GameView controller={controller} initialFlipped={p.flip} />
       {p.debug ? <DemoReadout controller={controller} requested={fixture.requested} notes={fixture.notes} /> : null}
     </div>

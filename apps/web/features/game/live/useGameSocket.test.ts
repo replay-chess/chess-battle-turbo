@@ -356,3 +356,24 @@ test("a re-join after a reconnect that times out is retried until it is answered
   await new Promise((r) => setTimeout(r, 2_100));
   assert.equal(joins(), 3, "no retry once the round is answered");
 });
+
+// regression: staging 2026-12-04 m1 — after a rated game the sidebar kept the old rating until a navigation: the
+// controller now says when game:result brought both rating changes (useLiveGame refreshes the server-rendered shell).
+test("game:result with ratings calls onRatings once per game; a casual result (ratings null) does not", async () => {
+  const state = livePosition();
+  const rt = new FakeRealtime();
+  rt.respond = async (name) => (name === "game:join" || name === "game:sync" ? { ok: true, role: "player", color: "w", state } : { ok: true });
+  const rated: string[] = [];
+  const controller = createLiveController(
+    { ...state },
+    { navigate: () => undefined, refresh: () => undefined, onJoinFailure: () => undefined, onRatings: (r) => rated.push(r), realtime: () => rt as unknown as RealtimeConnection },
+  );
+  detachers.push(controller.attach());
+  await flush();
+  const change = (before: number, delta: number) => ({ pool: "blitz", before, after: before + delta, delta, provisional: true });
+  rt.fire("game:result", { ref: "someone-else", seq: state.seq + 1, ratings: { w: change(2600, 10), b: change(2700, -10) } });
+  rt.fire("game:result", { ref: state.ref, seq: state.seq + 1, ratings: null });
+  assert.deepEqual(rated, [], "another game's result and a casual result change nothing");
+  rt.fire("game:result", { ref: state.ref, seq: state.seq + 1, ratings: { w: change(2845, -121), b: change(2555, 121) } });
+  assert.deepEqual(rated, [state.ref]);
+});

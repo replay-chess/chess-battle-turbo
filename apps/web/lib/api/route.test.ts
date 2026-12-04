@@ -97,6 +97,16 @@ describe("route(): request id and headers (step 1)", () => {
     const prod = await GET(request("/api/test"), noParams());
     assert.equal(prod.headers.get("server-timing"), null);
   });
+  it("fix-r2 (staging 2026-12-04 F2): Server-Timing names the middleware lag and the statement count", async () => {
+    setup();
+    const GET = route(base, async () => ({ ok: true }));
+    const res = await GET(request("/api/test", { headers: { "x-mw-start": String(FIXED_NOW - 42) } }), noParams());
+    const st = res.headers.get("server-timing") ?? "";
+    assert.match(st, /^mwlag;dur=42\b/, st);
+    assert.match(st, /dbn;dur=0\b/, st);
+    const plain = await GET(request("/api/test"), noParams());
+    assert.doesNotMatch(plain.headers.get("server-timing") ?? "", /mwlag/, "no middleware stamp, no lag entry");
+  });
   it("keeps a handler's own Server-Timing entry in front of the timings, and alone in production", async () => {
     setup();
     const GET = route(base, async () => respondWith({ ok: true }, { headers: { "Server-Timing": "cache;desc=hit" } }));
@@ -812,6 +822,56 @@ describe("route(): errors (steps 7 and 10)", () => {
       throw prismaError("P1017");
     });
     assert.equal((await always(request("/api/test"), noParams())).status, 503);
+  });
+  it("P1017 on the viewer read (the request's first statement): one retry for every method, then the handler runs", async () => {
+    // Staging 2026-12-03 M3: a pooled connection Neon closed while suspended answered 503 on /api/me/search because only
+    // the handler was retried. The viewer read now gets the same single retry, also before a POST's handler.
+    for (const method of ["GET", "POST"] as const) {
+      let viewerReads = 0;
+      const rec = setup({
+        userId: "user_x",
+        overrides: {
+          getViewer: async () => {
+            viewerReads += 1;
+            if (viewerReads === 1) throw prismaError("P1017");
+            return viewerFixture();
+          },
+        },
+      });
+      let handled = 0;
+      const handler = route({ ...base, id: `test.viewer.${method.toLowerCase()}`, method, auth: "user" }, async () => {
+        handled += 1;
+        return { ok: true };
+      });
+      const res = await handler(request("/api/test", { method }), noParams());
+      assert.equal(res.status, 200, method);
+      assert.equal(viewerReads, 2, method);
+      assert.equal(handled, 1, method);
+      assert.deepEqual(rec.sleeps, [300], method);
+      restore?.();
+      restore = null;
+    }
+    // Two closed connections in a row stay a 503 `unavailable` (no second retry; the handler never runs).
+    let reads = 0;
+    setup({
+      userId: "user_x",
+      overrides: {
+        getViewer: async () => {
+          reads += 1;
+          throw prismaError("P1017");
+        },
+      },
+    });
+    let ran = false;
+    const GET = route({ ...base, auth: "user" }, async () => {
+      ran = true;
+      return { ok: true };
+    });
+    const res = await GET(request("/api/test"), noParams());
+    assert.equal(res.status, 503);
+    assert.equal((await errorOf(res)).code, "unavailable");
+    assert.equal(reads, 2);
+    assert.equal(ran, false);
   });
   it("unknown error → 500 'Something went wrong' and captureException with the route tag", async () => {
     const rec = setup();

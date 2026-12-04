@@ -134,6 +134,18 @@ describe("gradeAnalysis", () => {
     assert.deepEqual(Object.keys(clean.lines), ["30"]);
   });
 
+  // 2026-12-03 staging (old m10): the member's resignation of a clean game read "the result came from elsewhere".
+  it("a member's clean loss carries its ending into the summary", () => {
+    const input = REVIEW_INPUTS.CLEAN();
+    const resigned = gradeAnalysis({ ...input, members: [{ side: "w", result: "loss", end: "resignation" }] });
+    const review = resigned.reviews.w!;
+    assert.equal(review.isClean, true);
+    const line = "You kept the balance; the game ended by resignation, not on the board.";
+    assert.equal(review.summary.at(-1)?.t, line);
+    const unknown = gradeAnalysis({ ...input, members: [{ side: "w", result: "loss" }] }).reviews.w!;
+    assert.equal(unknown.summary.at(-1)?.t, "You kept the balance; the result came from elsewhere.");
+  });
+
   it("cuts a stored pv to whole moves within 200 characters", () => {
     const input = REVIEW_INPUTS.GAME();
     const long = Array.from({ length: 60 }, (_, i) => (i % 2 === 0 ? "f1f5" : "g3h2"));

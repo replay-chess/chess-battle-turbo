@@ -11,6 +11,7 @@ import {
   legendMinPositions,
   portraitOf,
   searchLegends,
+  toLegendCard,
   yearsLabel,
   type LegendVolumeRow,
 } from "./legends";
@@ -36,6 +37,7 @@ function row(over: Partial<LegendVolumeRow> & Pick<LegendVolumeRow, "slug" | "na
     portraitLicence: null,
     portraitCredit: null,
     positionsCount: 0,
+    playableCount: over.playSlug ? 1 : 0,
     lessonsCount: 0,
     playSlug: null,
     ...over,
@@ -108,7 +110,7 @@ describe("labels", () => {
 
 describe("legendCards (CAT-1, S5)", () => {
   const rows = [
-    row({ slug: "garry-kasparov", name: "Garry Kasparov", birthYear: 1963, deathYear: null, positionsCount: 2, playSlug: "kasparov-topalov-1999" }),
+    row({ slug: "garry-kasparov", name: "Garry Kasparov", birthYear: 1963, deathYear: null, positionsCount: 2, playableCount: 1, playSlug: "kasparov-topalov-1999" }),
     row({ slug: "paul-morphy", name: "Paul Morphy", eraKey: "romantic", birthYear: 1837, deathYear: 1884, positionsCount: 1, lessonsCount: 1 }),
     row({ slug: "adolf-anderssen", name: "Adolf Anderssen", eraKey: "romantic", birthYear: 1818, deathYear: 1879, positionsCount: 1 }),
     row({ slug: "no-era", name: "Nobody Known", eraKey: null, positionsCount: 3 }),
@@ -128,7 +130,8 @@ describe("legendCards (CAT-1, S5)", () => {
       eraKey: "modern",
       style: null,
       portrait: null,
-      positionsCount: 2,
+      // the playable count (hero side), not the 2 positions he played either side
+      positionsCount: 1,
       lessonsCount: 0,
       playSlug: "kasparov-topalov-1999",
     });
@@ -157,5 +160,18 @@ describe("searchLegends: accent-insensitive token prefixes", () => {
     assert.deepEqual(searchLegends(cards, "paul kasp"), []);
     assert.deepEqual(searchLegends(cards, "orphy"), []);
     assert.equal(searchLegends(cards, "  ").length, 4);
+  });
+});
+
+// regression: legend-count-vs-listed (staging pass 8-9-11 m5): Topalov's page said "2 positions" and listed none (he is
+// the opponent in both positions he played). The card and the hero count what the page lists; visibility (D8-15) still
+// counts either side.
+describe("the shown position count is the playable one", () => {
+  it("toLegendCard shows playableCount; isVisibleLegend still uses positionsCount", () => {
+    const topalov = row({ slug: "veselin-topalov", name: "Veselin Topalov", positionsCount: 2, playableCount: 0 });
+    assert.equal(toLegendCard(topalov, undefined).positionsCount, 0);
+    assert.equal(isVisibleLegend(topalov, 1), true);
+    const kasparov = row({ slug: "garry-kasparov", name: "Garry Kasparov", positionsCount: 2, playableCount: 1, playSlug: "kasparov-topalov-1999" });
+    assert.equal(toLegendCard(kasparov, undefined).positionsCount, 1);
   });
 });

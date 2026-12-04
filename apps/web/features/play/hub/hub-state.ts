@@ -298,3 +298,15 @@ export const TC_CHIPS: readonly TcPreset[] = TC_PRESET_KEYS;
 export function tabOfDigit(digit: number): HubTab | null {
   return HUB_TABS[digit - 1] ?? null;
 }
+
+/**
+ * The pool of the time control the hub shows (fix-r2, staging 2026-12-04 m15): on the Legend tab with P8's practice
+ * route a position is played at its own clock, so its pool; otherwise the selected preset's. The own bar's rating chip
+ * reads this pool (lib/games/displayed-rating.ts, the one rating rule).
+ */
+export function shownRatingPool(sel: Pick<HubSelection, "tab" | "pool" | "position">, positions: readonly { slug: string; tc: TcPreset | null }[], legendPractice: boolean): RatingPool {
+  if (sel.tab !== "legend" || !legendPractice || !sel.position) return sel.pool;
+  const tc = positions.find((p) => p.slug === sel.position!.slug)?.tc;
+  return tc ? presetPool(tc) : sel.pool;
+}
+

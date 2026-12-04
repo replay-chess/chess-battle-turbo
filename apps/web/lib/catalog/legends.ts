@@ -24,8 +24,13 @@ export type LegendVolumeRow = {
   profilePhotoUrl: string | null;
   portraitLicence: string | null;
   portraitCredit: string | null;
-  /** Active, verified positions in which the legend played either side. */
+  /** Active, verified positions in which the legend played either side (D8-15's visibility count, plan §8.2). */
   positionsCount: number;
+  /**
+   * The ones the legend's page lists under "Positions to play" and the hero's Play button uses: the legend is the hero
+   * side (the same rule as `playSlug` and `legendPositions`). The count shown on the card and the hero.
+   */
+  playableCount: number;
   /** Published lessons. */
   lessonsCount: number;
   /** The first playable position (hero side; practiceOrder NULLS LAST, eventDate, id). */
@@ -115,7 +120,9 @@ export function toLegendCard(row: LegendVolumeRow, mediaUrl: string | undefined)
     eraKey: row.eraKey,
     style: row.styleTag ? row.styleTag.slice(0, 16) : null,
     portrait: portraitOf(row, mediaUrl),
-    positionsCount: row.positionsCount,
+    // What the visitor is told is what the page lists: "2 positions" on Topalov's page, which plays none of them (he is
+    // the opponent in both), was a broken promise (staging pass 8-9-11 m5). Visibility still counts either side (D8-15).
+    positionsCount: row.playableCount,
     lessonsCount: row.lessonsCount,
     playSlug: row.playSlug,
   };

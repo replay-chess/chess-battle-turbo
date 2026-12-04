@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiError } from "./api-error";
-import { isRetryableConnectionError, mapPrismaError, prismaCodeOf, withConnectionRetry } from "./prisma-errors";
+import { isRetryableConnectionError, mapPrismaError, prismaCodeOf, retryRead, withConnectionRetry } from "./prisma-errors";
 
 const err = (fields: Record<string, unknown>) => Object.assign(new Error("prisma"), fields);
 
@@ -18,7 +18,7 @@ describe("prisma error mapping", () => {
     assert.equal(conflict.status, 409);
     assert.deepEqual(conflict.details, { target: ["email"] });
     assert.equal(mapPrismaError(err({ code: "P2025" }))!.code, "not_found");
-    for (const code of ["P2024", "P2028", "P1001", "P1017"]) {
+    for (const code of ["P2024", "P2028", "P1001", "P1017", "P1008"]) {
       const mapped = mapPrismaError(err({ code }))!;
       assert.equal(mapped.code, "unavailable", code);
       assert.equal(mapped.retryAfterSec, 2);
@@ -60,5 +60,45 @@ describe("prisma error mapping", () => {
       }, async () => undefined),
     );
     assert.equal(calls, 1);
+  });
+
+  it("regression: staging 2026-12-04 F2 — every read statement gets one retry on a dead connection (pages too); writes never", async () => {
+    for (const code of ["P1001", "P1017", "P1008"]) {
+      let calls = 0;
+      const slept: number[] = [];
+      const retried: string[] = [];
+      const out = await retryRead(
+        false,
+        async () => {
+          calls++;
+          if (calls === 1) throw err({ code });
+          return "rows";
+        },
+        async (ms) => void slept.push(ms),
+        (c) => retried.push(c),
+      );
+      assert.equal(out, "rows", code);
+      assert.equal(calls, 2);
+      assert.deepEqual(slept, [300]);
+      assert.deepEqual(retried, [code]);
+    }
+    // A write, a pool timeout (load, not a dead socket) or a query error: thrown at once.
+    for (const [write, code] of [[true, "P1017"], [false, "P2024"], [false, "P2002"]] as const) {
+      let calls = 0;
+      const e = await retryRead(write, async () => {
+        calls++;
+        throw err({ code });
+      }, async () => undefined).catch((x: unknown) => x);
+      assert.equal(prismaCodeOf(e), code);
+      assert.equal(calls, 1, `${write ? "write" : "read"} ${code}`);
+    }
+    // Two failures: the second error is the answer.
+    let n = 0;
+    const twice = await retryRead(false, async () => {
+      n++;
+      throw err({ code: n === 1 ? "P1017" : "P1008" });
+    }, async () => undefined).catch((x: unknown) => x);
+    assert.equal(prismaCodeOf(twice), "P1008");
+    assert.equal(n, 2);
   });
 });

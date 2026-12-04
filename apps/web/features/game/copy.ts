@@ -41,6 +41,7 @@ const oppName = (c: CopyCtx) => c.names[other(c.me)];
 // ── buttons and labels (Title Case) ──
 
 export const BUTTONS = {
+  moreBelow: "More Below",
   offerDraw: "Offer Draw",
   offerSent: "Offer Sent",
   hint: "Hint",
@@ -80,6 +81,8 @@ export const BUTTONS = {
   rematch: "Rematch",
   rematchBot: (side: Side) => `Rematch · as ${colorName(side)}`,
   restart: "Restart",
+  /** A Rematch / Restart create in flight (fix-b, staging m13). */
+  starting: "Starting…",
   newGame: "New Game",
   /** A queued game the opponent did not join (P9 plan §4.3): back to the queue with the same clock. */
   findAnotherOpponent: "Find Another Opponent",

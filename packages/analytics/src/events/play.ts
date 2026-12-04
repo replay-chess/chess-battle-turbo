@@ -7,6 +7,7 @@
 // The plan's common `device` and `member_state` are optional properties of every P9 event (the shared super property
 // is `app_env` only, ../index.ts COMMON_PROPERTIES), so a sender that knows them sets them and the rest still parse.
 import { z } from "zod";
+import { catalogSlug } from "../catalog-slug";
 
 export const PLAY_TABS = ["legend", "bot", "friend", "online"] as const;
 export const PLAY_TC_PRESETS = ["1+0", "2+1", "3+0", "3+2", "5+0", "5+3", "10+0", "15+10", "30+0"] as const;
@@ -32,7 +33,7 @@ export const CODE_HASH = z.string().regex(/^[0-9a-f]{8}$/);
 /** A snake_case error code (HTTP or socket); never free text. */
 const code = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
 /** A public practice-position slug (P8 kebab slug, or today's cuid ref). */
-const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/);
+const slug = catalogSlug(/^[a-z0-9][a-z0-9-]{0,79}$/, 80);
 
 const common = {
   device: z.enum(PLAY_DEVICES).optional(),

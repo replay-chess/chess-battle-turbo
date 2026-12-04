@@ -98,7 +98,13 @@ export function LegendsBrowser({ cards, minPositions }: LegendsBrowserProps) {
   const [focusIndex, setFocusIndex] = useState(0);
   const [ready, setReady] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const urlReady = useRef(false);
+  // The page centres its content while it fits (LearnScrollFrame), so a shorter result list moved the heading and the
+  // search field down under the pointer as the visitor typed (staging pass 8-9-11 m4). The results area keeps the
+  // height of the full, unfiltered list as its minimum, so filtering never changes the page's height.
+  const [resultsFloor, setResultsFloor] = useState<number | null>(null);
+  const unfiltered = q.trim() === "" && era === null;
 
   const list = filterLegends(cards, { q, era });
   const chips = eraChips(cards);
@@ -125,6 +131,16 @@ export function LegendsBrowser({ cards, minPositions }: LegendsBrowserProps) {
     const t = window.setTimeout(() => trackLearn("legends_searched", { q_len: Math.min(64, qLen), results: Math.min(60, results) }), 800);
     return () => window.clearTimeout(t);
   }, [qLen, results]);
+
+  useEffect(() => {
+    const el = resultsRef.current;
+    if (!el || !unfiltered) return;
+    const read = () => setResultsFloor(el.getBoundingClientRect().height);
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [unfiltered]);
 
   const pickEra = (key: EraKey) => {
     const next = era === key ? null : key;
@@ -188,28 +204,30 @@ export function LegendsBrowser({ cards, minPositions }: LegendsBrowserProps) {
         </span>
       </div>
 
-      {list.length > 0 ? (
-        <div
-          ref={gridRef}
-          className="grid grid-cols-4 gap-3 max-[1240px]:grid-cols-3 tablet-portrait:grid-cols-2 tabbar:grid-cols-1 tabbar:gap-2"
-          onKeyDown={onGridKey}
-          data-testid="legends-grid"
-        >
-          {list.map((card, i) => (
-            <LegendCard key={card.slug} legend={card} tabIndex={i === Math.min(focusIndex, list.length - 1) ? 0 : -1} onFocus={() => setFocusIndex(i)} />
-          ))}
-        </div>
-      ) : (
-        <div className="flex flex-col items-start gap-2.5 border border-cb-border bg-cb-surface p-8 tabbar:p-5" data-testid="legends-empty">
-          <h2 className="m-0 font-serif text-[1.625rem]/[1.15] font-normal">
-            {q.trim() ? <>No legend matches “{q.trim()}”</> : "No legend in this era yet"}
-          </h2>
-          <p className="m-0 text-cb-text-soft">{emptyRuleLine(minPositions)}</p>
-          <Button variant="secondary" onClick={clear} data-testid="legends-clear">
-            Clear Search
-          </Button>
-        </div>
-      )}
+      <div ref={resultsRef} style={!unfiltered && resultsFloor ? { minHeight: resultsFloor } : undefined} data-testid="legends-results">
+        {list.length > 0 ? (
+          <div
+            ref={gridRef}
+            className="grid grid-cols-4 gap-3 max-[1240px]:grid-cols-3 tablet-portrait:grid-cols-2 tabbar:grid-cols-1 tabbar:gap-2"
+            onKeyDown={onGridKey}
+            data-testid="legends-grid"
+          >
+            {list.map((card, i) => (
+              <LegendCard key={card.slug} legend={card} tabIndex={i === Math.min(focusIndex, list.length - 1) ? 0 : -1} onFocus={() => setFocusIndex(i)} />
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-start gap-2.5 border border-cb-border bg-cb-surface p-8 tabbar:p-5" data-testid="legends-empty">
+            <h2 className="m-0 font-serif text-[1.625rem]/[1.15] font-normal">
+              {q.trim() ? <>No legend matches “{q.trim()}”</> : "No legend in this era yet"}
+            </h2>
+            <p className="m-0 text-cb-text-soft">{emptyRuleLine(minPositions)}</p>
+            <Button variant="secondary" onClick={clear} data-testid="legends-clear">
+              Clear Search
+            </Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

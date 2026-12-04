@@ -92,6 +92,27 @@ describe("golden values (fuzz off)", () => {
     assert.equal(lapse.mastery, 0);
   });
 
+  it("after an Again, Hard < Good < Easy by a day: the previews and the grades agree (staging old m10)", () => {
+    // ts-fsrs orders New and Review cards only; a Learning/Relearning card graduated on Hard and Good to the same day
+    // count ("Hard 1 day · Good 1 day").
+    for (const sched of [exact, createScheduler()]) {
+      const learning = scheduleCard({ ...newCardRow(NOW), fuzzKey: "m_learn" }, "again", NOW, UTC, sched);
+      const good = scheduleCard({ ...newCardRow(NOW), fuzzKey: "m_relearn" }, "good", NOW, UTC, sched);
+      const relearning = scheduleCard(good.card, "again", good.dueRaw, UTC, sched);
+      for (const [card, at] of [[learning.card, learning.card.due], [relearning.card, relearning.card.due]] as const) {
+        assert.ok(card.state === "LEARNING" || card.state === "RELEARNING");
+        const p = previewAll(card, at, UTC, sched);
+        assert.ok(p.hard.days >= 1, "Hard graduates");
+        assert.ok(p.good.days >= p.hard.days + 1, `Good ${p.good.days} > Hard ${p.hard.days}`);
+        assert.ok(p.easy.days >= p.good.days + 1, `Easy ${p.easy.days} > Good ${p.good.days}`);
+        assert.notEqual(p.hard.label, p.good.label);
+        for (const g of ["hard", "good", "easy"] as const) {
+          assert.equal(scheduleCard(card, g, at, UTC, sched).card.due.toISOString(), p[g].due, `${g}: the grade does what its button showed`);
+        }
+      }
+    }
+  });
+
   it("graduates a relearning card on Hard/Good/Easy (no second step) and snaps it", () => {
     const good = scheduleCard(newCardRow(NOW), "good", NOW, UTC, exact);
     const lapse = scheduleCard(good.card, "again", good.dueRaw, UTC, exact);
@@ -108,7 +129,8 @@ describe("golden values (fuzz off)", () => {
     const direct = previewAll(again.card, new Date(NOW.getTime() + 10 * MIN), UTC, exact);
     assert.deepEqual(after, direct);
     assert.equal(after.again.label, "< 10 min");
-    assert.deepEqual([after.hard.label, after.good.label, after.easy.label], ["1 day", "1 day", "1 day"]);
+    // Re-measured after the Hard < Good < Easy rule for graduating Learning cards (staging old m10): was 1 / 1 / 1 day.
+    assert.deepEqual([after.hard.label, after.good.label, after.easy.label], ["1 day", "2 days", "3 days"]);
   });
 
   it("caps every interval at 180 days", () => {

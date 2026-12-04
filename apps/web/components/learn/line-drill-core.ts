@@ -39,6 +39,12 @@ export type DrillState = {
   last: readonly [string, string] | null;
   /** A wrong move on show (600 ms), with its status line. */
   wrong: { fen: string; from: string; to: string; status: string } | null;
+  /**
+   * The last wrong move's status line. It outlives the 600 ms the move stays on the board and goes with the member's
+   * next action (a move, Show the Move, a restart): it used to vanish with the slide-back after about a second, before
+   * it could be read (staging pass 8-9-11 m7).
+   */
+  notice: string | null;
   /** "Show the Move" is drawn for the current ply. */
   hint: boolean;
   /** Plies a hint was used on (one hint counted per ply). */
@@ -58,7 +64,7 @@ export type DrillAction =
   | { type: "restart"; at: number | null };
 
 export function initDrill(script: Pick<DrillScript, "startFen">, run = 0, at: number | null = null): DrillState {
-  return { run, pl: 0, fen: script.startFen, last: null, wrong: null, hint: false, hinted: [], mistakes: 0, hintsUsed: 0, startedAt: at, finishedAt: null };
+  return { run, pl: 0, fen: script.startFen, last: null, wrong: null, notice: null, hint: false, hinted: [], mistakes: 0, hintsUsed: 0, startedAt: at, finishedAt: null };
 }
 
 /** Ply `i` (0-based from the line's start) is the user's. */
@@ -107,17 +113,17 @@ export function drillReducer(s: DrillState, a: DrillAction, script: DrillScript)
       const j = a.judgement;
       if (j.verdict === "illegal" || !j.fen || !j.from || !j.to) return s;
       if (j.verdict === "exact" || j.verdict === "transposition") {
-        const next: DrillState = { ...s, pl: s.pl + 1, fen: j.fen, last: [j.from, j.to], hint: false, wrong: null };
+        const next: DrillState = { ...s, pl: s.pl + 1, fen: j.fen, last: [j.from, j.to], hint: false, wrong: null, notice: null };
         return finish(next, script, a.at);
       }
-      return { ...s, mistakes: s.mistakes + 1, wrong: { fen: j.fen, from: j.from, to: j.to, status: a.status } };
+      return { ...s, mistakes: s.mistakes + 1, wrong: { fen: j.fen, from: j.from, to: j.to, status: a.status }, notice: a.status };
     }
     case "revert":
       return s.wrong ? { ...s, wrong: null } : s;
     case "hint": {
       if (!isUserTurn(s, script)) return s;
       const counted = s.hinted.includes(s.pl);
-      return { ...s, hint: true, hinted: counted ? s.hinted : [...s.hinted, s.pl], hintsUsed: counted ? s.hintsUsed : s.hintsUsed + 1 };
+      return { ...s, hint: true, notice: null, hinted: counted ? s.hinted : [...s.hinted, s.pl], hintsUsed: counted ? s.hintsUsed : s.hintsUsed + 1 };
     }
   }
 }

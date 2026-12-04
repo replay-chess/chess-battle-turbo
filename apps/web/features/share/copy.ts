@@ -25,6 +25,8 @@ export const SHARE_COPY = {
   rateLimited: (wait: string) => `You’ve made a lot of links today. Try again in ${wait}.`,
   revokedLine: "Link turned off. Anyone opening it now sees an expired page.",
   createNew: "Create a New Link",
+  createLink: "Create Link",
+  idleLine: "Nothing is public yet. Create a link when you want to share this review.",
   toggleFailed: "Couldn’t update the link. Try again.",
   revokeFailed: "Couldn’t turn the link off. Try again.",
   copyFailed: "Couldn’t copy. Select the link and copy it yourself.",

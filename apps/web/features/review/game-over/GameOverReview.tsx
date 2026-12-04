@@ -33,6 +33,7 @@ import {
   GAME_OVER_FRESH_MS,
   gameOverModel,
   legendLine,
+  primaryLabel,
   replayLink,
   type GameOverModel,
 } from "./model";
@@ -114,6 +115,8 @@ function Primary({ facts }: { facts: GameFacts }) {
 }
 
 function PrimaryButton({ facts, m, p }: { facts: GameFacts; m: GameOverModel; p: NonNullable<GameOverModel["primary"]> }) {
+  // "See What the Coach Thinks" only while the AI coach is on for the viewer (N9); the destination is the same.
+  const coachOn = useFlag("coach");
   if (p.kind === "analysing") {
     return (
       <button type="button" className="g-btn-p rv-go-primary" disabled data-testid="review-analysing">
@@ -131,7 +134,7 @@ function PrimaryButton({ facts, m, p }: { facts: GameFacts; m: GameOverModel; p:
       onClick={() => trackReview("game_over_review_clicked", { status_at_click: m.status, has_coach_line: m.coachLine !== null, legend: m.legend !== null })}
       data-testid={coach ? "review-coach-cta" : "review-open"}
     >
-      {coach ? GAME_OVER_COPY.coachCta : GAME_OVER_COPY.openReview}
+      {primaryLabel(p.kind, coachOn)}
       <ArrowIcon />
     </Link>
   );

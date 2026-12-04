@@ -14,6 +14,7 @@ import { epdOf, materialBalance, type PieceType } from "../board";
 import { evalFor, isMateEval, mateMoves, type Color } from "../codec";
 import { WIN_CP_CLAMP, winPct } from "../winpct";
 import { acceptedBands, judgementName, severityFromLoss, winLoss, type JudgementName } from "../coach/words";
+import { endedBy, endingKindOf } from "../text/ending";
 import { subjectOf, type Claims, type Owner, type TokenRef } from "./extract";
 import {
   absPlyOfFen,
@@ -1176,7 +1177,12 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
       (e) => isMateEval(e) && (!color || (e > 0 ? "w" : "b") === color),
     );
     let ok: boolean;
-    if (mc.kind === "mate_in") {
+    // "Your opponent won by checkmate", "you were mated": the game's own ending (which side is V13's to check).
+    const mateEnding = (scope.endings ?? []).some((e) => endingKindOf(e.method) === "checkmate" && (e.result === "win" || e.result === "loss"));
+    const pastMate = /\b(?:were|was|got)\s+(?:check)?mated\b/i.test(mc.text);
+    if (mc.kind === "forced_mate" && pastMate && mateEnding) {
+      ok = true;
+    } else if (mc.kind === "mate_in") {
       ok = mates.some((e) => {
         const n = mateMoves(e) ?? -1;
         return n === mc.n || (byMove.length > 0 && n + 1 === mc.n);
@@ -1188,6 +1194,7 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     } else {
       const epds = new Set(P.map((f) => epdOf(f)));
       ok =
+        mateEnding ||
         resolved.some((r) => r?.move.san.endsWith("#")) ||
         c.occurrences.some((o) => o.san.endsWith("#") && epds.has(epdOf(o.fenBefore))) ||
         mates.some((e) => (mateMoves(e) ?? 99) <= 1);
@@ -1389,6 +1396,19 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     const runEnds = [...new Set(claims.sans.map((t) => t.run))].map((r) => claims.sans.flatMap((t, k) => (t.run === r && resolved[k] ? [resolved[k]!.move.fenAfter] : [])).pop()).filter((f): f is string => !!f);
     const fens = uniq([...fensAt(en.start), ...runEnds]);
     if (!fens.some(fits)) failures.push({ rule: "V5", token: en.text, reason: "not that kind of ending" });
+  }
+  // FIX-C (two-player test): who resigned, left, ran out of time or was mated is the game's ending, from this side.
+  for (const ec of claims.endClaims) {
+    const matches = (scope.endings ?? []).some((e) => {
+      if (endingKindOf(e.method) !== ec.kind) return false;
+      const by = endedBy(e.method, e.result);
+      if (!by) return false;
+      const actorIsUser = ec.actor === "user" || ec.actor === e.userColor;
+      return by === (actorIsUser ? "you" : "your opponent");
+    });
+    if (ec.negated ? matches : !matches) {
+      failures.push({ rule: "V13", token: ec.text, reason: (scope.endings ?? []).length ? "the game did not end that way, or not by that side" : "no game ending in the facts" });
+    }
   }
   for (const jp of claims.justPlayed) {
     const near = nearestMove(jp.start);

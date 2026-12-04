@@ -52,6 +52,8 @@ function RestartBody({ onKeep, onRestart }: { onKeep: () => void; onRestart: () 
 export function LegendInGameActions({ legend, variant }: { legend: LegendBlock; variant: "row" | "bar" }) {
   const controller = useController() as ReturnType<typeof useController> & AssistController;
   const moves = useGame((g) => g.state.moves);
+  // The create in flight (fix-b, staging m13): Restart took ~5 s with no feedback.
+  const creating = useGame((g) => g.bot?.creating ?? null);
   const startFen = useGame((g) => g.state.startFen);
   const me = useGame((g) => g.state.you.color ?? "w");
   const [confirm, setConfirm] = useState(false);
@@ -75,24 +77,54 @@ export function LegendInGameActions({ legend, variant }: { legend: LegendBlock; 
     setAssistsState(next);
   };
 
+  // With Assists on, the side panel's row holds seven controls in ~340 px: Restart becomes a 44 px icon button too, its
+  // name kept for screen readers and the tooltip (round 2: the round-1 row still squeezed "Restart" at 1440×683).
+  const restartLabel = creating === "restart" ? BUTTONS.starting : BUTTONS.restart;
+  const compactRestart = variant === "row" && assists;
   const restartButton = (
-    <button type="button" className={cls} onClick={askRestart} data-testid={`legend-restart${sfx}`} data-legend={legend.slug}>
+    <button
+      type="button"
+      className={compactRestart ? "g-act g-sq44" : cls}
+      onClick={askRestart}
+      disabled={creating !== null}
+      aria-busy={creating === "restart" || undefined}
+      title={compactRestart ? BUTTONS.restart : undefined}
+      data-testid={`legend-restart${sfx}`}
+      data-legend={legend.slug}
+    >
       <IconReload size={size} />
-      {BUTTONS.restart}
+      {compactRestart ? <span className="sr-only">{restartLabel}</span> : restartLabel}
     </button>
   );
 
   return (
     <>
+      {/* In the panel's row (side mode) Hint and Takeback are 44 px icon buttons: with their labels the row needed
+          more than the 360 px aside, and "Restart" was squeezed to "Restar" (staging 2026-12-04, 1440×683). The keys
+          (H, U) and the tooltips name them; the phone bar keeps its labels. */}
       {assists ? (
         <>
-          <button type="button" className={cls} onClick={() => controller.hint?.()} data-testid={`hint-button${sfx}`}>
+          <button
+            type="button"
+            className={variant === "row" ? "g-act g-sq44" : cls}
+            onClick={() => controller.hint?.()}
+            aria-label={variant === "row" ? BUTTONS.hint : undefined}
+            title={variant === "row" ? `${BUTTONS.hint} (H)` : undefined}
+            data-testid={`hint-button${sfx}`}
+          >
             <IconHint size={size} />
-            {BUTTONS.hint}
+            {variant === "row" ? null : BUTTONS.hint}
           </button>
-          <button type="button" className={cls} onClick={() => controller.undo?.()} data-testid={`undo-button${sfx}`}>
+          <button
+            type="button"
+            className={variant === "row" ? "g-act g-sq44" : cls}
+            onClick={() => controller.undo?.()}
+            aria-label={variant === "row" ? BUTTONS.undo : undefined}
+            title={variant === "row" ? `${BUTTONS.undo} (U)` : undefined}
+            data-testid={`undo-button${sfx}`}
+          >
             <IconUndo size={size} />
-            {BUTTONS.undo}
+            {variant === "row" ? null : BUTTONS.undo}
           </button>
         </>
       ) : null}

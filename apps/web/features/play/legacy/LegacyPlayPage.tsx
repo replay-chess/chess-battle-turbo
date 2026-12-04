@@ -12,6 +12,7 @@ import ChessBoard from "@/app/components/ChessBoard";
 import TimeControlSelector, { TimeControlValue } from "@/app/components/TimeControlSelector";
 import SearchableDropdown from "@/app/components/SearchableDropdown";
 import { toast } from "sonner";
+import { toastAlreadyInGame } from "./already-in-game";
 import { useRequireSubscription } from "@/lib/hooks/useRequireSubscription";
 import { currentAppPath, isSubscriptionRequiredResponse, paywallUrl } from "@/lib/billing/client";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -215,6 +216,10 @@ function PlayContent() {
         const data = await response.json();
         trackApiResponseTime("chess.createGame", Date.now() - start);
 
+        if (toastAlreadyInGame(data, (href) => router.push(href))) {
+          setIsCreatingGame(false);
+          return;
+        }
         if (!data.success) {
           throw new Error(data.error || "Failed to create game");
         }
@@ -266,7 +271,7 @@ function PlayContent() {
     <>
       {chrome === "marketing" && <Navbar />}
 
-      <div className={`min-h-screen bg-cb-bg flex flex-col lg:flex-row ${chromeClass(chrome, { marketing: "pt-16 sm:pt-18 md:pt-24", shell: "pt-6 lg:pt-8" })} relative overflow-hidden`}>
+      <div className={`min-h-screen bg-cb-bg flex flex-col lg:flex-row ${chromeClass(chrome, { marketing: "pt-16 sm:pt-18 md:pt-24", shell: "pt-6 lg:pt-8" })} relative overflow-clip`}>
         {/* Dramatic diagonal gradient */}
         <div
           className="absolute inset-0 opacity-60"
@@ -589,8 +594,11 @@ function PlayContent() {
               <TimeControlSelector value={timeControl} onChange={setTimeControl} />
             </motion.div>
 
-            {/* Start Button — sticky on mobile */}
-            <div className="fixed bottom-[var(--rc-fixed-bottom,0px)] left-[var(--rc-nav-w,0px)] right-0 z-50 p-3 pb-[max(0.75rem,var(--rc-fixed-pad-bottom,0px))] md:p-5 md:pb-[max(1.25rem,var(--rc-fixed-pad-bottom,0px))] bg-cb-backdrop backdrop-blur-sm border-t border-cb-border lg:static lg:bg-transparent lg:p-0 lg:border-0 lg:backdrop-blur-none">
+            {/* Start Button: fixed to the bottom on phones and tablets; from lg it is sticky to the bottom of the scroller, so on a
+                short laptop or tablet window (1280×543, 1440×682, 1024×591) it stays in view below the options instead of
+                falling under the fold (staging m1, 2026-12-03). The root clips (overflow-clip) rather than hides its
+                overflow, so it is not a scroll container and the sticky bar follows the page's own scroller. */}
+            <div className="fixed bottom-[var(--rc-fixed-bottom,0px)] left-[var(--rc-nav-w,0px)] right-0 z-50 p-3 pb-[max(0.75rem,var(--rc-fixed-pad-bottom,0px))] md:p-5 md:pb-[max(1.25rem,var(--rc-fixed-pad-bottom,0px))] bg-cb-backdrop backdrop-blur-sm border-t border-cb-border lg:sticky lg:bottom-0 lg:left-auto lg:right-auto lg:z-20 lg:bg-cb-bg lg:px-0 lg:py-3 lg:border-0 lg:backdrop-blur-none">
             <motion.button
               data-testid="start-game-button"
               initial={{ opacity: 0, y: 20 }}
@@ -636,8 +644,9 @@ function PlayContent() {
           </motion.div>
         </div>
 
-        {/* Right Side - Chess Board */}
-        <div className="hidden lg:flex flex-1 items-center justify-center p-8 relative">
+        {/* Right Side - Chess Board: top-aligned (not stretched and centred in the row), so opening the time-control list
+            (the left column grows) no longer re-centres it ~75 px lower (staging m1, 2026-12-03). */}
+        <div className="hidden lg:flex flex-1 items-center justify-center p-8 relative lg:self-start">
           {/* Subtle light source effect */}
           <div className="absolute top-0 right-0 w-96 h-96 bg-cb-hover rounded-full blur-3xl" />
 

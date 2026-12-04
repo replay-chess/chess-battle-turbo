@@ -153,6 +153,29 @@ test("flag on tick; pause while hidden on the human's turn", () => {
   assert.deepEqual([flagged.state.result?.method, flagged.state.result?.winner], ["timeout", "b"]);
 });
 
+test("regression: staging m17 — a reload keeps the time already spent on the current turn (the clock never goes up)", () => {
+  // 3+0: two plies start the clocks; White thinks 9 s, the page hides (reload), the new page resumes 20 s later.
+  let g = local.createLocalGame(snapshot({ initialTimeSeconds: 180, whiteTimeMs: 180_000, blackTimeMs: 180_000 }), T);
+  g = ok(local.humanMove(g, "e2e4", T + 1_000));
+  g = ok(local.botMove(g, "e7e5", T + 2_000));
+  g = ok(local.humanMove(g, "g1f3", T + 5_000));
+  g = ok(local.botMove(g, "b8c6", T + 6_000));
+  const clockAtMove = g.state.clocks.w;
+  const hiddenAt = T + 15_000;
+  g = local.hide(g, hiddenAt);
+  const j = parseJournal(serializeJournal(local.toJournal(g, hiddenAt)))!;
+  assert.deepEqual(j.running, { side: "w", ply: 4, ms: clockAtMove - 9_000 });
+  const resumed = local.resumeFromJournal(snapshot({ initialTimeSeconds: 180, whiteTimeMs: 180_000, blackTimeMs: 180_000 }), j, T + 35_000)!;
+  assert.equal(resumed.state.clocks.run, "w");
+  assert.equal(resumed.state.clocks.w, clockAtMove - 9_000, "the 9 s spent before the reload stay spent; the 20 s away are not charged");
+  // A journal written at another ply (an older line) or without the field resumes at the last move's clock.
+  const stale = local.resumeFromJournal(snapshot({ initialTimeSeconds: 180 }), { ...j, running: { side: "w", ply: 2, ms: 1_000 } }, T + 35_000)!;
+  assert.equal(stale.state.clocks.w, clockAtMove);
+  const { running: _drop, ...old } = j;
+  assert.equal(local.resumeFromJournal(snapshot({ initialTimeSeconds: 180 }), old, T + 35_000)!.state.clocks.w, clockAtMove);
+  assert.equal(parseJournal(JSON.stringify({ ...j, running: { side: "x", ply: 4, ms: 1 } }))?.running, undefined, "a malformed field is ignored");
+});
+
 test("journal (de)serialisation, rev on undo, resume order", () => {
   let g = local.createLocalGame(snapshot(), T);
   g = ok(local.humanMove(g, "e2e4", T + 1_000));
@@ -166,8 +189,14 @@ test("journal (de)serialisation, rev on undo, resume order", () => {
   assert.equal(parseJournal(JSON.stringify({ ...j, moves: ["e2e9"] })), null);
   assert.equal(parseJournal(null), null);
   assert.equal(chooseResume(back, 2), "journal");
-  assert.equal(chooseResume(back, 3), "snapshot");
   assert.equal(chooseResume(null, 0), "snapshot");
+  // m17 round 2: at the same rev (the hide's beacon brought the server level) the journal's running clock wins; a
+  // journal without one (an untimed game, an older build) leaves the snapshot in charge, as before.
+  assert.ok(back!.running, "a timed game in progress journals its running clock");
+  assert.equal(chooseResume(back, back!.rev), "journal");
+  const { running: _r, ...noRun } = back!;
+  assert.equal(chooseResume(noRun, back!.rev), "snapshot");
+  assert.equal(chooseResume(back, back!.rev + 1), "snapshot");
   const resumed = local.resumeFromJournal(snapshot(), j, T + 10_000);
   assert.ok(resumed);
   assert.equal(resumed.state.moves, "e2e4 e7e5");

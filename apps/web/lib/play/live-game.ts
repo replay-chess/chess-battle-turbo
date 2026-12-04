@@ -48,3 +48,45 @@ export async function readLiveGameFor(db: GamesDb, userId: bigint, now: Date): P
   const opponentName = row.opponentName?.trim() ? row.opponentName.trim() : null;
   return { ref: row.ref, mode: row.mode, status: row.status, color: row.color === "b" ? "b" : "w", opponentName };
 }
+
+// ── The busy rule of every path that creates or joins a human game (fix-b, staging M7) ──────────────────────────────
+// "A player is never in two live games" (FIX-3): a member who is PLAYING a human game (IN_PROGRESS, ONLINE / FRIEND /
+// TOURNAMENT) cannot start or join another one. The legacy friend create/join and the legacy matchmaker (play-hub-v3
+// off) now apply it as the P9 paths do (accept, queue:join, createMatchedGame, rematch). A WAITING invite of one's own
+// is not a game being played, and bot / legend-bot games never count. On `games_open_idx` (the status filter keeps the
+// partial index's predicate). Callers that pair two members take `liveGameLockSql` first, in the same transaction.
+
+/** One member's game in progress. */
+export type PlayingGame = { userId: bigint; ref: string };
+
+export function playingGamesSql(userIds: readonly bigint[], exceptGameId: bigint | null = null): Prisma.Sql {
+  const ids = [...new Set(userIds.map(String))].map((x) => BigInt(x));
+  if (ids.length === 0) throw new Error("playingGamesSql: no user");
+  const list = Prisma.join(ids.map((id) => Prisma.sql`${id}::bigint`));
+  return Prisma.sql`
+    SELECT g."referenceId" AS ref, g."whitePlayerId" AS w, g."blackPlayerId" AS b
+      FROM games g
+     WHERE g.status IN ('WAITING_FOR_OPPONENT', 'IN_PROGRESS') AND g.status = 'IN_PROGRESS'
+       AND g.mode IN ('ONLINE', 'FRIEND', 'TOURNAMENT')
+       AND (g."whitePlayerId" IN (${list}) OR g."blackPlayerId" IN (${list}))
+       ${exceptGameId === null ? Prisma.empty : Prisma.sql`AND g.id <> ${exceptGameId}`}
+     ORDER BY g."createdAt" DESC
+     LIMIT 8`;
+}
+
+/** Each listed member's newest game in progress (members who play none are absent). */
+export async function readPlayingGames(db: GamesDb, userIds: readonly bigint[], exceptGameId: bigint | null = null): Promise<PlayingGame[]> {
+  const rows = await db.$queryRaw<{ ref: string; w: bigint | null; b: bigint | null }[]>(playingGamesSql(userIds, exceptGameId));
+  const out: PlayingGame[] = [];
+  for (const id of userIds) {
+    if (out.some((x) => x.userId === id)) continue;
+    const g = rows.find((r) => (r.w !== null && BigInt(r.w) === id) || (r.b !== null && BigInt(r.b) === id));
+    if (g) out.push({ userId: id, ref: g.ref });
+  }
+  return out;
+}
+
+/** The legacy routes' 409 body for a busy member (`gameRef` only when it is the caller's own game). */
+export function alreadyInGameBody(gameRef: string | null, message = "Finish your current game first.") {
+  return { error: message, code: "conflict" as const, details: gameRef ? { reason: "already_in_game" as const, gameRef } : { reason: "already_in_game" as const } };
+}

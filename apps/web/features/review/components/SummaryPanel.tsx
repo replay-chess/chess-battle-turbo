@@ -7,9 +7,8 @@
 // action bar.
 
 import Link from "next/link";
-import { CLEAN_LOSS_LINE } from "@repo/chess-analysis/text/clean";
 import { reviewCompletePath } from "../paths";
-import { accuracyLine, BUTTONS, COPY, reviewMeta } from "../copy";
+import { accuracyLine, BUTTONS, cleanText, COPY, reviewMeta } from "../copy";
 import { useReview, useView } from "../context";
 import { other, viewerLost } from "../model";
 import { CoachLine } from "./CoachLine";
@@ -25,12 +24,6 @@ function CheckIcon() {
       <path d="M20 6 9 17l-5-5" />
     </svg>
   );
-}
-
-/** The clean-game line: congratulation and the best decision, or the clean-loss template (no congratulation). */
-export function cleanText(lost: boolean, bestDecision: string | null): string {
-  if (lost) return `${COPY.cleanLead} ${CLEAN_LOSS_LINE}`;
-  return bestDecision ? `${COPY.cleanLead} ${bestDecision}` : COPY.cleanLead;
 }
 
 export function SummaryPanel() {
@@ -59,7 +52,7 @@ export function SummaryPanel() {
         <>
           <div className="rv-note" data-tone="good" data-testid="clean-note">
             <CheckIcon />
-            <span>{cleanText(viewerLost(dto), review.bestDecision)}</span>
+            <span>{cleanText(viewerLost(dto), review.bestDecision, review.summary)}</span>
           </div>
           <div style={{ display: "flex", gap: 8 }} data-rv-side="">
             {review.bestPly !== null ? (

@@ -33,6 +33,23 @@ export function slugAllocator(): (base: string) => string {
   };
 }
 
+/**
+ * Slugs for rows in id order: a row's stored `slug` (P8's M8 column, written by the B3 catalog-keys backfill) wins;
+ * the derived base is only the fallback for rows that have none yet. The stored slugs are claimed first, so a derived
+ * one can never take a slug that a real page already answers to. Before this, the adapter derived every position slug
+ * ("garry-kasparov-veselin-topalov-1999") while P8's pages use the stored ones ("kasparov-topalov-1999"), so
+ * /api/return-target answered 204 for every legend position and the pricing banner said "come back to Play" (staging
+ * pass 8-9-11 m3).
+ */
+export function assignSlugs<T>(rows: readonly T[], stored: (row: T) => string | null, derived: (row: T) => string): string[] {
+  const next = slugAllocator();
+  for (const r of rows) {
+    const s = stored(r);
+    if (s) next(s);
+  }
+  return rows.map((r) => stored(r) || next(derived(r)));
+}
+
 /** P8 §8.2: Romantic → romantic; Classical, Hypermodern → classical; Soviet → soviet; Modern, Contemporary → modern. */
 export function eraKeyOf(era: string): EraKey | null {
   const e = era.toLowerCase();

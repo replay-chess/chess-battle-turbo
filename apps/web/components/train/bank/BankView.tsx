@@ -36,11 +36,11 @@ import {
   bodyOf,
   caughtUpOf,
   clearedFilters,
-  countLabel,
   ctaOf,
   footerOf,
   groupRows,
   headerTags,
+  listCountLabel,
   isFiltered,
   nextBatchTag,
   poolOf,
@@ -126,7 +126,7 @@ export function BankView(props: BankViewProps) {
   const filtered = isFiltered(filter);
   const selected = selectedRowOf(visible, sel);
   // FIX-4 (item 3): the button and the due group follow what today serves under the cap (the header's count).
-  const groups = groupRows(visible, tab, page.counts.due);
+  const groups = groupRows(visible, tab, page.counts.due, complete ? null : filtered ? null : page.counts.dueRaw);
   // FIX-5 (item A): unfiltered, the button is the server's `start` (resume or a new session of its exact size).
   const cta = ctaOf(pool, visible, page.counts.due, filtered ? null : (page.start ?? null));
   const tags = headerTags(page);
@@ -337,7 +337,7 @@ export function BankView(props: BankViewProps) {
                 data-testid="bank-tabs"
               />
               <span className="ml-auto font-mono text-xs whitespace-nowrap text-cb-text-soft" data-testid="bank-count">
-                {countLabel(visible.length, tab)}
+                {listCountLabel(tab, tab === "due" ? dueCount : allCount, visible.length, Boolean(props.hasNext))}
               </span>
               <BankFilter
                 filter={filter}

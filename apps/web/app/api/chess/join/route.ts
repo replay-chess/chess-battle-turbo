@@ -6,15 +6,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import * as Sentry from "@sentry/nextjs";
-import { joinLiveGame, timeClassOf } from "@repo/db/games";
+import { timeClassOf } from "@repo/db/games";
 import { prisma } from "@/lib/prisma";
 import { ValidationError } from "@/lib/errors/validation-error";
 import { requireSubscribedUser } from "@/lib/auth/require-subscription";
 import { ratingFor } from "@/lib/games/start.server";
-import { rawDb } from "@/lib/games/snapshot.server";
 import { logger } from "@/lib/logger";
 import { trackUserAction } from "@/lib/metrics";
 import { legacyMaintenanceResponse } from "@/lib/api/maintenance";
+import { alreadyInGameBody } from "@/lib/play/live-game";
+import { joinLegacyInvite } from "@/lib/games/legacy-join.server";
 
 const joinGameSchema = z.object({
   gameReferenceId: z.string().min(1, "Game reference ID is required"),
@@ -97,10 +98,20 @@ export async function POST(request: NextRequest) {
         select: { bulletRating: true, blitzRating: true, rapidRating: true },
       });
       const timeClass = timeClassOf({ initialSeconds: game.initialTimeSeconds, incrementSeconds: game.incrementSeconds });
-      const joined = await joinLiveGame(rawDb(prisma), {
+      // One live game per player (fix-b, staging M7): locks, busy checks and the conditional join in one transaction.
+      const outcome = await joinLegacyInvite(prisma, {
+        gameId: game.id,
+        creatorId: game.creatorId,
         ref: game.referenceId,
         me: { userId: opponent.id, name: opponent.name, rating: ratingFor(profile, timeClass) },
       });
+      if (outcome.kind === "busy") {
+        return NextResponse.json(
+          outcome.who === "me" ? alreadyInGameBody(outcome.gameRef) : alreadyInGameBody(null, "Your friend is in another game right now. Try again when it ends."),
+          { status: 409 },
+        );
+      }
+      const joined = outcome.kind === "joined" ? outcome.game : null;
       if (!joined) {
         return NextResponse.json(
           { error: "This game has already started.", code: "conflict", details: { reason: "already_started" } },

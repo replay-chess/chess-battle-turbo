@@ -50,8 +50,8 @@ import { useBotEngine, type BotEngine } from "./useBotEngine";
 
 export interface LocalControllerDeps {
   engine: BotEngine;
-  /** POST /api/games for a rematch / restart; navigates to the new game on success. */
-  createGame(body: GameCreateInput): void;
+  /** POST /api/games for a rematch / restart; navigates to the new game on success; `onError` when it failed. */
+  createGame(body: GameCreateInput, onError?: () => void): void;
   /** POST /api/games/<ref>/complete with the 1 s / 4 s / 15 s retries. */
   complete(body: CompleteBody): Promise<CompleteResponse>;
   now(): number;
@@ -462,6 +462,9 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
         cancelBot();
         botHiddenAt = t;
       }
+      // The journal keeps the running clock as of now (fix-b, staging m17): a reload resumes it, not the clock of the
+      // last move (the time already spent on this turn stays spent; the time away is not charged, owner Q6).
+      persist();
       sendCheckpointNow("beacon");
       return;
     }
@@ -477,7 +480,9 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
   }
 
   function onPageHide() {
-    // The journal is already current (written on every change); the server gets the line too.
+    // The journal gets the running clock as of now (fix-b, staging m17; a reload may skip visibilitychange); the
+    // server gets the line too.
+    if (!game.ended) persist();
     sendCheckpointNow("beacon");
   }
 
@@ -590,6 +595,9 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
 
     hint() {
       if (!assists || !canAct() || game.state.turn !== human || store.getState().bot?.thinking) return;
+      // A hint is about the live position. Pressed while viewing an earlier ply (the `viewing` zone replaces the
+      // coach zone and the board shows no marks), it returns to live first so the hint and its arrow are seen.
+      if (store.getState().view !== null) store.dispatch({ type: "view", ply: null });
       const state = game.state;
       const fen = state.fen;
       const token = ++hintToken;
@@ -738,12 +746,17 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
 
   function newGame(reason: "rematch" | "restart") {
     if (snapshot.you.role !== "player") return;
+    // One create at a time; the buttons read `bot.creating` for their busy state until the new game's page replaces
+    // this one (fix-b, staging m13: Restart took ~5 s with no feedback). A failure clears it (the error UI answers).
+    if (store.getState().bot?.creating) return;
+    setBot({ creating: reason });
+    const failed = () => setBot({ creating: null });
     const tc = snapshot.tc
       ? { initialSeconds: Math.round(snapshot.tc.initialMs / 1000), incrementSeconds: Math.round(snapshot.tc.incrementMs / 1000) }
       : null;
     // P8: a legend game's rematch/restart is a LEGEND_BOT create (the server takes the position from the parent).
-    if (legend) deps.createGame({ mode: "LEGEND_BOT", start: { kind: "legend_position", slug: legend.slug }, parentGameRef: ref, reason, tc });
-    else deps.createGame({ mode: "BOT", parentGameRef: ref, reason, tc });
+    if (legend) deps.createGame({ mode: "LEGEND_BOT", start: { kind: "legend_position", slug: legend.slug }, parentGameRef: ref, reason, tc }, failed);
+    else deps.createGame({ mode: "BOT", parentGameRef: ref, reason, tc }, failed);
   }
 
   return controller;
@@ -761,7 +774,7 @@ export function useLocalGame(snapshot: GameSnapshot): GameController {
     snapshot.you.role === "player"
       ? createLocalController(snapshot, {
           engine,
-          createGame: (body) => create.mutate(body),
+          createGame: (body, onError) => create.mutate(body, { onError: () => onError?.() }),
           complete: (body) =>
             complete.mutateAsync(body).then((r) => {
               // P8: the legend reveal for the result card's teaser (legend games only).

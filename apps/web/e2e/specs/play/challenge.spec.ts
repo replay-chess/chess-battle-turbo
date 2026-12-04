@@ -154,6 +154,10 @@ test.describe("challenge @smoke @p9", () => {
     await gotoOk(H, `/join/${own.code}`);
     await expect(H.getByTestId("challenge-accept-page")).toHaveAttribute("data-state", "own_link");
     await expect(H.getByTestId("challenge-own")).toContainText("Share This Link With a Friend");
+    // regression: staging m16 — the creator showed as both players. The other seat is the friend who has not joined.
+    await expect(H.getByTestId("challenge-bar-creator")).toContainText("Your friend");
+    await expect(H.getByTestId("challenge-bar-creator")).toContainText("joins from your link");
+    await expect(H.getByTestId("challenge-bar-you")).not.toContainText("Your friend");
 
     // Cancelled → unavailable for the invitee.
     await gotoOk(H, `/play/friend/${own.code}`);

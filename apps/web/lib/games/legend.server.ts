@@ -40,7 +40,8 @@ import type { PositionVolumeRow } from "@/lib/catalog/positions";
 import type { RatingBandDb } from "@repo/contracts/http/p04-plain";
 import { BOT_GAME_EXPIRY_MS, BOT_USER_CODE, assertLegalFen, type CreateBotGameDb, type CreateBotGameResult } from "./create-bot-game.server";
 import { loadGameSnapshot, rawDb, readGameRow, type GameRow, type GamesDb } from "./snapshot.server";
-import { ratingFor, type Side } from "./start.server";
+import { type Side } from "./start.server";
+import { displayedRatingFor, type PoolRatings } from "./displayed-rating";
 
 // ── rules (pure) ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -430,8 +431,15 @@ async function slugOfStart(start: GameCreateBody["start"]): Promise<string | nul
 }
 
 /** `games.legend.create` span (phase-08 plan §10.2) around the work below. */
-export async function createLegendGame(db: CreateBotGameDb, viewer: LegendViewer, body: GameCreateBody, now: Date, random: () => number = Math.random): Promise<LegendCreateResult> {
-  return getRouteDeps().telemetry.startSpan("games.legend.create", { reason: body.reason ?? "new" }, () => createLegendGameUnspanned(db, viewer, body, now, random));
+export async function createLegendGame(
+  db: CreateBotGameDb,
+  viewer: LegendViewer,
+  body: GameCreateBody,
+  now: Date,
+  random: () => number = Math.random,
+  poolRatings: PoolRatings = null,
+): Promise<LegendCreateResult> {
+  return getRouteDeps().telemetry.startSpan("games.legend.create", { reason: body.reason ?? "new" }, () => createLegendGameUnspanned(db, viewer, body, now, random, poolRatings));
 }
 
 /** PLAY-1 for `mode: "LEGEND_BOT"` (§7.3 steps 1–7). The caller (createBotGame) has checked `learn-v3`. */
@@ -441,6 +449,7 @@ async function createLegendGameUnspanned(
   body: GameCreateBody,
   now: Date,
   random: () => number = Math.random,
+  poolRatings: PoolRatings = null,
 ): Promise<LegendCreateResult> {
   const problems = legendCreateProblems(body);
   if (problems.length > 0) {
@@ -491,7 +500,8 @@ async function createLegendGameUnspanned(
     : undefined;
   const tc = parentTc === undefined ? position.tc : parentTc;
   const timeClass = timeClassOf(tc);
-  const needProfile = body.botElo === undefined && parent?.row.botElo == null;
+  // The profile feeds the bot strength default and, with play-hub-v3 off, the displayed rating (fix-b m15).
+  const needProfile = (body.botElo === undefined && parent?.row.botElo == null) || !poolRatings;
   const [profile, bot] = await Promise.all([
     needProfile
       ? db.chessComProfile.findUnique({ where: { userId: viewer.id }, select: { bulletRating: true, blitzRating: true, rapidRating: true } })
@@ -502,13 +512,13 @@ async function createLegendGameUnspanned(
     body.botElo ??
     parent?.row.botElo ??
     legendBotElo({
-      displayedRating: ratingFor(profile, timeClass),
+      displayedRating: displayedRatingFor(poolRatings, profile, timeClass),
       initialRating: viewer.onboarding?.initialRating ?? null,
       ratingBand: viewer.onboarding?.ratingBand ?? null,
     }).elo;
   const studySeconds = legendStudySeconds(reason, entry);
   const meta = legendMeta(position, entry);
-  const me = { userId: viewer.id, name: viewer.user.name, rating: ratingFor(profile, timeClass) };
+  const me = { userId: viewer.id, name: viewer.user.name, rating: displayedRatingFor(poolRatings, profile, timeClass) };
 
   // 5. Insert (+ counter, series, restart abort) in one batch transaction.
   const { sql, ref } = createLiveGameSql({

@@ -16,7 +16,9 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 
 /** "12 positions · 5 lessons"; lessons are left out when there are none (S5). */
 export function countsLine(positions: number, lessons: number): string {
-  const parts = [plural(positions, "position", "positions")];
+  const parts: string[] = [];
+  // "0 positions" only when there is nothing else to say (a legend with lessons and nothing to play shows the lessons).
+  if (positions > 0 || lessons === 0) parts.push(plural(positions, "position", "positions"));
   if (lessons > 0) parts.push(plural(lessons, "lesson", "lessons"));
   return parts.join(" · ");
 }

@@ -121,7 +121,10 @@ test.describe("play hub @smoke @p9", () => {
       await expect(hub).toHaveAttribute("data-state", "search_empty");
       await expect(page.getByTestId("hub-legend-empty")).toContainText("No legends match “zzz”");
       await expect(page.getByTestId("hub-legend-empty")).toContainText("Try a player, an event or a year.");
-      await expect(page.getByTestId("hub-cta")).toBeEnabled();
+      // Nothing to play is in view: Play This Position is disabled (fix-b 2026-12-04, owner brief; the plan's §4.1 row
+      // kept it enabled for the hidden selection, which QA started by accident).
+      await expect(page.getByTestId("hub-cta")).toBeDisabled();
+      await expect(page.getByTestId("hub-cta-note")).toHaveText("Pick a position from the list to play it.");
       // (debounced: the count and the length only, never the text)
       await telemetry.expect("legend_search", { mode: "local", results: 0, q_len: 3 }, { source: "client" });
       await page.getByTestId("hub-legend-clear").click();

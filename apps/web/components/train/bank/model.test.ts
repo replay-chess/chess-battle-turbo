@@ -15,6 +15,7 @@ import {
   chipsOf,
   clearedFilters,
   countLabel,
+  listCountLabel,
   ctaOf,
   DEFAULT_BANK_DAILY_CAP,
   detailOf,
@@ -257,6 +258,31 @@ describe("bank page states", () => {
     assert.equal(footerOf(page, "due", "tomorrow"), "19 more scheduled for later days · next batch tomorrow");
     assert.equal(countLabel(4, "due"), "4 due");
     assert.equal(countLabel(23, "all"), "23 in bank");
+  });
+
+  it("regression: bank-counts-contradict (2026-12-04 staging, N3 round 2) — every count says what it counts", () => {
+    // 768×683, a 420-card bank, every card overdue, cap 10: "10 DUE TODAY", tab "Due · 420", group
+    // "DUE · 50 · 10 today, 40 on later days" (the 50 rows loaded so far) and footer "410 more scheduled for later days"
+    // (the overdue cards the tab lists, not cards scheduled later).
+    const page = { ...bankPageFixture("default"), counts: { due: 10, dueRaw: 420, all: 420, capRemaining: 10, cap: 10 } };
+    assert.deepEqual(headerTags(page), { due: "10 today · 420 due", total: "420 in bank" });
+    const loaded = Array.from({ length: 50 }, (_, i) => ({ ...bankRowsFixture().find((r) => r.isDue)!, cardRef: `m_d${i}` }));
+    assert.deepEqual(groupRows(loaded, "due", 10, 420).map((g) => g.header), ["Due · 420 · 10 today, 410 on later days"]);
+    assert.deepEqual(groupRows(loaded, "all", 10, 420).map((g) => g.header), ["Due · 420 · 10 today, 410 on later days"]);
+    assert.equal(footerOf(page, "due", "tomorrow"), "Nothing else is scheduled · next batch tomorrow");
+    // 30 cards not due yet: the footer counts those, never the overdue ones held back by the cap.
+    const some = { ...page, counts: { ...page.counts, all: 450 } };
+    assert.equal(footerOf(some, "due", null), "30 more scheduled for later days · next batch 08:00");
+    // Under the cap, the header keeps the design's words.
+    assert.deepEqual(headerTags({ ...page, counts: { ...page.counts, dueRaw: 4, due: 4, all: 23 } }), { due: "4 due today", total: "23 in bank" });
+  });
+
+  it("the count beside the tabs is the tab's own count, not the loaded page (staging N3: 'All · 416' beside '50 in bank')", () => {
+    assert.equal(listCountLabel("all", 416, 50, true), "416 in bank");
+    assert.equal(listCountLabel("due", 413, 50, true), "413 due");
+    // A large bank under a filter: the server does not know the total; the loaded rows, "+" while more can load.
+    assert.equal(listCountLabel("all", null, 50, true), "50+ in bank");
+    assert.equal(listCountLabel("due", null, 12, false), "12 due");
   });
 
   it("caught up: reviewed today = cap − capRemaining; the cap as the reason; the next batch", () => {

@@ -4,13 +4,17 @@
 // | P2002       | 409 conflict { target }             |
 // | P2025       | 404 not_found                       |
 // | P2024/P2028 | 503 unavailable, retryAfterSec 2    |
-// | P1001/P1017 | GET: one retry after 300 ms; then 503 unavailable |
+// | P1001/P1017/P1008 | GET: one retry after 300 ms; then 503 unavailable |
+//
+// P1008 ("operations timed out": the engine's socket_timeout, lib/prisma.ts withPoolBounds) is a dead or unanswered
+// connection like P1017 (fix-r2). Every read statement also gets one retry inside the Prisma extension
+// (`retryRead`, lib/prisma.ts), so a page's loaders recover too, not only route() handlers.
 import { ApiError } from "./api-error";
 
 export const CONNECTION_RETRY_DELAY_MS = 300;
 export const UNAVAILABLE_RETRY_AFTER_SEC = 2;
 
-const CONNECTION_CODES: ReadonlySet<string> = new Set(["P1001", "P1017"]);
+const CONNECTION_CODES: ReadonlySet<string> = new Set(["P1001", "P1017", "P1008"]);
 const POOL_CODES: ReadonlySet<string> = new Set(["P2024", "P2028"]);
 
 /** The Prisma error code (P1001, P2002, …) of a thrown value, or null. */
@@ -67,5 +71,40 @@ export async function withConnectionRetry<T>(
     if (method !== "GET" || !isRetryableConnectionError(err)) throw err;
     await sleep(CONNECTION_RETRY_DELAY_MS);
     return fn();
+  }
+}
+
+/**
+ * The same one retry for a read that runs before the handler whatever the request's method (route()'s viewer read):
+ * nothing of the request has been written yet, so a retry cannot repeat a write.
+ */
+export function withReadRetry<T>(
+  fn: () => Promise<T>,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<T> {
+  return withConnectionRetry("GET", fn, sleep);
+}
+
+/**
+ * One statement with one retry when it only reads and failed on its connection (P1001 can't reach, P1017 closed,
+ * P1008 no answer within socket_timeout): lib/prisma.ts runs every Prisma operation through it (fix-r2, staging
+ * 2026-12-04 F2/M3). Pages and server components have no route() retry, and `getViewer()` is React-cache()d, so a
+ * retry around it would get the cached rejection: the statement itself is retried, on a fresh pooled connection
+ * (the engine drops the failed one). Writes are never retried (the first attempt may have committed). Inside an
+ * interactive transaction a dead connection fails the retry too, and the transaction's own error stands.
+ */
+export async function retryRead<T>(
+  write: boolean,
+  run: () => Promise<T>,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  onRetry: (code: string) => void = () => undefined,
+): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (write || !isRetryableConnectionError(err)) throw err;
+    onRetry(prismaCodeOf(err)!);
+    await sleep(CONNECTION_RETRY_DELAY_MS);
+    return run();
   }
 }

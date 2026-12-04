@@ -3,12 +3,23 @@
 // is IN_PROGRESS in phase WAITING until both players attach. The socket checks both players' `ent` from their newest
 // tokens before calling (§11).
 //
+// One live game per player (fix-b, staging M7; FIX-3): the same live-game advisory keys as createMatchedGame and the
+// accept use case (try-locks: a pairing or an accept for either player that holds them makes this insert nothing), and
+// no rematch while either player is already playing another human game (IN_PROGRESS ONLINE / FRIEND / TOURNAMENT).
+// Refused → no row and no child: the socket answers `not_allowed`, as for an ineligible parent.
+//
 // Idempotent: a parent has at most one rematch child (NOT EXISTS on the partial games_rematch_of_idx), so a retry
 // after a lost response returns the existing child with `created: false` instead of a second game.
 // Reads named columns only: the socket role (sql/roles.sql) cannot read games."gameData".
+//
+// Ratings (fix-r2, staging 2026-12-04 m4): the new game's rating snapshot (games.whiteRating/blackRating and both
+// game_players rows' ratingBefore / opponentRating) is each player's CURRENT pool rating (the player_ratings row of the
+// parent's pool, Classical rated in Rapid), not the parent's snapshot: after a rated parent the rematch rows in the
+// archive and Home showed the ratings from before the first game. A player with no row keeps the parent's number.
 import { Prisma } from "#generated";
 import { newGameRef } from "../games/ref";
 import type { SqlClient } from "./types";
+import { LIVE_GAME_LOCK_CLASS } from "./createMatchedGame";
 
 export interface CreateRematchInput {
   parentId: bigint;
@@ -33,13 +44,33 @@ export interface CreateRematchResult {
 export function createRematchSql(input: CreateRematchInput & { newRef: string }): Prisma.Sql {
   const expiresMs = input.expiresInMs ?? 24 * 60 * 60 * 1000;
   return Prisma.sql`
-    WITH parent AS (
+    WITH src AS (
       SELECT p.id, p.mode, p.rated, p."timeClass", p."whitePlayerId", p."blackPlayerId", p."startingFen", p."startPly",
              p."studySeconds", p."initialTimeSeconds", p."incrementSeconds", p."chessPositionId", p."openingId", p.meta,
-             p."whiteName", p."blackName", p."whiteRating", p."blackRating", p."whiteTitle", p."blackTitle"
+             p."whiteName", p."blackName", p."whiteTitle", p."blackTitle",
+             COALESCE((SELECT round(r.rating)::int FROM player_ratings r
+                        WHERE r."userId" = p."whitePlayerId"
+                          AND r.pool::text = (CASE p."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE p."timeClass"::text END)),
+                      p."whiteRating") AS "whiteRating",
+             COALESCE((SELECT round(r.rating)::int FROM player_ratings r
+                        WHERE r."userId" = p."blackPlayerId"
+                          AND r.pool::text = (CASE p."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE p."timeClass"::text END)),
+                      p."blackRating") AS "blackRating"
         FROM games p
        WHERE p.id = ${input.parentId} AND p.status = 'COMPLETED' AND p.mode IN ('FRIEND', 'ONLINE')
          AND NOT EXISTS (SELECT 1 FROM games c WHERE c."rematchOfId" = p.id)
+    ), lk AS (
+      SELECT pg_try_advisory_xact_lock(${LIVE_GAME_LOCK_CLASS}::int, (s."whitePlayerId" % 2147483647)::int)
+         AND pg_try_advisory_xact_lock(${LIVE_GAME_LOCK_CLASS}::int, (s."blackPlayerId" % 2147483647)::int) AS ok
+        FROM src s
+    ), parent AS (
+      SELECT s.* FROM src s
+       WHERE (SELECT ok FROM lk)
+         AND NOT EXISTS (
+           SELECT 1 FROM games g
+            WHERE g.status IN ('WAITING_FOR_OPPONENT', 'IN_PROGRESS') AND g.status = 'IN_PROGRESS'
+              AND g.mode IN ('ONLINE', 'FRIEND', 'TOURNAMENT')
+              AND (g."whitePlayerId" IN (s."whitePlayerId", s."blackPlayerId") OR g."blackPlayerId" IN (s."whitePlayerId", s."blackPlayerId")))
     ), ng AS (
       INSERT INTO games ("referenceId", "creatorId", "opponentId", status, mode, rated, "timeClass",
                          "whitePlayerId", "blackPlayerId", "startingFen", "startPly", "studySeconds", fen,

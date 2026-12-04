@@ -7,14 +7,30 @@
 import { SignIn, SignUp } from "@clerk/nextjs";
 import { useTheme } from "next-themes";
 import { getClerkAuthShellAppearance } from "@/lib/clerk-theme";
+import { Spinner } from "@/components/ui/spinner";
 import { useNoSwUser } from "./hooks";
+import { useSessionPending } from "./session-pending";
+
+/** Shown in place of the prebuilt component once Clerk activates the new session (./session-pending.ts). */
+function SigningIn({ text }: { text: string }) {
+  return (
+    <div role="status" aria-live="polite" data-testid="auth-signing-in" className="flex items-center gap-2.5 py-6 text-ui text-cb-text-soft">
+      <Spinner size="sm" />
+      {text}
+    </div>
+  );
+}
 
 export function PrebuiltSignIn({ returnPath, banner }: { returnPath: string | null; banner?: React.ReactNode }) {
   const { resolvedTheme } = useTheme();
   useNoSwUser();
+  const pending = useSessionPending();
   return (
-    <div className="auth-prebuilt" data-testid="auth-prebuilt-sign-in">
+    <div className="auth-prebuilt" data-testid="auth-prebuilt-sign-in" data-pending={pending ? "" : undefined}>
       {banner}
+      {pending ? <SigningIn text="Signing you in…" /> : null}
+      {/* Kept mounted (Clerk is mid-navigation), only hidden. */}
+      <div hidden={pending}>
       <SignIn
         routing="path"
         path="/sign-in"
@@ -22,6 +38,7 @@ export function PrebuiltSignIn({ returnPath, banner }: { returnPath: string | nu
         fallbackRedirectUrl={returnPath ?? "/home"}
         appearance={getClerkAuthShellAppearance(resolvedTheme)}
       />
+      </div>
     </div>
   );
 }
@@ -30,9 +47,12 @@ export function PrebuiltSignUp({ returnPath, banner }: { returnPath: string | nu
   const { resolvedTheme } = useTheme();
   useNoSwUser();
   const onboarding = returnPath ? `/onboarding?redirect_url=${encodeURIComponent(returnPath)}` : "/onboarding";
+  const pending = useSessionPending();
   return (
-    <div className="auth-prebuilt" data-testid="auth-prebuilt-sign-up">
+    <div className="auth-prebuilt" data-testid="auth-prebuilt-sign-up" data-pending={pending ? "" : undefined}>
       {banner}
+      {pending ? <SigningIn text="Setting up your account…" /> : null}
+      <div hidden={pending}>
       <SignUp
         routing="path"
         path="/sign-up"
@@ -40,6 +60,7 @@ export function PrebuiltSignUp({ returnPath, banner }: { returnPath: string | nu
         fallbackRedirectUrl={onboarding}
         appearance={getClerkAuthShellAppearance(resolvedTheme)}
       />
+      </div>
     </div>
   );
 }
