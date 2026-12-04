@@ -272,9 +272,30 @@ export type ApiErrorCapture = {
   breadcrumb: (message: string, data?: Record<string, unknown>) => void;
 };
 
+/**
+ * A request that took SLOW_REQUEST_MS or longer, or was hedged (fix-r3, ./request-policy.ts): the phase it had reached
+ * at the slow mark (no response headers yet, or headers with the body still pending), which attempt answered, whether
+ * the hedge won. `path` is the bare request path; the reporter turns it into a template (no ids leave the browser).
+ */
+export type SlowRequestReport = {
+  path: string;
+  method: string;
+  cls: string;
+  phase: "no_headers" | "body_pending";
+  attempt: 1 | 2;
+  hedged: boolean;
+  hedgeWon: boolean;
+  outcome: "ok" | "http_error" | "timeout" | "network" | "aborted";
+  durationMs: number;
+  /** When the platform saw the answering attempt, after it left the browser (Server-Timing `mwt`, non-production). */
+  reachMs: number | null;
+};
+
 /** Telemetry for a shown error toast (`api_error_toast`, plan §10.1). Only HTTP errors (status 400–599) reach it. */
 export type ApiErrorTelemetry = {
   errorToast: (err: ApiError) => void;
+  /** fix-r3: `slow_request` (consent-gated by the analytics layer like every event). */
+  slowRequest?: (report: SlowRequestReport) => void;
 };
 
 export type ApiErrorDeps = {
@@ -315,6 +336,9 @@ const lazyTelemetry: ApiErrorTelemetry = {
         m.trackSystem("api_error_toast", { route_id: m.routeIdForPath(err.path), code: err.code, status: err.status }),
       )
       .catch(() => {});
+  },
+  slowRequest: (report) => {
+    void import("@/lib/analytics/system-events").then((m) => m.trackSlowRequest(report)).catch(() => {});
   },
 };
 

@@ -5,6 +5,8 @@
 import type { ReviewRefParams } from "@repo/contracts/http/review";
 import { reviewEndpoints } from "@repo/contracts/http/registry";
 import { respondWith } from "@/lib/api/respond";
+import { getFlags } from "@/lib/flags";
+import { withOwnReviewProvisional } from "@/lib/games/displayed-rating";
 import { route, type Ctx } from "@/lib/api/route";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
@@ -30,8 +32,10 @@ export const GET = route(
   async (ctx) => {
     const viewer = await requireReviewReader(ctx);
     const db = rawDb(prisma);
-    const read = await getReview(db, viewer, ctx.params.ref, ctx.now.getTime());
+    const [read, flags] = await Promise.all([getReview(db, viewer, ctx.params.ref, ctx.now.getTime()), getFlags(viewer)]);
     scheduleHealKick(ctx, db, read.row);
-    return respondWith(read.dto, { etag: read.etag });
+    // The viewer's own card: the pool's provisional mark, as the review page renders it (fix-r3, lib/data/review.ts).
+    const dto = flags["play-hub-v3"] ? withOwnReviewProvisional(read.dto, viewer.ratings) : read.dto;
+    return respondWith(dto, { etag: read.etag });
   },
 );

@@ -353,11 +353,30 @@ describe("resume", () => {
     assert.deepEqual(s.events, [{ type: "start", seq: 1, resume: true, contentVersion: 3 }]);
   });
 
-  it("a resume elsewhere starts paused there; an out-of-range ply starts at startPly (still a resume)", () => {
+  it("fix-r3: a resume between challenges starts at the current challenge's prompt, named in the header", () => {
     const mid = init({ resume: { ply: 21 } });
-    assert.equal(mid.pl, 21);
-    assert.equal(mid.phase, "watch");
-    assert.equal(lessonView(mid, L).primary.label, "Resume");
+    assert.equal(mid.pl, 24, "the start of challenge 1 (its prompt), never a few moves before or after");
+    assert.equal(mid.phase, "guess");
+    assert.equal(lessonView(mid, L).challenge.label, "Challenge 1 / 3");
+    // Left mid-challenge 2 with the saved ply lagging (after 14…Qe6, ply 28): back at challenge 2's prompt.
+    const second = init({ resume: { ply: 28 } });
+    assert.equal(second.pl, 30);
+    assert.equal(second.phase, "guess");
+    assert.equal(lessonView(second, L).challenge.label, "Challenge 2 / 3");
+    assert.deepEqual(lessonView(second, L).challenge.chips, ["done", "current", "pending"]);
+  });
+
+  it("fix-r3: the header names the challenge being worked on (watching toward it, guessing it, or its answer)", () => {
+    const watch = init({ resume: { ply: 32 } });
+    assert.equal(watch.pl, 32);
+    assert.equal(lessonView(watch, L).challenge.label, "Challenge 3 / 3");
+    const answered = { ...init({}), pl: 25, phase: "answered" as const };
+    assert.equal(lessonView(answered, L).challenge.label, "Challenge 1 / 3");
+    const between = { ...init({}), pl: 27, phase: "watch" as const };
+    assert.equal(lessonView(between, L).challenge.label, "Challenge 2 / 3", "after challenge 1 was solved");
+  });
+
+  it("an out-of-range ply starts at startPly (still a resume)", () => {
     for (const ply of [null, 5, 33, 40, 21.5]) {
       const s = init({ resume: { ply } });
       assert.equal(s.pl, 18, String(ply));

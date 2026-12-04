@@ -11866,6 +11866,9 @@
             "minLength": 1,
             "type": "string"
           },
+          "provisional": {
+            "type": "boolean"
+          },
           "rating": {
             "anyOf": [
               {

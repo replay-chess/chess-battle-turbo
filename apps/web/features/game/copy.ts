@@ -264,7 +264,12 @@ export function toastText(t: Toast, c: CopyCtx, state: GameState, absPly: number
     case "took_back":
       return typeof p.text === "string" && p.text ? p.text : "Took back your last move.";
     case "engine_declined_draw":
-      return "The engine declined the draw.";
+      // fix-r3 (staging 2026-12-04 minor 9): the same shape as a member's decline, with the cooldown.
+      return p.canOfferAtPly !== undefined
+        ? `The engine declined the draw. You can offer again in ${movesWord(movesUntil(Number(p.canOfferAtPly), absPly))}.`
+        : "The engine declined the draw.";
+    case "engine_draw_offered":
+      return "Draw offered. The engine is thinking it over.";
     case "hint":
       return typeof p.text === "string" ? p.text : "";
     case "already_ended":

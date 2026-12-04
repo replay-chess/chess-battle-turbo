@@ -144,9 +144,10 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
         {SLOT_ORDER.map((k) => (slots[k] ? <div key={k} data-slot={k}>{slots[k]}</div> : null))}
         <div className="g-cta">
           {moreBelow ? (
-            // Pointer only: keyboard and screen-reader users reach the slots in reading order (the CTAs come last).
-            <div className="g-morecue" aria-hidden="true">
-              <button type="button" tabIndex={-1} onClick={scrollMore} data-testid={inSheet ? "result-more-below-sheet" : "result-more-below"}>
+            // A real button (fix-r3, staging 2026-12-04 F4/m: on phones the cue was an overlay that assistive technology
+            // could not see or press, aria-hidden with tabIndex -1): named "More below", focusable, it scrolls the card.
+            <div className="g-morecue">
+              <button type="button" onClick={scrollMore} data-testid={inSheet ? "result-more-below-sheet" : "result-more-below"}>
                 {BUTTONS.moreBelow}
                 <IconNext size={12} />
               </button>

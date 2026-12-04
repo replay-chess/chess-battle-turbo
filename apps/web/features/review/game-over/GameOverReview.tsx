@@ -27,10 +27,12 @@ import { useController, useGame, useView } from "@/features/game/screen/GameCont
 import { gameOverReviewPath } from "../paths";
 import { bucket10, trackReview } from "../telemetry";
 import {
+  endedReviewLink,
   GAME_OVER_COPY,
   GAME_OVER_FRESH_MS,
   gameOverModel,
   legendLine,
+  playedPlies,
   primaryLabel,
   replayLink,
   type GameOverModel,
@@ -40,8 +42,10 @@ import { useAnalysisProgress } from "./useAnalysisProgress";
 type GameFacts = { ref: string; plies: number; fresh: boolean; legend: boolean; demo: boolean };
 
 /** The one export lazy.tsx loads: a slot or the primary by name (one dynamic stub on the eager side). */
-export function ReviewPart({ part }: { part: "primary" | "accuracy" | "coach" | "legend" }) {
+export function ReviewPart({ part }: { part: "primary" | "accuracy" | "coach" | "legend" | "ended" }) {
   switch (part) {
+    case "ended":
+      return <ReviewEndedLink />;
     case "primary":
       return <ReviewPrimary />;
     case "accuracy":
@@ -60,10 +64,11 @@ function useGameFacts(): GameFacts | null {
   const ref = useGame((g) => g.state.ref);
   const endedAt = useGame((g) => g.state.result?.endedAt ?? null);
   const position = useGame((g) => g.state.position !== null);
+  const startPly = useGame((g) => g.state.startPly);
   const r = view.result;
   if (!r || r.spectator || r.method === "aborted") return null;
   const fresh = endedAt !== null && controller.serverNow() - endedAt < GAME_OVER_FRESH_MS;
-  return { ref, plies: r.ply, fresh, legend: position, demo: controller.kind === "demo" };
+  return { ref, plies: playedPlies(r.ply, startPly), fresh, legend: position, demo: controller.kind === "demo" };
 }
 
 function useStatus(facts: GameFacts, drive: boolean): ReviewStatusDTO | undefined {
@@ -143,6 +148,41 @@ function PrimaryButton({ facts, m, p }: { facts: GameFacts; m: GameOverModel; p:
     >
       {primaryLabel(p.kind, coachOn)}
       <ArrowIcon />
+    </Link>
+  );
+}
+
+/**
+ * The `already_ended` zone's review link (fix-r3): labelled by the review that exists (model.ts `endedReviewLink`). It
+ * drives the status read (one A2 on mount; the zone has no result card to do it).
+ */
+export function ReviewEndedLink() {
+  const facts = useGameFacts();
+  if (!facts) return null;
+  return <EndedLink facts={facts} />;
+}
+
+function EndedLink({ facts }: { facts: GameFacts }) {
+  const coachOn = useFlag("coach");
+  const status = useStatus(facts, true);
+  const link = endedReviewLink(status, facts.plies, coachOn);
+  if (link.kind === "too_short") {
+    return (
+      <span className="g-body" style={{ alignSelf: "center" }} data-testid="ended-too-short">
+        {link.label}
+      </span>
+    );
+  }
+  return (
+    <Link
+      className="g-btn-p"
+      href={gameOverReviewPath(facts.ref)}
+      style={{ flex: "1 1 auto" }}
+      prefetch={link.kind === "analysed"}
+      data-testid="ended-review"
+      data-review={link.kind}
+    >
+      {link.label}
     </Link>
   );
 }

@@ -7,6 +7,7 @@
 import "./user";
 import "./navigation";
 import "./pages";
+import "./hedge";
 import "./update";
 import "./purge";
 import "./sync";

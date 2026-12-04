@@ -167,6 +167,11 @@ test.describe("challenge @smoke @p9", () => {
     await gotoOk(I, `/join/${own.code}`);
     await expect(I.getByTestId("challenge-accept-page")).toHaveAttribute("data-state", "unavailable");
     await expect(I.getByTestId("challenge-unavailable")).toContainText("This Game Doesn't Exist");
+    // fix-r3 (staging 2026-12-04 item 13): the creator's own cancelled link is dead for them too, never "Share This Link".
+    await gotoOk(H, `/join/${own.code}`);
+    await expect(H.getByTestId("challenge-accept-page")).toHaveAttribute("data-state", "unavailable");
+    await expect(H.getByTestId("challenge-own")).toHaveCount(0);
+    await expect(H.getByTestId("challenge-unavailable")).toContainText("This Game Doesn't Exist");
     // Signed out, the cancelled link is unavailable too (the guest board, marketing header).
     const guest = await browser.newContext();
     try {

@@ -10,13 +10,16 @@ import type { ReviewStatusDTO } from "@repo/contracts/http/review";
 import { ANALYSIS_MIN_PLIES } from "@repo/contracts/internal/jobs";
 import { qk } from "@/lib/api/keys";
 import {
+  ENDED_REVIEW_COPY,
   GAME_OVER_COPY,
   GAME_OVER_MIN_PLIES,
   accuracyHeadline,
+  endedReviewLink,
   gameOverModel,
   gradedPct,
   legendLine,
   moveNumberOf,
+  playedPlies,
   replayLink,
   statusFromSeed,
   primaryLabel,
@@ -219,5 +222,45 @@ describe("seeding qk.review.status", () => {
     // A pre-P3 replay (`none`, no block) over an existing state changes nothing.
     seedReviewStatusFromComplete(qc, "cref", { analysis: { status: "none", etaSec: null }, comparison: null }, 30);
     assert.equal(qc.getQueryData<ReviewStatusDTO>(qk.review.status("cref"))?.analysis.status, "queued");
+  });
+});
+
+// fix-r3 (staging 2026-12-04 minor 3): a legend game started at move 47 (ply 93) and resigned at once is too short.
+describe("playedPlies: the card counts the plies played, not the absolute ply", () => {
+  it("a legend game resigned before any move is too short at once (no Analysing 0 %)", () => {
+    const plies = playedPlies(93, 93);
+    assert.equal(plies, 0);
+    const m = gameOverModel({ status: undefined, plies, fresh: true });
+    assert.equal(m.primary, null);
+    assert.equal(m.accuracy, null);
+  });
+  it("a game from the start counts every ply; a bad start ply never makes it negative", () => {
+    assert.equal(playedPlies(40, 0), 40);
+    assert.equal(playedPlies(19, 18), 1);
+    assert.equal(playedPlies(3, 9), 0);
+  });
+});
+
+// fix-r3 (staging 2026-12-04 minor 6): the reopened finished game's link, by the review that exists.
+describe("endedReviewLink", () => {
+  it("analysed: the review CTA (coach on / off)", () => {
+    const done = status({ analysis: { status: "done", gradedPlies: 40, totalPlies: 40 } });
+    assert.deepEqual(endedReviewLink(done, 40, true), { kind: "analysed", label: GAME_OVER_COPY.coachCta });
+    assert.deepEqual(endedReviewLink(done, 40, false), { kind: "analysed", label: GAME_OVER_COPY.reviewCta });
+  });
+  it("analysing: Open Review with the progress", () => {
+    assert.deepEqual(endedReviewLink(status({ analysis: { status: "queued" } }), 40, true), { kind: "analysing", label: ENDED_REVIEW_COPY.analysing(0), pct: 0 });
+    const running = status({ analysis: { status: "running", gradedPlies: 20, totalPlies: 40 } });
+    assert.deepEqual(endedReviewLink(running, 40, true), { kind: "analysing", label: "Open Review · analysing 50%", pct: 50 });
+  });
+  it("too short: from the plies at once, or A2's skipped", () => {
+    assert.equal(endedReviewLink(undefined, GAME_OVER_MIN_PLIES - 1, true).kind, "too_short");
+    assert.equal(endedReviewLink(status({ analysis: { status: "skipped" } }), 40, true).kind, "too_short");
+    assert.equal(endedReviewLink(undefined, 2, true).label, "Too short to review.");
+  });
+  it("never analysed, failed or not known yet: Open Review", () => {
+    assert.deepEqual(endedReviewLink(undefined, 40, true), { kind: "open", label: "Open Review" });
+    assert.equal(endedReviewLink(status({ analysis: { status: "none" } }), 40, true).kind, "open");
+    assert.equal(endedReviewLink(status({ analysis: { status: "failed" } }), 40, true).kind, "open");
   });
 });

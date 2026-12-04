@@ -1,14 +1,14 @@
 // Resume (phase-08 plan §12.3 `lesson-resume.spec.ts`, S7 `watch_paused` "resume at lastPly"): persona
 // `learn-lesson-progress` holds the Opera Game IN_PROGRESS at ply 22 (no checkpoint answered; written by the P8 persona
-// writer from the J7-built lesson). The player opens at ply 22 with "Resume" (no attempt counted: `start {resume:
-// true}`); the legend page's member island and LRN-1 read "0 of 1" for Morphy. The plan's Morphy–Anderssen lesson is not
+// writer from the J7-built lesson). fix-r3: the player opens at the start of the current challenge, challenge 1's
+// prompt at ply 24, in `guess` (no attempt counted: `start {resume: true}`); the legend page's member island and LRN-1 read "0 of 1" for Morphy. The plan's Morphy–Anderssen lesson is not
 // authored yet (owner content), so the Opera Game is the resumed lesson. Data: rc-p8-dev-pg.
 import { expect, installPausedClock, legendIslandPill, LessonPage, lease, test } from "./_lib/lesson";
 
 test.describe.configure({ mode: "serial" });
 
 test(
-  "an in-progress lesson resumes at its last ply; the legend island and LRN-1 read 0 of 1",
+  "an in-progress lesson resumes at its current challenge; the legend island and LRN-1 read 0 of 1",
   { tag: ["@p8", "@local-only", "@state:V3LessonPlayer.resume", "@state:V3LegendDetail.lesson_in_progress"] },
   async ({ page, browser, telemetry }, testInfo) => {
     test.setTimeout(240_000);
@@ -16,21 +16,18 @@ test(
     await installPausedClock(page);
     const lesson = new LessonPage(page);
     await lesson.open("?from=legend");
-    expect(await lesson.ply()).toBe(22);
-    await expect(lesson.player).toHaveAttribute("data-phase", "watch");
-    await expect(lesson.primary()).toHaveText("Resume");
-    await expect(lesson.text()).toHaveText("Black blocks with the knight. It is pinned to the king.");
-    await expect(page.getByTestId("lesson-moves").locator('[aria-current="step"]')).toHaveText("11…Nbd7");
+    // fix-r3: the resume point is the start of the current challenge (its prompt): the saved ply 22 lies before
+    // challenge 1 (ply 25), so the player opens at ply 24 in `guess`, and the header names challenge 1.
+    expect(await lesson.ply()).toBe(24);
+    await expect(lesson.player).toHaveAttribute("data-phase", "guess");
+    await expect(page.locator('[data-testid="lesson-challenge"]:visible').first()).toHaveAttribute("aria-label", "Challenge 1 of 3");
 
     const api = await page.request.get("/api/learn/progress?legend=paul-morphy");
     expect(api.status()).toBe(200);
     const summary = ((await api.json()) as { data: { legends: { done: number; total: number; nextSlug: string | null; lessons: { status: string }[] }[] } }).data;
     expect(summary.legends[0]).toMatchObject({ done: 0, total: 1, nextSlug: "morphy-opera-game", lessons: [{ status: "in_progress" }] });
 
-    // Resume plays on from ply 22; the run's start says resume (no attempt counted).
-    await lesson.primary().click();
-    await lesson.playUntilGuess();
-    expect(await lesson.ply()).toBe(24);
+    // The challenge is answered from there; the run's start says resume (no attempt counted).
     await lesson.move("d1", "d7");
     await telemetry.expect("learn_lesson_started", { slug: "morphy-opera-game", resume: true, attempt_no: 1 }, { count: 1, source: "server" });
 
@@ -82,7 +79,8 @@ test(
 
     await lesson.open();
     expect(await lesson.ply(), "the replay resumes where it was left, not at the intro").toBe(left);
-    // A resume at a checkpoint opens in `guess` (S7).
+    // A resume at a checkpoint opens in `guess` (S7); fix-r3: the header names that challenge (it read "Challenge 1 / 3").
     await expect(lesson.player).toHaveAttribute("data-phase", "guess");
+    await expect(page.locator('[data-testid="lesson-challenge"]:visible').first()).toHaveAttribute("aria-label", "Challenge 2 of 3");
   },
 );

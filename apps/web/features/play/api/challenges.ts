@@ -139,18 +139,19 @@ export async function createChallengeRequest(body: ChallengeCreateInput, idempot
   }
 }
 
-/** CHL-3. */
-export async function acceptChallengeRequest(code: string, init: { timeoutMs?: number } = {}): Promise<ChallengeAcceptData> {
+/** CHL-3. A hedged request (lib/api/request-policy.ts "challenge-write": natural idempotency); `onHedge` when the second
+ * attempt starts. */
+export async function acceptChallengeRequest(
+  code: string,
+  init: { timeoutMs?: number; onHedge?: () => void; hedgeAfterMs?: number | null } = {},
+): Promise<ChallengeAcceptData> {
   const schema = process.env.NODE_ENV === "production" ? undefined : ChallengeAcceptSchema;
   const { data } = await api(challengePath(endpoints.challengeAccept, code), { method: "POST", schema, ...init });
   return data as ChallengeAcceptData;
 }
 
-/** The first accept attempt's budget: the use case is one short transaction (plan §8.9 maxWait 2 s + timeout 5 s). */
-export const ACCEPT_FIRST_TIMEOUT_MS = 9_000;
-
 /**
- * Whether a failed accept is worth one automatic retry: the request may never have reached the server or the answer was
+ * Whether a failed accept is worth one more attempt: the request may never have reached the server or the answer was
  * lost (timeout, network) or the server could not finish (5xx). CHL-3 is naturally idempotent — the accepter's repeat
  * answers 200 with the same gameRef, a still-running first attempt holds the row lock so the repeat waits for it — so a
  * retry can never make a second game. 4xx answers (409/410/402/404) are decisions, never retried.
@@ -162,21 +163,28 @@ export function acceptRetryable(err: unknown): boolean {
 }
 
 /**
- * CHL-3 with one automatic retry (fix-r2, staging 2026-12-04 F2: "Joining…" hung ~15 s, then "Couldn't accept"; a
- * second press worked at once). The first attempt gets ACCEPT_FIRST_TIMEOUT_MS; `onRetry` lets the page say "Still
- * joining…" while the second (default budget) runs.
+ * CHL-3 with at most two attempts (fix-r2 F2: "Joining…" hung ~15 s, then "Couldn't accept"; fix-r3: the shared
+ * lost-request policy). The request is hedged: no answer within the class's first-byte deadline (or a connection that
+ * fails at once) starts the second attempt, and `onRetry` lets the page say "Still joining…". When the one attempt
+ * that ran got a 5xx, the second attempt is sent then (no hedge on it). Never a third.
  */
 export async function acceptWithRetry(
   code: string,
   onRetry: () => void = () => undefined,
-  send: (init: { timeoutMs?: number }) => Promise<ChallengeAcceptData> = (init) => acceptChallengeRequest(code, init),
+  send: (init: { onHedge?: () => void; hedgeAfterMs?: number | null }) => Promise<ChallengeAcceptData> = (init) => acceptChallengeRequest(code, init),
 ): Promise<ChallengeAcceptData> {
+  let hedged = false;
   try {
-    return await send({ timeoutMs: ACCEPT_FIRST_TIMEOUT_MS });
+    return await send({
+      onHedge: () => {
+        hedged = true;
+        onRetry();
+      },
+    });
   } catch (err) {
-    if (!acceptRetryable(err)) throw err;
+    if (hedged || !acceptRetryable(err)) throw err;
     onRetry();
-    return send({});
+    return send({ hedgeAfterMs: null });
   }
 }
 

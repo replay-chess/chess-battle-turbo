@@ -36,6 +36,8 @@
   /* Grid */
   .hm-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr); gap: 16px; }
   .hm-main { display: flex; flex-direction: column; justify-content: center; gap: 16px; min-height: 0; min-width: 0; }
+  /* fix-r3: no Continue / Start-here card → the cards start at the top (no empty hero slot above them). */
+  .hm-main:not([data-hero]) { justify-content: flex-start; }
 
   /* Continue / Start here */
   .hm-cont { padding: 20px; display: flex; gap: 24px; align-items: center; }

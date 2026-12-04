@@ -32,6 +32,23 @@ export const OFFLINE_NOTE = "Needs a connection";
 export const LIVE_GAME_NOTE = "Finish your current game first.";
 
 export const ERROR_TEXT = "Failed to create game. Check your connection and try again.";
+/**
+ * fix-r3 (staging 2026-12-04 N2: a create the client gave up on after 15 s said "Check your connection" on a working
+ * connection): the copy follows why it failed (lib/api/errors.ts failureKindOf). The connection is blamed only when the
+ * browser is offline; a request nobody answered says so.
+ */
+export function createErrorText(kind: "offline" | "timeout" | "server" | "rate_limited" | "other" | null): string {
+  switch (kind) {
+    case "offline":
+      return ERROR_TEXT;
+    case "timeout":
+      return "Failed to create game. The server didn't answer in time. Try again.";
+    case "server":
+      return "Failed to create game. The server had a problem. Try again.";
+    default:
+      return "Failed to create game. Try again.";
+  }
+}
 export const GONE_TEXT = "That position is no longer available.";
 export const DAILY_CAP_TEXT = "You've created a lot of links today. Try again tomorrow.";
 export const LIMIT_TRIAL_TEXT = "Start your 7-day free trial to play.";

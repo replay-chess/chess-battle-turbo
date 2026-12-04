@@ -369,6 +369,26 @@ test("the bot answers a draw offer after its delay: declined below 60 plies (toa
   g.detach();
 });
 
+// fix-r3 (staging 2026-12-04 minor 9): an offer at move 11 showed nothing within 2 s. The offer is acknowledged at once,
+// and an offer the engine's own move declines (the machine's implicit decline) says so at once instead of nothing.
+test("a draw offer is acknowledged at once; the engine's move declines it with the same message as an answer", async () => {
+  const g = rig(snapshot(), { replies: ["e7e5", "g8f6"], evalCp: 0 });
+  g.ctl.move(mv("e2e4"));
+  await advance(900);
+  g.ctl.offerDraw();
+  assert.equal(view(g.ctl).state.drawOffer?.by, "w");
+  assert.equal(view(g.ctl).toast?.code, "engine_draw_offered", "acknowledged at once");
+  // the member moves on; the engine answers the move (900 ms) before the offer's answer (1.5–2.5 s)
+  g.ctl.move(mv("d2d4"));
+  await advance(900);
+  assert.equal(view(g.ctl).state.drawOffer, null, "the engine's move declined the offer");
+  assert.equal(view(g.ctl).toast?.code, "engine_declined_draw", "and it says so at once");
+  assert.equal(view(g.ctl).toast?.params?.canOfferAtPly, view(g.ctl).state.canOfferAtPly.w);
+  await advance(2_000);
+  assert.equal(view(g.ctl).toast?.code, "engine_declined_draw", "the late answer adds nothing");
+  g.detach();
+});
+
 function quietLine(plies: number): string[] {
   // A deterministic line of `plies` moves with no ending and no repetition.
   for (let seed = 1; seed < 500; seed++) {

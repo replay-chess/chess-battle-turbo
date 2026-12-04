@@ -80,7 +80,11 @@ describe("acceptPageState (§4.5 × §11.1)", () => {
       for (const v of [member(ACCEPTER), lapsed(ACCEPTER), null]) {
         assert.deepEqual(acceptPageState(row(s), v), { kind: "state", state: "unavailable" }, `${s} for ${v?.id ?? "guest"}`);
       }
-      assert.deepEqual(acceptPageState(row(s), member(CREATOR)), { kind: "state", state: "own_link" });
+    }
+    // fix-r3: a lapsed creator's open link is still theirs; a dead link is dead for its creator too (no "Share This Link").
+    assert.deepEqual(acceptPageState(row("unavailable"), member(CREATOR)), { kind: "state", state: "own_link" });
+    for (const s of ["expired", "cancelled", "declined"] as const) {
+      assert.deepEqual(acceptPageState(row(s), member(CREATOR)), { kind: "state", state: "unavailable" }, `${s} for its creator`);
     }
     assert.deepEqual(acceptPageState(null, member(ACCEPTER)), { kind: "state", state: "unavailable" });
     assert.deepEqual(acceptPageState(null, null), { kind: "state", state: "unavailable" });

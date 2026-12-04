@@ -83,6 +83,16 @@ export function statusFromSeed(prev: ReviewStatusDTO | undefined, seed: ReviewSe
   };
 }
 
+/**
+ * The plies played in a game: its end's absolute ply less the ply it started from. fix-r3 (staging 2026-12-04 minor 3):
+ * the card compared the ABSOLUTE ply with ANALYSIS_MIN_PLIES, so a legend game started at move 10 and resigned at once
+ * (ply 19) read as long enough: "Waiting for the engine · Analysing 0%" with a spinner for 10–20 s until A2 said
+ * `skipped`. The server counts the moves played (P3 SKIPPED under 6), and so does this.
+ */
+export function playedPlies(resultPly: number, startPly: number): number {
+  return Math.max(0, resultPly - Math.max(0, startPly));
+}
+
 // ── the view model ──────────────────────────────────────────────────────────────────────────────────────────────
 export type GameOverInput = {
   /** qk.review.status(ref); undefined before the first A2 answer or seed. */
@@ -173,6 +183,38 @@ export function gameOverModel(input: GameOverInput): GameOverModel {
       if (input.fresh) return { status, ...analysing(0, queuedLine(null)), coachLine: null, legend };
       return { status, primary: { kind: "open" }, accuracy: null, coachLine: null, legend };
   }
+}
+
+// ── the "already ended" zone's review link ──────────────────────────────────────────────────────────────────────
+/**
+ * What the `already_ended` zone (a finished game reopened at /game/<ref>) offers, by the review that exists (fix-r3,
+ * staging 2026-12-04 minor 6: an analysed game said "This game has already ended" with "Analyse Game"):
+ *   analysed   the review CTA ("See What the Coach Thinks", "See Your Review" with the coach off)
+ *   analysing  "Open Review · analysing 64%" (the review page follows the progress)
+ *   too_short  no link: "Too short to review." (decided from the plies played at once; or A2 says `skipped`)
+ *   open       "Open Review": never analysed, failed, or not known yet (the review page enqueues or explains)
+ */
+export type EndedReviewLink =
+  | { kind: "analysed"; label: string }
+  | { kind: "analysing"; label: string; pct: number }
+  | { kind: "open"; label: string }
+  | { kind: "too_short"; label: string };
+
+export const ENDED_REVIEW_COPY = {
+  tooShort: "Too short to review.",
+  analysing: (pct: number) => `Open Review · analysing ${pct}%`,
+} as const;
+
+export function endedReviewLink(status: ReviewStatusDTO | undefined, plies: number, coachOn: boolean): EndedReviewLink {
+  const s = status?.analysis.status ?? "none";
+  if (plies < GAME_OVER_MIN_PLIES || s === "skipped") return { kind: "too_short", label: ENDED_REVIEW_COPY.tooShort };
+  if (s === "done") return { kind: "analysed", label: primaryLabel("coach", coachOn) };
+  if (s === "queued") return { kind: "analysing", label: ENDED_REVIEW_COPY.analysing(0), pct: 0 };
+  if (s === "running") {
+    const pct = gradedPct(status!.analysis.gradedPlies, status!.analysis.totalPlies);
+    return { kind: "analysing", label: ENDED_REVIEW_COPY.analysing(pct), pct };
+  }
+  return { kind: "open", label: GAME_OVER_COPY.openReview };
 }
 
 // ── the legend block (`over_legend`) ────────────────────────────────────────────────────────────────────────────

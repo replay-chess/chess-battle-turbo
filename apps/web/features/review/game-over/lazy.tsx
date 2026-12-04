@@ -22,6 +22,11 @@ export function ReviewPrimaryLazy() {
   return <ReviewPart part="primary" />;
 }
 
+/** The `already_ended` zone's review link, labelled by the review that exists (fix-r3); `review-v3` on only. */
+export function ReviewEndedLazy() {
+  return <ReviewPart part="ended" />;
+}
+
 /** Pass with `review-v3` on; each slot renders nothing where it does not apply. */
 export const REVIEW_RESULT_SLOTS: ResultSlots = {
   accuracy: <ReviewPart part="accuracy" />,

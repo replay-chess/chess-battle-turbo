@@ -7,7 +7,7 @@ import { effectiveRating, SEED_POOLS } from "@repo/game-core/rating/seed";
 import { ratingHeadline } from "@/lib/auth/viewer-dto";
 import { replayTranscript } from "@repo/game-core/testing/harness";
 import { buildTranscript } from "@repo/game-core/testing/scenarios";
-import { displayedRatingFor, withOwnProvisional } from "./displayed-rating";
+import { displayedRatingFor, withOwnProvisional, withOwnReviewProvisional } from "./displayed-rating";
 
 // The staging member: a linked Chess.com account far above the seed clamp (Blitz 3275, Rapid 2711), no rated game yet.
 const chesscom = { blitz: { rating: 3275, games: 400 }, rapid: { rating: 2711, games: 40 }, bullet: { rating: 3100, games: 900 } };
@@ -65,3 +65,30 @@ describe("withOwnProvisional (the one rating rule: '?' wherever the member's cur
   });
 });
 
+
+// fix-r3 (staging 2026-12-04 minor 4): the review bar of the 15+10 bot game read "2711" where the game chip read "2711?".
+describe("withOwnReviewProvisional", () => {
+  type Card = { name: string; rating: number | null; initials: string; kind: string; isYou: boolean; provisional?: boolean };
+  const card = (isYou: boolean, kind: string, rating: number | null): Card => ({ name: isYou ? "You" : "Engine 1400", rating, initials: "Y", kind, isYou });
+  const dto = (timeClass: string | null, you: "w" | "b" = "w") => ({
+    game: { tc: { timeClass } },
+    players: you === "w" ? { w: card(true, "member", 2711), b: card(false, "bot", 1400) } : { w: card(false, "bot", 1400), b: card(true, "member", 2711) },
+  });
+
+  it("marks the viewer's own card provisional in the game's pool, and only that card", () => {
+    const out = withOwnReviewProvisional(dto("rapid"), pools);
+    assert.equal(out.players.w.provisional, true);
+    assert.equal("provisional" in out.players.b, false);
+    assert.equal(withOwnReviewProvisional(dto("blitz", "b"), pools).players.b.provisional, true);
+  });
+
+  it("an established pool reads false; flags off (no pool ratings), an untimed game or no rating leave it alone", () => {
+    const established = pools.map((r) => ({ ...r, games: 30 }));
+    assert.equal(withOwnReviewProvisional(dto("rapid"), established).players.w.provisional, false);
+    const d = dto("rapid");
+    assert.equal(withOwnReviewProvisional(d, null), d);
+    assert.equal(withOwnReviewProvisional(dto(null), pools).players.w.provisional, undefined);
+    const noRating = { ...d, players: { ...d.players, w: { ...d.players.w, rating: null } } };
+    assert.equal(withOwnReviewProvisional(noRating, pools).players.w.provisional, undefined);
+  });
+});

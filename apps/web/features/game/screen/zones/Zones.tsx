@@ -11,6 +11,7 @@ import { isInitialFen } from "@repo/game-core/rules/chess";
 import { useCancelLegacyChallenge } from "@/lib/api/mutations/games";
 import { useFlag } from "@/lib/flags/client";
 import { reviewHref } from "@/lib/routes";
+import { ReviewEndedLazy } from "@/features/review/game-over/lazy";
 import { useCountdown } from "../../clock/useCountdown";
 import { alreadyEndedLine, BUTTONS, copyCtx, ZONE } from "../../copy";
 import { reloadVisible } from "../../live/outbox";
@@ -311,7 +312,10 @@ export function EndedZone() {
       <span style={{ fontWeight: 500 }}>{ZONE.endedTitle}</span>
       <span className="g-body">{alreadyEndedLine(view.result, ctx)}</span>
       <div style={{ display: "flex", gap: 6 }}>
-        {player && state.result?.method !== "aborted" ? (
+        {/* fix-r3 (staging 2026-12-04 minor 6): with review-v3 the link is labelled by the review that exists (analysed,
+            analysing, too short, open), not "Analyse Game" for a game the coach already reviewed. */}
+        {player && state.result?.method !== "aborted" && reviewV3 ? <ReviewEndedLazy /> : null}
+        {player && state.result?.method !== "aborted" && !reviewV3 ? (
           <Link className="g-btn-p" href={reviewHref(state.ref, reviewV3, { from: "game_over" })} style={{ flex: "1 1 auto" }} data-testid="ended-review">
             {BUTTONS.analyse}
           </Link>

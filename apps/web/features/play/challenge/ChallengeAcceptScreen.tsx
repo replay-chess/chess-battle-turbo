@@ -27,6 +27,7 @@ import {
   ACCEPT_COPY,
   acceptBody,
   acceptEyebrow,
+  PAIR_CAP_NOTE,
   challengesYou,
   clockLabel,
   creatorSideOf,
@@ -54,13 +55,15 @@ export type ChallengeAcceptScreenProps = {
   paywall?: { reason: SubscriptionReason; price: RenewPrice | null; onboarded: boolean } | null;
   /** A legacy `/join/<cuid>` link: the unavailable copy explains the old format. */
   legacy?: boolean;
+  /** fix-r3: a rated link the pair cap makes casual for this viewer (the server's 24 h count). */
+  pairCapped?: boolean;
   /** /dev/ui/play/accept: a fixed state (incl. loading / joining), no requests. */
   demoState?: "joining";
 };
 
 type Failure = { kind: "in_game"; gameRef: string | null } | { kind: "failed" } | null;
 
-export function ChallengeAcceptScreen({ code, dto, state, viewer, paywall, legacy, demoState }: ChallengeAcceptScreenProps) {
+export function ChallengeAcceptScreen({ code, dto, state, viewer, paywall, legacy, demoState, pairCapped = false }: ChallengeAcceptScreenProps) {
   const router = useRouter();
   const [retrying, setRetrying] = useState(false);
   const accept = useAcceptChallenge(code, () => setRetrying(true));
@@ -177,10 +180,15 @@ export function ChallengeAcceptScreen({ code, dto, state, viewer, paywall, legac
       <>
         <div className="ch-head">
           <span className="ch-lbl" data-testid="challenge-eyebrow">
-            {acceptEyebrow(dto)}
+            {acceptEyebrow(dto, pairCapped)}
           </span>
           <h1 className="ch-h1">{challengesYou(dto)}</h1>
           <p className="m-0 ch-soft">{acceptBody(dto)}</p>
+          {pairCapped ? (
+            <p className="m-0 ch-soft" data-testid="challenge-pair-cap">
+              {PAIR_CAP_NOTE}
+            </p>
+          ) : null}
         </div>
         <dl className="ch-dl">
           <dt className="ch-lbl">{ACCEPT_COPY.fromLabel}</dt>

@@ -182,6 +182,8 @@ const SW_SPECS = [
   "**/system/sw-shared-device.spec.ts",
   "**/system/sw-kill.spec.ts",
   "**/system/pwa-update.spec.ts",
+  // fix-r3: the worker's hedged navigation (a lost first document request).
+  "**/system/sw-hedge.spec.ts",
 ];
 const AUTH_PREBUILT_SPECS = ["**/auth/sign-in.spec.ts", "**/auth/sign-up.spec.ts"];
 

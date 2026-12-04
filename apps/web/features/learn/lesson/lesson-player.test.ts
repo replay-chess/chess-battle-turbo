@@ -66,9 +66,11 @@ describe("initialLessonState", () => {
     assert.deepEqual(s.events, [{ type: "start", seq: 1, resume: false, contentVersion: 1 }]);
   });
 
-  it("an in-progress row of the same version resumes at lastPly with that run's earlier answers kept", () => {
+  it("an in-progress row of the same version resumes at its current challenge with that run's earlier answers kept", () => {
+    // fix-r3: saved at ply 28 (between challenges 1 and 2) → the start of challenge 2 (its prompt, ply 30), in guess.
     const s = initialLessonState(OPERA, { status: "IN_PROGRESS", lastPly: 28, contentVersion: 1, checkpoints: { "25": "hint" } }, "run-b", 1_000);
-    assert.equal(s.pl, 28);
+    assert.equal(s.pl, 30);
+    assert.equal(s.phase, "guess");
     assert.deepEqual(s.results, { 25: "hint" });
     assert.equal(s.hints, 1);
     assert.deepEqual(s.events[0], { type: "start", seq: 1, resume: true, contentVersion: 1 });

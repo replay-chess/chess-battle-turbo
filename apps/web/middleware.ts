@@ -158,7 +158,9 @@ function finish(res: Response, p: Prepared): Response {
   // fix-r2 (staging 2026-12-04 F2/M3): the middleware's own time (Clerk's session check, the maintenance gate's Edge
   // Config read) as a Server-Timing entry outside production, next to route()'s auth/app/db/total entries on API
   // responses, so a slow page or call can be told apart: edge (mw), function start (route()'s mwlag) or the handler.
-  if (process.env.NEXT_PUBLIC_APP_ENV !== "production") res.headers.append("Server-Timing", `mw;dur=${Date.now() - p.startedAt}`);
+  // fix-r3 (lost requests): `mwt` = the epoch ms the middleware saw the request, so the client can tell a request that
+  // reached the platform late (lost or queued on the way: `slow_request.reach_ms`) from one the server was slow on.
+  if (process.env.NEXT_PUBLIC_APP_ENV !== "production") res.headers.append("Server-Timing", `mw;dur=${Date.now() - p.startedAt}, mwt;desc="${p.startedAt}"`);
   return res;
 }
 

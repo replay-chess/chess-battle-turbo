@@ -160,7 +160,7 @@ function PlayerName({ card, side }: { card: PlayerCard; side: Side }) {
       </span>
       <span className="rv-name">{card.name}</span>
       <span className="rv-pbar__meta rv-mono">
-        {card.rating !== null ? `${card.kind === "bot" ? "≈" : ""}${card.rating}` : ""}
+        {card.rating !== null ? `${card.kind === "bot" ? "≈" : ""}${card.rating}${card.provisional ? "?" : ""}` : ""}
         <span data-colour="">{card.rating !== null ? " · " : ""}{COLOUR_NAME[side]}</span>
       </span>
     </span>

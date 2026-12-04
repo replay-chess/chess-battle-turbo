@@ -75,7 +75,22 @@ export function LegendTopBarTitle({ legend }: { legend: LegendBlock }) {
   const name = useGame((g) => g.state.position?.name ?? null);
   return (
     <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.15, minWidth: 0 }} data-testid="legend-topbar-title">
-      <span style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+      {/* Up to two lines at 14 px (fix-r3, staging 2026-12-04 m7: "Morphy vs Duke Karl of Brunswick and Count Isouard" was
+          "Morphy vs…" at 360): two lines and the subline fit the 44 px top bar; a one-line name is unchanged in place. */}
+      <span
+        style={{
+          fontWeight: 500,
+          fontSize: "0.875rem",
+          lineHeight: 1.1,
+          overflow: "hidden",
+          whiteSpace: "normal",
+          display: "-webkit-box",
+          WebkitBoxOrient: "vertical",
+          WebkitLineClamp: 2,
+          overflowWrap: "anywhere",
+        }}
+        data-testid="legend-topbar-name"
+      >
         {name ?? `${legend.heroName} vs ${legend.opponentName}`}
       </span>
       <span className="g-lbl" data-testid="game-topbar-title">

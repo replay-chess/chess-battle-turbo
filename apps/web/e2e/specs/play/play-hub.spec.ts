@@ -215,7 +215,7 @@ test.describe("play hub @smoke @p9", () => {
         );
         await page.getByTestId("hub-cta").click();
         await expect(page.getByTestId("play-hub")).toHaveAttribute("data-state", "error");
-        await expect(page.getByTestId("hub-error")).toHaveText("Failed to create game. Check your connection and try again.");
+        await expect(page.getByTestId("hub-error")).toContainText("Failed to create game. The server had a problem. Try again.");
         await expect(page.getByTestId("hub-strength-value")).toHaveText("1600");
         await expect(page.getByTestId("play-hub")).toHaveAttribute("data-tab", "bot");
         await telemetry.expect("play_create_failed", { tab: "bot", code: "internal" }, { source: "client" });

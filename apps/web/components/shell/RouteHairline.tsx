@@ -2,12 +2,15 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { HAIRLINE_DELAY_MS, HAIRLINE_SAFETY_MS, shouldStartHairline } from "@/lib/shell/hairline";
+import { HAIRLINE_DELAY_MS, NAV_WATCHDOG_MS, shouldStartHairline, watchdogAction } from "@/lib/shell/hairline";
 
 /**
  * Route hairline (V3Skeletons). Shows 200ms after `rc:navigation-start` for a
- * real route change, hides when the pathname or search changes, and after a 10s
- * safety timeout. A navigation that commits within 200ms never shows it.
+ * real route change and hides when the pathname or search changes. A navigation
+ * that commits within 200ms never shows it. fix-r3: one that has not committed
+ * after NAV_WATCHDOG_MS is taken over by a full page load of its URL (a lost
+ * router request otherwise left the page frozen for good); the hairline stays on
+ * until then.
  */
 function Hairline() {
   const pathname = usePathname();
@@ -23,23 +26,30 @@ function Hairline() {
 
   useEffect(() => {
     let delay = 0;
-    let safety = 0;
+    let watchdog = 0;
     const onStart = (e: Event) => {
-      const url = (e as CustomEvent<{ url?: string }>).detail?.url;
+      const detail = (e as CustomEvent<{ url?: string; navigationType?: string }>).detail;
+      const url = detail?.url;
       if (!url || !shouldStartHairline(window.location.href, url)) return;
       const from = routeRef.current;
+      const startedAt = window.location.href;
       window.clearTimeout(delay);
-      window.clearTimeout(safety);
-      delay = window.setTimeout(() => {
-        setStartedFor(from);
-        safety = window.setTimeout(() => setStartedFor(null), HAIRLINE_SAFETY_MS);
-      }, HAIRLINE_DELAY_MS);
+      window.clearTimeout(watchdog);
+      delay = window.setTimeout(() => setStartedFor(from), HAIRLINE_DELAY_MS);
+      watchdog = window.setTimeout(() => {
+        if (routeRef.current !== from) return; // committed (or went elsewhere) meanwhile
+        const action = watchdogAction(startedAt, url, detail?.navigationType);
+        if (!action) return;
+        if (action.kind === "reload") window.location.reload();
+        else if (action.kind === "replace") window.location.replace(action.href);
+        else window.location.assign(action.href);
+      }, NAV_WATCHDOG_MS);
     };
     window.addEventListener("rc:navigation-start", onStart);
     return () => {
       window.removeEventListener("rc:navigation-start", onStart);
       window.clearTimeout(delay);
-      window.clearTimeout(safety);
+      window.clearTimeout(watchdog);
     };
   }, []);
 

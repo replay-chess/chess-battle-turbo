@@ -113,6 +113,11 @@ export const PlayerCard = z.object({
   initials: z.string().min(1).max(2),
   kind: PlayerKind,
   isYou: z.boolean(),
+  /**
+   * fix-r3 (staging 2026-12-04 minor 4): the viewer's own rating is provisional in the game's pool ("2711?", as the game
+   * chip, the hub and the shell show it). Absent = not provisional or not known (other players, flags off).
+   */
+  provisional: z.boolean().optional(),
 });
 export type PlayerCard = z.infer<typeof PlayerCard>;
 

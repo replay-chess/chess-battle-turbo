@@ -41,6 +41,7 @@ export type ToastCode =
   | "draining"
   | "took_back"
   | "engine_declined_draw"
+  | "engine_draw_offered"
   | "hint"
   // derived by viewState, never stored:
   | "already_ended"
@@ -74,6 +75,7 @@ export const TOAST_KIND: Record<ToastCode, ToastKind> = {
   draining: "info",
   took_back: "info",
   engine_declined_draw: "info",
+  engine_draw_offered: "info",
   hint: "info",
   already_ended: "info",
   study_reconnect: "warn",

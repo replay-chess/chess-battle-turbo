@@ -18,6 +18,7 @@ import { useController, useDispatch, useGame, usePrefs, useView } from "./GameCo
 import { GameOverCard, type ResultSlots } from "./GameOverCard";
 import { BOARD_SETTINGS_ITEM, gameMenuItems } from "./gameMenu";
 import { menuButtonPlyKey } from "../keys/useGameHotkeys";
+import { useStageMode } from "./useStageMode";
 import { openBoardSettings } from "@/features/settings/board-sheet-url";
 import { useFlag } from "@/lib/flags/client";
 import { Settings2 } from "lucide-react";
@@ -175,10 +176,13 @@ export function GameActionRow({ botActions }: { botActions?: BotActions } = {}) 
   const resignOpen = useGame((g) => g.resignOpen);
   const dispatch = useDispatch();
   const stack = useMediaQuery(STACK_QUERY);
+  // Rendered in side mode only once the stage's mode is known (useStageMode): no hidden twin of the control bar.
+  const [rowRef, mode] = useStageMode<HTMLDivElement>();
   const a = view.actions;
   if (a === "over" || a === "none") return null;
+  if (mode === "stack") return <div ref={rowRef} className="g-actions" data-g-side="" data-testid="game-actions" hidden />;
   return (
-    <div className="g-actions" data-g-side="" data-testid="game-actions">
+    <div ref={rowRef} className="g-actions" data-g-side="" data-testid="game-actions">
       <button type="button" className="g-act g-sq44" onClick={h.prev} disabled={!h.canPrev} aria-label={BUTTONS.previousMove}>
         <IconPrev />
       </button>
@@ -273,10 +277,13 @@ export function GameActionBar({ resultSlots, botActions }: { resultSlots?: Resul
   const resignOpen = useGame((g) => g.resignOpen);
   const dispatch = useDispatch();
   const [resultOpen, setResultOpen] = useState(false);
+  // Rendered in stack mode only once the stage's mode is known (useStageMode): no hidden twin of the side row.
+  const [barRef, mode] = useStageMode<HTMLDivElement>();
   const a = view.actions;
   if (a === "none") return null;
+  if (mode === "side") return <div ref={barRef} className="g-foot" data-g-stack="" data-testid="game-action-bar" hidden />;
   return (
-    <div className="g-foot" data-g-stack="" data-testid="game-action-bar">
+    <div ref={barRef} className="g-foot" data-g-stack="" data-testid="game-action-bar">
       {a === "online" || a === "spect" || a === "over" ? (
         <>
           {/* WCAG 2.5.3 (axe label-content-name-mismatch): the name begins with the visible "Back". */}

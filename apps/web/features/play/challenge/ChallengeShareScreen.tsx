@@ -19,11 +19,12 @@ import { TopBarTitle } from "@/components/shell/TopBarTitle";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { notify } from "@/components/ui/toast";
-import { challengeQuery, useCancelChallenge, useCreateChallenge } from "@/features/play/api/challenges";
+import { challengeQuery, conflictGameRef, useCancelChallenge, useCreateChallenge } from "@/features/play/api/challenges";
+import { failureKindOf } from "@/lib/api/errors";
 import { declinedToast } from "@/lib/realtime/handlers/challenge";
 import { useConnection } from "@/lib/realtime/useConnection";
 import { ChallengeAside, ChallengeBar, ChallengeStage } from "./ChallengeStage";
-import { clockLabel, creatorSideOf, elapsedLabel, ratingText, shareEyebrow, shareText, SHARE_COPY, sideWord, tcTitle } from "./challenge-copy";
+import { cancelFailedText, clockLabel, creatorSideOf, elapsedLabel, ratingText, shareEyebrow, shareText, SHARE_COPY, sideWord, tcTitle } from "./challenge-copy";
 import { COPIED_MS, CopyLinkField } from "./CopyLinkField";
 import { QrCode } from "./QrCode";
 import { ShareButton } from "./ShareButton";
@@ -218,6 +219,11 @@ export function ChallengeShareScreen({ initial, url, options, to, nowMs, demoSta
           >
             {SHARE_COPY.cancel}
           </Button>
+          {cancel.isError && !conflictGameRef(cancel.error) ? (
+            <p role="alert" className="m-0 mt-1 text-ui text-cb-bad" data-testid="challenge-cancel-error">
+              {cancelFailedText(failureKindOf(cancel.error, typeof navigator === "undefined" || navigator.onLine !== false))}
+            </p>
+          ) : null}
         </div>
       </>
     );

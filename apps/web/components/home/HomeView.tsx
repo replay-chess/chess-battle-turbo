@@ -96,7 +96,7 @@ export function HomeView({ data, profileHref, track = {}, playHubV3 = false }: H
       </header>
       {data.import ? <ImportStatusRow imp={data.import} /> : null}
       <div className="hm-grid">
-        <div className="hm-main">
+        <div className="hm-main" data-hero={data.continue || data.startHere ? "" : undefined}>
           {data.continue ? (
             <ContinueCard c={data.continue} track={track} />
           ) : data.startHere ? (

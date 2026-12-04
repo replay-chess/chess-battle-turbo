@@ -15,6 +15,7 @@ import { getViewer } from "@/lib/auth/viewer";
 import { reasonFor } from "@/lib/auth/membership";
 import { getChallengeRecord } from "@/lib/data/challenges";
 import { getFlags } from "@/lib/flags";
+import { pairCapsThisLink } from "@/lib/play/pair-cap.server";
 import { appUrl } from "@/lib/site-url";
 import { joinTargetOf } from "./dispatch";
 import { framed, viewerCard } from "./frame";
@@ -72,12 +73,15 @@ export default async function JoinPage({ params }: Params) {
   // The layout redirected the players of an accepted game; anything else is a state.
   const state: ServerAcceptState = decision.kind === "state" ? decision.state : "already_started";
   const pool = record ? (record.dto.tc.group.toUpperCase() as "BULLET" | "BLITZ" | "RAPID") : "BLITZ";
+  // fix-r3: a rated link this pair cannot play rated today says so before the click (one statement, rated links only).
+  const pairCapped = !!record && !!viewer && record.dto.rated && (state === "default" || state === "paywalled") && (await pairCapsThisLink(viewer.id, record.creatorId));
   const screen = (
     <ChallengeAcceptScreen
       code={target.code}
       dto={record?.dto ?? null}
       state={state}
       viewer={viewer ? viewerCard(viewer, pool) : null}
+      pairCapped={pairCapped}
       paywall={
         state === "paywalled" && viewer
           ? { reason: reasonFor(viewer), price: { priceCents: viewer.entitlement.priceCents, interval: viewer.entitlement.interval }, onboarded: viewer.user.onboarded }
