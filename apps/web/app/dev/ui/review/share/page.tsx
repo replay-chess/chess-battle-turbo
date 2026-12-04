@@ -12,7 +12,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /**
  * `/dev/ui/review/share` (phase-03 plan §4.10): the real share screen on the contract fixtures, with no server.
- *   state=<generating|ready|copied|error|rate_limited|revoked>   (default: ready)
+ *   state=<idle|generating|ready|copied|error|rate_limited|revoked>   (default: ready)
  *   anon=1        Show My Username off      stress=1   20-character names, the 120-ply stress game
  *   chrome=none   no app shell              device=…   accepted for the device suite
  */

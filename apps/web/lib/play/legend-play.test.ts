@@ -1,12 +1,12 @@
-// The legend play seam's client-safe rules (phase-09 plan §4.1 Legend tab, §2.3 row P8): today's play target is P2's
-// POST /api/games from the position (LEGEND_BOT is refused until P8), the legacy page is the href, and the Legend
-// search filters the shipped list. Pure: the card data here is the shape only (the real rows are checked in
-// legend-source.int.test.ts).
+// The legend play seam's client-safe rules (phase-09 plan §4.1 Legend tab, §2.3 row P8): a Phase 8 catalogue slug
+// (`practice`, the hub with `learn-v3` on) plays through P8's entry route /play/legend/<slug>; a referenceId (learn-v3
+// off, challenges, shares, the queue) is P2's POST /api/games from the position; the Legend search filters the shipped
+// list. Pure: the card data here is the shape only (the real rows are checked in legend-source.int.test.ts).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { GameCreateBody } from "@repo/contracts/http/games";
+import { GameCreateBody, LEGEND_ENTRIES } from "@repo/contracts/http/games";
 import {
-  LEGEND_ROUTE_READY,
+  fenKey,
   filterPositions,
   legendPlayHref,
   legendPlayTarget,
@@ -20,15 +20,23 @@ const BLITZ = { initialSeconds: 300, incrementSeconds: 3 };
 const heads = () => 0.1;
 const tails = () => 0.9;
 
-describe("legend play target (before P8)", () => {
-  it("is not yet P8's route", () => {
-    assert.equal(LEGEND_ROUTE_READY, false);
+describe("legend play target: Phase 8's practice route (learn-v3)", () => {
+  it("legendPlayHref is P8's entry route with entry=playhub and a resolved colour, no clock (P8 plays the position's)", () => {
+    assert.equal(legendPlayHref("opera-game", { color: "b" }), "/play/legend/opera-game?entry=playhub&color=b");
+    assert.equal(legendPlayHref("opera-game", { color: "random" }, heads), "/play/legend/opera-game?entry=playhub&color=w");
+    assert.equal(legendPlayHref("opera-game", { color: "random" }, tails), "/play/legend/opera-game?entry=playhub&color=b");
+    assert.ok((LEGEND_ENTRIES as readonly string[]).includes("playhub"), "P8 accepts entry=playhub");
   });
 
-  it("legendPlayHref is the legacy position page", () => {
-    assert.equal(legendPlayHref(REF, { color: "b", tc: BLITZ, from: "playhub" }), `/position/${REF}`);
+  it("legendPlayTarget navigates to P8's route when the slug is a practice slug (P8 creates or resumes the game)", () => {
+    assert.deepEqual(legendPlayTarget("kasparov-topalov-1999", { color: "w", tc: BLITZ, from: "playhub", practice: true }), {
+      kind: "navigate",
+      href: "/play/legend/kasparov-topalov-1999?entry=playhub&color=w",
+    });
   });
+});
 
+describe("legend play target: a bot game from the position (learn-v3 off, challenges, shares, the queue)", () => {
   it("startLegendBotBody is a valid P2 GameCreateBody: BOT from the position, colour, time control, strength", () => {
     const body = startLegendBotBody(REF, { color: "b", tc: BLITZ, from: "playhub", botElo: 1600 });
     assert.deepEqual(body, {
@@ -50,13 +58,20 @@ describe("legend play target (before P8)", () => {
     assert.equal(startLegendBotBody(REF, { color: "random", tc: BLITZ, from: "playhub" }, tails).color, "b");
   });
 
-  it("legendPlayTarget creates the game here and goes to /game/<ref>", () => {
-    const t = legendPlayTarget(REF, { color: "w", tc: { initialSeconds: 600, incrementSeconds: 0 }, from: "playhub" });
-    assert.equal(t.kind, "create");
-    if (t.kind !== "create") return;
-    assert.equal(t.body.mode, "BOT");
-    assert.deepEqual(t.body.tc, { initialSeconds: 600, incrementSeconds: 0 });
-    assert.equal(t.gameHref("cabc123def456ghi789jkl012"), "/game/cabc123def456ghi789jkl012");
+  it("legendPlayTarget without `practice` creates the game here and goes to /game/<ref>", () => {
+    for (const practice of [undefined, false]) {
+      const t = legendPlayTarget(REF, { color: "w", tc: { initialSeconds: 600, incrementSeconds: 0 }, from: "playhub", ...(practice === undefined ? {} : { practice }) });
+      assert.equal(t.kind, "create");
+      if (t.kind !== "create") return;
+      assert.equal(t.body.mode, "BOT");
+      assert.deepEqual(t.body.tc, { initialSeconds: 600, incrementSeconds: 0 });
+      assert.equal(t.gameHref("cabc123def456ghi789jkl012"), "/game/cabc123def456ghi789jkl012");
+    }
+  });
+
+  it("fenKey ignores the move counters (one position across the two slug spaces)", () => {
+    assert.equal(fenKey("8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47"), "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - -");
+    assert.equal(fenKey(" 8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 3 50 "), fenKey("8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47"));
   });
 
   it("tcKey prints minutes+increment", () => {

@@ -90,6 +90,11 @@ export function resumeFromJournal(snapshot: GameState, journal: BotJournal, now:
   const clocks: Clocks = snapshot.tc
     ? { w: before("w", plies), b: before("b", plies), run: plies >= 2 ? turn : null, at: now }
     : g.state.clocks;
+  // The running side keeps what it already spent on this turn (fix-b, staging m17: a reload re-based it to the clock of
+  // its last move, so the clock went UP). Never more than the recorded clock; the time while the page was away is not
+  // charged (owner Q6: the human's clock pauses while the page is hidden).
+  const run = journal.running;
+  if (snapshot.tc && clocks.run && run && run.side === clocks.run && run.ply === plies) clocks[clocks.run] = Math.min(clocks[clocks.run], run.ms);
   return {
     ...g,
     rev: journal.rev,
@@ -325,6 +330,7 @@ export function show(g: LocalGame, now: number): LocalGame {
 }
 
 export function toJournal(g: LocalGame, now: number): BotJournal {
+  const c = settledClocks(g, now);
   return {
     v: 1,
     rev: g.rev,
@@ -333,6 +339,7 @@ export function toJournal(g: LocalGame, now: number): BotJournal {
     startedAt: g.startedAt,
     assists: { ...g.assists },
     updatedAt: now,
+    ...(c.run && !g.ended ? { running: { side: c.run, ply: plyCount(g), ms: Math.max(0, Math.round(remainingRaw(c, c.run, now))) } } : {}),
   };
 }
 

@@ -399,6 +399,12 @@ export type SessionCreateInput = z.input<typeof SessionCreate>;
 
 export const TrainItemText = z.object({
   hint: z.string().max(300),
+  /**
+   * The hint before each of the member's moves (index k: before solution ply 2k; index 0 = `hint`), each worded from
+   * the position at that step, so a later step never names where a piece stood at the start (staging old M3).
+   * Optional: absent on items built before it existed; the runner then words a later step without naming a piece.
+   */
+  stepHints: z.array(z.string().max(300)).max(8).optional(),
   /** Puzzles' "This puzzle" look line; null for bank items. */
   look: z.string().max(300).nullable(),
   correct: z.string().max(400),

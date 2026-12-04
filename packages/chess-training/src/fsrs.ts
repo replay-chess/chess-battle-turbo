@@ -128,10 +128,34 @@ function offDayClock(next: Card, clockNow: Date, now: Date): Card {
   return { ...next, due: new Date(now.getTime() + (next.due.getTime() - clockNow.getTime())), last_review: now };
 }
 
-/** One grade of `card` at `now`, on the training-day clock. */
+/** `next` re-dated to `days` whole days after `clockNow` (ts-fsrs's own day scheduling: `now + days`). */
+function withDays(next: Card, days: number, clockNow: Date): Card {
+  return { ...next, scheduled_days: days, due: new Date(clockNow.getTime() + days * DAY_MS) };
+}
+
+/**
+ * The four grades of `card` at `clockNow` with Hard < Good < Easy by at least a day whenever they graduate to days.
+ * ts-fsrs enforces that order for New and Review cards only. A Learning or Relearning card (after an Again) graduates
+ * on Hard and Good alike under the again-only strategy, and both often came out at the same day count: the buttons
+ * read "Hard 1 day · Good 1 day", so the two grades looked (and scheduled) the same (staging old m10). The wrapper applies
+ * ts-fsrs's review-state rule there too (Good ≥ Hard + 1, Easy ≥ Good + 1); stability and difficulty are unchanged.
+ */
+function gradesOf(sched: FSRS, card: Card, clockNow: Date): Record<FsrsGrade, Card> {
+  const r = sched.repeat(card, clockNow);
+  const out = { [Rating.Again]: r[Rating.Again].card, [Rating.Hard]: r[Rating.Hard].card, [Rating.Good]: r[Rating.Good].card, [Rating.Easy]: r[Rating.Easy].card } as Record<FsrsGrade, Card>;
+  if (card.state !== State.Learning && card.state !== State.Relearning) return out;
+  const hard = out[Rating.Hard];
+  let good = out[Rating.Good];
+  if (hard.scheduled_days >= 1 && good.scheduled_days <= hard.scheduled_days) good = out[Rating.Good] = withDays(good, hard.scheduled_days + 1, clockNow);
+  const easy = out[Rating.Easy];
+  if (good.scheduled_days >= 1 && easy.scheduled_days <= good.scheduled_days) out[Rating.Easy] = withDays(easy, good.scheduled_days + 1, clockNow);
+  return out;
+}
+
+/** One grade of `card` at `now`, on the training-day clock (the same four `gradesOf` the previews show). */
 function nextOf(sched: FSRS, card: CardRow, now: Date, rating: FsrsGrade, prefs: SchedulePrefs): Card {
   const clockNow = dayClock(now, prefs);
-  return offDayClock(sched.next(onDayClock(toFsrsCard(card), prefs), clockNow, rating).card, clockNow, now);
+  return offDayClock(gradesOf(sched, onDayClock(toFsrsCard(card), prefs), clockNow)[rating], clockNow, now);
 }
 
 const STATE_OF: Record<CardState, State> = { NEW: State.New, LEARNING: State.Learning, REVIEW: State.Review, RELEARNING: State.Relearning };
@@ -220,8 +244,8 @@ function previewOf(raw: Card, now: Date, prefs: SchedulePrefs): IntervalPreview 
 /** The four grade buttons for `card` graded at `now`: label, snapped due and days for each (§8.2). */
 export function previewAll(card: CardRow, now: Date, prefs: SchedulePrefs, sched: FSRS = scheduler): GradePreviews {
   const clockNow = dayClock(now, prefs);
-  const r = sched.repeat(onDayClock(toFsrsCard(card), prefs), clockNow);
-  const at = (g: FsrsGrade) => previewOf(offDayClock(r[g].card, clockNow, now), now, prefs);
+  const r = gradesOf(sched, onDayClock(toFsrsCard(card), prefs), clockNow);
+  const at = (g: FsrsGrade) => previewOf(offDayClock(r[g], clockNow, now), now, prefs);
   return { again: at(Rating.Again), hard: at(Rating.Hard), good: at(Rating.Good), easy: at(Rating.Easy) };
 }
 

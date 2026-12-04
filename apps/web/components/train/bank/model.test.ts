@@ -15,6 +15,7 @@ import {
   chipsOf,
   clearedFilters,
   countLabel,
+  listCountLabel,
   ctaOf,
   DEFAULT_BANK_DAILY_CAP,
   detailOf,
@@ -257,6 +258,14 @@ describe("bank page states", () => {
     assert.equal(footerOf(page, "due", "tomorrow"), "19 more scheduled for later days · next batch tomorrow");
     assert.equal(countLabel(4, "due"), "4 due");
     assert.equal(countLabel(23, "all"), "23 in bank");
+  });
+
+  it("the count beside the tabs is the tab's own count, not the loaded page (staging N3: 'All · 416' beside '50 in bank')", () => {
+    assert.equal(listCountLabel("all", 416, 50, true), "416 in bank");
+    assert.equal(listCountLabel("due", 413, 50, true), "413 due");
+    // A large bank under a filter: the server does not know the total; the loaded rows, "+" while more can load.
+    assert.equal(listCountLabel("all", null, 50, true), "50+ in bank");
+    assert.equal(listCountLabel("due", null, 12, false), "12 due");
   });
 
   it("caught up: reviewed today = cap − capRemaining; the cap as the reason; the next batch", () => {

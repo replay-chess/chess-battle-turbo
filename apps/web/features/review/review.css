@@ -44,14 +44,21 @@
       --rc-bar-h: 40px; --rc-bar-gap: 0px;
       /* one bar only (the opponent strip); BoardStage counts both, so the review recomputes the bars' height */
       --rc-bars: calc(var(--rc-bar-h) + var(--rc-bar-gap));
-      --rc-strip-min: 132px;                         /* the strip + a few lines of the sheet stay under the board */
+      /* The strip + the docked sheet under the board: at least 132 px (88 px on stages ≤ 620 px, below), and at least
+         the plan's "~40 % height" of what the bar and the action bar leave (phase-03 plan §4.1, iPhone / Android row),
+         but never taking the board under its 220 px floor (+ the 2 px frame). Real phones at 100 % already give the
+         sheet ≥ 40 % (393×852: 44 %), so they are unchanged; a phone wide for its height (531×682, 545×667) gave the
+         board everything and left an 83 px window into the sheet. regression: staging M1 (2026-12-03). */
+      --rv-sheet-base: 132px;
+      --rv-free: calc(100cqh - var(--rc-bars) - var(--rc-foot));
+      --rc-strip-min: max(0px, min(max(var(--rv-sheet-base), 0.4 * var(--rv-free)), var(--rv-free) - 222px));
     }
     [data-rc-review] .rc-stage__col { margin-left: 0; }
     [data-rc-review] [data-rc-bar="bottom"] { display: none; }
     [data-rc-review] .rc-stage__in[data-footer] { --rc-foot: calc(64px + var(--safe-bottom)); }
   }
   @container rc-stage ((orientation: portrait) or (width < 590px)) and (height <= 620px) {
-    [data-rc-review] .rc-stage__in { --rc-bar-h: 36px; --rc-strip-min: max(0px, min(88px, 100cqh - var(--rc-bars) - var(--rc-foot) - 222px)); }
+    [data-rc-review] .rc-stage__in { --rc-bar-h: 36px; --rv-sheet-base: 88px; }
     /* the strip gives way before the board goes under the 220 px floor: 220 px of squares + the 2 px frame (phones at 125–150 % zoom; regression: zoom-board-floor) */
   }
   @container rc-stage (orientation: portrait) and (width >= 600px) {
@@ -111,6 +118,15 @@
   .rv-pbar__right { display: inline-flex; gap: 10px; align-items: baseline; flex-shrink: 0; max-width: 75%; min-width: 0; white-space: nowrap; overflow: hidden; font-size: 0.8125rem; }
   .rv-pbar__words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .rv-pbar__right > [data-testid="review-accuracy"] { flex: none; }
+  /* The rating is never cut: on a narrow board column (side mode at 768×682: a ~300 px board) the accuracy line took
+     its 75 % and left the name and the rating ~65 px, so the bar read "KN 11" for 1184 (staging m8, 2026-12-03). Below
+     380 px the eval words and the colour name step aside (the eval bar beside the board still shows the balance), so
+     the avatar, a shortened name, the whole rating and the whole accuracy line fit. */
+  .rv-pbar { container: rv-pbar / inline-size; }
+  .rv-pbar__meta { flex: none; }
+  @container rv-pbar (width < 380px) {
+    .rv-pbar__words, .rv-pbar__meta [data-colour] { display: none; }
+  }
   .rv-pbar__pos { font-size: 0.8125rem; color: var(--cb-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .rv-hevalbar { display: none; margin-left: auto; width: 96px; height: 8px; flex: none; background: #2a2a2a; position: relative; }
   .rv-hevalbar > span { position: absolute; left: 0; top: 0; bottom: 0; background: #d9d4cb; transition: width 250ms ease-out; }
@@ -142,7 +158,8 @@
   .rv-pin { flex: none; }
   .rv-pin:empty { display: none; }
   .rv-morecue { position: absolute; left: 1px; right: 1px; bottom: 0; height: 64px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; pointer-events: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--cb-surface) 0%, transparent), var(--cb-surface) 72%); z-index: 5; }
-  .rv-morecue > span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--cb-surface); border: 1px solid var(--cb-border-strong); font: 500 0.625rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
+  .rv-morecue > button { pointer-events: auto; cursor: pointer; min-height: 32px; }
+  .rv-morecue > :is(span, button) { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--cb-surface); border: 1px solid var(--cb-border-strong); font: 500 0.625rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
   .rv-foot { flex: none; border-top: 1px solid var(--cb-border); padding: 10px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; gap: 6px; }
   .rv-foot > .rv-ib { width: auto; }
 

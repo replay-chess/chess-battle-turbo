@@ -20,6 +20,7 @@ import { timeClassOf } from "@repo/db/games";
 import { logger } from "@/lib/logger";
 import { trackUserAction } from "@/lib/metrics";
 import { legacyMaintenanceResponse } from "@/lib/api/maintenance";
+import { alreadyInGameBody, readPlayingGames } from "@/lib/play/live-game";
 
 const createGameSchema = z.object({
   userReferenceId: z.string().min(1, "User reference ID is required"),
@@ -55,6 +56,11 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const validatedData = createGameSchema.parse(body);
     const key = readIdempotencyKey(request.headers, { required: false });
+
+    // 2b. One live game per player (fix-b, staging M7): a member who is playing a human game cannot open another
+    // invite (409 already_in_game + the game to return to). The join re-checks both players under the live-game locks.
+    const [playing] = await readPlayingGames(rawDb(prisma), [user.id]);
+    if (playing) return NextResponse.json(alreadyInGameBody(playing.ref), { status: 409 });
 
     const create = async () => {
       // 3. Start: position by ref, opening, legend position, else a random position (unknown refs are tolerated)

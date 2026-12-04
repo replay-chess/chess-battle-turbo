@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ANALYSIS_STATUSES } from "@repo/contracts/http/review";
-import { accuracyLine, accuracyPhase, COPY, ungradedMove, writingLine } from "./copy";
+import { accuracyLine, accuracyPhase, cleanText, COPY, ungradedMove, writingLine } from "./copy";
 
 describe("review copy by status", () => {
   // regression: accuracy-placeholder-forever (FIX-2, review round 2). "Accuracy …" showed for every status but done,
@@ -47,3 +47,20 @@ describe("writing line (dev pass D3)", () => {
     assert.equal(writingLine({ at: 0, of: 0 }), "Finding your key moments…");
   });
 });
+
+// 2026-12-03 staging (old m10): a clean loss read "You kept the balance; the result came from elsewhere." twice (the
+// coach card's summary and the clean note).
+describe("clean note", () => {
+  it("a clean loss whose summary already closes with a clean-loss line shows the lead only", () => {
+    const resigned = [{ t: "You played at 98 accuracy." }, { t: "You kept the balance; the game ended by resignation, not on the board." }];
+    assert.equal(cleanText(true, null, resigned), COPY.cleanLead);
+    const legacy = [{ t: "You kept the balance; the result came from elsewhere." }];
+    assert.equal(cleanText(true, null, legacy), COPY.cleanLead);
+  });
+  it("without such a summary the note keeps the clean-loss line; a win shows the best decision", () => {
+    assert.equal(cleanText(true, null, []), `${COPY.cleanLead} You kept the balance; the result came from elsewhere.`);
+    assert.equal(cleanText(false, "Your best decision: 16.Qb8+.", []), `${COPY.cleanLead} Your best decision: 16.Qb8+.`);
+    assert.equal(cleanText(false, null), COPY.cleanLead);
+  });
+});
+

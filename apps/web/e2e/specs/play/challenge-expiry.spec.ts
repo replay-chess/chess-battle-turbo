@@ -18,6 +18,10 @@ test.describe("challenge expiry @p9", () => {
 
     await gotoOk(K, `/join/${code}`);
     await expect(K.getByTestId("challenge-accept-page")).toHaveAttribute("data-state", "unavailable");
+    // regression: staging 8-9-11 — an expired link read "This Game Doesn't Exist"; it says it expired.
+    await expect(K.getByTestId("challenge-unavailable")).toHaveAttribute("data-reason", "expired");
+    await expect(K.getByTestId("challenge-unavailable")).toContainText("This Link Has Expired");
+    await expect(K.getByTestId("challenge-unavailable")).not.toContainText("Doesn't Exist");
 
     await gotoOk(J, `/play/friend/${code}`);
     await expect(J.getByTestId("challenge-share")).toHaveAttribute("data-state", "expired");

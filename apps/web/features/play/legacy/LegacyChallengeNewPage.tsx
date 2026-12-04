@@ -6,6 +6,7 @@
 
 import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toastAlreadyInGame } from "./already-in-game";
 import { useRequireSubscription } from "@/lib/hooks/useRequireSubscription";
 import { currentAppPath, isSubscriptionRequiredResponse, paywallUrl } from "@/lib/billing/client";
 import { ShareLinkModal } from "@/app/components/ShareLinkModal";
@@ -58,6 +59,10 @@ function ChallengeNewContent() {
 
       const data = await response.json();
 
+      if (toastAlreadyInGame(data, (href) => router.push(href))) {
+        setCreating(false);
+        return;
+      }
       if (!data.success) throw new Error(data.error || "Failed to create game");
 
       const ref = data.data.game.referenceId;

@@ -69,3 +69,14 @@ export async function withConnectionRetry<T>(
     return fn();
   }
 }
+
+/**
+ * The same one retry for a read that runs before the handler whatever the request's method (route()'s viewer read):
+ * nothing of the request has been written yet, so a retry cannot repeat a write.
+ */
+export function withReadRetry<T>(
+  fn: () => Promise<T>,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<T> {
+  return withConnectionRetry("GET", fn, sleep);
+}

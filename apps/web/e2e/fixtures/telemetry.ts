@@ -25,7 +25,7 @@
 // covers the page. Only the consent specs opt out with `test.use({ consentCookie: false })`. Contexts a spec makes
 // itself (`browser.newContext()`) get it with `addDefaultConsentCookie(context, baseURL)`.
 import { expect, type BrowserContext, type TestInfo } from "@playwright/test";
-import { findPii, parseEvent } from "@repo/analytics";
+import { catalogSlugKeysOf, findPii, parseEvent } from "@repo/analytics";
 import { test as guarded } from "./console-guard";
 import { knownIdentities } from "./users";
 
@@ -108,7 +108,9 @@ export function auditEvents(events: CapturedEvent[], forbidden: readonly string[
   for (const e of events) {
     const parsed = parseEvent(e.event, e.props);
     if (!parsed.ok) problems.push(`[${e.source}] schema: ${parsed.error}`);
-    for (const f of findPii(e.props, forbidden)) {
+    // A declared catalogue-slug property ("kasparov-topalov-1999") is a published name: typed text counts there only
+    // when sent as the slug itself, not as a substring of it (packages/analytics/src/catalog-slug.ts).
+    for (const f of findPii(e.props, forbidden, "props", catalogSlugKeysOf(e.event))) {
       problems.push(`[${e.source}] PII (${f.kind}) in ${e.event} ${f.path}: ${JSON.stringify(f.value).slice(0, 80)}`);
     }
   }

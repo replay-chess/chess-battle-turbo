@@ -255,7 +255,7 @@ export function viewOf(item: TrainItem, p: PreparedItem, run: ItemRun): RunView 
       coach =
         run.wrong?.isGameMove && item.text.wrongGameMove
           ? { text: item.text.wrongGameMove, tone: "bad", verified }
-          : { text: `Not the move. ${item.text.hint}`, tone: "bad", verified: false };
+          : { text: `Not the move. ${hintAt(item, run.ply).text}`, tone: "bad", verified: false };
       break;
     case "graded":
       status = run.shown ? "Solution shown" : "Correct.";
@@ -263,7 +263,10 @@ export function viewOf(item: TrainItem, p: PreparedItem, run: ItemRun): RunView 
       break;
     case "solve":
       status = `${run.ply > 0 ? "Keep going: " : ""}${userName} to move`;
-      if (run.hints >= 1) coach = { text: run.hints >= 2 ? `${item.text.hint} The arrow shows the move.` : item.text.hint, tone: "idle", verified };
+      if (run.hints >= 1) {
+        const h = hintAt(item, run.ply);
+        coach = { text: run.hints >= 2 ? `${h.text} The arrow shows the move.` : h.text, tone: "idle", verified: h.verified };
+      }
       break;
   }
 
@@ -294,6 +297,21 @@ export function viewOf(item: TrainItem, p: PreparedItem, run: ItemRun): RunView 
     streakReset: run.phase === "wrong" || (graded && outcome.streakReset),
     tried: hasTried(run),
   };
+}
+
+/** The words for a later step when the item carries no step hints (an item built before they existed). */
+export const LATER_STEP_HINT = "Find the next move. Check every capture and every check first.";
+
+/**
+ * The hint for the member's move at solution ply `ply` (staging old M3): the first move's is `text.hint`, a later
+ * move's is `text.stepHints[k]`, worded from the position on the board at that step. Without one (an older item), a
+ * later step gets words that name no piece or square, never the first move's hint, and never the VERIFIED tag.
+ */
+export function hintAt(item: Pick<TrainItem, "text">, ply: number): { text: string; verified: boolean } {
+  const k = Math.floor(ply / 2);
+  if (k === 0) return { text: item.text.hint, verified: item.text.verified };
+  const later = item.text.stepHints?.[k];
+  return later ? { text: later, verified: true } : { text: LATER_STEP_HINT, verified: false };
 }
 
 /** A move was played (right or wrong), the solution was shown, or the item is graded. */

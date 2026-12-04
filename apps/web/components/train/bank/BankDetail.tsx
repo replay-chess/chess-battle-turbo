@@ -66,18 +66,21 @@ export function BankDetail({ row, onSolve, onSeeInGame }: { row: BankRow | null 
           <MasteryDots mastery={row.mastery} />
           <span className="truncate font-mono text-xs text-cb-text-soft">{d.mastery}</span>
         </p>
-        <div className="col-start-2 row-span-4 row-start-1 flex flex-col gap-1.5 vh640:row-span-3 narrow:col-start-1 narrow:row-span-1 narrow:row-start-5 narrow:mt-1.5 narrow:flex-row">
+        {/* ≤ 1100 px the two actions sit side by side under the text; where the column is narrower than both labels (the
+            rail layout at 768 px: a ~245 px column beside the 400 px list) they wrap onto two rows instead of running
+            under the list panel ("See It in Your" was cut by the list: staging m7, 2026-12-03). */}
+        <div className="col-start-2 row-span-4 row-start-1 flex flex-col gap-1.5 vh640:row-span-3 narrow:col-start-1 narrow:row-span-1 narrow:row-start-5 narrow:mt-1.5 narrow:flex-row narrow:flex-wrap">
           <Link
             href={solveHref(row.cardRef)}
             prefetch={false}
             onClick={() => onSolve?.(row)}
-            className={cn(buttonVariants({ size: "lg" }), "min-h-12")}
+            className={cn(buttonVariants({ size: "lg" }), "min-h-12 narrow:flex-auto")}
             data-testid="bank-solve-one"
           >
             <Play aria-hidden="true" />
             Solve This One
           </Link>
-          <Link href={seeInGameHref(row)} onClick={() => onSeeInGame?.(row)} className={buttonVariants({ variant: "secondary", size: "lg" })} data-testid="bank-see-in-game">
+          <Link href={seeInGameHref(row)} onClick={() => onSeeInGame?.(row)} className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "narrow:flex-auto")} data-testid="bank-see-in-game">
             See It in Your Game
           </Link>
         </div>

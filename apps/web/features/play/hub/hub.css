@@ -45,10 +45,12 @@
   @media (max-width: 1100px) { [data-rc-hub] .rc-stage__in[data-aside] { --rc-aside-min: 320px; --rc-aside-max: 320px; } }
 
   /* the aside: the options region (centred while it fits) and the CTA footer */
-  /* Desktop and iPad L: the card hugs its content up to the stage height and is centred beside the board, as the board's
-     `.side` (no height, max-height 100vh − 32px; verify-1 UI #9: a full-height panel left a blank band above "New Game"
-     on the short tabs). Stack mode below fills the stage instead. */
-  [data-rc-hub] .rc-stage__aside { display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+  /* Desktop and iPad L: the card hugs its content up to the stage height, as the board's `.side` (no height, max-height
+     100vh − 32px; verify-1 UI #9: a full-height panel left a blank band above "New Game" on the short tabs). It starts
+     at the top of the board column, not centred: centred, every tab of another height moved the title and the tab row
+     (staging m14, 2026-12-03: the tab row at y 108 / 119 / 149 / 192 for Legend / Friend / Bot / Online at 1440×682,
+     so a second click on the next tab missed). Stack mode below fills the stage instead. */
+  [data-rc-hub] .rc-stage__aside { display: flex; flex-direction: column; justify-content: flex-start; min-height: 0; }
   .hub-side { position: relative; display: flex; flex-direction: column; min-height: 0; height: auto; max-height: 100%; width: 100%; box-sizing: border-box; background: var(--cb-surface); border: 1px solid var(--cb-border); }
   .hub-scroll { flex: 1 1 auto; min-height: 0; padding: 20px; display: flex; flex-direction: column; gap: 16px; font-size: 0.9375rem; }
   .hub-scroll > :first-child { margin-top: auto; }

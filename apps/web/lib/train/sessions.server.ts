@@ -354,7 +354,7 @@ function itemsOf(
     let build: ItemBuild | null = null;
     if (it.kind === "LICHESS_PUZZLE") {
       const snapshot = it.p ?? (card ? snapshotOfCard(card) : null);
-      if (snapshot) build = { itemId: it.id, pass: it.pass, scheduled: scheduledFor(card), source: { kind: "puzzle", card, snapshot } };
+      if (snapshot) build = { itemId: it.id, pass: it.pass, scheduled: scheduledFor(card), source: { kind: "puzzle", card, snapshot }, memberRating: ctx.state.profile.puzzleRating };
     } else if (card && card.deck === "BANK" && card.mistakeRef && !card.hiddenAt) {
       build = { itemId: it.id, pass: it.pass, scheduled: scheduledFor(card), source: { kind: "bank", card } };
     } else if (card && card.deck === "OPENING" && ctx.drills?.has(card.itemKey)) {
@@ -370,7 +370,7 @@ function itemsOf(
           : build.source.kind === "opening"
             ? item.sourceLabel
             : kind === "WEAKNESS"
-              ? "Lichess puzzle · matched to your rating"
+              ? item.sourceLabel
               : `Lichess puzzle · ${item.rating ?? ""} · ${item.theme.label}`;
       labels.push({ itemId: item.itemId, label: label.slice(0, 80) });
     } catch {

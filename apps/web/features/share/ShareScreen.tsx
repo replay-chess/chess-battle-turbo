@@ -53,11 +53,13 @@ const COPIED_MS = 2_000;
 const NO_DESTS = (): Sq[] => [];
 const NO_MOVE = (): void => undefined;
 
-export type ShareDemo = { state: "generating" | "ready" | "copied" | "error" | "rate_limited" | "revoked"; share: ShareDTO };
+export type ShareDemo = { state: "idle" | "generating" | "ready" | "copied" | "error" | "rate_limited" | "revoked"; share: ShareDTO };
 
 function demoState(demo: ShareDemo): ShareState {
   const base = initialShareState(demo.share, demo.share.showUsername);
   switch (demo.state) {
+    case "idle":
+      return { ...base, status: "idle", share: null };
     case "generating":
       return { ...base, status: "generating", share: null };
     case "ready":
@@ -102,8 +104,8 @@ export function ShareScreen({ refId, from, demo }: { refId: string; from: ShareF
     trackReview("share_opened", { from });
   }, [from]);
 
-  // ── create (A10) once on mount, and again from Try Again / Create a New Link ──
-  const created = useRef(false);
+  // ── create (A10) only when the member asks: Create Link, Try Again, Create a New Link (never on mount: viewing
+  // the screen must not publish anything, old N5) ──
   const create = () => {
     if (demo) {
       dispatch({ type: "create" });
@@ -125,13 +127,6 @@ export function ShareScreen({ refId, from, demo }: { refId: string; from: ShareF
         dispatch({ type: "failed" });
       });
   };
-  useEffect(() => {
-    if (demo || created.current || state.share) return;
-    created.current = true;
-    create();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount (the key makes a replay safe)
-  }, []);
-
   // ── warm the image: ready on load, or after 2 s ──
   const imageUrl = state.share?.imageUrl ?? null;
   useEffect(() => {
@@ -201,6 +196,10 @@ export function ShareScreen({ refId, from, demo }: { refId: string; from: ShareF
   };
 
   const toggleUsername = (next: boolean) => {
+    if (state.status === "idle") {
+      dispatch({ type: "username", showUsername: next });
+      return;
+    }
     if (!state.share || !controls.toggle) return;
     const prev = state.showUsername;
     dispatch({ type: "toggle", showUsername: next });
@@ -323,6 +322,14 @@ export function ShareScreen({ refId, from, demo }: { refId: string; from: ShareF
             </div>
           ) : (
             <>
+              {state.status === "idle" ? (
+                <div className="sh-linkrow" data-testid="share-idle">
+                  <p className="sh-p">{SHARE_COPY.idleLine}</p>
+                  <button type="button" className="sh-btn-p sh-copy" onClick={create} disabled={!controls.create} data-testid="share-create">
+                    {SHARE_COPY.createLink}
+                  </button>
+                </div>
+              ) : (
               <div className="sh-linkrow">
                 <label htmlFor="sh-link" className="sh-vh">
                   {SHARE_COPY.linkLabel}
@@ -333,6 +340,7 @@ export function ShareScreen({ refId, from, demo }: { refId: string; from: ShareF
                   {state.copied ? SHARE_COPY.linkCopied : SHARE_COPY.copyLink}
                 </button>
               </div>
+              )}
               <p className="sh-copied" role="status" data-testid="share-copied">
                 {state.copied ? SHARE_COPY.copiedStatus : ""}
               </p>
@@ -392,10 +400,16 @@ export function ShareScreen({ refId, from, demo }: { refId: string; from: ShareF
 
       {state.status !== "revoked" ? (
         <div className="sh__bar">
-          <button type="button" className="sh-btn-p" onClick={copyLink} disabled={disabled} data-testid="share-copy-bar">
-            <Copy aria-hidden="true" size={16} />
-            {state.copied ? SHARE_COPY.linkCopied : SHARE_COPY.copyLink}
-          </button>
+          {state.status === "idle" ? (
+            <button type="button" className="sh-btn-p" onClick={create} disabled={!controls.create} data-testid="share-create-bar">
+              {SHARE_COPY.createLink}
+            </button>
+          ) : (
+            <button type="button" className="sh-btn-p" onClick={copyLink} disabled={disabled} data-testid="share-copy-bar">
+              <Copy aria-hidden="true" size={16} />
+              {state.copied ? SHARE_COPY.linkCopied : SHARE_COPY.copyLink}
+            </button>
+          )}
         </div>
       ) : null}
     </div>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { createMatchRequest } from "@/lib/services/matchmaking";
+import { AlreadyInGameError, createMatchRequest } from "@/lib/services/matchmaking";
+import { alreadyInGameBody } from "@/lib/play/live-game";
 import { requireSubscribedUser } from "@/lib/auth/require-subscription";
 import { logger } from "@/lib/logger";
 import { legacyMaintenanceResponse } from "@/lib/api/maintenance";
@@ -62,6 +63,11 @@ export async function POST(request: NextRequest) {
         },
         { status: 400 }
       );
+    }
+
+    if (error instanceof AlreadyInGameError) {
+      // One live game per player (fix-b, staging M7): the member is playing a human game; the client offers it back.
+      return NextResponse.json({ success: false, ...alreadyInGameBody(error.gameRef) }, { status: 409 });
     }
 
     if (error instanceof Error) {

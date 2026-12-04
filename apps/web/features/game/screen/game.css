@@ -164,6 +164,8 @@
   .g-cta__row > :not(.g-sq44) { flex: 1 1 0; min-width: max-content; }
   .g-share { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; animation: g-in 160ms; }
 
+  /* the offer-bar / toast dock (GamePanel): no box of its own in side mode; stack mode pins it (below) */
+  .g-dock { display: contents; }
   /* ── layout switches: side vs stack follow BoardStage's container queries ── */
   [data-g-stack] { display: none !important; }
   @container rc-stage (orientation: portrait) or (width < 590px) {
@@ -184,10 +186,34 @@
        regression: FIX-A (REVIEW-UI reach: Reload Game, Cancel Challenge, Analyse Game were under the action bar). */
     .rc-stage__aside { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
     .g-side { height: auto; min-height: 100%; }
+    /* The offer bars and toasts stay on screen at the bottom of that scroller, above the control bar (GamePanel's
+       dock). Unpinned, a draw offer's Accept / Decline and "… declined the draw" sat under the control bar on a
+       531×682 phone, where the strip is 64 px (staging 2026-12-03, the unconfirmed phone draw-offer feedback). */
+    .g-dock { display: flex; flex-direction: column; position: sticky; bottom: 0; z-index: 2; margin-top: auto; background: var(--cb-bg); }
+    .g-dock:empty { display: none; }
+    /* Not over a result card: there the dock (a rematch offer, "… declined the rematch") follows the card in the
+       scroller, as before, because a pinned dock covered the card's own CTAs (New Game, Rematch) when they were
+       scrolled to the bottom edge (one-viewport over_rematch_* on iphone@100 / ipad-portrait@100). The card has its
+       own room in that state (the board gives way, above). */
+    .g-side:has(.g-result) > .g-dock { position: static; margin-top: 0; }
   }
   [data-g-stack].g-strip, [data-g-stack].g-foot { display: none !important; }
   @container rc-stage (orientation: portrait) or (width < 590px) {
     [data-g-stack].g-strip, [data-g-stack].g-foot { display: flex !important; }
+  }
+  /* The game is over: the result card (title, slots, Rematch / Restart / the review primary / a legend's Next
+     Position) is what the member needs now, so on phones the board gives way until the card's region under it has
+     at least 40 % of the height the bars and the control bar leave, and never takes the board under its 220 px floor
+     (+ the 2 px frame). Real phones at 100 % (393×852, 390×844, 360×800, 412×915) already leave the card ≥ 40 %, so
+     their layout is unchanged; a phone that is wide for its height (531×682, 545×667, Safari's 393×659 with its
+     toolbar) gave the board everything and left the card a 0–64 px strip it could only be scrolled through.
+     Stages ≤ 460 px tall keep the folded layout and the Result sheet (below). iPad portrait keeps the V3iPadPGame
+     760 px board. regression: staging M1 (2026-12-03, "result card squeezed into a 64 px strip"). */
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (width < 600px) and (height > 460px) {
+    .rc-stage__in:has(> .rc-stage__aside .g-result) {
+      --g-over-free: calc(100cqh - var(--rc-bars) - var(--rc-foot));
+      --rc-strip-min: max(0px, min(max(64px, 0.4 * var(--g-over-free)), var(--g-over-free) - 222px));
+    }
   }
   /* ResultSheet trigger: only on stages so short that the board takes all the height and the result card under it
      gets no room (a phone at 150 % zoom: iphone-safari@150 is a ~400 px tall stage). Taller phones scroll the card

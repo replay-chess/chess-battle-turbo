@@ -284,13 +284,23 @@ export const test = mergeTests(authTest, telemetryTest).extend<GameFixtures, Wor
   },
 
   seedGame: async ({ gameDb }, provide) => {
+    const seeded: bigint[] = [];
     await provide(async (name, white, black, opts = {}) => {
       const w = await resolveFixtureUser(gameDb, white.ref);
       const b = await resolveFixtureUser(gameDb, black.ref);
       const now = new Date(Date.now() - (opts.endedMinutesAgo ?? 0) * 60_000);
       const g = await seedGameFixture(gameDb, name, { white: w, black: b }, now);
+      seeded.push(g.id);
       return { ref: g.ref, id: g.id };
     });
+    // A test ends the live games it seeded (P2's abort writer; a finished one is left as it is). One live human game
+    // per player is enforced on every path now (accept, queue, rematch, the legacy join: fix-b M7), so a seeded game a
+    // spec walked away from mid-play would make its letter users "busy" for the specs that run after it.
+    if (seeded.length > 0) {
+      const { abortGame } = await import("@repo/db/live");
+      const sql = { $queryRaw: gameDb.$queryRaw.bind(gameDb), $executeRaw: gameDb.$executeRaw.bind(gameDb) };
+      for (const gameId of seeded) await abortGame(sql, { gameId, abortedBy: "stale", endedAt: new Date() }).catch(() => undefined);
+    }
   },
 
   // eslint-disable-next-line no-empty-pattern -- Playwright needs a destructuring pattern here

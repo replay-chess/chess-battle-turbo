@@ -35,6 +35,8 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   const controller = useController();
   const view = useView();
   const state = useGame((g) => g.state);
+  // A bot Rematch / Restart in flight (fix-b, staging m13): both buttons wait, the pressed one says so.
+  const creating = useGame((g) => g.bot?.creating ?? null);
   const [share, setShare] = useState(false);
   const [copied, setCopied] = useState(false);
   const [watchOpen, setWatchOpen] = useState(false);
@@ -134,18 +136,22 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
                       trackGame("game_over_cta", { cta: "rematch" });
                       controller.offerRematch();
                     }}
+                    disabled={creating !== null}
+                    aria-busy={creating === "rematch" || undefined}
                     data-testid="bot-rematch"
                   >
-                    {BUTTONS.rematchBot(ctx.me === "w" ? "b" : "w")}
+                    {creating === "rematch" ? BUTTONS.starting : BUTTONS.rematchBot(ctx.me === "w" ? "b" : "w")}
                   </button>
                   {controller.restart ? (
                     <button type="button" className="g-act" onClick={() => {
                         trackGame("game_over_cta", { cta: "restart" });
                         controller.restart?.();
                       }}
+                      disabled={creating !== null}
+                      aria-busy={creating === "restart" || undefined}
                       data-testid="bot-restart"
                     >
-                      {BUTTONS.restart}
+                      {creating === "restart" ? BUTTONS.starting : BUTTONS.restart}
                     </button>
                   ) : null}
                 </>

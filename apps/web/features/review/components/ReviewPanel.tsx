@@ -107,6 +107,13 @@ export function ReviewPanel() {
     setTab(t);
     trackReview("review_tab_switched", { tab: t });
   };
+  // A tab chosen with the pointer hands focus to its panel (`detail` is 0 for a keyboard activation): the tablist
+  // owns ←/→/Home/End only while it has focus (WAI-ARIA tabs), so after a click those keys step the game again
+  // (plan §4.1) instead of switching tabs. Keyboard users keep the roving focus on the tab.
+  const clickTab = (t: "coach" | "moves", e: { detail: number }) => {
+    pick(t);
+    if (e.detail > 0) bodyRef.current?.focus({ preventScroll: true });
+  };
 
   return (
     <div className="rv-side" data-testid="review-panel" aria-label={COPY.panelLabel} role="region" data-state={phase.kind} data-mode={mode}>
@@ -138,7 +145,7 @@ export function ReviewPanel() {
             aria-selected={tab === "coach"}
             aria-controls="rv-body"
             tabIndex={tab === "coach" ? 0 : -1}
-            onClick={() => pick("coach")}
+            onClick={(e) => clickTab("coach", e)}
             onKeyDown={(e) => {
               if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
                 e.preventDefault();
@@ -158,7 +165,7 @@ export function ReviewPanel() {
             aria-selected={tab === "moves"}
             aria-controls="rv-body"
             tabIndex={tab === "moves" ? 0 : -1}
-            onClick={() => pick("moves")}
+            onClick={(e) => clickTab("moves", e)}
             onKeyDown={(e) => {
               if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
                 e.preventDefault();
@@ -217,11 +224,24 @@ export function ReviewPanel() {
           )}
         </div>
         {more && (coach || mode === "moment") ? (
+          // The cue is a pointer control too (staging M1, 2026-12-03: "More below" was only a label, tapping it did
+          // nothing): it scrolls the sheet by most of its height. Keyboard and screen-reader users scroll the focusable
+          // region itself, so the cue stays out of the tab order and the accessibility tree.
           <div className="rv-morecue" aria-hidden="true">
-            <span>
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={() => {
+                const el = bodyRef.current;
+                if (!el) return;
+                const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                el.scrollBy({ top: Math.max(48, el.clientHeight * 0.8), behavior: reduce ? "auto" : "smooth" });
+              }}
+              data-testid="review-more-below"
+            >
               {COPY.moreBelow}
               <ChevronDown />
-            </span>
+            </button>
           </div>
         ) : null}
       </div>

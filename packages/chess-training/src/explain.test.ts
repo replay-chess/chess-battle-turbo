@@ -4,7 +4,7 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { Chess, type Square } from "chess.js";
-import { evalText, explainItem, explainWrongMove, lookText, type ExplainInput } from "./explain";
+import { evalText, explainItem, explainWrongMove, lookText, stepHints, type ExplainInput } from "./explain";
 
 /** Lichess puzzle database rows (CC0 1.0, database.lichess.org): [id, FEN before the setup move, moves, rating]. */
 const FORKS: [id: string, fen: string, moves: string, rating: number][] = [
@@ -223,5 +223,43 @@ describe("other templates and the fallback", () => {
     assert.equal(evalText(null, -2), "-M2");
     assert.equal(evalText(null), null);
     assert.equal(lookText("pin"), "Look for a piece that cannot move without exposing a bigger one behind it.");
+  });
+});
+
+describe("stepHints: the hint before each of the member's moves (staging pass bc28075a, old M3)", () => {
+  // Knight h7 checks from f6, the king steps aside, then the QUEEN moves: the second hint must name the queen where it
+  // stands, never "your knight on h7" (the first move's piece and square).
+  const input: ExplainInput = { fen: "6k1/5p1N/8/8/8/8/8/3QK3 w - - 0 1", solution: ["h7f6", "g8h8", "d1h5"], theme: "kingsideAttack", kind: "puzzle" };
+
+  it("words each step from the position on the board at that step", () => {
+    const hints = stepHints(input);
+    assert.equal(hints.length, 2);
+    assert.equal(hints[0], explainItem(input).hint);
+    assert.equal(hints[0], "Look at your knight on h7. What can it see?");
+    assert.equal(hints[1], "Look at your queen on d1. What can it see?");
+    // Every square a hint names holds the member's named piece in that step's position.
+    const chess = new Chess(input.fen);
+    hints.forEach((hint, k) => {
+      if (k > 0) {
+        chess.move({ from: input.solution[2 * k - 2]!.slice(0, 2), to: input.solution[2 * k - 2]!.slice(2, 4) });
+        chess.move({ from: input.solution[2 * k - 1]!.slice(0, 2), to: input.solution[2 * k - 1]!.slice(2, 4) });
+      }
+      const m = /your (\w+) on ([a-h][1-8])/.exec(hint);
+      assert.ok(m, hint);
+      const piece = chess.get(m[2] as Square);
+      assert.ok(piece && piece.color === "w", `${hint}: no white piece on ${m[2]}`);
+    });
+  });
+
+  it("uses the game facts for the first move only (a bank item)", () => {
+    const bank: ExplainInput = { ...input, kind: "mistake", playedUci: "e1e2", refuteUci: "g8h8" };
+    const hints = stepHints(bank);
+    assert.equal(hints[0], explainItem(bank).hint);
+    assert.equal(hints[1], "Look at your queen on d1. What can it see?");
+  });
+
+  it("stops at an illegal later move and refuses an illegal first one", () => {
+    assert.equal(stepHints({ ...input, solution: ["h7f6", "g8h8", "d1d8", "h8g7", "a1a2"] }).length, 2);
+    assert.throws(() => stepHints({ ...input, solution: ["h7h1"] }));
   });
 });

@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import { HomeContinue } from "@repo/contracts/http/home";
 import { BankRow, Badges, DuePreview, SessionSummary, TrainItem } from "@repo/contracts/http/train";
 import { badgesFrom } from "./badges.server";
-import { bankRowOf, itemKindDb, itemKindWire, judgementWire, lastMoveOf, phaseWire, positionAfter, sanOf, trainItemOf } from "./dto.server";
+import { bankRowOf, itemKindDb, itemKindWire, judgementWire, lastMoveOf, phaseWire, positionAfter, puzzleSourceLabel, sanOf, trainItemOf } from "./dto.server";
 import { duePreviewOf } from "./today.server";
 import { summaryOf, type SessionRow } from "./sessions.server";
 import { continueOf } from "../home/home.server";
@@ -82,6 +82,7 @@ describe("Train DTOs", () => {
     assert.equal(after.text.wrongGameMove, before.text.wrongGameMove, "no coach wrong-move text: the read-time one stays");
     assert.equal(after.context!.costText, coach.cost);
     assert.equal(after.text.verified, true);
+    assert.equal(after.text.stepHints?.[0], coach.hint, "the first step's hint is the coach's");
     assert.deepEqual(build({ ...coach, v: 2 }).text, before.text, "a shape this build cannot read is ignored");
   });
 
@@ -103,6 +104,48 @@ describe("Train DTOs", () => {
     assert.equal(item.cardRef, null);
     assert.equal(item.cardReps, null);
     assert.equal(item.preview!.again.label, "< 10 min");
+  });
+
+  it("a multi-move item carries one hint per member move, each from the board at that step (staging old M3)", () => {
+    // Black's setup a8a7, then the member: Nf6+ (knight h7), Kh8, Qh5+ (the queen from d1). The second hint must name the
+    // queen where it stands, not "your knight on h7".
+    const item = trainItemOf(
+      { itemId: "i1", pass: 1, scheduled: true, source: { kind: "puzzle", card: null, snapshot: ["00step", "r5k1/5p1N/8/8/8/8/8/3QK3 b - - 0 1", "a8a7 h7f6 g8h8 d1h5", 1700, "kingsideAttack"] } },
+      NOW,
+      "UTC",
+      { timeZone: "UTC" },
+    );
+    TrainItem.parse(item);
+    assert.equal(item.text.hint, "Look at your knight on h7. What can it see?");
+    assert.deepEqual(item.text.stepHints, [item.text.hint, "Look at your queen on d1. What can it see?"]);
+    const bank = trainItemOf({ itemId: "i2", pass: 1, scheduled: true, source: { kind: "bank", card: cardRow() } }, NOW, "UTC", { timeZone: "UTC" });
+    assert.equal(bank.text.stepHints?.[0], bank.text.hint);
+    assert.equal(bank.text.stepHints?.length, Math.ceil(bank.solution.length / 2));
+  });
+
+  it("a puzzle's source line is true for that puzzle (staging old m10: 'matched' on a 2232 puzzle at 1744)", () => {
+    const build = (rating: number, memberRating?: number | null, reps?: number) =>
+      trainItemOf(
+        {
+          itemId: "i1",
+          pass: 1,
+          scheduled: true,
+          source: { kind: "puzzle", card: reps === undefined ? null : cardRow({ reps }), snapshot: ["00abc", PRE_SETUP_FEN, "d6g3 f1f5", rating, "hangingPiece"] },
+          ...(memberRating === undefined ? {} : { memberRating }),
+        },
+        NOW,
+        "UTC",
+        { timeZone: "UTC" },
+      ).sourceLabel;
+    assert.equal(build(2232, 1744), "Lichess puzzle · above your rating");
+    assert.equal(build(1894, 1744), "Lichess puzzle · matched to your rating", "R + 150 is the window's edge");
+    assert.equal(build(1895, 1744), "Lichess puzzle · above your rating");
+    assert.equal(build(1644, 1744), "Lichess puzzle · matched to your rating", "R − 100 is the window's edge");
+    assert.equal(build(1500, 1744), "Lichess puzzle · below your rating");
+    assert.equal(build(2232, 1744, 3), "Lichess puzzle · back for review", "a missed puzzle on its schedule");
+    assert.equal(build(1700, 1744, 0), "Lichess puzzle · matched to your rating");
+    assert.equal(build(1700), "Lichess puzzle", "no rating, no claim");
+    assert.equal(puzzleSourceLabel(1700, null, null), "Lichess puzzle");
   });
 
   it("a due preview's accessible name", () => {

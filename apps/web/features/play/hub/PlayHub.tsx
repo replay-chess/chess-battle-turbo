@@ -5,7 +5,9 @@
 // (`HubInitial`): no fetch on mount. States: default, search_empty, creating, error, limit (`loading` is
 // `HubSkeleton`, the route's loading.tsx).
 //
-//   Legend → the P8 seam `legendPlayTarget()` (today POST /api/games from the position, then /game/<ref>)
+//   Legend → the P8 seam `legendPlayTarget()`: with `learn-v3` on (`initial.legendPractice`) P8's practice route
+//            /play/legend/<slug>?entry=playhub&color= (study phase, the position's clock); off, POST /api/games from
+//            the position, then /game/<ref>
 //   Bot    → POST /api/games {mode: "BOT", start: initial, botElo, color, tc} → /game/<ref>
 //   Friend → POST /api/challenges → /play/friend/<code> (+ ?to=<opponent>)
 //   Online → /play/online?tc=&pos=&color= (prefetched on intent; no request here)
@@ -19,7 +21,7 @@ import type { EventProps } from "@repo/analytics";
 import type { GameCreateInput } from "@repo/contracts/http/games";
 import type { SubscriptionReason } from "@repo/contracts/http/codes";
 import { ratingText } from "@repo/game-core/rating/display";
-import { presetSeconds } from "@repo/game-core/rules/timeClass";
+import { presetPool, presetSeconds } from "@repo/game-core/rules/timeClass";
 import { BoardStage } from "@/components/layout/BoardStage";
 import { useOnline } from "@/components/shell/OnlineChip";
 import { Banner } from "@/components/ui/banner";
@@ -47,8 +49,10 @@ import {
   LIMIT_PAYMENT_TEXT,
   LIMIT_PAUSED_TEXT,
   LIMIT_TRIAL_TEXT,
+  LEGEND_PRACTICE_NOTE,
   LIVE_GAME_NOTE,
   NOTES,
+  PICK_POSITION_NOTE,
   OFFLINE_NOTE,
   onlineNote,
   opponentBar,
@@ -243,15 +247,18 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
 
   const legendAvailable = initial.positions.length > 0;
   const liveBlocksOnline = sel.tab === "online" && initial.liveGame !== null;
-  const ctaDisabled = !online || failure?.kind === "limit" || failure?.kind === "rate" || liveBlocksOnline || (sel.tab === "legend" && !sel.position);
-  const disabledNote = !online ? OFFLINE_NOTE : liveBlocksOnline ? LIVE_GAME_NOTE : null;
+  // Play This Position plays only a position the member can see selected: none when the search hides the selection
+  // (or every position), so a hidden earlier choice is never started by accident.
+  const legendHidden = sel.tab === "legend" && (!sel.position || !shown.some((p) => p.slug === sel.position!.slug));
+  const ctaDisabled = !online || failure?.kind === "limit" || failure?.kind === "rate" || liveBlocksOnline || legendHidden;
+  const disabledNote = !online ? OFFLINE_NOTE : liveBlocksOnline ? LIVE_GAME_NOTE : legendHidden && legendAvailable ? PICK_POSITION_NOTE : null;
   const friendEligible = friendRatedEligible(sel, ratedSlugs);
 
   const ctaProps = (): EventProps<"play_cta_clicked"> => {
     const legendSlug = (s: string | null) => (s && /^[a-z0-9][a-z0-9-]{0,79}$/.test(s) ? s : null);
     switch (sel.tab) {
       case "legend":
-        return { tab: "legend", tc: sel.tc, pool: lower(sel.pool), color: sel.color, position_mode: "legend", strength: null, rated: false, position_slug: legendSlug(preview.positionSlug) };
+        return { tab: "legend", tc: shownTc, pool: lower(presetPool(shownTc)), color: sel.color, position_mode: "legend", strength: null, rated: false, position_slug: legendSlug(preview.positionSlug) };
       case "bot":
         return { tab: "bot", tc: sel.tc, pool: lower(sel.pool), color: sel.color, position_mode: "start", strength: sel.strength, rated: false, position_slug: null };
       case "friend":
@@ -272,7 +279,12 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
     switch (sel.tab) {
       case "legend": {
         if (!sel.position) return;
-        const target = legendPlayTarget(sel.position.slug, { color: sideChoice(sel.color), tc: presetSeconds(sel.tc), from: "playhub" });
+        const target = legendPlayTarget(sel.position.slug, {
+          color: sideChoice(sel.color),
+          tc: presetSeconds(sel.tc),
+          from: "playhub",
+          practice: initial.legendPractice,
+        });
         if (target.kind === "navigate") {
           go(target.href);
           return;
@@ -349,8 +361,11 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
   });
   const own = { initials: initialsOf(initial.user.name), name: initial.user.name, sub: "" };
   const ownRating = rating.known ? ratingText(rating.rating, rating.games) : undefined;
-  const note = sel.tab === "online" ? onlineNote(sel.pool, sel.color) : NOTES[sel.tab];
-  const group = poolWord(sel.pool);
+  // P8's practice route plays the position at its own clock: the Legend tab shows that clock, locked.
+  const practiceTc = sel.tab === "legend" && initial.legendPractice ? (legendCard?.tc ?? null) : null;
+  const shownTc = practiceTc ?? sel.tc;
+  const note = sel.tab === "online" ? onlineNote(sel.pool, sel.color) : sel.tab === "legend" && initial.legendPractice ? LEGEND_PRACTICE_NOTE : NOTES[sel.tab];
+  const group = poolWord(practiceTc ? presetPool(practiceTc) : sel.pool);
 
   const banners = (
     <>
@@ -383,17 +398,17 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
       <BoardStage
         label="Board"
         asideWidth="hub"
-        top={<HubBar kind="opponent" {...opp} clock={sel.tc} testId="hub-opponent-bar" />}
-        bottom={<HubBar kind="self" {...own} avatarUrl={initial.user.avatarUrl} rating={ownRating} clock={sel.tc} testId="hub-own-bar" />}
+        top={<HubBar kind="opponent" {...opp} clock={shownTc} testId="hub-opponent-bar" />}
+        bottom={<HubBar kind="self" {...own} avatarUrl={initial.user.avatarUrl} rating={ownRating} clock={shownTc} testId="hub-own-bar" />}
         board={<HubBoard fen={preview.fen} label={preview.label} orientation={orientation} />}
         aside={
           <div className="hub-side">
-            <HubStrip {...opp} clock={sel.tc} />
+            <HubStrip {...opp} clock={shownTc} />
             <HubPreviewCard
               fen={preview.fen}
               boardLabel={preview.label}
               orientation={orientation}
-              tc={sel.tc}
+              tc={shownTc}
               group={group}
               name={preview.name}
               sub={preview.sub}
@@ -436,7 +451,7 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
                   />
                 ) : null}
                 {sel.tab === "online" ? <OnlineOptions pos={sel.onlinePos} onPos={(p) => change({ key: "pos", value: p })} legendAvailable={initial.pod !== null} disabled={busy} /> : null}
-                <TimeControlPicker value={sel.tc} onChange={(tc) => change({ key: "tc", value: tc })} disabled={busy} />
+                <TimeControlPicker value={shownTc} onChange={(tc) => change({ key: "tc", value: tc })} disabled={busy || practiceTc !== null} />
                 <ColourPicker value={sel.color} onChange={(c) => change({ key: "color", value: c })} disabled={busy} />
                 {sel.tab === "friend" && sel.opponent ? <OpponentHint opponent={sel.opponent} /> : null}
                 <HubSummaryCard
@@ -445,7 +460,7 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
                   orientation={orientation}
                   name={preview.name}
                   sub={preview.sub}
-                  line={`${group} ${sel.tc} · ${colourLabel(sel.color)}`}
+                  line={`${group} ${shownTc} · ${colourLabel(sel.color)}`}
                 />
               </HubTabs>
             </div>

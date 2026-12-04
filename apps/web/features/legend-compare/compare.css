@@ -81,6 +81,14 @@
   .lc-tab { flex: 1 1 auto; min-height: 44px; padding: 0 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--cb-text-soft); font: 0.8125rem var(--font-geist-sans, system-ui), system-ui, sans-serif; cursor: pointer; margin-bottom: -1px; white-space: nowrap; }
   .lc-tab[aria-selected="true"] { color: var(--cb-text); font-weight: 500; border-bottom-color: var(--cb-accent); }
   .lc-tab:focus-visible { outline: 2px solid var(--cb-text); outline-offset: -2px; }
+  /* A narrow panel (the 330 px aside at 1024 px, or a long legend name: "Capablanca's Moves") gives each of the four
+     tabs an equal share and lets a label take a second line, so every tab is whole and in view. One line each, the row
+     was 349 px in a 328 px panel and "Practice" was cut with nothing showing that the row scrolls (staging m12,
+     2026-12-03). The row still scrolls as a last resort. */
+  .lc-tabs { container: lc-tabs / inline-size; }
+  @container lc-tabs (width < 420px) {
+    .lc-tab { flex: 1 1 0; min-width: 0; padding: 4px 6px; white-space: normal; line-height: 1.25; text-align: center; }
+  }
   .lc-panel { flex: 1 1 auto; min-height: 0; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
   @container rc-stage (height <= 620px) { .lc-panel { padding: 12px; gap: 10px; } }
   .lc-foot { flex: none; padding: 12px 16px; border-top: 1px solid var(--cb-border); display: flex; gap: 6px; }

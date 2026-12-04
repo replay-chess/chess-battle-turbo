@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { RetryCountdown } from "@/components/system/RetryCountdown";
 import { formatMmSs } from "@/components/system/countdown";
 import { useRetryCountdown } from "@/components/system/useRetryCountdown";
-import { ApiError, shortEventId } from "@/lib/api/errors";
+import { ApiError, failureKindOf, shortEventId } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
 
 export type ErrorStateVariant = "inline" | "offline" | "rate_limited";
@@ -107,18 +107,24 @@ function Failed({
   const [copied, setCopied] = useState(false);
   const apiError = error instanceof ApiError ? error : undefined;
   const event = shortEventId(apiError?.requestId);
-  const serverSide = apiError ? apiError.status >= 500 : false;
+  // Offline is the `offline` variant; here a timeout and a server-side failure (a 5xx, or a network error while the
+  // browser is online) are told apart from a request the client got wrong (staging 2026-12-03 M3).
+  const failure = kind === "offline" ? "offline" : failureKindOf(error, true);
   const state = kind === "offline" ? "offline" : retrying ? "retrying" : tried ? "failed_again" : "default";
 
   const title = kind === "offline" ? "Needs a connection" : `Couldn’t load ${object}`;
   const body =
     kind === "offline"
       ? "This loads when you’re back online."
-      : state === "failed_again"
-        ? serverSide
-          ? "Still not working. We’ve been notified and are looking at it."
-          : "Still not working. Check your connection and try again."
-        : "Trying again usually fixes it.";
+      : failure === "timeout"
+        ? state === "failed_again"
+          ? "Still too slow. Try again in a minute."
+          : "It took too long to answer. Trying again usually fixes it."
+        : state === "failed_again"
+          ? failure === "server"
+            ? "Still not working. We’ve been notified and are looking at it."
+            : "Still not working. Check your connection and try again."
+          : "Trying again usually fixes it.";
 
   const copy = async () => {
     if (!apiError?.requestId) return;

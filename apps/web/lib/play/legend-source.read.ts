@@ -19,7 +19,7 @@ import type { Side } from "@repo/contracts/socket/game";
 import { Chess } from "chess.js";
 import type { GamesDb } from "@/lib/games/snapshot.server";
 import { fenSide, metaForPosition, prefixFromPgn, sideOf, type StartPosition } from "@/lib/games/start.server";
-import type { LegendRef, PositionCard, PositionDetail, PositionTc, PracticePositions } from "./legend-play";
+import { fenKey, type LegendRef, type PositionCard, type PositionDetail, type PositionTc, type PracticePositions } from "./legend-play";
 
 /** At most this many cards reach the hub (P8 `positionsVolume` practice set: ≤ 50). */
 export const PRACTICE_LIMIT = 50;
@@ -48,7 +48,7 @@ const DESIGN_ORDER: Readonly<Record<string, { order: number | null; tc: Position
   "4r1k1/p1pb1ppp/Qbp1r3/8/1P6/2Pq1B2/R2P1PPP/2B2RK1 b - -": { order: null, tc: tc(5, 3) }, // paulsen-morphy-1857
 };
 
-export const fenKey = (fen: string): string => fen.trim().split(/\s+/).slice(0, 4).join(" ");
+export { fenKey };
 
 /** One `chess_positions` row with its legends (the statement below). */
 export type LegendPositionRow = {

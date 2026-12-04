@@ -5,7 +5,7 @@
 // settings stays hidden until P10, handoff H-05) and the resign confirmation: a Popover anchored to ⋯ on desktop,
 // a bottom Sheet on phones, with focus on Keep Playing.
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { absPly } from "@repo/game-core/client/reducer";
 import type { ActionsVariant } from "@repo/game-core/client/viewState";
 import { trackGame } from "@/lib/analytics/game-events";
@@ -17,6 +17,7 @@ import { BUTTONS, copyCtx, RESIGN_TITLE, resignBody } from "../copy";
 import { useController, useDispatch, useGame, usePrefs, useView } from "./GameContext";
 import { GameOverCard, type ResultSlots } from "./GameOverCard";
 import { BOARD_SETTINGS_ITEM, gameMenuItems } from "./gameMenu";
+import { menuButtonPlyKey } from "../keys/useGameHotkeys";
 import { openBoardSettings } from "@/features/settings/board-sheet-url";
 import { useFlag } from "@/lib/flags/client";
 import { Settings2 } from "lucide-react";
@@ -73,15 +74,21 @@ function GameMenu({ actions, variant }: { actions: ActionsVariant; variant: "row
   const plies = useGame((g) => absPly(g.state) - g.state.startPly);
   const boardSettingsOn = useFlag("account-v3");
   const { resign: canResign, abort: canAbort, botDraw: canBotDraw, boardSettings, label } = gameMenuItems(actions, plies, { boardSettings: boardSettingsOn });
+  const controller = useController();
+  // ↑/↓ on the closed ⋯ button step to the first/latest move like everywhere else on the page; preventing the
+  // default keeps Radix from opening the menu on ArrowDown (Enter/Space still open it).
+  const onTriggerKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (menuButtonPlyKey(controller, e)) e.preventDefault();
+  };
   return (
     <Menu modal={false}>
       <MenuTrigger asChild>
         {variant === "row" ? (
-          <button type="button" className="g-act g-sq44" aria-label={label} data-testid="game-menu-button">
+          <button type="button" className="g-act g-sq44" aria-label={label} data-testid="game-menu-button" onKeyDown={onTriggerKeyDown}>
             <IconMore size={18} />
           </button>
         ) : (
-          <button type="button" className="g-foot__btn" aria-label={label} data-testid="game-menu-button-bar">
+          <button type="button" className="g-foot__btn" aria-label={label} data-testid="game-menu-button-bar" onKeyDown={onTriggerKeyDown}>
             <IconMore size={18} />
             {BUTTONS.more}
           </button>

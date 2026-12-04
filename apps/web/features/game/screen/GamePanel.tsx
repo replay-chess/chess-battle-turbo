@@ -61,8 +61,14 @@ export function GamePanel({ resultSlots, extras }: { resultSlots?: ResultSlots; 
         <MoveList />
       </div>
       <MoveStrip />
-      <OfferBar />
-      <GameToast />
+      {/* The dock: the offer bars (draw received, rematch) and the game toasts. Side mode: no box of its own, they sit
+          above the action row as before. Stack mode: it sticks to the bottom of the strip under the board, just above
+          the control bar (plan 4.2 rules 2 and 5), so a draw offer's Accept / Decline and "… declined the draw" are on
+          screen even where that strip is 64 px tall (531×682: both were under the control bar; staging 2026-12-03). */}
+      <div className="g-dock" data-testid="game-dock">
+        <OfferBar />
+        <GameToast />
+      </div>
       <GameActionRow botActions={extras?.botActions} />
     </div>
   );

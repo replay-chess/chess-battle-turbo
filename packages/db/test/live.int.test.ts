@@ -416,6 +416,26 @@ describe("@repo/db live store (Postgres)", { skip: TEST_URL ? false : "TEST_DATA
     assert.deepEqual([again?.id, again?.created], [r.id, false]);
   });
 
+  it("regression: staging M7 — no rematch while either player is playing another human game (one live game per player)", async () => {
+    const w = await makeUser(db, "mw");
+    const bl = await makeUser(db, "mb");
+    const other = await makeUser(db, "mo");
+    const parent = await playingGame(w, bl);
+    await finishGame(rt, {
+      gameId: parent.id, moves: "", clocksMs: [], plyCount: 0, fen: INITIAL_FEN, whiteTimeMs: 1, blackTimeMs: 1,
+      method: "resignation", winner: "b", pgn: null, endedAt: new Date(),
+    });
+    // Between the end and the rematch accept, Black started another live human game.
+    const elsewhere = await playingGame(other, bl);
+    assert.equal((await gameRow(db, elsewhere.id)).status, "IN_PROGRESS");
+    assert.equal(await createRematch(rt, { parentId: parent.id, offererId: w.id, accepterId: bl.id }), null, "refused: Black is busy");
+    assert.equal((await db.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM games WHERE "rematchOfId" = ${parent.id}`))[0]!.n, 0);
+    // Once that game is over, the rematch goes through.
+    await abortGame(rt, { gameId: elsewhere.id, abortedBy: "timeout", endedAt: new Date() });
+    const r = await createRematch(rt, { parentId: parent.id, offererId: w.id, accepterId: bl.id });
+    assert.equal(r?.created, true);
+  });
+
   it("restore list and stale sweep (Q7: abort < 2 plies after 30 min, abandon after 2 h)", async () => {
     const w = await makeUser(db, "sw");
     const bl = await makeUser(db, "sb");
