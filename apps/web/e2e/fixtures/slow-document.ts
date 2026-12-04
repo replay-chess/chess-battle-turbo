@@ -35,6 +35,9 @@ export type SlowDocumentProxy = {
   resets(): readonly string[];
   /** Delays the answer to every request whose pathname matches by `ms` (null: none). */
   delay(match: ((pathname: string) => boolean) | null, ms?: number): void;
+  /** Answers every request whose pathname matches with `status` and an empty JSON error itself (null: none): a server
+   * that is reachable but failing (a 503 from the platform). */
+  fail(match: ((pathname: string) => boolean) | null, status?: number): void;
   close(): Promise<void>;
 };
 
@@ -56,6 +59,8 @@ export async function startSlowDocumentProxy(opts: {
   let resetMatch: ((pathname: string) => boolean) | null = null;
   let delayMatch: ((pathname: string) => boolean) | null = null;
   let delayMs = 0;
+  let failMatch: ((pathname: string) => boolean) | null = null;
+  let failStatus = 503;
   const resetLog: string[] = [];
   /** Where the streamed part starts: the first Suspense segment or the RSC payload, whichever comes first. */
   const STREAMED = [Buffer.from('<div hidden id="S:'), Buffer.from("<script>(self.__next_f=")];
@@ -73,6 +78,11 @@ export async function startSlowDocumentProxy(opts: {
     if (resetMatch?.(url.pathname)) {
       resetLog.push(url.pathname);
       req.socket.destroy();
+      return;
+    }
+    if (failMatch?.(url.pathname)) {
+      res.writeHead(failStatus, { "content-type": "application/json", "cache-control": "no-store" });
+      res.end(JSON.stringify({ error: { code: "unavailable", message: "e2e proxy failure" } }));
       return;
     }
     const isDocument =
@@ -173,6 +183,10 @@ export async function startSlowDocumentProxy(opts: {
     delay(match, ms = 0) {
       delayMatch = match;
       delayMs = ms;
+    },
+    fail(match, status = 503) {
+      failMatch = match;
+      failStatus = status;
     },
     close: () =>
       new Promise<void>((resolve) => {

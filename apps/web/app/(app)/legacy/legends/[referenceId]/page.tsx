@@ -139,14 +139,17 @@ export default async function LegendDetailPage({ params }: Props) {
           )}
 
           <div className="flex-1">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
+            {/* The name and the two CTAs share a row only from lg: between sm and lg (iPad portrait, 768 px beside the
+                rail) the unshrinkable buttons pushed the page 48 px sideways ("…with a Frie", staging pass bc28075a
+                M4, LEARN_PUBLIC_V3 off); there the CTAs go under the name and may wrap. */}
+            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-4">
               <h1
                 style={{ fontFamily: "'Instrument Serif', serif" }}
                 className="text-4xl sm:text-5xl text-cb-text"
               >
                 {legend.name}
               </h1>
-              <div className="fixed bottom-[var(--rc-fixed-bottom,0px)] left-[var(--rc-nav-w,0px)] right-0 z-50 p-3 pb-[max(0.75rem,var(--rc-fixed-pad-bottom,0px))] bg-cb-backdrop backdrop-blur-sm border-t border-cb-border flex flex-row gap-2 sm:static sm:bg-transparent sm:p-0 sm:border-0 sm:backdrop-blur-none sm:flex-shrink-0">
+              <div className="fixed bottom-[var(--rc-fixed-bottom,0px)] left-[var(--rc-nav-w,0px)] right-0 z-50 p-3 pb-[max(0.75rem,var(--rc-fixed-pad-bottom,0px))] bg-cb-backdrop backdrop-blur-sm border-t border-cb-border flex flex-row gap-2 sm:static sm:bg-transparent sm:p-0 sm:border-0 sm:backdrop-blur-none sm:flex-wrap lg:flex-nowrap lg:flex-shrink-0">
                 <Link
                   href={`/play?legend=${legend.referenceId}`}
                   className="group relative flex-1 sm:flex-initial inline-flex items-center justify-center overflow-hidden px-3 py-3 sm:px-8 bg-cb-accent text-cb-accent-fg transition-all duration-300 text-center"

@@ -21,6 +21,7 @@ import { test as leaseTest } from "../../fixtures/lease";
 import { test as telemetryTest } from "../../fixtures/telemetry";
 import { e2eDatabaseUrl } from "../review/_lib/review";
 import { expectNoAxeViolations } from "../../devices/a11y";
+import { SIGN_UP_PATH } from "../../fixtures/p11-build";
 
 const test = mergeTests(authTest, telemetryTest, leaseTest);
 // Both learn catalogue specs lease `learn-fresh`: serial in each file (fixtures/lease.ts, users.test.ts).
@@ -168,7 +169,7 @@ test.describe("positions catalogue (S1) @p8", () => {
     await hydrated(page);
     await expect(cta(page)).toHaveAttribute("data-visitor", "out");
     await expect(cta(page)).toContainText("Start 7-day Free Trial");
-    await expect(cta(page)).toHaveAttribute("href", `/sign-in?redirect_url=${encodeURIComponent(`/play/legend/${set[0]!.slug}?entry=catalogue`)}`);
+    await expect(cta(page)).toHaveAttribute("href", `${SIGN_UP_PATH}?redirect_url=${encodeURIComponent(`/play/legend/${set[0]!.slug}?entry=catalogue`)}`);
     // No "Included" tag (OD-9) and no legend move anywhere in the HTML (§11).
     await expect(page.locator("body")).not.toContainText("Included");
   });
@@ -325,3 +326,24 @@ test.describe("positions pages: axe and the one-viewport rule @p8", () => {
   }
 });
 
+
+// regression: position-blurb-short-screen (staging pass 8-9-11 m6): under 700 px of height the description was hidden
+// (`vh700:hidden`) while the panel held about 200 px of empty space. It is clamped instead, and the panel still fits.
+test.describe("S2 on short screens", () => {
+  for (const viewport of [
+    { width: 1440, height: 682 },
+    { width: 1024, height: 591 },
+  ]) {
+    test(`${viewport.width}×${viewport.height}: the description shows, the panel does not overflow`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/legends/positions/kasparov-topalov-1999", { waitUntil: "domcontentloaded" });
+      const blurb = page.getByTestId("position-blurb");
+      await expect(blurb).toBeVisible();
+      expect((await blurb.boundingBox())!.height).toBeGreaterThan(20);
+      await expect(blurb).toContainText("You play");
+      const panel = page.getByRole("region", { name: "About this position" });
+      const fits = await panel.evaluate((el) => el.scrollHeight <= el.clientHeight + 1);
+      expect(fits, "the panel holds its content without scrolling").toBe(true);
+    });
+  }
+});

@@ -3,6 +3,7 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { buildCompleteSentence, joinList, moveLabel, possessive } from "./sentence";
+import { starsForResults } from "./stars";
 
 const cp = { prompt: "p", hint: "h", correctText: "c", badge: "best", alsoAccept: [] };
 const STEPS = [
@@ -45,11 +46,20 @@ describe("buildCompleteSentence", () => {
     );
   });
 
-  it("after_wrong is neither first try nor a hint", () => {
+  // regression: lesson-stars-vs-summary (staging pass 8-9-11 M6): a checkpoint found after a wrong try costs no star
+  // (stars.ts), so the sentence names it instead of leaving it out of the count.
+  it("after_wrong is neither first try nor a hint: it is named, and the sentence says it cost no star", () => {
     assert.equal(
       buildCompleteSentence({ 25: "after_wrong", 31: "first_try", 33: "after_wrong" }, STEPS, MORPHY),
-      "You found 1 of Morphy's 3 moves on the first try.",
+      "You found 1 of Morphy's 3 moves on the first try and 13.Rxd7 and 17.Rd8# after wrong tries. Wrong tries don't cost a star.",
     );
+    // The staging run: h3 then Rxd7, a hint at 16.Qb8+, Rd8# at once → 2 stars.
+    assert.equal(
+      buildCompleteSentence({ 25: "after_wrong", 31: "hint", 33: "first_try" }, STEPS, MORPHY),
+      "You found 1 of Morphy's 3 moves on the first try and 13.Rxd7 after a wrong try, and used one hint on 16.Qb8+. Wrong tries don't cost a star.",
+    );
+    assert.equal(starsForResults({ 25: "after_wrong", 31: "hint", 33: "first_try" }), 2);
+    assert.equal(starsForResults({ 25: "after_wrong", 31: "first_try", 33: "after_wrong" }), 3);
   });
 
   it("ignores results on plies that are not checkpoints and takes steps in any order", () => {

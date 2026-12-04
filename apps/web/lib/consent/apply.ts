@@ -7,7 +7,8 @@
 //                  withdrawal on the same page: opt_in_capturing(). The first-touch cookie rc_ft (UTM + landing
 //                  path, 30 days) is written only now.
 //   analytics off  (withdraw) opt_out_capturing(); reset(); drop the queue; delete every ph_* cookie and
-//                  local/session storage key, and rc_ft.
+//                  local/session storage key, and rc_ft. Also on a first rejection and on every load whose stored
+//                  choice has analytics off: keys left from before the bar are deleted.
 //   replay on      Sentry.lazyLoadIntegration("replayIntegration") → addIntegration(replay({ mask all text, inputs
 //                  and media })); sampled only on error (replaysOnErrorSampleRate 1.0, session rate 0, set at init).
 //   replay off     getReplay()?.stop().
@@ -234,6 +235,8 @@ function withdrawAnalytics(deps: ApplyDeps): void {
 export function bootConsent(consent: ConsentChoice | null, deps: ApplyDeps = defaultDeps): void {
   if (!consent) return;
   if (consent.analytics) enableAnalytics(deps, false);
+  // Analytics not allowed: PostHog keys left from before the consent bar (or written by another tool) do not stay.
+  else clearPosthogStorage(deps);
   if (consent.replay) deps.startReplay();
 }
 
@@ -261,6 +264,9 @@ export function changeConsent(
   const was = prev ?? { analytics: false, replay: false, marketing: false };
   if (next.analytics && !was.analytics) enableAnalytics(deps, true);
   if (!next.analytics && was.analytics) withdrawAnalytics(deps);
+  // A first "Reject" (no earlier choice) clears PostHog keys too: a `ph_<key>_posthog` cookie from a visit before the
+  // consent bar existed survived the rejection (staging pass 8-9-11 m9).
+  else if (!next.analytics) clearPosthogStorage(deps);
   if (next.replay && !was.replay) deps.startReplay();
   if (!next.replay && was.replay) deps.stopReplay();
   if (next.analytics && !was.analytics) {

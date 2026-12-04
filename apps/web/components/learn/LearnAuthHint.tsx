@@ -8,8 +8,11 @@
  * request, no Clerk import. The server HTML is the signed-out variant; after hydration the signed-in variant swaps in
  * inside the same fixed box (`w-[236px]`, `h-11`), so nothing shifts. On phones (≤ 600 px) only the first button shows.
  *
- * The disc is decorative (`aria-hidden`), as in P3's how-we-grade nav: the hint does not carry the member's profile
- * reference, and the profile page is P10's. P11 may turn it into the `/profile` link once that route exists.
+ * The disc is the member's account entry: a link to `/profile` (the own profile: `/@me` with `account-v3`, the legacy
+ * `/profile/{ref}` without), as the marketing AuthHint's and the static frames' (phase-11 plan S16: "the account button
+ * is a plain link to /profile, no menu, no Clerk"); the app shell there has the account menu and Sign Out. It used to
+ * be a decorative disc, so a signed-in member had no way to their account from a Learn page (staging pass 8-9-11 m2).
+ * Client-side only: the page reads no session on the server.
  */
 import Link from "next/link";
 import { UserRound } from "lucide-react";
@@ -59,13 +62,15 @@ export function AuthHint({ signedInCta = "play", returnTo, preview, className }:
           {home ? "Home" : "Play"}
         </Link>
       </Button>
-      <span
-        aria-hidden="true"
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-cb-border-strong bg-cb-fill font-mono text-label text-cb-text-soft"
+      <Link
+        href="/profile"
+        prefetch={false}
+        aria-label="Your profile"
+        className="tap-target inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-cb-border-strong bg-cb-fill font-mono text-label text-cb-text-soft no-underline"
         data-testid="mkt-auth-avatar"
       >
-        {(!preview && hint.initials) || <UserRound className="size-4" />}
-      </span>
+        <span aria-hidden="true">{(!preview && hint.initials) || <UserRound className="size-4" />}</span>
+      </Link>
     </div>
   );
 }

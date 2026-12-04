@@ -13,6 +13,7 @@ import { expect as pwExpect, mergeTests, test as base, type Page } from "@playwr
 import { expectNoAxeViolations } from "../../devices/a11y";
 import { test as authTest } from "../../fixtures/auth";
 import { expect, test as telemetryTest } from "../../fixtures/telemetry";
+import { SIGN_UP_PATH } from "../../fixtures/p11-build";
 
 const test = mergeTests(telemetryTest, authTest);
 
@@ -97,7 +98,7 @@ test.describe("Opening drill, signed out @p8 @public", () => {
     await expect(page.getByTestId("drill-complete")).toContainText("Line complete. Start your free trial to get this line back tomorrow.");
     const cta = visible(page, "drill-cta");
     await expect(cta).toHaveText(/Start 7-day Free Trial/);
-    await expect(cta).toHaveAttribute("href", `/sign-in?redirect_url=${encodeURIComponent("/learn/openings/drill/italian-game")}`);
+    await expect(cta).toHaveAttribute("href", `${SIGN_UP_PATH}?redirect_url=${encodeURIComponent("/learn/openings/drill/italian-game")}`);
     await telemetry.expect("learn_paywall_hit", { surface: "drill_save", visitor: "out" }, { count: 1 });
     await telemetry.expect("opening_drill_completed", { slug: "italian-game", mistakes_count: 1, hints_count: 1, visitor: "out" }, { count: 1 });
     expect(apiCalls, "a signed-out drill and its completion send no request").toEqual([]);

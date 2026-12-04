@@ -17,6 +17,7 @@ import {
   slugAllocator,
   slugify,
   yearsOf,
+  assignSlugs,
 } from "./p11-catalog-rules";
 
 const KT_FEN = "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24";
@@ -117,5 +118,27 @@ describe("position prefix (no spoilers)", () => {
     assert.deepEqual(prefixToPosition("1. d4 d5", italian), { sans: [], reached: false });
     assert.deepEqual(prefixToPosition("1. e4 e9", italian), { sans: [], reached: false });
     assert.deepEqual(prefixToPosition(null, italian), { sans: [], reached: false });
+  });
+});
+
+// regression: return-target-p8-slugs (staging pass 8-9-11 m3): the adapter derived "garry-kasparov-veselin-topalov-1999"
+// for a position P8 serves as "kasparov-topalov-1999", so /api/return-target answered 204 for /play/legend/<slug> and the
+// pricing banner fell back to "you'll come back to Play".
+describe("assignSlugs", () => {
+  type Row = { slug: string | null; name: string };
+  const derive = (r: Row) => slugify(r.name);
+  it("keeps a row's stored slug and derives only for rows without one", () => {
+    const rows: Row[] = [
+      { slug: "kasparov-topalov-1999", name: "Garry Kasparov Veselin Topalov 1999" },
+      { slug: null, name: "Some Game" },
+    ];
+    assert.deepEqual(assignSlugs(rows, (r) => r.slug, derive), ["kasparov-topalov-1999", "some-game"]);
+  });
+  it("a derived slug never takes a stored one, wherever the stored row sits", () => {
+    const rows: Row[] = [
+      { slug: null, name: "Opera Game" },
+      { slug: "opera-game", name: "Morphy Duke 1858" },
+    ];
+    assert.deepEqual(assignSlugs(rows, (r) => r.slug, derive), ["opera-game-2", "opera-game"]);
   });
 });

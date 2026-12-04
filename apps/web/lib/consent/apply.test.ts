@@ -112,6 +112,16 @@ describe("bootConsent (page load with a stored choice)", () => {
     assert.deepEqual(h.ph.calls, ["init:phc_test", "register"]);
   });
 
+  it("a stored choice without analytics: leftover PostHog keys are deleted at load", () => {
+    const h = harness();
+    h.cookies.store.set("ph_phc_old_posthog", "x");
+    h.session.m.set("ph_phc_old_window_id", "w");
+    bootConsent(NO_CONSENT, h.deps);
+    assert.equal(h.cookies.store.size, 0);
+    assert.equal(h.session.m.size, 0);
+    assert.deepEqual(h.log, []);
+  });
+
   it("nothing allowed (or no cookie): no loader, no replay, no first-touch cookie", () => {
     const h = harness();
     bootConsent(NO_CONSENT, h.deps);
@@ -143,6 +153,21 @@ describe("changeConsent (a choice on this page)", () => {
     changeConsent(cookieOf(NO_CONSENT), null, { method: "reject", source: "banner" }, h.deps);
     assert.deepEqual(h.log, []);
     assert.deepEqual(h.tracked, []);
+  });
+
+  // regression: consent-reject-leftover-posthog (staging pass 8-9-11 m9): a ph_*_posthog cookie from a visit before the
+  // consent bar survived a first Reject (no earlier choice, so nothing was "withdrawn").
+  it("reject with no earlier choice still deletes PostHog keys left from before; nothing loads", () => {
+    const h = harness();
+    h.cookies.store.set("ph_phc_old_posthog", "x");
+    h.cookies.store.set("rc_consent", "kept");
+    h.local.m.set("ph_phc_old_posthog", "{}");
+    h.local.m.set("rc-theme", "dark");
+    changeConsent(cookieOf(NO_CONSENT), null, { method: "reject", source: "banner" }, h.deps);
+    assert.deepEqual([...h.cookies.store.keys()], ["rc_consent"]);
+    assert.deepEqual([...h.local.m.keys()], ["rc-theme"]);
+    assert.deepEqual(h.log, []);
+    assert.deepEqual(h.ph.calls, []);
   });
 
   it("replay only: the Replay loader, no PostHog, no event", () => {

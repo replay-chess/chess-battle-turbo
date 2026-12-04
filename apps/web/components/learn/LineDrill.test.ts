@@ -117,6 +117,13 @@ describe("LineDrill reducer: the Italian Game drill (WP-0's line)", () => {
     assert.equal(s.wrong, null);
     assert.equal(s.fen, before.fen, "the board is back where it was");
     assert.equal(isUserTurn(s, italian), true);
+    // regression: drill-wrong-status-persists (staging pass 8-9-11 m7): the status outlives the slide-back and goes
+    // with the next action.
+    assert.equal(s.notice, "Nc3 is a fine move, but it isn't the Italian. 2.Nf3 develops with tempo: it attacks e5.");
+    assert.equal(drillReducer(s, { type: "hint" }, italian).notice, null, "Show the Move clears it");
+    s = play(s, italian, "g1f3", 4);
+    assert.equal(s.notice, null, "the right move clears it");
+    assert.equal(drillReducer({ ...s, notice: "x" }, { type: "restart", at: 5 }, italian).notice, null, "a restart clears it");
   });
 
   it("Show the Move counts one hint per ply, and the move then clears it", () => {

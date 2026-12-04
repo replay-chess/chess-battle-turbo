@@ -23,16 +23,17 @@ import Link from "next/link";
 import { BILLING_PLANS, formatPrice } from "@/lib/billing/plans";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 import { VISITOR_KINDS, type VisitorKind } from "@/lib/auth/client-hint";
+import { SIGN_UP_PATH } from "@/lib/auth/sign-up-path";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useVisitor } from "./useVisitor";
 
 /**
- * Where a signed-out visitor starts a trial. The plan's target is `/sign-up` (P11's v3 auth screens); this base has
- * no `/sign-up` page yet (P4 plan: "P11; P4 starts from the current Clerk `/sign-in` page"), so it is the Clerk
- * `/sign-in` page, which offers sign-up. P11 changes this one constant when `/sign-up` exists.
+ * Where a signed-out visitor starts a trial (plan §1.2 step 3): `/sign-up` (P11's page) in builds with the v3 public
+ * site, else Clerk's `/sign-in` page, which offers sign-up (lib/auth/sign-up-path.ts). It was a fixed "/sign-in"
+ * that P11 never switched, so "Start 7-day Free Trial" opened the sign-in form on dev (staging pass 8-9-11 M4).
  */
-export const SIGN_UP_PATH = "/sign-in";
+export { SIGN_UP_PATH };
 
 export const TRIAL_CTA_LABEL = `Start ${TRIAL_DAYS}-day Free Trial`;
 export const RENEW_CTA_LABEL = `Renew · ${formatPrice(BILLING_PLANS.monthly.priceCents)}/month`;

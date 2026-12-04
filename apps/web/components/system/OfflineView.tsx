@@ -24,7 +24,8 @@ import { dayLabel, readOfflineSummary, savedLabel, type OfflineSummary } from "@
 import { OFFLINE_BOT_PLAYABLE } from "@/lib/offline/offline-bot";
 import { CHECKING_MIN_MS, mmss, RETRY_EVERY_MS } from "@/lib/offline/onlineReducer";
 import { offlineBucket, trackOffline } from "@/lib/offline/telemetry";
-import { onlineStore, useOnlineState } from "@/lib/offline/useOnline";
+import { probeReachability } from "@/lib/offline/reachability";
+import { useOnlineState } from "@/lib/offline/useOnline";
 import { routeTemplateOf } from "@/lib/analytics/route-template";
 import {
   OFFLINE_COPY,
@@ -280,16 +281,16 @@ export function OfflineView() {
     let live = true;
     const started = Date.now();
     setChecking(true);
-    void onlineStore()
-      .probe({ minChecking: false })
-      .then(async (ok) => {
-        const left = CHECKING_MIN_MS - (Date.now() - started);
-        if (left > 0) await new Promise((r) => setTimeout(r, left));
-        if (!live) return;
-        setChecking(false);
-        if (ok) setRecovered(true);
-        else setNextRetryAt(Date.now() + RETRY_EVERY_MS);
-      });
+    // Any answer from the server means the connection is back (lib/offline/reachability.ts): a 503 offers "Reload
+    // this page", which shows the server's real answer, instead of "Retrying" for as long as the server struggles.
+    void probeReachability().then(async (reach) => {
+      const left = CHECKING_MIN_MS - (Date.now() - started);
+      if (left > 0) await new Promise((r) => setTimeout(r, left));
+      if (!live) return;
+      setChecking(false);
+      if (reach !== "unreachable") setRecovered(true);
+      else setNextRetryAt(Date.now() + RETRY_EVERY_MS);
+    });
     return () => {
       live = false;
     };

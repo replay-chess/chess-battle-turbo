@@ -38,6 +38,8 @@ import { cn } from "@/lib/utils";
 
 /** The 404 page shows at most this many rows. */
 export const NOT_FOUND_ROWS = 4;
+/** The room of NOT_FOUND_ROWS rows: 48 px each (`min-h-12`), the borders between them and the box's own two. */
+const RESULTS_MIN_HEIGHT = `calc(${NOT_FOUND_ROWS} * 3rem + ${NOT_FOUND_ROWS + 1}px)`;
 
 export type NotFoundRow = { key: string; type: SearchType; title: string; subtitle: string; href: string; icon: PageIcon | SearchType };
 
@@ -182,40 +184,44 @@ export function NotFoundSearchView({
           className="h-11 w-full min-w-0 rounded-none border border-cb-border-input bg-cb-surface pr-3 pl-9 text-[0.9375rem] text-cb-text placeholder:text-cb-text-soft focus:outline-2 focus:-outline-offset-1 focus:outline-cb-text pointer-coarse:text-base"
         />
       </span>
-      <div
-        role="list"
-        aria-label={searching ? "Search results" : "Popular pages"}
-        data-testid="not-found-results"
-        className="flex flex-col border border-cb-border bg-cb-surface"
-      >
-        {rows.map((row, rank) => {
-          const Icon = ICONS[row.icon];
-          return (
-            <div key={row.key} role="listitem" className="border-b border-cb-border last:border-b-0">
-            <a
-              href={row.href}
-              onClick={() => open(row, rank)}
-              data-testid="not-found-row"
-              data-type={row.type}
-              className="flex min-h-12 items-center gap-3 px-3.5 py-1.5 text-[0.9375rem] text-cb-text no-underline hover:bg-cb-fill focus-visible:-outline-offset-2"
-            >
-              <span aria-hidden="true" className="inline-flex size-8 flex-none items-center justify-center rounded-full bg-cb-fill text-cb-text">
-                <Icon size={16} strokeWidth={2} />
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
-                <span className="truncate">{row.title}</span>
-                <span className="truncate text-[0.8125rem] text-cb-text-soft">{row.subtitle}</span>
-              </span>
-              <ArrowRight aria-hidden="true" size={16} className="flex-none" />
-            </a>
+      {/* The list's box keeps the room of NOT_FOUND_ROWS rows (48 px each + borders): the page centres its column,
+          so a list that shrank as the visitor typed moved the heading and the field (staging pass 8-9-11 m4). */}
+      <div style={{ minHeight: RESULTS_MIN_HEIGHT }} data-testid="not-found-results-box">
+        <div
+          role="list"
+          aria-label={searching ? "Search results" : "Popular pages"}
+          data-testid="not-found-results"
+          className="flex flex-col border border-cb-border bg-cb-surface"
+        >
+          {rows.map((row, rank) => {
+            const Icon = ICONS[row.icon];
+            return (
+              <div key={row.key} role="listitem" className="border-b border-cb-border last:border-b-0">
+              <a
+                href={row.href}
+                onClick={() => open(row, rank)}
+                data-testid="not-found-row"
+                data-type={row.type}
+                className="flex min-h-12 items-center gap-3 px-3.5 py-1.5 text-[0.9375rem] text-cb-text no-underline hover:bg-cb-fill focus-visible:-outline-offset-2"
+              >
+                <span aria-hidden="true" className="inline-flex size-8 flex-none items-center justify-center rounded-full bg-cb-fill text-cb-text">
+                  <Icon size={16} strokeWidth={2} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
+                  <span className="truncate">{row.title}</span>
+                  <span className="truncate text-[0.8125rem] text-cb-text-soft">{row.subtitle}</span>
+                </span>
+                <ArrowRight aria-hidden="true" size={16} className="flex-none" />
+              </a>
+              </div>
+            );
+          })}
+          {empty ? (
+            <div role="listitem" className="flex min-h-12 items-center px-3.5 py-1.5 text-[0.9375rem] text-cb-text-soft">
+              Nothing matches “{q.trim()}”. The help center has guides for every page.
             </div>
-          );
-        })}
-        {empty ? (
-          <div role="listitem" className="flex min-h-12 items-center px-3.5 py-1.5 text-[0.9375rem] text-cb-text-soft">
-            Nothing matches “{q.trim()}”. The help center has guides for every page.
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
       <p aria-live="polite" className="sr-only" data-testid="not-found-live">
         {searching ? `${rows.length} ${rows.length === 1 ? "result" : "results"}` : ""}

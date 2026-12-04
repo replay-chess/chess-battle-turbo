@@ -107,6 +107,14 @@ test.describe("pricing v3 signed out @p11 @public @smoke", () => {
     await expect(banner).toContainText("Coaching needs a membership.");
     await expect(visible(page, "pricing-cta")).toHaveAttribute("href", "/sign-up?plan=yearly&source=pricing&redirect_url=%2Fplay");
 
+    // regression: pricing-banner-p8-slug (staging pass 8-9-11 m3): a legend position under P8's slug resolves to its
+    // label (the return-target adapter derived its own position slugs and answered 204, so the banner said "Play").
+    if (!isMobile) {
+      const kt = "/play/legend/kasparov-topalov-1999?entry=detail";
+      await openPricing(page, `?reason=required&redirect_url=${encodeURIComponent(kt)}`);
+      await expect(visible(page, "pricing-destination")).toHaveText(/^Play · .*Kasparov vs .*Topalov$/, { timeout: 30_000 });
+    }
+
     await openPricing(page, `?reason=required&redirect_url=${encodeURIComponent("https://evil.example/steal")}`);
     await expect(visible(page, "pricing-banner-required")).toContainText("to keep going.");
     await expect(page.locator("body")).not.toContainText("evil.example");

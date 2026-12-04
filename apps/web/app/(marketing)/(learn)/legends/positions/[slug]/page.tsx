@@ -105,7 +105,9 @@ export default async function LegendPositionPage({ params }: Params) {
         </Tag>
         <Tag>vs engine</Tag>
       </div>
-      <p className="m-0 text-cb-text-soft vh700:hidden tabbar:line-clamp-2" data-testid="position-blurb">
+      {/* Short screens clamp the description instead of hiding it: at 1440×682 it was gone and the panel held 200 px of
+          empty space (staging pass 8-9-11 m6). The panel scrolls if a clamp still does not fit. */}
+      <p className="m-0 text-cb-text-soft vh700:line-clamp-3 vh620:line-clamp-2 tabbar:line-clamp-2" data-testid="position-blurb">
         {d.blurb ? `${d.blurb} ` : ""}
         {youPlayLine(d.heroSide)}
       </p>

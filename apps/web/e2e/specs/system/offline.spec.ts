@@ -272,4 +272,47 @@ test.describe("offline page and per-user cache @p11 @prod-build", () => {
       await net.close();
     }
   });
+
+  // regression: sw-offline-while-online (staging pass 8-9-11 M2): online, one connection dropped on a navigation used to
+  // answer the precached /offline page at once ("You're Offline" while the server answered in 100 ms). The worker now
+  // retries while the browser is online (worker/navigation.ts). And the offline page's probe takes any answer from the
+  // server, a 503 included, as the connection being back: "Reload this page" shows the server's real answer.
+  test("online: a dropped navigation is retried, never the offline page; the offline page's probe takes a 503 as back online", async ({
+    browser,
+  }, testInfo) => {
+    test.setTimeout(180_000);
+    const net = await proxiedContext(browser, testInfo);
+    const { page, proxy } = net;
+    try {
+      await swControlled(page);
+      for (const path of ["/pricing", "/contact"]) {
+        // The first request for the page loses its connection; the next one is answered.
+        let dropped = 0;
+        proxy.reset((p) => p === path && dropped++ === 0);
+        const res = await page.goto(path, { waitUntil: "domcontentloaded" });
+        expect(dropped, `${path}: the first try was dropped`).toBeGreaterThanOrEqual(2);
+        expect(res?.status(), `${path}: the server's page`).toBe(200);
+        await expect(page.getByRole("heading", { name: "You’re Offline" }), path).toHaveCount(0);
+        expect(new URL(page.url()).pathname).toBe(path);
+      }
+      proxy.reset(null);
+
+      // Really offline: the offline page.
+      await net.offline(true);
+      await page.goto("/help", { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("heading", { name: "You’re Offline" })).toBeVisible({ timeout: 30_000 });
+      // Back on the network, but the server is failing: /api/health answers 503.
+      proxy.fail((p) => p === "/api/health", 503);
+      await net.offline(false);
+      await page.getByTestId("offline-retry").click();
+      await expect(page.getByTestId("offline-chip").filter({ visible: true })).toHaveText(/Back online/i, { timeout: 30_000 });
+      await expect(page.getByTestId("offline-retry")).toHaveAccessibleName("Reload this page");
+      proxy.fail(null);
+      await page.getByTestId("offline-retry").click();
+      await page.waitForURL("**/help", { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("heading", { name: "You’re Offline" })).toHaveCount(0, { timeout: 30_000 });
+    } finally {
+      await net.close();
+    }
+  });
 });

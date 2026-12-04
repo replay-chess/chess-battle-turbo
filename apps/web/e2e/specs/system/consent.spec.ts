@@ -248,6 +248,23 @@ test.describe("cookie consent", () => {
     expect(w.ingest.length).toBe(ingestBefore);
   });
 
+  // regression: account-menu-cookie-settings (staging pass 8-9-11 m11): plan S21 lists "Cookie settings" in the account
+  // menu too; the app's pages have no marketing footer, so a member had no way back to the choice there.
+  test("signed in: the account menu's Cookie Settings opens the preferences", { tag: ["@p11", "@local-only"] }, async ({ page }) => {
+    test.setTimeout(180_000);
+    const email = process.env.E2E_USER_C_EMAIL!;
+    test.skip(!email, "E2E_USER_C not provisioned");
+    await signInOnV3(page, email);
+    await page.goto("/home", { waitUntil: "domcontentloaded" });
+    await page.locator('[data-testid="shell-account-button"]:visible, [data-testid="shell-account-avatar"]:visible').first().click();
+    await page.locator('[data-testid="account-item-cookies"]:visible').click();
+    const dlg = prefs(page);
+    await expect(dlg).toBeVisible();
+    await expect(dlg.getByRole("switch", { name: "Essential" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(dlg).toBeHidden();
+  });
+
   test("signed in (member B): the choice is stored; a second device gets it from GET /api/consent and shows no bar", { tag: ["@p11", "@local-only"] }, async ({ browser }) => {
     test.setTimeout(180_000);
     const email = process.env.E2E_USER_B_EMAIL!;

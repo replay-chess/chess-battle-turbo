@@ -23,6 +23,7 @@ import { test as leaseTest } from "../../fixtures/lease";
 import { test as telemetryTest } from "../../fixtures/telemetry";
 import { expect } from "@playwright/test";
 import { expectNoAxeViolations } from "../../devices/a11y";
+import { SIGN_UP_PATH, SIGN_UP_PATH_RE } from "../../fixtures/p11-build";
 
 const test = mergeTests(authTest, telemetryTest, leaseTest);
 // Both learn catalogue specs lease `learn-fresh`: serial in each file (fixtures/lease.ts, users.test.ts).
@@ -171,6 +172,17 @@ test.describe("legends catalogue (S5) @p8", () => {
     await page.getByTestId("legends-clear").click();
     await expect(page.getByTestId("legend-card")).toHaveCount(cards.length);
     await expect(page).toHaveURL(/\/legends$/);
+    // regression: legends-search-layout-shift (staging pass 8-9-11 m4): typing never moves the heading, the field or
+    // Filter (the centred column used to re-centre as the list shrank).
+    const at = async () => Promise.all(["legends-search", "legends-filter"].map(async (id) => Math.round((await page.getByTestId(id).boundingBox())!.y)));
+    const before = await at();
+    const heading = Math.round((await page.locator("h1").first().boundingBox())!.y);
+    for (const q of ["m", "mor", "zzz"]) {
+      await page.getByTestId("legends-search").locator("input").fill(q);
+      await expect(page).toHaveURL(new RegExp(`q=${q}`));
+      expect(await at(), q).toEqual(before);
+      expect(Math.round((await page.locator("h1").first().boundingBox())!.y), q).toBe(heading);
+    }
   });
 
   test("keyboard: arrows move across the grid (roving tabindex)", async ({ page }) => {
@@ -206,7 +218,7 @@ test.describe("legend detail (S6) @p8", () => {
       await expect(play).toHaveAttribute("data-visitor", "out");
       await expect(play.locator('[data-cta-label="out"]')).toHaveText("Start Your 7-day Free Trial to Play");
       await expect(play.locator('[data-cta-label="member"]')).toHaveText("Play as Morphy");
-      await expect(play).toHaveAttribute("href", `/sign-in?redirect_url=${encodeURIComponent(`/play/legend/${morphy!.playSlug}?entry=legend`)}`);
+      await expect(play).toHaveAttribute("href", `${SIGN_UP_PATH}?redirect_url=${encodeURIComponent(`/play/legend/${morphy!.playSlug}?entry=legend`)}`);
       await expect(page.getByTestId("position-row").first()).toHaveAttribute("data-slug", morphy!.playSlug);
       await expect(page.getByTestId("legend-positions")).toContainText(/move \d+/);
     } else {
@@ -214,7 +226,7 @@ test.describe("legend detail (S6) @p8", () => {
     }
     if (morphy!.lessonsCount > 0) {
       await expect(page.getByTestId("famous-game-card")).toHaveCount(morphy!.lessonsCount);
-      await expect(page.getByTestId("famous-game-card").first()).toHaveAttribute("href", /^\/sign-in\?redirect_url=%2Flearn%2Flessons%2F/);
+      await expect(page.getByTestId("famous-game-card").first()).toHaveAttribute("href", new RegExp(`^${SIGN_UP_PATH_RE}\\?redirect_url=%2Flearn%2Flessons%2F`));
       // Signed out: the island has no pill and links to sign-up with the lesson as redirect_url.
       const island = page.getByTestId("lesson-progress-island");
       await expect(island).toHaveAttribute("data-state", "hidden");
@@ -235,6 +247,12 @@ test.describe("legend detail (S6) @p8", () => {
       if (l.playSlug) await expect(page.getByTestId("legend-play").locator('[data-cta-label="member"]')).toHaveText("Play This Position");
       else await expect(page.getByTestId("legend-play")).toHaveCount(0);
       expect(await page.content()).not.toMatch(/Play as /);
+      // regression: legend-count-vs-listed (staging pass 8-9-11 m5): the count says what the page lists ("2 positions"
+      // with none listed on Topalov's page).
+      const listed = await page.getByTestId("legend-positions").getByTestId("position-row").count();
+      if (listed === 0) await expect(page.getByTestId("legend-positions-count")).toHaveCount(0);
+      else await expect(page.getByTestId("legend-positions-count")).toHaveText(new RegExp(`^${listed} positions?$`, "i"));
+      expect(l.positionsCount, `${l.slug}: the card's count`).toBe(listed);
     }
   });
 
@@ -300,7 +318,7 @@ test.describe("legends guide (S12) @p8", () => {
       expect(await rows.count()).toBeLessThanOrEqual(Math.min(5, published));
       // Non-members open the legend's page; the start CTA sends them to sign-up with the lesson as redirect_url.
       await expect(rows.first()).toHaveAttribute("href", /^\/legends\/[a-z0-9-]+$/);
-      await expect(page.getByTestId("guide-start")).toHaveAttribute("href", /^\/sign-in\?redirect_url=%2Flearn%2Flessons%2F[a-z0-9-]+%3Ffrom%3Dguide$/);
+      await expect(page.getByTestId("guide-start")).toHaveAttribute("href", new RegExp(`^${SIGN_UP_PATH_RE}\\?redirect_url=%2Flearn%2Flessons%2F[a-z0-9-]+%3Ffrom%3Dguide$`));
     }
   });
 });

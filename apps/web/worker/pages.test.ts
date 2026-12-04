@@ -29,6 +29,10 @@ function deps(caches: FakeCaches, over: Partial<PageDeps> & { net?: () => Promis
     waitUntil: over.waitUntil ?? (() => undefined),
     timeoutMs: over.timeoutMs ?? 4_000,
     delay: over.delay ?? (() => new Promise<void>(() => undefined)), // never times out unless a test says so
+    // A network that throws is the browser being offline unless a test says otherwise (./navigation.ts retries only
+    // while online); retry waits are instant.
+    online: over.online ?? (() => false),
+    retryDelay: over.retryDelay ?? (async () => undefined),
   };
 }
 
@@ -77,6 +81,29 @@ describe("no current user", () => {
     await (await caches.open(pagesCacheName("userA"))).put(`${ORIGIN}/train/bank`, html("A's bank"));
     const res = await handlePage(nav("/train/bank"), deps(caches, { user: async () => null }));
     assert.equal(await res.text(), "You’re Offline");
+  });
+});
+
+// regression: sw-offline-while-online (staging pass 8-9-11 M2): online, one rejected fetch is retried (./navigation.ts)
+// before anything says "You're Offline".
+describe("a failed fetch while the browser is online", () => {
+  it("signed out: the retry's answer, never the offline page", async () => {
+    const caches = new FakeCaches();
+    await precacheOffline(caches);
+    let n = 0;
+    const d = deps(caches, { user: async () => null, online: () => true, net: async () => (n++ === 0 ? Promise.reject(new TypeError("reset")) : html("bank")) });
+    const res = await handlePage(nav("/train/bank"), d);
+    assert.equal(await res.text(), "bank");
+    assert.equal(d.fetched.length, 2);
+  });
+
+  it("a member with nothing cached: retried, then the offline page only when every try failed", async () => {
+    const caches = new FakeCaches();
+    await precacheOffline(caches);
+    const d = deps(caches, { online: () => true });
+    const res = await handlePage(nav("/play"), d);
+    assert.equal(await res.text(), "You’re Offline");
+    assert.equal(d.fetched.length, 3, "the first try and two retries");
   });
 });
 

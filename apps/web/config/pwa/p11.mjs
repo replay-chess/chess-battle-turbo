@@ -220,9 +220,9 @@ export function pwaHeaders(env = process.env) {
 //   - precache = the offline shell only (≤ 600 KB, scripts/check-sw-precache.mjs): the webpack runtime, framework and
 //     main-app chunks, the root and (system) layouts, the /offline (and /maintenance once it exists) page entries with
 //     their CSS and preloaded fonts, plus the two documents. Nothing else;
-//   - every navigation goes through one NetworkOnly route whose failure answers the precached /offline (next-pwa
-//     `fallbacks.document` adds that to every route with options); the member pages of the allow-list are answered
-//     earlier by worker/pages.ts; documents are never stored by Workbox;
+//   - every navigation goes through one NetworkOnly route whose failure goes to RECOVER_NAVIGATION (a retry while the
+//     browser is online, then the precached /offline, next-pwa `fallbacks.document`); the member pages of the
+//     allow-list are answered earlier by worker/pages.ts; documents are never stored by Workbox;
 //   - public static documents (the v3 marketing pages that never render per-user HTML: the `public_static` route
 //     class, NEXT_PUBLIC_PUBLIC_V3 only) are StaleWhileRevalidate in `rc-public` (30 entries, 7 days). `/`, `/pricing`
 //     and the catalogue (`/legends`, `/openings`, `/learn`) are NOT: in this base they render per-user chrome (the
@@ -262,6 +262,16 @@ export function keepOfflineShell(entries, compilation) {
   return { manifest, warnings: [] };
 }
 
+/**
+ * A navigation whose network fetch rejected (staging pass 8-9-11 M2: one failed fetch used to show "You're Offline" to
+ * an online visitor). `self.rcRecoverNavigation` is worker/navigation.ts (importScripts'd ahead of sw.js): it retries
+ * while the browser is online and answers the precached /offline page only when every try failed or the browser is
+ * offline. Without it (an old worker file), next-pwa's own `self.fallback`. Copied into sw.js as source: no closure.
+ */
+export const RECOVER_NAVIGATION = {
+  handlerDidError: async (ctx) => (typeof self.rcRecoverNavigation === "function" ? self.rcRecoverNavigation(ctx) : self.fallback(ctx.request)),
+};
+
 /** The kill build's only route: never matches (its cacheName marks the kill worker for scripts/check-sw-routes.mjs). */
 export const KILL_NO_ROUTE = { urlPattern: () => false, handler: "NetworkOnly", options: { cacheName: "rc-kill" } };
 
@@ -275,11 +285,13 @@ export function pwaV3Options(env = process.env) {
   const switches = p11SwitchesOf(env);
   const maintenancePage = existsSync(path.join(WEB_DIR, "app/(system)/maintenance/page.tsx"));
   const revision = env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || env.VERCEL_GIT_COMMIT_SHA || String(Date.now());
-  // A navigation answered by NetworkOnly; next-pwa adds the /offline fallback to it (it has `options`).
+  // A navigation answered by NetworkOnly (no timeout: a slow page is waited for, a 5xx is shown as the server sent it).
+  // A fetch that rejects goes to RECOVER_NAVIGATION (worker/navigation.ts: retries while the browser is online, then the
+  // precached /offline page); because the route has its own handlerDidError, next-pwa adds no second fallback.
   const navigationRoute = {
     urlPattern: ({ request }) => request.mode === "navigate",
     handler: "NetworkOnly",
-    options: { cacheName: "rc-nav" },
+    options: { cacheName: "rc-nav", plugins: [RECOVER_NAVIGATION] },
   };
   // Copied into sw.js as source: the path list is written inline (no closure over this file).
   const publicDocuments = {
@@ -292,6 +304,7 @@ export function pwaV3Options(env = process.env) {
       cacheName: "rc-public",
       expiration: { maxEntries: 30, maxAgeSeconds: 7 * 24 * 60 * 60 },
       cacheableResponse: { statuses: [200] },
+      plugins: [RECOVER_NAVIGATION],
     },
   };
   const today = pwaOptions({ ...env, NEXT_PUBLIC_PWA_V3: "off" });

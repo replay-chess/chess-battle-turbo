@@ -57,7 +57,7 @@ export function LegendHero({
       {bio ? <p className="m-0 max-w-[58ch] text-[1.0625rem]/[1.55]">{bio}</p> : null}
       {actions ? <div className="flex flex-wrap gap-2.5">{actions}</div> : null}
       <div className="flex flex-wrap gap-2">
-        <Tag>{plural(positionsCount, "position")}</Tag>
+        {positionsCount > 0 ? <Tag data-testid="legend-positions-count">{plural(positionsCount, "position")}</Tag> : null}
         {lessonsCount > 0 ? <Tag>{plural(lessonsCount, "lesson")}</Tag> : null}
         {themes.length ? <Tag className="whitespace-normal">Themes: {themes.join(" · ")}</Tag> : null}
       </div>
