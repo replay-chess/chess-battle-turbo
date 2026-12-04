@@ -45,4 +45,34 @@ test.describe("coach stop on desktop-1440", () => {
       await telemetry.expect("coach_answer_completed", { status: "aborted", counted: false }, { source: "server" });
     },
   );
+
+  test(
+    "FIX-C round 6: the beacon alone (the stream's own disconnect never reaches a Vercel function) stops it within a poll; Try again re-asks at once @p7 @local-only",
+    { tag: coachStateTags("desktop-1440", "streaming") },
+    async ({ page, coach, reviewDb, telemetry }) => {
+      test.setTimeout(240_000);
+      const user = await coach.lease("coach-fresh");
+      await openCoach(page, `/review/${user.ref}/coach?ply=36`);
+      await withCoachFault(page, "slow");
+      const q0 = await questionsUsed(reviewDb, user.uid);
+      const question = `Why was 19.Qd2 a miss? ${tag()}`;
+      await ask(page, question, telemetry);
+      const bubble = page.getByTestId("coach-bubble").first();
+      await expect(bubble.getByTestId("coach-sentence").first()).toBeVisible({ timeout: 30_000 });
+      // Only the beacon: the browser keeps reading the stream.
+      const ref = (await answersTo(reviewDb, user.uid, question))[0]!.ref;
+      const beacon = await page.request.post(`/api/coach/messages/${ref}/stop`);
+      expect(beacon.status()).toBe(204);
+      await expect.poll(async () => (await answersTo(reviewDb, user.uid, question))[0]?.status ?? "none", { timeout: 5_000, intervals: [100] }).toBe("ABORTED");
+      // Before round 6 the beacon was read only at the 3rd sentence; now within one 600 ms poll.
+      expect(await bubble.getByTestId("coach-sentence").count()).toBeLessThanOrEqual(2);
+      expect(await questionsUsed(reviewDb, user.uid), "a stopped answer is not counted").toBe(q0);
+
+      await expect(bubble.getByTestId("coach-try-again")).toBeVisible({ timeout: 10_000 });
+      const started = Date.now();
+      await bubble.getByTestId("coach-try-again").click();
+      await expect(page.getByTestId("coach-bubble").last().getByTestId("coach-sentence").first()).toBeVisible({ timeout: 20_000 });
+      expect(Date.now() - started, "Try again answers at once, never 409 already_completed").toBeLessThan(20_000);
+    },
+  );
 });

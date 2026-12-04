@@ -231,22 +231,36 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal(lastEvent("coach_answer_completed")?.stopSource, "client");
     });
 
-    it("the Stop beacon (stopRequestedAt) mid-stream: ABORTED at the next mid-stream update, done{stopped:true}", async () => {
+    it("FIX-C round 6: the Stop beacon alone (no client disconnect, as on Vercel) after the first sentence → ABORTED within a poll, not counted; Try again re-asks at once", async () => {
       const { m, game } = await fresh("pl-beacon");
       const { requestStop } = await import("./threads.server");
+      let stoppedAt = 0;
+      let refOf = "";
       const r = await w.ask(m, g01Ask(game), {
         fault: "slow",
         onFrame: async (f) => {
-          if (f.event === "meta") await requestStop(w.rawDb, { id: m.id }, f.data.coachMessageRef, new Date());
+          if (f.event === "sentence" && f.data.i === 0) {
+            stoppedAt = Date.now();
+            await requestStop(w.rawDb, { id: m.id }, refOf, new Date());
+          }
+          if (f.event === "meta") refOf = f.data.coachMessageRef;
         },
       });
       await checked(r, m, game);
-      assert.equal(framesOf(r.frames, "sentence").length, 3, "seen at the 3-sentence update");
+      const shown = framesOf(r.frames, "sentence").length;
+      // The slow mock sends one sentence a second; the 600 ms poll stops it before the 4-sentence answer ends.
+      // Before round 6 the beacon was read only at the 3rd sentence (and never in a shorter answer).
+      assert.ok(shown >= 1 && shown <= 2, `stopped within a poll (${shown} sentences)`);
       assert.deepEqual(done(r), { verified: true, counted: false, truncated: true, stopped: true });
       assert.equal(frameOf(r.frames, "quota"), undefined);
       const row = await w.coachRow(metaOf(r).coachMessageRef);
       assert.equal(row.status, "ABORTED");
-      assert.equal((await w.usageDay(m, day())).questions, 0);
+      assert.equal((await w.usageDay(m, day())).questions, 0, "a stopped answer is not counted");
+      assert.ok(Date.now() - stoppedAt < 5_000);
+      // Try again: a new answer at once (no 409 already_completed).
+      const again = await checked(await w.retry(m, metaOf(r).coachMessageRef), m, game);
+      assert.equal(again.status, 200, again.text);
+      assert.equal(done(again)?.stopped, false);
     });
 
     it("the same clientId again: a replay of the stored answer (meta.replay), not counted", async () => {
@@ -463,22 +477,30 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.ok(followUp.messages.some((x) => x.role === "assistant"));
     });
 
-    it("a retract: a verified sentence then a failing one → retract{0}, rechecking, the regenerate appends a system message", async () => {
+    it("FIX-C round 6: a verified sentence then a failing one → the shown sentence stays (no retract, no second call); a failing FIRST sentence → regenerate", async () => {
       await ctl.reset();
       const { m, game } = await fresh("or-retract");
       await ctl.scenario("p7d2-good-bad" as never, { times: 1 });
+      const before = (await ctl.state()).requests.length;
       const r = await checked(await w.ask(m, g01Ask(game), or()), m, game);
-      const events_ = r.frames.map((f) => f.event);
-      const retract = frameOf(r.frames, "retract");
-      assert.deepEqual(retract?.data, { fromIndex: 0, reason: "unverified" });
-      assert.ok(events_.indexOf("retract") > events_.indexOf("sentence"));
+      assert.equal(framesOf(r.frames, "retract").length, 0, "nothing shown is ever taken back");
+      assert.ok(framesOf(r.frames, "sentence").length >= 1);
       assert.equal(done(r)?.verified, true);
+      assert.equal(done(r)?.truncated, true, "the answer ends where the failing sentence was dropped");
+      assert.equal((await ctl.state()).requests.length - before, 1, "no regenerate after something was shown");
+      assert.equal((await w.coachRow(metaOf(r).coachMessageRef)).regenerated, false);
+
+      // A draft whose FIRST sentence fails ends at once (nothing shown): the regenerate quotes it and is append-only.
+      const { m: m2, game: game2 } = await fresh("or-regen-first");
+      await ctl.scenario("p7d2-bad" as never, { times: 1 });
+      const r2 = await checked(await w.ask(m2, g01Ask(game2), or()), m2, game2);
+      assert.equal(framesOf(r2.frames, "retract").length, 0);
+      assert.equal(done(r2)?.verified, true);
       const reqs = (await ctl.state()).requests.slice(-2).map((x) => x.body as { messages: { role: string; content: unknown }[] });
       assert.equal(reqs[1]!.messages.at(-1)!.role, "system");
-      // FIX-C: the regenerate quotes each dropped sentence and asks for it to be left out.
       assert.match(String(reqs[1]!.messages.at(-1)!.content), /^These sentences of your previous draft were not true or could not be checked against the facts: /);
       assert.equal(JSON.stringify(reqs[1]!.messages.slice(0, -1)), JSON.stringify(reqs[0]!.messages), "append-only (D14)");
-      assert.equal((await w.coachRow(metaOf(r).coachMessageRef)).regenerated, true);
+      assert.equal((await w.coachRow(metaOf(r2).coachMessageRef)).regenerated, true);
     });
 
     it("two failing drafts → fallback{unverified}; refusal → fallback{refusal}; max_tokens → truncated", async () => {

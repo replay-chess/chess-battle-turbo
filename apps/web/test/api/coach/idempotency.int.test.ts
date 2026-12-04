@@ -72,20 +72,25 @@ describe("CO-3 idempotency (Postgres)", { skip: url ? false : "TEST_DATABASE_URL
     assert.equal(await w.db.coachMessage.count({ where: { userId: m.id, role: "USER" } }), 1, "the refused question left no row");
   });
 
-  it("the same clientId while its answer is still streaming → 409 in_flight", async () => {
+  it("FIX-C round 6: the same clientId while its answer still streams (the client's hedged re-send) waits and replays it: no second model call", async () => {
     const m = await w.member("idem-streaming");
     const game = (await w.games(m, ["GAME"])).GAME!;
     const body = g01Ask(game);
-    let during: StreamResult | null = null;
-    await w.ask(m, body, {
+    let during: Promise<StreamResult> | null = null;
+    const first = await w.ask(m, body, {
       fault: "slow",
       onFrame: async (f) => {
-        if (f.event === "sentence" && !during) during = await w.ask(m, body);
+        if (f.event === "sentence" && !during) during = w.ask(m, body);
       },
     });
-    const d = during as StreamResult | null;
-    assert.equal(d?.status, 409);
-    assert.equal(ErrorEnvelope.parse(d!.json).error.code, "in_flight");
+    const d = await (during as Promise<StreamResult> | null);
+    assert.equal(first.status, 200, first.text);
+    assert.equal(d?.status, 200, d?.text);
+    assert.equal(frameOf(d!.frames, "meta")?.data.replay, true);
+    assert.equal(frameOf(d!.frames, "meta")?.data.coachMessageRef, frameOf(first.frames, "meta")?.data.coachMessageRef);
+    assert.deepEqual(framesOf(d!.frames, "sentence").map((x) => x.data.text), framesOf(first.frames, "sentence").map((x) => x.data.text));
+    assert.equal(frameOf(d!.frames, "done")?.data.counted, false, "the replay is not counted again");
+    assert.equal(await w.db.coachMessage.count({ where: { userId: m.id, role: "COACH" } }), 1, "one answer row: one model call");
   });
 
   it("a clientId is per member: another member's identical clientId is a new question", async () => {

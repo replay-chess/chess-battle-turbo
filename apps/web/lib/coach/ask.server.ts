@@ -57,7 +57,7 @@ import {
 import { engineLine, engineLineMoves, type EngineLineView } from "@repo/chess-analysis/coach/engine-line";
 import { evalPhrase, formatEval, judgementName } from "@repo/chess-analysis/coach/words";
 import { SentenceSplitter } from "@repo/chess-analysis/text/sentences";
-import { typedWhatIf, type TypedWhatIf } from "@repo/chess-analysis/coach/whatif";
+import { typedWhatIf, whatIfWithoutEngine, type TypedWhatIf } from "@repo/chess-analysis/coach/whatif";
 import { Prisma } from "@repo/db";
 import { verifySentence, type Check, type Failure, type VerifyScope } from "@repo/chess-analysis/verify/index";
 import type { ChatMessage, PriceTable, TokenUsage } from "@repo/contracts/internal/openrouter";
@@ -85,6 +85,7 @@ import {
   loadPriorByClientId,
   loadRetryTarget,
   midStreamSql,
+  answerByClientId,
   newRef,
   openingLookupSql,
   persistFinal,
@@ -122,11 +123,19 @@ type Db = Pick<GamesDb, "$queryRaw" | "$executeRaw">;
 
 // ── Settings and dependencies ──────────────────────────────────────────────────────────────────────────────────
 /** §7.4 "Deadlines" and "Tool loop". */
-export type AskTimeouts = { firstSentenceMs: number; totalMs: number; toolBudgetMs: number };
+export type AskTimeouts = { firstSentenceMs: number; totalMs: number; toolBudgetMs: number; stopPollMs?: number };
+/**
+ * FIX-C round 6 (run 4: Stop showed STOPPED but the server finished and counted the answer): on Vercel a client's
+ * disconnect does not reach the function, so the Stop beacon (`stopRequestedAt`) is polled this often for the whole
+ * stream (it was read only every MID_STREAM_EVERY sentences: a 2-sentence answer was never stopped).
+ */
+export const STOP_POLL_MS = 600;
 export const ASK_TIMEOUTS: AskTimeouts = { firstSentenceMs: 20_000, totalMs: 45_000, toolBudgetMs: 20_000 };
 export const MAX_TOOL_ROUNDS = 3;
 /** A mid-stream UPDATE … RETURNING "stopRequestedAt" every this many sentences (D19). */
 export const MID_STREAM_EVERY = 3;
+/** How often a re-sent question (same clientId) polls its answer while that answer streams (FIX-C round 6). */
+export const SAME_CLIENT_POLL_MS = 300;
 /** The retry-after of a 409 `in_flight` (one answer at a time). */
 export const IN_FLIGHT_RETRY_SEC = 2;
 
@@ -281,11 +290,12 @@ function engineLineWire(line: EngineLineView | null): EngineLine | null {
  * FIX-C: whether the question is about something the position's engine line does not show: a move it does not
  * contain, or the opening, a plan for the week, an earlier game.
  */
-export function questionNamesOtherMove(question: string, line: EngineLineView | null): boolean {
+export function questionNamesOtherMove(question: string, line: EngineLineView | null, related: readonly string[] = []): boolean {
   if (!line) return false;
   if (/\bopening\b|\bstudy\b|\bweek\b|\bsame game\b|\blast game\b|\bgames\b/i.test(question)) return true;
   const named = [...question.matchAll(/(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8])/g)].map((m) => m[0]);
-  const inLine = new Set(line.san.map((x) => x.replace(/[+#]+$/, "")));
+  // The game's own moves at the asked ply ("Why was 19.Qd2 a miss?") are what the engine line answers.
+  const inLine = new Set([...line.san, ...related].map((x) => x.replace(/[+#]+$/, "")));
   return named.some((x) => !inLine.has(x));
 }
 
@@ -442,6 +452,15 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
   });
   if (pre.kind === "busy") throw new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
   if (pre.kind === "prior") {
+    // FIX-C round 6 (run 4: headers 10-17 s late; the client now re-sends the same clientId after 4 s): the same
+    // question while its answer still streams waits for that answer and replays it (never a second model call).
+    if (pre.answer?.status === "STREAMING") {
+      const until = deps.perf() + deps.timeouts.totalMs + 5_000;
+      while (pre.answer?.status === "STREAMING" && deps.perf() < until) {
+        await new Promise((r) => setTimeout(r, SAME_CLIENT_POLL_MS));
+        pre.answer = await answerByClientId(deps.db, viewer.id, body.clientId);
+      }
+    }
     if (!pre.answer || pre.answer.status === "STREAMING") throw new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
     // FIX-C (staging run 1 M4): the same question again after a Stop (or a failure) before any verified text is a
     // new attempt at it, not a replay of "stopped": it runs as CO-4 on the same answer row.
@@ -786,13 +805,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   /** §10.2 "Errors": captures carry the served (else requested) model and the attempt. */
   const errorTags = (): Record<string, string> => ({ model: (o.model ?? o.requestedModel ?? "none").slice(0, 100), attempt: o.regenerated ? "2" : "1" });
 
-  const retractAll = () => {
-    if (sentences.length > 0) writer.send("retract", { fromIndex: 0, reason: "unverified" });
-    sentences.length = 0;
-    annotations.arrows = [];
-    annotations.squares = [];
-    annotations.line = null;
-  };
+  // FIX-C round 6: nothing is ever retracted (a verified sentence that reached the member is final).
 
   /** Every MID_STREAM_EVERY sentences: the progress row, and the beacon. */
   const midStream = async (): Promise<void> => {
@@ -1106,9 +1119,23 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
           };
         } else if (stop.signal.aborted) return endFromStop();
         else {
-          // The engine is down: the move is still legal (chess.js), so it is in the facts, without a line.
+          // FIX-C round 6: the engine is unavailable. Said plainly, by code (no model call, not counted), with what the
+          // position itself shows (what the move takes, check, which pieces can take the moved piece), each sentence
+          // through the verifier like any other.
           toolResults.push({ kind: "play", fen: t.fen, uci: [t.uci], evalAfter: null });
           if (input && t.fen === p.context.askedFen) whatIf = { uci: t.uci, replyPv: [], eval: null };
+          knowFen(t.fen);
+          const said = whatIfWithoutEngine(t.fen, t.uci, p.context.userColor);
+          writer.send("status", { phase: "writing" });
+          let shown = 0;
+          for (const text of said) {
+            const r = verifySentence(text.slice(0, COACH_SENTENCE_MAX), scope());
+            if (!r.ok) continue;
+            emitSentence(text.slice(0, COACH_SENTENCE_MAX), r.checks);
+            shown += 1;
+          }
+          if (shown > 0) return { kind: "complete", truncated: false };
+          // Nothing the position shows passed: the model gets the move without a line, as before.
           typedFacts = { move: t.san, after: t.anchor, legal: true, line: t.san, replySan: [], evalAfterLine: null };
         }
       }
@@ -1146,10 +1173,10 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       const rules = first.failures.map((f) => f.rule);
       o.failedRules.push(...rules);
       o.failedAttempts.push({ rules, attempt: 1 });
-      // FIX-C: what passed still answers (≥ 2 verified sentences, ≤ 1 dropped): kept, no retraction, no second call.
-      if (draftVerdict(sentences.length, first.dropped.length, 1, first.firstDropped) === "accept") return { kind: "complete", truncated: false };
+      // FIX-C round 6: a draft that showed any verified sentence is the answer (never taken back); only a draft that
+      // showed nothing is regenerated.
+      if (draftVerdict(sentences.length, first.dropped.length, 1) === "accept") return { kind: "complete", truncated: first.dropped.length > 0 };
       o.regenerated = true;
-      retractAll();
       writer.send("status", { phase: "rechecking", label: "Re-checking the answer" });
       second = await draft(llm, 2, [...first.messages, regenerateMessage(first.failures, first.dropped)], toolDeadline);
     }
@@ -1166,7 +1193,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         return endFromStop();
       case "refusal":
         o.refusalCategory = (last.category ?? "content_filter").toLowerCase().replace(/[^a-z0-9_.:-]/g, "_").slice(0, 64) || "content_filter";
-        retractAll();
+        // Round 6: what was shown stays (verified); the answer ends there.
+        if (sentences.length > 0) return { kind: "complete", truncated: true };
         return { kind: "fallback", reason: "refusal" };
       case "error":
         return endFromError(last.err);
@@ -1174,10 +1202,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         const rules = last.failures.map((f) => f.rule);
         o.failedRules.push(...rules);
         o.failedAttempts.push({ rules, attempt: 2 });
-        // FIX-C: a second draft is kept with what verified (its failed sentences were never shown), unless it lost its
-        // first sentence, the one that answers.
-        if (draftVerdict(sentences.length, last.dropped.length, 2, last.firstDropped) === "accept") return { kind: "complete", truncated: true };
-        retractAll();
+        // Round 6: kept with whatever verified (nothing failing was ever shown); the fallback only when nothing was.
+        if (draftVerdict(sentences.length, last.dropped.length, 2) === "accept") return { kind: "complete", truncated: true };
         return { kind: "fallback", reason: "unverified" };
       }
     }
@@ -1196,18 +1222,54 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         stop.abort("deadline");
       }
     }, deps.timeouts.totalMs);
+    let polling = false;
+    const stopPoll = setInterval(() => {
+      if (stop.signal.aborted || polling) return;
+      polling = true;
+      stopRequested(deps.db, stopProbeSql(p.coachMessageId))
+        .then((requested) => {
+          if (requested) stopWith("beacon");
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          polling = false;
+        });
+    }, deps.timeouts.stopPollMs ?? STOP_POLL_MS);
     let end: End;
     let model: string | null = null;
     try {
       // FIX-C: stored text (a reused chip answer, a stored explanation, the Mistake Bank's verified text) is shown
       // only when every sentence of it passes TODAY's verifier; otherwise the question gets a fresh answer.
-      const storedExplain =
-        p.question.kind === "explain" && game
-          ? game.explainedPlies.includes(p.question.ply)
-            ? (game.content?.moments.find((m) => m.ply === p.question.ply)?.why ?? []).filter((x) => x.v)
-            : (await bankTextAt(deps.db, p.viewer.id, game.gameId, p.question.ply)).map((t) => ({ t, v: true }) as Sentence)
+      // FIX-C round 6 (run 4: "Analyse with the Coach" from the Mistake Bank went straight to the model): the review
+      // moment's VERIFIED why first; when that moment has none (template text) the bank's verified text, which the old
+      // code never looked at once the ply was a review moment.
+      const reviewWhy =
+        p.question.kind === "explain" && game && game.explainedPlies.includes(p.question.ply)
+          ? (game.content?.moments.find((m) => m.ply === p.question.ply)?.why ?? []).filter((x) => x.v)
           : [];
-      const passes = (list: readonly Sentence[]) => list.length > 0 && list.every((x) => !x.v || verifySentence(x.t.slice(0, COACH_SENTENCE_MAX), scope()).ok);
+      const storedSource: "review" | "bank" | null = reviewWhy.length > 0 ? "review" : p.question.kind === "explain" && game ? "bank" : null;
+      const storedExplain =
+        storedSource === "review"
+          ? reviewWhy
+          : storedSource === "bank" && game
+            ? (await bankTextAt(deps.db, p.viewer.id, game.gameId, p.question.ply)).map((t) => ({ t, v: true }) as Sentence)
+            : [];
+      const passes = (list: readonly Sentence[]) => {
+        if (list.length === 0) return false;
+        const failed = list.filter((x) => x.v).map((x) => verifySentence(x.t.slice(0, COACH_SENTENCE_MAX), scope())).filter((r) => !r.ok);
+        // Stored text that fails today's verifier is skipped (a fresh answer); say so, with the rules only.
+        if (failed.length > 0) {
+          logger.warn("coach.stored_text_skipped", {
+            source: storedSource ?? "reuse",
+            ply: p.question.ply,
+            sentences: list.length,
+            failed: failed.length,
+            rules: [...new Set(failed.flatMap((r) => (r.ok ? [] : r.failures.map((f) => f.rule))))].join(","),
+          });
+          return false;
+        }
+        return true;
+      };
       // A reused chip answer is keyed on the prompt (and verifier) version, so it was verified by today's rules, with
       // the tool results of its own turn (which a re-check here would not have): it is shown as stored.
       if (p.reuse) {
@@ -1237,6 +1299,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     } finally {
       clearTimeout(firstTimer);
       clearTimeout(totalTimer);
+      clearInterval(stopPoll);
       ctx.req.signal.removeEventListener("abort", onClientAbort);
     }
     if (stopSource && end.kind !== "aborted") end = { kind: "aborted" };
@@ -1283,10 +1346,18 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // FIX-C (run 1 Q4, Q9): the engine line shown must answer the question (the typed what-if's own line), or the
     // copy says plainly that the coach could not answer it.
     const fbLine = typedLine ?? p.context.engineLine;
-    const unrelated = typedLine === null && !p.question.whatIfUci && questionNamesOtherMove(p.question.text, fbLine);
+    const gameSans = p.context.game ? replayOf(p.context.game.input).san : [];
+    const related = [gameSans[p.question.ply], gameSans[p.question.ply - 1]].filter((x): x is string => typeof x === "string");
+    const unrelated = typedLine === null && !p.question.whatIfUci && questionNamesOtherMove(p.question.text, fbLine, related);
+    // FIX-C round 6 (run 4 Q13: "What should I study this week?" showed a move-5 line): a line that does not answer
+    // the question is not shown at all; the general thread shows only the question's own what-if line.
+    const shownLine = typedLine ?? (unrelated || p.question.scope === "general" ? null : p.context.engineLine);
     const fallback = reason
-      ? fallbackView(reason, fbLine, reason === "engine_unavailable" && p.question.whatIfUci ? (legalUci(p.context.askedFen, p.question.whatIfUci)?.san ?? null) : null, unrelated)
+      ? fallbackView(reason, shownLine, reason === "engine_unavailable" && p.question.whatIfUci ? (legalUci(p.context.askedFen, p.question.whatIfUci)?.san ?? null) : null, unrelated)
       : null;
+    // Round 6 (run 4 Q13: the stream stalled with no fallback frame): the fallback is final, so it goes out before the
+    // database write; `done` (with `counted`) still follows the write.
+    if (fallback) writer.send("fallback", fallback);
     const status: FinalRecord["status"] = end.kind === "complete" ? "COMPLETE" : end.kind === "fallback" ? "FALLBACK" : end.kind === "error" ? "FAILED" : "ABORTED";
     const kept = end.kind === "fallback" ? [] : sentences;
     o.status = end.kind === "complete" ? "complete" : end.kind === "fallback" ? "fallback" : end.kind === "error" ? "failed" : "aborted";
@@ -1344,7 +1415,6 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       writer.close();
       return o;
     }
-    if (fallback) writer.send("fallback", fallback);
     if (end.kind === "error") {
       writer.send("error", { code: end.code, retryable: true });
       writer.close();

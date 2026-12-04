@@ -118,11 +118,18 @@ export function askPrestreamSql(i: AskInsert): Prisma.Sql {
        ORDER BY c.id DESC
        LIMIT 1
     ), reuse AS (
+      -- A chip: the same chip at the same ply, or (FIX-C round 6, run 4 Q20) a typed question with the chip's own
+      -- words (case, spaces and punctuation aside), answered and verified under this prompt version.
       SELECT c.sentences, c.annotations
-        FROM coach_messages c, thread
+        FROM coach_messages c JOIN coach_messages u ON u.id = c."questionId", thread
        WHERE ${i.kind === "CHIP" && i.chipKey !== null}::boolean
-         AND c."threadId" = thread.id AND c.role = 'COACH'::"CoachRole" AND c.kind = 'CHIP'::"CoachMessageKind"
-         AND c."chipKey" = ${i.chipKey} AND c.ply = ${i.ply}::smallint AND c."promptVersion" = ${i.promptVersion}::smallint
+         AND c."threadId" = thread.id AND c.role = 'COACH'::"CoachRole"
+         AND (
+           (c.kind = 'CHIP'::"CoachMessageKind" AND c."chipKey" = ${i.chipKey})
+           OR (c.kind = 'TYPED'::"CoachMessageKind"
+               AND lower(regexp_replace(u.text, '[^[:alnum:]]+', '', 'g')) = lower(regexp_replace(${i.question}, '[^[:alnum:]]+', '', 'g')))
+         )
+         AND c.ply = ${i.ply}::smallint AND c."promptVersion" = ${i.promptVersion}::smallint
          AND c.status = 'COMPLETE'::"CoachMessageStatus" AND c.verified
        ORDER BY c."createdAt" DESC
        LIMIT 1
@@ -208,6 +215,21 @@ function storedAnswerOf(raw: unknown): StoredAnswer | null {
     userRef: typeof r.userRef === "string" ? r.userRef : "",
     promptVersion: Number(r.promptVersion ?? 0) || 0,
   };
+}
+
+/**
+ * FIX-C round 6 (the client's hedged retry, same clientId): the answer row of a question sent before, as the
+ * pre-stream CTE reads it, polled while it is still STREAMING.
+ */
+export async function answerByClientId(db: Db, userId: bigint, clientId: string): Promise<StoredAnswer | null> {
+  const rows = await db.$queryRaw<{ prior: unknown }[]>(Prisma.sql`
+    SELECT row_to_json(x) AS prior FROM (
+      SELECT c."referenceId" AS ref, c.status::text AS status, c.sentences, c.fallback, c.annotations, c.verified,
+             p."referenceId" AS "userRef", c."promptVersion"
+        FROM coach_messages p JOIN coach_messages c ON c."questionId" = p.id
+       WHERE p."userId" = ${userId} AND p."clientId" = ${clientId}::uuid
+       ORDER BY c.id DESC LIMIT 1) x`);
+  return storedAnswerOf(rows[0]?.prior ?? null);
 }
 
 export function prestreamResultOf(row: PrestreamRow): PrestreamResult {

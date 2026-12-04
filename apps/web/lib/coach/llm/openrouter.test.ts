@@ -503,21 +503,21 @@ describe("OpenRouter client: reasoning effort (FIX-C D)", () => {
     assert.equal(bodies[2]!.reasoning, undefined, "remembered for the model");
   });
 
-  it("max_tokens with no content: retried once at the lowest effort before any event; both calls billed; the log line says so", async () => {
+  it("FIX-C round 6: max_tokens with no content: retried once with the budget doubled (no step to an effort the model may reject) before any event; both calls billed", async () => {
     const { llm, bodies, logs } = scripted((_b, n) => (n === 1 ? reasoningOnly() : textStream("Qd2 is fine.")));
     const stream = llm.stream(request());
     const events = await drain(stream);
     const final = await stream.final();
-    assert.deepEqual(bodies.map((b) => b.reasoning?.effort), ["low", "none"]);
+    assert.deepEqual(bodies.map((b) => [b.reasoning?.effort, (b as { max_tokens?: number }).max_tokens]), [["low", 1500], ["low", 3000]]);
     assert.deepEqual(events.map((e) => e.type), ["text", "usage", "stop"], "the empty first answer emitted nothing");
-    assert.deepEqual([final.text, final.stop, final.emptyRetry, final.emptyReason, final.effort], ["Qd2 is fine.", "end_turn", true, null, "none"]);
+    assert.deepEqual([final.text, final.stop, final.emptyRetry, final.emptyReason, final.effort], ["Qd2 is fine.", "end_turn", true, null, "low"]);
     assert.deepEqual([final.usage.promptTokens, final.usage.completionTokens, final.usage.reasoningTokens], [200, 1510, 1500]);
     assert.deepEqual(final.cost, { microUsd: 1710, source: "price" });
     const line = logs.at(-1)!;
     assert.equal(line.message, "coach.llm_call");
     assert.deepEqual(
       [line.context.requested_model, line.context.served_model, line.context.effort_requested, line.context.effort_sent, line.context.empty_retry, line.context.effort_fallbacks],
-      [A, A, "low", "none", true, "low>none:max_tokens_no_content"],
+      [A, A, "low", "low", true, undefined],
     );
     assert.ok(!JSON.stringify(logs).includes("Qd2"), "no text in the log");
   });
@@ -531,7 +531,7 @@ describe("OpenRouter client: reasoning effort (FIX-C D)", () => {
 
     const lowest = scripted(() => reasoningOnly(), { effort: "none" });
     const none = await lowest.llm.stream(request()).final();
-    assert.deepEqual([lowest.bodies.length, none.emptyReason, none.emptyRetry], [1, "max_tokens_no_content", true], "nothing under none: no retry");
+    assert.deepEqual([lowest.bodies.length, none.emptyReason, none.emptyRetry], [2, "max_tokens_no_content", true], "nothing under none: the budget retry only");
 
     await ctl.scenario("max-tokens");
     const cut = await client().llm.stream(request()).final();

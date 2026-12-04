@@ -27,6 +27,19 @@ export { OpenRouterConfigError };
 type Env = Readonly<Record<string, string | undefined>>;
 /** COACH_TEXT_EFFORT when unset (FIX-C D). */
 export const TEXT_EFFORT_DEFAULT = "low" as const;
+/**
+ * COACH_TEXT_REASONING_TOKENS when unset (FIX-C round 6): the reasoning budget of a review-text call, added to the
+ * answer's own 2000 tokens (a 4000-token request; one budget retry at 8000). 0 sends the effort form instead.
+ */
+export const TEXT_REASONING_TOKENS_DEFAULT = 2_000;
+
+function parseReasoningTokens(raw: string | undefined): number {
+  const t = raw?.trim();
+  if (!t) return TEXT_REASONING_TOKENS_DEFAULT;
+  const n = Number(t);
+  if (!Number.isInteger(n) || n < 0 || n > 16_000) throw new OpenRouterConfigError("COACH_TEXT_REASONING_TOKENS must be an integer 0-16000");
+  return n;
+}
 export type WorkerAppEnv = "dev" | "production" | "test" | "local";
 
 export type WorkerLlmConfig =
@@ -39,6 +52,7 @@ export function llmConfigFromEnv(env: Env, appEnv: WorkerAppEnv): WorkerLlmConfi
   if (provider !== "openrouter" && provider !== "mock") throw new OpenRouterConfigError("COACH_LLM_PROVIDER must be one of openrouter, mock");
   if (provider === "mock" && appEnv === "production") throw new OpenRouterConfigError("COACH_LLM_PROVIDER=mock is refused with APP_ENV=production");
   const effort = parseEffort(env.COACH_TEXT_EFFORT, TEXT_EFFORT_DEFAULT, "COACH_TEXT_EFFORT");
+  const reasoningTokens = parseReasoningTokens(env.COACH_TEXT_REASONING_TOKENS);
   const overrideSet = Boolean(env.OPENROUTER_BASE_URL?.trim());
   const overrideAllowed = appEnv === "dev" || appEnv === "test";
   const baseUrlIgnored = overrideSet && !overrideAllowed;
@@ -59,6 +73,7 @@ export function llmConfigFromEnv(env: Env, appEnv: WorkerAppEnv): WorkerLlmConfi
       prices: parsePriceTable(env.COACH_MODEL_PRICES),
       promptCache: parseSwitch("COACH_PROMPT_CACHE", env.COACH_PROMPT_CACHE, true),
       effort,
+      reasoningTokens,
       timeoutMs: WORKER_LLM_TIMEOUT_MS,
     },
   };
@@ -70,5 +85,5 @@ export function createWorkerLlm(config: WorkerLlmConfig): WorkerLlm {
 
 /** For the boot log: provider and model only, never the key. */
 export function describeLlm(config: WorkerLlmConfig): string {
-  return config.provider === "mock" ? "mock" : `openrouter ${config.settings.textModel} effort ${config.settings.effort}${config.settings.baseUrl === OPENROUTER_DEFAULT_BASE_URL ? "" : " (local base URL)"}`;
+  return config.provider === "mock" ? "mock" : `openrouter ${config.settings.textModel} ${config.settings.reasoningTokens ? `reasoning ${config.settings.reasoningTokens} tokens` : `effort ${config.settings.effort}`}${config.settings.baseUrl === OPENROUTER_DEFAULT_BASE_URL ? "" : " (local base URL)"}`;
 }

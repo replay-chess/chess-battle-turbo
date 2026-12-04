@@ -913,13 +913,16 @@ export class EffortPlan {
     if (this.current !== null) this.map.markEffortAccepted(servedModel || this.models[0]!, this.current);
   }
 
-  /** An answer with no content at `max_tokens`: true when ONE retry at a lower effort should follow. */
+  /** An answer with no content at `max_tokens`: true when ONE retry at a lower, known-accepted effort should follow. */
   lowerAfterEmpty(): boolean {
     if (this.emptyRetried) return false;
     this.emptyRetried = true;
     const used = this.current;
     if (used === null) return false;
-    const next = this.map.effortFor(this.models, EFFORTS_ASCENDING[0]!, { below: used });
+    // FIX-C round 6: only a lower value the model is KNOWN to accept. Reasoning-mandatory models (GLM 5.3) reject
+    // "none" and "minimal" with HTTP 400, so the old step down could never succeed; the callers then retry with a
+    // larger token budget instead.
+    const next = EFFORTS_ASCENDING.slice(0, effortRank(used)).find((e) => this.map.isEffortAccepted(this.models, e)) ?? null;
     if (next === null) return false;
     this.below = used;
     this.current = next;

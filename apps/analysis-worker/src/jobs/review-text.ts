@@ -34,6 +34,7 @@
 // the same pure code P3 writes them with) and used only when the rebuilt key moments are the stored ones.
 import { gradeAnalysis } from "@repo/chess-analysis/analysis";
 import { buildGameFacts, buildGameScope, buildTurnFacts, buildVerifyScope, sanLine, type CoachGameInput } from "@repo/chess-analysis/coach/facts";
+import { endingSentence } from "@repo/chess-analysis/text/ending";
 import { gameFactsBlock } from "@repo/chess-analysis/coach/prompt-blocks";
 import { linesFromStored } from "@repo/chess-analysis/regrade";
 import { replayUci } from "@repo/chess-analysis/replay";
@@ -391,6 +392,8 @@ export function checkText(text: string, scope: VerifyScope, limits: { maxSentenc
   if (limits.totalChars !== undefined && trimmed.length > limits.totalChars) problems.push(`longer than ${limits.totalChars} characters`);
   for (const s of sentences) {
     if (s.length > limits.sentenceChars) problems.push(`a sentence longer than ${limits.sentenceChars} characters`);
+    // FIX-C round 6 (live review: "summary2 summary3" stored as model text): a sentence is a sentence.
+    if (!/[.!?…][”"’')]*$/.test(s.trim())) problems.push("not a complete sentence");
     const r = verifySentence(s, scope);
     if (!r.ok) problems.push(...r.failures.map(describe));
   }
@@ -897,6 +900,85 @@ function bankTextsOf(loaded: LoadedReviewText, plan: PatchPlan, model: string, n
   return out;
 }
 
+/** One review-text model call (the job's `ask`, or the live check's). */
+export type ReviewAsk = (messages: { role: "user" | "assistant"; content: string }[]) => Promise<JsonResult<ReviewTextV1>>;
+
+/**
+ * The model step of a review (shared by the job and `apps/web/scripts/coach/live-check.ts --review`): the first call,
+ * its check, ONE regenerate of the fields that failed, and the patch plan. No database, no telemetry.
+ */
+export async function modelReview(args: {
+  ask: ReviewAsk;
+  factsText: string;
+  scopes: Scopes;
+  template: TemplateText;
+  mistakes: readonly LoadedMistake[];
+  verify?: <T>(call: "first" | "regenerate", f: () => T) => Promise<T> | T;
+  beforeRegenerate?: () => void;
+  /** The member's ending sentence (`text/ending.ts`), added to a summary that does not say how the game ended. */
+  ending?: string | null;
+}): Promise<{ plan: PatchPlan; calls: JsonResult<ReviewTextV1>[]; model: string | null; regenerated: boolean; remaining: FieldFailure[]; refused: string | null }> {
+  const verify = args.verify ?? (<T>(_call: "first" | "regenerate", f: () => T) => f());
+  const messages: { role: "user" | "assistant"; content: string }[] = [{ role: "user", content: args.factsText }];
+  const calls: JsonResult<ReviewTextV1>[] = [];
+  const first = await args.ask(messages);
+  calls.push(first);
+  let model: string | null = first.model;
+  if (first.outcome === "refusal") {
+    return { plan: templatePatch(args.template, "FALLBACK"), calls, model, regenerated: false, remaining: [], refused: first.refusalCategory ?? "content_filter" };
+  }
+  let regenerated = false;
+  const firstValue = first.value;
+  let check = firstValue ? await verify("first", () => checkAnswer(firstValue, args.scopes, args.template, args.mistakes)) : null;
+  const failed = check ? failuresOf(check, args.template, args.mistakes) : [{ field: "answer", problems: [first.outcome, ...first.issues.slice(0, 3)] }];
+  if (failed.length > 0) {
+    args.beforeRegenerate?.();
+    regenerated = true;
+    const retry = await args.ask([...messages, ...(first.raw ? [{ role: "assistant" as const, content: first.raw }] : []), { role: "user", content: regenerateMessage(failed) }]);
+    calls.push(retry);
+    if (retry.outcome === "ok" && retry.value) {
+      const retryValue = retry.value;
+      const second = await verify("regenerate", () => checkAnswer(retryValue, args.scopes, args.template, args.mistakes));
+      check = check ? mergeChecks(check, second) : second;
+      model = retry.model;
+    }
+  }
+  const plan = check ? patchOf(check, args.template, args.mistakes) : templatePatch(args.template, "FALLBACK");
+  if (!check) plan.failedFields = failed.length;
+  if (args.ending) withEnding(plan, args.ending, args.scopes);
+  const remaining = check ? failuresOf(check, args.template, args.mistakes) : [];
+  return { plan, calls, model, regenerated, remaining, refused: null };
+}
+
+const ENDING_WORDS_RE = /\b(?:resign\w*|abandon\w*|left\s+the\s+game|ran\s+out\s+of\s+time|on\s+time|flag\w*|checkmat\w*|mated|stalemate|draw\w*|repetition|agreement|aborted)\b/i;
+
+/**
+ * FIX-C round 6 (run 4: the review of a game won by the opponent's abandonment never said how it ended): a summary
+ * that does not say how the game ended gets the member's ending sentence (`text/ending.ts`), when it verifies and
+ * there is room.
+ */
+export function withEnding(plan: PatchPlan, ending: string, scopes: Scopes): void {
+  const summary = (plan.patch as { summary?: { t: string; v: boolean }[] }).summary;
+  if (!summary || summary.some((x) => ENDING_WORDS_RE.test(x.t)) || summary.length >= L.summarySentences) return;
+  if (!verifySentence(ending, scopes.game).ok) return;
+  summary.push({ t: ending, v: true });
+}
+
+/** The facts message of a review (game facts, each key moment's turn facts, the bank positions). */
+export function reviewFactsOf(input: CoachGameInput, template: TemplateText, mistakes: readonly LoadedMistake[]): string {
+  const momentFacts = template.moments.map((m) => {
+    // The turn facts without the (empty) question: there is no member question in a review.
+    const facts: Partial<ReturnType<typeof buildTurnFacts>> = buildTurnFacts(input, { ply: m.ply, question: { kind: "explain", text: "" } });
+    delete facts.question;
+    return { ply: m.ply, facts };
+  });
+  const mistakeFacts: MistakeFactsInput[] = mistakes.map((m) => {
+    const e = mistakeExplain(m);
+    return { mistakeRef: m.ref, ply: m.ply, played: e.played ?? m.playedUci, best: e.best ?? m.solution.split(" ")[0] ?? "", theme: m.theme };
+  });
+  return reviewFactsMessage(gameFactsBlock(buildGameFacts(input)), momentFacts, mistakeFacts);
+}
+
 async function ask(
   ctx: Ctx,
   deps: ReviewTextDeps,
@@ -968,64 +1050,38 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
 
         const input = coachInputOf(loaded, color);
         const scopes = scopesOf(input);
-        const momentFacts = template.moments.map((m) => {
-          // The turn facts without the (empty) question: there is no member question in a review.
-          const facts: Partial<ReturnType<typeof buildTurnFacts>> = buildTurnFacts(input, { ply: m.ply, question: { kind: "explain", text: "" } });
-          delete facts.question;
-          return { ply: m.ply, facts };
-        });
-        const mistakeFacts: MistakeFactsInput[] = loaded.mistakes.map((m) => {
-          const e = mistakeExplain(m);
-          return { mistakeRef: m.ref, ply: m.ply, played: e.played ?? m.playedUci, best: e.best ?? m.solution.split(" ")[0] ?? "", theme: m.theme };
-        });
-        const factsText = reviewFactsMessage(gameFactsBlock(buildGameFacts(input)), momentFacts, mistakeFacts);
+        const factsText = reviewFactsOf(input, template, loaded.mistakes);
         const mockAnswer = mockAnswerOf(template, loaded.mistakes);
         const llm = deps.llm;
         let cost = 0;
         let model: string | null = null;
         let regenerated = false;
-        const messages: { role: "user" | "assistant"; content: string }[] = [{ role: "user", content: factsText }];
         /** FIX-C D: the model calls of this attempt, and the fields still failing after them (for the fallback log). */
         const calls: JsonResult<ReviewTextV1>[] = [];
         let remaining: FieldFailure[] = [];
 
         try {
-          const first = await ask(ctx, deps, llm, messages, mockAnswer);
-          calls.push(first);
-          cost += first.cost.microUsd;
-          model = first.model;
-          if (first.cost.source === "unknown") ctx.telemetry.captureException(new Error("coach.cost_unknown"), { kind: "REVIEW_TEXT", model: first.model });
-          let plan: PatchPlan;
-          if (first.outcome === "refusal") {
-            ctx.log.info("review text refused by the model", { category: first.refusalCategory });
-            plan = templatePatch(template, "FALLBACK");
-          } else {
-            const firstValue = first.value;
-            let check = firstValue ? await ctx.telemetry.span("review_text.verify", { call: "first" }, async () => checkAnswer(firstValue, scopes, template, loaded.mistakes)) : null;
-            const failed = check ? failuresOf(check, template, loaded.mistakes) : [{ field: "answer", problems: [first.outcome, ...first.issues.slice(0, 3)] }];
-            if (failed.length > 0) {
-              throwIfAborted(ctx.signal);
-              regenerated = true;
-              const retry = await ask(
-                ctx,
-                deps,
-                llm,
-                [...messages, ...(first.raw ? [{ role: "assistant" as const, content: first.raw }] : []), { role: "user", content: regenerateMessage(failed) }],
-                mockAnswer,
-              );
-              calls.push(retry);
-              cost += retry.cost.microUsd;
-              if (retry.outcome === "ok" && retry.value) {
-                const retryValue = retry.value;
-                const second = await ctx.telemetry.span("review_text.verify", { call: "regenerate" }, async () => checkAnswer(retryValue, scopes, template, loaded.mistakes));
-                check = check ? mergeChecks(check, second) : second;
-                model = retry.model;
-              }
-            }
-            plan = check ? patchOf(check, template, loaded.mistakes) : templatePatch(template, "FALLBACK");
-            if (!check) plan.failedFields = failed.length;
-            if (check) remaining = failuresOf(check, template, loaded.mistakes);
-          }
+          const outcome = await modelReview({
+            ask: async (messages) => {
+              const r = await ask(ctx, deps, llm, messages, mockAnswer);
+              calls.push(r);
+              cost += r.cost.microUsd;
+              if (r.cost.source === "unknown") ctx.telemetry.captureException(new Error("coach.cost_unknown"), { kind: "REVIEW_TEXT", model: r.model });
+              return r;
+            },
+            factsText,
+            scopes,
+            template,
+            mistakes: loaded.mistakes,
+            verify: (call, f) => ctx.telemetry.span("review_text.verify", { call }, async () => f()),
+            beforeRegenerate: () => throwIfAborted(ctx.signal),
+            ending: endingSentence(input.endMethod, input.result),
+          });
+          model = outcome.model;
+          regenerated = outcome.regenerated;
+          remaining = outcome.remaining;
+          const plan: PatchPlan = outcome.plan;
+          if (outcome.refused) ctx.log.info("review text refused by the model", { category: outcome.refused });
           const fallbackReasons: string[] = [];
           if (plan.status !== "READY") {
             for (const c of calls) {

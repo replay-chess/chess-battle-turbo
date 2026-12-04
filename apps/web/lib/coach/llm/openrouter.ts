@@ -413,7 +413,8 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
       let attempts = 0;
       let retries = 0;
       /** The first answer when it had no content at max_tokens (kept in case the lowered retry fails). */
-      let emptyFirst: Accumulated | null = null;
+      let emptyRetried = false;
+    let emptyFirst: Accumulated | null = null;
       let carry: Carry | null = null;
       const base = { provider: "openrouter" as const, requestedModel: model };
 
@@ -508,14 +509,18 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
           const acc = outcome.acc;
           plan.onSuccess(acc.model);
           const empty = noContentAtLimit({ text: acc.text, toolCalls: acc.calls.size, refusal: acc.refusal, finishReason: acc.finish });
-          // FIX-C D: every max_tokens went to reasoning and nothing was emitted: ONE retry at a lower effort.
-          if (empty && plan.lowerAfterEmpty()) {
+          // FIX-C D / round 6: every max_tokens went to reasoning and nothing was emitted: ONE retry, at a lower effort
+          // the model is known to accept, else (reasoning-mandatory models reject "none"/"minimal") with the token
+          // budget doubled.
+          if (empty && !emptyRetried) {
+            emptyRetried = true;
+            const lower = plan.lowerAfterEmpty();
             const own: LlmUsage = acc.usage
               ? { ...toTokenUsage(acc.usage), estimated: false }
               : { ...toTokenUsage(null), promptTokens: estimateTokens(sentChars), estimated: true };
             carry = addCarry(own, costMicroUsd(own, acc.model || model, settings.prices), carry);
             emptyFirst = acc;
-            body = plan.apply(body);
+            body = lower ? plan.apply(body) : { ...body, max_tokens: 2 * (body.max_tokens ?? 1500) };
             continue;
           }
           return completed(acc, carry, empty ? EMPTY_REASON_MAX_TOKENS : null);

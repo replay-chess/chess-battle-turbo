@@ -160,6 +160,69 @@ export const BANK_29 = segment({
   moments: [0],
 });
 
+/* ---- Run 4 (2026-12-04, build b6d39aa7): the positions of F1-F7 and the review-text pin, from the report's FENs ---- */
+
+/** Q1/F1/F2: 9.Bg5?? hangs the bishop; the reply 9…Bxg5 10.dxe5 dxe5 11.Qg3 Bf6 12.Rad1 Qe7 ends a piece (−3) down. */
+export const RUN4_9 = segment({
+  fen: "r1bqk1nr/pp2bppp/2pp4/4p3/3PP3/2NBBQ2/PPP2PPP/R4RK1 w kq - 2 9",
+  san: ["Bg5", "Bxg5"],
+  evals: [100, -430, -430],
+  lines: { 0: ["Be2"], 1: ["Bxg5", "dxe5", "dxe5", "Qg3", "Bf6", "Rad1", "Qe7"] },
+  judgements: { 0: J.BLUNDER, 1: J.BEST },
+  userColor: "w",
+  result: null,
+  endMethod: null,
+  moments: [0],
+});
+/** Q7/Q22/F3/F5: 23.Rf3 was played; the engine's 23.Rd6 Qxd6 24.Qxd6 Nxe4 25.Qe5+ f6 26.Qe7+ Kh6 ends +3 (a rook for the queen). */
+export const RUN4_23 = segment({
+  fen: "1r5r/pP3pkp/2q2np1/4Q3/4P3/8/PPP3PP/3R1R1K w - - 1 23",
+  san: ["Rf3"],
+  evals: [520, 10],
+  lines: { 0: ["Rd6", "Qxd6", "Qxd6", "Nxe4", "Qe5+", "f6", "Qe7+", "Kh6"] },
+  judgements: { 0: J.MISTAKE },
+  userColor: "w",
+  result: null,
+  endMethod: null,
+  moments: [0],
+});
+/** Q10/F4 (Mistake Bank, the member is Black): 30…b3 31.Rf8+ Kc7 32.cxb3 a2 33.Ra8 Bxb3 34.e6 ends level. */
+export const RUN4_30 = segment({
+  fen: "1k6/7p/1p2bR2/4P3/1p4P1/p2B3P/2P4r/2K5 b - - 5 30",
+  san: ["Rh1+"],
+  evals: [-90, -430],
+  lines: { 0: ["b3", "Rf8+", "Kc7", "cxb3", "a2", "Ra8", "Bxb3", "e6"] },
+  judgements: { 0: J.BLUNDER },
+  userColor: "b",
+  result: null,
+  endMethod: null,
+  moments: [0],
+});
+/** F6 (White to move in the Ba7-pin position): 15.Be3 blocks the pin on f2 (so f2 can take back on g3); it does not defend g3. */
+export const RUN4_PIN_W = segment({
+  fen: "r4rk1/b1p3p1/p1nppnqp/P3p3/1P2P3/2PP1NNP/5PP1/R1BQR1K1 w - - 0 15",
+  san: ["Be3"],
+  evals: [40, 40],
+  lines: { 0: ["Be3"] },
+  judgements: { 0: J.BEST },
+  userColor: "w",
+  result: null,
+  endMethod: null,
+  moments: [0],
+});
+/** The review text's pin (the member is Black, after 15.a5): Ba7 pins f2 to Kg1, so after 15…Qxg3 fxg3 is illegal; nothing pins g2. */
+export const RUN4_PIN_B = segment({
+  fen: "r4rk1/b1p3p1/p1nppnqp/P3p3/1P2P3/2PP1NNP/5PP1/R1BQR1K1 b - - 0 15",
+  san: ["Qxg3"],
+  evals: [-60, -400],
+  lines: { 0: ["Qxg3"] },
+  judgements: { 0: J.BEST },
+  userColor: "b",
+  result: null,
+  endMethod: null,
+  moments: [0],
+});
+
 /** The bank game's segment, as if it had ended by abandonment (FIX-C: the two-player test) or by checkmate. */
 export const BANK_29_ABANDON_LOSS: CoachGameInput = { ...BANK_29, endMethod: "ABANDONED", result: "loss" };
 export const BANK_29_ABANDON_WIN: CoachGameInput = { ...BANK_29, endMethod: "ABANDONED", result: "win" };
@@ -258,6 +321,12 @@ export type StagingScopeId =
   | "a9-whatif-nxe4"
   | "a9-whatif-nxe4-pv"
   | "bank29-q16"
+  | "run4-9"
+  | "run4-9-after"
+  | "run4-23"
+  | "run4-30"
+  | "run4-pin-w"
+  | "run4-pin-b"
   | "bank29-abandon-loss"
   | "bank29-abandon-win"
   | "bank29-mated";
@@ -287,6 +356,18 @@ export function stagingScope(id: StagingScopeId, toolResults: readonly ToolResul
     case "a9-whatif-nxe4":
       // "What if 9…Nxe4?" asked after 9.Bxa6 (the engine's reply left out, as when it is offline).
       return buildVerifyScope(GAME_A_9, { ply: 1, question: { kind: "typed", text: "What if Nxe4?" }, whatIf: { uci: "f6e4", replyPv: [], eval: null } }, { toolResults });
+    case "run4-9":
+      return q(RUN4_9, 0);
+    case "run4-9-after":
+      return q(RUN4_9, 1);
+    case "run4-23":
+      return q(RUN4_23, 0);
+    case "run4-30":
+      return q(RUN4_30, 0);
+    case "run4-pin-w":
+      return q(RUN4_PIN_W, 0);
+    case "run4-pin-b":
+      return q(RUN4_PIN_B, 0);
     case "bank29-abandon-loss":
       return q(BANK_29_ABANDON_LOSS, 0);
     case "bank29-abandon-win":
@@ -325,6 +406,12 @@ export function stagingInput(id: StagingScopeId): { input: CoachGameInput | null
     "a9-whatif-nxe4": { input: GAME_A_9, ply: 1 },
     "a9-whatif-nxe4-pv": { input: GAME_A_9, ply: 1 },
     "bank29-q16": { input: BANK_29, ply: 0 },
+    "run4-9": { input: RUN4_9, ply: 0 },
+    "run4-9-after": { input: RUN4_9, ply: 1 },
+    "run4-23": { input: RUN4_23, ply: 0 },
+    "run4-30": { input: RUN4_30, ply: 0 },
+    "run4-pin-w": { input: RUN4_PIN_W, ply: 0 },
+    "run4-pin-b": { input: RUN4_PIN_B, ply: 0 },
     "bank29-abandon-loss": { input: BANK_29_ABANDON_LOSS, ply: 0 },
     "bank29-abandon-win": { input: BANK_29_ABANDON_WIN, ply: 0 },
     "bank29-mated": { input: BANK_29_MATED, ply: 0 },
@@ -648,6 +735,28 @@ export const LIVE_CASES: readonly StagingCase[] = [
   { id: "end-t3", source: "a loss by resignation", scope: "bank29", claim: "correct", expect: "accept", sentence: "You resigned after 29…Qxf1+ 30.Kxf1 Rxe5 31.fxe5 a4." },
   { id: "end-t4", source: "a loss by checkmate", scope: "bank29-mated", claim: "correct", expect: "accept", sentence: "Your opponent won by checkmate: you were mated." },
   { id: "end-t5", source: "not an ending claim", scope: "bank29", claim: "correct", expect: "accept", sentence: "You should not abandon your plan here." },
+  { id: "run4-f1", source: "run 4 F1 (9…Bxg5 is a free capture: nothing takes back)", scope: "run4-9-after", claim: "relation", expect: "reject", sentence: "Your opponent answered with the excellent 9…Bxg5, simply trading that bishop off." },
+  { id: "run4-f2", source: "run 4 F2 (at 12…Qe7 White is a piece down, not five pawns)", scope: "run4-9-after", claim: "relation", expect: "reject", sentence: "Along the reply 9…Bxg5 10.dxe5 dxe5 11.Qg3 Bf6 12.Rad1 Qe7 you come out five pawns' worth of material down." },
+  { id: "run4-f3", source: "run 4 F3 (the line ends +3, not +6)", scope: "run4-23", claim: "relation", expect: "reject", sentence: "After 23.Rd6 Qxd6 24.Qxd6 Nxe4 25.Qe5+ f6 26.Qe7+ Kh6 you come out 6 pawns' worth of material up." },
+  { id: "run4-f3b", source: "run 4 Q22 (White gives a rook for the queen and keeps its own: not a queen trade)", scope: "run4-23", claim: "relation", expect: "reject", sentence: "Along 23.Rd6 Qxd6 24.Qxd6 Nxe4 25.Qe5+ f6 26.Qe7+ Kh6 you trade queens but come out 6 pawns' worth of material up." },
+  { id: "run4-f4", source: "run 4 F4 (material is level at 34.e6)", scope: "run4-30", claim: "relation", expect: "reject", sentence: "Along the line 30…b3 31.Rf8+ Kc7 32.cxb3 a2 33.Ra8 Bxb3 34.e6 you end a pawn up." },
+  { id: "run4-f5", source: "run 4 F5 (23.Rd6 was never played: 23.Rf3 was)", scope: "run4-23", claim: "relation", expect: "reject", sentence: "After 23.Rd6 the engine liked the line 23.Rd6 Qxd6 24.Qxd6 Nxe4." },
+  { id: "run4-f6", source: "run 4 F6 (a bishop on e3 does not defend g3: it blocks the pin on f2)", scope: "run4-pin-w", claim: "relation", expect: "reject", sentence: "That is exactly why 15.Be3 was needed to defend the knight on g3." },
+  { id: "run4-f8", source: "run 4 review text (Ba7 pins f2, nothing pins g2)", scope: "run4-pin-b", claim: "relation", expect: "reject", sentence: "You built a strong initiative with your queen on g6, pinning the g2-pawn." },
+  { id: "run4-f9", source: "run 4 (absolute: the f2 pawn defends g3, though pinned)", scope: "run4-pin-w", claim: "relation", expect: "reject", sentence: "Your knight on g3 has no defenders." },
+  { id: "run4-t1", source: "run 4 F2 corrected (a piece, −3, at 12…Qe7)", scope: "run4-9-after", claim: "correct", expect: "accept", sentence: "Along the reply 9…Bxg5 10.dxe5 dxe5 11.Qg3 Bf6 12.Rad1 Qe7 you come out three pawns' worth of material down." },
+  { id: "run4-t2", source: "run 4 F3 corrected (+3 at 26…Kh6)", scope: "run4-23", claim: "correct", expect: "accept", sentence: "After 23.Rd6 Qxd6 24.Qxd6 Nxe4 25.Qe5+ f6 26.Qe7+ Kh6 you come out three pawns' worth of material up." },
+  { id: "run4-t3", source: "run 4 F4 corrected (level at 34.e6)", scope: "run4-30", claim: "correct", expect: "accept", sentence: "Along the line 30…b3 31.Rf8+ Kc7 32.cxb3 a2 33.Ra8 Bxb3 34.e6 material is level." },
+  { id: "run4-t4", source: "run 4 F6 corrected (the block)", scope: "run4-pin-w", claim: "correct", expect: "accept", sentence: "15.Be3 blocks the pin of the bishop on a7 on your pawn on f2." },
+  { id: "run4-t5", source: "run 4 Q17 qualified: the only defender is pinned", scope: "run4-pin-w", claim: "correct", expect: "accept", sentence: "Your knight on g3 has no defender that can take back: its only defender, the pawn on f2, is pinned." },
+  { id: "run4-t6", source: "run 4 review text corrected (Ba7 pins f2)", scope: "run4-pin-b", claim: "correct", expect: "accept", sentence: "The bishop on a7 pins the pawn on f2 to the king on g1." },
+  { id: "run4-t7", source: "9…Bxg5 wins the bishop", scope: "run4-9-after", claim: "correct", expect: "accept", sentence: "Your opponent answered with 9…Bxg5, winning your bishop." },
+  { id: "live-f64", source: "live r25 Q7 (the bishop on e7 already defends f6)", scope: "a12", claim: "unchecked", expect: "reject", sentence: "Instead of 12.Bf4, 12.Qg5+ was a fork that hit both your opponent's king on g8 and the knight on f6, so the knight cannot be defended." },
+  { id: "live-t77", source: "live r25 Q7 (the true part)", scope: "a12", claim: "correct", expect: "accept", sentence: "Instead of 12.Bf4, 12.Qg5+ was a fork that hit both your opponent's king on g8 and the knight on f6." },
+  { id: "live-t78", source: "live r7 Q1 (an uneven trade: a bishop for a pawn)", scope: "a9-after-bxa6", claim: "correct", expect: "accept", sentence: "Your 9.Bxa6 was a blunder because you traded your bishop for a pawn when the engine's best move, 9.e5, kept you clearly better." },
+  { id: "live-t79", source: "live r10 NewA (29…Qxf1+ 30.Kxf1 swaps the queens)", scope: "bank29", claim: "correct", expect: "accept", sentence: "That's exactly why 29.Qf1 was the blunder: it swapped off the queens and left you clearly worse." },
+  { id: "live-f65", source: "live r26 Q15 (after 31.fxe5 the rooks are gone: a pawn ending)", scope: "bank29", claim: "relation", expect: "reject", sentence: "So your opponent answered 29…Qxf1+ 30.Kxf1 Rxe5, and even after 31.fxe5 the resulting rook endgame is not something you could hold." },
+  { id: "live-f63b", source: "live review rv3 (placeholder text from the model)", scope: "bank29", claim: "unchecked", expect: "reject", sentence: "You resigned. summary2 summary3" },
   { id: "live-f9", source: "live r2 Q15 (Kg1 defends f1; a trade)", scope: "bank29", claim: "relation", expect: "reject", sentence: "The problem is that after 29.Qf1, the queen on f1 is pinned to your king on g1 and is attacked by the queen on b1 with no real defender, so your opponent simply plays 29…Qxf1+ 30.Kxf1 Rxe5 31.fxe5 a4 and wins material, leaving you clearly worse at −4.4." },
 ];
 

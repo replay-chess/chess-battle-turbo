@@ -47,6 +47,8 @@ const FROZEN: Readonly<Record<number, string>> = {
   4: "962610c2b321d6376dc5f8efb581a79d4e28a9804eb2b6bea59609d8f0dafd37",
   // FIX-C (two-player test): rule 17 and the game block's "ending" / "endedBy" (who ended the game, from this side).
   5: "08b42012d67f124eeaf1579217c9df780e2f2fac7ae37b0138f259c69d0a65dd",
+  // FIX-C round 6: rule 18 (material at the last quoted move, trades, pinned defenders); facts' materialSteps.
+  6: "b3b4f1105b1e9d76f35ed77c9a7e8b34b3584a341bdbe396ab6013d2a7517674",
 };
 
 function frozenBytes(): string {
@@ -167,20 +169,18 @@ describe("message layout", () => {
   });
 });
 
-describe("draftVerdict (FIX-C drop-and-continue)", () => {
-  it("draft 1: kept with 2 shown, at most 1 dropped and the first sentence intact; else regenerated", () => {
+describe("draftVerdict (FIX-C round 6: a shown sentence is final)", () => {
+  it("a draft that showed any verified sentence is kept, whatever it dropped (never retracted)", () => {
     assert.equal(draftVerdict(3, 0, 1), "accept");
-    assert.equal(draftVerdict(2, 1, 1), "accept");
-    assert.equal(draftVerdict(2, 1, 1, true), "regenerate");
-    assert.equal(draftVerdict(1, 1, 1), "regenerate");
-    assert.equal(draftVerdict(3, 2, 1), "regenerate");
-    assert.equal(draftVerdict(0, 0, 1), "regenerate");
-  });
-  it("draft 2: kept with its first sentence intact and 2 shown (or 1 with 1 dropped); else the fallback", () => {
+    assert.equal(draftVerdict(1, 1, 1), "accept", "run 4: one shown then one failing used to be retracted and regenerated");
+    assert.equal(draftVerdict(1, 3, 1), "accept");
     assert.equal(draftVerdict(2, 3, 2), "accept");
-    assert.equal(draftVerdict(1, 1, 2), "accept");
-    assert.equal(draftVerdict(2, 1, 2, true), "fallback");
-    assert.equal(draftVerdict(1, 2, 2), "fallback");
+    assert.equal(draftVerdict(1, 2, 2), "accept");
+  });
+  it("a draft that showed nothing: regenerated (attempt 1), else the fallback (attempt 2)", () => {
+    assert.equal(draftVerdict(0, 0, 1), "regenerate");
+    assert.equal(draftVerdict(0, 1, 1), "regenerate");
+    assert.equal(draftVerdict(0, 2, 2), "fallback");
     assert.equal(draftVerdict(0, 0, 2), "fallback");
   });
 });

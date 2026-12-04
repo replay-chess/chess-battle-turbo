@@ -69,8 +69,12 @@ export interface IntentResult {
 function attacksKingZone(chess: Chess, from: Square, enemy: Color): boolean {
   const k = kingSquare(chess, enemy);
   if (!k) return false;
+  // FIX-C round 6 (run 4: "Rd6 aims the rook at the king" for a rook that attacks the knight on f6 and the queen on
+  // c6): a square with a PIECE on it is an attack on that piece, not on the king; empty squares and the pawn shield
+  // (2.Qh5 on f7) count.
   return kingZone(k).some(
     (sq) =>
+      (chess.get(sq as Square) === undefined || chess.get(sq as Square)?.type === "p") &&
       attackersOf(chess, sq, other(enemy)).includes(from) &&
       attackersOf(chess, sq, enemy).every((defender) => defender === k),
   );

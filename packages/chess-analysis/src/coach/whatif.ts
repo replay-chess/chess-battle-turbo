@@ -155,3 +155,36 @@ export function typedWhatIf(question: string, scope: VerifyScope): TypedWhatIf {
   const text = `${shown} is not legal${anchor ? ` after ${anchor}` : ""}: ${reason}.`;
   return { kind: "illegal", fen, san: shown, anchor, reason, text: text.charAt(0).toUpperCase() + text.slice(1) };
 }
+
+/**
+ * FIX-C round 6 (run 4: "What if I play 23.Qxf6+?" got "The engine could not evaluate this line for me just now" and
+ * nothing else): a legal what-if when the engine is unavailable is answered by code. It says so plainly, then what the
+ * position itself shows: what the move takes, whether it is check, and which pieces can take the moved piece. Each
+ * sentence is for the verifier like any other (the caller drops one that does not pass).
+ */
+export function whatIfWithoutEngine(fen: string, uci: string, userColor: Color): string[] {
+  const c = new Chess(fen);
+  let m;
+  try {
+    m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  } catch {
+    return [];
+  }
+  const mover = m.color as Color;
+  const own = (color: Color) => (color === userColor ? "your" : "your opponent's");
+  const name = label(fen, m.san);
+  const out: string[] = [`The engine is unavailable right now, so I can't give the line after ${name}.`];
+  if (m.captured) out.push(`${name} takes ${own(mover === "w" ? "b" : "w")} ${PIECE_NAME[m.captured as PieceType]} on ${m.to}.`);
+  if (c.inCheck()) out.push(c.isCheckmate() ? `${name} is checkmate.` : `${name} gives check.`);
+  if (!c.isCheckmate()) {
+    const takers = attackersOf(m.after, m.to, mover === "w" ? "b" : "w").flatMap((sq) => {
+      const p = pieceAt(m.after, sq);
+      return p ? [`${own(p.color)} ${PIECE_NAME[p.type]} on ${sq}`] : [];
+    });
+    if (takers.length > 0) {
+      const list = takers.length === 1 ? takers[0]! : `${takers.slice(0, -1).join(", ")} and ${takers[takers.length - 1]!}`;
+      out.push(`After ${name}, ${own(mover)} ${PIECE_NAME[m.piece as PieceType]} on ${m.to} can be taken by ${list}.`);
+    }
+  }
+  return out;
+}

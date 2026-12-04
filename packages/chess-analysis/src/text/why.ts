@@ -123,7 +123,7 @@ function cheapestRecapture(fen: string, sq: Square): string | null {
   return best?.uci ?? null;
 }
 
-function consequenceSentence(w: WhyInput): string | null {
+export function consequenceSentence(w: WhyInput): string | null {
   const r = replyLoss(w.fenBefore, w.playedUci, w.replyUci);
   if (!r || !w.replyUci) return null;
   const played = play(w.fenBefore, w.playedUci);
@@ -135,7 +135,14 @@ function consequenceSentence(w: WhyInput): string | null {
     const afterReply = reply.chess.fen();
     const recapture = cheapestRecapture(afterReply, reply.move.to);
     const rc = recapture ? play(afterReply, recapture) : null;
-    if (rc && rc.move.piece === "p" && doubledFiles(rc.chess.fen(), w.member) > doubledFiles(w.fenBefore, w.member)) {
+    // FIX-C round 6 (run 4: "After O-O, Nxd3 leaves you with doubled pawns" while Qxd3 takes back without them): only
+    // when EVERY legal recapture doubles the pawns.
+    const recaptures = new Chess(afterReply).moves({ verbose: true }).filter((m) => m.to === reply.move.to && m.captured);
+    const allDouble = recaptures.length > 0 && recaptures.every((m) => {
+      const r2 = play(afterReply, `${m.from}${m.to}${m.promotion ?? ""}`);
+      return !!r2 && doubledFiles(r2.chess.fen(), w.member) > doubledFiles(w.fenBefore, w.member);
+    });
+    if (rc && rc.move.piece === "p" && allDouble) {
       return `${head} leaves you with doubled pawns.`;
     }
   }

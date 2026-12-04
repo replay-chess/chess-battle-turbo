@@ -85,9 +85,56 @@ function streamInit(body: string, signal: AbortSignal): RequestInit {
   };
 }
 
+/**
+ * FIX-C round 6 (run 4: five coach requests waited 10.6-17.6 s for their headers while the server took < 0.5 s): the
+ * ask is sent again, ONCE, with the same body (the same clientId) when no headers came within ASK_HEDGE_MS. The
+ * server answers a repeated clientId by replaying (or waiting for and replaying) the same answer, never with a second
+ * model call. The request that loses is drained, not cancelled: a cancel would stop the answer the other one replays.
+ */
+export const ASK_HEDGE_MS = 4_000;
+
+export function hedgedFetch(start: () => Promise<Response>, hedgeMs: number = ASK_HEDGE_MS): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let pending = 0;
+    let firstError: unknown = null;
+    const launch = () => {
+      pending += 1;
+      start().then(
+        (res) => {
+          pending -= 1;
+          if (settled) {
+            void res.body?.pipeTo(new WritableStream()).catch(() => undefined);
+            return;
+          }
+          settled = true;
+          clearTimeout(timer);
+          resolve(res);
+        },
+        (err) => {
+          pending -= 1;
+          firstError ??= err;
+          if (!settled && pending === 0 && (hedged || err instanceof DOMException)) {
+            settled = true;
+            clearTimeout(timer);
+            reject(firstError);
+          }
+        },
+      );
+    };
+    let hedged = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      hedged = true;
+      launch();
+    }, hedgeMs);
+    launch();
+  });
+}
+
 /** The coach routes (P7-D1 CO-1/2/5/7/9, P7-D2 CO-3/4). */
 export const httpCoachTransport: CoachTransport = {
-  ask: (body, signal) => fetch("/api/coach/messages", streamInit(JSON.stringify(body), signal)),
+  ask: (body, signal) => hedgedFetch(() => fetch("/api/coach/messages", streamInit(JSON.stringify(body), signal))),
   retry: (ref, signal) => fetch(`/api/coach/messages/${enc(ref)}/retry`, streamInit("{}", signal)),
   message: async (ref, signal) => (await api(`/api/coach/messages/${enc(ref)}`, { signal })).data as CoachMessageView,
   threadPage: async (threadRef, before, signal) =>

@@ -199,7 +199,7 @@ async function ask(q: (typeof RUN3_QUESTIONS)[number]): Promise<Row> {
       if (final.stop !== "max_tokens") for (const s of splitter.flush()) if (!take(s)) break;
       break;
     }
-    const verdict = draftVerdict(shown.length, tooMany ? DRAFT_DROP_LIMIT + 1 : dropped.length, attempt, firstDropped);
+    const verdict = draftVerdict(shown.length, tooMany ? DRAFT_DROP_LIMIT + 1 : dropped.length, attempt);
     if (verdict === "accept") {
       row.outcome = "answered";
       row.shown = shown;
@@ -224,11 +224,122 @@ function whatIfFactsBlock(
   return `<whatif_facts>\n${JSON.stringify(facts)}\n</whatif_facts>`;
 }
 
+/* ---- FIX-C round 6: review text through the worker's own code path ------------------------------------------- */
+
+const WORKER = "../../../analysis-worker/src";
+async function reviewSetup() {
+  const job = await import(`${WORKER}/jobs/review-text`);
+  const prompts = await import(`${WORKER}/prompts/review-system-v1`);
+  const { readFileSync } = await import("node:fs");
+  const row = JSON.parse(readFileSync(new URL(`${WORKER}/testing/live-review-game.json`, import.meta.url), "utf8"));
+  const loaded = job.toLoaded(row);
+  const color = "w" as const;
+  const template = job.templateText(loaded, color);
+  const input = job.coachInputOf(loaded, color);
+  return { job, prompts, loaded, template, input, scopes: job.scopesOf(input), factsText: job.reviewFactsOf(input, template, loaded.mistakes) as string };
+}
+
+/**
+ * `--review-probe`: the review prompt with several `reasoning` settings, raw (no client logic), to see what the model
+ * does with each: finish reason, completion and reasoning tokens, whether the content is the JSON object. Settings come
+ * from LIVE_REVIEW_PROBE (a JSON array of {max_tokens, reasoning}); the default probes the dev setting and its options.
+ */
+async function reviewProbe(): Promise<void> {
+  const { prompts, factsText } = await reviewSetup();
+  console.log(`review facts: ${factsText.length} chars; system prompt ${prompts.REVIEW_SYSTEM_V1.length} chars`);
+  const model = process.env.COACH_TEXT_MODEL ?? process.env.COACH_CHAT_MODEL ?? "z-ai/glm-5.3-flash";
+  const settings: { max_tokens: number; reasoning?: Record<string, unknown> }[] = process.env.LIVE_REVIEW_PROBE
+    ? JSON.parse(process.env.LIVE_REVIEW_PROBE)
+    : [
+        { max_tokens: 2000, reasoning: { effort: "low" } },
+        { max_tokens: 6000, reasoning: { effort: "low" } },
+        { max_tokens: 4000, reasoning: { max_tokens: 1024 } },
+        { max_tokens: 4000, reasoning: { enabled: false } },
+        { max_tokens: 4000, reasoning: { effort: "none" } },
+      ];
+  for (const st of settings) {
+    const started = Date.now();
+    const body = {
+      model,
+      messages: [
+        { role: "system", content: prompts.REVIEW_SYSTEM_V1 },
+        { role: "user", content: factsText },
+      ],
+      stream: false,
+      max_tokens: st.max_tokens,
+      response_format: { type: "json_object" },
+      ...(st.reasoning ? { reasoning: st.reasoning } : {}),
+    };
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const ms = Date.now() - started;
+    const data = (await res.json().catch(() => null)) as {
+      provider?: string;
+      model?: string;
+      error?: { message?: string };
+      choices?: { finish_reason?: string; message?: { content?: string | null } }[];
+      usage?: { prompt_tokens?: number; completion_tokens?: number; completion_tokens_details?: { reasoning_tokens?: number }; cost?: number };
+    } | null;
+    const content = data?.choices?.[0]?.message?.content ?? "";
+    let json = false;
+    try {
+      json = typeof JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, "")) === "object";
+    } catch {
+      json = false;
+    }
+    console.log(
+      `probe max_tokens=${st.max_tokens} reasoning=${JSON.stringify(st.reasoning ?? null)} → HTTP ${res.status} ${data?.error?.message?.slice(0, 140) ?? ""}` +
+        ` provider=${data?.provider ?? "-"} finish=${data?.choices?.[0]?.finish_reason ?? "-"} prompt=${data?.usage?.prompt_tokens ?? "-"}` +
+        ` completion=${data?.usage?.completion_tokens ?? "-"} reasoning=${data?.usage?.completion_tokens_details?.reasoning_tokens ?? "-"}` +
+        ` content=${content.length} json=${json} usd=${data?.usage?.cost ?? "-"} ms=${ms}`,
+    );
+  }
+}
+
+/** `--review [n]`: n reviews of the fixture game through the worker's client, prompt, verifier and regenerate. */
+async function reviewLive(n: number): Promise<void> {
+  const { job, prompts, loaded, template, scopes, factsText } = await reviewSetup();
+  const { llmConfigFromEnv, createWorkerLlm } = await import(`${WORKER}/llm/index`);
+  const env = { ...process.env, COACH_LLM_PROVIDER: "openrouter", COACH_TEXT_MODEL: process.env.COACH_TEXT_MODEL ?? process.env.COACH_CHAT_MODEL, COACH_TEXT_EFFORT: process.env.COACH_TEXT_EFFORT ?? process.env.COACH_EFFORT };
+  const llm = createWorkerLlm(llmConfigFromEnv(env, "dev"));
+  const rows: unknown[] = [];
+  for (let i = 1; i <= n; i++) {
+    const started = Date.now();
+    const out = await job.modelReview({
+      ask: (messages: { role: "user" | "assistant"; content: string }[]) =>
+        llm.completeJson({ system: prompts.REVIEW_SYSTEM_V1, messages, schema: prompts.ReviewTextV1, schemaName: prompts.REVIEW_SCHEMA_NAME, maxTokens: prompts.REVIEW_MAX_TOKENS }),
+      factsText,
+      scopes,
+      template,
+      mistakes: loaded.mistakes,
+    });
+    const ms = Date.now() - started;
+    console.log(`review ${i}: status ${out.plan.status} source ${out.plan.source} model ${out.model} regenerated ${out.regenerated} ms ${ms}`);
+    for (const c of out.calls as { outcome: string; finishReason: string | null; usage: { promptTokens: number; completionTokens: number; reasoningTokens: number }; effort?: string | null; effortFallbacks?: unknown; emptyReason?: string | null; reasoningBudget?: number | null; maxTokensSent?: number | null; cost: { microUsd: number } }[]) {
+      console.log(`  call: outcome ${c.outcome} finish ${c.finishReason} prompt ${c.usage.promptTokens} completion ${c.usage.completionTokens} reasoning ${c.usage.reasoningTokens} effort ${c.effort ?? "-"} fallbacks ${JSON.stringify(c.effortFallbacks ?? [])} empty ${c.emptyReason ?? "-"} usd ${(c.cost.microUsd / 1e6).toFixed(5)}`);
+    }
+    const patch = out.plan.patch as { summary?: { t: string; v: boolean }[]; coachLine?: { t: string; v: boolean } | null; moments?: { ply: number; ask?: { t: string; v: boolean }; why?: { t: string; v: boolean }[] }[] };
+    for (const sx of patch.summary ?? []) console.log(`  summary ${sx.v ? "V" : "t"} ${sx.t}`);
+    if (patch.coachLine) console.log(`  coachLine ${patch.coachLine.v ? "V" : "t"} ${patch.coachLine.t}`);
+    for (const m of patch.moments ?? []) for (const w of m.why ?? []) console.log(`  why@${m.ply} ${w.v ? "V" : "t"} ${w.t}`);
+    for (const f of out.remaining as { field: string; problems: string[] }[]) console.log(`  failed ${f.field}: ${f.problems.slice(0, 2).join(" | ").slice(0, 300)}`);
+    rows.push({ i, status: out.plan.status, ms, calls: out.calls.length });
+  }
+  const outArg = process.argv.indexOf("--json");
+  if (outArg > 0 && process.argv[outArg + 1]) writeFileSync(process.argv[outArg + 1] as string, JSON.stringify(rows, null, 1));
+}
+
 async function main(): Promise<void> {
   if (!process.env.OPENROUTER_API_KEY) {
     console.log("OPENROUTER_API_KEY is not set: nothing to do (this script only runs against the real models).");
     return;
   }
+  if (process.argv.includes("--review-probe")) return reviewProbe();
+  const reviewArg = process.argv.indexOf("--review");
+  if (reviewArg > 0) return reviewLive(Number(process.argv[reviewArg + 1]) || 1);
   const onlyArg = process.argv.indexOf("--only");
   const only = onlyArg > 0 ? new Set((process.argv[onlyArg + 1] ?? "").split(",")) : null;
   const rows: Row[] = [];
