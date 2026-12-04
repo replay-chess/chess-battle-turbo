@@ -30,6 +30,8 @@ import { CONFLICT_REASONS, GONE_REASONS, RATE_LIMIT_REASONS } from "@repo/contra
 import { ErrorEnvelope, ok } from "@repo/contracts/http/envelope";
 import { parseKeyRing, verifyInternal } from "@repo/contracts/internal/auth";
 import { Prisma, createPrismaClient, type PrismaClient } from "@repo/db";
+import { pairRatedCountSql } from "@repo/domain/play/acceptChallenge";
+import { PAIR_RATED_CAP } from "@repo/game-core/rating/rules";
 import type { Viewer } from "@/lib/auth/viewer";
 import type { RouteHandler } from "@/lib/api/route";
 import { installTestDeps, noParams, request } from "../helpers/route-harness";
@@ -629,11 +631,17 @@ describe("challenges CHL-1…5: contract (Postgres)", { skip: url ? false : "TES
       assert.equal(data.rated, true, `finished game ${i + 1} is rated`);
       await finishWithOpera(data.gameRef);
     }
+    // fix-r3: the accept page's count says beforehand that this link will be casual for this pair.
+    const pairCount = await db.$queryRaw<{ n: number }[]>(pairRatedCountSql(B.id, A.id));
+    assert.equal(Number(pairCount[0]!.n), PAIR_RATED_CAP);
     // The 4th: casual, in the games row and both game_players rows.
     const c = await created(A);
     assert.equal(c.challenge.rated, true, "the link itself stays rated");
     const { data } = await accepted(c.code, B);
     assert.equal(data.rated, false);
+    // fix-r3: the game remembers why (meta.pairCap), so both game screens can say it.
+    const capMeta = await db.$queryRaw<{ cap: string | null }[]>(Prisma.sql`SELECT meta->>'pairCap' AS cap FROM games WHERE "referenceId" = ${data.gameRef}`);
+    assert.equal(capMeta[0]!.cap, "true");
     const rated = await db.$queryRaw<{ g: boolean; p: boolean[] }[]>(Prisma.sql`
       SELECT g.rated AS g, (SELECT array_agg(p.rated) FROM game_players p WHERE p."gameId" = g.id) AS p FROM games g WHERE g."referenceId" = ${data.gameRef}`);
     assert.deepEqual(rated[0], { g: false, p: [false, false] });

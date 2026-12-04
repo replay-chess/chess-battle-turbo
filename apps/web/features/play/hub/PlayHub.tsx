@@ -25,8 +25,9 @@ import { presetPool, presetSeconds } from "@repo/game-core/rules/timeClass";
 import { BoardStage } from "@/components/layout/BoardStage";
 import { useOnline } from "@/components/shell/OnlineChip";
 import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
 import { conflictGameRef, useCreateChallenge } from "@/features/play/api/challenges";
-import { ApiError } from "@/lib/api/errors";
+import { ApiError, failureKindOf, type FailureKind } from "@/lib/api/errors";
 import { qk } from "@/lib/api/keys";
 import { createBotGameRequest, idempotencyKeyFor } from "@/lib/api/mutations/games";
 import { filterPositions, legendPlayTarget } from "@/lib/play/legend-play";
@@ -37,12 +38,13 @@ import { PLAY_HUB_SHORTCUTS, registerPageShortcuts } from "@/lib/shell/shortcuts
 import { BotStrength } from "./BotStrength";
 import { ColourPicker } from "./ColourPicker";
 import { FriendOptions } from "./FriendOptions";
+import { useCheckedLiveGame } from "./live-check";
 import {
   colourLabel,
   CTA_LABELS,
   initialsOf,
   DAILY_CAP_TEXT,
-  ERROR_TEXT,
+  createErrorText,
   GONE_TEXT,
   HUB_TITLE,
   LIMIT_ENDED_TEXT,
@@ -97,7 +99,7 @@ export type HubUiState = "default" | "search_empty" | "creating" | "error" | "li
 
 /** Why the last create failed (cleared by any option change or a new CTA). */
 export type HubFailure =
-  | { kind: "error"; gone: boolean }
+  | { kind: "error"; gone: boolean; why?: FailureKind | null }
   | { kind: "limit"; reason: SubscriptionReason }
   | { kind: "rate"; error: unknown; daily: boolean };
 
@@ -123,7 +125,7 @@ export function failureOf(err: unknown): HubFailure {
     if (err.status === 404) return { kind: "error", gone: true };
     if (err.status === 429) return { kind: "rate", error: err, daily: err.details?.window === "day" };
   }
-  return { kind: "error", gone: false };
+  return { kind: "error", gone: false, why: failureKindOf(err, typeof navigator === "undefined" || navigator.onLine !== false) };
 }
 
 function demoFailure(demo: HubDemo | undefined): HubFailure | null {
@@ -175,7 +177,9 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
   // fix-r2 (F1): a game that started after this page rendered (a 409 already_in_game from the create): the banner and the
   // blocked CTAs follow it exactly as for a live game the server rendered.
   const [lateLive, setLateLive] = useState<HubInitial["liveGame"]>(null);
-  const liveGame = initial.liveGame ?? lateLive;
+  // fix-r3 (N1): a server-rendered banner is checked against the game (the page may be shown again after it ended).
+  const checkedLive = useCheckedLiveGame(initial.liveGame, !demo);
+  const liveGame = checkedLive ?? lateLive;
   // `data-ready` once hydrated: specs wait for it before a key or a click (server markup ignores both).
   const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
 
@@ -385,8 +389,19 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
   const banners = (
     <>
       {failure?.kind === "error" ? (
-        <Banner tone="bad" live="assertive" data-testid="hub-error">
-          {failure.gone ? GONE_TEXT : ERROR_TEXT}
+        <Banner
+          tone="bad"
+          live="assertive"
+          data-testid="hub-error"
+          action={
+            failure.gone || ctaDisabled ? undefined : (
+              <Button size="md" variant="secondary" onClick={onCta} data-testid="hub-error-retry">
+                Retry
+              </Button>
+            )
+          }
+        >
+          {failure.gone ? GONE_TEXT : createErrorText(failure.why ?? null)}
         </Banner>
       ) : null}
       {failure?.kind === "rate" && failure.daily ? (

@@ -11,10 +11,12 @@
 import { MarketingFooter } from "@/components/marketing/Footer";
 import { MarketingTopNav } from "@/components/marketing/TopNav";
 import dynamic from "next/dynamic";
+import { ErrorFallback } from "@/components/system/ErrorFallback";
 
 // The 500 body loads when a boundary renders, not with every page: error boundaries are part of each route's first
 // load (the root one of every route's), and nothing of the error UI is needed until something fails.
-const RouteErrorScreen = dynamic(() => import("@/components/system/ErrorBody").then((m) => m.RouteErrorScreen));
+// fix-r3: never nothing while the body loads (or when its request is lost): ErrorFallback is the first frame.
+const RouteErrorScreen = dynamic(() => import("@/components/system/ErrorBody").then((m) => m.RouteErrorScreen), { loading: () => <ErrorFallback /> });
 
 export function MarketingGroupError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }): React.ReactNode {
   return (

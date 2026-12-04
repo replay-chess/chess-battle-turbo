@@ -45,6 +45,8 @@ function deps(caches: FakeCaches, over: Partial<PageDeps> & { net?: () => Promis
     // while online); retry waits are instant.
     online: over.online ?? (() => false),
     retryDelay: over.retryDelay ?? (async () => undefined),
+    // The hedge never fires unless a test says so (fix-r3).
+    hedgeDelay: over.hedgeDelay ?? (() => new Promise<void>(() => undefined)),
   };
 }
 

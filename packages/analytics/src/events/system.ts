@@ -49,6 +49,29 @@ export const systemClientEvents = {
       status: z.number().int().min(400).max(599),
     })
     .strict(),
+  /**
+   * fix-r3 (lost requests): an `/api` request (`kind: "api"`, apps/web/lib/api/client.ts) that took 5 s or more or was
+   * hedged, or a page load (`kind: "document"`, the navigation timing) whose first byte or body took 5 s or more.
+   * `phase` is what had arrived at the 5 s mark; `route` is a template (ids and codes become `[id]`).
+   */
+  slow_request: z
+    .object({
+      kind: z.enum(["api", "document"]),
+      route: routeTemplate,
+      method: z.enum(["GET", "POST", "PATCH", "PUT", "DELETE"]),
+      cls: z.string().regex(/^[a-z][a-z-]{0,23}$/),
+      phase: z.enum(["no_headers", "body_pending"]),
+      attempt: z.number().int().min(1).max(2),
+      hedged: z.boolean(),
+      hedge_won: z.boolean(),
+      outcome: z.enum(["ok", "http_error", "timeout", "network", "aborted"]),
+      duration_ms: z.number().int().min(0).max(600_000),
+      /** Documents: the page was answered through the service worker. */
+      sw: z.boolean().optional(),
+      /** Request sent → the platform's middleware saw it (device clock skew included; outside production only). */
+      reach_ms: z.number().int().min(-600_000).max(600_000).optional(),
+    })
+    .strict(),
 } as const;
 
 /** Server-side events (posthog-node, `distinct_id = viewer.ref`). */

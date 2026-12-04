@@ -317,6 +317,9 @@ export function route<const E extends EndpointDef>(
         dbMs: roundMs(store.dbMs),
         dbStatements: store.dbStatements,
         mwLagMs: lag,
+        // fix-r3: 2 when this is api()'s hedged second attempt (lib/api/request-policy.ts); a log with attempt 2 and no
+        // attempt 1 for the same call means the first never reached the function.
+        attempt: req.headers.get("x-rc-attempt") === "2" ? 2 : 1,
         requestId,
         auth: spec.auth,
         cache: tier,

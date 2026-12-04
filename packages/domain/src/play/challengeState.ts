@@ -85,7 +85,11 @@ export function acceptPageState(
   if (!row) return { kind: "state", state: "unavailable" };
   if (viewer && viewer.id === row.creatorId) {
     if (row.publicStatus === "accepted" && row.gameRef) return { kind: "game", gameRef: row.gameRef };
-    return { kind: "state", state: "own_link" };
+    // fix-r3 (staging 2026-12-04 item 13): a dead link (cancelled, expired, declined) is dead for its creator too: the
+    // card says what the tab title says, never "Share This Link With a Friend". A lapsed creator's open link
+    // (`unavailable` to others) is still theirs to share or cancel.
+    if (row.publicStatus === "open" || row.publicStatus === "unavailable") return { kind: "state", state: "own_link" };
+    return { kind: "state", state: "unavailable" };
   }
   if (row.publicStatus === "accepted") {
     if (viewer && row.acceptedById === viewer.id && row.gameRef) return { kind: "game", gameRef: row.gameRef };

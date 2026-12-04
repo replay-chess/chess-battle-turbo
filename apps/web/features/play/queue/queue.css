@@ -8,10 +8,16 @@
 @layer components {
   .rc-vs.rc-vs:has([data-rc-queue]) { --tabbar: 0px; }
   .rc-vs:has([data-rc-queue]) > .rc-vs__tab { display: none !important; }
-  /* The boards' aside is 400 px (320 at ≤ 1100 px), as on the hub and /s: the board column then matches the design's
-     golden sizes (1440 × 900: 752, not 760; verify-1 UI #10). */
-  [data-rc-queue] .rc-stage__in[data-aside] { --rc-aside-min: 400px; --rc-aside-max: 400px; }
-  @media (max-width: 1100px) { [data-rc-queue] .rc-stage__in[data-aside] { --rc-aside-min: 320px; --rc-aside-max: 320px; } }
+  /* No "Play sections" row either (rail layouts: iPad landscape, phones in landscape): the game screen has none, so the
+     row took 44 px from the stage and the board was 45 px smaller than the game's (fix-r3, 1024 × 768: 539 vs 584). */
+  .rc-vs:has([data-rc-queue]) [data-testid="subnav"] { display: none !important; }
+  /* The board is the board of the game this screen turns into (fix-r3, staging 2026-12-04 N4: 275–296 px on phones
+     against the game's 358–388, 553 px at 820 × 1180, 492 px at 1180 × 820; a size jump at match found). Side mode
+     sizes it as the game does: the board leaves the game's aside minimum (300 px + the gap), and the card takes what
+     is left up to 400 px (the hub's width). Stack mode (below) reserves the game's control-bar height under the card,
+     so the board edge is the game's there too. This replaces verify-1 UI #10's fixed 400 px aside (1440 × 900: 752);
+     the game screen's 760 wins. */
+  [data-rc-queue] .rc-stage__in[data-aside] { --rc-aside-min: 300px; --rc-aside-max: 400px; }
 
   .qu-root { display: contents; }
   .qu-lbl { font: 500 0.6875rem/1.3 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); display: inline-flex; align-items: center; gap: 6px; }
@@ -74,10 +80,12 @@
   @container rc-stage (height <= 760px) { .qu-tall { display: none !important; } }
   @container rc-stage (height <= 620px) { .qu-scroll { padding: 12px; gap: 10px; } .qu-short-hide { display: none !important; } }
 
-  /* Phones and iPad portrait (§4.2: iPhone board 300, Android 330, iPad P 560, iPhone Safari ≥ 240): the board
-     leaves the card and its actions on screen; the card's copy scrolls inside itself. */
+  /* Phones and iPad portrait: BoardStage's stack formula with the game's control bar (56 px, 64 on iPad portrait, plus
+     the safe area) counted as if it were there, so the board is the game's; the card and its actions take the room
+     the move strip and the control bar take in the game (≥ 120 px + the safe area), and the card's copy scrolls inside
+     itself. (Was min(100cqw − 32px, max(240px, 48cqh − bars)): 246–310 px on 360–430 px phones.) */
   @container rc-stage (orientation: portrait) or (width < 590px) {
-    [data-rc-queue] .rc-stage__in { --rc-board: min(100cqw - 32px, max(240px, 48cqh - var(--rc-bars)), var(--rc-board-max)); }
+    [data-rc-queue] .rc-stage__in { --rc-foot: calc(56px + var(--safe-bottom, 0px)); }
     .qu-side { flex: 1 1 auto; height: auto; min-height: 0; border-left: 0; border-right: 0; border-bottom: 0; }
     .qu-scroll { padding: 12px 16px; gap: 10px; }
     .qu-scroll > :first-child { margin-top: 0; }
@@ -85,7 +93,16 @@
     .qu-tall, .qu-short-hide { display: none !important; }
   }
   @container rc-stage (orientation: portrait) and (width >= 600px) {
-    [data-rc-queue] .rc-stage__in { --rc-board: min(100cqw - 64px, 57.5cqh - var(--rc-bars), var(--rc-board-max)); }
+    [data-rc-queue] .rc-stage__in { --rc-foot: calc(64px + var(--safe-bottom, 0px)); }
+  }
+  /* The states that end a search (no opponent, an error, offline) carry several actions and no game follows them: the
+     board gives way, as the game's does for its result card, until the card has 260 px (or 40 % of what the bars
+     leave), never taking the board under 222 px. At 768 × 1024 and 393 × 659 the timeout card's actions were cut. */
+  @container rc-stage (orientation: portrait) or (width < 590px) {
+    [data-rc-queue]:is([data-state="timeout"], [data-state="error"], [data-state="offline"]) .rc-stage__in {
+      --rc-foot: 0px;
+      --rc-strip-min: max(0px, min(max(260px, 0.4 * (100cqh - var(--rc-bars))), 100cqh - var(--rc-bars) - 222px));
+    }
   }
 
   .qu-dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 0.8125rem; }

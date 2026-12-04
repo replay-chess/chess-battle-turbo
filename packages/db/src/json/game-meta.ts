@@ -49,6 +49,8 @@ export const GameMetaV1 = z.object({
   source: z.enum(["queue", "challenge"]).optional(),
   /** P9: epoch ms before which the game may not leave `waiting` (quick-match games only, plan 8.2.6). */
   notBefore: z.number().int().optional(),
+  /** fix-r3: a rated friend challenge the pair cap (3 rated games in 24 h) made casual; the game screens say why. */
+  pairCap: z.literal(true).optional(),
 });
 /** Parsed shape (defaults applied). */
 export type GameMetaV1 = z.output<typeof GameMetaV1>;

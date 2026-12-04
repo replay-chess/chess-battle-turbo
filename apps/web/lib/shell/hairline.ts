@@ -11,6 +11,32 @@ export function shouldStartHairline(currentUrl: string, nextUrl: string): boolea
   }
 }
 
-/** Delay before the hairline shows, and the safety timeout that hides it. */
+/** Delay before the hairline shows. */
 export const HAIRLINE_DELAY_MS = 200;
-export const HAIRLINE_SAFETY_MS = 10_000;
+
+/**
+ * fix-r3 (lost requests; staging 2026-12-04: an in-app move to /train/bank took 4–10 s with the page frozen, a
+ * /play/online load never finished): an in-app navigation that has not committed after this long is taken over by a
+ * full page load of the same URL. Its request is new (the router's fetch may be the lost one) and goes through the
+ * service worker's hedge (worker/navigation.ts). The hairline stays on until then.
+ */
+export const NAV_WATCHDOG_MS = 8_000;
+
+export type WatchdogAction = { kind: "reload" } | { kind: "assign" | "replace"; href: string } | null;
+
+/**
+ * What the watchdog does for a navigation to `target` (`navigationType` from onRouterTransitionStart) that never
+ * committed: Back/Forward already moved the address bar (reload it), a replace keeps the history entry, a push adds
+ * one. Null for a target that is not a same-origin page (nothing to take over).
+ */
+export function watchdogAction(currentHref: string, target: string, navigationType: string | undefined): WatchdogAction {
+  try {
+    const here = new URL(currentHref);
+    const next = new URL(target, here);
+    if (next.origin !== here.origin) return null;
+    if (navigationType === "traverse" || next.href === here.href) return { kind: "reload" };
+    return { kind: navigationType === "replace" ? "replace" : "assign", href: next.href };
+  } catch {
+    return null;
+  }
+}

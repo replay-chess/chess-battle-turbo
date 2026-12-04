@@ -42,7 +42,12 @@ import { homeRatingLabel, type WeekGameRow } from "./rating-line";
 // Every game list here is the archive's: finished games only (WIN / LOSS / DRAW), never an aborted or live one
 // (browser pass D5: an aborted game read as a DRAW in Recent games and counted in "games this week").
 // ── Statements ──────────────────────────────────────────────────────────────────────────────────────────────────
-/** h1: the newest finished games with their analysis and first moment (≤ 3). */
+/**
+ * h1: the newest finished games with their analysis and first moment (≤ 3). fix-r3 (staging 2026-12-04: Home showed an
+ * empty ~210 px slot): only games that have or will have a review (QUEUED / RUNNING / DONE); a too-short game
+ * (SKIPPED), one never queued (NONE) or a failed one has no Continue card, and three of them in a row left the slot
+ * empty while an older reviewable game was there to continue.
+ */
 export function continueGamesSql(userId: bigint): Prisma.Sql {
   return Prisma.sql`SELECT g."referenceId" AS ref, gp.color, gp.result::text AS result, gp."endedAt", gp."opponentName",
       gp."opponentRating", gp."momentsCount", gp.accuracy, g."analysisStatus"::text AS "analysisStatus", g."plyCount",
@@ -52,6 +57,7 @@ export function continueGamesSql(userId: bigint): Prisma.Sql {
     LEFT JOIN game_analyses ga ON ga."gameId" = gp."gameId"
     LEFT JOIN player_reviews pr ON pr."gameId" = gp."gameId" AND pr.color = gp.color
     WHERE gp."userId" = ${userId} AND gp."endedAt" IS NOT NULL AND ${FINISHED}
+      AND g."analysisStatus" IN ('QUEUED', 'RUNNING', 'DONE')
     ORDER BY gp."endedAt" DESC, gp."gameId" DESC LIMIT 3`;
 }
 
@@ -266,7 +272,9 @@ export async function getHomeData(viewer: Viewer, now: Date, deps: TrainDeps = t
   ]);
   const { clock, due, profile } = state;
   const running = importStatus.data.runs.find((r) => r.status === "queued" || r.status === "running" || r.status === "waiting_for_membership");
-  const isNew = continueRows.length === 0 && due.total === 0 && !running;
+  // A member with any finished game is not new (fix-r3: Continue's rows now leave out games with no review, so the
+  // newest finished games — Recent games' rows — decide).
+  const isNew = recentRows.length === 0 && continueRows.length === 0 && due.total === 0 && !running;
   const [startRows, legendPractice] = isNew
     ? await Promise.all([
         cachedData(async () => db.$queryRaw<StartRow[]>(startHereSql()), ["home-start-here", "slug"], { tags: ["positions"], revalidate: 86_400 })(),

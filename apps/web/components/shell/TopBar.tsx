@@ -65,10 +65,12 @@ export function TopBar({
         />
       )}
       {/* Title slot: a detail screen (the game's "Blitz 5+3 · unrated") portals its header text here (TopBarTitle). It
-          takes what it needs before the Back label does, leaving Back its chevron (80 px: chevron, avatar, gaps): at
+          takes what it needs before the Back label does, leaving Back its chevron (84 px: chevron, the 44 px avatar button, gaps): at
           55 % "VS ENGINE 400 · UNRAT…" (360) and "OPERA GAME · CHALLENGE 1/3…" (390) were cut while "‹ Play" kept
           room it did not need (staging 2026-12-04). */}
-      <div id={TOPBAR_TITLE_ID} data-testid="shell-topbar-title" className="min-w-0 max-w-[calc(100%-5rem)] shrink truncate empty:hidden" />
+      <div id={TOPBAR_TITLE_ID} data-testid="shell-topbar-title" className="min-w-0 max-w-[calc(100%-5.25rem)] shrink truncate empty:hidden" />
+      {/* The avatar button is a 44 × 44 px box of its own (fix-r3, staging 2026-12-04 m8: 32 × 32 on phones, only its
+          tap area was 44), the 32 px avatar centred in it; -mr-1.5 keeps the avatar's edge where it was. */}
       <AccountMenu
         user={user}
         demo={demo || preview}
@@ -77,7 +79,7 @@ export function TopBar({
           <button
             type="button"
             data-testid="shell-account-avatar"
-            className="tap-target inline-flex size-8 shrink-0 items-center justify-center rounded-full [-webkit-tap-highlight-color:transparent]"
+            className="tap-target -mr-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full [-webkit-tap-highlight-color:transparent]"
           >
             {/* Named by text, not aria-label: the initials are visible, so axe label-content-name-mismatch would flag a label. */}
             <span className="sr-only">Account Menu</span>

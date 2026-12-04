@@ -3,6 +3,7 @@
 // screens, the server pages, the OG image and the unit tests all read these.
 import type { ChallengePublic } from "@repo/contracts/http/challenges";
 import type { SubscriptionReason } from "@repo/contracts/http/codes";
+import { PAIR_RATED_CAP } from "@repo/game-core/rating/rules";
 
 type Dto = Pick<ChallengePublic, "creator" | "tc" | "rated" | "creatorColor" | "startFrom" | "position" | "studySeconds">;
 
@@ -32,10 +33,13 @@ export function shareEyebrow(dto: Dto, to: string | null): string {
   return ["Friend game", tcTitle(dto.tc), from, to ? `for @${to}` : null].filter(Boolean).join(" · ");
 }
 
-/** The accept page's eyebrow: "Challenge · Blitz 5+3 · rated". */
-export function acceptEyebrow(dto: Dto): string {
-  return `Challenge · ${tcTitle(dto.tc)} · ${dto.rated ? "rated" : "casual"}`;
+/** The accept page's eyebrow: "Challenge · Blitz 5+3 · rated" ("casual" when the pair cap makes it so: fix-r3). */
+export function acceptEyebrow(dto: Dto, pairCapped = false): string {
+  return `Challenge · ${tcTitle(dto.tc)} · ${dto.rated && !pairCapped ? "rated" : "casual"}`;
 }
+
+/** fix-r3: the queue's match-found note (features/play/queue QUEUE_COPY.pairCapNote), for friend challenges too. */
+export const PAIR_CAP_NOTE = `Casual: you’ve played ${PAIR_RATED_CAP} rated games with them today.`;
 
 /** The invitee's colour: the opposite of the creator's; null while random. */
 export function inviteeSide(dto: Pick<Dto, "creatorColor">): "w" | "b" | null {
@@ -200,4 +204,23 @@ export function paywallLine(reason: SubscriptionReason, name: string): string {
   return reason === "trial_available"
     ? `Start your 7-day free trial to accept ${name}'s challenge.`
     : `Your membership has ended. Renew to play ${name}.`;
+}
+
+/**
+ * fix-r3 (staging 2026-12-04 N2: a cancel the client gave up on after 15 s showed nothing): the share page's line under
+ * Cancel Challenge when the cancel failed. The link is still open; the connection is blamed only when offline.
+ */
+export function cancelFailedText(kind: "offline" | "timeout" | "server" | "rate_limited" | "other" | null): string {
+  switch (kind) {
+    case "offline":
+      return "Couldn't cancel: you're offline. The link still works; try again when you're back online.";
+    case "timeout":
+      return "Couldn't cancel: the server didn't answer in time. The link still works; try again.";
+    case "server":
+      return "Couldn't cancel: the server had a problem. The link still works; try again.";
+    case "rate_limited":
+      return "Couldn't cancel: too many tries. Wait a moment and try again.";
+    default:
+      return "Couldn't cancel. The link still works; try again.";
+  }
 }

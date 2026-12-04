@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { HomeStartHere } from "@repo/contracts/http/home";
-import { continueOf, OPERA_FEN, startHereOf, weekAria } from "./home.server";
+import { continueGamesSql, continueOf, OPERA_FEN, startHereOf, weekAria } from "./home.server";
 
 const NOW = new Date("2026-11-12T19:00:00.000Z");
 
@@ -25,6 +25,12 @@ describe("Home", () => {
     HomeStartHere.parse(other);
     assert.equal(other.orient, "b");
     assert.equal(startHereOf(undefined), null);
+  });
+
+  it("fix-r3: Continue reads only games with a review (queued, running, done), never a too-short or unqueued one", () => {
+    const sql = continueGamesSql(7n).sql;
+    assert.match(sql, /g\."analysisStatus" IN \('QUEUED', 'RUNNING', 'DONE'\)/);
+    assert.doesNotMatch(sql, /SKIPPED/);
   });
 
   it("Continue prefers the newest analysed game with moments, then one being analysed, then the newest clean one", () => {

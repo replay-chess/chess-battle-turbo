@@ -311,13 +311,22 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
     opts: { positionChanged?: boolean; toast?: { code: ToastCode; params?: Record<string, string | number> } } = {},
   ) {
     const wasEnded = game.ended;
+    // fix-r3 (staging 2026-12-04 minor 9): the member's draw offer ended without an answer of its own: the engine moved
+    // while it was open, which declines it (the machine's implicit decline, T7: offer cleared, cooldown set). That
+    // decline was silent (the pending answer then found no offer and returned): it says so now, as an answer does.
+    const offer = game.state.drawOffer;
+    const toast =
+      opts.toast ??
+      (offer?.by === human && !next.state.drawOffer && !next.ended
+        ? { code: "engine_declined_draw" as const, params: { canOfferAtPly: next.state.canOfferAtPly[human] } }
+        : undefined);
     game = next;
     const patch: Partial<ClientGame> = {};
     if (opts.positionChanged) Object.assign(patch, { selected: null, promotion: null, view: null, flashBackToLive: false });
     if (game.ended) Object.assign(patch, { resignOpen: false, promotion: null });
     const bot = store.getState().bot;
     if (bot && (opts.positionChanged || game.ended)) patch.bot = { ...bot, hint: null, thinking: game.ended ? false : bot.thinking };
-    publish({ patch, toast: opts.toast });
+    publish({ patch, toast });
     persist();
     scheduleFlag();
     if (game.ended && !wasEnded) {
@@ -554,7 +563,9 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
         return;
       }
       game = { ...game, state: { ...s, drawOffer: { by: human, ply } } };
-      publish();
+      // The offer is acknowledged at once (fix-r3: an offer showed nothing for 2 s, the engine's answer comes after a
+      // 1.5–2.5 s "thinking" delay); the answer's toast replaces this one.
+      publish({ toast: { code: "engine_draw_offered" } });
       persist();
       const token = ++drawToken;
       const started = deps.now();
@@ -578,7 +589,7 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
         const g = r.game;
         commit(
           { ...g, state: { ...g.state, canOfferAtPly: { ...g.state.canOfferAtPly, [human]: ply + DRAW_COOLDOWN_PLIES } } },
-          { toast: { code: "engine_declined_draw" } },
+          { toast: { code: "engine_declined_draw", params: { canOfferAtPly: ply + DRAW_COOLDOWN_PLIES } } },
         );
       })();
     },

@@ -51,3 +51,25 @@ export function withOwnProvisional<S extends GameState>(snapshot: S, poolRatings
   if (!r || r.source === "default") return snapshot;
   return { ...snapshot, players: { ...snapshot.players, [side]: { ...seat, provisional: isProvisional(r.games) } } };
 }
+
+/**
+ * The review's own player card gets the pool's provisional mark too (fix-r3, staging 2026-12-04 minor 4: the game chip
+ * read "2711?" and the review bar of the same game "2711"): the viewer's card, when it shows a rating, in the pool of the
+ * game's time class, by the same rule as `withOwnProvisional`. Other cards are untouched. `poolRatings` null or absent
+ * (play-hub-v3 off: the legacy rating, no "?") leaves the payload as it is.
+ */
+type ReviewCardLike = { isYou: boolean; kind: string; rating: number | null; provisional?: boolean };
+export function withOwnReviewProvisional<D extends { game: { tc: { timeClass: string | null } }; players: { w: ReviewCardLike; b: ReviewCardLike } }>(
+  dto: D,
+  poolRatings: PoolRatings | undefined,
+): D {
+  if (!poolRatings || !dto.game.tc.timeClass) return dto;
+  const side = dto.players.w.isYou ? "w" : dto.players.b.isYou ? "b" : null;
+  if (!side) return dto;
+  const card = dto.players[side];
+  if (card.kind !== "member" || card.rating === null || card.provisional !== undefined) return dto;
+  const pool = ratingPoolOf(dto.game.tc.timeClass as TimeClass);
+  const r = pool ? poolRatings.find((x) => x.pool === pool) : undefined;
+  if (!r || r.source === "default") return dto;
+  return { ...dto, players: { ...dto.players, [side]: { ...card, provisional: isProvisional(r.games) } } };
+}

@@ -9,10 +9,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { ErrorFallback } from "@/components/system/ErrorFallback";
 
 // The 500 body loads when a boundary renders, not with every page: error boundaries are part of each route's first
 // load (the root one of every route's), and nothing of the error UI is needed until something fails.
-const RouteErrorScreen = dynamic(() => import("@/components/system/ErrorBody").then((m) => m.RouteErrorScreen));
+// fix-r3: never nothing while the body loads (or when its request is lost): ErrorFallback is the first frame.
+const RouteErrorScreen = dynamic(() => import("@/components/system/ErrorBody").then((m) => m.RouteErrorScreen), { loading: () => <ErrorFallback /> });
 import { isDevLayoutThrow } from "@/lib/errors/dev-throw";
 
 export function RootErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {

@@ -8,7 +8,7 @@
 // AboutPage about the root's Organization, whose founder Person is already in the root graph.
 import Link from "next/link";
 import { MarketingFooter } from "@/components/marketing/Footer";
-import { OwnerContent } from "@/components/marketing/OwnerContent";
+import { OwnerContent, ownerContentOf } from "@/components/marketing/OwnerContent";
 import { PageTelemetry } from "@/components/marketing/PageTelemetry";
 import { MKT_BTN_PRIMARY, MKT_BTN_SECONDARY, MKT_LABEL } from "@/components/marketing/styles";
 import { BASE_URL, safeJsonLd } from "@/lib/seo";
@@ -78,7 +78,12 @@ export function AboutPage() {
                 </div>
               ))}
             </div>
-            <div className={cn("flex items-center gap-3.5 border border-cb-border bg-cb-surface px-4 py-3.5", TALL)}>
+            {/* fix-r3 (staging 2026-12-04 item 11): the framed card only while the owner's team line exists; without it the
+                card held a lone link and looked empty, so the link stands as a plain line under the principles. */}
+            <div
+              className={cn(ownerContentOf("team-member") ? "flex items-center gap-3.5 border border-cb-border bg-cb-surface px-4 py-3.5" : "flex", TALL)}
+              data-testid="about-press"
+            >
               <OwnerContent slot="team-member" className="flex-auto" />
               <Link
                 href="/contact?topic=other"

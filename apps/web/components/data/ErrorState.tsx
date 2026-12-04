@@ -123,7 +123,7 @@ function Failed({
         : state === "failed_again"
           ? failure === "server"
             ? "Still not working. We’ve been notified and are looking at it."
-            : "Still not working. Check your connection and try again."
+            : "Still not working. Try again in a minute."
           : "Trying again usually fixes it.";
 
   const copy = async () => {

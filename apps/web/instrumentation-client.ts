@@ -9,6 +9,7 @@ import { loadSentry, loadedSentry, sentryEnabled } from "./lib/sentry/lazy";
 import type { NavigationType } from "./lib/shell/nav-history";
 import "./lib/shell/nav-history";
 import { installChunkRetry } from "./lib/pwa/chunk-retry";
+import { currentSlowDocument } from "./lib/analytics/slow-document";
 import { installStylesheetRejectionGuard } from "./lib/shell/stylesheet-rejections";
 
 // First, before the Sentry listeners below: a runtime stylesheet whose load failed (WebKit: cut by a navigation) is not an
@@ -118,3 +119,13 @@ if (PUBLIC_V3 && process.env.NEXT_PUBLIC_VERCEL_ENV) {
     .then(({ initBotId }) => initBotId({ protect: [{ path: "/api/contact", method: "POST" }] }))
     .catch(() => undefined);
 }
+
+// fix-r3 (lost requests): a page load whose first byte or body took 5 s or more is reported once after `load`
+// (`slow_request` kind "document", consent-gated like every event). The check is a few lines; the reporter is a lazy
+// chunk fetched only for a slow load.
+const reportSlowLoad = () => {
+  const slow = currentSlowDocument();
+  if (slow) void import("./lib/analytics/system-events").then((m) => m.reportSlowDocument(slow)).catch(() => undefined);
+};
+if (document.readyState === "complete") setTimeout(reportSlowLoad, 0);
+else window.addEventListener("load", () => setTimeout(reportSlowLoad, 0), { once: true });

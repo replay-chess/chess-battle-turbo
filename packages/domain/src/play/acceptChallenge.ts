@@ -137,6 +137,17 @@ interface ChecksRow {
   newAccount: boolean;
 }
 
+/**
+ * fix-r3 (staging 2026-12-04: a friend card said RATED and the game came out casual): the pair's finished rated games
+ * in the last 24 h, the same count the accept's checks use, so the accept card can say beforehand that the cap makes
+ * this game casual (`count >= PAIR_RATED_CAP`).
+ */
+export function pairRatedCountSql(me: bigint, creator: bigint): Prisma.Sql {
+  return Prisma.sql`SELECT count(*)::int AS n FROM game_players
+     WHERE "userId" = ${creator} AND "opponentUserId" = ${me} AND rated
+       AND result IN ('WIN', 'LOSS', 'DRAW') AND "endedAt" > ${NOW_UTC} - interval '24 hours'`;
+}
+
 /** The accepter's live game, the creator's game in progress, the pair cap count and the account age, in one statement. */
 export function acceptChecksSql(me: bigint, creator: bigint): Prisma.Sql {
   // `playingOnly`: IN_PROGRESS only (the creator's own unexpired WAITING legacy invite is not a game being played).
@@ -229,6 +240,8 @@ export async function acceptChallenge(db: TransactionRunner, input: AcceptChalle
       const legend = await deps.legend(row.positionSlug);
       if (legend) meta = { ...legend.meta, source: "challenge" };
     }
+    // fix-r3: a rated link the pair cap made casual says so on both players' game screens (meta.pairCap).
+    if (row.rated && !rated) meta = { ...meta, pairCap: true };
 
     const game = await createLiveGame(tx, {
       mode: "FRIEND",

@@ -15,14 +15,15 @@
 // slow while the browser is online. The plan's 4 s `networkTimeoutSeconds` served a 14-minute-old /play (old rating, no
 // game banner, Find Opponent enabled) during a 4 s stall. Now:
 //   - online: the network's answer, however slow, up to ONLINE_GUARD_MS; a fetch that rejects is retried
-//     (./navigation.ts) before anything else;
+//     (./navigation.ts) before anything else; fix-r3: one with no response headers after NAV_HEDGE_MS gets a hedged
+//     second fetch (./navigation.ts hedgedNavigationFetch), the first answer wins;
 //   - the saved copy answers only when the network truly failed (offline, every retry rejected, maintenance, or no
 //     answer within ONLINE_GUARD_MS) and it is MARKED: `data-rc-saved-copy="<when it was saved>"` on <html> and the
 //     x-rc-saved-copy header, so the page says "You're looking at a saved copy" (components/pwa/SavedCopyBanner.tsx);
 //   - browser offline: the saved copy (marked) after NETWORK_TIMEOUT_MS at most (a fetch rejects at once offline).
 // Pure core `handlePage(request, deps)` (worker/pages.test.ts); the listener at the bottom wires it to the worker.
 import { isMaintenanceResponse } from "./maintenance";
-import { recoverNavigation } from "./navigation";
+import { hedgedNavigationFetch, recoverNavigation } from "./navigation";
 import { serviceWorkerScope, type CachesLike, type ExtendableEventLike } from "./sw-types";
 import { currentUser, pagesCacheName } from "./user";
 
@@ -79,6 +80,8 @@ export interface PageDeps {
   online?: () => boolean;
   /** The retry waits of ./navigation.ts (tests). */
   retryDelay?: (ms: number) => Promise<void>;
+  /** The hedge's wait (./navigation.ts NAV_HEDGE_MS; tests). */
+  hedgeDelay?: (ms: number) => Promise<void>;
 }
 
 async function offlineFallback(caches: CachesLike): Promise<Response> {
@@ -125,10 +128,13 @@ function recover(request: Request, error: unknown, deps: PageDeps, saved: Respon
 
 /** Answers an allow-listed navigation. Never rejects. */
 export async function handlePage(request: Request, deps: PageDeps): Promise<Response> {
+  // fix-r3: a navigation with no response headers after NAV_HEDGE_MS gets a second fetch while online; first answer wins.
+  const online = deps.online ?? (() => true);
+  const netFetch = () => hedgedNavigationFetch(request, { fetch: deps.fetch, online, delay: deps.hedgeDelay });
   const ref = await deps.user().catch(() => null);
   if (!ref) {
     try {
-      return await deps.fetch(request);
+      return await netFetch();
     } catch (error) {
       return recover(request, error, deps, undefined);
     }
@@ -136,7 +142,7 @@ export async function handlePage(request: Request, deps: PageDeps): Promise<Resp
 
   const key = pageKey(request.url);
   const cache = await deps.caches.open(pagesCacheName(ref));
-  const network: Promise<NetResult> = deps.fetch(request).then(
+  const network: Promise<NetResult> = netFetch().then(
     async (res): Promise<NetResult> => {
       if (isMaintenanceResponse(res)) return { kind: "failed", res };
       if (isStorable(res)) await cache.put(key, res.clone()).catch(() => undefined);
@@ -146,8 +152,7 @@ export async function handlePage(request: Request, deps: PageDeps): Promise<Resp
   );
 
   const delay = deps.delay ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  const online = (deps.online ?? (() => true))();
-  const guardMs = online ? (deps.onlineGuardMs ?? ONLINE_GUARD_MS) : (deps.timeoutMs ?? NETWORK_TIMEOUT_MS);
+  const guardMs = online() ? (deps.onlineGuardMs ?? ONLINE_GUARD_MS) : (deps.timeoutMs ?? NETWORK_TIMEOUT_MS);
   const timedOut = delay(guardMs).then(() => "timeout" as const);
   const first = await Promise.race([network, timedOut]);
   if (first !== "timeout" && first.kind === "response") return first.res;

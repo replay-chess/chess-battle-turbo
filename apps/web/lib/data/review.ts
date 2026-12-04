@@ -8,6 +8,8 @@ import { cache } from "react";
 import type { ReviewCompleteView, ReviewDTO, ReviewStatusDTO } from "@repo/contracts/http/review";
 import type { Viewer } from "@/lib/auth/viewer";
 import { requestNow } from "@/lib/api/now";
+import { getFlags } from "@/lib/flags";
+import { withOwnReviewProvisional } from "@/lib/games/displayed-rating";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
 import {
@@ -28,10 +30,13 @@ export const reviewVisible = cache(
   async (viewer: Viewer, ref: string): Promise<boolean> => (await probeReview(rawDb(prisma), viewer, ref)) !== null,
 );
 
-/** ReviewDTO for `qk.review.detail(ref)`; throws DataError not_found for an unknown game or a non-player. */
+/**
+ * ReviewDTO for `qk.review.detail(ref)`; throws DataError not_found for an unknown game or a non-player. The viewer's
+ * own card carries the pool's provisional mark with `play-hub-v3` on (fix-r3; A1 does the same, so a refetch agrees).
+ */
 export const getReview = cache(async (viewer: Viewer, ref: string): Promise<ReviewDTO> => {
-  const { dto } = await readReview(rawDb(prisma), viewer, ref, (await requestNow()).getTime());
-  return dto;
+  const [{ dto }, flags] = await Promise.all([readReview(rawDb(prisma), viewer, ref, (await requestNow()).getTime()), getFlags(viewer)]);
+  return flags["play-hub-v3"] ? withOwnReviewProvisional(dto, viewer.ratings) : dto;
 });
 
 /** ReviewStatusDTO for `qk.review.status(ref)` (the game-over card's server seed). */

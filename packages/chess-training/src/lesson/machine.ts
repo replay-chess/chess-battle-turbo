@@ -215,10 +215,22 @@ export interface InitOptions {
   speed?: LessonSpeed;
 }
 
-/** A new run: `watch` paused at `startPly` (or the resume ply; `guess` when the next ply is a checkpoint). */
+/**
+ * Where a resume starts (fix-r3, staging 2026-12-04 Learn: a member who left mid-challenge 2 came back a few moves
+ * earlier, at the last saved ply, under "Challenge 1 / 3"). The resume point is the START OF THE CURRENT CHALLENGE: the
+ * prompt of the first checkpoint after the saved ply (the position before it, in `guess`), so the member is back at the
+ * decision they were working on, however far the saved ply lagged; after the last checkpoint, the saved ply itself.
+ */
+export function resumePlyOf(lesson: LessonScript, ply: number): number {
+  const next = checkpointPlies(lesson).find((c) => c > ply);
+  return next !== undefined && next - 1 >= ply && next - 1 < lesson.endPly ? next - 1 : ply;
+}
+
+/** A new run: `watch` paused at `startPly`, or a resume at its current challenge (`resumePlyOf`, in `guess`). */
 export function initLessonState(lesson: LessonScript, o: InitOptions): LessonState {
   const r = o.resume?.ply;
-  const pl = typeof r === "number" && Number.isInteger(r) && r >= lesson.startPly && r < lesson.endPly ? r : lesson.startPly;
+  const pl =
+    typeof r === "number" && Number.isInteger(r) && r >= lesson.startPly && r < lesson.endPly ? resumePlyOf(lesson, r) : lesson.startPly;
   const base: LessonState = {
     runId: o.runId,
     pl,
@@ -471,7 +483,9 @@ export function lessonView(s: LessonState, lesson: LessonScript): LessonView {
 
   const cps = checkpointPlies(lesson);
   const doneCount = cps.filter((p) => p <= s.pl).length;
-  const current = Math.min(cps.length, Math.max(1, doneCount + (guessing ? 1 : 0)));
+  // fix-r3: the challenge being worked on — the next unresolved one while watching or guessing, the one just resolved
+  // while its answer shows, the last at the end (it read "Challenge 1 / 3" between challenges 1 and 2).
+  const current = Math.min(cps.length, Math.max(1, s.phase === "done" ? cps.length : s.phase === "answered" ? doneCount : doneCount + 1));
   const chips = cps.map((p) => (p <= s.pl ? "done" : guessing && p === s.pl + 1 ? "current" : "pending") as "done" | "current" | "pending");
 
   const stars = starsFor(s);

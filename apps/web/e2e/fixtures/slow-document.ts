@@ -38,8 +38,18 @@ export type SlowDocumentProxy = {
   /** Answers every request whose pathname matches with `status` and an empty JSON error itself (null: none): a server
    * that is reachable but failing (a 503 from the platform). */
   fail(match: ((pathname: string) => boolean) | null, status?: number): void;
+  /**
+   * fix-r3: the next `count` requests that match are LOST: accepted and never answered (the connection stays open until
+   * close()), as a request that never reaches the function after the connection is up. `kind` tells a page load from
+   * the router's RSC fetch and an /api call.
+   */
+  lose(match: ((pathname: string, kind: RequestKind) => boolean) | null, count?: number): void;
+  /** Pathnames (with their kind) of the requests that were lost. */
+  lost(): readonly { path: string; kind: RequestKind }[];
   close(): Promise<void>;
 };
+
+export type RequestKind = "document" | "rsc" | "api" | "other";
 
 export async function startSlowDocumentProxy(opts: {
   target: number;
@@ -62,6 +72,9 @@ export async function startSlowDocumentProxy(opts: {
   let failMatch: ((pathname: string) => boolean) | null = null;
   let failStatus = 503;
   const resetLog: string[] = [];
+  let loseMatch: ((pathname: string, kind: RequestKind) => boolean) | null = null;
+  let loseLeft = 0;
+  const lostLog: { path: string; kind: RequestKind }[] = [];
   /** Where the streamed part starts: the first Suspense segment or the RSC payload, whichever comes first. */
   const STREAMED = [Buffer.from('<div hidden id="S:'), Buffer.from("<script>(self.__next_f=")];
   const streamedAt = (chunk: Buffer) => {
@@ -79,6 +92,20 @@ export async function startSlowDocumentProxy(opts: {
       resetLog.push(url.pathname);
       req.socket.destroy();
       return;
+    }
+    if (loseMatch && loseLeft > 0) {
+      const kind: RequestKind = url.pathname.startsWith("/api/")
+        ? "api"
+        : req.headers.rsc
+          ? "rsc"
+          : req.method === "GET" && /text\/html/.test(req.headers.accept ?? "")
+            ? "document"
+            : "other";
+      if (loseMatch(url.pathname, kind)) {
+        loseLeft--;
+        lostLog.push({ path: url.pathname, kind });
+        return; // never answered: the connection stays open until close()
+      }
     }
     if (failMatch?.(url.pathname)) {
       res.writeHead(failStatus, { "content-type": "application/json", "cache-control": "no-store" });
@@ -188,6 +215,11 @@ export async function startSlowDocumentProxy(opts: {
       failMatch = match;
       failStatus = status;
     },
+    lose(match, count = 1) {
+      loseMatch = match;
+      loseLeft = match ? count : 0;
+    },
+    lost: () => lostLog,
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();

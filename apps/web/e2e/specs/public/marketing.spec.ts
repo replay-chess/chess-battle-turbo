@@ -37,6 +37,11 @@ test.describe("about @p11 @public @smoke", () => {
     await expect(page.getByRole("link", { name: /How Coaching Works/ })).toHaveAttribute("href", "/#how");
     await expect(page.getByRole("link", { name: "Contact Us" })).toHaveAttribute("href", "/contact");
     await expect(page.getByTestId("marketing-navbar")).toHaveCount(0);
+    // fix-r3 (staging 2026-12-04 item 11): without the owner's team line, Press & partnerships is a plain line, not a
+    // framed card holding one link.
+    const press = page.getByTestId("about-press");
+    await expect(press.getByRole("link", { name: "Press & partnerships" })).toBeVisible();
+    expect(await press.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
     if (!isMobile) await oneViewport(page);
     await axeClean(page);
   });

@@ -19,7 +19,6 @@ import { QueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/errors";
 import { qk } from "@/lib/api/keys";
 import {
-  ACCEPT_FIRST_TIMEOUT_MS,
   acceptChallengeRequest,
   acceptRetryable,
   acceptWithRetry,
@@ -181,7 +180,7 @@ describe("challenge requests (CHL-1…5)", () => {
     assert.equal(conflictGameRef(new Error("x")), null);
   });
 
-  it("regression: staging 2026-12-04 F2 — accept retries once on a timeout / network error / 5xx, never on a 4xx decision", async () => {
+  it("regression: staging 2026-12-04 F2 / fix-r3 — accept makes at most two attempts (the hedge, or one retry after a 5xx), never on a 4xx decision", async () => {
     const timeout = new ApiError({ status: 0, code: "timeout", path: "/api/challenges/X/accept" });
     const network = new ApiError({ status: 0, code: "network", path: "/api/challenges/X/accept" });
     const unavailable = new ApiError({ status: 503, code: "unavailable", path: "/api/challenges/X/accept" });
@@ -190,21 +189,31 @@ describe("challenge requests (CHL-1…5)", () => {
     assert.deepEqual([timeout, network, unavailable].map(acceptRetryable), [true, true, true]);
     assert.deepEqual([inGame, gone, new Error("x")].map(acceptRetryable), [false, false, false]);
 
-    // The first attempt times out (the hung "Joining…"), the retry answers the same game: one onRetry, two sends.
-    const budgets: (number | undefined)[] = [];
+    // fix-r3: the request itself is hedged; the hedge starting is the page's "Still joining…" and no third attempt follows.
     let retries = 0;
+    let sends = 0;
+    const hedgedThenFailed = await acceptWithRetry("8KQ2XM7P", () => retries++, async (init) => {
+      sends++;
+      init.onHedge?.();
+      throw timeout;
+    }).catch((e: unknown) => e);
+    assert.equal(hedgedThenFailed, timeout);
+    assert.deepEqual([sends, retries], [1, 1], "a hedged call is never sent again");
+
+    // One attempt that got a 5xx: the second attempt then (no hedge on it), and its answer stands.
+    const inits: { hedgeAfterMs?: number | null }[] = [];
+    retries = 0;
     const data = await acceptWithRetry("8KQ2XM7P", () => retries++, async (init) => {
-      budgets.push(init.timeoutMs);
-      if (budgets.length === 1) throw timeout;
+      inits.push({ hedgeAfterMs: init.hedgeAfterMs });
+      if (inits.length === 1) throw unavailable;
       return challengeAcceptFixture();
     });
     assert.deepEqual(data, challengeAcceptFixture());
     assert.equal(retries, 1);
-    assert.deepEqual(budgets, [ACCEPT_FIRST_TIMEOUT_MS, undefined], "the first attempt is bounded below the default 15 s");
-    assert.ok(ACCEPT_FIRST_TIMEOUT_MS < 15_000);
+    assert.deepEqual(inits, [{ hedgeAfterMs: undefined }, { hedgeAfterMs: null }]);
 
     // A decision is shown at once: no retry.
-    let sends = 0;
+    sends = 0;
     const refused = await acceptWithRetry("8KQ2XM7P", () => retries++, async () => {
       sends++;
       throw inGame;
@@ -215,7 +224,7 @@ describe("challenge requests (CHL-1…5)", () => {
     sends = 0;
     const twice = await acceptWithRetry("8KQ2XM7P", undefined, async () => {
       sends++;
-      throw sends === 1 ? timeout : unavailable;
+      throw sends === 1 ? network : unavailable;
     }).catch((e: unknown) => e);
     assert.equal(twice, unavailable);
     assert.equal(sends, 2);

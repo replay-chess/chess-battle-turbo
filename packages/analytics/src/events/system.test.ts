@@ -13,6 +13,18 @@ const valid: { [K in keyof typeof systemEvents]: Record<string, unknown> } = {
   payment_banner_dismissed: {},
   payment_banner_undo: {},
   api_error_toast: { route_id: "billing.refresh", code: "internal", status: 500 },
+  slow_request: {
+    kind: "api",
+    route: "/api/challenges/[id]/accept",
+    method: "POST",
+    cls: "challenge-write",
+    phase: "no_headers",
+    attempt: 2,
+    hedged: true,
+    hedge_won: true,
+    outcome: "ok",
+    duration_ms: 4380,
+  },
   webhook_processed: { provider: "dodo", type: "subscription.active", outcome: "duplicate", changed: false, lag_ms: 812 },
   billing_refreshed: { result: "changed", source: "activation" },
 };
@@ -38,6 +50,13 @@ describe("system events", () => {
     const s = systemEvents.session_expired_shown;
     assert.equal(s.safeParse({ source: "clerk", route_template: "/play?q=morphy" }).success, false);
     assert.equal(s.safeParse({ source: "clerk", route_template: "/u/a@b.co" }).success, false);
+  });
+
+  it("slow_request names a route template, never a concrete URL (fix-r3)", () => {
+    const s = systemEvents.slow_request;
+    assert.equal(s.safeParse({ ...valid.slow_request, route: "/api/me/search?q=kasparov" }).success, false);
+    assert.equal(s.safeParse({ ...valid.slow_request, route: "/u/a@b.co" }).success, false);
+    assert.equal(s.safeParse({ ...valid.slow_request, kind: "document", route: "/play", method: "GET", sw: true }).success, true);
   });
 
   it("status of api_error_toast is an HTTP error status", () => {
