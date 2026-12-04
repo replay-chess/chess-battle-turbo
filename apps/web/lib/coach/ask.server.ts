@@ -100,7 +100,7 @@ import {
   type StoredAnswer,
 } from "./persist.server";
 import { answerCost, chargeTokens, modelPrices } from "./pricing";
-import { assemblePrompt, DEPENDENT_RE, DRAFT_DROP_LIMIT, draftVerdict, LIST_MARKER_RE, generalTurnMessage, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage, turnMessage, type CacheTtl } from "./prompt";
+import { afterDropped, assemblePrompt, DRAFT_DROP_LIMIT, draftVerdict, LIST_MARKER_RE, generalTurnMessage, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage, turnMessage, type CacheTtl } from "./prompt";
 import { chatChargeSql, fairUseError, loadQuota, type QuotaResult } from "./quota.server";
 import { captureCoachServerEvent, coachCount, coachDistribution, coachRequestSpan, coachSpan, coachSpanDone, reportBreakerTripped, reportCostUnknown, reportZeroCacheRead, type SpanSetter } from "./telemetry.server";
 import {
@@ -878,9 +878,13 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       let failed: Failure[] | null = null;
       let limit = false;
       let wrote = false;
-      const take = async (text: string): Promise<boolean> => {
+      const take = async (raw: string): Promise<boolean> => {
         // FIX-C (live run): a bare list marker ("1.", "-") the splitter cut off is not a sentence: skipped.
-        if (LIST_MARKER_RE.test(text)) return true;
+        if (LIST_MARKER_RE.test(raw)) return true;
+        // A sentence that leans on a removed one ("That's the move …") goes with it; "Second, …" loses its list word.
+        const kept = lastDropped ? afterDropped(raw) : raw;
+        const leaning = kept === null;
+        const text = kept ?? raw;
         if (sentences.length >= COACH_SENTENCES_MAX) {
           limit = true;
           return false;
@@ -891,8 +895,6 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         verified.sentences += 1;
         verified.lastAt = Date.now();
         seen += 1;
-        // A sentence that leans on a removed one ("That's the move …") goes with it.
-        const leaning = lastDropped && DEPENDENT_RE.test(text);
         lastDropped = !result.ok || leaning;
         if (!result.ok || leaning) {
           // FIX-C: the failing sentence is dropped (never shown) and the draft goes on; too many drops end it.

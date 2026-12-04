@@ -121,7 +121,20 @@ export function regenerateMessage(
 /** A sentence that is only a list marker ("1.", "2)", "-", "•"): skipped, never shown (FIX-C live run). */
 export const LIST_MARKER_RE = /^\s*(?:\d{1,2}[.)]|[-*•])\s*$/;
 /** A sentence that leans on the one before it ("That's the move …", "So …"): removed with a removed sentence. */
-export const DEPENDENT_RE = /^\s*(?:that|this|it|its|it's|these|those|so|hence|therefore|thus|which|then|also|second|secondly|third|thirdly|finally|next)\b/i;
+export const DEPENDENT_RE = /^\s*(?:that|this|it|its|it's|these|those|so|hence|therefore|thus|which|then)\b/i;
+/** "Second, …", "Also …": a list word that only ties a sentence to the one before (round 5: stripped, not dropped). */
+export const ORDINAL_RE = /^\s*(?:first(?:ly)?|second(?:ly)?|third(?:ly)?|finally|lastly|next|also)\s*,?\s+(?=\S)/i;
+/**
+ * A sentence after a dropped one: dropped too when it leans on it ("That …", "So …"), kept without its list word when
+ * that word is all that ties it ("Second, review the late moves …" → "Review the late moves …").
+ */
+export function afterDropped(text: string): string | null {
+  if (ORDINAL_RE.test(text)) {
+    const rest = text.replace(ORDINAL_RE, "");
+    return rest.charAt(0).toUpperCase() + rest.slice(1);
+  }
+  return DEPENDENT_RE.test(text) ? null : text;
+}
 
 /** FIX-C: a draft's sentences that failed are dropped (never shown); a draft is kept when what passed still answers. */
 export const DRAFT_DROP_LIMIT = 2;

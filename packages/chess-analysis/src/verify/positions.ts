@@ -78,6 +78,8 @@ export interface VerifyScope {
   turning?: readonly { fen: string; uci: string }[];
   /** FIX-C: how the game(s) in scope ended (GameEndMethod), for "lost on time" claims. */
   endMethods?: readonly (string | null)[];
+  /** FIX-C round 5: the moves the question names ("where I missed 12.Qg5+"), keys without check marks. */
+  questionMoves?: readonly string[];
 }
 
 /** One move of a compiled line. */

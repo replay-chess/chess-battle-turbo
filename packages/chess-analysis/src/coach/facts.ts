@@ -14,7 +14,7 @@
 // Pure: chess.js only; deterministic (sorted keys through prompt-blocks.ts `stableStringify`, no clock).
 
 import { Chess } from "chess.js";
-import type { PieceType } from "../board";
+import { materialBalance, type PieceType } from "../board";
 import { decodeMove, evalFor, isMateEval, J, moveLabel, moverAt, type Color, type JudgementCode } from "../codec";
 import { divide, type Division } from "../divider";
 import { replayUci, type Replay } from "../replay";
@@ -224,9 +224,11 @@ export interface LabelledFacts {
   /** The move played from the asked position. */
   movePlayed: LabelledMove | null;
   /** The engine's whole stored line from the asked position (move numbers, both sides). */
-  bestLine: { by: "you" | "your opponent"; line: string; evalAfterFirstMove: string | null } | null;
+  bestLine: { by: "you" | "your opponent"; line: string; evalAfterFirstMove: string | null; material: string } | null;
   /** The engine's whole stored line after the move played (why it was answered). */
-  replyLine: { by: "you" | "your opponent"; line: string } | null;
+  replyLine: { by: "you" | "your opponent"; line: string; material: string } | null;
+  /** FIX-C round 5: the side to move is in check, and from what ("you are in check from Qb1"). */
+  check: string | null;
   /** Pins in the asked position and after the first moves above ("Be4 pins Nf3 to Kg2"). */
   pins: { where: string; pins: string[] }[];
   /** Attackers and the defenders that can legally recapture, for the squares the moves above touch. */
@@ -706,9 +708,17 @@ export function labelledFacts(input: CoachGameInput, ply: number, turn: TurnInpu
       ? { move: plyText(input, ply), by: who(ply), judgement: judgementName(input.judgements[ply] ?? 0), evalBefore: evalFact(input.evals[ply], user), evalAfter: evalFact(input.evals[ply + 1], user) }
       : null;
   const bestSans = lineAt(ply);
-  const bestLine = bestSans.length ? { by: who(ply), line: numbered(ply, bestSans), evalAfterFirstMove: evalFact(input.evals[ply], user) } : null;
+  const bestLine = bestSans.length ? { by: who(ply), line: numbered(ply, bestSans), evalAfterFirstMove: evalFact(input.evals[ply], user), material: lineMaterial(fen, bestSans, user) } : null;
   const replySans = ply < n ? lineAt(ply + 1) : [];
-  const replyLine = replySans.length ? { by: who(ply + 1), line: numbered(ply + 1, replySans) } : null;
+  const replyLine = replySans.length ? { by: who(ply + 1), line: numbered(ply + 1, replySans), material: lineMaterial(r.fens[ply + 1] as string, replySans, user) } : null;
+  const check = (() => {
+    const b = new Chess(fen);
+    if (!b.inCheck()) return null;
+    const mover = b.turn();
+    const king = b.board().flat().find((x) => x && x.type === "k" && x.color === mover);
+    const by = king ? attackersOf(fen, king.square, mover === "w" ? "b" : "w") : [];
+    return `${who(ply)} ${who(ply) === "you" ? "are" : "is"} in check from ${by.map((sq) => { const pc = pieceAt(fen, sq); return pc ? `${pc.type === "p" ? "" : pc.type.toUpperCase()}${sq}` : sq; }).join(", ") || "a piece"}`;
+  })();
 
   // Pins and squares in play: the asked position, after the engine's move, after the move played.
   const label = (f: string, sq: string) => {
@@ -779,7 +789,35 @@ export function labelledFacts(input: CoachGameInput, ply: number, turn: TurnInpu
     const shown = Math.max(book, Math.min(n, 8));
     opening = { name: cleaned.name, eco: cleaned.eco, bookMoves: numbered(0, r.san.slice(0, shown)), leftBookAt: book < n && book > 0 ? plyText(input, book) : null };
   }
-  return { you: COLOR_WORD[user], toMove: who(ply), lastMove, movePlayed, bestLine, replyLine, pins, squares, story, opening, wholeLine: WHOLE_LINE_RE.test(turn.question.text) };
+  return { you: COLOR_WORD[user], toMove: who(ply), lastMove, movePlayed, bestLine, replyLine, check, pins, squares, story, opening, wholeLine: WHOLE_LINE_RE.test(turn.question.text) };
+}
+
+const PIECE_NAME: Readonly<Record<string, string>> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen" };
+/**
+ * FIX-C round 5: what a line does to the material, so "wins a rook" is never read off a trade: the pieces each side
+ * loses along it and the balance at its end ("queens and rooks traded; you end a pawn up, as before the line").
+ */
+export function lineMaterial(fen: string, sans: readonly string[], user: Color): string {
+  const c = new Chess(fen);
+  const lost: Record<Color, string[]> = { w: [], b: [] };
+  for (const s of sans) {
+    try {
+      const m = c.move(s);
+      if (m.captured) lost[m.color === "w" ? "b" : "w"].push(`a ${PIECE_NAME[m.captured] as string}`);
+    } catch {
+      break;
+    }
+  }
+  const pawns = (v: number) => (Math.abs(v) === 1 ? "a pawn" : `${Math.abs(v)} pawns' worth`);
+  const bal = (f: string) => materialBalance(f, user);
+  const start = bal(fen);
+  const end = bal(c.fen());
+  const side = (v: number) => (v === 0 ? "material is level" : v > 0 ? `you are ${pawns(v)} up` : `you are ${pawns(v)} down`);
+  const you = lost[user].length ? `you lose ${lost[user].join(", ")}` : "you lose nothing";
+  const them = lost[user === "w" ? "b" : "w"];
+  const opp = them.length ? `your opponent loses ${them.join(", ")}` : "your opponent loses nothing";
+  const change = end === start ? "no change in the balance" : end > start ? `you gain ${pawns(end - start)}` : `you lose ${pawns(end - start)} overall`;
+  return `along this line ${you} and ${opp}: ${change}; at its end ${side(end)}`;
 }
 
 /** Both blocks of one question. */
@@ -923,6 +961,7 @@ export function buildVerifyScope(input: CoachGameInput, turn: TurnInput, extras:
     decisive: decisiveMoves(input),
     turning: turningMoves(input),
     endMethods: [input.endMethod],
+    questionMoves: [...turn.question.text.matchAll(/(?<![\w.])(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?([KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|O-O(?:-O)?)(?![\w])/g)].map((m) => (m[1] as string).replace(/[+#]+$/, "")),
   };
 }
 

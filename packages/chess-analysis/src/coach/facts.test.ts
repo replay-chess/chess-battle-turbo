@@ -32,7 +32,7 @@ const ND5 = G01.answers.find((a) => a.key === "what_if")!.whatIf!;
  */
 const G01_GAME_SHA = "20d3a2f17e9b1ee8c63025f3c4893fbf84e5a7f2825e63e17ac8b286b92848f6";
 // FIX-C: the turn block gained `labelled` (PROMPT_VERSION 2).
-const G01_TURN36_SHA = "46c7b342cf532b1b23733ab81c930b9caeeb5477ae1c0ba033f843b75916b84a";
+const G01_TURN36_SHA = "319d8cb059d1421700320d6672b6ed0d28c99327769bec596d064f83cf90a062";
 
 describe("game facts", () => {
   it("are byte-stable for G-01 (snapshot)", () => {

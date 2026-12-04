@@ -27,7 +27,7 @@ import { SentenceSplitter } from "@repo/chess-analysis/text/sentences";
 import { verifySentence } from "@repo/chess-analysis/verify/index";
 import { GAME_A_GENERAL, RUN3_QUESTIONS, stagingInput, stagingScope } from "@repo/chess-analysis/fixtures/coach/staging";
 import type { ChatMessage } from "@repo/contracts/internal/openrouter";
-import { assemblePrompt, DEPENDENT_RE, DRAFT_DROP_LIMIT, draftVerdict, LIST_MARKER_RE, generalTurnMessage, PROMPT_CANARY, regenerateMessage, turnMessage } from "@/lib/coach/prompt";
+import { afterDropped, assemblePrompt, DRAFT_DROP_LIMIT, draftVerdict, LIST_MARKER_RE, generalTurnMessage, PROMPT_CANARY, regenerateMessage, turnMessage } from "@/lib/coach/prompt";
 import { appendToolRound, COACH_TOOLS, runTools, storedEvalOf, type ToolContext } from "@/lib/coach/tools";
 import { workerEngine, type EngineClient } from "@/lib/coach/engine-client";
 
@@ -157,18 +157,21 @@ async function ask(q: (typeof RUN3_QUESTIONS)[number]): Promise<Row> {
     for (let round = 0; round < 3 && !tooMany; round++) {
       const splitter = new SentenceSplitter();
       const stream = llm.stream({ purpose: "chat", messages, tools: [...COACH_TOOLS[toolCtx.scope]], toolChoice: round < 2 ? "auto" : "none", signal: new AbortController().signal });
-      const take = (s: string) => {
-        if (LIST_MARKER_RE.test(s)) return true;
+      const take = (raw: string) => {
+        if (LIST_MARKER_RE.test(raw)) return true;
+        const kept = lastDropped ? afterDropped(raw) : raw;
+        const leaning = kept === null;
+        const s = kept ?? raw;
         const r0 = verifySentence(s, scope());
         seen += 1;
-        const leaning = lastDropped && DEPENDENT_RE.test(s);
         lastDropped = !r0.ok || leaning;
         const r: typeof r0 = leaning ? { ok: false, failures: [{ rule: "V12", token: s.slice(0, 20), reason: "leans on a removed sentence" }] } : r0;
         if (!r.ok) {
           if (seen === 1) firstDropped = true;
           dropped.push({ text: s, failures: r.failures });
           row.rejected.push(`draft ${attempt}: "${s}" -> ${r.failures.map((f) => `${f.rule} ${f.token} (${f.reason})`).join("; ")}`);
-          tooMany = dropped.length > DRAFT_DROP_LIMIT;
+          // As the pipeline: too many drops, or the first sentence dropped, ends the draft.
+          tooMany = dropped.length > DRAFT_DROP_LIMIT || firstDropped;
           return !tooMany;
         }
         shown.push(s);

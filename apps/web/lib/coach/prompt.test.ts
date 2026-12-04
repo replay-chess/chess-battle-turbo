@@ -23,6 +23,7 @@ import {
   PROMPT_VERSION,
   regenerateMessage,
   draftVerdict,
+  afterDropped,
   SYSTEM_V1,
   systemMessage,
   turnMessage,
@@ -42,6 +43,8 @@ const FROZEN: Readonly<Record<number, string>> = {
   2: "581f1d3446e4ff92a1d9d7b62238927db8a0773303edfdd71d4dba32aa40bc83",
   // FIX-C live tuning: rules 1, 11, 13 and 15 (phrasing for the checker, no lists, the asked position's tense).
   3: "70e65b507c2cbcabb0c52e2b503c8f9a38155a3af358500aca925731fb0d5da0",
+  // FIX-C round 5: rule 16 (material only as a line's "material" says; "check"; evals before a move).
+  4: "962610c2b321d6376dc5f8efb581a79d4e28a9804eb2b6bea59609d8f0dafd37",
 };
 
 function frozenBytes(): string {
@@ -177,5 +180,15 @@ describe("draftVerdict (FIX-C drop-and-continue)", () => {
     assert.equal(draftVerdict(2, 1, 2, true), "fallback");
     assert.equal(draftVerdict(1, 2, 2), "fallback");
     assert.equal(draftVerdict(0, 0, 2), "fallback");
+  });
+});
+
+describe("afterDropped (FIX-C round 5)", () => {
+  it("drops a sentence that leans on the dropped one; strips a bare list word", () => {
+    assert.equal(afterDropped("That is why 20.Nb5 was a mistake."), null);
+    assert.equal(afterDropped("So the pawn hangs."), null);
+    assert.equal(afterDropped("Second, review the late moves 34.Be3 and 36.Bh4."), "Review the late moves 34.Be3 and 36.Bh4.");
+    assert.equal(afterDropped("Also give some attention to late-game piece play."), "Give some attention to late-game piece play.");
+    assert.equal(afterDropped("Your opponent replied 29…Qxf1+."), "Your opponent replied 29…Qxf1+.");
   });
 });

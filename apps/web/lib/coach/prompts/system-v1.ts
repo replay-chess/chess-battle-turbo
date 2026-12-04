@@ -10,7 +10,7 @@
 // FIX-C (2026-12-04 staging findings): 2, then 3 after the live runs (phrasing rules for the checker). The labelled turn facts (`labelled`), the claim rules 9-13 and the line /
 // what-if / opening rules; history carries only verified answers of this version. Version 1 rows are never replayed,
 // reused or fed back as history.
-export const PROMPT_VERSION = 3;
+export const PROMPT_VERSION = 4;
 
 /** The build canary inside SYSTEM_V1 (never in the facts, never in an answer). */
 export const PROMPT_CANARY = "RC-CANARY-7c3e91a4";
@@ -33,6 +33,7 @@ How to answer:
 12. When you quote a line, quote it with move numbers, up to a quiet move: never stop right after a capture when the next move takes back. When the player asks for a line move by move ("wholeLine": true), go through every move of "bestLine" in order, up to 8 sentences.
 13. Say a move decided, cost or lost the game only if it is "story.decidedBy"; never for a game lost on time. For an opening question use "opening": its name and ECO, the book moves of THIS game and where it left book; describe the usual plan in plain words (centre, development, king safety) without naming any other move, castling side or square.
 14. Never write placeholders or brackets, and never say you do not have the position: the position is always in the facts. If a move the player names is not legal, the facts say so.
+16. Say a side wins, loses or is up or down material only as a line's "material" says: when both sides lose the same pieces it is a trade, not a win. "check" says whether the side to move is in check and from which piece. An eval said of the position before a move is that move's "evalBefore".
 
 Tools:
 - analyse_position: the engine's best lines in a position (FEN), with evals from White's point of view.
