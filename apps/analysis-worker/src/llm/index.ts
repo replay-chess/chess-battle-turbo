@@ -5,10 +5,13 @@
 // COACH_LLM_PROVIDER = openrouter | mock. Unset: `openrouter` with APP_ENV=production, else `mock`. `mock` is refused
 // with APP_ENV=production. OPENROUTER_BASE_URL (the local fake server) is honoured only with APP_ENV dev or test;
 // elsewhere it is ignored and reported (`baseUrlIgnored`). COACH_TEXT_MODEL names the model (no id is written here).
+// COACH_TEXT_EFFORT (FIX-C D; default low; none|minimal|low|medium|high|xhigh|max) is the `reasoning.effort` every
+// request sends; a bad value fails the boot (validated for the mock too, so a typo shows before the switch to openrouter).
 import {
   normaliseBaseUrl,
   OPENROUTER_DEFAULT_BASE_URL,
   OpenRouterConfigError,
+  parseEffort,
   parseModelList,
   parsePriceTable,
   parseProviderPrefs,
@@ -22,6 +25,8 @@ export type { JsonOutcome, JsonRequest, JsonResult, WorkerLlm, WorkerLlmProvider
 export { OpenRouterConfigError };
 
 type Env = Readonly<Record<string, string | undefined>>;
+/** COACH_TEXT_EFFORT when unset (FIX-C D). */
+export const TEXT_EFFORT_DEFAULT = "low" as const;
 export type WorkerAppEnv = "dev" | "production" | "test" | "local";
 
 export type WorkerLlmConfig =
@@ -33,6 +38,7 @@ export function llmConfigFromEnv(env: Env, appEnv: WorkerAppEnv): WorkerLlmConfi
   const provider = raw ? raw : appEnv === "production" ? "openrouter" : "mock";
   if (provider !== "openrouter" && provider !== "mock") throw new OpenRouterConfigError("COACH_LLM_PROVIDER must be one of openrouter, mock");
   if (provider === "mock" && appEnv === "production") throw new OpenRouterConfigError("COACH_LLM_PROVIDER=mock is refused with APP_ENV=production");
+  const effort = parseEffort(env.COACH_TEXT_EFFORT, TEXT_EFFORT_DEFAULT, "COACH_TEXT_EFFORT");
   const overrideSet = Boolean(env.OPENROUTER_BASE_URL?.trim());
   const overrideAllowed = appEnv === "dev" || appEnv === "test";
   const baseUrlIgnored = overrideSet && !overrideAllowed;
@@ -52,6 +58,7 @@ export function llmConfigFromEnv(env: Env, appEnv: WorkerAppEnv): WorkerLlmConfi
       providerPrefs: parseProviderPrefs(env.COACH_OPENROUTER_PROVIDER_PREFS),
       prices: parsePriceTable(env.COACH_MODEL_PRICES),
       promptCache: parseSwitch("COACH_PROMPT_CACHE", env.COACH_PROMPT_CACHE, true),
+      effort,
       timeoutMs: WORKER_LLM_TIMEOUT_MS,
     },
   };
@@ -63,5 +70,5 @@ export function createWorkerLlm(config: WorkerLlmConfig): WorkerLlm {
 
 /** For the boot log: provider and model only, never the key. */
 export function describeLlm(config: WorkerLlmConfig): string {
-  return config.provider === "mock" ? "mock" : `openrouter ${config.settings.textModel}${config.settings.baseUrl === OPENROUTER_DEFAULT_BASE_URL ? "" : " (local base URL)"}`;
+  return config.provider === "mock" ? "mock" : `openrouter ${config.settings.textModel} effort ${config.settings.effort}${config.settings.baseUrl === OPENROUTER_DEFAULT_BASE_URL ? "" : " (local base URL)"}`;
 }

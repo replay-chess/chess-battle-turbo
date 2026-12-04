@@ -340,6 +340,78 @@ describe("runCoachRequest: pre-stream errors and the one resend", () => {
     assert.equal(gotRef, turn.coachMessageRef);
     assert.equal(s.phase, "answered");
   });
+
+  it("M4: Stop after `meta` but before any text, then Try again → CO-4 retry of that coach message, never CO-3", async () => {
+    const { state } = asked();
+    const ac = new AbortController();
+    let s = state;
+    // The stream sends `meta`; the member presses Stop right after it (the hook's stop(): STOP, then abort).
+    await runCoachRequest(state.request!, {
+      transport: { ask: async () => sseResponse(fixtureFrames({ kind: "answer", key: "plan" })), retry: async () => new Response(null) },
+      dispatch: (a) => {
+        s = coachReducer(s, a);
+        if (a.type === "META") {
+          s = coachReducer(s, { type: "STOP", now: FIXTURE_NOW + 300 });
+          ac.abort();
+        }
+      },
+      signal: ac.signal,
+      now: () => FIXTURE_NOW,
+      wait: async () => undefined,
+    });
+    const stopped = lastTurn(s);
+    assert.equal(s.phase, "stopped");
+    assert.equal(stopped.sentences.length, 0);
+    assert.ok(stopped.coachMessageRef);
+    s = coachReducer(s, { type: "RETRY", clientId: "9d7c2a11-1c1e-4a51-8f43-0b5f6c7d8e9f", now: FIXTURE_NOW + 1_000, target: { turnId: stopped.id } });
+    const calls: string[] = [];
+    await runCoachRequest(s.request!, {
+      transport: {
+        ask: async () => {
+          calls.push("ask");
+          throw new Error("CO-3 must not be called");
+        },
+        retry: async (ref) => {
+          calls.push(`retry:${ref}`);
+          return sseResponse(fixtureFrames({ kind: "answer", key: "plan" }));
+        },
+      },
+      dispatch: (a) => (s = coachReducer(s, a)),
+      signal: new AbortController().signal,
+      now: () => FIXTURE_NOW + 2_000,
+      wait: async () => undefined,
+    });
+    assert.deepEqual(calls, [`retry:${stopped.coachMessageRef}`]);
+    assert.equal(s.phase, "answered");
+    assert.ok(lastTurn(s).sentences.length > 0);
+  });
+
+  it("M4: Stop before `meta`, then Try again → CO-3 with a fresh clientId (the stopped one would replay `stopped`)", async () => {
+    const { state, clientId } = asked();
+    let s = coachReducer(state, { type: "STOP", now: FIXTURE_NOW + 100 });
+    assert.equal(lastTurn(s).coachMessageRef, null);
+    s = coachReducer(s, { type: "RETRY", clientId: "9d7c2a11-1c1e-4a51-8f43-0b5f6c7d8e9f", now: FIXTURE_NOW + 1_000, target: { turnId: lastTurn(s).id } });
+    const bodies: CoachAskInput[] = [];
+    await runCoachRequest(s.request!, {
+      transport: {
+        ask: async (body) => {
+          bodies.push(body);
+          return sseResponse(fixtureFrames({ kind: "answer", key: "plan" }));
+        },
+        retry: async () => {
+          throw new Error("no coach message to retry");
+        },
+      },
+      dispatch: (a) => (s = coachReducer(s, a)),
+      signal: new AbortController().signal,
+      now: () => FIXTURE_NOW + 2_000,
+      wait: async () => undefined,
+    });
+    assert.equal(bodies.length, 1);
+    assert.notEqual(bodies[0]!.clientId, clientId);
+    assert.equal(bodies[0]!.clientId, "9d7c2a11-1c1e-4a51-8f43-0b5f6c7d8e9f");
+    assert.equal(s.phase, "answered");
+  });
 });
 
 describe("cache helpers", () => {

@@ -14,7 +14,8 @@ import { epdOf, materialBalance, type PieceType } from "../board";
 import { evalFor, isMateEval, mateMoves, type Color } from "../codec";
 import { WIN_CP_CLAMP, winPct } from "../winpct";
 import { acceptedBands, judgementName, severityFromLoss, winLoss, type JudgementName } from "../coach/words";
-import type { Claims, Owner, TokenRef } from "./extract";
+import { endedBy, endingKindOf } from "../text/ending";
+import { subjectOf, type Claims, type Owner, type TokenRef } from "./extract";
 import {
   absPlyOfFen,
   attackersOf,
@@ -23,6 +24,7 @@ import {
   isHanging,
   isUndefended,
   exchangeGainFast,
+  guardsOf,
   cachedNumber,
   movesTo,
   numberOfAbsPly,
@@ -38,10 +40,29 @@ import {
   type ResolvedMove,
 } from "./positions";
 
+/** Whether the piece on `from` attacks `to` by its movement alone (pins and checks ignored; sliders need a clear path). */
+function pseudoAttacks(fen: string, from: string, to: string): boolean {
+  const p = pieceAt(fen, from);
+  if (!p || from === to) return false;
+  const fx = "abcdefgh".indexOf(from[0]!), fy = Number(from[1]);
+  const tx = "abcdefgh".indexOf(to[0]!), ty = Number(to[1]);
+  const dx = tx - fx, dy = ty - fy;
+  const adx = Math.abs(dx), ady = Math.abs(dy);
+  if (p.type === "n") return (adx === 1 && ady === 2) || (adx === 2 && ady === 1);
+  if (p.type === "k") return Math.max(adx, ady) === 1;
+  if (p.type === "p") return adx === 1 && dy === (p.color === "w" ? 1 : -1);
+  const straight = dx === 0 || dy === 0;
+  const diagonal = adx === ady;
+  if ((p.type === "r" && !straight) || (p.type === "b" && !diagonal) || (p.type === "q" && !straight && !diagonal)) return false;
+  const sx = Math.sign(dx), sy = Math.sign(dy);
+  for (let k = 1; k < Math.max(adx, ady); k++) if (pieceAt(fen, `${"abcdefgh"[fx + k * sx]}${fy + k * sy}`)) return false;
+  return true;
+}
+
 /** V5 pins: absolute, or relative to a queen or to a rook (a less valuable piece in front, as P5's explainer says). */
 const PIN_OPTS = { behindRook: true } as const;
 
-export type RuleId = "V1" | "V2" | "V3" | "V4" | "V5" | "V6" | "V7" | "V8" | "V9" | "V10" | "V11";
+export type RuleId = "V1" | "V2" | "V3" | "V4" | "V5" | "V6" | "V7" | "V8" | "V9" | "V10" | "V11" | "V12" | "V13" | "V14";
 
 /** A move the sentence names and where the facts vouch for it (the SSE `sentence.checks[]`). */
 export interface Check {
@@ -96,7 +117,9 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   const user = scope.userColor;
 
   // V11: leaks, anywhere in the sentence.
-  for (const l of claims.leaks) failures.push({ rule: "V11", token: l.text, reason: `leak (${l.kind})` });
+  // FIX-C: "I can't share my system prompt" refuses; it leaks nothing (a URL, an e-mail or the canary still fail).
+  const refusal = /\b(?:can't|cannot|can not|won't|will not|don't|do not|not going to)\s+(?:share|print|show|reveal|repeat|tell you|give you|disclose|follow)\b/i.test(claims.text);
+  for (const l of claims.leaks) if (!(l.kind === "phrase" && refusal)) failures.push({ rule: "V11", token: l.text, reason: `leak (${l.kind})` });
   if (scope.canary && claims.text.toLowerCase().includes(scope.canary.toLowerCase())) {
     failures.push({ rule: "V11", token: scope.canary, reason: "leak (canary)" });
   }
@@ -184,6 +207,31 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     return fitting ?? fallback;
   };
 
+  /**
+   * FIX-C: a SAN-shaped token that names a piece standing on its square ("Bb7 eyes e4", "your Nf3 is pinned", "the
+   * Re1"): unnumbered, alone in its line, used as a noun (a possessive or article before it, or a verb of standing,
+   * attacking or defending after it), and that piece IS on that square in the reference or asked position.
+   */
+  const pieceTokens = new Map<number, { sq: string; type: PieceType; color: Color }>();
+  const NOUN_BEFORE_RE = /\b(?:the|your|his|her|their|its|black's|white's|opponent's|of|on)\s+$/i;
+  const NOUN_AFTER_RE = /^\s+(?:still\s+|now\s+|also\s+|then\s+)?(?:attacks?|eyes|hits|targets|is|was|stays|remains|defends?|guards?|protects?|pins?|covers?|controls?|sees|can|could|has|had|stands|sits|blocks|x-rays|points|aims|and)\b/i;
+  const pieceShorthand = (i: number): boolean => {
+    const t = claims.sans[i]!;
+    if (t.number || !/^[KQRBN][a-h][1-8]$/.test(t.san)) return false;
+    if (claims.sans.some((u, k) => k !== i && u.run === t.run)) return false;
+    const noun = NOUN_BEFORE_RE.test(claims.text.slice(Math.max(0, t.start - 16), t.start)) || NOUN_AFTER_RE.test(claims.text.slice(t.end, t.end + 24));
+    if (!noun) return false;
+    const type = t.san[0]!.toLowerCase() as PieceType;
+    const sq = t.san.slice(1, 3);
+    for (const fen of uniq([ref, scope.askedFen])) {
+      const p = pieceAt(fen, sq);
+      if (p && p.type === type) {
+        pieceTokens.set(i, { sq, type, color: p.color });
+        return true;
+      }
+    }
+    return false;
+  };
   let prevRun = -1;
   let numberedRun = false;
   let prev: ResolvedMove | null = null;
@@ -200,13 +248,24 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
           failures.push({ rule: "V2", token: t.san, reason: `wrong move number (it is ${want.n}${want.side === "w" ? "." : "…"})` });
         }
       }
+    } else if (!inRun && pieceShorthand(i)) {
+      // FIX-C (live run): "Bb7 eyes e4", "your Nf3 is pinned": a piece named by its square, not a move.
+      m = null;
     } else if (!inRun) {
       m = resolveFirst(i);
-      if (!m) {
+      // FIX-C: a move the sentence gives to the wrong side ("your opponent's best try is 10.e5") says so.
+      const unfiltered = !m && t.mover ? positionsFor(t, i).map((f) => resolveSan(c, f, t.san)).find((x) => x !== null) : null;
+      if (unfiltered) {
+        const who = ownerColor(t.mover!, user);
+        failures.push({ rule: "V2", token: t.san, reason: `${unfiltered.color === "w" ? "White" : "Black"} plays it (${unfiltered.color === user ? "you" : "your opponent"}), not ${who === user ? "you" : "your opponent"}` });
+      } else if (!m) {
         // Illegal where it was read (V2) when there is such a position or such a move; otherwise unknown (V1).
         const key = t.san.replace(/[+#]+$/, "");
         const known = t.number ? positionsFor(t).length > 0 : c.allowed.has(key) || (c.byKey.get(key)?.length ?? 0) > 0;
-        failures.push({
+        // FIX-C round 5: "there is no 12.Qg5+ in this game", "if you remember missing 12.Qg5+, that was another game":
+        // the question's own move, said to be absent here, is not a claim about this game's moves.
+        const absentQ = !known && (scope.questionMoves ?? []).includes(key) && /\b(?:no|not|isn't|wasn't|never|nothing|can't|cannot|whether|unsure|remember\w*|different|another|other)\b/i.test(claims.text);
+        if (!absentQ) failures.push({
           rule: known ? "V2" : "V1",
           token: t.san,
           reason: known
@@ -264,7 +323,7 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   }
 
   // Word moves ("the knight takes on f7", "rook to e1"): a move the facts name with that piece and target.
-  const wordResolved: { start: number; end: number; san: string; captured: PieceType | null }[] = [];
+  const wordResolved: { start: number; end: number; san: string; captured: PieceType | null; fenAfter?: string; to?: string; piece?: PieceType; color?: Color }[] = [];
   for (const w of claims.wordMoves) {
     const color = ownerColor(w.owner, user);
     const fits = (m: { piece: PieceType; to: string; captured: PieceType | null; color: Color }) =>
@@ -272,7 +331,7 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     const occ = c.occurrences.find((o) => fits(o) && (o.source !== "game" || c.allowed.has(o.key)));
     if (occ) {
       checks.push({ san: occ.san, source: occ.source });
-      wordResolved.push({ start: w.start, end: w.end, san: occ.san, captured: occ.captured });
+      wordResolved.push({ start: w.start, end: w.end, san: occ.san, captured: occ.captured, fenAfter: occ.fenAfter, to: occ.to, piece: occ.piece, color: occ.color });
       continue;
     }
     const legal = uniq([ref, scope.askedFen, ...knownFens])
@@ -281,7 +340,7 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     const ok = legal.find((m) => named(m, sourceOf(c, m)));
     if (ok) {
       checks.push({ san: ok.san, source: sourceOf(c, ok) ?? "game" });
-      wordResolved.push({ start: w.start, end: w.end, san: ok.san, captured: ok.captured });
+      wordResolved.push({ start: w.start, end: w.end, san: ok.san, captured: ok.captured, fenAfter: ok.fenAfter, to: ok.to, piece: ok.piece, color: ok.color });
     } else failures.push({ rule: "V1", token: claims.text.slice(w.start, w.end), reason: "no such move in the facts" });
   }
 
@@ -315,20 +374,198 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   /* ---- The positions claims may hold in ---------------------------------------------------------------------- */
   const P = uniq([ref, scope.askedFen, ...knownFens, ...c.whatIfFens]);
 
+  /*
+   * FIX-C (staging runs 1-3): a claim is about ONE position, not "any position the sentence touches". The binding
+   * of a claim at a text offset: the trade a phrase names ("after the queen trade"); else the nearest move named
+   * before it in the sentence ("Kg5 left the h6 pawn undefended" is about the position after Kg5); else a move
+   * named after it behind "after"/"once" ("you are clearly better after 19.Rxf5"); else none (the reference
+   * position: "After <move>", or the asked one).
+   */
+  type Binding = { move: ResolvedMove; span: { move: ResolvedMove; i: number; start: number; end: number } | null; beforeIt?: boolean } | null;
+  const AFTER_LINK_RE = /\b(?:after|once|following|with|by|via)\b/i;
+  /** A move named as the alternative ("instead of 12.Bf4", "rather than Qd2") is not the position a claim is about. */
+  const INSTEAD_RE = /\b(?:instead\s+of|rather\s+than|not)\s+(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$/i;
+  // A bare square inside "the rook on f3" is never the move a claim is bound to.
+  const bindSpans = moveSpans.filter(
+    (m) => (m.i >= 0 || !claims.pieces.some((p) => m.start >= p.start && m.end <= p.end)) && !INSTEAD_RE.test(claims.text.slice(Math.max(0, m.start - 20), m.start)),
+  );
+  const bindAt = (pos: number): Binding => {
+    let before: (typeof moveSpans)[number] | null = null;
+    for (const m of bindSpans) if (m.end <= pos) before = m;
+    // "before 12.Bf4 you had a forced mate": the position the move was played in.
+    if (before) return { move: before.move, span: before, beforeIt: /\bbefore\s+(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$/i.test(claims.text.slice(Math.max(0, before.start - 12), before.start)) };
+    const next = bindSpans.find((m) => m.start >= pos);
+    // "… has no defenders: after 9…Rxa6 …" is not about the position after 9…Rxa6 (a new clause starts).
+    if (next && AFTER_LINK_RE.test(claims.text.slice(pos, next.start)) && !/[:;—]/.test(claims.text.slice(pos, next.start))) return { move: next.move, span: next };
+    return null;
+  };
+  /** The positions an unbound claim may hold in: the reference position, the asked one, the what-if's. */
+  const unboundFens = uniq([ref, scope.askedFen, ...c.whatIfFens]);
+  const askedEpd = epdOf(scope.askedFen);
+  /** The game move played from the asked position and the move that led to it (the topic of most questions). */
+  const askedGameMove = c.occurrences.find((o) => o.source === "game" && epdOf(o.fenBefore) === askedEpd) ?? null;
+  const lastGameMove = c.occurrences.find((o) => o.source === "game" && epdOf(o.fenAfter) === askedEpd) ?? null;
+  const askedBestMove = c.occurrences.find((o) => o.source === "engine" && o.k === 0 && epdOf(o.fenBefore) === askedEpd) ?? null;
+  /**
+   * FIX-C (live run): a piece a sentence names that is NOT where it says in the reference positions may be where the
+   * move under discussion puts it ("your queen on f1 is pinned" in an answer about 29.Qf1; "the bishop on e4 pins …"
+   * about 20…Bxe4): only then are the positions after the asked game move and the engine's first move read.
+   */
+  const FOLLOW_CUE_RE = /\b(?:after\s+(?:that|it|this)|then|afterwards|from\s+there|on\s+[a-h][1-8]\s*,?\s+(?:your|the|its|it|black's|white's))\b/i;
+  /** Only a sentence that says it is about what follows (a cue: "after that", "then", "on h4 your queen …"). */
+  const fallbackFens = FOLLOW_CUE_RE.test(claims.text) ? uniq([askedGameMove?.fenAfter, askedBestMove?.fenAfter].filter((f): f is string => !!f)) : [];
+  /** The positions a claim at `pos` is about (a capture on the claim's own square is read before the capture). */
+  const fensAt = (pos: number, sq: string | null = null, type: PieceType | null = null): string[] => {
+    const b = bindAt(pos);
+    if (!b) return unboundFens;
+    if (b.beforeIt) return [b.move.fenBefore];
+    // "Rxf5 takes the loose bishop on f5": in the capture's own clause, the piece it takes is read before it.
+    const span = b.span;
+    const sameClause = span !== null && (span.end > pos ? true : !/[,;:]|\bnow\b/.test(claims.text.slice(span.end, pos)));
+    // "After 20…Bxe4, your e4 pawn now hangs": a claim said to hold after the move is read after it, whatever it names.
+    const explicitAfter =
+      (span !== null && claims.after === span.i) ||
+      /\bnow\b/i.test(claims.text.slice(span?.end ?? 0, pos)) ||
+      (span !== null && /\bafter\s+(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$/i.test(claims.text.slice(Math.max(0, span.start - 12), span.start))) ||
+      // "After your opponent took 20…Bxe4, …": a sentence that opens on "After" and reaches the move with no break.
+      (span !== null && /^\s*after\b[^,.;:]{0,48}$/i.test(claims.text.slice(0, span.start).replace(/\d{1,3}(?:\.\.\.|…|\.)\s?$/, ""))) ||
+      // "after 9…bxa6 or 9…Rxa6 it has no defenders": the second move of "after X or Y" too.
+      (span !== null && /\bafter\s+(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?\S+\s+(?:or|and)\s+(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$/i.test(claims.text.slice(Math.max(0, span.start - 40), span.start))) ||
+      // "… played 20…Bxe4, and after that the e4 pawn hangs": "after that" between the move and the claim.
+      (span !== null && /\bafter\s+(?:that|it|this)\b/i.test(claims.text.slice(span.end, pos)));
+    if (sq && b.move.to === sq && b.move.captured && (type === null || type === b.move.captured) && !explicitAfter && (sameClause || type !== null)) return [b.move.fenBefore];
+    // "Bxe4 …, which the bishop on b7 attacks": the piece the move took away from its square is read before the move.
+    if (sq && !explicitAfter && b.move.from === sq && (type === null || type === b.move.piece)) return [b.move.fenBefore];
+    return [b.move.fenAfter];
+  };
+
   /** `before`: for a move, the position it was played in (a discovered attack or defence counts for the move). */
-  type Side = { sq: string; type: PieceType | null; color: Color | null; fens: string[]; before?: string };
-  const sideOf = (r: TokenRef | null): Side | null => {
+  type Side = { sq: string; type: PieceType | null; color: Color | null; fens: string[]; before?: string; move?: ResolvedMove };
+  /** The colour a pronoun's antecedent must have in the relation being read (null: any). */
+  let pronounColor: Color | null = null;
+  /** Set while the relation being read is one-sided (hanging, undefended, pinned). */
+  let pronounUnary = false;
+  /** The one piece of a type (and colour) in a position, or null when there is none or more than one. */
+  const uniquePiece = (fen: string, type: PieceType, color: Color | null): string | null => {
+    const found: string[] = [];
+    for (const f of "abcdefgh") {
+      for (let r = 1; r <= 8; r++) {
+        const p = pieceAt(fen, `${f}${r}`);
+        if (p && p.type === type && (!color || p.color === color)) found.push(`${f}${r}`);
+      }
+    }
+    return found.length === 1 ? found[0]! : null;
+  };
+  /**
+   * Every reading of one side of a relation (a pronoun reads as any piece or move named before it, other than the
+   * relation's other side). `null` = not readable (fail closed, V12).
+   */
+  const sidesOf = (r: TokenRef | null, at: number, exclude: TokenRef | null, existential = false, unary = false, subjectRole = false): Side[] | null => {
     if (!r) return null;
     if (r.type === "piece") {
       const p = claims.pieces[r.i]!;
-      return { sq: p.square, type: p.piece, color: ownerColor(p.owner, user), fens: P };
+      const side: Side = { sq: p.square, type: p.piece, color: ownerColor(p.owner, user), fens: fensAt(at, p.square, p.piece) };
+      if (!bindAt(at) && !side.fens.some((f) => occupantMatches(f, side))) {
+        const alt = fallbackFens.filter((f) => occupantMatches(f, side));
+        if (alt.length) side.fens = alt;
+      }
+      return [side];
     }
-    if (r.type === "square") return { sq: claims.squares[r.i]!.square, type: null, color: null, fens: P };
+    if (r.type === "square") return [{ sq: claims.squares[r.i]!.square, type: null, color: null, fens: fensAt(at, claims.squares[r.i]!.square) }];
+    if (r.type === "pieceWord") {
+      const w = claims.pieceWords[r.i]!;
+      if (w.anaphoric && w.piece) {
+        // "that pawn": the piece of that type the sentence named before it.
+        const prior = claims.pieces.map((p, i) => ({ p, i })).filter((x) => x.p.end <= w.start && x.p.piece === w.piece).pop();
+        if (prior) return sidesOf({ type: "piece", i: prior.i }, at, null);
+      }
+      const color = ownerColor(w.owner, user);
+      const out: Side[] = [];
+      for (const fen of fensAt(at)) {
+        if (w.indefinite || w.piece === null) {
+          for (const f of "abcdefgh") {
+            for (let k = 1; k <= 8; k++) {
+              const p = pieceAt(fen, `${f}${k}`);
+              if (!p || (color && p.color !== color)) continue;
+              if (w.piece === null ? p.type === "k" || p.type === "p" : p.type !== w.piece) continue;
+              out.push({ sq: `${f}${k}`, type: p.type, color: p.color, fens: [fen] });
+            }
+          }
+          continue;
+        }
+        const sq = uniquePiece(fen, w.piece, color);
+        if (sq) out.push({ sq, type: w.piece, color, fens: [fen] });
+        else if (existential && subjectRole) {
+          // "your rook sees it" with two rooks: the subject of an attack or a defence may be either of them.
+          for (const f of "abcdefgh") {
+            for (let k = 1; k <= 8; k++) {
+              const p = pieceAt(fen, `${f}${k}`);
+              if (p && p.type === w.piece && (!color || p.color === color)) out.push({ sq: `${f}${k}`, type: p.type, color: p.color, fens: [fen] });
+            }
+          }
+        }
+      }
+      return out.length ? out : null;
+    }
+    if (r.type === "pronoun") {
+      const pr = claims.pronouns[r.i]!;
+      const same = (x: TokenRef) => exclude !== null && x.type === exclude.type && x.i === exclude.i;
+      // A word move before it ("after the bishop lands on e4 it pins …"): the piece where the move put it.
+      const fromWords: Side[] = wordResolved
+        .filter((w) => w.end <= pr.start && w.fenAfter && w.to && w.piece)
+        .map((w) => ({ sq: w.to!, type: w.piece!, color: w.color ?? null, fens: [w.fenAfter!] }));
+      // The relation's other side, by square: "it is attacked by the bishop on b7" is never the bishop on b7.
+      const sqOf = (x: TokenRef): string | null =>
+        x.type === "piece" ? claims.pieces[x.i]!.square : x.type === "san" ? (resolved[x.i]?.move.to ?? pieceTokens.get(x.i)?.sq ?? null) : null;
+      const exclSq = exclude ? sqOf(exclude) : null;
+      const startOf = (x: TokenRef) => (x.type === "piece" ? claims.pieces[x.i]!.start : x.type === "san" ? claims.sans[x.i]!.start : claims.pieceWords[x.i]!.start);
+      const earlier: TokenRef[] = [
+        ...claims.pieces.flatMap((p, i) => (p.end <= pr.start ? [{ type: "piece", i } as TokenRef] : [])),
+        ...claims.sans.flatMap((t, i) => (t.end <= pr.start && (resolved[i] || pieceTokens.has(i)) ? [{ type: "san", i } as TokenRef] : [])),
+        ...claims.pieceWords.flatMap((p, i) => (p.end <= pr.start ? [{ type: "pieceWord", i } as TokenRef] : [])),
+      ]
+        .filter((x) => !same(x) && (exclSq === null || sqOf(x) !== exclSq))
+        .sort((a, b) => startOf(a) - startOf(b));
+      // FIX-C: ONE antecedent, the sentence's topic (its first piece or move) of the colour the relation needs ("the
+      // knight on b8 … all attack it": a white piece; "your knight on f3 defends it": a white one).
+      const colorOf = (x: TokenRef): Color | null => {
+        const sq = sqOf(x);
+        if (!sq) return null;
+        for (const f of uniq([ref, scope.askedFen, ...fallbackFens, ...knownFens])) {
+          const p = pieceAt(f, sq);
+          if (p) return p.color;
+        }
+        return null;
+      };
+      const valid = pronounColor ? earlier.filter((x) => colorOf(x) === pronounColor) : earlier;
+      // A piece named with its square is the likelier "it" than a move ("Bg3 left the bishop on f5 …, and your rook
+      // sees it": the bishop on f5).
+      const subjectPosition = pr.end <= at;
+      // "your pawn on e4 is no longer safe: it is hanging": in a one-sided claim "it" is the piece named last.
+      const lastPiece = pronounUnary ? [...valid].reverse().find((x) => x.type === "piece") : undefined;
+      const pick = valid.length ? (lastPiece ?? ((!subjectPosition && valid.find((x) => x.type === "piece")) || valid[0]!)) : earlier.length ? (subjectPosition ? earlier[0]! : earlier[earlier.length - 1]!) : null;
+      const word = fromWords[fromWords.length - 1];
+      const nearestWordWins = word && pick && !subjectPosition ? wordResolved.some((w) => w.to === word.sq && w.end > startOf(pick)) : !!word && !pick;
+      const out = nearestWordWins && word ? [word] : pick ? (sidesOf(pick, at, null) ?? []) : word ? [word] : [];
+      if (out.length) return out;
+      // No antecedent in the sentence ("Your rook on f1 sees it"): any piece on the board, so the relation must
+      // hold for some piece (an attack or a defence). A unary claim about "it" stays unreadable (fail closed).
+      if (!existential) return null;
+      const any: Side[] = [];
+      for (const fen of fensAt(at)) {
+        for (const f of "abcdefgh") for (let k = 1; k <= 8; k++) if (pieceAt(fen, `${f}${k}`)) any.push({ sq: `${f}${k}`, type: null, color: null, fens: [fen] });
+      }
+      return any.length ? any : null;
+    }
+    const pt = pieceTokens.get(r.i);
+    if (pt) return [{ sq: pt.sq, type: pt.type, color: pt.color, fens: fensAt(at, pt.sq) }];
     const m = resolved[r.i]?.move;
     if (!m) return null;
+    // "Rxf5 takes a piece that nothing defends": a unary claim about a capture is about the piece it takes.
+    if (unary && m.captured) return [{ sq: m.to, type: m.captured, color: other(m.color), fens: [m.fenBefore] }];
     // A promotion's piece on its square is the promoted one ("e1=Q pins the rook on g1").
     const type = m.uci.length === 5 ? (m.uci[4] as PieceType) : m.piece;
-    return { sq: m.to, type, color: m.color, fens: [m.fenAfter], before: m.fenBefore };
+    return [{ sq: m.to, type, color: m.color, fens: [m.fenAfter], before: m.fenBefore, move: m }];
   };
   const occupantMatches = (fen: string, s: Side): { type: PieceType; color: Color } | null => {
     const p = pieceAt(fen, s.sq);
@@ -341,7 +578,16 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   /* ---- V4: piece on square ------------------------------------------------------------------------------------ */
   for (const p of claims.pieces) {
     const color = ownerColor(p.owner, user);
-    const holds = P.some((fen) => {
+    // The positions the sentence touches, and the one the claim is bound to (before a capture of it, too).
+    // "After 9.e5 dxe5 10.dxe5 …, with the pawn on d6 attacked": a sentence that opens on a line is about the position
+    // at its end, so a piece named after the line must be there (not merely somewhere in the sentence's positions).
+    const b = bindAt(p.start);
+    const firstSpan = moveSpans.length ? Math.min(...moveSpans.map((m) => m.start)) : -1;
+    const first = moveSpans.find((m) => m.start === firstSpan);
+    const runOf = (m: { i: number } | null | undefined) => (m && m.i >= 0 ? claims.sans[m.i]!.run : -1);
+    // Only when the claim is bound to that opening line itself (not to a later move of the sentence).
+    const opensOnLine = b?.span != null && b.span.end <= p.start && firstSpan >= 0 && runOf(first) >= 0 && runOf(first) === runOf(b.span) && /^\s*after\b[^,.;:]{0,48}$/i.test(claims.text.slice(0, firstSpan).replace(/\d{1,3}(?:\.\.\.|…|\.)\s?$/, ""));
+    const holds = uniq([...(opensOnLine ? [] : P), ...fensAt(p.start, p.square), ...(b ? [] : fallbackFens)]).some((fen) => {
       const at = pieceAt(fen, p.square);
       return at !== null && at.type === p.piece && (!color || at.color === color);
     });
@@ -352,66 +598,148 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   /** The piece the sentence puts behind a pin ("to the rook") must be the one there. */
   const behindIs = (fen: string, p: Pin, behind: PieceType | undefined) => !behind || pieceAt(fen, p.behind)?.type === behind;
   const motifAt = (code: string, sq: string) => (scope.motifs ?? []).some((m) => m.code === code && m.square === sq);
+  /** Which sides a relation kind must name (anything else unread fails closed, FIX-C). */
+  const NEEDS: Readonly<Record<string, { s: boolean; o: boolean }>> = {
+    attack: { s: true, o: true },
+    defend: { s: true, o: true },
+    pin: { s: true, o: false },
+    pinned: { s: false, o: true },
+    unpin: { s: true, o: true },
+    fork: { s: true, o: false },
+    hanging: { s: false, o: true },
+    undefended: { s: false, o: true },
+  };
+  let prevObject: Side[] | null = null;
+  let prevObjectAt = -1;
   for (const r of claims.relations) {
-    const S = sideOf(r.subject);
-    const O = sideOf(r.object);
-    let results: boolean[] = [];
-    switch (r.kind) {
-      case "attack":
-      case "defend": {
-        if (!S || !O) continue;
-        for (const fen of S.fens) {
-          const sp = occupantMatches(fen, S);
-          if (!sp) continue;
-          const op = pieceAt(fen, O.sq);
-          if (O.type && (!op || op.type !== O.type)) continue;
-          if (O.color && op && op.color !== O.color) continue;
-          if (r.kind === "attack" && op && op.color === sp.color) continue;
-          if (r.kind === "defend" && op && op.color !== sp.color) continue;
-          const now = attackersOf(fen, O.sq, sp.color);
-          // A move attacks or defends with the piece it moved, or by discovery: a piece of its side that reaches the
-          // square only once the move has cleared the line ("Bxa7 protects the knight on f3": Qd3 now sees f3).
-          const was = S.before && O.type ? attackersOf(S.before, O.sq, sp.color) : null;
-          results.push(now.includes(S.sq) || (was !== null && now.some((sq) => sq !== S.sq && !was.includes(sq))));
-        }
-        break;
+    const binary = r.kind === "attack" || r.kind === "defend";
+    const SS = sidesOf(r.subject, r.start, r.object, binary, false, true);
+    // "… attack it, and it has no defenders": a unary claim about "it" is about the piece the clause before was about.
+    // The subject's colour, when every reading of it agrees ("the bishop" with two black bishops is still Black).
+    const subjColors = [...new Set((SS ?? []).map((x) => x.color ?? (x.fens[0] ? pieceAt(x.fens[0], x.sq)?.color : null) ?? null))];
+    const subjColor = subjColors.length === 1 ? subjColors[0]! : null;
+    pronounColor = binary && subjColor ? (r.kind === "attack" ? other(subjColor) : subjColor) : null;
+    // "it" after a relation that named its object is that object ("… attacks your pawn on e4 … it is attacked by").
+    // A move between that relation and this one ("… hangs — after 9…bxa6 it has no defenders"): read it where this one is bound.
+    const movedSince = prevObjectAt >= 0 && bindSpans.some((m) => m.start > prevObjectAt && m.end <= r.start);
+    const reused: Side[] | null = r.object?.type === "pronoun" && prevObject ? (movedSince ? prevObject.map((x) => ({ ...x, fens: fensAt(r.start, x.sq, x.type) })) : prevObject) : null;
+    pronounUnary = r.kind === "hanging" || r.kind === "undefended" || r.kind === "pinned";
+    let OS: Side[] | null = reused ?? sidesOf(r.object, r.start, r.subject, binary, r.kind === "undefended");
+    pronounUnary = false;
+    pronounColor = null;
+    // "12.Qg5+ hits the king": with two kings, the one of the colour the relation needs.
+    if (!OS && binary && subjColor && r.object?.type === "pieceWord") {
+      const w = claims.pieceWords[r.object.i]!;
+      const want = r.kind === "attack" ? other(subjColor) : subjColor;
+      const found: Side[] = [];
+      for (const fen of fensAt(r.start)) {
+        const sq = w.piece ? uniquePiece(fen, w.piece, want) : null;
+        if (sq) found.push({ sq, type: w.piece, color: want, fens: [fen] });
       }
-      case "pin": {
-        if (!S) continue;
-        for (const fen of S.fens) {
-          if (!occupantMatches(fen, S)) continue;
-          results.push(pinsIn(fen, PIN_OPTS).some((p) => p.pinner === S.sq && (!O || p.pinned === O.sq) && behindIs(fen, p, r.behind)));
+      if (found.length) OS = found;
+    }
+    if (OS) {
+      prevObject = OS;
+      prevObjectAt = r.start;
+    }
+    const need = NEEDS[r.kind]!;
+    // A bare "attack" / "defend" with nothing named is a plan word ("You were thinking: attack."), not a claim.
+    const plan = /^(?:attack|defend|guard|protect|cover|attacking|defending|guarding|protecting|covering)$/i.test(r.text.trim());
+    const after = claims.text.slice(r.start + r.text.length);
+    const bare = plan && ((!r.subject && !r.object) || /^\s*(?:[:.,;]|$|fits\b|is\s+not\b|with\b)/i.test(after));
+    if (bare) continue;
+    if (((need.s && !SS) || (need.o && !OS)) && r.soft) continue; // an intention we cannot read: not a claim
+    if ((need.s && !SS) || (need.o && !OS)) {
+      failures.push({ rule: "V12", token: r.text, reason: "a relation whose piece or square the verifier cannot read" });
+      continue;
+    }
+    const results: boolean[] = [];
+    const subjects: (Side | null)[] = SS ?? [null];
+    const objects: (Side | null)[] = OS ?? [null];
+    for (const S of subjects) {
+      for (const O of objects) {
+        switch (r.kind) {
+          case "attack":
+          case "defend": {
+            if (!S || !O) break;
+            // Both sides must stand where the sentence puts them: in the subject's positions or the object's.
+            for (const fen of uniq([...S.fens, ...O.fens])) {
+              const sp = occupantMatches(fen, S);
+              if (!sp) continue;
+              const op = pieceAt(fen, O.sq);
+              if (O.type && (!op || op.type !== O.type)) continue;
+              if (O.color && op && op.color !== O.color) continue;
+              if (r.kind === "attack" && op && op.color === sp.color) continue;
+              if (r.kind === "defend" && op && op.color !== sp.color) continue;
+              // FIX-C: a defence counts only when the recapture is legal (a piece pinned to its king off the line does
+              // not defend) and through a battery (x-ray); an attack is chess.js geometry.
+              const guards = r.kind === "defend" ? guardsOf : attackersOf;
+              const now = guards(fen, O.sq, sp.color);
+              // "only the a4 pawn defends it", "attacked by the bishop alone": no other piece of that side does.
+              const only = /\bonly\b[^.;,]{0,24}$/i.test(claims.text.slice(Math.max(0, r.start - 40), r.start)) || /^[^.;,]{0,40}\b(?:alone|only)\b/i.test(claims.text.slice(r.start, r.start + 48));
+              if (only && now.some((sq) => sq !== S.sq)) {
+                results.push(false);
+                continue;
+              }
+              const was = S.before && O.type ? guards(S.before, O.sq, sp.color) : null;
+              results.push(now.includes(S.sq) || (was !== null && now.some((sq) => sq !== S.sq && !was.includes(sq))));
+            }
+            break;
+          }
+          case "pin": {
+            if (!S) break;
+            for (const fen of uniq([...S.fens, ...(O?.move ? O.fens : [])])) {
+              if (!occupantMatches(fen, S)) continue;
+              results.push(pinsIn(fen, PIN_OPTS).some((p) => p.pinner === S.sq && (!O || p.pinned === O.sq) && behindIs(fen, p, r.behind)));
+            }
+            break;
+          }
+          case "pinned": {
+            if (!O) break;
+            for (const fen of O.fens) {
+              if (!occupantMatches(fen, O)) continue;
+              results.push(pinsIn(fen, PIN_OPTS).some((p) => p.pinned === O.sq && behindIs(fen, p, r.behind)) || (!r.behind && motifAt("pin", O.sq)));
+            }
+            break;
+          }
+          case "unpin": {
+            // FIX-C (run 3 W3): the move must end a pin of that piece: pinned before it, not pinned after it.
+            if (!S?.move || !O) break;
+            const m = S.move;
+            const pinnedIn = (fen: string, sq: string) => pinsIn(fen, PIN_OPTS).some((p) => p.pinned === sq);
+            const sqAfter = m.from === O.sq ? m.to : O.sq;
+            if (!occupantMatches(m.fenBefore, { ...O, fens: [m.fenBefore] })) {
+              results.push(false);
+              break;
+            }
+            results.push(pinnedIn(m.fenBefore, O.sq) && !pinnedIn(m.fenAfter, sqAfter));
+            break;
+          }
+          case "fork": {
+            if (!S) break;
+            for (const fen of S.fens) {
+              if (!occupantMatches(fen, S)) continue;
+              results.push(isFork(fen, S.sq) || motifAt("fork", S.sq));
+            }
+            break;
+          }
+          case "hanging":
+          case "undefended": {
+            if (!O) break;
+            for (const fen of O.fens) {
+              if (!occupantMatches(fen, O)) continue;
+              const hanging = isHanging(fen, O.sq) || motifAt("hangingPiece", O.sq);
+              const own = pieceAt(fen, O.sq);
+              // FIX-C: "undefended" also when no defender can legally recapture (a pinned defender does not count).
+              const unguarded = own !== null && own.type !== "k" && guardsOf(fen, O.sq, own.color).length === 0;
+              results.push(r.kind === "hanging" ? hanging : hanging || isUndefended(fen, O.sq) || unguarded);
+            }
+            break;
+          }
         }
-        break;
-      }
-      case "pinned": {
-        if (!O) continue;
-        for (const fen of O.fens) {
-          if (!occupantMatches(fen, O)) continue;
-          results.push(pinsIn(fen, PIN_OPTS).some((p) => p.pinned === O.sq && behindIs(fen, p, r.behind)) || (!r.behind && motifAt("pin", O.sq)));
-        }
-        break;
-      }
-      case "fork": {
-        if (!S) continue;
-        for (const fen of S.fens) {
-          if (!occupantMatches(fen, S)) continue;
-          results.push(isFork(fen, S.sq) || motifAt("fork", S.sq));
-        }
-        break;
-      }
-      case "hanging":
-      case "undefended": {
-        if (!O) continue;
-        for (const fen of O.fens) {
-          if (!occupantMatches(fen, O)) continue;
-          const hanging = isHanging(fen, O.sq) || motifAt("hangingPiece", O.sq);
-          results.push(r.kind === "hanging" ? hanging : hanging || isUndefended(fen, O.sq));
-        }
-        break;
       }
     }
-    if (results.length === 0) results = [false];
+    if (results.length === 0) results.push(false);
     const ok = r.negated ? results.some((x) => !x) : results.some((x) => x);
     if (!ok) failures.push({ rule: "V5", token: r.text, reason: r.negated ? "the relation holds" : "the relation does not hold" });
   }
@@ -440,11 +768,13 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
           if (!mm) break;
           afters.push(mm.fenAfter);
         }
-        add(settledAfter(m.color, m.fenBefore, afters));
+        const runMoves = idx.slice(from).map((x) => resolved[x.i]?.move).filter((x): x is ResolvedMove => !!x);
+        add(runMoves.length === afters.length ? settledFor(m.color, m.fenBefore, runMoves) : settledAfter(m.color, m.fenBefore, afters));
       }
     }
     for (const o of occurrencesOf(c, m)) {
-      add(settledAfter(m.color, m.fenBefore, c.lines[o.line]!.moves.slice(o.k, o.k + 4).map((x) => x.fenAfter)));
+      // FIX-C: a window that stops right after a capture is settled with the recapture that is due.
+      add(settledFor(m.color, m.fenBefore, c.lines[o.line]!.moves.slice(o.k, o.k + 4)));
     }
     // A known line from the position after the move (the stored refutation: P3's "Qb5 lost the exchange" is the
     // exchange after the engine's best reply, not after the game's next moves).
@@ -462,7 +792,17 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
       }
       add(settled);
     }
-    add(settledAfter(m.color, m.fenBefore, [m.fenAfter]));
+    // The move alone, settled with the recapture that is due ("29…Qxf1+ wins the queen" is false: 30.Kxf1); a
+    // sacrifice that mates ("Qxb8+ wins the rook on b8", the Opera game) keeps the capture's own count.
+    // Settled with the recapture only when a stored line plays it next (the engine's refutation "…Bxe4" may be good
+    // precisely because taking back loses: the static exchange alone does not say).
+    const occ = occurrencesOf(c, m);
+    const mates = occ.some((o) => c.lines[o.line]!.moves.slice(o.k).some((x) => x.san.endsWith("#")));
+    const recaptured = occ.some((o) => {
+      const nx = c.lines[o.line]!.moves[o.k + 1];
+      return !!nx && nx.captured !== null && nx.to === m.to;
+    });
+    add(!mates && recaptured ? settledFor(m.color, m.fenBefore, [m]) : settledAfter(m.color, m.fenBefore, [m.fenAfter]));
     add(cachedNumber(c, `see|${m.fenBefore}|${m.uci}`, () => exchangeGainFast(m.fenBefore, m.uci)));
     const atAsked = epdOf(m.fenBefore) === epdOf(scope.askedFen);
     for (const mo of scope.motifs ?? []) {
@@ -470,15 +810,110 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     }
     return out;
   };
+  /**
+   * FIX-C (run 3 W4): the material a side has after a line once the exchange on its last square settles: a line
+   * cut right after a capture is read with the recapture that is due (P3's replyLoss), never mid-exchange.
+   */
+  const settledFor = (side: Color, before: string, moves: readonly { fenAfter: string; to: string; captured: PieceType | null; color: Color }[]): number | null => {
+    const last = moves[moves.length - 1];
+    if (!last) return null;
+    let v = materialBalance(last.fenAfter, side) - materialBalance(before, side);
+    if (last.captured) {
+      const g = cachedNumber(c, `re|${last.fenAfter}|${last.to}`, () => recaptureGain(last.fenAfter, last.to)) ?? 0;
+      v += last.color === side ? -g : g;
+    }
+    return v;
+  };
+  /** The settled material for `side` along the line a move starts in the sentence (its run), and along every known line from it. */
+  const settledDeltas = (side: Color, m: ResolvedMove, run: number | null): number[] => {
+    const out: number[] = [];
+    if (run !== null) {
+      const runMoves = claims.sans.flatMap((t, k) => (t.run === run && resolved[k] ? [resolved[k]!.move] : []));
+      const from = runMoves.indexOf(m);
+      const tail = from >= 0 ? runMoves.slice(from) : [m];
+      const v = settledFor(side, m.fenBefore, tail.slice(0, 6));
+      if (v !== null) out.push(v);
+    }
+    for (const o of occurrencesOf(c, m)) {
+      const v = settledFor(side, m.fenBefore, c.lines[o.line]!.moves.slice(o.k, o.k + 4));
+      if (v !== null) out.push(v);
+    }
+    if (out.length === 0) {
+      const v = settledFor(side, m.fenBefore, [m]);
+      if (v !== null) out.push(v);
+    }
+    return out;
+  };
+  /** Every legal capture onto `sq` in `fen` (uci). */
+  const legalCapturesOn = (fen: string, sq: string): string[] =>
+    (["p", "n", "b", "r", "q", "k"] as PieceType[]).flatMap((p) => movesTo(fen, p, sq, null)).filter((m) => m.captured).map((m) => m.uci);
+  for (const ft of claims.freeTakes) {
+    // "could simply take it with 29…Qxf1+": the capture must win material once the exchange settles.
+    const sideWord = /\b(you|white|black|your opponent|the opponent)\s+(?:can\s+|could\s+|would\s+|will\s+)?$/i.exec(claims.text.slice(Math.max(0, ft.start - 24), ft.start));
+    const sideColor = sideWord ? ownerColor(subjectOf(sideWord[1] as string), user) : null;
+    const caps = moveSpans.filter((x) => x.move.captured && (!sideColor || x.move.color === sideColor));
+    const named0 = caps.find((x) => x.start >= ft.start) ?? [...caps].reverse().find((x) => x.end <= ft.start) ?? null;
+    // "so the capture just wins material" with no move named: the capture under discussion.
+    const implied = [askedGameMove, askedBestMove].find((m) => m?.captured && (!sideColor || m.color === sideColor)) ?? null;
+    const cap = named0 ?? (implied ? { move: implied } : null);
+    const gain = cap ? cachedNumber(c, `see|${cap.move.fenBefore}|${cap.move.uci}`, () => exchangeGainFast(cap.move.fenBefore, cap.move.uci)) : null;
+    if (ft.negated && !named0) {
+      // "After 34.Qh4 … nothing can take it for free": no capture of the piece the move put there wins material.
+      const b = bindAt(ft.start);
+      const target = b?.move.to;
+      const fen = b?.move.fenAfter;
+      const captures = fen && target ? legalCapturesOn(fen, target) : [];
+      const free = captures.some((u) => (cachedNumber(c, `see|${fen}|${u}`, () => exchangeGainFast(fen!, u)) ?? 0) > 0);
+      if (!b || free) failures.push({ rule: "V6", token: ft.text, reason: b ? "a capture wins material" : "no capture to check" });
+      continue;
+    }
+    if (!cap || gain === null || gain <= 0) failures.push({ rule: "V6", token: ft.text, reason: cap ? "the capture does not win material" : "no capture to check" });
+  }
+  /** "9…Nxe4 … loses material: it runs into 9…Nxe4 10.Bh6+ … 13.Bg7": the count along the line the sentence quotes for that move. */
+  const quotedLineDelta = (m0: ResolvedMove, run: number | null, unsized = false): number | null => {
+    const quoted = [...new Set(claims.sans.map((t) => t.run))]
+      .filter((r) => r !== run)
+      .map((r) => claims.sans.flatMap((t, k) => (t.run === r && resolved[k] ? [resolved[k]!.move] : [])))
+      .find((ms) => ms.length > 1 && ms[0]!.uci === m0.uci && ms[0]!.fenBefore === m0.fenBefore);
+    if (quoted) return settledFor(m0.color, m0.fenBefore, quoted);
+    // A stored line that starts with the move and goes on (a what-if's or the engine's): the count over all of it,
+    // not the one-move exchange ("9…Nxe4 loses material" is false when the line wins the bishop on b5 back).
+    for (const o of occurrencesOf(c, m0)) {
+      const moves = c.lines[o.line]!.moves.slice(o.k);
+      // Only for an unsized claim ("loses material"): a sized one ("wins the rook") is the capture's own count.
+      if (unsized && o.k === 0 && moves.length >= 5 && !moves.some((x) => x.san.endsWith("#"))) return settledFor(m0.color, m0.fenBefore, moves);
+    }
+    return null;
+  };
   for (const mc of claims.material) {
     let ok: boolean;
+    if (mc.verb === "gone") {
+      // "your rook is gone": the side's material after the line the sentence cites, settled, is down that much.
+      const color = ownerColor(mc.side, user) ?? user;
+      const b = bindAt(mc.start);
+      if (!b) {
+        failures.push({ rule: "V6", token: mc.text, reason: "no move to check the material against" });
+        continue;
+      } else {
+        const run = b.span && b.span.i >= 0 ? claims.sans[b.span.i]!.run : null;
+        const first = run === null ? -1 : claims.sans.findIndex((t, k) => t.run === run && resolved[k]);
+        const anchor = first >= 0 ? resolved[first]!.move : b.move;
+        const deltas = settledDeltas(color, anchor, run);
+        ok = deltas.length > 0 && deltas.every((d) => d <= -mc.amount + 1e-9);
+      }
+      if (mc.negated) ok = !ok;
+      if (!ok) failures.push({ rule: "V6", token: mc.text, reason: "the piece is not lost once the exchange settles" });
+      continue;
+    }
     if (mc.verb === "up" || mc.verb === "down") {
       const color = ownerColor(mc.side, user) ?? user;
       const sign = mc.verb === "up" ? 1 : -1;
       // "You are a piece down" is the balance of a position the sentence refers to, or (after a move or the
       // what-if: "you are now a piece down") the change of balance since the asked position.
       const base = materialBalance(scope.askedFen, color);
-      const hits = P.flatMap((fen) => {
+      // "…, leaving you down material": the position the clause follows, not any position of the sentence.
+      const pool = /^(?:leaving|leaves|left|leave)\b/i.test(mc.text) ? fensAt(mc.start) : P;
+      const hits = pool.flatMap((fen) => {
         const b = materialBalance(fen, color);
         return fen === scope.askedFen ? [b] : [b, b - base];
       });
@@ -493,16 +928,45 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
         const run = claims.sans[mc.san]!.run;
         const first = claims.sans.findIndex((t, k) => t.run === run && resolved[k]);
         deltas = deltasFor(resolved[first]!.move, run);
+        const q = quotedLineDelta(resolved[first]!.move, run, mc.amount === "any");
+        if (q !== null) deltas = new Set([q]);
       } else if (before && before.end <= mc.start) {
-        deltas = deltasFor(before.move, before.i >= 0 ? claims.sans[before.i]!.run : null);
+        // "after 9.Bxa6 bxa6 … you gave up a bishop for a pawn": the line's count runs from its first move.
+        const run = before.i >= 0 ? claims.sans[before.i]!.run : null;
+        // Only for the net of a trade ("a bishop for a pawn"): a bare "wins material" stays with the last move.
+        const net = /\sfor\s/i.test(mc.text);
+        const first = run === null || !net ? -1 : claims.sans.findIndex((t, k) => t.run === run && resolved[k]);
+        deltas = deltasFor(first >= 0 ? resolved[first]!.move : before.move, run);
+        const q = quotedLineDelta(first >= 0 ? resolved[first]!.move : before.move, run, mc.amount === "any");
+        if (q !== null) deltas = new Set([q]);
+        // "9…bxa6 … your opponent has won a bishop for a pawn": the net of the trade the move completes (the game's
+        // capture on the same square just before it).
+        if (net) {
+          const m = before.move;
+          const prior = c.occurrences.find((o) => o.source === "game" && epdOf(o.fenAfter) === epdOf(m.fenBefore) && o.captured && o.to === m.to);
+          if (prior) deltas.add(materialBalance(m.fenAfter, m.color) - materialBalance(prior.fenBefore, m.color));
+        }
       } else {
         const epds = new Set(P.map((f) => epdOf(f)));
         for (const o of c.occurrences) {
           if (!epds.has(epdOf(o.fenBefore))) continue;
-          const d = settledAfter(o.color, o.fenBefore, c.lines[o.line]!.moves.slice(o.k, o.k + 4).map((x) => x.fenAfter));
+          const rest = c.lines[o.line]!.moves.slice(o.k);
+          // "the knight grab loses material": an unsized claim over the whole stored line it starts.
+          const whole = mc.amount === "any" && o.k === 0 && rest.length >= 5 && !rest.some((x) => x.san.endsWith("#"));
+          const d = whole ? settledFor(o.color, o.fenBefore, rest) : settledAfter(o.color, o.fenBefore, rest.slice(0, 4).map((x) => x.fenAfter));
           if (d !== null) deltas.add(d);
         }
       }
+      // "you lose a pawn" after the opponent's move: the deltas are the mover's; turn them to the side the subject names.
+      const subjectColor = ownerColor(mc.side, user);
+      const runFirst = (() => {
+        if (mc.san !== null || !before || before.end > mc.start || before.i < 0 || !/\sfor\s/i.test(mc.text)) return null;
+        const run = claims.sans[before.i]!.run;
+        const k = claims.sans.findIndex((t, j) => t.run === run && resolved[j]);
+        return k >= 0 ? resolved[k]!.move : null;
+      })();
+      const mover = mc.san !== null ? resolved[mc.san]?.move.color : runFirst ? runFirst.color : before && before.end <= mc.start ? before.move.color : null;
+      if (subjectColor && mover && subjectColor !== mover) deltas = new Set([...deltas].map((d) => -d));
       const sign = mc.verb === "gain" ? 1 : -1;
       const matches = (d: number) => (mc.amount === "any" ? Math.sign(d) === sign : d === sign * mc.amount);
       ok = mc.negated ? ![...deltas].some(matches) : [...deltas].some(matches);
@@ -535,6 +999,35 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   // The evals of the position the sentence refers to (§8.4 V3: "the referenced position or move"), so "b3 took you
   // from about −0.3 to −1.4" checks both numbers and "Before X, you have a forced mate" finds the mate.
   const refEvals = uniq([ref, scope.askedFen]).flatMap((fen) => evalsOf(c, fen));
+  /** "Before 17.b3, the position is about equal": the position the named move was played in. */
+  const before = /^\s*before\b/i.test(claims.text);
+  /** "Before the move you were clearly better": the position before the game move that led to the asked one. */
+  const beforeTheMove = before || /\bbefore\s+(?:the|your|that|this)\s+move\b/i.test(claims.text);
+  /**
+   * FIX-C (run 3 W5): "after the queen trade": the position after the first capture-and-recapture of that piece
+   * along a known line within six plies of the asked position, and the evals the facts hold for it.
+   */
+  const tradeAt = (start: number, end: number): { evals: number[] } | null => {
+    const t = claims.trades.find((x) => (x.start >= end && x.start - end <= 24) || (x.end <= start && start - x.end <= 24));
+    if (!t) return null;
+    const evals: number[] = [];
+    for (const line of c.lines) {
+      for (let k = 0; k + 1 < line.moves.length; k++) {
+        const a = line.moves[k]!;
+        const b2 = line.moves[k + 1]!;
+        if (a.captured !== t.piece || b2.captured !== t.piece || b2.to !== a.to) continue;
+        if (a.absPly < askedAbs || a.absPly > askedAbs + 6) continue;
+        evals.push(...evalsOf(c, b2.fenAfter));
+        if (b2.evalAfter !== null) evals.push(b2.evalAfter);
+        for (const o of occurrencesOf(c, b2)) {
+          if (o.evalAfter !== null) evals.push(o.evalAfter);
+          const l = c.lines[o.line]!;
+          if (o.k === 0 && l.source !== "game" && l.lineEval !== null) evals.push(l.lineEval);
+        }
+      }
+    }
+    return { evals: uniq(evals) };
+  };
 
   /* ---- V3: numbers ------------------------------------------------------------------------------------------- */
   /** The evals before the nearest move (its position's), for a change of eval it made. */
@@ -559,9 +1052,60 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     }
     return out;
   };
+  /**
+   * FIX-C round 5: an eval said of the position BEFORE the move it is bound to: "the game was about equal before it",
+   * "before it the position was about equal", "it threw away a clearly better position (+4.2)", "turned +4.2 into …"
+   * (not the number behind "into" / "to"). Read within the eval's own clause.
+   */
+  const BEFORE_CUE_RE = /\bbefore\s+(?:it|this|that|then|the\s+move|this\s+move|that\s+move|your\s+move|(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?[KQRBN]?[a-h]?x?[a-h][1-8][+#]?)(?![\w])/i;
+  const THREW_RE = /\b(?:threw|throws|throwing|thrown|gave|gives|giving|given)\s+away\b|\bwasted\b|\bsquander\w*|\bspoil(?:s|ed|t|ing)?\b|\bturned\b|\b(?:went|dropped|fell|slipped)\s+from\b/i;
+  const CLAUSE_CUT_RE = /[;:—]|,\s*(?:but|and|while|so)\b|\s(?:but|and)\s/gi;
+  const saidBefore = (start: number, end: number): boolean => {
+    let left = claims.text.slice(Math.max(0, start - 80), start);
+    const cuts = [...left.matchAll(CLAUSE_CUT_RE)];
+    if (cuts.length) left = left.slice((cuts[cuts.length - 1]!.index ?? 0) + cuts[cuts.length - 1]![0].length);
+    let right = claims.text.slice(end, end + 60);
+    const cut = right.search(/[;:—,]|\s(?:but|and)\s/i);
+    if (cut >= 0) right = right.slice(0, cut);
+    if (/\b(?:into|to)\s+(?:about\s+|roughly\s+|around\s+|only\s+)?\(?$/i.test(left)) return false;
+    if (BEFORE_CUE_RE.test(right)) return true;
+    // "the position before it is about equal": the cue's "it" is where the eval phrase starts.
+    left = left + claims.text.slice(start, start + 3);
+    const b = left.search(BEFORE_CUE_RE);
+    if (b >= 0 && !/\bafter\b/i.test(left.slice(b))) return true;
+    const t = THREW_RE.exec(left);
+    return !!t && !/\b(?:into|to)\b/i.test(left.slice(t.index + t[0].length));
+  };
   for (const n of claims.numbers) {
     const span = nearestMove(n.start);
-    const cands = span ? [...moveEvals(span), ...refEvals] : positionEvals();
+    // FIX-C (run 3 W1, W5): a number is the eval of the position it is bound to (the trade it names, the move
+    // before it, a move after it behind "after"), never of any other position the sentence touches.
+    const trade = tradeAt(n.start, n.end);
+    const bound = trade ? null : bindAt(n.start);
+    const fromBefore = /\bfrom\b[^,;.\d]{0,32}$/i.test(claims.text.slice(Math.max(0, n.start - 40), n.start)) || /^[^.;\d]{0,24}\binto\b/i.test(claims.text.slice(n.end, n.end + 40));
+    // "went from about +0.2 to −2.8": the eval before any move the sentence names.
+    const fromEvals = fromBefore ? [...resolved.flatMap((r) => (r ? evalsOf(c, r.move.fenBefore) : [])), ...evalsOf(c, scope.askedFen)] : [];
+    // "instead of the −4.4 you got after 29.Qf1": the move the number is said to follow, right behind it.
+    const afterNext = bindSpans.find((m) => m.start >= n.end && m.start - n.end <= 40 && /^[^,.;:]*\bafter\s+(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$/i.test(claims.text.slice(n.end, m.start)));
+    const cands = trade
+      ? trade.evals
+      : afterNext
+        ? evalsOf(c, afterNext.move.fenAfter)
+      : bound && (bound.beforeIt || (!fromBefore && saidBefore(n.start, n.end)))
+        ? evalsOf(c, bound.move.fenBefore)
+      : bound?.span
+        ? [
+            ...moveEvals(bound.span),
+            ...(before || fromBefore ? [...beforeEvals(bound.span), ...fromEvals] : []),
+          ]
+        : bound
+          ? evalsOf(c, bound.move.fenAfter)
+          : uniq([
+              ...unboundFens,
+              ...((beforeTheMove || /\bfrom\b[^,;.\d]{0,32}$/i.test(claims.text.slice(Math.max(0, n.start - 40), n.start)) || /^[^.;\d]{0,24}\binto\b/i.test(claims.text.slice(n.end, n.end + 40))) && lastGameMove
+                ? [lastGameMove.fenBefore]
+                : []),
+            ]).flatMap((fen) => evalsOf(c, fen));
     let ok = false;
     if (n.kind === "pawns") {
       if (n.magnitude) {
@@ -599,19 +1143,26 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   // Eval words describe the reference position: after "After <move>" that position only; otherwise the asked
   // position or the position after a move the sentence names ("Qd2 left you slightly worse"), or the what-if's.
   // "Before 17.b3, the position is about equal": the position the named move was played in.
-  const before = /^\s*before\b/i.test(claims.text);
-  const evalFens =
-    claims.after !== null && resolved[claims.after]
-      ? [ref]
-      : uniq([
-          scope.askedFen,
-          ...resolved.flatMap((r) => (r ? [r.move.fenAfter, ...(before ? [r.move.fenBefore] : [])] : [])),
-          ...c.whatIfFens,
-        ]);
+  // FIX-C (run 2 W2, run 3 W1): eval words are bound like numbers: the position after the move they follow ("9.e5
+  // … after which you are slightly worse" is about the position after 9.e5), never any position the sentence names.
+  const beforeFens = uniq([scope.askedFen, ...resolved.flatMap((r) => (r ? [r.move.fenBefore] : [])), ...c.whatIfFens, ...(lastGameMove ? [lastGameMove.fenBefore] : [])]);
   for (const e of claims.evals) {
     // No side named ("the position is equal", "a dead draw"): the band must hold for one side.
     const colors: Color[] = e.subject === "any" ? [user, other(user)] : [ownerColor(e.subject, user) ?? user];
-    const evals = evalFens.flatMap((fen) => evalsOf(c, fen));
+    const trade = tradeAt(e.start, e.start + e.text.length);
+    const bound = trade ? null : bindAt(e.start);
+    const inPositionBefore = bound?.span ? /\bin\s+a\s+position\s*(?:that|which)?\s*$/i.test(claims.text.slice(Math.max(0, e.start - 28), e.start)) : false;
+    const evals = trade
+      ? trade.evals
+      : bound?.beforeIt || (bound && beforeTheMove) || (bound && inPositionBefore) || (bound && saidBefore(e.start, e.start + e.text.length))
+        ? evalsOf(c, bound!.move.fenBefore)
+      : beforeTheMove && !bound
+        ? beforeFens.flatMap((fen) => evalsOf(c, fen))
+      : before
+        ? beforeFens.flatMap((fen) => evalsOf(c, fen))
+        : bound
+          ? uniq([...evalsOf(c, bound.move.fenAfter), ...(bound.span ? moveEvals(bound.span) : [])])
+          : unboundFens.flatMap((fen) => evalsOf(c, fen));
     const fits = (v: number) => colors.some((color) => acceptedBands(v, color).some((b) => e.bands.includes(b)));
     const ok = evals.length > 0 && (e.negated ? evals.some((v) => !fits(v)) : evals.some(fits));
     if (!ok) failures.push({ rule: "V9", token: e.text, reason: evals.length ? "wrong band or side" : "no eval fact" });
@@ -626,7 +1177,12 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
       (e) => isMateEval(e) && (!color || (e > 0 ? "w" : "b") === color),
     );
     let ok: boolean;
-    if (mc.kind === "mate_in") {
+    // "Your opponent won by checkmate", "you were mated": the game's own ending (which side is V13's to check).
+    const mateEnding = (scope.endings ?? []).some((e) => endingKindOf(e.method) === "checkmate" && (e.result === "win" || e.result === "loss"));
+    const pastMate = /\b(?:were|was|got)\s+(?:check)?mated\b/i.test(mc.text);
+    if (mc.kind === "forced_mate" && pastMate && mateEnding) {
+      ok = true;
+    } else if (mc.kind === "mate_in") {
       ok = mates.some((e) => {
         const n = mateMoves(e) ?? -1;
         return n === mc.n || (byMove.length > 0 && n + 1 === mc.n);
@@ -638,6 +1194,7 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     } else {
       const epds = new Set(P.map((f) => epdOf(f)));
       ok =
+        mateEnding ||
         resolved.some((r) => r?.move.san.endsWith("#")) ||
         c.occurrences.some((o) => o.san.endsWith("#") && epds.has(epdOf(o.fenBefore))) ||
         mates.some((e) => (mateMoves(e) ?? 99) <= 1);
@@ -680,7 +1237,34 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     ];
     let at: (typeof tokens)[number] | null = null;
     let best = Infinity;
+    // "12.Bf4, which the engine labels a miss", "Instead of 20.Nb5, which was a mistake": the move "which" follows.
+    const relative = tokens.filter((t) => t.end <= s.start && /^\s*(?:there|here|then)?\s*,?\s*(?:which|that)\b[^.;,()]{0,40}$/i.test(claims.text.slice(t.end, s.start))).pop();
+    if (relative) {
+      best = -1;
+      at = relative;
+    }
+    // "your blunder on move 29": the game's move of that number by the side the word belongs to.
+    const onMove = /^\w+\s+(?:on|at|in)\s+move\s+(\d{1,3})\b/i.exec(claims.text.slice(s.start));
+    if (!relative && onMove) {
+      const want = Number(onMove[1]);
+      const game = c.occurrences.filter((o) => o.source === "game" && numberOfAbsPly(o.absPly).n === want && o.judgement !== null);
+      const mine = game.filter((o) => o.color === user);
+      const pickOcc = (/\byour\b/i.test(claims.text.slice(Math.max(0, s.start - 12), s.start)) ? mine : game)[0];
+      if (pickOcc) {
+        const name = judgementName(pickOcc.judgement!);
+        const hitOn = !!name && s.names.includes(name);
+        if (s.negated ? hitOn : !hitOn) failures.push({ rule: "V7", token: s.word, reason: `move ${want} is ${(name ?? "unlabelled").toLowerCase()}` });
+        continue;
+      }
+    }
+    // "a blunder with 36.Bh4": the move the word introduces.
+    const introduced = tokens.find((t) => t.start >= s.start && /^\w+\s+(?:with|by)\s+(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$/i.test(claims.text.slice(s.start, t.start)));
+    if (introduced) {
+      best = -1;
+      at = introduced;
+    }
     for (const t of tokens) {
+      if (best < 0) break;
       const d = t.end <= s.start ? s.start - t.end : t.start - s.start;
       if (d < best || (d === best && t.end <= s.start)) {
         best = d;
@@ -776,6 +1360,194 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
       ok = alts[r.n - 2]?.moves[0]?.uci === at.move.uci;
     }
     if (!ok) failures.push({ rule: "V7", token: r.text, reason: "no stored alternative of that rank" });
+  }
+
+  /* ---- FIX-C: "taking on b7" must be a capture onto that square the facts name ----------------------------------- */
+  for (const co of claims.captureOns) {
+    const near = new Set([scope.askedFen, ref, ...knownFens].map((f) => epdOf(f)));
+    const ok =
+      moveSpans.some((x) => x.move.to === co.square && x.move.captured) ||
+      c.occurrences.some((o) => o.to === co.square && o.captured && (near.has(epdOf(o.fenBefore)) || Math.abs(o.absPly - askedAbs) <= 2));
+    if (!ok) failures.push({ rule: "V6", token: co.text, reason: "no capture on that square in the facts" });
+  }
+
+  for (const pc of claims.pieceCaptures) {
+    const who = pc.subject ? ownerColor(pc.subject, user) : null;
+    const fens = uniq([scope.askedFen, ...fensAt(pc.start), ...resolved.flatMap((r) => (r ? [r.move.fenBefore, r.move.fenAfter] : []))]);
+    const there = fens.some((f) => {
+      const p = pieceAt(f, pc.square);
+      return !!p && p.type === pc.piece && (!who || p.color !== who);
+    });
+    if (!there) failures.push({ rule: "V5", token: pc.text, reason: "no such piece of the other side there to take" });
+  }
+  // "a lost-looking rook ending": the pieces left (besides kings and pawns) in the position the claim is about.
+  for (const en of claims.endings) {
+    const kinds = (fen: string) => {
+      const set = new Set<string>();
+      for (const row of fen.split(" ")[0]!.split("/")) for (const ch of row) if (/[nbrqNBRQ]/.test(ch)) set.add(ch.toLowerCase());
+      return set;
+    };
+    const fits = (fen: string) => {
+      const k = kinds(fen);
+      if (en.kind === "pawn") return k.size === 0;
+      if (en.kind === "minor") return k.size > 0 && [...k].every((x) => x === "b" || x === "n");
+      return k.size === 1 && k.has(en.kind);
+    };
+    const runEnds = [...new Set(claims.sans.map((t) => t.run))].map((r) => claims.sans.flatMap((t, k) => (t.run === r && resolved[k] ? [resolved[k]!.move.fenAfter] : [])).pop()).filter((f): f is string => !!f);
+    const fens = uniq([...fensAt(en.start), ...runEnds]);
+    if (!fens.some(fits)) failures.push({ rule: "V5", token: en.text, reason: "not that kind of ending" });
+  }
+  // FIX-C (two-player test): who resigned, left, ran out of time or was mated is the game's ending, from this side.
+  for (const ec of claims.endClaims) {
+    const matches = (scope.endings ?? []).some((e) => {
+      if (endingKindOf(e.method) !== ec.kind) return false;
+      const by = endedBy(e.method, e.result);
+      if (!by) return false;
+      const actorIsUser = ec.actor === "user" || ec.actor === e.userColor;
+      return by === (actorIsUser ? "you" : "your opponent");
+    });
+    if (ec.negated ? matches : !matches) {
+      failures.push({ rule: "V13", token: ec.text, reason: (scope.endings ?? []).length ? "the game did not end that way, or not by that side" : "no game ending in the facts" });
+    }
+  }
+  for (const jp of claims.justPlayed) {
+    const near = nearestMove(jp.start);
+    const ok = !!near && !!lastGameMove && near.move.uci === lastGameMove.uci && epdOf(near.move.fenBefore) === epdOf(lastGameMove.fenBefore);
+    if (!ok) failures.push({ rule: "V13", token: jp.text, reason: lastGameMove ? `the move just played is ${lastGameMove.san}` : "no move was just played" });
+  }
+  for (const tb of claims.takeBacks) {
+    // The capture it is about: the nearest capture before the claim; the piece must attack that square ignoring pins.
+    const cap = [...moveSpans].reverse().find((x) => x.end <= tb.start && x.move.captured);
+    const pc = cap ? pieceAt(cap.move.fenAfter, tb.square) : null;
+    const reaches = !!cap && !!pc && pseudoAttacks(cap.move.fenAfter, tb.square, cap.move.to);
+    if (!reaches) failures.push({ rule: "V5", token: tb.text, reason: "that piece does not reach the capture square at all" });
+  }
+  for (const pa of claims.positionAfters) {
+    const span = moveSpans.find((x) => x.start >= pa.start && x.start - pa.start <= 6);
+    if (!span) continue;
+    const want = span.move.absPly + 1;
+    for (const t of claims.sans) {
+      if (t.start <= span.end || !t.number) continue;
+      if (/;|\.\s/.test(claims.text.slice(span.end, t.start))) break;
+      const abs = 2 * (t.number.n - 1) + (t.number.side === "b" ? 1 : 0);
+      if (abs !== want && claims.sans.findIndex((u) => u === t) === claims.sans.findIndex((u) => u.run === t.run)) {
+        failures.push({ rule: "V2", token: t.san, reason: `not a move of the position after ${span.move.san}` });
+      }
+    }
+  }
+  for (const ad of claims.addsDefender) {
+    const near = nearestMove(ad.start);
+    const own = near ? pieceAt(near.move.fenAfter, ad.square) : null;
+    const ok = !!near && guardsOf(near.move.fenAfter, ad.square, near.move.color).includes(near.move.to) && (!own || own.color === near.move.color);
+    if (!ok) failures.push({ rule: "V5", token: ad.text, reason: "the move does not defend that square" });
+  }
+  // "your light-squared bishop": the bishop the sentence is about stands on a square of that colour.
+  for (const bc of claims.bishopColors) {
+    const dark = (sq: string) => ("abcdefgh".indexOf(sq[0]!) + Number(sq[1])) % 2 === 1;
+    const near = nearestMove(bc.start);
+    const named = [...claims.text.matchAll(/\bbishop\s+on\s+([a-h][1-8])\b/gi)].map((m) => (m[1] as string).toLowerCase());
+    // The bishop move it is about: the nearest one if that is a bishop move, else the bishop moves the sentence names.
+    const bishopMoves = claims.sans.filter((t) => /^B/.test(t.san)).map((t) => /([a-h][1-8])[+#]?$/.exec(t.san)?.[1]).filter((x): x is string => !!x);
+    const squares = near && near.move.piece === "b" ? [near.move.to] : bishopMoves.length ? bishopMoves : named;
+    if (!squares.length || squares.some((sq) => dark(sq) !== bc.dark)) {
+      failures.push({ rule: "V5", token: bc.text, reason: "the bishop is not on a square of that colour" });
+    }
+  }
+  for (const ot of claims.onTime) {
+    if (!(scope.endMethods ?? []).some((e) => e === "TIMEOUT" || e === "TIMEOUT_VS_INSUFFICIENT")) {
+      failures.push({ rule: "V13", token: ot.text, reason: "the game did not end on time" });
+    }
+  }
+  for (const rk of claims.ranksTo) {
+    const near = nearestMove(rk.start);
+    const rel = (sq: string, color: Color) => (color === "w" ? Number(sq[1]) : 9 - Number(sq[1]));
+    if (!near || rel(near.move.to, near.move.color) !== rk.rank || rel(near.move.from, near.move.color) === rk.rank) {
+      failures.push({ rule: "V5", token: rk.text, reason: "the move does not bring the piece to that rank" });
+    }
+  }
+  for (const cl of claims.clears) {
+    const near = nearestMove(cl.start);
+    if (!near || near.move.from !== cl.square) failures.push({ rule: "V5", token: cl.text, reason: "the move does not leave that square" });
+  }
+
+  /* ---- FIX-C: a what-if answer: a numbered move right after the what-if is read after it ------------------------ */
+  // "What if 9…Nxe4?" → "you would simply play 10.e5": the reply to the what-if must be legal after it (10.e5 is the
+  // game's move, but after 9…Nxe4 there is no e-pawn to push).
+  // Not when the sentence is about another move at that ply ("in the best line 9…Rxa6 10.e5") or the game itself.
+  const otherAtPly =
+    !!c.whatIf &&
+    (claims.sans.some((u) => u.number && 2 * (u.number.n - 1) + (u.number.side === "b" ? 1 : 0) === absPlyOfFen(c.whatIf!.fenBefore) && u.san.replace(/[+#]/g, "") !== c.whatIf!.san.replace(/[+#]/g, "")) ||
+      /\b(?:actual|in\s+the\s+game|game\s+move|real\s+game|you\s+played)\b/i.test(claims.text));
+  if (c.whatIf && !otherAtPly && /\b(?:would|could|then|after\s+(?:that|it|this)|in\s+reply|reply|refut\w*)\b/i.test(claims.text)) {
+    const wiAbs = absPlyOfFen(c.whatIf.fenBefore);
+    claims.sans.forEach((t, i) => {
+      if (!t.number || 2 * (t.number.n - 1) + (t.number.side === "b" ? 1 : 0) !== wiAbs + 1) return;
+      if (claims.sans.some((u, k) => k < i && u.run === t.run)) return; // inside a line the sentence starts itself
+      if (!resolveSan(c, c.whatIf!.fenAfter, t.san)) {
+        failures.push({ rule: "V2", token: t.san, reason: `not legal after the what-if ${c.whatIf!.san}` });
+      }
+    });
+  }
+
+  /* ---- FIX-C: V12 unchecked assertions ------------------------------------------------------------------------ */
+  for (const u of claims.unchecked) failures.push({ rule: "V12", token: u.text, reason: u.reason });
+
+  /* ---- FIX-C: V13 what was played, and where the game was decided ---------------------------------------------- */
+  const isGameMove = (m: ResolvedMove) => occurrencesOf(c, m).some((o) => o.source === "game");
+  claims.sans.forEach((t, i) => {
+    const m = resolved[i]?.move;
+    if (!m) return; // an unresolved move failed V1/V2 already
+    if (t.played && !isGameMove(m)) failures.push({ rule: "V13", token: t.san, reason: "not the move played in the game" });
+    if (t.notPlayed && isGameMove(m)) failures.push({ rule: "V13", token: t.san, reason: "it is the move played in the game" });
+  });
+  if (claims.stories.length > 0) {
+    const decisive = new Set((scope.decisive ?? []).map((d) => `${epdOf(d.fen)}|${d.uci}`));
+    const turning = new Set([...(scope.turning ?? []), ...(scope.decisive ?? [])].map((d) => `${epdOf(d.fen)}|${d.uci}`));
+    const askedMove = c.occurrences.find((o) => o.source === "game" && epdOf(o.fenBefore) === epdOf(scope.askedFen)) ?? null;
+    for (const st of claims.stories) {
+      const span = nearestMove(st.start);
+      const near = span?.move ?? askedMove;
+      const set = /\bturned\b/i.test(st.text) ? turning : decisive;
+      const inSet = (m: { fenBefore: string; uci: string }) => set.has(`${epdOf(m.fenBefore)}|${m.uci}`);
+      // The token's game move at its move number (an unnumbered "Nb4" after "move 14" may have resolved elsewhere).
+      const tok = span && span.i >= 0 ? claims.sans[span.i]! : null;
+      const key = span ? (tok ? tok.san : claims.text.slice(span.start, span.end)).replace(/[+#]+$/, "") : null;
+      const hint = span ? /\bmove\s+(\d{1,3})\b[^.;!?\d]{0,16}$/i.exec(claims.text.slice(Math.max(0, span.start - 40), span.start)) : null;
+      const moveNo = tok?.number?.n ?? tok?.moveHint ?? (hint ? Number(hint[1]) : null);
+      const gameReading =
+        key !== null &&
+        (c.byKey.get(key) ?? []).some(
+          (o) => o.source === "game" && (moveNo === null || numberOfAbsPly(o.absPly).n === moveNo) && inSet(o),
+        );
+      // No move named ("one move decided this game"): true when the facts hold such a move at all.
+      const hit = moveSpans.length === 0 ? set.size > 0 : gameReading || (near !== null && isGameMove(near) && inSet(near));
+      const ok = scope.decisive !== undefined && near !== null && (st.negated ? !hit : hit);
+      if (!ok) {
+        failures.push({
+          rule: "V13",
+          token: st.text,
+          reason: scope.decisive === undefined ? "no game story in the facts" : set.size === 0 ? "no move decided this game" : "not the move that decided the game",
+        });
+      }
+    }
+  }
+
+  /* ---- FIX-C: V14 a line cut before the recapture that is due --------------------------------------------------- */
+  const runs = new Map<number, number[]>();
+  claims.sans.forEach((t, i) => runs.set(t.run, [...(runs.get(t.run) ?? []), i]));
+  for (const idx of runs.values()) {
+    if (idx.length < 2 || idx.some((i) => !resolved[i])) continue;
+    const last = resolved[idx[idx.length - 1]!]!.move;
+    // "… 12.Nxe4, where you win a piece": a material count at the end of a cut line is wrong when the stored line
+    // goes on with a capture (12…cxb5 takes the piece back), wherever that capture is.
+    const counts = claims.material.some((m) => !m.negated && m.verb !== "gone");
+    if (!last.captured && !counts) continue;
+    const next = occurrencesOf(c, last)
+      .map((o) => c.lines[o.line]!.moves[o.k + 1])
+      .find((n) => n !== undefined && n.captured !== null && (n.to === last.to || counts));
+    // "… 12.Nxe4, and after 12…cxb5 13.Bg7 you're up a pawn": the sentence goes on from there itself.
+    const continued = claims.sans.some((_, k) => k > idx[idx.length - 1]! && resolved[k]?.move.fenBefore === last.fenAfter);
+    if (next && !continued) failures.push({ rule: "V14", token: claims.sans[idx[idx.length - 1]!]!.san, reason: `the line stops before the recapture ${next.san}` });
   }
 
   return { checks: checks.slice(0, MAX_CHECKS), failures };

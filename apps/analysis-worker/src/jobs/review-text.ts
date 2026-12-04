@@ -684,6 +684,104 @@ export function pauseFor(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+// ── fallback reasons (FIX-C D, pure) ────────────────────────────────────────────────────────────────────────────
+// One structured log line per game side whose text kept any template field (staging run 1, M2: a fresh game's text was
+// all template and the log said nothing about why). Never the text, the facts or a token of it: reasons, field names,
+// verify rule ids, models, effort and token counts only.
+
+/** The gates of step 2 → the logged reason. */
+export const GATE_REASON = { breaker: "breaker", disabled: "llm_off", not_entitled: "not_entitled", member_cap: "budget" } as const;
+export type ReviewTextGate = keyof typeof GATE_REASON;
+
+/** Why one model call gave no usable answer (null = it did). */
+export function callFallbackReason(r: Pick<JsonResult<unknown>, "outcome" | "emptyReason">): string | null {
+  switch (r.outcome) {
+    case "ok":
+      return null;
+    case "refusal":
+      return "refusal";
+    case "invalid_json":
+    case "schema_mismatch":
+      return "schema_invalid";
+    case "max_tokens":
+      return r.emptyReason ? r.emptyReason : "max_tokens";
+  }
+}
+
+/** A field problem (checkText / checkAnswer wording) as a code: the verify rule id, else a fixed word. */
+export function problemCode(problem: string): string {
+  const rule = /(?:^|: )(V\d+) "/.exec(problem);
+  if (rule) return rule[1]!;
+  const p = problem.replace(/^[a-z]+: /, "");
+  if (p === "empty") return "empty";
+  if (p.startsWith("missing")) return "missing";
+  if (p.startsWith("more than")) return "too_many_sentences";
+  if (p.startsWith("a sentence longer")) return "sentence_too_long";
+  if (p.startsWith("longer than")) return "too_long";
+  return "other";
+}
+
+/** The failing fields with their rule ids / problem codes (deduplicated, bounded). */
+export function verifyFailureSummary(failed: readonly FieldFailure[]): { field: string; rules: string[] }[] {
+  return failed.slice(0, 32).map((f) => ({ field: f.field.slice(0, 80), rules: [...new Set(f.problems.map(problemCode))].slice(0, 8) }));
+}
+
+export interface FallbackLogInput {
+  gameId: string;
+  color: "w" | "b";
+  status: string;
+  reasons: readonly string[];
+  /** The fields still failing after the regenerate (verify_failed). */
+  failed?: readonly FieldFailure[];
+  /** The model calls of this attempt, in order (first, regenerate). */
+  calls?: readonly JsonResult<unknown>[];
+  failedFields?: number;
+  regenerated?: boolean;
+}
+
+/** The fields of the `review text fallback` log line. */
+export function fallbackLogFields(input: FallbackLogInput): Record<string, unknown> {
+  const calls = input.calls ?? [];
+  const last = calls.at(-1);
+  const sum = (pick: (r: JsonResult<unknown>) => number) => calls.reduce((n, r) => n + pick(r), 0);
+  return {
+    gameId: input.gameId,
+    color: input.color,
+    status: input.status,
+    reasons: [...new Set(input.reasons)],
+    ...(input.failed && input.failed.length > 0 ? { verifyFailures: verifyFailureSummary(input.failed) } : {}),
+    ...(input.failedFields !== undefined ? { failedFields: input.failedFields } : {}),
+    ...(input.regenerated !== undefined ? { regenerated: input.regenerated } : {}),
+    ...(last
+      ? {
+          requestedModel: last.requestedModel.slice(0, 100),
+          servedModel: last.model.slice(0, 100),
+          promptTokens: sum((r) => r.usage.promptTokens),
+          completionTokens: sum((r) => r.usage.completionTokens),
+          reasoningTokens: sum((r) => r.usage.reasoningTokens),
+          costMicroUsd: sum((r) => r.cost.microUsd),
+          calls: calls.map((r, i) => ({
+            call: i === 0 ? "first" : "regenerate",
+            outcome: r.outcome,
+            reason: callFallbackReason(r),
+            finish: r.finishReason,
+            requestedModel: r.requestedModel.slice(0, 100),
+            servedModel: r.model.slice(0, 100),
+            requestedEffort: r.requestedEffort ?? null,
+            effort: r.effort ?? null,
+            effortFallbacks: (r.effortFallbacks ?? []).map((f) => `${f.from}>${f.to ?? "dropped"}:${f.reason}`),
+            emptyRetry: r.emptyRetry ?? false,
+            capabilityFallbacks: r.capabilityFallbacks,
+            attempts: r.attempts,
+            promptTokens: r.usage.promptTokens,
+            completionTokens: r.usage.completionTokens,
+            reasoningTokens: r.usage.reasoningTokens,
+          })),
+        }
+      : {}),
+  };
+}
+
 // ── the handler ─────────────────────────────────────────────────────────────────────────────────────────────────
 type Ctx = JobContext<"REVIEW_TEXT">;
 
@@ -824,8 +922,14 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
     kind: "REVIEW_TEXT",
     run: (ctx) =>
       // §10.2: `review_text.job` → `llm.parse` (each model call with its schema parse) and `review_text.verify`.
-      ctx.telemetry.span("review_text.job", { kind: "REVIEW_TEXT", attempt: ctx.job.attempts, priority: ctx.job.priority }, async (): Promise<JobOutcome> => {
+      ctx.telemetry.span("review_text.job", { kind: "REVIEW_TEXT", attempt: ctx.job.attempts, priority: ctx.job.priority }, async (span): Promise<JobOutcome> => {
         const started = ctx.clock.now();
+        // FIX-C D: why any field kept the template — one log line per game side, the job result and the span.
+        const logFallback = (input: Omit<FallbackLogInput, "gameId" | "color">, level: "info" | "warn") => {
+          const fields = fallbackLogFields({ ...input, gameId: ctx.payload.gameId, color: ctx.payload.color });
+          ctx.log[level]("review text fallback", fields);
+          span.setAttributes({ fallback_reasons: [...new Set(input.reasons)].join(",").slice(0, 200) });
+        };
         const loaded = await load(ctx);
         if (!loaded) throw new JobError("internal", "no such game side", { terminal: true });
         if (!loaded.content || !loaded.analysis?.done) {
@@ -842,7 +946,8 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
             ctx.telemetry.metric("count", "worker.review_text.skipped", 1, { source: "run", reason });
           }
           const w: WriteInput = { plan: templatePatch(template, "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
-          await commit(ctx, loaded, w, { status: "TEMPLATE", reason });
+          logFallback({ status: "TEMPLATE", reasons: [GATE_REASON[reason]] }, "info");
+          await commit(ctx, loaded, w, { status: "TEMPLATE", reason, fallbackReasons: [GATE_REASON[reason]] });
           await announce(ctx, deps, loaded, w, { ms: ctx.clock.now() - started, regenerated: false });
           return "done";
         };
@@ -880,9 +985,13 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
         let model: string | null = null;
         let regenerated = false;
         const messages: { role: "user" | "assistant"; content: string }[] = [{ role: "user", content: factsText }];
+        /** FIX-C D: the model calls of this attempt, and the fields still failing after them (for the fallback log). */
+        const calls: JsonResult<ReviewTextV1>[] = [];
+        let remaining: FieldFailure[] = [];
 
         try {
           const first = await ask(ctx, deps, llm, messages, mockAnswer);
+          calls.push(first);
           cost += first.cost.microUsd;
           model = first.model;
           if (first.cost.source === "unknown") ctx.telemetry.captureException(new Error("coach.cost_unknown"), { kind: "REVIEW_TEXT", model: first.model });
@@ -904,6 +1013,7 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
                 [...messages, ...(first.raw ? [{ role: "assistant" as const, content: first.raw }] : []), { role: "user", content: regenerateMessage(failed) }],
                 mockAnswer,
               );
+              calls.push(retry);
               cost += retry.cost.microUsd;
               if (retry.outcome === "ok" && retry.value) {
                 const retryValue = retry.value;
@@ -914,11 +1024,22 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
             }
             plan = check ? patchOf(check, template, loaded.mistakes) : templatePatch(template, "FALLBACK");
             if (!check) plan.failedFields = failed.length;
+            if (check) remaining = failuresOf(check, template, loaded.mistakes);
+          }
+          const fallbackReasons: string[] = [];
+          if (plan.status !== "READY") {
+            for (const c of calls) {
+              const r = callFallbackReason(c);
+              if (r) fallbackReasons.push(r);
+            }
+            if (remaining.length > 0) fallbackReasons.push("verify_failed");
+            if (fallbackReasons.length === 0) fallbackReasons.push("unknown");
+            logFallback({ status: plan.status, reasons: fallbackReasons, failed: remaining, calls, failedFields: plan.failedFields, regenerated }, "warn");
           }
           const bankTexts = model && plan.source === "llm" ? bankTextsOf(loaded, plan, model, ctx.clock.now()) : [];
           const w: WriteInput = { plan, model, costMicroUsd: cost, bankTexts };
           throwIfAborted(ctx.signal);
-          const row = await commit(ctx, loaded, w, { status: plan.status, failedFields: plan.failedFields, regenerated });
+          const row = await commit(ctx, loaded, w, { status: plan.status, failedFields: plan.failedFields, regenerated, ...(fallbackReasons.length ? { fallbackReasons: [...new Set(fallbackReasons)] } : {}) });
           cost = 0; // charged by the commit
           if (row) {
             const outcome = reviewTextOutcome(row, REVIEW_PROMPT_VERSION);
@@ -931,10 +1052,15 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
           // its cost still reaches the member's bg cost and the global breaker (D6), as the chat path charges every
           // call. No lock guard: the spend is this process's own, whoever holds the job now.
           if (cost > 0) await chargeSpent(ctx, loaded, cost);
+          // FIX-C D: a transport failure (after the client's own retries): the runner retries the job, then onFailed
+          // writes the templates. The reason is logged per attempt (the terminal write has no error to read).
+          if (error instanceof LlmError) {
+            logFallback({ status: "RETRY", reasons: [`upstream_${error.kind}`], calls, regenerated }, "warn");
+          }
           throw error;
         }
       }),
-    async onFailed({ ctx, failed }) {
+    async onFailed({ ctx, failed, code }) {
       // Terminal (the last attempt): the templates as FALLBACK, so the review stops showing "writing…".
       if (!failed || failed.status !== "FAILED") return;
       const loaded = await load(ctx);
@@ -942,6 +1068,8 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
       const book = deps.book ? await deps.book.get().catch(() => null) : null;
       const template = templateText(loaded, ctx.payload.color, book ? (epd) => book.book.has(epd) : undefined);
       const w: WriteInput = { plan: templatePatch(template, "FALLBACK"), model: null, costMicroUsd: 0, bankTexts: [] };
+      // FIX-C D: the terminal fallback (the per-attempt `upstream_<kind>` lines above say what failed).
+      ctx.log.warn("review text fallback", { ...fallbackLogFields({ gameId: ctx.payload.gameId, color: ctx.payload.color, status: "FALLBACK", reasons: ["job_failed"] }), code });
       await ctx.db.query(writeStatements(ctx, loaded, w)[0]!);
       await announce(ctx, deps, loaded, w, { ms: 0, regenerated: false });
     },

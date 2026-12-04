@@ -6,6 +6,11 @@
 // - retries 408 / 429 (Retry-After ≤ 2 s) / 5xx / a mid-stream provider error twice, only before the first byte;
 // - capability fallback: a 400/404 saying tools, response_format, cache_control or reasoning is unsupported marks it
 //   off for that model (process lifetime, `capabilityMap`) and retries once without it; later requests skip it at once;
+// - reasoning effort (FIX-C D): every request sends `reasoning: {effort}` (COACH_EFFORT for chat, COACH_TEXT_EFFORT
+//   for text); a rejected effort value steps to the next accepted one and is remembered per model (`EffortPlan`); an
+//   answer cut at max_tokens with no content and no tool call is retried ONCE at a lower effort before anything is
+//   emitted, then ends with `final().emptyReason`; `reasoning_details` go back in a tool loop only with
+//   `reasoningContinuity` (the `coach-reasoning` flag); one `coach.llm_call` log line per call (models, effort, fallbacks);
 // - abort: the caller's signal cancels the fetch and the reader (the upstream connection closes; OpenRouter stops the
 //   generation where the provider supports cancellation); the stream ends with `stop{aborted}` and the usage so far
 //   (estimated when OpenRouter's usage chunk never came), never with an error;
@@ -14,17 +19,23 @@
 // Wire shapes: `@repo/contracts/internal/openrouter` and ./README.md. Server-only: the key never reaches a bundle.
 import "server-only";
 import {
+  addUsage,
   applyKnownCapabilities,
   CapabilityMap,
   capabilityToDrop,
   ChatChunk,
   ChatResponse,
+  type ChatMessage,
   type ChatRequest,
   type ClassifiedError,
   classifyError,
+  type Cost,
   costMicroUsd,
+  EffortPlan,
+  EMPTY_REASON_MAX_TOKENS,
   ErrorResponse,
   modelFields,
+  noContentAtLimit,
   OPENROUTER_CHAT_PATH,
   providerFor,
   retryAfterMs,
@@ -35,6 +46,7 @@ import {
   type ErrorBody,
   type Usage,
 } from "@repo/contracts/internal/openrouter";
+import { type LogContext, logger } from "@/lib/logger";
 import {
   type AssistantMessage,
   type Capability,
@@ -62,7 +74,33 @@ export type OpenRouterDeps = {
   now?: () => number;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   capabilities?: CapabilityMap;
+  /** The per-call server log line (default `logger.info`; tests capture it). Never text, never the key. */
+  log?: (message: string, context: LogContext) => void;
 };
+
+/** Usage and cost of attempts that were paid for but discarded (the empty answer before the lowered retry). */
+type Carry = { usage: LlmUsage; cost: Cost };
+
+const SOURCE_RANK: Record<Cost["source"], number> = { usage: 0, price: 1, unknown: 2 };
+
+function addCarry(usage: LlmUsage, cost: Cost, carry: Carry | null): { usage: LlmUsage; cost: Cost } {
+  if (!carry) return { usage, cost };
+  return {
+    usage: { ...addUsage(carry.usage, usage), estimated: carry.usage.estimated || usage.estimated },
+    cost: { microUsd: carry.cost.microUsd + cost.microUsd, source: SOURCE_RANK[carry.cost.source] >= SOURCE_RANK[cost.source] ? carry.cost.source : cost.source },
+  };
+}
+
+/** Without reasoning continuity: the assistant turns go back without their reasoning (fewer input tokens). */
+function withoutReasoning(messages: ChatMessage[]): ChatMessage[] {
+  return messages.map((m): ChatMessage => {
+    if (m.role !== "assistant" || (m.reasoning_details === undefined && m.reasoning === undefined)) return m;
+    const copy = { ...m };
+    delete copy.reasoning_details;
+    delete copy.reasoning;
+    return copy;
+  });
+}
 
 function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
@@ -78,7 +116,7 @@ function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 type Attempt =
-  | { kind: "ok"; firstTokenAt: number | null; final: Omit<LlmFinal, "provider" | "requestedModel" | "capabilityFallbacks" | "attempts" | "latencyMs" | "firstTokenMs"> }
+  | { kind: "done"; acc: Accumulated }
   | { kind: "aborted"; partial: Partial<Accumulated> }
   | { kind: "error"; error: ClassifiedError; emitted: boolean; retryAfter: number | null; partial?: Partial<Accumulated> };
 
@@ -128,6 +166,7 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
   const now = deps.now ?? (() => Date.now());
   const sleep = deps.sleep ?? abortableSleep;
   const caps = deps.capabilities ?? capabilityMap;
+  const log = deps.log ?? ((message: string, context: LogContext) => logger.info(message, context));
   const url = `${settings.baseUrl}${OPENROUTER_CHAT_PATH}`;
 
   function primaryModel(req: LlmRequest): { model: string; fallbacks: string[] } {
@@ -137,11 +176,14 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
   }
 
   function buildBody(req: LlmRequest, stream: boolean, model: string, fallbacks: string[]): ChatRequest {
+    const continuity = req.reasoningContinuity ?? req.reasoning ?? false;
     let body: ChatRequest = {
       ...modelFields(model, fallbacks),
-      messages: req.messages,
+      messages: continuity ? req.messages : withoutReasoning(req.messages),
       stream,
       max_tokens: req.maxTokens ?? settings.maxTokens,
+      // FIX-C D: always explicit (the EffortPlan may change or drop it per model).
+      reasoning: { effort: req.purpose === "chat" ? settings.effort : (settings.textEffort ?? "low") },
     };
     if (req.tools && req.tools.length > 0) {
       body.tools = req.tools;
@@ -151,7 +193,6 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
     if (req.responseFormat) {
       body.response_format = { type: "json_schema", json_schema: { name: req.responseFormat.name, strict: req.responseFormat.strict ?? true, schema: req.responseFormat.schema } };
     }
-    if (req.reasoning) body.reasoning = { effort: settings.effort };
     const provider = providerFor(body, settings.providerPrefs);
     if (provider) body.provider = provider;
     // COACH_PROMPT_CACHE=off is a setting, not a missing capability: strip the markers without recording a fallback.
@@ -216,8 +257,9 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
     acc.native = choice.native_finish_reason ?? null;
     acc.usage = body.usage ?? null;
     acc.firstTokenAt = now();
+    // An empty answer at max_tokens emits nothing (the caller may retry it at a lower effort).
     if (acc.text) emit({ type: "text", delta: acc.text });
-    return finishAttempt(acc, emit, null);
+    return { kind: "done", acc };
   }
 
   async function readStream(res: Response, acc: Accumulated, emit: Emit, signal: AbortSignal, attemptSignal: AbortSignal): Promise<Attempt> {
@@ -315,36 +357,46 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
     const empty = acc.text === "" && acc.calls.size === 0 && acc.refusal === "";
     if (empty && acc.finish === null) return { kind: "error", error: classifyError({ status: 502, message: "stream ended without content" }), emitted, retryAfter: null };
     if (!doneSeen && acc.finish === null) return { kind: "error", error: classifyError({ status: 502, message: "stream ended early" }), emitted, retryAfter: null, partial: acc };
-    return finishAttempt(acc, emit, null);
+    return { kind: "done", acc };
   }
 
-  function finishAttempt(acc: Accumulated, emit: Emit, override: { stop: "refusal"; category: string } | null): Attempt {
+  type Finished = Omit<LlmFinal, "provider" | "requestedModel" | "capabilityFallbacks" | "attempts" | "latencyMs" | "firstTokenMs">;
+
+  /**
+   * The stop events and the final fields of a finished attempt. `promptEstimate`: the prompt tokens when OpenRouter's
+   * usage chunk never came (FIX-3 M1: a completed call was billed for its prompt too). `carry`: discarded paid attempts.
+   */
+  function finishAttempt(
+    acc: Accumulated,
+    emit: Emit,
+    override: { stop: "refusal"; category: string } | null,
+    opts: { requestedModel: string; promptEstimate: number; carry: Carry | null },
+  ): Finished {
     const calls = toolCallsOf(acc);
     let stop = override?.stop ?? stopReasonOf(acc.finish, acc.refusal);
     if (stop === "end_turn" && calls.length > 0) stop = "tool_calls";
     const category = stop === "refusal" ? (override?.category ?? acc.native ?? "content_filter") : null;
     for (const [index, c] of calls.entries()) emit({ type: "tool_call", index, ...c });
-    // Without OpenRouter's usage chunk the completion is estimated here and the prompt by run() (FIX-3 M1).
-    const usage: LlmUsage = acc.usage ? { ...toTokenUsage(acc.usage), estimated: false } : { ...toTokenUsage(null), completionTokens: estimateTokens(acc.text.length), estimated: true };
+    const model = acc.model || opts.requestedModel;
+    // Without OpenRouter's usage chunk the completion is estimated from the text read and the prompt from what was sent.
+    const own: LlmUsage = acc.usage
+      ? { ...toTokenUsage(acc.usage), estimated: false }
+      : { ...toTokenUsage(null), promptTokens: opts.promptEstimate, completionTokens: estimateTokens(acc.text.length), estimated: true };
+    const { usage, cost } = addCarry(own, costMicroUsd(own, model, settings.prices), opts.carry);
     emit({ type: "usage", usage });
     emit({ type: "stop", reason: stop, nativeReason: acc.native, category });
-    const model = acc.model ?? "";
     return {
-      kind: "ok",
-      firstTokenAt: acc.firstTokenAt,
-      final: {
-        model,
-        text: acc.text,
-        refusal: acc.refusal || null,
-        toolCalls: calls,
-        message: assistantMessage(acc, calls),
-        stop,
-        nativeFinishReason: acc.native,
-        refusalCategory: category,
-        usage,
-        cost: costMicroUsd(usage, model, settings.prices),
-        generationId: acc.generationId,
-      },
+      model,
+      text: acc.text,
+      refusal: acc.refusal || null,
+      toolCalls: calls,
+      message: assistantMessage(acc, calls),
+      stop,
+      nativeFinishReason: acc.native,
+      refusalCategory: category,
+      usage,
+      cost,
+      generationId: acc.generationId,
     };
   }
 
@@ -352,18 +404,52 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
     return createLlmStream(async (emit, signal) => {
       const started = now();
       const { model, fallbacks } = primaryModel(req);
-      const known = applyKnownCapabilities(buildBody(req, stream, model, fallbacks), model, caps);
-      let body = known.request;
+      const built = buildBody(req, stream, model, fallbacks);
+      const known = applyKnownCapabilities(built, model, caps);
+      const plan = new EffortPlan(caps, [model, ...fallbacks], known.request.reasoning ? (built.reasoning?.effort ?? null) : null);
+      let body = plan.apply(known.request);
       const dropped: Capability[] = [...known.dropped];
       const sentChars = promptChars(req.messages);
       let attempts = 0;
       let retries = 0;
+      /** The first answer when it had no content at max_tokens (kept in case the lowered retry fails). */
+      let emptyFirst: Accumulated | null = null;
+      let carry: Carry | null = null;
       const base = { provider: "openrouter" as const, requestedModel: model };
+
+      const effortFields = (emptyReason: LlmFinal["emptyReason"]) => ({
+        capabilityFallbacks: plan.dropped && !dropped.includes("reasoning") ? [...dropped, "reasoning" as const] : dropped,
+        requestedEffort: built.reasoning?.effort ?? null,
+        effort: plan.current,
+        effortFallbacks: plan.fallbacks,
+        emptyRetry: plan.emptyRetried,
+        emptyReason,
+      });
+
+      const report = (outcome: string, final: Pick<LlmFinal, "model" | "stop" | "usage"> | null, extra: LogContext = {}) =>
+        log("coach.llm_call", {
+          purpose: req.purpose,
+          outcome,
+          requested_model: model.slice(0, 100),
+          served_model: (final?.model ?? "").slice(0, 100),
+          effort_requested: built.reasoning?.effort ?? "none_sent",
+          effort_sent: plan.current ?? "none_sent",
+          effort_fallbacks: plan.fallbacks.map((f) => `${f.from}>${f.to ?? "dropped"}:${f.reason}`).join(",") || undefined,
+          capability_fallbacks: [...new Set([...dropped, ...(plan.dropped ? ["reasoning"] : [])])].join(",") || undefined,
+          empty_retry: plan.emptyRetried,
+          stop: final?.stop,
+          attempts,
+          input_tokens: final?.usage.promptTokens,
+          output_tokens: final?.usage.completionTokens,
+          reasoning_tokens: final?.usage.reasoningTokens,
+          latency_ms: now() - started,
+          ...extra,
+        });
 
       const abortedFinal = (partial: Partial<Accumulated>): LlmFinal => {
         const text = partial.text ?? "";
         // Usage OpenRouter never sent: the prompt counts once the provider answered (headers), the completion from text.
-        const usage: LlmUsage = partial.usage
+        const own: LlmUsage = partial.usage
           ? { ...toTokenUsage(partial.usage), estimated: false }
           : {
               ...toTokenUsage(null),
@@ -371,10 +457,11 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
               completionTokens: estimateTokens(text.length),
               estimated: true,
             };
+        const served = partial.model ?? model;
+        const { usage, cost } = addCarry(own, costMicroUsd(own, served, settings.prices), carry);
         emit({ type: "usage", usage });
         emit({ type: "stop", reason: "aborted", nativeReason: null, category: null });
-        const served = partial.model ?? model;
-        return {
+        const final: LlmFinal = {
           ...base,
           model: served,
           text,
@@ -385,13 +472,30 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
           nativeFinishReason: null,
           refusalCategory: null,
           usage,
-          cost: costMicroUsd(usage, served, settings.prices),
-          capabilityFallbacks: dropped,
+          cost,
           attempts,
           generationId: partial.generationId ?? null,
           firstTokenMs: partial.firstTokenAt ? partial.firstTokenAt - started : null,
           latencyMs: now() - started,
+          ...effortFields(null),
         };
+        report("aborted", final);
+        return final;
+      };
+
+      /** A finished attempt → the call's final (emits usage and stop). */
+      const completed = (acc: Accumulated, withCarry: Carry | null, emptyReason: LlmFinal["emptyReason"]): LlmFinal => {
+        const finished = finishAttempt(acc, emit, null, { requestedModel: model, promptEstimate: estimateTokens(sentChars), carry: withCarry });
+        const final: LlmFinal = {
+          ...base,
+          ...finished,
+          attempts,
+          firstTokenMs: acc.firstTokenAt === null ? null : acc.firstTokenAt - started,
+          latencyMs: now() - started,
+          ...effortFields(emptyReason),
+        };
+        report(emptyReason ?? "ok", final, emptyReason ? { empty_reason: emptyReason } : {});
+        return final;
       };
 
       for (;;) {
@@ -400,37 +504,44 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
         const attemptSignal = AbortSignal.any([signal, AbortSignal.timeout(settings.timeoutMs)]);
         const outcome = await attemptOnce(body, emit, signal, attemptSignal);
         if (outcome.kind === "aborted") return abortedFinal(outcome.partial);
-        if (outcome.kind === "ok") {
-          // FIX-3 (verify-3 M1): a completed stream without the usage chunk was billed for its prompt too, not 0.
-          let final = outcome.final;
-          if (final.usage.estimated && final.usage.promptTokens === 0) {
-            const usage: LlmUsage = { ...final.usage, promptTokens: estimateTokens(sentChars) };
-            final = { ...final, usage, cost: costMicroUsd(usage, final.model || model, settings.prices) };
+        if (outcome.kind === "done") {
+          const acc = outcome.acc;
+          plan.onSuccess(acc.model);
+          const empty = noContentAtLimit({ text: acc.text, toolCalls: acc.calls.size, refusal: acc.refusal, finishReason: acc.finish });
+          // FIX-C D: every max_tokens went to reasoning and nothing was emitted: ONE retry at a lower effort.
+          if (empty && plan.lowerAfterEmpty()) {
+            const own: LlmUsage = acc.usage
+              ? { ...toTokenUsage(acc.usage), estimated: false }
+              : { ...toTokenUsage(null), promptTokens: estimateTokens(sentChars), estimated: true };
+            carry = addCarry(own, costMicroUsd(own, acc.model || model, settings.prices), carry);
+            emptyFirst = acc;
+            body = plan.apply(body);
+            continue;
           }
-          return {
-            ...base,
-            ...final,
-            model: final.model || model,
-            capabilityFallbacks: dropped,
-            attempts,
-            firstTokenMs: outcome.firstTokenAt === null ? null : outcome.firstTokenAt - started,
-            latencyMs: now() - started,
-          };
+          return completed(acc, carry, empty ? EMPTY_REASON_MAX_TOKENS : null);
         }
         const { error, emitted, retryAfter } = outcome;
+        if (!emitted && plan.onError(error)) {
+          // A rejected effort value: the next accepted one (remembered per model), or no `reasoning` after the last step.
+          body = plan.apply(body);
+          continue;
+        }
         if (!emitted && error.kind === "capability") {
           const cap = capabilityToDrop(body, error.capability);
           if (cap) {
             caps.markOff(model, cap, error.message);
             body = stripCapability(body, cap);
+            if (cap === "reasoning") plan.disable();
             dropped.push(cap);
             continue;
           }
         }
         if (!emitted && error.moderated) {
           // A flagged input is the model declining, not an outage (plan §7.4 refusal path).
-          const final = finishAttempt({ ...freshAccumulated(), model }, emit, { stop: "refusal", category: "moderation" });
-          if (final.kind === "ok") return { ...base, ...final.final, capabilityFallbacks: dropped, attempts, firstTokenMs: null, latencyMs: now() - started };
+          const finished = finishAttempt({ ...freshAccumulated(), model }, emit, { stop: "refusal", category: "moderation" }, { requestedModel: model, promptEstimate: 0, carry });
+          const final: LlmFinal = { ...base, ...finished, attempts, firstTokenMs: null, latencyMs: now() - started, ...effortFields(null) };
+          report("refusal", final);
+          return final;
         }
         const delay = emitted ? null : retryDelayMs(error, retries, retryAfter);
         if (delay !== null) {
@@ -438,16 +549,21 @@ export function createOpenRouterProvider(settings: OpenRouterSettings, deps: Ope
           await sleep(delay, signal);
           continue;
         }
+        // The lowered retry failed before any output: the empty first answer stands (it was a valid, paid answer).
+        if (emptyFirst && !emitted) return completed(emptyFirst, null, EMPTY_REASON_MAX_TOKENS);
         // FIX-3 M1: a call that failed after output started was still billed: the estimate travels with the error.
         let spent: LlmError["spent"] = null;
         if (emitted) {
           const partial = outcome.partial ?? {};
-          const usage: LlmUsage = partial.usage
+          const own: LlmUsage = partial.usage
             ? { ...toTokenUsage(partial.usage), estimated: false }
             : { ...toTokenUsage(null), promptTokens: estimateTokens(sentChars), completionTokens: estimateTokens((partial.text ?? "").length), estimated: true };
           const served = partial.model ?? model;
-          spent = { usage, model: served, cost: costMicroUsd(usage, served, settings.prices) };
+          spent = { ...addCarry(own, costMicroUsd(own, served, settings.prices), carry), model: served };
+        } else if (carry) {
+          spent = { ...carry, model };
         }
+        report(`error_${error.kind}`, null, { status: error.status });
         throw new LlmError(error, { beforeFirstByte: !emitted, retryAfterSec: retryAfter === null ? null : Math.ceil(retryAfter / 1000), attempts, spent });
       }
     }, req.signal);

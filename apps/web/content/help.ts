@@ -22,7 +22,7 @@ export type HelpTopic = { id: HelpTopicId; name: string; description: string };
 export type HelpLink = { label: string; href: string };
 
 export type HelpAnswer = {
-  /** Anchor `#a-<id>` (and `#<id>`); analytics `answer_id`. */
+  /** Anchor `#<id>` (the answer's element id; the older `#a-<id>` still resolves); analytics `answer_id`. */
   id: string;
   topic: HelpTopicId;
   q: string;

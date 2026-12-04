@@ -7,7 +7,7 @@
 // thinking row of the answer in progress.
 //
 // Scrolling: new content follows the bottom only when the member is within 48 px of it; otherwise "New answer ↓"
-// appears. Loading an older page keeps the visible messages where they were. Screen readers: the log itself is not
+// appears in its own row under the log. Loading an older page keeps the visible messages where they were. Screen readers: the log itself is not
 // live (sentences would be read one by one); a hidden status region reads each finished answer once (§12.8).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CoachMessageView, CoachSuggestion, EngineLine, PlyView } from "@repo/contracts/http/coach";
@@ -271,8 +271,9 @@ export function CoachConversation(p: ConversationProps) {
             </div>
           );
         })}
-        {newBelow ? <NewAnswerChip onClick={toBottom} /> : null}
       </div>
+      {/* Below the log, not over it: the chip never covers the answer it points to (staging M5). */}
+      {newBelow ? <NewAnswerChip onClick={toBottom} /> : null}
       <div role="status" className="co-vh" data-testid="coach-announce">
         {announce}
       </div>

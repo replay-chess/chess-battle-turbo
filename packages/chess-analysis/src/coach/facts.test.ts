@@ -30,8 +30,9 @@ const ND5 = G01.answers.find((a) => a.key === "what_if")!.whatIf!;
  * (`stableStringify`), then update the digest (and bump `PROMPT_VERSION` in WEB/lib/coach/prompt.ts, which
  * snapshots the same bytes).
  */
-const G01_GAME_SHA = "20d3a2f17e9b1ee8c63025f3c4893fbf84e5a7f2825e63e17ac8b286b92848f6";
-const G01_TURN36_SHA = "e7e5a743c90b5b2a0df8497f7b7f6914d5c07dc14fdff8e00bcb114cbe6d5f96";
+const G01_GAME_SHA = "7fc7e77f75ec4fb3f78820508d199174b2f62f3d7b0ba2eafd31217d37491a20";
+// FIX-C: the turn block gained `labelled` (PROMPT_VERSION 2).
+const G01_TURN36_SHA = "319d8cb059d1421700320d6672b6ed0d28c99327769bec596d064f83cf90a062";
 
 describe("game facts", () => {
   it("are byte-stable for G-01 (snapshot)", () => {
@@ -47,6 +48,9 @@ describe("game facts", () => {
       userColor: "white",
       result: "loss",
       endMethod: "RESIGNATION",
+      // FIX-C: the ending from the member's side (text/ending.ts): a loss by resignation is the member's resignation.
+      ending: "You resigned.",
+      endedBy: "you",
       timeClass: "rapid",
       opening: { eco: "C59", name: "Two Knights Defense" },
       ratingBand: "1100-1300",

@@ -1,10 +1,12 @@
 "use client";
 
 // The question box (phase-07 plan §4.2.2, §4.2.4, §4.2.5; V3CoachTyping): a form with a visually hidden label "Your
-// question", a 48 px input (placeholder "Ask about this position", "Needs a connection" offline, "Membership ended"
-// in the paywall), `maxLength` 500 with a counter from 450, and one 48 px solid button that is "Send question" or,
-// while an answer streams, "Stop answer". Enter submits; ↑ in an empty box recalls the last question. The box is
-// `data-testid="coach-composer"` (the one-viewport rule 2: it is always inside the viewport outside the paywall).
+// question", a 48 px textarea that grows with its text up to a few lines (CSS `field-sizing`; placeholder "Ask about
+// this position", "Needs a connection" offline, "Membership ended" in the paywall), `maxLength` 500 with a counter from
+// 450, and one 48 px solid button that is "Send question" or, while an answer streams, "Stop answer". Enter sends (never
+// Stop: a second Enter while the answer starts does nothing), Shift+Enter adds a line; ↑ in an empty box recalls the
+// last question. The box is `data-testid="coach-composer"` (the one-viewport rule 2: it is always inside the viewport
+// outside the paywall).
 import { ArrowRight, Square } from "lucide-react";
 import type { RefObject } from "react";
 import { COACH_QUESTION_MAX_CHARS } from "@repo/contracts/limits";
@@ -13,6 +15,19 @@ import { OFFLINE_PLACEHOLDER } from "@/lib/coach/copy";
 
 /** The counter shows from this many characters on (§4.2.2). */
 export const COUNTER_FROM = 450;
+
+/** What a key in the question box does (staging m4): Enter sends once, Shift+Enter is a new line, ↑ recalls. */
+export function composerKey(
+  e: { key: string; shiftKey: boolean; isComposing: boolean },
+  value: string,
+  canSend: boolean,
+): "send" | "block" | "recall" | null {
+  if (e.isComposing) return null;
+  if (e.key === "ArrowUp") return value ? null : "recall";
+  // Enter never adds a line and never submits the form itself (while an answer starts the button is Stop): it sends
+  // when sending is possible, otherwise it does nothing.
+  return e.key !== "Enter" || e.shiftKey ? null : canSend ? "send" : "block";
+}
 
 const PLACEHOLDER = {
   ask: "Ask about this position",
@@ -42,7 +57,7 @@ export function CoachComposer({
   sendEnabled: boolean;
   mode: "send" | "stop";
   placeholder: "ask" | "offline" | "ended" | "paused" | "wait";
-  inputRef: RefObject<HTMLInputElement | null>;
+  inputRef: RefObject<HTMLTextAreaElement | null>;
   onChange: (text: string) => void;
   onSubmit: () => void;
   onStop: () => void;
@@ -63,29 +78,25 @@ export function CoachComposer({
       <label htmlFor="coach-q" className="co-vh">
         Your question
       </label>
-      <input
+      <textarea
         ref={inputRef}
         id="coach-q"
         className="co-input"
-        type="text"
         value={value}
         maxLength={COACH_QUESTION_MAX_CHARS}
         disabled={inputDisabled}
         placeholder={shown}
-        title={placeholder === "offline" ? OFFLINE_PLACEHOLDER : undefined}
-        autoComplete="off"
         enterKeyHint="send"
         aria-describedby={counting ? "coach-q-count" : undefined}
         data-testid="coach-input"
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "ArrowUp" && value === "" && !e.nativeEvent.isComposing) {
-            const last = onRecall();
-            if (last) {
-              e.preventDefault();
-              onChange(last);
-            }
-          }
+          const k = composerKey(e.nativeEvent, value, mode === "send" && sendEnabled);
+          const last = k === "recall" && onRecall();
+          if (last) onChange(last);
+          else if (k === "send") onSubmit();
+          else if (k !== "block") return;
+          e.preventDefault();
         }}
       />
       {mode === "stop" ? (

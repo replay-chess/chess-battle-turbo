@@ -21,7 +21,13 @@ export const P07_FLAGS = {
    * review shows no "writing…" state. P3's template text stays.
    */
   "review-llm-text": { default: { dev: false, test: false, production: false, local: false } },
-  /** On: CO-3/CO-4 send OpenRouter `reasoning: {effort: COACH_EFFORT}` (replaces the plan's A/B `coach-thinking-mode`). */
+  /**
+   * FIX-C D: reasoning continuity in the coach's tool loop (replaces the plan's A/B `coach-thinking-mode`). The effort
+   * is NOT behind this flag: every chat request sends `reasoning: {effort: COACH_EFFORT}` (hint wording:
+   * COACH_TEXT_EFFORT). On: the assistant turn's `reasoning_details` go back unchanged in the next tool round (plan
+   * D14); keep it on for models that need their reasoning back after a tool call. Off: they are stripped from the
+   * follow-up request (fewer input tokens).
+   */
   "coach-reasoning": { default: { dev: false, test: false, production: false, local: false } },
   /** The "What would {legend} play?" chip on legend games (OQ3; P8 supplies the legend games). */
   "coach-legend-chip": { default: { dev: false, test: false, production: false, local: false } },

@@ -105,13 +105,15 @@ export function askPrestreamSql(i: AskInsert): Prisma.Sql {
         FROM q, thread
       RETURNING id, "referenceId"
     ), hist AS (
-      SELECT m.id, m.role::text AS role, m.status::text AS status, m.text, m.sentences, m.fallback, m."questionId"
+      SELECT m.id, m.role::text AS role, m.status::text AS status, m.text, m.sentences, m.fallback, m."questionId",
+             m.verified, m."promptVersion"
         FROM coach_messages m, thread
        WHERE m."threadId" = thread.id AND m.status IN ('COMPLETE'::"CoachMessageStatus", 'FALLBACK'::"CoachMessageStatus")
        ORDER BY m."createdAt" DESC, m.id DESC
        LIMIT ${HISTORY_ROWS}::int
     ), prior_answer AS (
-      SELECT c."referenceId" AS ref, c.status::text AS status, c.sentences, c.fallback, c.annotations, c.verified, p."referenceId" AS "userRef"
+      SELECT c."referenceId" AS ref, c.status::text AS status, c.sentences, c.fallback, c.annotations, c.verified, p."referenceId" AS "userRef",
+             c."promptVersion"
         FROM prior p JOIN coach_messages c ON c."threadId" = p."threadId" AND c."questionId" = p.id
        ORDER BY c.id DESC
        LIMIT 1
@@ -144,9 +146,22 @@ export type StoredAnswer = {
   annotations: AnnotationsV1 | null;
   verified: boolean;
   userRef: string;
+  /** FIX-C: the prompt (and verifier) version the answer was verified under (0 when unknown). */
+  promptVersion: number;
 };
 
-export type HistoryRow = { id: number; role: string; status: string; text: string | null; sentences: unknown; fallback: unknown; questionId: number | null };
+export type HistoryRow = {
+  id: number;
+  role: string;
+  status: string;
+  text: string | null;
+  sentences: unknown;
+  fallback: unknown;
+  questionId: number | null;
+  /** FIX-C: only a verified answer of the current prompt (and verifier) version is fed back as history. */
+  verified?: boolean | null;
+  promptVersion?: number | null;
+};
 
 export type PrestreamResult =
   | {
@@ -191,6 +206,7 @@ function storedAnswerOf(raw: unknown): StoredAnswer | null {
     annotations: parseAnnotations(r.annotations),
     verified: r.verified === true,
     userRef: typeof r.userRef === "string" ? r.userRef : "",
+    promptVersion: Number(r.promptVersion ?? 0) || 0,
   };
 }
 
@@ -224,7 +240,7 @@ export function priorByClientIdSql(userId: bigint, clientId: string): Prisma.Sql
     SELECT t."referenceId" AS "threadRef",
            (SELECT row_to_json(x) FROM (
               SELECT c."referenceId" AS ref, c.status::text AS status, c.sentences, c.fallback, c.annotations, c.verified,
-                     p."referenceId" AS "userRef"
+                     p."referenceId" AS "userRef", c."promptVersion"
                 FROM coach_messages c
                WHERE c."threadId" = p."threadId" AND c."questionId" = p.id
                ORDER BY c.id DESC
@@ -258,9 +274,12 @@ export async function runPrestream(db: Db, input: AskInsert): Promise<PrestreamR
 
 /**
  * The prompt history from the tail rows (newest first): ≤ 10 pairs oldest → newest, each a USER question and the COACH
- * answer that points at it (COMPLETE: the verified sentences; FALLBACK: the engine line).
+ * answer that points at it: the verified sentences of a COMPLETE, verified answer stored under the CURRENT prompt
+ * version (FIX-C, staging run 3: a wrong answer fed back as context was copied word for word). Fallbacks (the engine
+ * line, once written as "[engine line shown: …]", which a model then emitted as its answer), stopped, failed and
+ * older-version answers are left out: the model only ever sees answers that pass today's verifier.
  */
-export function historyPairsOf(rows: readonly HistoryRow[], engineLineText: (fb: FallbackV1) => string | null) {
+export function historyPairsOf(rows: readonly HistoryRow[], engineLineText: (fb: FallbackV1) => string | null, promptVersion?: number) {
   const users = new Map<number, string>();
   for (const r of rows) if (r.role === "USER" && r.text) users.set(Number(r.id), r.text);
   const pairs: { question: string; sentences: string[]; engineLine: string | null; fallback: boolean }[] = [];
@@ -268,6 +287,7 @@ export function historyPairsOf(rows: readonly HistoryRow[], engineLineText: (fb:
     if (r.role !== "COACH" || r.questionId === null) continue;
     const question = users.get(Number(r.questionId));
     if (!question) continue;
+    if (promptVersion !== undefined && (r.status !== "COMPLETE" || r.verified !== true || Number(r.promptVersion ?? 0) !== promptVersion)) continue;
     if (r.status === "FALLBACK") {
       const fb = parseFallback(r.fallback);
       pairs.push({ question, sentences: [], engineLine: fb ? engineLineText(fb) : null, fallback: true });
@@ -314,7 +334,8 @@ export function retryTargetSql(userId: bigint, ref: string): Prisma.Sql {
            q.id AS "qId", q."referenceId" AS "qRef", q.kind::text AS "qKind", q."chipKey" AS "qChipKey", q.ply AS "qPly",
            q.text AS "qText", q."whatIfUci" AS "qWhatIfUci",
            (SELECT COALESCE(json_agg(row_to_json(h)), '[]'::json) FROM (
-              SELECT m.id, m.role::text AS role, m.status::text AS status, m.text, m.sentences, m.fallback, m."questionId"
+              SELECT m.id, m.role::text AS role, m.status::text AS status, m.text, m.sentences, m.fallback, m."questionId",
+                     m.verified, m."promptVersion"
                 FROM coach_messages m
                WHERE m."threadId" = t.id
                  AND m.status IN ('COMPLETE'::"CoachMessageStatus", 'FALLBACK'::"CoachMessageStatus")

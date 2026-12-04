@@ -164,8 +164,10 @@ export const FALLBACK_TEXT_MAX = 300;
 export function fallbackReasonLine(reason: FallbackReasonName, san?: string | null): string {
   switch (reason) {
     case "upstream":
-    case "timeout":
       return "The coach is offline right now, so this answer isn’t verified.";
+    case "timeout":
+      // FIX-C (run 1 Q4): a slow answer is not an offline coach.
+      return "The coach took too long to answer, so this answer isn’t verified.";
     case "unverified":
       return "Its explanation didn’t pass our checks, so we’re showing the engine instead.";
     case "engine_unavailable":
@@ -182,14 +184,22 @@ export function fallbackReasonLine(reason: FallbackReasonName, san?: string | nu
  * 20.Kh1 (+2.7)." plus the reason line. Without an engine line (no stored line and no engine), the coach-and-engine
  * offline sentence.
  */
-export function fallbackText(reason: FallbackReasonName, line: { moves: string; evalText: string } | null, san?: string | null): string {
+export function fallbackText(
+  reason: FallbackReasonName,
+  line: { moves: string; evalText: string } | null,
+  san?: string | null,
+  /** FIX-C (run 1 Q4, Q9): the engine line does not answer the question asked (another move, the opening …). */
+  unrelated = false,
+): string {
   if (!line) {
     const text = reason === "refusal" || reason === "unverified" || reason === "paused"
       ? `I’m not certain about this one. ${fallbackReasonLine(reason, san)}`
       : COACH_AND_ENGINE_OFFLINE;
     return text.slice(0, FALLBACK_TEXT_MAX);
   }
-  const first = `I’m not certain about this one. Here is the engine’s best line instead: ${line.moves} (${line.evalText}).`;
+  const first = unrelated
+    ? `I’m not certain about this one. I couldn’t answer that question, so here is the engine’s best line in this position: ${line.moves} (${line.evalText}).`
+    : `I’m not certain about this one. Here is the engine’s best line instead: ${line.moves} (${line.evalText}).`;
   return `${first} ${fallbackReasonLine(reason, san)}`.slice(0, FALLBACK_TEXT_MAX);
 }
 

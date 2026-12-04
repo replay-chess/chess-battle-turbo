@@ -17,7 +17,7 @@ import { phaseLine } from "./phase";
 import { missGain, plyReason, reasonText, UNGRADED_REASON } from "./reasons";
 import { NOTHING_TO_FIX, summarySentences, turningPointSentence } from "./summary";
 import { materialPhrase, replyLoss, tradePhrase } from "./facts";
-import { whySentences } from "./why";
+import { decisivePly, whySentences } from "./why";
 
 const GAME = mockGradeInput("GAME");
 const fens = GAME.replay.fens;
@@ -405,6 +405,27 @@ describe("ask (§8.7)", () => {
     assert.equal(at(61), "You are better here.");
     assert.equal(at(39), "You are under pressure.");
   });
+
+  // regression: staging m7. "You are better here." was the ask at a moment where the member had a forced mate
+  // (12.Qg5+ Kh7 13.Qg7#): a mate score is named as a mate, for the right side, before any other fact.
+  it("names a forced mate for the right side instead of a Win% band", () => {
+    const fen = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1";
+    const ask = (evalBefore: number, winBefore: number) =>
+      threatFact({ fenBefore: fen, lastMove: null, moveNo: 1, winBefore, evalBefore });
+    assert.equal(ask(encodeMate("w", 1), 97.5), "You have a forced mate here.");
+    assert.equal(ask(encodeMate("b", 3), 2.5), "You are facing a forced mate.");
+    assert.equal(ask(encodeCp(800), 94), "You are better here.");
+    // Black to move: the member is Black, so a Black mate is the member's.
+    const black = "r5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1";
+    assert.equal(
+      threatFact({ fenBefore: black, lastMove: null, moveNo: 1, winBefore: 97.5, evalBefore: encodeMate("b", 1) }),
+      "You have a forced mate here.",
+    );
+    assert.equal(
+      askText({ fenBefore: fen, lastMove: null, moveNo: 12, winBefore: 97.5, evalBefore: encodeMate("w", 2) }),
+      "Move 12. You have a forced mate here. What would you play?",
+    );
+  });
 });
 
 describe("why (§8.7)", () => {
@@ -424,6 +445,7 @@ describe("why (§8.7)", () => {
       winAfter: grades[ply]!.winAfter,
       result: "loss",
       intent: intentOf(fens[ply] as string, best),
+      decisive: ply === decisivePly(GAME.evals, "w", "loss", (k) => (k % 2 === 0 ? "w" : "b")),
     }).map((s) => s.t);
 
   it("a won piece, the cost of a miss", () => {
@@ -524,12 +546,70 @@ describe("why (§8.7)", () => {
     assert.equal(NO_SECOND, 32767);
   });
 
+  // regression: staging m7. A MISS from a forced mate (12.Bf4 instead of 12.Qg5+ Kh7 13.Qg7#) said "You lose about
+  // 52 win% points, so this is a missed chance.": the classifier labels it MISS (rule "miss"), so the mate-lost
+  // sentence never ran. A missed forced mate is described as one, never as a Win% figure.
+  it("a missed forced mate (MISS from a mate) is named as a missed mate, not a win% loss", () => {
+    const fen = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1";
+    const s = whySentences({
+      fenBefore: fen,
+      member: "w",
+      playedUci: "g1f1",
+      bestUci: "a1a8",
+      evalBefore: encodeMate("w", 1),
+      replyUci: null,
+      code: J.MISS,
+      rule: "miss",
+      loss: 52,
+      winBefore: 97.5,
+      winAfter: 45.5,
+      result: "loss",
+      intent: intentOf(fen, "a1a8"),
+    }).map((x) => x.t);
+    assert.deepEqual(s, ["Ra8# is mate.", "You had a forced mate here and let it slip, so this is a missed chance."]);
+    assert.ok(!s.some((x) => /win% point/.test(x)));
+    // The turning point names the mate too.
+    assert.equal(
+      turningPointSentence({
+        ply: 0,
+        startPly: 0,
+        fenBefore: fen,
+        member: "w",
+        playedUci: "g1f1",
+        bestUci: "a1a8",
+        replyUci: null,
+        code: J.MISS,
+        rule: "miss",
+        evalAfter: encodeCp(-20),
+        evalBefore: encodeMate("w", 1),
+      }),
+      "The game turned on move 1, when Kf1 missed a forced mate with Ra8#.",
+    );
+    // A MISS from a centipawn position keeps its win% figure.
+    const cp = whySentences({
+      fenBefore: fen,
+      member: "w",
+      playedUci: "g1f1",
+      bestUci: "a1a8",
+      evalBefore: encodeCp(600),
+      replyUci: null,
+      code: J.MISS,
+      rule: "miss",
+      loss: 30,
+      winBefore: 90,
+      winAfter: 60,
+      result: "loss",
+      intent: intentOf(fen, "a1a8"),
+    }).map((x) => x.t);
+    assert.equal(cp.at(-1), "You lose about 30 win% points, so this is a missed chance.");
+  });
+
   // regression: decided-the-game-needs-a-loss (FIX-1). The blunder sentence claimed "decided the game" from Win%
   // after < 30 alone, so members who went on to win or draw were told their blunder decided the game.
   it("calls a blunder the move that decided the game only for a lost game the move turned", () => {
     const g = grades[40]!;
     assert.equal(g.code, J.BLUNDER);
-    const cost = (result: "win" | "loss" | "draw" | null, winBefore = g.winBefore) =>
+    const cost = (result: "win" | "loss" | "draw" | null, winBefore = g.winBefore, decisive = true) =>
       whySentences({
         fenBefore: fens[40] as string,
         member: "w",
@@ -544,6 +624,7 @@ describe("why (§8.7)", () => {
         winAfter: g.winAfter,
         result,
         intent: intentOf(fens[40] as string, "c3e2"),
+        decisive,
       }).at(-1)?.t;
     assert.equal(cost("loss"), "You lose about 23 win% points, so this is the move that decided the game.");
     for (const result of ["win", "draw", null] as const) {
@@ -551,6 +632,28 @@ describe("why (§8.7)", () => {
     }
     // Already lost before the move (Win% before < 30): this blunder did not decide anything.
     assert.equal(cost("loss", 25), "You lose about 23 win% points, so this is a blunder.");
+    // Not the game's decisive move (decisivePly): a blunder the member recovered from decided nothing.
+    assert.equal(cost("loss", g.winBefore, false), "You lose about 23 win% points, so this is a blunder.");
+  });
+
+  // regression: staging m7 / B1-adjacent. Moment 34 said "the move that decided the game" while the summary said the
+  // game "turned on move 36": the member was back in the game by move 36, so 34 decided nothing. And a game lost on
+  // time in a position that was not lost has no decisive move at all.
+  it("decisivePly: one decisive move, the last irreversible drop to lost, none without a lost final position", () => {
+    const W = (k: number) => (k % 2 === 0 ? "w" : "b") as "w" | "b";
+    // White member. Ply 66 (move 34) drops +380 → −400, Black's ply 67 gives it back (+380), ply 70 (move 36) drops
+    // to −700 and the game stays lost to the end.
+    const evals = Array.from({ length: 76 }, (_, k) => (k <= 66 ? 380 : k === 67 ? -400 : k <= 70 ? 380 : -700));
+    assert.equal(decisivePly(evals, "w", "loss", W), 70);
+    // Lost on time in a level position: the final eval is not lost, so no move decided the game.
+    const onTime = [...evals.slice(0, 72), 0, 0, 0, 0];
+    assert.equal(decisivePly(onTime, "w", "loss", W), null);
+    // A win or a draw never has a decisive move; neither does a drop made by the opponent's ply.
+    assert.equal(decisivePly(evals, "w", "win", W), null);
+    assert.equal(decisivePly(evals, "w", "draw", W), null);
+    assert.equal(decisivePly([380, 380, -700, -700], "w", "loss", W), null);
+    // Checkmated at the end (mate 0 against White): the drop into the mating net is decisive.
+    assert.equal(decisivePly([380, encodeMate("b", 1), encodeMate("b", 0)], "w", "loss", W), 0);
   });
 
   // regression: en-passant-square (FIX-1). exd6 e.p. takes the pawn that stands on d5, not on d6.

@@ -17,6 +17,10 @@ import {
   classifyError,
   costMicroUsd,
   DEFAULT_PRICE_KEY,
+  EffortPlan,
+  EFFORTS_ASCENDING,
+  modelNamedIn,
+  noContentAtLimit,
   UNKNOWN_MODEL_PRICE,
   extractJson,
   jsonOnlyInstruction,
@@ -265,6 +269,8 @@ describe("capabilities", () => {
     assert.equal(capabilityToDrop(baseRequest(), "tools"), "tools");
     assert.equal(capabilityToDrop(baseRequest(), "structured_output"), null);
     assert.equal(capabilityToDrop(baseRequest(), null), "reasoning");
+    // FIX-C D: structured output goes before reasoning (the explicit effort keeps a reasoning model answering).
+    assert.equal(capabilityToDrop({ ...baseRequest(), response_format: { type: "json_object" } }, null), "structured_output");
     assert.equal(capabilityToDrop({ model: M, messages: [{ role: "user", content: "x" }] }, null), null);
     // Caching is content, not a routing parameter: an unnamed capability error never drops it.
     const cacheOnly = stripCapability(stripCapability(baseRequest(), "tools"), "reasoning");
@@ -336,5 +342,121 @@ describe("env parsers", () => {
     assert.deepEqual(providerFor({ tools: baseRequest().tools }, { require_parameters: false, sort: "price" }), { require_parameters: false, sort: "price", data_collection: "deny" });
     assert.deepEqual(providerFor({}, { zdr: true }), { zdr: true, data_collection: "deny" });
     assert.deepEqual(providerFor({}, { data_collection: "allow" }), { data_collection: "allow" }, "the env may opt out on purpose");
+  });
+});
+
+describe("FIX-C D: reasoning effort", () => {
+  const A = "test/model-a";
+  const B = "test/model-b";
+
+  it("classifyError: a 400 naming the effort value is an effort rejection; 'reasoning not supported' drops reasoning", () => {
+    const valued = classifyError({ status: 400, error: { code: 400, message: 'reasoning.effort "none" is not supported for this model' } });
+    assert.deepEqual([valued.kind, valued.capability, valued.effort], ["capability", "reasoning", true]);
+    const inMeta = classifyError({ status: 400, error: { code: 400, message: "Provider returned error", metadata: { raw: "invalid reasoning_effort: none" } } });
+    assert.deepEqual([inMeta.kind, inMeta.effort], ["capability", true]);
+    const unsupported = classifyError({ status: 400, error: { code: 400, message: "Reasoning is not supported by this model" } });
+    assert.deepEqual([unsupported.kind, unsupported.capability, unsupported.effort], ["capability", "reasoning", undefined]);
+    const effortUnsupported = classifyError({ status: 400, error: { code: 400, message: "Reasoning effort is not supported for this endpoint" } });
+    assert.deepEqual([effortUnsupported.capability, effortUnsupported.effort], ["reasoning", undefined], "no value named: reasoning itself");
+    const bare = classifyError({ status: 400, error: { code: 400, message: "Provider returned error" } });
+    assert.deepEqual([bare.kind, bare.effort], ["bad_request", undefined]);
+  });
+
+  it("parseEffort names the env it reads", () => {
+    assert.equal(parseEffort(" minimal ", "low", "COACH_TEXT_EFFORT"), "minimal");
+    assert.throws(() => parseEffort("fast", "low", "COACH_TEXT_EFFORT"), /COACH_TEXT_EFFORT must be one of/);
+    assert.deepEqual(EFFORTS_ASCENDING, ["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
+  });
+
+  it("CapabilityMap.effortFor: wanted, else the next higher not rejected, else lower; any model of the list counts; below bounds it", () => {
+    const map = new CapabilityMap();
+    assert.equal(map.effortFor([A], "none"), "none");
+    map.markEffortRejected(A, "none", "400");
+    assert.equal(map.effortFor([A], "none"), "minimal");
+    map.markEffortRejected(A, "minimal", "400");
+    assert.equal(map.effortFor([A], "none"), "low");
+    assert.equal(map.effortFor([B], "none"), "none", "per model");
+    assert.equal(map.effortFor([B, A], "none"), "low", "a fallback's rejection counts for the request");
+    assert.equal(map.effortFor([A], "none", { below: "low" }), null, "nothing under low is accepted");
+    assert.equal(map.effortFor([A], "max", { exclude: new Set(["max"]) }), "xhigh", "no higher value: the nearest lower");
+    map.markEffortAccepted(A, "low");
+    assert.equal(map.isEffortAccepted([B, A], "low"), true);
+    assert.deepEqual(map.effortSnapshot()[A], { rejected: ["none", "minimal"], accepted: ["low"] });
+    map.clear();
+    assert.equal(map.effortFor([A], "none"), "none");
+  });
+
+  it("EffortPlan: an effort rejection steps up and is remembered; the next plan for that model starts at the accepted value", () => {
+    const map = new CapabilityMap();
+    const plan = new EffortPlan(map, [A], "none");
+    assert.deepEqual(plan.apply(baseRequest()).reasoning, { effort: "none" });
+    const rejected = (v: string) => classifyError({ status: 400, error: { code: 400, message: `reasoning effort '${v}' is not supported` } });
+    assert.equal(plan.onError(rejected("none")), true);
+    assert.equal(plan.current, "minimal");
+    assert.equal(plan.onError(rejected("minimal")), true);
+    assert.equal(plan.current, "low");
+    plan.onSuccess(A);
+    assert.deepEqual(plan.fallbacks, [
+      { from: "none", to: "minimal", reason: "rejected" },
+      { from: "minimal", to: "low", reason: "rejected" },
+    ]);
+    const next = new EffortPlan(map, [A], "none");
+    assert.equal(next.current, "low");
+    assert.deepEqual(next.fallbacks, [{ from: "none", to: "low", reason: "remembered" }]);
+  });
+
+  it("EffortPlan: after EFFORT_MAX_STEPS rejections the parameter is dropped; a non-effort error changes nothing", () => {
+    const plan = new EffortPlan(new CapabilityMap(), [A], "medium");
+    const err = classifyError({ status: 400, error: { code: 400, message: "invalid reasoning effort value: medium/high/xhigh" } });
+    assert.equal(plan.onError(err), true);
+    assert.equal(plan.onError(err), true);
+    assert.equal(plan.onError(err), true);
+    assert.equal(plan.current, null);
+    assert.equal(plan.dropped, true);
+    assert.equal(plan.apply(baseRequest()).reasoning, undefined);
+    assert.equal(plan.onError(err), false);
+    assert.equal(new EffortPlan(new CapabilityMap(), [A], "low").onError(classifyError({ status: 503, message: "down" })), false);
+  });
+
+  it("EffortPlan: a bare 400 on an unconfirmed value is one guess, remembered only when the stepped retry succeeds", () => {
+    const map = new CapabilityMap();
+    const bare = classifyError({ status: 400, error: { code: 400, message: "Provider returned error" } });
+    const plan = new EffortPlan(map, [A], "none");
+    assert.equal(plan.onError(bare), true);
+    assert.equal(plan.current, "minimal");
+    assert.equal(map.isEffortRejected([A], "none"), false, "not yet");
+    assert.equal(plan.onError(bare), false, "a second bare 400 is not about the effort");
+    const ok = new EffortPlan(map, [A], "none");
+    assert.equal(ok.onError(bare), true);
+    ok.onSuccess(A);
+    assert.equal(map.isEffortRejected([A], "none"), true);
+    assert.equal(map.isEffortAccepted([A], "minimal"), true);
+    const confirmed = new EffortPlan(map, [A], "minimal");
+    assert.equal(confirmed.onError(bare), false, "a value the model answered with is never guessed away");
+  });
+
+  it("EffortPlan: the empty-answer retry goes to the lowest value under the one used, once; a rejection inside it stays under it", () => {
+    const map = new CapabilityMap();
+    const plan = new EffortPlan(map, [A], "low");
+    assert.equal(plan.lowerAfterEmpty(), true);
+    assert.equal(plan.current, "none");
+    assert.deepEqual(plan.fallbacks.at(-1), { from: "low", to: "none", reason: "max_tokens_no_content" });
+    assert.equal(plan.onError(classifyError({ status: 400, error: { code: 400, message: "effort none is not supported" } })), true);
+    assert.equal(plan.current, "minimal");
+    assert.equal(plan.onError(classifyError({ status: 400, error: { code: 400, message: "effort minimal is not supported" } })), false, "low is not lower than low");
+    assert.equal(plan.lowerAfterEmpty(), false, "once per call");
+    const lowest = new EffortPlan(new CapabilityMap(), [A], "none");
+    assert.equal(lowest.lowerAfterEmpty(), false, "nothing under none");
+  });
+
+  it("noContentAtLimit and modelNamedIn", () => {
+    assert.equal(noContentAtLimit({ text: "", toolCalls: 0, refusal: null, finishReason: "length" }), true);
+    assert.equal(noContentAtLimit({ text: "  ", toolCalls: 0, refusal: null, finishReason: "length" }), true);
+    assert.equal(noContentAtLimit({ text: "Qd2 was", toolCalls: 0, refusal: null, finishReason: "length" }), false);
+    assert.equal(noContentAtLimit({ text: "", toolCalls: 1, refusal: null, finishReason: "length" }), false);
+    assert.equal(noContentAtLimit({ text: "", toolCalls: 0, refusal: null, finishReason: "stop" }), false);
+    assert.equal(modelNamedIn({ message: `${B} rejected the effort`, detail: undefined }, [A, B]), B);
+    assert.equal(modelNamedIn({ message: "x", detail: `{"model":"${A}"}` }, [A, B]), A);
+    assert.equal(modelNamedIn({ message: "x" }, [A, B]), null);
   });
 });

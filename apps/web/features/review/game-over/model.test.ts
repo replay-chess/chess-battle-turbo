@@ -9,10 +9,14 @@ import { legendSummaryFixture, OPERA, reviewStatusFixture } from "@repo/contract
 import type { ReviewStatusDTO } from "@repo/contracts/http/review";
 import { ANALYSIS_MIN_PLIES } from "@repo/contracts/internal/jobs";
 import { qk } from "@/lib/api/keys";
+import { analysisEventFixtures } from "@repo/contracts/socket/fixtures/analysis";
+import { statusOnEvent } from "@/lib/realtime/handlers/analysis";
 import {
   GAME_OVER_COPY,
   GAME_OVER_MIN_PLIES,
   accuracyHeadline,
+  coachLineVerified,
+  coachTextPending,
   gameOverModel,
   gradedPct,
   legendLine,
@@ -219,5 +223,32 @@ describe("seeding qk.review.status", () => {
     // A pre-P3 replay (`none`, no block) over an existing state changes nothing.
     seedReviewStatusFromComplete(qc, "cref", { analysis: { status: "none", etaSec: null }, comparison: null }, 30);
     assert.equal(qc.getQueryData<ReviewStatusDTO>(qk.review.status("cref"))?.analysis.status, "queued");
+  });
+});
+
+describe("game-over coach line: the template, then the verified LLM line (phase-07 T11, D25 a)", () => {
+  it("analysis:done builds a status without coachLineVerified (template, no tag); the A2 read after review:text_ready carries it", () => {
+    const running = reviewStatusFixture("running");
+    const done = statusOnEvent(running, "analysis:done", analysisEventFixtures()["analysis:done"]);
+    assert.equal(done.analysis.status, "done");
+    assert.ok(done.review.coachLine, "the template line shows once the analysis is done");
+    assert.equal(coachLineVerified(done), false, "the socket-built status never shows VERIFIED");
+    assert.equal(coachTextPending(done), true, "the card keeps listening and runs the +8 s / +20 s A2 reads");
+    // The A2 read that review:text_ready (or a fallback read) triggers: the verified LLM line.
+    const llm: ReviewStatusDTO = { ...done, review: { ...done.review, coachLine: "Nh4 let Qh4 in.", coachLineVerified: true } };
+    assert.equal(coachLineVerified(llm), true);
+    assert.equal(coachTextPending(llm), false, "verified: no more fallback reads");
+    assert.equal(gameOverModel({ status: llm, plies: 82, fresh: true }).coachLine, "Nh4 let Qh4 in.");
+  });
+
+  it("never VERIFIED or pending without a line, before the analysis is done, or for a template the worker fell back to", () => {
+    assert.equal(coachLineVerified(undefined), false);
+    assert.equal(coachTextPending(undefined), false);
+    const running = reviewStatusFixture("running");
+    assert.equal(coachTextPending(running), false);
+    assert.equal(coachLineVerified({ ...running, review: { ...running.review, coachLine: "x", coachLineVerified: true } }), false, "not ready");
+    const done = statusOnEvent(running, "analysis:done", analysisEventFixtures()["analysis:done"]);
+    assert.equal(coachLineVerified({ ...done, review: { ...done.review, coachLineVerified: false } }), false, "the worker's fallback (v:false)");
+    assert.equal(coachTextPending({ ...done, review: { ...done.review, coachLine: null } }), false);
   });
 });

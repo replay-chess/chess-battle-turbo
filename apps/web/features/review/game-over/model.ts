@@ -245,3 +245,23 @@ export function replayLink(c: LegendSummaryDTO): { href: string; label: string; 
   if (!c.replayHref || !c.divergence) return null;
   return { href: c.replayHref, label: GAME_OVER_COPY.replayFrom(moveNumberOf(c.divergence.moveLabel)), ply: c.divergence.ply };
 }
+
+/**
+ * P7: the status's coach line passed the LLM verifier. A2 carries it as `review.coachLineVerified` (optional on the wire;
+ * the socket-built status of `analysis:done` leaves it out, so it reads false until A2 is read again on
+ * `review:text_ready`); absent → false, so template text never gets the tag.
+ */
+export function coachLineVerified(status: ReviewStatusDTO | undefined): boolean {
+  const review = status?.review;
+  return review?.ready === true && review.coachLine !== null && review.coachLineVerified === true;
+}
+
+/**
+ * The card waits for the coach's text (D25 a): the analysis is done and the line on screen is still the template. The
+ * listener then also runs the plan's two delayed A2 reads (+8 s, +20 s), so a `review:text_ready` frame missed while the
+ * socket reconnected (or emitted before the listener existed) still swaps the line in. A2 carries no `textJobQueued`,
+ * so an unverified line is the only signal; when the text fell back to the template the two reads change nothing.
+ */
+export function coachTextPending(status: ReviewStatusDTO | undefined): boolean {
+  return status?.analysis.status === "done" && status.review.coachLine !== null && !coachLineVerified(status);
+}

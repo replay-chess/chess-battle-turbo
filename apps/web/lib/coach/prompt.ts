@@ -93,13 +93,63 @@ function failureLine(f: Pick<Failure, "rule" | "token" | "reason">): string {
   return `${f.rule} '${token}' ${f.reason.replace(/\s+/g, " ").slice(0, 120)}`;
 }
 
-/** Block 6 (D14): the mid-conversation system message after a failed draft. */
-export function regenerateMessage(failures: readonly Pick<Failure, "rule" | "token" | "reason">[]): ChatMessage {
-  const lines = failures.slice(0, 6).map(failureLine).join("; ");
+/**
+ * Block 6 (D14): the mid-conversation system message after a failed draft. FIX-C: it quotes each sentence that failed
+ * and why, and asks the model to LEAVE THAT CLAIM OUT (a reworded claim fails the same way), keeping what passed.
+ */
+export function regenerateMessage(
+  failures: readonly Pick<Failure, "rule" | "token" | "reason">[],
+  dropped: readonly { text: string; failures: readonly Pick<Failure, "rule" | "token" | "reason">[] }[] = [],
+): ChatMessage {
+  if (dropped.length === 0) {
+    const lines = failures.slice(0, 6).map(failureLine).join("; ");
+    return {
+      role: "system",
+      content: `Your previous draft failed these checks: ${lines}. Use only moves and facts from the context blocks and tool results. Rewrite the answer.`,
+    };
+  }
+  const items = dropped
+    .slice(0, 4)
+    .map((d) => `"${d.text.replace(/\s+/g, " ").slice(0, 160)}" (${d.failures.slice(0, 2).map(failureLine).join("; ")})`)
+    .join(" | ");
   return {
     role: "system",
-    content: `Your previous draft failed these checks: ${lines}. Use only moves and facts from the context blocks and tool results. Rewrite the answer.`,
+    content: `These sentences of your previous draft were not true or could not be checked against the facts: ${items}. Answer again without those claims: leave them out, do not reword them. Name pieces with their squares ("the knight on f3"), give moves with their numbers as the facts write them, and use only the labelled facts (who plays each move, the evals with their positions, pins, attackers and defenders). Keep every other point.`,
   };
+}
+
+/** A sentence that is only a list marker ("1.", "2)", "-", "•"): skipped, never shown (FIX-C live run). */
+export const LIST_MARKER_RE = /^\s*(?:\d{1,2}[.)]|[-*•])\s*$/;
+/** A sentence that leans on the one before it ("That's the move …", "So …"): removed with a removed sentence. */
+export const DEPENDENT_RE = /^\s*(?:that|this|it|its|it's|these|those|so|hence|therefore|thus|which|then)\b/i;
+/** "Second, …", "Also …": a list word that only ties a sentence to the one before (round 5: stripped, not dropped). */
+export const ORDINAL_RE = /^\s*(?:first(?:ly)?|second(?:ly)?|third(?:ly)?|finally|lastly|next|also)\s*,?\s+(?=\S)/i;
+/**
+ * A sentence after a dropped one: dropped too when it leans on it ("That …", "So …"), kept without its list word when
+ * that word is all that ties it ("Second, review the late moves …" → "Review the late moves …").
+ */
+export function afterDropped(text: string): string | null {
+  if (ORDINAL_RE.test(text)) {
+    const rest = text.replace(ORDINAL_RE, "");
+    return rest.charAt(0).toUpperCase() + rest.slice(1);
+  }
+  return DEPENDENT_RE.test(text) ? null : text;
+}
+
+/** FIX-C: a draft's sentences that failed are dropped (never shown); a draft is kept when what passed still answers. */
+export const DRAFT_DROP_LIMIT = 2;
+export type DraftVerdict = "accept" | "regenerate" | "fallback";
+/**
+ * What to do with a draft once it has ended: `shown` verified sentences, `dropped` failed ones. A first draft is kept
+ * with at least 2 verified sentences, at most 1 dropped and its first sentence intact (else retracted and regenerated);
+ * a second draft is kept with its first sentence intact and 2 verified sentences, or 1 and at most 1 dropped (else the
+ * fallback).
+ */
+export function draftVerdict(shown: number, dropped: number, attempt: 1 | 2, firstDropped = false): DraftVerdict {
+  if (dropped === 0) return shown > 0 ? "accept" : attempt === 1 ? "regenerate" : "fallback";
+  // The first sentence usually carries the answer: a draft that lost it is not kept as it stands.
+  if (attempt === 1) return shown >= 2 && dropped <= 1 && !firstDropped ? "accept" : "regenerate";
+  return !firstDropped && (shown >= 2 || (shown >= 1 && dropped <= 1)) ? "accept" : "fallback";
 }
 
 export type PromptInput = {

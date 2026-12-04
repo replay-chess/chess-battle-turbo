@@ -28,14 +28,15 @@ import { notify } from "@/components/ui/toast";
 import type { NarrationState, Narrator } from "@/features/review/narration";
 import { coachOpenSource, coachPlyBucket, messageAgeSec, trackCoach } from "@/lib/analytics/coach-events";
 import { qk } from "@/lib/api/keys";
+import { reviewPlyOf } from "@/lib/coach/links";
 import { retryReviewRequest } from "@/lib/api/mutations/review";
 import { meQuery } from "@/lib/api/queries/me";
 import { useFlag } from "@/lib/flags/client";
 import { useAnalysisEvents } from "@/lib/realtime/handlers/analysis";
 import { useEntitlementEvents } from "@/lib/realtime/handlers/entitlement";
 import { coachBoardView, coachDests, whatIfAsk } from "./boardOverlay";
-import { boardMover, boardState, canAsk, isBusy, liveRefs, turnAnnotation, type CoachInit } from "./coachMachine";
-import type { BubbleActions, BubbleView } from "./CoachBubble";
+import { boardMover, boardState, canAsk, isBusy, liveRefs, type CoachInit } from "./coachMachine";
+import { bubbleOfMessage, bubbleOfTurn, type BubbleActions, type BubbleView } from "./CoachBubble";
 import { CoachPanel, contextLabel, GENERAL_LABEL, sheetLabel, type CoachBack } from "./CoachPanel";
 import { judgementKey } from "./ExplainCard";
 import { draftKey, readDraft, sessionDraftStorage, useCoachDraft } from "./useCoachDraft";
@@ -212,6 +213,9 @@ function CoachLoaded({
   // A game thread's bars show its players; the general thread's show the board's game (the newest analysed one).
   const barGame = context.game ?? context.latestGame ?? null;
   const opponent = barGame?.opponentName ?? null;
+  // The member's name as the review shows it (an imported game: the provider handle), once the context carries it
+  // (staging m6); until then the account name.
+  const youName = (barGame as { userName?: string } | null)?.userName ?? viewer.name;
   const userColor = barGame?.userColor ?? plyView?.position.orient ?? "w";
   const ply = plyView?.ply ?? null;
   const entitlement = me.data?.entitlement;
@@ -238,7 +242,7 @@ function CoachLoaded({
     ply,
   });
   const { state, dispatch } = stream;
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   // ── draft: restored after hydration (the server has no sessionStorage), mirrored on change ──
   const dKey = draftKey(scope, gameRef);
@@ -393,12 +397,15 @@ function CoachLoaded({
   const [retryingAnalysis, setRetryingAnalysis] = useState(false);
   const [kbd, setKbd] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const stackMode = () => {
+    const stage = rootRef.current?.querySelector<HTMLElement>(".rc-stage__in");
+    return stage ? getComputedStyle(stage).getPropertyValue("--rc-mode").trim() === "stack" : false;
+  };
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
     const onResize = () => {
-      const stage = rootRef.current?.querySelector<HTMLElement>(".rc-stage__in");
-      const stack = stage ? getComputedStyle(stage).getPropertyValue("--rc-mode").trim() === "stack" : false;
+      const stack = stackMode();
       const layoutH = document.documentElement.clientHeight;
       setKbd(stack && Math.abs(vv.scale - 1) < 0.01 && vv.height < layoutH * 0.8);
     };
@@ -442,7 +449,9 @@ function CoachLoaded({
     if (state.phase === "explain" && explain && state.draft === explain.question) explainNow();
     else stream.ask({ kind: "typed", question: state.draft });
   };
-  const backHref = scope === "game" && gameRef ? `/review/${gameRef}${ply !== null ? `?ply=${ply}` : ""}` : null;
+  // The review's `?ply` is the move on its board (the position after it), the coach's the position before its ply: back
+  // to the same position is ply − 1 (−1 = the start; staging m1).
+  const backHref = scope === "game" && gameRef ? `/review/${gameRef}${ply !== null ? `?ply=${reviewPlyOf(ply)}` : ""}` : null;
   const back: CoachBack = backHref
     ? { label: "Back to review", href: backHref }
     : {
@@ -511,42 +520,13 @@ function CoachLoaded({
   const lastAnswer = (): BubbleView | null => {
     for (let i = state.entries.length - 1; i >= 0; i--) {
       const e = state.entries[i]!;
-      if (e.type === "turn" && e.status === "complete" && e.sentences.length > 0) {
-        return {
-          key: e.id,
-          ref: e.coachMessageRef,
-          sentences: e.sentences.map((s) => ({ text: s.text, checks: s.checks })),
-          status: "complete",
-          verified: e.done?.verified ?? false,
-          fallback: null,
-          annotation: turnAnnotation(e),
-          createdAt: e.endedAt ?? e.startedAt,
-          retryable: true,
-        };
-      }
+      if (e.type === "turn" && e.status === "complete" && e.sentences.length > 0) return bubbleOfTurn(e);
     }
     for (let i = history.length - 1; i >= 0; i--) {
       const m = history[i]!;
-      if (m.role === "coach" && m.status === "complete" && m.sentences.length > 0) {
-        return {
-          key: m.ref,
-          ref: m.ref,
-          sentences: m.sentences.filter((s) => s.v).map((s) => ({ text: s.t, checks: s.c ?? [] })),
-          status: "complete",
-          verified: m.verified,
-          fallback: null,
-          annotation: m.annotations,
-          createdAt: Date.parse(m.createdAt),
-          retryable: true,
-        };
-      }
+      if (m.role === "coach" && m.status === "complete" && m.sentences.length > 0) return bubbleOfMessage(m);
     }
     return null;
-  };
-
-  const stackMode = () => {
-    const stage = rootRef.current?.querySelector<HTMLElement>(".rc-stage__in");
-    return stage ? getComputedStyle(stage).getPropertyValue("--rc-mode").trim() === "stack" : false;
   };
 
   useCoachKeys({
@@ -631,7 +611,7 @@ function CoachLoaded({
   const bar = (pos: "top" | "bottom") => {
     const color = pos === "top" ? topColor : orient;
     const you = pos === "top" ? topIsYou : !topIsYou;
-    const name = you ? viewer.name : (opponent ?? (scope === "general" ? "Your latest game" : "Opponent"));
+    const name = you ? youName : (opponent ?? (scope === "general" ? "Your latest game" : "Opponent"));
     // §4.2.2: "name, rating, colour" ("tal_fan_77 1203 · Black"), the rating when the game has one.
     const rating = you ? (barGame?.userRating ?? null) : (barGame?.opponentRating ?? null);
     return (
@@ -640,9 +620,9 @@ function CoachLoaded({
           <span className="co-av" data-who={you ? "you" : "player"} aria-hidden="true">
             {initialsOf(name)}
           </span>
-          <span className="co-pbar__name">{name}</span>
+          <span className="co-pbar__name">{name}</span>{" "}
           <span className="co-pbar__meta co-mono">{rating !== null ? `${rating} · ${colourName(color)}` : colourName(color)}</span>
-        </span>
+        </span>{" "}
         {pos === "top" ? (
           <span className="co-pbar__right co-mono" data-testid="coach-position-label">
             {plyView?.position.label ?? ""}

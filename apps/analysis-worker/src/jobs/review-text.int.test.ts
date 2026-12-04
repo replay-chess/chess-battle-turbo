@@ -226,8 +226,8 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     q(
       `UPDATE ${env.schema}.jobs SET status = 'QUEUED', attempts = 0, "lockedBy" = NULL, "runAt" = (now() AT TIME ZONE 'UTC') - interval '1 second',
               payload = COALESCE($3::jsonb, payload)
-        WHERE "dedupeKey" = $1 || ':' || $2 || ':v1'`,
-      [`review_text:${gameId}`, color, payload ? JSON.stringify(payload) : null],
+        WHERE "dedupeKey" = $1 || ':' || $2 || ':v' || $4::text`,
+      [`review_text:${gameId}`, color, payload ? JSON.stringify(payload) : null, String(REVIEW_PROMPT_VERSION)],
     );
 
   /** Every model-written sentence of a stored document passes the verifier again on the stored facts. */
@@ -332,7 +332,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
       assert.equal(parsed.model, "mock");
       assert.ok(t.at);
     }
-    const job = (await textJobs(g01.id)).find((j) => j.dedupeKey.endsWith(":w:v1"))!;
+    const job = (await textJobs(g01.id)).find((j) => j.dedupeKey.endsWith(`:w:v${REVIEW_PROMPT_VERSION}`))!;
     assert.equal(job.status, "DONE");
   });
 
@@ -360,7 +360,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
        VALUES ('REVIEW_TEXT', 100, $1, '{"v":1}', $2, now(), 3) ON CONFLICT ("dedupeKey") DO NOTHING`,
       [reviewTextDedupeKey(g01.id, "w", REVIEW_PROMPT_VERSION), g01.id],
     );
-    assert.equal((await textJobs(g01.id)).filter((j) => j.dedupeKey.endsWith(":w:v1")).length, 1);
+    assert.equal((await textJobs(g01.id)).filter((j) => j.dedupeKey.endsWith(`:w:v${REVIEW_PROMPT_VERSION}`)).length, 1);
   });
 
   it("per-field regenerate: a false sentence is rewritten once; a field that fails twice keeps the template", async () => {
@@ -408,6 +408,33 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.equal(c2.coachLine?.v ?? false, false, "the coach line is the template (v:false)");
     assert.notEqual(c2.coachLine?.t, bad);
     assert.equal(c2.source, "llm");
+  });
+
+  it("FIX-C two-player test: the member who LEFT is never told the opponent abandoned; the facts say who ended it", async () => {
+    // The member (white) lost by leaving the game: the ending is theirs.
+    const before = (await q<{ m: string | null }>(`SELECT "endMethod"::text AS m FROM games WHERE id = $1`, [g01.id]))[0]!.m;
+    await q(`UPDATE games SET "endMethod" = 'ABANDONED' WHERE id = $1`, [g01.id]);
+    try {
+      await reset(g01.id);
+      await requeue(g01.id, "w");
+      await only(g01.id, "w");
+      // The sentence the two-player test quoted, written by the model on every call.
+      const quoted = "The turning point came when your opponent abandoned, but the position was still roughly equal.";
+      const llm = new ScriptedLlm([(a) => ({ ...a, summary: [quoted, ...(a.summary as string[])].slice(0, 4) })]);
+      assert.equal(await runner(textHandlers({ llm }).handlers).run(["REVIEW_TEXT"]), "done");
+      assert.equal(llm.calls.length, 2, "the false summary is regenerated once, then the template");
+      // The facts the model saw say who ended the game, from this member's side.
+      const facts = llm.calls[0]!.messages.map((m) => String(m.content)).join("\n");
+      assert.ok(facts.includes("You left the game and did not come back in time, so it counted as a loss."), "the ending sentence is in the facts");
+      assert.match(facts, /"endedBy":\s*"you"/);
+      const row = await review(g01.id, "w");
+      assert.equal(row.promptVersion, REVIEW_PROMPT_VERSION);
+      const c = ReviewContentV1.parse(row.content);
+      assert.ok(!c.summary.some((s) => /abandon/i.test(s.t) && /opponent/i.test(s.t)), "the false ending never reaches the review");
+      await assertVerified(g01.id, "w");
+    } finally {
+      await q(`UPDATE games SET "endMethod" = $2::"GameEndMethod" WHERE id = $1`, [g01.id, before]);
+    }
   });
 
   it("a refusal → the templates for everything (FALLBACK, source template)", async () => {

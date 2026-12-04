@@ -75,6 +75,10 @@
   }
   /* side mode: the phone-only rows hide */
   @container rc-stage (orientation: landscape) and (width >= 590px) {
+    /* The conversation takes the stage's full height even when the board is held back by the width (768 × 591: a
+       310 px board left the thread a 160 px slot with 100 px of nothing above and below, staging M5). A board held
+       back by the height already fills it; the cap keeps the aside level with a board at its 860 px maximum. */
+    [data-rc-coach] .rc-stage__aside { height: min(100cqh - 2 * var(--rc-py), var(--rc-board-max) + var(--rc-bars)); }
     [data-rc-coach] [data-co-stack] { display: none !important; }
     [data-rc-coach] .co-starter { display: none !important; }
   }
@@ -100,8 +104,10 @@
   [data-rc-coach] .co-pbar__who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
   [data-rc-coach] .co-pbar__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   [data-rc-coach] .co-pbar__meta { flex: none; font-size: 0.8125rem; color: var(--cb-text-soft); }
-  [data-rc-coach] .co-pbar__right { flex: none; max-width: 55%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--cb-text-soft); }
-  [data-rc-coach] .co-pbar__hint { font-size: 0.875rem; color: var(--cb-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  /* the right-hand label and hint give way first (flex-shrink 99): a narrow board keeps the player's name and colour
+     (staging M5: at 768 × 591 the opponent's name shrank to nothing) */
+  [data-rc-coach] .co-pbar__right { flex: 0 99 auto; max-width: 55%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--cb-text-soft); }
+  [data-rc-coach] .co-pbar__hint { flex: 0 99 auto; font-size: 0.875rem; color: var(--cb-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   [data-rc-coach] .co-whatif { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
   [data-rc-coach] .co-board { width: 100%; height: 100%; }
 
@@ -141,11 +147,14 @@
   [data-rc-coach] .co-labels > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.06em; }
 
   /* ── composer ── */
-  [data-rc-coach] .co-form { display: flex; gap: 6px; margin: 0; min-width: 0; }
+  [data-rc-coach] .co-form { display: flex; align-items: flex-end; gap: 6px; margin: 0; min-width: 0; }
+  /* a one-line textarea (48 px) that grows with Shift+Enter lines up to four (field-sizing; elsewhere it scrolls) */
   [data-rc-coach] .co-input {
-    flex: 1 1 auto; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid var(--cb-border-strong); border-radius: 0;
-    background: var(--cb-bg); color: var(--cb-text); font: 0.9375rem var(--font-sans);
+    flex: 1 1 auto; min-width: 0; height: 48px; padding: 13px 12px; border: 1px solid var(--cb-border-strong); border-radius: 0;
+    background: var(--cb-bg); color: var(--cb-text); font: 0.9375rem/20px var(--font-sans);
+    resize: none; overflow-y: auto; field-sizing: content; min-height: 48px; max-height: 108px;
   }
+  @supports (field-sizing: content) { [data-rc-coach] textarea.co-input { height: auto; } }
   [data-rc-coach] .co-input:focus-visible { outline: 2px solid var(--cb-text); outline-offset: -1px; }
   [data-rc-coach] .co-input:disabled { color: var(--cb-text-disabled); cursor: not-allowed; background: var(--cb-surface); border-color: var(--cb-border-subtle); }
   [data-rc-coach] .co-input:disabled::placeholder { color: var(--cb-text-disabled); }
@@ -175,6 +184,10 @@
   }
   [data-rc-coach] .co-ver > svg { width: 10px; height: 10px; flex: none; }
   [data-rc-coach] .co-caption { font: 500 0.625rem var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
+  /* a stored answer streamed again (`meta.replay`): "Earlier answer" above its text (the caption's look) */
+  [data-rc-coach] .co-coach[data-replay] > .co-coach__body::before {
+    content: "Earlier answer"; font: 500 0.625rem var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft);
+  }
   [data-rc-coach] .co-thinking { display: flex; gap: 10px; align-items: center; }
   [data-rc-coach] .co-thinking__lbl { font: 0.8125rem var(--font-mono); letter-spacing: 0.12em; color: var(--cb-text-soft); }
   [data-rc-coach] .co-card { padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--cb-bg); border: 1px solid var(--cb-border); }
@@ -188,9 +201,9 @@
   }
   [data-rc-coach] .co-row:hover { background: var(--cb-fill); }
   [data-rc-coach] .co-row:disabled { color: var(--cb-text-disabled); cursor: not-allowed; }
-  /* !important: the Button's `tap-target` utility sets position: relative from the later utilities layer, which left the
-     chip at the end of the scroll content, below the fold (verify-2 UI-1). An important declaration of this layer wins. */
-  [data-rc-coach] .co-newchip { position: sticky !important; bottom: 0; align-self: center; z-index: 1; box-shadow: var(--cb-shadow-pop); }
+  /* "New answer ↓" has its own row between the log and the footer: always on screen (verify-2 UI-1), never over the
+     reply (staging M5). */
+  [data-rc-coach] .co-newchip { flex: none; align-self: center; margin: 6px 0; box-shadow: var(--cb-shadow-pop); }
   [data-rc-coach] .co-notready { display: flex; flex-direction: column; gap: 10px; }
 
   /* sentences fade in (120 ms; none under reduced motion) */

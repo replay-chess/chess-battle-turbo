@@ -203,6 +203,8 @@ export const CoachContext = z.object({
     .object({
       ref: Ref,
       opponentName: z.string().max(100),
+      /** FIX-C (m6): the member's name as the review shows it (an imported game's own handle); absent → the account name. */
+      userName: z.string().max(120).optional(),
       /** The player bars' ratings ("tal_fan_77 1203 · Black"); null when the game has none. */
       userRating: z.number().int().min(0).max(4000).nullable().optional(),
       opponentRating: z.number().int().min(0).max(4000).nullable().optional(),
@@ -218,6 +220,7 @@ export const CoachContext = z.object({
   latestGame: z
     .object({
       opponentName: z.string().max(100),
+      userName: z.string().max(120).optional(),
       userRating: z.number().int().min(0).max(4000).nullable(),
       opponentRating: z.number().int().min(0).max(4000).nullable(),
       userColor: z.enum(["w", "b"]),

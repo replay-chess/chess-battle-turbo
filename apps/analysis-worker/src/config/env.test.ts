@@ -176,3 +176,14 @@ describe("P10 account environment", () => {
     refused({ ...test, ACCOUNT_DATA_KEYS: "a1:not base64!" }, /not base64/);
   });
 });
+
+describe("FIX-C D: COACH_TEXT_EFFORT", () => {
+  it("with REVIEW_LLM_TEXT on, a bad COACH_TEXT_EFFORT refuses the boot; a good one reaches the LLM settings (default low)", () => {
+    const on = { ...test, REVIEW_LLM_TEXT: "on", COACH_LLM_PROVIDER: "openrouter", OPENROUTER_API_KEY: "sk-or-placeholder", COACH_TEXT_MODEL: "test/model-a" };
+    assert.throws(() => loadEnv({ ...on, COACH_TEXT_EFFORT: "fast" }), (e: unknown) => e instanceof EnvError && /COACH_TEXT_EFFORT must be one of/.test(e.message));
+    const llm = loadEnv({ ...on, COACH_TEXT_EFFORT: "minimal" }).coach.llm;
+    assert.equal(llm?.provider === "openrouter" && llm.settings.effort, "minimal");
+    const def = loadEnv(on).coach.llm;
+    assert.equal(def?.provider === "openrouter" && def.settings.effort, "low");
+  });
+});

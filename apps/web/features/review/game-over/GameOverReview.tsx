@@ -27,6 +27,8 @@ import { useController, useGame, useView } from "@/features/game/screen/GameCont
 import { gameOverReviewPath } from "../paths";
 import { bucket10, trackReview } from "../telemetry";
 import {
+  coachLineVerified,
+  coachTextPending,
   GAME_OVER_COPY,
   GAME_OVER_FRESH_MS,
   gameOverModel,
@@ -80,15 +82,6 @@ function useStatus(facts: GameFacts, drive: boolean): ReviewStatusDTO | undefine
 function useModel(facts: GameFacts, drive: boolean): GameOverModel {
   const status = useStatus(facts, drive);
   return gameOverModel({ status, plies: facts.plies, fresh: facts.fresh });
-}
-
-/**
- * P7: the status's coach line passed the LLM verifier. A2 carries it as `review.coachLineVerified` (optional on the wire;
- * the socket-built status leaves it out); absent → false, so template text never gets the tag.
- */
-export function coachLineVerified(status: ReviewStatusDTO | undefined): boolean {
-  const review = status?.review;
-  return review?.ready === true && review.coachLine !== null && review.coachLineVerified === true;
 }
 
 function ArrowIcon() {
@@ -186,7 +179,8 @@ function Coach({ facts }: { facts: GameFacts }) {
   const line = gameOverModel({ status, plies: facts.plies, fresh: facts.fresh }).coachLine;
   const verified = line !== null && coachLineVerified(status);
   const llmText = useFlag("review-llm-text");
-  useReviewTextEvents(facts.ref, { enabled: llmText && !facts.demo && status?.analysis.status === "done" });
+  // While the line is still the template, the two delayed A2 reads cover a missed `review:text_ready` frame.
+  useReviewTextEvents(facts.ref, { enabled: llmText && !facts.demo && status?.analysis.status === "done", queued: coachTextPending(status) });
   // The line fades in when the coach's text replaces the template while the card is on screen, never on load.
   const firstVerified = useRef(verified);
   const reported = useRef<boolean | null>(null);

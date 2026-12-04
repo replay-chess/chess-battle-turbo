@@ -380,14 +380,50 @@ describe("STOP", () => {
     assert.equal(run(idle, { type: "STOP", now: T0 }), idle);
   });
 
-  it("done{stopped:true} (the beacon path) → stopped; Try again on a turn without a coach message resends the same clientId", () => {
+  it("done{stopped:true} (the beacon path) → stopped; Try again after it re-answers the coach message through CO-4", () => {
     let s = run(init(), ask("Why was 19.Qd2 a miss?"));
     s = run(s, ...streamActions(fixtureFrames({ kind: "answer", key: "why_marked" }).slice(0, 3)), { type: "DONE", clientId: CID, now: T0, frame: { verified: true, counted: false, truncated: false, stopped: true } });
     assert.equal(s.phase, "stopped");
-    const early = run(init(), ask("Why was 19.Qd2 a miss?"), { type: "STOP", now: T0 });
-    const again = run(early, { type: "RETRY", clientId: CID2, now: T0, target: { turnId: turn(early).id } });
-    assert.equal(again.request?.type, "ask");
-    assert.equal(again.request?.clientId, CID, "same clientId: the server dedupes");
+    const ref = turn(s).coachMessageRef!;
+    const again = run(s, { type: "RETRY", clientId: CID2, now: T0, target: { turnId: turn(s).id } });
+    assert.deepEqual(again.request, { seq: 2, type: "retry", clientId: CID2, ref });
+  });
+
+  it("M4: Stop after meta but before any text → Try again uses CO-4 retry on the coach message", () => {
+    let s = run(init(), ask("Why was 19.Qd2 a miss?"));
+    s = run(s, ...streamActions(fixtureFrames({ kind: "answer", key: "why_marked" }).slice(0, 1)));
+    assert.equal(turn(s).sentences.length, 0);
+    const ref = turn(s).coachMessageRef!;
+    assert.ok(ref);
+    s = run(s, { type: "STOP", now: T0 + 500 });
+    s = run(s, { type: "RETRY", clientId: CID2, now: T0 + 1_000, target: { turnId: turn(s).id } });
+    assert.deepEqual(s.request, { seq: 2, type: "retry", clientId: CID2, ref });
+    assert.equal(s.active, CID2);
+    s = play(s, { kind: "answer", key: "why_marked" }, CID2);
+    assert.equal(s.phase, "answered");
+  });
+
+  it("M4: Stop before meta → Try again re-asks with a fresh clientId (the old one would replay 'stopped')", () => {
+    let s = run(init(), ask("Why was 19.Qd2 a miss?"), { type: "STOP", now: T0 });
+    assert.equal(turn(s).coachMessageRef, null);
+    s = run(s, { type: "RETRY", clientId: CID2, now: T0 + 1_000, target: { turnId: turn(s).id } });
+    assert.equal(s.request?.type, "ask");
+    assert.equal(s.request?.clientId, CID2, "a fresh clientId: a new question, not the stopped one replayed");
+    assert.equal(s.request?.type === "ask" ? s.request.body.clientId : null, CID2);
+    assert.equal(s.request?.type === "ask" ? s.request.body.question : null, "Why was 19.Qd2 a miss?");
+    assert.equal(s.entries.length, 1, "the same bubble is re-answered");
+    assert.equal(turn(s).showQuestion, true);
+    // Frames of the fresh request reach the bubble.
+    s = play(s, { kind: "answer", key: "why_marked" }, CID2);
+    assert.equal(s.phase, "answered");
+  });
+
+  it("a failed send without a coach message (5xx/network) still resends the same clientId: the server dedupes", () => {
+    let s = run(init(), ask("Why was 19.Qd2 a miss?"), { type: "HTTP_ERROR", clientId: CID, now: T0, error: { status: 503, code: "internal" } });
+    assert.equal(turn(s).status, "failed");
+    s = run(s, { type: "RETRY", clientId: CID2, now: T0, target: { turnId: turn(s).id } });
+    assert.equal(s.request?.type, "ask");
+    assert.equal(s.request?.clientId, CID, "same clientId: the server dedupes");
   });
 });
 

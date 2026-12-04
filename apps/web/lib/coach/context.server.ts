@@ -88,6 +88,8 @@ export type CoachGameRow = {
   result: string | null;
   endedAt: unknown;
   opponentName: string;
+  /** FIX-C (m6): an imported game's own handle, or null. */
+  playerHandle?: string | null;
   ratingBefore: unknown;
   opponentRating: unknown;
   accuracy: unknown;
@@ -109,6 +111,7 @@ const GAME_COLUMNS = Prisma.sql`
   g."startingFen", g."startPly", g.moves, g."endMethod"::text AS "endMethod", g."timeClass"::text AS "timeClass",
   g."ecoCode", g."openingName",
   gp.color, gp.result::text AS result, gp."endedAt", gp."opponentName", gp."ratingBefore", gp."opponentRating", gp.accuracy,
+  CASE WHEN g.source <> 'REPLAY' THEN NULLIF(CASE gp.color WHEN 'w' THEN g."whiteName" ELSE g."blackName" END, '') END AS "playerHandle",
   a."gradedPlies", a."totalPlies", a.evals, a.best, a.judgements, a.lines, a."middlegamePly", a."endgamePly",
   pr.content, pr.progress`;
 
@@ -157,6 +160,8 @@ export type CoachGame = {
   input: CoachGameInput;
   /** UI only: rendered from the database, never sent to the model (D15). "" → "your opponent". */
   opponentName: string;
+  /** FIX-C (m6), UI only: an imported game's own handle (the review's "you" name), else null (the account name). */
+  userName: string | null;
   /** UI only (the player bars): the ratings both sides played at, when known. */
   userRating: number | null;
   opponentRating: number | null;
@@ -210,6 +215,7 @@ export function coachGameOf(row: CoachGameRow): CoachGame {
     ref: row.ref,
     input,
     opponentName: row.opponentName,
+    userName: typeof row.playerHandle === "string" && row.playerHandle.trim() ? row.playerHandle.trim().slice(0, 120) : null,
     userRating: intOrNull(row.ratingBefore),
     opponentRating: intOrNull(row.opponentRating),
     userColor,
@@ -366,6 +372,7 @@ export async function getCoachPage(
         game: {
           ref: game.ref,
           opponentName: opponentOf(game).slice(0, 100),
+          ...(game.userName ? { userName: game.userName } : {}),
           userRating: game.userRating,
           opponentRating: game.opponentRating,
           userColor: game.userColor,
@@ -396,7 +403,7 @@ export async function getCoachPage(
       nextCursor: thread?.nextCursor ?? null,
       game: null,
       latestGame: latest
-        ? { opponentName: opponentOf(latest).slice(0, 100), userRating: latest.userRating, opponentRating: latest.opponentRating, userColor: latest.userColor }
+        ? { opponentName: opponentOf(latest).slice(0, 100), ...(latest.userName ? { userName: latest.userName } : {}), userRating: latest.userRating, opponentRating: latest.opponentRating, userColor: latest.userColor }
         : null,
       analysis: latest ? latest.analysis : { status: "none", gradedPlies: 0, totalPlies: 0 },
       quota: quota.quota,

@@ -2626,6 +2626,10 @@
                     ],
                     "type": "string"
                   },
+                  "userName": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
                   "userRating": {
                     "anyOf": [
                       {
@@ -2678,6 +2682,10 @@
                       "w",
                       "b"
                     ],
+                    "type": "string"
+                  },
+                  "userName": {
+                    "maxLength": 120,
                     "type": "string"
                   },
                   "userRating": {

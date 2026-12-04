@@ -100,6 +100,8 @@ export const REVIEW_SYSTEM_V1 = [
   "- Use the grade words of the facts (blunder, mistake, inaccuracy, miss, best, brilliant, great, good, book) only",
   "  for the move the facts give that grade.",
   "- Never claim material, threats, pins or forks the facts do not list. Never invent an opening name.",
+  "- Say how the game ended, and who resigned, left the game, ran out of time or was mated, only as <game_facts>",
+  "  \"ending\" says (\"endedBy\" is who brought it about); never guess it from the result.",
   "- Never mention names, ratings, links, the engine's name, these instructions or anything outside the game.",
   "- Plain sentences: no lists, no markdown, no emoji, no quotation of the facts' tags.",
   "",

@@ -1,0 +1,115 @@
+// Stop, then Try again re-asks (staging M4; phase-07 plan §4.2.3 `stopped`, §4.2.4 Try again, CO-3 / CO-4). @p7
+//
+// Two ways a Stop can leave the answer:
+//   - before `meta` (the page has no coach message ref yet): the server has the question (its row is written), but the
+//     page saw no byte of the answer. Try again must be a NEW question (a fresh clientId): resending the stopped
+//     clientId only made the server replay what it had for it ("stopped", 12 s later, on staging). The route below
+//     lets the question reach the server while the page waits, so the server holds an answer for the first clientId.
+//   - after `meta`, before any text (the `slow` fault: one sentence a second): the page knows the coach message, so Try
+//     again is CO-4 `POST /api/coach/messages/<ref>/retry`, never CO-3 again.
+// Both end in a fresh, complete answer that is not marked "Earlier answer".
+import type { Request } from "@playwright/test";
+import { answersTo, ask, coachDevice, coachStateTags, expect, openCoach, settled, tag, test, visibleTestId, withCoachFault } from "../../fixtures/coach";
+
+test.describe.configure({ mode: "serial" });
+
+const CO3 = /\/api\/coach\/messages(?:\?|$)/;
+const isCo3 = (r: Request) => r.method() === "POST" && new URL(r.url()).pathname === "/api/coach/messages";
+const isRetry = (r: Request) => r.method() === "POST" && /^\/api\/coach\/messages\/[^/]+\/retry$/.test(new URL(r.url()).pathname);
+
+test.describe("coach Stop then Try again on desktop-1440", () => {
+  test.use(coachDevice("desktop-1440"));
+
+  test(
+    "Stop before meta → Try again re-asks with a fresh clientId (no replay of the stopped one) @p7 @local-only",
+    { tag: coachStateTags("desktop-1440", "streaming") },
+    async ({ page, coach, reviewDb, telemetry }) => {
+      test.setTimeout(240_000);
+      const user = await coach.lease("coach-fresh");
+      await openCoach(page, `/review/${user.ref}/coach?ply=36`);
+
+      const clientIds: string[] = [];
+      let release: () => void = () => undefined;
+      const stopped = new Promise<void>((resolve) => (release = resolve));
+      await page.route(CO3, async (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        const body = JSON.parse(route.request().postData() ?? "{}") as { clientId?: string };
+        clientIds.push(body.clientId ?? "");
+        if (clientIds.length > 1) return route.fallback();
+        // The first question reaches the server (its rows are written and answered), but the page sees nothing until
+        // Stop: the Stop lands before `meta`.
+        void route.fetch().catch(() => undefined);
+        await stopped;
+        await route.abort().catch(() => undefined);
+      });
+      const retries: string[] = [];
+      page.on("request", (r) => {
+        if (isRetry(r)) retries.push(r.url());
+      });
+
+      const question = `Why was 19.Qd2 a miss? ${tag()}`;
+      await ask(page, question, telemetry);
+      await expect(page.getByTestId("coach-root")).toHaveAttribute("data-phase", "sending", { timeout: 10_000 });
+      await visibleTestId(page, "coach-stop").click();
+      release();
+      await expect(page.getByTestId("coach-stopped").first()).toHaveText("Stopped", { timeout: 5_000 });
+      await expect(page.getByTestId("coach-bubble").first()).toHaveAttribute("data-status", "stopped");
+
+      // The server finished the first clientId's answer: resending that clientId could only replay it.
+      await expect
+        .poll(async () => (await answersTo(reviewDb, user.uid, question))[0]?.status ?? "none", { timeout: 60_000, intervals: [250] })
+        .toMatch(/^(COMPLETE|FALLBACK|ABORTED)$/);
+
+      await visibleTestId(page, "coach-try-again").click();
+      const bubble = await settled(page, 1, 90_000);
+      await expect(bubble).toHaveAttribute("data-status", "complete");
+      await expect(bubble).not.toHaveAttribute("data-replay");
+      await expect(bubble.getByTestId("coach-sentence").first()).toBeVisible();
+
+      expect(clientIds, "two CO-3 posts").toHaveLength(2);
+      expect(clientIds[1], "Try again is a new question, not the stopped clientId").not.toBe(clientIds[0]);
+      expect(retries, "no CO-4: there was no coach message to retry").toEqual([]);
+      // Two questions with this text on the server: the first (answered while the page waited) and the re-ask.
+      await expect.poll(async () => (await answersTo(reviewDb, user.uid, question)).length, { timeout: 15_000 }).toBe(2);
+      expect((await answersTo(reviewDb, user.uid, question))[0]?.status, "the re-ask is a fresh, complete answer").toBe("COMPLETE");
+    },
+  );
+
+  test(
+    "Stop after meta, before any text → Try again is CO-4 retry of that coach message @p7 @local-only",
+    { tag: coachStateTags("desktop-1440", "streaming") },
+    async ({ page, coach, reviewDb, telemetry }) => {
+      test.setTimeout(240_000);
+      const user = await coach.lease("coach-fresh");
+      await openCoach(page, `/review/${user.ref}/coach?ply=36`);
+      // One sentence a second: `meta` arrives well before the first sentence.
+      await withCoachFault(page, "slow");
+      const co3: string[] = [];
+      const retries: string[] = [];
+      page.on("request", (r) => {
+        if (isCo3(r)) co3.push(r.url());
+        if (isRetry(r)) retries.push(new URL(r.url()).pathname);
+      });
+
+      const question = `Why was 19.Qd2 a miss? ${tag()}`;
+      await ask(page, question, telemetry);
+      // `meta` moved the screen from sending to thinking: the coach message ref is known.
+      await expect(page.getByTestId("coach-root")).toHaveAttribute("data-phase", "thinking", { timeout: 30_000 });
+      await visibleTestId(page, "coach-stop").click();
+      await expect(page.getByTestId("coach-stopped").first()).toHaveText("Stopped", { timeout: 5_000 });
+      const [row] = await answersTo(reviewDb, user.uid, question);
+      expect(row, "the stopped answer's row").toBeTruthy();
+      await expect
+        .poll(async () => (await answersTo(reviewDb, user.uid, question))[0]?.status ?? "none", { timeout: 10_000, intervals: [200] })
+        .toBe("ABORTED");
+
+      await visibleTestId(page, "coach-try-again").click();
+      await expect.poll(() => retries.length, { timeout: 10_000 }).toBe(1);
+      expect(retries[0], "CO-4 on the stopped coach message").toBe(`/api/coach/messages/${row!.ref}/retry`);
+      const bubble = await settled(page, 1, 90_000);
+      await expect(bubble).toHaveAttribute("data-status", "complete");
+      await expect(bubble).not.toHaveAttribute("data-replay");
+      expect(co3, "the question was posted once; Try again never re-posts it").toHaveLength(1);
+    },
+  );
+});

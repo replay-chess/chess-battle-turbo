@@ -14,6 +14,8 @@ import type {
   ChatMessage,
   ClassifiedError,
   CostSource,
+  EffortFallback,
+  EmptyReason,
   ErrorKind,
   ReasoningEffort,
   StopReason,
@@ -22,7 +24,7 @@ import type {
   TokenUsage,
 } from "@repo/contracts/internal/openrouter";
 
-export type { AssistantMessage, Capability, ChatMessage, ErrorKind, StopReason, TextPart, ToolDef, TokenUsage };
+export type { AssistantMessage, Capability, ChatMessage, EffortFallback, EmptyReason, ErrorKind, ReasoningEffort, StopReason, TextPart, ToolDef, TokenUsage };
 
 export const LLM_PROVIDERS = ["openrouter", "mock"] as const;
 export type LlmProviderName = (typeof LLM_PROVIDERS)[number];
@@ -83,7 +85,14 @@ export type LlmRequest = {
   responseFormat?: { name: string; schema: Record<string, unknown>; strict?: boolean };
   /** Default COACH_MAX_TOKENS. */
   maxTokens?: number;
-  /** OpenRouter `reasoning: {effort: COACH_EFFORT}`; the caller sets it from the `coach-reasoning` flag. */
+  /**
+   * FIX-C D: reasoning continuity in a tool loop (the caller sets it from the `coach-reasoning` flag). True: the
+   * assistant turns' `reasoning_details` / `reasoning` go back unchanged (plan D14). False (default): they are stripped
+   * from the request (fewer input tokens). The effort itself is ALWAYS sent: `reasoning: {effort}` with COACH_EFFORT
+   * (purpose chat) or COACH_TEXT_EFFORT (purpose text), whatever this field says.
+   */
+  reasoningContinuity?: boolean;
+  /** @deprecated FIX-C D: read as `reasoningContinuity` (it no longer switches the effort on or off). */
   reasoning?: boolean;
   /** Abort: the caller's stop (client gone, beacon, deadline). The stream ends with `stop{aborted}`, never throws. */
   signal?: AbortSignal;
@@ -132,6 +141,20 @@ export type LlmFinal = {
   generationId: string | null;
   firstTokenMs: number | null;
   latencyMs: number;
+  // FIX-C D (additive; the OpenRouter provider always sets them, the mock leaves them out):
+  /** COACH_EFFORT / COACH_TEXT_EFFORT for this purpose (null when the model is known to lack reasoning). */
+  requestedEffort?: ReasoningEffort | null;
+  /** The effort the answering request sent (null = sent without `reasoning`). */
+  effort?: ReasoningEffort | null;
+  /** Each effort change of this call: remembered from an earlier rejection, a 400 rejection, the empty-answer retry. */
+  effortFallbacks?: EffortFallback[];
+  /** True when the call was retried once at a lower effort after an answer with no content at `max_tokens`. */
+  emptyRetry?: boolean;
+  /**
+   * Set when the call ends with no content because every `max_tokens` went to reasoning (after the one lowered retry):
+   * `stop` is then `max_tokens` with empty text. The pipeline maps it to `fallback{unverified}` and logs this reason.
+   */
+  emptyReason?: EmptyReason | null;
 };
 
 export type LlmStream = AsyncIterable<LlmEvent> & {
@@ -199,7 +222,10 @@ export type OpenRouterSettings = {
   prices: import("@repo/contracts/internal/openrouter").PriceTable | null;
   promptCache: boolean;
   systemCacheTtl: "5m" | "1h";
+  /** COACH_EFFORT (default low): `reasoning.effort` of every chat request (FIX-C D: always sent). */
   effort: ReasoningEffort;
+  /** COACH_TEXT_EFFORT: `reasoning.effort` of every text request (the hint wording); unset → low (chat-only callers). */
+  textEffort?: ReasoningEffort;
   maxTokens: number;
   /** Per attempt (connect to last byte); the coach's own deadlines (§7.4) are shorter and come in through `signal`. */
   timeoutMs: number;

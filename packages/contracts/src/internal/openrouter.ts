@@ -106,6 +106,11 @@ export type ProviderPrefs = z.infer<typeof ProviderPrefs>;
 export const REASONING_EFFORTS = ["max", "xhigh", "high", "medium", "low", "minimal", "none"] as const;
 export const ReasoningEffort = z.enum(REASONING_EFFORTS);
 export type ReasoningEffort = z.infer<typeof ReasoningEffort>;
+/** FIX-C D: the efforts from the least reasoning to the most (the order the capability fallback walks). */
+export const EFFORTS_ASCENDING: readonly ReasoningEffort[] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+export function effortRank(effort: ReasoningEffort): number {
+  return EFFORTS_ASCENDING.indexOf(effort);
+}
 export const Reasoning = z.strictObject({
   effort: ReasoningEffort.optional(),
   max_tokens: z.int().positive().optional(),
@@ -375,6 +380,13 @@ export type ClassifiedError = {
   moderated: boolean;
   status: number;
   message: string;
+  /**
+   * FIX-C D: a `capability` error about the reasoning EFFORT value (the model rejects this value, e.g. "none"), not
+   * about reasoning itself: the client retries with the next accepted value instead of dropping `reasoning`.
+   */
+  effort?: boolean;
+  /** FIX-C D: `error.metadata` as text (≤ 500 chars), to find which model of a `models[]` list an error names. */
+  detail?: string;
 };
 
 const NOT_SUPPORTED = /(not supported|unsupported|does not support|doesn'?t support|no endpoints found that (support|can handle)|not available for this model|is not enabled for)/i;
@@ -393,6 +405,17 @@ export function capabilityInMessage(message: string): Capability | null | undefi
   return /requested parameters|parameters/i.test(message) ? null : undefined;
 }
 
+const EFFORT_WORD = /(?<![a-z])effort(?![a-z])/i; // also `reasoning_effort`, `reasoning.effort`
+const EFFORT_VALUE = /\b(none|minimal|low|medium|high|xhigh|max)\b/i;
+
+function safeJson(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? "";
+  } catch {
+    return "";
+  }
+}
+
 function numericCode(code: number | string | undefined, status: number): number {
   const n = typeof code === "number" ? code : Number(code);
   return Number.isInteger(n) && n >= 100 && n <= 599 ? n : status;
@@ -409,7 +432,8 @@ export function classifyError(input: { status: number; error?: ErrorBody | null;
   const message = (input.error?.message ?? input.message ?? "").slice(0, 500);
   const status = input.status === 200 ? numericCode(input.error?.code, 502) : input.status;
   const meta = input.error?.metadata ?? null;
-  const base = { capability: null, moderated: false, status, message };
+  const detail = meta ? safeJson(meta).slice(0, 500) : undefined;
+  const base = { capability: null, moderated: false, status, message, ...(detail ? { detail } : {}) };
   if (status === 429) return { ...base, kind: "rate_limited", retryable: true };
   if (status === 402) return { ...base, kind: "credits", retryable: false };
   if (status === 401) return { ...base, kind: "auth", retryable: false };
@@ -418,6 +442,12 @@ export function classifyError(input: { status: number; error?: ErrorBody | null;
     return { ...base, kind: "auth", retryable: false, moderated };
   }
   if (status === 400 || status === 404 || status === 422) {
+    // FIX-C D: an error about the effort VALUE ("reasoning.effort 'none' is not supported") steps the effort; one
+    // that says reasoning itself is unsupported (no effort value named) drops `reasoning` as before.
+    const text = `${message} ${detail ?? ""}`;
+    if (EFFORT_WORD.test(text) && (EFFORT_VALUE.test(text) || !NOT_SUPPORTED.test(text))) {
+      return { ...base, kind: "capability", retryable: false, capability: "reasoning", effort: true };
+    }
     const cap = capabilityInMessage(message);
     if (cap !== undefined) return { ...base, kind: "capability", retryable: false, capability: cap };
     return { ...base, kind: "bad_request", retryable: false };
@@ -457,10 +487,12 @@ export function capabilitiesUsed(req: ChatRequest): Capability[] {
 
 /**
  * When an error names no capability ("No endpoints found that can handle the requested parameters", which
- * `provider.require_parameters` produces), drop the least needed routing parameter first: reasoning, structured
- * output, tools. `cache_control` is content, not a routing parameter, so only an error naming it drops it.
+ * `provider.require_parameters` produces), drop the least needed routing parameter first: structured output (the JSON
+ * comes back as text, `extractJson`), then reasoning, then tools. FIX-C D: reasoning is no longer first: without an
+ * explicit effort a model that reasons by default can spend all of max_tokens on reasoning and answer nothing.
+ * `cache_control` is content, not a routing parameter, so only an error naming it drops it.
  */
-const DROP_ORDER: readonly Capability[] = ["reasoning", "structured_output", "tools"];
+const DROP_ORDER: readonly Capability[] = ["structured_output", "reasoning", "tools"];
 export function capabilityToDrop(req: ChatRequest, named: Capability | null): Capability | null {
   const used = capabilitiesUsed(req);
   if (named) return used.includes(named) ? named : null;
@@ -608,10 +640,11 @@ export function parsePositiveInt(name: string, raw: string | undefined, fallback
   return n;
 }
 
-export function parseEffort(raw: string | undefined, fallback: ReasoningEffort): ReasoningEffort {
+/** `COACH_EFFORT` (web chat) / `COACH_TEXT_EFFORT` (worker review text, web hint wording): unset → `fallback`. */
+export function parseEffort(raw: string | undefined, fallback: ReasoningEffort, name = "COACH_EFFORT"): ReasoningEffort {
   if (raw === undefined || raw.trim() === "") return fallback;
   const parsed = ReasoningEffort.safeParse(raw.trim());
-  if (!parsed.success) throw new OpenRouterConfigError(`COACH_EFFORT must be one of ${REASONING_EFFORTS.join(", ")}`);
+  if (!parsed.success) throw new OpenRouterConfigError(`${name} must be one of ${REASONING_EFFORTS.join(", ")}`);
   return parsed.data;
 }
 
@@ -662,6 +695,63 @@ export function providerFor(req: Pick<ChatRequest, "tools" | "response_format">,
  */
 export class CapabilityMap {
   private readonly off = new Map<string, Map<Capability, string>>();
+  /** FIX-C D: effort values a model rejected (HTTP 400), with the reason, and values it answered with. */
+  private readonly effortsRejected = new Map<string, Map<ReasoningEffort, string>>();
+  private readonly effortsAccepted = new Map<string, Set<ReasoningEffort>>();
+
+  markEffortRejected(model: string, effort: ReasoningEffort, reason: string): void {
+    let m = this.effortsRejected.get(model);
+    if (!m) {
+      m = new Map();
+      this.effortsRejected.set(model, m);
+    }
+    m.set(effort, reason.slice(0, 200));
+    this.effortsAccepted.get(model)?.delete(effort);
+  }
+
+  markEffortAccepted(model: string, effort: ReasoningEffort): void {
+    if (this.effortsRejected.get(model)?.has(effort)) return;
+    let s = this.effortsAccepted.get(model);
+    if (!s) {
+      s = new Set();
+      this.effortsAccepted.set(model, s);
+    }
+    s.add(effort);
+  }
+
+  /** True when any of `models` is known to reject `effort`. */
+  isEffortRejected(models: readonly string[], effort: ReasoningEffort): boolean {
+    return models.some((m) => this.effortsRejected.get(m)?.has(effort) ?? false);
+  }
+
+  /** True when one of `models` has answered a request with `effort`. */
+  isEffortAccepted(models: readonly string[], effort: ReasoningEffort): boolean {
+    return models.some((m) => this.effortsAccepted.get(m)?.has(effort) ?? false);
+  }
+
+  /**
+   * The effort to send for `wanted` to a request naming `models` (the primary and its fallbacks): `wanted` unless one
+   * of them rejected it, else the nearest higher value none rejected, else the nearest lower one; null when every
+   * value is rejected (send no `reasoning`). `below` keeps the answer strictly under that value (the lowered retry);
+   * `exclude` treats more values as rejected for this call only.
+   */
+  effortFor(models: readonly string[], wanted: ReasoningEffort, opts: { below?: ReasoningEffort; exclude?: ReadonlySet<ReasoningEffort> } = {}): ReasoningEffort | null {
+    const limit = opts.below === undefined ? EFFORTS_ASCENDING.length : effortRank(opts.below);
+    const ok = (e: ReasoningEffort) => effortRank(e) < limit && !this.isEffortRejected(models, e) && !(opts.exclude?.has(e) ?? false);
+    const start = effortRank(wanted);
+    for (let i = start; i < EFFORTS_ASCENDING.length; i += 1) if (ok(EFFORTS_ASCENDING[i]!)) return EFFORTS_ASCENDING[i]!;
+    for (let i = start - 1; i >= 0; i -= 1) if (ok(EFFORTS_ASCENDING[i]!)) return EFFORTS_ASCENDING[i]!;
+    return null;
+  }
+
+  /** What is known about efforts, per model (logs and tests). */
+  effortSnapshot(): Record<string, { rejected: ReasoningEffort[]; accepted: ReasoningEffort[] }> {
+    const out: Record<string, { rejected: ReasoningEffort[]; accepted: ReasoningEffort[] }> = {};
+    for (const model of new Set([...this.effortsRejected.keys(), ...this.effortsAccepted.keys()])) {
+      out[model] = { rejected: [...(this.effortsRejected.get(model)?.keys() ?? [])], accepted: [...(this.effortsAccepted.get(model) ?? [])] };
+    }
+    return out;
+  }
 
   isOff(model: string, cap: Capability): boolean {
     return this.off.get(model)?.has(cap) ?? false;
@@ -694,6 +784,8 @@ export class CapabilityMap {
 
   clear(): void {
     this.off.clear();
+    this.effortsRejected.clear();
+    this.effortsAccepted.clear();
   }
 }
 
@@ -708,4 +800,130 @@ export function applyKnownCapabilities(req: ChatRequest, model: string, map: Cap
     }
   }
   return { request, dropped };
+}
+
+// ── Reasoning effort (FIX-C D) ──────────────────────────────────────────────────────────────────────────────────
+//
+// Every chat and review-text request carries `reasoning: {effort}` (COACH_EFFORT / COACH_TEXT_EFFORT): without it,
+// models that reason by default can spend the whole `max_tokens` on reasoning and return no content. Per call:
+//   - a 400 naming the effort value (or a bare 400 on a value this model never answered with: one guess) → retry with
+//     the next value up (none < minimal < low < medium < high < xhigh < max); after EFFORT_MAX_STEPS steps the
+//     parameter is dropped. A rejection is remembered for the process (`CapabilityMap`) against the model the error
+//     names, else the requested model; a guess is remembered only once the stepped retry succeeds;
+//   - a 400 saying reasoning itself is unsupported → `reasoning` dropped (the capability path, `capabilityFallbacks`);
+//   - an answer cut at `max_tokens` with no content and no tool call → ONE retry at the lowest value under the one used
+//     that the model is not known to reject; a second such answer (or no lower value) ends with `emptyReason`.
+
+/** Why an answer has no content although the call succeeded: every `max_tokens` went to reasoning. */
+export const EMPTY_REASON_MAX_TOKENS = "max_tokens_no_content" as const;
+export type EmptyReason = typeof EMPTY_REASON_MAX_TOKENS;
+
+export type EffortFallbackReason = "remembered" | "rejected" | "max_tokens_no_content";
+/** One effort change of a call: `to: null` = sent without `reasoning`. */
+export type EffortFallback = { from: ReasoningEffort; to: ReasoningEffort | null; reason: EffortFallbackReason };
+
+/** Effort steps per call after rejections (then the parameter is dropped). */
+export const EFFORT_MAX_STEPS = 2;
+
+/** An answer stopped by `max_tokens` with no content and no tool call (the whole budget went to reasoning). */
+export function noContentAtLimit(a: { text: string; toolCalls: number; refusal: string | null | undefined; finishReason: string | null | undefined }): boolean {
+  return stopReasonOf(a.finishReason, a.refusal) === "max_tokens" && a.text.trim() === "" && a.toolCalls === 0;
+}
+
+/** The model of `models` an error's message or metadata names (the longest match), or null. */
+export function modelNamedIn(err: Pick<ClassifiedError, "message" | "detail">, models: readonly string[]): string | null {
+  const text = `${err.message} ${err.detail ?? ""}`;
+  return [...models].sort((a, b) => b.length - a.length).find((m) => text.includes(m)) ?? null;
+}
+
+/** The effort of one call (its attempts and retries). Shared by the web chat client and the worker's text client. */
+export class EffortPlan {
+  /** The effort the next attempt sends; null = no `reasoning` parameter. */
+  current: ReasoningEffort | null;
+  /** COACH_EFFORT / COACH_TEXT_EFFORT; null when the model is known to lack reasoning. */
+  readonly requested: ReasoningEffort | null;
+  readonly fallbacks: EffortFallback[] = [];
+  /** The lowered retry after an answer with no content at `max_tokens` was made. */
+  emptyRetried = false;
+  private steps = 0;
+  private guess: { effort: ReasoningEffort; model: string; reason: string } | null = null;
+  private below: ReasoningEffort | undefined;
+  private readonly tried = new Set<ReasoningEffort>();
+
+  constructor(
+    private readonly map: CapabilityMap,
+    private readonly models: readonly string[],
+    wanted: ReasoningEffort | null,
+  ) {
+    this.requested = wanted;
+    this.current = wanted === null ? null : map.effortFor(models, wanted);
+    if (wanted !== null && this.current !== wanted) this.fallbacks.push({ from: wanted, to: this.current, reason: "remembered" });
+  }
+
+  /** True when an effort was asked for and the request now goes without `reasoning`. */
+  get dropped(): boolean {
+    return this.requested !== null && this.current === null;
+  }
+
+  /** `req` with `reasoning: {effort: current}`, or without `reasoning` when current is null. */
+  apply(req: ChatRequest): ChatRequest {
+    const out: ChatRequest = { ...req };
+    if (this.current === null) delete out.reasoning;
+    else out.reasoning = { effort: this.current };
+    return out;
+  }
+
+  /** The capability path dropped `reasoning` (the model lacks it). */
+  disable(): void {
+    this.current = null;
+  }
+
+  /** After a failed attempt: true when the effort changed and the request goes again (with `apply`). */
+  onError(err: ClassifiedError): boolean {
+    const used = this.current;
+    if (used === null) return false;
+    const rejected = err.kind === "capability" && err.capability === "reasoning" && err.effort === true;
+    const bare400 = !rejected && err.kind === "bad_request" && err.status === 400 && this.guess === null && !this.map.isEffortAccepted(this.models, used);
+    if (!rejected && !bare400) return false;
+    const model = modelNamedIn(err, this.models) ?? this.models[0]!;
+    if (rejected) this.map.markEffortRejected(model, used, err.message);
+    else this.guess = { effort: used, model, reason: err.message };
+    this.tried.add(used);
+    if (this.steps >= EFFORT_MAX_STEPS) {
+      // The lowered retry never goes without `reasoning`: a model that reasons by default would reason again.
+      if (this.below !== undefined) return false;
+      this.current = null;
+      this.fallbacks.push({ from: used, to: null, reason: "rejected" });
+      return true;
+    }
+    this.steps += 1;
+    const next = this.map.effortFor(this.models, used, { below: this.below, exclude: this.tried });
+    if (next === null && this.below !== undefined) return false;
+    this.current = next;
+    this.fallbacks.push({ from: used, to: next, reason: "rejected" });
+    return true;
+  }
+
+  /** After an answer: remembers the accepted value (and confirms a guessed rejection). */
+  onSuccess(servedModel: string | null | undefined): void {
+    if (this.guess) {
+      this.map.markEffortRejected(this.guess.model, this.guess.effort, this.guess.reason);
+      this.guess = null;
+    }
+    if (this.current !== null) this.map.markEffortAccepted(servedModel || this.models[0]!, this.current);
+  }
+
+  /** An answer with no content at `max_tokens`: true when ONE retry at a lower effort should follow. */
+  lowerAfterEmpty(): boolean {
+    if (this.emptyRetried) return false;
+    this.emptyRetried = true;
+    const used = this.current;
+    if (used === null) return false;
+    const next = this.map.effortFor(this.models, EFFORTS_ASCENDING[0]!, { below: used });
+    if (next === null) return false;
+    this.below = used;
+    this.current = next;
+    this.fallbacks.push({ from: used, to: next, reason: EMPTY_REASON_MAX_TOKENS });
+    return true;
+  }
 }

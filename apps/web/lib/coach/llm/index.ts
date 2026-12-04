@@ -7,7 +7,8 @@
 //   - `openrouter` under PERF_AUTH_BYPASS=true: k6 and e2e can never spend real money.
 // OPENROUTER_BASE_URL (the local fake server, e2e/mocks/openrouter-server.ts) is honoured only when testHooksEnabled()
 // (APP_ENV dev|test + ALLOW_TEST_HOOKS=1); otherwise it is ignored with a warning. No model id is written here:
-// COACH_CHAT_MODEL and COACH_TEXT_MODEL name them (examples only in .env.example).
+// COACH_CHAT_MODEL and COACH_TEXT_MODEL name them (examples only in .env.example). COACH_EFFORT (chat) and
+// COACH_TEXT_EFFORT (hint wording) are the `reasoning.effort` every request sends (FIX-C D; default low).
 import "server-only";
 import {
   normaliseBaseUrl,
@@ -78,6 +79,7 @@ export function llmConfigFromEnv(env: Env, opts: LlmEnvOptions): ResolvedLlmConf
       promptCache: parseSwitch("COACH_PROMPT_CACHE", env.COACH_PROMPT_CACHE, true),
       systemCacheTtl: ttl,
       effort: parseEffort(env.COACH_EFFORT, "low"),
+      textEffort: parseEffort(env.COACH_TEXT_EFFORT, "low", "COACH_TEXT_EFFORT"),
       maxTokens: parsePositiveInt("COACH_MAX_TOKENS", env.COACH_MAX_TOKENS, COACH_MAX_TOKENS_DEFAULT, COACH_MAX_TOKENS_LIMIT),
       timeoutMs: OPENROUTER_TIMEOUT_MS,
     };

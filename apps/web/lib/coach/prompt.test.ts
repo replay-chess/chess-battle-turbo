@@ -22,6 +22,8 @@ import {
   PROMPT_CANARY,
   PROMPT_VERSION,
   regenerateMessage,
+  draftVerdict,
+  afterDropped,
   SYSTEM_V1,
   systemMessage,
   turnMessage,
@@ -37,6 +39,14 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
  */
 const FROZEN: Readonly<Record<number, string>> = {
   1: "8d0cbda2a708dbf7052814d0cd5f0eaf40f18947fce803420d9da6210189fd81",
+  // FIX-C: claim rules 9-14 (labelled facts, sides, evals, relations, lines, story, placeholders).
+  2: "581f1d3446e4ff92a1d9d7b62238927db8a0773303edfdd71d4dba32aa40bc83",
+  // FIX-C live tuning: rules 1, 11, 13 and 15 (phrasing for the checker, no lists, the asked position's tense).
+  3: "70e65b507c2cbcabb0c52e2b503c8f9a38155a3af358500aca925731fb0d5da0",
+  // FIX-C round 5: rule 16 (material only as a line's "material" says; "check"; evals before a move).
+  4: "962610c2b321d6376dc5f8efb581a79d4e28a9804eb2b6bea59609d8f0dafd37",
+  // FIX-C (two-player test): rule 17 and the game block's "ending" / "endedBy" (who ended the game, from this side).
+  5: "08b42012d67f124eeaf1579217c9df780e2f2fac7ae37b0138f259c69d0a65dd",
 };
 
 function frozenBytes(): string {
@@ -46,8 +56,8 @@ function frozenBytes(): string {
 describe("prompt bytes (blocks 1–3)", () => {
   it("tools + system + the G-01 game block match the snapshot of PROMPT_VERSION", () => {
     const hash = createHash("sha256").update(frozenBytes()).digest("hex");
-    assert.ok(FROZEN[PROMPT_VERSION], `no snapshot for PROMPT_VERSION ${PROMPT_VERSION}: add one`);
-    assert.equal(hash, FROZEN[PROMPT_VERSION], "the prompt bytes changed: bump PROMPT_VERSION and add a snapshot row");
+    assert.ok(FROZEN[PROMPT_VERSION], `no snapshot for PROMPT_VERSION ${PROMPT_VERSION}: add one (${hash})`);
+    assert.equal(hash, FROZEN[PROMPT_VERSION], `the prompt bytes changed (${hash}): bump PROMPT_VERSION and add a snapshot row`);
   });
 
   it("identical bytes on every build (no clock, no randomness)", () => {
@@ -154,5 +164,33 @@ describe("message layout", () => {
     assert.equal(regen.role, "system");
     assert.match(String(regen.content), /^Your previous draft failed these checks: V2 '19\.Rxf6' not legal .*; V7 'blunder' .*Rewrite the answer\.$/);
     ChatMessage.parse(regen);
+  });
+});
+
+describe("draftVerdict (FIX-C drop-and-continue)", () => {
+  it("draft 1: kept with 2 shown, at most 1 dropped and the first sentence intact; else regenerated", () => {
+    assert.equal(draftVerdict(3, 0, 1), "accept");
+    assert.equal(draftVerdict(2, 1, 1), "accept");
+    assert.equal(draftVerdict(2, 1, 1, true), "regenerate");
+    assert.equal(draftVerdict(1, 1, 1), "regenerate");
+    assert.equal(draftVerdict(3, 2, 1), "regenerate");
+    assert.equal(draftVerdict(0, 0, 1), "regenerate");
+  });
+  it("draft 2: kept with its first sentence intact and 2 shown (or 1 with 1 dropped); else the fallback", () => {
+    assert.equal(draftVerdict(2, 3, 2), "accept");
+    assert.equal(draftVerdict(1, 1, 2), "accept");
+    assert.equal(draftVerdict(2, 1, 2, true), "fallback");
+    assert.equal(draftVerdict(1, 2, 2), "fallback");
+    assert.equal(draftVerdict(0, 0, 2), "fallback");
+  });
+});
+
+describe("afterDropped (FIX-C round 5)", () => {
+  it("drops a sentence that leans on the dropped one; strips a bare list word", () => {
+    assert.equal(afterDropped("That is why 20.Nb5 was a mistake."), null);
+    assert.equal(afterDropped("So the pawn hangs."), null);
+    assert.equal(afterDropped("Second, review the late moves 34.Be3 and 36.Bh4."), "Review the late moves 34.Be3 and 36.Bh4.");
+    assert.equal(afterDropped("Also give some attention to late-game piece play."), "Give some attention to late-game piece play.");
+    assert.equal(afterDropped("Your opponent replied 29…Qxf1+."), "Your opponent replied 29…Qxf1+.");
   });
 });

@@ -452,10 +452,11 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
         if (index < 0) return s;
         const turn = s.entries[index] as CoachTurn;
         if (turn.status === "complete" || turn.status === "pending" || turn.status === "streaming") return s;
-        // With a coach message on the server, CO-4 re-answers it; without one (the question never got a `meta`),
-        // the same question is resent with the same clientId and the server dedupes it.
+        // With a coach message on the server, CO-4 re-answers it. Without one (the question never got a `meta`): a
+        // failed send is resent with the same clientId (the server dedupes it), but a Stop before `meta` is a new
+        // question with a fresh clientId: the same clientId would only replay the aborted answer (staging M4).
         const ref = turn.coachMessageRef;
-        const clientId = ref ? a.clientId : turn.clientId;
+        const clientId = ref || turn.status === "stopped" ? a.clientId : turn.clientId;
         const entries = withTurn(s, index, {
           clientId,
           status: "pending",

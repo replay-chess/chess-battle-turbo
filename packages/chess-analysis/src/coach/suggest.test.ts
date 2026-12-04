@@ -58,6 +58,16 @@ describe("game chips", () => {
     assert.deepEqual(at(36).at(-1), { key: "what_if", label: "What if Nd5?" });
     assert.equal(whatIfCandidate("8/8/8/8/8/8/8/K6k w - - 0 1", []), null);
   });
+  it("staging m3: no label puts a space before its question mark ('What if Bg7?', never 'What if Bg7 ?'), at any ply", () => {
+    for (let ply = 0; ply <= r.san.length; ply++) {
+      for (const c of at(ply, { legendName: "Tal" })) {
+        assert.doesNotMatch(c.label, /\s[?!.,]/, `ply ${ply} ${c.key}: "${c.label}"`);
+        if (c.key === "what_if") assert.match(c.label, /^What if [^\s?]+\?$/, `ply ${ply}: "${c.label}"`);
+      }
+    }
+    // A black move with a number prefix and a check sign stays glued to the mark too.
+    assert.equal(whyLabel("18…Bg3+", J.BLUNDER), "Why was 18…Bg3+ a blunder?");
+  });
   it("the legend chip only when the caller passes a legend (flag coach-legend-chip)", () => {
     assert.ok(!at(36).some((c) => c.key === "legend_style"));
     const chips = at(36, { legendName: "Tal" });

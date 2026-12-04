@@ -20,7 +20,9 @@ test.describe("coach keyboard on desktop-1440", () => {
     async ({ page, coach, telemetry }) => {
       test.setTimeout(300_000);
       const user = await coach.lease("coach-fresh");
-      await openReview(page, user.ref);
+      // FIX-C (m1): `A` opens the coach on the position the review shows. The review opens on 18.fxe3 (ply 34), so the
+      // coach opens before 18…Bg3 (ply 35): a position with a move to talk about (the final position has none).
+      await openReview(page, user.ref, "?ply=34");
       // Keys pressed before hydration are lost: press until the coach opens.
       await retryUntil(
         async () => {

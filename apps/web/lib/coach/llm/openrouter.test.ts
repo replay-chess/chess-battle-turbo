@@ -58,6 +58,7 @@ function settings(over: Partial<OpenRouterSettings> = {}): OpenRouterSettings {
     promptCache: true,
     systemCacheTtl: "5m",
     effort: "low",
+    textEffort: "low",
     maxTokens: 1500,
     timeoutMs: 10_000,
     ...over,
@@ -129,6 +130,7 @@ describe("OpenRouter client: streaming", () => {
     assert.equal(sent.max_tokens, 1500);
     assert.ok(!JSON.stringify(sent).includes("hints") && !JSON.stringify(sent).includes("refusal"));
     assert.ok(JSON.stringify(sent).includes('"cache_control":{"type":"ephemeral"}'));
+    assert.deepEqual(sent.reasoning, { effort: "low" }, "FIX-C D: the effort is always explicit");
   });
 
   it("usage without cost is priced from the env price table; without a price at the conservative price (unknown, never free)", async () => {
@@ -307,14 +309,23 @@ describe("OpenRouter client: capability fallback", () => {
     assert.match(JSON.stringify(retried.messages), /Reply with one JSON object only/);
   });
 
-  it("'requested parameters' (no name): reasoning goes first, then structured output; cache markers stay", async () => {
+  it("'requested parameters' (no name): structured output goes first, then reasoning (FIX-C D); cache markers stay", async () => {
     await ctl.model(CHAT, { noReasoning: true, noStructured: true });
-    const final = await client().llm.stream(request({ reasoning: true, responseFormat: { name: "hint", schema: { type: "object" } } })).final();
-    assert.deepEqual(final.capabilityFallbacks, ["reasoning", "structured_output"]);
+    const final = await client().llm.stream(request({ responseFormat: { name: "hint", schema: { type: "object" } } })).final();
+    assert.deepEqual(final.capabilityFallbacks, ["structured_output", "reasoning"]);
     assert.equal(final.attempts, 3);
+    assert.equal(final.effort, null);
     const bodies = (await ctl.state()).requests.map((r) => r.body);
     assert.deepEqual((bodies[0]!.reasoning as { effort: string }).effort, "low");
+    assert.deepEqual((bodies[1]!.reasoning as { effort: string }).effort, "low", "reasoning outlives structured output");
+    assert.equal(bodies[2]!.reasoning, undefined);
     assert.ok(JSON.stringify(bodies[2]).includes("cache_control"));
+  });
+
+  it("only structured output missing: reasoning stays on the retried request", async () => {
+    await ctl.model(CHAT, { noStructured: true });
+    const final = await client().llm.stream(request({ responseFormat: { name: "hint", schema: { type: "object" } } })).final();
+    assert.deepEqual([final.capabilityFallbacks, final.attempts, final.effort], [["structured_output"], 2, "low"]);
   });
 
   it("COACH_PROMPT_CACHE=off strips cache markers without recording a capability fallback", async () => {
@@ -411,3 +422,125 @@ describe("OpenRouter client: abort", () => {
   });
 });
 
+
+// FIX-C D: explicit reasoning effort, the per-model effort fallback, the empty-answer retry, reasoning continuity and the
+// per-call log line. A scripted fetch (the reply is chosen from the recorded request body), no fake server.
+describe("OpenRouter client: reasoning effort (FIX-C D)", () => {
+  const A = "test/model-a";
+  type Body = { reasoning?: { effort?: string }; messages: { role: string; reasoning_details?: unknown }[]; stream?: boolean };
+  const sse = (chunks: unknown[]) =>
+    new Response(chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+  const json = (status: number, payload: unknown) => new Response(JSON.stringify(payload), { status, headers: { "content-type": "application/json" } });
+  const textStream = (text: string) =>
+    sse([
+      { id: "gen-t", model: A, choices: [{ index: 0, delta: { role: "assistant", content: text }, finish_reason: null }] },
+      { id: "gen-t", model: A, choices: [{ index: 0, delta: { content: "" }, finish_reason: "stop", native_finish_reason: "stop" }], usage: { prompt_tokens: 100, completion_tokens: 10 } },
+    ]);
+  const reasoningOnly = () =>
+    sse([
+      { id: "gen-r", model: A, choices: [{ index: 0, delta: { role: "assistant", content: "", reasoning: "thinking" }, finish_reason: null }] },
+      { id: "gen-r", model: A, choices: [{ index: 0, delta: { content: "" }, finish_reason: "length", native_finish_reason: "length" }], usage: { prompt_tokens: 100, completion_tokens: 1500, completion_tokens_details: { reasoning_tokens: 1500 } } },
+    ]);
+
+  function scripted(reply: (body: Body, n: number) => Response, over: Partial<OpenRouterSettings> = {}, caps = new CapabilityMap()) {
+    const bodies: Body[] = [];
+    const logs: { message: string; context: Record<string, unknown> }[] = [];
+    const llm = createOpenRouterProvider(settings({ chatModel: A, textModel: A, prices: { [A]: { prompt: 1, completion: 1 } }, ...over }), {
+      capabilities: caps,
+      sleep: async () => undefined,
+      log: (message, context) => logs.push({ message, context }),
+      fetch: (async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body)) as Body;
+        bodies.push(body);
+        return reply(body, bodies.length);
+      }) as typeof fetch,
+    });
+    return { llm, bodies, logs, caps };
+  }
+
+  const withReasoningTurn = (): LlmRequest["messages"] => [
+    ...request().messages,
+    { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "analyse_position", arguments: "{}" } }], reasoning_details: [{ type: "reasoning.text", text: "r" }] },
+    { role: "tool", tool_call_id: "call_1", content: "+0.3" },
+  ];
+
+  it("the effort is sent with continuity on and off; text requests use COACH_TEXT_EFFORT; continuity off strips reasoning_details", async () => {
+    const jsonAnswer = () => json(200, { id: "gen-j", model: A, choices: [{ index: 0, message: { role: "assistant", content: '{"text":"Look at f5."}' }, finish_reason: "stop" }], usage: { prompt_tokens: 50, completion_tokens: 8 } });
+    const { llm, bodies } = scripted((b) => (b.stream ? textStream("Qd2 is fine.") : jsonAnswer()), { effort: "medium", textEffort: "minimal" });
+    await llm.stream(request({ reasoningContinuity: true, messages: withReasoningTurn() })).final();
+    await llm.stream(request({ reasoningContinuity: false, messages: withReasoningTurn() })).final();
+    await llm.stream(request({ messages: withReasoningTurn() })).final();
+    await llm.complete(request({ purpose: "text" }));
+    assert.deepEqual(bodies.map((b) => b.reasoning), [{ effort: "medium" }, { effort: "medium" }, { effort: "medium" }, { effort: "minimal" }]);
+    const kept = (b: Body) => b.messages.some((m) => m.role === "assistant" && m.reasoning_details !== undefined);
+    assert.deepEqual(bodies.slice(0, 3).map(kept), [true, false, false], "continuity (the coach-reasoning flag) keeps them; off or unset strips them");
+    assert.equal(bodies[3]!.stream, false);
+  });
+
+  it("GLM-style 400 on effort none → minimal → low before the first byte; the next request of the process goes straight to low", async () => {
+    const rejects = new Set(["none", "minimal"]);
+    const reply = (b: Body) =>
+      rejects.has(b.reasoning?.effort ?? "") ? json(400, { error: { code: 400, message: `Invalid reasoning effort "${b.reasoning?.effort}" for this model` } }) : textStream("Qd2 is fine.");
+    const { llm, bodies, caps, logs } = scripted(reply, { effort: "none" });
+    const first = await llm.stream(request()).final();
+    assert.equal(first.text, "Qd2 is fine.");
+    assert.deepEqual(bodies.map((b) => b.reasoning?.effort), ["none", "minimal", "low"]);
+    assert.deepEqual([first.requestedEffort, first.effort, first.attempts], ["none", "low", 3]);
+    assert.deepEqual(first.effortFallbacks?.map((f) => `${f.from}>${f.to}:${f.reason}`), ["none>minimal:rejected", "minimal>low:rejected"]);
+    assert.equal(caps.isEffortRejected([A], "none"), true);
+    const second = await llm.stream(request()).final();
+    assert.deepEqual(bodies.slice(3).map((b) => b.reasoning?.effort), ["low"]);
+    assert.deepEqual([second.attempts, second.effortFallbacks], [1, [{ from: "none", to: "low", reason: "remembered" }]]);
+    assert.equal(logs.at(-1)!.context.effort_sent, "low");
+  });
+
+  it("reasoning unsupported → the parameter is dropped and remembered (capability fallback)", async () => {
+    const { llm, bodies } = scripted((b) => (b.reasoning ? json(400, { error: { code: 400, message: "Reasoning is not supported by this model" } }) : textStream("Qd2 is fine.")));
+    const final = await llm.stream(request()).final();
+    assert.deepEqual([final.capabilityFallbacks, final.effort], [["reasoning"], null]);
+    assert.deepEqual(bodies.map((b) => Boolean(b.reasoning)), [true, false]);
+    await llm.stream(request()).final();
+    assert.equal(bodies[2]!.reasoning, undefined, "remembered for the model");
+  });
+
+  it("max_tokens with no content: retried once at the lowest effort before any event; both calls billed; the log line says so", async () => {
+    const { llm, bodies, logs } = scripted((_b, n) => (n === 1 ? reasoningOnly() : textStream("Qd2 is fine.")));
+    const stream = llm.stream(request());
+    const events = await drain(stream);
+    const final = await stream.final();
+    assert.deepEqual(bodies.map((b) => b.reasoning?.effort), ["low", "none"]);
+    assert.deepEqual(events.map((e) => e.type), ["text", "usage", "stop"], "the empty first answer emitted nothing");
+    assert.deepEqual([final.text, final.stop, final.emptyRetry, final.emptyReason, final.effort], ["Qd2 is fine.", "end_turn", true, null, "none"]);
+    assert.deepEqual([final.usage.promptTokens, final.usage.completionTokens, final.usage.reasoningTokens], [200, 1510, 1500]);
+    assert.deepEqual(final.cost, { microUsd: 1710, source: "price" });
+    const line = logs.at(-1)!;
+    assert.equal(line.message, "coach.llm_call");
+    assert.deepEqual(
+      [line.context.requested_model, line.context.served_model, line.context.effort_requested, line.context.effort_sent, line.context.empty_retry, line.context.effort_fallbacks],
+      [A, A, "low", "none", true, "low>none:max_tokens_no_content"],
+    );
+    assert.ok(!JSON.stringify(logs).includes("Qd2"), "no text in the log");
+  });
+
+  it("max_tokens with no content twice: stop max_tokens with emptyReason (the pipeline's fallback); a cut answer with text is not retried", async () => {
+    const twice = scripted(() => reasoningOnly());
+    const final = await twice.llm.stream(request()).final();
+    assert.equal(twice.bodies.length, 2, "exactly one retry");
+    assert.deepEqual([final.stop, final.text, final.emptyReason, final.emptyRetry], ["max_tokens", "", "max_tokens_no_content", true]);
+    assert.equal(twice.logs.at(-1)!.context.empty_reason, "max_tokens_no_content");
+
+    const lowest = scripted(() => reasoningOnly(), { effort: "none" });
+    const none = await lowest.llm.stream(request()).final();
+    assert.deepEqual([lowest.bodies.length, none.emptyReason, none.emptyRetry], [1, "max_tokens_no_content", true], "nothing under none: no retry");
+
+    await ctl.scenario("max-tokens");
+    const cut = await client().llm.stream(request()).final();
+    assert.deepEqual([cut.stop, cut.emptyReason, cut.emptyRetry], ["max_tokens", null, false]);
+  });
+
+  it("the lowered retry failing before any output: the empty first answer stands, billed, never an error", async () => {
+    const { llm } = scripted((_b, n) => (n === 1 ? reasoningOnly() : json(401, { error: { code: 401, message: "No auth" } })));
+    const final = await llm.stream(request()).final();
+    assert.deepEqual([final.stop, final.emptyReason, final.usage.completionTokens], ["max_tokens", "max_tokens_no_content", 1500]);
+  });
+});
