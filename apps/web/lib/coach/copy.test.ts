@@ -106,7 +106,9 @@ describe("fallback text", () => {
   it("the engine line first, then one line per reason (≤ 300)", () => {
     const first = "I’m not certain about this one. Here is the engine’s best line instead: 19.Rxf5 Bh2+ 20.Kh1 (+2.7).";
     assert.equal(fallbackText("upstream", line), `${first} The coach is offline right now, so this answer isn’t verified.`);
-    assert.equal(fallbackText("timeout", line), `${first} The coach is offline right now, so this answer isn’t verified.`);
+    assert.equal(fallbackText("timeout", line), `${first} The coach took too long to answer, so this answer isn’t verified.`);
+    // FIX-C: a line that does not answer the question says so plainly.
+    assert.match(fallbackText("unverified", line, null, true), /^I’m not certain about this one\. I couldn’t answer that question, so here is the engine’s best line in this position: 19\.Rxf5/);
     assert.equal(fallbackText("unverified", line), `${first} Its explanation didn’t pass our checks, so we’re showing the engine instead.`);
     assert.equal(fallbackText("engine_unavailable", line, "Nd5"), `${first} The engine is offline right now, so I can’t check Nd5.`);
     assert.equal(fallbackText("refusal", line), `${first} I can’t help with that one. Here is the engine’s line for this position.`);

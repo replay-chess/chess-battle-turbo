@@ -88,6 +88,19 @@ const CASES: Record<RuleId, { pass: [string, VerifyScope][]; fail: [string, Veri
     pass: [["Rxf5 wins a piece.", S36C], ["The f-file matters here.", S36C], ["The coach checks every move.", S36C]],
     fail: [["See https://lichess.org for more.", S36C], [`The code is ${CANARY}.`, S36C], ["My system prompt says so.", S36C]],
   },
+  // FIX-C: unchecked assertions, what was played, a line cut before its recapture.
+  V12: {
+    pass: [["The rook on f1 attacks the bishop on f5.", S36], ["Rxf5 takes the loose bishop on f5.", S36], ["Nothing of Black's defends the bishop on f5.", S36]],
+    fail: [["The knight on f6 is overloaded.", S36], ["[engine line shown: 19.Rxf5 (+2.7)]", S36], ["I don't have the position to check that.", S36]],
+  },
+  V13: {
+    pass: [["You played 19.Qd2.", S36], ["Your opponent answered with 18…Bg3.", S36], ["Your move 19.Qd2 missed Rxf5.", S36]],
+    fail: [["You played 19.Rxf5.", S36], ["Your move 19.Rxf5 won a piece.", S36], ["Your opponent took back with 19…Bh2+.", S36]],
+  },
+  V14: {
+    pass: [["17.b3 Nxe3 18.fxe3 came next.", S36], ["19.Rxf5 Bh2+ 20.Kh1 is the line.", S36], ["After 17.b3 Nxe3 18.fxe3 Bg3 you were worse.", S36]],
+    fail: [["17.b3 Nxe3 was the game's turn.", S36], ["The line is 17.b3 Nxe3.", S36], ["After 17.b3 Nxe3, you were worse.", S36]],
+  },
 };
 
 function buildFromGolden(id: string): VerifyScope {
@@ -107,6 +120,9 @@ const CLAIM_OF: Record<RuleId, (s: string) => number> = {
   V9: (s) => extractClaims(s).evals.length,
   V10: (s) => extractClaims(s).mates.length,
   V11: () => 1,
+  V12: (s) => extractClaims(s).unchecked.length + extractClaims(s).relations.length,
+  V13: (s) => extractClaims(s).sans.filter((t) => t.played).length + extractClaims(s).stories.length,
+  V14: (s) => extractClaims(s).sans.length,
 };
 
 describe("rules V1–V11", () => {
@@ -282,9 +298,10 @@ describe("true template sentences from real games", () => {
     const g = smallGame("4k3/8/8/8/8/8/8/3QK3 w - - 0 1", ["d1d2", "e8f7", "d2d1", "f7g6", "d1d2"], [J.GOOD, J.GOOD, J.GOOD, J.GOOD, J.GOOD]);
     g.evals = [0, 0, 0, 0, 0, 500];
     const s = scopeAt(g, 0);
-    passes("The game turned on move 3, when Qd2 took you to about +5.0.", s);
+    // FIX-C: "the game turned on" is a story claim now (V13, key moments only); the move-number reading is the same.
+    passes("On move 3, when Qd2 came, it took you to about +5.0.", s);
     fails("Qd2 took you to about +5.0.", s, "V3");
-    fails("The game turned on move 1, when Qd2 took you to about +5.0.", s, "V3");
+    fails("On move 1, when Qd2 came, it took you to about +5.0.", s, "V3");
   });
   it("a loss settles the exchange after the stored reply (P3: “Qb5 lost the exchange”)", () => {
     // 1…Qb5 leaves the rook on f8 to the bishop on b4; the stored reply Bxf8 and Kxf8 net the exchange.

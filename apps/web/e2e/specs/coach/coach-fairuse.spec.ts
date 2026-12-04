@@ -54,8 +54,9 @@ for (const device of ["desktop-1440", "iphone"] as const satisfies readonly Coac
         await expect(link).toHaveAttribute("href", "/help#fair-use");
         await link.click();
         await page.waitForURL(/\/help#fair-use$/, { timeout: 60_000 });
-        // Phase 11's Help Center resolves `#fair-use` to its answer `a-fair-use` and opens it (HelpSearch deep links).
-        const answer = page.locator("#a-fair-use");
+        // Phase 11's Help Center: the answer's element id is `fair-use`, so the fragment matches it, and the deep link
+        // opens it (HelpSearch; staging m5: it was `a-fair-use`, which `#fair-use` did not match).
+        const answer = page.locator("#fair-use");
         await expect(answer).toBeVisible({ timeout: 30_000 });
         await expect(answer).toHaveAttribute("open", "");
       },

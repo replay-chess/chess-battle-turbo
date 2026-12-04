@@ -10,6 +10,8 @@ import {
   explainWorthy,
   paletteAskPath,
   plyParam,
+  reviewCoachTarget,
+  reviewPlyOf,
   reviewRefOf,
   setCoachTarget,
 } from "./links";
@@ -83,4 +85,23 @@ test("a stale clear never removes a newer target", () => {
   assert.equal(coachTarget()?.gameRef, "b");
   setCoachTarget(null);
   assert.equal(coachTarget(), null);
+});
+
+test("m1: the review's move on the board → the coach on the same position (ply + 1); an explain-worthy move → its explain card", () => {
+  // Review ply 81 = 41…Nxe3 on the board (the position after it): the coach's ply 82 is that position, not 81 (41.Kxh3).
+  assert.deepEqual(reviewCoachTarget(81, "good"), { ply: 82, explain: false });
+  assert.deepEqual(reviewCoachTarget(39, null), { ply: 40, explain: false }, "20…Bxe4 on the board → the position after it");
+  assert.deepEqual(reviewCoachTarget(-1, null), { ply: 0, explain: false }, "the start position");
+  assert.deepEqual(reviewCoachTarget(-1, "blunder"), { ply: 0, explain: false }, "no move to explain at the start");
+  for (const j of ["inaccuracy", "mistake", "miss", "blunder"]) {
+    assert.deepEqual(reviewCoachTarget(36, j), { ply: 36, explain: true }, `${j}: Ask About This Move's ply (the position it was played from)`);
+  }
+  assert.deepEqual(reviewCoachTarget(36, "best"), { ply: 37, explain: false });
+});
+
+test("m1: the coach's Back goes to the review ply that shows the same position", () => {
+  assert.equal(reviewPlyOf(82), 81);
+  assert.equal(reviewPlyOf(1), 0);
+  assert.equal(reviewPlyOf(0), -1, "the start position");
+  for (const reviewPly of [-1, 0, 17, 80]) assert.equal(reviewPlyOf(reviewCoachTarget(reviewPly, null).ply), reviewPly, "round trip");
 });

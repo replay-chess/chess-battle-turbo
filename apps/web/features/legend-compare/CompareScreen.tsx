@@ -45,6 +45,7 @@ import {
   COMPARE_TABS,
   engineTerms,
   initialView,
+  coachAskPly,
   lastPos,
   legendMovesLead,
   lineForTab,
@@ -262,9 +263,11 @@ export function CompareScreen({ refId, initial, from = null, flags, demo }: Comp
   // compare page's first load carries none of the engine's file names (plan §9.6: no engine on /review/*).
   const intent = demo ? {} : lazyEngineIntent;
   // P7 (phase-07 plan §4.5, D25 b): Ask → the coach at the first divergence (or the last compared ply), for a member
-  // with the coach flag. Legend positions are game positions, so the facts already exist.
-  const coachOn = useCoachEntry() && !demo;
-  const coachHref = coachGamePath(refId, { ply: dto.divergence?.ply ?? dto.practice.ply, from: "compare" });
+  // with the coach flag. Legend positions are game positions, so the facts already exist. No Ask on a game whose
+  // analysis was skipped: the coach would wait for a review that never comes (staging m2).
+  const askPly = coachAskPly(dto);
+  const coachOn = useCoachEntry() && !demo && askPly !== null;
+  const coachHref = coachGamePath(refId, { ply: askPly, from: "compare" });
   const coachPrefetch = useCoachPrefetch(refId, coachHref, coachOn);
 
   const footerActions = (bar: boolean) => (

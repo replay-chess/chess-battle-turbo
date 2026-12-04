@@ -12,7 +12,7 @@
 // list is the pass-2 MultiPV moves within 2 Win% (best first), or the best move alone.
 
 import type { PlyGrade } from "./classify";
-import { decodeMove, evalFor, isMateEval, moveNo, type Color, type JudgementCode } from "./codec";
+import { decodeMove, evalFor, isMateEval, moveNo, moverAt, type Color, type JudgementCode } from "./codec";
 import { chipFeedback, intentOf, type Intent, type PlanChip } from "./intent";
 import { followedLegend, followedToTheEnd, type ComparisonFacts } from "./legend/compare";
 import { bestPly, isCleanGame, pickMoments, trimPv, worstMoment, type MomentPick } from "./moments";
@@ -24,7 +24,7 @@ import { playLine, sentence, type Sentence } from "./text/facts";
 import { headlineText } from "./text/headline";
 import { phaseLine } from "./text/phase";
 import { summarySentences, turningPointSentence, type MemberResult } from "./text/summary";
-import { whySentences } from "./text/why";
+import { decisivePly, whySentences } from "./text/why";
 
 /** Pass-2 facts of one ply (the position before it): the best line and the moves within 2 Win% of the best. */
 export interface LineFacts {
@@ -106,7 +106,7 @@ export function bestMoveOf(input: Pick<ReviewBuildInput, "best" | "lines">, ply:
   return decodeMove(input.best[ply] ?? 0);
 }
 
-function buildMoment(input: ReviewBuildInput, pick: MomentPick, grade: PlyGrade): ReviewMoment {
+function buildMoment(input: ReviewBuildInput, pick: MomentPick, grade: PlyGrade, decisive: boolean): ReviewMoment {
   const { replay } = input;
   const fenBefore = replay.fens[pick.ply] as string;
   const playedUci = replay.uci[pick.ply] as string;
@@ -133,6 +133,7 @@ function buildMoment(input: ReviewBuildInput, pick: MomentPick, grade: PlyGrade)
     winAfter: grade.winAfter,
     result: input.result,
     intent,
+    decisive,
   });
   return {
     ply: pick.ply,
@@ -144,7 +145,13 @@ function buildMoment(input: ReviewBuildInput, pick: MomentPick, grade: PlyGrade)
     winBefore: round1(grade.winBefore),
     winAfter: round1(grade.winAfter),
     intent: intent.intent,
-    ask: askText({ fenBefore, lastMove, moveNo: moveNo(pick.ply, input.startPly), winBefore: grade.winBefore }),
+    ask: askText({
+      fenBefore,
+      lastMove,
+      moveNo: moveNo(pick.ply, input.startPly),
+      winBefore: grade.winBefore,
+      evalBefore: input.evals[pick.ply] as number,
+    }),
     why,
     plan: chipFeedback(intent, why[0]?.t ?? null),
     mistakeRef: null,
@@ -159,7 +166,9 @@ export function buildReviewContent(input: ReviewBuildInput): ReviewContent {
   const picks = pickMoments(input.grades, side, startMover, { hasBest });
   const isClean = isCleanGame(input.grades, side, startMover, { hasBest });
   const gradeAt = (ply: number) => input.grades[ply] as PlyGrade;
-  const moments = picks.map((p) => buildMoment(input, p, gradeAt(p.ply)));
+  // At most one move of the game "decided" it (text/why.ts decisivePly), so two moments never both claim it.
+  const decisive = decisivePly(input.evals, side, input.result, (ply) => moverAt(ply, startMover));
+  const moments = picks.map((p) => buildMoment(input, p, gradeAt(p.ply), p.ply === decisive));
 
   const worst = worstMoment(picks);
   const turningPoint = worst
@@ -174,6 +183,7 @@ export function buildReviewContent(input: ReviewBuildInput): ReviewContent {
         code: worst.code,
         rule: gradeAt(worst.ply).rule,
         evalAfter: input.evals[worst.ply + 1] as number,
+        evalBefore: input.evals[worst.ply] as number,
       })
     : null;
 

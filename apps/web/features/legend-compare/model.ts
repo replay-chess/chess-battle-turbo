@@ -311,6 +311,17 @@ export function needsCompute(dto: Pick<LegendCompareDTO, "status" | "analysisSta
   );
 }
 
+/**
+ * The ply the compare's "Ask" opens the coach at (phase-07 plan §4.5, D25 b, T15): the first divergence, else the last
+ * compared ply. Both index the game's own moves from its start position (a legend game starts at the legend's
+ * position, so "12.Ba4" can be ply 1). Null when the game's analysis was skipped (too short or not eligible): the coach
+ * answers only from a finished analysis, so it would wait for one that never comes (staging m2): no Ask.
+ */
+export function coachAskPly(dto: Pick<LegendCompareDTO, "divergence" | "practice" | "analysisStatus">): number | null {
+  if (dto.analysisStatus === "skipped") return null;
+  return dto.divergence?.ply ?? dto.practice.ply;
+}
+
 /** Try Again after `status = failed` may queue another compute while attempts are left (A9b answers 410 after 3). */
 export function canRetryCompute(dto: Pick<LegendCompareDTO, "status" | "attempts">, maxAttempts: number): boolean {
   return dto.status === "failed" && dto.attempts < maxAttempts;

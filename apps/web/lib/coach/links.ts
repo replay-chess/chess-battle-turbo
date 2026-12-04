@@ -52,6 +52,24 @@ export function coachGeneralPath(link: { q?: string | null; from?: CoachEntrySou
   return `/coach${qs ? `?${qs}` : ""}`;
 }
 
+/**
+ * Where the review's "Ask the Coach" (the `A` key, the ⋯ menu, the phone top bar, ⌘K Ask) opens, from the review's
+ * `ply` outside a key moment. The review's `ply` is the move on the board (−1 = the start), so its board shows the
+ * position AFTER that move; the coach's `ply` is the position BEFORE that ply (its board shows `fens[ply]`). The coach
+ * therefore opens at `reviewPly + 1`, the position the review shows (staging m1: at 41…Nxe3 it opened after 41.Kxh3).
+ * A move worth explaining (inaccuracy or worse) opens its explain card instead, as "Ask About This Move" does: at the
+ * move's own ply, the position it was played from.
+ */
+export function reviewCoachTarget(reviewPly: number, judgement: string | null | undefined): { ply: number; explain: boolean } {
+  if (reviewPly >= 0 && explainWorthy(judgement)) return { ply: reviewPly, explain: true };
+  return { ply: Math.max(0, reviewPly + 1), explain: false };
+}
+
+/** The review `?ply=` that shows the coach's position (`coachPly` is the position before that ply; −1 = the start). */
+export function reviewPlyOf(coachPly: number): number {
+  return Math.max(-1, Math.trunc(coachPly) - 1);
+}
+
 /** True when the coach should open on the explain card for a move with this judgement (key or null). */
 export function explainWorthy(judgement: string | null | undefined): boolean {
   return judgement !== null && judgement !== undefined && EXPLAIN_JUDGEMENTS.includes(judgement);

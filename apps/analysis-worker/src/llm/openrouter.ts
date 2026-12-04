@@ -8,7 +8,12 @@
 // Shared with the web client through `@repo/contracts/internal/openrouter`: the wire schemas, the error classifier, the
 // retry policy (two retries before any answer for 408/429/5xx), capability stripping and the cost rule (usage.cost,
 // else COACH_MODEL_PRICES, else UNKNOWN_MODEL_PRICE × tokens, source "unknown"). No SDK; no model id is written here (COACH_TEXT_MODEL names it).
+//
+// FIX-C D: every request sends `reasoning: {effort: COACH_TEXT_EFFORT}` (default low). A rejected effort value steps to
+// the next accepted one and is remembered per model (`EffortPlan`, shared with the web); an answer cut at max_tokens
+// with no content is retried ONCE at a lower effort, then comes back as outcome `max_tokens` with `emptyReason`.
 import {
+  addUsage,
   applyKnownCapabilities,
   CapabilityMap,
   capabilityToDrop,
@@ -20,13 +25,19 @@ import {
   classifyError,
   type Cost,
   costMicroUsd,
+  type EffortFallback,
+  EffortPlan,
+  EMPTY_REASON_MAX_TOKENS,
+  type EmptyReason,
   ErrorResponse,
   extractJson,
   modelFields,
+  noContentAtLimit,
   OPENROUTER_CHAT_PATH,
   type PriceTable,
   type ProviderPrefs,
   providerFor,
+  type ReasoningEffort,
   retryAfterMs,
   retryDelayMs,
   stripCapability,
@@ -80,6 +91,16 @@ export type JsonResult<T> = {
   refusalCategory: string | null;
   generationId: string | null;
   latencyMs: number;
+  // FIX-C D (additive; the OpenRouter client always sets them):
+  /** COACH_TEXT_EFFORT (null when the model is known to lack reasoning). */
+  requestedEffort?: ReasoningEffort | null;
+  /** The effort the answering request sent (null = without `reasoning`). */
+  effort?: ReasoningEffort | null;
+  effortFallbacks?: EffortFallback[];
+  /** True when the call was retried once at a lower effort after an answer with no content at `max_tokens`. */
+  emptyRetry?: boolean;
+  /** Set when the answer had no content because every `max_tokens` went to reasoning (outcome `max_tokens`). */
+  emptyReason?: EmptyReason | null;
 };
 
 export type WorkerLlm = {
@@ -113,6 +134,8 @@ export type WorkerOpenRouterSettings = {
   providerPrefs: ProviderPrefs | null;
   prices: PriceTable | null;
   promptCache: boolean;
+  /** COACH_TEXT_EFFORT (default low): `reasoning.effort` of every request (FIX-C D: always sent). */
+  effort: ReasoningEffort;
   timeoutMs: number;
 };
 
@@ -163,6 +186,9 @@ function abortableSleep(ms: number, signal: AbortSignal | undefined): Promise<vo
   });
 }
 
+const SOURCE_RANK: Record<Cost["source"], number> = { usage: 0, price: 1, unknown: 2 };
+const worstSource = (a: Cost["source"], b: Cost["source"]): Cost["source"] => (SOURCE_RANK[a] >= SOURCE_RANK[b] ? a : b);
+
 export type WorkerOpenRouterDeps = {
   fetch?: typeof fetch;
   now?: () => number;
@@ -187,15 +213,29 @@ export function createOpenRouterTextClient(settings: WorkerOpenRouterSettings, d
       stream: false,
       max_tokens: req.maxTokens ?? TEXT_MAX_TOKENS_DEFAULT,
       response_format: { type: "json_schema", json_schema: { name: req.schemaName, strict: format.strict, schema: format.schema } },
+      // FIX-C D: always explicit (the EffortPlan may change or drop it per model).
+      reasoning: { effort: settings.effort },
     };
     const provider = providerFor(body, settings.providerPrefs);
     if (provider) body.provider = provider;
     if (!settings.promptCache) body = stripCapability(body, "cache_control");
     const known = applyKnownCapabilities(body, model, caps);
-    body = known.request;
+    const plan = new EffortPlan(caps, [model, ...settings.textFallbackModels.filter((m) => m !== model)], known.request.reasoning ? settings.effort : null);
+    body = plan.apply(known.request);
     const dropped: Capability[] = [...known.dropped];
     let attempts = 0;
     let retries = 0;
+    /** The first answer when it had no content at max_tokens (it stands if the lowered retry fails). */
+    let emptyFirst: JsonResult<T> | null = null;
+    let carry: { usage: TokenUsage; cost: Cost } | null = null;
+
+    const effortFields = () => ({
+      capabilityFallbacks: plan.dropped && !dropped.includes("reasoning") ? [...dropped, "reasoning" as const] : [...dropped],
+      requestedEffort: settings.effort,
+      effort: plan.current,
+      effortFallbacks: [...plan.fallbacks],
+      emptyRetry: plan.emptyRetried,
+    });
 
     for (;;) {
       if (req.signal?.aborted) throw new LlmError(classifyError({ status: 408, message: "aborted" }), { attempts });
@@ -231,25 +271,39 @@ export function createOpenRouterTextClient(settings: WorkerOpenRouterSettings, d
             const choice = data.choices![0]!;
             const text = choice.message.content ?? "";
             const refusal = choice.message.refusal ?? null;
-            const usage = toTokenUsage(data.usage);
+            const own = toTokenUsage(data.usage);
             const served = data.model ?? model;
-            const result = interpret(req.schema, text, choice.finish_reason ?? null, refusal);
-            return {
+            const ownCost = costMicroUsd(own, served, settings.prices);
+            plan.onSuccess(data.model);
+            const empty = noContentAtLimit({ text, toolCalls: choice.message.tool_calls?.length ?? 0, refusal, finishReason: choice.finish_reason });
+            const usage: TokenUsage = carry ? addUsage(carry.usage, own) : own;
+            const cost: Cost = carry ? { microUsd: carry.cost.microUsd + ownCost.microUsd, source: worstSource(carry.cost.source, ownCost.source) } : ownCost;
+            const interpreted = interpret(req.schema, text, choice.finish_reason ?? null, refusal);
+            const result: JsonResult<T> = {
               provider: "openrouter",
-              ...result,
+              ...interpreted,
               raw: text,
               model: served,
               requestedModel: model,
               usage,
-              cost: costMicroUsd(usage, served, settings.prices),
-              capabilityFallbacks: dropped,
+              cost,
               attempts,
               finishReason: choice.finish_reason ?? null,
               nativeFinishReason: choice.native_finish_reason ?? null,
-              refusalCategory: result.outcome === "refusal" ? (choice.native_finish_reason ?? "content_filter") : null,
+              refusalCategory: interpreted.outcome === "refusal" ? (choice.native_finish_reason ?? "content_filter") : null,
               generationId: generationId ?? data.id ?? null,
               latencyMs: now() - started,
+              ...effortFields(),
+              emptyReason: empty ? EMPTY_REASON_MAX_TOKENS : null,
             };
+            // FIX-C D: every max_tokens went to reasoning: ONE retry at a lower effort (the first answer is still paid).
+            if (empty && plan.lowerAfterEmpty()) {
+              carry = { usage, cost };
+              emptyFirst = result;
+              body = plan.apply(body);
+              continue;
+            }
+            return result;
           }
         }
       } catch {
@@ -257,11 +311,17 @@ export function createOpenRouterTextClient(settings: WorkerOpenRouterSettings, d
         error = classifyError({ status: signal.aborted ? 408 : 502, message: signal.aborted ? "request timed out" : "connection failed" });
       }
 
+      if (plan.onError(error)) {
+        // A rejected effort value: the next accepted one (remembered per model), or no `reasoning` after the last step.
+        body = plan.apply(body);
+        continue;
+      }
       if (error.kind === "capability") {
         const cap = capabilityToDrop(body, error.capability);
         if (cap) {
           caps.markOff(model, cap, error.message);
           body = stripCapability(body, cap);
+          if (cap === "reasoning") plan.disable();
           dropped.push(cap);
           continue;
         }
@@ -275,15 +335,16 @@ export function createOpenRouterTextClient(settings: WorkerOpenRouterSettings, d
           issues: [],
           model,
           requestedModel: model,
-          usage: toTokenUsage(null),
-          cost: { microUsd: 0, source: "usage" },
-          capabilityFallbacks: dropped,
+          usage: carry?.usage ?? toTokenUsage(null),
+          cost: carry?.cost ?? { microUsd: 0, source: "usage" },
           attempts,
           finishReason: null,
           nativeFinishReason: null,
           refusalCategory: "moderation",
           generationId: null,
           latencyMs: now() - started,
+          ...effortFields(),
+          emptyReason: null,
         };
       }
       const delay = retryDelayMs(error, retries, retryAfter);
@@ -292,6 +353,8 @@ export function createOpenRouterTextClient(settings: WorkerOpenRouterSettings, d
         await sleep(delay, req.signal);
         continue;
       }
+      // The lowered retry failed: the empty first answer stands (paid; the job falls back to the templates).
+      if (emptyFirst) return { ...emptyFirst, attempts, latencyMs: now() - started, ...effortFields() };
       throw new LlmError(error, { retryAfterSec: retryAfter === null ? null : Math.ceil(retryAfter / 1000), attempts });
     }
   }

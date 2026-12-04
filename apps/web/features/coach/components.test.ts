@@ -3,6 +3,7 @@
 // (one viewport, devices, zoom) is checked in a browser on /dev/ui/coach (build/phase7/f2/shots.mjs, the QA stage's
 // e2e/devices/coach/coach-layout.spec.ts).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { before, describe, it } from "node:test";
 import * as React from "react";
 import { createElement, createRef } from "react";
@@ -55,6 +56,13 @@ describe("labels", () => {
     assert.equal(panelMod.sheetLabel("game", view, "tal_fan_77"), "After 18…Bg3 · vs tal_fan_77");
     assert.equal(panelMod.contextLabel("general", view, null), panelMod.GENERAL_LABEL);
     assert.equal(panelMod.sheetLabel("general", null, null), panelMod.GENERAL_LABEL);
+  });
+
+  it("m6: a game thread without a position (not ready) keeps the game subtitle, never the general one", () => {
+    assert.equal(panelMod.contextLabel("game", null, "tal_fan_77"), "Your game vs tal_fan_77");
+    assert.equal(panelMod.sheetLabel("game", null, "tal_fan_77"), "Your game vs tal_fan_77");
+    assert.equal(panelMod.contextLabel("game", null, null), "Your game");
+    assert.notEqual(panelMod.contextLabel("game", null, "tal_fan_77"), panelMod.GENERAL_LABEL);
   });
 
   it("the explain card names the numbered move once and the badge's key", () => {
@@ -152,6 +160,28 @@ describe("CoachBubble", () => {
     assert.match(text(html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfMessage(empty), engineLine: G01_ENGINE_LINE, actions: NO_ACTIONS }))), /^CThe coach couldn’t answer\. Here is the engine’s best line instead: 19\.Rxf5/);
   });
 
+  it("a replayed answer (meta.replay) carries data-replay (the 'Earlier answer' caption); a fresh one and a cached message do not", () => {
+    const st = initCoach({ scope: "game", gameRef: G01_GAME_REF, threadRef: null, plyView: g01PlyView(), analysisStatus: "done", quota: fixtureQuota("ok"), explain: false, online: true, now: FIXTURE_NOW });
+    const asked = coachReducer(st, { type: "ASK", clientId: "6f1c2b8e-7a3d-4c55-9e10-2b3c4d5e6f70", now: FIXTURE_NOW, ask: { kind: "chip", chipKey: "plan", question: "What’s the plan here?" } });
+    const meta = (replay: boolean) =>
+      coachReducer(asked, {
+        type: "META",
+        clientId: "6f1c2b8e-7a3d-4c55-9e10-2b3c4d5e6f70",
+        frame: { threadRef: answer.ref, userMessageRef: messages[0]!.ref, coachMessageRef: answer.ref, model: replay ? "stored" : "llm", replay },
+      });
+    const withText = (s: CoachState) =>
+      coachReducer(s, { type: "SENTENCE", clientId: "6f1c2b8e-7a3d-4c55-9e10-2b3c4d5e6f70", now: FIXTURE_NOW, frame: { i: 0, text: "Rxf5 wins a pawn.", verified: true, checks: [] } });
+    const turnOf = (s: CoachState) => s.entries[0] as Parameters<typeof bubble.bubbleOfTurn>[0];
+    const replayed = html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfTurn(turnOf(withText(meta(true)))), engineLine: null, actions: NO_ACTIONS }));
+    assert.match(replayed, /data-testid="coach-bubble"[^>]*data-replay=""/);
+    const fresh = html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfTurn(turnOf(withText(meta(false)))), engineLine: null, actions: NO_ACTIONS }));
+    assert.doesNotMatch(fresh, /data-replay/);
+    assert.doesNotMatch(html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfMessage(answer), engineLine: null, actions: NO_ACTIONS })), /data-replay/);
+    // The caption itself is CSS (coach.css: `.co-coach[data-replay] > .co-coach__body::before`, "Earlier answer").
+    const css = readFileSync(new URL("./coach.css", import.meta.url), "utf8");
+    assert.match(css, /\.co-coach\[data-replay\] > \.co-coach__body::before \{\s*content: "Earlier answer";/);
+  });
+
   it("a stopped answer: the sentences shown, the Stopped caption instead of VERIFIED, Try again", () => {
     const stopped = { ...answer, status: "aborted" as const, verified: false, sentences: answer.sentences.slice(0, 2) };
     const out = html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfMessage(stopped), engineLine: G01_ENGINE_LINE, actions: NO_ACTIONS }));
@@ -179,7 +209,7 @@ describe("CoachComposer and chips", () => {
     sendEnabled: false,
     mode: "send" as const,
     placeholder: "ask" as const,
-    inputRef: createRef<HTMLInputElement>(),
+    inputRef: createRef<HTMLTextAreaElement>(),
     onChange: () => undefined,
     onSubmit: () => undefined,
     onStop: () => undefined,
@@ -198,6 +228,26 @@ describe("CoachComposer and chips", () => {
     assert.match(html(createElement(composer.CoachComposer, { ...base, scope: "general" })), /placeholder="Ask about your games"/);
   });
 
+  it("m4: a one-line textarea (Shift+Enter adds a line) with the 500 cap", () => {
+    const out = html(createElement(composer.CoachComposer, base));
+    assert.match(out, /<textarea[^>]*id="coach-q"/);
+    assert.doesNotMatch(out, /<input/);
+  });
+
+  it("m4: Enter sends once; Shift+Enter is a new line; Enter never stops or adds a line; ↑ recalls in an empty box; IME is left alone", () => {
+    const k = composer.composerKey;
+    const ev = (key: string, shiftKey = false, isComposing = false) => ({ key, shiftKey, isComposing });
+    assert.equal(k(ev("Enter"), "Is Rxf5 safe?", true), "send");
+    assert.equal(k(ev("Enter", true), "Is Rxf5 safe?", true), null, "Shift+Enter: the textarea's own new line");
+    assert.equal(k(ev("Enter"), "Is Rxf5 safe?", false), "block", "busy or empty: nothing is sent, no line is added, no Stop");
+    assert.equal(k(ev("Enter"), "", false), "block");
+    assert.equal(k(ev("Enter", false, true), "Is Rxf5 safe?", true), null, "Enter that commits an IME composition");
+    assert.equal(k(ev("ArrowUp"), "", true), "recall");
+    assert.equal(k(ev("ArrowUp"), "line one\nline two", true), null, "↑ moves the caret in a non-empty box");
+    assert.equal(k(ev("a"), "", true), null);
+    assert.equal(k(ev("Escape"), "x", true), null, "Esc stays with useCoachKeys (Stop / blur / Back)");
+  });
+
   it("the counter shows from 450 characters", () => {
     assert.equal(html(createElement(composer.ComposerCounter, { length: 449 })), "");
     assert.equal(text(html(createElement(composer.ComposerCounter, { length: 452 }))), "452 / 500");
@@ -208,6 +258,8 @@ describe("CoachComposer and chips", () => {
     const out = html(createElement(chips.SuggestedQuestions, { suggestions, disabled: false, onPick: () => undefined }));
     assert.match(out, /role="group" aria-label="Suggested questions"/);
     assert.doesNotMatch(out, /aria-pressed/);
+    // m3: the move is a mono span glued to its question mark (no text node, no space between them).
+    assert.match(out, />What if <span class="font-mono" translate="no">Nd5<\/span>\?</);
     assert.equal((out.match(/<button/g) ?? []).length, 4);
     assert.match(html(createElement(chips.SuggestedQuestions, { suggestions, disabled: true, onPick: () => undefined })), /tabindex="0"/);
     assert.match(html(createElement(chips.SuggestedQuestions, { suggestions, disabled: false, onPick: () => undefined, layout: "rows" })), /Suggested questions<\/span>/);
@@ -238,7 +290,7 @@ describe("CoachPanel", () => {
       now: FIXTURE_NOW,
       timeZone: "Asia/Kolkata",
       suggestions: plyView.suggestions,
-      inputRef: createRef<HTMLInputElement>(),
+      inputRef: createRef<HTMLTextAreaElement>(),
       onInput: () => undefined,
       onSubmit: () => undefined,
       onStop: () => undefined,

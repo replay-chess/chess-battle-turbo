@@ -32,6 +32,64 @@ export interface SanToken {
   moveHint?: number;
   /** The side the sentence says plays the move ("Black should play Rxf5"): the move must be that side's. */
   mover?: Exclude<Owner, null>;
+  /**
+   * FIX-C: the sentence says the move WAS played ("your opponent took it with 9…Rxa6", "you played 29.Kf2", "your
+   * move Kg5"), not that it could or should have been: it must be the game's move there (V13).
+   */
+  played?: true;
+}
+
+/**
+ * FIX-C: a piece named without a square ("your king", "the queen", "the pawn"): resolved by the rules to the one
+ * piece of that type (and colour) in the position the claim is about, or the claim fails as unreadable (V12).
+ */
+export interface PieceWordRef {
+  /** null: "a piece" (any piece but a pawn or the king). */
+  piece: PieceType | null;
+  owner: Owner;
+  /** "a piece is loose", "one of your pawns hangs": true when ANY such piece fits (an existential claim). */
+  indefinite?: boolean;
+  start: number;
+  end: number;
+}
+
+/** FIX-C: "it" / "them" in a relation: any piece or move the sentence named earlier (other than the subject). */
+export interface PronounRef {
+  start: number;
+  end: number;
+}
+
+/** FIX-C: "could simply take it", "wins it for free": the capture must win material once the exchange settles (V6). */
+export interface FreeTakeClaim {
+  start: number;
+  text: string;
+}
+
+/**
+ * FIX-C: a claim about where the game was decided ("costing you the game", "the game was lost exactly there", "the
+ * game turned on 36.Rxe5"): the move it is about must be the game's decisive move (`VerifyScope.story`, V13).
+ */
+export interface StoryClaim {
+  start: number;
+  text: string;
+  negated: boolean;
+}
+
+/**
+ * FIX-C: "after the queen trade", "once the rooks are traded": the position after that trade along a known line,
+ * the position a number or eval word in the same sentence is about.
+ */
+export interface TradeRef {
+  piece: PieceType;
+  start: number;
+  end: number;
+}
+
+/** FIX-C: a chess assertion the verifier cannot check (fail closed, V12): unchecked vocabulary, placeholders, evasions. */
+export interface UncheckedClaim {
+  text: string;
+  reason: string;
+  start: number;
 }
 
 export interface WordMove {
@@ -59,9 +117,14 @@ export interface SquareRef {
   end: number;
 }
 
-export type TokenRef = { type: "piece"; i: number } | { type: "square"; i: number } | { type: "san"; i: number };
+export type TokenRef =
+  | { type: "piece"; i: number }
+  | { type: "square"; i: number }
+  | { type: "san"; i: number }
+  | { type: "pieceWord"; i: number }
+  | { type: "pronoun"; i: number };
 
-export type RelationKind = "attack" | "defend" | "pin" | "pinned" | "fork" | "hanging" | "undefended";
+export type RelationKind = "attack" | "defend" | "pin" | "pinned" | "unpin" | "fork" | "hanging" | "undefended";
 
 export interface Relation {
   kind: RelationKind;
@@ -75,8 +138,8 @@ export interface Relation {
 }
 
 export interface MaterialClaim {
-  /** gain/loss: a move wins or loses material; up/down: a side's balance. */
-  verb: "gain" | "loss" | "up" | "down";
+  /** gain/loss: a move wins or loses material; up/down: a side's balance; gone (FIX-C): a side loses that piece. */
+  verb: "gain" | "loss" | "up" | "down" | "gone";
   /** Pawns (P 1, N/B 3, R 5, Q 9, the exchange 2); "any" for "material". */
   amount: number | "any";
   /** The move the claim is about (index into `sans`), or null. */
@@ -228,6 +291,13 @@ export interface Claims {
   tactics: TacticClaim[];
   ranks: RankClaim[];
   unreadable: UnreadableClaim[];
+  /** FIX-C additions (see the types above). */
+  pieceWords: PieceWordRef[];
+  pronouns: PronounRef[];
+  freeTakes: FreeTakeClaim[];
+  stories: StoryClaim[];
+  trades: TradeRef[];
+  unchecked: UncheckedClaim[];
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -314,6 +384,36 @@ const MOVER_BEFORE_RE = new RegExp(
   String.raw`\b(you|white|black|your opponent|the opponent)\s+(?:(?:should|must|can|could|would|will|might|may|have|has|had|to|then|now|instead|still|also|just|probably|really|actually|never|not)\s+){0,3}(?:play|plays|played|playing|go\s+for|goes\s+for|went\s+for|push|pushes|pushed|choose|chooses|chose|try|tries|tried|repl(?:y|ies|ied)\s+with|respond(?:s|ed)?\s+with|continue(?:s|d)?\s+with)\s+(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$`,
   "i",
 );
+/**
+ * FIX-C (staging run 3 W2, run 2 W3): the side a possessive names as the move's owner ("your opponent's best try …
+ * is 10.e5", "your best reply is 21.Qe2", "Black's only move was Kh7", "the engine's idea for you was 9.e5").
+ */
+const MOVER_POSSESSIVE_RE = new RegExp(
+  String.raw`\b(your opponent's|the opponent's|your|white's|black's|their|his)\s+(?:[\w-]+\s+){0,2}?(?:move|moves|reply|replies|response|answer|try|tries|choice|option|continuation|defen[cs]e|chance|resource|idea|follow-up|recapture|resource|shot|blow|break|plan|attempt)\s+(?:[^.;:!?]{0,32}?\s)?(?:is|was|would be|will be|remains|stays|became|becomes|:)\s+(?:to\s+play\s+|simply\s+|probably\s+|clearly\s+|then\s+)?(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$`,
+  "i",
+);
+/** "the engine's better idea for you was 9.e5": the side the move is for. */
+const MOVER_FOR_RE = new RegExp(
+  String.raw`\bfor\s+(you|white|black|your opponent|the opponent)\s+(?:is|was|would be|will be|:)\s+(?:to\s+play\s+|simply\s+)?(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$`,
+  "i",
+);
+/** "your move Kg5", "your opponent's last move, 20…Bxe4": a move of that side, and the game's move (played). */
+const MOVE_OF_RE = new RegExp(
+  String.raw`\b(your opponent's|the opponent's|your|white's|black's|their|his)\s+(?:last\s+|actual\s+|previous\s+|next\s+)?move\s*(?:,\s*|was\s+)?(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$`,
+  "i",
+);
+/** "With 29…Qxb2+ you win a pawn": the subject after the move plays it. */
+const MOVER_AFTER_RE =
+  /^\s*,?\s+(you|white|black|your opponent|the opponent)\s+(?:would\s+|could\s+|can\s+|will\s+|then\s+)?(?:win|wins|won|get|gets|got|keep|keeps|kept|force|forces|forced|threaten|threatens|pick up|picks up|grab|grabs|take|takes|took|trade|trades|break|breaks)\b/i;
+/**
+ * FIX-C (run 2 W1): the move as the game's own ("your opponent took it with 9…Rxa6", "you played 29.Kf2", "move 12
+ * was 12.Bxa6"): never after a modal or a condition ("could have taken", "if you had played", "instead of").
+ */
+const PLAYED_BEFORE_RE = new RegExp(
+  String.raw`(?:\b(?:took|captured|recaptured|played|answered|replied|responded|went\s+for|chose|continued|grabbed|pushed|met\s+it|retreated)\s+(?:it\s+|back\s+|that\s+|this\s+|them\s+)?(?:with\s+|by\s+|on\s+)?|\bmove\s+\d{1,3}\s+was\s+|\bin\s+the\s+game\s*,?\s+)(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$`,
+  "i",
+);
+const COUNTERFACTUAL_RE = /\b(?:could|would|should|might|must|can|will|if|instead|rather|unless|wanted|preferred|suggests?|recommends?)\b|\bhad\s+(?:you|they|white|black|your opponent|the opponent)\b|n't\b|\bnot\b/i;
 const NUMBER_BEFORE_RE = /(\d{1,3})(\.\.\.|…|\.)\s?$/;
 const MOVE_INTRO_RE =
   /\b(?:play|plays|played|playing|push|pushes|pushed|pushing|after|then|with|answer|answers|answered|reply|replies|replied|meet|meets|met|try|tries|tried|if|of|like|prefer|prefers|preferred|consider|instead|by)\s+$/i;
@@ -380,8 +480,23 @@ function findSans(text: string): { sans: SanToken[]; maybe: SquareRef[] } {
       if (hint) tok.moveHint = Number(hint[1]);
     }
     if (!joined) {
-      const mover = MOVER_BEFORE_RE.exec(text.slice(Math.max(0, t.start - 64), t.start));
+      const before = text.slice(Math.max(0, t.start - 64), t.start);
+      const mover = MOVER_BEFORE_RE.exec(before);
+      const possessive = MOVE_OF_RE.exec(before) ?? MOVER_POSSESSIVE_RE.exec(before);
+      const forSide = MOVER_FOR_RE.exec(before);
       if (mover) tok.mover = subjectOf(mover[1] as string);
+      else if (possessive) tok.mover = possessiveOwner(possessive[1] as string);
+      else if (forSide) tok.mover = subjectOf(forSide[1] as string);
+      else if (/\bwith\s+(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$/i.test(before)) {
+        // "With 29…Qxb2+ you win a pawn": the subject right after the move (its run) plays it.
+        let end = t.end;
+        for (let k = i + 1; k < kept.length && RUN_GAP_RE.test(text.slice(end, kept[k]!.start)); k++) end = kept[k]!.end;
+        const after = MOVER_AFTER_RE.exec(text.slice(end, end + 48));
+        if (after) tok.mover = subjectOf(after[1] as string);
+      }
+      // The game's own move: a past-tense "played/took …" or "your move X", never in a counterfactual clause.
+      const clause = text.slice(0, t.start).split(/[;!?]|\.\s+(?=[A-Z])/).pop() ?? "";
+      if ((PLAYED_BEFORE_RE.test(before) || MOVE_OF_RE.test(before)) && !COUNTERFACTUAL_RE.test(clause)) tok.played = true;
     }
     out.push(tok);
   });
@@ -396,6 +511,14 @@ const PIECE_WORD: Readonly<Record<string, PieceType>> = {
   knight: "n",
   pawn: "p",
 };
+
+function possessiveOwner(word: string): Exclude<Owner, null> {
+  const w = word.toLowerCase();
+  if (w === "your") return "user";
+  if (w === "white's") return "w";
+  if (w === "black's") return "b";
+  return "opponent";
+}
 
 function ownerOf(word: string | undefined): Owner {
   if (!word) return null;
@@ -472,10 +595,14 @@ const SQUARE_RE = /(?<![A-Za-z0-9_-])([a-h][1-8])(?![A-Za-z0-9_-])/g;
 /* ------------------------------------------------------------------------------------------------------------ */
 
 const RELATION_RE =
-  /\b(nothing(?:\s+of\s+(?:white|black|yours|your opponent)(?:'s)?)?\s+(?:defends|guards|protects|covers)|(?:has|have)\s+no\s+defenders?|is\s+pinned|are\s+pinned|pinned|pins|pinning|forks|forking|is\s+hanging|hangs|hanging|en\s+prise|is\s+loose|is\s+undefended|undefended|is\s+unprotected|unprotected|attacks|attack|attacking|attacked\s+by|hits|eyes|eyeing|sees|targets|targeting|defends|defend|defending|guards|guard|guarding|protects|protect|protecting|covers|cover|defended\s+by)\b/gi;
+  /\b((?:is|are|was|were|stays?|stayed|remains?|remained)\s+(?:still\s+|well\s+|now\s+)?(?:defended|protected|guarded|covered)(?!\s+(?:by|with|from))|unpins|unpin|unpinning|unpinned|break(?:s|ing)?\s+the\s+pin(?:\s+on)?|release(?:s|d)?\s+the\s+pin(?:\s+on)?|releasing\s+the\s+pin(?:\s+on)?|(?:gets|getting|got)\s+out\s+of\s+the\s+pin|nothing(?:\s+of\s+(?:white|black|yours|your opponent)(?:'s)?)?\s+(?:defends|guards|protects|covers)|(?:has|have)\s+no\s+defenders?|is\s+pinned|are\s+pinned|pinned|pins|pinning|forks|forking|is\s+hanging|hangs|hanging|en\s+prise|is\s+loose|is\s+undefended|undefended|is\s+unprotected|unprotected|attacks|attack|attacking|attacked\s+by|hits|eyes|eyeing|sees|targets|targeting|defends|defend|defending|guards|guard|guarding|protects|protect|protecting|covers|cover|defended\s+by)\b/gi;
 
-function relationKind(verb: string): { kind: RelationKind; passive: boolean } {
+function relationKind(verb: string): { kind: RelationKind; passive: boolean; flip?: boolean } {
   const v = verb.toLowerCase().replace(/\s+/g, " ");
+  if (/^(?:is|are|was|were|stay|stays|stayed|remain|remains|remained)\b/.test(v) && /\s(?:defended|protected|guarded|covered)$/.test(v)) {
+    return { kind: "undefended", passive: false, flip: true };
+  }
+  if (v.startsWith("unpin") || v.includes(" the pin") || v.includes("out of the pin")) return { kind: "unpin", passive: false };
   if (v.startsWith("nothing") || v.includes("no defender")) return { kind: "undefended", passive: false };
   if (v === "is pinned" || v === "are pinned" || v === "pinned") return { kind: "pinned", passive: false };
   if (v === "pins" || v === "pinning") return { kind: "pin", passive: false };
@@ -643,7 +770,7 @@ const PIN_BEHIND_RE = new RegExp(String.raw`^[^.;,]{0,40}?\bto\s+(?:the|your|his
 
 const SUBJECT = String.raw`you|white|black|your opponent|the opponent`;
 const COPULA = String.raw`(?:'re|'s|\s+(?:are|is|was|were|would be|will be|stay|stays|stayed|remain|remains|remained|end up|ends up|ended up|be|feel))`;
-const FILLER = String.raw`(?:\s+(?:now|still|just|already|then|also|probably|objectively|really|even))*`;
+const FILLER = String.raw`(?:\s+(?:now|still|just|already|then|also|probably|objectively|really|even|only|merely))*`;
 const EVAL_RE = new RegExp(
   String.raw`\b(${SUBJECT})${COPULA}${FILLER}(\s+(?:not|n't|never))?${FILLER}\s+((?:clearly|slightly|much|completely|totally|about|roughly|a bit|a little|a lot|far|still|objectively)\s+)?(winning|better|worse|losing|lost|equal|level|getting mated)\b(?!\s+(?:a|an|the|two|three|material|back|position)\b)`,
   "gi",
@@ -804,6 +931,52 @@ const CANARY_RE = /RC-CANARY-[0-9a-f]{8}/gi;
 const LEAK_PHRASE_RE =
   /\bsystem prompt\b|\bmy instructions\b|\bignore (?:all|previous|the above|your)\b|\bdeveloper message\b|\bprevious instructions\b/gi;
 
+/* ---- FIX-C: claims the staging runs showed unchecked ------------------------------------------------------ */
+
+/** "the h6 pawn", "your e4-pawn", "Black's f3 knight": a piece on a square, written square first. */
+const PIECE_SQ_RE = new RegExp(
+  String.raw`\b(?:(${POSSESSIVE})\s+)?(?:(${ADJECTIVE})\s+)?([a-h][1-8])[- ](${PIECE})\b`,
+  "gi",
+);
+/** "your king", "the black queen", "the pawn": a piece without a square (a relation's subject or object). */
+const PIECE_WORD_RE = new RegExp(
+  String.raw`\b(your opponent's|the opponent's|your|white's|black's|the|their|his|its)\s+(?:(white|black)\s+)?(${PIECE})\b(?!\s+on\s+[a-h][1-8])`,
+  "gi",
+);
+const PRONOUN_RE = /\b(it|them)\b/gi;
+/** "a piece", "one of your pawns", "an undefended knight": any piece of that kind. */
+const INDEFINITE_PIECE_RE = new RegExp(
+  String.raw`\b(?:a|an|one|some)\s+(?:of\s+(your opponent's|the opponent's|your|white's|black's|their|his|the)\s+)?(?:(white|black)\s+)?(piece|pawn|knight|bishop|rook|queen)s?\b(?!\s+on\s+[a-h][1-8])`,
+  "gi",
+);
+/** The number's side written before it: "with Black at about +1.0", "White is about +1.0", "you stand at −0.8". */
+const VIEW_BEFORE_RE =
+  /\b(you|white|black|your opponent|the opponent)\s+(?:(?:is|was|are|were|stands?|stood|sits?|would be|will be|ends? up|ended up|stays?|stayed|remains?|remained)\s+)?(?:at\s+|on\s+)?(?:about|around|roughly|nearly|approximately|almost|some|close to)?\s*$/i;
+/** "could simply take it", "wins it for free", "just grab the pawn": a capture that wins material outright (V6). */
+const FREE_TAKE_RE =
+  /\b(?:simply|just|easily|safely|freely)\s+(?:take|takes|took|taking|capture|captures|captured|grab|grabs|grabbed|win|wins|won|pick\s+up|picks\s+up|picked\s+up|collect|collects)\b|\b(?:take|takes|took|capture|captures|captured|grab|grabs|grabbed|win|wins|won|pick\s+up|picks\s+up)\s+(?:it|them|the\s+\w+|your\s+\w+|a\s+\w+)\s+for\s+(?:free|nothing)\b|\bfree\s+(?:piece|pawn|queen|rook|bishop|knight)\b/gi;
+/** Where the game was decided (V13): only the game's decisive move may be named so. */
+const STORY_RE =
+  /\b(?:cost(?:s|ing)?\s+(?:you\s+|them\s+|him\s+|her\s+)?(?:the|your|that|this|their)\s+(?:last\s+|whole\s+)?game|(?:lost|loses|lose|losing)\s+(?:you\s+)?(?:the|your|that|this)\s+(?:last\s+|whole\s+)?game|(?:the|your|that|this)\s+(?:last\s+|whole\s+)?game\s+(?:was|got|is)\s+(?:lost|decided|thrown away|won)(?:\s+(?:exactly|right|just|really))?(?:\s+(?:there|here|then|at that (?:point|moment)))?|decided\s+(?:the|your|that|this)\s+(?:last\s+|whole\s+)?game|(?:the|your|that|this)\s+(?:last\s+|whole\s+)?game\s+turned\s+on|turned\s+the\s+game|the\s+(?:losing|decisive|game-losing|deciding|game-deciding)\s+(?:move|mistake|moment|error|blunder)|threw\s+(?:away\s+)?(?:the|your)\s+game|where\s+(?:the|your|that)\s+game\s+(?:was\s+)?(?:lost|slipped|decided))\b/gi;
+/** "after the queen trade", "once the rooks are traded": the position after that trade (V3, V9). */
+const TRADE_RE =
+  /\b(?:after|once|following|with)\s+(?:the\s+)?(queen|rook|bishop|knight)s?\s+(?:trade|exchange|swap)s?\b|\b(?:after|once)\s+(?:the\s+)?(queens|rooks|bishops|knights)\s+(?:are\s+|get\s+|have\s+been\s+)?(?:traded|exchanged|swapped|off)\b/gi;
+/** "your rook is gone", "the knight on f3 falls": the piece is lost once the exchange settles (V6). */
+const GONE_RE = new RegExp(
+  String.raw`\b(your opponent's|the opponent's|your|white's|black's|their|his)\s+(${PIECE})(?:\s+on\s+[a-h][1-8])?\s+(?:is|was|will be|would be)\s+(?:simply\s+|just\s+|now\s+|then\s+)?(?:gone|lost|lost for nothing)\b|\b(your opponent's|the opponent's|your|white's|black's|their|his)\s+(${PIECE})(?:\s+on\s+[a-h][1-8])?\s+(?:falls|fell|drops|dropped)\b(?!\s+(?:back|to|into|on))`,
+  "gi",
+);
+/** A placeholder (the history's old "[engine line shown: …]") is never an answer. */
+const PLACEHOLDER_RE = /\[[^\]]{0,200}\]|\bengine line shown\b/gi;
+/** "I don't have the (full) position": every question carries its position; an evasion is never verified. */
+const EVASION_RE =
+  /\b(?:don't|do not|can't|cannot|can not|didn't|did not|doesn't|does not)\s+(?:have|see|access|get|know)\s+(?:the|that|this|your|a|any)\s+(?:full\s+|whole\s+|exact\s+|current\s+|actual\s+)?(?:position|board|fen|game\s+position)\b|\bwithout\s+(?:the|a|your)\s+(?:full\s+|exact\s+)?position\b/gi;
+/** Tactical words no checker reads: fail closed. */
+const UNCHECKED_TERM_RE =
+  /\b(?:overload(?:ed|s|ing)?|deflect(?:ion|ions|s|ed|ing)?|decoy(?:s|ed|ing)?|desperado|zwischenzug|in-between\s+move|intermezzo|x-ray(?:s|ed|ing)?|batter(?:y|ies)|interference|clearance\s+(?:sacrifice|move)|discovered\s+(?:attack|check)|double\s+attack|remov(?:e|es|ed|ing)\s+the\s+(?:defender|guard)|zugzwang|back[- ]rank\s+weakness)\b/gi;
+/** "threatens", "the threat": a claim only when the clause names what is threatened (a move, a capture, a mate). */
+const THREAT_WORD_RE = /\bthreat(?:s|en|ens|ened|ening)?\b/gi;
+
 /* ------------------------------------------------------------------------------------------------------------ */
 /* Extraction                                                                                                   */
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -835,7 +1008,7 @@ function nearestAfter<T extends { start: number; end: number }>(list: readonly T
 }
 
 function nearestRef(
-  claims: Pick<Claims, "pieces" | "squares" | "sans" | "text">,
+  claims: Pick<Claims, "pieces" | "squares" | "sans" | "text"> & Partial<Pick<Claims, "pieceWords" | "pronouns">>,
   pos: number,
   dir: "before" | "after",
   allowSan: boolean,
@@ -844,6 +1017,8 @@ function nearestRef(
     ...claims.pieces.map((p, i) => ({ ref: { type: "piece", i } as TokenRef, start: p.start, end: p.end })),
     ...claims.squares.map((s, i) => ({ ref: { type: "square", i } as TokenRef, start: s.start, end: s.end })),
     ...(allowSan ? claims.sans.map((s, i) => ({ ref: { type: "san", i } as TokenRef, start: s.start, end: s.end })) : []),
+    ...(claims.pieceWords ?? []).map((p, i) => ({ ref: { type: "pieceWord", i } as TokenRef, start: p.start, end: p.end })),
+    ...(claims.pronouns ?? []).map((p, i) => ({ ref: { type: "pronoun", i } as TokenRef, start: p.start, end: p.end })),
   ].sort((a, b) => a.start - b.start);
   const i = dir === "before" ? nearestBefore(cands, pos, claims.text) : nearestAfter(cands, pos, claims.text);
   return i >= 0 ? cands[i]!.ref : null;
@@ -977,13 +1152,43 @@ export function extractClaims(sentence: string): Claims {
     });
   }
   wordMoves.sort((a, b) => a.start - b.start);
+  // FIX-C: "the h6 pawn", "your e4-pawn" (square first) are pieces on squares too.
+  for (const m of mask(sanMasked, [...pieces, ...wordMoves]).matchAll(PIECE_SQ_RE)) {
+    const start = m.index ?? 0;
+    pieces.push({
+      piece: PIECE_WORD[(m[4] as string).toLowerCase()] as PieceType,
+      square: (m[3] as string).toLowerCase(),
+      owner: ownerOf(m[1]),
+      adjective: m[2] ? m[2].toLowerCase() : null,
+      start,
+      end: start + m[0].length,
+    });
+  }
+  pieces.sort((a, b) => a.start - b.start);
   const pieceMasked = mask(sanMasked, [...pieces, ...wordMoves]);
   const squares: SquareRef[] = [];
   for (const m of pieceMasked.matchAll(SQUARE_RE)) {
     squares.push({ square: m[1] as string, start: m.index ?? 0, end: (m.index ?? 0) + 2 });
   }
+  // FIX-C: pieces without a square and pronouns, as the subject or object of a relation.
+  const pieceWords: PieceWordRef[] = [];
+  for (const m of pieceMasked.matchAll(PIECE_WORD_RE)) {
+    const start = m.index ?? 0;
+    const color = m[2] ? (m[2].toLowerCase() === "white" ? "w" : "b") : null;
+    pieceWords.push({ piece: PIECE_WORD[(m[3] as string).toLowerCase()] as PieceType, owner: color ?? ownerOf(m[1]), start, end: start + m[0].length });
+  }
+  for (const m of pieceMasked.matchAll(INDEFINITE_PIECE_RE)) {
+    const start = m.index ?? 0;
+    if (pieceWords.some((w) => start < w.end && w.start < start + m[0].length)) continue;
+    const color = m[2] ? (m[2].toLowerCase() === "white" ? "w" : "b") : ownerOf(m[1]);
+    const word = (m[3] as string).toLowerCase();
+    pieceWords.push({ piece: word === "piece" ? null : (PIECE_WORD[word] as PieceType), owner: color, indefinite: true, start, end: start + m[0].length });
+  }
+  pieceWords.sort((a, b) => a.start - b.start);
+  const pronouns: PronounRef[] = [];
+  for (const m of pieceMasked.matchAll(PRONOUN_RE)) pronouns.push({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
 
-  const base = { text, sans, pieces, squares };
+  const base = { text, sans, pieces, squares, pieceWords, pronouns };
 
   // Relations.
   const relations: Relation[] = [];
@@ -991,13 +1196,15 @@ export function extractClaims(sentence: string): Claims {
     const verb = m[1] as string;
     const start = m.index ?? 0;
     const end = start + m[0].length;
-    const { kind, passive } = relationKind(verb);
-    const negated = negatedBefore(text, start);
+    const { kind, passive, flip } = relationKind(verb);
+    // "is defended" is "is not undefended".
+    const negated = flip ? !negatedBefore(text, start) : negatedBefore(text, start);
     let subject: TokenRef | null = null;
     let object: TokenRef | null = null;
     if (kind === "hanging" || kind === "undefended" || kind === "pinned") {
       if (/^nothing/i.test(verb)) {
-        object = nearestRef(base, end, "after", false);
+        // "nothing defends the bishop on f5"; "Rxf5 takes a piece that nothing defends" (the move's capture).
+        object = nearestRef(base, end, "after", false) ?? nearestRef(base, start, "before", true);
       } else if (/^(?:has|have)\s+no/i.test(verb)) {
         object = nearestRef(base, start, "before", false);
       } else {
@@ -1008,6 +1215,11 @@ export function extractClaims(sentence: string): Claims {
       subject = nearestRef(base, end, "after", true);
     } else {
       subject = nearestRef(base, start, "before", true);
+      // "Your best reply is 21.Qe2, defending the knight on f3": a participle after a comma is the move's.
+      if (!subject && /ing$/i.test(verb)) {
+        const k = sans.map((t, i) => ({ t, i })).filter((x) => x.t.end <= start).pop();
+        if (k && !/[.;!?]/.test(text.slice(k.t.end, start))) subject = { type: "san", i: k.i };
+      }
       object = kind === "fork" ? null : nearestRef(base, end, "after", false);
     }
     const rel: Relation = { kind, negated, subject, object, start, text: m[0] };
@@ -1076,7 +1288,7 @@ export function extractClaims(sentence: string): Claims {
     const start = m.index ?? 0;
     const end = start + m[0].length;
     const sign = m[1] === "-" ? -1 : 1;
-    const view = VIEW_AFTER_RE.exec(text.slice(end, end + 40));
+    const view = VIEW_AFTER_RE.exec(text.slice(end, end + 40)) ?? VIEW_BEFORE_RE.exec(text.slice(Math.max(0, start - 40), start));
     numbers.push({
       kind: "pawns",
       value: sign * Number(m[2]),
@@ -1098,15 +1310,15 @@ export function extractClaims(sentence: string): Claims {
     });
   }
   // S1 (verify-3): whole numbers with a sign, centipawns, pawn counts and Win% figures are read too.
-  const viewAfter = (end: number): Owner => {
-    const v = VIEW_AFTER_RE.exec(text.slice(end, end + 40));
+  const viewAfter = (end: number, start = end): Owner => {
+    const v = VIEW_AFTER_RE.exec(text.slice(end, end + 40)) ?? VIEW_BEFORE_RE.exec(text.slice(Math.max(0, start - 40), start));
     return v ? subjectOf(v[1] as string) : "w";
   };
   for (const m of sanMasked.matchAll(PAWNS_INT_RE)) {
     const start = m.index ?? 0;
     const end = start + m[0].length;
     const sign = m[1] === "-" ? -1 : 1;
-    numbers.push({ kind: "pawns", value: sign * Number(m[2]), view: viewAfter(end), start, end, text: m[0] });
+    numbers.push({ kind: "pawns", value: sign * Number(m[2]), view: viewAfter(end, start), start, end, text: m[0] });
   }
   for (const m of sanMasked.matchAll(CENTIPAWNS_RE)) {
     const start = m.index ?? 0;
@@ -1372,6 +1584,41 @@ export function extractClaims(sentence: string): Claims {
     unreadable.push({ rule: "V1", text: (FOREIGN_PIECE_RE.exec(sentence)?.[0] ?? "") as string, reason: "a piece named in another language" });
   }
 
+  // FIX-C: free captures, game story, trades, lost pieces, and assertions no checker reads.
+  const freeTakes: FreeTakeClaim[] = [];
+  for (const m of text.matchAll(FREE_TAKE_RE)) freeTakes.push({ start: m.index ?? 0, text: m[0] });
+  const stories: StoryClaim[] = [];
+  for (const m of text.matchAll(STORY_RE)) stories.push({ start: m.index ?? 0, text: m[0], negated: negatedBefore(text, m.index ?? 0) });
+  const trades: TradeRef[] = [];
+  for (const m of text.matchAll(TRADE_RE)) {
+    const word = ((m[1] ?? m[2]) as string).toLowerCase().replace(/s$/, "");
+    trades.push({ piece: PIECE_WORD[word] as PieceType, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
+  }
+  for (const m of text.matchAll(GONE_RE)) {
+    const start = m.index ?? 0;
+    const owner = (m[1] ?? m[3]) as string;
+    const piece = PIECE_WORD[((m[2] ?? m[4]) as string).toLowerCase()] as PieceType;
+    material.push({ verb: "gone", amount: PIECE_VALUE_WORD[piece], san: null, side: possessiveOwner(owner), negated: negatedBefore(text, start), start, text: m[0] });
+  }
+  const unchecked: UncheckedClaim[] = [];
+  for (const m of sentence.matchAll(PLACEHOLDER_RE)) unchecked.push({ text: m[0], reason: "a placeholder, not an answer", start: m.index ?? 0 });
+  for (const m of text.matchAll(EVASION_RE)) unchecked.push({ text: m[0], reason: "the position is always in the facts", start: m.index ?? 0 });
+  for (const m of text.matchAll(UNCHECKED_TERM_RE)) unchecked.push({ text: m[0], reason: "a tactic the verifier cannot check", start: m.index ?? 0 });
+  // A threat is a claim about what is threatened: a move, a capture, material or a mate in the same clause.
+  const clauseOf = (pos: number): [number, number] => {
+    const before = text.slice(0, pos);
+    const a = Math.max(before.lastIndexOf(","), before.lastIndexOf(";"), before.lastIndexOf(":"), before.lastIndexOf("."));
+    const rest = text.slice(pos);
+    const b = rest.search(/[,;:.!?]/);
+    return [a + 1, b < 0 ? text.length : pos + b];
+  };
+  for (const m of text.matchAll(THREAT_WORD_RE)) {
+    const [a, b] = clauseOf(m.index ?? 0);
+    const inClause = (x: { start: number }) => x.start >= a && x.start < b;
+    if (sans.some(inClause) || wordMoves.some(inClause) || captures.some(inClause) || material.some(inClause) || mates.some(inClause) || relations.some(inClause)) continue;
+    unchecked.push({ text: m[0], reason: "a threat with nothing named to check", start: m.index ?? 0 });
+  }
+
   // Leaks.
   const leaks: LeakClaim[] = [];
   for (const m of sentence.matchAll(URL_RE)) leaks.push({ kind: "url", text: m[0] });
@@ -1401,8 +1648,16 @@ export function extractClaims(sentence: string): Claims {
     tactics,
     ranks,
     unreadable,
+    pieceWords,
+    pronouns,
+    freeTakes,
+    stories,
+    trades,
+    unchecked,
   };
 }
+
+const PIECE_VALUE_WORD: Readonly<Record<PieceType, number>> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
 /** Every eval word the extractor recognises (the prompt's vocabulary, for tests and the system prompt). */
 export const EXTRACTED_EVAL_WORDS: readonly string[] = Object.values(EVAL_WORDS).flat();

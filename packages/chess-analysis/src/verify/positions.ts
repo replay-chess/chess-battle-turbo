@@ -68,6 +68,14 @@ export interface VerifyScope {
   motifs?: readonly MotifFact[];
   /** The system prompt's canary (V11 fails it anywhere). */
   canary?: string | null;
+  /**
+   * FIX-C: the move(s) that decided the game(s) in scope (P3's `decisivePly`: the member's point of no return in a
+   * lost game, or the opponent's in a won one), as the position before the move and its UCI. Empty: no move decided
+   * the game (a draw, a loss on time in a holdable position). Absent: no story facts, so every story claim fails.
+   */
+  decisive?: readonly { fen: string; uci: string }[];
+  /** FIX-C: the move(s) the game turned on (P3's worst key moment); "the game turned on X" names one of them or a decisive move. */
+  turning?: readonly { fen: string; uci: string }[];
 }
 
 /** One move of a compiled line. */
@@ -354,6 +362,58 @@ const other = (c: Color): Color => (c === "w" ? "b" : "w");
 export function defendersOf(fen: string, sq: string): string[] {
   const p = pieceAt(fen, sq);
   return p ? attackersOf(fen, sq, p.color) : [];
+}
+
+/** True when `b` lies on the line from `a` to `c` (a rank, file or diagonal), strictly after `a`, up to and including `c`. */
+function onSegment(a: string, b: string, c: string): boolean {
+  if (b === c) return true;
+  const [af, ar, bf, br, cf, cr] = [fileOf(a), rankOf(a), fileOf(b), rankOf(b), fileOf(c), rankOf(c)];
+  const df = Math.sign(cf - af);
+  const dr = Math.sign(cr - ar);
+  if (!(cf - af === 0 || cr - ar === 0 || Math.abs(cf - af) === Math.abs(cr - ar)) || (df === 0 && dr === 0)) return false;
+  for (let f = af + df, r = ar + dr; f !== cf || r !== cr; f += df, r += dr) if (f === bf && r === br) return true;
+  return false;
+}
+
+/**
+ * FIX-C: the pieces of `color` that really guard `sq` (a recapture there would be legal): chess.js's attackers minus a
+ * piece pinned to its own king off the line to `sq` (it cannot move there), plus x-ray defenders lined up behind an
+ * attacker of the same colour on the same line (a battery: R behind R, Q behind B), which recapture in turn.
+ */
+export function guardsOf(fen: string, sq: string, color: Color): string[] {
+  let chess: Chess;
+  try {
+    chess = new Chess(fen);
+  } catch {
+    return [];
+  }
+  const direct = chess.attackers(sq as Square, color) as string[];
+  const pins = pinsIn(fen).filter((p) => p.absolute);
+  const real = direct.filter((d) => {
+    const pin = pins.find((p) => p.pinned === d);
+    return !pin || onSegment(pin.behind, sq, pin.pinner);
+  });
+  const out = [...real];
+  // X-ray batteries: walk outward from `sq` through sliders of `color` that guard it along the same line.
+  for (const [df, dr] of [...ROOK_DIRS, ...BISHOP_DIRS]) {
+    let f = fileOf(sq) + df;
+    let r = rankOf(sq) + dr;
+    let front = false;
+    while (f >= 0 && f < 8 && r >= 0 && r < 8) {
+      const at = sqName(f, r);
+      const p = chess.get(at as Square);
+      if (p) {
+        if (p.color !== color || !["q", "r", "b"].includes(p.type) || !slidesAlong(p.type as PieceType, -df, -dr)) break;
+        if (!front) {
+          if (!real.includes(at)) break;
+          front = true;
+        } else if (!out.includes(at)) out.push(at);
+      }
+      f += df;
+      r += dr;
+    }
+  }
+  return out;
 }
 
 /**

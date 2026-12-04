@@ -54,7 +54,7 @@ function client(over: Partial<WorkerOpenRouterSettings> = {}) {
   const sleeps: number[] = [];
   const caps = new CapabilityMap();
   const llm = createOpenRouterTextClient(
-    { apiKey: "sk-or-test-placeholder", baseUrl: `${base}/api/v1`, textModel: TEXT, textFallbackModels: [], providerPrefs: null, prices: null, promptCache: true, timeoutMs: 10_000, ...over },
+    { apiKey: "sk-or-test-placeholder", baseUrl: `${base}/api/v1`, textModel: TEXT, textFallbackModels: [], providerPrefs: null, prices: null, promptCache: true, effort: "low", timeoutMs: 10_000, ...over },
     { capabilities: caps, sleep: async (ms) => void sleeps.push(ms) },
   );
   return { llm, sleeps, caps };
@@ -152,5 +152,102 @@ describe("worker OpenRouter client", () => {
     const controller = new AbortController();
     controller.abort();
     await assert.rejects(client().llm.completeJson(req({ signal: controller.signal })), LlmError);
+  });
+});
+
+// FIX-C D: explicit reasoning effort, the per-model effort fallback and the empty-answer retry. A scripted fetch (no
+// fake server): each reply is chosen from the request body, which is recorded.
+describe("worker OpenRouter client: reasoning effort (FIX-C D)", () => {
+  const A = "test/model-a";
+  type Body = { reasoning?: { effort?: string }; model?: string };
+  const json = (status: number, payload: unknown) => new Response(JSON.stringify(payload), { status, headers: { "content-type": "application/json" } });
+  const answer = (content: string, finish = "stop", usage = { prompt_tokens: 100, completion_tokens: 20, completion_tokens_details: { reasoning_tokens: 0 } }) =>
+    json(200, { id: "gen-1", model: A, choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: finish, native_finish_reason: finish }], usage });
+  const reasoningOnly = () => answer("", "length", { prompt_tokens: 100, completion_tokens: 2000, completion_tokens_details: { reasoning_tokens: 2000 } });
+
+  function scripted(reply: (body: Body, n: number) => Response, over: Partial<WorkerOpenRouterSettings> = {}, caps = new CapabilityMap()) {
+    const bodies: Body[] = [];
+    const llm = createOpenRouterTextClient(
+      { apiKey: "sk-or-test-placeholder", baseUrl: "http://127.0.0.1:9/api/v1", textModel: A, textFallbackModels: [], providerPrefs: null, prices: { [A]: { prompt: 1, completion: 1 } }, promptCache: true, effort: "low", timeoutMs: 5_000, ...over },
+      {
+        capabilities: caps,
+        sleep: async () => undefined,
+        fetch: (async (_url: string, init: RequestInit) => {
+          const body = JSON.parse(String(init.body)) as Body;
+          bodies.push(body);
+          return reply(body, bodies.length);
+        }) as typeof fetch,
+      },
+    );
+    return { llm, bodies, caps };
+  }
+
+  it("every request carries reasoning.effort = COACH_TEXT_EFFORT", async () => {
+    const { llm, bodies } = scripted(() => answer(JSON.stringify(ANSWER)), { effort: "minimal" });
+    const result = await llm.completeJson(req());
+    assert.equal(result.outcome, "ok");
+    assert.deepEqual(bodies[0]!.reasoning, { effort: "minimal" });
+    assert.deepEqual([result.requestedEffort, result.effort, result.effortFallbacks, result.emptyRetry, result.emptyReason], ["minimal", "minimal", [], false, null]);
+  });
+
+  it("a 400 on effort none → minimal → low; remembered: the next request of the process goes straight to low", async () => {
+    const rejects = new Set(["none", "minimal"]);
+    const reply = (b: Body) =>
+      rejects.has(b.reasoning?.effort ?? "")
+        ? json(400, { error: { code: 400, message: `reasoning.effort "${b.reasoning?.effort}" is not supported by this model` } })
+        : answer(JSON.stringify(ANSWER));
+    const { llm, bodies, caps } = scripted(reply, { effort: "none" });
+    const first = await llm.completeJson(req());
+    assert.equal(first.outcome, "ok");
+    assert.deepEqual(bodies.map((b) => b.reasoning?.effort), ["none", "minimal", "low"]);
+    assert.equal(first.effort, "low");
+    assert.deepEqual(first.effortFallbacks?.map((f) => [f.from, f.to, f.reason]), [["none", "minimal", "rejected"], ["minimal", "low", "rejected"]]);
+    assert.deepEqual(caps.effortSnapshot()[A], { rejected: ["none", "minimal"], accepted: ["low"] });
+    const second = await llm.completeJson(req());
+    assert.deepEqual(bodies.slice(3).map((b) => b.reasoning?.effort), ["low"]);
+    assert.deepEqual(second.effortFallbacks, [{ from: "none", to: "low", reason: "remembered" }]);
+  });
+
+  it("a bare 400 (no word about the effort) on an unconfirmed value: one step up; remembered once it answers", async () => {
+    const { llm, bodies, caps } = scripted((b) => (b.reasoning?.effort === "none" ? json(400, { error: { code: 400, message: "Provider returned error" } }) : answer(JSON.stringify(ANSWER))), { effort: "none" });
+    const result = await llm.completeJson(req());
+    assert.equal(result.outcome, "ok");
+    assert.deepEqual(bodies.map((b) => b.reasoning?.effort), ["none", "minimal"]);
+    assert.equal(caps.isEffortRejected([A], "none"), true);
+  });
+
+  it("reasoning unsupported by the model → the parameter is dropped (capability fallback) and remembered", async () => {
+    const { llm, bodies, caps } = scripted((b) => (b.reasoning ? json(400, { error: { code: 400, message: "Reasoning is not supported for this model" } }) : answer(JSON.stringify(ANSWER))));
+    const result = await llm.completeJson(req());
+    assert.equal(result.outcome, "ok");
+    assert.deepEqual(bodies.map((b) => Boolean(b.reasoning)), [true, false]);
+    assert.deepEqual([result.capabilityFallbacks, result.effort], [["reasoning"], null]);
+    assert.equal(caps.isOff(A, "reasoning"), true);
+  });
+
+  it("max_tokens with no content → ONE retry at the lowest effort (paid usage summed); a second empty answer → outcome max_tokens with emptyReason", async () => {
+    const ok = scripted((_b, n) => (n === 1 ? reasoningOnly() : answer(JSON.stringify(ANSWER))));
+    const fixed = await ok.llm.completeJson(req());
+    assert.equal(fixed.outcome, "ok");
+    assert.deepEqual(ok.bodies.map((b) => b.reasoning?.effort), ["low", "none"]);
+    assert.deepEqual([fixed.emptyRetry, fixed.emptyReason, fixed.effort], [true, null, "none"]);
+    assert.deepEqual(fixed.effortFallbacks, [{ from: "low", to: "none", reason: "max_tokens_no_content" }]);
+    assert.deepEqual([fixed.usage.promptTokens, fixed.usage.completionTokens, fixed.usage.reasoningTokens], [200, 2020, 2000], "both calls are paid");
+    assert.deepEqual(fixed.cost, { microUsd: 200 + 2020, source: "price" });
+
+    const empty = scripted(() => reasoningOnly());
+    const gaveUp = await empty.llm.completeJson(req());
+    assert.equal(empty.bodies.length, 2, "exactly one retry");
+    assert.deepEqual([gaveUp.outcome, gaveUp.emptyReason, gaveUp.emptyRetry, gaveUp.attempts], ["max_tokens", "max_tokens_no_content", true, 2]);
+
+    const cut = scripted(() => answer('{"summary":["You were', "length"));
+    const partial = await cut.llm.completeJson(req());
+    assert.deepEqual([cut.bodies.length, partial.outcome, partial.emptyReason], [1, "max_tokens", null], "cut JSON is not an empty answer: no retry");
+  });
+
+  it("the lowered retry failing before any answer: the empty first answer stands (paid), no error", async () => {
+    const { llm, bodies } = scripted((_b, n) => (n === 1 ? reasoningOnly() : json(401, { error: { code: 401, message: "No auth" } })));
+    const result = await llm.completeJson(req());
+    assert.deepEqual([bodies.length, result.outcome, result.emptyReason, result.usage.completionTokens], [2, "max_tokens", "max_tokens_no_content", 2000]);
   });
 });

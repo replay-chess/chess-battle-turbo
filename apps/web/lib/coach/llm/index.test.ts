@@ -69,6 +69,7 @@ describe("OpenRouter settings from env", () => {
         promptCache: true,
         systemCacheTtl: "5m",
         effort: "low",
+        textEffort: "low",
         maxTokens: 1500,
         timeoutMs: 30_000,
       },
@@ -87,6 +88,7 @@ describe("OpenRouter settings from env", () => {
         COACH_PROMPT_CACHE: "off",
         COACH_SYSTEM_CACHE_TTL: "1h",
         COACH_EFFORT: "medium",
+        COACH_TEXT_EFFORT: "none",
         COACH_MAX_TOKENS: "900",
       },
       DEV,
@@ -96,7 +98,7 @@ describe("OpenRouter settings from env", () => {
     assert.deepEqual([s.textModel, s.chatFallbackModels, s.textFallbackModels], ["local-fake/text", ["local-fake/b", "local-fake/c"], ["local-fake/d"]]);
     assert.deepEqual(s.providerPrefs, { data_collection: "deny", sort: "latency" });
     assert.deepEqual(s.prices, { "local-fake/chat": { prompt: 2, completion: 10, cacheRead: 0.2 } });
-    assert.deepEqual([s.promptCache, s.systemCacheTtl, s.effort, s.maxTokens], [false, "1h", "medium", 900]);
+    assert.deepEqual([s.promptCache, s.systemCacheTtl, s.effort, s.textEffort, s.maxTokens], [false, "1h", "medium", "none", 900]);
   });
 
   it("malformed values fail as config errors", () => {
@@ -107,6 +109,7 @@ describe("OpenRouter settings from env", () => {
       { COACH_PROMPT_CACHE: "sometimes" },
       { COACH_SYSTEM_CACHE_TTL: "10m" },
       { COACH_EFFORT: "extreme" },
+      { COACH_TEXT_EFFORT: "fast" },
       { COACH_MAX_TOKENS: "0" },
     ]) {
       assert.throws(() => llmConfigFromEnv({ ...OR, ...bad }, DEV), LlmConfigError, JSON.stringify(bad));

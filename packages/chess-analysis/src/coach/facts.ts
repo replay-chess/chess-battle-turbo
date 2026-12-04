@@ -15,15 +15,17 @@
 
 import { Chess } from "chess.js";
 import type { PieceType } from "../board";
-import { decodeMove, evalFor, isMateEval, moveLabel, moverAt, type Color, type JudgementCode } from "../codec";
+import { decodeMove, evalFor, isMateEval, J, moveLabel, moverAt, type Color, type JudgementCode } from "../codec";
 import { divide, type Division } from "../divider";
 import { replayUci, type Replay } from "../replay";
 import { sanOrNull } from "../text/facts";
+import { decisivePly } from "../text/why";
 import {
   attackersOf,
   defendersOf,
   exchangeGainFast,
   forkTargets,
+  guardsOf,
   isHanging,
   materialDeltas,
   pieceAt,
@@ -197,6 +199,44 @@ export interface TurnFacts {
   allowedMoves: string[];
   allowedOpenings: string[];
   question: { kind: QuestionKind; text: string };
+  /**
+   * FIX-C: the same facts, labelled so a claim can only be made the checkable way: who plays each move ("you" or
+   * "your opponent"), every eval as a number from White's view WITH the words from the member's view, the move
+   * played vs the engine's move, whole lines with move numbers, the pins, attackers and real defenders of the
+   * squares in play, and where the game was decided.
+   */
+  labelled?: LabelledFacts;
+}
+
+export interface LabelledMove {
+  move: string;
+  by: "you" | "your opponent";
+  judgement?: JudgementName | null;
+  evalBefore?: string | null;
+  evalAfter?: string | null;
+}
+
+export interface LabelledFacts {
+  you: "white" | "black";
+  toMove: "you" | "your opponent";
+  /** The move that led to the asked position (the board shows the position after it). */
+  lastMove: (LabelledMove & { engineBest: (LabelledMove & { line: string }) | null }) | null;
+  /** The move played from the asked position. */
+  movePlayed: LabelledMove | null;
+  /** The engine's whole stored line from the asked position (move numbers, both sides). */
+  bestLine: { by: "you" | "your opponent"; line: string; evalAfterFirstMove: string | null } | null;
+  /** The engine's whole stored line after the move played (why it was answered). */
+  replyLine: { by: "you" | "your opponent"; line: string } | null;
+  /** Pins in the asked position and after the first moves above ("Be4 pins Nf3 to Kg2"). */
+  pins: { where: string; pins: string[] }[];
+  /** Attackers and the defenders that can legally recapture, for the squares the moves above touch. */
+  squares: { square: string; piece: string; attackers: string[]; defenders: string[] }[];
+  /** Where the game was decided (only these moves may be called game-deciding). */
+  story: { result: "win" | "loss" | "draw" | null; endMethod: string | null; decidedBy: string | null; keyMoments: string[] };
+  /** Opening facts, when the question is about the opening or the position is early. */
+  opening: { name: string; eco: string | null; bookMoves: string; leftBookAt: string | null } | null;
+  /** The question asks for a line move by move: cover every move of bestLine. */
+  wholeLine: boolean;
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -621,7 +661,112 @@ export function buildTurnFacts(input: CoachGameInput, turn: TurnInput): TurnFact
     allowedMoves: allowedMovesOf(input, ply, [...bestSans, ...refutation, ...alts, ...whatIfSans]),
     allowedOpenings: allowedOpeningsOf(opening?.name),
     question: { kind: turn.question.kind, text: cleanQuestion(turn.question.text) },
+    labelled: labelledFacts(input, ply, turn),
   };
+}
+
+/** "+4.2 for White (you are clearly better)": the number from White's view and the words from the member's. */
+export function evalFact(stored: number | undefined | null, userColor: Color): string | null {
+  if (stored === undefined || stored === null) return null;
+  return `${formatEval(stored)} for White (${evalPhrase(stored, userColor)})`;
+}
+
+const WHOLE_LINE_RE = /\b(?:move\s+by\s+move|whole\s+line|full\s+line|entire\s+line|(?:best|engine'?s?|main)\s+line|each\s+move\s+of)\b/i;
+const OPENING_Q_RE = /\bopening|\bbook\b|\btheory\b|\bdefen[cs]e\b|\bgambit\b/i;
+
+/** FIX-C: the labelled facts of one question (see `TurnFacts.labelled`). */
+export function labelledFacts(input: CoachGameInput, ply: number, turn: TurnInput): LabelledFacts {
+  const r = replayOf(input);
+  const n = r.san.length;
+  const user = input.userColor;
+  const who = (p: number): "you" | "your opponent" => (moverAt(p, r.startMover) === user ? "you" : "your opponent");
+  const fen = r.fens[ply] as string;
+  const lineAt = (p: number, max = 12): string[] => (p <= n && r.fens[p] ? sanLine(r.fens[p] as string, linePv(input, p).slice(0, max)) : []);
+  const numbered = (p: number, sans: readonly string[]) => numberedLine(input, p, sans).join(" ");
+
+  let lastMove: LabelledFacts["lastMove"] = null;
+  if (ply > 0) {
+    const p = ply - 1;
+    const best = lineAt(p);
+    const played = r.san[p] as string;
+    lastMove = {
+      move: plyText(input, p),
+      by: who(p),
+      judgement: judgementName(input.judgements[p] ?? 0),
+      evalBefore: evalFact(input.evals[p], user),
+      evalAfter: evalFact(input.evals[p + 1], user),
+      engineBest:
+        best[0] && best[0] !== played
+          ? { move: `${moveLabel(p, input.startPly)}${best[0]}`, by: who(p), evalAfter: evalFact(input.evals[p], user), line: numbered(p, best) }
+          : null,
+    };
+  }
+  const movePlayed: LabelledMove | null =
+    ply < n
+      ? { move: plyText(input, ply), by: who(ply), judgement: judgementName(input.judgements[ply] ?? 0), evalBefore: evalFact(input.evals[ply], user), evalAfter: evalFact(input.evals[ply + 1], user) }
+      : null;
+  const bestSans = lineAt(ply);
+  const bestLine = bestSans.length ? { by: who(ply), line: numbered(ply, bestSans), evalAfterFirstMove: evalFact(input.evals[ply], user) } : null;
+  const replySans = ply < n ? lineAt(ply + 1) : [];
+  const replyLine = replySans.length ? { by: who(ply + 1), line: numbered(ply + 1, replySans) } : null;
+
+  // Pins and squares in play: the asked position, after the engine's move, after the move played.
+  const label = (f: string, sq: string) => {
+    const pc = pieceAt(f, sq);
+    return pc ? `${pc.type === "p" ? "" : pc.type.toUpperCase()}${sq}` : sq;
+  };
+  const pinText = (f: string) =>
+    pinsIn(f)
+      .filter((x) => x.absolute || pieceAt(f, x.behind)?.type === "q")
+      .map((x) => `${label(f, x.pinner)} pins ${label(f, x.pinned)} to ${label(f, x.behind)}`);
+  const positions: { where: string; fen: string; touched: string[] }[] = [{ where: "now", fen, touched: [] }];
+  const firstBest = linePv(input, ply)[0];
+  const afterBest = firstBest ? sanLine(fen, [firstBest]) : [];
+  if (firstBest && afterBest[0]) {
+    const c = new Chess(fen);
+    const m = c.move({ from: firstBest.slice(0, 2), to: firstBest.slice(2, 4), promotion: firstBest[4] });
+    positions.push({ where: `after ${moveLabel(ply, input.startPly)}${m.san}`, fen: m.after, touched: [m.from, m.to] });
+    positions[0]!.touched.push(m.to);
+  }
+  if (ply < n) {
+    const u = r.uci[ply] as string;
+    positions.push({ where: `after ${plyText(input, ply)}`, fen: r.fens[ply + 1] as string, touched: [u.slice(0, 2), u.slice(2, 4)] });
+    positions[0]!.touched.push(u.slice(2, 4));
+  }
+  if (ply > 0) positions[0]!.touched.push((r.uci[ply - 1] as string).slice(2, 4));
+  const pins = positions.map((x) => ({ where: x.where, pins: pinText(x.fen) })).filter((x) => x.pins.length > 0);
+  const squares: LabelledFacts["squares"] = [];
+  for (const x of positions) {
+    for (const sq of [...new Set(x.touched)]) {
+      const pc = pieceAt(x.fen, sq);
+      if (!pc || pc.type === "k" || squares.length >= 8) continue;
+      const enemy: Color = pc.color === "w" ? "b" : "w";
+      squares.push({
+        square: `${sq} ${x.where}`,
+        piece: `${pc.color === user ? "your" : "your opponent's"} ${label(x.fen, sq)}`,
+        attackers: attackersOf(x.fen, sq, enemy).map((a) => label(x.fen, a)),
+        defenders: guardsOf(x.fen, sq, pc.color).map((a) => label(x.fen, a)),
+      });
+    }
+  }
+
+  const k = input.result === "loss" ? decisivePly(input.evals, user, "loss", (q) => moverAt(q, r.startMover)) : input.result === "win" ? decisivePly(input.evals, user === "w" ? "b" : "w", "loss", (q) => moverAt(q, r.startMover)) : null;
+  const story = {
+    result: input.result,
+    endMethod: input.endMethod && /^[A-Z_]{2,32}$/.test(input.endMethod) ? input.endMethod : null,
+    decidedBy: k !== null && k < n ? plyText(input, k) : null,
+    keyMoments: input.moments.filter((m) => m.ply >= 0 && m.ply < n).map((m) => plyText(input, m.ply)),
+  };
+
+  const cleaned = cleanOpening(input.opening);
+  let opening: LabelledFacts["opening"] = null;
+  if (cleaned && (OPENING_Q_RE.test(turn.question.text) || ply <= 20)) {
+    let book = 0;
+    while (book < n && input.judgements[book] === J.BOOK) book++;
+    const shown = Math.max(book, Math.min(n, 8));
+    opening = { name: cleaned.name, eco: cleaned.eco, bookMoves: numbered(0, r.san.slice(0, shown)), leftBookAt: book < n && book > 0 ? plyText(input, book) : null };
+  }
+  return { you: COLOR_WORD[user], toMove: who(ply), lastMove, movePlayed, bestLine, replyLine, pins, squares, story, opening, wholeLine: WHOLE_LINE_RE.test(turn.question.text) };
 }
 
 /** Both blocks of one question. */
@@ -649,6 +794,36 @@ export function toolScope(results: readonly ToolResultInput[]): { lines: ScopeLi
     }
   });
   return { lines, positionEvals };
+}
+
+/**
+ * FIX-C: the move that decided the game (P3's `decisivePly`, the same rule the review text uses): the member's point
+ * of no return in a lost game, or the opponent's in a won one; none in a draw or a game lost on time in a holdable
+ * position. As the position before the move and its UCI (the verifier's V13 story check).
+ */
+export function decisiveMoves(input: CoachGameInput): { fen: string; uci: string }[] {
+  const r = replayOf(input);
+  const moverOf = (k: number) => moverAt(k, r.startMover);
+  const opp: Color = input.userColor === "w" ? "b" : "w";
+  const k =
+    input.result === "loss"
+      ? decisivePly(input.evals, input.userColor, "loss", moverOf)
+      : input.result === "win"
+        ? decisivePly(input.evals, opp, "loss", moverOf)
+        : null;
+  return k !== null && k < r.uci.length ? [{ fen: r.fens[k] as string, uci: r.uci[k] as string }] : [];
+}
+
+/**
+ * FIX-C: the moves the game may be said to have "turned on": its key moments (P3's turning point is the worst of
+ * them, by its own ranking; any key moment is accepted, the decisive move too). As the position before the move and
+ * its UCI (V13).
+ */
+export function turningMoves(input: CoachGameInput): { fen: string; uci: string }[] {
+  const r = replayOf(input);
+  return input.moments
+    .filter((m) => m.ply >= 0 && m.ply < r.uci.length)
+    .map((m) => ({ fen: r.fens[m.ply] as string, uci: r.uci[m.ply] as string }));
 }
 
 /** Engine lines of a game near a ply: the stored PVs and alternatives, and the best move of each position. */
@@ -732,6 +907,8 @@ export function buildVerifyScope(input: CoachGameInput, turn: TurnInput, extras:
     askedJudgement: ply < n ? (input.judgements[ply] ?? null) : null,
     motifs,
     canary: extras.canary ?? null,
+    decisive: decisiveMoves(input),
+    turning: turningMoves(input),
   };
 }
 
@@ -904,6 +1081,8 @@ export function buildGeneralScope(input: GeneralInput, askedFen: string, userCol
     allowedOpenings: openings,
     positionEvals: tools.positionEvals,
     canary: extras.canary ?? null,
+    decisive: input.recentGames.slice(0, GENERAL_GAMES).flatMap((g) => decisiveMoves(g)),
+    turning: input.recentGames.slice(0, GENERAL_GAMES).flatMap((g) => turningMoves(g)),
   };
 }
 

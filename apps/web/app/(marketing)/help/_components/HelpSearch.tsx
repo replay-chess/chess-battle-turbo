@@ -7,8 +7,8 @@
 // - Typing filters across every topic (normalised substring, tokens AND-ed, 120 ms debounce); a topic button clears
 //   the query; the result count is announced in a polite live region.
 // - `/` focuses the search (fine pointer, outside inputs; SPEC D20); Esc in the field clears it.
-// - Deep links: `#<topic>` selects a topic; `#a-<answer>` and `#<answer>` (`#fair-use`) open the answer and scroll it
-//   into the panel. Opening an answer by hand records `help_answer_opened`.
+// - Deep links: `#<topic>` selects a topic; `#<answer>` (`#fair-use`, the answer's own element id, so the fragment
+//   matches it) and the older `#a-<answer>` open the answer and scroll it into the panel. Opening an answer by hand records `help_answer_opened`.
 // - Popular "Link Chess.com" goes to Settings for a signed-in visitor (cookie hint), else to Getting started.
 // Telemetry (consent-gated, no query text): help_viewed, help_topic_selected, help_searched (1 s debounce, length and
 // count), help_no_results, help_answer_opened, help_contact_clicked.
@@ -103,7 +103,7 @@ export function HelpSearch({
       if (hit.answer) {
         const id = hit.answer;
         setOpen(new Set([id]));
-        requestAnimationFrame(() => document.getElementById(`a-${id}`)?.scrollIntoView({ block: "nearest" }));
+        requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "nearest" }));
       }
     };
     apply();
@@ -242,7 +242,7 @@ export function HelpSearch({
             {results.map((a) => (
               <details
                 key={a.id}
-                id={`a-${a.id}`}
+                id={a.id}
                 open={open.has(a.id)}
                 onToggle={(e) => toggle(a.id, (e.currentTarget as HTMLDetailsElement).open)}
                 className="group min-w-0 scroll-mt-2 border-b border-cb-border last:border-b-0 [&:not([open])>summary]:h-full"

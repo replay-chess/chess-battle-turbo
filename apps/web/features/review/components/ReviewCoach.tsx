@@ -18,7 +18,7 @@ import { useEffect } from "react";
 import { useStore } from "zustand";
 import { useFlag } from "@/lib/flags/client";
 import { useCoachEntry, useCoachPrefetch } from "@/lib/api/queries/coach";
-import { coachGamePath, explainWorthy, setCoachTarget, type CoachEntrySource } from "@/lib/coach/links";
+import { coachGamePath, reviewCoachTarget, setCoachTarget, type CoachEntrySource } from "@/lib/coach/links";
 import { useReviewTextEvents } from "@/lib/realtime/handlers/coach";
 import { REVIEW_COACH_SHORTCUTS } from "@/lib/shell/shortcuts";
 import { useReview } from "../context";
@@ -40,8 +40,8 @@ export function useReviewCoachTarget(): { ply: number; explain: boolean } {
   const ply = useStore(store, (v) => v.ply);
   const moment = mode === "moment" ? dto.review?.moments[momentIndex] : undefined;
   if (moment) return { ply: moment.ply, explain: true };
-  const shown = Math.max(0, ply);
-  return { ply: shown, explain: ply >= 0 && explainWorthy(judgementAt(dto.analysis, ply)) };
+  // The review's ply is the move on the board; the coach's is the position before its ply (staging m1).
+  return reviewCoachTarget(ply, judgementAt(dto.analysis, ply));
 }
 
 /** The coach URL for the board's current state, or null while no coach entry point may render. */

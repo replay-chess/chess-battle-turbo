@@ -117,4 +117,14 @@ describe("search and deep links", () => {
     assert.equal(resolveHelpHash("", ids, HELP_ANSWERS), null);
     assert.equal(resolveHelpHash("#%E0%A4%A", ids, HELP_ANSWERS), null);
   });
+
+  it("staging m5: an answer's element id is its own id (`#fair-use` matches it), unique beside the topic buttons' ids", () => {
+    const src = readFileSync(path.join(WEB, "app/(marketing)/help/_components/HelpSearch.tsx"), "utf8");
+    assert.match(src, /<details\s[^>]*\bid=\{a\.id\}/, "the answer <details> carries id={a.id}");
+    assert.doesNotMatch(src, /id=\{`a-\$\{a\.id\}`\}/);
+    const answerIds = HELP_ANSWERS.map((a) => a.id);
+    assert.ok(answerIds.includes("fair-use"));
+    for (const id of answerIds) assert.ok(!(HELP_TOPIC_IDS as readonly string[]).includes(id), `answer id ${id} is also a topic id`);
+    assert.equal(new Set([...answerIds, ...HELP_TOPIC_IDS, "help-search"]).size, answerIds.length + HELP_TOPIC_IDS.length + 1);
+  });
 });

@@ -37,6 +37,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
  */
 const FROZEN: Readonly<Record<number, string>> = {
   1: "8d0cbda2a708dbf7052814d0cd5f0eaf40f18947fce803420d9da6210189fd81",
+  // FIX-C: claim rules 9-14 (labelled facts, sides, evals, relations, lines, story, placeholders).
+  2: "581f1d3446e4ff92a1d9d7b62238927db8a0773303edfdd71d4dba32aa40bc83",
 };
 
 function frozenBytes(): string {
@@ -46,8 +48,8 @@ function frozenBytes(): string {
 describe("prompt bytes (blocks 1–3)", () => {
   it("tools + system + the G-01 game block match the snapshot of PROMPT_VERSION", () => {
     const hash = createHash("sha256").update(frozenBytes()).digest("hex");
-    assert.ok(FROZEN[PROMPT_VERSION], `no snapshot for PROMPT_VERSION ${PROMPT_VERSION}: add one`);
-    assert.equal(hash, FROZEN[PROMPT_VERSION], "the prompt bytes changed: bump PROMPT_VERSION and add a snapshot row");
+    assert.ok(FROZEN[PROMPT_VERSION], `no snapshot for PROMPT_VERSION ${PROMPT_VERSION}: add one (${hash})`);
+    assert.equal(hash, FROZEN[PROMPT_VERSION], `the prompt bytes changed (${hash}): bump PROMPT_VERSION and add a snapshot row`);
   });
 
   it("identical bytes on every build (no clock, no randomness)", () => {

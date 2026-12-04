@@ -9,12 +9,16 @@
 // 3. Otherwise, from the member's Win% before the move: above 60 "You are better here.", below 40 "You are under
 //    pressure.", else "The position is still close."
 //
+// A mate score comes first (staging m7: "You are better here" was said with a forced mate on the board): when the
+// stored eval before the move is a mate, the sentence names it for the right side, "You have a forced mate here."
+// or "You are facing a forced mate." (the coach's `mating` / `mated` eval words, coach/words.ts).
+//
 // {Opp} is the opponent's colour ("Black’s knight"), as on the design board. A moment at the first ply of a game
 // (no previous move) skips 1 and 2.
 
 import { Chess, type Square } from "chess.js";
 import type { PieceType } from "../board";
-import type { Color } from "../codec";
+import { evalFor, isMateEval, type Color } from "../codec";
 import {
   APOS,
   attackersOf,
@@ -42,7 +46,12 @@ export interface AskInput {
   moveNo: number;
   /** The member's Win% before the move. */
   winBefore: number;
+  /** The stored eval of the position before the move (White POV); a mate score is named as a mate. */
+  evalBefore?: number;
 }
+
+export const ASK_MATE_FOR = "You have a forced mate here.";
+export const ASK_MATE_AGAINST = "You are facing a forced mate.";
 
 function threat(chess: Chess, member: Color, lastTo: Square): string | null {
   const opp = other(member);
@@ -74,6 +83,9 @@ function hasWinningCapture(chess: Chess, fen: string): boolean {
 export function threatFact(input: AskInput): string {
   const chess = new Chess(input.fenBefore);
   const member = chess.turn();
+  if (input.evalBefore !== undefined && isMateEval(input.evalBefore)) {
+    return evalFor(input.evalBefore, member) > 0 ? ASK_MATE_FOR : ASK_MATE_AGAINST;
+  }
   if (input.lastMove) {
     const t = threat(chess, member, input.lastMove.uci.slice(2, 4) as Square);
     if (t) return t;

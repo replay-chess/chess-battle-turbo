@@ -145,7 +145,10 @@ describe("statements", () => {
   it("the game read joins only the viewer's own player row (no admin peeking) and selects no player name into the facts", () => {
     const sql = coachGameSql(7n, G01_REF);
     assert.match(sql.text, /JOIN game_players gp ON gp\."gameId" = g\.id AND gp\."userId" = \$\d+\n/);
-    assert.doesNotMatch(sql.text, /whiteName|blackName|u\.name/);
+    // FIX-C (m6): the member's own handle of an imported game is read for the player bar only ("playerHandle", UI, like
+    // opponentName); no other name column, and no name reaches the facts (CoachGameInput has no name field).
+    const withoutHandle = sql.text.replace(/CASE WHEN g\.source <> 'REPLAY' THEN NULLIF\(CASE gp\.color WHEN 'w' THEN g\."whiteName" ELSE g\."blackName" END, ''\) END AS "playerHandle"/, "");
+    assert.doesNotMatch(withoutHandle, /whiteName|blackName|u\.name/);
     assert.deepEqual(sql.values.slice(-2), [7n, G01_REF]);
   });
   it("the general read walks the member's finished, analysed games newest first", () => {

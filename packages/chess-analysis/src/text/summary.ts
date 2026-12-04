@@ -4,6 +4,7 @@
 //    above the game accuracy, "Your {phase} was the strongest part ({phaseAcc})." (the highest such phase).
 // 2. Turning point, from the worst moment (moments.ts worstMoment):
 //    "The game turned on move {n}, when {playedSan} {fact}." where fact, first match:
+//      a MISS from a forced mate for the member        → "missed a forced mate with {bestSan}" (staging m7)
 //      a MISS                                          → "missed {bestSan}"
 //      the member had a forced mate and let it go      → "let a forced mate slip"
 //      the move allowed a forced mate                  → "let {Opp} force mate"
@@ -38,12 +39,18 @@ export interface TurningPointInput {
   rule: GradeRule;
   /** Stored eval after the ply (White POV). */
   evalAfter: number;
+  /** Stored eval before the ply (White POV); a MISS from a mate for the member is named as a missed mate. */
+  evalBefore?: number;
 }
 
 /** The fact part of the turning-point sentence ("missed Rxf5"). */
 export function turningPointFact(t: TurningPointInput): string {
   const bestSan = t.bestUci ? (play(t.fenBefore, t.bestUci)?.move.san ?? null) : null;
-  if (t.code === J.MISS && bestSan) return `missed ${bestSan}`;
+  if (t.code === J.MISS && bestSan) {
+    const before = t.evalBefore === undefined ? null : evalFor(t.evalBefore, t.member);
+    const hadMate = before !== null && isMateEval(before) && before > 0;
+    return hadMate ? `missed a forced mate with ${bestSan}` : `missed ${bestSan}`;
+  }
   if (t.rule === "mate_lost") return "let a forced mate slip";
   const after = evalFor(t.evalAfter, t.member);
   if (isMateEval(after) && after < 0) return `let ${COLOR_NAME[other(t.member)]} force mate`;

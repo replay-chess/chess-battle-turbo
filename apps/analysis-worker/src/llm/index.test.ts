@@ -31,6 +31,15 @@ describe("worker llmConfigFromEnv", () => {
     assert.throws(() => llmConfigFromEnv({ ...OR, COACH_MODEL_PRICES: "[1" }, "dev"), OpenRouterConfigError);
   });
 
+  it("FIX-C D: COACH_TEXT_EFFORT (default low) is parsed strictly; a bad value refuses the boot, for the mock too", () => {
+    const def = llmConfigFromEnv(OR, "dev");
+    assert.equal(def.provider === "openrouter" && def.settings.effort, "low");
+    const set = llmConfigFromEnv({ ...OR, COACH_TEXT_EFFORT: "minimal" }, "dev");
+    assert.equal(set.provider === "openrouter" && set.settings.effort, "minimal");
+    assert.throws(() => llmConfigFromEnv({ ...OR, COACH_TEXT_EFFORT: "fast" }, "dev"), /COACH_TEXT_EFFORT must be one of/);
+    assert.throws(() => llmConfigFromEnv({ COACH_TEXT_EFFORT: "LOW!" }, "test"), OpenRouterConfigError);
+  });
+
   it("OPENROUTER_BASE_URL only with APP_ENV dev or test", () => {
     const env = { ...OR, OPENROUTER_BASE_URL: "http://127.0.0.1:4713/api/v1" };
     for (const appEnv of ["dev", "test"] as const) {
@@ -49,8 +58,8 @@ describe("worker llmConfigFromEnv", () => {
     assert.equal(createWorkerLlm(llmConfigFromEnv({}, "test")).name, "mock");
     const cfg = llmConfigFromEnv(OR, "production");
     assert.equal(createWorkerLlm(cfg).name, "openrouter");
-    assert.equal(describeLlm(cfg), "openrouter local-fake/text");
+    assert.equal(describeLlm(cfg), "openrouter local-fake/text effort low");
     assert.ok(!describeLlm(cfg).includes("secret"));
-    assert.equal(describeLlm(llmConfigFromEnv({ ...OR, OPENROUTER_BASE_URL: "http://127.0.0.1:4713/api/v1" }, "test")), "openrouter local-fake/text (local base URL)");
+    assert.equal(describeLlm(llmConfigFromEnv({ ...OR, OPENROUTER_BASE_URL: "http://127.0.0.1:4713/api/v1" }, "test")), "openrouter local-fake/text effort low (local base URL)");
   });
 });

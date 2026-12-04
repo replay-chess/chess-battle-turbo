@@ -143,7 +143,7 @@ export function fixtureQuota(kind: QuotaFixture, now = FIXTURE_NOW): CoachQuota 
 // ── Fallbacks (§4.2.8) ──────────────────────────────────────────────────────────────────────────────────────────
 const FALLBACK_REASON_LINE: Record<FallbackReason, string> = {
   upstream: "The coach is offline right now, so this answer isn’t verified.",
-  timeout: "The coach is offline right now, so this answer isn’t verified.",
+  timeout: "The coach took too long to answer, so this answer isn’t verified.",
   unverified: "Its explanation didn’t pass our checks, so we’re showing the engine instead.",
   engine_unavailable: "The engine is offline right now, so I can’t check Nd5.",
   refusal: "I can’t help with that one. Here is the engine’s line for this position.",

@@ -9,6 +9,7 @@ import {
   canRetryCompute,
   clampPos,
   clock,
+  coachAskPly,
   compareBoard,
   compareLines,
   COMPARE_TABS,
@@ -219,5 +220,16 @@ describe("compare telemetry", () => {
 
   it("the page path is the contract's", () => {
     assert.equal(legendComparePath("abc"), "/review/abc/legend");
+  });
+});
+
+describe("compare model: the coach's Ask (staging m2)", () => {
+  it("opens at the first divergence (the game's own ply), else the practice ply; no Ask when the analysis was skipped", () => {
+    const dto = ready();
+    assert.ok(dto.divergence, "the fixture diverges");
+    assert.equal(coachAskPly(dto), dto.divergence!.ply);
+    assert.equal(coachAskPly({ ...dto, divergence: null }), dto.practice.ply);
+    assert.equal(coachAskPly({ ...dto, analysisStatus: "skipped" }), null, "a skipped analysis never finishes: the coach would wait forever");
+    for (const s of ["none", "queued", "running", "failed", "done"] as const) assert.notEqual(coachAskPly({ ...dto, analysisStatus: s }), null, s);
   });
 });

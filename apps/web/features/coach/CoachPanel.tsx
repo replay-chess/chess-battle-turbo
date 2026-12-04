@@ -77,20 +77,22 @@ function whereOf(label: string): string {
   return label.split(" · ")[0] ?? label;
 }
 
-/** The header's context label (§4.2.8): "Position after 18…Bg3 · your game vs tal_fan_77" / "About your recent games". */
-export function contextLabel(scope: "game" | "general", plyView: PlyView | null, opponent: string | null): string {
-  if (scope === "general" || !plyView) return GENERAL_LABEL;
+/**
+ * The header's context label (§4.2.8, `long`): "Position after 18…Bg3 · your game vs tal_fan_77"; the sheet's short
+ * label (V3iPhoneCoach without the design's "60% sheet" note): "After 18…Bg3 · vs tal_fan_77". The general thread:
+ * "About your recent games"; a game thread without a position (not ready, analysis failed): "Your game vs tal_fan_77"
+ * in both (staging m6: it said "About your recent games").
+ */
+function label(scope: "game" | "general", plyView: PlyView | null, opponent: string | null, long: boolean): string {
+  if (scope === "general") return GENERAL_LABEL;
+  if (!plyView) return opponent ? `Your game vs ${opponent}` : "Your game";
   const where = whereOf(plyView.position.label);
-  const lead = /^after\b/i.test(where) ? `Position after${where.slice(5)}` : where;
-  return opponent ? `${lead} · your game vs ${opponent}` : lead;
+  const lead = long && /^after\b/i.test(where) ? `Position after${where.slice(5)}` : where;
+  return opponent ? `${lead} · ${long ? "your game " : ""}vs ${opponent}` : lead;
 }
 
-/** The sheet's short label (V3iPhoneCoach without the design's "60% sheet" note): "After 18…Bg3 · vs tal_fan_77". */
-export function sheetLabel(scope: "game" | "general", plyView: PlyView | null, opponent: string | null): string {
-  if (scope === "general" || !plyView) return GENERAL_LABEL;
-  const where = whereOf(plyView.position.label);
-  return opponent ? `${where} · vs ${opponent}` : where;
-}
+export const contextLabel = (scope: "game" | "general", plyView: PlyView | null, opponent: string | null) => label(scope, plyView, opponent, true);
+export const sheetLabel = (scope: "game" | "general", plyView: PlyView | null, opponent: string | null) => label(scope, plyView, opponent, false);
 
 export type CoachBack = { label: string; href: string } | { label: string; onBack: () => void };
 
@@ -105,7 +107,7 @@ export interface CoachPanelProps extends ConversationProps {
   now: number | null;
   timeZone: string | null;
   suggestions: readonly CoachSuggestion[];
-  inputRef: RefObject<HTMLInputElement | null>;
+  inputRef: RefObject<HTMLTextAreaElement | null>;
   onInput: (text: string) => void;
   onSubmit: () => void;
   onStop: () => void;

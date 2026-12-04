@@ -43,6 +43,7 @@ import {
   buildGeneralFacts,
   buildGeneralScope,
   buildTurnFacts,
+  evalFact,
   buildVerifyScope,
   replayOf,
   type CoachGameInput,
@@ -53,9 +54,11 @@ import {
   type TurnInput,
   type WhatIfInput,
 } from "@repo/chess-analysis/coach/facts";
-import { engineLineMoves, type EngineLineView } from "@repo/chess-analysis/coach/engine-line";
+import { engineLine, engineLineMoves, type EngineLineView } from "@repo/chess-analysis/coach/engine-line";
 import { evalPhrase, formatEval, judgementName } from "@repo/chess-analysis/coach/words";
 import { SentenceSplitter } from "@repo/chess-analysis/text/sentences";
+import { typedWhatIf, type TypedWhatIf } from "@repo/chess-analysis/coach/whatif";
+import { Prisma } from "@repo/db";
 import { verifySentence, type Check, type Failure, type VerifyScope } from "@repo/chess-analysis/verify/index";
 import type { ChatMessage, PriceTable, TokenUsage } from "@repo/contracts/internal/openrouter";
 import { parseSwitch, ZERO_USAGE } from "@repo/contracts/internal/openrouter";
@@ -66,6 +69,7 @@ import type { FlagValues } from "@/lib/flags";
 import type { GamesDb, SqlTransaction } from "@/lib/games/snapshot.server";
 import { rawDb, rawTransaction } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
+import { logger } from "@/lib/logger";
 import { withSentry } from "@/lib/sentry/lazy";
 import { coachBreaker, type Breaker, type BreakerState } from "./breaker.server";
 import { fallbackText } from "./copy";
@@ -222,6 +226,8 @@ type Prepared = {
   startedAt: number;
   /** Ends the `coach.request` root span (§10.2) with the answer's outcome, once the stream is done. */
   endRequest: SpanSetter;
+  /** FIX-C: the pre-stream steps' durations (Server-Timing). */
+  timing?: PrestreamTiming;
 };
 
 /** What the after() telemetry reads once the stream has ended. */
@@ -271,10 +277,22 @@ function engineLineWire(line: EngineLineView | null): EngineLine | null {
   return line ? { fen: line.fen, moveNo: line.moveNo, sideToMove: line.sideToMove, san: line.san, uci: line.uci, evalText: line.evalText } : null;
 }
 
-function fallbackView(reason: FallbackReason, line: EngineLineView | null, san: string | null): CoachFallbackView {
+/**
+ * FIX-C: whether the question is about something the position's engine line does not show: a move it does not
+ * contain, or the opening, a plan for the week, an earlier game.
+ */
+export function questionNamesOtherMove(question: string, line: EngineLineView | null): boolean {
+  if (!line) return false;
+  if (/\bopening\b|\bstudy\b|\bweek\b|\bsame game\b|\blast game\b|\bgames\b/i.test(question)) return true;
+  const named = [...question.matchAll(/(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8])/g)].map((m) => m[0]);
+  const inLine = new Set(line.san.map((x) => x.replace(/[+#]+$/, "")));
+  return named.some((x) => !inLine.has(x));
+}
+
+function fallbackView(reason: FallbackReason, line: EngineLineView | null, san: string | null, unrelated = false): CoachFallbackView {
   return {
     reason,
-    text: fallbackText(reason, line ? { moves: engineLineMoves(line), evalText: line.evalText } : null, san),
+    text: fallbackText(reason, line ? { moves: engineLineMoves(line), evalText: line.evalText } : null, san, unrelated),
     engineLine: engineLineWire(line),
   };
 }
@@ -316,6 +334,44 @@ async function loadContext(db: Db, viewer: Viewer, q: { scope: Scope; gameRef?: 
   };
 }
 
+/** FIX-C: the verifier scope of a question from its context alone (no tool results): stored text is re-checked in it. */
+function contextScope(context: Context, question: Question): VerifyScope {
+  if (context.game) {
+    return buildVerifyScope(context.game.input, { ply: question.ply, question: { kind: question.kind, text: question.text } }, { canary: PROMPT_CANARY });
+  }
+  return buildGeneralScope(context.general!.input, context.askedFen, context.userColor, { canary: PROMPT_CANARY });
+}
+
+/** FIX-C: re-verifies one stored sentence against the current verifier (the checks it carries now). */
+function recheckWith(context: Context, question: Question): (text: string) => { ok: boolean; checks: Sentence["c"] } {
+  const scope = contextScope(context, question);
+  return (text) => {
+    const r = verifySentence(text, scope);
+    return r.ok ? { ok: true, checks: r.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) } : { ok: false, checks: [] };
+  };
+}
+
+/** FIX-C (staging run 1 M3): the verified Mistake Bank text of the member's mistake at this game ply, if any. */
+async function bankTextAt(db: Db, userId: bigint, gameId: bigint, ply: number): Promise<string[]> {
+  try {
+    const rows = await db.$queryRaw<{ texts: unknown }[]>(
+      Prisma.sql`SELECT texts FROM mistakes WHERE "userId" = ${userId} AND "lastGameId" = ${gameId} AND "lastPly" = ${ply}::smallint
+                  AND texts IS NOT NULL AND "textVerifiedAt" IS NOT NULL AND "hiddenAt" IS NULL LIMIT 1`,
+    );
+    const t = rows[0]?.texts as { wrong?: unknown; correct?: unknown; cost?: unknown } | undefined;
+    if (!t) return [];
+    const out: string[] = [];
+    for (const part of [t.wrong, t.correct, t.cost]) {
+      if (typeof part !== "string" || !part.trim()) continue;
+      const sp = new SentenceSplitter();
+      out.push(...sp.push(part), ...sp.flush());
+    }
+    return out.map((x) => x.trim()).filter(Boolean).slice(0, COACH_SENTENCES_MAX);
+  } catch {
+    return [];
+  }
+}
+
 // ── CO-3 ───────────────────────────────────────────────────────────────────────────────────────────────────────
 /** CO-3: pre-stream checks, the idempotency CTE, then the SSE Response. */
 export function handleAsk(ctx: AskCtx, body: CoachAsk, deps: AskDeps): Promise<Response> {
@@ -326,6 +382,8 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
   const startedAt = deps.perf();
   const viewer = ctx.viewer;
   const flags = await assertCoachEnabled(viewer);
+  const flagsAt = deps.perf();
+  let readsAt = flagsAt;
   const scope: Scope = body.scope;
   const question: Question = {
     scope,
@@ -342,6 +400,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
       deps.breaker.state(ctx.now),
       coachSpan("coach.context", { scope }, () => loadContext(deps.db, viewer, { scope, gameRef: body.gameRef, ply: question.ply }, ctx.now)),
     ]);
+    readsAt = deps.perf();
     if (quota.reached) {
       // A resent POST of the question that reached the cap (the response was lost) replays its stored answer at no
       // cost; only a new question gets the 429.
@@ -384,8 +443,15 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
   if (pre.kind === "busy") throw new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
   if (pre.kind === "prior") {
     if (!pre.answer || pre.answer.status === "STREAMING") throw new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
+    // FIX-C (staging run 1 M4): the same question again after a Stop (or a failure) before any verified text is a
+    // new attempt at it, not a replay of "stopped": it runs as CO-4 on the same answer row.
+    if ((pre.answer.status === "ABORTED" || pre.answer.status === "FAILED") && !pre.answer.sentences.some((x) => x.v)) {
+      return retryInner(ctx, pre.answer.ref, deps, endRequest);
+    }
     endRequest({ status: "replay" });
-    return replayResponse(ctx, pre.threadRef, pre.answer, quota, question, deps);
+    // A replay of an answer stored under an older prompt (and verifier) version is re-checked sentence by sentence.
+    const recheck = pre.answer.promptVersion === PROMPT_VERSION ? () => ({ ok: true, checks: undefined }) : recheckWith(context, question);
+    return replayResponse(ctx, pre.threadRef, pre.answer, quota, question, deps, recheck);
   }
   return openStream(
     {
@@ -406,6 +472,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
       retry: false,
       startedAt,
       endRequest,
+      timing: { flags: flagsAt - startedAt, reads: readsAt - flagsAt, insert: deps.perf() - readsAt },
     },
     ctx,
     deps,
@@ -474,18 +541,43 @@ async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: S
 }
 
 // ── Replay of an idempotent repeat (§7.5) ──────────────────────────────────────────────────────────────────────
-function sseResponse(writer: SseWriter, timing: number): Response {
-  return new Response(writer.stream, { status: 200, headers: { "Server-Timing": `prestream;dur=${Math.round(timing * 10) / 10}` } });
+/**
+ * FIX-C (staging runs 2-3: two ~10.8 s waits for the response headers): the pre-stream steps are timed one by one
+ * (`Server-Timing`: flags, reads, insert, prestream) and a slow pre-stream (> 2 s) is logged with its breakdown, so the
+ * owner can see on dev whether the time goes to a cold function, the database (Neon waking up) or the insert.
+ */
+export const PRESTREAM_SLOW_MS = 2_000;
+type PrestreamTiming = { flags: number; reads: number; insert: number };
+function sseResponse(writer: SseWriter, timing: number, parts?: PrestreamTiming): Response {
+  const r = (x: number) => Math.round(x * 10) / 10;
+  const extra = parts ? `, flags;dur=${r(parts.flags)}, reads;dur=${r(parts.reads)}, insert;dur=${r(parts.insert)}` : "";
+  if (timing > PRESTREAM_SLOW_MS) {
+    logger.warn("coach.prestream_slow", { prestream_ms: Math.round(timing), ...(parts ? { flags_ms: Math.round(parts.flags), reads_ms: Math.round(parts.reads), insert_ms: Math.round(parts.insert) } : {}) });
+  }
+  return new Response(writer.stream, { status: 200, headers: { "Server-Timing": `prestream;dur=${r(timing)}${extra}` } });
 }
 
-async function replayResponse(ctx: AskCtx, threadRef: string, answer: StoredAnswer, quota: QuotaResult, question: Question, deps: AskDeps): Promise<Response> {
+async function replayResponse(
+  ctx: AskCtx,
+  threadRef: string,
+  answer: StoredAnswer,
+  quota: QuotaResult,
+  question: Question,
+  deps: AskDeps,
+  recheck: (text: string) => { ok: boolean; checks: Sentence["c"] },
+): Promise<Response> {
   const started = deps.perf();
   const writer = createSseWriter();
   const model = answer.status === "FALLBACK" ? "template" : "llm";
   writer.send("meta", { threadRef, userMessageRef: answer.userRef, coachMessageRef: answer.ref, model, replay: true });
   writer.send("status", { phase: "writing" });
-  const shown = answer.sentences.filter((s) => s.v);
-  shown.forEach((s, i) => writer.send("sentence", { i, text: s.t.slice(0, COACH_SENTENCE_MAX), verified: true, checks: [] }));
+  // FIX-C: a stored answer is replayed only sentence by sentence as it passes TODAY's verifier (older, laxer checks
+  // never reach the member again); its chips are the checks of this run.
+  const shown = answer.sentences
+    .filter((s) => s.v)
+    .map((s) => ({ s, r: recheck(s.t.slice(0, COACH_SENTENCE_MAX)) }))
+    .filter((x) => x.r.ok);
+  shown.forEach(({ s, r }, i) => writer.send("sentence", { i, text: s.t.slice(0, COACH_SENTENCE_MAX), verified: true, checks: r.checks ?? s.c ?? [] }));
   if (answer.annotations && shown.length > 0 && (answer.annotations.arrows.length > 0 || answer.annotations.squares.length > 0 || answer.annotations.line)) {
     writer.send("annotation", { i: shown.length - 1, arrows: answer.annotations.arrows, squares: answer.annotations.squares, line: answer.annotations.line });
   }
@@ -545,8 +637,8 @@ function emptyOutcome(): AnswerOutcome {
   };
 }
 
-const RULES = new Set(["V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9", "V10", "V11"]);
-type VerifyRule = "V1" | "V2" | "V3" | "V4" | "V5" | "V6" | "V7" | "V8" | "V9" | "V10" | "V11";
+const RULES = new Set(["V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9", "V10", "V11", "V12", "V13", "V14"]);
+type VerifyRule = "V1" | "V2" | "V3" | "V4" | "V5" | "V6" | "V7" | "V8" | "V9" | "V10" | "V11" | "V12" | "V13" | "V14";
 const rulesOf = (rules: readonly string[]) => [...new Set(rules)].filter((r): r is VerifyRule => RULES.has(r));
 
 function completedProps(o: AnswerOutcome, q: Question, quota: QuotaResult) {
@@ -650,6 +742,10 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   let whatIf: WhatIfInput | null = null;
   let whatIfFacts: { san: string; pvSan: string[]; evalNum: string | null; evalWords: string | null } | null = null;
   let firstAt: number | null = null;
+  /** FIX-C: a what-if typed in the question, its engine line, and the facts the model gets about it. */
+  let typed: TypedWhatIf = { kind: "none" };
+  let typedLine: EngineLineView | null = null;
+  let typedFacts: Record<string, unknown> | null = null;
 
   const game = p.context.game;
   const input: CoachGameInput | null = game?.input ?? null;
@@ -803,7 +899,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
           messages,
           tools: [...COACH_TOOLS[p.question.scope]],
           toolChoice: toolsLeft ? "auto" : "none",
-          reasoning: o.reasoning,
+          // FIX-C D: the effort (COACH_EFFORT) is always sent; the flag keeps reasoning_details across tool rounds.
+          reasoningContinuity: o.reasoning,
           signal,
           hints: llmHints(attempt),
         });
@@ -962,6 +1059,37 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         whatIfFacts = { san, pvSan: sans.slice(1, 7), evalNum: ev === null ? null : formatEval(ev), evalWords: ev === null ? null : evalPhrase(ev, p.context.userColor) };
       }
     } else {
+      // FIX-C (staging Q6, Q4): a what-if typed in the question is read by code. An illegal move gets the reason from
+      // chess.js, with no model call; a legal one gets the engine's line before the model writes a word.
+      typed = p.question.kind === "typed" || p.question.kind === "chip" ? typedWhatIf(p.question.text, scope()) : { kind: "none" };
+      if (typed.kind === "illegal") {
+        writer.send("status", { phase: "writing" });
+        emitSentence(typed.text.slice(0, COACH_SENTENCE_MAX), []);
+        return { kind: "complete", truncated: false };
+      }
+      if (typed.kind === "legal") {
+        const t = typed;
+        writer.send("status", { phase: "engine", label: `Checking ${t.san} with the engine`.slice(0, 80) });
+        const res = await engine({ v: 1, fen: t.fen, moves: [t.uci], multipv: 1, reqId: `whatif-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+        o.tools.push({ tool: "play_moves", ms: res.ms, cached: res.ok && res.result.cached, ok: res.ok, source: "worker" });
+        if (res.ok) {
+          const replyPv = res.result.lines[0]?.pvUci ?? [];
+          const ev = storedEval(res);
+          toolResults.push({ kind: "play", fen: t.fen, uci: [t.uci, ...replyPv], evalAfter: ev });
+          knowFen(t.fen);
+          const line = engineLine(t.fen, [t.uci, ...replyPv], ev ?? 0);
+          if (line) typedLine = line;
+          const sans = [t.uci, ...replyPv].length ? sanAfter(t.fen, t.uci, replyPv) : [];
+          typedFacts = {
+            move: t.san,
+            after: t.anchor,
+            legal: true,
+            line: line ? engineLineMoves(line) : t.san,
+            replySan: sans.slice(0, 8),
+            evalAfterLine: ev === null ? null : evalFact(ev, p.context.userColor),
+          };
+        } else if (stop.signal.aborted) return endFromStop();
+      }
       writer.send("status", { phase: "thinking" });
     }
 
@@ -976,10 +1104,14 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     }
 
     const facts: GameFacts | GeneralFacts = input ? buildGameFacts(input) : generalFacts!;
-    const turnMsg = input
+    const baseTurn = input
       ? turnMessage(buildTurnFacts(input, turnInput()))
       : generalTurnMessage({ question: p.question.text, kind: p.question.kind, whatIf: whatIfFacts });
-    const history = historyPairsOf(p.history, (fb) => (fb.engineLine ? `${engineLineMoves(fb.engineLine)} (${fb.engineLine.evalText})` : null));
+    const turnMsg: ChatMessage =
+      typedFacts && typeof baseTurn.content === "string"
+        ? { ...baseTurn, content: `<whatif_facts>\n${JSON.stringify(typedFacts)}\n</whatif_facts>\n${baseTurn.content}` }
+        : baseTurn;
+    const history = historyPairsOf(p.history, (fb) => (fb.engineLine ? `${engineLineMoves(fb.engineLine)} (${fb.engineLine.evalText})` : null), PROMPT_VERSION);
     o.provider = llm.name;
     o.promptCache = promptCacheOn();
     o.historyPairs = history.length;
@@ -1045,14 +1177,24 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     let end: End;
     let model: string | null = null;
     try {
+      // FIX-C: stored text (a reused chip answer, a stored explanation, the Mistake Bank's verified text) is shown
+      // only when every sentence of it passes TODAY's verifier; otherwise the question gets a fresh answer.
+      const storedExplain =
+        p.question.kind === "explain" && game
+          ? game.explainedPlies.includes(p.question.ply)
+            ? (game.content?.moments.find((m) => m.ply === p.question.ply)?.why ?? []).filter((x) => x.v)
+            : (await bankTextAt(deps.db, p.viewer.id, game.gameId, p.question.ply)).map((t) => ({ t, v: true }) as Sentence)
+          : [];
+      const passes = (list: readonly Sentence[]) => list.length > 0 && list.every((x) => !x.v || verifySentence(x.t.slice(0, COACH_SENTENCE_MAX), scope()).ok);
+      // A reused chip answer is keyed on the prompt (and verifier) version, so it was verified by today's rules, with
+      // the tool results of its own turn (which a re-check here would not have): it is shown as stored.
       if (p.reuse) {
         writer.send("meta", { ...p.meta, replay: true });
         end = await streamStored(p.reuse.sentences, p.reuse.annotations, true);
         model = "stored";
-      } else if (p.question.kind === "explain" && game && game.explainedPlies.includes(p.question.ply)) {
-        const moment = game.content?.moments.find((m) => m.ply === p.question.ply);
+      } else if (storedExplain.length > 0 && passes(storedExplain)) {
         writer.send("meta", { ...p.meta, model: "stored" });
-        end = await streamStored(moment?.why ?? [], null, false);
+        end = await streamStored(storedExplain, null, false);
         model = "stored";
       } else if (p.breaker.tripped) {
         if (p.breaker.firstTrip) {
@@ -1088,13 +1230,13 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       if (!s.v || sentences.length >= COACH_SENTENCES_MAX) continue;
       const i = sentences.length;
       const text = s.t.slice(0, COACH_SENTENCE_MAX);
-      // FIX-3 S2: the stored checks when the row has them; else this position's verifier run over the stored text (a
-      // stored review/mistake text carries none). A sentence that no longer passes here keeps its text but marks no
-      // move as checked: the client marks a chip only for a SAN the server vouches for.
-      let checks = s.c;
+      // FIX-3 S2 / FIX-C: a reused chip answer (same prompt version) keeps the checks it was verified with; stored review
+      // or bank text gets the checks of today's verifier (the caller made sure every sentence of it passes).
+      let checks = replay ? s.c : undefined;
       if (!checks) {
         const again = verifySentence(text, scope());
-        checks = again.ok ? again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) : [];
+        if (!again.ok) continue;
+        checks = again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source }));
       }
       sentences.push({ t: s.t, v: true, c: checks });
       if (firstAt === null) {
@@ -1116,7 +1258,13 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     const latencyMs = Math.round(deps.perf() - p.startedAt);
     const counted = end.kind === "complete" && !o.replay && !o.stored && calls.length > 0;
     const reason = end.kind === "fallback" ? end.reason : null;
-    const fallback = reason ? fallbackView(reason, p.context.engineLine, reason === "engine_unavailable" && p.question.whatIfUci ? (legalUci(p.context.askedFen, p.question.whatIfUci)?.san ?? null) : null) : null;
+    // FIX-C (run 1 Q4, Q9): the engine line shown must answer the question (the typed what-if's own line), or the
+    // copy says plainly that the coach could not answer it.
+    const fbLine = typedLine ?? p.context.engineLine;
+    const unrelated = typedLine === null && !p.question.whatIfUci && questionNamesOtherMove(p.question.text, fbLine);
+    const fallback = reason
+      ? fallbackView(reason, fbLine, reason === "engine_unavailable" && p.question.whatIfUci ? (legalUci(p.context.askedFen, p.question.whatIfUci)?.san ?? null) : null, unrelated)
+      : null;
     const status: FinalRecord["status"] = end.kind === "complete" ? "COMPLETE" : end.kind === "fallback" ? "FALLBACK" : end.kind === "error" ? "FAILED" : "ABORTED";
     const kept = end.kind === "fallback" ? [] : sentences;
     o.status = end.kind === "complete" ? "complete" : end.kind === "fallback" ? "fallback" : end.kind === "error" ? "failed" : "aborted";
@@ -1206,7 +1354,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     const outcome = await done;
     await answerTelemetry(outcome, p.question, p.quota, p.viewer);
   });
-  return sseResponse(writer, prestreamMs);
+  return sseResponse(writer, prestreamMs, p.timing);
 }
 
 function sanAfter(fen: string, first: string, pv: readonly string[]): string[] {

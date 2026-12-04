@@ -29,7 +29,7 @@ const stream = getLlm().stream({
     { role: "user", content: [cachedText(gameFacts), { type: "text", text: turnFactsAndQuestion }] },
   ],
   tools: COACH_TOOLS,                                 // OpenAI function tools; dropped automatically if the model has none
-  reasoning: flags.coachReasoning,                    // `reasoning: {effort: COACH_EFFORT}`
+  reasoningContinuity: flags.coachReasoning,          // keep reasoning_details across tool rounds (the effort is always sent)
   signal: stop.signal,                                // client gone, beacon, deadline
   hints: { chipKey, question, fault, grounded },      // the mock reads these; never sent to OpenRouter
 });
@@ -41,7 +41,10 @@ const done = await stream.final();                    // done.message is appende
 `message`, `stop` (`end_turn | tool_calls | max_tokens | refusal | aborted`), `refusalCategory`, `usage`
 (`promptTokens`, `completionTokens`, `cacheReadTokens`, `cacheWriteTokens`, `reasoningTokens`, `costUsd`, `estimated`),
 `cost` (`{microUsd, source: usage | price | unknown}`), `capabilityFallbacks`, `attempts`, `generationId`,
-`firstTokenMs`, `latencyMs`. Failures throw `LlmError {kind, status, retryable, beforeFirstByte, retryAfterSec}`;
+`firstTokenMs`, `latencyMs`, and (FIX-C D, additive, optional in the type) `requestedEffort`, `effort` (sent on the
+answering request; null = without `reasoning`), `effortFallbacks` (`{from, to, reason: remembered | rejected |
+max_tokens_no_content}[]`), `emptyRetry`, `emptyReason` (`max_tokens_no_content`: the call ended with no content
+because every `max_tokens` went to reasoning, after the one lowered retry; `stop` is `max_tokens`, `text` empty). Failures throw `LlmError {kind, status, retryable, beforeFirstByte, retryAfterSec}`;
 aborts never throw.
 
 ## Request (POST `{OPENROUTER_BASE_URL or https://openrouter.ai/api/v1}/chat/completions`)
@@ -62,7 +65,7 @@ aborts never throw.
   "tool_choice": "auto",
   "parallel_tool_calls": true,
   "response_format": { "type": "json_schema", "json_schema": { "name": "review_text", "strict": true, "schema": { } } },
-  "reasoning": { "effort": "low" },                      // only with the coach-reasoning flag
+  "reasoning": { "effort": "low" },                      // ALWAYS (FIX-C D): COACH_EFFORT for chat, COACH_TEXT_EFFORT for text
   "provider": { "require_parameters": true }             // + COACH_OPENROUTER_PROVIDER_PREFS; require_parameters is added with tools / response_format
 }
 ```
@@ -138,6 +141,33 @@ structured output the schema goes into a JSON-only system instruction and `extra
 degrade exactly as the plan's fallback paths (engine best line, template text). Capability failures are never shown
 to the member.
 
+## Reasoning effort (FIX-C D)
+
+Every request carries `reasoning: {effort}`: `COACH_EFFORT` for chat, `COACH_TEXT_EFFORT` for text (hint wording here,
+REVIEW_TEXT in the worker), default `low`. Measured on OpenRouter (2026-12): without any reasoning setting, models that
+reason by default can spend the whole `max_tokens` on reasoning and return no content; some models ignore the low
+values and reason anyway; some reject a value (HTTP 400 for `none`). `EffortPlan` (contracts) handles one call:
+
+- **A rejected value** (a 400 naming the effort, or a bare 400 on a value this model never answered with: one guess)
+  → retry before the first byte with the next value up (`none < minimal < low < medium < high < xhigh < max`), at most
+  2 steps, then without `reasoning`. The rejection is remembered for the process (`CapabilityMap.markEffortRejected`,
+  keyed by the model the error names, else the requested one; a guess only once the stepped retry answers), so the
+  next request of that model goes straight to the accepted value (`effortFallbacks: [{reason: "remembered"}]`).
+- **Reasoning unsupported** (a 400/404 saying so, no value named) → `reasoning` dropped and marked off for the model
+  (`capabilityFallbacks: ["reasoning"]`). An unnamed "requested parameters" error drops structured output first, then
+  reasoning, then tools (reasoning used to go first; an explicit effort is what keeps a reasoning model answering).
+- **No content at `max_tokens`** (finish `length`, empty text, no tool call) → ONE retry at the lowest value under the
+  one used that the model is not known to reject (usually `none`), before anything is emitted (the member only sees the
+  latency). Both calls are billed: `usage` and `cost` are their sum. A second empty answer (or no lower value, or the
+  retry failing before any output) ends the call with `stop: max_tokens`, empty text and `emptyReason:
+  "max_tokens_no_content"`; the ask pipeline maps that to `fallback{unverified}`.
+- **Continuity**: `reasoningContinuity: true` (the `coach-reasoning` flag) sends the assistant turns' `reasoning_details`
+  / `reasoning` back unchanged in a tool loop (plan D14); otherwise they are stripped from the request (fewer input
+  tokens). Keep it on for a model that needs its reasoning back after a tool call.
+- **Log**: one `coach.llm_call` line per call through `@/lib/logger` (server only, never sent to the client): purpose,
+  outcome, `requested_model`, `served_model`, `effort_requested`, `effort_sent`, `effort_fallbacks`,
+  `capability_fallbacks`, `empty_retry`, `empty_reason`, stop, attempts, token counts, latency. No text, no key.
+
 ## Abort
 
 `fetch(..., {signal})`; the SSE reader is cancelled in `finally`. The connection closes within milliseconds (tested
@@ -159,5 +189,7 @@ provider answered) and priced from `COACH_MODEL_PRICES`.
 | `COACH_MODEL_PRICES` | web, worker | JSON price fallback, USD per MTok |
 | `COACH_PROMPT_CACHE` | web, worker | `on` (default) \| `off` |
 | `COACH_SYSTEM_CACHE_TTL` | web | `5m` (default) \| `1h` (D21) |
-| `COACH_EFFORT` | web | reasoning effort with the `coach-reasoning` flag: `max`, `xhigh`, `high`, `medium`, `low` (default), `minimal`, `none` |
-| `COACH_MAX_TOKENS` | web | default 1500 |
+| `COACH_EFFORT` | web | `reasoning.effort` of every chat request (always sent, FIX-C D): `max`, `xhigh`, `high`, `medium`, `low` (default), `minimal`, `none` |
+| `COACH_TEXT_EFFORT` | worker, web (hint wording) | `reasoning.effort` of every text request (REVIEW_TEXT, hint wording); same values, default `low`; a bad value fails the worker boot (with REVIEW_LLM_TEXT on) and the web's `getLlm()` |
+| `COACH_MAX_TOKENS` | web | default 1500 (the worker's REVIEW_TEXT uses 2000); reasoning tokens count against it |
+| flag `coach-reasoning` | web (PostHog) | reasoning continuity in the tool loop (`reasoningContinuity`), not the effort |

@@ -104,7 +104,9 @@ describe("coach events", () => {
     delete stored.model;
     assert.equal(parseEvent("coach_answer_completed", stored).ok, true, "no model call, no model");
     assert.equal(parseEvent("coach_answer_completed", { ...answerCompleted, failedRules: ["V2", "V7"], regenerated: true }).ok, true);
-    assert.equal(parseEvent("coach_answer_completed", { ...answerCompleted, failedRules: ["V12"] }).ok, false);
+    // FIX-C: V12-V14 are rules now (unchecked assertions, played/story claims, a cut line); V15 is not.
+    assert.equal(parseEvent("coach_answer_completed", { ...answerCompleted, failedRules: ["V12", "V13", "V14"] }).ok, true);
+    assert.equal(parseEvent("coach_answer_completed", { ...answerCompleted, failedRules: ["V15"] }).ok, false);
     assert.equal(parseEvent("coach_answer_completed", { ...answerCompleted, model: "bad model id!" }).ok, false);
     assert.equal(parseEvent("coach_answer_completed", { ...answerCompleted, thinkingMode: "adaptive" }).ok, false, "replaced by reasoning");
     assert.equal(parseEvent("coach_answer_completed", { ...answerCompleted, costMicroUsd: 1.5 }).ok, false, "µUSD are integers");

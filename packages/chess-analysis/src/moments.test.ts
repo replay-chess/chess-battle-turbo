@@ -4,8 +4,9 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { GAME_MOMENTS, mockGradeInput } from "../fixtures/labels/design-mock";
-import { classifyGame, type GradeRule, type PlyGrade } from "./classify";
-import { encodeCp, encodeMate, J, type JudgementCode } from "./codec";
+import { Chess } from "chess.js";
+import { classifyGame, classifyPly, type GradeRule, type PlyGrade } from "./classify";
+import { encodeCp, encodeMate, J, NO_SECOND, type JudgementCode } from "./codec";
 import {
   acceptMoves,
   bestPly,
@@ -23,6 +24,7 @@ import { CLEAN_LOSS_LINE } from "./text/clean";
 import { summarySentences } from "./text/summary";
 import { INITIAL_FEN } from "./board";
 import { replaySan, uciOf } from "./replay";
+import { winPct } from "./winpct";
 
 const gameInput = mockGradeInput("GAME");
 const GAME_GRADES = classifyGame(gameInput);
@@ -134,6 +136,63 @@ describe("pickMoments", () => {
     const picks = pickMoments(game(40, [g(4, J.MISTAKE, 10), g(20, J.INACCURACY, 9.9)]), "w", "w");
     assert.equal(worstMoment(picks)?.ply, 4);
     assert.equal(worstMoment([]), null);
+  });
+
+  // Staging m7: the member (White) blundered on purpose with 9.Bxa6?? (+4.19 → −0.80 after 9…bxa6), and the review's
+  // 3 key moments were moves 12, 34 and 36, not 9. The plan's rule (§8.5, P3-D14) keeps at most MAX_MOMENTS, ranked by
+  // the Win% loss d: 12.Bf4 missed 12.Qg5+ Kh7 13.Qg7# (mate → about equal, d ≈ 52), 36 was the summary's turning
+  // point (the largest d) and 34 lost more than 9.Bxa6 too, so the Blunder ranks 4th and is left out. The evals of
+  // moves 12/34/36 are synthetic (the staging game's exact numbers are not in the report); 9.Bxa6 is graded from its
+  // real position. The code follows the plan: with one fewer bigger swing, 9.Bxa6 is a moment.
+  it("staging m7: the graded Blunder 9.Bxa6 ranks 4th by Win% loss behind moves 12, 36 and 34 (the plan's rule)", () => {
+    const BEFORE_BXA6 = "1nbq1k1r/rpp1bp1p/p2ppn2/6B1/3PP3/2NB1N2/PPPQ1PPP/R4RK1 w - - 1 9";
+    const AFTER_BXA6 = "1nbq1k1r/rpp1bp1p/B2ppn2/6B1/3PP3/2N2N2/PPPQ1PPP/R4RK1 b - - 0 9";
+    const chess = new Chess(BEFORE_BXA6);
+    chess.move("Bxa6");
+    assert.equal(chess.fen(), AFTER_BXA6);
+    const bxa6 = classifyPly({
+      ply: 16,
+      mover: "w",
+      fenBefore: BEFORE_BXA6,
+      played: "d3a6",
+      legalCount: new Chess(BEFORE_BXA6).moves().length,
+      evalBefore: encodeCp(419),
+      evalAfter: encodeCp(-80),
+      second: NO_SECOND,
+      best: "e4e5",
+      reply: "b7a6",
+      book: false,
+      oppPrev: null,
+    });
+    assert.equal(bxa6.code, J.BLUNDER);
+    assert.ok(Math.abs(bxa6.loss - 39.7) < 0.5, `9.Bxa6 loses ${bxa6.loss}`);
+    // A graded ply from stored evals (White member, White POV evals).
+    const fromEvals = (ply: number, code: JudgementCode, before: number, after: number): PlyGrade => {
+      const winBefore = winPct(before);
+      const winAfter = winPct(after);
+      const rule: GradeRule = code === J.MISS ? "miss" : "severity";
+      return { ply, code, base: code, rule, winBefore, winAfter, loss: Math.max(0, winBefore - winAfter) };
+    };
+    const move12 = fromEvals(22, J.MISS, encodeMate("w", 2), encodeCp(-20)); // 12.Bf4, missing 12.Qg5+ (d ≈ 52)
+    const move34 = fromEvals(66, J.BLUNDER, encodeCp(380), encodeCp(-150)); // d ≈ 44
+    const move36 = fromEvals(70, J.BLUNDER, encodeCp(380), encodeCp(-700)); // d ≈ 73
+    const grades = game(82, [bxa6, move12, move34, move36]);
+    assert.deepEqual(
+      momentCandidates(grades, "w", "w").map((p) => p.ply),
+      [70, 22, 66, 16],
+    );
+    const picks = pickMoments(grades, "w", "w");
+    assert.deepEqual(
+      picks.map((p) => p.ply),
+      [22, 66, 70],
+    );
+    assert.equal(worstMoment(picks)?.ply, 70); // "The game turned on move 36"
+    // The rule, not a defect: when move 34 loses less than 9.Bxa6, the Blunder is a key moment.
+    const smaller34 = game(82, [bxa6, move12, fromEvals(66, J.MISTAKE, encodeCp(380), encodeCp(120)), move36]);
+    assert.deepEqual(
+      pickMoments(smaller34, "w", "w").map((p) => p.ply),
+      [16, 22, 70],
+    );
   });
 });
 
