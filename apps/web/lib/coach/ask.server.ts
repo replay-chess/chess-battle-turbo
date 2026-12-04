@@ -100,7 +100,7 @@ import {
   type StoredAnswer,
 } from "./persist.server";
 import { answerCost, chargeTokens, modelPrices } from "./pricing";
-import { assemblePrompt, generalTurnMessage, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage, turnMessage, type CacheTtl } from "./prompt";
+import { assemblePrompt, DEPENDENT_RE, DRAFT_DROP_LIMIT, draftVerdict, LIST_MARKER_RE, generalTurnMessage, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage, turnMessage, type CacheTtl } from "./prompt";
 import { chatChargeSql, fairUseError, loadQuota, type QuotaResult } from "./quota.server";
 import { captureCoachServerEvent, coachCount, coachDistribution, coachRequestSpan, coachSpan, coachSpanDone, reportBreakerTripped, reportCostUnknown, reportZeroCacheRead, type SpanSetter } from "./telemetry.server";
 import {
@@ -704,7 +704,7 @@ function mergeAnnotations(acc: { arrows: CoachStreamFrame<"annotation">["arrows"
 
 type AttemptOutcome =
   | { kind: "ok"; messages: ChatMessage[] }
-  | { kind: "failed"; failures: Failure[]; messages: ChatMessage[] }
+  | { kind: "failed"; failures: Failure[]; messages: ChatMessage[]; dropped: { text: string; failures: Failure[] }[]; firstDropped: boolean }
   | { kind: "limit" }
   | { kind: "refusal"; category: string | null }
   | { kind: "max_tokens" }
@@ -865,6 +865,11 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   ): Promise<AttemptOutcome> => {
     let messages = start;
     let rounds = 0;
+    const dropped: { text: string; failures: Failure[] }[] = [];
+    let seen = 0;
+    let firstDropped = false;
+    let lastDropped = false;
+    const failedOutcome = (): AttemptOutcome => ({ kind: "failed", failures: dropped.flatMap((d) => d.failures), messages, dropped, firstDropped });
     for (;;) {
       const attemptCtl = new AbortController();
       const signal = AbortSignal.any([stop.signal, attemptCtl.signal]);
@@ -874,6 +879,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       let limit = false;
       let wrote = false;
       const take = async (text: string): Promise<boolean> => {
+        // FIX-C (live run): a bare list marker ("1.", "-") the splitter cut off is not a sentence: skipped.
+        if (LIST_MARKER_RE.test(text)) return true;
         if (sentences.length >= COACH_SENTENCES_MAX) {
           limit = true;
           return false;
@@ -883,11 +890,24 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         if (verified.sentences === 0) verified.firstAt = verifyAt;
         verified.sentences += 1;
         verified.lastAt = Date.now();
-        if (!result.ok) {
-          failed = result.failures;
-          verified.failedRules.push(...result.failures.map((f) => f.rule));
-          return false;
+        seen += 1;
+        // A sentence that leans on a removed one ("That's the move …") goes with it.
+        const leaning = lastDropped && DEPENDENT_RE.test(text);
+        lastDropped = !result.ok || leaning;
+        if (!result.ok || leaning) {
+          // FIX-C: the failing sentence is dropped (never shown) and the draft goes on; too many drops end it.
+          if (seen === 1) firstDropped = true;
+          const failures = result.ok ? [{ rule: "V12" as const, token: text.slice(0, 20), reason: "leans on a removed sentence" }] : result.failures;
+          dropped.push({ text: text.slice(0, COACH_SENTENCE_MAX), failures });
+          verified.failedRules.push(...failures.map((f) => f.rule));
+          // A draft that lost its first sentence (the answer) is never kept: it ends here, nothing more of it streams.
+          if (dropped.length > DRAFT_DROP_LIMIT || firstDropped) {
+            failed = failures;
+            return false;
+          }
+          return true;
         }
+        if (!result.ok) return true;
         emitSentence(text.slice(0, COACH_SENTENCE_MAX), result.checks);
         await midStream();
         return !stop.signal.aborted;
@@ -953,7 +973,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         o.model = final.model;
         o.requestedModel = final.requestedModel;
       }
-      if (failed) return { kind: "failed", failures: failed, messages };
+      if (failed) return failedOutcome();
       if (limit) return { kind: "limit" };
       if (stop.signal.aborted || final?.stop === "aborted") return { kind: "aborted" };
       if (!final) return { kind: "aborted" };
@@ -991,12 +1011,12 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       if (final.stop === "max_tokens") return { kind: "max_tokens" };
       for (const s of splitter.flush()) {
         if (!(await take(s))) {
-          if (failed) return { kind: "failed", failures: failed, messages };
+          if (failed) return failedOutcome();
           if (limit) return { kind: "limit" };
           return { kind: "aborted" };
         }
       }
-      return { kind: "ok", messages };
+      return dropped.length > 0 ? failedOutcome() : { kind: "ok", messages };
     }
   };
 
@@ -1030,14 +1050,6 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     }
     withSentry((Sentry) => Sentry.captureException(err, { tags: { route: "coach.ask", ...errorTags() } }));
     return sentences.length > 0 ? { kind: "complete", truncated: true } : { kind: "error", code: "internal" };
-  };
-
-  const engineLineSentence = (): { text: string; checks: Check[] } | null => {
-    const line = p.context.engineLine;
-    if (!line) return null;
-    const text = `The engine’s best line here is ${engineLineMoves(line)}, about ${line.evalText}.`;
-    const v = verifySentence(text, scope());
-    return v.ok ? { text, checks: v.checks } : null;
   };
 
   const answer = async (): Promise<End> => {
@@ -1077,6 +1089,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
           const ev = storedEval(res);
           toolResults.push({ kind: "play", fen: t.fen, uci: [t.uci, ...replyPv], evalAfter: ev });
           knowFen(t.fen);
+          // In the asked position the typed what-if is THE what-if: the turn facts and the verifier read it as the chip's.
+          if (input && t.fen === p.context.askedFen) whatIf = { uci: t.uci, replyPv, eval: ev };
           const line = engineLine(t.fen, [t.uci, ...replyPv], ev ?? 0);
           if (line) typedLine = line;
           const sans = [t.uci, ...replyPv].length ? sanAfter(t.fen, t.uci, replyPv) : [];
@@ -1089,6 +1103,12 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
             evalAfterLine: ev === null ? null : evalFact(ev, p.context.userColor),
           };
         } else if (stop.signal.aborted) return endFromStop();
+        else {
+          // The engine is down: the move is still legal (chess.js), so it is in the facts, without a line.
+          toolResults.push({ kind: "play", fen: t.fen, uci: [t.uci], evalAfter: null });
+          if (input && t.fen === p.context.askedFen) whatIf = { uci: t.uci, replyPv: [], eval: null };
+          typedFacts = { move: t.san, after: t.anchor, legal: true, line: t.san, replySan: [], evalAfterLine: null };
+        }
       }
       writer.send("status", { phase: "thinking" });
     }
@@ -1124,10 +1144,12 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       const rules = first.failures.map((f) => f.rule);
       o.failedRules.push(...rules);
       o.failedAttempts.push({ rules, attempt: 1 });
+      // FIX-C: what passed still answers (≥ 2 verified sentences, ≤ 1 dropped): kept, no retraction, no second call.
+      if (draftVerdict(sentences.length, first.dropped.length, 1, first.firstDropped) === "accept") return { kind: "complete", truncated: false };
       o.regenerated = true;
       retractAll();
       writer.send("status", { phase: "rechecking", label: "Re-checking the answer" });
-      second = await draft(llm, 2, [...first.messages, regenerateMessage(first.failures)], toolDeadline);
+      second = await draft(llm, 2, [...first.messages, regenerateMessage(first.failures, first.dropped)], toolDeadline);
     }
     const last = second ?? first;
     switch (last.kind) {
@@ -1150,11 +1172,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         const rules = last.failures.map((f) => f.rule);
         o.failedRules.push(...rules);
         o.failedAttempts.push({ rules, attempt: 2 });
-        if (sentences.length >= 2) {
-          const tail = engineLineSentence();
-          if (tail && sentences.length < COACH_SENTENCES_MAX) emitSentence(tail.text, tail.checks);
-          return { kind: "complete", truncated: true };
-        }
+        // FIX-C: a second draft is kept with what verified (its failed sentences were never shown), unless it lost its
+        // first sentence, the one that answers.
+        if (draftVerdict(sentences.length, last.dropped.length, 2, last.firstDropped) === "accept") return { kind: "complete", truncated: true };
         retractAll();
         return { kind: "fallback", reason: "unverified" };
       }

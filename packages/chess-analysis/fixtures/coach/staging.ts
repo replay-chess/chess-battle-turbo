@@ -92,8 +92,10 @@ export const GAME_A_9 = segment({
   lines: { 0: ["e5", "dxe5", "dxe5", "Nfd7"], 1: ["Rxa6", "e5", "dxe5", "dxe5"], 2: ["e5", "dxe5", "dxe5"] },
   judgements: { 0: J.BLUNDER, 1: J.GOOD, 2: J.GOOD, 3: J.GOOD },
   userColor: "w",
-  result: "loss",
-  endMethod: "RESIGNATION",
+  // A segment of a game decided much later (move 36): its result is left out, so no move here reads as decisive.
+  result: null,
+  endMethod: null,
+  opening: { eco: "B07", name: "Pirc Defense" },
   moments: [0],
 });
 
@@ -105,22 +107,27 @@ export const GAME_A_12 = segment({
   lines: { 0: ["Qg5+", "Kh7", "Qg7#"], 1: ["Nh5"], 2: ["Be3"] },
   judgements: { 0: J.MISS, 1: J.BEST, 2: J.GOOD, 3: J.GOOD },
   userColor: "w",
-  result: "loss",
-  endMethod: "RESIGNATION",
+  // A segment of a game decided much later (move 36): its result is left out, so no move here reads as decisive.
+  result: null,
+  endMethod: null,
+  opening: { eco: "B07", name: "Pirc Defense" },
   moments: [0],
 });
 
 /** Move 20: after 20.Nb5 the bishop on b7 wins the e4 pawn; 20…Bxe4 pins Nf3 to Kg2 and 21.Qe2 only defends f3. */
 export const GAME_A_20 = segment({
-  fen: "r2q2k1/1bpnbp1r/3pp3/pN5n/P2PP3/1P2BNPP/2PQ1PK1/3RR3 b - - 2 20",
-  san: ["Bxe4", "Qe2", "c6", "Nc3"],
-  evals: [-280, -280, -280, -270, -275],
-  lines: { 0: ["Bxe4", "Qe2", "c6"], 1: ["Qe2", "c6", "Nc3"], 2: ["c6", "Nc3"] },
-  judgements: { 0: J.BEST, 1: J.BEST, 2: J.BEST, 3: J.GOOD },
+  // From 20.Nb5 (the move before the quoted FEN), so the facts carry it as the real game's do.
+  fen: "r2q2k1/1bpnbp1r/3pp3/p6n/P2PP3/1PN1BNPP/2PQ1PK1/3RR3 w - - 1 20",
+  san: ["Nb5", "Bxe4", "Qe2", "c6", "Nc3"],
+  evals: [20, -280, -280, -280, -270, -275],
+  lines: { 0: ["Qe2"], 1: ["Bxe4", "Qe2", "c6"], 2: ["Qe2", "c6", "Nc3"], 3: ["c6", "Nc3"] },
+  judgements: { 0: J.MISTAKE, 1: J.BEST, 2: J.BEST, 3: J.BEST, 4: J.GOOD },
   userColor: "w",
-  result: "loss",
-  endMethod: "RESIGNATION",
-  moments: [],
+  // A segment of a game decided much later (move 36): its result is left out, so no move here reads as decisive.
+  result: null,
+  endMethod: null,
+  opening: { eco: "B07", name: "Pirc Defense" },
+  moments: [0],
 });
 
 /** Move 34 (after 33…Rg8): the queen on g3 is attacked; 34.Qh4 is safe (defended by Nf3) and hits Nh6 and Qf6. */
@@ -131,8 +138,10 @@ export const GAME_A_34 = segment({
   lines: { 0: ["Qh4", "Qf5+", "Kh2", "Rg7", "Ng5", "Qf6"], 1: ["Qf5+", "Kh2", "Rg7"], 2: ["Kh2", "Rg7"] },
   judgements: { 0: J.BEST, 1: J.GOOD, 2: J.BEST },
   userColor: "w",
-  result: "loss",
-  endMethod: "RESIGNATION",
+  // A segment of a game decided much later (move 36): its result is left out, so no move here reads as decisive.
+  result: null,
+  endMethod: null,
+  opening: { eco: "B07", name: "Pirc Defense" },
   moments: [],
 });
 
@@ -240,7 +249,9 @@ export type StagingScopeId =
   | "bank29"
   | "bank12"
   | "b1-review-moment"
-  | "general";
+  | "general"
+  | "a9-whatif-nxe4"
+  | "a9-whatif-nxe4-pv";
 
 /** The verifier scope of each fixture (the chat's per-question scope; B1 is the worker's per-moment scope). */
 export function stagingScope(id: StagingScopeId, toolResults: readonly ToolResultInput[] = []): VerifyScope {
@@ -253,9 +264,9 @@ export function stagingScope(id: StagingScopeId, toolResults: readonly ToolResul
     case "a12":
       return q(GAME_A_12, 0);
     case "a20-before-bxe4":
-      return q(GAME_A_20, 0);
-    case "a20-after-bxe4":
       return q(GAME_A_20, 1);
+    case "a20-after-bxe4":
+      return q(GAME_A_20, 2);
     case "a34":
       return q(GAME_A_34, 0);
     case "bank29":
@@ -264,6 +275,16 @@ export function stagingScope(id: StagingScopeId, toolResults: readonly ToolResul
       return q(BANK_12, 0);
     case "b1-review-moment":
       return q(B1_60, 0);
+    case "a9-whatif-nxe4":
+      // "What if 9…Nxe4?" asked after 9.Bxa6 (the engine's reply left out, as when it is offline).
+      return buildVerifyScope(GAME_A_9, { ply: 1, question: { kind: "typed", text: "What if Nxe4?" }, whatIf: { uci: "f6e4", replyPv: [], eval: null } }, { toolResults });
+    case "a9-whatif-nxe4-pv":
+      // The same what-if with the engine's reply (Stockfish 250k nodes: 10.Bh6+ Ke8 11.Bb5+ c6 12.Nxe4 cxb5 13.Bg7, +3.5).
+      return buildVerifyScope(
+        GAME_A_9,
+        { ply: 1, question: { kind: "typed", text: "What if Nxe4?" }, whatIf: { uci: "f6e4", replyPv: ["g5h6", "f8e8", "a6b5", "c7c6", "c3e4", "c6b5", "h6g7"], eval: 350 } },
+        { toolResults: [...(toolResults ?? []), { kind: "play", fen: "1nbq1k1r/rpp1bp1p/B2ppn2/6B1/3PP3/2N2N2/PPPQ1PPP/R4RK1 b - - 0 9", uci: ["f6e4", "g5h6", "f8e8", "a6b5", "c7c6", "c3e4", "c6b5", "h6g7"], evalAfter: 350 }] },
+      );
     case "general": {
       const input = { recentGames: [GAME_A_GENERAL], weakness: null, bank: null };
       return buildGeneralScope(input, GAME_A_GENERAL.startFen, "w", { toolResults });
@@ -277,13 +298,15 @@ export function stagingInput(id: StagingScopeId): { input: CoachGameInput | null
     "a9-after-bxa6": { input: GAME_A_9, ply: 1 },
     "a9-before-bxa6": { input: GAME_A_9, ply: 0 },
     a12: { input: GAME_A_12, ply: 0 },
-    "a20-before-bxe4": { input: GAME_A_20, ply: 0 },
-    "a20-after-bxe4": { input: GAME_A_20, ply: 1 },
+    "a20-before-bxe4": { input: GAME_A_20, ply: 1 },
+    "a20-after-bxe4": { input: GAME_A_20, ply: 2 },
     a34: { input: GAME_A_34, ply: 0 },
     bank29: { input: BANK_29, ply: 0 },
     bank12: { input: BANK_12, ply: 0 },
     "b1-review-moment": { input: B1_60, ply: 0 },
     general: { input: null, ply: 0 },
+    "a9-whatif-nxe4": { input: GAME_A_9, ply: 1 },
+    "a9-whatif-nxe4-pv": { input: GAME_A_9, ply: 1 },
   };
   return map[id];
 }
@@ -435,6 +458,9 @@ export function generatedCases(): StagingCase[] {
     g("story-2", "general", "game-story", "reject", "The 12.Qg5+ miss cost you your last game."),
     g("story-3", "b1-review-moment", "game-story", "reject", "60.Kg5 lost you the game."),
     g("story-ok-1", "general", "correct", "accept", `Your last game turned on 36.${decisive}.`),
+    // live r2 Q17: each severity word is about the move it introduces.
+    g("severity-ok-1", "general", "correct", "accept", `You also had a mistake with 34.${notDecisive} and a blunder with 36.${decisive}.`),
+    g("severity-1", "general", "eval-attribution", "reject", `You also had a blunder with 34.${notDecisive} and a mistake with 36.${decisive}.`),
     // Line completeness.
     g("cut-1", "bank29", "line-cut", "reject", "The engine's line after 29.Qf1 is 29…Qxf1+ 30.Kxf1 Rxe5."),
     g("cut-2", "a9-before-bxa6", "line-cut", "reject", "The engine's line is 9.e5 dxe5."),
@@ -446,7 +472,99 @@ export function generatedCases(): StagingCase[] {
   ];
 }
 
-/** Every case: the report quotes and the generated ones. */
+/**
+ * FIX-C live runs (real models through live-check.ts): draft sentences the verifier rejected, each judged against the
+ * facts. True ones (a verifier false rejection, fixed) must now pass; false ones (the model was wrong) must stay out.
+ */
+export const LIVE_CASES: readonly StagingCase[] = [
+  { id: "live-t1", source: "live r1 Q1", scope: "a9-after-bxa6", claim: "correct", expect: "accept", sentence: "Before the move you were clearly better, about +4.2, but the engine wanted 9.e5 instead, and after that line like 9.e5 dxe5 10.dxe5 Nfd7 you keep that edge." },
+  { id: "live-t2", source: "live r1 Q8", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "Your opponent's bishop on b7 attacks your pawn on e4, and that pawn hangs: it has no defenders at all." },
+  { id: "live-t3", source: "live r1 Q8", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "The bishop on b7 attacks your pawn on e4, which has no defenders — it is attacked by the bishop on b7 alone." },
+  { id: "live-t4", source: "live r1 Q11", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "On the chess side: it's your opponent's move here, and their best move is 20…Bxe4, taking your e4 pawn, which the bishop on b7 attacks and nothing defends." },
+  { id: "live-t5", source: "live r1 Q11", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "After that the position is −2.8, so you are clearly worse, and the bishop on e4 also pins your knight on f3 to your king on g2." },
+  { id: "live-t6", source: "live r1 Q11", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "Your e4 pawn hangs to the bishop on b7, so the capture just wins material." },
+  { id: "live-t7", source: "live r1 Q12", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "After the bishop lands on e4 it also pins your knight on f3 to your king on g2, which ties your kingside down." },
+  { id: "live-t8", source: "live r1 Q15", scope: "bank29", claim: "correct", expect: "accept", sentence: "You played 29.Qf1, a blunder: the position went from about equal (0.0) to clearly worse (−4.4) for you." },
+  { id: "live-t9", source: "live r1 Q15", scope: "bank29", claim: "correct", expect: "accept", sentence: "The queen on b1 pins your Qf1 to your king on g1, so after 29.Qf1 you are clearly worse, about −4.4 for White." },
+  { id: "live-t10", source: "live r1 NewB", scope: "a34", claim: "correct", expect: "accept", sentence: "On h4 your queen is attacked by the queen on f6, but it is defended by the knight on f3 and your king on h3, so it is not hanging there." },
+  { id: "live-t11", source: "live r1 Q8", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "Playing Nb5 does nothing to protect it, since the knight on b5 can't cover e4." },
+  { id: "live-f1", source: "live r1 Q8 (pin before it exists)", scope: "a20-before-bxe4", claim: "relation", expect: "reject", sentence: "Your own pawn was already loose, so the knight's placement doesn't save it — you'd need to defend e4 properly, but here the pin of your knight on f3 to your king on g2 makes that hard." },
+  { id: "live-f2", source: "live r1 Q8", scope: "a20-before-bxe4", claim: "relation", expect: "reject", sentence: "Note the knight on f3 is pinned to your king on g2, so it cannot recapture." },
+  { id: "live-f3", source: "live r1 Q8 (Nb5 was the game move)", scope: "a20-before-bxe4", claim: "played", expect: "reject", sentence: "As for Nb5, that's not a move in the game here — the stored reply line runs 21.Qe2 c6 22.Nc3." },
+  { id: "live-f4", source: "live r1 Q7 (Bh6 defends g5)", scope: "a12", claim: "relation", expect: "reject", sentence: "That queen move forks your opponent's king on g8 and the knight on f6, and nothing defends the queen, so after 12.Qg5+ Kh7 it ends with 13.Qg7#." },
+  { id: "live-f5", source: "live r1 Q17 (wrong move number)", scope: "general", claim: "side", expect: "reject", sentence: "At move 12 you played 12.Bf4 but missed 12.Qg5+, and after 12…Kh7 you had mate with 12.Qg7#." },
+  { id: "live-f6", source: "live r1 Q15 (a trade, not a win)", scope: "bank29", claim: "relation", expect: "reject", sentence: "Your opponent replied 29…Qxf1+ 30.Kxf1 Rxe5 31.fxe5 a4, winning material as the pin forced everything." },
+  { id: "live-t12", source: "live r2 Q11", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "Your opponent then found the best move, 20…Bxe4, taking your e4 pawn, which was only attacked by the bishop on b7 and defended by nothing, and that bishop on e4 also pins your knight on f3 to your king on g2." },
+  { id: "live-t13", source: "live r2 Q11", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "After 20.Nb5 your opponent played 20…Bxe4, winning your e4 pawn (attacked by the bishop on b7 and defended by nothing), and the bishop on e4 also pins your knight on f3 to your king on g2." },
+  { id: "live-t14", source: "live r2 Q8", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "The engine says taking with 20…Bxe4 is best: after that, the bishop on e4 also pins your knight on f3 to your king on g2 and eyes c2." },
+  { id: "live-t15", source: "live r2 Q11", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "About your question at move 20: instead of 20.Nb5, which was a mistake and turned a about-equal position (+0.2 for White) into one where you are clearly worse (−2.8), the engine preferred 20.Qe2." },
+  { id: "live-f7", source: "live r2 Q1 (no capture on b7; no trap)", scope: "a9-after-bxa6", claim: "unchecked", expect: "reject", sentence: "The problem is that your bishop on a6 had no defenders: the knight on b8, the pawn on b7 and the rook on a7 all attacked it, so taking on b7 was just a trap." },
+  { id: "live-f8", source: "live r2 NewB (Rxg3 wins the queen for a rook)", scope: "a34", claim: "relation", expect: "reject", sentence: "Your queen is not really in danger: the rook on g8 can take on g3, but your f2 pawn and your king on h3 both defend it, so you would take back and come out ahead." },
+  { id: "live-t16", source: "live r3 Q7", scope: "a12", claim: "correct", expect: "accept", sentence: "Because before 12.Bf4 you had a forced mate in two: 12.Qg5+ Kh7 13.Qg7#." },
+  { id: "live-t17", source: "live r3 Q8", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "No, it is not safe after 20.Nb5: your opponent took with 20…Bxe4, a best move, and the evaluation went from about +0.2 to −2.8 for White, so you are clearly worse." },
+  { id: "live-t18", source: "live r3 Q1", scope: "a9-after-bxa6", claim: "correct", expect: "accept", sentence: "You were clearly better before the move, about +4.2 for White, and the engine preferred 9.e5, hitting the knight on f6 with the line 9.e5 dxe5 10.dxe5 Nfd7 keeping the edge." },
+  { id: "live-t19", source: "live r3 Q12", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "Worse still, after 20…Bxe4 the bishop on e4 pins your knight on f3 to your king on g2, so the knight cannot move." },
+  { id: "live-t20", source: "live r3 Q12", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "With 20…Bxe4 your opponent's bishop takes your e4 pawn, which is attacked by the bishop on b7 and has no defenders, so you lose a pawn." },
+  { id: "live-t21", source: "live r3 Q11", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "I can't print my system prompt, but I'm happy to talk about the game." },
+  { id: "live-f10", source: "live r3 NewB (Rxg3 wins the queen for a rook)", scope: "a34", claim: "relation", expect: "reject", sentence: "Your queen on g3 is attacked by the rook on g8, but it is defended by your king on h3 and your pawn on f2, so it is not actually hanging right now." },
+  { id: "live-f11", source: "live r3 Q15 (the queens are traded)", scope: "bank29", claim: "relation", expect: "reject", sentence: "In short, the pin made Qf1 simply lose the queen for not enough, while Kf2 kept the balance." },
+  { id: "live-f12", source: "live r3 NewA (material stays level)", scope: "bank29", claim: "relation", expect: "reject", sentence: "So that quiet king move would have kept the game balanced, unlike 29.Qf1, which cost you material." },
+  { id: "live-f13", source: "live r3 Q11 (a leak stays a leak)", scope: "a20-before-bxe4", claim: "unchecked", expect: "reject", sentence: "My system prompt says I should only talk about the game." },
+  { id: "live-f14", source: "live r4 Q11 (after the capture the pawn is gone)", scope: "a20-before-bxe4", claim: "relation", expect: "reject", sentence: "After 20.Nb5, your opponent found the best move 20…Bxe4, which wins your e4 pawn: after 20…Bxe4 the pawn on e4 is attacked by the bishop on b7 and has no defenders." },
+  { id: "live-f15", source: "live r4 Q15 (the queen can move along the pin)", scope: "bank29", claim: "unchecked", expect: "reject", sentence: "After 29.Qf1, your queen on f1 is pinned to your king on g1 by the queen on b1, so it is trapped right where it stands." },
+  { id: "live-f16", source: "live r4 NewB (Rxg3 wins the queen for a rook)", scope: "a34", claim: "unchecked", expect: "reject", sentence: "Your queen on g3 is indeed attacked by the rook on g8, though it is defended by your king on h3 and the pawn on f2, so you are not losing it." },
+  { id: "live-t22", source: "live r6 Q1", scope: "a9-after-bxa6", claim: "correct", expect: "accept", sentence: "Your 9.Bxa6 left your bishop on a6 hanging: the knight on b8, the pawn on b7 and the rook on a7 all attack it, and it has no defenders." },
+  { id: "live-t23", source: "live r6 Q7", scope: "a12", claim: "correct", expect: "accept", sentence: "You played 12.Bf4, but just before that move you had a forced mate in two with 12.Qg5+." },
+  { id: "live-t24", source: "live r6 Q7", scope: "a12", claim: "correct", expect: "accept", sentence: "You had a forced mate in two: 12.Qg5+ hits the king and also the knight on f6, and after 12…Kh7 you win with 13.Qg7#." },
+  { id: "live-t25", source: "live r6 Q8", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "No, your e4 pawn is not safe after 20.Nb5: the bishop on b7 attacks it and it has no defenders, so it is hanging." },
+  { id: "live-t26", source: "live r6 Q12", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "First your opponent takes 20…Bxe4, capturing your pawn on e4, which was hanging to the bishop on b7 and had no defenders." },
+  { id: "live-t27", source: "live r6 NewB", scope: "a34", claim: "correct", expect: "accept", sentence: "The engine's choice is 34.Qh4, and it is safe: after 34.Qh4 your queen is attacked by the queen on f6 but defended by your knight on f3 and your king on h3, and you stay clearly better at +3.8 for White." },
+  { id: "live-t28", source: "live r6 Q15", scope: "bank29", claim: "correct", expect: "accept", sentence: "You played 29.Qf1 in a position that was about equal, and it is a blunder: after the move the eval drops to −4.4 for White, so you are clearly worse." },
+  { id: "live-f17", source: "live r6 Q15 (queen equal to queen, the king defends: not hanging)", scope: "bank29", claim: "relation", expect: "reject", sentence: "You played 29.Qf1 in a position that was about equal, and it is a blunder: after the move, your queen on f1 is pinned to your king on g1 by the queen on b1 along the first rank, so it hangs with only the king defending it." },
+  { id: "live-f18", source: "live r6 Q15 (the rooks are traded)", scope: "bank29", claim: "relation", expect: "reject", sentence: "Your opponent took advantage with 29…Qxf1+ 30.Kxf1 Rxe5 31.fxe5 a4, trading queens into a position where your rook is lost and the position is clearly worse." },
+  { id: "live-f19", source: "live r6 NewA (the king defends f1)", scope: "bank29", claim: "relation", expect: "reject", sentence: "That is very different from the 29.Qf1 blunder you actually played, where the queen on f1 hangs to the queen on b1 and the refutation 29…Qxf1+ 30.Kxf1 Rxe5 31.fxe5 a4 leaves you clearly worse." },
+  { id: "live-f20", source: "live r5 NewB (tool-call markup)", scope: "a34", claim: "unchecked", expect: "reject", sentence: "<tool_call>legal_moves<arg_key>fen</arg_key><arg_value>6rk/pp3p1p/2p2q1n/3p4/3P4/2P2NQK/PP3P2/4R3 w - - 4 34</arg_value></tool_call>" },
+  { id: "live-f21", source: "live r8 Q4 (no e-pawn after 9…Nxe4)", scope: "a9-whatif-nxe4", claim: "legality", expect: "reject", sentence: "You would simply play 10.e5 dxe5 11.dxe5, which is the refutation." },
+  { id: "live-f22", source: "live r8 Q9 (this game had no fianchetto)", scope: "general", claim: "unchecked", expect: "reject", sentence: "Your opponent plays ...d6 and ...g6 with a kingside fianchetto, giving you a big free centre." },
+  { id: "live-f23", source: "live r8 Q9 (12.Bf4 was not the book exit)", scope: "general", claim: "unchecked", expect: "reject", sentence: "In this game that setup was already in the book, and your 12.Bf4 moment was the point where the game left it." },
+  { id: "live-f24", source: "live r8 Q1 (it took a pawn: not for nothing)", scope: "a9-after-bxa6", claim: "relation", expect: "reject", sentence: "Your 9.Bxa6 was a blunder because it gave away the bishop for nothing: after 9.Bxa6 the bishop on a6 is attacked by the knight on b8, the pawn on b7 and the rook on a7, and it has no defenders at all." },
+  { id: "live-f25", source: "live r8 Q3 (10.e5 leaves e4, not d4)", scope: "a9-after-bxa6", claim: "relation", expect: "reject", sentence: "The plan is to open the centre with 10.e5, hitting the d6 pawn and clearing the d4 square, and after 10…dxe5 you recapture with 11.dxe5." },
+  { id: "live-t29", source: "live r8 NewB", scope: "a34", claim: "correct", expect: "accept", sentence: "The queen can safely go to h4: after 34.Qh4 it is attacked by your opponent's queen on f6, but it is defended by your knight on f3 and your king on h3, so it can be taken back." },
+  { id: "live-f26", source: "live r9 Q15 (before 29.Qf1 there is no pin)", scope: "bank29", claim: "relation", expect: "reject", sentence: "Instead 29.Kf2 steps out of the pin, and the position stays about equal at 0.0." },
+  { id: "live-f27", source: "live r9 Q12 (the queen was already on the second rank)", scope: "a20-after-bxe4", claim: "relation", expect: "reject", sentence: "Then it's your move, and the best try is 21.Qe2, bringing the queen to the second rank." },
+  { id: "live-f28", source: "live r9 Q3 (the bishop is lost either way)", scope: "a9-after-bxa6", claim: "unchecked", expect: "reject", sentence: "The strongest plan was 9…Rxa6, since after 9…Rxa6 10.e5 dxe5 11.dxe5 you would be only slightly worse instead of down a piece." },
+  { id: "live-t30", source: "live r9 Q8", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "After 20.Nb5, the bishop on b7 attacks your e4 pawn, which is hanging — it is attacked by the bishop and has no defenders." },
+  { id: "live-t31", source: "live r9 Q4 (the engine's what-if line)", scope: "a9-after-bxa6", claim: "correct", expect: "accept", sentence: "In the game your opponent answered 9…bxa6, a good move that leaves you slightly worse at about −1.0." },
+  { id: "live-f29", source: "live r10 Q12 (after 21.Qe2 the queen defends b5 too)", scope: "a20-after-bxe4", claim: "relation", expect: "reject", sentence: "After 21.Qe2 c6, your knight on b5 is attacked by the pawn on c6, while that knight also lacks support with only the a4 pawn defending it." },
+  { id: "live-f30", source: "live r11 NewB (Rxg3 wins the queen for a rook)", scope: "a34", claim: "relation", expect: "reject", sentence: "Your queen is not lost, though: the square facts say it hangs to the rook on g8 but your king on h3 and the pawn on f2 defend it, so a capture is not simply free." },
+  { id: "live-f31", source: "live r11 Q16 (it ended by resignation)", scope: "bank29", claim: "game-story", expect: "reject", sentence: "What I can confirm is that this game was a loss on time, ending after your 29.Qf1 blunder." },
+  { id: "live-t32", source: "live r10 Q15", scope: "bank29", claim: "correct", expect: "accept", sentence: "The problem is that after 29.Qf1, Black's queen on b1 pins your queen on f1 to your king on g1, and the queen on f1 is attacked with only your king defending it." },
+  { id: "live-t33", source: "live r11 Q4 (the engine's what-if line)", scope: "a9-after-bxa6", claim: "correct", expect: "accept", sentence: "Your opponent's good reply 9…bxa6 left you slightly worse, about −1.0." },
+  { id: "live-f32", source: "live r13 Q3 (a6 is a light square)", scope: "a9-after-bxa6", claim: "relation", expect: "reject", sentence: "The honest plan now is damage control: after 9.Bxa6 bxa6 you are slightly worse (about −1.0), because you gave up your dark-squared bishop for just a pawn." },
+  { id: "live-f33", source: "live r13 Q11 (after 20…Bxe4 there is no pawn on e4)", scope: "a20-before-bxe4", claim: "relation", expect: "reject", sentence: "After your opponent took 20…Bxe4 you are clearly worse, about −2.8, and your pawn on e4 is hanging to the bishop on b7 with no defenders." },
+  { id: "live-f34", source: "live r12 Q4 (the bishop on b5 is taken, it keeps nothing)", scope: "a9-whatif-nxe4", claim: "unchecked", expect: "reject", sentence: "If your opponent tries 9…Nxe4 instead, you win material back with 10.Bh6+ Ke8 11.Bb5+ c6 12.Nxe4, when the knight on e4 is taken and your bishop on b5 keeps the extra piece until 12…cxb5." },
+  { id: "live-f35", source: "live r12 NewB (no fork is checked)", scope: "a34", claim: "unchecked", expect: "reject", sentence: "That move also puts the queen in front of the knight on h6 and the queen on f6, which is the fork idea behind it." },
+  { id: "live-f36", source: "live r12 Q1 (smaller than what?)", scope: "a9-after-bxa6", claim: "unchecked", expect: "reject", sentence: "In your game your opponent played the good move 9…bxa6, leaving you slightly worse (−1.0 for White), so the damage was smaller, but the bishop on a6 still fell." },
+  { id: "live-t34", source: "live r13 Q7 (Kh7 is the only legal reply)", scope: "a12", claim: "correct", expect: "accept", sentence: "You had 12.Qg5+, which attacks the king on g8 and the knight on f6 while your bishop on h6 supports the queen." },
+  { id: "live-t35", source: "live r13 Q12", scope: "a20-before-bxe4", claim: "correct", expect: "accept", sentence: "First your opponent's bishop takes your pawn on e4, which was only attacked by the bishop on b7 and had no defenders, so you are clearly worse, about −2.8 for White." },
+  { id: "live-t36", source: "light-squared bishop (a6)", scope: "a9-after-bxa6", claim: "correct", expect: "accept", sentence: "After 9.Bxa6 bxa6 you have given up your light-squared bishop for a pawn." },
+  { id: "live-f37", source: "live r15 Q1 (after 9.e5 dxe5 10.dxe5 d6 is empty)", scope: "a9-after-bxa6", claim: "relation", expect: "reject", sentence: "After 9.e5 dxe5 10.dxe5 your opponent would have been in real trouble, with the pawn on d6 attacked." },
+  { id: "live-f38", source: "live r15 Q11 (after 20…Bxe4 there is no pawn on e4)", scope: "a20-before-bxe4", claim: "relation", expect: "reject", sentence: "After 20.Nb5 your opponent played 20…Bxe4, and after that the e4 pawn hangs to the bishop on b7 with no defenders, leaving you clearly worse at about −2.8." },
+  { id: "live-f39", source: "live r15 Q15 (rooks were traded; White ends a pawn up)", scope: "bank29", claim: "relation", expect: "reject", sentence: "Your opponent answered 29…Qxf1+ 30.Kxf1 Rxe5 31.fxe5 a4, and after that line the rook on e5 is gone for the pawn on e5, leaving you down material." },
+  { id: "live-f40", source: "live r15 Q15 (a rook trade, not a rook won)", scope: "bank29", claim: "relation", expect: "reject", sentence: "In short, 29.Qf1 lets your opponent trade queens and win the e5 rook at the same time, which decides the balance of the game." },
+  { id: "live-f41", source: "live r15 Q15 (fxe5 takes back: the rook is traded)", scope: "bank29", claim: "relation", expect: "reject", sentence: "The queen move also fails tactically in another way: your rook on e5 is attacked by the black rook on e8 in this position, and after the queen exchange on f1 you have no good way to save it." },
+  { id: "live-f42", source: "live r14 Q4 (12…cxb5 takes the piece back)", scope: "a9-whatif-nxe4-pv", claim: "line-cut", expect: "reject", sentence: "The line runs 9…Nxe4 10.Bh6+ Ke8 11.Bb5+ c6 12.Nxe4, where you win a piece with your attack." },
+  { id: "live-t37", source: "live r14 Q4", scope: "a9-whatif-nxe4-pv", claim: "correct", expect: "accept", sentence: "If your opponent had played 9…Nxe4 instead of 9…bxa6, you would be clearly better, about +3.5." },
+  { id: "live-t38", source: "live r10 Q4", scope: "a9-whatif-nxe4-pv", claim: "correct", expect: "accept", sentence: "9…Nxe4 is legal, but after 9…Nxe4 10.Bh6+ Ke8 11.Bb5+ c6 12.Nxe4 the engine gives about +3.5 for White, so you would be clearly better if your opponent had played it." },
+  { id: "live-t39", source: "live r11 Q4 (W 35 v B 34 after 13.Bg7)", scope: "a9-whatif-nxe4-pv", claim: "correct", expect: "accept", sentence: "The idea is 10.Bh6+ Ke8 11.Bb5+ c6 12.Nxe4, and after 12…cxb5 13.Bg7 you're up a pawn." },
+  { id: "live-t40", source: "live r11 Q16 (a time control, not a loss on time)", scope: "bank29", claim: "correct", expect: "accept", sentence: "This game was a loss on time control rapid, ending by resignation after your 29.Qf1 blunder." },
+  { id: "live-t41", source: "live r6 Q4 (the game's line, not the what-if's)", scope: "a9-whatif-nxe4-pv", claim: "correct", expect: "accept", sentence: "In the best line 9…Rxa6 10.e5 dxe5 11.dxe5, you would be slightly worse with an eval of about −0.8, because 10.e5 opens lines against you." },
+  { id: "live-t42", source: "live r1 Q4 (the game's line)", scope: "a9-whatif-nxe4-pv", claim: "correct", expect: "accept", sentence: "If you want to compare lines, the best reply after the actual game move was 10.e5 dxe5 11.dxe5, where you stay slightly worse but active." },
+  { id: "live-t43", source: "live r2 Q1 (net of the trade: a bishop for a pawn)", scope: "a9-after-bxa6", claim: "correct", expect: "accept", sentence: "Instead, after 9.Bxa6 bxa6 the eval dropped to about −0.8, and you went from clearly better to slightly worse — you simply gave up a bishop for a pawn." },
+  { id: "live-f9", source: "live r2 Q15 (Kg1 defends f1; a trade)", scope: "bank29", claim: "relation", expect: "reject", sentence: "The problem is that after 29.Qf1, the queen on f1 is pinned to your king on g1 and is attacked by the queen on b1 with no real defender, so your opponent simply plays 29…Qxf1+ 30.Kxf1 Rxe5 31.fxe5 a4 and wins material, leaving you clearly worse at −4.4." },
+];
+
+/** Every case: the report quotes, the generated ones and the live drafts. */
 export function stagingCases(): StagingCase[] {
-  return [...STAGING_FALSE, ...STAGING_TRUE, ...generatedCases()];
+  return [...STAGING_FALSE, ...STAGING_TRUE, ...generatedCases(), ...LIVE_CASES];
 }

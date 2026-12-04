@@ -76,6 +76,8 @@ export interface VerifyScope {
   decisive?: readonly { fen: string; uci: string }[];
   /** FIX-C: the move(s) the game turned on (P3's worst key moment); "the game turned on X" names one of them or a decisive move. */
   turning?: readonly { fen: string; uci: string }[];
+  /** FIX-C: how the game(s) in scope ended (GameEndMethod), for "lost on time" claims. */
+  endMethods?: readonly (string | null)[];
 }
 
 /** One move of a compiled line. */

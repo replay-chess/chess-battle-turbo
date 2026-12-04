@@ -3,7 +3,7 @@
 // accepted. A false rejection is fixed by adding facts, never by loosening a rule (R-VER-03).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { STAGING_FALSE, STAGING_TRUE, generatedCases, stagingScope, type ClaimClass } from "../../fixtures/coach/staging";
+import { LIVE_CASES, STAGING_FALSE, STAGING_TRUE, generatedCases, stagingScope, type ClaimClass } from "../../fixtures/coach/staging";
 import { verifySentence } from "./index";
 
 const reject = (s: string, scope: Parameters<typeof stagingScope>[0]) => verifySentence(s, stagingScope(scope));
@@ -37,6 +37,15 @@ describe("staging 2026-12-04: generated cases per claim class", () => {
   });
   for (const c of cases) {
     it(`${c.id} ${c.expect}: ${c.sentence}`, () => {
+      const r = reject(c.sentence, c.scope);
+      assert.equal(r.ok, c.expect === "accept", `${c.expect} expected → ${JSON.stringify(r.ok ? r.checks : r.failures)}`);
+    });
+  }
+});
+
+describe("live runs: the drafts the real models wrote, judged against the facts", () => {
+  for (const c of LIVE_CASES) {
+    it(`${c.id} ${c.expect} (${c.source}): ${c.sentence}`, () => {
       const r = reject(c.sentence, c.scope);
       assert.equal(r.ok, c.expect === "accept", `${c.expect} expected → ${JSON.stringify(r.ok ? r.checks : r.failures)}`);
     });

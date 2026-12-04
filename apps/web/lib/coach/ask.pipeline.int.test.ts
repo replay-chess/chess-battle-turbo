@@ -159,12 +159,15 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.ok(usage.chatCostMicroUsd > 0, "the model's cost is still recorded (D5)");
     });
 
-    it("a second failure at sentence 2: the 2 verified sentences + the engine-line sentence, truncated, counted", async () => {
+    it("a second failure at sentence 2: the 2 verified sentences, the failed one dropped (FIX-C), truncated, counted", async () => {
       const { m, game } = await fresh("pl-twice2");
       const r = await checked(await w.ask(m, g01Ask(game), { fault: "unverified_twice", faultAt: 2 }), m, game);
       const s = framesOf(r.frames, "sentence").map((f) => f.data.text);
+      // Draft 1 lost its first sentence and ended there (nothing of it streamed); draft 2 keeps its 3 verified ones
+      // (its third sentence failed and is dropped).
       assert.equal(s.length, 3, r.text);
-      assert.match(s[2]!, /^The engine’s best line here is 19\.Rxf5 Bh2\+ 20\.Kh1, about \+2\.9\.$/);
+      assert.equal(framesOf(r.frames, "retract").length, 0, "nothing shown was taken back");
+      assert.ok(!s.some((x) => /engine’s best line here/.test(x)), "no engine-line tail sentence (FIX-C)");
       assert.deepEqual(done(r), { verified: true, counted: true, truncated: true, stopped: false });
       assert.equal((await w.coachRow(metaOf(r).coachMessageRef)).status, "COMPLETE");
     });
@@ -472,7 +475,8 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal(done(r)?.verified, true);
       const reqs = (await ctl.state()).requests.slice(-2).map((x) => x.body as { messages: { role: string; content: unknown }[] });
       assert.equal(reqs[1]!.messages.at(-1)!.role, "system");
-      assert.match(String(reqs[1]!.messages.at(-1)!.content), /^Your previous draft failed these checks: /);
+      // FIX-C: the regenerate quotes each dropped sentence and asks for it to be left out.
+      assert.match(String(reqs[1]!.messages.at(-1)!.content), /^These sentences of your previous draft were not true or could not be checked against the facts: /);
       assert.equal(JSON.stringify(reqs[1]!.messages.slice(0, -1)), JSON.stringify(reqs[0]!.messages), "append-only (D14)");
       assert.equal((await w.coachRow(metaOf(r).coachMessageRef)).regenerated, true);
     });

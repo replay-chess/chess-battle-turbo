@@ -230,7 +230,7 @@ export interface LabelledFacts {
   /** Pins in the asked position and after the first moves above ("Be4 pins Nf3 to Kg2"). */
   pins: { where: string; pins: string[] }[];
   /** Attackers and the defenders that can legally recapture, for the squares the moves above touch. */
-  squares: { square: string; piece: string; attackers: string[]; defenders: string[] }[];
+  squares: { square: string; piece: string; attackers: string[]; defenders: string[]; attacks: string[] }[];
   /** Where the game was decided (only these moves may be called game-deciding). */
   story: { result: "win" | "loss" | "draw" | null; endMethod: string | null; decidedBy: string | null; keyMoments: string[] };
   /** Opening facts, when the question is about the opening or the position is early. */
@@ -734,18 +734,31 @@ export function labelledFacts(input: CoachGameInput, ply: number, turn: TurnInpu
     positions[0]!.touched.push(u.slice(2, 4));
   }
   if (ply > 0) positions[0]!.touched.push((r.uci[ply - 1] as string).slice(2, 4));
+  // The squares the QUESTION names ("the bishop on b7", "my queen on g3"): their attackers and defenders now.
+  for (const m of turn.question.text.matchAll(/(?<![A-Za-z0-9])([a-h][1-8])(?![A-Za-z0-9])/g)) {
+    if (!positions[0]!.touched.includes(m[1] as string)) positions[0]!.touched.unshift(m[1] as string);
+  }
   const pins = positions.map((x) => ({ where: x.where, pins: pinText(x.fen) })).filter((x) => x.pins.length > 0);
   const squares: LabelledFacts["squares"] = [];
   for (const x of positions) {
     for (const sq of [...new Set(x.touched)]) {
       const pc = pieceAt(x.fen, sq);
-      if (!pc || pc.type === "k" || squares.length >= 8) continue;
+      if (!pc || pc.type === "k" || squares.length >= 10) continue;
       const enemy: Color = pc.color === "w" ? "b" : "w";
+      const attacks: string[] = [];
+      for (const f of "abcdefgh") {
+        for (let k = 1; k <= 8; k++) {
+          const t = `${f}${k}`;
+          const q = pieceAt(x.fen, t);
+          if (q && q.color === enemy && attackersOf(x.fen, t, pc.color).includes(sq)) attacks.push(label(x.fen, t));
+        }
+      }
       squares.push({
         square: `${sq} ${x.where}`,
         piece: `${pc.color === user ? "your" : "your opponent's"} ${label(x.fen, sq)}`,
         attackers: attackersOf(x.fen, sq, enemy).map((a) => label(x.fen, a)),
         defenders: guardsOf(x.fen, sq, pc.color).map((a) => label(x.fen, a)),
+        attacks,
       });
     }
   }
@@ -909,6 +922,7 @@ export function buildVerifyScope(input: CoachGameInput, turn: TurnInput, extras:
     canary: extras.canary ?? null,
     decisive: decisiveMoves(input),
     turning: turningMoves(input),
+    endMethods: [input.endMethod],
   };
 }
 
@@ -1083,6 +1097,7 @@ export function buildGeneralScope(input: GeneralInput, askedFen: string, userCol
     canary: extras.canary ?? null,
     decisive: input.recentGames.slice(0, GENERAL_GAMES).flatMap((g) => decisiveMoves(g)),
     turning: input.recentGames.slice(0, GENERAL_GAMES).flatMap((g) => turningMoves(g)),
+    endMethods: input.recentGames.slice(0, GENERAL_GAMES).map((g) => g.endMethod),
   };
 }
 

@@ -14,6 +14,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
+import { PROMPT_VERSION } from "../../lib/coach/prompt";
 import { askWorld, frameOf, g01Ask, type Member } from "../../test/api/coach/ask-world";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -64,7 +65,7 @@ describe("sample-audit (Postgres, answers written by CO-3)", { skip: url ? false
     assert.equal(why.ply, 36);
     assert.equal(why.question, "Why was 19.Qd2 a miss?");
     assert.equal(why.model, "mock");
-    assert.equal(why.promptVersion, 1);
+    assert.equal(why.promptVersion, PROMPT_VERSION);
     assert.equal(out.find((a) => a.ref === answers.regenerated)!.regenerated, true);
     assert.equal(out.find((a) => a.ref === answers.general)!.thread, "GENERAL");
   });
