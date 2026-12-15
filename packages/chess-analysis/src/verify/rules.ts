@@ -243,6 +243,16 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     }
     return false;
   };
+  /** "There is no 12.Qg5+ in this game": the question's numbered move, not the game's move of that number. */
+  const absentFromGame = (t: (typeof claims.sans)[number]): boolean => {
+    if (!t.number || !/\bthere\s+is\s+no\s+$/i.test(claims.text.slice(0, t.start).replace(/\d{1,3}(?:\.\.\.|…|\.)\s?$/, ""))) return false;
+    if (!/^\s+in\s+this\s+game\b/i.test(claims.text.slice(t.end))) return false;
+    const key = t.san.replace(/^\d+(?:\.\.\.|…|\.)\s?/, "").replace(/[+#]+$/, "");
+    if (!(scope.questionMoves ?? []).includes(key)) return false;
+    const abs = 2 * (t.number.n - 1) + (t.number.side === "b" ? 1 : 0);
+    const games = c.occurrences.filter((o) => o.source === "game" && o.absPly === abs);
+    return !games.some((o) => o.key === key);
+  };
   let prevRun = -1;
   let numberedRun = false;
   let prev: ResolvedMove | null = null;
@@ -261,6 +271,20 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
       }
     } else if (!inRun && pieceShorthand(i)) {
       // FIX-C (live run): "Bb7 eyes e4", "your Nf3 is pinned": a piece named by its square, not a move.
+      m = null;
+    } else if (!inRun && /^\s+is\s+not\s+legal\b/i.test(claims.text.slice(t.end))) {
+      // Coach catalogue: "12…Kf8 is not legal after 12.Qg5+": an illegality claim. It holds when the move is legal in
+      // none of the positions the sentence can mean (its number's positions, the asked one, the position after the move
+      // it answers).
+      const after = /^\s+is\s+not\s+legal\s+after\s+/i.exec(claims.text.slice(t.end));
+      const anchorTok = after ? claims.sans.findIndex((x) => x.start >= t.end + after[0].length - 1 && x.start <= t.end + after[0].length + 6) : -1;
+      const anchor = anchorTok >= 0 ? resolveFirst(anchorTok) : null;
+      const legalSomewhere = anchor ? resolveSan(c, anchor.fenAfter, t.san) !== null : resolveFirst(i) !== null || resolveSan(c, scope.askedFen, t.san) !== null;
+      if (legalSomewhere) failures.push({ rule: "V2", token: t.san, reason: "it is legal there" });
+      m = null;
+    } else if (!inRun && absentFromGame(t)) {
+      // Coach catalogue: "There is no 12.Qg5+ in this game." about the question's own numbered move, when the game's
+      // move of that number is another one (or the game has none): a claim about the game line, checked here.
       m = null;
     } else if (!inRun) {
       m = resolveFirst(i);
@@ -1374,6 +1398,52 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     }
   }
 
+  /* ---- V7: a label said of a list of moves ("2…Nc6 and 3…Nf6 were book moves") -------------------------------- */
+  for (const ll of claims.listLabels) {
+    const clauseStart = Math.max(claims.text.lastIndexOf(";", ll.start), claims.text.lastIndexOf(":", ll.start), -1);
+    const listed = claims.sans.map((t, k) => ({ t, m: resolved[k]?.move ?? null })).filter((x) => x.t.start > clauseStart && x.t.end <= ll.start);
+    for (const x of listed) {
+      if (!x.m) continue; // the move itself already failed V1/V2
+      const names = namesOfMove(x.m);
+      if (!ll.names.some((n) => names.includes(n))) failures.push({ rule: "V7", token: x.t.san, reason: `${x.t.san} is ${names.join("/").toLowerCase() || "unlabelled"}, not ${ll.names.join("/").toLowerCase()}` });
+    }
+    if (listed.length === 0) failures.push({ rule: "V7", token: ll.text, reason: "no move to check the label against" });
+  }
+
+  /* ---- V7: grade counts of one side (the coach catalogue's "you made one blunder") ------------------------------ */
+  if (claims.gradeCounts.length > 0) {
+    const games = c.lines.filter((l) => l.source === "game");
+    for (const g of claims.gradeCounts) {
+      // One game in scope (a game thread); counts over several games are not a claim the coach makes.
+      if (games.length !== 1) {
+        failures.push({ rule: "V7", token: g.text.slice(0, 40), reason: "a grade count needs exactly one game" });
+        continue;
+      }
+      const occ = games[0]!.moves;
+      const side: Color = g.who === "user" ? user : user === "w" ? "b" : "w";
+      for (const [name, want] of Object.entries(g.counts)) {
+        const have = occ.filter((o) => o.color === side && o.judgement !== null && judgementName(o.judgement) === name).length;
+        if (have !== want) failures.push({ rule: "V7", token: g.text.slice(0, 40), reason: `${g.who} made ${have} ${name.toLowerCase()}, not ${want}` });
+      }
+    }
+  }
+
+  /* ---- V12: a book exit ("the game left the book with 13.h3") --------------------------------------------------- */
+  for (const bx of claims.bookExits) {
+    const k = claims.sans.findIndex((t) => t.start >= bx.at && t.start <= bx.at + 6);
+    const move = k >= 0 ? resolved[k]?.move : null;
+    let ok = false;
+    if (move) {
+      for (const l of c.lines.filter((x) => x.source === "game")) {
+        const i = l.moves.findIndex((o) => epdOf(o.fenBefore) === epdOf(move.fenBefore) && o.uci === move.uci);
+        if (i <= 0) continue;
+        const name = (j: number) => (l.moves[j]?.judgement !== null && l.moves[j]?.judgement !== undefined ? judgementName(l.moves[j]!.judgement!) : null);
+        if (name(i) !== "BOOK" && l.moves.slice(0, i).every((_, j) => name(j) === "BOOK")) ok = true;
+      }
+    }
+    if (!ok) failures.push({ rule: "V12", token: bx.text, reason: "not the game's first move out of the book" });
+  }
+
   /* ---- V8: openings ------------------------------------------------------------------------------------------ */
   const allowedParts = scope.allowedOpenings.flatMap((o) =>
     [o, ...o.split(/[:,]/)].map((x) => x.trim().toLowerCase()).filter(Boolean),
@@ -1496,6 +1566,10 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     if (ec.negated ? matches : !matches) {
       failures.push({ rule: "V13", token: ec.text, reason: (scope.endings ?? []).length ? "the game did not end that way, or not by that side" : "no game ending in the facts" });
     }
+  }
+  for (const de of claims.drawEnds) {
+    const ok = (scope.endings ?? []).some((e) => e.result === "draw" && endingKindOf(e.method) === de.kind);
+    if (!ok) failures.push({ rule: "V13", token: de.text, reason: "the game did not end in that draw" });
   }
   for (const jp of claims.justPlayed) {
     const near = nearestMove(jp.start);

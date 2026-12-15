@@ -82,6 +82,12 @@ export interface VerifyScope {
   endings?: readonly { method: string | null; result: "win" | "loss" | "draw" | null; userColor: "w" | "b" }[];
   /** FIX-C round 5: the moves the question names ("where I missed 12.Qg5+"), keys without check marks. */
   questionMoves?: readonly string[];
+  /**
+   * Coach catalogue: names from our own tables (P6 weakness themes, week-plan labels, the bank's top theme) that a
+   * sentence may quote as names: "hanging pieces" there is a theme's name, not a claim about a piece. Masked before
+   * the claims are read.
+   */
+  labels?: readonly string[];
 }
 
 /** One move of a compiled line. */
