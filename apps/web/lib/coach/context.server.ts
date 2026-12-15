@@ -35,6 +35,9 @@ import { parseLines, parseReviewContent, parseReviewProgress, type ReviewContent
 import { cache } from "react";
 import { ApiError } from "@/lib/api/api-error";
 import type { Viewer } from "@/lib/auth/viewer";
+import type { PoolRatings } from "@/lib/games/displayed-rating";
+import { ratingPoolOf, type TimeClass } from "@repo/game-core/rules/timeClass";
+import { isProvisional } from "@repo/game-core/rating/game";
 import { getFlags, type FlagValues } from "@/lib/flags";
 import { rawDb, type GamesDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
@@ -92,6 +95,7 @@ export type CoachGameRow = {
   playerHandle?: string | null;
   ratingBefore: unknown;
   opponentRating: unknown;
+  mode?: string | null;
   accuracy: unknown;
   gradedPlies: unknown;
   totalPlies: unknown;
@@ -109,7 +113,7 @@ export type CoachGameRow = {
 const GAME_COLUMNS = Prisma.sql`
   g.id AS "gameId", g."referenceId" AS ref, ${effectiveAnalysisStatusSql()} AS "analysisStatus",
   g."startingFen", g."startPly", g.moves, g."endMethod"::text AS "endMethod", g."timeClass"::text AS "timeClass",
-  g."ecoCode", g."openingName",
+  g."ecoCode", g."openingName", g.mode::text AS mode,
   gp.color, gp.result::text AS result, gp."endedAt", gp."opponentName", gp."ratingBefore", gp."opponentRating", gp.accuracy,
   CASE WHEN g.source <> 'REPLAY' THEN NULLIF(CASE gp.color WHEN 'w' THEN g."whiteName" ELSE g."blackName" END, '') END AS "playerHandle",
   a."gradedPlies", a."totalPlies", a.evals, a.best, a.judgements, a.lines, a."middlegamePly", a."endgamePly",
@@ -165,6 +169,10 @@ export type CoachGame = {
   /** UI only (the player bars): the ratings both sides played at, when known. */
   userRating: number | null;
   opponentRating: number | null;
+  /** UI only: a bot or legend-bot opponent (its rating is shown "≈800", as the review's bar does). */
+  opponentIsBot: boolean;
+  /** UI only: the game's time class (the pool whose provisional mark the member's rating carries). */
+  timeClass: string | null;
   userColor: Color;
   result: "win" | "loss" | "draw" | null;
   openingName: string | null;
@@ -218,6 +226,8 @@ export function coachGameOf(row: CoachGameRow): CoachGame {
     userName: typeof row.playerHandle === "string" && row.playerHandle.trim() ? row.playerHandle.trim().slice(0, 120) : null,
     userRating: intOrNull(row.ratingBefore),
     opponentRating: intOrNull(row.opponentRating),
+    opponentIsBot: row.mode === "BOT" || row.mode === "LEGEND_BOT",
+    timeClass: typeof row.timeClass === "string" ? row.timeClass : null,
     userColor,
     result: input.result,
     openingName: row.openingName,
@@ -232,6 +242,21 @@ export function coachGameOf(row: CoachGameRow): CoachGame {
     content,
     endedAt: asDate(row.endedAt),
   };
+}
+
+/**
+ * The player bars' rating labels, by the review bar's rule (lib/games/displayed-rating.ts): a bot opponent "≈800", the
+ * member's own rating with the pool's provisional "?" when `play-hub-v3` is on (the review's withOwnReviewProvisional).
+ */
+export function ratingLabels(game: Pick<CoachGame, "userRating" | "opponentRating" | "opponentIsBot" | "timeClass">, poolRatings: PoolRatings | undefined): { userRatingLabel?: string; opponentRatingLabel?: string } {
+  const out: { userRatingLabel?: string; opponentRatingLabel?: string } = {};
+  if (game.opponentRating !== null) out.opponentRatingLabel = `${game.opponentIsBot ? "≈" : ""}${game.opponentRating}`;
+  if (game.userRating !== null) {
+    const pool = game.timeClass ? ratingPoolOf(game.timeClass as TimeClass) : null;
+    const r = poolRatings && pool ? poolRatings.find((x) => x.pool === pool) : undefined;
+    out.userRatingLabel = `${game.userRating}${r && r.source !== "default" && isProvisional(r.games) ? "?" : ""}`;
+  }
+  return out;
 }
 
 /**
@@ -375,6 +400,7 @@ export async function getCoachPage(
           ...(game.userName ? { userName: game.userName } : {}),
           userRating: game.userRating,
           opponentRating: game.opponentRating,
+          ...ratingLabels(game, flags["play-hub-v3"] ? viewer.ratings : undefined),
           userColor: game.userColor,
           result: game.result ?? "unknown",
           openingName: game.openingName ? game.openingName.slice(0, 120) : null,
@@ -403,7 +429,7 @@ export async function getCoachPage(
       nextCursor: thread?.nextCursor ?? null,
       game: null,
       latestGame: latest
-        ? { opponentName: opponentOf(latest).slice(0, 100), ...(latest.userName ? { userName: latest.userName } : {}), userRating: latest.userRating, opponentRating: latest.opponentRating, userColor: latest.userColor }
+        ? { opponentName: opponentOf(latest).slice(0, 100), ...(latest.userName ? { userName: latest.userName } : {}), userRating: latest.userRating, opponentRating: latest.opponentRating, ...ratingLabels(latest, flags["play-hub-v3"] ? viewer.ratings : undefined), userColor: latest.userColor }
         : null,
       analysis: latest ? latest.analysis : { status: "none", gradedPlies: 0, totalPlies: 0 },
       quota: quota.quota,

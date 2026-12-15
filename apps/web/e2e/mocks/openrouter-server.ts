@@ -27,7 +27,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ChatRequest } from "@repo/contracts/internal/openrouter";
-import { answerFor, chunkText, G01_ASKED_MOVE, lastUserText } from "../../lib/coach/llm/mock-scripts";
+import { ANSWER_SCHEMA_NAME } from "@repo/chess-analysis/coach/answer";
+import { answerFor, askedMoveFromMessages, catalogueItems, chunkText, claimsFromMessages, G01_ASKED_MOVE, itemsJson, lastUserText, pickClaims } from "../../lib/coach/llm/mock-scripts";
 
 export const DEFAULT_OPENROUTER_FAKE_PORT = 4013;
 const FIXTURE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "openrouter");
@@ -246,6 +247,15 @@ export function createOpenRouterFake(opts: { state?: FakeState; fixtures?: Map<s
       q.times -= 1;
       if (q.times <= 0) state.scenarios.splice(qi, 1);
       if (!fixture) return apiError(res, 500, `unknown scenario ${q.name}`);
+    } else if ((body.response_format as { json_schema?: { name?: string } } | undefined)?.json_schema?.name === ANSWER_SCHEMA_NAME || /<claims>\n/.test(userText)) {
+      // Coach catalogue (PROMPT_VERSION 7): the structured answer, from the claims the prompt lists (as the mock
+      // provider). A model without structured output (the request went without `response_format`) still answers the
+      // system prompt's JSON shape, as a real model is asked to.
+      const claims = claimsFromMessages(body.messages);
+      const question = /<question>\n([\s\S]*?)\n<\/question>/.exec(userText)?.[1] ?? userText;
+      const ids = pickClaims(claims, { question, askedMove: askedMoveFromMessages(body.messages) });
+      fixture = scriptedFixture(itemsJson(catalogueItems(ids)), JSON.stringify(body.messages).length);
+      record.scenario = "script:catalogue";
     } else {
       const askedMove = /18…Bg3|19\.\s?Qd2/.test(userText) ? G01_ASKED_MOVE : undefined;
       const answer = answerFor({ question: userText, grounded: askedMove ? { askedMove } : undefined });

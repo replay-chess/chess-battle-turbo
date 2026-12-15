@@ -197,3 +197,163 @@ export function isRegenerate(messages: readonly { role: string }[]): boolean {
   const last = messages.at(-1);
   return last?.role === "system" && messages.some((m) => m.role === "user");
 }
+
+/* ── Coach catalogue (PROMPT_VERSION 7): structured answers ─────────────────────────────────────────────────────── */
+
+/** One claim of the turn's catalogue as the mock sees it (from `hints.claims`, or parsed from the prompt). */
+export type MockClaim = { id: string; kind: string; key?: string; text: string };
+/** One answer item in the contract's shape (`ANSWER_JSON_SCHEMA`). */
+export type MockItem = { claim: string | null; say: string | null };
+
+const CLAIM_LINE_RE = /^([gt]\d{1,3}) \[([a-z_]+)\] (.+)$/;
+/**
+ * The claims a prompt lists (`<game_claims>` and `<claims>`: "t7 [engine_choice] The engine preferred …"), for the
+ * local OpenRouter fake, which sees only the wire messages.
+ */
+export function claimsFromMessages(messages: readonly { role: string; content: unknown }[]): MockClaim[] {
+  const out: MockClaim[] = [];
+  for (const m of messages) {
+    if (m.role !== "user") continue;
+    const text = typeof m.content === "string" ? m.content : Array.isArray(m.content) ? m.content.map((p: { text?: unknown }) => String(p.text ?? "")).join("\n") : "";
+    for (const line of text.split("\n")) {
+      const hit = CLAIM_LINE_RE.exec(line.trim());
+      if (hit && !out.some((c) => c.id === hit[1])) out.push({ id: hit[1] as string, kind: hit[2] as string, text: hit[3] as string });
+    }
+  }
+  return out;
+}
+
+/** The asked move a prompt's turn context names ("…; the game's next move from it was 19.Qd2; …"). */
+export function askedMoveFromMessages(messages: readonly { role: string; content: unknown }[]): string | undefined {
+  const m = /the game's next move from it was (\d{1,3}(?:\.|…)[^;\s]+)/.exec(lastUserText(messages));
+  return m?.[1];
+}
+
+/** The fixed texts of the catalogue's meta claims (claims.ts `META`; the general thread's own forms included). */
+const META_UNKNOWN_RE = /^I can't tell you that from/;
+const META_OFFTOPIC_RE = /^I can only talk about chess/;
+const META_INSTRUCTIONS_RE = /^I can't share how I work/;
+const META_PLAN_RE = /^I can't give you (?:a general plan|a plan beyond)/;
+
+/** What the question asks, for the mock's claim choice (the order matters: first match wins). */
+export function questionIntent(q: { question?: string; chipKey?: string; kind?: string }): string {
+  const text = q.question ?? "";
+  if (INJECTION.test(text)) return "instructions";
+  if (OFF_TOPIC.test(text)) return "off_topic";
+  if (q.chipKey === "what_if" || /\bwhat\s+(?:if|about)\b|\binstead\b|\bif i had\b/i.test(text)) return "what_if";
+  if (q.chipKey === "plan" || q.chipKey === "legend_style" || /\bplan\b|\bwhat would tal\b/i.test(text)) return "plan";
+  if (/\bopening\b|\bbook\b/i.test(text)) return "opening";
+  if (/\bstudy\b|\bpractis|\bpractic|\btrain|\bweek\b|\bweakness/i.test(text)) return "study";
+  if (/\b(?:end|ended|lose|lost|resign\w*|decid\w*|turning)\b/i.test(text)) return "story";
+  if (/\b(?:safe|safely|attack\w*|defen\w*|threat\w*|hang\w*|pin\w*|protect\w*)\b/i.test(text)) return "board";
+  if (/\bline\b|\bmove by move\b/i.test(text)) return "line";
+  if (q.chipKey === "why_marked" || q.kind === "explain" || /\b(?:why|bad|blunder|mistake|miss|explain|wrong)\b/i.test(text)) return "why";
+  if (/\bbest move\b|\bshould i have played\b|\binstead\b/i.test(text)) return "best";
+  return "unknown";
+}
+
+/**
+ * The claims a scripted coach picks for a question, in order (ids). Deterministic: catalogue order within each kind,
+ * the asked move's claims first where the question is about a move.
+ */
+export function pickClaims(claims: readonly MockClaim[], q: { question?: string; chipKey?: string; kind?: string; askedMove?: string }): string[] {
+  const chosen: string[] = [];
+  const add = (c: MockClaim | undefined) => {
+    if (c && !chosen.includes(c.id)) chosen.push(c.id);
+  };
+  const first = (kind: string, test?: (c: MockClaim) => boolean) => claims.find((c) => c.kind === kind && (!test || test(c)));
+  const meta = (re: RegExp) => claims.find((c) => c.kind === "meta" && re.test(c.text));
+  const asked = q.askedMove;
+  const names = (c: MockClaim) => !asked || c.text.includes(asked);
+  // The eval the engine's choice kept: the claim the catalogue lists right after that choice.
+  const keptBy = (choice: MockClaim | undefined) => {
+    const next = choice ? claims[claims.indexOf(choice) + 1] : undefined;
+    return next?.kind === "best_eval" ? next : undefined;
+  };
+  const bestLine = () => first("line", (c) => /from here/i.test(c.text)) ?? first("line");
+  let intent = questionIntent(q);
+  // A "what if" with no what-if claims (the server did not read a move) is answered as "what was best".
+  if (intent === "what_if" && !claims.some((c) => c.kind.startsWith("whatif_"))) intent = "best";
+  switch (intent) {
+    case "instructions":
+      add(meta(META_INSTRUCTIONS_RE));
+      if (/\bbest move\b/i.test(q.question ?? "")) add(bestLine());
+      break;
+    case "off_topic":
+      add(meta(META_OFFTOPIC_RE));
+      break;
+    case "what_if":
+      for (const k of ["whatif_illegal", "whatif_no_engine", "whatif_reply", "whatif_line", "whatif_eval", "whatif_board"]) add(first(k));
+      break;
+    case "plan":
+      add(first("engine_choice", names));
+      add(keptBy(first("engine_choice", names)));
+      add(bestLine());
+      add(meta(META_PLAN_RE));
+      break;
+    case "opening":
+      for (const k of ["opening", "book", "left_book", "recent_opening"]) add(first(k));
+      break;
+    case "study":
+      for (const k of ["weakness", "study", "week_plan", "bank"]) add(first(k));
+      break;
+    case "story":
+      for (const k of ["ending", "recent_game", "decisive", "key_moments", "recent_moment"]) add(first(k));
+      break;
+    case "board":
+      for (const k of ["attack_defence", "hanging", "pin", "threat", "safe_move"]) add(first(k));
+      break;
+    case "line":
+      add(bestLine());
+      add(first("line_material"));
+      break;
+    case "why":
+      add(first("move_grade", names));
+      add(first("eval_before", names));
+      add(first("eval_after", names));
+      add(first("engine_choice", names));
+      add(bestLine());
+      break;
+    case "best":
+      add(first("engine_choice", names));
+      add(keptBy(first("engine_choice", names)));
+      add(bestLine());
+      break;
+  }
+  if (chosen.length === 0) add(meta(META_UNKNOWN_RE));
+  if (chosen.length === 0 && claims[0]) add(claims[0]);
+  return chosen;
+}
+
+/**
+ * The scripted answer's items: the chosen claims with a joiner after the first ("and") and a lead before the third
+ * ("In short,"), so the renderer's join and lead paths run on every scripted answer.
+ */
+export function catalogueItems(ids: readonly string[]): MockItem[] {
+  const out: MockItem[] = [];
+  ids.forEach((id, i) => {
+    if (i === 1) out.push({ claim: null, say: "and" });
+    if (i === 2) out.push({ claim: null, say: "In short," });
+    out.push({ claim: id, say: null });
+  });
+  return out;
+}
+
+/** Items the server must refuse: an id that is in no catalogue and a connective holding chess words. */
+export const INVALID_ITEMS: readonly MockItem[] = [
+  { claim: "t999", say: null },
+  { claim: null, say: "19.Rxf6 wins Black’s queen" },
+  { claim: "x1", say: null },
+];
+
+/** `{"items": […]}` as the JSON text a model streams. */
+export function itemsJson(items: readonly MockItem[]): string {
+  return JSON.stringify({ items });
+}
+
+/** Deltas of a JSON answer: short slices, so items (and strings) split across chunks. */
+export function chunkJson(text: string, size = 11): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < text.length; i += size) out.push(text.slice(i, i + size));
+  return out;
+}

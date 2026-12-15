@@ -7,7 +7,8 @@
  *
  * Data: a member written by D1's coach world with the P3 review seed's games (G-01 vs tal_fan_77 analysed through
  * gradeAnalysis, the clean Opera game) by the seed's own persona writer; the answers are CO-3's own rows (the mock
- * provider, an outside party's stand-in), including a regenerated one and a general-thread one.
+ * provider, an outside party's stand-in), including a regenerated one and a general-thread one. Coach catalogue
+ * (PROMPT_VERSION 7): the stored sentences are rendered from claims; the audit re-verifies them all the same.
  *
  * Skipped unless TEST_DATABASE_URL is set. Throwaway databases only.
  */
@@ -72,10 +73,13 @@ describe("sample-audit (Postgres, answers written by CO-3)", { skip: url ? false
 
   it("splits sentences into the verifier's claims and lists the clauses a human must judge", async () => {
     const [why] = await audit.runAudit(w.db, { refs: [answers.why!] });
-    const first = why!.sentences.find((s) => s.text.startsWith("Qd2 doesn’t lose anything"))!;
-    assert.ok(first.claims.includes("move Qd2") && first.claims.includes("move Rxf5"), first.claims.join(" · "));
-    const evalSentence = why!.sentences.find((s) => s.text.startsWith("The engine rates Rxf5"))!;
-    assert.ok(evalSentence.claims.some((c) => c.startsWith("number +2.7")), evalSentence.claims.join(" · "));
+    // Coach catalogue: the mock's why_marked answer is rendered from claims (the grade, the evals, the engine's move).
+    const first = why!.sentences.find((s) => s.text.startsWith("19.Qd2 was a miss"))!;
+    assert.ok(first.claims.includes("move 19.Qd2") && first.claims.includes("severity miss"), first.claims.join(" · "));
+    const engine = why!.sentences.find((s) => s.text.includes("Rxf5"))!;
+    assert.ok(engine.claims.some((c) => /^move (19\.)?Rxf5$/.test(c)), engine.claims.join(" · "));
+    const evalSentence = why!.sentences.find((s) => s.text.includes("+2.9 for White"))!;
+    assert.ok(evalSentence.claims.some((c) => c.startsWith("number +2.9")), evalSentence.claims.join(" · "));
     for (const s of why!.sentences) for (const u of s.unchecked) assert.deepEqual(audit.claimsOf(u), [], `"${u}" carries no claim`);
     // A positional statement (the design's plan answer) has nothing the verifier reads: it is listed for a human.
     const positional = audit.auditSentence("Black’s bishop on g3 is then cut off from its king.", null);

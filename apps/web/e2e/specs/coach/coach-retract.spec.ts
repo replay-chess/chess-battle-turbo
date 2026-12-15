@@ -1,9 +1,10 @@
 // Retract and regenerate (phase-07 plan §12.5 `coach-retract.spec.ts`, §7.3 `retract`, §8.4). @p7
 //
-// FIX-C drop-and-continue: a sentence the verifier rejects is dropped (never shown) and the draft goes on; a draft
-// that keeps enough verified sentences is the answer, with nothing taken back. A draft that loses its first sentence
-// (the one that answers) ends there: the thinking row says "Re-checking the answer" and the regenerated draft streams
-// a verified answer (the row is COMPLETE, verified, `regenerated = true`).
+// Coach catalogue (PROMPT_VERSION 7): the model answers JSON items (claim ids + plain connectives); the mock's
+// `unverified_*` faults are refused items now (an id in no catalogue, a connective with chess words: "19.Rxf6 wins
+// Black’s queen"). A refused item is skipped (never shown) and the answer goes on; nothing shown is ever taken back.
+// An answer with nothing valid is regenerated once: the thinking row says "Re-checking the answer" and the second
+// answer streams (the row is COMPLETE, verified, `regenerated = true`).
 import { answersTo, ask, coachDevice, coachStateTags, expect, openCoach, recordThinkingLabels, settled, tag, test, withCoachFault } from "../../fixtures/coach";
 
 test.describe.configure({ mode: "serial" });
@@ -14,13 +15,13 @@ test.describe("coach retract on desktop-1440", () => {
   test.use(coachDevice("desktop-1440"));
 
   test(
-    "a failed sentence mid-stream is dropped, never shown; the rest of the draft is the answer, nothing retracted @p7",
+    "refused items mid-answer are skipped, never shown; the valid claims before them are the answer, nothing retracted @p7",
     { tag: coachStateTags("desktop-1440", "streaming") },
     async ({ page, coach, reviewDb, telemetry }) => {
       test.setTimeout(240_000);
       const user = await coach.lease("coach-fresh");
       await openCoach(page, `/review/${user.ref}/coach?ply=36`);
-      // The failing sentence is the third of draft 1 (`x-rc-fault-at: 2`).
+      // Draft 1 cites two valid claims, then refused items (`x-rc-fault-at: 2`): two sentences, no regenerate.
       await withCoachFault(page, "unverified_once", 2);
       // The sentence count of the streaming bubble over time: it only rises (no retract).
       await page.evaluate(() => {
@@ -39,7 +40,7 @@ test.describe("coach retract on desktop-1440", () => {
       const bubble = await settled(page, 1);
       await expect(bubble).toHaveAttribute("data-status", "complete");
       await expect(bubble).toHaveAttribute("data-verified", "");
-      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(3);
+      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(2);
       await expect(bubble).not.toContainText(BAD);
       const counts = await page.evaluate(() => (window as unknown as { __counts: number[] }).__counts);
       const shown = counts.filter((c) => c > 0);
@@ -53,7 +54,7 @@ test.describe("coach retract on desktop-1440", () => {
   );
 
   test(
-    "a failed first sentence ends the draft → Re-checking the answer → a verified answer, regenerated @p7",
+    "an answer of refused items only → Re-checking the answer → a verified answer, regenerated @p7",
     { tag: coachStateTags("desktop-1440", "streaming") },
     async ({ page, coach, reviewDb, telemetry }) => {
       test.setTimeout(240_000);

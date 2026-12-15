@@ -61,10 +61,14 @@ describe("CO-1 coach context (Postgres)", { skip: url ? false : "TEST_DATABASE_U
       opponentName: "tal_fan_77",
       userRating: gp!.me,
       opponentRating: gp!.opp,
+      // The bars' labels by the review's rule (a member opponent: no "≈"; this persona's pool is not provisional).
+      ...(gp!.me !== null ? { userRatingLabel: ctx.game!.userRatingLabel } : {}),
+      ...(gp!.opp !== null ? { opponentRatingLabel: String(gp!.opp) } : {}),
       userColor: "w",
       result: "loss",
       openingName: ctx.game!.openingName,
     });
+    if (gp!.me !== null) assert.match(ctx.game!.userRatingLabel ?? "", new RegExp(`^${gp!.me}\\??$`));
     assert.equal(ctx.analysis.status, "done");
     assert.equal(ctx.analysis.totalPlies, G01.game.moves.length);
     assert.equal(ctx.quota.state, "ok");
