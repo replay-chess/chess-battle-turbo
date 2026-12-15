@@ -890,6 +890,15 @@ export function toolScope(results: readonly ToolResultInput[]): { lines: ScopeLi
   return { lines, positionEvals };
 }
 
+/** The ply of the move that decided the game (see `decisiveMoves`), as a list (empty: none). */
+export function decisivePlies(input: CoachGameInput): number[] {
+  const r = replayOf(input);
+  const moverOf = (k: number) => moverAt(k, r.startMover);
+  const opp: Color = input.userColor === "w" ? "b" : "w";
+  const k = input.result === "loss" ? decisivePly(input.evals, input.userColor, "loss", moverOf) : input.result === "win" ? decisivePly(input.evals, opp, "loss", moverOf) : null;
+  return k !== null && k < r.uci.length ? [k] : [];
+}
+
 /**
  * FIX-C: the move that decided the game (P3's `decisivePly`, the same rule the review text uses): the member's point
  * of no return in a lost game, or the opponent's in a won one; none in a draw or a game lost on time in a holdable
@@ -958,6 +967,8 @@ export function buildVerifyScope(input: CoachGameInput, turn: TurnInput, extras:
   const near: number[] = [];
   for (let p = ply - PLIES_WINDOW; p <= ply + PLIES_WINDOW; p++) near.push(p);
   for (const m of input.moments) near.push(m.ply, m.ply + 1);
+  // The decisive move and the engine's answer to it (the catalogue's "what the decisive move allowed" claims).
+  for (const d of decisivePlies(input)) near.push(d, d + 1);
   if (input.bestPly !== null && input.bestPly !== undefined) near.push(input.bestPly);
   const lines: ScopeLine[] = [
     {
@@ -1020,6 +1031,7 @@ export function buildGameScope(input: CoachGameInput, extras: ScopeExtras = {}):
   const r = replayOf(input);
   const n = r.san.length;
   const plies = input.moments.map((m) => m.ply).filter((p) => p >= 0 && p < n);
+  for (const d of decisivePlies(input)) if (!plies.includes(d)) plies.push(d);
   if (input.bestPly !== null && input.bestPly !== undefined && input.bestPly < n) plies.push(input.bestPly);
   const first = plies[0] ?? n;
   const base = buildVerifyScope(input, { ply: first, question: { kind: "typed", text: "" } }, extras);

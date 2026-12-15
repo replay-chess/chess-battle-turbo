@@ -35,32 +35,36 @@ import type {
   PlyView,
 } from "@repo/contracts/http/coach";
 import { COACH_SENTENCE_MAX } from "@repo/contracts/http/coach";
-import { epdOf } from "@repo/chess-analysis/board";
-import { type Color, decodeMove } from "@repo/chess-analysis/codec";
+import { decodeMove, moveLabel, type Color } from "@repo/chess-analysis/codec";
+import { replayOf, type CoachGameInput, type GeneralInput } from "@repo/chess-analysis/coach/facts";
 import {
-  allowedOpeningsOf,
-  buildGameFacts,
-  buildGeneralFacts,
-  buildGeneralScope,
-  buildTurnFacts,
-  evalFact,
-  buildVerifyScope,
-  replayOf,
-  type CoachGameInput,
-  type GeneralFacts,
-  type GeneralInput,
-  type GameFacts,
-  type ToolResultInput,
-  type TurnInput,
-  type WhatIfInput,
-} from "@repo/chess-analysis/coach/facts";
+  buildGameCatalogue,
+  buildGeneralCatalogue,
+  gameContext,
+  turnContext,
+  type Catalogue,
+  type CatalogueWhatIf,
+} from "@repo/chess-analysis/coach/claims";
+import {
+  ANSWER_JSON_SCHEMA,
+  ANSWER_SCHEMA_NAME,
+  AnswerRenderer,
+  assemblyOf,
+  ItemStream,
+  renderAnswer,
+  rerender,
+  type ItemProblem,
+  type RenderedSentence,
+  type StoredAssembly,
+} from "@repo/chess-analysis/coach/answer";
 import { engineLine, engineLineMoves, type EngineLineView } from "@repo/chess-analysis/coach/engine-line";
-import { evalPhrase, formatEval, judgementName } from "@repo/chess-analysis/coach/words";
+import { judgementName } from "@repo/chess-analysis/coach/words";
 import { SentenceSplitter } from "@repo/chess-analysis/text/sentences";
-import { typedWhatIf, whatIfWithoutEngine, type TypedWhatIf } from "@repo/chess-analysis/coach/whatif";
+import { typedWhatIf, type TypedWhatIf } from "@repo/chess-analysis/coach/whatif";
 import { Prisma } from "@repo/db";
-import { verifySentence, type Check, type Failure, type VerifyScope } from "@repo/chess-analysis/verify/index";
-import type { ChatMessage, PriceTable, TokenUsage } from "@repo/contracts/internal/openrouter";
+import { verifySentence, type Check, type VerifyScope } from "@repo/chess-analysis/verify/index";
+import { buildGeneralScope, buildVerifyScope } from "@repo/chess-analysis/coach/facts";
+import type { AssistantMessage, ChatMessage, PriceTable, TokenUsage } from "@repo/contracts/internal/openrouter";
 import { parseSwitch, ZERO_USAGE } from "@repo/contracts/internal/openrouter";
 import { COACH_SENTENCES_MAX } from "@repo/db/json";
 import { ApiError } from "@/lib/api/api-error";
@@ -75,7 +79,7 @@ import { coachBreaker, type Breaker, type BreakerState } from "./breaker.server"
 import { fallbackText } from "./copy";
 import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalPlyView, loadCoachGame, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
 import { loadCoachWeakness } from "./weakness.server";
-import { workerEngine, type EngineClient, type EngineResult } from "./engine-client";
+import { whatIfNodes, workerEngine, type EngineClient, type EngineResult } from "./engine-client";
 import { coachFaults, type CoachFaults } from "./faults";
 import type { LlmFinal, LlmProvider, LlmRequest } from "./llm/types";
 import { LlmConfigError, LlmError } from "./llm/types";
@@ -87,7 +91,6 @@ import {
   midStreamSql,
   answerByClientId,
   newRef,
-  openingLookupSql,
   persistFinal,
   historyPairsOf,
   isStaleStream,
@@ -101,23 +104,19 @@ import {
   type StoredAnswer,
 } from "./persist.server";
 import { answerCost, chargeTokens, modelPrices } from "./pricing";
-import { afterDropped, assemblePrompt, DRAFT_DROP_LIMIT, draftVerdict, LIST_MARKER_RE, generalTurnMessage, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage, turnMessage, type CacheTtl } from "./prompt";
+import { assemblePrompt, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage, type CacheTtl } from "./prompt";
 import { chatChargeSql, fairUseError, loadQuota, type QuotaResult } from "./quota.server";
 import { captureCoachServerEvent, coachCount, coachDistribution, coachRequestSpan, coachSpan, coachSpanDone, reportBreakerTripped, reportCostUnknown, reportZeroCacheRead, type SpanSetter } from "./telemetry.server";
-import {
-  appendToolRound,
-  COACH_TOOLS,
-  MAX_TOOL_CALLS_PER_ROUND,
-  runTools,
-  storedEvalOf,
-  TOOL_NAMES,
-  tooManyToolsOutcome,
-  type OpeningRow,
-  type ToolContext,
-  type ToolName,
-  type ToolOutcome,
-} from "./tools";
+import { storedEvalOf, type ToolName, type ToolOutcome } from "./tools";
 import { createSseWriter, type SseWriter } from "./sse-writer";
+
+/** A stored sentence of this pipeline: the contract's sentence plus how it was assembled from the catalogue. */
+type StoredSentence = Sentence & { a?: StoredAssembly };
+
+/** "19.Qd2": the move label of a game ply. */
+function plyLabel(input: CoachGameInput, ply: number): string {
+  return `${moveLabel(ply, input.startPly)}${replayOf(input).san[ply] ?? ""}`;
+}
 
 type Db = Pick<GamesDb, "$queryRaw" | "$executeRaw">;
 
@@ -353,11 +352,30 @@ function contextScope(context: Context, question: Question): VerifyScope {
 }
 
 /** FIX-C: re-verifies one stored sentence against the current verifier (the checks it carries now). */
-function recheckWith(context: Context, question: Question): (text: string) => { ok: boolean; checks: Sentence["c"] } {
+type Recheck = (text: string, assembly?: StoredAssembly | null) => { ok: boolean; text?: string; checks: Sentence["c"] };
+function recheckWith(context: Context, question: Question): Recheck {
   const scope = contextScope(context, question);
   return (text) => {
     const r = verifySentence(text, scope);
     return r.ok ? { ok: true, checks: r.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) } : { ok: false, checks: [] };
+  };
+}
+
+/**
+ * Coach catalogue: a stored answer of the current prompt version is rendered again from today's catalogue by its
+ * claim keys (the what-if's engine line is not stored, so its claims are not rebuilt: such a sentence, and a
+ * connective-only one, shows its stored text, which was built from verified claims under the same contract).
+ */
+function rerenderWith(context: Context, question: Question): Recheck {
+  let cat: Catalogue | null = null;
+  return (text, assembly) => {
+    if (!assembly) return { ok: true, checks: undefined };
+    cat ??= context.game
+      ? buildGameCatalogue(context.game.input, { ply: question.ply, question: { kind: question.kind, text: question.text } }, { canary: PROMPT_CANARY })
+      : buildGeneralCatalogue(context.general!.input, { question: { kind: question.kind, text: question.text }, askedFen: context.askedFen, userColor: context.userColor }, { canary: PROMPT_CANARY });
+    const again = rerender(cat, assembly);
+    if (!again) return { ok: true, text, checks: undefined };
+    return { ok: true, text: again.text, checks: again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) };
   };
 }
 
@@ -469,7 +487,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
     }
     endRequest({ status: "replay" });
     // A replay of an answer stored under an older prompt (and verifier) version is re-checked sentence by sentence.
-    const recheck = pre.answer.promptVersion === PROMPT_VERSION ? () => ({ ok: true, checks: undefined }) : recheckWith(context, question);
+    const recheck = pre.answer.promptVersion === PROMPT_VERSION ? rerenderWith(context, question) : recheckWith(context, question);
     return replayResponse(ctx, pre.threadRef, pre.answer, quota, question, deps, recheck);
   }
   return openStream(
@@ -583,7 +601,7 @@ async function replayResponse(
   quota: QuotaResult,
   question: Question,
   deps: AskDeps,
-  recheck: (text: string) => { ok: boolean; checks: Sentence["c"] },
+  recheck: Recheck,
 ): Promise<Response> {
   const started = deps.perf();
   const writer = createSseWriter();
@@ -594,9 +612,9 @@ async function replayResponse(
   // never reach the member again); its chips are the checks of this run.
   const shown = answer.sentences
     .filter((s) => s.v)
-    .map((s) => ({ s, r: recheck(s.t.slice(0, COACH_SENTENCE_MAX)) }))
+    .map((s) => ({ s, r: recheck(s.t.slice(0, COACH_SENTENCE_MAX), (s as StoredSentence).a ?? null) }))
     .filter((x) => x.r.ok);
-  shown.forEach(({ s, r }, i) => writer.send("sentence", { i, text: s.t.slice(0, COACH_SENTENCE_MAX), verified: true, checks: r.checks ?? s.c ?? [] }));
+  shown.forEach(({ s, r }, i) => writer.send("sentence", { i, text: (r.text ?? s.t).slice(0, COACH_SENTENCE_MAX), verified: true, checks: r.checks ?? s.c ?? [] }));
   if (answer.annotations && shown.length > 0 && (answer.annotations.arrows.length > 0 || answer.annotations.squares.length > 0 || answer.annotations.line)) {
     writer.send("annotation", { i: shown.length - 1, arrows: answer.annotations.arrows, squares: answer.annotations.squares, line: answer.annotations.line });
   }
@@ -722,11 +740,10 @@ function mergeAnnotations(acc: { arrows: CoachStreamFrame<"annotation">["arrows"
 }
 
 type AttemptOutcome =
-  | { kind: "ok"; messages: ChatMessage[] }
-  | { kind: "failed"; failures: Failure[]; messages: ChatMessage[]; dropped: { text: string; failures: Failure[] }[]; firstDropped: boolean }
+  | { kind: "ok"; problems: ItemProblem[]; message: AssistantMessage | null }
   | { kind: "limit" }
   | { kind: "refusal"; category: string | null }
-  | { kind: "max_tokens" }
+  | { kind: "max_tokens"; problems: ItemProblem[] }
   | { kind: "aborted" }
   | { kind: "error"; err: unknown };
 
@@ -751,61 +768,58 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
 
   const o = emptyOutcome();
   o.reasoning = p.flags["coach-reasoning"] === true;
-  const sentences: Sentence[] = [];
+  const sentences: StoredSentence[] = [];
   const annotations = { arrows: [] as CoachStreamFrame<"annotation">["arrows"], squares: [] as string[], line: null as CoachStreamFrame<"annotation">["line"] };
-  /** Every model call of the answer (drafts, tool rounds, the regenerate), each with the cost its provider priced. */
+  /** Every model call of the answer (the answer, the regenerate), each with the cost its provider priced. */
   const calls: { usage: TokenUsage; model: string; cost: LlmFinal["cost"] }[] = [];
-  const toolResults: ToolResultInput[] = [];
-  const extraSans = new Set<string>();
-  const openingLookups: string[] = [];
-  let whatIf: WhatIfInput | null = null;
-  let whatIfFacts: { san: string; pvSan: string[]; evalNum: string | null; evalWords: string | null } | null = null;
   let firstAt: number | null = null;
-  /** FIX-C: a what-if typed in the question, its engine line, and the facts the model gets about it. */
-  let typed: TypedWhatIf = { kind: "none" };
+  /** The what-if of this turn as the catalogue reads it (the chip's, or one typed in the question). */
+  let catWhatIf: CatalogueWhatIf | null = null;
+  /** The engine line of a typed what-if (the fallback shows it: it answers the question). */
   let typedLine: EngineLineView | null = null;
-  let typedFacts: Record<string, unknown> | null = null;
 
   const game = p.context.game;
   const input: CoachGameInput | null = game?.input ?? null;
-  const turnInput = (): TurnInput => ({ ply: p.question.ply, question: { kind: p.question.kind, text: p.question.text }, whatIf });
-  const turn = input && p.question.ply < replayOf(input).san.length ? buildTurnFacts(input, turnInput()) : null;
-  const playedSan = input && p.question.ply < replayOf(input).san.length ? (replayOf(input).san[p.question.ply] as string) : null;
+  const n = input ? replayOf(input).san.length : 0;
+  const playedSan = input && p.question.ply < n ? (replayOf(input).san[p.question.ply] as string) : null;
   const bestUci = input ? decodeMove(input.best[p.question.ply] ?? 0) : null;
   const bestSan = bestUci ? (legalUci(p.context.askedFen, bestUci)?.san ?? null) : (p.context.engineLine?.san[0] ?? null);
   const playedJudgement = input ? judgementName(input.judgements[p.question.ply] ?? 0) : null;
   const playedBad = playedJudgement !== null && ["BLUNDER", "MISTAKE", "MISS", "INACCURACY"].includes(playedJudgement);
-  const generalFacts: GeneralFacts | null = p.context.general ? buildGeneralFacts({ ...p.context.general.input, openingLookups }) : null;
 
-  const scope = (): VerifyScope => {
-    let base: VerifyScope;
-    if (input) base = buildVerifyScope(input, turnInput(), { toolResults, canary: PROMPT_CANARY });
-    else base = buildGeneralScope({ ...p.context.general!.input, openingLookups }, p.context.askedFen, p.context.userColor, { toolResults, canary: PROMPT_CANARY });
-    const allowed = new Set([...(base.allowedMoves ?? []), ...extraSans]);
-    const openings = new Set([...base.allowedOpenings, ...openingLookups.flatMap((o2) => allowedOpeningsOf(o2))]);
-    return { ...base, allowedMoves: [...allowed], allowedOpenings: [...openings] };
+  /** The catalogue of this turn (rebuilt when the what-if changes it). */
+  let cat: Catalogue | null = null;
+  const catalogue = (): Catalogue => {
+    if (cat) return cat;
+    const question = { kind: p.question.kind, text: p.question.text };
+    cat = input
+      ? buildGameCatalogue(input, { ply: p.question.ply, question, whatIf: catWhatIf }, { canary: PROMPT_CANARY })
+      : buildGeneralCatalogue(p.context.general!.input, { question, askedFen: p.context.askedFen, userColor: p.context.userColor, whatIf: catWhatIf }, { canary: PROMPT_CANARY });
+    return cat;
   };
+  /** The verifier scope stored text is re-checked in (the catalogue's: the same facts the claims were built from). */
+  const scope = (): VerifyScope => catalogue().verifyScope;
 
-  const emitSentence = (text: string, checks: readonly Check[]): void => {
+  const emitSentence = (text: string, checks: readonly Check[], assembly: StoredAssembly | null = null): void => {
     const i = sentences.length;
-    // FIX-3 S2: the checked moves travel with the stored sentence, so a reopened answer marks the same chips.
-    sentences.push({ t: text, v: true, c: checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) });
+    const c = checks.slice(0, 12).map((x) => ({ san: x.san.slice(0, 10), source: x.source }));
+    // FIX-3 S2: the checked moves travel with the stored sentence; the catalogue's assembly lets a replay re-render it.
+    sentences.push({ t: text, v: true, c, ...(assembly ? { a: assembly } : {}) });
     if (firstAt === null) {
       firstAt = deps.perf();
       o.firstSentenceMs = Math.round(firstAt - p.startedAt);
     }
-    writer.send("sentence", { i, text, verified: true, checks: checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) });
+    writer.send("sentence", { i, text, verified: true, checks: c });
     const ann = sentenceAnnotation(text, checks, { askedFen: p.context.askedFen, bestSan, playedSan, playedBad, line: p.context.engineLine });
     if (ann) {
       writer.send("annotation", { i, ...ann });
       mergeAnnotations(annotations, ann);
     }
   };
+  const emitRendered = (s: RenderedSentence) => emitSentence(s.text.slice(0, COACH_SENTENCE_MAX), s.checks, assemblyOf(s));
 
   /** §10.2 "Errors": captures carry the served (else requested) model and the attempt. */
   const errorTags = (): Record<string, string> => ({ model: (o.model ?? o.requestedModel ?? "none").slice(0, 100), attempt: o.regenerated ? "2" : "1" });
-
-  // FIX-C round 6: nothing is ever retracted (a verified sentence that reached the member is final).
 
   /** Every MID_STREAM_EVERY sentences: the progress row, and the beacon. */
   const midStream = async (): Promise<void> => {
@@ -824,218 +838,112 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     attempt,
     fen: p.context.askedFen,
     canary: PROMPT_CANARY,
-    ...(turn?.move ? { grounded: { askedMove: turn.move.san, ...(turn.move.judgement ? { label: turn.move.judgement } : {}), ...(turn.best ? { bestMove: turn.best.san } : {}) } } : {}),
+    ...(input && playedSan ? { grounded: { askedMove: plyLabel(input, p.question.ply), ...(playedJudgement ? { label: playedJudgement } : {}), ...(bestSan ? { bestMove: bestSan } : {}) } } : {}),
     ...(p.faults.unverifiedAt !== undefined ? { unverifiedAt: p.faults.unverifiedAt } : {}),
+    // The mock answers from the catalogue (the OpenRouter provider never sends hints).
+    claims: catalogue().claims.map((c) => ({ id: c.id, kind: c.kind, key: c.key, text: c.text })),
   });
 
   const engine: EngineClient = p.faults.engineDown ? async () => ({ ok: false, reason: "unavailable", ms: 0 }) : deps.engine;
-  // FIX-3 M5: the positions a tool's FEN may name: the game's, the asked one, the what-if's and earlier tool results'.
-  const knownEpds = new Set<string>();
-  const knowFen = (fen: string | null | undefined) => {
-    if (!fen) return;
-    try {
-      knownEpds.add(epdOf(fen));
-    } catch {
-      // not a position
-    }
-  };
-  knowFen(p.context.askedFen);
-  if (input) for (const f of replayOf(input).fens) knowFen(f);
-  if (p.question.whatIfUci) {
-    const w = legalUci(p.context.askedFen, p.question.whatIfUci);
-    if (w) knowFen(w.fen);
-  }
-  const toolCtx = (): ToolContext => ({
-    knownEpds,
-    scope: p.question.scope,
-    game: input,
-    generalFacts,
-    userColor: p.context.userColor,
-    engine,
-    openings: async (query: string) => deps.db.$queryRaw<OpeningRow[]>(openingLookupSql(query)),
-    signal: stop.signal,
-  });
 
-  /** One draft (attempt 1 or the regenerate), with its tool rounds. */
-  const draft = async (llm: LlmProvider, attempt: 1 | 2, start: ChatMessage[], toolDeadline: number): Promise<AttemptOutcome> => {
-    // §10.2 `coach.verify`: the sentences are checked one by one while the model streams; one span per draft.
-    const verified = { sentences: 0, failedRules: [] as string[], firstAt: 0, lastAt: 0 };
-    try {
-      return await draftRounds(llm, attempt, start, toolDeadline, verified);
-    } finally {
-      if (verified.sentences > 0) {
-        coachSpanDone("coach.verify", { attempt, sentences: verified.sentences, failed_rules: verified.failedRules.join(",").slice(0, 200) }, verified.firstAt, verified.lastAt);
-      }
-    }
-  };
-
-  const draftRounds = async (
-    llm: LlmProvider,
-    attempt: 1 | 2,
-    start: ChatMessage[],
-    toolDeadline: number,
-    verified: { sentences: number; failedRules: string[]; firstAt: number; lastAt: number },
-  ): Promise<AttemptOutcome> => {
-    let messages = start;
-    let rounds = 0;
-    const dropped: { text: string; failures: Failure[] }[] = [];
-    let seen = 0;
-    let firstDropped = false;
-    let lastDropped = false;
-    const failedOutcome = (): AttemptOutcome => ({ kind: "failed", failures: dropped.flatMap((d) => d.failures), messages, dropped, firstDropped });
-    for (;;) {
-      const attemptCtl = new AbortController();
-      const signal = AbortSignal.any([stop.signal, attemptCtl.signal]);
-      const toolsLeft = rounds < MAX_TOOL_ROUNDS && deps.perf() < toolDeadline;
-      const splitter = new SentenceSplitter();
-      let failed: Failure[] | null = null;
-      let limit = false;
-      let wrote = false;
-      const take = async (raw: string): Promise<boolean> => {
-        // FIX-C (live run): a bare list marker ("1.", "-") the splitter cut off is not a sentence: skipped.
-        if (LIST_MARKER_RE.test(raw)) return true;
-        // A sentence that leans on a removed one ("That's the move …") goes with it; "Second, …" loses its list word.
-        const kept = lastDropped ? afterDropped(raw) : raw;
-        const leaning = kept === null;
-        const text = kept ?? raw;
+  /** One model call: the JSON items, rendered and shown sentence by sentence as each settles. */
+  const draft = async (llm: LlmProvider, attempt: 1 | 2, messages: ChatMessage[]): Promise<AttemptOutcome> => {
+    const renderer = new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX });
+    const reader = new ItemStream();
+    const attemptCtl = new AbortController();
+    const signal = AbortSignal.any([stop.signal, attemptCtl.signal]);
+    let limit = false;
+    let wrote = false;
+    const verifyStarted = Date.now();
+    const show = async (list: RenderedSentence[]): Promise<boolean> => {
+      for (const s of list) {
         if (sentences.length >= COACH_SENTENCES_MAX) {
           limit = true;
           return false;
         }
-        const verifyAt = Date.now();
-        const result = verifySentence(text.slice(0, COACH_SENTENCE_MAX), scope());
-        if (verified.sentences === 0) verified.firstAt = verifyAt;
-        verified.sentences += 1;
-        verified.lastAt = Date.now();
-        seen += 1;
-        lastDropped = !result.ok || leaning;
-        if (!result.ok || leaning) {
-          // FIX-C: the failing sentence is dropped (never shown) and the draft goes on; too many drops end it.
-          if (seen === 1) firstDropped = true;
-          const failures = result.ok ? [{ rule: "V12" as const, token: text.slice(0, 20), reason: "leans on a removed sentence" }] : result.failures;
-          dropped.push({ text: text.slice(0, COACH_SENTENCE_MAX), failures });
-          verified.failedRules.push(...failures.map((f) => f.rule));
-          // A draft that lost its first sentence (the answer) is never kept: it ends here, nothing more of it streams.
-          if (dropped.length > DRAFT_DROP_LIMIT || firstDropped) {
-            failed = failures;
-            return false;
-          }
-          return true;
-        }
-        if (!result.ok) return true;
-        emitSentence(text.slice(0, COACH_SENTENCE_MAX), result.checks);
+        emitRendered(s);
         await midStream();
-        return !stop.signal.aborted;
-      };
-      // §10.2 `llm.stream`: one span per model call (a draft, a tool round, the regenerate).
-      const streamed = await coachSpan("llm.stream", { attempt, round: rounds, purpose: "chat" }, async (set): Promise<{ final: LlmFinal | null; error: unknown }> => {
-        const stream = llm.stream({
-          purpose: "chat",
-          messages,
-          tools: [...COACH_TOOLS[p.question.scope]],
-          toolChoice: toolsLeft ? "auto" : "none",
-          // FIX-C D: the effort (COACH_EFFORT) is always sent; the flag keeps reasoning_details across tool rounds.
-          reasoningContinuity: o.reasoning,
-          signal,
-          hints: llmHints(attempt),
-        });
-        let out: LlmFinal | null = null;
-        let error: unknown = null;
-        try {
-          outer: for await (const ev of stream) {
-            if (ev.type !== "text") continue;
-            if (!wrote && attempt === 1 && sentences.length === 0) {
-              wrote = true;
-              writer.send("status", { phase: "writing" });
-            }
-            for (const s of splitter.push(ev.delta)) {
-              if (!(await take(s))) {
-                attemptCtl.abort("verify");
-                break outer;
-              }
-            }
-          }
-          out = await stream.final();
-        } catch (err) {
-          if (err instanceof LlmError) error = err;
-          else {
-            try {
-              out = await stream.final();
-            } catch {
-              error = err;
-            }
-          }
-        }
-        set({
-          model: (out?.model ?? out?.requestedModel ?? "").slice(0, 100),
-          input_tokens: out?.usage.promptTokens ?? 0,
-          cache_read: out?.usage.cacheReadTokens ?? 0,
-          output_tokens: out?.usage.completionTokens ?? 0,
-          stop_reason: out?.stop ?? (error instanceof LlmError ? `error_${error.kind}` : "error"),
-          aborted_by: stopSource ?? deadline ?? (attemptCtl.signal.aborted ? "verify" : "none"),
-        });
-        return { final: out, error };
+        if (stop.signal.aborted) return false;
+      }
+      return true;
+    };
+    const streamed = await coachSpan("llm.stream", { attempt, round: 0, purpose: "chat" }, async (set): Promise<{ final: LlmFinal | null; error: unknown }> => {
+      const stream = llm.stream({
+        purpose: "chat",
+        messages,
+        responseFormat: { name: ANSWER_SCHEMA_NAME, schema: ANSWER_JSON_SCHEMA, strict: true },
+        // FIX-C D: the effort (COACH_EFFORT) is always sent; the flag keeps reasoning_details across turns.
+        reasoningContinuity: o.reasoning,
+        signal,
+        hints: llmHints(attempt),
       });
-      if (streamed.error !== null) {
-        // FIX-3 M1: a call that failed after output started was billed; its estimate is charged with the answer.
-        const spent = streamed.error instanceof LlmError ? streamed.error.spent : null;
-        if (spent) calls.push({ usage: spent.usage, model: spent.model, cost: spent.cost });
-        return { kind: "error", err: streamed.error };
-      }
-      const final = streamed.final;
-      if (final) {
-        calls.push({ usage: final.usage, model: final.model, cost: final.cost });
-        o.model = final.model;
-        o.requestedModel = final.requestedModel;
-      }
-      if (failed) return failedOutcome();
-      if (limit) return { kind: "limit" };
-      if (stop.signal.aborted || final?.stop === "aborted") return { kind: "aborted" };
-      if (!final) return { kind: "aborted" };
-      if (final.stop === "refusal") return { kind: "refusal", category: final.refusalCategory };
-      if (final.stop === "tool_calls" && final.toolCalls.length > 0 && toolsLeft) {
-        if (await stopRequested(deps.db, stopProbeSql(p.coachMessageId)).catch(() => false)) {
-          stopWith("beacon");
-          return { kind: "aborted" };
+      let out: LlmFinal | null = null;
+      let error: unknown = null;
+      try {
+        outer: for await (const ev of stream) {
+          if (ev.type !== "text") continue;
+          if (!wrote && sentences.length === 0) {
+            wrote = true;
+            writer.send("status", { phase: "writing" });
+          }
+          for (const raw of reader.push(ev.delta)) {
+            if (!(await show(renderer.push(raw)))) {
+              attemptCtl.abort(limit ? "limit" : "stop");
+              break outer;
+            }
+          }
         }
-        writer.send("status", { phase: "engine", label: "Checking the position with the engine" });
-        const tctx = toolCtx();
-        // §10.2 `coach.tool.<name>`: one span per call (an unknown name is reported as `unknown`), run concurrently.
-        const outcomes = await Promise.all(
-          final.toolCalls.map((c, k) =>
-            k >= MAX_TOOL_CALLS_PER_ROUND ? Promise.resolve(tooManyToolsOutcome(c)) : coachSpan(`coach.tool.${(TOOL_NAMES as readonly string[]).includes(c.name) ? c.name : "unknown"}`, { round: rounds }, async (set) => {
-              const [out] = await runTools([{ id: c.id, name: c.name, input: c.input }], tctx);
-              set({ cached: out!.cached, source: out!.source ?? "none", ok: !out!.isError });
-              return out!;
-            }),
-          ),
-        );
-        for (const t of outcomes) {
-          if ((TOOL_NAMES as readonly string[]).includes(t.name)) o.tools.push({ tool: t.name as ToolName, ms: t.ms, cached: t.cached, ok: !t.isError, source: t.source });
-          if (t.result) toolResults.push(t.result);
-          for (const f of t.fens) knowFen(f);
-          for (const s of t.sans) extraSans.add(s);
-          for (const name of t.openings) if (!openingLookups.includes(name)) openingLookups.push(name);
-        }
-        o.toolRounds += 1;
-        rounds += 1;
-        if (stop.signal.aborted) return { kind: "aborted" };
-        messages = appendToolRound(messages, final.message, outcomes);
-        continue;
-      }
-      if (final.stop === "max_tokens") return { kind: "max_tokens" };
-      for (const s of splitter.flush()) {
-        if (!(await take(s))) {
-          if (failed) return failedOutcome();
-          if (limit) return { kind: "limit" };
-          return { kind: "aborted" };
+        out = await stream.final();
+      } catch (err) {
+        if (err instanceof LlmError) error = err;
+        else {
+          try {
+            out = await stream.final();
+          } catch {
+            error = err;
+          }
         }
       }
-      return dropped.length > 0 ? failedOutcome() : { kind: "ok", messages };
+      set({
+        model: (out?.model ?? out?.requestedModel ?? "").slice(0, 100),
+        input_tokens: out?.usage.promptTokens ?? 0,
+        cache_read: out?.usage.cacheReadTokens ?? 0,
+        output_tokens: out?.usage.completionTokens ?? 0,
+        stop_reason: out?.stop ?? (error instanceof LlmError ? `error_${error.kind}` : "error"),
+        aborted_by: stopSource ?? deadline ?? (attemptCtl.signal.aborted ? "limit" : "none"),
+      });
+      return { final: out, error };
+    });
+    // The open sentence (complete items only: a cut item never parsed) unless the member stopped.
+    if (!stop.signal.aborted && !limit) await show(renderer.flush());
+    if (renderer.problems.length > 0) {
+      const counts: Record<string, number> = {};
+      for (const pr of renderer.problems) counts[pr.kind] = (counts[pr.kind] ?? 0) + 1;
+      logger.info("coach.answer_items", { attempt, accepted: renderer.accepted.length, shown: renderer.sentences, ...counts });
+      if (counts.backstop) reportSentry("coach.catalogue_backstop", "warning", { attempt: String(attempt) });
     }
+    coachSpanDone("coach.verify", { attempt, sentences: renderer.sentences, failed_rules: renderer.problems.map((x) => x.kind).join(",").slice(0, 200) }, verifyStarted, Date.now());
+    if (streamed.error !== null) {
+      // FIX-3 M1: a call that failed after output started was billed; its estimate is charged with the answer.
+      const spent = streamed.error instanceof LlmError ? streamed.error.spent : null;
+      if (spent) calls.push({ usage: spent.usage, model: spent.model, cost: spent.cost });
+      return { kind: "error", err: streamed.error };
+    }
+    const final = streamed.final;
+    if (final) {
+      calls.push({ usage: final.usage, model: final.model, cost: final.cost });
+      o.model = final.model;
+      o.requestedModel = final.requestedModel;
+    }
+    if (limit) return { kind: "limit" };
+    if (stop.signal.aborted || final?.stop === "aborted" || !final) return { kind: "aborted" };
+    if (final.stop === "refusal") return { kind: "refusal", category: final.refusalCategory };
+    if (final.stop === "max_tokens") return { kind: "max_tokens", problems: renderer.problems };
+    if (!reader.started()) renderer.problems.push({ index: 0, kind: "unreadable", detail: "no items array" });
+    return { kind: "ok", problems: renderer.problems, message: final.message };
   };
 
-  /** The answer: what-if pre-run, two drafts at most. Resolves with the terminal kind. */
+  /** The answer: what-if pre-run, the code answers, two model calls at most. Resolves with the terminal kind. */
   type End =
     | { kind: "complete"; truncated: boolean }
     | { kind: "fallback"; reason: FallbackReason }
@@ -1067,76 +975,57 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     return sentences.length > 0 ? { kind: "complete", truncated: true } : { kind: "error", code: "internal" };
   };
 
+  /** A code answer: the named claims of the catalogue, rendered and shown (no model call, not counted). */
+  const codeAnswer = (keys: readonly string[]): End => {
+    writer.send("status", { phase: "writing" });
+    const c = catalogue();
+    const items = keys.map((k) => c.claims.find((x) => x.key === k)).filter((x): x is NonNullable<typeof x> => !!x).map((x) => ({ claim: x.id }));
+    for (const s of renderAnswer(c, items, { maxSentences: COACH_SENTENCES_MAX }).sentences) emitRendered(s);
+    return sentences.length > 0 ? { kind: "complete", truncated: false } : { kind: "fallback", reason: "unverified" };
+  };
+
   const answer = async (): Promise<End> => {
     if (p.question.whatIfUci) {
       const san = legalUci(p.context.askedFen, p.question.whatIfUci)?.san ?? p.question.whatIfUci;
       writer.send("status", { phase: "engine", label: `Checking ${san} with the engine`.slice(0, 80) });
-      const res = await engine({ v: 1, fen: p.context.askedFen, moves: [p.question.whatIfUci], multipv: 1, reqId: `whatif-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+      const res = await engine({ v: 1, fen: p.context.askedFen, moves: [p.question.whatIfUci], multipv: 1, nodes: whatIfNodes(), reqId: `whatif-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
       o.tools.push({ tool: "play_moves", ms: res.ms, cached: res.ok && res.result.cached, ok: res.ok, source: "worker" });
       if (!res.ok) {
         if (stop.signal.aborted) return endFromStop();
         return { kind: "fallback", reason: "engine_unavailable" };
       }
-      const replyPv = res.result.lines[0]?.pvUci ?? [];
-      whatIf = { uci: p.question.whatIfUci, replyPv, eval: storedEval(res) };
-      if (!input) {
-        const sans = [san, ...sanAfter(p.context.askedFen, p.question.whatIfUci, replyPv)];
-        toolResults.push({ kind: "play", fen: p.context.askedFen, uci: [p.question.whatIfUci, ...replyPv], evalAfter: null });
-        const ev = whatIf.eval;
-        whatIfFacts = { san, pvSan: sans.slice(1, 7), evalNum: ev === null ? null : formatEval(ev), evalWords: ev === null ? null : evalPhrase(ev, p.context.userColor) };
-      }
+      catWhatIf = { kind: "legal", fen: p.context.askedFen, uci: p.question.whatIfUci, anchor: null, replyPv: res.result.lines[0]?.pvUci ?? [], eval: storedEval(res) };
+      cat = null;
     } else {
       // FIX-C (staging Q6, Q4): a what-if typed in the question is read by code. An illegal move gets the reason from
-      // chess.js, with no model call; a legal one gets the engine's line before the model writes a word.
-      typed = p.question.kind === "typed" || p.question.kind === "chip" ? typedWhatIf(p.question.text, scope()) : { kind: "none" };
+      // chess.js, with no model call; a legal one gets the engine's line before the model sees the claims.
+      const typed: TypedWhatIf = p.question.kind === "typed" || p.question.kind === "chip" ? typedWhatIf(p.question.text, contextScope(p.context, p.question)) : { kind: "none" };
       if (typed.kind === "illegal") {
-        writer.send("status", { phase: "writing" });
-        emitSentence(typed.text.slice(0, COACH_SENTENCE_MAX), []);
-        return { kind: "complete", truncated: false };
+        catWhatIf = { kind: "illegal", san: typed.san, text: typed.text };
+        cat = null;
+        return codeAnswer(["whatif.illegal"]);
       }
       if (typed.kind === "legal") {
-        const t = typed;
-        writer.send("status", { phase: "engine", label: `Checking ${t.san} with the engine`.slice(0, 80) });
-        const res = await engine({ v: 1, fen: t.fen, moves: [t.uci], multipv: 1, reqId: `whatif-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+        writer.send("status", { phase: "engine", label: `Checking ${typed.san} with the engine`.slice(0, 80) });
+        const res = await engine({ v: 1, fen: typed.fen, moves: [typed.uci], multipv: 1, nodes: whatIfNodes(), reqId: `whatif-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
         o.tools.push({ tool: "play_moves", ms: res.ms, cached: res.ok && res.result.cached, ok: res.ok, source: "worker" });
         if (res.ok) {
           const replyPv = res.result.lines[0]?.pvUci ?? [];
           const ev = storedEval(res);
-          toolResults.push({ kind: "play", fen: t.fen, uci: [t.uci, ...replyPv], evalAfter: ev });
-          knowFen(t.fen);
-          // In the asked position the typed what-if is THE what-if: the turn facts and the verifier read it as the chip's.
-          if (input && t.fen === p.context.askedFen) whatIf = { uci: t.uci, replyPv, eval: ev };
-          const line = engineLine(t.fen, [t.uci, ...replyPv], ev ?? 0);
+          catWhatIf = { kind: "legal", fen: typed.fen, uci: typed.uci, anchor: typed.anchor, replyPv, eval: ev };
+          const line = engineLine(typed.fen, [typed.uci, ...replyPv], ev ?? 0);
           if (line) typedLine = line;
-          const sans = [t.uci, ...replyPv].length ? sanAfter(t.fen, t.uci, replyPv) : [];
-          typedFacts = {
-            move: t.san,
-            after: t.anchor,
-            legal: true,
-            line: line ? engineLineMoves(line) : t.san,
-            replySan: sans.slice(0, 8),
-            evalAfterLine: ev === null ? null : evalFact(ev, p.context.userColor),
-          };
+          cat = null;
         } else if (stop.signal.aborted) return endFromStop();
         else {
           // FIX-C round 6: the engine is unavailable. Said plainly, by code (no model call, not counted), with what the
-          // position itself shows (what the move takes, check, which pieces can take the moved piece), each sentence
-          // through the verifier like any other.
-          toolResults.push({ kind: "play", fen: t.fen, uci: [t.uci], evalAfter: null });
-          if (input && t.fen === p.context.askedFen) whatIf = { uci: t.uci, replyPv: [], eval: null };
-          knowFen(t.fen);
-          const said = whatIfWithoutEngine(t.fen, t.uci, p.context.userColor);
-          writer.send("status", { phase: "writing" });
-          let shown = 0;
-          for (const text of said) {
-            const r = verifySentence(text.slice(0, COACH_SENTENCE_MAX), scope());
-            if (!r.ok) continue;
-            emitSentence(text.slice(0, COACH_SENTENCE_MAX), r.checks);
-            shown += 1;
-          }
-          if (shown > 0) return { kind: "complete", truncated: false };
-          // Nothing the position shows passed: the model gets the move without a line, as before.
-          typedFacts = { move: t.san, after: t.anchor, legal: true, line: t.san, replySan: [], evalAfterLine: null };
+          // board itself shows about the move: what it takes, check, which pieces can take the moved piece.
+          catWhatIf = { kind: "legal", fen: typed.fen, uci: typed.uci, anchor: typed.anchor, replyPv: null, eval: null };
+          cat = null;
+          const keys = catalogue()
+            .claims.filter((c) => c.key.startsWith("whatif."))
+            .map((c) => c.key);
+          return codeAnswer(keys);
         }
       }
       writer.send("status", { phase: "thinking" });
@@ -1152,38 +1041,34 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       return { kind: "fallback", reason: "upstream" };
     }
 
-    const facts: GameFacts | GeneralFacts = input ? buildGameFacts(input) : generalFacts!;
-    const baseTurn = input
-      ? turnMessage(buildTurnFacts(input, turnInput()))
-      : generalTurnMessage({ question: p.question.text, kind: p.question.kind, whatIf: whatIfFacts });
-    const turnMsg: ChatMessage =
-      typedFacts && typeof baseTurn.content === "string"
-        ? { ...baseTurn, content: `<whatif_facts>\n${JSON.stringify(typedFacts)}\n</whatif_facts>\n${baseTurn.content}` }
-        : baseTurn;
-    const history = historyPairsOf(p.history, (fb) => (fb.engineLine ? `${engineLineMoves(fb.engineLine)} (${fb.engineLine.evalText})` : null), PROMPT_VERSION);
+    const c = catalogue();
+    const history = historyPairsOf(p.history, PROMPT_VERSION);
     o.provider = llm.name;
     o.promptCache = promptCacheOn();
     o.historyPairs = history.length;
-    const base = await coachSpan("coach.prompt", { ttl, history_pairs: history.length }, async () => assemblePrompt({ ttl, facts, history, turn: turnMsg }));
-    const toolDeadline = deps.perf() + deps.timeouts.toolBudgetMs;
+    const base = await coachSpan("coach.prompt", { ttl, history_pairs: history.length }, async () =>
+      assemblePrompt({
+        ttl,
+        catalogue: c,
+        gameContext: input ? gameContext(input) : "Context: the player's recent games and training (no single game).",
+        turnContext: input ? turnContext(input, p.question.ply) : null,
+        history,
+        question: p.question.text,
+      }),
+    );
 
-    const first = await draft(llm, 1, base, toolDeadline);
-    let second: AttemptOutcome | null = null;
-    if (first.kind === "failed") {
-      const rules = first.failures.map((f) => f.rule);
-      o.failedRules.push(...rules);
-      o.failedAttempts.push({ rules, attempt: 1 });
-      // FIX-C round 6: a draft that showed any verified sentence is the answer (never taken back); only a draft that
-      // showed nothing is regenerated.
-      if (draftVerdict(sentences.length, first.dropped.length, 1) === "accept") return { kind: "complete", truncated: first.dropped.length > 0 };
+    const first = await draft(llm, 1, base);
+    let last: AttemptOutcome = first;
+    // Regenerate once, only when the first answer showed nothing (never after a sentence reached the member).
+    if ((first.kind === "ok" || first.kind === "max_tokens") && sentences.length === 0 && !stop.signal.aborted) {
+      o.failedAttempts.push({ rules: [], attempt: 1 });
       o.regenerated = true;
       writer.send("status", { phase: "rechecking", label: "Re-checking the answer" });
-      second = await draft(llm, 2, [...first.messages, regenerateMessage(first.failures, first.dropped)], toolDeadline);
+      const again: ChatMessage[] = [...base, ...(first.kind === "ok" && first.message ? [first.message as ChatMessage] : []), regenerateMessage(first.problems)];
+      last = await draft(llm, 2, again);
     }
-    const last = second ?? first;
     switch (last.kind) {
       case "ok":
-        // A model turn that ended with nothing verifiable to show (e.g. only tool calls after the last round).
         return sentences.length > 0 ? { kind: "complete", truncated: false } : { kind: "fallback", reason: "unverified" };
       case "limit":
         return { kind: "complete", truncated: true };
@@ -1193,19 +1078,10 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         return endFromStop();
       case "refusal":
         o.refusalCategory = (last.category ?? "content_filter").toLowerCase().replace(/[^a-z0-9_.:-]/g, "_").slice(0, 64) || "content_filter";
-        // Round 6: what was shown stays (verified); the answer ends there.
         if (sentences.length > 0) return { kind: "complete", truncated: true };
         return { kind: "fallback", reason: "refusal" };
       case "error":
         return endFromError(last.err);
-      case "failed": {
-        const rules = last.failures.map((f) => f.rule);
-        o.failedRules.push(...rules);
-        o.failedAttempts.push({ rules, attempt: 2 });
-        // Round 6: kept with whatever verified (nothing failing was ever shown); the fallback only when nothing was.
-        if (draftVerdict(sentences.length, last.dropped.length, 2) === "accept") return { kind: "complete", truncated: true };
-        return { kind: "fallback", reason: "unverified" };
-      }
     }
   };
 
@@ -1314,16 +1190,26 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     for (const s of stored) {
       if (!s.v || sentences.length >= COACH_SENTENCES_MAX) continue;
       const i = sentences.length;
-      const text = s.t.slice(0, COACH_SENTENCE_MAX);
-      // FIX-3 S2 / FIX-C: a reused chip answer (same prompt version) keeps the checks it was verified with; stored review
-      // or bank text gets the checks of today's verifier (the caller made sure every sentence of it passes).
+      let text = s.t.slice(0, COACH_SENTENCE_MAX);
+      const assembly = (s as StoredSentence).a ?? null;
+      // Coach catalogue: a reused chip answer is rendered again from today's catalogue by its claim keys; a sentence
+      // whose claims are gone keeps its stored text (same prompt version: it was built from verified claims).
+      // FIX-3 S2 / FIX-C: a reused answer keeps the checks it was verified with; stored review or bank text gets the
+      // checks of today's verifier (the caller made sure every sentence of it passes).
       let checks = replay ? s.c : undefined;
+      if (replay && assembly) {
+        const again = rerender(catalogue(), assembly);
+        if (again) {
+          text = again.text.slice(0, COACH_SENTENCE_MAX);
+          checks = again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source }));
+        }
+      }
       if (!checks) {
         const again = verifySentence(text, scope());
         if (!again.ok) continue;
         checks = again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source }));
       }
-      sentences.push({ t: s.t, v: true, c: checks });
+      sentences.push({ t: text, v: true, c: checks, ...(assembly ? { a: assembly } : {}) });
       if (firstAt === null) {
         firstAt = deps.perf();
         o.firstSentenceMs = Math.round(firstAt - p.startedAt);
@@ -1447,18 +1333,6 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     await answerTelemetry(outcome, p.question, p.quota, p.viewer);
   });
   return sseResponse(writer, prestreamMs, p.timing);
-}
-
-function sanAfter(fen: string, first: string, pv: readonly string[]): string[] {
-  try {
-    const chess = new Chess(fen);
-    chess.move({ from: first.slice(0, 2), to: first.slice(2, 4), promotion: first[4] });
-    const out: string[] = [];
-    for (const m of pv) out.push(chess.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }).san);
-    return out;
-  } catch {
-    return [];
-  }
 }
 
 /**

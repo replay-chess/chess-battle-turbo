@@ -301,22 +301,22 @@ export async function runPrestream(db: Db, input: AskInsert): Promise<PrestreamR
  * line, once written as "[engine line shown: …]", which a model then emitted as its answer), stopped, failed and
  * older-version answers are left out: the model only ever sees answers that pass today's verifier.
  */
-export function historyPairsOf(rows: readonly HistoryRow[], engineLineText: (fb: FallbackV1) => string | null, promptVersion?: number) {
+/**
+ * The prompt history (coach catalogue): for each earlier exchange, the question and the claim KEYS of the sentences
+ * shown (`a.k` of the stored sentences), never their text. Only COMPLETE verified answers of the given prompt version
+ * (older versions wrote prose and carry no keys); a fallback, a stopped or a failed turn is left out.
+ */
+export function historyPairsOf(rows: readonly HistoryRow[], promptVersion: number): { question: string; keys: string[] }[] {
   const users = new Map<number, string>();
   for (const r of rows) if (r.role === "USER" && r.text) users.set(Number(r.id), r.text);
-  const pairs: { question: string; sentences: string[]; engineLine: string | null; fallback: boolean }[] = [];
+  const pairs: { question: string; keys: string[] }[] = [];
   for (const r of [...rows].reverse()) {
     if (r.role !== "COACH" || r.questionId === null) continue;
     const question = users.get(Number(r.questionId));
     if (!question) continue;
-    if (promptVersion !== undefined && (r.status !== "COMPLETE" || r.verified !== true || Number(r.promptVersion ?? 0) !== promptVersion)) continue;
-    if (r.status === "FALLBACK") {
-      const fb = parseFallback(r.fallback);
-      pairs.push({ question, sentences: [], engineLine: fb ? engineLineText(fb) : null, fallback: true });
-    } else {
-      const items = (parseSentences(r.sentences)?.items ?? []).filter((s) => s.v).map((s) => s.t);
-      if (items.length > 0) pairs.push({ question, sentences: items, engineLine: null, fallback: false });
-    }
+    if (r.status !== "COMPLETE" || r.verified !== true || Number(r.promptVersion ?? 0) !== promptVersion) continue;
+    const keys = (parseSentences(r.sentences)?.items ?? []).filter((s) => s.v).flatMap((s) => s.a?.k ?? []);
+    if (keys.length > 0) pairs.push({ question, keys: [...new Set(keys)] });
   }
   return pairs.slice(-10);
 }

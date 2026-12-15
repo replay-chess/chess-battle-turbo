@@ -33,17 +33,19 @@
 // already wrote model text, the templates are rebuilt from the stored analysis arrays (`regradeAnalysis`, engine-free,
 // the same pure code P3 writes them with) and used only when the rebuilt key moments are the stored ones.
 import { gradeAnalysis } from "@repo/chess-analysis/analysis";
-import { buildGameFacts, buildGameScope, buildTurnFacts, buildVerifyScope, sanLine, type CoachGameInput } from "@repo/chess-analysis/coach/facts";
+import { renderAnswer, type RenderedSentence } from "@repo/chess-analysis/coach/answer";
+import { buildGameCatalogue, buildGameClaims, type Catalogue, type Claim, type ClaimKind } from "@repo/chess-analysis/coach/claims";
+import { buildGameScope, replayOf, sanLine, type CoachGameInput } from "@repo/chess-analysis/coach/facts";
+import { moveLabel } from "@repo/chess-analysis/codec";
 import { endingSentence } from "@repo/chess-analysis/text/ending";
-import { gameFactsBlock } from "@repo/chess-analysis/coach/prompt-blocks";
 import { linesFromStored } from "@repo/chess-analysis/regrade";
 import { replayUci } from "@repo/chess-analysis/replay";
 import type { ReviewContent } from "@repo/chess-analysis/review";
 import { splitSentences } from "@repo/chess-analysis/text/sentences";
-import { verifySentence, type Failure, type VerifyScope } from "@repo/chess-analysis/verify/index";
+import { verifySentence, type VerifyScope } from "@repo/chess-analysis/verify/index";
 import { analysisFreshness } from "@repo/chess-analysis/version";
 import { explainItem } from "@repo/chess-training/explain";
-import { PLAN_KEYS, type PlanKey, type Sentence } from "@repo/contracts/http/review";
+import type { PlanKey, Sentence } from "@repo/contracts/http/review";
 import { REVIEW_TEXT_LIMITS, type ReviewTextLimits } from "@repo/contracts/limits";
 import { entitledSqlText } from "@repo/db/billing/entitled-sql";
 import { reviewTextReadyDedupeKey } from "@repo/contracts/socket/user";
@@ -58,13 +60,12 @@ import {
   REVIEW_MAX_TOKENS,
   REVIEW_PROMPT_VERSION,
   REVIEW_SCHEMA_NAME,
-  REVIEW_SYSTEM_V1,
-  ReviewTextV1,
+  REVIEW_SYSTEM_V2,
+  ReviewTextV2,
   regenerateMessage,
-  reviewFactsMessage,
   type FieldFailure,
-  type MistakeFactsInput,
-} from "../prompts/review-system-v1";
+  type ReviewItem,
+} from "../prompts/review-system-v2";
 import { NOW } from "../queue/claim";
 import { doneByMeStatement, doneStatement, isLockLost, lockGuardStatement } from "../queue/outcome";
 import { JobError, throwIfAborted, type JobContext, type JobHandler, type JobOutcome } from "./types";
@@ -338,195 +339,286 @@ export function mistakeExplain(m: LoadedMistake) {
   return { fen, texts, best, played };
 }
 
-/** The mock provider's answer: the templates in the answer's shape (a mock run is verified like a real one). */
-export function mockAnswerOf(template: TemplateText, mistakes: readonly LoadedMistake[]): ReviewTextV1 {
-  return {
-    summary: template.summary.map((s) => s.t),
-    coachLine: template.coachLine?.t ?? template.summary[0]?.t ?? "",
-    moments: template.moments.map((m) => ({ ply: m.ply, ask: m.ask, why: m.why.map((s) => s.t), plan: { ...m.plan } })),
-    bestDecision: template.bestDecision,
-    mistakes: mistakes.map((m) => {
-      const e = mistakeExplain(m);
-      return { mistakeRef: m.ref, correct: e.texts.correct, wrong: e.texts.wrongGameMove ?? e.texts.correct };
-    }),
-  };
-}
+// ── the catalogues (pure) ───────────────────────────────────────────────────────────────────────────────────────
+// The model picks claims; the claims are the coach's catalogue (CA/src/coach/claims.ts): the game's claims (g1 …) for
+// the summary, the coach line and the best decision, and each key moment's own turn claims (m<ply>.t1 …, with the
+// game's) for its `why`. Every rendered sentence passes the verifier on the field's scope (answer.ts' backstop).
 
-// ── verification (pure) ─────────────────────────────────────────────────────────────────────────────────────────
 export interface Scopes {
   game: VerifyScope;
   moment(ply: number): VerifyScope;
 }
 
+/** The catalogue of one moment's turn (memoised per input object: the scope and the catalogue are built once). */
+const momentCatalogues = new WeakMap<CoachGameInput, Map<number, Catalogue>>();
+export function momentCatalogue(input: CoachGameInput, ply: number): Catalogue {
+  let byPly = momentCatalogues.get(input);
+  if (!byPly) {
+    byPly = new Map();
+    momentCatalogues.set(input, byPly);
+  }
+  let cat = byPly.get(ply);
+  if (!cat) {
+    cat = buildGameCatalogue(input, { ply, question: { kind: "explain", text: "" } });
+    byPly.set(ply, cat);
+  }
+  return cat;
+}
+
+/** The game scope (summary, coach line, best decision) and each moment's (the catalogue's own scope). */
 export function scopesOf(input: CoachGameInput): Scopes {
   const game = buildGameScope(input);
-  const cache = new Map<number, VerifyScope>();
+  return { game, moment: (ply) => momentCatalogue(input, ply).verifyScope };
+}
+
+export interface ReviewCatalogues {
+  /** The game's claims (g1 …) on the game scope: summary and coach line. */
+  game: Catalogue;
+  /** Per key moment: the game's claims and the moment's own (m<ply>.t1 …), on the moment's scope. */
+  moments: Map<number, Catalogue>;
+  /** The best decision's claims (b.t1 …) with the game's, on its ply's scope; null when the review names none. */
+  best: Catalogue | null;
+  bestPly: number | null;
+  /** The claim that says how the game ended ("game.ending" / "game.result"), or null. */
+  ending: Claim | null;
+}
+
+/** Kinds a review never needs (the coach's answers about itself, whose move it is). */
+const REVIEW_SKIP_KINDS: ReadonlySet<ClaimKind> = new Set<ClaimKind>(["meta", "side_to_move"]);
+
+function turnClaimsOf(input: CoachGameInput, ply: number, prefix: string): { claims: Claim[]; scope: VerifyScope } {
+  const cat = momentCatalogue(input, ply);
   return {
-    game,
-    moment(ply) {
-      let s = cache.get(ply);
-      if (!s) {
-        s = buildVerifyScope(input, { ply, question: { kind: "explain", text: "" } });
-        cache.set(ply, s);
-      }
-      return s;
-    },
+    claims: cat.claims.filter((c) => c.group === "turn" && !REVIEW_SKIP_KINDS.has(c.kind)).map((c) => ({ ...c, id: `${prefix}${c.id}` })),
+    scope: cat.verifyScope,
   };
 }
 
-export interface FieldCheck {
+/** The catalogues of one review (see the section header). */
+export function reviewCataloguesOf(input: CoachGameInput, template: TemplateText, scopes: Scopes = scopesOf(input)): ReviewCatalogues {
+  const gameClaims = buildGameClaims(input).filter((c) => !REVIEW_SKIP_KINDS.has(c.kind));
+  const moments = new Map<number, Catalogue>();
+  for (const m of template.moments) {
+    if (moments.has(m.ply)) continue;
+    const own = turnClaimsOf(input, m.ply, `m${m.ply}.`);
+    moments.set(m.ply, { scope: "game", claims: [...gameClaims, ...own.claims], verifyScope: own.scope });
+  }
+  const n = input.moves.length;
+  const bestPly = template.bestDecision !== null && input.bestPly !== null && input.bestPly !== undefined && input.bestPly >= 0 && input.bestPly < n ? input.bestPly : null;
+  let best: Catalogue | null = null;
+  if (bestPly !== null) {
+    const own = turnClaimsOf(input, bestPly, "b.");
+    best = { scope: "game", claims: [...gameClaims, ...own.claims], verifyScope: own.scope };
+  }
+  return {
+    game: { scope: "game", claims: gameClaims, verifyScope: scopes.game },
+    moments,
+    best,
+    bestPly,
+    ending: gameClaims.find((c) => c.key === "game.ending" || c.key === "game.result") ?? null,
+  };
+}
+
+/** The facts message: every claim as `id: text`, grouped (game; each key moment; the best decision). */
+export function reviewFactsOf(input: CoachGameInput, cats: ReviewCatalogues): string {
+  const r = replayOf(input);
+  const line = (c: Claim) => `${c.id}: ${c.text}`;
+  const move = (ply: number) => (ply >= 0 && ply < r.san.length ? `${moveLabel(ply, input.startPly)}${r.san[ply]}` : "");
+  const parts = [`<game_claims>\n${cats.game.claims.map(line).join("\n")}\n</game_claims>`];
+  for (const [ply, cat] of cats.moments) {
+    parts.push(`<moment ply="${ply}" move="${move(ply)}">\n${cat.claims.filter((c) => c.group === "turn").map(line).join("\n")}\n</moment>`);
+  }
+  if (cats.best && cats.bestPly !== null) {
+    parts.push(`<best_decision ply="${cats.bestPly}" move="${move(cats.bestPly)}">\n${cats.best.claims.filter((c) => c.group === "turn").map(line).join("\n")}\n</best_decision>`);
+  }
+  return parts.join("\n");
+}
+
+/** The first claim of a catalogue that matches and passes its scope (the mock picks only claims that render). */
+function idOf(cat: Catalogue | null | undefined, pred: (c: Claim) => boolean, maxChars: number = L.sentenceChars): string | null {
+  if (!cat) return null;
+  return cat.claims.find((c) => pred(c) && c.text.length <= maxChars && verifySentence(c.text, cat.verifyScope).ok)?.id ?? null;
+}
+const claimItem = (id: string | null): ReviewItem[] => (id ? [{ claim: id, say: null }] : []);
+
+/**
+ * The mock provider's answer (tests, local runs, e2e): a deterministic choice of claims in the answer's shape, so a mock
+ * run renders and stores model-path text like a real one. Summary: the decisive move, the first key moment, the
+ * ending; coach line: the decisive move (else the first key moment, else the ending, else any game claim); each why:
+ * the move's grade joined to the engine's choice, then what the reply line (else the engine's line) does to the
+ * material, else the moment's own claim; the best decision: its move's grade (else any of its claims).
+ */
+export function mockAnswerOf(cats: ReviewCatalogues, template: TemplateText): ReviewTextV2 {
+  const g = cats.game;
+  const firstPly = template.moments[0]?.ply;
+  const decisive = idOf(g, (c) => c.kind === "decisive");
+  const firstMoment = firstPly === undefined ? null : idOf(g, (c) => c.key === `moment.${firstPly}`);
+  const ending = cats.ending ? idOf(g, (c) => c.key === cats.ending!.key) : null;
+  const summary = [...claimItem(decisive), ...claimItem(firstMoment), ...claimItem(ending)];
+  if (summary.length === 0) summary.push(...claimItem(idOf(g, (c) => c.kind === "key_moments") ?? idOf(g, () => true)));
+  const coachLine = claimItem(
+    idOf(g, (c) => c.kind === "decisive", L.coachLineChars) ??
+      (firstPly === undefined ? null : idOf(g, (c) => c.key === `moment.${firstPly}`, L.coachLineChars)) ??
+      idOf(g, (c) => c.key === cats.ending?.key, L.coachLineChars) ??
+      idOf(g, () => true, L.coachLineChars),
+  );
+  const moments = template.moments.map((m) => {
+    const cat = cats.moments.get(m.ply);
+    const grade = idOf(cat, (c) => c.key === `move.${m.ply}.grade`);
+    const engine = idOf(cat, (c) => c.key === `move.${m.ply}.engine`);
+    const material =
+      idOf(cat, (c) => c.kind === "line_material" && c.key.startsWith(`line.reply.${m.ply + 1}.`)) ??
+      idOf(cat, (c) => c.kind === "line_material" && c.key.startsWith(`line.best.${m.ply}.`));
+    const why: ReviewItem[] = [...claimItem(grade)];
+    if (grade && engine) why.push({ claim: null, say: "and" });
+    why.push(...claimItem(engine), ...claimItem(material));
+    if (why.length === 0) why.push(...claimItem(idOf(cat, (c) => c.key === `moment.${m.ply}`) ?? idOf(cat, (c) => c.group === "turn")));
+    return { ply: m.ply, why };
+  });
+  const bestDecision =
+    template.bestDecision === null
+      ? null
+      : claimItem(
+          idOf(cats.best, (c) => c.key === `move.${cats.bestPly}.grade`, L.bestDecisionChars) ??
+            idOf(cats.best, (c) => c.key === `move.${cats.bestPly}.played`, L.bestDecisionChars) ??
+            idOf(cats.best, (c) => c.group === "turn", L.bestDecisionChars),
+        );
+  return { summary, coachLine, moments, bestDecision };
+}
+
+// ── rendering (pure) ────────────────────────────────────────────────────────────────────────────────────────────
+export interface FieldRender {
   ok: boolean;
-  sentences: string[];
+  sentences: RenderedSentence[];
+  /** Dropped items and limit problems ("unknown_claim: m36.t99", "chess_in_say: …", "empty_field", …). */
   problems: string[];
 }
 
-const describe = (f: Failure) => `${f.rule} "${f.token}": ${f.reason}`;
+export interface ReviewRender {
+  summary: FieldRender;
+  coachLine: FieldRender;
+  bestDecision: FieldRender | null;
+  moments: Map<number, FieldRender>;
+}
 
-/** One text field: split, length-checked, every sentence verified. */
-export function checkText(text: string, scope: VerifyScope, limits: { maxSentences: number; sentenceChars: number; totalChars?: number }): FieldCheck {
-  const trimmed = text.trim();
-  const sentences = trimmed ? splitSentences(trimmed) : [];
-  const problems: string[] = [];
-  if (sentences.length === 0) problems.push("empty");
-  if (sentences.length > limits.maxSentences) problems.push(`more than ${limits.maxSentences} sentences`);
-  if (limits.totalChars !== undefined && trimmed.length > limits.totalChars) problems.push(`longer than ${limits.totalChars} characters`);
-  for (const s of sentences) {
-    if (s.length > limits.sentenceChars) problems.push(`a sentence longer than ${limits.sentenceChars} characters`);
-    // FIX-C round 6 (live review: "summary2 summary3" stored as model text): a sentence is a sentence.
-    if (!/[.!?…][”"’')]*$/.test(s.trim())) problems.push("not a complete sentence");
-    const r = verifySentence(s, scope);
-    if (!r.ok) problems.push(...r.failures.map(describe));
+const MISSING: FieldRender = { ok: false, sentences: [], problems: ["missing from the answer"] };
+
+/** One field: its items rendered from its catalogue (answer.ts), then the field's own limits. */
+export function renderField(
+  cat: Catalogue,
+  items: readonly unknown[],
+  limits: { maxSentences: number; sentenceChars: number; totalChars?: number; exactlyOne?: boolean },
+): FieldRender {
+  const { sentences, problems } = renderAnswer(cat, items, { maxSentences: limits.maxSentences });
+  const out = problems.map((p) => `${p.kind}: ${p.detail}`.slice(0, 120));
+  let ok = true;
+  if (!sentences.some((x) => x.keys.length > 0)) {
+    out.push("empty_field: no usable claim");
+    ok = false;
   }
-  return { ok: problems.length === 0, sentences, problems };
+  for (const x of sentences) {
+    if (x.text.length > limits.sentenceChars) {
+      out.push(`too_long: a sentence longer than ${limits.sentenceChars} characters`);
+      ok = false;
+    }
+  }
+  if (limits.totalChars !== undefined && sentences.map((x) => x.text).join(" ").length > limits.totalChars) {
+    out.push(`too_long: longer than ${limits.totalChars} characters`);
+    ok = false;
+  }
+  if (limits.exactlyOne && sentences.length !== 1) {
+    out.push("too_many_sentences: not one sentence");
+    ok = false;
+  }
+  return { ok, sentences, problems: out };
 }
 
-export interface MomentCheck {
-  ply: number;
-  ask: FieldCheck;
-  why: FieldCheck;
-  plan: { ok: boolean; text: Record<PlanKey, string>; problems: string[] };
+/** Every field of an answer rendered (plan §8.8 steps 4–5). Moments the facts did not name are ignored. */
+/**
+ * The coach line on the game claims; when the model cited a key moment's claim there (it may: the turning point is a
+ * moment), on that moment's catalogue (the game claims and the moment's, on the moment's scope).
+ */
+function renderCoachLine(answer: ReviewTextV2, cats: ReviewCatalogues): FieldRender {
+  const opts = { maxSentences: 1, sentenceChars: L.coachLineChars, exactlyOne: true };
+  const onGame = renderField(cats.game, answer.coachLine, opts);
+  if (onGame.ok) return onGame;
+  for (const [ply, cat] of cats.moments) {
+    if (!answer.coachLine.some((it) => typeof it.claim === "string" && it.claim.startsWith(`m${ply}.`))) continue;
+    const onMoment = renderField(cat, answer.coachLine, opts);
+    if (onMoment.ok) return onMoment;
+  }
+  return onGame;
 }
 
-export interface MistakeCheck {
-  ref: string;
-  correct: FieldCheck;
-  wrong: FieldCheck;
-}
-
-export interface AnswerCheck {
-  summary: FieldCheck;
-  coachLine: FieldCheck;
-  bestDecision: FieldCheck | null;
-  moments: Map<number, MomentCheck>;
-  mistakes: Map<string, MistakeCheck>;
-}
-
-const MISSING: FieldCheck = { ok: false, sentences: [], problems: ["missing from the answer"] };
-
-/** Checks every field of an answer against the facts (plan §8.8 steps 4–5). Unknown plies / refs are ignored. */
-export function checkAnswer(
-  answer: ReviewTextV1,
-  scopes: Scopes,
-  template: TemplateText,
-  mistakes: readonly LoadedMistake[],
-): AnswerCheck {
-  const summaryText = answer.summary.map((s) => s.trim()).filter(Boolean).join(" ");
-  const out: AnswerCheck = {
-    summary: checkText(summaryText, scopes.game, { maxSentences: L.summarySentences, sentenceChars: L.sentenceChars }),
-    coachLine: checkText(answer.coachLine, scopes.game, { maxSentences: 1, sentenceChars: L.coachLineChars }),
+export function renderReview(answer: ReviewTextV2, cats: ReviewCatalogues): ReviewRender {
+  const moments = new Map<number, FieldRender>();
+  for (const m of answer.moments) {
+    const cat = cats.moments.get(m.ply);
+    if (!cat || moments.has(m.ply)) continue;
+    moments.set(m.ply, renderField(cat, m.why, { maxSentences: L.whySentences, sentenceChars: L.sentenceChars }));
+  }
+  return {
+    summary: renderField(cats.game, answer.summary, { maxSentences: L.summarySentences, sentenceChars: L.sentenceChars }),
+    coachLine: renderCoachLine(answer, cats),
     bestDecision:
-      template.bestDecision === null
+      cats.best === null
         ? null
         : answer.bestDecision === null
           ? MISSING
-          : checkText(answer.bestDecision, scopes.game, { maxSentences: 2, sentenceChars: L.bestDecisionChars, totalChars: L.bestDecisionChars }),
-    moments: new Map(),
-    mistakes: new Map(),
+          : renderField(cats.best, answer.bestDecision, { maxSentences: L.bestDecisionSentences, sentenceChars: L.bestDecisionChars, totalChars: L.bestDecisionChars }),
+    moments,
   };
-  const plies = new Set(template.moments.map((m) => m.ply));
-  for (const m of answer.moments) {
-    if (!plies.has(m.ply) || out.moments.has(m.ply)) continue;
-    const scope = scopes.moment(m.ply);
-    const planProblems: string[] = [];
-    const plan = {} as Record<PlanKey, string>;
-    for (const key of PLAN_KEYS) {
-      const c = checkText(m.plan[key], scope, { maxSentences: 2, sentenceChars: L.planChars, totalChars: L.planChars });
-      plan[key] = c.sentences.join(" ");
-      planProblems.push(...c.problems.map((p) => `${key}: ${p}`));
-    }
-    out.moments.set(m.ply, {
-      ply: m.ply,
-      ask: checkText(m.ask, scope, { maxSentences: L.askSentences, sentenceChars: L.askChars, totalChars: L.askChars }),
-      why: checkText(m.why.map((s) => s.trim()).join(" "), scope, { maxSentences: L.whySentences, sentenceChars: L.sentenceChars }),
-      plan: { ok: planProblems.length === 0, text: plan, problems: planProblems },
-    });
-  }
-  const byRef = new Map(mistakes.map((m) => [m.ref, m]));
-  for (const x of answer.mistakes) {
-    const m = byRef.get(x.mistakeRef);
-    if (!m || out.mistakes.has(m.ref)) continue;
-    const scope = scopes.moment(m.ply);
-    const limits = { maxSentences: L.mistakeSentences, sentenceChars: L.mistakeChars, totalChars: L.mistakeChars };
-    out.mistakes.set(m.ref, { ref: m.ref, correct: checkText(x.correct, scope, limits), wrong: checkText(x.wrong, scope, limits) });
-  }
-  return out;
 }
 
-/** The fields that failed, for the regenerate message and `failedFields`. */
-export function failuresOf(check: AnswerCheck, template: TemplateText, mistakes: readonly LoadedMistake[]): FieldFailure[] {
+/** The fields that did not render, for the regenerate message, `failedFields` and the fallback log. */
+export function failuresOf(render: ReviewRender, template: TemplateText): FieldFailure[] {
   const out: FieldFailure[] = [];
-  const add = (field: string, c: FieldCheck | { ok: boolean; problems: string[] } | undefined) => {
-    if (!c) out.push({ field, problems: ["missing from the answer"] });
-    else if (!c.ok) out.push({ field, problems: c.problems });
+  const add = (field: string, f: FieldRender | undefined | null) => {
+    if (!f) out.push({ field, problems: ["missing from the answer"] });
+    else if (!f.ok) out.push({ field, problems: f.problems });
   };
-  add("summary", check.summary);
-  add("coachLine", check.coachLine);
-  if (check.bestDecision) add("bestDecision", check.bestDecision);
-  for (const t of template.moments) {
-    const m = check.moments.get(t.ply);
-    add(`moments[ply ${t.ply}].ask`, m?.ask);
-    add(`moments[ply ${t.ply}].why`, m?.why);
-    add(`moments[ply ${t.ply}].plan`, m?.plan);
-  }
-  for (const m of mistakes) {
-    const x = check.mistakes.get(m.ref);
-    add(`mistakes[${m.ref}].correct`, x?.correct);
-    add(`mistakes[${m.ref}].wrong`, x?.wrong);
-  }
+  add("summary", render.summary);
+  add("coachLine", render.coachLine);
+  if (render.bestDecision) add("bestDecision", render.bestDecision);
+  for (const t of template.moments) add(`moments[ply ${t.ply}].why`, render.moments.get(t.ply));
   return out;
 }
 
-/** The regenerate's fields replace only the failed ones (plan §8.8 step 6). */
-export function mergeChecks(first: AnswerCheck, second: AnswerCheck): AnswerCheck {
-  const pick = <T extends { ok: boolean }>(a: T | undefined, b: T | undefined): T | undefined => (a?.ok ? a : (b?.ok ? b : (a ?? b)));
+/** The regenerate's fields replace only the ones that did not render (plan §8.8 step 6). */
+export function mergeRenders(first: ReviewRender, second: ReviewRender): ReviewRender {
+  const pick = (a: FieldRender | undefined, b: FieldRender | undefined): FieldRender | undefined => (a?.ok ? a : b?.ok ? b : (a ?? b));
   const moments = new Map(first.moments);
-  for (const [ply, b] of second.moments) {
-    const a = moments.get(ply);
-    moments.set(ply, a ? { ply, ask: pick(a.ask, b.ask)!, why: pick(a.why, b.why)!, plan: pick(a.plan, b.plan)! } : b);
-  }
-  const mistakes = new Map(first.mistakes);
-  for (const [ref, b] of second.mistakes) {
-    const a = mistakes.get(ref);
-    mistakes.set(ref, a ? { ref, correct: pick(a.correct, b.correct)!, wrong: pick(a.wrong, b.wrong)! } : b);
-  }
+  for (const [ply, b] of second.moments) moments.set(ply, pick(moments.get(ply), b)!);
   return {
     summary: pick(first.summary, second.summary)!,
     coachLine: pick(first.coachLine, second.coachLine)!,
     bestDecision: first.bestDecision === null ? null : pick(first.bestDecision, second.bestDecision ?? undefined)!,
     moments,
-    mistakes,
   };
 }
 
-const verified = (sentences: readonly string[]): Sentence[] => sentences.map((t) => ({ t, v: true }));
+/**
+ * The ending is always stated (FIX-C E7 / run 4): a rendered summary without the ending claim gets it as its last
+ * sentence (replacing the fourth when the summary is full), when it passes the game scope.
+ */
+export function withEndingClaim(summary: FieldRender, cats: ReviewCatalogues): void {
+  const ending = cats.ending;
+  if (!summary.ok || !ending || summary.sentences.some((x) => x.keys.includes(ending.key))) return;
+  const r = verifySentence(ending.text, cats.game.verifyScope);
+  if (!r.ok) return;
+  if (summary.sentences.length >= L.summarySentences) summary.sentences.splice(L.summarySentences - 1);
+  summary.sentences.push({ text: ending.text, keys: [ending.key], ids: [ending.id], lead: null, joiner: null, checks: r.checks });
+}
+
+const verified = (sentences: readonly RenderedSentence[]): Sentence[] => sentences.map((x) => ({ t: x.text, v: true }));
 
 export interface PatchPlan {
   patch: ReviewTextPatch;
   status: ReviewTextWriteStatus;
   source: "template" | "llm";
-  /** Fields (content and bank texts) that kept the template. */
+  /** Model fields that kept the template. */
   failedFields: number;
-  /** Bank items with verified text. */
+  /** Bank items with verified text (P5's explainer texts that pass the verifier). */
   mistakeTexts: { ref: string; correct: string; wrong: string | null }[];
 }
 
@@ -546,51 +638,64 @@ export function templatePatch(template: TemplateText, status: "TEMPLATE" | "FALL
   };
 }
 
-/** Model text where it passed, template text where it did not (plan §8.8 step 7). */
-export function patchOf(check: AnswerCheck, template: TemplateText, mistakes: readonly LoadedMistake[]): PatchPlan {
+/**
+ * Rendered text where the field rendered, template text where it did not (plan §8.8 step 7). `ask` and `plan` are
+ * always P3's templates (the model no longer writes them). READY when every model field (summary, coach line, each
+ * why, the best decision when the review has one) rendered.
+ */
+export function patchOf(render: ReviewRender, template: TemplateText): PatchPlan {
   let llm = 0;
   let kept = 0;
-  const choose = <T>(c: FieldCheck | { ok: boolean } | undefined, model: () => T, fallback: T): T => {
-    if (c?.ok) {
+  const choose = <T>(f: FieldRender | undefined | null, model: () => T, fallback: T): T => {
+    if (f?.ok) {
       llm++;
       return model();
     }
     kept++;
     return fallback;
   };
-  const summary = choose(check.summary, () => verified(check.summary.sentences), template.summary);
+  const summary = choose(render.summary, () => verified(render.summary.sentences), template.summary);
   const coachLine =
-    template.coachLine === null && !check.coachLine.ok
+    template.coachLine === null && !render.coachLine.ok
       ? null
-      : choose(check.coachLine, () => ({ t: check.coachLine.sentences.join(" "), v: true }), template.coachLine);
+      : choose(render.coachLine, () => ({ t: render.coachLine.sentences.map((x) => x.text).join(" "), v: true }), template.coachLine);
   const bestDecision =
-    template.bestDecision === null ? null : choose(check.bestDecision ?? undefined, () => check.bestDecision!.sentences.join(" "), template.bestDecision);
+    template.bestDecision === null ? null : choose(render.bestDecision, () => render.bestDecision!.sentences.map((x) => x.text).join(" "), template.bestDecision);
   const moments = template.moments.map((t) => {
-    const m = check.moments.get(t.ply);
-    const why = choose(m?.why, () => verified(m!.why.sentences), t.why);
-    return {
-      ply: t.ply,
-      ask: choose(m?.ask, () => m!.ask.sentences.join(" "), t.ask),
-      ...(why.length ? { why } : {}),
-      plan: choose(m?.plan, () => m!.plan.text, t.plan),
-    };
+    const m = render.moments.get(t.ply);
+    const why = choose(m, () => verified(m!.sentences), t.why);
+    return { ply: t.ply, ask: t.ask, ...(why.length ? { why } : {}), plan: t.plan };
   });
-  const mistakeTexts: PatchPlan["mistakeTexts"] = [];
-  let mistakesFailed = 0;
-  for (const m of mistakes) {
-    const x = check.mistakes.get(m.ref);
-    if (x?.correct.ok) {
-      mistakeTexts.push({ ref: m.ref, correct: x.correct.sentences.join(" "), wrong: x.wrong.ok ? x.wrong.sentences.join(" ") : null });
-      if (!x.wrong.ok) mistakesFailed++;
-    } else mistakesFailed += x ? (x.wrong.ok ? 1 : 2) : 2;
-  }
   return {
     patch: { summary, coachLine, bestDecision, moments },
     status: kept === 0 ? "READY" : "FALLBACK",
     source: llm > 0 ? "llm" : "template",
-    failedFields: kept + mistakesFailed,
-    mistakeTexts,
+    failedFields: kept,
+    mistakeTexts: [],
   };
+}
+
+/**
+ * The bank texts of a model-path review: P5's own explainer texts (the model no longer writes them), stored with
+ * `textVerifiedAt` only when every sentence passes the verifier at the mistake's ply (the coach shows verified stored
+ * bank text first).
+ */
+export function verifiedMistakeTexts(mistakes: readonly LoadedMistake[], scopes: Scopes): PatchPlan["mistakeTexts"] {
+  const out: PatchPlan["mistakeTexts"] = [];
+  const passes = (text: string | null, scope: VerifyScope) => !!text && splitSentences(text).every((x) => verifySentence(x, scope).ok);
+  for (const m of mistakes) {
+    const e = mistakeExplain(m);
+    let scope: VerifyScope;
+    try {
+      scope = scopes.moment(m.ply);
+    } catch {
+      continue;
+    }
+    if (!passes(e.texts.correct, scope)) continue;
+    const wrong = e.texts.wrongGameMove ?? null;
+    out.push({ ref: m.ref, correct: e.texts.correct, wrong: wrong && passes(wrong, scope) ? wrong : null });
+  }
+  return out;
 }
 
 // ── statements ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -715,6 +820,9 @@ export function callFallbackReason(r: Pick<JsonResult<unknown>, "outcome" | "emp
 export function problemCode(problem: string): string {
   const rule = /(?:^|: )(V\d+) "/.exec(problem);
   if (rule) return rule[1]!;
+  // The catalogue's item problems (answer.ts ItemProblem kinds) and the field checks of renderField.
+  const kind = /^(unknown_claim|chess_in_say|unreadable|repeat|limit|backstop|empty_field|too_long|too_many_sentences):/.exec(problem);
+  if (kind) return kind[1]!;
   const p = problem.replace(/^[a-z]+: /, "");
   if (p === "empty") return "empty";
   if (p.startsWith("missing")) return "missing";
@@ -880,7 +988,16 @@ async function announce(
   });
 }
 
-function bankTextsOf(loaded: LoadedReviewText, plan: PatchPlan, model: string, nowMs: number): { ref: string; text: MistakeTextV1 }[] {
+/** Items of a rendered answer that were dropped (unknown ids, refused connectives, repeats), for the job result. */
+function droppedItemsOf(render: ReviewRender): number {
+  const fields = [render.summary, render.coachLine, ...(render.bestDecision ? [render.bestDecision] : []), ...render.moments.values()];
+  return fields.reduce((n, f) => n + f.problems.filter((p) => /^(?:unknown_claim|chess_in_say|unreadable|repeat|backstop):/.test(p)).length, 0);
+}
+
+/** The model name stored with the bank texts: they are P5's explainer texts, checked by the verifier. */
+export const BANK_TEXT_MODEL = "template";
+
+function bankTextsOf(loaded: LoadedReviewText, plan: PatchPlan, nowMs: number): { ref: string; text: MistakeTextV1 }[] {
   const out: { ref: string; text: MistakeTextV1 }[] = [];
   for (const t of plan.mistakeTexts) {
     const m = loaded.mistakes.find((x) => x.ref === t.ref);
@@ -892,7 +1009,7 @@ function bankTextsOf(loaded: LoadedReviewText, plan: PatchPlan, model: string, n
       correct: t.correct,
       wrong: t.wrong ?? e.texts.wrongGameMove,
       cost: e.texts.costText ?? "",
-      model,
+      model: BANK_TEXT_MODEL,
       verifiedAt: new Date(nowMs).toISOString(),
     });
     out.push({ ref: m.ref, text });
@@ -901,61 +1018,63 @@ function bankTextsOf(loaded: LoadedReviewText, plan: PatchPlan, model: string, n
 }
 
 /** One review-text model call (the job's `ask`, or the live check's). */
-export type ReviewAsk = (messages: { role: "user" | "assistant"; content: string }[]) => Promise<JsonResult<ReviewTextV1>>;
+export type ReviewAsk = (messages: { role: "user" | "assistant"; content: string }[]) => Promise<JsonResult<ReviewTextV2>>;
 
 /**
  * The model step of a review (shared by the job and `apps/web/scripts/coach/live-check.ts --review`): the first call,
- * its check, ONE regenerate of the fields that failed, and the patch plan. No database, no telemetry.
+ * its rendering, ONE regenerate only when the first answer gives no usable summary (or none at all), and the patch
+ * plan. The regenerate's fields replace only the ones that did not render. No database, no telemetry.
  */
 export async function modelReview(args: {
   ask: ReviewAsk;
   factsText: string;
+  cats: ReviewCatalogues;
   scopes: Scopes;
   template: TemplateText;
-  mistakes: readonly LoadedMistake[];
   verify?: <T>(call: "first" | "regenerate", f: () => T) => Promise<T> | T;
   beforeRegenerate?: () => void;
-  /** The member's ending sentence (`text/ending.ts`), added to a summary that does not say how the game ended. */
+  /** The member's ending sentence (`text/ending.ts`), added to a template summary that does not say how the game ended. */
   ending?: string | null;
-}): Promise<{ plan: PatchPlan; calls: JsonResult<ReviewTextV1>[]; model: string | null; regenerated: boolean; remaining: FieldFailure[]; refused: string | null }> {
+}): Promise<{ plan: PatchPlan; calls: JsonResult<ReviewTextV2>[]; model: string | null; regenerated: boolean; remaining: FieldFailure[]; refused: string | null; render: ReviewRender | null }> {
   const verify = args.verify ?? (<T>(_call: "first" | "regenerate", f: () => T) => f());
   const messages: { role: "user" | "assistant"; content: string }[] = [{ role: "user", content: args.factsText }];
-  const calls: JsonResult<ReviewTextV1>[] = [];
+  const calls: JsonResult<ReviewTextV2>[] = [];
   const first = await args.ask(messages);
   calls.push(first);
   let model: string | null = first.model;
   if (first.outcome === "refusal") {
-    return { plan: templatePatch(args.template, "FALLBACK"), calls, model, regenerated: false, remaining: [], refused: first.refusalCategory ?? "content_filter" };
+    return { plan: templatePatch(args.template, "FALLBACK"), calls, model, regenerated: false, remaining: [], refused: first.refusalCategory ?? "content_filter", render: null };
   }
   let regenerated = false;
   const firstValue = first.value;
-  let check = firstValue ? await verify("first", () => checkAnswer(firstValue, args.scopes, args.template, args.mistakes)) : null;
-  const failed = check ? failuresOf(check, args.template, args.mistakes) : [{ field: "answer", problems: [first.outcome, ...first.issues.slice(0, 3)] }];
-  if (failed.length > 0) {
+  let render = firstValue ? await verify("first", () => renderReview(firstValue, args.cats)) : null;
+  if (!render || !render.summary.ok) {
+    const failed = render ? failuresOf(render, args.template) : [{ field: "answer", problems: [first.outcome, ...first.issues.slice(0, 3)] }];
     args.beforeRegenerate?.();
     regenerated = true;
     const retry = await args.ask([...messages, ...(first.raw ? [{ role: "assistant" as const, content: first.raw }] : []), { role: "user", content: regenerateMessage(failed) }]);
     calls.push(retry);
     if (retry.outcome === "ok" && retry.value) {
       const retryValue = retry.value;
-      const second = await verify("regenerate", () => checkAnswer(retryValue, args.scopes, args.template, args.mistakes));
-      check = check ? mergeChecks(check, second) : second;
+      const second = await verify("regenerate", () => renderReview(retryValue, args.cats));
+      render = render ? mergeRenders(render, second) : second;
       model = retry.model;
     }
   }
-  const plan = check ? patchOf(check, args.template, args.mistakes) : templatePatch(args.template, "FALLBACK");
-  if (!check) plan.failedFields = failed.length;
+  if (render) withEndingClaim(render.summary, args.cats);
+  const plan = render ? patchOf(render, args.template) : templatePatch(args.template, "FALLBACK");
+  if (!render) plan.failedFields = 2 + args.template.moments.length + (args.template.bestDecision === null ? 0 : 1);
   if (args.ending) withEnding(plan, args.ending, args.scopes);
-  const remaining = check ? failuresOf(check, args.template, args.mistakes) : [];
-  return { plan, calls, model, regenerated, remaining, refused: null };
+  const remaining = render ? failuresOf(render, args.template) : [];
+  return { plan, calls, model, regenerated, remaining, refused: null, render };
 }
 
 const ENDING_WORDS_RE = /\b(?:resign\w*|abandon\w*|left\s+the\s+game|ran\s+out\s+of\s+time|on\s+time|flag\w*|checkmat\w*|mated|stalemate|draw\w*|repetition|agreement|aborted)\b/i;
 
 /**
- * FIX-C round 6 (run 4: the review of a game won by the opponent's abandonment never said how it ended): a summary
- * that does not say how the game ended gets the member's ending sentence (`text/ending.ts`), when it verifies and
- * there is room.
+ * FIX-C round 6 (run 4: the review of a game won by the opponent's abandonment never said how it ended): a template
+ * summary that does not say how the game ended gets the member's ending sentence (`text/ending.ts`), when it verifies
+ * and there is room. (A rendered summary gets the ending claim itself: `withEndingClaim`.)
  */
 export function withEnding(plan: PatchPlan, ending: string, scopes: Scopes): void {
   const summary = (plan.patch as { summary?: { t: string; v: boolean }[] }).summary;
@@ -964,33 +1083,18 @@ export function withEnding(plan: PatchPlan, ending: string, scopes: Scopes): voi
   summary.push({ t: ending, v: true });
 }
 
-/** The facts message of a review (game facts, each key moment's turn facts, the bank positions). */
-export function reviewFactsOf(input: CoachGameInput, template: TemplateText, mistakes: readonly LoadedMistake[]): string {
-  const momentFacts = template.moments.map((m) => {
-    // The turn facts without the (empty) question: there is no member question in a review.
-    const facts: Partial<ReturnType<typeof buildTurnFacts>> = buildTurnFacts(input, { ply: m.ply, question: { kind: "explain", text: "" } });
-    delete facts.question;
-    return { ply: m.ply, facts };
-  });
-  const mistakeFacts: MistakeFactsInput[] = mistakes.map((m) => {
-    const e = mistakeExplain(m);
-    return { mistakeRef: m.ref, ply: m.ply, played: e.played ?? m.playedUci, best: e.best ?? m.solution.split(" ")[0] ?? "", theme: m.theme };
-  });
-  return reviewFactsMessage(gameFactsBlock(buildGameFacts(input)), momentFacts, mistakeFacts);
-}
-
 async function ask(
   ctx: Ctx,
   deps: ReviewTextDeps,
   llm: WorkerLlm,
   messages: { role: "user" | "assistant"; content: string }[],
-  mockAnswer: ReviewTextV1,
-): Promise<JsonResult<ReviewTextV1>> {
+  mockAnswer: ReviewTextV2,
+): Promise<JsonResult<ReviewTextV2>> {
   return ctx.telemetry.span("llm.parse", { kind: "REVIEW_TEXT", call: messages.length > 1 ? "regenerate" : "first" }, () =>
     llm.completeJson({
-      system: REVIEW_SYSTEM_V1,
+      system: REVIEW_SYSTEM_V2,
       messages,
-      schema: ReviewTextV1,
+      schema: ReviewTextV2,
       schemaName: REVIEW_SCHEMA_NAME,
       maxTokens: REVIEW_MAX_TOKENS,
       signal: ctx.signal,
@@ -1050,14 +1154,15 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
 
         const input = coachInputOf(loaded, color);
         const scopes = scopesOf(input);
-        const factsText = reviewFactsOf(input, template, loaded.mistakes);
-        const mockAnswer = mockAnswerOf(template, loaded.mistakes);
+        const cats = reviewCataloguesOf(input, template, scopes);
+        const factsText = reviewFactsOf(input, cats);
+        const mockAnswer = mockAnswerOf(cats, template);
         const llm = deps.llm;
         let cost = 0;
         let model: string | null = null;
         let regenerated = false;
         /** FIX-C D: the model calls of this attempt, and the fields still failing after them (for the fallback log). */
-        const calls: JsonResult<ReviewTextV1>[] = [];
+        const calls: JsonResult<ReviewTextV2>[] = [];
         let remaining: FieldFailure[] = [];
 
         try {
@@ -1070,9 +1175,9 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
               return r;
             },
             factsText,
+            cats,
             scopes,
             template,
-            mistakes: loaded.mistakes,
             verify: (call, f) => ctx.telemetry.span("review_text.verify", { call }, async () => f()),
             beforeRegenerate: () => throwIfAborted(ctx.signal),
             ending: endingSentence(input.endMethod, input.result),
@@ -1088,14 +1193,23 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
               const r = callFallbackReason(c);
               if (r) fallbackReasons.push(r);
             }
-            if (remaining.length > 0) fallbackReasons.push("verify_failed");
+            // The fields that kept the template, by why (unknown_claim, chess_in_say, empty_field, too_long, backstop …).
+            for (const f of remaining) for (const p of f.problems) fallbackReasons.push(problemCode(p));
             if (fallbackReasons.length === 0) fallbackReasons.push("unknown");
             logFallback({ status: plan.status, reasons: fallbackReasons, failed: remaining, calls, failedFields: plan.failedFields, regenerated }, "warn");
           }
-          const bankTexts = model && plan.source === "llm" ? bankTextsOf(loaded, plan, model, ctx.clock.now()) : [];
+          const droppedItems = outcome.render ? droppedItemsOf(outcome.render) : 0;
+          if (plan.source === "llm") plan.mistakeTexts = verifiedMistakeTexts(loaded.mistakes, scopes);
+          const bankTexts = plan.source === "llm" ? bankTextsOf(loaded, plan, ctx.clock.now()) : [];
           const w: WriteInput = { plan, model, costMicroUsd: cost, bankTexts };
           throwIfAborted(ctx.signal);
-          const row = await commit(ctx, loaded, w, { status: plan.status, failedFields: plan.failedFields, regenerated, ...(fallbackReasons.length ? { fallbackReasons: [...new Set(fallbackReasons)] } : {}) });
+          const row = await commit(ctx, loaded, w, {
+            status: plan.status,
+            failedFields: plan.failedFields,
+            regenerated,
+            ...(droppedItems > 0 ? { droppedItems } : {}),
+            ...(fallbackReasons.length ? { fallbackReasons: [...new Set(fallbackReasons)] } : {}),
+          });
           cost = 0; // charged by the commit
           if (row) {
             const outcome = reviewTextOutcome(row, REVIEW_PROMPT_VERSION);

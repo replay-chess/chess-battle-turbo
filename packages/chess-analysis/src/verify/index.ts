@@ -23,9 +23,26 @@ export { MAX_CHECKS } from "./rules";
 
 export type VerifyResult = { ok: true; checks: Check[] } | { ok: false; failures: Failure[] };
 
+/** Product names that read like chess words ("Mistake Bank" is not a severity claim). */
+const PRODUCT_NAMES: readonly string[] = ["Mistake Bank"];
+
+/**
+ * Masks the scope's label names (and the product names) with same-length filler so the extractor reads them as no
+ * claim at all; offsets are kept. Longest first, whole words, case-insensitive.
+ */
+export function maskLabels(sentence: string, labels: readonly string[] = []): string {
+  let out = sentence;
+  const names = [...PRODUCT_NAMES, ...labels].filter((x) => x.trim().length >= 3).sort((a, b) => b.length - a.length);
+  for (const name of names) {
+    const re = new RegExp(`(?<![\\w])${name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "gi");
+    out = out.replace(re, (m) => m.replace(/[^\s]/g, "z"));
+  }
+  return out;
+}
+
 /** Verifies one sentence against a scope (see the header). */
 export function verifySentence(sentence: string, scope: VerifyScope): VerifyResult {
-  const { checks, failures } = checkClaims(extractClaims(sentence), compiled(scope));
+  const { checks, failures } = checkClaims(extractClaims(maskLabels(sentence, scope.labels)), compiled(scope));
   return failures.length === 0 ? { ok: true, checks } : { ok: false, failures };
 }
 

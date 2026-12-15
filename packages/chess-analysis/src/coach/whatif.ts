@@ -122,7 +122,9 @@ export function typedWhatIf(question: string, scope: VerifyScope): TypedWhatIf {
   const claims = extractClaims(question);
   const sans = claims.sans;
   if (sans.length === 0) return { kind: "none" };
-  const ti = sans.length - 1;
+  // "If I had played 29.Kf2 instead of 29.Qf1": the move asked about is the one before "instead of", not the last one.
+  const insteadOf = sans.findIndex((t, k) => k + 1 < sans.length && /^\s*,?\s*instead\s+of\s+$/i.test(claims.text.slice(t.end, sans[k + 1]!.start).replace(/\d{1,3}(?:\.\.\.|…|\.)\s?$/, "")));
+  const ti = insteadOf >= 0 ? insteadOf : sans.length - 1;
   const target = sans[ti]!;
   // The move it answers: a reply pair ("answered 12.Qg5+ with Kf8"), else the token before it in another line.
   const reply = claims.replies.find((r) => r.reply === ti);

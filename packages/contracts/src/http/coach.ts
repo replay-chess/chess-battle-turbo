@@ -208,6 +208,9 @@ export const CoachContext = z.object({
       /** The player bars' ratings ("tal_fan_77 1203 · Black"); null when the game has none. */
       userRating: z.number().int().min(0).max(4000).nullable().optional(),
       opponentRating: z.number().int().min(0).max(4000).nullable().optional(),
+      /** The bars' labels by the review's rule ("1203?" provisional, "≈800" a bot); absent → the plain number. */
+      userRatingLabel: z.string().max(12).optional(),
+      opponentRatingLabel: z.string().max(12).optional(),
       userColor: z.enum(["w", "b"]),
       result: z.string().max(16),
       openingName: z.string().max(120).nullable(),
@@ -223,6 +226,8 @@ export const CoachContext = z.object({
       userName: z.string().max(120).optional(),
       userRating: z.number().int().min(0).max(4000).nullable(),
       opponentRating: z.number().int().min(0).max(4000).nullable(),
+      userRatingLabel: z.string().max(12).optional(),
+      opponentRatingLabel: z.string().max(12).optional(),
       userColor: z.enum(["w", "b"]),
     })
     .nullable()

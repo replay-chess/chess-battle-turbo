@@ -68,6 +68,8 @@ export type LlmHints = {
   unverifiedAt?: number;
   /** With `responseFormat`: the JSON value the mock answers with (the caller's template, e.g. hint wording). */
   json?: unknown;
+  /** Coach catalogue: the turn's claims, so the mock can answer in the contract's shape (ids it may cite). */
+  claims?: readonly { id: string; kind: string; key: string; text: string }[];
 };
 
 /** `chat` = the coach (COACH_CHAT_MODEL), `text` = short wording such as the LLM hint (COACH_TEXT_MODEL). */

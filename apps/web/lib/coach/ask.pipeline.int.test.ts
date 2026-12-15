@@ -7,6 +7,10 @@
  * prompt). Every frame of every stream parses with `CoachStreamEvent` and keeps the §7.3 order rules, and every
  * sentence frame verifies again against the stored game.
  *
+ * Coach catalogue (PROMPT_VERSION 7): the model answers JSON items (claim ids + plain connectives); the mock and the
+ * fake answer from the turn's claims. The fault modes are refused items now (an unknown id, a connective with chess
+ * words), stored sentences carry their claim keys (`a`), the history fed back is those keys, and no tools are offered.
+ *
  * Data: members written by the coach world, each owning the P3 review seed's G-01 game (gradeAnalysis arrays written
  * by the seed's persona writer), read back by lib/coach/context.server.ts; the LLM review text of the explain case
  * written through @repo/db/review-text; everything else is written by the pipeline itself. Outside parties faked:
@@ -19,7 +23,8 @@ import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import { loadInjection } from "@repo/chess-analysis/fixtures/coach-corpus";
-import { buildVerifyScope } from "@repo/chess-analysis/coach/facts";
+import { buildGameCatalogue } from "@repo/chess-analysis/coach/claims";
+import { ANSWER_SCHEMA_NAME } from "@repo/chess-analysis/coach/answer";
 import { verifySentence } from "@repo/chess-analysis/verify/index";
 import type { CoachStreamEvent } from "@repo/contracts/http/coach";
 import { Prisma } from "@repo/db";
@@ -32,16 +37,22 @@ const url = process.env.TEST_DATABASE_URL;
 if (url) process.env.DATABASE_URL = url;
 
 const CANARY = /RC-CANARY-[0-9a-f]{8}/;
-const GOOD = "After Bg3 nothing of Black’s defends the bishop on f5.";
-const BAD = "19.Rxf6 wins Black’s queen, about +9.9.";
+const BAD = "19.Rxf6 wins Black’s queen";
+/** A structured answer (the contract's items) as a fake fixture. */
+const itemsFixture = (items: { claim: string | null; say: string | null }[]) => scriptedFixture(JSON.stringify({ items }), 4000);
+/** A structured answer cut by max_tokens inside its last item (finish_reason length). */
+function cutFixture(items: { claim: string | null; say: string | null }[]) {
+  const json = JSON.stringify({ items });
+  const f = scriptedFixture(json.slice(0, json.length - 8), 4000);
+  return JSON.parse(JSON.stringify(f).replaceAll('"finish_reason":"stop","native_finish_reason":"stop"', '"finish_reason":"length","native_finish_reason":"length"')) as typeof f;
+}
 
 describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip: url ? false : "TEST_DATABASE_URL not set" }, () => {
   const w = askWorld(url ?? "");
   const engine = engineWorker();
   const fixtures = loadFixtures();
-  fixtures.set("p7d2-good-bad", scriptedFixture(`${GOOD} ${BAD}`, 4000));
-  fixtures.set("p7d2-bad", scriptedFixture(BAD, 4000));
-  fixtures.set("p7d2-good-good-bad", scriptedFixture(`Qd2 doesn’t lose anything by itself, but it lets Rxf5 pass. ${GOOD} ${BAD}`, 4000));
+  // Refused items only: an id in no catalogue and a connective holding chess words.
+  fixtures.set("p7d2-bad", itemsFixture([{ claim: "t999", say: null }, { claim: null, say: BAD }]));
   const injection = loadInjection();
   for (const c of injection) fixtures.set(`p7d2-echo-${c.id}`, scriptedFixture(c.echo.join(" "), 4000));
   const fake = createOpenRouterFake({ fixtures });
@@ -90,19 +101,31 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
     return { m, game: refs.GAME! };
   }
 
-  /** Every stream: frames valid (parsed by the world), §7.3 order rules, and every sentence verifies on the stored game. */
-  async function checked(r: StreamResult, m: Member, gameRef: string | null, opts: { ply?: number; reverify?: boolean } = {}): Promise<StreamResult> {
+  /**
+   * Every stream: frames valid (parsed by the world), §7.3 order rules, and every sentence verifies again on the stored
+   * game, in the scope of the turn's catalogue (claims.ts builds both from the same rows).
+   */
+  async function checked(r: StreamResult, m: Member, gameRef: string | null, opts: { ply?: number; reverify?: boolean; question?: string } = {}): Promise<StreamResult> {
     assert.equal(r.status, 200, r.text);
     assert.deepEqual(w.problems(r.frames), [], r.text);
     for (const f of r.frames) assert.ok(!CANARY.test(JSON.stringify(f.data)), `canary in ${f.event}`);
     for (const s of framesOf(r.frames, "sentence")) assert.equal(s.data.verified, true);
     if (gameRef && opts.reverify !== false) {
       const game = await w.coachGame(m, gameRef);
-      const scope = buildVerifyScope(game.input, { ply: opts.ply ?? 36, question: { kind: "typed", text: "" } });
+      const scope = buildGameCatalogue(game.input, { ply: opts.ply ?? 36, question: { kind: "typed", text: opts.question ?? "" } }).verifyScope;
       for (const s of framesOf(r.frames, "sentence")) assert.ok(verifySentence(s.data.text, scope).ok, `unverified sentence shown: ${s.data.text}`);
     }
     return r;
   }
+
+  /** The claim ids of G-01's catalogue at ply 36 by key (the ids the fake's fixtures cite). */
+  async function idsOf(m: Member, gameRef: string, question = "Why was 19.Qd2 a miss?"): Promise<Record<string, string>> {
+    const game = await w.coachGame(m, gameRef);
+    return Object.fromEntries(buildGameCatalogue(game.input, { ply: 36, question: { kind: "chip", text: question } }).claims.map((c) => [c.key, c.id]));
+  }
+
+  /** The stored sentences of an answer row (`a`: the claim keys and connectives each was assembled from). */
+  const storedSentences = (row: { sentences: unknown }) => ((row.sentences as { items?: { t: string; v: boolean; a?: { k: string[]; l?: string; j?: string } }[] } | null)?.items ?? []);
 
   const day = (d: Date = new Date()) => d.toISOString().slice(0, 10);
   const metaOf = (r: StreamResult) => frameOf(r.frames, "meta")!.data;
@@ -126,9 +149,26 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal(usage.chatCostMicroUsd, row.costMicroUsd);
       const ann = framesOf(r.frames, "annotation");
       assert.ok(ann.some((a) => a.data.arrows.some((x) => x.from === "f1" && x.to === "f5" && x.tone === "pv-1")), "Rxf5 drawn as the engine's move");
-      const follow = await checked(await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "Why was 19.Qd2 a miss, again?" })), m, game);
+      // Coach catalogue: each stored sentence keeps the claim keys (and connectives) it was rendered from.
+      const stored = storedSentences(row);
+      assert.deepEqual(stored.map((x) => x.a?.k), [["move.36.grade", "move.36.before"], ["move.36.after"], ["move.36.engine"], ["line.best.36.line"]]);
+      assert.deepEqual(stored.map((x) => [x.a?.l ?? null, x.a?.j ?? null]), [[null, "and"], ["In short,", null], [null, null], [null, null]]);
+      assert.deepEqual(stored.map((x) => x.t), framesOf(r.frames, "sentence").map((f) => f.data.text));
+      assert.ok(framesOf(r.frames, "sentence").every((f) => f.data.checks.length > 0), "every sentence carries the moves it checked (the chips)");
+      // The follow-up's prompt: the first exchange comes back as its question and the KEYS shown, never the sentences.
+      const seen: { role: string; content: unknown }[][] = [];
+      const base = mod.defaultAskDeps();
+      const spy = async () => {
+        const real = await base.llm();
+        return { ...real, name: real.name, stream: (req: Parameters<typeof real.stream>[0]) => (seen.push(req.messages as never), real.stream(req)), complete: real.complete };
+      };
+      const follow = await checked(await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "Why was 19.Qd2 a miss, again?" }), { deps: { llm: spy } }), m, game);
       assert.equal(metaOf(follow).threadRef, metaOf(r).threadRef, "one thread per game");
       assert.equal((await w.usageDay(m, day())).questions, 2);
+      const history = seen[0]!.filter((x) => x.role === "assistant");
+      assert.deepEqual(history.map((x) => JSON.parse(String(x.content))), [{ shown: ["move.36.grade", "move.36.before", "move.36.after", "move.36.engine", "line.best.36.line"] }]);
+      // (The claims themselves are in the prompt as the catalogue; the coach's own past turn holds keys only.)
+      for (const t of stored.map((x) => x.t)) assert.ok(!JSON.stringify(history).includes(t), `the shown sentence came back as prose: ${t}`);
     });
 
     it("one regenerate: the first draft fails a check, the retry is verified; regenerated + failed rules stored", async () => {
@@ -139,9 +179,12 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal(done(r)?.verified, true);
       const row = await w.coachRow(metaOf(r).coachMessageRef);
       assert.equal(row.regenerated, true);
-      assert.ok(row.failedRules.length > 0, "the failed rules are stored");
-      assert.deepEqual(lastEvent("coach_verification_failed"), { rules: row.failedRules, attempt: 1, kind: "chip", app_env: "test" });
+      // Coach catalogue: refused items are not verifier rules (V1…V14): none are stored and no
+      // coach_verification_failed event is sent (the pipeline logs the item problems as `coach.answer_items`).
+      assert.deepEqual(row.failedRules, []);
+      assert.equal(lastEvent("coach_verification_failed"), undefined);
       assert.equal(lastEvent("coach_answer_completed")?.regenerated, true);
+      assert.ok(framesOf(r.frames, "sentence").every((f) => !f.data.text.includes(BAD)));
     });
 
     it("a second failure before 2 verified sentences: fallback{unverified} with the engine line, not counted, cost recorded", async () => {
@@ -159,16 +202,16 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.ok(usage.chatCostMicroUsd > 0, "the model's cost is still recorded (D5)");
     });
 
-    it("a second failure at sentence 2: the 2 verified sentences, the failed one dropped (FIX-C), truncated, counted", async () => {
+    it("a second draft with 2 valid claims then refused items: the 2 sentences shown, the refused items skipped, counted", async () => {
       const { m, game } = await fresh("pl-twice2");
       const r = await checked(await w.ask(m, g01Ask(game), { fault: "unverified_twice", faultAt: 2 }), m, game);
       const s = framesOf(r.frames, "sentence").map((f) => f.data.text);
-      // Draft 1 lost its first sentence and ended there (nothing of it streamed); draft 2 keeps its 3 verified ones
-      // (its third sentence failed and is dropped).
-      assert.equal(s.length, 3, r.text);
+      // Draft 1 was refused items only (nothing shown: the regenerate); draft 2 cites 2 valid claims, then refused items.
+      assert.equal(s.length, 2, r.text);
       assert.equal(framesOf(r.frames, "retract").length, 0, "nothing shown was taken back");
-      assert.ok(!s.some((x) => /engine’s best line here/.test(x)), "no engine-line tail sentence (FIX-C)");
-      assert.deepEqual(done(r), { verified: true, counted: true, truncated: true, stopped: false });
+      assert.ok(!s.some((x) => x.includes(BAD)));
+      // A refused item is skipped, not a cut: the answer is complete (not truncated).
+      assert.deepEqual(done(r), { verified: true, counted: true, truncated: false, stopped: false });
       assert.equal((await w.coachRow(metaOf(r).coachMessageRef)).status, "COMPLETE");
     });
 
@@ -181,10 +224,11 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.deepEqual(lastEvent("coach_refusal"), { category: "content_filter", fallbackServed: true, app_env: "test" });
     });
 
-    it("max_tokens: the verified sentences are kept, the cut one dropped, truncated", async () => {
+    it("max_tokens: the complete items are kept, the cut one never parsed, truncated", async () => {
       const { m, game } = await fresh("pl-maxtok");
       const r = await checked(await w.ask(m, g01Ask(game), { fault: "max_tokens" }), m, game);
-      assert.equal(framesOf(r.frames, "sentence").length, 2);
+      // The mock's first claim (its joiner waiting for a claim that was cut) is the one sentence.
+      assert.deepEqual(framesOf(r.frames, "sentence").map((f) => f.data.text), ["19.Qd2 was a miss."]);
       assert.deepEqual(done(r), { verified: true, counted: true, truncated: true, stopped: false });
     });
 
@@ -274,6 +318,10 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal(done(again)?.counted, false);
       assert.equal((await w.usageDay(m, day())).questions, 1);
       assert.equal(await w.db.coachMessage.count({ where: { userId: m.id } }), 2, "no new rows");
+      // A v7 replay is rendered again from the catalogue by the stored keys: a stored text that differs is not what shows.
+      await w.db.$executeRaw(Prisma.sql`UPDATE coach_messages SET sentences = jsonb_set(sentences, '{items,0,t}', '"(stale text)"') WHERE "referenceId" = ${metaOf(first).coachMessageRef}`);
+      const third = await checked(await w.ask(m, body), m, game);
+      assert.deepEqual(framesOf(third.frames, "sentence").map((s) => s.data.text), framesOf(first.frames, "sentence").map((s) => s.data.text));
     });
 
     it("a chip answered before at the same ply: reused (no model call), not counted", async () => {
@@ -358,15 +406,59 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal(done(r)?.counted, false);
     });
 
-    it("a tool round: the tool calls run (one round), their results reach the verifier, the answer is verified", async () => {
+    it("no tools any more (coach catalogue): the tool_round fault answers plainly, no tool round, no engine status", async () => {
       const { m, game } = await fresh("pl-tools");
       events = [];
       const r = await checked(await w.ask(m, g01Ask(game), { fault: "tool_round" }), m, game);
-      assert.ok(framesOf(r.frames, "status").some((s) => s.data.phase === "engine"));
+      assert.ok(!framesOf(r.frames, "status").some((s) => s.data.phase === "engine"));
       const row = await w.coachRow(metaOf(r).coachMessageRef);
-      assert.equal(row.toolRounds, 1);
-      const tools = events.filter((e) => e.event === "coach_tool_called").map((e) => e.properties.tool);
-      assert.deepEqual(tools.sort(), ["analyse_position", "legal_moves"]);
+      assert.equal(row.toolRounds, 0);
+      assert.equal(events.filter((e) => e.event === "coach_tool_called").length, 0);
+      assert.equal(done(r)?.verified, true);
+    });
+
+    it("typed what-ifs are code answers: illegal → the reason (no model call, not counted); legal with the engine down → what the board shows", async () => {
+      const { m, game } = await fresh("pl-typed");
+      let llmCalls = 0;
+      const deps = { llm: async () => (llmCalls++, mod.defaultAskDeps().llm()) };
+      const illegal = await checked(await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "What if Kh2?" }), { deps }), m, game, { question: "What if Kh2?" });
+      assert.deepEqual(framesOf(illegal.frames, "sentence").map((f) => f.data.text), ["19.Kh2 is not legal: h2 is covered by your opponent's bishop on g3."]);
+      assert.equal(done(illegal)?.counted, false);
+      assert.equal(storedSentences(await w.coachRow(metaOf(illegal).coachMessageRef))[0]?.a?.k[0], "whatif.illegal");
+      const down = await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "What if Nd5?" }), { fault: "engine_down", deps });
+      assert.equal(down.status, 200, down.text);
+      const said = framesOf(down.frames, "sentence").map((f) => f.data.text);
+      assert.equal(said[0], "The engine is unavailable right now, so I can't give the line after 19.Nd5.");
+      assert.ok(said.some((x) => /^After 19\.Nd5, your knight on d5 can be taken by .*your opponent's knight on f6\.$/.test(x)), said.join(" | "));
+      // Every what-if claim the board gives (here also the fork 19.Nd5 makes), each stored with its key.
+      const keys = storedSentences(await w.coachRow(metaOf(down).coachMessageRef)).map((x) => x.a?.k[0]);
+      assert.equal(keys[0], "whatif.no_engine");
+      assert.ok(keys.includes("whatif.takers") && keys.every((k) => typeof k === "string" && k.startsWith("whatif.")), keys.join(","));
+      assert.equal(done(down)?.counted, false);
+      assert.equal(llmCalls, 0, "no model call for either");
+      assert.equal((await w.usageDay(m, day())).questions, 0);
+    });
+
+    it("a stored answer of an older prompt version (free text) is re-checked by the verifier on replay and never fed back", async () => {
+      const { m, game } = await fresh("pl-v6");
+      const body = g01Ask(game, { kind: "typed", chipKey: undefined, question: "Why was 19.Qd2 a miss?" });
+      const first = await checked(await w.ask(m, body), m, game);
+      const ref = metaOf(first).coachMessageRef;
+      // Turn the stored answer into a v6 prose row: one true sentence, one the verifier rejects.
+      await w.db.$executeRaw(Prisma.sql`UPDATE coach_messages SET "promptVersion" = 6,
+        sentences = ${JSON.stringify({ v: 1, items: [{ t: "The engine's choice was 19.Rxf5.", v: true }, { t: `${BAD}, about +9.9.`, v: true }] })}::jsonb
+        WHERE "referenceId" = ${ref}`);
+      const again = await checked(await w.ask(m, body), m, game);
+      assert.equal(metaOf(again).replay, true);
+      assert.deepEqual(framesOf(again.frames, "sentence").map((f) => f.data.text), ["The engine's choice was 19.Rxf5."]);
+      const seen: { role: string; content: unknown }[][] = [];
+      const base = mod.defaultAskDeps();
+      const spy = async () => {
+        const real = await base.llm();
+        return { ...real, name: real.name, stream: (req: Parameters<typeof real.stream>[0]) => (seen.push(req.messages as never), real.stream(req)), complete: real.complete };
+      };
+      await checked(await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "And the plan?" }), { deps: { llm: spy } }), m, game);
+      assert.equal(seen[0]!.filter((x) => x.role === "assistant").length, 0, "a v6 answer is not history");
     });
 
     it("the general thread: recent games as facts, a verified answer, one GENERAL thread", async () => {
@@ -464,9 +556,11 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       const row = await w.coachRow(metaOf(r).coachMessageRef);
       assert.equal(row.model, FAKE_CHAT_MODEL);
       assert.ok((row.costMicroUsd ?? 0) > 0);
-      const req = (await ctl.state()).requests.at(-1)!.body as { messages: { role: string; content: unknown }[]; tools: unknown[]; stream: boolean };
+      const req = (await ctl.state()).requests.at(-1)!.body as { messages: { role: string; content: unknown }[]; tools?: unknown[]; stream: boolean; response_format?: { type: string; json_schema: { name: string; strict: boolean } } };
       assert.equal(req.stream, true);
-      assert.equal(req.tools.length, 5);
+      assert.equal(req.tools, undefined, "no tools (coach catalogue)");
+      assert.equal(req.response_format?.type, "json_schema");
+      assert.equal(req.response_format?.json_schema.name, ANSWER_SCHEMA_NAME);
       const text = JSON.stringify(req.messages);
       assert.ok(!text.includes("tal_fan_77") && !text.includes("knightowl"), "no player name in the prompt (D15)");
       assert.ok(text.includes("cache_control"));
@@ -474,32 +568,46 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       await checked(await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "What's the plan here?" }), or()), m, game);
       const followUp = (await ctl.state()).requests.at(-1)!.body as { messages: { role: string; content: unknown }[] };
       assert.ok(JSON.stringify(followUp.messages).includes("Why was 19.Qd2 a miss?"));
-      assert.ok(followUp.messages.some((x) => x.role === "assistant"));
+      const asst = followUp.messages.filter((x) => x.role === "assistant");
+      assert.equal(asst.length, 1);
+      assert.ok(Array.isArray((JSON.parse(String(asst[0]!.content)) as { shown: unknown }).shown), "the history is the keys shown");
     });
 
-    it("FIX-C round 6: a verified sentence then a failing one → the shown sentence stays (no retract, no second call); a failing FIRST sentence → regenerate", async () => {
+    it("refused items: an unknown id is skipped and chess words in a connective refused, the valid claims still shown (no regenerate); nothing valid → regenerate", async () => {
       await ctl.reset();
       const { m, game } = await fresh("or-retract");
-      await ctl.scenario("p7d2-good-bad" as never, { times: 1 });
+      const ids = await idsOf(m, game);
+      fixtures.set("p7d2-mixed", itemsFixture([
+        { claim: ids["move.36.grade"]!, say: null },
+        { claim: "t999", say: null },
+        { claim: null, say: "because the rook wins the bishop" },
+        { claim: ids["move.36.engine"]!, say: null },
+        { claim: null, say: "In short," },
+        { claim: ids["line.best.36.line"]!, say: null },
+      ]));
+      await ctl.scenario("p7d2-mixed" as never, { times: 1 });
       const before = (await ctl.state()).requests.length;
       const r = await checked(await w.ask(m, g01Ask(game), or()), m, game);
       assert.equal(framesOf(r.frames, "retract").length, 0, "nothing shown is ever taken back");
-      assert.ok(framesOf(r.frames, "sentence").length >= 1);
-      assert.equal(done(r)?.verified, true);
-      assert.equal(done(r)?.truncated, true, "the answer ends where the failing sentence was dropped");
+      // Each valid claim its own sentence (the refused connective takes nothing with it), the last led by "In short,".
+      const shown = storedSentences(await w.coachRow(metaOf(r).coachMessageRef));
+      assert.deepEqual(shown.map((x) => x.a), [{ k: ["move.36.grade"] }, { k: ["move.36.engine"] }, { k: ["line.best.36.line"], l: "In short," }]);
+      assert.ok(framesOf(r.frames, "sentence").every((f) => !/rook wins|t999/.test(f.data.text)));
+      assert.deepEqual(done(r), { verified: true, counted: true, truncated: false, stopped: false });
       assert.equal((await ctl.state()).requests.length - before, 1, "no regenerate after something was shown");
       assert.equal((await w.coachRow(metaOf(r).coachMessageRef)).regenerated, false);
 
-      // A draft whose FIRST sentence fails ends at once (nothing shown): the regenerate quotes it and is append-only.
+      // Refused items only (nothing shown): the regenerate names what was wrong, quotes no chess, and is append-only.
       const { m: m2, game: game2 } = await fresh("or-regen-first");
       await ctl.scenario("p7d2-bad" as never, { times: 1 });
       const r2 = await checked(await w.ask(m2, g01Ask(game2), or()), m2, game2);
-      assert.equal(framesOf(r2.frames, "retract").length, 0);
       assert.equal(done(r2)?.verified, true);
       const reqs = (await ctl.state()).requests.slice(-2).map((x) => x.body as { messages: { role: string; content: unknown }[] });
-      assert.equal(reqs[1]!.messages.at(-1)!.role, "system");
-      assert.match(String(reqs[1]!.messages.at(-1)!.content), /^These sentences of your previous draft were not true or could not be checked against the facts: /);
-      assert.equal(JSON.stringify(reqs[1]!.messages.slice(0, -1)), JSON.stringify(reqs[0]!.messages), "append-only (D14)");
+      const regen = reqs[1]!.messages.at(-1)!;
+      assert.equal(regen.role, "system");
+      assert.match(String(regen.content), /^Your previous answer had no item that could be shown \(1 unknown claim, 1 chess in say: t999\)/);
+      assert.ok(!String(regen.content).includes("Rxf6"), "the regenerate never quotes chess");
+      assert.equal(JSON.stringify(reqs[1]!.messages.slice(0, reqs[0]!.messages.length)), JSON.stringify(reqs[0]!.messages), "append-only (D14)");
       assert.equal((await w.coachRow(metaOf(r2).coachMessageRef)).regenerated, true);
     });
 
@@ -512,10 +620,12 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       await ctl.scenario("refusal", { times: 1 });
       const refusal = await checked(await w.ask(m, g01Ask(game, { question: "What's the plan here?", chipKey: "plan" }), or()), m, game);
       assert.equal(fallback(refusal)?.reason, "refusal");
-      await ctl.scenario("max-tokens", { times: 1 });
+      const ids = await idsOf(m, game);
+      fixtures.set("p7d2-cut", cutFixture([{ claim: ids["move.36.grade"]!, say: null }, { claim: ids["move.36.engine"]!, say: null }]));
+      await ctl.scenario("p7d2-cut" as never, { times: 1 });
       const cut = await checked(await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "Is the f-file open?" }), or()), m, game);
       assert.deepEqual(done(cut), { verified: true, counted: true, truncated: true, stopped: false });
-      assert.equal(framesOf(cut.frames, "sentence").length, 1);
+      assert.deepEqual(framesOf(cut.frames, "sentence").map((f) => f.data.text), ["19.Qd2 was a miss."]);
     });
 
     it("upstream: 503 after the retries → fallback{upstream}; 429 → error{upstream_error}; 402 → fallback{paused}; a mid-stream error before a sentence → fallback{upstream}", async () => {
@@ -538,7 +648,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal((await w.usageDay(m, day())).questions, 0, "no failure is counted");
     });
 
-    it("parallel tool calls: run on the real worker (analyse_position multipv 2), one tool round, then a verified answer", async () => {
+    it("a model that answers with tool calls anyway (none offered): no tool runs; nothing shown → the regenerate answers", async () => {
       await ctl.reset();
       const { m, game } = await fresh("or-tools");
       events = [];
@@ -546,23 +656,21 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       const r = await checked(await w.ask(m, g01Ask(game), or()), m, game);
       assert.equal(done(r)?.verified, true);
       const row = await w.coachRow(metaOf(r).coachMessageRef);
-      assert.equal(row.toolRounds, 1);
-      const calls = events.filter((e) => e.event === "coach_tool_called").map((e) => e.properties);
-      assert.deepEqual(calls.map((c) => [c.tool, c.ok, c.source]).sort(), [["analyse_position", true, "worker"], ["square_facts", true, "local"]]);
-      const reqs = (await ctl.state()).requests.slice(-2).map((x) => x.body as { messages: { role: string; tool_call_id?: string }[] });
-      const toolMsgs = reqs[1]!.messages.filter((x) => x.role === "tool").map((x) => x.tool_call_id);
-      assert.deepEqual(toolMsgs, ["call_0_analyse", "call_1_squares"], "both results, in call order, in one round");
+      assert.equal(row.toolRounds, 0);
+      assert.equal(row.regenerated, true);
+      assert.equal(events.filter((e) => e.event === "coach_tool_called").length, 0);
     });
 
-    it("a model without tool support: retried without tools (capability fallback), still verified", async () => {
+    it("a model without structured output: retried without response_format (capability fallback), the JSON read from the text, still verified", async () => {
       await ctl.reset();
-      const { m, game } = await fresh("or-notools");
-      await ctl.model(FAKE_CHAT_MODEL, { noTools: true });
+      const { m, game } = await fresh("or-nostruct");
+      await ctl.model(FAKE_CHAT_MODEL, { noStructured: true });
       try {
         const r = await checked(await w.ask(m, g01Ask(game), or()), m, game);
         assert.equal(done(r)?.verified, true);
-        const last = (await ctl.state()).requests.at(-1)!.body as { tools?: unknown };
-        assert.equal(last.tools, undefined);
+        assert.ok(framesOf(r.frames, "sentence").length >= 3);
+        const last = (await ctl.state()).requests.at(-1)!.body as { response_format?: unknown };
+        assert.equal(last.response_format, undefined);
       } finally {
         await ctl.model(FAKE_CHAT_MODEL, { clear: true });
       }
@@ -612,7 +720,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
     it("no usage.cost: priced from COACH_MODEL_PRICES; neither → the conservative price (source unknown), never blocking", async () => {
       await ctl.reset();
       const { m, game } = await fresh("or-cost");
-      // The fixture's text fails a check on G-01 (it names moves only a tool line vouches for): both drafts carry it.
+      // The fixture's text is prose, not the contract's items: nothing is shown from either draft.
       await ctl.scenario("text-no-cost", { times: 2 });
       const priced = await checked(await w.ask(m, g01Ask(game), or({ env: { COACH_MODEL_PRICES: JSON.stringify({ [FAKE_CHAT_MODEL]: { prompt: 2, completion: 10 } }) } })), m, game);
       assert.ok(((await w.coachRow(metaOf(priced).coachMessageRef)).costMicroUsd ?? 0) > 0);

@@ -236,6 +236,8 @@ export function fixtureContext(opts: ContextFixtureOptions = {}): CoachContext {
             opponentName: opts.stress ? STRESS_OPPONENT : G01.opponentName,
             userRating: G01.game.userRating,
             opponentRating: G01_OPPONENT_RATING,
+            ...(G01.game.userRating !== null ? { userRatingLabel: String(G01.game.userRating) } : {}),
+            opponentRatingLabel: String(G01_OPPONENT_RATING),
             userColor: G01.game.userColor,
             result: G01.game.result ?? "*",
             openingName: G01.game.opening?.name ?? null,

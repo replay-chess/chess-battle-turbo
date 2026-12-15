@@ -35,7 +35,7 @@ import { EnginePool } from "../engine";
 import { FakeEngine } from "../engine/fake";
 import { createMockTextClient } from "../llm/mock";
 import type { JsonRequest, JsonResult, WorkerLlm } from "../llm";
-import { silentLogger } from "../obs/log";
+import { silentLogger, type Logger } from "../obs/log";
 import { Metrics } from "../obs/metrics";
 import { RecordingProductEvents } from "../obs/posthog";
 import { RecordingTelemetry } from "../obs/telemetry";
@@ -44,13 +44,14 @@ import { BatchAccumulator } from "../pipeline/batch-events";
 import { configureReviewTextEnqueue } from "../pipeline/final-batch/p07-review-text";
 import { OpeningBook } from "../pipeline/openings";
 import { SqlAnalysisStore } from "../pipeline/sql-store";
-import { REVIEW_PROMPT_VERSION } from "../prompts/review-system-v1";
+import { REVIEW_PROMPT_VERSION } from "../prompts/review-system-v2";
 import { claimJob } from "../queue/claim";
 import { FakeClock } from "../scheduler/clock";
 import { RecordingEmitter } from "../socket/emit";
 import { jobRow, makeGame, makeUser, setupInt, skipInt, type IntEnv, type TestUser } from "../testing/pg";
 import { runJob, type HandlerMap } from "./runner";
-import { coachInputOf, reserveReviewTextStatement, reviewTextHandler, scopesOf, toLoaded, loadStatement, type ReviewTextDeps } from "./review-text";
+import { endingSentence } from "@repo/chess-analysis/text/ending";
+import { BANK_TEXT_MODEL, coachInputOf, reserveReviewTextStatement, reviewTextHandler, scopesOf, toLoaded, loadStatement, type ReviewTextDeps } from "./review-text";
 
 /** Room for every attempt this file makes for one member in a day (the budget cases set their own limits). */
 const WIDE = { perDay: 1_000, perMonth: 10_000, costMicroUsdPerMonth: 1_000_000_000 };
@@ -131,8 +132,11 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     emitter = new RecordingEmitter(),
     takeFault: (ref: string) => Fault | null = () => null,
     telemetry: RecordingTelemetry = new RecordingTelemetry(),
+    logs?: { msg: string; fields: Record<string, unknown> }[],
   ) {
     const engine = new EnginePool({ factory: () => new FakeEngine(), log: silentLogger, metrics });
+    const record = (msg: string, fields?: Record<string, unknown>) => void logs?.push({ msg, fields: fields ?? {} });
+    const log: Logger = logs ? { debug: record, info: record, warn: record, error: record, child: () => log } : silentLogger;
     return {
       emitter,
       async run(kinds: ("ANALYZE_GAME" | "REVIEW_TEXT")[]) {
@@ -142,7 +146,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
         return runJob(job, {
           db: env.db,
           clock,
-          log: silentLogger,
+          log,
           metrics,
           telemetry,
           emitter,
@@ -329,9 +333,13 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     );
     for (const t of texts) {
       const parsed = MistakeTextV1.parse(t.texts);
-      assert.equal(parsed.model, "mock");
+      // coach catalogue: P5's own explainer texts, stored only when they pass the verifier (the model no longer writes them)
+      assert.equal(parsed.model, BANK_TEXT_MODEL);
       assert.ok(t.at);
     }
+    // coach catalogue: the summary states how the game ended (the ending claim), and ask / plan are P3's templates
+    const ending = endingSentence((await q<{ m: string | null }>(`SELECT "endMethod"::text AS m FROM games WHERE id = $1`, [g01.id]))[0]!.m, "loss");
+    if (ending) assert.ok(c.summary.some((s) => s.t === ending), "the ending is stated");
     const job = (await textJobs(g01.id)).find((j) => j.dedupeKey.endsWith(`:w:v${REVIEW_PROMPT_VERSION}`))!;
     assert.equal(job.status, "DONE");
   });
@@ -363,12 +371,12 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.equal((await textJobs(g01.id)).filter((j) => j.dedupeKey.endsWith(`:w:v${REVIEW_PROMPT_VERSION}`)).length, 1);
   });
 
-  it("per-field regenerate: a false sentence is rewritten once; a field that fails twice keeps the template", async () => {
+  it("one regenerate for an unusable summary; a bad other field keeps its template without a regenerate", async () => {
     await reset(g01.id);
     await requeue(g01.id, "w");
+    // call 1: a summary of unknown ids and a connective with chess in it; call 2: the mock's good answer
     const bad = "Your opponent missed 1.e4 which wins the queen by force.";
-    // call 1: a false summary; call 2: the summary fixed
-    const fixed = new ScriptedLlm([(a) => ({ ...a, summary: [bad, ...(a.summary as string[])].slice(0, 4) }), (a) => a]);
+    const fixed = new ScriptedLlm([(a) => ({ ...a, summary: [{ claim: null, say: bad }, { claim: "g999", say: null }] }), (a) => a]);
     const telemetry = new RecordingTelemetry();
     assert.equal(await runner(textHandlers({ llm: fixed }).handlers, new RecordingEmitter(), () => null, telemetry).run(["REVIEW_TEXT"]), "done");
     assert.equal(fixed.calls.length, 2, "one regenerate");
@@ -390,24 +398,30 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.equal(readyMs[0]!.kind, "distribution");
     assert.ok(readyMs[0]!.value >= 0 && readyMs[0]!.value < 86_400_000, String(readyMs[0]!.value));
     assert.deepEqual({ ...readyMs[0]!.attributes, priority: undefined }, { status: "ready", source: "llm", priority: undefined });
-    const regen = fixed.calls[1]!.messages.at(-1)!;
-    assert.match(String(regen.content), /summary/);
+    const regen = String(fixed.calls[1]!.messages.at(-1)!.content);
+    assert.match(regen, /summary: .*unknown_claim: g999/);
+    assert.match(regen, /chess_in_say/);
+    assert.ok(!regen.includes(bad), "the refused connective is never quoted back");
     const c1 = ReviewContentV1.parse((await review(g01.id, "w")).content);
-    assert.ok(!c1.summary.some((s) => s.t === bad));
-    assert.ok(c1.summary.some((s) => s.v), "the regenerated summary is model text");
+    assert.ok(!c1.summary.some((s) => s.t.includes(bad)));
+    assert.ok(c1.summary.some((s) => s.v), "the regenerated summary is rendered from claims");
 
-    // both calls false in the coach line → that field keeps the template, the summary stays model text, FALLBACK
+    // the coach line is unknown ids only → no regenerate (the summary rendered): that field keeps the template, FALLBACK
     await reset(g01.id);
     await requeue(g01.id, "w");
-    const stubborn = new ScriptedLlm([(a) => ({ ...a, coachLine: bad })]);
-    assert.equal(await runner(textHandlers({ llm: stubborn }).handlers).run(["REVIEW_TEXT"]), "done");
-    assert.equal(stubborn.calls.length, 2);
+    const stubborn = new ScriptedLlm([(a) => ({ ...a, coachLine: [{ claim: "g999", say: null }] })]);
+    const logs: { msg: string; fields: Record<string, unknown> }[] = [];
+    assert.equal(await runner(textHandlers({ llm: stubborn }).handlers, new RecordingEmitter(), () => null, new RecordingTelemetry(), logs).run(["REVIEW_TEXT"]), "done");
+    assert.equal(stubborn.calls.length, 1);
     const row = await review(g01.id, "w");
     const c2 = ReviewContentV1.parse(row.content);
     assert.equal(row.textStatus, "FALLBACK");
     assert.equal(c2.coachLine?.v ?? false, false, "the coach line is the template (v:false)");
-    assert.notEqual(c2.coachLine?.t, bad);
     assert.equal(c2.source, "llm");
+    // FIX-C D: the fallback log says why, by code
+    const line = logs.find((l) => l.msg === "review text fallback");
+    assert.ok(line, "one fallback line");
+    assert.ok((line.fields.reasons as string[]).includes("unknown_claim"), JSON.stringify(line.fields.reasons));
   });
 
   it("FIX-C two-player test: the member who LEFT is never told the opponent abandoned; the facts say who ended it", async () => {
@@ -418,19 +432,21 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
       await reset(g01.id);
       await requeue(g01.id, "w");
       await only(g01.id, "w");
-      // The sentence the two-player test quoted, written by the model on every call.
+      // The sentence the two-player test quoted, offered by the model as a connective on every call: refused (chess
+      // words), never shown; the summary is rendered from claims, and the ending claim is the member's own.
       const quoted = "The turning point came when your opponent abandoned, but the position was still roughly equal.";
-      const llm = new ScriptedLlm([(a) => ({ ...a, summary: [quoted, ...(a.summary as string[])].slice(0, 4) })]);
+      const llm = new ScriptedLlm([(a) => ({ ...a, summary: [{ claim: null, say: quoted }, ...(a.summary as unknown[])] })]);
       assert.equal(await runner(textHandlers({ llm }).handlers).run(["REVIEW_TEXT"]), "done");
-      assert.equal(llm.calls.length, 2, "the false summary is regenerated once, then the template");
-      // The facts the model saw say who ended the game, from this member's side.
+      assert.equal(llm.calls.length, 1, "the summary rendered from its claims: no regenerate");
+      // The claims the model saw say who ended the game, from this member's side.
       const facts = llm.calls[0]!.messages.map((m) => String(m.content)).join("\n");
-      assert.ok(facts.includes("You left the game and did not come back in time, so it counted as a loss."), "the ending sentence is in the facts");
-      assert.match(facts, /"endedBy":\s*"you"/);
+      assert.match(facts, /g\d+: You left the game and did not come back in time, so it counted as a loss\./, "the ending claim is in the facts");
+      assert.ok(!/your opponent left the game/i.test(facts));
       const row = await review(g01.id, "w");
       assert.equal(row.promptVersion, REVIEW_PROMPT_VERSION);
       const c = ReviewContentV1.parse(row.content);
       assert.ok(!c.summary.some((s) => /abandon/i.test(s.t) && /opponent/i.test(s.t)), "the false ending never reaches the review");
+      assert.ok(c.summary.some((s) => s.t === "You left the game and did not come back in time, so it counted as a loss." && s.v), "the ending is stated");
       await assertVerified(g01.id, "w");
     } finally {
       await q(`UPDATE games SET "endMethod" = $2::"GameEndMethod" WHERE id = $1`, [g01.id, before]);
@@ -507,8 +523,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
       return { member: Number(u?.bg ?? 0), day: Number(d?.bg ?? 0) };
     };
     const before = await bg();
-    // call 1: a false summary (a paid call that forces the regenerate); call 2: the provider is down
-    const bad = "Your opponent missed 1.e4 which wins the queen by force.";
+    // call 1: a summary of unknown ids (a paid call that forces the regenerate); call 2: the provider is down
     const inner = createMockTextClient();
     const costs: number[] = [];
     const flaky: WorkerLlm = {
@@ -516,7 +531,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
       async completeJson<T>(req: JsonRequest<T>): Promise<JsonResult<T>> {
         const answer = structuredClone(req.mock?.answer) as Record<string, unknown>;
         if (costs.length === 0) {
-          const r = await inner.completeJson({ ...req, mock: { answer: { ...answer, summary: [bad, ...(answer.summary as string[])].slice(0, 4) }, fault: "normal" } });
+          const r = await inner.completeJson({ ...req, mock: { answer: { ...answer, summary: [{ claim: "g999", say: null }] }, fault: "normal" } });
           costs.push(r.cost.microUsd);
           return r;
         }

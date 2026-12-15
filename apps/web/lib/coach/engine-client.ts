@@ -3,13 +3,16 @@
 // (`workerSignature()` / `workerOrigin()` of lib/services/analysis/kick.ts, the same signing every web → worker call
 // uses). The coach's `analyse_position` / `play_moves` tools and the what-if pre-run call it.
 //
-// Budget: ENGINE_CLIENT_TIMEOUT_MS (2.5 s) for the whole call; one retry on a connect error only (nothing was sent to
-// the engine), inside that budget. The worker clamps `nodes` and answers from its eval cache when it can (`cached`).
+// Budget: COACH_ENGINE_TIMEOUT_MS (default 5 s; was the contract's fixed 2.5 s, too short from US East to a busy 1-CPU
+// worker in Mumbai: the 2026-12 dev browser pass) for the whole call; one retry on a connect error only (nothing was
+// sent to the engine), inside that budget. The coach's what-ifs ask for COACH_WHATIF_NODES (default 100k) nodes. The worker clamps `nodes` and answers from its eval cache when it can (`cached`).
 // Never throws: every failure is a typed result the caller maps to a tool `is_error` or `fallback{engine_unavailable}`.
 // Server-only by its imports (the key ring lives in INTERNAL_API_SECRET).
 import {
   ENGINE_ANALYSE_PATH,
   ENGINE_CLIENT_TIMEOUT_MS,
+  ENGINE_NODES_MAX,
+  ENGINE_NODES_MIN,
   EngineAnalyseBody,
   EngineAnalyseError,
   EngineAnalyseResponse,
@@ -137,9 +140,29 @@ export function logEngineFailure(r: EngineResult, purpose: string): void {
   logger.warn("coach.engine_call_failed", { purpose, reason: r.reason, status: r.status ?? null, ms: r.ms, detail: r.detail ?? null });
 }
 
+/** Default COACH_ENGINE_TIMEOUT_MS: the web's whole budget for one engine call. */
+export const COACH_ENGINE_TIMEOUT_DEFAULT_MS = 5_000;
+/** Default COACH_WHATIF_NODES: a small search for a what-if (an answer in about a second on the 1-CPU worker). */
+export const COACH_WHATIF_NODES_DEFAULT = 100_000;
+
+function intEnv(raw: string | undefined, min: number, max: number, fallback: number): number {
+  const n = raw === undefined || raw.trim() === "" ? NaN : Number(raw);
+  return Number.isInteger(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+/** COACH_ENGINE_TIMEOUT_MS (1–15 s; a bad value reads as the default). */
+export function engineTimeoutMs(env: Env = process.env): number {
+  return intEnv(env.COACH_ENGINE_TIMEOUT_MS, 1_000, 15_000, Math.max(ENGINE_CLIENT_TIMEOUT_MS, COACH_ENGINE_TIMEOUT_DEFAULT_MS));
+}
+
+/** COACH_WHATIF_NODES, clamped into the contract's range (a bad value reads as the default). */
+export function whatIfNodes(env: Env = process.env): number {
+  return intEnv(env.COACH_WHATIF_NODES, ENGINE_NODES_MIN, ENGINE_NODES_MAX, COACH_WHATIF_NODES_DEFAULT);
+}
+
 /** The production engine client (env from the process). */
 export const workerEngine: EngineClient = async (body, opts) => {
-  const r = await analysePosition(body, opts?.signal ? { signal: opts.signal } : {});
+  const r = await analysePosition(body, { timeoutMs: engineTimeoutMs(), ...(opts?.signal ? { signal: opts.signal } : {}) });
   logEngineFailure(r, body.reqId?.split("-")[0] ?? "engine");
   return r;
 };

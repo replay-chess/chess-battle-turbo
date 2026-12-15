@@ -334,6 +334,17 @@ export interface Claims {
   afterPlayed: { start: number; text: string }[];
   /** FIX-C round 6: "blocks the pin" (V5). */
   pinBlocks: { start: number; text: string }[];
+  /**
+   * Coach catalogue: "In this game you made one blunder and two mistakes", "your opponent made no blunders, mistakes or
+   * misses": a count of graded moves by one side (V7 against the game line's labels, not one move's).
+   */
+  /** Coach catalogue: "2…Nc6 and 3…Nf6 were book moves": a label said of every move listed before it (V7). */
+  listLabels: { names: JudgementName[]; start: number; text: string }[];
+  /** Coach catalogue: "The game was drawn by stalemate" (text/ending.ts's draw sentences; V13 against the ending). */
+  drawEnds: { kind: string; start: number; end: number; text: string }[];
+  /** Coach catalogue: "the game left the book with 13.h3" (`at` = where the move starts; V12 against the BOOK labels). */
+  bookExits: { start: number; at: number; text: string }[];
+  gradeCounts: { who: "user" | "opponent"; counts: Partial<Record<"BLUNDER" | "MISTAKE" | "MISS" | "INACCURACY", number>>; start: number; end: number; text: string }[];
   /** FIX-C: "your opponent abandoned", "you resigned", "you were mated" (V13 against the game's ending). */
   endClaims: { kind: "resignation" | "abandoned" | "timeout" | "checkmate"; actor: Exclude<Owner, null>; negated: boolean; start: number; text: string }[];
 }
@@ -381,6 +392,18 @@ const HOMOGLYPHS: Readonly<Record<string, string>> = {
   "×": "x",
 };
 const HOMOGLYPH_RE = new RegExp(`[${Object.keys(HOMOGLYPHS).join("")}]`, "g");
+
+const COUNT_WORDS: Readonly<Record<string, number>> = { no: 0, one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+function countOf(word: string): number | null {
+  if (/^\d{1,2}$/.test(word)) return Number(word);
+  return COUNT_WORDS[word] ?? null;
+}
+const GRADE_NOUN = String.raw`(blunders?|mistakes?|misses|miss|inaccurac(?:y|ies))`;
+const GRADE_COUNT_RE = new RegExp(
+  String.raw`\b(you|your\s+opponent)\s+made\s+((?:(?:no|one|an?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\s+)?${GRADE_NOUN}(?:(?:,\s*|\s+(?:and|or)\s+)(?:(?:no|one|an?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\s+)?${GRADE_NOUN})*)`,
+  "gi",
+);
+const GRADE_ITEM_RE = new RegExp(String.raw`(?:(no|one|an?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\s+)?${GRADE_NOUN}`, "gi");
 
 /** One-for-one character normalisation (offsets are kept). */
 export function normalize(sentence: string): string {
@@ -1193,6 +1216,8 @@ export function extractClaims(sentence: string): Claims {
   }
   const wordMoves: WordMove[] = [];
   for (const m of sanMasked.matchAll(WORD_MOVE_RE)) {
+    // Coach catalogue: "no white queen can reach a7" (the reason an illegal move is illegal) names no move at all.
+    if (/\bno\s+(?:white\s+|black\s+)?$/i.test(sanMasked.slice(Math.max(0, (m.index ?? 0) - 12), m.index ?? 0))) continue;
     wordMoves.push({
       piece: PIECE_WORD[(m[2] as string).toLowerCase()] as PieceType,
       target: (m[4] as string).toLowerCase(),
@@ -1563,6 +1588,35 @@ export function extractClaims(sentence: string): Claims {
     pushSeverity(word, names, start, false);
   }
 
+  // A label said of a list of moves ("2…Nc6 and 3…Nf6 were book moves"): every move before it in the clause.
+  const listLabels: Claims["listLabels"] = [];
+  for (const m of text.matchAll(/\b(?:were|are)\s+(?:all\s+|both\s+)?(book|best|good|excellent|forced)\s+moves\b/gi)) {
+    listLabels.push({ names: WEAK_SEVERITY.find(([w]) => w === (m[1] as string).toLowerCase())?.[1] ?? [], start: m.index ?? 0, text: m[0] });
+  }
+
+  // Grade counts ("you made one blunder and two mistakes", "your opponent made no blunders, mistakes or misses"): the
+  // severity words inside are the count's, not a label of a nearby move.
+  const gradeCounts: Claims["gradeCounts"] = [];
+  for (const m of text.matchAll(GRADE_COUNT_RE)) {
+    const start = m.index ?? 0;
+    const end = start + m[0].length;
+    const who = /^your\s+opponent/i.test(m[1] as string) ? "opponent" : "user";
+    const counts: Claims["gradeCounts"][number]["counts"] = {};
+    const list = m[2] as string;
+    const none = /^no\b/i.test(list.trim());
+    for (const g of list.matchAll(GRADE_ITEM_RE)) {
+      const n = none ? 0 : countOf((g[1] ?? "").toLowerCase());
+      const noun = (g[2] as string).toLowerCase();
+      const name = noun.startsWith("blunder") ? "BLUNDER" : noun.startsWith("mistake") ? "MISTAKE" : noun.startsWith("miss") ? "MISS" : "INACCURACY";
+      counts[name] = n ?? 0;
+    }
+    gradeCounts.push({ who, counts, start, end, text: m[0] });
+  }
+  for (let k = severities.length - 1; k >= 0; k--) {
+    const sv = severities[k]!;
+    if (gradeCounts.some((g) => sv.start >= g.start && sv.start < g.end)) severities.splice(k, 1);
+  }
+
   // Eval words.
   const evals: EvalClaim[] = [];
   for (const m of text.matchAll(EVAL_RE)) {
@@ -1574,7 +1628,15 @@ export function extractClaims(sentence: string): Claims {
       text: m[0],
     });
   }
+  // The draw sentences of text/ending.ts are endings, not evals ("The game was drawn by stalemate.").
+  const drawEnds: Claims["drawEnds"] = [];
+  for (const m of text.matchAll(/\bthe\s+game\s+was\s+drawn(?:\s+by\s+(stalemate|threefold\s+repetition|the\s+fifty-move\s+rule|agreement)|:\s+(neither\s+side\s+had\s+enough\s+material|a\s+clock\s+ran\s+out))/gi)) {
+    const w = ((m[1] ?? m[2]) as string).toLowerCase();
+    const kind = w.startsWith("stalemate") ? "stalemate" : w.startsWith("threefold") ? "threefold" : w.includes("fifty") ? "fifty_move" : w.startsWith("agreement") ? "agreement" : w.startsWith("neither") ? "insufficient_material" : "timeout_vs_insufficient";
+    drawEnds.push({ kind, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, text: m[0] });
+  }
   for (const m of text.matchAll(POSITION_EVAL_RE)) {
+    if (drawEnds.some((d) => (m.index ?? 0) >= d.start && (m.index ?? 0) < d.end)) continue;
     const subj = (m[1] as string).toLowerCase();
     const owner: Owner = m[5]
       ? subjectOf(m[5] as string)
@@ -1834,6 +1896,7 @@ export function extractClaims(sentence: string): Claims {
     material.push({ verb: "gone", amount: PIECE_VALUE_WORD[piece], san: null, side: possessiveOwner(owner), negated: negatedBefore(text, start) || /\b(?:not|never|n't)\b/i.test(m[0]), start, text: m[0] });
   }
   const unchecked: UncheckedClaim[] = [];
+  const bookExits: Claims["bookExits"] = [];
   for (const m of text.matchAll(/\bno\s+(?:good\s+|real\s+|easy\s+)?way\s+to\s+(?:save|keep|hold)\b|\binto\s+(?:a\s+)?check\b|\b(?:cannot|can't|can\s+not|could\s+not|couldn't)\s+be\s+(?:defended|saved|protected|held|guarded)\b|\bbook\s+(?:line|continuation|follow-up)\b/gi)) {
     unchecked.push({ text: m[0], reason: "a claim about every defence the facts do not list", start: m.index ?? 0 });
   }
@@ -1867,7 +1930,14 @@ export function extractClaims(sentence: string): Claims {
   }
   // A setup or a book exit the facts do not describe ("a kingside fianchetto", "where the game left book").
   for (const m of text.matchAll(/\bfianchetto(?:es|ed|ing)?\b|\b(?:left|leaves|leaving|out\s+of|outside)\s+(?:the\s+)?(?:book|theory|opening\s+theory)\b|\bwhere\s+the\s+game\s+left\s+it\b/gi)) {
-    unchecked.push({ text: m[0], reason: "a setup or book claim the facts do not give", start: m.index ?? 0 });
+    // Coach catalogue: "the game left the book with 13.h3" names the exit move: checked against the game's BOOK labels.
+    const start = m.index ?? 0;
+    const exit = /^left\s+the\s+book$/i.test(m[0]) ? /^\s+with\s+(?=\d{1,3}(?:\.\.\.|…|\.))/.exec(text.slice(start + m[0].length)) : null;
+    if (exit) {
+      bookExits.push({ start, at: start + m[0].length + exit[0].length, text: m[0] });
+      continue;
+    }
+    unchecked.push({ text: m[0], reason: "a setup or book claim the facts do not give", start });
   }
   // "instead of down a piece": a counterfactual material count no move pins down.
   for (const m of text.matchAll(/\binstead\s+of\s+(?:being\s+)?(?:up|down)\s+(?:a|an|the|one|two|three)\s+\w+/gi)) {
@@ -1925,6 +1995,10 @@ export function extractClaims(sentence: string): Claims {
     material,
     numbers,
     severities,
+    gradeCounts,
+    bookExits,
+    drawEnds,
+    listLabels,
     evals,
     mates,
     openings,

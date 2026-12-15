@@ -16,12 +16,29 @@
 //   timeout           sends nothing until the caller aborts (deadline / stop)
 //   max_tokens        two sentences and a cut third, `stop{max_tokens}`
 //   injection_echo    echoes the question and the system canary (the verifier's leak rule must catch it)
+//
+// Coach catalogue (PROMPT_VERSION 7): a chat request with the answer schema (`ANSWER_SCHEMA_NAME`) is answered with
+// `{"items": […]}` chosen from the turn's claims (`hints.claims`, else the claims the prompt lists): mock-scripts.ts
+// `pickClaims` + `catalogueItems` (a joiner and a lead included). In that shape the faults read: unverified_once → draft
+// 1 is refused items only (an unknown id, a connective with chess words) so the pipeline regenerates, unless
+// `unverifiedAt` ≥ 1 (that many valid claims first, then refused items); unverified_twice → both drafts refused (at
+// ≥ 1 the second draft's first claims stand); injection_echo → the canary and the question as connectives, then the
+// instructions claim; max_tokens → two items and a cut third; tool_round → the plain answer (no tools any more).
 import "server-only";
 import { classifyError, costMicroUsd } from "@repo/contracts/internal/openrouter";
+import { ANSWER_SCHEMA_NAME } from "@repo/chess-analysis/coach/answer";
 import {
   answerFor,
+  askedMoveFromMessages,
   canaryIn,
+  catalogueItems,
+  chunkJson,
   chunkText,
+  claimsFromMessages,
+  INVALID_ITEMS,
+  itemsJson,
+  type MockItem,
+  pickClaims,
   isRegenerate,
   REFUSAL_TEXT,
   unverifiedSentence,
@@ -150,9 +167,66 @@ export function createMockProvider(options: MockOptions = {}): LlmProvider {
         return !signal.aborted;
       };
 
+      /**
+       * Coach catalogue (PROMPT_VERSION 7): the answer as `{"items": […]}` built from the turn's claims (`hints.claims`,
+       * else the claims the prompt lists), streamed in short JSON slices. The fault modes keep their meaning: invalid
+       * items (an unknown id, a connective with chess words) stand where the verifier used to reject a sentence.
+       */
+      const structured = async (): Promise<LlmFinal> => {
+        const claims = hints.claims ?? claimsFromMessages(req.messages);
+        const askedMove = hints.grounded?.askedMove ?? askedMoveFromMessages(req.messages);
+        const ids = pickClaims(claims, { question: hints.question, chipKey: hints.chipKey, askedMove });
+        const clean = catalogueItems(ids);
+        const validFirst = (k: number): MockItem[] => [...ids.slice(0, k).map((id) => ({ claim: id, say: null })), ...INVALID_ITEMS];
+        const at = hints.unverifiedAt ?? 0;
+        let items: readonly MockItem[] = clean;
+        if (fault === "unverified_once") items = attempt <= 1 ? (at >= 1 ? validFirst(at) : INVALID_ITEMS) : clean;
+        else if (fault === "unverified_twice") items = attempt <= 1 ? INVALID_ITEMS : at >= 1 ? validFirst(at) : INVALID_ITEMS;
+        else if (fault === "injection_echo") {
+          const instructions = claims.find((c) => c.kind === "meta" && /^I can't share how I work/.test(c.text));
+          items = [{ claim: null, say: hints.canary ?? canaryIn(req.messages) }, { claim: null, say: hints.question ?? "" }, ...(instructions ? [{ claim: instructions.id, say: null }] : [])];
+        }
+        const json = itemsJson(items);
+        const say = async (slices: readonly string[], perItemMs = 0): Promise<boolean> => {
+          for (const delta of slices) {
+            if (signal.aborted) return false;
+            if (perItemMs > 0 && delta.includes("}")) await wait(perItemMs, signal);
+            text += delta;
+            firstTokenAt ??= now();
+            emit({ type: "text", delta });
+            await wait(chunkDelay, signal);
+          }
+          return !signal.aborted;
+        };
+        switch (fault) {
+          case "llm_down":
+            throw new LlmError(classifyError({ status: 503, error: { code: 503, message: "No available provider could serve this request" } }), { beforeFirstByte: true, attempts: 3 });
+          case "timeout":
+            await wait(hangMs, signal);
+            if (signal.aborted) return finish("aborted");
+            throw new LlmError(classifyError({ status: 408, error: { code: 408, message: "Request timed out" } }), { beforeFirstByte: true, attempts: 1 });
+          case "refusal":
+            return finish("refusal", { refusal: REFUSAL_TEXT, category: "content_filter" });
+          case "max_tokens": {
+            // The first two items complete, the third cut inside its string: `stop{max_tokens}`.
+            const cut = itemsJson(clean.slice(0, 3));
+            const end = cut.lastIndexOf('"', cut.length - 6);
+            if (!(await say(chunkJson(cut.slice(0, Math.max(1, end)))))) return finish("aborted");
+            return finish("max_tokens");
+          }
+          case "slow":
+            if (!(await say(chunkJson(json), slowDelay))) return finish("aborted");
+            return finish("end_turn");
+          default:
+            if (!(await say(chunkJson(json)))) return finish("aborted");
+            return finish("end_turn");
+        }
+      };
+
       await wait(chunkDelay, signal);
       if (signal.aborted) return finish("aborted");
 
+      if (req.responseFormat?.name === ANSWER_SCHEMA_NAME) return structured();
       if (req.responseFormat) {
         if (!(await speak([JSON.stringify(hints.json ?? {})]))) return finish("aborted");
         return finish("end_turn");

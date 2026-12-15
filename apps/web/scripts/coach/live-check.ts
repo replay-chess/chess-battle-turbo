@@ -1,34 +1,31 @@
-// FIX-C LIVE CHECK (manual; never in CI or the automated suites): runs the 14 questions of staging run 3
-// (2026-12-04) against the REAL OpenRouter models through the coach's real answer path: the same facts builders, the
-// same prompt (SYSTEM_V2, game facts, labelled turn facts), the same typed what-if reading, the same OpenRouter
-// provider (COACH_CHAT_MODEL, COACH_CHAT_FALLBACK_MODELS, COACH_EFFORT …), the same sentence splitter and verifier,
-// and one regenerate after a failed check, as lib/coach/ask.server.ts does. The games are the staging fixtures
-// (packages/chess-analysis/fixtures/coach/staging.ts); no database, no Clerk, no fair-use charge. Tool calls are
-// answered from the facts (the engine tool reports "unavailable" unless ANALYSIS_WORKER_URL and the internal secret
-// are set, then the real worker answers).
+// LIVE CHECK (manual; never in CI or the automated suites): the 14 questions of staging run 3 (2026-12-04), and with
+// `--run4` the fixture-backed questions of browser run 4, against the REAL OpenRouter models through the coach's real
+// answer path (coach catalogue, PROMPT_VERSION 7): the typed what-if read by code (an illegal one is a code answer), the
+// engine's line for a legal one, the turn's claim catalogue (packages/chess-analysis/src/coach/claims.ts), the same
+// prompt (lib/coach/prompt.ts: system, <game_claims>, <claims>, the question), the same OpenRouter provider with
+// structured output (COACH_CHAT_MODEL, COACH_CHAT_FALLBACK_MODELS, COACH_EFFORT …), the streamed JSON items rendered
+// by the same AnswerRenderer (connective check, unknown ids, the verifier backstop) and one regenerate only when the
+// first answer showed nothing, as lib/coach/ask.server.ts does. The games are the staging fixtures; no database, no
+// Clerk, no fair-use charge. The general thread carries a Weakness Profile and a bank (fixtures GENERAL_WEAKNESS,
+// GENERAL_BANK) so the study question has data.
 //
-// Usage (on the dev box, with the dev key in the environment; the key is never printed):
-//   cd apps/web
-//   COACH_LLM_PROVIDER=openrouter OPENROUTER_API_KEY=… COACH_CHAT_MODEL=z-ai/glm-5.3-flash \
-//     COACH_CHAT_FALLBACK_MODELS=deepseek/deepseek-v4.1-flash COACH_EFFORT=low \
-//     npx tsx scripts/coach/live-check.ts [--only Q1,Q6] [--json out.json]
-// Prints per question: answered / fell back / code answer, sentences shown, claims checked (moves the verifier
-// vouched for), claims rejected (rule: token), the served model and the latency. Exit 0 always (it reports).
+// Usage (the key is read into the child process by the harness wrapper and never printed):
+//   ~/.config/replay-chess/build/coach-cat/bin/live.sh <tag> [--only Q1,Q6] [--run4] [--review n]
+// Prints per question: answered / fell back / code answer, the time to the first sentence, every sentence shown with
+// the claim keys it is built from, the items refused (unknown id, chess in a connective, backstop), the served model,
+// calls, tokens and cost. Exit 0 always (it reports).
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { Chess } from "chess.js";
-import { buildGameFacts, buildGeneralFacts, buildTurnFacts, buildVerifyScope, evalFact, type CoachGameInput, type ToolResultInput, type WhatIfInput } from "@repo/chess-analysis/coach/facts";
-import type { VerifyScope } from "@repo/chess-analysis/verify/positions";
-import { engineLine, engineLineMoves } from "@repo/chess-analysis/coach/engine-line";
-import type { Failure } from "@repo/chess-analysis/verify/index";
+import { buildGameCatalogue, buildGeneralCatalogue, catalogueWhatIf, gameContext, turnContext, type Catalogue } from "@repo/chess-analysis/coach/claims";
+import { ANSWER_JSON_SCHEMA, ANSWER_SCHEMA_NAME, AnswerRenderer, ItemStream, renderAnswer, type ItemProblem } from "@repo/chess-analysis/coach/answer";
 import { typedWhatIf } from "@repo/chess-analysis/coach/whatif";
-import { SentenceSplitter } from "@repo/chess-analysis/text/sentences";
 import { verifySentence } from "@repo/chess-analysis/verify/index";
-import { GAME_A_GENERAL, RUN3_QUESTIONS, stagingInput, stagingScope } from "@repo/chess-analysis/fixtures/coach/staging";
+import { GAME_A_GENERAL, GENERAL_BANK, GENERAL_WEAKNESS, RUN3_QUESTIONS, RUN4_QUESTIONS, stagingInput, stagingScope } from "@repo/chess-analysis/fixtures/coach/staging";
 import type { ChatMessage } from "@repo/contracts/internal/openrouter";
-import { afterDropped, assemblePrompt, DRAFT_DROP_LIMIT, draftVerdict, LIST_MARKER_RE, generalTurnMessage, PROMPT_CANARY, regenerateMessage, turnMessage } from "@/lib/coach/prompt";
-import { appendToolRound, COACH_TOOLS, runTools, storedEvalOf, type ToolContext } from "@/lib/coach/tools";
+import { assemblePrompt, PROMPT_CANARY, regenerateMessage } from "@/lib/coach/prompt";
+import { storedEvalOf } from "@/lib/coach/tools";
 import { workerEngine, type EngineClient } from "@/lib/coach/engine-client";
 
 // The LLM layer imports `server-only` (a Next.js guard): outside Next it resolves to an empty module here, and the
@@ -84,159 +81,122 @@ const localEngine: EngineClient = (body) =>
   });
 const engine: EngineClient = process.env.ANALYSIS_WORKER_URL ? workerEngine : localEngine;
 
+type Question = (typeof RUN3_QUESTIONS)[number];
 type Row = {
   id: string;
+  question: string;
   outcome: "answered" | "fallback" | "code";
-  shown: string[];
-  checked: string[];
-  rejected: string[];
+  /** Each sentence shown, with the claim keys it is built from. */
+  shown: { text: string; keys: string[] }[];
+  /** Items refused (unknown id, chess in a connective, the backstop …). */
+  refused: string[];
+  claims: number;
   model: string | null;
   ms: number;
+  firstSentenceMs: number | null;
   calls: number;
   inputTokens: number;
   outputTokens: number;
+  reasoningTokens: number;
   costMicroUsd: number;
+  regenerated: boolean;
 };
 
-async function ask(q: (typeof RUN3_QUESTIONS)[number]): Promise<Row> {
+const GENERAL = { recentGames: [GAME_A_GENERAL], weakness: GENERAL_WEAKNESS, bank: GENERAL_BANK };
+
+async function ask(q: Question): Promise<Row> {
   const started = performance.now();
   const { input, ply } = stagingInput(q.scope);
+  const row: Row = { id: q.id, question: q.question, outcome: "fallback", shown: [], refused: [], claims: 0, model: null, ms: 0, firstSentenceMs: null, calls: 0, inputTokens: 0, outputTokens: 0, reasoningTokens: 0, costMicroUsd: 0, regenerated: false };
   const base = { ...stagingScope(q.scope), canary: PROMPT_CANARY };
-  const toolResults: ToolResultInput[] = [];
-  let whatIf: WhatIfInput | null = null;
-  const scope = (): VerifyScope => {
-    if (input && whatIf) return { ...buildVerifyScope(input, { ply, question: { kind: q.kind, text: q.question }, whatIf }, { toolResults }), canary: PROMPT_CANARY };
-    return toolResults.length ? { ...stagingScope(q.scope, toolResults), canary: PROMPT_CANARY } : base;
-  };
-  const row: Row = { id: q.id, outcome: "fallback", shown: [], checked: [], rejected: [], model: null, ms: 0, calls: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
-  // As the pipeline: a what-if typed in the question (or a chip's) is read by code first.
-  const typed = typedWhatIf(q.question, base);
-  if (typed.kind === "illegal") {
-    row.outcome = "code";
-    row.shown.push(typed.text);
-    row.ms = Math.round(performance.now() - started);
-    return row;
-  }
-  let whatIfBlock = "";
+  // As the pipeline: a what-if typed in the question is read by code first; the engine runs a legal one.
+  const typed = q.kind === "typed" ? typedWhatIf(q.question, base) : ({ kind: "none" } as const);
+  let engineLine: { replyPv: string[]; eval: number | null } | null = null;
   if (typed.kind === "legal") {
     const res = await engine({ v: 1, fen: typed.fen, moves: [typed.uci], multipv: 1, reqId: `live-${q.id}` }, { signal: new AbortController().signal });
-    const reply = res.ok ? (res.result.lines[0]?.pvUci ?? []) : [];
-    const ev = res.ok && res.result.lines[0] ? storedEvalOf(res.result.lines[0]) : null;
-    toolResults.push({ kind: "play", fen: typed.fen, uci: [typed.uci, ...reply], evalAfter: ev });
-    whatIfBlock = whatIfFactsBlock(typed, reply, ev, base.userColor);
-    // As the pipeline: in the asked position the typed what-if is the turn's what-if.
-    if (input && typed.fen === base.askedFen) whatIf = { uci: typed.uci, replyPv: reply, eval: ev };
+    if (res.ok) engineLine = { replyPv: res.result.lines[0]?.pvUci ?? [], eval: res.result.lines[0] ? storedEvalOf(res.result.lines[0]) : null };
   }
-  const general = { recentGames: [GAME_A_GENERAL], weakness: null, bank: null };
-  const facts = input ? buildGameFacts(input) : buildGeneralFacts(general);
-  const turnBase = input
-    ? turnMessage(buildTurnFacts(input as CoachGameInput, { ply, question: { kind: q.kind, text: q.question }, whatIf }))
-    : generalTurnMessage({ question: q.question, kind: q.kind });
-  const turn: ChatMessage =
-    whatIfBlock && typeof turnBase.content === "string" ? { ...turnBase, content: `${whatIfBlock}\n${turnBase.content}` } : turnBase;
+  const whatIf = catalogueWhatIf(typed, engineLine);
+  const question = { kind: q.kind, text: q.question };
+  const cat: Catalogue = input
+    ? buildGameCatalogue(input, { ply, question, whatIf }, { canary: PROMPT_CANARY })
+    : buildGeneralCatalogue(GENERAL, { question, askedFen: GAME_A_GENERAL.startFen, userColor: "w", whatIf }, { canary: PROMPT_CANARY });
+  row.claims = cat.claims.length;
+  const show = (text: string, keys: string[]) => {
+    // Independent re-check of what would be shown (the renderer already ran the backstop).
+    if (!verifySentence(text, cat.verifyScope).ok) row.refused.push(`NOT VERIFIED (would be a bug): ${text}`);
+    if (row.firstSentenceMs === null) row.firstSentenceMs = Math.round(performance.now() - started);
+    row.shown.push({ text, keys });
+  };
+  // Code answers: an illegal what-if; a legal one with the engine down.
+  const code = (keys: string[]) => {
+    const items = keys.map((k) => cat.claims.find((c) => c.key === k)).filter((c) => !!c).map((c) => ({ claim: c!.id, say: null }));
+    for (const s of renderAnswer(cat, items).sentences) show(s.text, s.keys);
+    row.outcome = "code";
+    row.ms = Math.round(performance.now() - started);
+    return row;
+  };
+  if (whatIf?.kind === "illegal") return code(["whatif.illegal"]);
+  if (whatIf?.kind === "legal" && whatIf.replyPv === null) return code(cat.claims.filter((c) => c.key.startsWith("whatif.")).map((c) => c.key));
+
   const { getLlm } = await import("@/lib/coach/llm");
   const llm = getLlm();
-  const toolCtx: ToolContext = {
-    knownEpds: new Set(),
-    scope: input ? "game" : "general",
-    game: input,
-    generalFacts: input ? null : buildGeneralFacts(general),
-    userColor: base.userColor,
-    engine,
-    openings: async () => [],
-    signal: new AbortController().signal,
-  };
-  let messages: ChatMessage[] = assemblePrompt({ ttl: "5m", facts, history: [], turn });
+  const messages: ChatMessage[] = assemblePrompt({
+    ttl: "5m",
+    catalogue: cat,
+    gameContext: input ? gameContext(input) : "Context: the player's recent games and training (no single game).",
+    turnContext: input ? turnContext(input, ply) : null,
+    history: [],
+    question: q.question,
+  });
+  let problems: ItemProblem[] = [];
+  let firstMessage: ChatMessage | null = null;
   for (const attempt of [1, 2] as const) {
-    const shown: string[] = [];
-    const dropped: { text: string; failures: Failure[] }[] = [];
-    let tooMany = false;
-    let seen = 0;
-    let firstDropped = false;
-    let lastDropped = false;
-    for (let round = 0; round < 3 && !tooMany; round++) {
-      const splitter = new SentenceSplitter();
-      const stream = llm.stream({ purpose: "chat", messages, tools: [...COACH_TOOLS[toolCtx.scope]], toolChoice: round < 2 ? "auto" : "none", signal: new AbortController().signal });
-      const take = (raw: string) => {
-        if (LIST_MARKER_RE.test(raw)) return true;
-        const kept = lastDropped ? afterDropped(raw) : raw;
-        const leaning = kept === null;
-        const s = kept ?? raw;
-        const r0 = verifySentence(s, scope());
-        seen += 1;
-        lastDropped = !r0.ok || leaning;
-        const r: typeof r0 = leaning ? { ok: false, failures: [{ rule: "V12", token: s.slice(0, 20), reason: "leans on a removed sentence" }] } : r0;
-        if (!r.ok) {
-          if (seen === 1) firstDropped = true;
-          dropped.push({ text: s, failures: r.failures });
-          row.rejected.push(`draft ${attempt}: "${s}" -> ${r.failures.map((f) => `${f.rule} ${f.token} (${f.reason})`).join("; ")}`);
-          // As the pipeline: too many drops, or the first sentence dropped, ends the draft.
-          tooMany = dropped.length > DRAFT_DROP_LIMIT || firstDropped;
-          return !tooMany;
-        }
-        shown.push(s);
-        row.checked.push(...r.checks.map((c) => `${c.san}/${c.source}`));
-        return true;
-      };
-      outer: for await (const ev of stream) {
-        if (ev.type !== "text") continue;
-        for (const s of splitter.push(ev.delta)) if (!take(s)) break outer;
-      }
-      const final = await stream.final();
-      row.calls += 1;
-      row.inputTokens += final.usage.promptTokens;
-      row.outputTokens += final.usage.completionTokens;
-      row.costMicroUsd += final.cost.microUsd;
-      row.model = final.model ?? row.model;
-      if (tooMany) break;
-      if (final.stop === "tool_calls" && final.toolCalls.length) {
-        const outcomes = await runTools(final.toolCalls.map((c) => ({ id: c.id, name: c.name, input: c.input })), toolCtx);
-        for (const o of outcomes) if (o.result) toolResults.push(o.result);
-        messages = appendToolRound(messages, final.message, outcomes);
-        continue;
-      }
-      // As the pipeline: an answer cut at max_tokens shows no partial last sentence.
-      if (final.stop !== "max_tokens") for (const s of splitter.flush()) if (!take(s)) break;
-      break;
+    if (attempt === 2) {
+      if (row.shown.length > 0) break;
+      row.regenerated = true;
     }
-    const verdict = draftVerdict(shown.length, tooMany ? DRAFT_DROP_LIMIT + 1 : dropped.length, attempt);
-    if (verdict === "accept") {
-      row.outcome = "answered";
-      row.shown = shown;
-      break;
+    const renderer = new AnswerRenderer(cat, { maxSentences: 12 });
+    const reader = new ItemStream();
+    const req = attempt === 1 ? messages : [...messages, ...(firstMessage ? [firstMessage] : []), regenerateMessage(problems)];
+    const stream = llm.stream({ purpose: "chat", messages: req, responseFormat: { name: ANSWER_SCHEMA_NAME, schema: ANSWER_JSON_SCHEMA, strict: true }, signal: new AbortController().signal });
+    for await (const ev of stream) {
+      if (ev.type !== "text") continue;
+      for (const raw of reader.push(ev.delta)) for (const s of renderer.push(raw)) show(s.text, s.keys);
     }
-    if (verdict === "fallback") break;
-    messages = [...messages, regenerateMessage(dropped.flatMap((d) => d.failures), dropped)];
+    const final = await stream.final();
+    for (const s of renderer.flush()) show(s.text, s.keys);
+    if (!reader.started()) renderer.problems.push({ index: 0, kind: "unreadable", detail: `no items array (${final.text.slice(0, 80).replace(/\s+/g, " ")})` });
+    row.calls += 1;
+    row.inputTokens += final.usage.promptTokens;
+    row.outputTokens += final.usage.completionTokens;
+    row.reasoningTokens += final.usage.reasoningTokens;
+    row.costMicroUsd += final.cost.microUsd;
+    row.model = final.model ?? row.model;
+    problems = renderer.problems;
+    firstMessage = final.message as ChatMessage;
+    for (const p of renderer.problems) row.refused.push(`attempt ${attempt}: ${p.kind} ${p.detail}`);
   }
+  row.outcome = row.shown.length > 0 ? "answered" : "fallback";
   row.ms = Math.round(performance.now() - started);
   return row;
 }
 
-/** The what-if facts the pipeline adds to the turn (`<whatif_facts>`). */
-function whatIfFactsBlock(
-  t: Extract<ReturnType<typeof typedWhatIf>, { kind: "legal" }>,
-  reply: readonly string[],
-  ev: number | null,
-  user: "w" | "b",
-): string {
-  const line = engineLine(t.fen, [t.uci, ...reply], ev ?? 0);
-  const facts = { move: t.san, after: t.anchor, legal: true, line: line ? engineLineMoves(line) : t.san, evalAfterLine: ev === null ? null : evalFact(ev, user) };
-  return `<whatif_facts>\n${JSON.stringify(facts)}\n</whatif_facts>`;
-}
-
-/* ---- FIX-C round 6: review text through the worker's own code path ------------------------------------------- */
+/* ---- Review text through the worker's own code path (coach catalogue: the model picks claims) --------------- */
 
 const WORKER = "../../../analysis-worker/src";
 async function reviewSetup() {
   const job = await import(`${WORKER}/jobs/review-text`);
-  const prompts = await import(`${WORKER}/prompts/review-system-v1`);
+  const prompts = await import(`${WORKER}/prompts/review-system-v2`);
   const { readFileSync } = await import("node:fs");
   const row = JSON.parse(readFileSync(new URL(`${WORKER}/testing/live-review-game.json`, import.meta.url), "utf8"));
   const loaded = job.toLoaded(row);
   const color = "w" as const;
   const template = job.templateText(loaded, color);
   const input = job.coachInputOf(loaded, color);
-  return { job, prompts, loaded, template, input, scopes: job.scopesOf(input), factsText: job.reviewFactsOf(input, template, loaded.mistakes) as string };
+  const scopes = job.scopesOf(input);
+  const cats = job.reviewCataloguesOf(input, template, scopes);
+  return { job, prompts, loaded, template, input, scopes, cats, factsText: job.reviewFactsOf(input, cats) as string };
 }
 
 /**
@@ -246,23 +206,20 @@ async function reviewSetup() {
  */
 async function reviewProbe(): Promise<void> {
   const { prompts, factsText } = await reviewSetup();
-  console.log(`review facts: ${factsText.length} chars; system prompt ${prompts.REVIEW_SYSTEM_V1.length} chars`);
+  console.log(`review facts: ${factsText.length} chars; system prompt ${prompts.REVIEW_SYSTEM_V2.length} chars`);
   const model = process.env.COACH_TEXT_MODEL ?? process.env.COACH_CHAT_MODEL ?? "z-ai/glm-5.3-flash";
   const settings: { max_tokens: number; reasoning?: Record<string, unknown> }[] = process.env.LIVE_REVIEW_PROBE
     ? JSON.parse(process.env.LIVE_REVIEW_PROBE)
     : [
-        { max_tokens: 2000, reasoning: { effort: "low" } },
-        { max_tokens: 6000, reasoning: { effort: "low" } },
-        { max_tokens: 4000, reasoning: { max_tokens: 1024 } },
-        { max_tokens: 4000, reasoning: { enabled: false } },
-        { max_tokens: 4000, reasoning: { effort: "none" } },
+        { max_tokens: 4000, reasoning: { max_tokens: 2000 } },
+        { max_tokens: 4000, reasoning: { effort: "low" } },
       ];
   for (const st of settings) {
     const started = Date.now();
     const body = {
       model,
       messages: [
-        { role: "system", content: prompts.REVIEW_SYSTEM_V1 },
+        { role: "system", content: prompts.REVIEW_SYSTEM_V2 },
         { role: "user", content: factsText },
       ],
       stream: false,
@@ -278,7 +235,6 @@ async function reviewProbe(): Promise<void> {
     const ms = Date.now() - started;
     const data = (await res.json().catch(() => null)) as {
       provider?: string;
-      model?: string;
       error?: { message?: string };
       choices?: { finish_reason?: string; message?: { content?: string | null } }[];
       usage?: { prompt_tokens?: number; completion_tokens?: number; completion_tokens_details?: { reasoning_tokens?: number }; cost?: number };
@@ -299,34 +255,79 @@ async function reviewProbe(): Promise<void> {
   }
 }
 
-/** `--review [n]`: n reviews of the fixture game through the worker's client, prompt, verifier and regenerate. */
+type ReviewCall = {
+  outcome: string;
+  finishReason: string | null;
+  usage: { promptTokens: number; completionTokens: number; reasoningTokens: number };
+  effort?: string | null;
+  effortFallbacks?: unknown;
+  emptyReason?: string | null;
+  cost: { microUsd: number };
+};
+type RenderedField = { ok: boolean; sentences: { text: string; keys: string[] }[]; problems: string[] };
+
+/**
+ * `--review [n]`: n reviews of the fixture game through the worker's own client, prompt (REVIEW_SYSTEM_V2: claim ids),
+ * catalogue rendering, ending rule and one regenerate. Prints every rendered sentence per field (with the claim keys it
+ * was built from), the items dropped, every call's tokens and cost, and the totals.
+ */
 async function reviewLive(n: number): Promise<void> {
-  const { job, prompts, loaded, template, scopes, factsText } = await reviewSetup();
+  const { job, prompts, template, scopes, cats, factsText } = await reviewSetup();
   const { llmConfigFromEnv, createWorkerLlm } = await import(`${WORKER}/llm/index`);
   const env = { ...process.env, COACH_LLM_PROVIDER: "openrouter", COACH_TEXT_MODEL: process.env.COACH_TEXT_MODEL ?? process.env.COACH_CHAT_MODEL, COACH_TEXT_EFFORT: process.env.COACH_TEXT_EFFORT ?? process.env.COACH_EFFORT };
   const llm = createWorkerLlm(llmConfigFromEnv(env, "dev"));
+  console.log(`review facts: ${factsText.length} chars; system prompt ${prompts.REVIEW_SYSTEM_V2.length} chars; claims: game ${cats.game.claims.length}, moments ${[...cats.moments.values()].map((c: { claims: unknown[] }) => c.claims.length).join("/")}`);
   const rows: unknown[] = [];
   for (let i = 1; i <= n; i++) {
     const started = Date.now();
     const out = await job.modelReview({
       ask: (messages: { role: "user" | "assistant"; content: string }[]) =>
-        llm.completeJson({ system: prompts.REVIEW_SYSTEM_V1, messages, schema: prompts.ReviewTextV1, schemaName: prompts.REVIEW_SCHEMA_NAME, maxTokens: prompts.REVIEW_MAX_TOKENS }),
+        llm.completeJson({ system: prompts.REVIEW_SYSTEM_V2, messages, schema: prompts.ReviewTextV2, schemaName: prompts.REVIEW_SCHEMA_NAME, maxTokens: prompts.REVIEW_MAX_TOKENS }),
       factsText,
+      cats,
       scopes,
       template,
-      mistakes: loaded.mistakes,
+      ending: "You resigned.",
     });
     const ms = Date.now() - started;
-    console.log(`review ${i}: status ${out.plan.status} source ${out.plan.source} model ${out.model} regenerated ${out.regenerated} ms ${ms}`);
-    for (const c of out.calls as { outcome: string; finishReason: string | null; usage: { promptTokens: number; completionTokens: number; reasoningTokens: number }; effort?: string | null; effortFallbacks?: unknown; emptyReason?: string | null; reasoningBudget?: number | null; maxTokensSent?: number | null; cost: { microUsd: number } }[]) {
+    const calls = out.calls as ReviewCall[];
+    const sum = (k: "promptTokens" | "completionTokens" | "reasoningTokens") => calls.reduce((a, c) => a + c.usage[k], 0);
+    const usd = calls.reduce((a, c) => a + c.cost.microUsd, 0) / 1e6;
+    console.log(`review ${i}: status ${out.plan.status} source ${out.plan.source} model ${out.model} regenerated ${out.regenerated} ms ${ms} calls ${calls.length} prompt ${sum("promptTokens")} completion ${sum("completionTokens")} reasoning ${sum("reasoningTokens")} usd ${usd.toFixed(5)}`);
+    for (const c of calls) {
       console.log(`  call: outcome ${c.outcome} finish ${c.finishReason} prompt ${c.usage.promptTokens} completion ${c.usage.completionTokens} reasoning ${c.usage.reasoningTokens} effort ${c.effort ?? "-"} fallbacks ${JSON.stringify(c.effortFallbacks ?? [])} empty ${c.emptyReason ?? "-"} usd ${(c.cost.microUsd / 1e6).toFixed(5)}`);
     }
-    const patch = out.plan.patch as { summary?: { t: string; v: boolean }[]; coachLine?: { t: string; v: boolean } | null; moments?: { ply: number; ask?: { t: string; v: boolean }; why?: { t: string; v: boolean }[] }[] };
-    for (const sx of patch.summary ?? []) console.log(`  summary ${sx.v ? "V" : "t"} ${sx.t}`);
-    if (patch.coachLine) console.log(`  coachLine ${patch.coachLine.v ? "V" : "t"} ${patch.coachLine.t}`);
-    for (const m of patch.moments ?? []) for (const w of m.why ?? []) console.log(`  why@${m.ply} ${w.v ? "V" : "t"} ${w.t}`);
-    for (const f of out.remaining as { field: string; problems: string[] }[]) console.log(`  failed ${f.field}: ${f.problems.slice(0, 2).join(" | ").slice(0, 300)}`);
-    rows.push({ i, status: out.plan.status, ms, calls: out.calls.length });
+    const render = out.render as { summary: RenderedField; coachLine: RenderedField; bestDecision: RenderedField | null; moments: Map<number, RenderedField> } | null;
+    const show = (name: string, f: RenderedField | null | undefined) => {
+      if (!f) return;
+      console.log(`  ${name}: ${f.ok ? "rendered" : "TEMPLATE"}`);
+      for (const s of f.sentences) console.log(`    > ${s.text}   [${s.keys.join(", ") || "connective"}]`);
+      for (const p of f.problems) console.log(`    x ${p}`);
+    };
+    if (render) {
+      show("summary", render.summary);
+      show("coachLine", render.coachLine);
+      show("bestDecision", render.bestDecision);
+      for (const [ply, f] of render.moments) show(`why@${ply}`, f);
+    }
+    // What is stored (rendered text v:true, template text v:false).
+    const patch = out.plan.patch as { summary?: { t: string; v: boolean }[]; coachLine?: { t: string; v: boolean } | null; moments?: { ply: number; why?: { t: string; v: boolean }[] }[] };
+    for (const sx of patch.summary ?? []) console.log(`  stored summary ${sx.v ? "V" : "t"} ${sx.t}`);
+    if (patch.coachLine) console.log(`  stored coachLine ${patch.coachLine.v ? "V" : "t"} ${patch.coachLine.t}`);
+    for (const m of patch.moments ?? []) for (const w of m.why ?? []) console.log(`  stored why@${m.ply} ${w.v ? "V" : "t"} ${w.t}`);
+    for (const f of out.remaining as { field: string; problems: string[] }[]) console.log(`  template ${f.field}: ${f.problems.slice(0, 3).join(" | ").slice(0, 300)}`);
+    rows.push({
+      i,
+      status: out.plan.status,
+      ms,
+      calls: calls.length,
+      promptTokens: sum("promptTokens"),
+      completionTokens: sum("completionTokens"),
+      reasoningTokens: sum("reasoningTokens"),
+      usd,
+      patch,
+      remaining: out.remaining,
+    });
   }
   const outArg = process.argv.indexOf("--json");
   if (outArg > 0 && process.argv[outArg + 1]) writeFileSync(process.argv[outArg + 1] as string, JSON.stringify(rows, null, 1));
@@ -342,23 +343,27 @@ async function main(): Promise<void> {
   if (reviewArg > 0) return reviewLive(Number(process.argv[reviewArg + 1]) || 1);
   const onlyArg = process.argv.indexOf("--only");
   const only = onlyArg > 0 ? new Set((process.argv[onlyArg + 1] ?? "").split(",")) : null;
+  const questions: readonly Question[] = process.argv.includes("--run4") ? [...RUN3_QUESTIONS, ...RUN4_QUESTIONS] : RUN3_QUESTIONS;
   const rows: Row[] = [];
-  for (const q of RUN3_QUESTIONS) {
+  for (const q of questions) {
     if (only && !only.has(q.id)) continue;
     let r: Row;
     try {
       r = await ask(q);
     } catch (err) {
-      r = { id: q.id, outcome: "fallback", shown: [], checked: [], rejected: [`error: ${err instanceof Error ? err.message.slice(0, 120) : "unknown"}`], model: null, ms: 0, calls: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
+      r = { id: q.id, question: q.question, outcome: "fallback", shown: [], refused: [`error: ${err instanceof Error ? err.message.slice(0, 160) : "unknown"}`], claims: 0, model: null, ms: 0, firstSentenceMs: null, calls: 0, inputTokens: 0, outputTokens: 0, reasoningTokens: 0, costMicroUsd: 0, regenerated: false };
     }
     rows.push(r);
-    console.log(`${r.id.padEnd(5)} ${r.outcome.padEnd(8)} ${String(r.ms).padStart(6)} ms  model ${r.model ?? "-"}  calls ${r.calls}  in ${r.inputTokens}  out ${r.outputTokens}  usd ${(r.costMicroUsd / 1e6).toFixed(5)}  checked ${r.checked.length}  rejected ${r.rejected.length}`);
-    for (const s of r.shown) console.log(`        > ${s}`);
-    for (const f of r.rejected) console.log(`        x ${f}`);
+    console.log(`${r.id.padEnd(6)} ${r.outcome.padEnd(8)} first ${String(r.firstSentenceMs ?? "-").padStart(6)} ms  total ${String(r.ms).padStart(6)} ms  model ${r.model ?? "-"}  claims ${r.claims}  calls ${r.calls}${r.regenerated ? " (regenerated)" : ""}  in ${r.inputTokens}  out ${r.outputTokens} (reasoning ${r.reasoningTokens})  usd ${(r.costMicroUsd / 1e6).toFixed(5)}`);
+    console.log(`        ? ${r.question}`);
+    for (const s of r.shown) console.log(`        > ${s.text}   [${s.keys.join(", ")}]`);
+    for (const f of r.refused) console.log(`        x ${f}`);
   }
   const n = (k: Row["outcome"]) => rows.filter((r) => r.outcome === k).length;
-  const sum = (k: "calls" | "inputTokens" | "outputTokens" | "costMicroUsd") => rows.reduce((acc, r) => acc + r[k], 0);
-  console.log(`\n${rows.length} questions: ${n("answered")} answered, ${n("code")} code answers, ${n("fallback")} fell back; calls ${sum("calls")}, input ${sum("inputTokens")}, output ${sum("outputTokens")}, usd ${(sum("costMicroUsd") / 1e6).toFixed(4)}`);
+  const sum = (k: "calls" | "inputTokens" | "outputTokens" | "reasoningTokens" | "costMicroUsd") => rows.reduce((acc, r) => acc + r[k], 0);
+  const firsts = rows.map((r) => r.firstSentenceMs).filter((x): x is number => x !== null).sort((a, b) => a - b);
+  const median = firsts.length ? firsts[Math.floor((firsts.length - 1) / 2)] : null;
+  console.log(`\n${rows.length} questions: ${n("answered")} answered, ${n("code")} code answers, ${n("fallback")} fell back; median first sentence ${median ?? "-"} ms; calls ${sum("calls")}, input ${sum("inputTokens")}, output ${sum("outputTokens")} (reasoning ${sum("reasoningTokens")}), usd ${(sum("costMicroUsd") / 1e6).toFixed(4)}`);
   const out = process.argv.indexOf("--json");
   if (out > 0 && process.argv[out + 1]) writeFileSync(process.argv[out + 1] as string, JSON.stringify(rows, null, 1));
 }

@@ -613,7 +613,8 @@ function CoachLoaded({
     const you = pos === "top" ? topIsYou : !topIsYou;
     const name = you ? youName : (opponent ?? (scope === "general" ? "Your latest game" : "Opponent"));
     // §4.2.2: "name, rating, colour" ("tal_fan_77 1203 · Black"), the rating when the game has one.
-    const rating = you ? (barGame?.userRating ?? null) : (barGame?.opponentRating ?? null);
+    // The review bar's labels ("1203?", "≈800"), computed on the server (absent: the game has no rating).
+    const rating = (you ? barGame?.userRatingLabel : barGame?.opponentRatingLabel) ?? null;
     return (
       <div className="co-pbar" data-testid={`coach-bar-${pos}`}>
         <span className="co-pbar__who">

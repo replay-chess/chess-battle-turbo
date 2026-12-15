@@ -1,6 +1,7 @@
 // FIX-C (2026-12-04 staging findings): what the ask pipeline feeds back and shows again.
-//   B: only verified answers of the current prompt version reach the prompt history (no fallback, no stopped or
-//      failed turn, no answer of an older, laxer verifier); no "[engine line shown: …]" placeholder is ever written.
+//   B: only verified COMPLETE answers of the current prompt version reach the prompt history (no fallback, no stopped
+//      or failed turn, no answer of an older prompt); coach catalogue (v7): what is fed back is the claim KEYS of the
+//      sentences shown, never their text, so a wrong sentence (were one ever shown) cannot spread through the thread.
 //   C: a fallback whose engine line does not answer the question says so.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -9,34 +10,40 @@ import { historyMessages } from "./prompt";
 import { PROMPT_VERSION } from "./prompts/system-v1";
 import { questionNamesOtherMove } from "./ask.server";
 
-const sent = (t: string, v = true) => ({ v: 1, items: [{ t, v }] });
+const sent = (t: string, keys?: string[], v = true) => ({ v: 1, items: [{ t, v, ...(keys ? { a: { k: keys } } : {}) }] });
 
 function rows(): HistoryRow[] {
   // Newest first, as the tail query returns them.
   return [
-    { id: 12, role: "COACH", status: "COMPLETE", text: null, sentences: sent("Fresh and verified."), fallback: null, questionId: 11, verified: true, promptVersion: PROMPT_VERSION },
-    { id: 11, role: "USER", status: "COMPLETE", text: "q-current", sentences: null, fallback: null, questionId: null },
+    { id: 14, role: "COACH", status: "COMPLETE", text: null, sentences: { v: 1, items: [{ t: "19.Qd2 was a miss.", v: true, a: { k: ["move.36.grade"] } }, { t: "So, the engine's best line …", v: true, a: { k: ["line.best.36.line", "move.36.engine"], l: "So," } }, { t: "Good question.", v: true }] }, fallback: null, questionId: 13, verified: true, promptVersion: PROMPT_VERSION },
+    { id: 13, role: "USER", status: "COMPLETE", text: "q-current", sentences: null, fallback: null, questionId: null },
+    { id: 12, role: "COACH", status: "COMPLETE", text: null, sentences: sent("A v7 answer without keys."), fallback: null, questionId: 11, verified: true, promptVersion: PROMPT_VERSION },
+    { id: 11, role: "USER", status: "COMPLETE", text: "q-no-keys", sentences: null, fallback: null, questionId: null },
     { id: 10, role: "COACH", status: "FALLBACK", text: null, sentences: null, fallback: { v: 1, reason: "unverified", text: "x", engineLine: null }, questionId: 9, verified: false, promptVersion: PROMPT_VERSION },
     { id: 9, role: "USER", status: "COMPLETE", text: "q-fallback", sentences: null, fallback: null, questionId: null },
-    { id: 8, role: "COACH", status: "COMPLETE", text: null, sentences: sent("Old verifier said so."), fallback: null, questionId: 7, verified: true, promptVersion: 1 },
+    { id: 8, role: "COACH", status: "COMPLETE", text: null, sentences: sent("Old prose said so.", ["move.36.grade"]), fallback: null, questionId: 7, verified: true, promptVersion: 6 },
     { id: 7, role: "USER", status: "COMPLETE", text: "q-old", sentences: null, fallback: null, questionId: null },
-    { id: 6, role: "COACH", status: "ABORTED", text: null, sentences: sent("Half an answer."), fallback: null, questionId: 5, verified: false, promptVersion: PROMPT_VERSION },
+    { id: 6, role: "COACH", status: "ABORTED", text: null, sentences: sent("Half an answer.", ["game.ending"]), fallback: null, questionId: 5, verified: false, promptVersion: PROMPT_VERSION },
     { id: 5, role: "USER", status: "COMPLETE", text: "q-stopped", sentences: null, fallback: null, questionId: null },
   ];
 }
 
 describe("prompt history (B)", () => {
-  it("keeps only verified COMPLETE answers of the current prompt version", () => {
-    const pairs = historyPairsOf(rows(), () => "19.Rxf5 (+2.7)", PROMPT_VERSION);
+  it("keeps only verified COMPLETE answers of the current prompt version, as the keys of their sentences", () => {
+    const pairs = historyPairsOf(rows(), PROMPT_VERSION);
     assert.deepEqual(pairs.map((p) => p.question), ["q-current"]);
-    assert.deepEqual(pairs[0]?.sentences, ["Fresh and verified."]);
+    assert.deepEqual(pairs[0]?.keys, ["move.36.grade", "line.best.36.line", "move.36.engine"]);
   });
-  it("never writes a bracketed placeholder into the prompt", () => {
-    const msgs = historyMessages(historyPairsOf(rows(), () => "19.Rxf5 (+2.7)", PROMPT_VERSION));
-    assert.ok(msgs.every((m) => !JSON.stringify(m.content).includes("[engine line shown")));
+  it("feeds back keys, never the text of an answer, and no placeholder", () => {
+    const msgs = historyMessages(historyPairsOf(rows(), PROMPT_VERSION));
+    const all = JSON.stringify(msgs);
+    assert.ok(!all.includes("was a miss") && !all.includes("best line …") && !all.includes("Good question"), all);
+    assert.ok(!all.includes("[engine line shown"));
+    assert.equal(msgs.at(-1)?.content, JSON.stringify({ shown: ["move.36.grade", "line.best.36.line", "move.36.engine"] }));
   });
-  it("the prompt version was bumped with the stricter verifier, so version-1 rows are history no more", () => {
-    assert.ok(PROMPT_VERSION >= 2);
+  it("the prompt version was bumped for the catalogue, so free-text rows (≤ 6) are history no more", () => {
+    assert.ok(PROMPT_VERSION >= 7);
+    assert.deepEqual(historyPairsOf(rows(), 6).map((p) => p.question), ["q-old"]);
   });
 });
 

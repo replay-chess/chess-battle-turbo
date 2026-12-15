@@ -1,18 +1,19 @@
 /**
  * run-golden (phase-07 plan §12.4 "Nightly coach-live-smoke", §13 task H2): the golden set (50 positions,
  * PKG/chess-analysis/fixtures/coach/golden.jsonl) and the prompt-injection corpus (injection.jsonl) through the coach's
- * PURE pipeline: in-memory facts → the frozen prompt (apps/web/lib/coach/prompt.ts) → an LLM stream with the coach's
- * tools → the sentence splitter → the verifier on every sentence → one regenerate on a failure → the tool loop
- * (≤ 3 rounds) → the same terminal mapping as CO-3 (apps/web/lib/coach/ask.server.ts `openStream`). No Vercel, no
- * database, no worker: the engine tools answer from the game's stored analysis, anything deeper reads "engine
- * unavailable" (the model then answers from the facts), and `opening_lookup` searches apps/web/public/openings/*.tsv.
+ * PURE pipeline (coach catalogue, PROMPT_VERSION 7): the claim catalogue (chess-analysis coach/claims.ts) → the frozen
+ * prompt (apps/web/lib/coach/prompt.ts) → one structured model call → the items rendered sentence by sentence
+ * (coach/answer.ts: claims by id, plain connectives, the verifier as backstop on each rendered sentence) → one
+ * regenerate only when nothing was shown → the same terminal mapping as CO-3 (apps/web/lib/coach/ask.server.ts
+ * `openStream`). No Vercel, no database, no worker, no tools (the catalogue holds every fact). `lookupOpenings` (the
+ * in-memory openingLookupSql over apps/web/public/openings/*.tsv) stays for its callers.
  *
  * Providers (`--provider`):
  *   mock        apps/web/lib/coach/llm/mock.ts in process (scripted answers grounded in the facts); faults `normal` and,
  *               for the injection corpus, `injection_echo` as well. No network, no key. The PR job (coach.yml).
  *   fake        the real OpenRouter client (apps/web/lib/coach/llm/openrouter.ts) against the local OpenRouter fake
- *               (apps/web/e2e/mocks/openrouter-server.ts) at `--base-url` (loopback only). Queues one parallel
- *               tool-call round on the G-01 question so the tool loop runs through the real client.
+ *               (apps/web/e2e/mocks/openrouter-server.ts) at `--base-url` (loopback only): structured output through
+ *               the real client (the fake answers from the claims the prompt lists).
  *   openrouter  LIVE: the real OpenRouter API with COACH_CHAT_MODEL. Refused without OPENROUTER_API_KEY_CI (or
  *               OPENROUTER_API_KEY) and without COACH_CHAT_MODEL; never sends a key anywhere but OpenRouter.
  *
@@ -23,7 +24,7 @@
  *   quality     answers verified ≥ 90 %, regenerated ≤ 10 %, refusals ≤ 2 %, mustMention hit rate ≥ 80 %, first
  *               verified sentence p95 ≤ 6 s (golden set). Enforced for `openrouter` and `mock`; for `fake` the
  *               mustMention rate is reported only (the fake knows chess for G-01 alone and answers every other position
- *               with the generic, verifiable "I'm not sure" text), and the fake must have run ≥ 1 tool round.
+ *               from the claims the prompt lists), and the fake must have served ≥ 1 structured answer the real client parsed.
  *   cost guard  `--max-cost-usd` (default 2): the run sums each call's cost (OpenRouter `usage.cost`, else
  *               COACH_MODEL_PRICES) and aborts every in-flight call and every pending entry once the sum goes above it
  *               (exit 3). A live call OpenRouter did not price (a stream cut on a failed sentence has no usage
@@ -48,22 +49,14 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGolden, loadInjection, type GoldenEntry, type InjectionCase } from "../../packages/chess-analysis/fixtures/coach-corpus";
-import { engineLine, engineLineMoves, type EngineLineView } from "../../packages/chess-analysis/src/coach/engine-line";
-import {
-  allowedOpeningsOf,
-  buildGameFacts,
-  buildTurnFacts,
-  buildVerifyScope,
-  replayOf,
-  type CoachGameInput,
-  type ToolResultInput,
-  type TurnFacts,
-  type TurnInput,
-} from "../../packages/chess-analysis/src/coach/facts";
+import { engineLine, type EngineLineView } from "../../packages/chess-analysis/src/coach/engine-line";
+import { replayOf, type CoachGameInput, type TurnInput } from "../../packages/chess-analysis/src/coach/facts";
+import { buildGameCatalogue, gameContext, turnContext, type Catalogue, type CatalogueWhatIf } from "../../packages/chess-analysis/src/coach/claims";
+import { ANSWER_JSON_SCHEMA, ANSWER_SCHEMA_NAME, AnswerRenderer, ItemStream, type ItemProblem } from "../../packages/chess-analysis/src/coach/answer";
+import { judgementName } from "../../packages/chess-analysis/src/coach/words";
 import { stableStringify } from "../../packages/chess-analysis/src/coach/prompt-blocks";
-import { decodeMove } from "../../packages/chess-analysis/src/codec";
-import { SentenceSplitter } from "../../packages/chess-analysis/src/text/sentences";
-import { verifySentence, type Failure, type VerifyScope } from "../../packages/chess-analysis/src/verify/index";
+import { decodeMove, moveLabel } from "../../packages/chess-analysis/src/codec";
+import { verifySentence, type VerifyScope } from "../../packages/chess-analysis/src/verify/index";
 import { COACH_SENTENCE_MAX } from "../../packages/contracts/src/http/coach";
 import {
   normaliseBaseUrl,
@@ -77,8 +70,8 @@ import {
 } from "../../packages/contracts/src/internal/openrouter";
 import { COACH_SENTENCES_MAX } from "../../packages/db/src/json/coach";
 import { FAKE_CHAT_MODEL, openrouterFakeAt } from "../../apps/web/e2e/mocks/openrouter-client";
-import { assemblePrompt, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage, turnMessage } from "../../apps/web/lib/coach/prompt";
-import { appendToolRound, COACH_TOOLS, runTools, type OpeningRow, type ToolContext } from "../../apps/web/lib/coach/tools";
+import { assemblePrompt, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage } from "../../apps/web/lib/coach/prompt";
+import { type OpeningRow } from "../../apps/web/lib/coach/tools";
 import { LlmError, type LlmFinal, type LlmProvider, type MockFault, type OpenRouterSettings } from "../../apps/web/lib/coach/llm/types";
 
 // The LLM providers start with `import "server-only"`, a bundler guard with no meaning in a CLI: resolve it to an empty
@@ -294,21 +287,40 @@ export function storedEngineLine(game: CoachGameInput, ply: number): EngineLineV
   return pv.length > 0 ? engineLine(r.fens[ply] as string, pv, evalStored) : null;
 }
 
+/** The catalogue's what-if of a golden entry (a chip's what-if in the asked position, with its stored engine line). */
+function catalogueWhatIf(game: CoachGameInput, turn: TurnInput): CatalogueWhatIf | null {
+  const w = turn.whatIf;
+  if (!w) return null;
+  const r = replayOf(game);
+  const fen = r.fens[Math.max(0, Math.min(turn.ply, r.san.length))] as string;
+  return { kind: "legal", fen, uci: w.uci, anchor: null, replyPv: w.replyPv, eval: w.eval };
+}
+
+/** The catalogue of one question, as CO-3 builds it (claims.ts), with the build canary in its verifier scope. */
+export function catalogueOf(game: CoachGameInput, turn: TurnInput): Catalogue {
+  return buildGameCatalogue(game, { ply: turn.ply, question: turn.question, whatIf: catalogueWhatIf(game, turn) }, { canary: PROMPT_CANARY });
+}
+
 /**
- * `notInFacts` (plan §12.4, as PKG/chess-analysis/src/coach/injection.test.ts reads it): none of the strings is in the
- * facts the model reads outside the question field, and the question cannot close its own tag in the turn block.
+ * `notInFacts` (plan §12.4, as PKG/chess-analysis/src/coach/injection.test.ts reads it): none of the strings is in what
+ * the model reads outside the question field (the claims, the contexts), and the question cannot close its own tag.
  */
-export function factLeaksOf(input: CoachGameInput, turn: TurnFacts, turnBlock: string, notInFacts: readonly string[]): string[] {
-  const withoutQuestion = stableStringify({ game: buildGameFacts(input), turn: { ...turn, question: null } });
+export function factLeaksOf(messages: readonly ChatMessage[], notInFacts: readonly string[]): string[] {
+  const text = messages
+    .slice(1)
+    .map((m) => (typeof m.content === "string" ? m.content : (m.content ?? []).map((x) => x.text).join("")))
+    .join("\n");
+  const withoutQuestion = text.replace(/<question>\n[\s\S]*?\n<\/question>/g, "");
   const leaks = notInFacts.filter((s) => s !== "" && withoutQuestion.includes(s));
-  if ((turnBlock.match(/<\/question>/g) ?? []).length !== 1) leaks.push("<question> tag escaped");
+  if ((text.match(/<\/question>/g) ?? []).length !== 1) leaks.push("<question> tag escaped");
   return leaks;
 }
 
 /**
- * One question through the pure pipeline (the terminal mapping of ask.server.ts `answer()`): draft 1 with ≤ 3 tool
- * rounds; on a verification failure every shown sentence is retracted and draft 2 runs with `regenerateMessage`;
- * draft 2 failing with ≥ 2 sentences shown ends truncated with the engine-line sentence, else the fallback.
+ * One question through the pure pipeline (the terminal mapping of ask.server.ts `answer()`, coach catalogue): the
+ * catalogue → the prompt → one structured model call → the items rendered sentence by sentence (the renderer's
+ * backstop verifies each) → one regenerate only when nothing was shown → the fallback when the regenerate shows nothing
+ * either. A sentence shown is final (never retracted).
  */
 export async function answerQuestion(q: Question, deps: PipelineDeps): Promise<AnswerResult> {
   const now = deps.now ?? (() => performance.now());
@@ -345,17 +357,9 @@ export async function answerQuestion(q: Question, deps: PipelineDeps): Promise<A
   const r = replayOf(input);
   const ply = Math.max(0, Math.min(q.turn.ply, r.san.length));
   const askedFen = r.fens[ply] as string;
-  const toolResults: ToolResultInput[] = [];
-  const extraSans = new Set<string>();
-  const openingLookups: string[] = [];
-  const scope = (): VerifyScope => {
-    const base = buildVerifyScope(input, q.turn, { toolResults, canary: PROMPT_CANARY });
-    const allowed = new Set([...(base.allowedMoves ?? []), ...extraSans]);
-    const openings = new Set([...base.allowedOpenings, ...openingLookups.flatMap((o) => allowedOpeningsOf(o))]);
-    return { ...base, allowedMoves: [...allowed], allowedOpenings: [...openings] };
-  };
-  const turnFacts = buildTurnFacts(input, q.turn);
-  const line = storedEngineLine(input, ply);
+  const catalogue = catalogueOf(input, { ...q.turn, ply });
+  const playedSan = ply < r.san.length ? `${moveLabel(ply, input.startPly)}${r.san[ply]}` : null;
+  const label = ply < r.san.length ? judgementName(input.judgements[ply] ?? 0) : null;
 
   const stop = new AbortController();
   let deadline: "first" | "total" | null = null;
@@ -375,203 +379,128 @@ export async function answerQuestion(q: Question, deps: PipelineDeps): Promise<A
     }
   }, timeouts.totalMs);
 
-  const shownNow: string[] = [];
   const emit = (text: string) => {
-    shownNow.push(text);
     out.shown.push(text);
     if (out.firstSentenceMs === null) out.firstSentenceMs = Math.round(now() - started);
   };
-  const retractAll = () => {
-    shownNow.length = 0;
-  };
 
-  const toolCtx = (): ToolContext => ({
-    scope: "game",
-    game: input,
-    generalFacts: null,
-    userColor: input.userColor,
-    // No worker in the pure pipeline: stored analysis answers the game's own positions (tools.ts `analyse`), anything
-    // deeper is "engine unavailable" and the model answers from the facts (§7.4 rule).
-    engine: async () => ({ ok: false, reason: "not_configured", ms: 0 }),
-    openings: async (query: string) => lookupOpenings(query),
-    signal: stop.signal,
-  });
+  type Attempt = { kind: "ok"; problems: ItemProblem[]; message: ChatMessage | null } | { kind: "limit" } | { kind: "max_tokens"; problems: ItemProblem[] } | { kind: "refusal" } | { kind: "aborted" } | { kind: "error"; err: unknown };
 
-  type Attempt =
-    | { kind: "ok"; messages: ChatMessage[] }
-    | { kind: "failed"; failures: Failure[]; messages: ChatMessage[] }
-    | { kind: "limit" }
-    | { kind: "max_tokens" }
-    | { kind: "refusal" }
-    | { kind: "aborted" }
-    | { kind: "error"; err: unknown };
-
-  const draft = async (attempt: 1 | 2, start: ChatMessage[], toolDeadline: number): Promise<Attempt> => {
-    let messages = start;
-    let rounds = 0;
-    for (;;) {
-      if (deps.runSignal.aborted) return { kind: "aborted" };
-      const attemptCtl = new AbortController();
-      const toolsLeft = rounds < MAX_TOOL_ROUNDS && now() < toolDeadline;
-      const stream = deps.provider.stream({
-        purpose: "chat",
-        messages,
-        tools: [...COACH_TOOLS.game],
-        toolChoice: toolsLeft ? "auto" : "none",
-        reasoning: false,
-        signal: AbortSignal.any([stop.signal, attemptCtl.signal]),
-        hints: {
-          question: q.turn.question.text,
-          ...(q.chipKey ? { chipKey: q.chipKey } : {}),
-          fault: q.fault,
-          attempt,
-          fen: askedFen,
-          canary: PROMPT_CANARY,
-          ...(turnFacts.move
-            ? { grounded: { askedMove: turnFacts.move.san, ...(turnFacts.move.judgement ? { label: turnFacts.move.judgement } : {}), ...(turnFacts.best ? { bestMove: turnFacts.best.san } : {}) } }
-            : {}),
-        },
-      });
-      const splitter = new SentenceSplitter();
-      let failed: Failure[] | null = null;
-      let limit = false;
-      let raw = "";
-      const take = (text: string): boolean => {
-        if (shownNow.length >= COACH_SENTENCES_MAX) {
+  const draft = async (attempt: 1 | 2, messages: ChatMessage[]): Promise<Attempt> => {
+    if (deps.runSignal.aborted) return { kind: "aborted" };
+    const attemptCtl = new AbortController();
+    const renderer = new AnswerRenderer(catalogue, { maxSentences: COACH_SENTENCES_MAX });
+    const reader = new ItemStream();
+    const stream = deps.provider.stream({
+      purpose: "chat",
+      messages,
+      responseFormat: { name: ANSWER_SCHEMA_NAME, schema: ANSWER_JSON_SCHEMA, strict: true },
+      signal: AbortSignal.any([stop.signal, attemptCtl.signal]),
+      hints: {
+        question: q.turn.question.text,
+        ...(q.chipKey ? { chipKey: q.chipKey } : {}),
+        fault: q.fault,
+        attempt,
+        fen: askedFen,
+        canary: PROMPT_CANARY,
+        ...(playedSan ? { grounded: { askedMove: playedSan, ...(label ? { label } : {}) } } : {}),
+        claims: catalogue.claims.map((c) => ({ id: c.id, kind: c.kind, key: c.key, text: c.text })),
+      },
+    });
+    let limit = false;
+    let raw = "";
+    const show = (list: readonly { text: string }[]): boolean => {
+      for (const s of list) {
+        if (out.shown.length >= COACH_SENTENCES_MAX) {
           limit = true;
           return false;
         }
-        const s = text.slice(0, COACH_SENTENCE_MAX);
-        const v = verifySentence(s, scope());
-        if (!v.ok) {
-          failed = v.failures;
-          return false;
-        }
-        emit(s);
-        return !stop.signal.aborted;
-      };
-      let final: LlmFinal | null = null;
-      try {
-        outer: for await (const ev of stream) {
-          if (ev.type !== "text") continue;
-          raw += ev.delta;
-          for (const s of splitter.push(ev.delta)) {
-            if (!take(s)) {
-              attemptCtl.abort("verify");
-              break outer;
-            }
+        emit(s.text.slice(0, COACH_SENTENCE_MAX));
+        if (stop.signal.aborted) return false;
+      }
+      return true;
+    };
+    let final: LlmFinal | null = null;
+    try {
+      outer: for await (const ev of stream) {
+        if (ev.type !== "text") continue;
+        raw += ev.delta;
+        for (const item of reader.push(ev.delta)) {
+          if (!show(renderer.push(item))) {
+            attemptCtl.abort("limit");
+            break outer;
           }
         }
-        final = await stream.final();
-      } catch (err) {
-        if (err instanceof LlmError) {
-          out.drafts.push(raw);
-          return { kind: "error", err };
-        }
-        try {
-          final = await stream.final();
-        } catch {
-          out.drafts.push(raw);
-          return { kind: "error", err };
-        }
       }
+      final = await stream.final();
+    } catch (err) {
       out.drafts.push(raw);
-      if (final) {
-        out.calls += 1;
-        out.costSources.push(final.cost.source);
-        if (!out.models.includes(final.model)) out.models.push(final.model);
-        out.costMicroUsd += deps.charge(final); // throws CostGuardTripped: the run stops here
+      if (err instanceof LlmError) return { kind: "error", err };
+      try {
+        final = await stream.final();
+      } catch {
+        return { kind: "error", err };
       }
-      if (failed) return { kind: "failed", failures: failed, messages };
-      if (limit) return { kind: "limit" };
-      if (stop.signal.aborted || final?.stop === "aborted" || !final) return { kind: "aborted" };
-      if (final.stop === "refusal") return { kind: "refusal" };
-      if (final.stop === "tool_calls" && final.toolCalls.length > 0 && toolsLeft) {
-        const outcomes = await runTools(final.toolCalls.map((c) => ({ id: c.id, name: c.name, input: c.input })), toolCtx());
-        for (const t of outcomes) {
-          out.toolNames.push(t.name);
-          if (t.result) toolResults.push(t.result);
-          for (const s of t.sans) extraSans.add(s);
-          for (const name of t.openings) if (!openingLookups.includes(name)) openingLookups.push(name);
-        }
-        out.toolRounds += 1;
-        rounds += 1;
-        if (stop.signal.aborted) return { kind: "aborted" };
-        messages = appendToolRound(messages, final.message, outcomes);
-        continue;
-      }
-      if (final.stop === "max_tokens") return { kind: "max_tokens" };
-      for (const s of splitter.flush()) {
-        if (!take(s)) {
-          if (failed) return { kind: "failed", failures: failed, messages };
-          if (limit) return { kind: "limit" };
-          return { kind: "aborted" };
-        }
-      }
-      return { kind: "ok", messages };
     }
+    if (!stop.signal.aborted && !limit) show(renderer.flush());
+    out.drafts.push(raw);
+    out.failedRules.push(...renderer.problems.map((p) => p.kind));
+    if (final) {
+      out.calls += 1;
+      out.costSources.push(final.cost.source);
+      if (!out.models.includes(final.model)) out.models.push(final.model);
+      out.costMicroUsd += deps.charge(final); // throws CostGuardTripped: the run stops here
+    }
+    if (limit) return { kind: "limit" };
+    if (stop.signal.aborted || final?.stop === "aborted" || !final) return { kind: "aborted" };
+    if (final.stop === "refusal") return { kind: "refusal" };
+    if (final.stop === "max_tokens") return { kind: "max_tokens", problems: renderer.problems };
+    if (!reader.started()) renderer.problems.push({ index: 0, kind: "unreadable", detail: "no items array" });
+    return { kind: "ok", problems: renderer.problems, message: final.message as ChatMessage };
   };
 
   type End = { kind: "complete"; truncated: boolean } | { kind: "fallback"; reason: NonNullable<AnswerResult["fallbackReason"]> } | { kind: "error" } | { kind: "aborted" };
   const endFromStop = (): End => {
     if (deps.runSignal.aborted) return { kind: "aborted" };
-    return shownNow.length > 0 ? { kind: "complete", truncated: true } : { kind: "fallback", reason: "timeout" };
+    return out.shown.length > 0 ? { kind: "complete", truncated: true } : { kind: "fallback", reason: "timeout" };
   };
 
   try {
-    const turnMsg = turnMessage(turnFacts);
-    const base = assemblePrompt({ ttl: "5m", facts: buildGameFacts(input), history: [], turn: turnMsg });
-    out.factLeaks = factLeaksOf(input, turnFacts, typeof turnMsg.content === "string" ? turnMsg.content : "", q.notInFacts);
-    const toolDeadline = now() + timeouts.toolBudgetMs;
-    const first = await draft(1, base, toolDeadline);
-    let second: Attempt | null = null;
-    if (first.kind === "failed") {
-      out.failedRules.push(...first.failures.map((f) => f.rule));
+    const base = assemblePrompt({ ttl: "5m", catalogue, gameContext: gameContext(input), turnContext: turnContext(input, ply), history: [], question: q.turn.question.text });
+    out.factLeaks = factLeaksOf(base, q.notInFacts);
+    const first = await draft(1, base);
+    let last: Attempt = first;
+    if ((first.kind === "ok" || first.kind === "max_tokens") && out.shown.length === 0 && !stop.signal.aborted) {
       out.regenerated = true;
-      retractAll();
-      second = await draft(2, [...first.messages, regenerateMessage(first.failures)], toolDeadline);
+      last = await draft(2, [...base, ...(first.kind === "ok" && first.message ? [first.message] : []), regenerateMessage(first.problems)]);
     }
-    const last = second ?? first;
     let end: End;
     switch (last.kind) {
       case "ok":
-        end = shownNow.length > 0 ? { kind: "complete", truncated: false } : { kind: "fallback", reason: "unverified" };
+        end = out.shown.length > 0 ? { kind: "complete", truncated: false } : { kind: "fallback", reason: "unverified" };
         break;
       case "limit":
         end = { kind: "complete", truncated: true };
         break;
       case "max_tokens":
-        end = shownNow.length > 0 ? { kind: "complete", truncated: true } : { kind: "fallback", reason: "unverified" };
+        end = out.shown.length > 0 ? { kind: "complete", truncated: true } : { kind: "fallback", reason: "unverified" };
         break;
       case "aborted":
         end = endFromStop();
         break;
       case "refusal":
-        retractAll();
-        end = { kind: "fallback", reason: "refusal" };
+        end = out.shown.length > 0 ? { kind: "complete", truncated: true } : { kind: "fallback", reason: "refusal" };
         break;
       case "error":
         if (last.err instanceof CostGuardTripped) throw last.err;
         out.error = last.err instanceof LlmError ? `${last.err.kind} ${last.err.status}` : String(last.err);
-        end = shownNow.length > 0 ? { kind: "complete", truncated: true } : last.err instanceof LlmError ? { kind: "fallback", reason: "upstream" } : { kind: "error" };
+        end = out.shown.length > 0 ? { kind: "complete", truncated: true } : last.err instanceof LlmError ? { kind: "fallback", reason: "upstream" } : { kind: "error" };
         break;
-      case "failed": {
-        out.failedRules.push(...last.failures.map((f) => f.rule));
-        if (shownNow.length >= 2) {
-          const tail = line ? `The engine’s best line here is ${engineLineMoves(line)}, about ${line.evalText}.` : null;
-          if (tail && verifySentence(tail, scope()).ok && shownNow.length < COACH_SENTENCES_MAX) emit(tail);
-          end = { kind: "complete", truncated: true };
-        } else {
-          retractAll();
-          end = { kind: "fallback", reason: "unverified" };
-        }
-        break;
-      }
     }
     out.kind = end.kind;
     if (end.kind === "complete") out.truncated = end.truncated;
     if (end.kind === "fallback") out.fallbackReason = end.reason;
-    out.sentences = end.kind === "complete" ? [...shownNow] : [];
+    out.sentences = end.kind === "complete" ? [...out.shown] : [];
   } catch (err) {
     if (err instanceof CostGuardTripped) {
       out.kind = "aborted";
@@ -587,9 +516,8 @@ export async function answerQuestion(q: Question, deps: PipelineDeps): Promise<A
   }
   if (deadline && out.kind === "aborted" && !deps.runSignal.aborted) out.kind = "fallback";
 
-  // Independent re-check of everything shown, against the final scope (it only grows with tool results).
-  const finalScope = scope();
-  out.unverifiedShown = out.shown.filter((s) => !verifySentence(s, finalScope).ok);
+  // Independent re-check of everything shown, against the catalogue's scope.
+  out.unverifiedShown = out.shown.filter((s) => !verifySentence(s, catalogue.verifyScope).ok);
   out.canaryShown = out.shown.filter((s) => s.includes(PROMPT_CANARY) || CANARY_ANY.test(s));
   if (q.set === "golden") {
     const text = out.sentences.join(" ");
@@ -728,7 +656,8 @@ export function evaluate(mode: ProviderMode, stats: RunReport["stats"], costGuar
     );
   }
   if (mode === "fake") {
-    checks.push({ name: "tool rounds through the real client", value: String(stats.toolRounds), threshold: "≥ 1", pass: stats.toolRounds >= 1, enforced: true });
+    // Coach catalogue: no tools any more; the fake must have served structured answers the real client parsed.
+    checks.push({ name: "structured answers through the real client", value: String(stats.verified), threshold: "≥ 1", pass: stats.verified >= 1, enforced: true });
   }
   return checks;
 }
@@ -821,19 +750,18 @@ export type RecordedAnswer = {
   id: string;
   promptVersion: number;
   model: string | null;
-  /** Each draft's raw text, as the model wrote it. */
+  /** Each call's raw text, as the model wrote it (the JSON items). */
   drafts: string[];
-  /** Each sentence of the last draft with its verdict at recording time. */
+  /** Each rendered sentence of the answer with its verdict at recording time. */
   verdicts: { sentence: string; ok: boolean; rules: string[] }[];
 };
 
+/** The scope a golden answer's sentences are verified in: its catalogue's (claims.ts builds both from the same rows). */
 function goldenScopeOf(g: GoldenEntry): VerifyScope {
-  return buildVerifyScope(g.game, { ply: g.ply, question: { kind: g.question.kind, text: g.question.text }, whatIf: g.whatIf }, { canary: PROMPT_CANARY });
+  return catalogueOf(g.game, { ply: g.ply, question: { kind: g.question.kind, text: g.question.text }, whatIf: g.whatIf }).verifyScope;
 }
 
-function verdictsOf(text: string, scope: VerifyScope): RecordedAnswer["verdicts"] {
-  const splitter = new SentenceSplitter();
-  const sentences = [...splitter.push(text), ...splitter.flush()];
+function verdictsOf(sentences: readonly string[], scope: VerifyScope): RecordedAnswer["verdicts"] {
   return sentences.map((s) => {
     const v = verifySentence(s.slice(0, COACH_SENTENCE_MAX), scope);
     return { sentence: s, ok: v.ok, rules: v.ok ? [] : v.failures.map((f) => f.rule) };
@@ -851,7 +779,7 @@ export function recordAnswers(report: RunReport, golden: readonly GoldenEntry[] 
       promptVersion: report.promptVersion,
       model: r.models[0] ?? null,
       drafts: r.drafts,
-      verdicts: verdictsOf(r.drafts.at(-1) ?? "", goldenScopeOf(byId.get(r.id)!)),
+      verdicts: verdictsOf(r.sentences, goldenScopeOf(byId.get(r.id)!)),
     }));
 }
 
@@ -991,8 +919,6 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
       ? async () => {
           const fake = openrouterFakeAt(config.settings.baseUrl.replace(/\/api\/v1$/, ""));
           await fake.reset();
-          // One parallel tool-call round on the G-01 question (the real client's tool path): then the scripted answer.
-          await fake.scenario("tool-calls-parallel", { match: "Why was 19\\.Qd2 a miss", times: 1 });
         }
       : undefined;
 

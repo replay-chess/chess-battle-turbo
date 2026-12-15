@@ -45,6 +45,18 @@ export const COACH_STORED_CHECK_SOURCES = ["game", "engine", "tool", "whatif"] a
  */
 export const CoachStoredSentence = Sentence.extend({
   c: z.array(z.object({ san: z.string().min(1).max(10), source: z.enum(COACH_STORED_CHECK_SOURCES) })).max(12).optional(),
+  /**
+   * Coach catalogue (prompt version 7): how the sentence was assembled: the claim keys (`k`, ≤ 2) and the connectives
+   * (`l` the lead, `j` the joiner), so a replay rebuilds the catalogue and renders it again, and the thread history
+   * feeds back keys, never prose. Optional: older rows and connective-only sentences have none.
+   */
+  a: z
+    .object({
+      k: z.array(z.string().min(1).max(60)).min(1).max(2),
+      l: z.string().min(1).max(80).optional(),
+      j: z.string().min(1).max(40).optional(),
+    })
+    .optional(),
 });
 export type CoachStoredSentence = z.infer<typeof CoachStoredSentence>;
 

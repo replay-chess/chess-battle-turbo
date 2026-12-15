@@ -25,7 +25,7 @@ import { JOB_MAX_ATTEMPTS, JOB_PRIORITY } from "@repo/contracts/internal/jobs";
 import { REVIEW_TEXT_LIMITS, type ReviewTextLimits } from "@repo/contracts/limits";
 import { entitledSqlText } from "@repo/db/billing/entitled-sql";
 import { num, stmt, type Row, type Statement } from "../../db/client";
-import { REVIEW_PROMPT_VERSION } from "../../prompts/review-system-v1";
+import { REVIEW_PROMPT_VERSION } from "../../prompts/review-system-v2";
 import { NOW } from "../../queue/claim";
 import type { FinalBatchContext, FinalBatchExtension, FinalBatchSink } from "./types";
 

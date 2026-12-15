@@ -162,3 +162,20 @@ describe("statements", () => {
     assert.match(sql.text, /t\."userId" = \$\d+ AND t\.kind = \$\d+::"CoachContextKind" AND t\."subjectKey" = \$\d+/);
   });
 });
+
+// 2026-12 dev browser pass: the coach bars dropped the provisional "?" and showed a bot as "800" where the review
+// shows "≈800". The labels follow the review bar's rule.
+import { ratingLabels } from "./context.server";
+
+describe("player-bar rating labels (the review's rule)", () => {
+  const game = { userRating: 1203, opponentRating: 800, opponentIsBot: true, timeClass: "RAPID" };
+  it("a bot opponent is approximate; the member's own rating carries the pool's provisional mark", () => {
+    const pools = [{ pool: "RAPID", rating: 1203, games: 2, source: "row" }] as unknown as Parameters<typeof ratingLabels>[1];
+    assert.deepEqual(ratingLabels(game, pools), { opponentRatingLabel: "≈800", userRatingLabel: "1203?" });
+  });
+  it("no pool ratings (play-hub-v3 off) or an established pool: no mark; a member opponent: no ≈", () => {
+    assert.deepEqual(ratingLabels({ ...game, opponentIsBot: false }, undefined), { opponentRatingLabel: "800", userRatingLabel: "1203" });
+    const settled = [{ pool: "RAPID", rating: 1203, games: 40, source: "row" }] as unknown as Parameters<typeof ratingLabels>[1];
+    assert.equal(ratingLabels(game, settled).userRatingLabel, "1203");
+  });
+});
