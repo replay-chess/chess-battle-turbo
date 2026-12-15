@@ -269,7 +269,7 @@ export function BankCard({ bank, isNew, track }: { bank: HomeBank; isNew: boolea
         </div>
       ) : null}
       <Link
-        className={cn(buttonVariants({ variant: "secondary" }), "hm-tile__cta")}
+        className={cn(buttonVariants({ variant: "secondary" }), "hm-tile__cta whitespace-normal")}
         href={cta.href}
         prefetch={false}
         onClick={() => (cta.kind === "how" ? undefined : track.bankCtaClicked?.(bank.due))}
@@ -324,7 +324,9 @@ export function WeekCard({
 }
 
 export function PlayCard({ links = HOME_LINKS }: { links?: HomeLinks }) {
-  const btn = cn(buttonVariants({ variant: "secondary" }), "w-full");
+  // fix-r4 (staging 2026-12-15, 768 × 723 and 960 × 1100): a narrow tile wraps its label inside the button instead of
+  // spilling it out ("Quick Match · 5+3", "Review 7 · About 5 min"); the button kit sets whitespace-nowrap.
+  const btn = cn(buttonVariants({ variant: "secondary" }), "w-full whitespace-normal text-center");
   return (
     <section className="hm-card hm-tile hm-play hm-tall" aria-labelledby="home-play-h" data-testid="home-play">
       <h2 className="hm-lbl" id="home-play-h">

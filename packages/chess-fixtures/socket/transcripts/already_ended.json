@@ -9,7 +9,7 @@
     "w": {
       "primary": "already_ended",
       "actions": "none",
-      "toast": "already_ended"
+      "zone": "ended"
     }
   },
   "steps": [

@@ -178,6 +178,30 @@ test("FIX-2 (§10.2): train.outbox.age_s on every applied flush; failed flushes 
   }
 });
 
+test("2026-12-15 staging: an applied batch refetches a mounted Weakness Profile (its puzzle rating moved) and marks it stale elsewhere", async () => {
+  const bc = Object.getOwnPropertyDescriptor(globalThis, "BroadcastChannel");
+  Object.defineProperty(globalThis, "BroadcastChannel", { value: undefined, configurable: true, writable: true });
+  const qc = new QueryClient();
+  const calls: { queryKey: unknown; refetchType?: string }[] = [];
+  const real = qc.invalidateQueries.bind(qc);
+  qc.invalidateQueries = ((o: { queryKey: unknown; refetchType?: string }) => {
+    calls.push({ queryKey: o.queryKey, refetchType: o.refetchType });
+    return real(o as never);
+  }) as typeof qc.invalidateQueries;
+  const sentry: OutboxSentry = { metric: () => undefined, breadcrumb: () => undefined, capture: () => undefined };
+  const uninstall = installAttemptsSync(USER, qc, { now: () => NOW, isOnline: () => true, sentry });
+  try {
+    for (const a of attempts(1, 21)) await enqueueAttempt(USER, a, { storage });
+    assert.equal((await flushAttempts(USER, { send: async (b) => okResult(b), storage, locks: noLock })).status, "sent");
+    const weakness = calls.filter((c) => JSON.stringify(c.queryKey) === JSON.stringify(["train", "weakness"]));
+    assert.ok(weakness.some((c) => c.refetchType === "active"), "a mounted profile refetches");
+    assert.ok(weakness.some((c) => c.refetchType === "none"), "and it is marked stale for the next mount");
+  } finally {
+    uninstall();
+    if (bc) Object.defineProperty(globalThis, "BroadcastChannel", bc);
+  }
+});
+
 test("an invalid batch is split: the good attempts land, the bad one is dropped with an event", async () => {
   const list = attempts(3);
   for (const a of list) await enqueueAttempt(USER, a, { storage });

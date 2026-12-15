@@ -47,7 +47,7 @@ test.describe("challenge expiry @p9", () => {
     await clickReady(J, "challenge-new");
     await J.waitForURL((u) => /^\/play\/friend\/[0-9A-HJKMNP-TV-Z]{8}$/.test(u.pathname) && !u.pathname.endsWith(code));
     await expect(J.getByTestId("challenge-share")).toHaveAttribute("data-state", "waiting");
-    await expect(J.getByTestId("challenge-eyebrow")).toHaveText("Friend game · Rapid 15+10 · from the start");
+    await expect(J.getByTestId("challenge-eyebrow")).toHaveText("Friend game · Rapid 15+10 · rated · from the start");
     await clickReady(J, "challenge-cancel");
   });
 });

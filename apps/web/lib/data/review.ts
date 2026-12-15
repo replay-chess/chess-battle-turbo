@@ -35,8 +35,8 @@ export const reviewVisible = cache(
  * own card carries the pool's provisional mark with `play-hub-v3` on (fix-r3; A1 does the same, so a refetch agrees).
  */
 export const getReview = cache(async (viewer: Viewer, ref: string): Promise<ReviewDTO> => {
-  const [{ dto }, flags] = await Promise.all([readReview(rawDb(prisma), viewer, ref, (await requestNow()).getTime()), getFlags(viewer)]);
-  return flags["play-hub-v3"] ? withOwnReviewProvisional(dto, viewer.ratings) : dto;
+  const [{ dto, row }, flags] = await Promise.all([readReview(rawDb(prisma), viewer, ref, (await requestNow()).getTime()), getFlags(viewer)]);
+  return flags["play-hub-v3"] ? withOwnReviewProvisional(dto, viewer.ratings, row.ratedSinceStart) : dto;
 });
 
 /** ReviewStatusDTO for `qk.review.status(ref)` (the game-over card's server seed). */

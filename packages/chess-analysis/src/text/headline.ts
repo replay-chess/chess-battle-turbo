@@ -15,9 +15,12 @@
 // is always clean, so in last place it could never apply. "Dropped" names the piece the opponent's best reply wins
 // (facts.ts replyLoss), and is not used when the move allowed a forced mate (the reply that "wins a pawn" may be the
 // mate itself). A worst moment from the mate rules uses its label like any other.
+// When the game's own next move is known (`gameReplyUci`) and did not take the material, nothing was dropped yet
+// (2026-12-15 staging: "Dropped a knight · move 8" although Black answered 8…Nh6): one piece left en prise reads
+// "Left {a knight} hanging · move {n}", a bigger trade the opponent passed up reads "Blunder · move {n}".
 
 import { J, moveNo, type JudgementCode } from "../codec";
-import { APOS, article, PIECE_NAME, play, replyLoss, settleTrade, tradePhrase, value } from "./facts";
+import { APOS, article, hangingPiece, PIECE_NAME, play, replyLoss, settleTrade, tradePhrase, value } from "./facts";
 
 export const HEADLINE_MAX = 80;
 
@@ -33,6 +36,8 @@ export interface HeadlineInput {
     playedUci: string;
     bestUci: string | null;
     replyUci: string | null;
+    /** The opponent's actual next move in the game (null: the game ended there); omitted = unknown (as before). */
+    gameReplyUci?: string | null;
     /** The position after the move is a forced mate against the member (a "dropped piece" would understate it). */
     mateAgainst: boolean;
   } | null;
@@ -60,7 +65,15 @@ export function headlineText(h: HeadlineInput): string {
   const bestSan = w.bestUci ? (play(w.fenBefore, w.bestUci)?.move.san ?? null) : null;
   if (w.code === J.MISS) return bestSan ? cap(`Missed ${bestSan} · move ${n}`) : `Missed chance · move ${n}`;
   if (w.code === J.BLUNDER) {
-    const r = replyLoss(w.fenBefore, w.playedUci, w.replyUci);
+    let r = replyLoss(w.fenBefore, w.playedUci, w.replyUci);
+    if (!w.mateAgainst && r && r.net >= 1 && w.gameReplyUci !== undefined) {
+      const g = replyLoss(w.fenBefore, w.playedUci, w.gameReplyUci);
+      if (!g || g.net < 1) {
+        const piece = hangingPiece(r);
+        return piece ? cap(`Left ${piece} hanging · move ${n}`) : `Blunder · move ${n}`;
+      }
+      r = g;
+    }
     if (!w.mateAgainst && r && r.net >= 1) {
       // "Dropped" for one piece given for at most a pawn (the archive's "Dropped a bishop"); a bigger trade names what
       // came back ("Lost the queen for a knight and a pawn"), from every piece both sides took (regression:

@@ -129,7 +129,11 @@
 
   /* top bar (phones): "Opera Game · Challenge 1/3" + Story */
   .ls-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; }
-  .ls-topbar__t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .ls-topbar__t { display: flex; white-space: nowrap; overflow: hidden; min-width: 0; }
+  .ls-topbar__name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .ls-topbar__ch { flex: none; white-space: pre; }
+  /* fix-r4 (staging 2026-12-15 m7): on the narrowest phones "Opera Game · 1/3", not "OPERA… · CHALLENGE 1/3" */
+  @media (max-width: 400px) { .ls-topbar__word { display: none; } }
   .ls-topbar__ib { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--cb-text); cursor: pointer; }
   .ls-topbar__ib[aria-pressed="true"] { background: var(--cb-accent); color: var(--cb-accent-fg, #fff); }
 

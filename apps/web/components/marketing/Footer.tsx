@@ -26,7 +26,7 @@ export function MarketingFooter({ variant = "full", className }: { variant?: "fu
       <footer
         data-testid="mkt-footer-compact"
         className={cn(
-          "flex h-10 flex-none items-center gap-[18px] border-t border-cb-border px-8 text-xs text-cb-text-soft max-sm:hidden vh620:hidden",
+          "flex h-11 flex-none items-center gap-[18px] border-t border-cb-border px-8 text-xs text-cb-text-soft max-sm:hidden vh620:hidden",
           className,
         )}
       >

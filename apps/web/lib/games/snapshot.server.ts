@@ -148,6 +148,9 @@ export function looseMeta(raw: unknown): GameRecord["meta"] {
   if (typeof m.prefixStartMoveNo === "number") out.prefixStartMoveNo = m.prefixStartMoveNo;
   if (m.position && typeof m.position === "object") out.position = m.position as NonNullable<GameRecord["meta"]>["position"];
   if (typeof m.rev === "number") out.rev = m.rev;
+  // P9 `meta.source`: the header's "· rated" / "· casual" (2026-12-15 staging: the first paint of a capped friend game
+  // read "FRIEND GAME · 5+3" until the socket's state said "CASUAL", because the page's snapshot dropped it).
+  if (m.source === "queue" || m.source === "challenge") out.source = m.source;
   if (m.drawOffers && typeof m.drawOffers === "object") out.drawOffers = m.drawOffers as { w: number; b: number };
   if (m.abortedBy === "w" || m.abortedBy === "b" || m.abortedBy === "timeout" || m.abortedBy === "stale" || m.abortedBy === "no_show") {
     out.abortedBy = m.abortedBy;

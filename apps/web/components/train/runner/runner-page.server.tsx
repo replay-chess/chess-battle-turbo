@@ -5,12 +5,14 @@
 // reload resumes). A router prefetch (`Next-Router-Prefetch` / `Purpose: prefetch`) renders the skeleton only and never
 // calls the service: a prefetch must never create a session (links to these URLs are prefetch={false} anyway).
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { SessionCreate, type SessionPayload } from "@repo/contracts/http/train";
 import { ApiError } from "@/lib/api/api-error";
 import { requestNow } from "@/lib/api/now";
 import { requireMemberPage } from "@/lib/auth/require-member-page";
+import { getViewer } from "@/lib/auth/viewer";
 import { getFlags } from "@/lib/flags";
 import { getSession, openSession } from "@/lib/train/sessions.server";
 import { bankSpec, puzzlesSpec, resumeRef, returnPath, specSource, wantsPicker, type SearchParams } from "@/features/train/session-spec";
@@ -32,6 +34,33 @@ function errorKind(err: unknown): { kind: SessionErrorKind; retryAfterSec: numbe
   return err instanceof ApiError ? sessionErrorKindOf(err) : null;
 }
 
+/** `?s=<ref>`'s session, once per request (the page and its tab title share it: no extra statement). */
+export const sessionByRef = cache(async (ref: string): Promise<SessionPayload> => {
+  const viewer = await getViewer();
+  if (!viewer) throw new ApiError("not_found");
+  return getSession(viewer, ref, await requestNow());
+});
+
+/**
+ * The runner's tab title, from its session (2026-12-15 staging: an opening-lines session on /train/bank/session read
+ * "Mistake Bank Drill"): the resumed session's kind, else the URL's spec. Errors fall back to the route's default.
+ */
+export async function runnerTitle(route: RunnerRoute, searchParams: SearchParams): Promise<string> {
+  const fallback = route === "/train/puzzles" ? "Puzzles" : "Mistake Bank Drill";
+  if (isPrefetchRequest(await headers())) return fallback;
+  const ref = resumeRef(searchParams);
+  try {
+    if (ref) {
+      const payload = await sessionByRef(ref);
+      if (isOpeningSession(payload)) return "Opening Lines";
+      return payload.kind === "daily" ? "Today’s Training" : payload.kind === "weakness" ? "Weakness Drill" : fallback;
+    }
+  } catch {
+    return fallback;
+  }
+  return route === "/train/bank/session" && bankSpec(searchParams).kind === "daily" ? "Today’s Training" : fallback;
+}
+
 export async function RunnerPage({ route, searchParams }: { route: RunnerRoute; searchParams: SearchParams }) {
   const h = await headers();
   if (isPrefetchRequest(h)) return <RunnerSkeleton />;
@@ -45,7 +74,7 @@ export async function RunnerPage({ route, searchParams }: { route: RunnerRoute; 
   let created = false;
   try {
     const now = await requestNow();
-    if (ref) payload = await getSession(viewer, ref, now);
+    if (ref) payload = await sessionByRef(ref);
     else ({ payload, created } = await openSession(viewer, SessionCreate.parse(spec), now));
   } catch (err) {
     if (err instanceof ApiError && err.code === "not_found") notFound();

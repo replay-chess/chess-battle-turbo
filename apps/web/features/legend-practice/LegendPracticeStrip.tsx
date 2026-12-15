@@ -16,7 +16,7 @@ export function LegendPracticeStrip() {
       data-testid="legend-practice-strip"
     >
       <span className="g-lbl">Legend practice</span> <span className="g-soft">{LEGEND_STRIP_TEXT}</span>{" "}
-      <Link href="/games" prefetch={false} className="inline-flex min-h-6 items-center whitespace-nowrap font-medium underline underline-offset-3 decoration-current/25 hover:decoration-current">
+      <Link href="/games" prefetch={false} className="tap-target inline-flex min-h-6 items-center whitespace-nowrap font-medium underline underline-offset-3 decoration-current/25 hover:decoration-current">
         Your games
       </Link>
     </div>

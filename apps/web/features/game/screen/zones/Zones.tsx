@@ -85,7 +85,7 @@ export function StudyZone() {
   const meReady = ctx.spectator ? false : (study?.ready[ctx.me] ?? false);
   const card = state.position;
   return (
-    <div className="g-zone" data-variant="soft" data-testid="zone-study">
+    <div className="g-zone g-study" data-variant="soft" data-testid="zone-study">
       <div className="g-zone__row">
         <Ring size={52} progress={cd.progress} />
         <div className="g-zone__col">

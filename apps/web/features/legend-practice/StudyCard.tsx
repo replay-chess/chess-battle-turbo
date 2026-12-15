@@ -34,7 +34,7 @@ export function StudyCard({ legend }: { legend: LegendBlock }) {
   const last5 = view.modifiers.has("study_last5") || cd.ms <= 5_000;
   const heroSide = card?.legendSide ?? me;
   return (
-    <div className="g-zone" data-variant="soft" data-testid="legend-study-card">
+    <div className="g-zone g-study" data-variant="soft" data-testid="legend-study-card">
       <div className="g-zone__row">
         <Ring size={52} progress={cd.progress} />
         <div className="g-zone__col">

@@ -89,6 +89,7 @@ function row(overrides: Partial<ReviewRow> = {}): ReviewRow {
     momentsCount: content.moments.length,
     oppAccuracy: graded.accuracy.b,
     oppPhaseAccuracy: [92, 88, -1],
+    ratedSinceStart: 0,
     positionRef: null,
     legendMoveNumber: null,
     legendMeta: null,

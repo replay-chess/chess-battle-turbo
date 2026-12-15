@@ -551,8 +551,8 @@ export function sessionSummaryFixture(state: SummaryState): SessionSummary {
         subtitle: "5 of 5 on the first try. Forks just passed 70% mastery.",
         stats: { solved: 5, total: 5, firstTry: 5, withHint: 0, skipped: 0 },
         grades: [
-          { grade: "again", n: 0, intervalLabel: "< 10 min" },
-          { grade: "hard", n: 0, intervalLabel: "2 days" },
+          { grade: "again", n: 0, intervalLabel: "—" },
+          { grade: "hard", n: 0, intervalLabel: "—" },
           { grade: "good", n: 4, intervalLabel: "4 days" },
           { grade: "easy", n: 1, intervalLabel: "9 days" },
         ],

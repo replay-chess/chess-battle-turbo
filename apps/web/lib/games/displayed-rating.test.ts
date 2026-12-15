@@ -91,4 +91,15 @@ describe("withOwnReviewProvisional", () => {
     const noRating = { ...d, players: { ...d.players, w: { ...d.players.w, rating: null } } };
     assert.equal(withOwnReviewProvisional(noRating, pools).players.w.provisional, undefined);
   });
+
+  // Fix round 4 (2026-12-15 staging m3): A was "2780?" when game 1 started and is established now (6 rated games, 2 of
+  // them since game 1 started, game 1 included): the review of game 1 keeps the "?" of its start, like the number.
+  it("the mark is the provisional state at the game's start (ratedSinceStart), not today's", () => {
+    const now = pools.map((r) => ({ ...r, games: 6 }));
+    assert.equal(withOwnReviewProvisional(dto("rapid"), now, 2).players.w.provisional, true, "4 rated games at the start");
+    assert.equal(withOwnReviewProvisional(dto("rapid"), now, 1).players.w.provisional, false, "5 at the start: established then");
+    assert.equal(withOwnReviewProvisional(dto("rapid"), now, 0).players.w.provisional, false);
+    assert.equal(withOwnReviewProvisional(dto("rapid"), now, 99).players.w.provisional, true, "never below 0");
+    assert.equal(withOwnReviewProvisional(dto("rapid"), now, null).players.w.provisional, false, "unknown: today's state");
+  });
 });

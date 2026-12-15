@@ -75,15 +75,19 @@ export function serviceWorkerScope(): ServiceWorkerScopeLike | null {
   return globalThis instanceof g.ServiceWorkerGlobalScope ? (globalThis as unknown as ServiceWorkerScopeLike) : null;
 }
 
-/** The message shapes the pages post (lib/pwa/sw-user.ts, lib/auth/sign-out.ts, lib/pwa/useUpdate.ts). */
+/**
+ * The message shapes the pages post (lib/pwa/sw-user.ts, lib/auth/sign-out.ts, lib/pwa/useUpdate.ts,
+ * lib/pwa/take-over.ts).
+ */
 export type WorkerMessage =
   | { type: "SET_USER"; ref: string | null }
   | { type: "PURGE_USER" }
-  | { type: "SKIP_WAITING" };
+  | { type: "SKIP_WAITING" }
+  | { type: "TAKE_OVER_IF_SAFE" };
 
 export function isWorkerMessage(data: unknown): data is WorkerMessage {
   if (!data || typeof data !== "object") return false;
   const m = data as { type?: unknown; ref?: unknown };
   if (m.type === "SET_USER") return m.ref === null || (typeof m.ref === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(m.ref));
-  return m.type === "PURGE_USER" || m.type === "SKIP_WAITING";
+  return m.type === "PURGE_USER" || m.type === "SKIP_WAITING" || m.type === "TAKE_OVER_IF_SAFE";
 }

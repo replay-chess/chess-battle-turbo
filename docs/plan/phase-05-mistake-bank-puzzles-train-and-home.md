@@ -457,7 +457,7 @@ Grade bar: `role="group" aria-label="How well did you know it?"`, 4 buttons `Aga
 | *saving* (no board) | the client navigated with `?n=<graded>` and the server has fewer attempts | "Saving your results…" (`role="status"`); R3 refetched every 1 s up to 5 times; then the real summary or, if still short, the partial summary with "Some results are still syncing." |
 | *abandoned / empty* | 0 attempts | `redirect('/train')` |
 
-Interval label per grade = median `scheduledDays` of this session's attempts with that grade (minutes when < 1 day), else the default preview label (rct-b T6).
+Interval label per grade = median `scheduledDays` of this session's attempts with that grade (minutes when < 1 day), else the default preview label (rct-b T6) **Fix round 4 (2026-12-15 staging):** a grade no attempt of the session got shows "—" instead of the default (new-card) preview label, which disagreed with the grade buttons of a reviewed card ("Hard 9 days" on the button, "Hard 2 days" in the summary); the column now only shows what the session scheduled, the numbers the buttons showed.
 
 Stat definitions (per distinct item, so a re-queued pass-2 item is not counted twice): **Solved** = items whose last pass was solved without Show Solution; **First try** = items solved on pass 1 with no hint, no wrong move; **With a hint** = items whose solving pass used a hint; **Skipped** = items skipped for today; the grade table counts every graded attempt (pass 2 included).
 

@@ -373,7 +373,8 @@ export function deriveViewState(g: ClientGame, serverNow: number): ViewState {
 
   // ── toast (store toasts plus the derived ones) ──
   let toast: Toast | null = g.toast;
-  if (primary === "already_ended") toast = { code: "already_ended", kind: "info", at: 0 };
+  // A reopened finished game says "This game has already ended" once, in its zone (title, result line, review link):
+  // the derived toast repeated it in the bottom status line (2026-12-15 staging), so there is none.
   if (primary === "study_reconnect") toast = { code: "study_reconnect", kind: "warn", at: 0 };
   // "martin_k accepted. Colours swapped: you play Black." stays up through the rematch's study phase, for the player
   // who OFFERED only: the one who accepted knows (FIX-A: both saw "<offerer> accepted").

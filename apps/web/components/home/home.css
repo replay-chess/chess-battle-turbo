@@ -13,9 +13,13 @@
  * The board sizes are the design's formulas; 100vw/100dvh are the viewport the board measures.
  */
 @layer components {
-  .hm-root { height: 100%; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  /* fix-r4: Home's own width is a container (`hm`): the two-column grid needs room the viewport media queries cannot
+     see (the rail takes 64 px of a 601–1100 px landscape window). */
+  .hm-root { height: 100%; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); container: hm / inline-size; }
   .hm { box-sizing: border-box; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px 24px 16px; color: var(--cb-text); }
-  .hm-root > .hm { overflow: hidden; scrollbar-gutter: auto; }
+  /* fix-r4: the region scrolls rather than clips when even the two columns are taller than the page (the longest names
+     at 1023 × 600); where the content fits nothing changes. */
+  .hm-root > .hm { overflow-x: hidden; overflow-y: auto; scrollbar-gutter: auto; }
   .hm-lbl { margin: 0; font: 500 0.6875rem/1.3 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
   .hm-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   .hm-soft { color: var(--cb-text-soft); }
@@ -35,12 +39,16 @@
 
   /* Grid */
   .hm-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr); gap: 16px; }
-  .hm-main { display: flex; flex-direction: column; justify-content: center; gap: 16px; min-height: 0; min-width: 0; }
+  /* `safe center`: a column taller than its row starts at the top instead of spilling above it over the greeting
+     (fix-r4, staging 2026-12-15 at 768 × 723: "CONTINUE · TODAY" over "Good evening"). */
+  .hm-main { display: flex; flex-direction: column; justify-content: safe center; gap: 16px; min-height: 0; min-width: 0; }
   /* fix-r3: no Continue / Start-here card → the cards start at the top (no empty hero slot above them). */
   .hm-main:not([data-hero]) { justify-content: flex-start; }
 
   /* Continue / Start here */
-  .hm-cont { padding: 20px; display: flex; gap: 24px; align-items: center; }
+  /* never shorter than its content (fix-r4: a min-height 0 card shrank under the longest copy and drew it over its
+     own border); the column overflows into the page's region instead */
+  .hm-cont { padding: 20px; display: flex; gap: 24px; align-items: center; flex-shrink: 0; }
   .hm-board { flex: none; width: max(160px, min(calc(100dvh - 330px), calc(100vw - 900px), 520px)); line-height: 0; }
   .hm-cont__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   .hm-h2 { margin: 0; font-size: 1.25rem; font-weight: 500; line-height: 1.25; }
@@ -131,6 +139,23 @@
     .hm-board { width: min(calc(50cqw - 24px), 40dvh); }
     /* size-contained: Recent games takes the row the grid gives it (its list scrolls), at least 168 px; it never makes
        the page taller by itself */
+    .hm-recent { min-height: 168px; contain: size; }
+  }
+  /* The same one column wherever Home itself is narrower than the two-column grid needs (fix-r4, staging 2026-12-15:
+     at 768 × 723 the rail mode left the main column 340 px, so the Continue text ran into a 116 px column, the trio's
+     buttons spilled out of 103 px tiles and the labels overlapped). The grid wants 300 px for Recent games, a board
+     and a readable text column beside it, and three tiles of ≥ 150 px: about 880 px of Home. Landscape windows of
+     601–943 px (rail) and portrait windows wider than the tab-bar range land here. Before the phone rules below, which
+     win where both apply. Keep in step with the media block above. */
+  @container hm (max-width: 879px) {
+    .hm { padding: 12px 16px 12px; }
+    .hm-root > .hm { overflow-y: auto; overscroll-behavior: contain; }
+    .hm-grid { min-height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(168px, 1fr); gap: 12px; }
+    .hm-main { justify-content: flex-start; gap: 12px; }
+    .hm-trio { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .hm-trio > .hm-bank { grid-column: 1 / -1; }
+    .hm-cont { container-type: inline-size; padding: 14px; gap: 16px; }
+    .hm-board { width: min(calc(50cqw - 24px), 40dvh); }
     .hm-recent { min-height: 168px; contain: size; }
   }
 

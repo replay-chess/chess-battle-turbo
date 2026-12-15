@@ -158,7 +158,8 @@ describe("P11 catalogue adapter (Postgres, real Data Cache)", { skip: url ? fals
 
   it("searchOpenings: P8 scoring over the seeded openings; ECO, name and move queries; ≤ 48; 0 statements warm", async () => {
     const cold = await countQueries(() => cat.searchOpenings("Sicilian"));
-    assert.equal(cold.statements, 6, "cold: the slug index, then the five letter volumes, one statement each");
+    // fix-r4: one statement fills the slug index and the five letter volumes (it was six, one per entry).
+    assert.equal(cold.statements, 1, "cold: one statement over the openings fills the slug index and the five letter volumes");
     const sicilian = cold.result;
     assert.ok(sicilian.length > 0 && sicilian.length <= cat.OPENING_SEARCH_MAX);
     assert.ok(sicilian.every((o) => o.name.toLowerCase().includes("sicilian")));

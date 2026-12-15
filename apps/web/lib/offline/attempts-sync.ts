@@ -5,7 +5,8 @@
 //
 // A result does, once per tab:
 //   - `bankDue` → the badge, the viewer payload and Home (`applyBankDue`, no fetch);
-//   - today's plan, every bank list and Home → stale here and in the other tabs (`markStaleEverywhere`);
+//   - today's plan, every bank list, Home and the Weakness Profile → stale here and in the other tabs
+//     (`markStaleEverywhere`); a mounted Weakness Profile refetches (its puzzle rating moved);
 //   - telemetry from the result: conflicts, puzzle rating, milestones, streak, plan steps, the offline flush;
 //   - a whole-batch 402 → the paywall (`reactToApiError`), the queue kept for when membership resumes;
 //   - a dropped (invalid) attempt → a Sentry breadcrumb;
@@ -77,8 +78,15 @@ export function disposeOtherSchedulers(keep: string | null): void {
   for (const ref of [...schedulers.keys()]) if (ref !== keep) disposeAttemptsScheduler(ref);
 }
 
-/** The keys an applied batch makes stale (§5.3 "Grade attempts" row). */
-export const ATTEMPT_STALE_KEYS = [qk.train.today(), ["train", "bank"] as const, qk.home()];
+/**
+ * The keys an applied batch makes stale (§5.3 "Grade attempts" row), and the Weakness Profile: its puzzle rating (the
+ * drill's "near {rating}") and its in-bank counts move with every applied grade (2026-12-15 staging: the profile read
+ * "puzzles at 1690" right after the rating rose to 1707, for the 10 min of its stale time). A mounted profile
+ * refetches at once (`ATTEMPT_REFETCH_KEYS`); elsewhere the next mount does.
+ */
+export const ATTEMPT_STALE_KEYS = [qk.train.today(), ["train", "bank"] as const, qk.home(), qk.train.weakness()];
+/** Of those, the keys a mounted screen refetches right away (the server has the new rating once the batch applied). */
+export const ATTEMPT_REFETCH_KEYS = [qk.train.weakness()];
 
 /** Plan bit i = step i done; the newly set bits of `after` over `before`. */
 export function newPlanSteps(before: number, after: number): number[] {
@@ -175,6 +183,7 @@ export function installAttemptsSync(
       sentry.metric("train.outbox.age_s", oldestAgeSeconds(e.attempts, now()), "second");
       applyBankDue(qc, e.result.bankDue);
       markStaleEverywhere(qc, ATTEMPT_STALE_KEYS);
+      for (const queryKey of ATTEMPT_REFETCH_KEYS) void qc.invalidateQueries({ queryKey, exact: true, refetchType: "active" });
       const wasOffline = offlineSince !== null;
       if (wasOffline && isOnline()) offlineSince = null;
       reportResultTelemetry(qc, e.attempts, e.result, now(), wasOffline);

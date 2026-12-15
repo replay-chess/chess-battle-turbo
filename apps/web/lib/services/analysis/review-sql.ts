@@ -79,7 +79,15 @@ const PLAYER_COLUMNS = Prisma.sql`
        THEN COALESCE(NULLIF(CASE gp.color WHEN 'w' THEN g."whiteName" ELSE g."blackName" END, ''), u.name)
        ELSE u.name END AS "youName", gp."ratingBefore", gp."opponentUserId", gp."opponentName", gp."opponentRating",
   gp.accuracy AS "myAccuracy", gp."phaseAccuracy" AS "myPhaseAccuracy", gp."momentsCount",
-  opp.accuracy AS "oppAccuracy", opp."phaseAccuracy" AS "oppPhaseAccuracy"`;
+  opp.accuracy AS "oppAccuracy", opp."phaseAccuracy" AS "oppPhaseAccuracy",
+  -- Fix round 4 (2026-12-15 staging m3): the member's rated games of this game's pool finished since it started (this
+  -- one included), so the own card's "?" is the provisional state AT THE START of the game: the pool's games now
+  -- minus these (lib/games/displayed-rating.ts withOwnReviewProvisional). game_players_userId_endedAt_gameId_idx.
+  (SELECT count(*)::int FROM game_players x
+    WHERE x."userId" = gp."userId" AND x."endedAt" >= COALESCE(g."startedAt", g."createdAt") AND x.rated
+      AND x."ratingAfter" IS NOT NULL
+      AND (CASE x."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE x."timeClass"::text END)
+        = (CASE g."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE g."timeClass"::text END)) AS "ratedSinceStart"`;
 
 /** The legend position as far as the comparison needs it (names per side, the PGN, the result metadata). */
 const LEGEND_SOURCE_COLUMNS = Prisma.sql`
@@ -231,6 +239,8 @@ export type PlayerColumns = {
   momentsCount: number;
   oppAccuracy: number | null;
   oppPhaseAccuracy: number[] | null;
+  /** The member's rated games of this pool finished since this game started (this one included). */
+  ratedSinceStart: number;
 };
 
 export type LegendSourceColumns = {

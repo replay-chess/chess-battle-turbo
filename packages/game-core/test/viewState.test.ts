@@ -58,7 +58,8 @@ const TABLE: Record<string, [string, string, string | null, string | null]> = {
   opp_disconnected: ["disc", "online", null, "opp_disconnected"],
   opp_reconnected: ["", "online", null, "opp_reconnected"],
   bot: ["coach", "bot", null, null],
-  already_ended: ["ended", "none", null, "already_ended"],
+  // Fix round 4 (2026-12-15 staging): the ended zone alone says it; no repeating toast in the status line.
+  already_ended: ["ended", "none", null, null],
   server_error: ["error", "online", null, "server_error"],
   spectate: ["spect", "spect", null, null],
   over_spectator: ["result", "over", null, null],

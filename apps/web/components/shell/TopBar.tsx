@@ -44,7 +44,7 @@ export function TopBar({
           href={preview ? `#${back.key}` : back.href}
           data-testid="shell-back"
           aria-label={`Back to ${back.label}`}
-          className="-ml-2 inline-flex min-h-11 min-w-0 flex-1 items-center gap-1 px-2 text-ui font-medium focus-visible:-outline-offset-2 [-webkit-tap-highlight-color:transparent]"
+          className="-ml-2 inline-flex min-h-11 min-w-fit flex-1 items-center gap-1 px-2 text-ui font-medium focus-visible:-outline-offset-2 [-webkit-tap-highlight-color:transparent]"
           onClick={(e) => {
             onBack?.();
             if (!preview && inAppNavCount() > 0) {
@@ -54,7 +54,9 @@ export function TopBar({
           }}
         >
           <ChevronLeft aria-hidden="true" size={20} className="shrink-0" />
-          <span className="truncate">{back.label}</span>
+          {/* fix-r4 (staging 2026-12-15 m7: "M…" for My Games at 360/390, "Legends" and "Position" cut to a letter):
+              Back keeps its whole label (min-w-fit on the link) up to 7rem, and the title slot gives way instead. */}
+          <span className="max-w-28 truncate">{back.label}</span>
         </Link>
       ) : (
         <Brand
@@ -65,9 +67,9 @@ export function TopBar({
         />
       )}
       {/* Title slot: a detail screen (the game's "Blitz 5+3 · unrated") portals its header text here (TopBarTitle). It
-          takes what it needs before the Back label does, leaving Back its chevron (84 px: chevron, the 44 px avatar button, gaps): at
-          55 % "VS ENGINE 400 · UNRAT…" (360) and "OPERA GAME · CHALLENGE 1/3…" (390) were cut while "‹ Play" kept
-          room it did not need (staging 2026-12-04). */}
+          takes what Back's label and the 44 px avatar button leave (fix-r3 gave it priority over the label: at 55 %
+          "VS ENGINE 400 · UNRAT…" (360) was cut while "‹ Play" kept room it did not need; fix-r4: that left Back a
+          single letter, so Back now keeps its label, up to 7rem, and a long title gives way in the slot). */}
       <div id={TOPBAR_TITLE_ID} data-testid="shell-topbar-title" className="min-w-0 max-w-[calc(100%-5.25rem)] shrink truncate empty:hidden" />
       {/* The avatar button is a 44 × 44 px box of its own (fix-r3, staging 2026-12-04 m8: 32 × 32 on phones, only its
           tap area was 44), the 32 px avatar centred in it; -mr-1.5 keeps the avatar's edge where it was. */}

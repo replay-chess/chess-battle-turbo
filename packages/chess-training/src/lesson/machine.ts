@@ -94,6 +94,13 @@ export interface LessonState {
   story: boolean;
   /** Hint used on the current checkpoint. */
   hint: boolean;
+  /**
+   * Checkpoint plies whose Hint was used in this run and not yet resolved (2026-12-15 staging: a hint used in
+   * challenge 2, then Home and back, was forgotten and the checkpoint counted "first try"). Coming back to that
+   * checkpoint — after Previous, or on a resume that restored them (`RESTORE_HINTS`) — keeps the hint used, so the
+   * plan's rule "hints count checkpoints solved after using Hint" holds and the sentence agrees with the stars.
+   */
+  hinted?: readonly number[];
   /** Wrong moves at the current checkpoint. */
   wrongs: number;
   /** The last wrong move (red rings on from/to). */
@@ -133,7 +140,9 @@ export type LessonAction =
   | { type: "CLOSE_STORY"; at?: number }
   | { type: "CYCLE_SPEED"; at?: number }
   | { type: "SET_SPEED"; speed: LessonSpeed; at?: number }
-  | { type: "RESTART"; runId: string; at: number };
+  | { type: "RESTART"; runId: string; at: number }
+  /** The player restores the hints this member used before leaving the page (its local copy; see `hinted`). */
+  | { type: "RESTORE_HINTS"; plies: readonly number[]; at?: number };
 
 // ── Content helpers ────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -254,6 +263,9 @@ export function initLessonState(lesson: LessonScript, o: InitOptions): LessonSta
   return emit(base, { type: "start", resume: o.resume !== undefined, contentVersion: lesson.contentVersion });
 }
 
+/** The hint of checkpoint `ply` was used earlier in this run (and the checkpoint is still open). */
+const hintedAt = (s: Pick<LessonState, "hinted">, ply: number) => (s.hinted ?? []).includes(ply);
+
 const durationOf = (s: LessonState, at: number | undefined) =>
   at === undefined ? 0 : Math.min(DURATION_MAX_MS, Math.max(0, Math.round(at - s.startedAt)));
 
@@ -266,7 +278,7 @@ function toDone(s: LessonState, lesson: LessonScript, at: number | undefined): L
 /** One ply forward from watch/answered: into `guess` before a checkpoint, `done` after `endPly`. */
 function advance(s: LessonState, lesson: LessonScript, at: number | undefined): LessonState {
   if (s.pl >= lesson.endPly) return toDone(s, lesson, at);
-  if (nextIsCheckpoint(lesson, s.pl)) return { ...s, phase: "guess", playing: false, hint: false, wrongs: 0, wrong: null };
+  if (nextIsCheckpoint(lesson, s.pl)) return { ...s, phase: "guess", playing: false, hint: hintedAt(s, s.pl + 1), wrongs: 0, wrong: null };
   const pl = s.pl + 1;
   if (pl >= lesson.endPly) return toDone({ ...s, pl }, lesson, at);
   return emit({ ...s, pl, phase: "watch", wrong: null }, { type: "position", ply: pl });
@@ -283,7 +295,8 @@ function resolve(s: LessonState, lesson: LessonScript, via: "move" | "also" | "s
     next = emit({ ...s, results, hints, shown, firstTry }, { type: "checkpoint", ply: step.ply, result });
   }
   const pl = step.ply;
-  next = { ...next, pl, hint: false, wrongs: 0, wrong: null, answer: { ply: pl, via, uci, san: step.san } };
+  const hinted = (next.hinted ?? []).filter((p) => p !== pl);
+  next = { ...next, pl, hint: false, hinted, wrongs: 0, wrong: null, answer: { ply: pl, via, uci, san: step.san } };
   if (pl >= lesson.endPly) return toDone(next, lesson, at);
   return emit({ ...next, phase: "answered", playing: true }, { type: "position", ply: pl });
 }
@@ -329,8 +342,17 @@ export function lessonReducer(s: LessonState, action: LessonAction, lesson: Less
       if (step.checkpoint.alsoAccept.some((a) => a.toLowerCase() === uci)) return resolve(s, lesson, "also", uci, action.at);
       return { ...s, phase: "wrong", wrongs: s.wrongs + 1, wrong: { uci, ...played } };
     }
-    case "HINT":
-      return isGuessing(s) && !s.hint ? { ...s, hint: true } : s;
+    case "HINT": {
+      if (!isGuessing(s) || s.hint) return s;
+      const ply = s.pl + 1;
+      return { ...s, hint: true, hinted: hintedAt(s, ply) ? s.hinted : [...(s.hinted ?? []), ply] };
+    }
+    case "RESTORE_HINTS": {
+      const open = action.plies.filter((p) => Number.isInteger(p) && s.results[p] === undefined && !!stepAt(lesson, p)?.checkpoint);
+      if (open.length === 0) return s;
+      const hinted = [...new Set([...(s.hinted ?? []), ...open])].sort((a, b) => a - b);
+      return { ...s, hinted, hint: s.hint || (isGuessing(s) && hinted.includes(s.pl + 1)) };
+    }
     case "SHOW": {
       if (!isGuessing(s)) return s;
       const step = stepAt(lesson, s.pl + 1);
