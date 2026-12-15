@@ -57,6 +57,12 @@ describe("REVIEW_TEXT fallback reasons (FIX-C D)", () => {
     assert.equal(problemCode("more than 3 sentences"), "too_many_sentences");
     assert.equal(problemCode("a sentence longer than 160 characters"), "sentence_too_long");
     assert.equal(problemCode("longer than 140 characters"), "too_long");
+    // the catalogue's item and field problems (coach catalogue)
+    assert.equal(problemCode("unknown_claim: m36.t99"), "unknown_claim");
+    assert.equal(problemCode('chess_in_say: chess word "knight"'), "chess_in_say");
+    assert.equal(problemCode("empty_field: no usable claim"), "empty_field");
+    assert.equal(problemCode("too_long: a sentence longer than 160 characters"), "too_long");
+    assert.equal(problemCode("backstop: move.36.grade"), "backstop");
     assert.deepEqual(verifyFailureSummary([{ field: "moments[ply 36].why", problems: ['V3 "Qh5": x', 'V3 "Rf1": y', "empty"] }]), [{ field: "moments[ply 36].why", rules: ["V3", "empty"] }]);
   });
 

@@ -252,12 +252,14 @@ export function weaknessDedupeKey(userId: Id): string {
 
 /**
  * The REVIEW_TEXT prompt version of this build (phase-07 §7.8, D16): the worker's frozen prompt
- * (apps/analysis-worker/src/prompts/review-system-v1.ts, `REVIEW_PROMPT_VERSION`) and the web's enqueue
+ * (apps/analysis-worker/src/prompts/review-system-v2.ts, `REVIEW_PROMPT_VERSION`) and the web's enqueue
  * (apps/web/lib/review/enqueue-review-text.ts) both read this one constant. Raise it with any change to that prompt.
  */
 // 2: FIX-C (two-player test): the game facts' "ending" / "endedBy" and the rule on who ended the game.
 // 3: FIX-C round 6: the summary says how the game ended; each line's material by prefix in the facts.
-export const REVIEW_TEXT_PROMPT_VERSION = 3;
+// 4: coach catalogue: the model picks claim ids (`ReviewTextV2` items) instead of writing chess prose; ask, plan and the
+//    bank texts are P3/P5's templates.
+export const REVIEW_TEXT_PROMPT_VERSION = 4;
 
 /**
  * `review_text:<gameId>:<color>:v<promptVersion>`: one REVIEW_TEXT row per game side and prompt version (phase-07

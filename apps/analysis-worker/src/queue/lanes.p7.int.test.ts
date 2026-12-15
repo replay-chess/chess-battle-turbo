@@ -27,7 +27,7 @@ import { BatchAccumulator } from "../pipeline/batch-events";
 import { configureReviewTextEnqueue } from "../pipeline/final-batch/p07-review-text";
 import { OpeningBook } from "../pipeline/openings";
 import { SqlAnalysisStore } from "../pipeline/sql-store";
-import { REVIEW_PROMPT_VERSION } from "../prompts/review-system-v1";
+import { REVIEW_PROMPT_VERSION } from "../prompts/review-system-v2";
 import { realClock } from "../scheduler/clock";
 import { RecordingEmitter } from "../socket/emit";
 import { insertJob, jobRow, makeGame, makeUser, setupInt, skipInt, type IntEnv } from "../testing/pg";

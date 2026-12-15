@@ -6,7 +6,7 @@ import { after, describe, it } from "node:test";
 import { JOB_MAX_ATTEMPTS, JOB_PRIORITY } from "@repo/contracts/internal/jobs";
 import { REVIEW_TEXT_LIMITS } from "@repo/contracts/limits";
 import { entitledSqlText } from "@repo/db/billing/entitled-sql";
-import { REVIEW_PROMPT_VERSION } from "../../prompts/review-system-v1";
+import { REVIEW_PROMPT_VERSION } from "../../prompts/review-system-v2";
 import { configureReviewTextEnqueue, p07ReviewTextExtension } from "./p07-review-text";
 import type { FinalBatchContext } from "./types";
 

@@ -1,132 +1,353 @@
-// REVIEW_TEXT's pure parts (phase-07 plan §8.8 steps 4–7): field checks with the verifier on the design game G-01's
-// stored facts (CA fixtures/coach: the arrays the P3 review seed writes), the merge of a regenerate, the patch (model
-// text where verified, template text where not, READY only when every field passed), the templates-only patch, the
-// mock answer, the member's local day, the breaker rule, the answer schema, and the prompt version agreeing with the
-// web's enqueue (apps/web/lib/review/enqueue-review-text.ts). Postgres paths: review-text.int.test.ts.
+// REVIEW_TEXT's pure parts on the claim catalogue (coach-catalogue; phase-07 plan §8.8 steps 4–7): the review's
+// catalogues and facts message, the mock answer, each field rendered from the claims the model picked (unknown ids and
+// connectives with chess words dropped; an empty or over-long field keeps P3's template), the ending always stated,
+// the merge of a regenerate, the patch (READY only when every model field rendered; ask and plan are templates), the
+// model step's one regenerate, the member's local day, the breaker rule, the answer schema, and the prompt version
+// agreeing with the web's enqueue. Games: the design game G-01, the live-review fixture game and the staging
+// fixtures. Postgres paths: review-text.int.test.ts.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { G01 } from "@repo/chess-analysis/fixtures/coach";
+import { BANK_29, B1_60, GAME_A_12, GAME_A_9, RUN4_23, RUN4_9 } from "@repo/chess-analysis/fixtures/coach/staging";
+import type { CoachGameInput } from "@repo/chess-analysis/coach/facts";
+import { verifySentence } from "@repo/chess-analysis/verify/index";
 import { REVIEW_TEXT_PROMPT_VERSION } from "@repo/contracts/internal/jobs";
 import { ReviewTextPatch } from "@repo/db/review-text";
-import { REVIEW_PROMPT_VERSION, REVIEW_SYSTEM_V1, ReviewTextV1, regenerateMessage } from "../prompts/review-system-v1";
+import { responseSchema, type JsonResult } from "../llm";
+import { REVIEW_PROMPT_VERSION, REVIEW_SYSTEM_V2, ReviewTextV2, regenerateMessage, type ReviewItem } from "../prompts/review-system-v2";
 import {
   breakerTripped,
-  checkAnswer,
-  checkText,
+  coachInputOf,
   failuresOf,
   localDay,
-  mergeChecks,
+  mergeRenders,
+  mockAnswerOf,
+  modelReview,
   patchOf,
+  problemCode,
+  renderReview,
+  reviewCataloguesOf,
+  reviewFactsOf,
   scopesOf,
   templatePatch,
+  templateText,
+  toLoaded,
+  verifiedMistakeTexts,
+  withEndingClaim,
   type TemplateText,
 } from "./review-text";
 
-const scopes = scopesOf(G01.game);
-const moment = G01.moments[0]!;
-/** Sentences of the design's coach answer about the asked ply (they pass the verifier at that ply, CA tests). */
-const WHY = G01.answers.find((a) => a.key === "why_marked")!.sentences;
-const FALSE = "Your opponent missed 1.e4, which wins the queen by force.";
+const PLAN = { attack: "Attack.", defend: "Defend.", trade: "Trade.", improve: "Improve.", unsure: "Look first." };
 
-const template: TemplateText = {
-  summary: [{ t: "A sharp game.", v: false }],
-  coachLine: { t: "One move decided it.", v: false },
-  bestDecision: null,
-  moments: [
-    {
-      ply: G01.askedPly,
-      ask: moment.ask,
-      why: [{ t: moment.why, v: false }],
-      plan: { attack: "Attack.", defend: "Defend.", trade: "Trade.", improve: "Improve.", unsure: "Look first." },
-    },
-  ],
-};
+/** A template for a game input with the given moments (the stored P3 text stands in for these unit tests). */
+function templateFor(input: CoachGameInput, bestDecision: string | null = null): TemplateText {
+  return {
+    summary: [{ t: "A sharp game.", v: false }],
+    coachLine: { t: "One move decided it.", v: false },
+    bestDecision,
+    moments: input.moments.map((m) => ({ ply: m.ply, ask: "What do you play?", why: [{ t: "Template why.", v: false }], plan: { ...PLAN } })),
+  };
+}
 
-const answer = (over: Partial<ReviewTextV1> = {}): ReviewTextV1 => ({
-  summary: ["You lost a game that turned on one moment."],
-  coachLine: "One move decided this game.",
-  moments: [
-    {
-      ply: G01.askedPly,
-      ask: "What does your rook on f1 see here?",
-      why: WHY.slice(0, 3),
-      plan: {
-        attack: "Attacking fits: a piece is loose.",
-        defend: "Defending is not needed here.",
-        trade: "Trading is not the point here.",
-        improve: "Improving can wait.",
-        unsure: "Look for loose pieces first.",
-      },
-    },
-  ],
-  bestDecision: null,
-  mistakes: [],
-  ...over,
+const c = (claim: string): ReviewItem => ({ claim, say: null });
+const say = (s: string): ReviewItem => ({ claim: null, say: s });
+
+/** Every v:true sentence of a patch passes the verifier on its field's scope (the backstop, by construction). */
+function assertVerified(input: CoachGameInput, patch: ReviewTextPatch): void {
+  const scopes = scopesOf(input);
+  for (const s of [...(patch.summary ?? []), ...(patch.coachLine ? [patch.coachLine] : [])]) if (s.v) assert.ok(verifySentence(s.t, scopes.game).ok, s.t);
+  for (const m of patch.moments ?? []) for (const s of m.why ?? []) if (s.v) assert.ok(verifySentence(s.t, scopes.moment(m.ply)).ok, s.t);
+}
+
+const G01_INPUT: CoachGameInput = { ...G01.game, moments: [{ ply: G01.askedPly }] };
+const g01Template = templateFor(G01_INPUT);
+const g01Cats = reviewCataloguesOf(G01_INPUT, g01Template);
+
+const row = JSON.parse(readFileSync(new URL("../testing/live-review-game.json", import.meta.url), "utf8"));
+const loaded = toLoaded(row);
+const liveInput = coachInputOf(loaded, "w");
+const liveTemplate = templateText(loaded, "w");
+const liveCats = reviewCataloguesOf(liveInput, liveTemplate);
+
+describe("REVIEW_TEXT catalogues and facts (coach catalogue)", () => {
+  it("game claims g1…, each moment's own claims namespaced m<ply>.t…, unique ids, no meta claims", () => {
+    for (const cats of [g01Cats, liveCats]) {
+      assert.ok(cats.game.claims.length > 0);
+      assert.ok(cats.game.claims.every((x) => /^g\d+$/.test(x.id)));
+      assert.ok(cats.moments.size > 0);
+      for (const [ply, cat] of cats.moments) {
+        const ids = cat.claims.map((x) => x.id);
+        assert.equal(new Set(ids).size, ids.length, "unique ids");
+        assert.ok(cat.claims.filter((x) => x.group === "turn").every((x) => x.id.startsWith(`m${ply}.t`)));
+        assert.ok(!cat.claims.some((x) => x.kind === "meta" || x.kind === "side_to_move"));
+      }
+    }
+  });
+
+  it("the facts message lists every claim as `id: text`, grouped by game and moment", () => {
+    const facts = reviewFactsOf(liveInput, liveCats);
+    assert.match(facts, /^<game_claims>\ng1: /);
+    assert.match(facts, /<moment ply="24" move="13\.Nf1">/);
+    for (const cat of [liveCats.game, ...liveCats.moments.values()]) for (const x of cat.claims) assert.ok(facts.includes(`${x.id}: ${x.text}`), x.id);
+    assert.ok(!/tal_fan|knightowl/.test(facts), "no names (D15)");
+  });
+
+  it("the ending claim is found (the live fixture: you resigned)", () => {
+    assert.equal(liveCats.ending?.text, "You resigned.");
+  });
+
+  it("a best decision gets its own b.t… claims only when the template has one", () => {
+    const input: CoachGameInput = { ...GAME_A_12, bestPly: 0, moments: [{ ply: 0 }] };
+    const cats = reviewCataloguesOf(input, templateFor(input, "A template best decision."));
+    assert.ok(cats.best && cats.best.claims.some((x) => x.id.startsWith("b.t")));
+    assert.equal(reviewCataloguesOf(input, templateFor(input, null)).best, null);
+    const render = renderReview(mockAnswerOf(cats, templateFor(input, "A template best decision.")), cats);
+    assert.ok(render.bestDecision?.ok, render.bestDecision?.problems.join("; "));
+  });
 });
 
-describe("REVIEW_TEXT checks and patch (pure, G-01)", () => {
-  it("the design's coach sentences pass at their moment; a false move fails with its rule", () => {
-    const ok = checkText(WHY.join(" "), scopes.moment(G01.askedPly), { maxSentences: 4, sentenceChars: 400 });
-    assert.equal(ok.ok, true, ok.problems.join("; "));
-    const bad = checkText(FALSE, scopes.game, { maxSentences: 4, sentenceChars: 400 });
-    assert.equal(bad.ok, false);
-    assert.match(bad.problems.join(" "), /^V\d+/);
-    assert.deepEqual(checkText("  ", scopes.game, { maxSentences: 2, sentenceChars: 400 }).problems, ["empty"]);
-    assert.match(checkText("A. B. C.", scopes.game, { maxSentences: 2, sentenceChars: 400 }).problems.join(), /more than 2/);
+describe("REVIEW_TEXT rendering from claims", () => {
+  it("the mock answer renders every field from claims: READY, v:true, every sentence verified, ask and plan are the templates", () => {
+    for (const [input, template, cats] of [
+      [G01_INPUT, g01Template, g01Cats],
+      [liveInput, liveTemplate, liveCats],
+    ] as const) {
+      const render = renderReview(mockAnswerOf(cats, template), cats);
+      withEndingClaim(render.summary, cats);
+      assert.deepEqual(failuresOf(render, template), []);
+      const plan = patchOf(render, template);
+      assert.equal(plan.status, "READY");
+      assert.equal(plan.source, "llm");
+      assert.equal(plan.failedFields, 0);
+      ReviewTextPatch.parse(plan.patch);
+      assert.ok(plan.patch.summary!.every((s) => s.v));
+      assert.ok(plan.patch.coachLine!.v && plan.patch.coachLine!.t.length <= 160);
+      for (const [i, m] of plan.patch.moments!.entries()) {
+        assert.equal(m.ask, template.moments[i]!.ask);
+        assert.deepEqual(m.plan, template.moments[i]!.plan);
+        assert.ok(m.why!.every((s) => s.v));
+      }
+      assertVerified(input, plan.patch);
+    }
   });
 
-  it("all fields verified → READY, model text with v:true", () => {
-    const check = checkAnswer(answer(), scopes, template, []);
-    assert.deepEqual(failuresOf(check, template, []), []);
-    const plan = patchOf(check, template, []);
-    assert.equal(plan.status, "READY");
-    assert.equal(plan.source, "llm");
-    assert.equal(plan.failedFields, 0);
-    ReviewTextPatch.parse(plan.patch);
-    assert.ok(plan.patch.summary!.every((s) => s.v));
-    assert.ok(plan.patch.moments![0]!.why!.every((s) => s.v));
+  it("the staging games: the mock answer renders with no backstop drop and every stored sentence verifies", () => {
+    for (const g of [GAME_A_9, GAME_A_12, BANK_29, RUN4_9, RUN4_23, B1_60]) {
+      const template = templateFor(g);
+      const cats = reviewCataloguesOf(g, template);
+      const render = renderReview(mockAnswerOf(cats, template), cats);
+      const problems = [render.summary, render.coachLine, ...render.moments.values()].flatMap((f) => f.problems);
+      assert.ok(!problems.some((p) => p.startsWith("backstop")), problems.join("; "));
+      assertVerified(g, patchOf(render, template).patch);
+    }
   });
 
-  it("a failed field keeps the template (v:false), the others stay model text → FALLBACK; a regenerate replaces only it", () => {
-    const first = checkAnswer(answer({ coachLine: FALSE }), scopes, template, []);
-    const failed = failuresOf(first, template, []);
-    assert.deepEqual(failed.map((f) => f.field), ["coachLine"]);
-    assert.match(regenerateMessage(failed), /coachLine: V\d+/);
-    const plan = patchOf(first, template, []);
+  it("an unknown id is dropped (the rest stays); a field of unknown ids only keeps its template → FALLBACK", () => {
+    const ans = mockAnswerOf(liveCats, liveTemplate);
+    const mixed = renderReview({ ...ans, summary: [c("g999"), ...ans.summary] }, liveCats);
+    assert.ok(mixed.summary.ok);
+    assert.match(mixed.summary.problems.join(), /unknown_claim: g999/);
+    const bad = renderReview({ ...ans, summary: [c("g999"), c("m24.t999")] }, liveCats);
+    assert.equal(bad.summary.ok, false);
+    const failed = failuresOf(bad, liveTemplate);
+    assert.deepEqual(failed.map((f) => f.field), ["summary"]);
+    assert.deepEqual([...new Set(failed[0]!.problems.map(problemCode))].sort(), ["empty_field", "unknown_claim"]);
+    const plan = patchOf(bad, liveTemplate);
     assert.equal(plan.status, "FALLBACK");
-    assert.deepEqual(plan.patch.coachLine, { t: "One move decided it.", v: false });
-    assert.ok(plan.patch.summary!.every((s) => s.v));
+    assert.deepEqual(plan.patch.summary, liveTemplate.summary);
     assert.equal(plan.failedFields, 1);
-    // the regenerate's coach line is fine but its summary is false: the merge keeps the first summary
-    const second = checkAnswer(answer({ summary: [FALSE] }), scopes, template, []);
-    const merged = mergeChecks(first, second);
-    const fixed = patchOf(merged, template, []);
-    assert.equal(fixed.status, "READY");
-    assert.equal(fixed.patch.summary![0]!.t, "You lost a game that turned on one moment.");
+    // a moment id in the summary is unknown there (the summary reads the game's claims only)
+    const moment = [...liveCats.moments.values()][0]!.claims.find((x) => x.group === "turn")!;
+    assert.match(renderReview({ ...ans, summary: [c(moment.id)] }, liveCats).summary.problems.join(), /unknown_claim/);
   });
 
-  it("plies the facts did not name are ignored; a missing moment keeps its template", () => {
-    const check = checkAnswer(answer({ moments: [{ ...answer().moments[0]!, ply: 3 }] }), scopes, template, []);
-    assert.equal(check.moments.size, 0);
-    const plan = patchOf(check, template, []);
+  it("a connective with a chess word is dropped and never shown; plain connectives lead", () => {
+    const ans = mockAnswerOf(liveCats, liveTemplate);
+    const first = ans.summary[0]!.claim!;
+    const r = renderReview({ ...ans, summary: [say("Your knight hangs, so"), c(first)] }, liveCats);
+    assert.ok(r.summary.ok);
+    assert.match(r.summary.problems.join(), /chess_in_say/);
+    assert.ok(!r.summary.sentences.some((s) => /hangs/.test(s.text)));
+    const led = renderReview({ ...ans, summary: [say("In short,"), c(first)] }, liveCats);
+    assert.match(led.summary.sentences[0]!.text, /^In short, /);
+  });
+
+  it("a coach line stops at its one sentence; an empty field keeps its template", () => {
+    const ans = mockAnswerOf(liveCats, liveTemplate);
+    const ids = liveCats.game.claims.map((x) => x.id);
+    const r = renderReview({ ...ans, coachLine: [c(ids[0]!), c(ids[1]!)], moments: [{ ply: 24, why: [] }] }, liveCats);
+    assert.ok(r.coachLine.ok);
+    assert.equal(r.coachLine.sentences.length, 1, "the coach line stops at its one sentence");
+    assert.match(r.coachLine.problems.join(), /limit/);
+    assert.equal(r.moments.get(24)!.ok, false);
+    const plan = patchOf(r, liveTemplate);
+    assert.equal(plan.patch.coachLine!.v, true);
+    assert.deepEqual(plan.patch.moments![0]!.why, liveTemplate.moments[0]!.why);
     assert.equal(plan.status, "FALLBACK");
-    assert.equal(plan.patch.moments![0]!.ask, moment.ask);
+    // an empty coach line keeps the template
+    const empty = patchOf(renderReview({ ...ans, coachLine: [] }, liveCats), liveTemplate);
+    assert.deepEqual(empty.patch.coachLine, liveTemplate.coachLine);
+  });
+
+  it("moments the facts did not name are ignored; a missing moment keeps its template", () => {
+    const ans = mockAnswerOf(liveCats, liveTemplate);
+    const r = renderReview({ ...ans, moments: [{ ply: 3, why: ans.moments[0]!.why }] }, liveCats);
+    assert.equal(r.moments.size, 0);
+    assert.deepEqual(failuresOf(r, liveTemplate).map((f) => f.field), ["moments[ply 24].why"]);
+  });
+
+  it("the ending is always stated: appended to a summary without it, replacing the fourth sentence of a full one", () => {
+    const ending = liveCats.ending!;
+    // Four game claims that pass the game scope (the ones that do not are dropped by the backstop).
+    const others = liveCats.game.claims.filter((x) => x.key !== ending.key && verifySentence(x.text, liveCats.game.verifyScope).ok).slice(0, 4);
+    assert.equal(others.length, 4);
+    const short = renderReview({ ...mockAnswerOf(liveCats, liveTemplate), summary: [c(others[0]!.id)] }, liveCats);
+    withEndingClaim(short.summary, liveCats);
+    assert.equal(short.summary.sentences.at(-1)!.text, "You resigned.");
+    const full = renderReview({ ...mockAnswerOf(liveCats, liveTemplate), summary: others.map((x) => c(x.id)) }, liveCats);
+    assert.equal(full.summary.sentences.length, 4);
+    withEndingClaim(full.summary, liveCats);
+    assert.equal(full.summary.sentences.length, 4);
+    assert.equal(full.summary.sentences.at(-1)!.text, "You resigned.");
+    // already there: nothing added
+    const has = renderReview({ ...mockAnswerOf(liveCats, liveTemplate), summary: [c(ending.id)] }, liveCats);
+    withEndingClaim(has.summary, liveCats);
+    assert.equal(has.summary.sentences.length, 1);
+  });
+
+  it("a regenerate's fields replace only the ones that did not render", () => {
+    const ans = mockAnswerOf(liveCats, liveTemplate);
+    const first = renderReview({ ...ans, coachLine: [c("g999")] }, liveCats);
+    const second = renderReview({ ...ans, summary: [c("g998")] }, liveCats);
+    const merged = mergeRenders(first, second);
+    assert.ok(merged.summary.ok && merged.coachLine.ok);
+    assert.equal(merged.summary, first.summary);
+    assert.equal(merged.coachLine, second.coachLine);
+    assert.equal(patchOf(merged, liveTemplate).status, "READY");
+  });
+});
+
+describe("REVIEW_TEXT model step (one regenerate, only for an unusable summary)", () => {
+  const result = (value: ReviewTextV2 | null, outcome: JsonResult<ReviewTextV2>["outcome"] = "ok"): JsonResult<ReviewTextV2> => ({
+    provider: "mock",
+    outcome,
+    value,
+    raw: value ? JSON.stringify(value) : "",
+    issues: [],
+    model: "mock",
+    requestedModel: "mock",
+    usage: { promptTokens: 10, completionTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0, costUsd: null },
+    cost: { microUsd: 1, source: "price" },
+    capabilityFallbacks: [],
+    attempts: 1,
+    finishReason: "stop",
+    nativeFinishReason: "stop",
+    refusalCategory: outcome === "refusal" ? "content_filter" : null,
+    generationId: null,
+    latencyMs: 1,
+  });
+  const scopes = scopesOf(liveInput);
+  const factsText = reviewFactsOf(liveInput, liveCats);
+  const run = (answers: JsonResult<ReviewTextV2>[]) => {
+    const seen: string[] = [];
+    const out = modelReview({
+      ask: async (messages) => {
+        seen.push(messages.at(-1)!.content);
+        return answers[Math.min(seen.length - 1, answers.length - 1)]!;
+      },
+      factsText,
+      cats: liveCats,
+      scopes,
+      template: liveTemplate,
+      ending: "You resigned.",
+    });
+    return { out, seen };
+  };
+
+  it("a good first answer: one call, READY", async () => {
+    const { out, seen } = run([result(mockAnswerOf(liveCats, liveTemplate))]);
+    const r = await out;
+    assert.equal(seen.length, 1);
+    assert.equal(r.plan.status, "READY");
+    assert.equal(r.regenerated, false);
+  });
+
+  it("a bad coach line alone does not regenerate (the field keeps its template)", async () => {
+    const { out, seen } = run([result({ ...mockAnswerOf(liveCats, liveTemplate), coachLine: [c("g999")] })]);
+    const r = await out;
+    assert.equal(seen.length, 1);
+    assert.equal(r.plan.status, "FALLBACK");
+    assert.deepEqual(r.remaining.map((f) => f.field), ["coachLine"]);
+  });
+
+  it("an unusable summary regenerates once; the message lists what could not be used and never asks to reword chess", async () => {
+    const good = mockAnswerOf(liveCats, liveTemplate);
+    const { out, seen } = run([result({ ...good, summary: [c("g999"), say("the queen is lost")] }), result(good)]);
+    const r = await out;
+    assert.equal(seen.length, 2);
+    assert.equal(r.regenerated, true);
+    assert.match(seen[1]!, /summary: .*unknown_claim: g999/);
+    assert.match(seen[1]!, /chess_in_say/);
+    assert.doesNotMatch(seen[1]!, /reword|rewrite the rejected/i);
+    assert.equal(r.plan.status, "READY");
+  });
+
+  it("no JSON twice → templates (FALLBACK)", async () => {
+    const { out, seen } = run([result(null, "invalid_json")]);
+    const r = await out;
+    assert.equal(seen.length, 2);
+    assert.equal(r.plan.source, "template");
+    assert.equal(r.plan.status, "FALLBACK");
+  });
+
+  it("a refusal → the templates, no regenerate", async () => {
+    const { out, seen } = run([result(null, "refusal")]);
+    const r = await out;
+    assert.equal(seen.length, 1);
+    assert.equal(r.refused, "content_filter");
+    assert.equal(r.plan.source, "template");
+  });
+
+  it("the regenerate message", () => {
+    const m = regenerateMessage([{ field: "summary", problems: ["unknown_claim: g99", "empty_field: no usable claim"] }]);
+    assert.match(m, /- summary: unknown_claim: g99; empty_field/);
+    assert.match(m, /Use only claim ids listed/);
+  });
+});
+
+describe("REVIEW_TEXT bank texts (P5's explainer, verified)", () => {
+  it("each bank text is P5's own explainer text, kept only when every sentence passes the verifier at its ply", () => {
+    const scopes = scopesOf(liveInput);
+    const texts = verifiedMistakeTexts(loaded.mistakes, scopes);
+    assert.equal(texts.length, 1);
+    assert.equal(texts[0]!.ref, "live-mistake-24");
+    assert.match(texts[0]!.correct, /^Nxe5 wins the pawn\./);
+    for (const t of [texts[0]!.correct, texts[0]!.wrong!]) assert.ok(verifySentence(t, scopes.moment(24)).ok, t);
+    // a bank text that does not pass is not stored
+    const wrongPly = verifiedMistakeTexts([{ ...loaded.mistakes[0]!, ply: 2 }], scopes);
+    assert.equal(wrongPly.length, 0);
+  });
+});
+
+describe("REVIEW_TEXT schema, templates, version", () => {
+  it("the answer schema: strict-friendly (every property required, nullable items), lenient on contents", () => {
+    const ans = mockAnswerOf(liveCats, liveTemplate);
+    assert.ok(ReviewTextV2.safeParse(ans).success);
+    assert.ok(ReviewTextV2.safeParse({ ...ans, summary: [{ claim: "x".repeat(900), say: null }] }).success);
+    assert.equal(ReviewTextV2.safeParse({ ...ans, bestDecision: undefined }).success, false);
+    assert.equal(ReviewTextV2.safeParse({ ...ans, summary: ["a string"] }).success, false);
+    assert.equal(responseSchema(ReviewTextV2).strict, true);
+    assert.ok(REVIEW_SYSTEM_V2.includes("claim") && !/claude|anthropic/i.test(REVIEW_SYSTEM_V2));
   });
 
   it("templates-only patch: every text field is the template, source template", () => {
-    const p = templatePatch(template, "TEMPLATE");
+    const p = templatePatch(g01Template, "TEMPLATE");
     assert.equal(p.status, "TEMPLATE");
     assert.equal(p.source, "template");
     ReviewTextPatch.parse(p.patch);
     assert.ok(p.patch.summary!.every((s) => !s.v));
-  });
-
-  it("the answer schema: strict-friendly (every property required) and lenient on lengths", () => {
-    assert.ok(ReviewTextV1.safeParse(answer({ summary: ["x".repeat(900)] })).success);
-    assert.equal(ReviewTextV1.safeParse({ ...answer(), bestDecision: undefined }).success, false);
-    assert.ok(REVIEW_SYSTEM_V1.includes("you") && !/claude|anthropic/i.test(REVIEW_SYSTEM_V1));
   });
 
   it("the member's local day and the breaker rule", () => {
@@ -140,11 +361,29 @@ describe("REVIEW_TEXT checks and patch (pure, G-01)", () => {
     assert.equal(breakerTripped({ spentMicroUsd: 8_000_000, budgetMicroUsd: 8_000_000 }, 5_000_000), true);
   });
 
-  it("the prompt version is the contracts' REVIEW_TEXT_PROMPT_VERSION, which the web enqueue re-exports", () => {
+  it("the prompt version is the contracts' REVIEW_TEXT_PROMPT_VERSION (4: the catalogue), which the web enqueue re-exports", () => {
     assert.equal(REVIEW_PROMPT_VERSION, REVIEW_TEXT_PROMPT_VERSION);
+    assert.equal(REVIEW_PROMPT_VERSION, 4);
     const web = readFileSync(fileURLToPath(new URL("../../../web/lib/review/enqueue-review-text.ts", import.meta.url)), "utf8");
     assert.match(web, /import \{[^}]*\bREVIEW_TEXT_PROMPT_VERSION\b[^}]*\} from "@repo\/contracts\/internal\/jobs";/, "the web reads the contracts' constant");
     assert.match(web, /export \{ REVIEW_TEXT_PROMPT_VERSION \};/, "and re-exports it");
     assert.doesNotMatch(web, /const REVIEW_TEXT_PROMPT_VERSION\b/, "no second constant");
+  });
+});
+
+describe("coach line from a key moment's claim (live review run 2: the model cited m<ply>.t…)", () => {
+  it("renders on that moment's catalogue when the game claims do not hold the id", () => {
+    const ply = G01.askedPly;
+    const cat = g01Cats.moments.get(ply)!;
+    const grade = cat.claims.find((x) => x.key === `move.${ply}.grade`)!;
+    const answer: ReviewTextV2 = { summary: [], coachLine: [c(grade.id)], moments: [], bestDecision: null };
+    const r = renderReview(answer, g01Cats);
+    assert.equal(r.coachLine.ok, true);
+    assert.equal(r.coachLine.sentences.length, 1);
+    assert.equal(r.coachLine.sentences[0]!.text, grade.text);
+  });
+  it("an id that no catalogue holds still fails", () => {
+    const answer: ReviewTextV2 = { summary: [], coachLine: [c(`m${G01.askedPly}.t999`)], moments: [], bestDecision: null };
+    assert.equal(renderReview(answer, g01Cats).coachLine.ok, false);
   });
 });
