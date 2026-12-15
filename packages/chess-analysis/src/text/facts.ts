@@ -200,6 +200,16 @@ export function tradePhrase(lost: readonly PieceType[], gained: readonly PieceTy
   return t.gained.length === 0 ? lostWords : `${lostWords} for ${piecesList(t.gained)}`;
 }
 
+/**
+ * One piece the reply would win for at most a pawn back ("a knight"), or null for a bigger trade: the turning point's
+ * "left a knight hanging" and the headline's "Left a knight hanging" when the game's own reply did not take it.
+ */
+export function hangingPiece(r: Pick<ReplyLoss, "lostPieces" | "gainedPieces">): string | null {
+  const t = settleTrade(r.lostPieces, r.gainedPieces);
+  const back = t.gained.reduce((sum, p) => sum + value(p), 0);
+  return t.lost.length === 1 && back <= 1 ? article(PIECE_NAME[t.lost[0]!]) : null;
+}
+
 /** `tradePhrase` for one piece lost and at most one taken ("the queen for a knight", "the exchange", "a bishop"). */
 export function materialPhrase(lost: PieceType, gained: PieceType | null): string {
   return tradePhrase([lost], gained ? [gained] : []) ?? article(PIECE_NAME[lost]);

@@ -26,9 +26,11 @@ describe("challenge copy", () => {
 
   it("eyebrows, titles and bodies", () => {
     assert.equal(tcTitle(start.tc), "Blitz 5+3");
-    assert.equal(shareEyebrow(start, null), "Friend game · Blitz 5+3 · from the start");
-    assert.equal(shareEyebrow(start, "martin_k"), "Friend game · Blitz 5+3 · from the start · for @martin_k");
-    assert.equal(shareEyebrow(legend, null), "Friend game · Blitz 5+3 · from Morphy vs Duke Karl of Brunswick and Count Isouard");
+    // 2026-12-15 staging: the creator's waiting page says rated or casual.
+    assert.equal(shareEyebrow(start, null), `Friend game · Blitz 5+3 · ${start.rated ? "rated" : "casual"} · from the start`);
+    assert.equal(shareEyebrow({ ...start, rated: true }, "martin_k"), "Friend game · Blitz 5+3 · rated · from the start · for @martin_k");
+    assert.equal(shareEyebrow({ ...start, rated: false }, null), "Friend game · Blitz 5+3 · casual · from the start");
+    assert.equal(shareEyebrow({ ...legend, rated: false }, null), "Friend game · Blitz 5+3 · casual · from Morphy vs Duke Karl of Brunswick and Count Isouard");
     assert.equal(acceptEyebrow(start), "Challenge · Blitz 5+3 · rated");
     assert.equal(acceptEyebrow({ ...start, rated: false }), "Challenge · Blitz 5+3 · casual");
     assert.equal(challengesYou(start), "martin_k challenges you");

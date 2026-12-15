@@ -57,11 +57,18 @@ export function withOwnProvisional<S extends GameState>(snapshot: S, poolRatings
  * read "2711?" and the review bar of the same game "2711"): the viewer's card, when it shows a rating, in the pool of the
  * game's time class, by the same rule as `withOwnProvisional`. Other cards are untouched. `poolRatings` null or absent
  * (play-hub-v3 off: the legacy rating, no "?") leaves the payload as it is.
+ *
+ * Decision (fix round 4, 2026-12-15 staging m3): the card shows the game's SNAPSHOT, so the "?" is the provisional state
+ * at the start of the game, like the number beside it (the rating before the game). A member who was "2780?" when the
+ * game started reads "2780?" in its review for good, even after leaving the provisional band. `ratedSinceStart` (the
+ * review read's column: the pool's rated games finished since the game started, this one included) turns the pool's
+ * games now into the games then; without it (another caller) the current state is used, as before.
  */
 type ReviewCardLike = { isYou: boolean; kind: string; rating: number | null; provisional?: boolean };
 export function withOwnReviewProvisional<D extends { game: { tc: { timeClass: string | null } }; players: { w: ReviewCardLike; b: ReviewCardLike } }>(
   dto: D,
   poolRatings: PoolRatings | undefined,
+  ratedSinceStart?: number | null,
 ): D {
   if (!poolRatings || !dto.game.tc.timeClass) return dto;
   const side = dto.players.w.isYou ? "w" : dto.players.b.isYou ? "b" : null;
@@ -71,5 +78,6 @@ export function withOwnReviewProvisional<D extends { game: { tc: { timeClass: st
   const pool = ratingPoolOf(dto.game.tc.timeClass as TimeClass);
   const r = pool ? poolRatings.find((x) => x.pool === pool) : undefined;
   if (!r || r.source === "default") return dto;
-  return { ...dto, players: { ...dto.players, [side]: { ...card, provisional: isProvisional(r.games) } } };
+  const gamesAtStart = typeof ratedSinceStart === "number" ? Math.max(0, r.games - ratedSinceStart) : r.games;
+  return { ...dto, players: { ...dto.players, [side]: { ...card, provisional: isProvisional(gamesAtStart) } } };
 }

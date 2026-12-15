@@ -128,6 +128,12 @@
   .g-strip { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 10px; min-height: 40px; overflow: hidden; border-bottom: 1px solid var(--cb-border); }
   .g-strip__cells { display: flex; gap: 2px; min-width: 0; flex: 1 1 auto; overflow: hidden; justify-content: flex-end; }
   .g-strip .g-mv { flex: none; min-height: 36px; padding: 0 6px; }
+  /* Touch layouts: every move is a 44 × 44 px target (fix-r4, staging 2026-12-15 m6: strip chips 29 × 36, the side
+     list's rows 32 px on iPad landscape); the strip trades its padding for the taller chips, so its height holds. */
+  @media (pointer: coarse) {
+    .g-mv, .g-strip .g-mv { min-height: 44px; min-width: 44px; }
+    .g-strip { padding-block: 0; }
+  }
 
   /* ── offer bars and toasts ── */
   .g-ibar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; background: var(--cb-fill); border-top: 1px solid var(--cb-border); animation: g-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -245,6 +251,32 @@
   .g-foot__result { display: none; }
   @container rc-stage ((orientation: portrait) or (width < 590px)) and (height <= 460px) {
     .g-foot__result { display: flex; }
+    /* fix-r4 (staging 2026-12-15, 500 × 463): the folded layout gives the card no room, so its copy in the aside is
+       out of reach and its "More below" cue floated over the player chip (elementFromPoint hit .g-pchip). The card
+       lives in the Result sheet here (GameActionBar opens it when the game ends); the aside keeps the strip. */
+    .rc-stage__aside .g-result { display: none; }
+  }
+  /* Panels that ask for an answer keep their row under the board in stack mode (fix-r4, staging 2026-12-15: at
+     500 × 723 the legend study card sat in the 64 px strip with "I'm Ready" 117 px down a 217 px scroller, so members
+     waited out the 30 s; on stages ≤ 620 px tall the strip folds to 0 and the card was not on screen at all).
+     - study: one row (ring, countdown, I'm Ready) of ≤ 64 px; the position line and the hint scroll under it
+     - the dock (a draw / rematch offer's Accept and Decline, a toast): pinned to the aside's bottom (above), and the
+       aside keeps the bar's height even where the strip folds
+     Stages over 620 px tall leave the 64 px strip anyway, so the board keeps its size there; on shorter stages (where
+     the strip folds to 0) the panel takes those 64 px from the board, never under its 220 px floor (+ the frame), as
+     the result card does; a result card keeps its own room (above). */
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (height <= 620px) {
+    .rc-stage__in:has(> .rc-stage__aside .g-study),
+    .rc-stage__in:not(:has(> .rc-stage__aside .g-result)):has(> .rc-stage__aside .g-dock:not(:empty)) {
+      --rc-strip-min: max(0px, min(64px, 100cqh - var(--rc-bars) - var(--rc-foot) - 222px));
+    }
+  }
+  @container rc-stage (orientation: portrait) or (width < 590px) {
+    .g-zone.g-study { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding-block: 6px; }
+    .g-study > .g-zone__row { grid-area: 1 / 1; }
+    .g-study > .g-zone__row > svg { width: 40px; height: 40px; }
+    .g-study > button { grid-area: 1 / 2; align-self: center; min-height: 44px; padding-inline: 12px; border: 1px solid var(--cb-border-strong); text-decoration: none; }
+    .g-study > :not(.g-zone__row, button) { grid-column: 1 / -1; }
   }
   @container rc-stage (height <= 620px) {
     .g-clk { font-size: 1.0625rem; padding: 2px 8px; }

@@ -124,14 +124,15 @@ for (const family of FAMILIES) {
             return !!hit && (hit === el || el.contains(hit));
           };
           const title = page.locator('[data-testid="game-result-title"]').first();
-          await title.scrollIntoViewIfNeeded().catch(() => {});
+          // (bounded: in the folded layout the aside's card is not displayed, the sheet has it — fix-r4)
+          await title.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
           let zone = '[data-testid="zone-result"]';
           if (!(await title.evaluate(reachable))) {
-            const open = page.locator('[data-testid="result-sheet-button"]');
-            await expect(open, "folded layout: the Result sheet trigger").toBeVisible();
-            await open.click();
+            // fix-r4: the folded layout opens the Result sheet by itself when the game ends (its trigger stays in the
+            // control bar for later)
+            await expect(page.locator('[data-testid="result-sheet-button"]'), "folded layout: the Result sheet trigger").toBeAttached();
             zone = '[data-testid="zone-result-sheet"]';
-            await expect(page.locator(zone)).toBeVisible();
+            await expect(page.locator(zone), "folded layout: the Result sheet is open").toBeVisible();
           }
           const ctas = page.locator(`${zone} :is(a, button):visible`);
           expect(await ctas.count(), "result CTAs").toBeGreaterThan(0);
@@ -154,7 +155,7 @@ for (const family of FAMILIES) {
       const title = page.locator('[data-testid="game-result-title"]').first();
       let zone = '[data-testid="zone-result"]';
       if (!(await title.isVisible()) || !(await title.evaluate((el) => el.getBoundingClientRect().width > 0))) {
-        await page.locator('[data-testid="result-sheet-button"]').click();
+        // fix-r4: the folded layout opens the Result sheet by itself
         zone = '[data-testid="zone-result-sheet"]';
       }
       await expect(page.locator(`${zone} [data-testid="bot-rematch"]`)).toBeVisible();

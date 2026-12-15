@@ -36,7 +36,6 @@ import {
 import { exceedsPuzzleLimit, isScheduled } from "@repo/chess-training/caps";
 import { PLAN_PUZZLE_COUNT, PUZZLE_EXCLUDE_DAYS, SESSION_ITEMS_MAX } from "@repo/chess-training/constants";
 import { dayStart, addDaysToKey } from "@repo/chess-training/day";
-import { newCardRow, previewAll } from "@repo/chess-training/fsrs";
 import { intervalLabel } from "@repo/chess-training/labels";
 import { isPerfectSession } from "@repo/chess-training/mastery";
 import { BANK_STEP_MAX, focusTheme, isStepDone, puzzlesHref } from "@repo/chess-training/plan";
@@ -864,6 +863,9 @@ function ewmaBefore(ewma: number, results: readonly boolean[]): number {
   return Math.min(1, Math.max(0, e));
 }
 
+/** The summary grade table's "next review" for a grade no attempt of the session got. */
+export const NO_INTERVAL = "—";
+
 /** The summary of a session (R3 `include=summary`, W4, the summary page). */
 export function summaryOf(
   row: SessionRow,
@@ -894,12 +896,14 @@ export function summaryOf(
   }
   const skipped = stored.filter((s) => s.skipped).length;
 
-  const prefs = { timeZone: state.clock.timeZone, releaseHour: state.profile.releaseHour, dayStartHour: state.clock.dayStartHour };
-  const fallback = previewAll(newCardRow(state.clock.now), state.clock.now, prefs);
+  // The "next review" column says only what this session scheduled: the median interval of the attempts graded that
+  // way, the same FSRS numbers the grade buttons showed. A grade nobody pressed shows "—" (2026-12-15 staging: the
+  // plan's fallback, a NEW card's default preview, read "Hard 2 days · Easy 9 days" beside an opening card whose buttons
+  // had said "Hard 9 days · Easy 4 weeks").
   const grades = (["again", "hard", "good", "easy"] as const).map((g) => {
     const rows = attempts.filter((a) => a.grade && gradeWire(a.grade) === g);
     const days = rows.flatMap((a) => (a.scheduledDays === null || a.scheduledDays === undefined ? [] : [num(a.scheduledDays)]));
-    return { grade: g, n: rows.length, intervalLabel: days.length ? intervalLabel(median(days)) : fallback[g].label };
+    return { grade: g, n: rows.length, intervalLabel: days.length ? intervalLabel(median(days)) : NO_INTERVAL };
   });
 
   const themes = [...themeCount]

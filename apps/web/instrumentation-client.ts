@@ -25,6 +25,8 @@ installStylesheetRejectionGuard();
 // outlives the document, so nothing is reported.
 installChunkRetry();
 
+const CLIENT_TRACE_RATE = 0.1;
+
 // Sentry loads after start-up (lib/sentry/lazy.ts, FIX-2): the SDK left the shared First Load JS of every route. Errors
 // thrown before it has loaded are kept here (at most EARLY_MAX) and reported once init has run.
 const EARLY_MAX = 20;
@@ -44,6 +46,11 @@ void loadSentry().then(async (Sentry) => {
   if (!Sentry) return;
   const scrub = await import("./lib/sentry/p11").then((m) => m.scrubClientEvent, () => null);
   if (!scrub) return;
+  // fix-r4 (staging 2026-12-15 finding 14; plan D6, Q2, Q21): with the consent bar, only error capture leaves the
+  // browser before consent. Sessions, traces, metrics and logs wait for the analytics choice, read at send time
+  // (lib/sentry/consent-gate.ts). If the gate cannot be loaded, Sentry is not started (as with the scrubber).
+  const gate = CONSENT_BAR ? await import("./lib/sentry/consent-gate").catch(() => null) : null;
+  if (CONSENT_BAR && !gate) return;
   Sentry.init({
     dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
     // "dev" on the dev deployment, "production" on prod, NODE_ENV locally.
@@ -52,8 +59,11 @@ void loadSentry().then(async (Sentry) => {
     // Session Replay is lazy-loaded below (FIX-1): bundled, it put ~38 kB gzipped of rrweb into every route's first load.
     integrations: [],
 
-    // 10% of client traces (phase-01 plan 10.2): enough for p75 navigation timings within the free quota.
-    tracesSampleRate: 0.1,
+    // 10% of client traces (phase-01 plan 10.2): enough for p75 navigation timings within the free quota. With the
+    // consent bar, only after the analytics choice (Q21: no anonymous performance data without consent).
+    ...(gate ? { tracesSampler: gate.consentTracesSampler(CLIENT_TRACE_RATE) } : { tracesSampleRate: CLIENT_TRACE_RATE }),
+    // Every envelope is filtered by the visitor's current choice before it is sent (errors always; the rest with consent).
+    ...(gate ? { transport: gate.consentGatedTransport(Sentry.makeFetchTransport) } : {}),
     // Enable logs to be sent to Sentry
     enableLogs: true,
 

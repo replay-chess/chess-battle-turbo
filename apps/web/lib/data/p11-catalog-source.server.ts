@@ -308,11 +308,21 @@ async function loadPositionsVolume(): Promise<PositionVolumeRow[]> {
 
 type OpeningIndexEntry = [ref: string, slug: string, letter: Letter, mainline: 0 | 1];
 
+type OpeningSqlRow = {
+  ref: string;
+  eco: string;
+  name: string;
+  moveCount: number;
+  slug: string | null;
+  pgn: string;
+  fen: string;
+  sideToMove: string;
+  hasExplanation: boolean;
+};
+
 /** P8 §8.1 opening slugs over every active opening (needs the whole table: the shortest line of a name owns its slug). */
-async function loadOpeningSlugIndex(): Promise<OpeningIndexEntry[]> {
-  const rows = await rawDb(prisma).$queryRaw<{ ref: string; eco: string; name: string; moveCount: number; slug: string | null }[]>(Prisma.sql`
-    SELECT "referenceId" AS ref, eco, name, "moveCount", slug FROM openings WHERE "isActive" ORDER BY id`);
-  const byName = new Map<string, typeof rows>();
+function slugIndexOf(rows: readonly Pick<OpeningSqlRow, "ref" | "eco" | "name" | "moveCount" | "slug">[]): OpeningIndexEntry[] {
+  const byName = new Map<string, (typeof rows)[number][]>();
   for (const r of rows) {
     const group = byName.get(r.name);
     if (group) group.push(r);
@@ -341,71 +351,122 @@ type OpeningVolumeRow = OpeningCard & {
   hasExplanation: boolean;
 };
 
-type OpeningSqlRow = { ref: string; eco: string; name: string; pgn: string; fen: string; sideToMove: string; hasExplanation: boolean };
+function openingVolumeRow(r: OpeningSqlRow, entry: OpeningIndexEntry): OpeningVolumeRow {
+  const sans = sansOf(r.pgn) ?? [];
+  return {
+    slug: entry[1],
+    ref: r.ref,
+    eco: r.eco,
+    name: r.name,
+    line: formatLine(sans),
+    placement: r.fen.split(" ")[0] ?? "",
+    sideToMove: colorOf(r.sideToMove),
+    fen: r.fen,
+    pgn: r.pgn,
+    isMainline: entry[3] === 1,
+    nameNorm: normaliseCatalogQ(r.name),
+    movesNorm: sans.join(" ").toLowerCase(),
+    hasExplanation: r.hasExplanation,
+  };
+}
+
+type OpeningsRead = { index: OpeningIndexEntry[]; byLetter: Record<Letter, OpeningVolumeRow[]> };
+
+/**
+ * fix-r4 (staging 2026-12-15 finding 5): the slug index and the five letter volumes are filled from ONE statement over
+ * the openings table. Each used to run its own statement on a Data Cache miss, and every letter loader read the index
+ * again inside its own miss: a cold member search ran the index up to six times plus five letter statements, six full
+ * scans of `openings` (473 pages each) queued on the pool (Server-Timing dbn=18, db=18489 on dev). Concurrent misses
+ * share the read while it runs and for OPENINGS_READ_SHARE_MS after it (a search reads the index, then the letters),
+ * so a tag revalidation still re-reads Postgres on the next request.
+ */
+const OPENINGS_READ_SHARE_MS = 2_000;
+type SharedRead = { read: Promise<OpeningsRead>; settledAt: number | null };
+let openingsRead: SharedRead | null = null;
+
+async function queryAllOpenings(): Promise<OpeningsRead> {
+  const rows = await rawDb(prisma).$queryRaw<OpeningSqlRow[]>(Prisma.sql`
+    SELECT "referenceId" AS ref, eco, name, "moveCount", slug, pgn, fen, "sideToMove", (explanation IS NOT NULL) AS "hasExplanation"
+      FROM openings
+     WHERE "isActive"
+     ORDER BY id`);
+  const index = slugIndexOf(rows);
+  const byLetter = Object.fromEntries(LETTERS.map((l) => [l, [] as OpeningVolumeRow[]])) as Record<Letter, OpeningVolumeRow[]>;
+  // The letter of a row is its index entry's (upper(left(eco, 1)), as the per-letter statement filtered).
+  rows.forEach((r, i) => byLetter[index[i]![2]]?.push(openingVolumeRow(r, index[i]!)));
+  return { index, byLetter };
+}
+
+function readAllOpenings(): Promise<OpeningsRead> {
+  const live = openingsRead;
+  if (live && (live.settledAt === null || performance.now() - live.settledAt < OPENINGS_READ_SHARE_MS)) return live.read;
+  const current: SharedRead = { read: queryAllOpenings(), settledAt: null };
+  current.read.then(
+    () => (current.settledAt = performance.now()),
+    () => {
+      if (openingsRead === current) openingsRead = null;
+    },
+  );
+  openingsRead = current;
+  return current.read;
+}
+
+async function loadOpeningSlugIndex(): Promise<OpeningIndexEntry[]> {
+  return (await readAllOpenings()).index;
+}
 
 async function loadOpeningsVolume(letter: Letter): Promise<OpeningVolumeRow[]> {
-  const [index, rows] = await Promise.all([
-    openingSlugIndex(),
-    rawDb(prisma).$queryRaw<OpeningSqlRow[]>(Prisma.sql`
-      SELECT "referenceId" AS ref, eco, name, pgn, fen, "sideToMove", (explanation IS NOT NULL) AS "hasExplanation"
-        FROM openings
-       WHERE "isActive" AND upper(left(eco, 1)) = ${letter.toUpperCase()}
-       ORDER BY id`),
-  ]);
-  const byRef = new Map(index.map((entry) => [entry[0], entry]));
-  const out: OpeningVolumeRow[] = [];
-  for (const r of rows) {
-    const entry = byRef.get(r.ref);
-    if (!entry) continue; // created after the index was cached: picked up when the index refreshes
-    const slug = entry[1];
-    const sans = sansOf(r.pgn) ?? [];
-    out.push({
-      slug,
-      ref: r.ref,
-      eco: r.eco,
-      name: r.name,
-      line: formatLine(sans),
-      placement: r.fen.split(" ")[0] ?? "",
-      sideToMove: colorOf(r.sideToMove),
-      fen: r.fen,
-      pgn: r.pgn,
-      isMainline: entry[3] === 1,
-      nameNorm: normaliseCatalogQ(r.name),
-      movesNorm: sans.join(" ").toLowerCase(),
-      hasExplanation: r.hasExplanation,
-    });
-  }
-  return out;
+  return (await readAllOpenings()).byLetter[letter];
+}
+
+/**
+ * Concurrent reads of the same cached entry share one promise (fix-r4): `getLegendCards()` and
+ * `listPracticePositions()`, run side by side by every search, each missed the positions volume on a cold cache and each
+ * ran its statement.
+ */
+const inflight = new Map<string, Promise<unknown>>();
+function shared<T>(key: string, read: () => Promise<T>): Promise<T> {
+  const hit = inflight.get(key) as Promise<T> | undefined;
+  if (hit) return hit;
+  const p = read().finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+/** Test seam: forget the shared openings read (an int test that revalidates a tag within OPENINGS_READ_SHARE_MS). */
+export function resetCatalogReadsForTests(): void {
+  openingsRead = null;
+  inflight.clear();
 }
 
 // ── Cached entries (P8 tags) ─────────────────────────────────────────────────────────────────────────────────────
 
 function legendsVolume(): Promise<LegendVolumeRow[]> {
-  return cachedData(loadLegendsVolume, [KEY, "legends-volume"], {
+  return shared("legends", () => cachedData(loadLegendsVolume, [KEY, "legends-volume"], {
     tags: [CATALOG_TAGS.legends, CATALOG_TAGS.positions, CATALOG_TAGS.lessons],
     revalidate: CATALOG_REVALIDATE_SEC,
-  })();
+  })());
 }
 
 function positionsVolume(): Promise<PositionVolumeRow[]> {
-  return cachedData(loadPositionsVolume, [KEY, "positions-volume"], {
+  return shared("positions", () => cachedData(loadPositionsVolume, [KEY, "positions-volume"], {
     tags: [CATALOG_TAGS.positions],
     revalidate: CATALOG_REVALIDATE_SEC,
-  })();
+  })());
 }
 
 function openingSlugIndex(): Promise<OpeningIndexEntry[]> {
-  return cachedData(loadOpeningSlugIndex, [KEY, "opening-slug-index"], {
+  return shared("opening-slug-index", () => cachedData(loadOpeningSlugIndex, [KEY, "opening-slug-index"], {
     tags: [CATALOG_TAGS.openings],
     revalidate: CATALOG_REVALIDATE_SEC,
-  })();
+  })());
 }
 
 function openingsVolume(letter: Letter): Promise<OpeningVolumeRow[]> {
-  return cachedData(() => loadOpeningsVolume(letter), [KEY, "openings-volume", letter], {
+  return shared(`openings-${letter}`, () => cachedData(() => loadOpeningsVolume(letter), [KEY, "openings-volume", letter], {
     tags: [CATALOG_TAGS.openings, CATALOG_TAGS.openingsLetter(letter)],
     revalidate: CATALOG_REVALIDATE_SEC,
-  })();
+  })());
 }
 
 // ── Loaders (P8 names) ───────────────────────────────────────────────────────────────────────────────────────────
@@ -513,9 +574,8 @@ export async function getPosition(slugOrRef: string): Promise<PositionDetail | n
 export async function searchOpenings(q: string, family?: Letter): Promise<OpeningCard[]> {
   const query = classifyOpeningQ(q);
   if ((query.kind === "name" && !query.name) || (query.kind === "moves" && !query.moves)) return [];
-  // The index first: every letter volume reads it, and concurrent misses would each run its statement.
-  await openingSlugIndex();
-  const volumes = await Promise.all((family ? [family] : LETTERS).map((letter) => openingsVolume(letter)));
+  // The index and the letter volumes come from one shared read on a miss (readAllOpenings), so they are read together.
+  const [, ...volumes] = await Promise.all([openingSlugIndex(), ...(family ? [family] : LETTERS).map((letter) => openingsVolume(letter))]);
   const scored: { row: OpeningVolumeRow; score: number }[] = [];
   for (const rows of volumes) {
     for (const row of rows) {

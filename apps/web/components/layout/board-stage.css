@@ -58,8 +58,11 @@
   }
   .rc-stage__in[data-aside]         { --rc-aside-room: calc(var(--rc-aside-min) + var(--rc-gap)); }
   .rc-stage__in[data-aside-w="hub"] { --rc-aside-max: 400px; }
-  /* P5 trainer (V3BankSession / V3Puzzle*: the panel is 380 px, 360 px when the stage is short of room) */
-  .rc-stage__in[data-aside-w="trainer"] { --rc-aside-min: 360px; --rc-aside-max: 380px; }
+  /* P5 trainer (V3BankSession / V3Puzzle*: the panel is 380 px). Its board follows the shared sizing: it leaves the
+     game's 300 px panel minimum, so where the stage is short of width the puzzle, Mistake Bank and lesson boards are
+     the game's (fix-r4, staging 2026-12-15 m8: 530 px at 1024 × 768 against the bot and lesson boards' 590, the
+     trainer's 360 px minimum taking the 60 px); the panel takes what is left up to 380 px. */
+  .rc-stage__in[data-aside-w="trainer"] { --rc-aside-min: 300px; --rc-aside-max: 380px; }
   /* label bars: 2 × (42 + 6) = 96 px, the design's --bars (side mode; the density step and stack mode below) */
   .rc-stage__in[data-bars="labels"] { --rc-bar-h: 42px; }
 

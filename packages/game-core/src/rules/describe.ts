@@ -47,8 +47,8 @@ export function headerLeft(src: HeaderSource): string {
 /**
  * Right header (plan 4.8 copy). Bot games are never rated ("· unrated"). P9 (phase-09 plan 7.3, 4.9): a live game
  * created by the P9 flows (queue or challenge; the caller passes `rated`) reads "Blitz 5+3 · rated" or "· casual".
- * Without `rated` (games created before P9, or with `play-hub-v3` off) the P2 copy is unchanged: "Blitz 5+3 · unrated",
- * "Friend game · 5+3".
+ * A rematch of such a game reads "Rematch · Blitz 5+3 · rated". Without `rated` (games created before P9, or with
+ * `play-hub-v3` off) the P2 copy is unchanged: "Blitz 5+3 · unrated", "Friend game · 5+3", "Rematch · Blitz 5+3".
  */
 export function headerRight(opts: {
   mode: GameMode;
@@ -61,7 +61,8 @@ export function headerRight(opts: {
   if (opts.mode === "BOT") return `vs Engine ${opts.botElo ?? ""} · unrated`.replace("  ", " ");
   const label = timeLabel(opts.tc);
   if (opts.role === "spectator") return `Watching · ${label}`;
-  if (opts.rematch) return `Rematch · ${label}`;
+  // A P9 rematch names its stakes too (2026-12-15 staging: "REMATCH · BLITZ 5+3" on a rated rematch).
+  if (opts.rematch) return opts.rated !== undefined ? `Rematch · ${label} · ${ratedWord(opts.rated)}` : `Rematch · ${label}`;
   if (opts.rated !== undefined) return `${label} · ${ratedWord(opts.rated)}`;
   if (opts.mode === "FRIEND") return `Friend game · ${tcLabel(opts.tc) || "untimed"}`;
   return `${label} · unrated`;

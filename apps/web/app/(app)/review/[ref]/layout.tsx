@@ -18,12 +18,17 @@ import type { SocketToken } from "@/lib/realtime/connection";
 import { createMetadata } from "@/lib/seo";
 import { entFromSessionClaims, mintSocketTokenForViewer, SocketTokenConfigError } from "@/lib/socket-token";
 
-export const metadata: Metadata = createMetadata({
-  title: "Game Review",
-  description: "Your game, graded move by move.",
-  path: "/review",
-  noIndex: true,
-});
+export const metadata: Metadata = {
+  ...createMetadata({
+    title: "Game Review",
+    description: "Your game, graded move by move.",
+    path: "/review",
+    noIndex: true,
+  }),
+  // A plain string title here resets Next's title template for every page below (/review/[ref]/complete read
+  // "Review Complete" with no "| ReplayChess", 2026-12-15 staging): the layout passes the root template on.
+  title: { default: "Game Review", template: "%s | ReplayChess" },
+};
 
 async function mintToken(): Promise<SocketToken | null> {
   const viewer = await getViewer();

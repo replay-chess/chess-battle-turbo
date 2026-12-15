@@ -95,14 +95,25 @@ describe("phase line (§8.7)", () => {
     );
     const swing = flat.map((w, i) => (i <= 10 ? w : i <= 20 ? 50 - 3 * (i - 10) : 20 + 3 * (i - 20)));
     assert.equal(
-      phaseLine({ series: swing, division, phaseAccuracy: [95, 95, 95], side: "w" }),
+      phaseLine({ series: swing, division, phaseAccuracy: [95, 95, 95], side: "w", result: "win" }),
       "Opening solid · middlegame lost the thread · endgame won it",
     );
     // The same series seen by Black: the swings flip.
     assert.equal(
-      phaseLine({ series: swing, division, phaseAccuracy: [95, 95, 95], side: "b" }),
+      phaseLine({ series: swing, division, phaseAccuracy: [95, 95, 95], side: "b", result: "win" }),
       "Opening solid · middlegame won it · endgame lost the thread",
     );
+  });
+
+  it("a phase only 'won it' in a game the member won (2026-12-15 staging: 'MIDDLEGAME WON IT' on a resigned loss)", () => {
+    const swing = flat.map((w, i) => (i <= 10 ? w : i <= 20 ? 50 + 3 * (i - 10) : 80));
+    const line = (result: "win" | "loss" | "draw" | null | undefined) =>
+      phaseLine({ series: swing, division, phaseAccuracy: [95, 95, 95], side: "w", ...(result === undefined ? {} : { result }) });
+    assert.equal(line("win"), "Opening solid · middlegame won it · endgame solid");
+    assert.equal(line("loss"), "Opening solid · middlegame gained ground · endgame solid");
+    assert.equal(line("draw"), "Opening solid · middlegame gained ground · endgame solid");
+    assert.equal(line(null), "Opening solid · middlegame gained ground · endgame solid");
+    assert.equal(line(undefined), "Opening solid · middlegame gained ground · endgame solid");
   });
 });
 
@@ -771,5 +782,60 @@ describe("the whole trade, recaptures included (§8.7 turning point and headline
     const defended = "6k1/8/4p3/3n4/8/8/3R4/6K1 w - - 0 1"; // …exd5 would follow, a knight for a rook loses
     assert.deepEqual(seeExchange(defended, "d5"), { value: 0, captures: [] });
     assert.equal(see(defended, "d5"), 0);
+  });
+});
+
+describe("a capture the game never saw (2026-12-15 staging: \"when Ng5 lost a knight\" / \"Dropped a knight · move 8\")", () => {
+  // 1.e4 e5 2.Nf3 Qf6 3.Ng5?? hangs the knight to 3…Qxg5 (nothing guards g5).
+  const r = replaySan(INITIAL_FEN, ["e4", "e5", "Nf3", "Qf6"]);
+  const fenBefore = r.fens[4] as string;
+  const tp = (gameReplyUci?: string | null) =>
+    turningPointSentence({
+      ply: 4,
+      startPly: 0,
+      fenBefore,
+      member: "w",
+      playedUci: "f3g5",
+      bestUci: "b1c3",
+      replyUci: "f6g5",
+      ...(gameReplyUci === undefined ? {} : { gameReplyUci }),
+      code: J.BLUNDER,
+      rule: "severity",
+      evalAfter: -250,
+    });
+  const head = (gameReplyUci?: string | null) =>
+    headlineText({
+      isClean: false,
+      startPly: 0,
+      fillCount: 0,
+      legend: null,
+      worst: {
+        ply: 4,
+        code: J.BLUNDER,
+        fill: false,
+        fenBefore,
+        playedUci: "f3g5",
+        bestUci: "b1c3",
+        replyUci: "f6g5",
+        ...(gameReplyUci === undefined ? {} : { gameReplyUci }),
+        mateAgainst: false,
+      },
+    });
+
+  it("the opponent did not take: the knight was left hanging, not lost", () => {
+    assert.equal(tp("b8c6"), "The game turned on move 3, when Ng5 left a knight hanging.");
+    assert.equal(head("b8c6"), "Left a knight hanging · move 3");
+  });
+  it("the game ended after the move: nothing was taken either", () => {
+    assert.equal(tp(null), "The game turned on move 3, when Ng5 left a knight hanging.");
+    assert.equal(head(null), "Left a knight hanging · move 3");
+  });
+  it("the opponent took it: lost", () => {
+    assert.equal(tp("f6g5"), "The game turned on move 3, when Ng5 lost a knight.");
+    assert.equal(head("f6g5"), "Dropped a knight · move 3");
+  });
+  it("unknown game reply (callers without the moves): as before", () => {
+    assert.equal(tp(), "The game turned on move 3, when Ng5 lost a knight.");
+    assert.equal(head(), "Dropped a knight · move 3");
   });
 });

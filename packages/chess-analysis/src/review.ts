@@ -182,6 +182,7 @@ export function buildReviewContent(input: ReviewBuildInput): ReviewContent {
         playedUci: replay.uci[worst.ply] as string,
         bestUci: bestMoveOf(input, worst.ply),
         replyUci: decodeMove(input.best[worst.ply + 1] ?? 0),
+        gameReplyUci: replay.uci[worst.ply + 1] ?? null,
         code: worst.code,
         rule: gradeAt(worst.ply).rule,
         evalAfter: input.evals[worst.ply + 1] as number,
@@ -247,6 +248,7 @@ export function buildReviewContent(input: ReviewBuildInput): ReviewContent {
           playedUci: replay.uci[worst.ply] as string,
           bestUci: bestMoveOf(input, worst.ply),
           replyUci: decodeMove(input.best[worst.ply + 1] ?? 0),
+          gameReplyUci: replay.uci[worst.ply + 1] ?? null,
           mateAgainst: mateAgainst(input.evals[worst.ply + 1] as number, side),
         }
       : null,
@@ -270,6 +272,7 @@ export function buildReviewContent(input: ReviewBuildInput): ReviewContent {
       division: input.division,
       phaseAccuracy: input.phaseAccuracy,
       side,
+      result: input.result,
     }),
     headline,
     isClean,

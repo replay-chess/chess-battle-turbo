@@ -62,7 +62,9 @@ const QUEUE_SIZES: { project: string; size: Size }[] = [
   { project: TABLET, size: { width: 1180, height: 820 } },
   { project: DESKTOP, size: { width: 1440, height: 900 } },
   // the cropping hunt: iPhone Safari with its toolbar (a short portrait stage) and a phone in landscape (side mode)
-  { project: PHONE, size: { width: 393, height: 659 } },
+  // fix-r4: on the iphone-safari project (no safe-area insets in Safari's toolbar viewport): the iphone project's
+  // full-screen 59/34 px insets inside a 659 px viewport are no device, and they left the fixed-size board's card 56 px
+  { project: "iphone-safari@100", size: { width: 393, height: 659 } },
   { project: PHONE, size: { width: 844, height: 390 } },
 ];
 
@@ -77,15 +79,10 @@ for (const { project, size } of QUEUE_SIZES) {
       await gotoStable(page, `/dev/ui/play/queue?state=${state}`);
       const queue = await boardBox(page);
       const what = `${size.width}×${size.height} ${state}`;
-      if (state === "searching") {
-        // the search turns into the game: the same board, at the same place
-        expect(Math.abs(queue.width - game.width), `${what}: queue board ${queue.width} vs game board ${game.width}`).toBeLessThanOrEqual(4);
-        expect(Math.abs(queue.y - game.y), `${what}: queue board top ${queue.y} vs game ${game.y}`).toBeLessThanOrEqual(4);
-      } else {
-        // a search that ended (no opponent, an error): on stacked layouts the board may give way to the card's actions
-        expect(queue.width, `${what}: board ${queue.width} ≤ the game's ${game.width}, never under its 222 px floor`).toBeLessThanOrEqual(game.width + 4);
-        expect(queue.width, `${what}: board floor`).toBeGreaterThanOrEqual(Math.min(game.width, 222) - 1);
-      }
+      // the search turns into the game: the same board, at the same place, in every state (fix-r4, staging 2026-12-15:
+      // the ending states no longer give way to their card, which fits or scrolls in its own area)
+      expect(Math.abs(queue.width - game.width), `${what}: queue board ${queue.width} vs game board ${game.width}`).toBeLessThanOrEqual(4);
+      expect(Math.abs(queue.y - game.y), `${what}: queue board top ${queue.y} vs game ${game.y}`).toBeLessThanOrEqual(4);
       expect(queue.x >= -0.5 && queue.y >= -0.5 && queue.x + queue.width <= size.width + 0.5 && queue.y + queue.height <= size.height + 0.5, `${what}: board inside the viewport`).toBe(true);
       expect(await boardUncovered(page), `${what}: nothing covers the board`).toBe(true);
       expect(await pageScrolls(page), `${what}: the page does not scroll`).toBe(false);

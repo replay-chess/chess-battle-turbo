@@ -1938,7 +1938,7 @@ const PRIMARY = new Set([BLUNDER, MISS, MISTAKE]);
 |---|---|
 | phase not reached | "{phase} not reached" |
 | `s ≤ −25` | "{phase} lost the thread" |
-| `s ≥ +25` | "{phase} won it" |
+| `s ≥ +25` | "{phase} won it" when the member won the game, else "{phase} gained ground" (fix round 4, 2026-12-15 staging: "Middlegame won it" on a resigned loss) |
 | `a ≥ 90` | "{phase} solid" |
 | `a ≥ 75` | "{phase} equal" |
 | else | "{phase} slipped" |

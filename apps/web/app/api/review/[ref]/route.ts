@@ -34,8 +34,8 @@ export const GET = route(
     const db = rawDb(prisma);
     const [read, flags] = await Promise.all([getReview(db, viewer, ctx.params.ref, ctx.now.getTime()), getFlags(viewer)]);
     scheduleHealKick(ctx, db, read.row);
-    // The viewer's own card: the pool's provisional mark, as the review page renders it (fix-r3, lib/data/review.ts).
-    const dto = flags["play-hub-v3"] ? withOwnReviewProvisional(read.dto, viewer.ratings) : read.dto;
+    // The viewer's own card: the pool's provisional mark at the game's start, as the review page renders it (lib/data/review.ts).
+    const dto = flags["play-hub-v3"] ? withOwnReviewProvisional(read.dto, viewer.ratings, read.row.ratedSinceStart) : read.dto;
     return respondWith(dto, { etag: read.etag });
   },
 );

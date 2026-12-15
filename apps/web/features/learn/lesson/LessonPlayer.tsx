@@ -18,7 +18,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import type { LESSON_FROM } from "@repo/analytics";
 import type { LessonPayload } from "@repo/contracts/http/learn";
-import { createAutoplay, createLessonReducer, lessonView, type LessonAction, type LessonSpeed } from "@repo/chess-training/lesson/machine";
+import { createAutoplay, createLessonReducer, lessonView, resumePoint, type LessonAction, type LessonSpeed } from "@repo/chess-training/lesson/machine";
 import { Board } from "@/components/board/Board";
 import type { BadgeKind, BoardBadge, BoardMove, Sq } from "@/components/board/types";
 import { BoardStage } from "@/components/layout/BoardStage";
@@ -34,7 +34,7 @@ import { LessonTransport } from "./LessonTransport";
 import { NarrationText } from "./NarrationText";
 import { StorySheet, StoryText, StoryToggle } from "./StoryPanel";
 import { trackLesson } from "./lesson-telemetry";
-import { initialLessonState, initialsOf, shortTitle, type LessonProgressProp } from "./player-state";
+import { initialLessonState, initialsOf, lessonHintStore, readLessonHints, shortTitle, writeLessonHints, type LessonProgressProp } from "./player-state";
 import { useLessonEvents } from "./useLessonEvents";
 import "./lesson.css";
 
@@ -108,6 +108,22 @@ export function LessonPlayer({ payload, progress, from, userRef, runId }: Lesson
   useEffect(() => {
     autoplay.current?.sync();
   });
+
+  // Hints used before leaving the page (player-state.ts): restored on a resume, cleared by a fresh run, and kept in
+  // step with the open checkpoints' used hints.
+  useEffect(() => {
+    const store = lessonHintStore();
+    if (resumePoint(progress, payload) === undefined) writeLessonHints(store, payload.slug, payload.contentVersion, []);
+    else {
+      const plies = readLessonHints(store, payload.slug, payload.contentVersion);
+      if (plies.length > 0) dispatch({ type: "RESTORE_HINTS", plies });
+    }
+    // Once, on mount: a later resume is a new page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (state.hinted) writeLessonHints(lessonHintStore(), payload.slug, payload.contentVersion, state.hinted);
+  }, [state.hinted, payload.slug, payload.contentVersion]);
 
   // Queue the run's events once it is active (the start first, then each new seq).
   useEffect(() => {
@@ -226,8 +242,13 @@ export function LessonPlayer({ payload, progress, from, userRef, runId }: Lesson
     >
       <TopBarTitle>
         <span className="ls-topbar">
+          {/* fix-r4 (staging 2026-12-15 m7, 360 px): the lesson's name gives way first; "· Challenge 1/3" stays whole */}
           <span className="ls-lbl ls-topbar__t" data-testid="lesson-topbar-title">
-            {`${shortTitle(payload.title)} · ${view.challenge.label.replace(" / ", "/")}`}
+            <span className="ls-topbar__name">{shortTitle(payload.title)}</span>
+            <span className="ls-topbar__ch">
+              {" · "}
+              <ChallengeLabel label={view.challenge.label.replace(" / ", "/")} />
+            </span>
           </span>
           <button type="button" className="ls-topbar__ib" aria-label="Story" aria-pressed={state.story} onClick={toggleStory} data-testid="lesson-story-icon">
             <BookOpen aria-hidden="true" size={20} />
@@ -359,4 +380,16 @@ function StorySheetPhone({ open, title, story, onClose }: { open: boolean; title
     return () => ro.disconnect();
   }, []);
   return <StorySheet open={open && stack} title={title} story={story} onOpenChange={(o) => (o ? undefined : onClose())} />;
+}
+
+/** "Challenge 1/3", whose word folds on the narrowest phones (lesson.css), so the lesson's name keeps its room. */
+function ChallengeLabel({ label }: { label: string }) {
+  const m = /^(\S+\s)(.*)$/.exec(label);
+  if (!m) return <>{label}</>;
+  return (
+    <>
+      <span className="ls-topbar__word">{m[1]}</span>
+      {m[2]}
+    </>
+  );
 }

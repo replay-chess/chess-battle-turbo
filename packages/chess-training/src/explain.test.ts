@@ -282,3 +282,29 @@ describe("stepHints: the hint before each of the member's moves (staging pass bc
     assert.throws(() => stepHints({ ...input, solution: ["h7h1"] }));
   });
 });
+
+describe("2026-12-15 staging: material and fork hints say what the board really gives", () => {
+  it("a capture traded back names the net gain: Nxh6+ gxh6 Qxh6 wins a pawn, not the knight", () => {
+    const t = explainItem({ fen: "6k1/5ppp/7n/5N2/8/8/3Q4/6K1 w - - 0 1", solution: ["f5h6", "g7h6", "d2h6"], theme: "advantage", kind: "puzzle" });
+    assert.equal(t.correct, "Nxh6+ wins a pawn.");
+  });
+
+  it("the bank's context card names the same net gain", () => {
+    const t = explainItem({
+      fen: "6k1/5ppp/7n/5N2/8/8/3Q4/6K1 w - - 0 1",
+      solution: ["f5h6", "g7h6", "d2h6"],
+      playedUci: "g1h1",
+      refuteUci: "h6f5",
+      theme: "advantage",
+      kind: "mistake",
+    });
+    assert.match(t.costText ?? "", /^Nxh6\+ won a pawn here\. Kh1 let it go\.$/);
+  });
+
+  it("the fork hint counts the checks that also hit the prize: all three here, so none is singled out", () => {
+    // Qd8+, Qe4+ and Qa4+ all attack the rook on e8; only Qa4+ is safe from it.
+    const t = explainItem({ fen: "Q3r3/8/8/8/7k/8/8/7K w - - 0 1", solution: ["a8a4", "h4g5", "a4e8"], theme: "fork", kind: "puzzle" });
+    assert.equal(t.hint, "Your queen can give check from three squares. All three also hit the rook.");
+    assert.equal(t.correct, "Qa4+ hits the king and the rook at once. After the king moves, Qxe8 wins the rook.");
+  });
+});

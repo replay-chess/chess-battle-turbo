@@ -324,15 +324,41 @@ function discoveredLine(c: Ctx): string | null {
   return null;
 }
 
-/** Material the member wins over the whole line: the biggest piece taken. */
-function materialLine(c: Ctx): string | null {
-  const taken = c.line.filter((m, i) => i % 2 === 0 && m.captured).map((m) => m.captured!);
-  const lost = c.line.filter((m, i) => i % 2 === 1 && m.captured).map((m) => m.captured!);
+/**
+ * What the member nets over the whole line, named from the pieces that change hands once pieces of the same kind on
+ * both sides cancel (2026-12-15 staging: "Nxh6+ wins the knight" where the knight was traded and a pawn was the net
+ * gain): "the knight" ("a pawn") when one piece is won outright, "a knight and a pawn" for several, "the exchange"
+ * for a rook for a minor piece, else both sides ("a queen for a rook"). Null when nothing is won.
+ */
+export function netWinPhrase(line: readonly Move[]): string | null {
+  const taken = line.filter((m, i) => i % 2 === 0 && m.captured).map((m) => m.captured!);
+  const lost = line.filter((m, i) => i % 2 === 1 && m.captured).map((m) => m.captured!);
   const gain = taken.reduce((s, p) => s + VALUE[p], 0) - lost.reduce((s, p) => s + VALUE[p], 0);
   if (gain < 1 || taken.length === 0) return null;
-  const biggest = [...taken].sort((a, b) => VALUE[b] - VALUE[a])[0]!;
+  const won = [...taken];
+  const gave = [...lost];
+  for (let i = gave.length - 1; i >= 0; i--) {
+    const j = won.indexOf(gave[i]!);
+    if (j >= 0) {
+      won.splice(j, 1);
+      gave.splice(i, 1);
+    }
+  }
+  won.sort((a, b) => VALUE[b] - VALUE[a]);
+  gave.sort((a, b) => VALUE[b] - VALUE[a]);
+  const some = (ps: readonly PieceSymbol[]) => listJoin(ps.map((p) => `a ${NAME[p]}`));
+  if (gave.length === 0 && won.length === 1) return won[0] === "p" ? "a pawn" : `the ${NAME[won[0]!]}`;
+  if (gave.length === 0) return some(won);
+  if (gave.length === 1 && won.length === 1 && won[0] === "r" && (gave[0] === "n" || gave[0] === "b")) return "the exchange";
+  return `${some(won)} for ${some(gave)}`;
+}
+
+/** Material the member wins over the whole line, net of what comes back (`netWinPhrase`). */
+function materialLine(c: Ctx): string | null {
+  const won = netWinPhrase(c.line);
+  if (!won) return null;
   const tail = c.ev ? ` The engine rates the position about ${c.ev} for you.` : "";
-  return `${c.best.san} wins the ${NAME[biggest]}.${tail}`;
+  return `${c.best.san} wins ${won}.${tail}`;
 }
 
 // ── Review positions (`rc:*`) ──────────────────────────────────────────────────────────────────────────────────
@@ -442,9 +468,19 @@ function hintText(c: Ctx): string {
     const targets = forkTargets(c.after, c.best.to);
     if (targets.some((t) => t.type === "k")) {
       const start = board(c.input.fen)!;
-      const checks = start.moves({ verbose: true }).filter((m) => m.from === c.best.from && m.san.includes("+")).length;
+      const checkMoves = start.moves({ verbose: true }).filter((m) => m.from === c.best.from && m.san.includes("+"));
+      const checks = checkMoves.length;
       const prize = targets.find((t) => t.type !== "k");
-      if (checks >= 2 && prize) return `Your ${NAME[c.best.piece]} can give check from ${word(checks)} squares. One of them also hits the ${NAME[prize.type]}.`;
+      if (checks >= 2 && prize) {
+        // How many of those checks also attack the prize (2026-12-15 staging: "One of them also hits the rook" when
+        // all three did): said as counted, so the hint never claims a uniqueness the board does not have.
+        const hitting = checkMoves.filter((m) => new Chess(m.after).attackers(prize.sq, c.me).includes(m.to)).length;
+        const lead = `Your ${NAME[c.best.piece]} can give check from ${word(checks)} squares.`;
+        const piece = NAME[prize.type];
+        if (hitting <= 1) return `${lead} One of them also hits the ${piece}.`;
+        if (hitting === checks) return `${lead} ${checks === 2 ? "Both" : `All ${word(checks)}`} also hit the ${piece}.`;
+        return `${lead} ${word(hitting).charAt(0).toUpperCase()}${word(hitting).slice(1)} of them also hit the ${piece}.`;
+      }
       if (prize) return `Your ${NAME[c.best.piece]} can give check and hit the ${NAME[prize.type]} at the same time.`;
     }
     if (targets.length >= 2) return `Look for one square where your ${NAME[c.best.piece]} attacks ${word(targets.length)} things.`;
@@ -523,8 +559,9 @@ function costTextOf(c: Ctx, playedSan: string): string {
   }
   const ev = c.ev ? `, about ${c.ev} for you` : "";
   if (mateLine(c)) return `${c.best.san} forced mate here. ${playedSan} let it go.`;
-  const won = c.best.captured ?? c.line.find((m, i) => i % 2 === 0 && m.captured)?.captured;
-  if (won) return `${c.best.san} won a ${NAME[won]} here${ev}. ${playedSan} let it go.`;
+  // Net of what comes back in the line (`netWinPhrase`), as the correct line says it: "won a bishop", "won a pawn".
+  const won = netWinPhrase(c.line)?.replace(/^the (?!exchange)/, "a ");
+  if (won) return `${c.best.san} won ${won} here${ev}. ${playedSan} let it go.`;
   return `${c.best.san} was the move here${ev}. ${playedSan} let it go.`;
 }
 

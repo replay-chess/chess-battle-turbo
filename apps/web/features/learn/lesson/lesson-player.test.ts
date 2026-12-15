@@ -9,7 +9,7 @@ import { describe, it } from "node:test";
 import type { LessonPayload, LessonProgressSummary } from "@repo/contracts/http/learn";
 import { pgnSans, replaySans } from "@repo/chess-training/opening/line";
 
-const { initialLessonState, initialsOf, shortTitle, mergeProgress } = await import("./player-state");
+const { initialLessonState, initialsOf, shortTitle, mergeProgress, readLessonHints, writeLessonHints } = await import("./player-state");
 
 const WEB = path.resolve(import.meta.dirname, "../../..");
 const content = JSON.parse(readFileSync(path.join(WEB, "content/lessons/morphy-opera-game.json"), "utf8")) as {
@@ -114,5 +114,32 @@ describe("mergeProgress (LRN-2 answer → the cached LRN-1 summary)", () => {
     assert.equal(mergeProgress(undefined, "paul-morphy", "morphy-opera-game", out), undefined);
     // Another shape under the key (a reader that stored a picked row): no merge, the caller invalidates instead.
     assert.equal(mergeProgress({ done: 0, total: 1, nextSlug: null } as never, "paul-morphy", "morphy-opera-game", out), undefined);
+  });
+});
+
+describe("hints used before leaving (2026-12-15 staging)", () => {
+  const mem = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m };
+  };
+  it("round-trips the open checkpoints' hints per lesson and content version; empty removes the entry", () => {
+    const store = mem();
+    writeLessonHints(store, "morphy-opera-game", 1, [31]);
+    assert.deepEqual(readLessonHints(store, "morphy-opera-game", 1), [31]);
+    assert.deepEqual(readLessonHints(store, "morphy-opera-game", 2), [], "another content version: stale");
+    assert.deepEqual(readLessonHints(store, "other", 1), []);
+    writeLessonHints(store, "morphy-opera-game", 1, []);
+    assert.equal(store.m.size, 0);
+  });
+  it("ignores junk and a throwing store", () => {
+    const store = mem();
+    store.setItem("rc:lesson-hints:x", "{not json");
+    assert.deepEqual(readLessonHints(store, "x", 1), []);
+    store.setItem("rc:lesson-hints:x", JSON.stringify({ v: 1, plies: [31, "a", -2, 1.5] }));
+    assert.deepEqual(readLessonHints(store, "x", 1), [31]);
+    const boom = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); }, removeItem: () => { throw new Error("blocked"); } };
+    assert.deepEqual(readLessonHints(boom, "x", 1), []);
+    assert.doesNotThrow(() => writeLessonHints(boom, "x", 1, [31]));
+    assert.deepEqual(readLessonHints(null, "x", 1), []);
   });
 });

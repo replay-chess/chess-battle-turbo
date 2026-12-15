@@ -27,10 +27,14 @@ export function positionName(dto: Pick<Dto, "startFrom" | "position">): string |
   return dto.position.name;
 }
 
-/** The share page's eyebrow: "Friend game · Blitz 5+3 · from the start" (+ " · for @martin_k"). */
+/**
+ * The share page's eyebrow: "Friend game · Blitz 5+3 · rated · from the start" (+ " · for @martin_k"). It names the
+ * stakes the creator asked for (2026-12-15 staging: the waiting page never said rated or casual); the accept card
+ * says "casual" when the pair cap applies at accept time.
+ */
 export function shareEyebrow(dto: Dto, to: string | null): string {
   const from = dto.position ? `from ${dto.position.name}` : "from the start";
-  return ["Friend game", tcTitle(dto.tc), from, to ? `for @${to}` : null].filter(Boolean).join(" · ");
+  return ["Friend game", tcTitle(dto.tc), dto.rated ? "rated" : "casual", from, to ? `for @${to}` : null].filter(Boolean).join(" · ");
 }
 
 /** The accept page's eyebrow: "Challenge · Blitz 5+3 · rated" ("casual" when the pair cap makes it so: fix-r3). */

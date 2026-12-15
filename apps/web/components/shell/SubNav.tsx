@@ -44,7 +44,7 @@ export function SubNav({
           href={destinationHref(d, me, { demo, preview })}
           data-testid={`subnav-item-${d.key}`}
           aria-current={isSubnavItemCurrent(d.key, current) ? "page" : undefined}
-          className="relative inline-flex min-h-11 items-center text-ui text-cb-text-soft after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 hover:text-cb-text focus-visible:-outline-offset-2 aria-[current=page]:font-medium aria-[current=page]:text-cb-text aria-[current=page]:after:bg-cb-accent [-webkit-tap-highlight-color:transparent]"
+          className="relative inline-flex min-h-11 items-center text-ui before:absolute before:inset-y-0 before:inset-x-[min(0px,calc((100%-44px)/2))] before:content-[''] text-cb-text-soft after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 hover:text-cb-text focus-visible:-outline-offset-2 aria-[current=page]:font-medium aria-[current=page]:text-cb-text aria-[current=page]:after:bg-cb-accent [-webkit-tap-highlight-color:transparent]"
           onClick={() => onNavigate?.(d.key)}
         >
           {d.label}

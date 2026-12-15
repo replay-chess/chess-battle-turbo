@@ -123,6 +123,9 @@ test("P9: rated live games say “· rated” / “· casual”; bots keep “·
   assert.equal(headerRight({ mode: "ONLINE", tc: tc(300, 3), role: "player", rated: true }), "Blitz 5+3 · rated");
   assert.equal(headerRight({ mode: "ONLINE", tc: tc(300, 3), role: "player", rated: false }), "Blitz 5+3 · casual");
   assert.equal(headerRight({ mode: "FRIEND", tc: tc(600), role: "player", rated: true }), "Rapid 10+0 · rated");
+  // 2026-12-15 staging: a P9 rematch says rated or casual too.
+  assert.equal(headerRight({ mode: "ONLINE", tc: tc(300, 3), role: "player", rematch: true, rated: true }), "Rematch · Blitz 5+3 · rated");
+  assert.equal(headerRight({ mode: "FRIEND", tc: tc(300, 3), role: "player", rematch: true, rated: false }), "Rematch · Blitz 5+3 · casual");
   assert.equal(headerRight({ mode: "FRIEND", tc: tc(1800), role: "player", rated: false }), "Rapid 30+0 · casual");
   assert.equal(headerRight({ mode: "BOT", tc: tc(600), role: "player", botElo: 1400, rated: false }), "vs Engine 1400 · unrated");
   assert.equal(headerRight({ mode: "ONLINE", tc: tc(300, 3), role: "spectator", rated: true }), "Watching · Blitz 5+3");

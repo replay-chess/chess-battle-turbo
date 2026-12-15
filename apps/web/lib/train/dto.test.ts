@@ -199,7 +199,12 @@ describe("Train DTOs", () => {
     SessionSummary.parse(s);
     assert.equal(s.variant, "perfect");
     assert.deepEqual(s.stats, { solved: 3, total: 3, firstTry: 3, withHint: 0, skipped: 0 });
-    assert.deepEqual(s.grades.map((g) => [g.grade, g.n, g.intervalLabel]), [["again", 0, "< 10 min"], ["hard", 0, "2 days"], ["good", 2, "4 days"], ["easy", 1, "9 days"]]);
+    assert.deepEqual(s.grades.map((g) => [g.grade, g.n, g.intervalLabel]), [["again", 0, "—"], ["hard", 0, "—"], ["good", 2, "4 days"], ["easy", 1, "9 days"]]);
+    // 2026-12-15 staging: an ungraded row never shows a new card's default interval beside a reviewed card's real one
+    // (an opening card's buttons read "Hard 9 days · Easy 4 weeks", the summary "Hard 2 days · Easy 9 days"): one
+    // reviewed card graded Good at 14 days shows only that, the rows nobody pressed say "—".
+    const one = summaryOf({ ...row, kind: "OPENINGS" }, [attempt("i1", "GOOD", true, 14)], [], state);
+    assert.deepEqual(one.grades.map((g) => [g.grade, g.n, g.intervalLabel]), [["again", 0, "—"], ["hard", 0, "—"], ["good", 1, "2 weeks"], ["easy", 0, "—"]]);
     assert.deepEqual(s.themes, [{ key: "fork", label: "Fork", n: 3 }]);
     assert.equal(s.graded, 3);
     assert.equal(s.next.lesson, null);

@@ -5,7 +5,9 @@
 // s = Win% at the phase's last position − Win% at its first position (member POV), first match:
 //   not reached   "{phase} not reached"
 //   s ≤ −25       "{phase} lost the thread"
-//   s ≥ +25       "{phase} won it"
+//   s ≥ +25       "{phase} won it" when the member won the game; otherwise "{phase} gained ground" (2026-12-15
+//                 staging: "Middlegame won it" on a game the member lost by resignation; the token follows the result
+//                 from the member's side, and an unknown result never claims a win)
 //   a ≥ 90        "{phase} solid"
 //   a ≥ 75        "{phase} equal"
 //   else          "{phase} slipped"
@@ -14,6 +16,7 @@
 
 import { PHASE_NOT_REACHED, phaseBounds } from "../accuracy";
 import type { Color } from "../codec";
+import type { MemberResult } from "./summary";
 
 export const PHASE_NAMES = ["opening", "middlegame", "endgame"] as const;
 export const PHASE_SWING = 25;
@@ -29,12 +32,14 @@ export interface PhaseLineInput {
   /** The member's phase accuracy (accuracy.ts phaseAccuracy; −1 = not reached). */
   phaseAccuracy: readonly [number, number, number] | readonly number[];
   side: Color;
+  /** The game's result for the member (null or omitted = unknown): only a win lets a phase have "won it". */
+  result?: MemberResult | null;
 }
 
-function token(name: string, acc: number, swing: number): string {
+function token(name: string, acc: number, swing: number, result: MemberResult | null): string {
   if (acc === PHASE_NOT_REACHED) return `${name} not reached`;
   if (swing <= -PHASE_SWING) return `${name} lost the thread`;
-  if (swing >= PHASE_SWING) return `${name} won it`;
+  if (swing >= PHASE_SWING) return result === "win" ? `${name} won it` : `${name} gained ground`;
   const a = Math.round(acc);
   if (a >= PHASE_SOLID_FROM) return `${name} solid`;
   if (a >= PHASE_EQUAL_FROM) return `${name} equal`;
@@ -54,7 +59,7 @@ export function phaseSwings(input: Omit<PhaseLineInput, "phaseAccuracy">): [numb
 
 export function phaseLine(input: PhaseLineInput): string {
   const swings = phaseSwings(input);
-  const tokens = PHASE_NAMES.map((name, k) => token(name, input.phaseAccuracy[k] ?? PHASE_NOT_REACHED, swings[k]!));
+  const tokens = PHASE_NAMES.map((name, k) => token(name, input.phaseAccuracy[k] ?? PHASE_NOT_REACHED, swings[k]!, input.result ?? null));
   const line = tokens.join(" · ");
   return line.charAt(0).toUpperCase() + line.slice(1);
 }

@@ -35,6 +35,16 @@ async function open(page: Page, path: string) {
 }
 
 test.describe("Opening stepper @p8 @public", () => {
+  // Fix round 4 (2026-12-15 staging): the caps eyebrow upper-cased the line's SAN ("2.NF3"); the moves keep their case.
+  test("the ECO line keeps the SAN's case inside the caps eyebrow", async ({ page }) => {
+    await open(page, "/openings/italian-game");
+    const line = visible(page, "opening-eco-line").first();
+    const shown = await line.evaluate((el) => (el as HTMLElement).innerText);
+    expect(shown, "the eyebrow itself is in caps").toMatch(/^C50 · /);
+    expect(shown).toContain("2.Nf3");
+    expect(shown).not.toMatch(/NF3|BC4|NC6/);
+  });
+
   test("steps the Italian Game with buttons and keys; the idea and aria-current follow @state:V3OpeningDetail.start", async ({ page, telemetry }) => {
     const scripts: Promise<string>[] = [];
     page.on("response", (r) => {

@@ -184,6 +184,8 @@ const SW_SPECS = [
   "**/system/pwa-update.spec.ts",
   // fix-r3: the worker's hedged navigation (a lost first document request).
   "**/system/sw-hedge.spec.ts",
+  // fix-r4: a waiting worker takes over on public pages once no app window is open.
+  "**/system/sw-public-takeover.spec.ts",
 ];
 const AUTH_PREBUILT_SPECS = ["**/auth/sign-in.spec.ts", "**/auth/sign-up.spec.ts"];
 

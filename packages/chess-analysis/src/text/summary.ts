@@ -8,7 +8,12 @@
 //      a MISS                                          → "missed {bestSan}"
 //      the member had a forced mate and let it go      → "let a forced mate slip"
 //      the move allowed a forced mate                  → "let {Opp} force mate"
-//      the opponent's best reply wins material         → "lost {a bishop | a bishop for a pawn | the exchange | …}"
+//      the opponent's best reply wins material:
+//        and the game's next move took it               → "lost {a bishop | a bishop for a pawn | the exchange | …}"
+//        the opponent did not take (or the game ended)  → "left {a knight} hanging" (one piece, at most a pawn back),
+//                                                          else "missed {bestSan}"
+//        (2026-12-15 staging: "when Ng5 lost a knight" although Black answered 8…Nh6 and the knight went on move 9: the
+//        sentence names what the graded move did, never a capture that did not happen in the game)
 //      otherwise                                        → "missed {bestSan}"
 // 3. Close: "{N} moments are worth a second look." ("1 moment is …") / "Nothing big to fix in this one." / for a
 //    clean game the member lost, the clean_loss line (clean.ts).
@@ -17,7 +22,7 @@
 import type { GradeRule } from "../classify";
 import { evalFor, isMateEval, J, moveNo, type Color, type JudgementCode } from "../codec";
 import { cleanLossLine, type CleanLossEnd } from "./clean";
-import { COLOR_NAME, other, play, replyLoss, sentence, tradePhrase, type Sentence } from "./facts";
+import { COLOR_NAME, hangingPiece, other, play, replyLoss, sentence, tradePhrase, type Sentence } from "./facts";
 import { PHASE_NAMES } from "./phase";
 
 /** A phase must be this many points above the game accuracy to be called the strongest part. */
@@ -35,6 +40,11 @@ export interface TurningPointInput {
   bestUci: string | null;
   /** The opponent's best reply to the played move (UCI), or null when unknown. */
   replyUci: string | null;
+  /**
+   * The move the opponent actually played next in the game (UCI), null when the game ended after the member's move.
+   * Omitted = unknown (callers without the game's moves): the material fact then reads as before ("lost …").
+   */
+  gameReplyUci?: string | null;
   code: JudgementCode;
   rule: GradeRule;
   /** Stored eval after the ply (White POV). */
@@ -58,7 +68,17 @@ export function turningPointFact(t: TurningPointInput): string {
   // The whole trade, so a piece the member wins back on the reply's square is named too (regression:
   // turning-point-ignores-recapture, FIX-2).
   const trade = r && r.net >= 1 ? tradePhrase(r.lostPieces, r.gainedPieces) : null;
-  if (trade) return `lost ${trade}`;
+  if (r && trade) {
+    if (t.gameReplyUci === undefined) return `lost ${trade}`;
+    // What happened in the game: the opponent's actual reply took material (the same or another capture).
+    const g = replyLoss(t.fenBefore, t.playedUci, t.gameReplyUci);
+    const taken = g && g.net >= 1 ? tradePhrase(g.lostPieces, g.gainedPieces) : null;
+    if (taken) return `lost ${taken}`;
+    const piece = hangingPiece(r);
+    if (piece) return `left ${piece} hanging`;
+    // A bigger trade the opponent passed up: what the member missed (the verifier reads "wins …" as a material claim).
+    return bestSan ? `missed ${bestSan}` : "let the game slip";
+  }
   if (bestSan) return `missed ${bestSan}`;
   return "let the game slip";
 }

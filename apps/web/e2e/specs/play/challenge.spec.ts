@@ -46,7 +46,7 @@ test.describe("challenge @smoke @p9", () => {
     await gotoOk(H, `/play/friend/${code}`);
     const share = H.getByTestId("challenge-share");
     await expect(share).toHaveAttribute("data-state", "waiting");
-    await expect(H.getByTestId("challenge-eyebrow")).toHaveText("Friend game · Blitz 3+2 · from the start");
+    await expect(H.getByTestId("challenge-eyebrow")).toHaveText("Friend game · Blitz 3+2 · rated · from the start");
     await expect(H.getByTestId("challenge-link")).toHaveValue(url);
     // Share… (the OS sheet) renders only where navigator.share exists, with its own test id: the screen's root is
     // `challenge-share` (verify-1 B1: one id on both made the locator ambiguous on WebKit). The OS sheet is an outside

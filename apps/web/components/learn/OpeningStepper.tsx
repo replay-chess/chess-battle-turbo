@@ -219,7 +219,8 @@ export function OpeningStepper(props: OpeningStepperProps) {
                 {name}
               </h1>
               <span className="font-mono text-label tracking-[0.12em] text-cb-text-soft uppercase tabbar:truncate tabbar:text-2xs" data-testid="opening-eco-line">
-                {eco} · {familyLabel} · {line}
+                {/* SAN is case-sensitive ("Nf3" is a knight, "NF3" nothing): the line keeps its case inside the caps eyebrow. */}
+                {eco} · {familyLabel} · <span className="normal-case" data-testid="opening-eco-line-moves">{line}</span>
               </span>
             </header>
             <ScrollRegion label="Opening line" className="flex-1 p-3.5 tabbar:px-4 tabbar:py-2.5">
@@ -233,7 +234,7 @@ export function OpeningStepper(props: OpeningStepperProps) {
                   aria-label="Line"
                   // Phones (plan S10 P/A): the horizontal strip comes first in the scroll region, so it is never cut by the
                   // CTA row; the idea follows it.
-                  className="flex flex-wrap gap-1 tabbar:order-first tabbar:flex-nowrap tabbar:overflow-x-auto tabbar:[scrollbar-width:none]"
+                  className="flex flex-wrap gap-1 tabbar:order-first tabbar:-my-1.5 tabbar:flex-nowrap tabbar:overflow-x-auto tabbar:py-1.5 tabbar:[scrollbar-width:none]"
                   data-testid="stepper-moves"
                 >
                   {plies.san.map((san, i) => (

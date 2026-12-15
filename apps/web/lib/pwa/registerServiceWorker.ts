@@ -19,6 +19,7 @@
 // left too. If a beforeunload prompt is cancelled the page stays unregistered until the next document registers.
 
 import { PWA_V3 } from "@/lib/p11/switches";
+import { startTakeOverAsks } from "./take-over";
 
 export const SW_URL = "/sw.js";
 export const SW_SCOPE = "/";
@@ -101,6 +102,7 @@ export function startServiceWorker(
   let stopped = false;
   let running = false;
   let settled = false; // registered, or reported as failed: nothing more to do
+  let stopAsks: (() => void) | null = null;
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const wait = (ms: number) =>
     new Promise<void>((resolve) => {
@@ -124,6 +126,8 @@ export function startServiceWorker(
     ).then((outcome) => {
       running = false;
       if (outcome !== "left") settled = true;
+      // fix-r4: a waiting worker is asked again whether it may take over (lib/pwa/take-over.ts, worker/update.ts).
+      if (outcome === "registered" && PWA_V3 && !stopped && !stopAsks) stopAsks = startTakeOverAsks();
       // Phase 11 (NEXT_PUBLIC_PWA_V3): the worker precaches the offline shell, so the precache is real, not a leftover.
       if (outcome === "registered" && !PWA_V3) void dropLeftoverPrecache(typeof caches === "undefined" ? undefined : caches);
     });
@@ -148,6 +152,7 @@ export function startServiceWorker(
   }
   return () => {
     stopped = true;
+    stopAsks?.();
     if (loadFallback) clearTimeout(loadFallback);
     for (const t of timers) clearTimeout(t);
     timers.clear();

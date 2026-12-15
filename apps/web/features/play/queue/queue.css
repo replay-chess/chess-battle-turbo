@@ -95,14 +95,24 @@
   @container rc-stage (orientation: portrait) and (width >= 600px) {
     [data-rc-queue] .rc-stage__in { --rc-foot: calc(64px + var(--safe-bottom, 0px)); }
   }
-  /* The states that end a search (no opponent, an error, offline) carry several actions and no game follows them: the
-     board gives way, as the game's does for its result card, until the card has 260 px (or 40 % of what the bars
-     leave), never taking the board under 222 px. At 768 × 1024 and 393 × 659 the timeout card's actions were cut. */
+  /* One board through every state (fix-r4, staging 2026-12-15: at 768 × 723 and 500 × 723 the board shrank 499 → 367
+     and 471 → 331 on "No Opponent Found" and grew back on Try Again; round 3 let it give way to the ending states'
+     card). The card fits the room the game's strip and control bar take (≥ 120 px) instead: in stack mode the aside is
+     a size container, and when it is short the card goes compact (tighter padding, the copy after the actions), so the
+     state's heading and its primary action are on screen and the rest scrolls inside the card. At 500 × 723 the
+     "Finding an Opponent" heading was cut by the 68 px region above Cancel Search. */
   @container rc-stage (orientation: portrait) or (width < 590px) {
-    [data-rc-queue]:is([data-state="timeout"], [data-state="error"], [data-state="offline"]) .rc-stage__in {
-      --rc-foot: 0px;
-      --rc-strip-min: max(0px, min(max(260px, 0.4 * (100cqh - var(--rc-bars))), 100cqh - var(--rc-bars) - 222px));
-    }
+    [data-rc-queue] .rc-stage__aside { container: qu-aside / size; }
+  }
+  @container qu-aside (height < 200px) {
+    .qu-scroll { padding: 6px 16px; gap: 6px; }
+    .qu-head, .qu-stack { gap: 6px; }
+    .qu-foot { padding: 4px 16px calc(4px + var(--safe-bottom, 0px)); }
+    .qu-box { padding: 0; gap: 6px; border: 0; background: none; }
+    /* the explanation follows the actions (Play a Bot, Try Again, Back to Play): it is what scrolls; the ending states'
+       eyebrow ("Searched 1:00", "Error", "Offline") repeats the heading and folds */
+    .qu-stack > p, .qu-box > p { order: 1; }
+    .qu-box > .qu-lbl, .qu-stack > .qu-lbl[data-tone] { display: none; }
   }
 
   .qu-dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 0.8125rem; }

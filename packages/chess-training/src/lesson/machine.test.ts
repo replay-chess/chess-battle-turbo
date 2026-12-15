@@ -602,3 +602,38 @@ describe("autoplay (fake timers)", () => {
     clock.stop();
   });
 });
+
+describe("2026-12-15 staging: a hint used on a checkpoint stays used until it resolves", () => {
+  it("Previous and back to the same checkpoint keeps the hint: the move counts as a hint, not a first try", () => {
+    let s = run(atFirstGuess(), { type: "HINT" }, { type: "PREV" });
+    assert.equal(s.hint, false, "watching, no hint ring");
+    s = run(s, { type: "NEXT" }, { type: "NEXT" });
+    assert.equal(s.phase, "guess");
+    assert.equal(s.pl, 24);
+    assert.equal(s.hint, true, "the same checkpoint: its hint is still used");
+    s = run(s, { type: "MOVE", uci: "d1d7" });
+    assert.deepEqual(s.results, { 25: "hint" });
+    assert.equal(lessonView(s, L).starsLine, "2 of 3 stars so far");
+  });
+
+  it("a resume restores the hints used before leaving (RESTORE_HINTS): challenge 2 resolves as a hint", () => {
+    // Left at challenge 2 (prompt at ply 30) after using its hint; the server kept challenge 1's first try.
+    let s: LessonState = { ...init({ resume: { ply: 28 } }), results: { 25: "first_try" }, firstTry: 1 };
+    assert.equal(s.pl, 30);
+    s = run(s, { type: "RESTORE_HINTS", plies: [31, 25, 99] });
+    assert.equal(s.hint, true);
+    assert.deepEqual(s.hinted, [31], "resolved and non-checkpoint plies are ignored");
+    s = run(s, { type: "MOVE", uci: "b3b8" });
+    assert.equal(s.results[31], "hint");
+    assert.equal(s.hints, 1);
+    assert.deepEqual(s.hinted, [], "resolved: nothing left to restore");
+    const checkpoint = s.events.find((e) => e.type === "checkpoint");
+    assert.deepEqual(checkpoint && { ply: checkpoint.ply, result: checkpoint.result }, { ply: 31, result: "hint" });
+  });
+
+  it("a fresh run has no hints to restore; Hint twice records one ply", () => {
+    const s = run(atFirstGuess(), { type: "HINT" }, { type: "HINT" });
+    assert.deepEqual(s.hinted, [25]);
+    assert.deepEqual(run(atFirstGuess(), { type: "RESTORE_HINTS", plies: [] }), atFirstGuess());
+  });
+});

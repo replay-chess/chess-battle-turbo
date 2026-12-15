@@ -52,7 +52,14 @@ export function installNextDataCache(): InstalledDataCache {
   });
   g.__incrementalCache = cache;
   return {
-    revalidateTag: (tag) => cache.revalidateTag(tag),
+    // Next's file-system handler records only a tag's FIRST revalidation (`if (!tagsManifest.has(tag)) set(…)`), so a
+    // second revalidateTag of the same tag in one process was a no-op here while production purges every time
+    // (fix-r4: the search statement suite purges the catalogue tags before each cold case). Forget it first.
+    revalidateTag: (tag) => {
+      const { tagsManifest } = require("next/dist/server/lib/incremental-cache/tags-manifest.external") as { tagsManifest: Map<string, number> };
+      for (const t of typeof tag === "string" ? [tag] : tag) tagsManifest.delete(t);
+      return cache.revalidateTag(tag);
+    },
     uninstall() {
       g.__incrementalCache = previous;
       rmSync(dir, { recursive: true, force: true });

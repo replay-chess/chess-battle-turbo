@@ -163,7 +163,10 @@ export function Sidebar({
           <Avatar name={user.name} src={user.avatarUrl} size={32} variant="gradient" seed={user.referenceId} />
           <span className="hidden rail:inline sr-only">{user.name}</span>
           <span className="flex min-w-0 flex-col rail:hidden">
-            <span className="truncate text-ui text-cb-text">{user.name}</span>
+            {/* fix-r4 (staging 2026-12-15 m7, "TestPool23 E…" at 1280/1440): the whole name on hover */}
+            <span className="truncate text-ui text-cb-text" title={user.name ?? undefined} data-testid="shell-me-name">
+              {user.name}
+            </span>
             {user.ratingLabel ? (
               <span
                 data-testid="shell-rating"

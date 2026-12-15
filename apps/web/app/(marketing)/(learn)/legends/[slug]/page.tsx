@@ -79,7 +79,7 @@ export default async function LegendPage({ params }: Params) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
       <LegendViewed slug={row.slug} lessonsCount={card.lessonsCount} positionsCount={card.positionsCount} living={card.living} />
       <nav aria-label="Breadcrumb" className="font-mono text-xs text-cb-text-soft" data-testid="legend-breadcrumb">
-        <Link href="/legends" className="inline-flex min-h-6 items-center text-cb-text-soft">
+        <Link href="/legends" className="tap-target inline-flex min-h-6 items-center text-cb-text-soft">
           Legends
         </Link>{" "}
         / <span aria-current="page">{row.name}</span>

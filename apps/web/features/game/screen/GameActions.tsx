@@ -5,7 +5,7 @@
 // settings stays hidden until P10, handoff H-05) and the resign confirmation: a Popover anchored to ⋯ on desktop,
 // a bottom Sheet on phones, with focus on Keep Playing.
 
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { absPly } from "@repo/game-core/client/reducer";
 import type { ActionsVariant } from "@repo/game-core/client/viewState";
 import { trackGame } from "@/lib/analytics/game-events";
@@ -190,7 +190,9 @@ export function GameActionRow({ botActions }: { botActions?: BotActions } = {}) 
         <IconNext />
       </button>
       <PrimaryActions variant="row" botActions={botActions} />
-      <Popover open={resignOpen && !stack} onOpenChange={(open) => dispatch({ type: "resign", open })}>
+      {/* fix-r4: the stage's own mode, not the viewport media query (a 768 × 723 desktop window stacks the stage while
+          the query said side: the popover's anchor was hidden and Resign… opened nothing); the query until it is known */}
+      <Popover open={resignOpen && (mode === "side" || (mode === null && !stack))} onOpenChange={(open) => dispatch({ type: "resign", open })}>
         {/* A real box (not display:contents, which has none): the popover is placed against it, next to ⋯
             (plan 4.2 rules 1 and 3). regression: FIX-A — it opened at the viewport's top-left over a8/b8. */}
         <PopoverAnchor asChild>
@@ -280,6 +282,20 @@ export function GameActionBar({ resultSlots, botActions }: { resultSlots?: Resul
   // Rendered in stack mode only once the stage's mode is known (useStageMode): no hidden twin of the side row.
   const [barRef, mode] = useStageMode<HTMLDivElement>();
   const a = view.actions;
+  // fix-r4 (staging 2026-12-15, 500 × 463): where the layout folds (game.css shows the Result button only on stages
+  // ≤ 460 px tall), the card has no room under the board, so the game's end opens the Result sheet by itself, once.
+  const resultButton = useRef<HTMLButtonElement | null>(null);
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (a !== "over") {
+      autoOpened.current = false;
+      return;
+    }
+    const btn = resultButton.current;
+    if (autoOpened.current || !btn || getComputedStyle(btn).display === "none") return;
+    autoOpened.current = true;
+    setResultOpen(true);
+  }, [a, mode]);
   if (a === "none") return null;
   if (mode === "side") return <div ref={barRef} className="g-foot" data-g-stack="" data-testid="game-action-bar" hidden />;
   return (
@@ -297,6 +313,7 @@ export function GameActionBar({ resultSlots, botActions }: { resultSlots?: Resul
             // regression: REGRESSION-2 (iphone-safari@150 over_checkmate_win: no result and no CTA reachable).
             <Sheet open={resultOpen} onOpenChange={setResultOpen}>
               <button
+                ref={resultButton}
                 type="button"
                 className="g-foot__btn g-foot__result"
                 onClick={() => setResultOpen(true)}
@@ -317,7 +334,7 @@ export function GameActionBar({ resultSlots, botActions }: { resultSlots?: Resul
       ) : null}
       {a === "over" ? null : <PrimaryActions variant="bar" botActions={botActions} />}
       {a === "spect" || a === "over" ? null : <GameMenu actions={a} variant="bar" />}
-      <Sheet open={resignOpen && stack} onOpenChange={(open) => dispatch({ type: "resign", open })}>
+      <Sheet open={resignOpen && (mode ? mode === "stack" : stack)} onOpenChange={(open) => dispatch({ type: "resign", open })}>
         <SheetContent title={RESIGN_TITLE} hideTitle data-testid="resign-confirm-sheet">
           <ResignConfirmBody />
         </SheetContent>
