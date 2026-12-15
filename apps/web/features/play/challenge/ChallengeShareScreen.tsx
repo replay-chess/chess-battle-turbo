@@ -210,6 +210,8 @@ export function ChallengeShareScreen({ initial, url, options, to, nowMs, demoSta
           <Button
             variant="text"
             loading={cancel.isPending}
+            loadingLabel={SHARE_COPY.cancelling}
+            disabled={cancel.isPending}
             data-testid="challenge-cancel"
             onClick={() => {
               if (demo) return;

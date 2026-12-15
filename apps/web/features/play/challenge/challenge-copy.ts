@@ -133,6 +133,8 @@ export const SHARE_COPY = {
   /** P10 (plan §4.11): opens the notification prompt from the share page. */
   notifyMe: "Tell me when they join",
   cancel: "Cancel Challenge",
+  /** fix-r3 follow-up: the pending label (a slow cancel showed ~2.5 s of nothing). */
+  cancelling: "Cancelling…",
   joined: "Your friend joined",
   goToBoard: "Go to the Board",
   expiredEyebrow: "Link expired",

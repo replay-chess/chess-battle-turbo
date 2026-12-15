@@ -13,6 +13,7 @@ import { describeMaterial, selectionHint } from "@repo/game-core/rules/describe"
 import { parsePlacement, peekChess, sanLine, splitMoves } from "@repo/game-core/rules/chess";
 import type { Square } from "@repo/game-core/rules/chess";
 import { GRACE_FLAPPING_MS, GRACE_MS } from "@repo/game-core/constants";
+import { PAIR_RATED_CAP } from "@repo/game-core/rating/rules";
 
 export const colorName = (side: Side): string => (side === "w" ? "White" : "Black");
 const other = (side: Side): Side => (side === "w" ? "b" : "w");
@@ -270,6 +271,9 @@ export function toastText(t: Toast, c: CopyCtx, state: GameState, absPly: number
         : "The engine declined the draw.";
     case "engine_draw_offered":
       return "Draw offered. The engine is thinking it over.";
+    case "pair_cap":
+      // fix-r3 follow-up: the queue's match-found note, inside the game (features/play/challenge PAIR_CAP_NOTE).
+      return `Casual: you’ve played ${PAIR_RATED_CAP} rated games with them today.`;
     case "hint":
       return typeof p.text === "string" ? p.text : "";
     case "already_ended":

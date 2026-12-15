@@ -11,7 +11,6 @@ import { getGameSnapshot } from "@/lib/games/snapshot.server";
 import { withOwnProvisional } from "@/lib/games/displayed-rating";
 import { GameScreen } from "@/features/game/screen/GameScreen";
 import { SeedRatingResult } from "@/features/game/live/SeedRatingResult";
-import { PairCapNotice } from "@/features/play/challenge/PairCapNotice";
 import { gamePairCapped } from "@/lib/play/pair-cap.server";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { readFinishedRatings } from "@/lib/play/finished-ratings";
@@ -40,19 +39,20 @@ export default async function GamePage({ params }: { params: Promise<{ ref: stri
     flags["play-hub-v3"] && snapshot.rated && snapshot.status === "COMPLETED" && snapshot.you.role === "player"
       ? await readFinishedRatings(rawDb(prisma), ref)
       : null;
-  // fix-r3: a rated challenge the pair cap made casual says why on both players' screens (one statement, only then).
+  // fix-r3: a rated pairing the pair cap made casual (a friend challenge or a queue match) says why on both players'
+  // screens (one statement, only for a casual human game in progress).
   const pairCapped =
-    flags["play-hub-v3"] && snapshot.mode === "FRIEND" && !snapshot.rated && snapshot.status === "IN_PROGRESS" && snapshot.you.role === "player"
+    flags["play-hub-v3"] && (snapshot.mode === "FRIEND" || snapshot.mode === "ONLINE") && !snapshot.rated && snapshot.status === "IN_PROGRESS" && snapshot.you.role === "player"
       ? await gamePairCapped(ref)
       : false;
   return (
     <>
       {ratings ? <SeedRatingResult gameRef={ref} ratings={ratings} /> : null}
-      {pairCapped ? <PairCapNotice gameRef={ref} /> : null}
       <GameScreen
         snapshot={flags["play-hub-v3"] ? withOwnProvisional(snapshot, viewer.ratings) : snapshot}
         flags={{ gameV3: flags["game-v3"], liveProtocolV2: flags["live-protocol-v2"] }}
         viewerRef={viewer.ref}
+        pairCapped={pairCapped}
       />
     </>
   );

@@ -11,6 +11,8 @@ import { copyCtx, toastText } from "../copy";
 import { useController, useDispatch, useGame, useView } from "./GameContext";
 
 export const TOAST_MS = 4_000;
+/** fix-r3 follow-up: toasts that need longer to read (the pair-cap note at the start of a game). */
+export const TOAST_MS_BY_CODE: Partial<Record<string, number>> = { pair_cap: 12_000 };
 /** Toasts that stay while their cause lasts (the premove is still queued, the opponent is still away). */
 const STICKY = new Set(["premove_set", "opp_disconnected", "study_reconnect", "already_ended", "rematch_accepted"]);
 
@@ -24,7 +26,7 @@ export function GameToast() {
 
   useEffect(() => {
     if (!stored || STICKY.has(stored.code)) return;
-    const id = setTimeout(() => dispatch({ type: "toastClear" }), TOAST_MS);
+    const id = setTimeout(() => dispatch({ type: "toastClear" }), TOAST_MS_BY_CODE[stored.code] ?? TOAST_MS);
     return () => clearTimeout(id);
   }, [stored, dispatch]);
 

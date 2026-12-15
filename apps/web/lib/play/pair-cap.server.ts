@@ -21,13 +21,25 @@ export async function pairCapsThisLink(viewerId: bigint, creatorId: string): Pro
   }
 }
 
-/** True when this game is a rated challenge the pair cap made casual. */
+/**
+ * True when this casual game is a rated pairing the pair cap made casual: a friend challenge's accept wrote
+ * `meta.pairCap`; a queue match (the matchmaker decides rated in its own statement and writes no flag) is casual only
+ * by the cap when it was eligible, so the pair's finished rated games in the last 24 h (this game is not finished)
+ * reaching the cap tell it. Reads the game row once, the count only for a casual queue game.
+ */
 export async function gamePairCapped(ref: string): Promise<boolean> {
   try {
-    const rows = await rawDb(prisma).$queryRaw<{ capped: boolean | null }[]>(
-      Prisma.sql`SELECT (meta->>'pairCap') = 'true' AS capped FROM games WHERE "referenceId" = ${ref} LIMIT 1`,
+    const db = rawDb(prisma);
+    const rows = await db.$queryRaw<{ capped: boolean | null; source: string | null; rated: boolean; w: bigint | null; b: bigint | null }[]>(
+      Prisma.sql`SELECT (meta->>'pairCap') = 'true' AS capped, meta->>'source' AS source, rated, "whitePlayerId" AS w, "blackPlayerId" AS b
+        FROM games WHERE "referenceId" = ${ref} LIMIT 1`,
     );
-    return rows[0]?.capped === true;
+    const g = rows[0];
+    if (!g || g.rated) return false;
+    if (g.capped === true) return true;
+    if (g.source !== "queue" || g.w === null || g.b === null) return false;
+    const n = await db.$queryRaw<{ n: number }[]>(pairRatedCountSql(BigInt(g.w), BigInt(g.b)));
+    return Number(n[0]?.n ?? 0) >= PAIR_RATED_CAP;
   } catch {
     return false;
   }

@@ -62,11 +62,9 @@ test.describe("one live game per player @p9", () => {
     expect(refusedCreate.status, JSON.stringify(refusedCreate.body)).toBe(409);
     expect(refusedCreate.body.error.details).toEqual({ reason: "already_in_game", gameRef });
     expect(refusedCreate.body.error.message).toBe("Finish your current game first.");
-    // F1: the hub page rendered before the game: its click answers at once with the banner, no link, no navigation.
-    const t0 = Date.now();
-    await staleHub.getByTestId("hub-cta").click();
+    // F1 / fix-r3 follow-up: the hub page rendered before the game shows the banner by itself (challenge:accepted on the
+    // creator's user room), with no click and no navigation; Create Challenge Link is blocked.
     await expect(staleHub.getByTestId("hub-live-game")).toBeVisible({ timeout: 10_000 });
-    expect(Date.now() - t0, "no 10 s Creating game…").toBeLessThan(10_000);
     await expect(staleHub.getByTestId("hub-live-game-return")).toHaveAttribute("href", `/game/${gameRef}`);
     await expect(staleHub.getByTestId("hub-cta")).toBeDisabled();
     await expect(staleHub).toHaveURL(/\/play(\?|$)/);

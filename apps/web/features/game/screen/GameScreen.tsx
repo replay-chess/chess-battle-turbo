@@ -4,7 +4,7 @@
 // local controller (WP-H); live human games run the v3 screen over protocol v2 when both `game-v3` and
 // `live-protocol-v2` are on, else the legacy v1 screen (features/game/legacy, deleted at the parity gate).
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { notFound } from "next/navigation";
 import type { GameState } from "@repo/game-core/machine/types";
@@ -36,11 +36,13 @@ export type GameScreenFlags = { gameV3: boolean; liveProtocolV2: boolean };
 export type GameScreenProps = {
   snapshot: GameSnapshot;
   flags: GameScreenFlags;
+  /** fix-r3: a rated pairing the pair cap made casual (the page's read): the note shows in the game's toast area. */
+  pairCapped?: boolean;
   /** The viewer's user ref (the legacy screen needs it). */
   viewerRef: string;
 };
 
-export function GameScreen({ snapshot, flags, viewerRef }: GameScreenProps) {
+export function GameScreen({ snapshot, flags, viewerRef, pairCapped = false }: GameScreenProps) {
   if (snapshot.mode === "BOT") {
     return (
       <V3Stage>
@@ -53,7 +55,7 @@ export function GameScreen({ snapshot, flags, viewerRef }: GameScreenProps) {
   }
   return (
     <V3Stage>
-      <LiveGameScreen snapshot={snapshot} />
+      <LiveGameScreen snapshot={snapshot} pairCapped={pairCapped} />
     </V3Stage>
   );
 }
@@ -69,9 +71,10 @@ function V3Stage({ children }: { children: React.ReactNode }) {
   return <ViewportStage>{children}</ViewportStage>;
 }
 
-function LiveGameScreen({ snapshot }: { snapshot: GameState }) {
+function LiveGameScreen({ snapshot, pairCapped = false }: { snapshot: GameState; pairCapped?: boolean }) {
   const [failure, setFailure] = useState<JoinFailure | null>(null);
   const controller = useLiveGame(snapshot, setFailure);
+  usePairCapNote(controller, pairCapped);
   const reviewV3 = useFlag("review-v3");
   const train = useFlag("train"); // P5: the game-over Mistake Bank line (hand-off H-01)
   if (failure === "not_found" || failure === "forbidden") notFound();
@@ -79,4 +82,26 @@ function LiveGameScreen({ snapshot }: { snapshot: GameState }) {
     window.location.assign(`/pricing?reason=expired&redirect_url=${encodeURIComponent(`/game/${snapshot.ref}`)}`);
   }
   return <GameView controller={controller} resultSlots={reviewV3 ? withBankSlot(REVIEW_RESULT_SLOTS, train) : undefined} />;
+}
+
+/**
+ * fix-r3 follow-up (two-player pass on 98637e74: the pair-cap note never showed inside the game; the global toast was
+ * shown while the page was still joining and was gone, or never seen, by the first moves): once the game has joined,
+ * the note goes into the game's own toast area (the panel on desktop, above the control bar on phones: never over the
+ * board or the clocks) and stays 12 s. Once per mount.
+ */
+function usePairCapNote(controller: ReturnType<typeof useLiveGame>, pairCapped: boolean): void {
+  useEffect(() => {
+    if (!pairCapped) return;
+    const store = controller.store;
+    let shown = false;
+    const show = () => {
+      if (shown || !store.getState().joined) return;
+      shown = true;
+      store.dispatch({ type: "toast", code: "pair_cap", now: Date.now() });
+    };
+    show();
+    const off = store.subscribe(show);
+    return () => off();
+  }, [controller, pairCapped]);
 }

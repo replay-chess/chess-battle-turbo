@@ -84,6 +84,32 @@ test.describe("lost requests @p9 @p11", () => {
     expect(del.status).toBe(204);
   });
 
+  test("a slow cancel shows its busy state at once (disabled, Cancelling…)", async ({ playerK }, testInfo) => {
+    testInfo.setTimeout(120_000);
+    const page = playerK.page;
+    const made = await pageFetch<{ data: { code: string } }>(page, "/api/challenges", {
+      method: "POST",
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: { startFrom: "start", tc: "10+0", color: "random", rated: false },
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const code = made.body.data.code;
+    await gotoOk(page, `/play/friend/${code}`);
+    // The answer takes 2.5 s (a slow network), under the hedge deadline.
+    await page.route(new RegExp(`/api/challenges/${code}$`), async (route) => {
+      if (route.request().method() !== "DELETE") return route.continue();
+      await new Promise((r) => setTimeout(r, 2_500));
+      await route.continue();
+    });
+    await clickReady(page, "challenge-cancel");
+    const button = page.locator('[data-testid="challenge-cancel"]:visible').first();
+    await expect(button).toBeDisabled({ timeout: 500 });
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    await expect(button).toContainText("Cancelling…");
+    await expect(page.getByTestId("challenge-cancelled")).toBeVisible({ timeout: 14_000 });
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   test("palette search answers through the hedge before the old 8 s cut-off", async ({ playerK }, testInfo) => {
     testInfo.setTimeout(120_000);
     const page = playerK.page;

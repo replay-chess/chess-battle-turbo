@@ -43,6 +43,8 @@ export type ToastCode =
   | "engine_declined_draw"
   | "engine_draw_offered"
   | "hint"
+  /** fix-r3: a rated pairing the pair cap made casual (the game page says so at the start, both players). */
+  | "pair_cap"
   // derived by viewState, never stored:
   | "already_ended"
   | "study_reconnect";
@@ -77,6 +79,7 @@ export const TOAST_KIND: Record<ToastCode, ToastKind> = {
   engine_declined_draw: "info",
   engine_draw_offered: "info",
   hint: "info",
+  pair_cap: "info",
   already_ended: "info",
   study_reconnect: "warn",
 };

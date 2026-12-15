@@ -38,7 +38,7 @@ import { PLAY_HUB_SHORTCUTS, registerPageShortcuts } from "@/lib/shell/shortcuts
 import { BotStrength } from "./BotStrength";
 import { ColourPicker } from "./ColourPicker";
 import { FriendOptions } from "./FriendOptions";
-import { useCheckedLiveGame } from "./live-check";
+import { useLiveGameBanner } from "./live-check";
 import {
   colourLabel,
   CTA_LABELS,
@@ -176,10 +176,9 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
   const [navigating, setNavigating] = useState(false);
   // fix-r2 (F1): a game that started after this page rendered (a 409 already_in_game from the create): the banner and the
   // blocked CTAs follow it exactly as for a live game the server rendered.
-  const [lateLive, setLateLive] = useState<HubInitial["liveGame"]>(null);
-  // fix-r3 (N1): a server-rendered banner is checked against the game (the page may be shown again after it ended).
-  const checkedLive = useCheckedLiveGame(initial.liveGame, !demo);
-  const liveGame = checkedLive ?? lateLive;
+  // fix-r3 (N1 and its follow-up): the banner follows the game live — checked against the game, dropped the moment the
+  // game ends (the socket's games:changed, focus, a slow re-check), shown the moment one starts elsewhere.
+  const [liveGame, setLiveGame] = useLiveGameBanner(initial.liveGame, !demo);
   // `data-ready` once hydrated: specs wait for it before a key or a click (server markup ignores both).
   const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
 
@@ -253,7 +252,7 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
     const liveRef = err instanceof ApiError && err.details?.reason === "already_in_game" ? conflictGameRef(err) : null;
     if (liveRef) {
       trackHub("play_create_failed", { tab: sel.tab, code: "conflict" });
-      setLateLive({ ref: liveRef, opponentName: null });
+      setLiveGame({ ref: liveRef, opponentName: null });
       return;
     }
     const f = failureOf(err);
