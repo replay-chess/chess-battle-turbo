@@ -105,6 +105,14 @@ describe("phase line (§8.7)", () => {
     );
   });
 
+  it("round 8 (run 6: 'middlegame solid' over a +4.6 blunder): a member move that loses ≥ 25 Win% makes its phase 'slipped'", () => {
+    // White's move 12 (even index from a White start) drops 30; White wins it back two plies later (move 14).
+    const dip = flat.map((w, i) => (i === 13 || i === 14 ? 20 : w));
+    assert.equal(phaseLine({ series: dip, division, phaseAccuracy: [95, 95, 95], side: "w" }), "Opening solid · middlegame slipped · endgame solid");
+    // The same drop is the opponent's move for Black: not Black's slip.
+    assert.equal(phaseLine({ series: dip, division, phaseAccuracy: [95, 95, 95], side: "b" }), "Opening solid · middlegame solid · endgame solid");
+  });
+
   it("a phase only 'won it' in a game the member won (2026-12-15 staging: 'MIDDLEGAME WON IT' on a resigned loss)", () => {
     const swing = flat.map((w, i) => (i <= 10 ? w : i <= 20 ? 50 + 3 * (i - 10) : 80));
     const line = (result: "win" | "loss" | "draw" | null | undefined) =>
@@ -302,6 +310,9 @@ describe("headline (§8.7)", () => {
     assert.equal(h({ worst: worst({ code: J.INACCURACY, fill: true }), fillCount: 2 }), "2 inaccuracies");
     assert.equal(h({ worst: worst({ code: J.INACCURACY, fill: true }), fillCount: 1 }), "1 inaccuracy");
     assert.equal(h({ isClean: true, worst: null }), "Clean game");
+    // Round 8 (run 6: "Clean game" over "you made three inaccuracies"): clean means no blunder, mistake or miss.
+    assert.equal(h({ isClean: true, worst: null, inaccuracies: 3 }), "No blunders or mistakes");
+    assert.equal(h({ isClean: true, worst: null, inaccuracies: 0 }), "Clean game");
   });
 
   it("legend games", () => {

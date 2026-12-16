@@ -150,7 +150,7 @@ describe("enqueueReviewText (Postgres, P3 review seed rows)", { skip: URL_ ? fal
     assert.equal(kicks.length, k0 + 1);
     assert.equal((await getReview(rawDb(db), viewer(me), refs.GAME!, Date.now())).dto.review?.textJobQueued, true);
   });
-  it("FIX-3: a spent review-text budget (day, month or cost) queues nothing; under it the open queues", async () => {
+  it("FIX-3 + round 8: a spent review-text budget queues no model text, only the server's own (llm:false); under it the open queues the model", async () => {
     const key = reviewTextDedupeKey(gameId, color, REVIEW_TEXT_PROMPT_VERSION);
     await db.$executeRaw(Prisma.sql`DELETE FROM jobs WHERE "dedupeKey" = ${key}`);
     await db.$executeRaw(Prisma.sql`UPDATE player_reviews SET "textStatus" = 'TEMPLATE', "promptVersion" = NULL WHERE "gameId" = ${gameId} AND color = ${color}`);
@@ -158,22 +158,24 @@ describe("enqueueReviewText (Postgres, P3 review seed rows)", { skip: URL_ ? fal
     const setToday = (texts: number, cost: number) => db.$executeRaw(Prisma.sql`
       INSERT INTO coach_review_text_days ("userId", day, texts, "costMicroUsd") VALUES (${me.id}, (now() AT TIME ZONE 'UTC')::date, ${texts}::smallint, ${cost}::int)
       ON CONFLICT ("userId", day) DO UPDATE SET texts = EXCLUDED.texts, "costMicroUsd" = EXCLUDED."costMicroUsd"`);
-    const k0 = kicks.length;
     try {
       for (const [texts, cost, why] of [
         [2, 0, "the day cap"],
         [1, 9_000, "the cost cap"],
       ] as const) {
         await setToday(texts, cost);
+        await db.$executeRaw(Prisma.sql`DELETE FROM jobs WHERE "dedupeKey" = ${key}`);
         const d = await reviewTextDecision(rawDb(db), { viewerId: me.id, ref: refs.GAME! }, { limits });
-        assert.equal(d.due, false, why);
-        assert.equal((await enqueueReviewText(rawDb(db), { viewerId: me.id, ref: refs.GAME! }, { kick, limits })).outcome, "not_needed", why);
+        assert.equal(d.due, "server", why);
+        assert.equal((await enqueueReviewText(rawDb(db), { viewerId: me.id, ref: refs.GAME! }, { kick, limits })).outcome, "queued", why);
+        const jobs = await textJob();
+        assert.equal(jobs.length, 1);
+        assert.equal((jobs[0] as { payload: { llm: boolean } }).payload.llm, false, `${why}: the server's text, no model`);
       }
-      assert.equal((await enqueueReviewText(rawDb(db), { viewerId: me.id, ref: refs.GAME! }, { kick, limits: { ...limits, perMonth: 1, perDay: 10 } })).outcome, "not_needed", "the month cap");
-      assert.equal((await textJob()).length, 0);
-      assert.equal(kicks.length, k0);
+      await db.$executeRaw(Prisma.sql`DELETE FROM jobs WHERE "dedupeKey" = ${key}`);
       await setToday(1, 100);
       assert.equal((await enqueueReviewText(rawDb(db), { viewerId: me.id, ref: refs.GAME! }, { kick, limits })).outcome, "queued", "under budget");
+      assert.equal(((await textJob())[0] as { payload: { llm: boolean } }).payload.llm, true);
     } finally {
       await db.$executeRaw(Prisma.sql`DELETE FROM coach_review_text_days WHERE "userId" = ${me.id}`);
     }

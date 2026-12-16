@@ -362,10 +362,29 @@ describe("REVIEW_TEXT server text (Round 7)", () => {
     const input: CoachGameInput = { ...RUN5_22, judgements: RUN5_22.judgements.map((j, i) => (i === 2 ? 2 : j)), bestPly: 2, moments: [] };
     const template = templateFor(input, "Your 23.Nxe5 was a great move.");
     const cats = reviewCataloguesOf(input, template);
-    assert.equal(cats.best, null, "23.Nxe5 recaptures on e5: not a best decision");
+    // 23.Nxe5 recaptures on e5: never the best decision. Round 8 (run 6: no best decision at all): the BEST move that
+    // gained most is picked instead, 24.Nf7+ (it punished 23…Bf4).
+    assert.equal(cats.bestPly, 4);
     const r = withServer(null, serverReview(cats, template));
     assert.equal(r.summary.sentences[0]!.text, "You resigned after 24…Kg7, in a winning position (+9.8 for White).");
-    assert.equal(patchOf(r, template).patch.bestDecision, null);
+    assert.match(String(patchOf(r, template).patch.bestDecision), /24\.Nf7\+/);
+  });
+});
+
+describe("REVIEW_TEXT round 8 (browser run 6 reviews)", () => {
+  it("the summary's turning move is the member's largest win-chance drop, with what it allowed; the ending once; the count refers back", () => {
+    const J = { BLUNDER: 12 } as const;
+    const input: CoachGameInput = { ...RUN5_22, evals: [500, -200, -150, -150, 900, 980, 980], judgements: RUN5_22.judgements.map((j, i) => (i === 0 ? J.BLUNDER : j)), moments: [{ ply: 0 }] };
+    const template = templateFor(input);
+    const cats = reviewCataloguesOf(input, template);
+    const r = withServer(null, serverReview(cats, template));
+    withEndingClaim(r.summary, cats);
+    const texts = r.summary.sentences.map((x) => x.text);
+    assert.equal(texts[0], "You resigned after 24…Kg7, in a winning position (+9.8 for White).");
+    assert.equal(texts[1], "The game turned on 22.d7.");
+    assert.ok(texts.some((t) => /22…Nxe5 takes your queen on e5/.test(t)), texts.join(" | "));
+    assert.equal(texts.filter((t) => /^You resigned/.test(t)).length, 1, "the ending once");
+    assert.ok(!texts.some((t) => /including that one/.test(t)));
   });
 });
 

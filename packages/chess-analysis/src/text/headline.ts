@@ -43,6 +43,8 @@ export interface HeadlineInput {
   } | null;
   /** Number of fill moments when every moment is a fill. */
   fillCount: number;
+  /** The member's inaccuracies (a clean game has no blunder, mistake or miss, but may have these). */
+  inaccuracies?: number;
   /** A legend game: its short name, whether the member followed it, and where the member left it. */
   legend: { name: string; followed: boolean; userDivergencePly: number | null } | null;
 }
@@ -59,7 +61,8 @@ export function headlineText(h: HeadlineInput): string {
     }
   }
   const w = h.worst;
-  if (h.isClean || !w) return "Clean game";
+  // (A clean game is one with no blunder, mistake or miss: with inaccuracies it says so, never just "Clean game".)
+  if (h.isClean || !w) return (h.inaccuracies ?? 0) > 0 ? "No blunders or mistakes" : "Clean game";
   const n = moveNo(w.ply, h.startPly);
   if (w.fill) return h.fillCount === 1 ? "1 inaccuracy" : `${h.fillCount} inaccuracies`;
   const bestSan = w.bestUci ? (play(w.fenBefore, w.bestUci)?.move.san ?? null) : null;

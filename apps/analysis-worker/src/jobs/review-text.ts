@@ -591,7 +591,9 @@ export function summaryKeys(cats: ReviewCatalogues): string[] {
   const decisive = g.find((c) => /^game\.decisive\.\d+$/.test(c.key));
   if (decisive) {
     out.push(decisive.key);
-    const allowed = [`${decisive.key}.reply.point`, `${decisive.key}.reply.mat`].find((k) => has(k)) ?? g.find((c) => c.key.startsWith(`${decisive.key}.reply.mat.`))?.key;
+    // What it allowed: the point of the engine's reply line, else its first note (the reply and what it takes), else
+    // the material along it (run 6: the summary named the move but not what it allowed).
+    const allowed = [`${decisive.key}.reply.point`, `${decisive.key}.reply.note.0`].find((k) => has(k)) ?? g.find((c) => c.key.startsWith(`${decisive.key}.reply.mat.`))?.key;
     if (allowed) out.push(allowed);
   } else {
     // No decisive move (a game resigned or drawn without one): the member's first bad key moment says what went wrong.
@@ -702,7 +704,9 @@ export function mergeRenders(first: ReviewRender, second: ReviewRender): ReviewR
  */
 export function withEndingClaim(summary: FieldRender, cats: ReviewCatalogues): void {
   const ending = cats.ending;
-  if (!summary.ok || !ending || summary.sentences.some((x) => x.keys.includes(ending.key))) return;
+  // (Round 8, run 6: "You resigned after 23…Kg8, in a winning position." then "You resigned." again.)
+  const saysEnding = summary.sentences.some((x) => x.keys.some((k) => k === "game.ending_eval" || k === "game.ending" || k === "game.result"));
+  if (!summary.ok || !ending || saysEnding || summary.sentences.some((x) => x.keys.includes(ending.key))) return;
   const r = verifySentence(ending.text, cats.game.verifyScope);
   if (!r.ok) return;
   if (summary.sentences.length >= L.summarySentences) summary.sentences.splice(L.summarySentences - 1);

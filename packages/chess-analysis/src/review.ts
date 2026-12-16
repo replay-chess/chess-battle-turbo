@@ -12,7 +12,7 @@
 // list is the pass-2 MultiPV moves within 2 Win% (best first), or the best move alone.
 
 import type { PlyGrade } from "./classify";
-import { decodeMove, evalFor, isMateEval, moveNo, moverAt, type Color, type JudgementCode } from "./codec";
+import { decodeMove, evalFor, isMateEval, J, moveNo, moverAt, type Color, type JudgementCode } from "./codec";
 import { chipFeedback, intentOf, type Intent, type PlanChip } from "./intent";
 import { followedLegend, followedToTheEnd, type ComparisonFacts } from "./legend/compare";
 import { bestPly, isCleanGame, pickMoments, trimPv, worstMoment, type MomentPick } from "./moments";
@@ -253,6 +253,8 @@ export function buildReviewContent(input: ReviewBuildInput): ReviewContent {
         }
       : null,
     fillCount: fills,
+    // Round 8 (run 6: "Clean game" beside "you made three inaccuracies"): the member's inaccuracies in a clean game.
+    inaccuracies: input.grades.filter((g, i) => g && g.code === J.INACCURACY && ((i % 2 === 0) === (startMover === side))).length,
     legend: facts
       ? {
           name: facts.historicalName,
@@ -273,6 +275,7 @@ export function buildReviewContent(input: ReviewBuildInput): ReviewContent {
       phaseAccuracy: input.phaseAccuracy,
       side,
       result: input.result,
+      startMover: input.startPly % 2 === 0 ? "w" : "b",
     }),
     headline,
     isClean,
