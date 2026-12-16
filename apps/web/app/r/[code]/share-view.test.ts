@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { reviewFixture } from "@repo/contracts/http/fixtures/review";
 import { ShareSnapshotV1 } from "@repo/db/json";
-import { buildReviewSnapshot } from "@/lib/services/analysis/share-snapshot";
+import { buildReviewSnapshot, withSharerName } from "@/lib/services/analysis/share-snapshot";
 import { accuracyLine, resultLabel, shareFrames, shareMetaText, shareViewOf, startPlyOf } from "./share-view";
 
 const done = () => reviewFixture("done");
@@ -33,6 +33,22 @@ describe("share view: what /r/<code> shows from the frozen snapshot", () => {
     assert.equal(view.orientation, dto.you);
     assert.equal(view.title.split(" vs ")[0], dto.players[dto.you].name);
     assert.equal(view.players[dto.you].sharer, true);
+  });
+
+  it("fix-r5 F8: a rating that was provisional at the start keeps its \"?\" on the public page (both players, and after the username toggle)", () => {
+    const dto = done();
+    const opp = dto.you === "w" ? "b" : "w";
+    const marked = { ...dto, players: { ...dto.players, [dto.you]: { ...dto.players[dto.you], rating: 2711, provisional: true }, [opp]: { ...dto.players[opp], rating: 2620, provisional: true } } };
+    const s = buildReviewSnapshot(marked, { showUsername: true });
+    assert.equal(ShareSnapshotV1.parse(s).players[dto.you].provisional, true);
+    const view = shareViewOf(s);
+    assert.equal(view.players[dto.you].provisional, true);
+    assert.equal(view.players[opp].provisional, true);
+    // The username toggle keeps the sharer's mark (it rebuilds that entry from the share row, which has no "?").
+    const hidden = withSharerName(buildReviewSnapshot(marked, { showUsername: false }), dto.you, { name: "You", rating: 2711 }, true);
+    assert.equal(shareViewOf(hidden).players[dto.you].provisional, true);
+    // Snapshots made before carry no mark: no "?".
+    assert.equal(shareViewOf(buildReviewSnapshot(dto, { showUsername: true })).players[dto.you].provisional, false);
   });
 
   it("follows the snapshot's masking: never a name it does not carry", () => {

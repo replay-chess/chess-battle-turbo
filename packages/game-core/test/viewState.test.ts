@@ -240,3 +240,16 @@ test("regression: staging 2026-12-04 m2 — a rematch from the standard start (n
   assert.notEqual(after.view.toast?.code, "rematch_accepted", "gone once a move is made");
 });
 
+
+test("fix-r5 F6 (staging 2026-12-16 m11) — a capped rematch: the offerer's 'accepted' note shows first, the pair-cap note waits", () => {
+  const t = buildTranscript("rematch_first");
+  const { store } = replayTranscript(JSON.parse(JSON.stringify(t)) as ClientTranscript);
+  const capped = reduceClient(store, { type: "toast", code: "pair_cap", now: t.t0 + t.serverNow }).store;
+  assert.equal(capped.toast?.code, "pair_cap", "the note is queued in the store");
+  assert.equal(deriveViewState(capped, t.t0 + t.serverNow).toast?.code, "rematch_accepted", "the offerer sees the colours note");
+  assert.equal(deriveViewState({ ...capped, acceptedRematch: true }, t.t0 + t.serverNow).toast?.code, "pair_cap", "the accepter sees the cap note at once");
+  const moved = buildTranscript("rematch_your");
+  const after = replayTranscript(JSON.parse(JSON.stringify(moved)) as ClientTranscript);
+  const cappedAfter = reduceClient(after.store, { type: "toast", code: "pair_cap", now: moved.t0 + moved.serverNow }).store;
+  assert.equal(deriveViewState(cappedAfter, moved.t0 + moved.serverNow).toast?.code, "pair_cap", "after the first move the cap note shows");
+});

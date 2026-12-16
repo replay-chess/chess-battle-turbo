@@ -113,7 +113,7 @@ describe("P9 payload budgets", () => {
 
   it(`every other queue event ≤ ${DEFAULT_EVENT_BUDGET} B (production keys, no e2e prefix)`, () => {
     const fixtures = queueEventFixtures() as Record<string, unknown>;
-    for (const name of ["queue:status", "queue:timeout", "queue:moved"] as const) {
+    for (const name of ["queue:status", "queue:timeout", "queue:moved", "queue:held"] as const) {
       assert.equal(eventBudget(name), DEFAULT_EVENT_BUDGET, name);
       assert.equal(QUEUE_EVENT_SPECS[name].budget, DEFAULT_EVENT_BUDGET, name);
       assert.ok(bytes(fixtures[name]) <= DEFAULT_EVENT_BUDGET, `${name} is ${bytes(fixtures[name])} B`);

@@ -34,10 +34,38 @@ export async function liveGameState(ref: string, fetchSnapshot: (ref: string) =>
   }
 }
 
-async function readSnapshot(ref: string): Promise<{ status?: string } | null> {
+type SnapshotFacts = {
+  status?: string;
+  mode?: string;
+  you?: { role?: string; color?: "w" | "b" | null };
+  players?: Partial<Record<"w" | "b", { displayName?: string }>>;
+};
+
+async function readSnapshot(ref: string): Promise<SnapshotFacts | null> {
   const { data } = await api(fillPath(endpoints.gameDetail, { ref }), { timeoutMs: 8_000 });
-  const snapshot = (data as { snapshot?: { status?: string } } | null)?.snapshot;
+  const snapshot = (data as { snapshot?: SnapshotFacts } | null)?.snapshot;
   return snapshot ?? null;
+}
+
+/** Engine games never make a member busy for the hub (lib/play/live-game.ts reads human games only). */
+const ENGINE_MODES = new Set(["BOT", "LEGEND_BOT"]);
+
+/**
+ * The banner of a game that STARTED elsewhere (fix-r5 F7, staging 2026-12-16 N3: a hub tab opened before the game showed
+ * nothing when the member accepted a link in another tab, or when a rematch started): an open human game the viewer
+ * plays, with the opponent's name; null for anything else (an ended game, an engine game, a spectated one). Never throws.
+ */
+export async function startedGameBanner(ref: string, fetchSnapshot: (ref: string) => Promise<SnapshotFacts | null> = readSnapshot): Promise<Banner | null> {
+  try {
+    const snap = await fetchSnapshot(ref);
+    if (!snap?.status || !OPEN.has(snap.status) || (snap.mode && ENGINE_MODES.has(snap.mode)) || snap.you?.role !== "player") return null;
+    const me = snap.you.color;
+    const other = me === "w" ? "b" : me === "b" ? "w" : null;
+    const name = other ? snap.players?.[other]?.displayName?.trim() : "";
+    return { ref, opponentName: name ? name : null };
+  } catch {
+    return null;
+  }
 }
 
 /** Re-check period while a banner is shown (a missed realtime event still heals). */
@@ -61,9 +89,10 @@ type Banner = { ref: string; opponentName: string | null };
  *     (apps/web-socket analysis/afterEnd.ts, finish and abort alike): the named game is checked at once and the banner
  *     goes; the page re-renders from the server. A missed frame heals on the next visibility change or focus, and every
  *     LIVE_RECHECK_MS while a banner is shown.
- *   - A game started elsewhere: `challenge:accepted` (the creator's link was accepted) and `queue:matched` from another
- *     tab name the new game: the banner shows and Online / Create are blocked at once (before, only the next click's
- *     409 told).
+ *   - A game started elsewhere: `challenge:accepted` (the creator's link was accepted), `queue:matched` from another
+ *     tab, and `games:changed` naming an open human game (fix-r5 F7: the accepter's own tabs, CHL-3 sends it; a rematch,
+ *     the socket sends it to both players) name the new game: the banner shows and Online / Create are blocked at once
+ *     (before, only the next click's 409 told).
  * `set` is the 409 path (the server named the game). Returns the banner's game, or null.
  */
 export function useLiveGameBanner(initial: Banner | null, enabled = true): [Banner | null, (b: Banner | null) => void] {
@@ -73,11 +102,17 @@ export function useLiveGameBanner(initial: Banner | null, enabled = true): [Bann
   useEffect(() => {
     current.current = banner;
   });
-  // A server re-render (router.refresh) brings the page's own answer.
+  // A server re-render (router.refresh) brings the page's own answer. fix-r5 F7: a refresh that answers "no live game"
+  // only clears the game the server named before; a game that started since (a rematch whose `games:changed` arrived
+  // while the refresh after the last game's end was still in flight) keeps its banner.
   const initialRef = initial?.ref ?? null;
   const initialName = initial?.opponentName ?? null;
+  const lastInitial = useRef(initialRef);
   useEffect(() => {
-    setBanner(initialRef ? { ref: initialRef, opponentName: initialName } : null);
+    const previous = lastInitial.current;
+    lastInitial.current = initialRef;
+    if (initialRef) setBanner({ ref: initialRef, opponentName: initialName });
+    else setBanner((b) => (b && b.ref !== previous ? b : null));
   }, [initialRef, initialName]);
 
   const ref = banner?.ref ?? null;
@@ -123,7 +158,15 @@ export function useLiveGameBanner(initial: Banner | null, enabled = true): [Bann
         rt.on<unknown>("games:changed", (raw) => {
           const gameRef = frameGameRef(raw);
           const shown = current.current?.ref;
-          if (!gameRef || gameRef !== shown) return;
+          if (!gameRef) return;
+          // Another game than the one shown: one that started elsewhere (accepted in another tab, a rematch) shows
+          // the banner; an ended or engine game changes nothing.
+          if (gameRef !== shown) {
+            void startedGameBanner(gameRef).then((b) => {
+              if (b && current.current?.ref !== b.ref) setBanner(b);
+            });
+            return;
+          }
           void liveGameState(gameRef).then((state) => {
             if (state !== "ended" || current.current?.ref !== gameRef) return;
             setBanner(null);

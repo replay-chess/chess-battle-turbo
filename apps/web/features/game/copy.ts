@@ -220,8 +220,12 @@ export function premoveLabel(fen: string, uci: string): string {
   return `${piece.type.toUpperCase()}${capture ? "x" : ""}${to}`;
 }
 
-/** `offsetMs` = serverNow − Date.now() (toasts are stamped with the client clock). */
-export function toastText(t: Toast, c: CopyCtx, state: GameState, absPly: number, offsetMs = 0): string {
+/**
+ * `offsetMs` = serverNow − Date.now() (toasts are stamped with the client clock). `opts.touch`: a coarse pointer
+ * (fix-r5 F12, staging 2026-12-16: phones read "Right-click or Esc to cancel"); a tap on the premoved piece cancels
+ * it (components/board/logic.ts decideClick → cancel-premove).
+ */
+export function toastText(t: Toast, c: CopyCtx, state: GameState, absPly: number, offsetMs = 0, opts: { touch?: boolean } = {}): string {
   const p = t.params ?? {};
   switch (t.code) {
     case "illegal":
@@ -229,7 +233,7 @@ export function toastText(t: Toast, c: CopyCtx, state: GameState, absPly: number
     case "rejected":
       return "Move not accepted. The board is back in sync with the server.";
     case "premove_set":
-      return `Premove set: ${premoveLabel(state.fen, String(p.uci ?? ""))}. Right-click or Esc to cancel.`;
+      return `Premove set: ${premoveLabel(state.fen, String(p.uci ?? ""))}. ${opts.touch ? "Tap the piece again to cancel." : "Right-click or Esc to cancel."}`;
     case "premove_cancelled":
       return "Premove cancelled.";
     case "draw_declined_self":
@@ -304,6 +308,11 @@ export const ZONE = {
   rematchStudyLabel: (c: CopyCtx) => `Rematch · study as ${colorName(c.me)}`,
   studyBody:
     "Moves are locked. Draw arrows with right-drag to plan. Then each side gets 30 s for a first move; clocks start once both have moved.",
+  /** fix-r5 F12: a touch screen cannot right-drag arrows. */
+  studyBodyTouch: "Moves are locked while you plan. Then each side gets 30 s for a first move; clocks start once both have moved.",
+  /** The legend study card's plan line (fine pointer / touch). */
+  legendStudyPlan: (touch: boolean) =>
+    touch ? "Moves are locked: plan your first move." : "Moves are locked: draw arrows with right-drag to plan your first move.",
   waitingForOpp: (c: CopyCtx) => `Waiting for ${oppName(c)}…`,
   firstMoveMine: "Make your first move",
   firstMoveTheirs: (c: CopyCtx) => `${oppName(c)}’s first move`,

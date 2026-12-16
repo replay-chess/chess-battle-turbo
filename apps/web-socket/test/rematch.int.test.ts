@@ -37,10 +37,15 @@ describe("rematch (Postgres)", { skip: DB_SKIP }, () => {
     assert.equal((await cmd(W, "rematch:offer", { ref: game.ref })).ok, true);
     await offered;
     const started = waitFor(W, "rematch:started", 5_000);
+    // fix-r5 F7: both players' user rooms hear the new live game (a hub tab opened before shows the banner).
+    const changedW = waitFor<{ gameRef: string }>(W, "games:changed", 5_000, (p) => p.gameRef !== game.ref);
+    const changedB = waitFor<{ gameRef: string }>(B, "games:changed", 5_000, (p) => p.gameRef !== game.ref);
     const ack = await cmd(B, "rematch:accept", { ref: game.ref });
     assert.equal(ack.ok, true, JSON.stringify(ack));
     const s = await started;
     assert.equal(s.newRef, ack.newRef);
+    assert.equal((await changedW).gameRef, ack.newRef);
+    assert.equal((await changedB).gameRef, ack.newRef);
     assert.deepEqual(s.colors, { w: b.ref, b: w.ref });
     const child = await gameByRef(ack.newRef);
     assert.equal(child.rematchOfId, game.id);

@@ -2,8 +2,9 @@
  * The trainer (phase-05 plan §4.4–4.6; boards V3BankSession, V3Puzzle{Solve,Hint,Wrong,Correct,Solution,Themes},
  * V3{iPhone,Android,iPadL,iPadP}Puzzle). Sizes come from BoardStage (asideWidth="trainer", bars="labels"); this file
  * sets the trainer's own values on top of it, scoped to [data-rc-trainer]:
- *   side mode   desktop and iPad landscape: label bars 42 px (2 × 48 = the design's --bars 96), the panel 380 px
- *               (360 when short of room), height = board + bars; ≤ 620 px tall: 34 px bars, the .tall lines hide.
+ *   side mode   desktop and iPad landscape: the stage's own sizing (bars, padding and gap as the game's, so the board
+ *               is the game's at every size: fix-r5 F4), the panel up to 380 px, height = board + bars; ≤ 620 px
+ *               tall the .tall lines hide.
  *   stack mode  phones (< 600 px wide): the top bar is the status block (56 px: status + rating, theme · source), the
  *               board, the sheet (the panel's body, the only scroller) and the 64 px control bar (BoardStage footer).
  *               iPad portrait: the label bar on top, the 640 px board, then the whole panel with its own header and
@@ -15,14 +16,14 @@
   /* ── the phone tab bar hides on the runner (its control bar replaces it; DS: a control bar or a tab bar) ── */
   .rc-vs.rc-vs:has([data-rc-trainer]) { --tabbar: 0px; }
   .rc-vs:has([data-rc-trainer]) > .rc-vs__tab { display: none !important; }
+  /* No "Train sections" row on the runner either (rail layouts, 600–1279 px): the game screen has none, so the row took
+     45 px from the stage and the puzzle / Mistake Bank boards were smaller than the bot game's (fix-r5 F4, staging
+     2026-12-16: 550 vs 583 px at 1024 × 723; the queue does the same, queue.css). */
+  .rc-vs:has([data-rc-trainer]) [data-testid="subnav"] { display: none !important; }
 
-  /* ── BoardStage values for the trainer (0,2,0 beats BoardStage's own rules) ── */
-  [data-rc-trainer] .rc-stage__in {
-    --rc-board-max: 860px;
-    --rc-px: 24px; --rc-gap: 20px;
-  }
+  /* ── BoardStage values for the trainer: side mode keeps the stage's own (fix-r5 F4: its 860 px board cap, 24 px side
+     padding, 10 px top padding and 14 px gap on short stages sized its board apart from the game's) ── */
   @container rc-stage (height <= 620px) {
-    [data-rc-trainer] .rc-stage__in { --rc-py: 10px; --rc-gap: 14px; }
     [data-rc-trainer] .tr-tall { display: none !important; }
   }
   /* stack mode (phones and iPad portrait): no side padding, one bar on top (the bottom label bar hides) */

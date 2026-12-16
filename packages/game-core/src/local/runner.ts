@@ -355,6 +355,8 @@ export function completeBody(g: LocalGame, now: number): CompleteBody | null {
     method: r.method,
     assists: { ...g.assists },
     endedAtClient: now,
+    // The clocks as the game ended (settled by endLocal): what the reopened game shows (fix-r5 F8).
+    ...(g.state.tc ? { finalClocksMs: { w: Math.max(0, Math.round(g.state.clocks.w)), b: Math.max(0, Math.round(g.state.clocks.b)) } } : {}),
   };
 }
 

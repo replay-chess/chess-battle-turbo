@@ -85,5 +85,6 @@ export function queueEventFixtures(options: { worst?: boolean } = {}): { [N in Q
     },
     "queue:timeout": { searchedMs: 60_012, poolKey: queuePoolKey({ e2eRun: worst ? "e2e-run-7f3a9c1d2b4e6f80" : undefined }) },
     "queue:moved": {},
+    "queue:held": { reason: "recent_opponent", until: QUEUE_T0 + 20_000 },
   };
 }

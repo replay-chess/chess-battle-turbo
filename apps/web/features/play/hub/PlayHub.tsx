@@ -14,7 +14,8 @@
 // Every option change is remembered through WP-H's store (`useSetPlayPref`: debounced PATCH, sibling tabs) and written
 // to the URL with `history.replaceState`.
 import { useGuardedPush } from "./useGuardedPush";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
+import { useHydrated } from "@/lib/hooks/useHydrated";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { EventProps } from "@repo/analytics";
@@ -29,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { conflictGameRef, useCreateChallenge } from "@/features/play/api/challenges";
 import { ApiError, failureKindOf, type FailureKind } from "@/lib/api/errors";
 import { qk } from "@/lib/api/keys";
-import { createBotGameRequest, idempotencyKeyFor } from "@/lib/api/mutations/games";
+import { createBotGameOnce } from "@/lib/api/mutations/games";
 import { filterPositions, legendPlayTarget } from "@/lib/play/legend-play";
 import { RenewAction } from "@/lib/play/renew";
 import { usePlayPrefs, useSetPlayPref, type PlayKey } from "@/lib/prefs/store";
@@ -155,7 +156,6 @@ function previewOf(sel: HubSelection, initial: HubInitial): Preview {
   }
 }
 
-const noopSubscribe = () => () => undefined;
 const lower = (pool: HubSelection["pool"]) => pool.toLowerCase() as "bullet" | "blitz" | "rapid";
 
 /**
@@ -180,7 +180,8 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
   // game ends (the socket's games:changed, focus, a slow re-check), shown the moment one starts elsewhere.
   const [liveGame, setLiveGame] = useLiveGameBanner(initial.liveGame, !demo);
   // `data-ready` once hydrated: specs wait for it before a key or a click (server markup ignores both).
-  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  // fix-r5 F13: the primary action of every tab waits for it too (lib/hooks/useHydrated.ts): HubCta `pending`.
+  const hydrated = useHydrated();
 
   const ctx = { positions: initial.positions, legendPoolOn: initial.pod !== null, blitzRating: initial.ratings.BLITZ.known ? initial.ratings.BLITZ.rating : null };
   const sel = resolveSelection(over, prefs, ctx);
@@ -192,7 +193,8 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
   const rating = initial.ratings[shownRatingPool(sel, initial.positions, initial.legendPractice)];
 
   const createGame = useMutation({
-    mutationFn: async (body: GameCreateInput) => createBotGameRequest(body, await idempotencyKeyFor(body)),
+    // One Idempotency-Key per press (fix-r5 F1): never the key of an earlier, finished creation.
+    mutationFn: (body: GameCreateInput) => createBotGameOnce(body),
     meta: { object: "the game", errorUi: "inline", paywall: "inline" },
   });
   const createChallenge = useCreateChallenge({ navigate: false, paywall: "inline" });
@@ -500,6 +502,7 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
               disabled={ctaDisabled}
               disabledNote={disabledNote}
               onClick={onCta}
+              pending={!hydrated && !demo}
               onIntent={sel.tab === "online" && !demo ? () => router.prefetch(onlineHref(sel)) : undefined}
               rateLimited={failure?.kind === "rate" ? failure.error : null}
               onRateReady={() => setFailure(null)}

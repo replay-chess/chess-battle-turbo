@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { SessionPayload } from "@repo/contracts/http/train";
 import { createTrainSession } from "@/components/train/hub/useStartSession";
-import { keyFor, runnerHref, type KeyState } from "@/components/train/hub/session";
+import { runnerHref, sendWithIntentKey, type KeyState } from "@/components/train/hub/session";
 import { copy } from "@/components/train/weakness/copy";
 import { noteCreatedSession } from "@/features/train/created-sessions";
 import { isApiError } from "@/lib/api/errors";
@@ -39,15 +39,8 @@ export function useStartWeaknessDrill(isTrial: boolean, retry: () => void) {
   return useMutation({
     mutationFn: async ({ pattern, size, mix }: DrillVars): Promise<SessionPayload> => {
       const body = { kind: "weakness" as const, pattern, size, mix };
-      const serial = JSON.stringify(body);
-      last.current = keyFor(last.current, serial, Date.now());
-      try {
-        return await createTrainSession(body, last.current.key);
-      } catch (err) {
-        if (!isApiError(err) || err.code !== "idempotency_key_reused") throw err;
-        last.current = keyFor(null, serial, Date.now());
-        return createTrainSession(body, last.current.key);
-      }
+      // One key per click (fix-r5 F1): a double click shares it while the request runs; any answer forgets it.
+      return sendWithIntentKey(last, JSON.stringify(body), (key) => createTrainSession(body, key), (err) => isApiError(err) && err.code === "idempotency_key_reused");
     },
     onSuccess: (payload, v) => {
       trackWeakness("weakness_drill_started", { pattern: v.pattern, size: v.size, mix: v.mix, own: v.own, puzzles: v.puzzles, result: "ok" }, isTrial);

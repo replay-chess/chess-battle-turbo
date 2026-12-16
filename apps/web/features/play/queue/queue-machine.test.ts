@@ -132,6 +132,20 @@ describe("queueReducer", () => {
     assert.equal(announcement(unmerged, "5+3"), "Still looking. We widened the range to ±200 so you get a game sooner.");
   });
 
+  it("fix-r5 F14: queue:held says the wait is the opponent just played (not the range), with when it ends", () => {
+    const held = ev["queue:held"];
+    const m = run([ok(), { type: "held", until: held.until }]);
+    assert.equal(m.state, "searching");
+    assert.deepEqual(m.held, { until: held.until });
+    assert.equal(announcement(m, "5+3"), "The only player waiting is the one you just played. You can be paired with them again in a few seconds, or with anyone new who joins.");
+    assert.equal(QUEUE_COPY.heldBanner(12), "The only player waiting is the one you just played. You can be paired with them again in 12 s, or with anyone new who joins.");
+    const widened = run([ok(), { type: "held", until: held.until }, { type: "status", range: ev["queue:status"].range, merged: false }]);
+    assert.equal(widened.state, "widened");
+    assert.match(announcement(widened, "5+3"), /the one you just played/, "the widening never explains this wait");
+    assert.equal(run([ok(), { type: "status", range: ev["queue:status"].range, merged: false }]).held, null);
+    assert.equal(run([{ type: "held", until: held.until }]).held, null, "only while searching");
+  });
+
   it("a resumed search past the widen time starts widened", () => {
     const wide = { min: 984, max: 1_384, plusMinus: 200 };
     const m = run([ok({ ...ack, serverNow: ack.widenAt + 1_000, range: wide })]);

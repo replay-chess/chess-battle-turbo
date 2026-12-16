@@ -143,6 +143,23 @@ describe("searchCatalogWith", () => {
     assert.equal(openings[0]?.fen, "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w - - 0 1");
   });
 
+  it("fix-r5 F11: a legend's own name leads the openings that merely contain it ('anderssen')", async () => {
+    const anderssen: LegendHit = { slug: "adolf-anderssen", ref: "lg_and", name: "Adolf Anderssen", years: "1818–1879", style: null };
+    const openings: OpeningHit[] = [
+      { slug: "anderssen-opening", ref: "op_a00", eco: "A00", name: "Anderssen Opening", line: "1.a3", placement: "8/8/8/8/8/8/8/8", sideToMove: "b" },
+      { slug: "anderssens-opening-polish-attack", ref: "op_a00b", eco: "A00", name: "Anderssen's Opening: Polish Attack", line: "1.a3 a5 2.b4", placement: "8/8/8/8/8/8/8/8", sideToMove: "w" },
+    ];
+    const d = deps({ legends: async () => [...LEGENDS, anderssen], openings: async () => openings });
+    const out = await searchCatalogWith({ q: "anderssen", limit: 10 }, { memberId: null }, d);
+    assert.deepEqual(out.map((r) => r.type).slice(0, 2), ["legend", "opening"]);
+    assert.equal(out[0]?.title, "Adolf Anderssen");
+    const full = await searchCatalogWith({ q: "adolf anderssen", limit: 10 }, { memberId: null }, d);
+    assert.equal(full[0]?.title, "Adolf Anderssen");
+    // A part of a word is not the person's name: "ander" stays a word-prefix match below the opening's title prefix.
+    const part = await searchCatalogWith({ q: "ander", limit: 10 }, { memberId: null }, d);
+    assert.equal(part[0]?.type, "opening");
+  });
+
   it("the static index answers without any catalogue match", async () => {
     const out = await searchCatalogWith({ q: "pricing", limit: 4 }, { memberId: null }, deps());
     assert.deepEqual(out[0], { type: "page", ref: "pricing", title: "Pricing", subtitle: "One plan, $4.99 a month", href: "/pricing" });

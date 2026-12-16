@@ -3516,6 +3516,25 @@
             "minimum": 0,
             "type": "integer"
           },
+          "finalClocksMs": {
+            "properties": {
+              "b": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "w": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "w",
+              "b"
+            ],
+            "type": "object"
+          },
           "method": {
             "$ref": "#/components/schemas/EndMethod"
           },
@@ -23894,6 +23913,25 @@
                     "maximum": 9007199254740991,
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "finalClocksMs": {
+                    "properties": {
+                      "b": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "w": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "w",
+                      "b"
+                    ],
+                    "type": "object"
                   },
                   "method": {
                     "enum": [

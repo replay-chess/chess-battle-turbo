@@ -28,6 +28,8 @@ export interface ShareFrame {
 export interface SharePlayer {
   name: string;
   rating: number | null;
+  /** The rating was provisional when the game started: "2711?" (fix-r5 F8). */
+  provisional: boolean;
   /** The sharer's side (the snapshot's `isYou`; the page never knows who is looking). */
   sharer: boolean;
 }
@@ -126,8 +128,8 @@ export function shareViewOf(s: ShareSnapshotV1): ShareView {
   const sharerSide: Side = s.players.b.isYou && !s.players.w.isYou ? "b" : "w";
   const opp: Side = sharerSide === "w" ? "b" : "w";
   const players: Record<Side, SharePlayer> = {
-    w: { name: s.players.w.name, rating: s.players.w.rating, sharer: sharerSide === "w" },
-    b: { name: s.players.b.name, rating: s.players.b.rating, sharer: sharerSide === "b" },
+    w: { name: s.players.w.name, rating: s.players.w.rating, provisional: s.players.w.provisional === true, sharer: sharerSide === "w" },
+    b: { name: s.players.b.name, rating: s.players.b.rating, provisional: s.players.b.provisional === true, sharer: sharerSide === "b" },
   };
   const frames = shareFrames(s);
   const moment =

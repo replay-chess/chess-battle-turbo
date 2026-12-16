@@ -9,7 +9,9 @@
 import type { LegendBlock } from "@repo/contracts/http/games";
 import { STUDY_SECONDS_NON_INITIAL } from "@repo/game-core/constants";
 import { useCountdown } from "@/features/game/clock/useCountdown";
+import { useMediaQuery } from "@/components/ui/use-media-query";
 import { ZONE } from "@/features/game/copy";
+import { COARSE_MQ } from "@/lib/layout/media-queries";
 import { useController, useGame, useView } from "@/features/game/screen/GameContext";
 import { Ring } from "@/features/game/screen/Ring";
 
@@ -33,6 +35,8 @@ export function StudyCard({ legend }: { legend: LegendBlock }) {
   const cd = useCountdown(study?.endsAt ?? null, controller.serverNow, STUDY_SECONDS_NON_INITIAL * 1000, serverNow);
   const last5 = view.modifiers.has("study_last5") || cd.ms <= 5_000;
   const heroSide = card?.legendSide ?? me;
+  // fix-r5 F12: no right-drag on a touch screen.
+  const touch = useMediaQuery(COARSE_MQ);
   return (
     <div className="g-zone g-study" data-variant="soft" data-testid="legend-study-card">
       <div className="g-zone__row">
@@ -51,7 +55,7 @@ export function StudyCard({ legend }: { legend: LegendBlock }) {
         </div>
       ) : null}
       <p className="g-body" data-testid="legend-study-line">
-        {studyLine(legend, me, heroSide, toMove)}. Moves are locked: draw arrows with right-drag to plan your first move.
+        {studyLine(legend, me, heroSide, toMove)}. {ZONE.legendStudyPlan(touch)}
       </p>
       <button type="button" className="g-btn-t" onClick={() => controller.ready()} data-testid="study-ready">
         {STUDY_READY_LABEL}

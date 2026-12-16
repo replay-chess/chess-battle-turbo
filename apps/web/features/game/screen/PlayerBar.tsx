@@ -56,18 +56,30 @@ export function PlayerBar({ who, pos, playsAs }: { who: "me" | "opp"; pos: "top"
       <Avatar name={player.displayName} src={player.avatarUrl} size={32} decorative />
       <span className="g-nm">
         {/* A bot's strength is approximate until the ladder is calibrated (P2 / D8-9): "≈1400 · strength not yet calibrated". */}
-        <span style={{ fontSize: "0.875rem" }} title={player.isBot && player.rating ? `≈${player.rating} · ${UNCALIBRATED_NOTE}` : undefined}>
-          {player.displayName}
+        {/* fix-r5 F12 (staging 2026-12-16: "as Mor…", "as Duke Karl of …" at 360): the name keeps at least ~8 characters,
+            the "as …" part gives way first, and the whole line is the title (hover; screen readers read the bar's label). */}
+        <span
+          className="g-nm__line"
+          style={{ fontSize: "0.875rem" }}
+          title={[
+            player.displayName,
+            player.rating ? (player.isBot ? `≈${player.rating}` : ratingValue(player.rating, player.provisional)) : null,
+            playsAs ? `as ${playsAs}` : null,
+            player.isBot && player.rating ? UNCALIBRATED_NOTE : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        >
+          <span className="g-nm__name">{player.displayName}</span>
           {player.rating && !(player.isBot && player.displayName.includes(String(player.rating))) ? (
-            <span className="g-mono g-soft" style={{ fontSize: "0.75rem" }} data-testid={`player-rating-${pos}`}>
-              {" "}
+            <span className="g-mono g-soft g-nm__rating" style={{ fontSize: "0.75rem" }} data-testid={`player-rating-${pos}`}>
+              {"\u00a0"}
               {player.isBot ? `≈${player.rating}` : ratingValue(player.rating, player.provisional)}
             </span>
           ) : null}
           {playsAs ? (
-            <span className="g-soft" style={{ fontSize: "0.75rem" }} data-testid={`player-as-${pos}`}>
-              {" "}
-              · as {playsAs}
+            <span className="g-soft g-nm__as" style={{ fontSize: "0.75rem" }} data-testid={`player-as-${pos}`}>
+              {"\u00a0"}· as {playsAs}
             </span>
           ) : null}
         </span>

@@ -114,8 +114,9 @@ export const PlayerCard = z.object({
   kind: PlayerKind,
   isYou: z.boolean(),
   /**
-   * fix-r3 (staging 2026-12-04 minor 4): the viewer's own rating is provisional in the game's pool ("2711?", as the game
-   * chip, the hub and the shell show it). Absent = not provisional or not known (other players, flags off).
+   * fix-r3 (staging 2026-12-04 minor 4): the player's rating was provisional in the game's pool when the game started
+   * ("2711?", as the game chip, the hub and the shell show it): the viewer's own card, and a member opponent's (fix-r5
+   * F8). Absent = not provisional or not known (bots, legends, imported players, flags off).
    */
   provisional: z.boolean().optional(),
 });

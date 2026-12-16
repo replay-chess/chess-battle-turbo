@@ -115,4 +115,41 @@ test.describe("the hub banner follows the game @p9", () => {
     await expectBlocked(tab);
     await expect(tab.getByTestId("hub-live-game-return")).toHaveAttribute("href", `/game/${acc.body.data.gameRef}`);
   });
+
+  // fix-r5 F7 (staging 2026-12-16 N3): only the creator's tab reacted; the ACCEPTER's own tab opened before the game
+  // stayed free (CHL-3 now sends `games:changed` to the accepter's user room too).
+  test("the accepter's Friend tab open before the game shows the banner when the member accepts in another page", async ({ seat }, testInfo) => {
+    testInfo.setTimeout(150_000);
+    const j = await seat("B");
+    const k = await seat("C");
+    const accepterTab = await friendTab(k);
+    await expect(accepterTab.getByTestId("hub-live-game")).toHaveCount(0);
+    await expect(accepterTab.getByTestId("hub-cta")).toBeEnabled();
+    const link = await createChallenge(j.page, { startFrom: "start", tc: "10+0", color: "white", rated: false });
+    const acc = await pageFetch<{ data: { gameRef: string } }>(k.page, `/api/challenges/${link.code}/accept`, { method: "POST", body: {} });
+    expect(acc.status, JSON.stringify(acc.body)).toBe(200);
+    await expectBlocked(accepterTab);
+    await expect(accepterTab.getByTestId("hub-live-game-return")).toHaveAttribute("href", `/game/${acc.body.data.gameRef}`);
+  });
+
+  // fix-r5 F7: neither player's tab opened before picked up a game started by REMATCH (the socket now sends
+  // `games:changed {gameRef}` to both players' user rooms when it creates the rematch).
+  test("both Friend tabs opened before a rematch show the banner the moment the rematch starts", async ({ seat, seedGame }, testInfo) => {
+    testInfo.setTimeout(240_000);
+    const { s, tabs, ref } = await liveGameWithTabs(seat, seedGame);
+    await s.b.board.resign();
+    await s.w.waitPhase(/^over_/, 30_000);
+    const endedAt = Date.now();
+    await expectFreeWithin(tabs.j, endedAt, "J");
+    await expectFreeWithin(tabs.k, endedAt, "K");
+    await s.w.page.getByTestId("rematch-button").click();
+    await s.b.waitPhase("over_rematch_received");
+    await s.b.page.getByTestId("accept-rematch").click();
+    await s.w.page.waitForURL((u) => u.pathname.startsWith("/game/") && !u.pathname.endsWith(ref), { timeout: 60_000 });
+    const rematchRef = new URL(s.w.page.url()).pathname.split("/").pop()!;
+    for (const tab of [tabs.j, tabs.k]) {
+      await expectBlocked(tab);
+      await expect(tab.getByTestId("hub-live-game-return")).toHaveAttribute("href", `/game/${rematchRef}`);
+    }
+  });
 });

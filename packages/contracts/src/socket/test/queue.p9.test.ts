@@ -82,7 +82,8 @@ describe("queue commands", () => {
 
 describe("queue events", () => {
   it("route status, timeout and moved to the joining socket and matched to both user rooms, without seq", () => {
-    assert.deepEqual(Object.keys(QUEUE_EVENTS), ["queue:status", "queue:matched", "queue:timeout", "queue:moved"]);
+    assert.deepEqual(Object.keys(QUEUE_EVENTS), ["queue:status", "queue:matched", "queue:timeout", "queue:moved", "queue:held"]);
+    assert.deepEqual([...QUEUE_EVENT_SPECS["queue:held"].to], ["sender"]);
     assert.deepEqual([...QUEUE_EVENT_SPECS["queue:status"].to], ["sender"]);
     assert.deepEqual([...QUEUE_EVENT_SPECS["queue:timeout"].to], ["sender"]);
     assert.deepEqual([...QUEUE_EVENT_SPECS["queue:moved"].to], ["sender"]);

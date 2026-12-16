@@ -29,17 +29,21 @@ export function opponentNameIsPublic(kind: PlayerCard["kind"]): boolean {
 }
 
 /** The sharer's public entry. `isYou` stays true: the page says "you" only to the owner (it never knows who views). */
-export function sharerEntry(card: Pick<PlayerCard, "name" | "rating">, showUsername: boolean): SnapshotPlayer {
+export function sharerEntry(card: Pick<PlayerCard, "name" | "rating" | "provisional">, showUsername: boolean): SnapshotPlayer {
+  // The provisional mark is kept with the name hidden too (it shows nothing without a rating), so the username toggle
+  // can bring "2711?" back without the review (fix-r5 F8).
+  const mark = card.provisional ? { provisional: true } : {};
   return showUsername
-    ? { name: card.name.slice(0, NAME_MAX), rating: card.rating, isYou: true }
-    : { name: ANONYMOUS_SHARER, rating: null, isYou: true };
+    ? { name: card.name.slice(0, NAME_MAX), rating: card.rating, isYou: true, ...mark }
+    : { name: ANONYMOUS_SHARER, rating: null, isYou: true, ...mark };
 }
 
 /** The opponent's public entry: unaffected by the toggle (a member opponent is always masked). */
-export function opponentEntry(card: Pick<PlayerCard, "name" | "rating" | "kind">): SnapshotPlayer {
+export function opponentEntry(card: Pick<PlayerCard, "name" | "rating" | "kind" | "provisional">): SnapshotPlayer {
+  const mark = card.provisional ? { provisional: true } : {};
   return opponentNameIsPublic(card.kind)
-    ? { name: card.name.slice(0, NAME_MAX), rating: card.rating, isYou: false }
-    : { name: MASKED_OPPONENT, rating: card.rating, isYou: false };
+    ? { name: card.name.slice(0, NAME_MAX), rating: card.rating, isYou: false, ...mark }
+    : { name: MASKED_OPPONENT, rating: card.rating, isYou: false, ...mark };
 }
 
 /** Both public entries by colour, from the review's player cards (`you` = the sharer's colour). */
@@ -54,10 +58,11 @@ export function snapshotPlayers(dto: Pick<ReviewDTO, "players" | "you">, showUse
 export function withSharerName(
   snapshot: ShareSnapshotV1,
   color: "w" | "b",
-  sharer: Pick<PlayerCard, "name" | "rating">,
+  sharer: Pick<PlayerCard, "name" | "rating"> & { provisional?: boolean },
   showUsername: boolean,
 ): ShareSnapshotV1 {
-  return buildShareSnapshot({ ...snapshot, players: { ...snapshot.players, [color]: sharerEntry(sharer, showUsername) } });
+  const kept = snapshot.players[color].provisional ? { provisional: true } : {};
+  return buildShareSnapshot({ ...snapshot, players: { ...snapshot.players, [color]: sharerEntry({ ...kept, ...sharer }, showUsername) } });
 }
 
 const PGN_RESULT: Record<ReviewDTO["game"]["result"], string> = { "1-0": "1-0", "0-1": "0-1", "1/2-1/2": "½-½", "*": "*" };

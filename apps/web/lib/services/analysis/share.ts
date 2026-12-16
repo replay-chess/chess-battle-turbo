@@ -111,6 +111,11 @@ export type CreateOptions = {
   transaction: SqlTransaction;
   /** Injected in tests to force collisions; defaults to crypto.randomBytes. */
   random?: (n: number) => Uint8Array;
+  /**
+   * The review as the member sees it, before it is frozen (fix-r5 F8: the cards' provisional "?", which the route adds
+   * with play-hub-v3 on, exactly as A1 does). Absent: the read's DTO as it is.
+   */
+  decorate?: (dto: ReviewDTO, row: Awaited<ReturnType<typeof getReview>>["row"]) => ReviewDTO;
 };
 
 /** `retryAfterSec` of the daily cap: the oldest share in the window + 24 h − now (at least 1 s). */
@@ -138,7 +143,7 @@ export async function createOrReuseShare(
 ): Promise<CreateResult> {
   const read = await getReview(db, viewer, ref, opts.nowMs);
   if (!read.row.isPlayer) return "admin_noop";
-  const review = read.dto;
+  const review = opts.decorate ? opts.decorate(read.dto, read.row) : read.dto;
   if (review.status !== "done" || !review.review || !review.analysis) {
     throw new DataError("conflict", { details: { reason: "analysis_not_done" } });
   }

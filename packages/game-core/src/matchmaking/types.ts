@@ -21,6 +21,8 @@ export interface PairingEntry {
   /** Epoch ms. */
   joinedAt: number;
   widenedSent: boolean;
+  /** fix-r5 F14: `held` was sent for this search (optional: entries built before it count as not sent). */
+  heldSent?: boolean;
   connected: boolean;
   /** A creation for this entry is in flight: no other tick may take it. */
   pairing: boolean;
@@ -50,6 +52,8 @@ export interface RatingRange {
 export type TickEffect<E extends PairingEntry = PairingEntry> =
   | { kind: "timeout"; e: E; searchedMs: number }
   | { kind: "widened"; e: E; range: number; merged: boolean }
+  /** fix-r5 F14: `e`'s only compatible opponent is held back as a recent opponent until `until` (once per search). */
+  | { kind: "held"; e: E; until: number }
   | { kind: "pair"; a: E; b: E; preset: TcPreset; merged: boolean };
 
 export interface TickDeps<E extends PairingEntry = PairingEntry> {

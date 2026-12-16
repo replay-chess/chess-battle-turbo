@@ -40,9 +40,14 @@ export default async function GamePage({ params }: { params: Promise<{ ref: stri
       ? await readFinishedRatings(rawDb(prisma), ref)
       : null;
   // fix-r3: a rated pairing the pair cap made casual (a friend challenge or a queue match) says why on both players'
-  // screens (one statement, only for a casual human game in progress).
+  // screens (one statement, only for a casual human game in progress). fix-r5 F6: a rematch is read the moment it is
+  // made, often before both players joined (WAITING_FOR_OPPONENT), so the note depended on who loaded first.
   const pairCapped =
-    flags["play-hub-v3"] && (snapshot.mode === "FRIEND" || snapshot.mode === "ONLINE") && !snapshot.rated && snapshot.status === "IN_PROGRESS" && snapshot.you.role === "player"
+    flags["play-hub-v3"] &&
+    (snapshot.mode === "FRIEND" || snapshot.mode === "ONLINE") &&
+    !snapshot.rated &&
+    (snapshot.status === "IN_PROGRESS" || snapshot.status === "WAITING_FOR_OPPONENT") &&
+    snapshot.you.role === "player"
       ? await gamePairCapped(ref)
       : false;
   return (

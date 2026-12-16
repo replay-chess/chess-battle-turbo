@@ -9,7 +9,10 @@
 //    ApiError store it too (the same request fails the same way); on a 5xx or any other error DELETE the row so the
 //    client may retry.
 // 2. Not inserted → read the row: a different route or body hash → 422 idempotency_key_reused; status 0 younger than
-//    60 s → 409 in_flight (retryAfterSec 2); older → abandoned, take it over; status 1 → replay.
+//    60 s → 409 in_flight (retryAfterSec 2); older → abandoned, take it over; status 1 → replay, unless the caller's
+//    `replayable(body)` says the stored creation's resource is finished or closed (fix-r5 F1, staging 2026-12-16 N1: a
+//    stale key replayed a FINISHED bot game): a genuine retry of a lost answer arrives while the resource is still
+//    open, so such a key can only be a new intent sent with an old key; the row is taken over and the creation runs.
 import { createHash } from "node:crypto";
 import { Prisma } from "@repo/db";
 import { ApiError, isApiError } from "./api-error";
@@ -112,6 +115,14 @@ async function claim(db: IdempotencyDb, s: IdempotencyScope): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** A stored success whose resource is closed (`replayable` said no): back to running for this request. */
+async function reopen(db: IdempotencyDb, s: IdempotencyScope, seen: Date): Promise<boolean> {
+  const n = await db.$executeRaw(Prisma.sql`
+    UPDATE idempotency_keys SET status = 0, "responseStatus" = NULL, "responseBody" = NULL, "createdAt" = ${s.now}::timestamp(3)
+     WHERE "userId" = ${s.userId} AND key = ${s.key} AND status = 1 AND "createdAt" = ${seen}::timestamp(3)`);
+  return n === 1;
+}
+
 async function takeOver(db: IdempotencyDb, s: IdempotencyScope, seen: Date): Promise<boolean> {
   const n = await db.$executeRaw(Prisma.sql`
     UPDATE idempotency_keys SET "createdAt" = ${s.now}::timestamp(3)
@@ -119,11 +130,20 @@ async function takeOver(db: IdempotencyDb, s: IdempotencyScope, seen: Date): Pro
   return n === 1;
 }
 
-/** Runs `run` at most once per (user, key); replays its stored answer afterwards. */
+export type IdempotencyOptions<T> = {
+  /**
+   * Whether a stored SUCCESS may be replayed: false when the resource it created is finished or closed (a game that
+   * ended, a cancelled link). Read only on the replay path. A throw counts as replayable (the safe default).
+   */
+  replayable?: (body: T) => Promise<boolean>;
+};
+
+/** Runs `run` at most once per (user, key); replays its stored answer afterwards (see `replayable`). */
 export async function withIdempotency<T>(
   db: IdempotencyDb,
   scope: IdempotencyScope,
   run: () => Promise<IdempotentResponse<T>>,
+  options: IdempotencyOptions<T> = {},
 ): Promise<IdempotentOutcome<T>> {
   let owned = await claim(db, scope);
   if (!owned) {
@@ -137,15 +157,26 @@ export async function withIdempotency<T>(
       if (!owned) throw new ApiError("in_flight", { retryAfterSec: IDEMPOTENCY_RETRY_AFTER_SEC });
     } else {
       if (row.route !== scope.route || row.requestHash !== scope.hash) throw new ApiError("idempotency_key_reused");
-      if (row.status === 1) return replay<T>(row);
+      if (row.status === 1) {
+        const closed =
+          !!options.replayable &&
+          !isStoredError(row.responseBody) &&
+          !(await options.replayable(row.responseBody as T).catch(() => true));
+        if (!closed) return replay<T>(row);
+        if (!(await reopen(db, scope, new Date(row.createdAt)))) throw new ApiError("in_flight", { retryAfterSec: IDEMPOTENCY_RETRY_AFTER_SEC });
+        return runOwned(db, scope, run);
+      }
       const age = scope.now.getTime() - new Date(row.createdAt).getTime();
       if (age < IDEMPOTENCY_IN_FLIGHT_MS || !(await takeOver(db, scope, new Date(row.createdAt)))) {
         throw new ApiError("in_flight", { retryAfterSec: IDEMPOTENCY_RETRY_AFTER_SEC });
       }
-      owned = true;
     }
   }
+  return runOwned(db, scope, run);
+}
 
+/** Runs the claimed request and stores its answer (a 4xx too); a 5xx or another error frees the key. */
+async function runOwned<T>(db: IdempotencyDb, scope: IdempotencyScope, run: () => Promise<IdempotentResponse<T>>): Promise<IdempotentOutcome<T>> {
   let result: IdempotentResponse<T>;
   try {
     result = await run();

@@ -52,6 +52,17 @@ function SearchingEyebrow({ join, frozenNow }: { join: JoinInfo; frozenNow?: num
   );
 }
 
+/** fix-r5 F14: the wait is the skip of the opponent just played (`queue:held`), told plainly with its countdown. */
+function HeldBanner({ until, offsetMs, frozenNow }: { until: number; offsetMs: number; frozenNow?: number }) {
+  const now = useNowTick(true, ELAPSED_TICK_MS, frozenNow);
+  const left = Math.max(0, Math.ceil((until - (now + offsetMs)) / 1_000));
+  return (
+    <Banner tone="info" live="off" data-testid="queue-held">
+      {QUEUE_COPY.heldBanner(left)}
+    </Banner>
+  );
+}
+
 function RateLimited({ retryAt, onRetry, frozenNow }: { retryAt: number; onRetry: () => void; frozenNow?: number }) {
   const left = useCountdown(retryAt, 1_000, frozenNow);
   return (
@@ -88,6 +99,10 @@ export function QueueCard({ model, params, preview, onCancel, onRetry, onPlayBot
   const searching = model.state === "searching" || model.state === "widened";
 
   let body: React.ReactNode;
+  // fix-r5 F3 (staging 2026-12-16: at 592 × 723 and 768 × 723 "No Opponent Found"'s Try Again and Back to Play sat
+  // below a 119–127 px scroller): the state's actions are pinned under the card (the footer, as Cancel Search), and
+  // the card's text scrolls above them; a short card puts them in one row (queue.css).
+  let actions: React.ReactNode = null;
   switch (model.state) {
     case "initializing":
       body = (
@@ -111,7 +126,9 @@ export function QueueCard({ model, params, preview, onCancel, onRetry, onPlayBot
             <h1 className="qu-h1">{QUEUE_COPY.finding}</h1>
           </div>
           {rows}
-          {model.state === "widened" && model.widened ? (
+          {model.held && model.join ? (
+            <HeldBanner until={model.held.until} offsetMs={model.join.offsetMs} frozenNow={frozenNow} />
+          ) : model.state === "widened" && model.widened ? (
             <Banner tone="info" live="off" data-testid="queue-widened">
               {QUEUE_COPY.widenedBanner(model.widened.range.plusMinus, model.widened.merged, pool)}
             </Banner>
@@ -133,54 +150,45 @@ export function QueueCard({ model, params, preview, onCancel, onRetry, onPlayBot
             {QUEUE_COPY.cancellingEyebrow}
           </span>
           <h1 className="qu-h1">{QUEUE_COPY.cancellingTitle}</h1>
-          <div>
-            <BackToPlay params={params} />
-          </div>
         </div>
       );
+      actions = <BackToPlay params={params} />;
       break;
     case "error": {
       const err = model.error;
       let detail: React.ReactNode;
       if (err?.kind === "in_game") {
-        detail = (
+        detail = <p className="m-0 qu-soft">{QUEUE_COPY.inGameBody}</p>;
+        actions = (
           <>
-            <p className="m-0 qu-soft">{QUEUE_COPY.inGameBody}</p>
-            <div className="flex flex-wrap gap-2">
-              {err.gameRef ? (
-                <Button asChild variant="primary">
-                  <Link href={`/game/${err.gameRef}`} data-testid="queue-return-game">
-                    {QUEUE_COPY.returnToGame}
-                  </Link>
-                </Button>
-              ) : null}
-              <BackToPlay params={params} />
-            </div>
+            {err.gameRef ? (
+              <Button asChild variant="primary">
+                <Link href={`/game/${err.gameRef}`} data-testid="queue-return-game">
+                  {QUEUE_COPY.returnToGame}
+                </Link>
+              </Button>
+            ) : null}
+            <BackToPlay params={params} />
           </>
         );
       } else if (err?.kind === "rate_limited" && err.retryAt !== undefined) {
-        detail = <RateLimited retryAt={err.retryAt} onRetry={onRetry} frozenNow={frozenNow} />;
+        detail = null;
+        actions = <RateLimited retryAt={err.retryAt} onRetry={onRetry} frozenNow={frozenNow} />;
       } else if (err?.kind === "moved") {
-        detail = (
-          <>
-            <p className="m-0 qu-soft">{QUEUE_COPY.movedBody}</p>
-            <div>
-              <Button variant="primary" onClick={onRetry} data-testid="queue-search-here">
-                {QUEUE_COPY.searchHere}
-              </Button>
-            </div>
-          </>
+        detail = <p className="m-0 qu-soft">{QUEUE_COPY.movedBody}</p>;
+        actions = (
+          <Button variant="primary" onClick={onRetry} data-testid="queue-search-here">
+            {QUEUE_COPY.searchHere}
+          </Button>
         );
       } else {
-        detail = (
+        detail = <p className="m-0 qu-soft">{err?.kind === "bot_failed" ? QUEUE_COPY.botFailedBody : QUEUE_COPY.errorBody}</p>;
+        actions = (
           <>
-            <p className="m-0 qu-soft">{err?.kind === "bot_failed" ? QUEUE_COPY.botFailedBody : QUEUE_COPY.errorBody}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="primary" onClick={onRetry} data-testid="queue-retry">
-                {QUEUE_COPY.tryAgain}
-              </Button>
-              {err?.kind === "bot_failed" ? <BackToPlay params={params} /> : null}
-            </div>
+            <Button variant="primary" onClick={onRetry} data-testid="queue-retry">
+              {QUEUE_COPY.tryAgain}
+            </Button>
+            {err?.kind === "bot_failed" ? <BackToPlay params={params} /> : null}
           </>
         );
       }
@@ -204,17 +212,19 @@ export function QueueCard({ model, params, preview, onCancel, onRetry, onPlayBot
           </span>
           <h1 className="qu-h1">{QUEUE_COPY.offlineTitle}</h1>
           <p className="m-0 qu-soft">{QUEUE_COPY.offlineBody}</p>
-          <div className="flex flex-wrap gap-2">
-            {offlineAction ? (
-              <Button asChild variant="primary">
-                <Link href={offlineAction.href} data-testid="queue-offline-action">
-                  {offlineAction.label}
-                </Link>
-              </Button>
-            ) : null}
-            <BackToPlay params={params} />
-          </div>
         </div>
+      );
+      actions = (
+        <>
+          {offlineAction ? (
+            <Button asChild variant="primary">
+              <Link href={offlineAction.href} data-testid="queue-offline-action">
+                {offlineAction.label}
+              </Link>
+            </Button>
+          ) : null}
+          <BackToPlay params={params} />
+        </>
       );
       break;
     case "timeout":
@@ -227,7 +237,11 @@ export function QueueCard({ model, params, preview, onCancel, onRetry, onPlayBot
           <p className="m-0 qu-soft" style={{ fontSize: "0.875rem" }}>
             {QUEUE_COPY.timeoutBody(pool, params.tc, model.widened?.merged ?? false)}
           </p>
-          <Button variant="primary" size="lg" block onClick={onPlayBot} data-testid="queue-play-bot">
+        </section>
+      );
+      actions = (
+        <>
+          <Button variant="primary" size="lg" onClick={onPlayBot} data-testid="queue-play-bot">
             {QUEUE_COPY.playBot}
           </Button>
           <div className="qu-row">
@@ -236,7 +250,7 @@ export function QueueCard({ model, params, preview, onCancel, onRetry, onPlayBot
             </Button>
             <BackToPlay params={params} />
           </div>
-        </section>
+        </>
       );
       break;
     case "creating":
@@ -268,6 +282,11 @@ export function QueueCard({ model, params, preview, onCancel, onRetry, onPlayBot
       <div className="qu-scroll rc-scroll" role="region" aria-label="Matchmaking" tabIndex={0}>
         {body}
       </div>
+      {actions ? (
+        <div className="qu-foot qu-acts" data-testid="queue-actions">
+          {actions}
+        </div>
+      ) : null}
     </div>
   );
 }

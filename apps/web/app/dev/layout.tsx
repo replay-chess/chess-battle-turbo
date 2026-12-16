@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { devRoutesEnabled } from "@/lib/env";
+import { TITLE_TEMPLATE } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Dev",
+  // The template passes on to the demos below (a plain string resets it: fix-r5 F10).
+  title: { default: "Dev", template: TITLE_TEMPLATE },
   robots: { index: false, follow: false },
 };
 

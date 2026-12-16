@@ -9,6 +9,8 @@ import { IDEMPOTENCY_REPLAYED_HEADER, readIdempotencyKey, requestHash, withIdemp
 import { respondWith } from "@/lib/api/respond";
 import { route } from "@/lib/api/route";
 import { DataError } from "@/lib/data/errors";
+import { getFlags } from "@/lib/flags";
+import { withReviewProvisional } from "@/lib/games/displayed-rating";
 import { rawDb, rawTransaction } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
 import { createOrReuseShare, shareCreateIdentity } from "@/lib/services/analysis/share";
@@ -24,9 +26,12 @@ export const POST = route(shareEndpoints.create, async (ctx) => {
   const db = rawDb(prisma);
   const key = readIdempotencyKey(ctx.req.headers, { required: false });
   const run = async (): Promise<{ status: number; body: ShareDTO | null }> => {
+    // The players' provisional "?" as the review shows them (fix-r5 F8: the public page dropped it).
+    const hub = (await getFlags(viewer))["play-hub-v3"] === true;
     const out = await createOrReuseShare(db, viewer, ctx.params.ref, ctx.body, {
       nowMs: ctx.now.getTime(),
       transaction: rawTransaction(prisma),
+      decorate: hub ? (dto, row) => withReviewProvisional(dto, viewer.ratings, row) : undefined,
     });
     if (out === "admin_noop") return { status: 204, body: null };
     if (out.status === 201) {

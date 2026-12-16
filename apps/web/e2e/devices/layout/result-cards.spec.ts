@@ -7,7 +7,11 @@
 //   - the result title is on screen and every result CTA is on screen WITHOUT scrolling (the CTA block is pinned to the
 //     bottom of the card's scroller), never under the Back/Next control bar;
 //   - when the card's scroller holds more than it shows, a "More below" cue is on screen and scrolls it;
-//   - the page itself never scrolls; side mode (desktop) keeps a usable move list under the card (≥ 120 px).
+//   - the page itself never scrolls; in side mode the move list yields before the card scrolls (fix-r5 F2, staging
+//     2026-12-16: at 768 × 723 the legend card sat in a 172 px scroller over a 136 px list, "More below" over its
+//     heading): a card that scrolls leaves the list no more than a sliver, and the cue never covers the title;
+//   - side mode on a short stage (≤ 460 px: 600 × 440 showed only "DEFEAT") opens the Result sheet by itself, with the
+//     title and every CTA on screen in it.
 //
 // Variants and their source:
 //   bot (real)             member A: POST /api/games (bot), resigned through PLAY-4 complete, /game/<ref> loaded
@@ -37,6 +41,13 @@ const PHONE_SIZES: Size[] = [
 const DESKTOP_SIZES: Size[] = [
   { width: 545, height: 683 },
   { width: 1440, height: 683 },
+  // fix-r5 F2: the two-column (side) layout on tablets and short windows
+  { width: 600, height: 440 },
+  { width: 700, height: 440 },
+  { width: 768, height: 600 },
+  { width: 768, height: 723 },
+  { width: 900, height: 500 },
+  { width: 1024, height: 500 },
 ];
 const sizesFor = (project: string) => (project === PHONE ? PHONE_SIZES : project === DESKTOP ? DESKTOP_SIZES : []);
 
@@ -51,6 +62,8 @@ const DEMOS = [
 ] as const;
 
 type CardMetrics = {
+  sheet: boolean;
+  cueOverTitle: boolean;
   title: boolean;
   ctas: { label: string; onScreen: boolean; underBar: boolean }[];
   scroller: { h: number; sh: number; top: number; hidden: number } | null;
@@ -59,9 +72,10 @@ type CardMetrics = {
   moves: number | null;
 };
 
-/** Everything measured in one pass, nothing scrolled. */
+/** Everything measured in one pass, nothing scrolled (in the Result sheet when it is open). */
 async function measure(page: Page): Promise<CardMetrics> {
   return page.evaluate(() => {
+    const sheetEl = document.querySelector('[data-testid="result-sheet"]');
     const hit = (el: Element) => {
       const r = el.getBoundingClientRect();
       const x = r.x + r.width / 2;
@@ -70,8 +84,8 @@ async function measure(page: Page): Promise<CardMetrics> {
       const h = document.elementFromPoint(x, y);
       return !!h && (h === el || el.contains(h));
     };
-    const zone = document.querySelector('[data-testid="zone-result"]');
-    const bar = document.querySelector('[data-testid="game-action-bar"]');
+    const zone = sheetEl ? sheetEl.querySelector('[data-testid="zone-result-sheet"]') : document.querySelector('[data-testid="zone-result"]');
+    const bar = sheetEl ? null : document.querySelector('[data-testid="game-action-bar"]');
     const barTop = bar && bar.getBoundingClientRect().height > 0 ? bar.getBoundingClientRect().top : Infinity;
     const ctas = zone
       ? [...zone.querySelectorAll(".g-cta :is(a, button)")]
@@ -88,10 +102,18 @@ async function measure(page: Page): Promise<CardMetrics> {
     // The card's scroller: the zone itself (side mode) or the stage aside (stack mode).
     const cands = [zone, zone?.closest("[data-rc-aside]")].filter(Boolean) as HTMLElement[];
     const sc = cands.find((el) => el.scrollHeight > el.clientHeight + 8 && /auto|scroll/.test(getComputedStyle(el).overflowY)) ?? null;
-    const cue = document.querySelector('[data-testid="result-more-below"]');
-    const title = document.querySelector('[data-testid="game-result-title"]');
+    const cue = sheetEl ? sheetEl.querySelector('[data-testid="result-more-below-sheet"]') : document.querySelector('[data-testid="result-more-below"]');
+    const title = zone?.querySelector('[data-testid="game-result-title"]') ?? null;
+    const overlap = (a: Element | null, b: Element | null) => {
+      if (!a || !b) return false;
+      const x = a.getBoundingClientRect();
+      const y = b.getBoundingClientRect();
+      return x.width > 0 && y.width > 0 && x.left < y.right && x.right > y.left && x.top < y.bottom && x.bottom > y.top;
+    };
     const moves = document.querySelector(".g-moves");
     return {
+      sheet: !!sheetEl,
+      cueOverTitle: overlap(cue, title),
       title: !!title && hit(title),
       ctas,
       // how much of the CARD (not the move strip after it) is below the scroller's bottom edge
@@ -104,17 +126,24 @@ async function measure(page: Page): Promise<CardMetrics> {
       more: !!cue && hit(cue),
       pageScroll: document.scrollingElement!.scrollHeight > innerHeight + 1,
       // side mode only: in stack mode the list is hidden (its wrapper is display: none) and a strip replaces it
-      moves: moves && (moves as HTMLElement).offsetParent !== null ? Math.round(moves.getBoundingClientRect().height) : null,
+      moves: !sheetEl && moves && (moves as HTMLElement).offsetParent !== null ? Math.round(moves.getBoundingClientRect().height) : null,
     };
   });
 }
 
-async function expectCard(page: Page, label: string): Promise<void> {
+async function expectCard(page: Page, label: string, opts: { autoSheet?: boolean } = { autoSheet: true }): Promise<void> {
   await expect(page.getByTestId("game-result-title").first()).toBeVisible();
+  // fix-r5 F2: a short side-mode stage opens the Result sheet by itself (as the folded phone layout does).
+  const short = await page.evaluate(() => {
+    const st = document.querySelector(".rc-stage")?.getBoundingClientRect();
+    return !!st && st.width > st.height && st.width >= 590 && st.height <= 460;
+  });
+  if (short && opts.autoSheet) await expect(page.getByTestId("result-sheet"), `${label}: the Result sheet opens by itself`).toBeVisible({ timeout: 5_000 });
   // Let a lazily loaded slot (review primary, teaser) settle before measuring.
   await page.waitForTimeout(400);
   const m = await measure(page);
   expect(m.title, `${label}: the result title is on screen`).toBe(true);
+  expect(m.cueOverTitle, `${label}: "More below" never covers the title`).toBe(false);
   expect(m.ctas.length, `${label}: result CTAs`).toBeGreaterThan(0);
   for (const c of m.ctas) {
     expect(c.onScreen, `${label}: "${c.label}" on screen without scrolling`).toBe(true);
@@ -122,20 +151,30 @@ async function expectCard(page: Page, label: string): Promise<void> {
   }
   if (m.scroller && m.scroller.hidden > 8) {
     expect(m.more, `${label}: ${m.scroller.hidden} px of the card are below (${m.scroller.h} of ${m.scroller.sh} px) and it says More below`).toBe(true);
-    await page.getByTestId("result-more-below").click();
+    await page.getByTestId(m.sheet ? "result-more-below-sheet" : "result-more-below").click();
+    const before = m.scroller;
     await expect
-      .poll(async () => (await measure(page)).scroller?.top ?? 0, { message: `${label}: More below scrolls the card` })
-      // It scrolls by what is hidden, up to the cue's step (a 9 px remainder scrolls 9 px).
-      .toBeGreaterThanOrEqual(m.scroller.top + Math.min(20, m.scroller.hidden) - 1);
+      .poll(
+        async () => {
+          const s = (await measure(page)).scroller;
+          // It scrolls by what is hidden, up to the cue's step (a 9 px remainder scrolls 9 px); the cue is a row of the
+          // card (fix-r5 F2), so the card may be whole before that much scrolled: then nothing is hidden any more.
+          return !s || s.hidden <= 8 || s.top >= before.top + Math.min(20, before.hidden) - 1;
+        },
+        { message: `${label}: More below scrolls the card` },
+      )
+      .toBe(true);
   }
   expect(m.pageScroll, `${label}: the page does not scroll`).toBe(false);
-  if (m.moves !== null) expect(m.moves, `${label}: the move list under the card`).toBeGreaterThanOrEqual(120);
+  // Side mode: the card first; the list yields (to a sliver) before the card has to scroll.
+  if (m.moves !== null && m.scroller && m.scroller.hidden > 8) expect(m.moves, `${label}: the list yields before the card scrolls`).toBeLessThanOrEqual(24);
 }
 
 for (const [name, path] of DEMOS) {
   test(`result card · ${name}: reachable at every size @p2`, async ({ page }, testInfo) => {
     const sizes = sizesFor(testInfo.project.name);
     test.skip(sizes.length === 0, `runs on ${PHONE} and ${DESKTOP}`);
+    test.setTimeout(30_000 + sizes.length * 20_000);
     for (const size of sizes) {
       await page.setViewportSize(size);
       await gotoStable(page, path);
@@ -154,9 +193,19 @@ async function member(page: Page): Promise<void> {
 
 /** The card, measured at each size on the same page (the legend card's reveal lives in the page only). */
 async function eachSize(page: Page, project: string, label: string): Promise<void> {
+  let shortSeen = false;
   for (const size of sizesFor(project)) {
+    // a Result sheet a short size opened by itself is closed before the next size (fix-r5 F2); it opens once per game,
+    // so later short sizes measure the panel's card, which must hold up on its own
+    const short = size.width > size.height && size.height <= 520;
+    const autoSheet = short && !shortSeen;
+    if (short) shortSeen = true;
+    if (await page.getByTestId("result-sheet").isVisible().catch(() => false)) {
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("result-sheet")).toHaveCount(0);
+    }
     await page.setViewportSize(size);
-    await expectCard(page, `${label} ${size.width}×${size.height}`);
+    await expectCard(page, `${label} ${size.width}×${size.height}`, { autoSheet });
     // back to the top for the next size
     await page.evaluate(() => document.querySelectorAll("[data-rc-aside], [data-testid=zone-result]").forEach((el) => el.scrollTo(0, 0)));
   }

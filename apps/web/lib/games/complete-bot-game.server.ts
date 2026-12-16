@@ -51,6 +51,15 @@ function displayName(row: GameRow, side: "w" | "b"): string {
   return name || (row.botElo != null ? `Engine ${row.botElo}` : "?");
 }
 
+/**
+ * A side's clock as the game ended (fix-r5 F8): the client's final value when it is a plausible one (the clock only
+ * runs down after that side's last move: never above its last clock, never below 0), else the last clock.
+ */
+export function finalClock(claimed: number | undefined, last: number | null): number | null {
+  if (claimed === undefined || last === null || !Number.isFinite(claimed) || claimed < 0 || claimed > last) return last;
+  return Math.round(claimed);
+}
+
 export async function completeBotGame(
   db: GamesDb,
   ref: string,
@@ -102,8 +111,9 @@ export async function completeBotGame(
 
   const moves = body.moves.join(" ");
   const clocks = lastClocks(row.startingFen, body.clocksMs);
-  const whiteTimeMs = clocks.w ?? row.whiteTimeMs;
-  const blackTimeMs = clocks.b ?? row.blackTimeMs;
+  const initialMs = untimed ? null : row.initialTimeSeconds * 1000;
+  const whiteTimeMs = finalClock(body.finalClocksMs?.w, clocks.w ?? row.whiteTimeMs ?? initialMs);
+  const blackTimeMs = finalClock(body.finalClocksMs?.b, clocks.b ?? row.blackTimeMs ?? initialMs);
 
   if (verdict.method === "aborted") {
     const res = await abortGame(db, {

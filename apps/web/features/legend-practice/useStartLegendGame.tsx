@@ -1,15 +1,18 @@
 "use client";
 
 // PLAY-1 for a legend practice game from the entry page (phase-08 plan S14, §5.3 S3/S4 step 2): `POST /api/games`
-// with `mode: "LEGEND_BOT"` and an Idempotency-Key kept in sessionStorage under `rc:start:<slug>:<entry>` before the
-// call, so a reload resends the same key and gets the same game (`Idempotent-Replayed`). Not optimistic: it creates the
-// ref the next route needs. On success → `router.replace('/game/<ref>')`; the key is deleted after the navigation.
+// with `mode: "LEGEND_BOT"` and ONE Idempotency-Key per start (lib/api/intent-key.ts, fix-r5 F1), recorded in
+// sessionStorage under `rc:start:<slug>:<entry>` while the request runs, so a reload during it resends the same key and
+// gets the same game (`Idempotent-Replayed`). Not optimistic: it creates the ref the next route needs. On success →
+// `router.replace('/game/<ref>')` and the key is deleted after the navigation started; on an error it is deleted at
+// once (a retry is a new intent: never the stored replay of the failed one).
 // One silent retry on 409 in_flight (P2's createBotGameRequest). Errors stay inline (the caller shows them): 402 still
 // goes to the paywall through the QueryProvider (`errorUi: "inline"` keeps 402 global).
 
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import type { GameCreateInput, LegendEntry } from "@repo/contracts/http/games";
+import { beginIntent, endIntent, intentStore, type IntentStore } from "@/lib/api/intent-key";
 import { createBotGameRequest } from "@/lib/api/mutations/games";
 
 export type StartLegendInput = { slug: string; entry: LegendEntry; color?: "w" | "b" };
@@ -30,42 +33,9 @@ export function startBody(input: StartLegendInput): GameCreateInput {
   };
 }
 
-type KeyStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-function store(): KeyStore | null {
-  try {
-    return typeof window === "undefined" ? null : window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
-function newKey(): string {
-  const c = globalThis.crypto;
-  if (c?.randomUUID) return c.randomUUID();
-  const b = new Uint8Array(16);
-  c?.getRandomValues?.(b);
-  b[6] = (b[6]! & 0x0f) | 0x40;
-  b[8] = (b[8]! & 0x3f) | 0x80;
-  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
-
-/** The slot's key (written before the call), or a fresh one. Never throws (storage may be blocked). */
-export function startKey(slot: string, s: KeyStore | null = store()): string {
-  try {
-    const saved = s?.getItem(slot);
-    if (saved && /^[0-9a-f-]{36}$/i.test(saved)) return saved;
-  } catch {
-    // unreadable: a fresh key
-  }
-  const key = newKey();
-  try {
-    s?.setItem(slot, key);
-  } catch {
-    // the key still works for this request
-  }
-  return key;
+/** The slot's in-flight key (a reload during the request), or a fresh one recorded for this start. Never throws. */
+export function startKey(slot: string, store: IntentStore | null = intentStore(), now: number = Date.now()): string {
+  return beginIntent(slot, now, store);
 }
 
 export function useStartLegendGame() {
@@ -73,19 +43,19 @@ export function useStartLegendGame() {
   return useMutation({
     mutationFn: async (input: StartLegendInput) => {
       const slot = startKeySlot(input.slug, input.entry);
-      const game = await createBotGameRequest(startBody(input), startKey(slot));
-      return { ref: game.ref, slot };
+      const key = startKey(slot);
+      try {
+        const game = await createBotGameRequest(startBody(input), key);
+        return { ref: game.ref, slot, key };
+      } catch (err) {
+        endIntent(slot, key);
+        throw err;
+      }
     },
-    onSuccess: ({ ref, slot }) => {
+    onSuccess: ({ ref, slot, key }) => {
       router.replace(`/game/${ref}`);
       // After the navigation started: a reload of this page now redirects to the game (S14 resume) instead.
-      setTimeout(() => {
-        try {
-          store()?.removeItem(slot);
-        } catch {
-          // nothing to clean
-        }
-      }, 0);
+      setTimeout(() => endIntent(slot, key), 0);
     },
     meta: { object: "the game", errorUi: "inline" },
   });

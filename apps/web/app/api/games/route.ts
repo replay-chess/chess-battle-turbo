@@ -1,7 +1,9 @@
 // POST /api/games (phase-02 plan §7.1.1): creates a bot game; replaces POST /api/chess/create-ai-game.
 // Member only (402 otherwise, route()); `Idempotency-Key` (UUID v4) required: a replay answers the stored 201 with
 // `Idempotent-Replayed: true`, the same key with another body is 422 idempotency_key_reused, and a request still
-// running is 409 in_flight (retryAfterSec 2). Rate limit `create-game` 20 / 10 min (registry). Body ≤ 4 KB.
+// running is 409 in_flight (retryAfterSec 2). A key whose game has ENDED is never replayed (fix-r5 F1, staging
+// 2026-12-16 N1: Play the Bot reopened the finished game): it can only be a new press with a stale key, so the game is
+// created. Rate limit `create-game` 20 / 10 min (registry). Body ≤ 4 KB.
 import { gamesEndpoints } from "@repo/contracts/http/registry";
 import { captureGameServerEvent } from "@/lib/analytics/server-events";
 import {
@@ -18,6 +20,15 @@ import { prisma } from "@/lib/prisma";
 import { getFlags } from "@/lib/flags";
 
 export const dynamic = "force-dynamic";
+
+/** Statuses of a game that can still be played (a replay of its creation is still the same intent). */
+const OPEN_GAME = new Set(["WAITING_FOR_OPPONENT", "IN_PROGRESS"]);
+
+/** One indexed read, on the replay path only. */
+async function gameStillOpen(ref: string): Promise<boolean> {
+  const row = await prisma.game.findUnique({ where: { referenceId: ref }, select: { status: true } });
+  return !!row && OPEN_GAME.has(row.status);
+}
 
 export const POST = route(gamesEndpoints.create, async (ctx) => {
   const viewer = ctx.viewer!;
@@ -47,6 +58,7 @@ export const POST = route(gamesEndpoints.create, async (ctx) => {
       );
       return { status: 201, body: { game: snapshot } };
     },
+    { replayable: (body) => gameStillOpen(body.game.ref) },
   );
   return respondWith(out.body, {
     status: 201,

@@ -7,7 +7,7 @@ import { effectiveRating, SEED_POOLS } from "@repo/game-core/rating/seed";
 import { ratingHeadline } from "@/lib/auth/viewer-dto";
 import { replayTranscript } from "@repo/game-core/testing/harness";
 import { buildTranscript } from "@repo/game-core/testing/scenarios";
-import { displayedRatingFor, withOwnProvisional, withOwnReviewProvisional } from "./displayed-rating";
+import { displayedRatingFor, withOwnProvisional, withOwnReviewProvisional, withReviewProvisional } from "./displayed-rating";
 
 // The staging member: a linked Chess.com account far above the seed clamp (Blitz 3275, Rapid 2711), no rated game yet.
 const chesscom = { blitz: { rating: 3275, games: 400 }, rapid: { rating: 2711, games: 40 }, bullet: { rating: 3100, games: 900 } };
@@ -101,5 +101,29 @@ describe("withOwnReviewProvisional", () => {
     assert.equal(withOwnReviewProvisional(dto("rapid"), now, 0).players.w.provisional, false);
     assert.equal(withOwnReviewProvisional(dto("rapid"), now, 99).players.w.provisional, true, "never below 0");
     assert.equal(withOwnReviewProvisional(dto("rapid"), now, null).players.w.provisional, false, "unknown: today's state");
+  });
+});
+
+// fix-r5 F8 (2026-12-16 staging m3b): B was "2620?" when the game started; A's review showed B's card as "2620".
+describe("withReviewProvisional (both cards)", () => {
+  type Card = { name: string; rating: number | null; initials: string; kind: string; isYou: boolean; provisional?: boolean };
+  const card = (isYou: boolean, kind: string, rating: number | null): Card => ({ name: isYou ? "You" : "TestPool22", rating, initials: "Y", kind, isYou });
+  const human = (opp: "member" | "bot" | "legend" = "member") => ({ game: { tc: { timeClass: "blitz" } }, players: { w: card(true, "member", 2780), b: card(false, opp, 2620) } });
+
+  it("a member opponent's card carries their provisional state at the game's start", () => {
+    const out = withReviewProvisional(human(), pools, { ratedSinceStart: 0, oppPoolGames: 6, oppRatedSinceStart: 2 });
+    assert.equal(out.players.b.provisional, true, "4 rated games at the start");
+    assert.equal(out.players.w.provisional, true, "the own card as before");
+    assert.equal(withReviewProvisional(human(), pools, { oppPoolGames: 6, oppRatedSinceStart: 1 }).players.b.provisional, false);
+    assert.equal(withReviewProvisional(human(), pools, { oppPoolGames: null, oppRatedSinceStart: 0 }).players.b.provisional, true, "no row yet: a seed with no games");
+  });
+
+  it("bots, legends, no rating and flags off are untouched", () => {
+    assert.equal("provisional" in withReviewProvisional(human("bot"), pools, { oppPoolGames: 0 }).players.b, false);
+    assert.equal("provisional" in withReviewProvisional(human("legend"), pools, { oppPoolGames: 0 }).players.b, false);
+    const d = human();
+    assert.equal(withReviewProvisional(d, null, { oppPoolGames: 0 }), d);
+    const noRating = { ...d, players: { ...d.players, b: { ...d.players.b, rating: null } } };
+    assert.equal("provisional" in withReviewProvisional(noRating, pools, { oppPoolGames: 0 }).players.b, false);
   });
 });

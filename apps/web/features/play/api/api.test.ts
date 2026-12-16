@@ -33,6 +33,7 @@ import {
   idempotencySlot,
   optionHash,
   optionIdempotencyKey,
+  withOptionIntent,
 } from "./challenges";
 import { fetchPrefs, patchPrefsRequest, prefsQuery, shouldRefetchPrefs } from "./prefs";
 import { createPositionShareRequest, fetchSharedPosition, revokePositionShareRequest, shareQuery } from "./shares";
@@ -93,14 +94,24 @@ describe("Idempotency-Key per option hash (sessionStorage, try/catch)", () => {
     assert.match(idempotencySlot("challenge", options), /^rc:idem:challenge:[0-9a-f]{16}$/);
   });
 
-  it("reuses the stored UUID v4 for the same options until it is forgotten", () => {
+  it("reuses the in-flight UUID v4 for the same options until it is forgotten", () => {
     const store = memoryStore();
     const a = optionIdempotencyKey("challenge", options, store);
     assert.match(a, UUID);
-    assert.equal(optionIdempotencyKey("challenge", { ...options }, store), a, "a double click or reload replays");
+    assert.equal(optionIdempotencyKey("challenge", { ...options }, store), a, "a double click or reload during the request replays");
     assert.notEqual(optionIdempotencyKey("challenge", { ...options, tc: "3+2" }, store), a);
     forgetOptionIdempotencyKey("challenge", options, store);
     assert.notEqual(optionIdempotencyKey("challenge", options, store), a, "New Link makes a new link");
+  });
+
+  it("fix-r5 F1: a press after an answered one (a created link, or an error) sends a new key", async () => {
+    const store = memoryStore();
+    const keys: string[] = [];
+    await withOptionIntent("challenge", options, async (k) => void keys.push(k), { store });
+    await assert.rejects(withOptionIntent("challenge", options, async (k) => (keys.push(k), Promise.reject(new Error("409 already_in_game"))), { store }));
+    await withOptionIntent("challenge", options, async (k) => void keys.push(k), { store });
+    assert.equal(new Set(keys).size, 3, "never the stored replay of an earlier press");
+    assert.equal(store.getItem(idempotencySlot("challenge", options)), null);
   });
 
   it("ignores a corrupted slot and never throws when storage is blocked", () => {

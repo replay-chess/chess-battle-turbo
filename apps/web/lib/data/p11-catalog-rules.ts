@@ -139,8 +139,15 @@ export function scoreOpening(row: OpeningScoreInput, q: OpeningQuery): number {
   return score > 10 ? score : 0;
 }
 
+/**
+ * Work counters of the catalogue builds (fix-r5 F5): how many PGNs went through chess.js. A unit test pins the opening
+ * volumes' cold build to zero (p11-catalog-openings.test.ts).
+ */
+export const catalogWork = { chessPgnParses: 0 };
+
 /** SAN moves of a PGN (headers and comments allowed), or null when chess.js cannot read it. */
 export function sansOf(pgn: string): string[] | null {
+  catalogWork.chessPgnParses += 1;
   const chess = new Chess();
   try {
     chess.loadPgn(pgn);
@@ -148,6 +155,28 @@ export function sansOf(pgn: string): string[] | null {
     return null;
   }
   return chess.history();
+}
+
+/** One SAN move as plain movetext writes it: piece moves, pawn moves and captures, promotions, castling, + and #. */
+const SAN_TOKEN = /^(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=[QRBN])?|O-O(?:-O)?)[+#]?$/;
+const RESULT_TOKEN = /^(?:1-0|0-1|1\/2-1\/2|\*)$/;
+
+/**
+ * SAN moves of plain movetext ("1. e4 e5 2.Nf3 Nc6 3... a6", a result allowed) by a token scan, without chess.js
+ * (fix-r5 F5: chess.js `loadPgn` for the 3,641 catalogue openings was the cold search's 4.5 s). The tokens are taken as
+ * written (the catalogue's PGNs are canonical SAN: p11-catalog-source.int.test.ts compares every active opening with
+ * chess.js). Anything else (tags, comments, variations, NAGs, a token that is not SAN) goes to chess.js (`sansOf`).
+ */
+export function movetextSans(pgn: string): string[] | null {
+  if (/[[{(;$]/.test(pgn)) return sansOf(pgn);
+  const out: string[] = [];
+  for (const raw of pgn.split(/\s+/)) {
+    const token = raw.replace(/^\d+\.(?:\.\.)?/, "");
+    if (!token || RESULT_TOKEN.test(token)) continue;
+    if (!SAN_TOKEN.test(token)) return sansOf(pgn);
+    out.push(token);
+  }
+  return out;
 }
 
 const boardKey = (fen: string) => fen.split(" ").slice(0, 2).join(" ");

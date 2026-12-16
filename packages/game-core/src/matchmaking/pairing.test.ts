@@ -137,6 +137,27 @@ describe("pairing tick", () => {
     assert.deepEqual(pairs(tick([a, b], T + 40_000, C, blocked)), []);
   });
 
+  it("fix-r5 F14: an entry whose only compatible opponent is held back as a recent one is told so once, with when it ends", () => {
+    const a = entry("a", 1200);
+    const b = entry("b", 1200, { joinedAt: T + 2_000 });
+    const recent: TickDeps = { recentlyPlayed: () => 10_000, isBlocked: () => false };
+    const fx = tick([a, b], T + 5_000, C, recent);
+    const held = kinds(fx, "held") as Extract<TickEffect, { kind: "held" }>[];
+    assert.deepEqual(held.map((h) => [h.e.userRef, h.until]), [["a", T + 22_000], ["b", T + 22_000]], "free once both waited 20 s");
+    assert.equal(kinds(tick([{ ...a, heldSent: true }, { ...b, heldSent: true }], T + 6_000, C, recent), "held").length, 0, "once");
+    // Someone new and compatible: paired with them, nothing held.
+    const c = entry("c", 1210, { joinedAt: T + 1_000 });
+    const withC: TickDeps = { recentlyPlayed: (x, y) => ([x.userRef, y.userRef].sort().join() === "a,b" ? 10_000 : null), isBlocked: () => false };
+    const fx2 = tick([a, b, c], T + 5_000, C, withC);
+    assert.deepEqual(pairs(fx2), ["a+c"]);
+    assert.equal(kinds(fx2, "held").length, 0, "a and c pair; b's old opponent is gone, nothing to tell");
+    // The recent window ends first (55 s ago): free when it does.
+    const late: TickDeps = { recentlyPlayed: () => 55_000, isBlocked: () => false };
+    assert.deepEqual((kinds(tick([a, b], T + 5_000, C, late), "held") as Extract<TickEffect, { kind: "held" }>[]).map((h) => h.until), [T + 10_000, T + 10_000]);
+    // A blocked pair is never "held" (a block is never revealed).
+    assert.equal(kinds(tick([a, b], T + 5_000, C, { recentlyPlayed: () => 10_000, isBlocked: () => true }), "held").length, 0);
+  });
+
   it("times out at exactly 60 000 ms and never pairs a timed-out entry", () => {
     const a = entry("a", 1200);
     assert.equal(kinds(tick([a], T + 59_999, C, none), "timeout").length, 0);

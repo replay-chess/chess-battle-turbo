@@ -36,6 +36,7 @@ import { lastMoveOf } from "@/lib/train/dto.server";
 import { learnSlotsOn } from "@/lib/train/slots/slot-common.server";
 import { duePreviewOf, duePreviewSql, topWeaknessFor, type LightsUpOptions, type PreviewRow, type TopWeakness } from "@/lib/train/today.server";
 import { FINISHED } from "@/lib/services/analysis/archive-sql";
+import { legendOpponentName } from "@/lib/games/legend-opponent";
 import { replayMoves } from "@/lib/services/analysis/review-dto";
 import { homeRatingLabel, type WeekGameRow } from "./rating-line";
 
@@ -64,7 +65,7 @@ export function continueGamesSql(userId: bigint): Prisma.Sql {
 /** h4: Recent games (≤ 8). */
 export function recentGamesSql(userId: bigint): Prisma.Sql {
   return Prisma.sql`SELECT g."referenceId" AS ref, gp.result::text AS result, gp."opponentName", gp."opponentRating", gp.headline,
-      gp."endedAt"
+      gp."endedAt", gp.mode::text AS mode, gp.color, g.meta->'position'->>'name' AS "positionTitle"
     FROM game_players gp JOIN games g ON g.id = gp."gameId"
     WHERE gp."userId" = ${userId} AND gp."endedAt" IS NOT NULL AND ${FINISHED}
     ORDER BY gp."endedAt" DESC, gp."gameId" DESC LIMIT ${HOME_RECENT_MAX}`;
@@ -124,7 +125,18 @@ type ContinueRow = {
   kPly: number | null;
 };
 
-type RecentRow = { ref: string; result: string | null; opponentName: string; opponentRating: number | null; headline: string | null; endedAt: Date };
+type RecentRow = {
+  ref: string;
+  result: string | null;
+  opponentName: string;
+  opponentRating: number | null;
+  headline: string | null;
+  endedAt: Date;
+  /** fix-r5 F8: a legend game names the legend the engine played (lib/games/legend-opponent.ts). */
+  mode?: string | null;
+  color?: "w" | "b" | null;
+  positionTitle?: string | null;
+};
 
 export type StartRow = {
   ref: string;
@@ -315,7 +327,7 @@ export async function getHomeData(viewer: Viewer, now: Date, deps: TrainDeps = t
     recent: recentRows.map((r) => ({
       gameRef: r.ref,
       result: resultOf(r.result),
-      opponent: (r.opponentName ?? "").slice(0, 40),
+      opponent: legendOpponentName({ mode: r.mode ?? null, positionTitle: r.positionTitle ?? null, color: r.color ?? null, opponentName: r.opponentName ?? "" }).slice(0, 40),
       opponentRating: r.opponentRating === null ? null : num(r.opponentRating),
       chip: r.headline ? r.headline.slice(0, 80) : null,
       dateLabel: playedAtLabel(asDate(r.endedAt)!, now, tz),

@@ -13,7 +13,8 @@ export type ShareKind = z.infer<typeof ShareKind>;
 export const SHARE_CODE_RE = /^[0-9abcdefghjkmnpqrstvwxyz]{8}$/;
 export const ShareCode = z.string().regex(SHARE_CODE_RE);
 
-const SnapshotPlayer = z.object({ name: z.string().max(40), rating: z.number().int().nullable(), isYou: z.boolean() });
+// `provisional` (fix-r5 F8): the rating was provisional when the game started ("2711?"); absent in snapshots made before.
+const SnapshotPlayer = z.object({ name: z.string().max(40), rating: z.number().int().nullable(), isYou: z.boolean(), provisional: z.boolean().optional() });
 
 export const ShareSnapshotV1 = z.object({
   v: z.literal(1),

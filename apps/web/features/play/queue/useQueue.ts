@@ -13,7 +13,7 @@ import { useEffect, useReducer, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { EventProps, PlayClientEventName } from "@repo/analytics";
 import type { PositionPreview } from "@repo/contracts/http/challenges";
-import type { QueueMatchedEvent, QueueStatusEvent, QueueTimeoutEvent } from "@repo/contracts/socket/queue";
+import type { QueueHeldEvent, QueueMatchedEvent, QueueStatusEvent, QueueTimeoutEvent } from "@repo/contracts/socket/queue";
 import { capturePosthog } from "@/lib/analytics/posthog-client";
 import { pushToTelemetrySink } from "@/lib/analytics/shell-events";
 import { ApiError } from "@/lib/api/errors";
@@ -196,6 +196,12 @@ export function useQueue({ params, enabled, rating, preview }: UseQueueOptions):
         const m = modelRef.current;
         if (m.state === "searching" && m.join) trackQueue("queue_widened", { elapsed_ms: Math.min(86_400_000, elapsedMs(m.join, Date.now())) });
         dispatch({ type: "status", range: f.range, merged: f.merged === true });
+      }),
+      // fix-r5 F14: the only compatible opponent is held back as the one just played (an older server never sends it).
+      rt.on<unknown>("queue:held", (frame) => {
+        validate("queue:held", frame);
+        if (!isObj(frame) || typeof frame.until !== "number") return;
+        dispatch({ type: "held", until: (frame as QueueHeldEvent).until });
       }),
       rt.on<unknown>("queue:matched", (frame) => {
         validate("queue:matched", frame);

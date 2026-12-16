@@ -69,32 +69,40 @@ export function LegendGameHeader({ legend }: { legend: LegendBlock }) {
   );
 }
 
+/** Longest game name the phone top bar shows on one line (14 px: ~180 px at 360 between Back and the actions). */
+export const TOPBAR_NAME_MAX = 20;
+
+/**
+ * The phone top bar's two single lines (fix-r5 F12; staging 2026-12-16 m7b: "Morphy vs Brunswick & Isouard" wrapped to
+ * two lines plus the subline at 360 and spilled past the 44 px bar): a short game name stays whole ("Kasparov vs
+ * Topalov" / "5+3 · practice · game 2"); a long one puts the legend's short name on the first line and the opponent in
+ * the subline ("Morphy" / "vs Brunswick & Isouard · 5+3 · game 2"), never a name cut mid-word. `full` is the whole text.
+ */
+export function legendTopBarLines(
+  name: string | null,
+  legend: Pick<LegendBlock, "heroName" | "opponentName" | "seriesNo">,
+  tcLabel: string | null,
+): { title: string; sub: string; full: string } {
+  const whole = name ?? `${legend.heroName} vs ${legend.opponentName}`;
+  const right = legendHeaderRight(tcLabel, legend.seriesNo, "bar");
+  const full = `${whole} · ${right}`;
+  if (whole.length <= TOPBAR_NAME_MAX) return { title: whole, sub: right, full };
+  return { title: legend.heroName, sub: [`vs ${legend.opponentName}`, tcLabel ?? "Untimed", `game ${legend.seriesNo}`].join(" · "), full };
+}
+
 /** Phones and iPad portrait: "Kasparov vs Topalov" over "5+3 · practice · game 2" in the shell's top bar. */
 export function LegendTopBarTitle({ legend }: { legend: LegendBlock }) {
   const tc = useGame((g) => g.state.tc?.label ?? null);
   const name = useGame((g) => g.state.position?.name ?? null);
+  const lines = legendTopBarLines(name, legend, tc);
+  const one = { overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", minWidth: 0 } as const;
   return (
-    <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.15, minWidth: 0 }} data-testid="legend-topbar-title">
-      {/* Up to two lines at 14 px (fix-r3, staging 2026-12-04 m7: "Morphy vs Duke Karl of Brunswick and Count Isouard" was
-          "Morphy vs…" at 360): two lines and the subline fit the 44 px top bar; a one-line name is unchanged in place. */}
-      <span
-        style={{
-          fontWeight: 500,
-          fontSize: "0.875rem",
-          lineHeight: 1.1,
-          overflow: "hidden",
-          whiteSpace: "normal",
-          display: "-webkit-box",
-          WebkitBoxOrient: "vertical",
-          WebkitLineClamp: 2,
-          overflowWrap: "anywhere",
-        }}
-        data-testid="legend-topbar-name"
-      >
-        {name ?? `${legend.heroName} vs ${legend.opponentName}`}
+    <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.15, minWidth: 0 }} title={lines.full} data-testid="legend-topbar-title">
+      <span style={{ fontWeight: 500, fontSize: "0.875rem", lineHeight: 1.15, ...one }} data-testid="legend-topbar-name">
+        {lines.title}
       </span>
-      <span className="g-lbl" data-testid="game-topbar-title">
-        {legendHeaderRight(tc, legend.seriesNo, "bar")}
+      <span className="g-lbl" style={one} data-testid="game-topbar-title">
+        {lines.sub}
       </span>
     </span>
   );

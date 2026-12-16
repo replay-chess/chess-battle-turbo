@@ -66,6 +66,7 @@ The `queue:join` ack is a named size exception: ≤ 704 B (`QUEUE_JOIN_ACK_BUDGE
 | `queue:matched` | `user` | no | 512 B | `gameRef`, `you`, `opponent`, `preset`, `merged`, `rated`, `pairCap?`, `startsAt`, `serverNow` |
 | `queue:timeout` | `sender` | no | 120 B | `searchedMs`, `poolKey` |
 | `queue:moved` | `sender` | no | 120 B | `{}` |
+| `queue:held` | `sender` | no | 120 B | `reason`, `until` |
 
 ## User-room events (`POST /internal/emit`)
 

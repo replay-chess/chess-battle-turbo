@@ -1,10 +1,10 @@
-// lib/api/mutations/games.ts (phase-02 plan §5.3): the per-body Idempotency-Key slot (60 s), the in_flight retry of
+// lib/api/mutations/games.ts (phase-02 plan §5.3): one Idempotency-Key per press (fix-r5 F1), the in_flight retry of
 // create, and the complete retries (1 s, 4 s, 15 s on network errors and 5xx; 409/422 final).
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { snapshotOf } from "@repo/game-core/snapshot";
 import { ApiError } from "../errors";
-import { BOT_IDEMPOTENCY_TTL_MS, canonicalBody, completeBotGameRequest, createBotGameRequest, idempotencyKeyFor } from "./games";
+import { botIntentSlot, canonicalBody, completeBotGameRequest, createBotGameOnce, createBotGameRequest } from "./games";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -13,7 +13,7 @@ afterEach(() => {
 
 function memoryStore() {
   const m = new Map<string, string>();
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m };
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m };
 }
 
 function respondWith(...responses: (() => Response)[]) {
@@ -33,21 +33,31 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
 const COMPLETE = { rev: 1, moves: [], clocksMs: [], result: "aborted" as const, method: "aborted" as const, assists: { hints: 0, undos: 0 }, endedAtClient: 0 };
 const RESULT = { status: "ABORTED", outcome: "NONE", method: "aborted", analysis: { status: "none", etaSec: null }, comparison: null };
 
-describe("Idempotency-Key per create body", () => {
-  it("reuses the key for the same body within 60 s, then mints a new UUID v4; another body gets another key", async () => {
+describe("Idempotency-Key per press (fix-r5 F1)", () => {
+  it("the same settings pressed again after a created game send a NEW key; the slot holds nothing afterwards", async () => {
     const store = memoryStore();
-    const body = { mode: "BOT", start: { kind: "initial" }, tc: { initialSeconds: 600, incrementSeconds: 0 } };
-    const k1 = await idempotencyKeyFor(body, 1_000, store);
-    assert.match(k1, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    assert.equal(await idempotencyKeyFor({ tc: body.tc, start: body.start, mode: "BOT" }, 2_000, store), k1);
-    assert.notEqual(await idempotencyKeyFor(body, 1_000 + BOT_IDEMPOTENCY_TTL_MS, store), k1);
-    assert.notEqual(await idempotencyKeyFor({ ...body, mode: "LEGEND_BOT" }, 2_000, store), k1);
-    assert.ok([...store.m.keys()].every((k) => /^rc:idem:bot:[0-9a-f]{40}$/.test(k)));
+    const body = { mode: "BOT" as const, start: { kind: "initial" as const }, tc: { initialSeconds: 600, incrementSeconds: 0 } };
+    const keys: string[] = [];
+    // The answer itself does not matter here (a refused create is an answer too): only the keys sent.
+    const ok = () => json(422, { error: { code: "validation_failed", message: "x" } })();
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      keys.push(new Headers(init.headers).get("Idempotency-Key") ?? "");
+      return ok();
+    }) as typeof fetch;
+    await createBotGameOnce(body, { store, now: 1_000 }).catch(() => undefined);
+    await createBotGameOnce({ tc: body.tc, start: body.start, mode: "BOT" }, { store, now: 2_000 }).catch(() => undefined);
+    assert.equal(keys.length, 2);
+    assert.match(keys[0]!, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.notEqual(keys[0], keys[1], "a finished creation's key is never sent again (staging N1: the finished game came back)");
+    assert.equal(store.m.size, 0);
+    assert.match(await botIntentSlot(body), /^rc:idem:bot:[0-9a-f]{40}$/);
+    assert.equal(await botIntentSlot({ tc: body.tc, start: body.start, mode: "BOT" }), await botIntentSlot(body));
     assert.equal(canonicalBody({ b: 1, a: undefined, c: [1, { z: 1, y: 2 }] }), '{"b":1,"c":[1,{"y":2,"z":1}]}');
   });
 
   it("works without storage", async () => {
-    assert.match(await idempotencyKeyFor({ a: 1 }, 0, null), /^[0-9a-f-]{36}$/);
+    globalThis.fetch = (async () => json(500, { error: { code: "internal", message: "x" } })()) as typeof fetch;
+    await assert.rejects(createBotGameOnce({ mode: "BOT", start: { kind: "initial" } } as never, { store: null }));
   });
 });
 

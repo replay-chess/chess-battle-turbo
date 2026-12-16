@@ -130,6 +130,15 @@ export type QueueMatchedEvent = z.infer<typeof QueueMatchedEvent>;
 export const QueueTimeoutEvent = z.object({ searchedMs: z.number().int().min(0), poolKey: PoolKey });
 export type QueueTimeoutEvent = z.infer<typeof QueueTimeoutEvent>;
 
+/**
+ * fix-r5 F14 (staging 2026-12-16 m13: the search said "We widened the range" while the real wait was the skip of the
+ * opponent just played): once per search, when the member's only compatible opponent in the queue is the one they
+ * finished a game with less than RECENT_OPPONENT_MS ago, which the queue does not pair again before `until` (unless
+ * someone new joins). A separate event, so a client that does not know it simply ignores it.
+ */
+export const QueueHeldEvent = z.object({ reason: z.literal("recent_opponent"), until: EpochMs });
+export type QueueHeldEvent = z.infer<typeof QueueHeldEvent>;
+
 /** A newer `queue:join` of the same user (another tab) replaced this socket's entry ("Search here instead"). */
 export const QueueMovedEvent = z.object({});
 export type QueueMovedEvent = z.infer<typeof QueueMovedEvent>;
@@ -140,6 +149,7 @@ export const QUEUE_EVENTS = {
   "queue:matched": QueueMatchedEvent,
   "queue:timeout": QueueTimeoutEvent,
   "queue:moved": QueueMovedEvent,
+  "queue:held": QueueHeldEvent,
 } as const;
 export type QueueEventName = keyof typeof QUEUE_EVENTS;
 export type QueueEventPayload<N extends QueueEventName> = z.output<(typeof QUEUE_EVENTS)[N]>;

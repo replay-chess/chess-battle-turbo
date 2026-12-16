@@ -70,6 +70,7 @@ export const QUEUE_EVENT_SPECS = {
   "queue:matched": queueSpec("queue:matched", ["user"]),
   "queue:timeout": queueSpec("queue:timeout", ["sender"]),
   "queue:moved": queueSpec("queue:moved", ["sender"]),
+  "queue:held": queueSpec("queue:held", ["sender"]),
 } as const satisfies Record<QueueEventName, EventSpec>;
 
 // ── P10 presence (phase-10 plan §7.4; ./presence.ts). Emitted by the socket server itself to the watching sockets,

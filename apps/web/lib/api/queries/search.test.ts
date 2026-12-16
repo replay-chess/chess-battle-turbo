@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiError, failureKindOf } from "../errors";
-import { PALETTE_SEARCH_FAILURE_COPY, SEARCH_TIMEOUT_MS, paletteSearchStateOf, searchResultsStateOf } from "./search";
+import { PALETTE_SEARCH_FAILURE_COPY, SEARCH_TIMEOUT_MS, paletteRowsOf, paletteSearchStateOf, searchResultsStateOf } from "./search";
 
 const err = (status: number, code: ConstructorParameters<typeof ApiError>[0]["code"]) => new ApiError({ status, code });
 
@@ -104,3 +104,16 @@ describe("searchResultsStateOf (fix-r2)", () => {
   });
 });
 
+
+// fix-r5 F11 (staging 2026-12-16): five "vs Engine 800 · Game" rows could not be told apart.
+describe("paletteRowsOf", () => {
+  it("a game row's hint carries its result and day; other rows keep their type word; pages are the palette's own", () => {
+    const rows = paletteRowsOf([
+      { type: "game", ref: "cg1", title: "vs Engine 800", subtitle: "Won · 12 Nov 2026", href: "/review/cg1" },
+      { type: "game", ref: "cg2", title: "vs Engine 800", subtitle: "Lost · 3 Dec 2026", href: "/review/cg2" },
+      { type: "legend", ref: "paul-morphy", title: "Paul Morphy", subtitle: "Legend · 1837–1884", href: "/legends/paul-morphy" },
+      { type: "page", ref: "train", title: "Train", subtitle: "Page", href: "/train" },
+    ] as never);
+    assert.deepEqual(rows.map((r) => r.hint), ["Game · Won · 12 Nov 2026", "Game · Lost · 3 Dec 2026", "Legend"]);
+  });
+});

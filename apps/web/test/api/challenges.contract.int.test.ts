@@ -428,6 +428,21 @@ describe("challenges CHL-1…5: contract (Postgres)", { skip: url ? false : "TES
     await locker.$disconnect();
   });
 
+  it("fix-r5 F1: a key whose link is no longer OPEN is not replayed: the same options with it make a new link", async () => {
+    const key = randomUUID();
+    const first = await create(U.idem!, { ...START, tc: "15+10" }, key);
+    assert.equal(first.res.status, 201);
+    const a = ok(ChallengeCreateData).parse(await first.res.json()).data;
+    assert.equal((await cancel(a.code, U.idem!)).res.status, 204);
+    const again = await create(U.idem!, { ...START, tc: "15+10" }, key);
+    assert.equal(again.res.status, 201);
+    assert.equal(again.res.headers.get("idempotent-replayed"), null, "a cancelled link is never handed back");
+    const b = ok(ChallengeCreateData).parse(await again.res.json()).data;
+    assert.notEqual(b.code, a.code);
+    assert.equal(ok(ChallengePublic).parse(await (await get(b.code)).res.json()).data.status, "open");
+    assert.equal((await cancel(b.code, U.idem!)).res.status, 204);
+  });
+
   it("the 6th open link auto-cancels the oldest; five stay open", async () => {
     const codes: string[] = [];
     for (let i = 0; i < 6; i++) codes.push((await created(U.opener!)).code);

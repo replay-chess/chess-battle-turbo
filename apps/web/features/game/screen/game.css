@@ -27,6 +27,11 @@
   .g-pchip[data-dim] { opacity: 0.55; }
   .g-nm { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; line-height: 1.25; }
   .g-nm > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* fix-r5 F12: the name line is a row: the name never under ~8 characters, the "as …" part shrinks first. */
+  .g-nm > .g-nm__line { display: flex; align-items: baseline; min-width: 0; overflow: hidden; }
+  .g-nm__name { flex: 0 1 auto; min-width: min(8ch, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-nm__rating { flex: none; white-space: nowrap; }
+  .g-nm__as { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .g-sub { font-size: 0.75rem; color: var(--cb-text-soft); }
   .g-sub[data-tone="warn"] { color: var(--cb-warn); }
   .g-tag { display: inline-flex; align-items: center; padding: 2px 6px; border: 1px solid currentColor; font: 500 0.625rem/1.4 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
@@ -139,6 +144,10 @@
   .g-ibar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; background: var(--cb-fill); border-top: 1px solid var(--cb-border); animation: g-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .g-ibar > span:first-of-type { flex: 1 1 auto; font-size: 0.8125rem; min-width: 0; }
   .g-ibar .g-act, .g-ibar .g-btn-p { min-height: 40px; }
+  /* fix-r5 F12 (staging 2026-12-16 m10: a draw offer's Accept / Decline were 40 px tall at 390): 44 px on a touch screen
+     and wherever the stage stacks (phones, iPad portrait). */
+  @media (pointer: coarse) { .g-ibar .g-act, .g-ibar .g-btn-p { min-height: 44px; } }
+  @container rc-stage (orientation: portrait) or (width < 590px) { .g-ibar .g-act, .g-ibar .g-btn-p { min-height: 44px; } }
   .g-toastwrap { flex: none; padding: 0 8px 8px; }
   .g-toast { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; background: var(--cb-surface); border: 1px solid var(--cb-border-strong); font-size: 0.875rem; line-height: 1.4; animation: g-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .g-tdot { width: 8px; height: 8px; border-radius: 9999px; flex: none; margin-top: 6px; background: var(--cb-accent); }
@@ -176,15 +185,30 @@
      card's scroller, the stage aside on phones and the zone itself on desktop (below), and the slots above it scroll
      under it; GameOverCard's "More below" cue (.g-morecue) shows while part of the card is out of sight. */
   .g-cta { position: sticky; bottom: 0; z-index: 2; background: var(--cb-surface); }
-  .g-morecue { position: absolute; left: 0; right: 0; bottom: 100%; height: 40px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; pointer-events: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--g-cue-bg, var(--cb-surface)) 0%, transparent), var(--g-cue-bg, var(--cb-surface)) 80%); }
+  /* fix-r5 F2 (staging 2026-12-16: at 768 × 723 the cue, an overlay 40 px above the CTA block, covered "You resigned"):
+     the cue is the first row of the pinned CTA block, in the flow, so it never covers the card's own text. */
+  .g-morecue { display: flex; justify-content: center; }
   .g-morecue > button { pointer-events: auto; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px; background: var(--cb-surface); border: 1px solid var(--cb-border-strong); font: 500 0.625rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
   .g-morecue svg { transform: rotate(90deg); }
   /* Side mode: the result zone shrinks and scrolls before the move list under it goes below five rows (1440×683: the
      list was a 12 px strip under a tall card, staging 2026-12-04). Stack mode undoes this (the aside scrolls there). */
   [data-g-result-zone] { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-  /* The list takes what the card leaves (basis 0), never less than five rows: with `auto` a long list shrank with the
-     card in proportion and the card's title scrolled out of its own zone at 1440×683 (round 2). */
-  .g-side:has([data-g-result-zone]) .g-moves { flex: 1 1 0; min-height: 136px; }
+  /* The list takes what the card leaves (basis 0): with `auto` a long list shrank with the card in proportion and the
+     card's title scrolled out of its own zone at 1440×683 (round 2). fix-r5 F2 (staging 2026-12-16: at 768 × 723 the
+     card sat in a 172 px scroller over a 136 px list, its text running onto the list): the card comes first, the list
+     yields (down to nothing) before the card scrolls. */
+  .g-side:has([data-g-result-zone]) .g-moves { flex: 1 1 0; min-height: 0; }
+  /* fix-r5 F2: in side mode a finished game's panel takes the stage's whole height, not the board column's (at
+     768 × 723 the width set a 400 px board and left 80 px empty above and below the panel while the card scrolled). */
+  @container rc-stage (orientation: landscape) and (width >= 590px) {
+    .rc-stage__in:has(> .rc-stage__aside .g-result) > .rc-stage__aside { height: calc(100cqh - 2 * var(--rc-py)); }
+  }
+  /* fix-r5 F2: a short side-mode stage (600 × 440: only "DEFEAT" showed) opens the Result sheet by itself, as the folded
+     stack layout does; this probe tells GameActionBar so (it reads its computed display). */
+  .g-sheetprobe { display: none; }
+  @container rc-stage (orientation: landscape) and (width >= 590px) and (height <= 460px) {
+    .g-sheetprobe { display: block; }
+  }
 
   /* the offer-bar / toast dock (GamePanel): no box of its own in side mode; stack mode pins it (below) */
   .g-dock { display: contents; }
