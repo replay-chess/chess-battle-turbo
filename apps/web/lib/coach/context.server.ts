@@ -27,7 +27,7 @@ import type { CoachContext, CoachMessageView, PlyView } from "@repo/contracts/ht
 import { COACH_CONTEXT_MESSAGES_MAX } from "@repo/contracts/http/coach";
 import { COACH_QUESTION_MAX_CHARS } from "@repo/contracts/limits";
 import { buildPlyView, defaultPly } from "@repo/chess-analysis/coach/ply-view";
-import type { CoachGameInput, RecentGameInput } from "@repo/chess-analysis/coach/facts";
+import type { CoachGameInput, FinishedGameInput, RecentGameInput } from "@repo/chess-analysis/coach/facts";
 import { generalSuggestions } from "@repo/chess-analysis/coach/suggest";
 import type { Color } from "@repo/chess-analysis/codec";
 import { Prisma } from "@repo/db";
@@ -319,7 +319,44 @@ export async function loadRecentGames(db: Db, viewer: Pick<Viewer, "id">, now: D
 
 /** A loaded game as the general facts' `RecentGameInput` (no names). */
 export function recentGameInput(game: CoachGame): RecentGameInput {
-  return { ...game.input, ref: game.ref, accuracy: game.accuracy };
+  return { ...game.input, ref: game.ref, accuracy: game.accuracy, endedAt: game.endedAt ? game.endedAt.toISOString() : null };
+}
+
+/**
+ * Round 9 item G (run 8 #28, #31: "your last game" was the last ANALYSED game, while newer finished games existed): the
+ * member's newest finished games, analysed or not (aborted ones aside), newest first. One statement.
+ */
+export function finishedGamesSql(viewerId: bigint, limit: number): Prisma.Sql {
+  return Prisma.sql`
+    SELECT g."referenceId" AS ref, ${effectiveAnalysisStatusSql()} AS "analysisStatus", g."startingFen", g."startPly", g.moves,
+           g."endMethod"::text AS "endMethod", g."ecoCode", g."openingName", gp.color, gp.result::text AS result
+      FROM game_players gp
+      JOIN games g ON g.id = gp."gameId"
+     WHERE gp."userId" = ${viewerId} AND gp."endedAt" IS NOT NULL AND g."endMethod" IS DISTINCT FROM 'ABORTED'::"GameEndMethod"
+     ORDER BY gp."endedAt" DESC, gp."gameId" DESC
+     LIMIT ${limit}::int`;
+}
+
+type FinishedRow = { ref: string; analysisStatus: string; startingFen: string; startPly: unknown; moves: string | null; endMethod: string | null; ecoCode: string | null; openingName: string | null; color: string; result: string | null };
+
+/** The newest finished games (general scope), analysed or not. */
+export async function loadFinishedGames(db: Db, viewer: Pick<Viewer, "id">, limit = 5): Promise<FinishedGameInput[]> {
+  const rows = await db.$queryRaw<FinishedRow[]>(finishedGamesSql(viewer.id, limit));
+  return rows.map((row) => {
+    const moves = row.moves ? row.moves.split(" ").filter(Boolean) : [];
+    const o = openingOfGame({ name: row.openingName, eco: row.ecoCode, startingFen: row.startingFen, moves });
+    return {
+      ref: row.ref,
+      analysed: row.analysisStatus === "DONE",
+      result: row.result ? (RESULTS[row.result] ?? null) : null,
+      endMethod: row.endMethod,
+      startFen: row.startingFen,
+      startPly: num(row.startPly),
+      moves,
+      userColor: row.color === "b" ? "b" : "w",
+      opening: o ? { eco: o.eco ?? null, name: o.name } : null,
+    };
+  });
 }
 
 // ── The thread (RT2) ─────────────────────────────────────────────────────────────────────────────────────────────

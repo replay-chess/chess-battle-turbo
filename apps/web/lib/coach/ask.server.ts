@@ -42,8 +42,10 @@ import {
   buildGeneralCatalogue,
   gameContext,
   turnContext,
+  nullMoveFen,
   type Catalogue,
   type CatalogueWhatIf,
+  type NullMoveThreat,
 } from "@repo/chess-analysis/coach/claims";
 import {
   ANSWER_JSON_SCHEMA,
@@ -58,7 +60,7 @@ import {
   type StoredAssembly,
 } from "@repo/chess-analysis/coach/answer";
 import { engineLine, engineLineMoves, type EngineLineView } from "@repo/chess-analysis/coach/engine-line";
-import { answerPly, routeQuestion, type Route } from "@repo/chess-analysis/coach/route";
+import { answerPly, classifyQuestion, routeQuestion, type Route } from "@repo/chess-analysis/coach/route";
 import { judgementName } from "@repo/chess-analysis/coach/words";
 import { typedWhatIf, type TypedWhatIf } from "@repo/chess-analysis/coach/whatif";
 import { verifySentence, type Check, type VerifyScope } from "@repo/chess-analysis/verify/index";
@@ -76,7 +78,7 @@ import { logger } from "@/lib/logger";
 import { withSentry } from "@/lib/sentry/lazy";
 import { coachBreaker, type Breaker, type BreakerState } from "./breaker.server";
 import { fallbackText } from "./copy";
-import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalPlyView, loadCoachGame, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
+import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalPlyView, loadCoachGame, loadFinishedGames, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
 import { loadCoachWeakness } from "./weakness.server";
 import { whatIfNodes, workerEngine, type EngineClient, type EngineResult } from "./engine-client";
 import { coachFaults, type CoachFaults } from "./faults";
@@ -121,6 +123,21 @@ function plyLabel(input: CoachGameInput, ply: number): string {
 
 type Db = Pick<GamesDb, "$queryRaw" | "$executeRaw">;
 
+/** Round 9 item I: where an answer's time went (`coach.timing`), also handed to an in-process sink (the eval harness). */
+export type CoachTiming = Record<string, string | number | boolean | null>;
+let timingSink: ((t: CoachTiming) => void) | null = null;
+/** The eval harness (scripts/coach/real-eval) reads each answer's stage timings; returns the restore function. */
+export function setCoachTimingSink(fn: ((t: CoachTiming) => void) | null): () => void {
+  const previous = timingSink;
+  timingSink = fn;
+  return () => {
+    timingSink = previous;
+  };
+}
+/** A first sentence later than this, or an answer longer than SLOW_TOTAL_MS, is logged as a warning (runtime logs). */
+export const SLOW_FIRST_SENTENCE_MS = 4_000;
+export const SLOW_TOTAL_MS = 15_000;
+
 // ── Settings and dependencies ──────────────────────────────────────────────────────────────────────────────────
 /** §7.4 "Deadlines" and "Tool loop". */
 export type AskTimeouts = { firstSentenceMs: number; totalMs: number; toolBudgetMs: number; stopPollMs?: number };
@@ -138,6 +155,10 @@ export const MID_STREAM_EVERY = 3;
 export const SAME_CLIENT_POLL_MS = 300;
 /** The retry-after of a 409 `in_flight` (one answer at a time). */
 export const IN_FLIGHT_RETRY_SEC = 2;
+/** Round 9 item B: a best line the answer may quote is at least this many plies when the engine has them. */
+export const LINE_MIN_PLIES = 6;
+/** Round 9 item I: no second model call once this much of the answer's time is gone (the server's answer instead). */
+export const REGENERATE_BEFORE_MS = 8_000;
 
 export type AskDeps = {
   db: Db;
@@ -330,10 +351,10 @@ async function loadContext(db: Db, viewer: Viewer, q: { scope: Scope; gameRef?: 
   }
   // P6 (merged): the member's Weakness Profile through P6's own reader (lib/coach/weakness.server.ts), null with the
   // `weakness` flag off or no profile; the board's chips get the study chip from the same answer.
-  const [recent, bank, weakness] = await Promise.all([loadRecentGames(db, viewer, now, 5), loadBankStats(db, viewer.id, now), loadCoachWeakness(db, viewer, now)]);
+  const [recent, bank, weakness, finished] = await Promise.all([loadRecentGames(db, viewer, now, 5), loadBankStats(db, viewer.id, now), loadCoachWeakness(db, viewer, now), loadFinishedGames(db, viewer, 5)]);
   const latest = recent.games[0] ?? null;
   const plyView = generalPlyView(latest, recent.bestThisWeek, undefined, weakness !== null);
-  const input: GeneralInput = { recentGames: recent.games.map(recentGameInput), weakness, bank };
+  const input: GeneralInput = { recentGames: recent.games.map(recentGameInput), weakness, bank, finished };
   return {
     scope: "general",
     game: null,
@@ -759,8 +780,11 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   let typedLine: EngineLineView | null = null;
 
   const game = p.context.game;
-  const input: CoachGameInput | null = game?.input ?? null;
+  /** The game's input; round 9 (run 8 #23, #37): a best line shorter than LINE_MIN_PLIES is extended by the engine. */
+  let input: CoachGameInput | null = game?.input ?? null;
   const n = input ? replayOf(input).san.length : 0;
+  /** Round 9 item I: where the time goes, per stage (logged once per answer as `coach.timing`). */
+  const stages = { engine: 0, threatEngine: 0, catalogue: 0, catalogueBuilds: 0, leadAt: null as number | null, llmFirstToken: null as number | null, modelSentenceAt: null as number | null, llm: 0, regenerated: false };
   const playedSan = input && p.question.ply < n ? (replayOf(input).san[p.question.ply] as string) : null;
   const bestUci = input ? decodeMove(input.best[p.question.ply] ?? 0) : null;
   const bestSan = bestUci ? (legalUci(p.context.askedFen, bestUci)?.san ?? null) : (p.context.engineLine?.san[0] ?? null);
@@ -777,13 +801,77 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       : p.question.ply;
   /** The catalogue of this turn (rebuilt when the what-if changes it). */
   let cat: Catalogue | null = null;
+  /** Round 9 item E: the null-move search's threat (the side not to move moves twice), when the engine found one. */
+  let nullThreat: NullMoveThreat | null = null;
   const catalogue = (): Catalogue => {
     if (cat) return cat;
+    const started = deps.perf();
     const question = { kind: p.question.kind, text: p.question.text };
     cat = input
-      ? buildGameCatalogue(input, { ply: aPly, question, whatIf: catWhatIf, boardPly: p.question.ply }, { canary: PROMPT_CANARY })
-      : buildGeneralCatalogue(p.context.general!.input, { question, askedFen: p.context.askedFen, userColor: p.context.userColor, whatIf: catWhatIf }, { canary: PROMPT_CANARY });
+      ? buildGameCatalogue(input, { ply: aPly, question, whatIf: catWhatIf, boardPly: p.question.ply, nullThreat }, { canary: PROMPT_CANARY })
+      : buildGeneralCatalogue(p.context.general!.input, { question, askedFen: p.context.askedFen, userColor: p.context.userColor, whatIf: catWhatIf, now: ctx.now }, { canary: PROMPT_CANARY });
+    stages.catalogue += deps.perf() - started;
+    stages.catalogueBuilds += 1;
     return cat;
+  };
+
+  /**
+   * Round 9 item B (run 8 #23, #37: "the engine's line" was one move): the analysis stores a principal variation only
+   * at flagged plies, so elsewhere the best line was the stored best move alone. A line the answer may quote that is
+   * shorter than LINE_MIN_PLIES is asked of the engine: the stored best move first (the grades and evals stay the
+   * stored ones), then the engine's line after it. Item E: a threat question also gets a null-move search. Both run
+   * at once, before the catalogue is built.
+   */
+  const prepareEngine = async (): Promise<void> => {
+    const g = input;
+    if (!g || p.question.whatIfUci || p.question.kind === "explain") return;
+    const type = classifyQuestion(p.question.text, { chipKey: p.question.chipKey });
+    const r = replayOf(g);
+    const plies = new Set<number>();
+    if (["line_explain", "best", "plan", "why_move", "alternative", "why_bad", "eval", "defend", "material_eval"].includes(type)) plies.add(aPly);
+    if (["why_move", "alternative", "why_bad"].includes(type) && aPly > 0) plies.add(aPly - 1);
+    const jobs: Promise<void>[] = [];
+    const extended: Record<string, { pv: string; alts: readonly string[]; d: number }> = {};
+    for (const ply of plies) {
+      const stored = g.lines?.[String(ply)];
+      const have = stored?.pv ? stored.pv.split(" ").filter(Boolean).length : 0;
+      const best = decodeMove(g.best[ply] ?? 0);
+      const fen = r.fens[ply];
+      if (have >= LINE_MIN_PLIES || !best || !fen) continue;
+      jobs.push(
+        (async () => {
+          const started = deps.perf();
+          const res = await engine({ v: 1, fen, moves: [best], multipv: 1, nodes: whatIfNodes(), reqId: `line-${ply}-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+          stages.engine = Math.max(stages.engine, deps.perf() - started);
+          o.tools.push({ tool: "play_moves", ms: res.ok ? res.ms : 0, cached: res.ok && res.result.cached, ok: res.ok, source: "worker" });
+          if (!res.ok) return;
+          const tail = res.result.lines[0]?.pvUci ?? [];
+          if (tail.length + 1 <= have) return;
+          extended[String(ply)] = { pv: [best, ...tail].join(" "), alts: stored?.alts ?? [], d: stored?.d ?? 0 };
+        })(),
+      );
+    }
+    if (type === "threat" || type === "defend" || type === "plan") {
+      const fen = r.fens[aPly];
+      const flipped = fen ? nullMoveFen(fen) : null;
+      if (flipped) {
+        jobs.push(
+          (async () => {
+            const started = deps.perf();
+            const res = await engine({ v: 1, fen: flipped, multipv: 1, nodes: whatIfNodes(), reqId: `null-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+            stages.threatEngine = deps.perf() - started;
+            o.tools.push({ tool: "play_moves", ms: res.ok ? res.ms : 0, cached: res.ok && res.result.cached, ok: res.ok, source: "worker" });
+            const line = res.ok ? res.result.lines[0] : undefined;
+            const ev = line ? storedEvalOf(line) : null;
+            if (line && ev !== null) nullThreat = { fen: flipped, pv: line.pvUci, eval: ev };
+          })(),
+        );
+      }
+    }
+    if (jobs.length === 0) return;
+    await Promise.all(jobs);
+    if (Object.keys(extended).length > 0) input = { ...g, lines: { ...(g.lines ?? {}), ...extended } };
+    cat = null;
   };
   /** The verifier scope stored text is re-checked in (the catalogue's: the same facts the claims were built from). */
   const scope = (): VerifyScope => catalogue().verifyScope;
@@ -862,10 +950,12 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   const engine: EngineClient = p.faults.engineDown ? async () => ({ ok: false, reason: "unavailable", ms: 0 }) : deps.engine;
 
   /** One model call: the JSON items, rendered and shown sentence by sentence as each settles. */
-  const draft = async (llm: LlmProvider, attempt: 1 | 2, messages: ChatMessage[]): Promise<AttemptOutcome> => {
+  const newRenderer = () => new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX, required: route().required, avoid: route().avoid, recent: recentKeys() });
+  const draft = async (llm: LlmProvider, attempt: 1 | 2, messages: ChatMessage[], pre: AnswerRenderer | null = null): Promise<AttemptOutcome> => {
     // The required claims only on the first attempt (a second one runs only when the first showed nothing).
     // (The second attempt runs only when the first showed nothing: the direct answer is still owed.)
-    const renderer = new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX, required: route().required, avoid: route().avoid, recent: recentKeys() });
+    // Round 9 item I: the first attempt's renderer has already said the server's direct answer (`pre`).
+    const renderer = pre ?? newRenderer();
     const reader = new ItemStream();
     const attemptCtl = new AbortController();
     const signal = AbortSignal.any([stop.signal, attemptCtl.signal]);
@@ -902,12 +992,15 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       try {
         outer: for await (const ev of stream) {
           if (ev.type !== "text") continue;
+          stages.llmFirstToken ??= deps.perf() - p.startedAt;
           if (!wrote && sentences.length === 0) {
             wrote = true;
             writer.send("status", { phase: "writing" });
           }
           for (const raw of reader.push(ev.delta)) {
-            if (!(await show(renderer.push(raw)))) {
+            const settled = renderer.push(raw);
+            if (settled.length > 0) stages.modelSentenceAt ??= deps.perf() - p.startedAt;
+            if (!(await show(settled))) {
               attemptCtl.abort(limit ? "limit" : "stop");
               break outer;
             }
@@ -1057,17 +1150,44 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       writer.send("status", { phase: "thinking" });
     }
     // Round 8 (run 6 #16, #19): help and an off-topic request are answered by the server alone (no model call, free).
+    // (Round 9: classified on the text alone, before any engine work.)
+    const qType = catWhatIf ? "whatif" : classifyQuestion(p.question.text, { chipKey: p.question.chipKey });
+    if ((qType === "help" || qType === "offtopic") && route().only) return codeAnswer(route().required);
+
+    // Round 9 item I: the model provider loads while the engine works (a longer best line, the null-move threat).
+    const provider = (async () => {
+      try {
+        return { llm: await deps.llm(), ttl: await deps.cacheTtl() };
+      } catch (err) {
+        return { err };
+      }
+    })();
+    if (!catWhatIf) await prepareEngine();
+    if (stop.signal.aborted) return endFromStop();
     if (route().only) return codeAnswer(route().required);
 
-    let llm: LlmProvider;
-    let ttl: CacheTtl;
-    try {
-      llm = await deps.llm();
-      ttl = await deps.cacheTtl();
-    } catch (err) {
-      reportSentry("coach.llm_config", "error", { error: err instanceof LlmConfigError ? "config" : "unknown" });
-      return { kind: "fallback", reason: "upstream" };
+    // Round 9 item I (run 8: median first sentence 3.9 s, all of it waiting for the model): the server's direct answer
+    // (the routed question's required claims, verified) goes out before the model is even called; the model's picks
+    // follow it. An answer that then gets nothing usable from the model is complete with the direct answer.
+    const pre = newRenderer();
+    const lead = pre.start();
+    if (lead.length > 0) {
+      writer.send("status", { phase: "writing" });
+      for (const s of lead) {
+        if (sentences.length >= COACH_SENTENCES_MAX || stop.signal.aborted) break;
+        emitRendered(s);
+      }
+      stages.leadAt = deps.perf() - p.startedAt;
+      if (stop.signal.aborted) return endFromStop();
     }
+
+    const loaded = await provider;
+    if ("err" in loaded) {
+      reportSentry("coach.llm_config", "error", { error: loaded.err instanceof LlmConfigError ? "config" : "unknown" });
+      return sentences.length > 0 ? { kind: "complete", truncated: false } : { kind: "fallback", reason: "upstream" };
+    }
+    const llm: LlmProvider = loaded.llm;
+    const ttl: CacheTtl = loaded.ttl;
 
     const c = catalogue();
     const history = historyPairsOf(p.history, PROMPT_VERSION);
@@ -1086,10 +1206,14 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       }),
     );
 
-    const first = await draft(llm, 1, base);
+    const llmStarted = deps.perf();
+    const first = await draft(llm, 1, base, pre);
+    stages.llm = deps.perf() - llmStarted;
     let last: AttemptOutcome = first;
-    // Regenerate once, only when the first answer showed nothing (never after a sentence reached the member).
-    if ((first.kind === "ok" || first.kind === "max_tokens") && sentences.length === 0 && !stop.signal.aborted) {
+    // Regenerate once, only when the first answer showed nothing (never after a sentence reached the member), and
+    // only while there is time for it (round 9 item I: three answers took 9-19 s).
+    if ((first.kind === "ok" || first.kind === "max_tokens") && sentences.length === 0 && !stop.signal.aborted && deps.perf() - p.startedAt < REGENERATE_BEFORE_MS) {
+      stages.regenerated = true;
       o.failedAttempts.push({ rules: [], attempt: 1 });
       o.regenerated = true;
       writer.send("status", { phase: "rechecking", label: "Re-checking the answer" });
@@ -1311,6 +1435,27 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     o.latencyMs = latencyMs;
     o.fallbackReason = reason;
     o.model = model;
+    // Round 9 item I: one line per answer with where the time went (ms from the request's start, or spent in a stage).
+    const ms = (x: number | null) => (x === null ? null : Math.round(x));
+    const timing: CoachTiming = {
+      prestream_ms: ms(prestreamMs),
+      engine_ms: ms(stages.engine),
+      threat_engine_ms: ms(stages.threatEngine),
+      catalogue_ms: ms(stages.catalogue),
+      catalogue_builds: stages.catalogueBuilds,
+      lead_at_ms: ms(stages.leadAt),
+      first_sentence_ms: o.firstSentenceMs,
+      llm_first_token_at_ms: ms(stages.llmFirstToken),
+      model_sentence_at_ms: ms(stages.modelSentenceAt),
+      llm_ms: ms(stages.llm),
+      regenerated: stages.regenerated,
+      total_ms: latencyMs,
+      status: end.kind,
+    };
+    // (info goes to Sentry Logs only; a slow answer is a warning, so it reaches the runtime logs with its breakdown.)
+    if ((o.firstSentenceMs ?? 0) > SLOW_FIRST_SENTENCE_MS || latencyMs > SLOW_TOTAL_MS) logger.warn("coach.slow_answer", timing);
+    else logger.info("coach.timing", timing);
+    timingSink?.(timing);
     try {
       await coachSpan("coach.persist", { status, counted }, () => persistFinal(deps.tx, {
         userId: p.viewer.id,

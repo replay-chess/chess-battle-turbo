@@ -1057,6 +1057,24 @@ export interface RecentGameInput extends CoachGameInput {
   ref: string;
   /** Game accuracy of the member (unrounded), or null. */
   accuracy: number | null;
+  /** Round 9 (D: "my best move this week"): when the game ended (ISO), when known. */
+  endedAt?: string | null;
+}
+
+/**
+ * Round 9 item G (run 8 #28, #31: "your last game" was the last ANALYSED game): the member's newest finished games,
+ * analysed or not, newest first. The general thread names games by their place in this list.
+ */
+export interface FinishedGameInput {
+  ref: string;
+  analysed: boolean;
+  result: "win" | "loss" | "draw" | null;
+  endMethod: string | null;
+  startFen: string;
+  startPly: number;
+  moves: readonly string[];
+  userColor: Color;
+  opening: { eco: string | null; name: string | null } | null;
 }
 
 /**
@@ -1078,6 +1096,8 @@ export interface WeaknessInput {
 export interface GeneralInput {
   /** The last analysed games, newest first (≤ 5 are used). */
   recentGames: readonly RecentGameInput[];
+  /** Round 9 item G: the newest finished games, analysed or not (absent: the analysed ones are the newest). */
+  finished?: readonly FinishedGameInput[];
   weakness: WeaknessInput | null;
   bank: { due: number; mastered: number; topTheme: string | null } | null;
   /** Opening names an `opening_lookup` tool returned. */
@@ -1188,6 +1208,12 @@ export function buildGeneralScope(input: GeneralInput, askedFen: string, userCol
     for (const o of allowedOpeningsOf(cleanOpening(g.opening)?.name)) if (!openings.includes(o)) openings.push(o);
   }
   for (const o of input.openingLookups ?? []) for (const a of allowedOpeningsOf(o)) if (!openings.includes(a)) openings.push(a);
+  // Round 9 item G: a finished game that is not analysed yet is still a game the member played (its moves, no evals).
+  for (const f of (input.finished ?? []).slice(0, GENERAL_GAMES)) {
+    if (f.analysed || input.recentGames.some((g) => g.ref === f.ref)) continue;
+    const uci = [...f.moves];
+    lines.push({ source: "game", fen: f.startFen, uci, startEval: null, evalsAfter: uci.map(() => null), judgements: uci.map(() => 0), startPly: f.startPly, id: `game/${f.ref}` });
+  }
   const tools = toolScope(extras.toolResults ?? []);
   lines.push(...tools.lines);
   return {

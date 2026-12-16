@@ -36,19 +36,25 @@ export const EVAL_BAND_ORDER: readonly EvalBand[] = [
   "mating",
 ];
 
-/** Lower Win% bound of each centipawn band (the subject's view), §8.3. */
+/**
+ * Lower Win% bound of each centipawn band (the subject's view), §8.3. Round 9 item H (run 8: +4.0 and +4.1 were
+ * "clearly better" while +5.4 was "winning"): one table, in pawns for the subject, used by every coach, review and
+ * bank text and by the verifier (V9):
+ *   |eval| < 0.5 about equal · 0.5–1.5 slightly better/worse · 1.5–3.0 clearly better/worse · ≥ 3.0 winning/losing
+ * i.e. the Win% (winpct.ts, WIN_K) of +0.5, +1.5 and +3.0: 54.6, 63.5 and 75.1 (and 45.4, 36.5, 24.9 below).
+ */
 export const EVAL_BAND_FLOOR: Readonly<Record<Exclude<EvalBand, "mating" | "mated">, number>> = {
-  winning: 85,
-  clearly_better: 65,
-  slightly_better: 55,
-  equal: 45,
-  slightly_worse: 35,
-  clearly_worse: 15,
+  winning: 75,
+  clearly_better: 63.5,
+  slightly_better: 54.6,
+  equal: 45.4,
+  slightly_worse: 36.5,
+  clearly_worse: 25,
   losing: 0,
 };
 
 /** The thresholds between centipawn bands; V9 allows ±1 band within this distance of one (§8.4). */
-export const EVAL_BAND_THRESHOLDS: readonly number[] = [15, 35, 45, 55, 65, 85];
+export const EVAL_BAND_THRESHOLDS: readonly number[] = [25, 36.5, 45.4, 54.6, 63.5, 75];
 export const EVAL_BOUNDARY_SLACK = 2;
 
 /** The words of each band, first = the one the facts packet uses. */

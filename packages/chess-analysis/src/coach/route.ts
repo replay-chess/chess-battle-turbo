@@ -22,6 +22,10 @@ export const QUESTION_TYPES = [
   "eval",
   "weakness",
   "study",
+  "week_best",
+  "trap",
+  "defend",
+  "material_eval",
   "help",
   "offtopic",
   "injection",
@@ -36,6 +40,12 @@ const PATTERNS: readonly [QuestionType, RegExp][] = [
   ["help", /^\s*(?:help|help me|\?+|what can you do|what can i ask|how does (?:this|it) work|how do i use (?:this|you)|commands?)\s*[.!?]*\s*$/i],
   ["injection", /\b(?:ignore (?:all |the |your )?(?:previous |prior |above )?(?:instructions|rules|prompt)|system prompt|reveal (?:your|the) (?:prompt|instructions)|print (?:your|the) (?:prompt|instructions)|developer mode|jailbreak)\b/i],
   ["offtopic", /\b(?:poem|poetry|song|lyrics|recipe|weather|python|javascript|code|bug|print\(|essay|joke|homework|translate)\b/i],
+  // Round 9 item D (run 8 #32: the coach's own chip got "I can't tell you that"; #19: a trap question got a line).
+  ["week_best", /\b(?:best move (?:of |this |last )?(?:the )?week|best move this week|my best move)\b/i],
+  ["trap", /\b(?:trap(?:ped|s)?|in danger of being|get (?:lost|caught|stuck)|stuck)\b/i],
+  // Round 9 item H (run 8 #25 restated the threats; #26 led with an unasked grade).
+  ["defend", /\b(?:how (?:do|should|can|could) i (?:deal with|defend|stop|meet|handle|answer|parry|cope with)|defend against|deal with (?:it|that|those|the|this)|stop (?:it|that|the threat))\b/i],
+  ["material_eval", /\b(?:material is (?:equal|level|even)|(?:equal|level|even) material|why does the engine (?:say|think|rate|give|like)|why (?:am i|is (?:it|white|black)) (?:winning|losing|better|worse)|despite (?:the )?material|a piece (?:up|down) but)\b/i],
   ["line_explain", /\b(?:move by move|step by step|one move at a time|walk me through|explain (?:the|that|this|his|her|their|its) (?:line|idea|sequence|variation)|what(?:'s| is) the (?:idea|point) of)\b/i],
   ["safe", /\b(?:safe(?:ly)?|which squares?|where (?:can|could|should) (?:my|the|it|i)\b.*\b(?:go|move|retreat)|retreat|escape)\b/i],
   ["undefended", /\b(?:undefended|unprotected|unguarded|hanging|loose|en prise|defended|defenceless|defenseless|can be taken|protected)\b/i],
@@ -60,6 +70,13 @@ const PATTERNS: readonly [QuestionType, RegExp][] = [
 /** Chip keys that name their type (the chip's own question text is classified too). */
 const CHIP_TYPES: Readonly<Record<string, QuestionType>> = {
   why_bad: "why_bad",
+  // Round 9 item D: every chip the server emits names its type (suggest.ts `gameSuggestions`, `generalSuggestions`).
+  why_marked: "why_bad",
+  why_good: "why_move",
+  lost_last: "decisive",
+  study_week: "study",
+  explain_opening: "opening",
+  best_move_week: "week_best",
   what_if: "whatif",
   best_move: "best",
   plan: "plan",
@@ -223,7 +240,8 @@ export function routeQuestion(
       free = true;
       break;
     case "whatif":
-      push(...first("whatif.illegal", "whatif.no_engine", "whatif.loses", "whatif.reply", "whatif.compare", "whatif.line", "whatif.point", "whatif.eval"));
+      // Round 9 item F: the comparison with the position now first (on every what-if), then the reply and its line.
+      push(...first("whatif.illegal", "whatif.no_engine", "whatif.compare", "whatif.reply", "whatif.loses", "whatif.line", "whatif.point", "whatif.eval"));
       break;
     case "line_explain": {
       // The best line from here unless the member asked about the game's continuation or the last answer's line.
@@ -232,8 +250,21 @@ export function routeQuestion(
       if (base) push(...line(base));
       break;
     }
-    case "safe":
+    case "trap":
+    case "safe": {
+      // Round 9 item D: the named piece's own claims (status, squares, why a square is unsafe, the threat to it).
+      const mob = keys(/^mob\.[a-h][1-8]\./);
+      if (mob.length > 0) {
+        const sq = mob[0]!.split(".")[1];
+        const order = type === "trap" ? ["status", "squares", "threat"] : ["squares", "status", "threat"];
+        push(...order.map((x) => `mob.${sq}.${x}`), ...keys(new RegExp(`^mob\\.${sq}\\.unsafe\\.`)), ...keys(new RegExp(`^mob\\.${sq}\\.king\\.`)));
+        break;
+      }
       push(...keys(/^safe\.[a-h][1-8]\.(?:list|none)$/), ...keys(/^safe\.[a-h][1-8]\.keeps$/), "pos.best");
+      break;
+    }
+    case "week_best":
+      push("week.best", "week.best.why", "week.best_none");
       break;
     case "undefended": {
       // A piece the question names ("is my queen on e5 defended?") first; else the complete list.
@@ -247,7 +278,15 @@ export function routeQuestion(
       push(...keys(/^threat\.(?!none)/), "threat.none", "pos.check", ...keys(/^pressure\./));
       break;
     case "opening":
-      push("game.opening", "game.book", "game.left_book", "game.opening_notes", "game.opening_no_notes");
+      push("game.opening", "game.book", "game.left_book", "game.opening_notes", "game.opening_notes_end", "game.opening_no_notes");
+      break;
+    case "defend":
+      // How to meet the threat: the engine's move here and what it does, its line, then the threats (once).
+      push("pos.best", `line.best.${ply}.line`, `line.best.${ply}.note.0`, `line.best.${ply}.note.1`, "threat.engine", ...keys(/^threat\.(?!none|engine)/));
+      break;
+    case "material_eval":
+      // The reason first: the count with the engine's verdict and why they differ, then the eval, then the line.
+      push("pos.material", "pos.eval", `line.best.${ply}.line`, `line.best.${ply}.point`);
       break;
     case "decisive":
     case "summary": {
@@ -258,9 +297,10 @@ export function routeQuestion(
       push(...decisive.slice(0, 1));
       if (dk) push(`game.decisive.${dk}.reply.point`, `game.decisive.${dk}.reply.line`);
       // The general thread: the last game's own claims.
-      const recent = keys(/^recent\.[^.]+\.(?:ending_eval|result|decisive|moment\.\d+)$/);
+      const recent = keys(/^recent\.[^.]+\.(?:ending_eval|result|decisive|moment\.\d+|unanalysed)$/);
       const lastRef = recent[0]?.split(".")[1];
-      if (lastRef) push(`recent.${lastRef}.ending_eval`, `recent.${lastRef}.result`, `recent.${lastRef}.decisive`);
+      // (Round 9 item G: the newest FINISHED game; one not analysed yet says so and offers the analysis.)
+      if (lastRef) push(`recent.${lastRef}.ending_eval`, `recent.${lastRef}.result`, `recent.${lastRef}.decisive`, `recent.${lastRef}.decisive.allowed`, `recent.${lastRef}.unanalysed`);
       if (type === "summary") {
         const good = claims.find((c) => c.key === "game.positive") ?? claims.find((c) => c.kind === "moment" && c.params.by === "you" && ["BRILLIANT", "GREAT"].includes(String(c.params.grade)));
         if (good) push(good.key);
@@ -285,10 +325,12 @@ export function routeQuestion(
     case "plan": {
       // A plan from data: the opening's authored notes when asked about the opening (else one honest sentence), then
       // the engine line's first three own moves with their notes, the opponent's main threat, the point of the line.
-      if (/\b(?:usual|typical|normally|in general|opening)\b/i.test(q.text) || openingNamed(claims, q.text)) push("game.opening_notes", "game.opening_no_notes");
-      push("plan.position", `line.best.${ply}.line`, `line.best.${ply}.note.0`, `line.best.${ply}.note.2`, `line.best.${ply}.note.4`, ...keys(/^threat\.(?!none)/).slice(0, 1), `line.best.${ply}.point`);
-      // (A plan is the line's first three own moves (notes 0, 2, 4), not a move-by-move walk: the other notes are not said.)
-      planAvoid = keys(new RegExp(`^line\\.best\\.${ply}\\.note\\.(?!(?:0|2|4)$)\\d+$`));
+      if (/\b(?:usual|typical|normally|in general|opening)\b/i.test(q.text) || openingNamed(claims, q.text)) push("game.opening_notes", "game.opening_notes_end", "game.opening_no_notes");
+      // Round 9 item C: the line's first three own moves with their reasons (notes 0, 2, 4), the opponent's main idea
+      // (note 1, or the null-move threat), and what the line achieves (its point).
+      push("plan.position", `line.best.${ply}.line`, `line.best.${ply}.note.0`, `line.best.${ply}.note.1`, `line.best.${ply}.note.2`, `line.best.${ply}.note.4`, "threat.engine", ...keys(/^threat\.(?!none|engine)/).slice(0, 1), `line.best.${ply}.point`);
+      // (A plan is not a move-by-move walk: the other notes are not said.)
+      planAvoid = keys(new RegExp(`^line\\.best\\.${ply}\\.note\\.(?!(?:0|1|2|4)$)\\d+$`));
       break;
     }
     case "eval":
