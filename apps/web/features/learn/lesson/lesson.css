@@ -16,6 +16,10 @@
   /* ── the phone tab bar hides on the player (the transport replaces it) ── */
   .rc-vs.rc-vs:has([data-rc-lesson]) { --tabbar: 0px; }
   .rc-vs:has([data-rc-lesson]) > .rc-vs__tab { display: none !important; }
+  /* fix-r6 (staging 6065f6db m5: at 1024 wide the lesson board was 45 px smaller than the game's, 449/536/581 against
+     494/581/590): the rail shell's Learn sub-navigation strip (44 px + its border) sat above the player and took the
+     board's height. The player is one viewport with its own Back, like the trainer and the queue: no strip. */
+  .rc-vs:has([data-rc-lesson]) [data-testid="subnav"] { display: none !important; }
 
   [data-rc-lesson] .rc-stage__in { --rc-board-max: 860px; }
   @container rc-stage (height <= 620px) {

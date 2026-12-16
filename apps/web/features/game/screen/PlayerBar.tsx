@@ -78,8 +78,13 @@ export function PlayerBar({ who, pos, playsAs }: { who: "me" | "opp"; pos: "top"
             </span>
           ) : null}
           {playsAs ? (
+            // fix-r6 (staging 6065f6db A12: "· as Morphy" was cut to "as Mor…" at 360): whole or not at all. The empty
+            // first item lets the words wrap onto a second line of this one-line box, which hides them (game.css).
             <span className="g-soft g-nm__as" style={{ fontSize: "0.75rem" }} data-testid={`player-as-${pos}`}>
-              {"\u00a0"}· as {playsAs}
+              <span className="g-nm__as-gap" aria-hidden="true" />
+              <span className="g-nm__as-t">
+                {"\u00a0"}· as {playsAs}
+              </span>
             </span>
           ) : null}
         </span>

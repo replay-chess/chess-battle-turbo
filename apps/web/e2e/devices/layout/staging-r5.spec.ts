@@ -156,6 +156,16 @@ for (const width of [360, 390]) {
       }),
     );
     for (const n of names) expect(n.shown, `${width}: "${n.full}" keeps ${Math.min(8, n.full.length)} characters`).toBeGreaterThanOrEqual(Math.min(8, n.full.length) - 1);
+    // fix-r6 (staging 6065f6db A12: "· as Morphy" cut to "as Mor…" at 360): the "as …" part is whole or not shown.
+    const asParts = await page.locator(".g-nm__as").filter({ visible: true }).evaluateAll((els) =>
+      els.map((e) => {
+        const box = e.getBoundingClientRect();
+        const t = e.querySelector(".g-nm__as-t")!.getBoundingClientRect();
+        const shown = t.top < box.bottom - 1 && t.left < box.right - 1;
+        return { text: e.textContent, shown, whole: t.right <= box.right + 0.5 && t.bottom <= box.bottom + 0.5 };
+      }),
+    );
+    for (const a of asParts) if (a.shown) expect(a.whole, `${width}: "${a.text}" is whole when shown`).toBe(true);
   });
 }
 

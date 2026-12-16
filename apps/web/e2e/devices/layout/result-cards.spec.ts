@@ -139,6 +139,13 @@ async function expectCard(page: Page, label: string, opts: { autoSheet?: boolean
     return !!st && st.width > st.height && st.width >= 590 && st.height <= 460;
   });
   if (short && opts.autoSheet) await expect(page.getByTestId("result-sheet"), `${label}: the Result sheet opens by itself`).toBeVisible({ timeout: 5_000 });
+  // fix-r6 (staging 6065f6db m1): a stacked tablet-wide stage under 860 px tall keeps the board and shows the card in the
+  // Result sheet; opened by itself at the end, by its Result button after (a sheet closed at an earlier size).
+  const resultButton = page.getByTestId("result-sheet-button");
+  if (!(await page.getByTestId("result-sheet").isVisible().catch(() => false)) && (await resultButton.isVisible().catch(() => false))) {
+    await resultButton.click();
+    await expect(page.getByTestId("result-sheet")).toBeVisible();
+  }
   // Let a lazily loaded slot (review primary, teaser) settle before measuring.
   await page.waitForTimeout(400);
   const m = await measure(page);
@@ -206,8 +213,49 @@ async function eachSize(page: Page, project: string, label: string): Promise<voi
     }
     await page.setViewportSize(size);
     await expectCard(page, `${label} ${size.width}×${size.height}`, { autoSheet });
+    await expectBoardAndBars(page, `${label} ${size.width}×${size.height}`);
     // back to the top for the next size
     await page.evaluate(() => document.querySelectorAll("[data-rc-aside], [data-testid=zone-result]").forEach((el) => el.scrollTo(0, 0)));
+  }
+}
+
+/**
+ * fix-r6 (staging 6065f6db m1, m2), with the Result sheet closed: at 768 × 723 the board keeps ≥ 400 px and the names
+ * are not cut to "TestPo…" (the stacked card had taken 320 px and left a 241 px board); on every size the rating in a
+ * player bar is whole and clear of the WON / LOST tag (700 × 440: "27" behind LOST).
+ */
+async function expectBoardAndBars(page: Page, label: string): Promise<void> {
+  if (await page.getByTestId("result-sheet").isVisible().catch(() => false)) {
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("result-sheet")).toHaveCount(0);
+  }
+  await page.waitForTimeout(300);
+  const m = await page.evaluate(() => {
+    const vis = (e: Element) => e.getBoundingClientRect().width > 0;
+    const board = [...document.querySelectorAll("[data-rc-board-slot]")].find(vis);
+    const bars = [...document.querySelectorAll(".g-pchip")].filter(vis).map((chip) => {
+      const line = chip.querySelector(".g-nm__line")!.getBoundingClientRect();
+      const rating = chip.querySelector("[data-testid^='player-rating-']");
+      const tag = chip.querySelector(".g-tag");
+      const name = chip.querySelector<HTMLElement>(".g-nm__name")!;
+      const r = rating?.getBoundingClientRect() ?? null;
+      const t = tag?.getBoundingClientRect() ?? null;
+      return {
+        text: chip.querySelector(".g-nm__line")!.textContent,
+        ratingWhole: !r || (r.right <= line.right + 0.5 && r.left >= line.left - 0.5),
+        ratingClearOfTag: !r || !t || r.right <= t.left + 0.5,
+        nameCut: name.scrollWidth > name.clientWidth + 1,
+      };
+    });
+    return { board: board ? Math.round(board.getBoundingClientRect().width) : 0, bars };
+  });
+  for (const b of m.bars) {
+    expect(b.ratingWhole, `${label}: the rating in "${b.text}" is whole`).toBe(true);
+    expect(b.ratingClearOfTag, `${label}: the rating in "${b.text}" is clear of the result tag`).toBe(true);
+  }
+  if (/768×723/.test(label)) {
+    expect(m.board, `${label}: the board keeps at least 400 px with the result card`).toBeGreaterThanOrEqual(400);
+    for (const b of m.bars) expect(b.nameCut, `${label}: "${b.text}" is not cut`).toBe(false);
   }
 }
 
