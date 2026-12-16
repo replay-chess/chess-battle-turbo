@@ -21,7 +21,7 @@ test.describe("coach retract on desktop-1440", () => {
       test.setTimeout(240_000);
       const user = await coach.lease("coach-fresh");
       await openCoach(page, `/review/${user.ref}/coach?ply=36`);
-      // Draft 1 cites two valid claims, then refused items (`x-rc-fault-at: 2`): two sentences, no regenerate.
+      // Draft 1 cites two valid claims, then refused items (`x-rc-fault-at: 2`): shown with the direct answer, no regenerate.
       await withCoachFault(page, "unverified_once", 2);
       // The sentence count of the streaming bubble over time: it only rises (no retract).
       await page.evaluate(() => {
@@ -40,7 +40,9 @@ test.describe("coach retract on desktop-1440", () => {
       const bubble = await settled(page, 1);
       await expect(bubble).toHaveAttribute("data-status", "complete");
       await expect(bubble).toHaveAttribute("data-verified", "");
-      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(2);
+      // Round 7: the first valid claim brings the server's direct answer (the grade, what the engine's move kept, what
+      // the move allowed); the second valid claim follows: four sentences.
+      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(4);
       await expect(bubble).not.toContainText(BAD);
       const counts = await page.evaluate(() => (window as unknown as { __counts: number[] }).__counts);
       const shown = counts.filter((c) => c > 0);
@@ -67,7 +69,8 @@ test.describe("coach retract on desktop-1440", () => {
       const bubble = await settled(page, 1);
       await expect(bubble).toHaveAttribute("data-status", "complete");
       await expect(bubble).toHaveAttribute("data-verified", "");
-      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(4);
+      // Round 7: the regenerated answer opens with the server's direct answer (3 sentences) before the model's claims.
+      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(5);
       await expect(bubble).not.toContainText(BAD);
       expect((await labels()).some((l) => /Re-checking the answer/i.test(l)), `labels: ${(await labels()).join(" → ")}`).toBe(true);
       const row = (await answersTo(reviewDb, user.uid, question))[0];

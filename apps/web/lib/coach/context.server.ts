@@ -35,6 +35,7 @@ import { parseLines, parseReviewContent, parseReviewProgress, type ReviewContent
 import { cache } from "react";
 import { ApiError } from "@/lib/api/api-error";
 import type { Viewer } from "@/lib/auth/viewer";
+import { openingOfGame } from "@repo/chess-import/opening-name";
 import type { PoolRatings } from "@/lib/games/displayed-rating";
 import { ratingPoolOf, type TimeClass } from "@repo/game-core/rules/timeClass";
 import { isProvisional } from "@repo/game-core/rating/game";
@@ -108,6 +109,9 @@ export type CoachGameRow = {
   content: unknown;
   progress: unknown;
   legendName: string | null;
+  /** Round 7: the openings library's authored notes for the game's opening (or its family), when it has any. */
+  openingNotesName?: string | null;
+  openingNotes?: unknown;
 };
 
 const GAME_COLUMNS = Prisma.sql`
@@ -122,12 +126,22 @@ const GAME_COLUMNS = Prisma.sql`
 /** RT1 (game scope): one statement by the game's unique ref, the viewer's own player row only. */
 export function coachGameSql(viewerId: bigint, ref: string): Prisma.Sql {
   return Prisma.sql`
-    SELECT ${GAME_COLUMNS}, lc.facts->>'historicalName' AS "legendName"
+    SELECT ${GAME_COLUMNS}, lc.facts->>'historicalName' AS "legendName",
+           notes.name AS "openingNotesName", notes."moveNotes" AS "openingNotes"
       FROM games g
       JOIN game_players gp ON gp."gameId" = g.id AND gp."userId" = ${viewerId}
       LEFT JOIN game_analyses a ON a."gameId" = g.id
       LEFT JOIN player_reviews pr ON pr."gameId" = gp."gameId" AND pr.color = gp.color
       LEFT JOIN legend_comparisons lc ON lc."gameId" = g.id AND lc."userId" = gp."userId"
+      -- Round 7: the openings library's authored notes (Phase 8 J8, openings."moveNotes") for this opening: the same
+      -- name first, then its family (the name before ":"), then the same ECO code; mainline rows only.
+      LEFT JOIN LATERAL (
+        SELECT o.name, o."moveNotes"
+          FROM openings o
+         WHERE o."moveNotes" IS NOT NULL AND o."isActive" AND o."isMainline"
+           AND (o.name = g."openingName" OR o.name = split_part(g."openingName", ':', 1) OR o.eco = g."ecoCode")
+         ORDER BY (o.name = g."openingName") DESC, (o.name = split_part(g."openingName", ':', 1)) DESC, o."moveCount"
+         LIMIT 1) notes ON true
      WHERE g."referenceId" = ${ref}
      LIMIT 1`;
 }
@@ -210,8 +224,20 @@ export function coachGameOf(row: CoachGameRow): CoachGame {
     result: row.result ? (RESULTS[row.result] ?? null) : null,
     endMethod: row.endMethod,
     timeClass: row.timeClass,
-    opening: row.ecoCode || row.openingName ? { eco: row.ecoCode, name: row.openingName } : null,
+    // The review header's rule (opening-name.ts: a proper stored name without its move tail, else the book's name for
+    // the moves), so the coach names the same opening the review shows (run 5 Q9: "B08 Pirc" in the header, no opening
+    // claim in the coach).
+    opening: (() => {
+      const o = openingOfGame({ name: row.openingName, eco: row.ecoCode, startingFen: row.startingFen, moves: row.moves ? row.moves.split(" ").filter(Boolean) : [] });
+      return o ? { eco: o.eco ?? null, name: o.name } : null;
+    })(),
     userRating: intOrNull(row.ratingBefore),
+    ...(() => {
+      // The authored notes as the coach quotes them (verbatim, with the opening they belong to).
+      const n = row.openingNotes as { notes?: unknown } | null | undefined;
+      const list = n && Array.isArray(n.notes) ? n.notes.filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.slice(0, 200)) : [];
+      return row.openingNotesName && list.length > 0 ? { openingNotes: { opening: row.openingNotesName.slice(0, 120), notes: list.slice(0, 12) } } : {};
+    })(),
     moments: (content?.moments ?? []).map((m) => ({ ply: m.ply })),
     bestPly: content?.bestPly ?? null,
     planChips: progress?.planChips ?? null,
@@ -328,7 +354,7 @@ export function threadTitle(game: CoachGame | null): string {
 /** The game thread's per-ply view (null until the analysis is done: the screen shows `not_ready`). */
 export function gamePlyView(game: CoachGame, opts: { ply?: number; explain?: boolean; legendChip: boolean }): PlyView | null {
   if (game.analysis.status !== "done") return null;
-  return buildPlyView({
+  const view = buildPlyView({
     ...game.input,
     ply: opts.ply ?? defaultPly(game.input),
     explain: opts.explain === true,
@@ -336,6 +362,19 @@ export function gamePlyView(game: CoachGame, opts: { ply?: number; explain?: boo
     explainedPlies: game.explainedPlies,
     legendName: opts.legendChip ? game.legendName : null,
   }) as PlyView;
+  return withExplainLabel(view);
+}
+
+/**
+ * Round 7 D3 (staging runs 1, 4, 5: the review showed "After 7.Bh6", the coach "After 6…a5" with "Explain 7.Bh6"):
+ * the explain card is about the move PLAYED FROM the board's position (plan T1: the board shows the position after
+ * 18…Bg3 with White to move, the card explains 19.Qd2), so the board's label names that move: "Before 7.Bh6 · White to
+ * move". Without an explain card the label stays "After <last move> · … to move".
+ */
+export function withExplainLabel(view: PlyView): PlyView {
+  if (!view.explain) return view;
+  const rest = view.position.label.includes(" · ") ? view.position.label.slice(view.position.label.indexOf(" · ")) : "";
+  return { ...view, position: { ...view.position, label: `Before ${view.explain.san}${rest}`.slice(0, 60) } };
 }
 
 /**

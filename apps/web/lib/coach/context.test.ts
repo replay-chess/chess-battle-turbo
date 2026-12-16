@@ -110,7 +110,9 @@ describe("per-ply views", () => {
     const game = coachGameOf(g01Row());
     const view = PlyView.parse(gamePlyView(game, { ply: G01.askedPly, explain: true, legendChip: false }));
     assert.equal(view.ply, 36);
-    assert.equal(view.position.label, "After 18…Bg3 · White to move");
+    // Round 7 D3: with the explain card the label names the move it explains (the board is the position before it).
+    assert.equal(view.position.label, "Before 19.Qd2 · White to move");
+    assert.equal(gamePlyView(game, { ply: G01.askedPly, explain: false, legendChip: false })!.position.label, "After 18…Bg3 · White to move");
     assert.equal(view.explain?.question, "Why was 19.Qd2 a miss?");
     assert.equal(view.explain?.cached, false);
     assert.ok(view.suggestions.some((s) => s.key === "why_marked"));

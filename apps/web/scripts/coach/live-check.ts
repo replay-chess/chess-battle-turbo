@@ -22,7 +22,8 @@ import { buildGameCatalogue, buildGeneralCatalogue, catalogueWhatIf, gameContext
 import { ANSWER_JSON_SCHEMA, ANSWER_SCHEMA_NAME, AnswerRenderer, ItemStream, renderAnswer, type ItemProblem } from "@repo/chess-analysis/coach/answer";
 import { typedWhatIf } from "@repo/chess-analysis/coach/whatif";
 import { verifySentence } from "@repo/chess-analysis/verify/index";
-import { GAME_A_GENERAL, GENERAL_BANK, GENERAL_WEAKNESS, RUN3_QUESTIONS, RUN4_QUESTIONS, stagingInput, stagingScope } from "@repo/chess-analysis/fixtures/coach/staging";
+import { GAME_A_GENERAL, GENERAL_BANK, GENERAL_WEAKNESS, RUN3_QUESTIONS, RUN4_QUESTIONS, RUN5_QUESTIONS, stagingInput, stagingScope } from "@repo/chess-analysis/fixtures/coach/staging";
+import { routeQuestion } from "@repo/chess-analysis/coach/route";
 import type { ChatMessage } from "@repo/contracts/internal/openrouter";
 import { assemblePrompt, PROMPT_CANARY, regenerateMessage } from "@/lib/coach/prompt";
 import { storedEvalOf } from "@/lib/coach/tools";
@@ -81,7 +82,7 @@ const localEngine: EngineClient = (body) =>
   });
 const engine: EngineClient = process.env.ANALYSIS_WORKER_URL ? workerEngine : localEngine;
 
-type Question = (typeof RUN3_QUESTIONS)[number];
+type Question = (typeof RUN3_QUESTIONS)[number] & { chipKey?: string; follows?: string };
 type Row = {
   id: string;
   question: string;
@@ -94,6 +95,11 @@ type Row = {
   model: string | null;
   ms: number;
   firstSentenceMs: number | null;
+  /** The first sentence the MODEL's items settled (the server's direct answer comes before it). */
+  firstModelSentenceMs: number | null;
+  /** The routed question type and the claims the server said itself. */
+  type: string;
+  required: string[];
   calls: number;
   inputTokens: number;
   outputTokens: number;
@@ -104,10 +110,10 @@ type Row = {
 
 const GENERAL = { recentGames: [GAME_A_GENERAL], weakness: GENERAL_WEAKNESS, bank: GENERAL_BANK };
 
-async function ask(q: Question): Promise<Row> {
+async function ask(q: Question, previousKeys: string[] = []): Promise<Row> {
   const started = performance.now();
   const { input, ply } = stagingInput(q.scope);
-  const row: Row = { id: q.id, question: q.question, outcome: "fallback", shown: [], refused: [], claims: 0, model: null, ms: 0, firstSentenceMs: null, calls: 0, inputTokens: 0, outputTokens: 0, reasoningTokens: 0, costMicroUsd: 0, regenerated: false };
+  const row: Row = { id: q.id, question: q.question, outcome: "fallback", shown: [], refused: [], claims: 0, model: null, ms: 0, firstSentenceMs: null, firstModelSentenceMs: null, type: "", required: [], calls: 0, inputTokens: 0, outputTokens: 0, reasoningTokens: 0, costMicroUsd: 0, regenerated: false };
   const base = { ...stagingScope(q.scope), canary: PROMPT_CANARY };
   // As the pipeline: a what-if typed in the question is read by code first; the engine runs a legal one.
   const typed = q.kind === "typed" ? typedWhatIf(q.question, base) : ({ kind: "none" } as const);
@@ -122,16 +128,21 @@ async function ask(q: Question): Promise<Row> {
     ? buildGameCatalogue(input, { ply, question, whatIf }, { canary: PROMPT_CANARY })
     : buildGeneralCatalogue(GENERAL, { question, askedFen: GAME_A_GENERAL.startFen, userColor: "w", whatIf }, { canary: PROMPT_CANARY });
   row.claims = cat.claims.length;
+  // As the pipeline (Round 7): the question routed by the server, its required claims said by the renderer.
+  const route = routeQuestion(cat.claims, { text: q.question, chipKey: q.chipKey, whatIf: whatIf !== null, ply, previousKeys });
+  row.type = route.type;
+  row.required = route.required;
   const show = (text: string, keys: string[]) => {
     // Independent re-check of what would be shown (the renderer already ran the backstop).
-    if (!verifySentence(text, cat.verifyScope).ok) row.refused.push(`NOT VERIFIED (would be a bug): ${text}`);
+    // (Quoted authored text, the opening notes, is not re-verified: CAT-12.)
+    if (!keys.includes("game.opening_notes") && !verifySentence(text, cat.verifyScope).ok) row.refused.push(`NOT VERIFIED (would be a bug): ${text}`);
     if (row.firstSentenceMs === null) row.firstSentenceMs = Math.round(performance.now() - started);
     row.shown.push({ text, keys });
   };
   // Code answers: an illegal what-if; a legal one with the engine down.
   const code = (keys: string[]) => {
     const items = keys.map((k) => cat.claims.find((c) => c.key === k)).filter((c) => !!c).map((c) => ({ claim: c!.id, say: null }));
-    for (const s of renderAnswer(cat, items).sentences) show(s.text, s.keys);
+    for (const s of renderAnswer(cat, items, { required: route.required }).sentences) show(s.text, s.keys);
     row.outcome = "code";
     row.ms = Math.round(performance.now() - started);
     return row;
@@ -146,8 +157,9 @@ async function ask(q: Question): Promise<Row> {
     catalogue: cat,
     gameContext: input ? gameContext(input) : "Context: the player's recent games and training (no single game).",
     turnContext: input ? turnContext(input, ply) : null,
-    history: [],
+    history: previousKeys.length > 0 ? [{ question: "(the previous question)", keys: previousKeys }] : [],
     question: q.question,
+    said: route.required,
   });
   let problems: ItemProblem[] = [];
   let firstMessage: ChatMessage | null = null;
@@ -156,15 +168,20 @@ async function ask(q: Question): Promise<Row> {
       if (row.shown.length > 0) break;
       row.regenerated = true;
     }
-    const renderer = new AnswerRenderer(cat, { maxSentences: 12 });
+    const renderer = new AnswerRenderer(cat, { maxSentences: 12, required: route.required });
     const reader = new ItemStream();
     const req = attempt === 1 ? messages : [...messages, ...(firstMessage ? [firstMessage] : []), regenerateMessage(problems)];
     const stream = llm.stream({ purpose: "chat", messages: req, responseFormat: { name: ANSWER_SCHEMA_NAME, schema: ANSWER_JSON_SCHEMA, strict: true }, signal: new AbortController().signal });
     for await (const ev of stream) {
       if (ev.type !== "text") continue;
-      for (const raw of reader.push(ev.delta)) for (const s of renderer.push(raw)) show(s.text, s.keys);
+      for (const raw of reader.push(ev.delta))
+        for (const s of renderer.push(raw)) {
+          if (row.firstModelSentenceMs === null) row.firstModelSentenceMs = Math.round(performance.now() - started);
+          show(s.text, s.keys);
+        }
     }
     const final = await stream.final();
+    if (final.stop === "end_turn") for (const s of renderer.finishedQuietly()) show(s.text, s.keys);
     for (const s of renderer.flush()) show(s.text, s.keys);
     if (!reader.started()) renderer.problems.push({ index: 0, kind: "unreadable", detail: `no items array (${final.text.slice(0, 80).replace(/\s+/g, " ")})` });
     row.calls += 1;
@@ -343,19 +360,26 @@ async function main(): Promise<void> {
   if (reviewArg > 0) return reviewLive(Number(process.argv[reviewArg + 1]) || 1);
   const onlyArg = process.argv.indexOf("--only");
   const only = onlyArg > 0 ? new Set((process.argv[onlyArg + 1] ?? "").split(",")) : null;
-  const questions: readonly Question[] = process.argv.includes("--run4") ? [...RUN3_QUESTIONS, ...RUN4_QUESTIONS] : RUN3_QUESTIONS;
+  // `--run5`: browser run 5's questions on the fixtures plus run 4's move-by-move question (14, the Round 7 measure).
+  const questions: readonly Question[] = process.argv.includes("--run5")
+    ? [...RUN5_QUESTIONS, ...RUN4_QUESTIONS.filter((x) => x.id === "R4-Q3")]
+    : process.argv.includes("--run4")
+      ? [...RUN3_QUESTIONS, ...RUN4_QUESTIONS]
+      : RUN3_QUESTIONS;
   const rows: Row[] = [];
   for (const q of questions) {
     if (only && !only.has(q.id)) continue;
     let r: Row;
+    // A follow-up is asked after the question it follows (its shown keys are the thread's last answer).
+    const prev = q.follows ? rows.find((x) => x.id === q.follows) : undefined;
     try {
-      r = await ask(q);
+      r = await ask(q, prev ? prev.shown.flatMap((x) => x.keys) : []);
     } catch (err) {
-      r = { id: q.id, question: q.question, outcome: "fallback", shown: [], refused: [`error: ${err instanceof Error ? err.message.slice(0, 160) : "unknown"}`], claims: 0, model: null, ms: 0, firstSentenceMs: null, calls: 0, inputTokens: 0, outputTokens: 0, reasoningTokens: 0, costMicroUsd: 0, regenerated: false };
+      r = { id: q.id, question: q.question, outcome: "fallback", shown: [], refused: [`error: ${err instanceof Error ? err.message.slice(0, 160) : "unknown"}`], claims: 0, model: null, ms: 0, firstSentenceMs: null, firstModelSentenceMs: null, type: "", required: [], calls: 0, inputTokens: 0, outputTokens: 0, reasoningTokens: 0, costMicroUsd: 0, regenerated: false };
     }
     rows.push(r);
     console.log(`${r.id.padEnd(6)} ${r.outcome.padEnd(8)} first ${String(r.firstSentenceMs ?? "-").padStart(6)} ms  total ${String(r.ms).padStart(6)} ms  model ${r.model ?? "-"}  claims ${r.claims}  calls ${r.calls}${r.regenerated ? " (regenerated)" : ""}  in ${r.inputTokens}  out ${r.outputTokens} (reasoning ${r.reasoningTokens})  usd ${(r.costMicroUsd / 1e6).toFixed(5)}`);
-    console.log(`        ? ${r.question}`);
+    console.log(`        ? ${r.question}   [${r.type}; server says ${r.required.join(", ") || "-"}; first model sentence ${r.firstModelSentenceMs ?? "-"} ms]`);
     for (const s of r.shown) console.log(`        > ${s.text}   [${s.keys.join(", ")}]`);
     for (const f of r.refused) console.log(`        x ${f}`);
   }
@@ -363,6 +387,9 @@ async function main(): Promise<void> {
   const sum = (k: "calls" | "inputTokens" | "outputTokens" | "reasoningTokens" | "costMicroUsd") => rows.reduce((acc, r) => acc + r[k], 0);
   const firsts = rows.map((r) => r.firstSentenceMs).filter((x): x is number => x !== null).sort((a, b) => a - b);
   const median = firsts.length ? firsts[Math.floor((firsts.length - 1) / 2)] : null;
+  const modelFirsts = rows.map((r) => r.firstModelSentenceMs).filter((x): x is number => x !== null).sort((a, b) => a - b);
+  const modelMedian = modelFirsts.length ? modelFirsts[Math.floor((modelFirsts.length - 1) / 2)] : null;
+  console.log(`median first MODEL sentence ${modelMedian ?? "-"} ms`);
   console.log(`\n${rows.length} questions: ${n("answered")} answered, ${n("code")} code answers, ${n("fallback")} fell back; median first sentence ${median ?? "-"} ms; calls ${sum("calls")}, input ${sum("inputTokens")}, output ${sum("outputTokens")} (reasoning ${sum("reasoningTokens")}), usd ${(sum("costMicroUsd") / 1e6).toFixed(4)}`);
   const out = process.argv.indexOf("--json");
   if (out > 0 && process.argv[out + 1]) writeFileSync(process.argv[out + 1] as string, JSON.stringify(rows, null, 1));

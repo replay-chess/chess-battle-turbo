@@ -94,7 +94,8 @@ describe("CO-1 coach context (Postgres)", { skip: url ? false : "TEST_DATABASE_U
     assert.deepEqual(ctx.messages[3]!.fallback?.engineLine, view.engineLine);
     assert.equal(ctx.nextCursor, null);
     assert.equal(ctx.plyView?.ply, 36);
-    assert.equal(ctx.plyView?.position.label, "After 18…Bg3 · White to move");
+    // Round 7 D3 (CAT-11): with the explain card the board's label names the move it explains.
+    assert.equal(ctx.plyView?.position.label, "Before 19.Qd2 · White to move");
     assert.equal(ctx.plyView?.explain?.question, "Why was 19.Qd2 a miss?");
     assert.equal(ctx.plyView?.explain?.cached, false, "the review text is still the template");
   });
