@@ -20,7 +20,7 @@ import {
   ZONE,
 } from "./copy";
 
-const MINOR = new Set(["a", "an", "the", "to", "of", "for", "and", "or", "in", "on", "at", "as"]);
+const MINOR = new Set(["a", "an", "the", "to", "of", "for", "and", "or", "in", "on", "at", "as", "with"]);
 function isTitleCase(text: string): boolean {
   const words = text.split(/[\s·:]+/).filter((w) => /\p{L}/u.test(w));
   return words.every((w, i) => {
@@ -38,7 +38,9 @@ test("every button label is Title Case", () => {
     const texts =
       key === "moreActions"
         ? [BUTTONS.moreActions([BUTTONS.resign, BUTTONS.flip, BUTTONS.soundItem])]
-        : typeof value === "function"
+        : key === "newChallengeWith"
+          ? [BUTTONS.newChallengeWith("Martin K")]
+          : typeof value === "function"
           ? [value(true as never), value("b" as never)]
           : [value];
     for (const t of texts) assert.ok(isTitleCase(String(t)), `${key}: "${t}"`);
@@ -72,6 +74,10 @@ test("design copy of the toast-led states (plan 4.3)", () => {
   assert.equal(t("rematch_declined"), "martin_k declined the rematch.");
   assert.equal(t("rematch_expired", { reason: "left" }), "Rematch offer expired: martin_k left.");
   assert.equal(t("rematch_expired", { reason: "timeout" }), "Rematch offer expired.");
+  // fix-r6: a late offer the server refused, and one refused because the opponent already left.
+  assert.equal(t("rematch_expired", { reason: "closed" }), "The rematch window has closed. Start a new challenge with martin_k instead.");
+  assert.equal(t("rematch_expired", { reason: "unavailable" }), "martin_k has left the game, so a rematch can’t be offered. Start a new challenge instead.");
+  assert.equal(BUTTONS.newChallengeWith("martin_k"), "New Challenge with martin_k");
   assert.equal(t("server_error"), "Something went wrong on the game server.");
   assert.equal(t("already_ended"), "This game has already ended.");
   assert.equal(t("study_reconnect"), "Reconnecting… the study timer keeps running.");

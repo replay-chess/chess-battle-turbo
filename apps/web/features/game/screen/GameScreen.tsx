@@ -18,6 +18,7 @@ import { useLiveGame } from "../live/useLiveGame";
 import type { JoinFailure } from "../live/useGameSocket";
 import { BotGameScreen } from "./BotGameScreen";
 import { GameView } from "./GameView";
+import { PositionSlugContext } from "./rechallengeContext";
 
 const LegacyGame = dynamic(() => import("../legacy/GamePageContent").then((m) => m.GamePageContent), {
   ssr: false,
@@ -40,9 +41,11 @@ export type GameScreenProps = {
   pairCapped?: boolean;
   /** The viewer's user ref (the legacy screen needs it). */
   viewerRef: string;
+  /** fix-r6: the started-from practice position (the card's "New Challenge with <name>" repeats it). */
+  positionSlug?: string | null;
 };
 
-export function GameScreen({ snapshot, flags, viewerRef, pairCapped = false }: GameScreenProps) {
+export function GameScreen({ snapshot, flags, viewerRef, pairCapped = false, positionSlug = null }: GameScreenProps) {
   if (snapshot.mode === "BOT") {
     return (
       <V3Stage>
@@ -55,7 +58,9 @@ export function GameScreen({ snapshot, flags, viewerRef, pairCapped = false }: G
   }
   return (
     <V3Stage>
-      <LiveGameScreen snapshot={snapshot} pairCapped={pairCapped} />
+      <PositionSlugContext.Provider value={positionSlug}>
+        <LiveGameScreen snapshot={snapshot} pairCapped={pairCapped} />
+      </PositionSlugContext.Provider>
     </V3Stage>
   );
 }

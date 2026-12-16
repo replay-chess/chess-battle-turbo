@@ -7,7 +7,7 @@ import { notFound, redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth/viewer";
 import { pageGateRedirect } from "@/lib/auth/guards";
 import { getFlags } from "@/lib/flags";
-import { getGameSnapshot } from "@/lib/games/snapshot.server";
+import { getGameRead } from "@/lib/games/snapshot.server";
 import { withOwnProvisional } from "@/lib/games/displayed-rating";
 import { GameScreen } from "@/features/game/screen/GameScreen";
 import { SeedRatingResult } from "@/features/game/live/SeedRatingResult";
@@ -25,8 +25,9 @@ export default async function GamePage({ params }: { params: Promise<{ ref: stri
   const viewer = await getViewer();
   if (!viewer) redirect(`/sign-in?redirect_url=${encodeURIComponent(returnTo)}`);
 
-  const snapshot = await getGameSnapshot(ref, viewer);
-  if (!snapshot) notFound();
+  const read = await getGameRead(ref, viewer);
+  if (!read) notFound();
+  const snapshot = read.snapshot;
 
   const lapsedLivePlayer = snapshot.you.role === "player" && snapshot.status === "IN_PROGRESS";
   const target = pageGateRedirect(viewer, { returnTo });
@@ -58,6 +59,7 @@ export default async function GamePage({ params }: { params: Promise<{ ref: stri
         flags={{ gameV3: flags["game-v3"], liveProtocolV2: flags["live-protocol-v2"] }}
         viewerRef={viewer.ref}
         pairCapped={pairCapped}
+        positionSlug={read.row.positionSlug ?? null}
       />
     </>
   );

@@ -18,6 +18,12 @@ export const DRAW_COOLDOWN_PLIES = 4;
 export const REMATCH_MS = 30_000;
 export const REMATCH_MAX_OFFERS = 3;
 export const POST_GAME_RETENTION_MS = 60_000;
+/**
+ * fix-r6 (run 8 "Rated play": Rematch pressed 3.5 min after the end said "offered" and reached nobody): a rematch can
+ * be offered only this long after the end, the time the ended session stays in the socket's memory (an open offer
+ * keeps it longer). Later the server answers `rematch:offer` with `expired` and the card offers a new challenge.
+ */
+export const REMATCH_WINDOW_MS = POST_GAME_RETENTION_MS;
 export const WAITING_RETENTION_MS = 600_000;
 export const RESUME_MAX_WAIT_MS = 60_000;
 export const LAG_CREDIT_MAX_MS = 250;

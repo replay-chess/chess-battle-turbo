@@ -18,11 +18,32 @@ import { BUTTONS, copyCtx, newGameHref, ratingChangeLine, resultCopy } from "../
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useRatingResult } from "../live/ratingResults";
 import { useController, useGame, useView } from "./GameContext";
+import type { GameState } from "@repo/game-core/machine/types";
+import { rematchWindowEndsAt } from "../rechallenge";
 import { IconArrow, IconDownload, IconLink, IconNext, IconReload, IconShare } from "./icons";
 
 // "Watch another game" opens for spectators of an ended game only: its dialog and the live-list query load on the
 // first open, not with every game page (/game/[ref] First Load JS is held to 600 kB gz by check-bundle-budgets.mjs).
 const LiveGamesSheet = lazy(() => import("./LiveGamesSheet").then((m) => ({ default: m.LiveGamesSheet })));
+// fix-r6: the challenge client loads only when the card offers a new challenge (past the rematch window).
+const NewChallengeButton = lazy(() => import("./NewChallengeButton").then((m) => ({ default: m.NewChallengeButton })));
+
+/**
+ * fix-r6 (run 8 "Rated play"): true while a rematch may still be offered (REMATCH_WINDOW_MS after the end on the
+ * server's clock); re-renders once when the window closes, so the card switches to "New Challenge with <name>".
+ */
+export function useRematchWindowOpen(state: Pick<GameState, "phase" | "result">, serverNow: () => number): boolean {
+  const endsAt = rematchWindowEndsAt(state);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (endsAt === null) return;
+    const left = endsAt - serverNow();
+    if (left <= 0) return;
+    const id = setTimeout(() => setTick((n) => n + 1), left + 20);
+    return () => clearTimeout(id);
+  }, [endsAt, serverNow]);
+  return endsAt !== null && serverNow() < endsAt;
+}
 
 // P8 (phase-08 S3, IC §0.16): `legendTeaser` (the legend practice "Coach review" teaser, before P3's `legend` block)
 // and `actions` (a legend game's own action row: it replaces the card's CTA row and share group; the review primary
@@ -92,6 +113,7 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   const state = useGame((g) => g.state);
   // A bot Rematch / Restart in flight (fix-b, staging m13): both buttons wait, the pressed one says so.
   const creating = useGame((g) => g.bot?.creating ?? null);
+  const rematchClosed = useGame((g) => g.rematchClosed ?? false);
   const [share, setShare] = useState(false);
   const [copied, setCopied] = useState(false);
   const [watchOpen, setWatchOpen] = useState(false);
@@ -104,6 +126,7 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   // fix-r5 F2 (staging 2026-12-16, 600 × 440: in the two-column layout only "DEFEAT" showed and no sheet opened): on a
   // short side-mode stage (game.css shows .g-sheetprobe only there) the game's end opens the card in the Result sheet
   // by itself, once, as GameActionBar does for the folded stack layout; the panel's own copy stays for later.
+  const windowOpen = useRematchWindowOpen(state, controller.serverNow);
   const probe = useRef<HTMLSpanElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const autoOpened = useRef(false);
@@ -142,7 +165,12 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   const bot = state.mode === "BOT";
   const tournament = state.mode === "TOURNAMENT";
   const oppOnline = state.players[ctx.me === "w" ? "b" : "w"].online;
-  const canRematch = player && !aborted && !bot && (state.mode === "FRIEND" || state.mode === "ONLINE") && !state.rematch;
+  const humanRematchable = player && !aborted && !bot && (state.mode === "FRIEND" || state.mode === "ONLINE") && !state.rematch;
+  // fix-r6: Rematch only while the server would take it (inside the window, opponent still in the room, never refused);
+  // otherwise a new challenge with the same settings, colours swapped. Never an "offered" that reaches nobody.
+  const canRematch = humanRematchable && windowOpen && oppOnline && !rematchClosed;
+  const canRechallenge = humanRematchable && !canRematch;
+  const oppDisplayName = ctx.names[ctx.me === "w" ? "b" : "w"];
   const newHref = newGameHref(state, playHubV3);
 
   const copyLink = async () => {
@@ -219,12 +247,23 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
                     trackGame("game_over_cta", { cta: "rematch" });
                     controller.offerRematch();
                   }}
-                  disabled={!oppOnline}
                   data-testid="rematch-button"
                 >
                   <IconReload size={14} />
                   {BUTTONS.rematch}
                 </button>
+              ) : null}
+              {canRechallenge ? (
+                <Suspense
+                  fallback={
+                    <button type="button" className="g-act" disabled data-testid="new-challenge">
+                      <IconReload size={14} />
+                      {BUTTONS.newChallengeWith(oppDisplayName)}
+                    </button>
+                  }
+                >
+                  <NewChallengeButton name={oppDisplayName} />
+                </Suspense>
               ) : null}
               {bot && player ? (
                 <>

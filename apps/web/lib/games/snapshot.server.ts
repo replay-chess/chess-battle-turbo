@@ -228,9 +228,13 @@ export async function loadGameSnapshot(
  * Membership is decided by the page (requireMemberPage with `allowLapsedLivePlayer`).
  */
 export const getGameSnapshot = cache(async (ref: string, viewer: { id: bigint } | null, nowMs?: number): Promise<GameSnapshot | null> => {
+  return (await getGameRead(ref, viewer, nowMs))?.snapshot ?? null;
+});
+
+/** The same read with the row (memoised per request): the page also needs the started-from position's slug (fix-r6). */
+export const getGameRead = cache(async (ref: string, viewer: { id: bigint } | null, nowMs?: number): Promise<SnapshotRead | null> => {
   if (!viewer) return null;
-  const read = await loadGameSnapshot(rawDb(prisma), ref, viewer.id, nowMs ?? Date.now());
-  return read?.snapshot ?? null;
+  return loadGameSnapshot(rawDb(prisma), ref, viewer.id, nowMs ?? Date.now());
 });
 
 /** ETag of a finished game's snapshot (`private-etag` tier): stable until the row changes. */

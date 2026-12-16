@@ -3,7 +3,7 @@
 // The swappable block at the top of the panel (desktop, iPad L) or under the board (phones, iPad P): plan 4.3
 // "Zone" column. One component per zone; PanelZone picks by `view.zone` (precedence is game-core's).
 
-import { useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { restartStage } from "@repo/game-core/client/viewState";
 import { FIRST_MOVE_MS, GRACE_MS, STUDY_SECONDS_NON_INITIAL } from "@repo/game-core/constants";
@@ -22,6 +22,8 @@ import { Ring } from "../Ring";
 import { IconReload } from "../icons";
 
 const noopSubscribe = () => () => {};
+// fix-r6: an ended FRIEND / ONLINE game opened later offers a new challenge with the same settings (colours swapped).
+const NewChallengeButton = lazy(() => import("../NewChallengeButton").then((m) => ({ default: m.NewChallengeButton })));
 
 export function LoadingZone() {
   return (
@@ -328,6 +330,14 @@ export function EndedZone() {
           {BUTTONS.backToPlay}
         </Link>
       </div>
+      {/* fix-r6 (run 8: after a reload "This game has already ended" had no way to play the opponent again). */}
+      {player && (state.mode === "FRIEND" || state.mode === "ONLINE") && state.result?.method !== "aborted" ? (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          <Suspense fallback={null}>
+            <NewChallengeButton name={ctx.names[ctx.me === "w" ? "b" : "w"]} testId="ended-new-challenge" />
+          </Suspense>
+        </div>
+      ) : null}
     </div>
   );
 }

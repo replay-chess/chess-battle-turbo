@@ -15,6 +15,7 @@ import {
   MOVE_ACK_MEMORY,
   REMATCH_MAX_OFFERS,
   REMATCH_MS,
+  REMATCH_WINDOW_MS,
   RESUME_MAX_WAIT_MS,
 } from "../constants";
 import type { JournalLine } from "./journal";
@@ -44,6 +45,8 @@ export interface MachineConfig {
   flapWindowMs: number;
   rematchMs: number;
   rematchMaxOffers: number;
+  /** A rematch may be offered this long after the end (the post-game retention; fix-r6). Default REMATCH_WINDOW_MS. */
+  rematchWindowMs?: number;
   resumeMaxWaitMs: number;
   drawCooldownPlies: number;
   flagSlackMs: number;
@@ -61,6 +64,7 @@ export const DEFAULT_MACHINE_CONFIG: MachineConfig = {
   flapWindowMs: GRACE_FLAPPING_WINDOW_MS,
   rematchMs: REMATCH_MS,
   rematchMaxOffers: REMATCH_MAX_OFFERS,
+  rematchWindowMs: REMATCH_WINDOW_MS,
   resumeMaxWaitMs: RESUME_MAX_WAIT_MS,
   drawCooldownPlies: DRAW_COOLDOWN_PLIES,
   flagSlackMs: FLAG_TIMER_SLACK_MS,

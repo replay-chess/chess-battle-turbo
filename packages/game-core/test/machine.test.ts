@@ -431,6 +431,31 @@ test("T16–T18: rematch offer, decline, cancel, expiry, leave, max 3, crossing,
   assert.equal((tour.do({ type: "rematchOffer", side: "w" }).ack as { code: string }).code, "not_allowed");
 });
 
+// fix-r6 (run 8 "Rated play": Rematch pressed 3.5 minutes after the end showed "offered" and reached nobody): a new
+// offer past the post-game window is refused with `expired`; an open offer of the opponent can still be accepted.
+test("rematch window: a new offer after rematchWindowMs is expired; a crossing offer inside the opponent's offer accepts", () => {
+  const ent = { w: T0 / 1000 + 3600, b: T0 / 1000 + 3600 };
+  const late = new Live().join().firstMoves("e2e4", "e7e5");
+  late.do({ type: "resign", side: "b" });
+  late.do({ type: "timer" }, DEFAULT_MACHINE_CONFIG.rematchWindowMs! - 1);
+  assert.equal((late.do({ type: "rematchOffer", side: "w" }).ack as { ok: boolean }).ok, true, "just inside the window");
+  late.do({ type: "rematchCancel", side: "w" });
+  late.do({ type: "timer" }, 1);
+  assert.equal((late.do({ type: "rematchOffer", side: "w" }).ack as { code: string }).code, "expired");
+  assert.equal(late.s.rematch, null, "nothing was offered");
+  assert.deepEqual(late.lastNames(), [], "the opponent hears nothing");
+  late.do({ type: "timer" }, 150_000);
+  assert.equal((late.do({ type: "rematchOffer", side: "b" }).ack as { code: string }).code, "expired", "3.5 min later");
+
+  const cross = new Live().join().firstMoves("e2e4", "e7e5");
+  cross.do({ type: "resign", side: "b" });
+  cross.do({ type: "timer" }, DEFAULT_MACHINE_CONFIG.rematchWindowMs! - 5_000);
+  cross.do({ type: "rematchOffer", side: "w" });
+  cross.do({ type: "timer" }, 10_000);
+  cross.do({ type: "rematchOffer", side: "b", ent });
+  assert.ok(cross.last.effects.some((e) => e.type === "createRematch"), "the open offer is still accepted past the window");
+});
+
 test("T19/T20: freeze stops the clocks and suspends deadlines; resume shifts them by the frozen time", () => {
   const g = new Live().join().firstMoves("e2e4", "e7e5");
   g.do({ type: "detach", side: "b", socketId: "b1" }, 1_000);

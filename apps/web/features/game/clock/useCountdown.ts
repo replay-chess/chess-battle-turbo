@@ -3,7 +3,7 @@
 // Countdowns rendered from absolute `endsAt` values on the server clock (P2 plan 5.2.7): study, first move,
 // reconnect grace, opponent grace, rematch offer. Ticks every 250 ms only while mounted and not yet at zero.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { formatCountdown } from "@repo/game-core/clock/format";
 
 const TICK_MS = 250;
@@ -16,9 +16,21 @@ export interface Countdown {
   progress: number;
 }
 
+const noopSubscribe = () => () => {};
+
+/**
+ * The first render's clock. `initialNow` (the snapshot's `serverNow`) is only for the hydration render, which must
+ * match the server's HTML. fix-r6 (run 8: a rematch prompt showed "1:12" for one frame before "0:30"; the disconnect
+ * notice "2:58 to return" before "0:30"): a countdown that mounts later (an offer, a disconnect mid-game) starts from
+ * the live clock, never from the snapshot time of the page load, which can be minutes old by then.
+ */
+export function initialCountdownNow(hydrating: boolean, serverNow: () => number, initialNow?: number): number {
+  return hydrating && initialNow !== undefined ? initialNow : serverNow();
+}
+
 /**
  * `initialNow` must be the same on the server and the client (the snapshot's `serverNow`) so the first render
- * hydrates; the interval takes over right after.
+ * hydrates; the interval takes over right after. Mounted after hydration, it starts from `serverNow()`.
  */
 export function useCountdown(
   endsAt: number | null,
@@ -26,7 +38,9 @@ export function useCountdown(
   totalMs: number,
   initialNow?: number,
 ): Countdown {
-  const [now, setNow] = useState(() => initialNow ?? serverNow());
+  // false while hydrating (the server snapshot), true for every render after hydration and for later mounts.
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const [now, setNow] = useState(() => initialCountdownNow(!hydrated, serverNow, initialNow));
   const left = endsAt === null ? 0 : Math.max(0, endsAt - now);
 
   useEffect(() => {
