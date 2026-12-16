@@ -45,7 +45,7 @@ const PATTERNS: readonly [QuestionType, RegExp][] = [
   ["trap", /\b(?:trap(?:ped|s)?|in danger of being|get (?:lost|caught|stuck)|stuck)\b/i],
   // Round 9 item H (run 8 #25 restated the threats; #26 led with an unasked grade).
   ["defend", /\b(?:how (?:do|should|can|could) i (?:deal with|defend|stop|meet|handle|answer|parry|cope with)|defend against|deal with (?:it|that|those|the|this)|stop (?:it|that|the threat))\b/i],
-  ["material_eval", /\b(?:material is (?:equal|level|even)|(?:equal|level|even) material|why does the engine (?:say|think|rate|give|like)|why (?:am i|is (?:it|white|black)) (?:winning|losing|better|worse)|despite (?:the )?material|a piece (?:up|down) but)\b/i],
+  ["material_eval", /\b(?:material is (?:equal|level|even)|(?:equal|level|even) material|why does the engine (?:say|think|rate|give|like)|why am i (?:winning|losing|better|worse)|why is (?:white|black) (?:winning|losing|better|worse)|despite (?:the )?material|a piece (?:up|down) but)\b/i],
   ["line_explain", /\b(?:move by move|step by step|one move at a time|walk me through|explain (?:the|that|this|his|her|their|its) (?:line|idea|sequence|variation)|what(?:'s| is) the (?:idea|point) of)\b/i],
   ["safe", /\b(?:safe(?:ly)?|which squares?|where (?:can|could|should) (?:my|the|it|i)\b.*\b(?:go|move|retreat)|retreat|escape)\b/i],
   ["undefended", /\b(?:undefended|unprotected|unguarded|hanging|loose|en prise|defended|defenceless|defenseless|can be taken|protected)\b/i],
@@ -254,6 +254,14 @@ export function routeQuestion(
     case "safe": {
       // Round 9 item D: the named piece's own claims (status, squares, why a square is unsafe, the threat to it).
       const mob = keys(/^mob\.[a-h][1-8]\./);
+      const safeList = keys(/^safe\.[a-h][1-8]\.(?:list|none)$/);
+      // ("Where can it go safely?" on the member's move: the full list with the squares that keep the other pieces
+      // defended, then what attacks it; a trap question, or the opponent's move, gets the piece's own claims.)
+      if (type === "safe" && safeList.length > 0) {
+        const sq = safeList[0]!.split(".")[1];
+        push(...safeList, ...keys(/^safe\.[a-h][1-8]\.keeps$/), `mob.${sq}.status`, `mob.${sq}.threat`, "pos.best");
+        break;
+      }
       if (mob.length > 0) {
         const sq = mob[0]!.split(".")[1];
         const order = type === "trap" ? ["status", "squares", "threat"] : ["squares", "status", "threat"];
@@ -336,9 +344,13 @@ export function routeQuestion(
     case "eval":
       push("pos.eval", "pos.material");
       break;
-    case "weakness":
-      push("weakness.top", ...keys(/^weakness\.\d+$/));
+    case "weakness": {
+      // The profile's themes with their rates and the drill; no profile → said so, then the nearest thing: the last
+      // analysed game's own mistakes and the bank's main theme.
+      push("weakness.top", ...keys(/^weakness\.\d+$/), "study.week_plan", "weakness.none");
+      if (has.has("weakness.none")) push(...keys(/^recent\.[^.]+\.moment\.\d+$/).slice(0, 2), "bank.theme");
       break;
+    }
     case "study":
       push("study.themes", "study.week_plan", "bank.due", "weakness.top");
       break;

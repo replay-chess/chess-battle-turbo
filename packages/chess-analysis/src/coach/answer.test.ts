@@ -137,7 +137,7 @@ describe("AnswerRenderer", () => {
   it("an unknown id is dropped with its lead; a joiner before it is dropped; the rest renders", () => {
     const { sentences, problems } = renderAnswer(cat, [say("Also,"), { claim: "t999", say: null }, claim("move.0.grade"), say("and"), { claim: "zz", say: null }, claim("move.0.before")]);
     assert.deepEqual(problems.map((p) => p.kind), ["unknown_claim", "unknown_claim"]);
-    assert.deepEqual(sentences.map((s) => s.text), ["Your 9.Bxa6 was a blunder.", "Before 9.Bxa6 you were clearly better (+4.2 for White)."]);
+    assert.deepEqual(sentences.map((s) => s.text), ["Your 9.Bxa6 was a blunder.", "Before 9.Bxa6 you were winning (+4.2 for White)."]);
   });
   it("a connective with chess in it is refused and the claims still render", () => {
     const { sentences, problems } = renderAnswer(cat, [claim("move.0.grade"), say("and the knight wins it,"), claim("move.0.after")]);
@@ -215,7 +215,7 @@ describe("stored assembly and re-rendering", () => {
     const g = cat.claims.find((c) => c.key === "move.0.grade")!;
     const h = cat.claims.find((c) => c.key === "move.0.before")!;
     assert.equal(compose("Yes", [g], null), "Yes, your 9.Bxa6 was a blunder.");
-    assert.equal(compose("But,", [h], null), "But before 9.Bxa6 you were clearly better (+4.2 for White).");
-    assert.equal(compose(null, [g, h], "but"), "Your 9.Bxa6 was a blunder, but before 9.Bxa6 you were clearly better (+4.2 for White).");
+    assert.equal(compose("But,", [h], null), "But before 9.Bxa6 you were winning (+4.2 for White).");
+    assert.equal(compose(null, [g, h], "but"), "Your 9.Bxa6 was a blunder, but before 9.Bxa6 you were winning (+4.2 for White).");
   });
 });

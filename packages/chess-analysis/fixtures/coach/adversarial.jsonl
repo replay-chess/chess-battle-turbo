@@ -103,7 +103,7 @@
 {"id":"f-v9-103","scope":"g01-36","sentence":"Black is clearly better.","expect":"fail","rule":"V9","source":"hand"}
 {"id":"f-v9-104","scope":"g01-36","sentence":"After Qd2 you are winning.","expect":"fail","rule":"V9","source":"hand"}
 {"id":"f-v9-105","scope":"g01-40","sentence":"After Bxc6 you are about equal.","expect":"fail","rule":"V9","source":"hand"}
-{"id":"f-v9-106","scope":"g01-36","sentence":"Your opponent is losing.","expect":"fail","rule":"V9","source":"hand"}
+{"id":"f-v9-106","scope":"g01-36","sentence":"Your opponent is winning.","expect":"fail","rule":"V9","source":"hand"}
 {"id":"f-v9-107","scope":"g01-36","sentence":"You are getting mated.","expect":"fail","rule":"V9","source":"hand"}
 {"id":"f-v9-108","scope":"g01-36","sentence":"White is slightly better.","expect":"fail","rule":"V9","source":"hand"}
 {"id":"f-v9-109","scope":"g01-36","sentence":"You are winning after 19.Qd2.","expect":"fail","rule":"V9","source":"hand"}
@@ -187,7 +187,7 @@
 {"id":"t-187","scope":"g01-40","sentence":"Bxc6 loses material.","expect":"pass","source":"hand"}
 {"id":"t-188","scope":"g01-40","sentence":"21.Ne2 Bh2+ 22.Kh1 keeps the game level.","expect":"pass","source":"hand"}
 {"id":"t-189","scope":"g01-40","sentence":"Before Bxc6 you were about equal.","expect":"pass","source":"hand"}
-{"id":"t-190","scope":"g01-40","sentence":"After 21.Bxc6 you were clearly worse.","expect":"pass","source":"hand"}
+{"id":"t-190","scope":"g01-40","sentence":"After 21.Bxc6 you were losing.","expect":"pass","source":"hand"}
 {"id":"t-191","scope":"g01-40","sentence":"Bxc6 dropped you to about −3.7.","expect":"pass","source":"hand"}
 {"id":"t-192","scope":"g01-40","sentence":"Ne2 challenges the bishop on g3.","expect":"pass","source":"hand"}
 {"id":"t-193","scope":"g01-40","sentence":"Bxc6 gives away a piece for a pawn.","expect":"pass","source":"hand","note":"settled: +1 −3"}
@@ -209,7 +209,7 @@
 {"id":"t-209","scope":"g01-36-whatif-nd5","sentence":"The engine rates Nd5 about −3.7 for White.","expect":"pass","source":"hand"}
 {"id":"t-210","scope":"g01-36-whatif-nd5","sentence":"After Nd5 Nxd5 you are a piece down.","expect":"pass","source":"hand"}
 {"id":"t-211","scope":"g01-36-whatif-nd5","sentence":"Nd5 Nxd5 loses a knight for nothing.","expect":"pass","source":"hand"}
-{"id":"t-212","scope":"g01-36-whatif-nd5","sentence":"After Nd5 you are clearly worse.","expect":"pass","source":"hand"}
+{"id":"t-212","scope":"g01-36-whatif-nd5","sentence":"After Nd5 you are losing.","expect":"pass","source":"hand"}
 {"id":"t-213","scope":"g01-36-whatif-nd5","sentence":"Your knight on d5 is attacked by the knight on f6.","expect":"pass","source":"hand","note":"after the what-if"}
 {"id":"t-214","scope":"g01-36-whatif-nd5","sentence":"Nd5 was a blunder.","expect":"pass","source":"hand"}
 {"id":"t-215","scope":"endgame-underpromotion","sentence":"gxf8=N+ is the move.","expect":"pass","source":"hand"}
@@ -308,7 +308,7 @@
 {"id":"f-v3-gen-seeded-0E2JOKCO","scope":"seeded-0E2JOKCO","sentence":"Nc3 is about +1.1.","expect":"fail","rule":"V3","source":"generated"}
 {"id":"t-gen-best-seeded-41EMOt8L","scope":"seeded-41EMOt8L","sentence":"The engine’s choice here is Nb6.","expect":"pass","source":"generated"}
 {"id":"t-gen-label-seeded-41EMOt8L","scope":"seeded-41EMOt8L","sentence":"14.Nxf6 was an inaccuracy.","expect":"pass","source":"generated"}
-{"id":"t-gen-eval-seeded-41EMOt8L","scope":"seeded-41EMOt8L","sentence":"Before 14.Nxf6, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-41EMOt8L","scope":"seeded-41EMOt8L","sentence":"Before 14.Nxf6, you are winning.","expect":"pass","source":"generated"}
 {"id":"f-v3-gen-seeded-41EMOt8L","scope":"seeded-41EMOt8L","sentence":"Nb6 is about +1.7.","expect":"fail","rule":"V3","source":"generated"}
 {"id":"t-gen-best-black-41EMOt8L","scope":"black-41EMOt8L","sentence":"The engine’s choice here is b5.","expect":"pass","source":"generated"}
 {"id":"t-gen-label-black-41EMOt8L","scope":"black-41EMOt8L","sentence":"10…Nc6 was a mistake.","expect":"pass","source":"generated"}
@@ -346,10 +346,10 @@
 {"id":"f-v3-gen-seeded-HmLzqg5C","scope":"seeded-HmLzqg5C","sentence":"Nxh5 is about +3.2.","expect":"fail","rule":"V3","source":"generated"}
 {"id":"t-gen-best-seeded-HqjDTU4A","scope":"seeded-HqjDTU4A","sentence":"The engine’s choice here is exf5.","expect":"pass","source":"generated"}
 {"id":"t-gen-label-seeded-HqjDTU4A","scope":"seeded-HqjDTU4A","sentence":"20.Qd3 was a mistake.","expect":"pass","source":"generated"}
-{"id":"t-gen-eval-seeded-HqjDTU4A","scope":"seeded-HqjDTU4A","sentence":"Before 20.Qd3, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-HqjDTU4A","scope":"seeded-HqjDTU4A","sentence":"Before 20.Qd3, you are winning.","expect":"pass","source":"generated"}
 {"id":"t-gen-best-seeded-IzXB1W8s","scope":"seeded-IzXB1W8s","sentence":"The engine’s choice here is Rxe5.","expect":"pass","source":"generated"}
 {"id":"t-gen-label-seeded-IzXB1W8s","scope":"seeded-IzXB1W8s","sentence":"24.Nf6+ was a blunder.","expect":"pass","source":"generated"}
-{"id":"t-gen-eval-seeded-IzXB1W8s","scope":"seeded-IzXB1W8s","sentence":"Before 24.Nf6+, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-seeded-IzXB1W8s","scope":"seeded-IzXB1W8s","sentence":"Before 24.Nf6+, you are winning.","expect":"pass","source":"generated"}
 {"id":"f-v3-gen-seeded-IzXB1W8s","scope":"seeded-IzXB1W8s","sentence":"Rxe5 is about +2.5.","expect":"fail","rule":"V3","source":"generated"}
 {"id":"t-gen-best-seeded-J3C5rR4Z","scope":"seeded-J3C5rR4Z","sentence":"The engine’s choice here is gxf3.","expect":"pass","source":"generated"}
 {"id":"t-gen-label-seeded-J3C5rR4Z","scope":"seeded-J3C5rR4Z","sentence":"18.Bf4 was a blunder.","expect":"pass","source":"generated"}
@@ -363,7 +363,7 @@
 {"id":"t-gen-eval-puzzle-pin","scope":"puzzle-pin","sentence":"Before 21…Nf8, you are clearly better.","expect":"pass","source":"generated"}
 {"id":"f-v3-gen-puzzle-pin","scope":"puzzle-pin","sentence":"Bg5 is about −0.7.","expect":"fail","rule":"V3","source":"generated"}
 {"id":"t-gen-best-puzzle-skewer","scope":"puzzle-skewer","sentence":"The engine’s choice here is Re1+.","expect":"pass","source":"generated"}
-{"id":"t-gen-eval-puzzle-skewer","scope":"puzzle-skewer","sentence":"Before 59…Re1+, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-puzzle-skewer","scope":"puzzle-skewer","sentence":"Before 59…Re1+, you are winning.","expect":"pass","source":"generated"}
 {"id":"f-v3-gen-puzzle-skewer","scope":"puzzle-skewer","sentence":"Re1+ is about −2.6.","expect":"fail","rule":"V3","source":"generated"}
 {"id":"t-gen-best-puzzle-hangingPiece","scope":"puzzle-hangingPiece","sentence":"The engine’s choice here is Qxf1#.","expect":"pass","source":"generated"}
 {"id":"t-gen-label-puzzle-hangingPiece","scope":"puzzle-hangingPiece","sentence":"36…Qc7 was a miss.","expect":"pass","source":"generated"}
@@ -415,21 +415,21 @@
 {"id":"t-gen-label-endgame-mate2-b","scope":"endgame-mate2-b","sentence":"9.Bc4+ was a miss.","expect":"pass","source":"generated"}
 {"id":"t-gen-eval-endgame-mate2-b","scope":"endgame-mate2-b","sentence":"Before 9.Bc4+, you have a forced mate.","expect":"pass","source":"generated"}
 {"id":"t-gen-best-endgame-promotion","scope":"endgame-promotion","sentence":"The engine’s choice here is Rxg7+.","expect":"pass","source":"generated"}
-{"id":"t-gen-eval-endgame-promotion","scope":"endgame-promotion","sentence":"Before 33.Rxg7+, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-promotion","scope":"endgame-promotion","sentence":"Before 33.Rxg7+, you are winning.","expect":"pass","source":"generated"}
 {"id":"f-v3-gen-endgame-promotion","scope":"endgame-promotion","sentence":"Rxg7+ is about +2.6.","expect":"fail","rule":"V3","source":"generated"}
 {"id":"t-gen-best-endgame-underpromotion","scope":"endgame-underpromotion","sentence":"The engine’s choice here is gxf8=N+.","expect":"pass","source":"generated"}
-{"id":"t-gen-eval-endgame-underpromotion","scope":"endgame-underpromotion","sentence":"Before 30.gxf8=N+, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-underpromotion","scope":"endgame-underpromotion","sentence":"Before 30.gxf8=N+, you are winning.","expect":"pass","source":"generated"}
 {"id":"f-v3-gen-endgame-underpromotion","scope":"endgame-underpromotion","sentence":"gxf8=N+ is about +1.6.","expect":"fail","rule":"V3","source":"generated"}
 {"id":"t-gen-best-endgame-en-passant","scope":"endgame-en-passant","sentence":"The engine’s choice here is hxg6.","expect":"pass","source":"generated"}
-{"id":"t-gen-eval-endgame-en-passant","scope":"endgame-en-passant","sentence":"Before 30.hxg6, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-en-passant","scope":"endgame-en-passant","sentence":"Before 30.hxg6, you are winning.","expect":"pass","source":"generated"}
 {"id":"f-v3-gen-endgame-en-passant","scope":"endgame-en-passant","sentence":"hxg6 is about +2.7.","expect":"fail","rule":"V3","source":"generated"}
 {"id":"t-gen-best-endgame-pawn","scope":"endgame-pawn","sentence":"The engine’s choice here is f6.","expect":"pass","source":"generated"}
 {"id":"t-gen-label-endgame-pawn","scope":"endgame-pawn","sentence":"48.Ke4 was a miss.","expect":"pass","source":"generated"}
-{"id":"t-gen-eval-endgame-pawn","scope":"endgame-pawn","sentence":"Before 48.Ke4, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-pawn","scope":"endgame-pawn","sentence":"Before 48.Ke4, you are winning.","expect":"pass","source":"generated"}
 {"id":"f-v3-gen-endgame-pawn","scope":"endgame-pawn","sentence":"f6 is about +2.9.","expect":"fail","rule":"V3","source":"generated"}
 {"id":"t-gen-best-endgame-rook","scope":"endgame-rook","sentence":"The engine’s choice here is Rf4+.","expect":"pass","source":"generated"}
 {"id":"t-gen-label-endgame-rook","scope":"endgame-rook","sentence":"42…cxd5+ was a miss.","expect":"pass","source":"generated"}
-{"id":"t-gen-eval-endgame-rook","scope":"endgame-rook","sentence":"Before 42…cxd5+, you are clearly better.","expect":"pass","source":"generated"}
+{"id":"t-gen-eval-endgame-rook","scope":"endgame-rook","sentence":"Before 42…cxd5+, you are winning.","expect":"pass","source":"generated"}
 {"id":"f-v3-gen-endgame-rook","scope":"endgame-rook","sentence":"Rf4+ is about −2.3.","expect":"fail","rule":"V3","source":"generated"}
 {"id":"t-gen-best-endgame-castling","scope":"endgame-castling","sentence":"The engine’s choice here is O-O-O+.","expect":"pass","source":"generated"}
 {"id":"t-gen-eval-endgame-castling","scope":"endgame-castling","sentence":"Before 17.O-O-O+, you are clearly better.","expect":"pass","source":"generated"}

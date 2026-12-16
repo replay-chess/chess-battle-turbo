@@ -24,19 +24,27 @@ import {
 const cpFor = (w: number) => -Math.log(2 / (1 + (w - 50) / 50) - 1) / WIN_K;
 
 describe("eval words", () => {
-  it("band edges: 84.99 is clearly better, 85.0 is winning, and so on down", () => {
-    assert.equal(bandOfWinPct(84.99), "clearly_better");
-    assert.equal(bandOfWinPct(85), "winning");
-    assert.equal(bandOfWinPct(65), "clearly_better");
-    assert.equal(bandOfWinPct(64.99), "slightly_better");
-    assert.equal(bandOfWinPct(55), "slightly_better");
-    assert.equal(bandOfWinPct(54.99), "equal");
-    assert.equal(bandOfWinPct(45), "equal");
-    assert.equal(bandOfWinPct(44.99), "slightly_worse");
-    assert.equal(bandOfWinPct(35), "slightly_worse");
-    assert.equal(bandOfWinPct(34.99), "clearly_worse");
-    assert.equal(bandOfWinPct(15), "clearly_worse");
-    assert.equal(bandOfWinPct(14.99), "losing");
+  it("band edges (round 9 item H: ±0.5 / ±1.5 / ±3.0 pawns): 74.99 is clearly better, 75.0 is winning, and so on down", () => {
+    assert.equal(bandOfWinPct(74.99), "clearly_better");
+    assert.equal(bandOfWinPct(75), "winning");
+    assert.equal(bandOfWinPct(63.4), "clearly_better");
+    assert.equal(bandOfWinPct(63.39), "slightly_better");
+    assert.equal(bandOfWinPct(54.5), "slightly_better");
+    assert.equal(bandOfWinPct(54.49), "equal");
+    assert.equal(bandOfWinPct(45.5), "equal");
+    assert.equal(bandOfWinPct(45.49), "slightly_worse");
+    assert.equal(bandOfWinPct(36.6), "slightly_worse");
+    assert.equal(bandOfWinPct(36.59), "clearly_worse");
+    assert.equal(bandOfWinPct(25), "clearly_worse");
+    assert.equal(bandOfWinPct(24.99), "losing");
+  });
+  it("one table in pawns (run 8: +4.0 was clearly better while +5.4 was winning): +4.0, +4.1 and +5.4 are all winning", () => {
+    for (const cp of [300, 400, 410, 540]) assert.equal(evalBand(cp, "w"), "winning", String(cp));
+    for (const cp of [150, 200, 290]) assert.equal(evalBand(cp, "w"), "clearly_better", String(cp));
+    for (const cp of [50, 100, 140]) assert.equal(evalBand(cp, "w"), "slightly_better", String(cp));
+    for (const cp of [0, 30, -30, 45, -45]) assert.equal(evalBand(cp, "w"), "equal", String(cp));
+    for (const cp of [-50, -150, -300]) assert.equal(evalBand(cp, "w"), cp === -50 ? "slightly_worse" : cp === -150 ? "clearly_worse" : "losing", String(cp));
+    assert.equal(evalBand(-440, "w"), "losing");
   });
   it("words by subject: the same eval flips for the other side", () => {
     assert.equal(evalWords(290, "w"), "clearly better");
@@ -58,10 +66,10 @@ describe("eval words", () => {
     assert.equal(mateFor(120, "w"), null);
   });
   it("V9 allows the neighbouring band within 2 Win% of a threshold", () => {
-    const near = Math.round(cpFor(65.8));
+    const near = Math.round(cpFor(64.3));
     assert.deepEqual(acceptedBands(near, "w").sort(), ["clearly_better", "slightly_better"]);
-    assert.deepEqual(acceptedBands(290, "w"), ["clearly_better"]);
-    assert.deepEqual(acceptedBands(290, "b"), ["clearly_worse"]);
+    assert.deepEqual(acceptedBands(230, "w"), ["clearly_better"]);
+    assert.deepEqual(acceptedBands(230, "b"), ["clearly_worse"]);
   });
 });
 

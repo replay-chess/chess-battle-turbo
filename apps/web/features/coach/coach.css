@@ -199,9 +199,9 @@
   }
   [data-rc-coach] .co-ver > svg { width: 10px; height: 10px; flex: none; }
   [data-rc-coach] .co-caption { font: 500 0.625rem var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
-  /* a stored answer streamed again (`meta.replay`): "Earlier answer" above its text (the caption's look) */
-  [data-rc-coach] .co-coach[data-replay] > .co-coach__body::before {
-    content: "Earlier answer"; font: 500 0.625rem var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft);
+  /* a stored answer streamed again (`meta.replay`): "Same answer as before" above its text (the caption's look) */
+  [data-rc-coach] .co-coach__replay {
+    display: block; font: 500 0.625rem var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft);
   }
   [data-rc-coach] .co-thinking { display: flex; gap: 10px; align-items: center; }
   [data-rc-coach] .co-thinking__lbl { font: 0.8125rem var(--font-mono); letter-spacing: 0.12em; color: var(--cb-text-soft); }

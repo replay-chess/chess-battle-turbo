@@ -600,6 +600,13 @@ export function summaryKeys(cats: ReviewCatalogues): string[] {
     const bad = g.find((c) => c.kind === "moment" && /^moment\.\d+$/.test(c.key) && c.params.by === "you" && ["BLUNDER", "MISTAKE", "MISS"].includes(String(c.params.grade)));
     if (bad) out.push(bad.key);
   }
+  // Round 9 item K (run 8: the win's headline named "Missed Bd2 · move 9", the summary only 12…Qa4): the member's own
+  // worst moment (what the archive headline names) is said too when it is not the decisive move.
+  const SEVERITY = ["BLUNDER", "MISS", "MISTAKE"];
+  const own = g
+    .filter((c) => c.kind === "moment" && /^moment\.\d+$/.test(c.key) && c.params.by === "you" && SEVERITY.includes(String(c.params.grade)))
+    .sort((a, b) => SEVERITY.indexOf(String(a.params.grade)) - SEVERITY.indexOf(String(b.params.grade)));
+  if (own[0] && !out.includes(own[0].key) && (!decisive || decisive.params.ply !== own[0].params.ply)) out.push(own[0].key);
   if (has("game.positive")) out.push("game.positive");
   out.push(has("game.counts.both") ? "game.counts.both" : "game.counts.you");
   return out.filter(has);
@@ -658,16 +665,18 @@ export function withServer(model: ReviewRender | null, server: ReviewRender): Re
  * and the terminal failure store it with their own status, so no member payload keeps an unverified template line.
  * Falls back to the templates when the game cannot be read (no analysis input).
  */
-export function serverPlan(loaded: LoadedReviewText, color: "w" | "b", template: TemplateText, status: "TEMPLATE" | "FALLBACK"): PatchPlan {
+export function serverPlan(loaded: LoadedReviewText, color: "w" | "b", template: TemplateText, status: "TEMPLATE" | "FALLBACK" | "READY"): PatchPlan {
   try {
     const input = coachInputOf(loaded, color);
     const cats = reviewCataloguesOf(input, template);
     const render = withServer(null, serverReview(cats, template));
     withEndingClaim(render.summary, cats);
     const plan = patchOf(render, template);
-    return { ...plan, status, source: "template" };
+    // Round 9 item K (run 8: an import's composed text still read `textStatus` "template"): a job that asked for the
+    // server's text (llm:false) stores it READY when the summary was composed from verified claims.
+    return { ...plan, status: status === "READY" && !render.summary.ok ? "TEMPLATE" : status, source: "template" };
   } catch {
-    return templatePatch(template, status);
+    return templatePatch(template, status === "READY" ? "TEMPLATE" : status);
   }
 }
 
@@ -1238,19 +1247,22 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
         const book = deps.book ? await deps.book.get().catch(() => null) : null;
         const template = templateText(loaded, color, book ? (epd) => book.book.has(epd) : undefined);
         const tripped = breakerTripped(loaded.spend, deps.budgetFloorMicroUsd);
-        const gateTemplate = async (reason: "breaker" | "disabled" | "not_entitled" | "member_cap"): Promise<JobOutcome> => {
+        const gateTemplate = async (reason: "breaker" | "disabled" | "not_entitled" | "member_cap" | "server"): Promise<JobOutcome> => {
           if (reason === "breaker") ctx.telemetry.metric("count", "coach.breaker_tripped", 1, { source: "review_text" });
           if (reason === "not_entitled" || reason === "member_cap") {
             ctx.telemetry.metric("count", "worker.review_text.skipped", 1, { source: "run", reason });
           }
-          const w: WriteInput = { plan: serverPlan(loaded, color, template, "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
-          logFallback({ status: "TEMPLATE", reasons: [GATE_REASON[reason]] }, "info");
-          await commit(ctx, loaded, w, { status: "TEMPLATE", reason, fallbackReasons: [GATE_REASON[reason]] });
+          // (Round 9 item K: the server's text asked for on purpose, llm:false, is the review's text: READY.)
+          const w: WriteInput = { plan: serverPlan(loaded, color, template, reason === "server" ? "READY" : "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
+          const gate = reason === "server" ? "disabled" : reason;
+          logFallback({ status: w.plan.status, reasons: [GATE_REASON[gate]] }, "info");
+          await commit(ctx, loaded, w, { status: w.plan.status, reason, fallbackReasons: [GATE_REASON[gate]] });
           await announce(ctx, deps, loaded, w, { ms: ctx.clock.now() - started, regenerated: false });
           return "done";
         };
         if (tripped) return gateTemplate("breaker");
-        if (!deps.llmEnabled || !ctx.payload.llm || !deps.llm) return gateTemplate("disabled");
+        if (!ctx.payload.llm) return gateTemplate("server");
+        if (!deps.llmEnabled || !deps.llm) return gateTemplate("disabled");
         if (!loaded.entitled) return gateTemplate("not_entitled");
         throwIfAborted(ctx.signal);
         // The one test fault that applies here (dev/test only, a one-shot kick fault for this game): `pause_at:

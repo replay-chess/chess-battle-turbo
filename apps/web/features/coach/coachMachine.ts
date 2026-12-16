@@ -113,6 +113,8 @@ export interface CoachTurn {
   startedAt: number;
   firstSentenceAt: number | null;
   endedAt: number | null;
+  /** Round 9 item J: the member pressed Stop on this turn (what was shown stays; the server's copy never replaces it). */
+  memberStopped?: boolean;
 }
 
 /** "Show the engine's best line" from the RenewSheet: a local message, no request (§4.2.3 paywall). */
@@ -471,11 +473,12 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
         if (index < 0) return s;
         const turn = s.entries[index] as CoachTurn;
         if (turn.status === "complete" || turn.status === "pending" || turn.status === "streaming") return s;
-        // With a coach message on the server, CO-4 re-answers it. Without one (the question never got a `meta`): a
-        // failed send is resent with the same clientId (the server dedupes it), but a Stop before `meta` is a new
-        // question with a fresh clientId: the same clientId would only replay the aborted answer (staging M4).
+        // With a coach message on the server, CO-4 re-answers it. Without one (the question never got a `meta`) the
+        // question is sent again with the SAME clientId (round 9 item J, run 8 #20: a stale Try again re-asked with a
+        // fresh clientId and was counted twice): the server re-answers an answer stopped before any text in place, and
+        // replays (not counted) one that was already answered.
         const ref = turn.coachMessageRef;
-        const clientId = ref || turn.status === "stopped" ? a.clientId : turn.clientId;
+        const clientId = ref ? a.clientId : turn.clientId;
         const entries = withTurn(s, index, {
           clientId,
           status: "pending",
@@ -489,6 +492,7 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
           startedAt: a.now,
           firstSentenceAt: null,
           endedAt: null,
+          memberStopped: false,
           ...(ref ? { retryOf: ref } : {}),
         });
         const request: CoachRequest = ref
@@ -656,7 +660,7 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
       if (!isBusy(s.phase) || s.active === null) return s;
       const index = activeTurnIndex(s, s.active);
       if (index < 0) return s;
-      const entries = withTurn(s, index, { status: "stopped", endedAt: a.now, statusLabel: null });
+      const entries = withTurn(s, index, { status: "stopped", endedAt: a.now, statusLabel: null, memberStopped: true });
       return afterIdle({ ...s, entries, active: null, request: null }, "stopped");
     }
 
@@ -738,6 +742,9 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
       const turn = s.entries[index] as CoachTurn;
       if (turn.status === "pending" || turn.status === "streaming" || turn.status === "complete") return s;
       if (m.status === "streaming" || m.status === "failed") return s;
+      // Round 9 item J (run 8: Stop after the first sentence, then the bubble silently became the whole answer): a turn
+      // the member stopped keeps what it showed; Try again is the way to the rest.
+      if (turn.memberStopped && turn.status === "stopped") return s;
       const status: CoachTurn["status"] = m.status === "complete" ? "complete" : m.status === "fallback" ? "fallback" : "stopped";
       const sentences: CoachTurnSentence[] = m.sentences.filter((x) => x.v).map((x, i) => ({ i, text: x.t, verified: true as const, checks: x.c ?? [] }));
       const entries = withTurn(s, index, {

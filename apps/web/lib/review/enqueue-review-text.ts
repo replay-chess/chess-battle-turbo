@@ -105,11 +105,13 @@ export function textBudgetOf(t: Pick<ReviewTextTarget, "textBudget">): ReviewTex
 /** Rules 3–5 of the header (pure): why the text is due, or false. */
 export function reviewTextDue(
   t: ReviewTextTarget,
-  opts: { now: Date; breakerTripped: boolean; promptVersion?: number; limits?: ReviewTextLimits },
+  opts: { now: Date; breakerTripped: boolean; promptVersion?: number; limits?: ReviewTextLimits; serverOnly?: boolean },
 ): ReviewTextDue {
   const promptVersion = opts.promptVersion ?? REVIEW_TEXT_PROMPT_VERSION;
   if (t.analysisStatus !== "DONE" || !t.hasContent) return false;
   const terminal = t.jobStatus != null && TERMINAL_JOB.has(t.jobStatus);
+  // Round 9 item K: with the model text off, only an outdated text is due, and it is the server's to write.
+  if (opts.serverOnly) return (t.promptVersion === null || Number(t.promptVersion) < promptVersion) && !terminal ? "server" : false;
   // Round 8 (run 6: an imported game kept the old template, nothing queued): over the model budget the text of an older
   // version is still rewritten, by the server alone (llm:false: no model call, no budget).
   if (opts.limits && reviewTextBudgetReached(textBudgetOf(t), opts.limits)) {
@@ -170,14 +172,14 @@ export type ReviewTextDecision = { target: ReviewTextTarget | null; due: ReviewT
 export async function reviewTextDecision(
   db: GamesDb,
   input: { viewerId: bigint; ref: string },
-  opts: Pick<EnqueueOpts, "now" | "breakerTripped" | "limits"> = {},
+  opts: Pick<EnqueueOpts, "now" | "breakerTripped" | "limits"> & { serverOnly?: boolean } = {},
 ): Promise<ReviewTextDecision> {
   const rows = await db.$queryRaw<ReviewTextTarget[]>(reviewTextTargetSql(input.viewerId, input.ref));
   const target = rows[0] ?? null;
   if (!target) return { target: null, due: false };
   const gate = isGateTemplate(target, REVIEW_TEXT_PROMPT_VERSION);
   const breakerTripped = gate && opts.breakerTripped ? await opts.breakerTripped().catch(() => true) : false;
-  return { target, due: reviewTextDue(target, { now: opts.now ?? new Date(), breakerTripped, limits: opts.limits ?? effectiveReviewTextLimits() }) };
+  return { target, due: reviewTextDue(target, { now: opts.now ?? new Date(), breakerTripped, limits: opts.limits ?? effectiveReviewTextLimits(), serverOnly: opts.serverOnly === true }) };
 }
 
 /** Enqueues a decided target (the page's after()), then kicks the I/O lane. */

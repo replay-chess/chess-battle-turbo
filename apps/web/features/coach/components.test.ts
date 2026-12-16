@@ -160,7 +160,7 @@ describe("CoachBubble", () => {
     assert.match(text(html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfMessage(empty), engineLine: G01_ENGINE_LINE, actions: NO_ACTIONS }))), /^CThe coach couldn’t answer\. Here is the engine’s best line instead: 19\.Rxf5/);
   });
 
-  it("a replayed answer (meta.replay) carries data-replay (the 'Earlier answer' caption); a fresh one and a cached message do not", () => {
+  it("a replayed answer (meta.replay) carries data-replay and the 'Same answer as before' caption; a fresh one and a cached message do not", () => {
     const st = initCoach({ scope: "game", gameRef: G01_GAME_REF, threadRef: null, plyView: g01PlyView(), analysisStatus: "done", quota: fixtureQuota("ok"), explain: false, online: true, now: FIXTURE_NOW });
     const asked = coachReducer(st, { type: "ASK", clientId: "6f1c2b8e-7a3d-4c55-9e10-2b3c4d5e6f70", now: FIXTURE_NOW, ask: { kind: "chip", chipKey: "plan", question: "What’s the plan here?" } });
     const meta = (replay: boolean) =>
@@ -174,12 +174,14 @@ describe("CoachBubble", () => {
     const turnOf = (s: CoachState) => s.entries[0] as Parameters<typeof bubble.bubbleOfTurn>[0];
     const replayed = html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfTurn(turnOf(withText(meta(true)))), engineLine: null, actions: NO_ACTIONS }));
     assert.match(replayed, /data-testid="coach-bubble"[^>]*data-replay=""/);
+    assert.match(replayed, /data-testid="coach-replay-caption">Same answer as before</);
     const fresh = html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfTurn(turnOf(withText(meta(false)))), engineLine: null, actions: NO_ACTIONS }));
     assert.doesNotMatch(fresh, /data-replay/);
     assert.doesNotMatch(html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfMessage(answer), engineLine: null, actions: NO_ACTIONS })), /data-replay/);
-    // The caption itself is CSS (coach.css: `.co-coach[data-replay] > .co-coach__body::before`, "Earlier answer").
+    // (Round 9 item L: the caption is an element, styled by coach.css `.co-coach__replay`.)
+    assert.doesNotMatch(fresh, /coach-replay-caption/);
     const css = readFileSync(new URL("./coach.css", import.meta.url), "utf8");
-    assert.match(css, /\.co-coach\[data-replay\] > \.co-coach__body::before \{\s*content: "Earlier answer";/);
+    assert.match(css, /\.co-coach__replay \{/);
   });
 
   it("a stopped answer: the sentences shown, the Stopped caption instead of VERIFIED, Try again", () => {

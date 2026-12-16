@@ -1269,9 +1269,11 @@ function lineClaims(
       // Round 9 item F (run 8 #12: "you come out a knight down" for a line that lost nothing, when the member was already a
       // piece down): from an unequal start the claim is the change the line causes ("gives up a knight"), not the balance.
       let change = false;
-      if (start !== 0) {
+      if (start !== 0 && !part.some((x) => x.promotion)) {
         const nw = netWords(part, user);
-        const alt = nw ? `${q} ${nw}.` : end.balance === start ? `Along ${q} material stays as it was.` : null;
+        // (The engine's verdict and its reason stay with the count: run 5 Q8, "though the engine rates it +5.0".)
+        const vt = nw ? verdictTail(end.balance, ev, endFen, user) : "";
+        const alt = nw ? `${q} ${nw}${vt}.` : end.balance === start ? `Along ${q} material stays as it was.` : null;
         if (!alt || (t.passes && !t.passes(alt))) continue;
         text = alt;
         change = true;
@@ -1496,6 +1498,8 @@ function moveNotes(t: TurnCtx, fen: string, steps: readonly LineStep[], key: str
       if (!/^(?:castles|develops)\b/.test(q)) return;
       clauses = [q];
     }
+    // (A check and nothing else is no reason either: run 8's review "32…Rh1+ gives check".)
+    if (clauses.length === 1 && clauses[0] === "gives check") return;
     // The quote ends where the line goes quiet (never right before a take-back: V14); a clause the verifier cannot
     // stand behind is left out (the note is then shorter, never wrong).
     let e = i + 1;
@@ -2013,8 +2017,6 @@ function mobilityClaims(t: TurnCtx): void {
     return `${Math.floor(abs / 2) + 1}${abs % 2 === 0 ? "." : "…"}${san}`;
   };
   void myAbs;
-  void ply;
-  void input;
   const subject = pieceRef(fen, sq, user);
   const Cap = `${subject.charAt(0).toUpperCase()}${subject.slice(1)}`;
   const value = PIECE_VALUE[piece.type as PieceType];
@@ -2049,6 +2051,8 @@ function mobilityClaims(t: TurnCtx): void {
   // The squares: the safe ones by name, else none.
   const ex = sqs.map((x) => ({ fen: mine, uci: [`${x.m.from}${x.m.to}${x.m.promotion ?? ""}`] }));
   if (safe.length > 0) {
+    const engineUci = stm === user ? (linePv(input, ply)[0] ?? "") : "";
+    safe.sort((a, b2) => Number(`${b2.m.from}${b2.m.to}` === engineUci.slice(0, 4)) - Number(`${a.m.from}${a.m.to}` === engineUci.slice(0, 4)));
     const labs = safe.slice(0, 8).map((x) => label(mine, x.m.san));
     add(`mob.${sq}.squares`, `${passing}${passing ? subject : Cap} can go to ${listWords(labs, "or")} without being lost.`, safe.map((x) => x.m.san), ex);
   } else if (sqs.length > 0) {
@@ -2056,8 +2060,18 @@ function mobilityClaims(t: TurnCtx): void {
   } else {
     add(`mob.${sq}.squares`, `${Cap} has no legal move right now.`, [], []);
   }
-  // Why each unsafe square is unsafe (at most three): what covers it, or what taking there gives up.
-  for (const x of unsafe.slice(0, 3)) {
+  // Why each unsafe square is unsafe (at most three): what covers it (squares covered by the same pieces said together),
+  // or what taking there gives up.
+  const coveredBy = new Map<string, string[]>();
+  for (const x of unsafe.filter((y) => !y.m.captured && y.covers.length > 0)) {
+    const k = [...x.covers].sort().join(",");
+    coveredBy.set(k, [...(coveredBy.get(k) ?? []), x.m.to]);
+  }
+  for (const [k, tos] of [...coveredBy.entries()].slice(0, 2)) {
+    const by = listWords(k.split(",").map((a) => theRefEnemy(fen, a, user).replace(/^the /, "your opponent's ")));
+    add(`mob.${sq}.unsafe.${tos[0]}`, tos.length === 1 ? `The square ${tos[0]} is covered by ${by}.` : `The squares ${listWords(tos.slice(0, 4))} are covered by ${by}.`, [], []);
+  }
+  for (const x of unsafe.filter((y) => !!y.m.captured).slice(0, 2)) {
     if (x.m.captured) {
       // The exchange on that square, least valuable piece first each time, as a line.
       const c = new Chess(mine);
@@ -2075,9 +2089,6 @@ function mobilityClaims(t: TurnCtx): void {
       const steps = lineSteps(mine, sanLine(mine, seq), user, absPlyOf(mine));
       const net = steps.length >= 2 ? netWords(steps, user) : null;
       if (net) add(`mob.${sq}.unsafe.${x.m.to}`, `${quote(steps)} ${net}.`, steps.map((y) => y.san), [{ fen: mine, uci: seq }]);
-    } else if (x.covers.length > 0) {
-      const by = listWords(x.covers.map((a) => theRefEnemy(x.m.after, a, user)));
-      add(`mob.${sq}.unsafe.${x.m.to}`, `The square ${x.m.to} is covered by ${by.replace(/^the /, "your opponent's ")}.`, [], []);
     }
   }
   // Attacked now?
@@ -2669,13 +2680,29 @@ export function buildGeneralCatalogue(
         }
       }
     } else {
-      b.add("meta", "week.best_none", games.length === 0 ? "You have no analysed games yet, so I can't pick your best move of the week." : "None of your analysed games from this week has a move graded brilliant, great or best, so I can't pick a best move of the week.", {});
+      b.add("meta", "week.best_none", games.length === 0 ? "You have no analysed games yet, so I can't pick a move of the week." : "None of your analysed games from this week has a standout move, so I can't pick one for this week.", {});
     }
   }
   const w = input.weakness;
   const safe = (s: string) => /^[\w À-ÿ'’,.:()/%-]{1,80}$/.test(s);
   if (w && w.top.length > 0) {
-    const top = w.top.slice(0, 3).filter((x) => safe(x.theme) && safe(x.rateWords));
+    // Round 9 item D (run 8 #30: "What are my weaknesses?" got a move from another game): "1.9 per 100 moves" read as an
+    // eval (+1.9) to the backstop, which dropped every theme. The rate is said in whole numbers, with how many games.
+    const rateOf = (x: { rateWords: string; gamesSeen: number | null; ofGames: number | null }) => {
+      const m = /^(\d+(?:\.\d+)?) per 100 moves$/.exec(x.rateWords.trim());
+      const rate = m ? `about ${Math.round(Number(m[1]) * 10)} in every 1,000 moves` : x.rateWords;
+      // (How many games only on the first theme: the same words on every theme repeat to a reader.)
+      return first && x.gamesSeen !== null && x.ofGames !== null && x.ofGames > 0 && !/of your last/.test(rate) ? `${rate}, in ${x.gamesSeen} of your last ${x.ofGames} games` : rate;
+    };
+    let first = true;
+    const top = w.top
+      .slice(0, 3)
+      .filter((x) => safe(x.theme) && safe(x.rateWords))
+      .map((x) => {
+        const r = { ...x, rateWords: rateOf(x) };
+        first = false;
+        return r;
+      });
     if (top[0]) {
       const lead = w.preliminary ? "From your games so far, your most common mistake" : w.naming;
       // (the naming is P6's own phrase; the verifier reads it as a name: `labels`)
@@ -2685,7 +2712,18 @@ export function buildGeneralCatalogue(
     for (const [i, x] of top.slice(1).entries()) b.add("weakness", `weakness.${i + 2}`, `Your ${["second", "third", "fourth", "fifth"][i] ?? "next"} theme is ${x.theme.toLowerCase()}: ${x.rateWords}.`, { theme: x.theme });
     if (top.length > 0) b.add("study", "study.themes", `Practise these themes this week: ${listWords(top.map((x) => x.theme.toLowerCase()))}.`, { themes: top.map((x) => x.theme) });
     const plan = (w.weekPlan ?? []).filter((x) => safe(x.label)).slice(0, 4);
-    if (plan.length > 0) b.add("week_plan", "study.week_plan", `Your plan for this week: ${listWords(plan.map((x) => x.label.charAt(0).toLowerCase() + x.label.slice(1)))}.`, { steps: plan.map((x) => x.label) });
+    // Round 9 item L (run 8 #29: "drill missed threats and defend the threat puzzles at 2179"): a puzzle step keeps its
+    // theme's name as a name ("puzzles on Defend the threat, rated about 2179"), never lower-cased into an order.
+    const step = (x: { label: string }) => {
+      const pz = /^(.+?) puzzles (?:at (\d{3,4})|at your level)$/.exec(x.label);
+      if (pz) return `puzzles on ${pz[1]}${pz[2] ? `, rated about ${pz[2]}` : " at your level"}`;
+      return x.label.charAt(0).toLowerCase() + x.label.slice(1);
+    };
+    if (plan.length > 0) b.add("week_plan", "study.week_plan", `Your plan for this week: ${plan.map(step).join("; ")}.`, { steps: plan.map((x) => x.label) });
+  }
+  if (!w || w.top.length === 0) {
+    // Round 9 item D: no profile yet is said in one sentence (the question is not answered as another one).
+    b.add("weakness", "weakness.none", "You don't have a weakness profile yet: it is built once enough of your games are analysed.", {});
   }
   if (input.bank) {
     const { due, mastered } = input.bank;

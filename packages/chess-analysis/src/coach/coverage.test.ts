@@ -80,7 +80,9 @@ describe("question corpus coverage (claim catalogue)", () => {
 
   it("a study question without a weakness profile has only the recent games and the can't-tell claim", () => {
     const cat = questionCatalogue("general", "typed", "What should I study this week?", false);
-    assert.ok(!cat.claims.some((c) => c.kind === "weakness" || c.kind === "study"));
+    // (Round 9 item D: only the one sentence that there is no profile yet.)
+    assert.ok(!cat.claims.some((c) => (c.kind === "weakness" && c.key !== "weakness.none") || c.kind === "study"));
+    assert.ok(cat.claims.some((c) => c.key === "weakness.none"));
     assert.ok(cat.claims.some((c) => c.key === "meta.unknown"));
   });
 });

@@ -8,9 +8,9 @@
 // - failed (an `error` frame, the idle watchdog, a dropped connection): "Connection lost. The part above was checked."
 //   when sentences arrived, otherwise "The coach couldn't answer.", with the engine line from `plyView` (no request)
 //   and Try again.
-// A stored answer streamed again (`meta.replay`: a chip asked again at the same ply) carries `data-replay`, which
-// coach.css captions "Earlier answer" above its text (CSS, no script: the route budget), so it is not taken for a
-// fresh one.
+// A stored answer streamed again (`meta.replay`: a chip or a typed question asked again at the same ply) carries
+// `data-replay` and the caption "Same answer as before" above its text (round 9 item L: run 8 saw no caption on a typed
+// repeat), so it is not taken for a fresh one.
 // A bubble is either a turn of this screen or a message from the thread cache; `bubbleOf*` give both one shape.
 import { RotateCcw } from "lucide-react";
 import type { Annotation, CoachCheck, CoachFallbackView, CoachFeedback, CoachMessageView, EngineLine } from "@repo/contracts/http/coach";
@@ -106,6 +106,11 @@ export function CoachBubble({ view, engineLine, actions }: { view: BubbleView; e
         C
       </span>
       <div className="co-coach__body">
+        {view.replay && hasText ? (
+          <span className="co-coach__replay" data-testid="coach-replay-caption">
+            Same answer as before
+          </span>
+        ) : null}
         {hasText ? (
           <p className="co-coach__text" data-testid="coach-answer">
             {view.sentences.map((s, i) => (

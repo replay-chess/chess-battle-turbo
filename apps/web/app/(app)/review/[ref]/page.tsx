@@ -36,7 +36,10 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const { viewer, flags } = await reviewGate(ref);
 
   const qc = getServerQueryClient();
-  const wantsText = flags["review-llm-text"] && !isPrefetchRequest(await headers());
+  // Round 9 item K (run 8: an old stored summary kept round 6's faults on every open): with the model text off for the
+  // viewer, an outdated text is still rewritten by the server alone (llm:false: no model call, no budget).
+  const llmText = flags["review-llm-text"] === true;
+  const wantsText = !isPrefetchRequest(await headers());
   // The text decision (one statement, plus the 60 s cached breaker for a gate TEMPLATE) runs beside the payload read.
   const [, decision] = await Promise.all([
     qc.fetchQuery({ queryKey: qk.review.detail(ref), queryFn: () => getReview(viewer, ref) }).catch((err: unknown) => {
@@ -44,7 +47,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
       throw err;
     }),
     wantsText
-      ? reviewTextDecision(rawDb(prisma), { viewerId: viewer.id, ref }, { breakerTripped: async () => (await coachBreaker.state(new Date())).tripped }).catch(
+      ? reviewTextDecision(rawDb(prisma), { viewerId: viewer.id, ref }, { breakerTripped: async () => (await coachBreaker.state(new Date())).tripped, serverOnly: !llmText }).catch(
           () => null,
         )
       : null,

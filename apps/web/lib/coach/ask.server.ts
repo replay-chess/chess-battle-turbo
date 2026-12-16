@@ -54,7 +54,6 @@ import {
   assemblyOf,
   ItemStream,
   renderAnswer,
-  rerender,
   type ItemProblem,
   type RenderedSentence,
   type StoredAssembly,
@@ -77,6 +76,8 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { withSentry } from "@/lib/sentry/lazy";
 import { coachBreaker, type Breaker, type BreakerState } from "./breaker.server";
+import { coachBurstRateLimit } from "./limits.server";
+import { refundRateLimit } from "@/lib/rate-limit-db";
 import { fallbackText } from "./copy";
 import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalPlyView, loadCoachGame, loadFinishedGames, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
 import { loadCoachWeakness } from "./weakness.server";
@@ -383,24 +384,6 @@ function recheckWith(context: Context, question: Question): Recheck {
   };
 }
 
-/**
- * Coach catalogue: a stored answer of the current prompt version is rendered again from today's catalogue by its
- * claim keys (the what-if's engine line is not stored, so its claims are not rebuilt: such a sentence, and a
- * connective-only one, shows its stored text, which was built from verified claims under the same contract).
- */
-function rerenderWith(context: Context, question: Question): Recheck {
-  let cat: Catalogue | null = null;
-  return (text, assembly) => {
-    if (!assembly) return { ok: true, checks: undefined };
-    cat ??= context.game
-      ? buildGameCatalogue(context.game.input, { ply: question.ply, question: { kind: question.kind, text: question.text } }, { canary: PROMPT_CANARY })
-      : buildGeneralCatalogue(context.general!.input, { question: { kind: question.kind, text: question.text }, askedFen: context.askedFen, userColor: context.userColor }, { canary: PROMPT_CANARY });
-    const again = rerender(cat, assembly, undefined, text);
-    if (!again) return { ok: true, text, checks: undefined };
-    return { ok: true, text: again.text, checks: again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) };
-  };
-}
-
 // ── CO-3 ───────────────────────────────────────────────────────────────────────────────────────────────────────
 /** CO-3: pre-stream checks, the idempotency CTE, then the SSE Response. */
 export function handleAsk(ctx: AskCtx, body: CoachAsk, deps: AskDeps): Promise<Response> {
@@ -488,7 +471,8 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
     }
     endRequest({ status: "replay" });
     // A replay of an answer stored under an older prompt (and verifier) version is re-checked sentence by sentence.
-    const recheck = pre.answer.promptVersion === PROMPT_VERSION ? rerenderWith(context, question) : recheckWith(context, question);
+    // (Round 9 item I: re-checked in the plain verify scope, never by rebuilding the claim catalogue.)
+    const recheck = recheckWith(context, question);
     return replayResponse(ctx, pre.threadRef, pre.answer, quota, question, deps, recheck);
   }
   return openStream(
@@ -533,6 +517,7 @@ async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: S
   if (!target || !target.question) throw new ApiError("not_found");
   // A live stream → 409; a dead one (STREAMING past the staleness window: the instance died) is retried (§7.4).
   if (target.status === "STREAMING" && !isStaleStream(target.createdAt, ctx.now)) throw new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
+  // (Round 9 item J: an answer the member stopped is ABORTED here even when the server finished it first.)
   if (target.status === "COMPLETE") throw new ApiError("conflict", { details: { reason: "already_completed" } });
   if (quota.reached) {
     const reached = quota.reached;
@@ -1249,6 +1234,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   };
 
   const run = async (): Promise<AnswerOutcome> => {
+    // Round 9 item J/I (run 8 #1: a reused answer took 5.5 s with every frame at once): the response (its headers) goes
+    // back before any CPU work of the answer, so the client's 4 s hedge never re-sends a question that is being answered.
+    await new Promise<void>((resolve) => setImmediate(resolve));
     const firstTimer = setTimeout(() => {
       if (firstAt === null && !stop.signal.aborted) {
         deadline = "first";
@@ -1371,13 +1359,13 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       // whose claims are gone keeps its stored text (same prompt version: it was built from verified claims).
       // FIX-3 S2 / FIX-C: a reused answer keeps the checks it was verified with; stored review or bank text gets the
       // checks of today's verifier (the caller made sure every sentence of it passes).
+      // Round 9 item I (run 8 #1: the first reuse of a session took 5.5 s): a reused answer of this prompt version is
+      // shown as it was stored, re-checked in the plain verify scope (no claim catalogue is built for it).
       let checks = replay ? s.c : undefined;
-      if (replay && assembly) {
-        const again = rerender(catalogue(), assembly, undefined, text);
-        if (again) {
-          text = again.text.slice(0, COACH_SENTENCE_MAX);
-          checks = again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source }));
-        }
+      if (replay) {
+        const again = verifySentence(text, storedScope());
+        if (!again.ok) continue;
+        checks = s.c && s.c.length > 0 ? s.c : again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source }));
       }
       if (!checks) {
         const again = verifySentence(text, replay ? scope() : storedScope());
@@ -1405,7 +1393,11 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // Round 8 (run 6: the poem, "help" and the injection were counted): a decline, or an answer with no chess claim in
     // it, is not counted.
     const substantive = sentences.some((x) => (x.a?.k ?? []).some((k) => !k.startsWith("meta.")));
-    const counted = end.kind === "complete" && !o.replay && !o.stored && calls.length > 0 && substantive && !(routed?.route.free ?? false);
+    // Round 9 item J: a stopped answer counts only when a chess claim had already been shown (the member got an answer).
+    const counted = (end.kind === "complete" || (end.kind === "aborted" && stopSource !== null)) && !o.replay && !o.stored && (calls.length > 0 || stages.leadAt !== null) && substantive && !(routed?.route.free ?? false);
+    // Round 9 item J (run 8: Stop then Try again → 429 coach-burst): an attempt stopped before any text gives its burst
+    // hit back.
+    if (end.kind === "aborted" && sentences.length === 0) ctx.after(() => refundRateLimit(coachBurstRateLimit(), { clerkUserId: p.viewer.clerkUserId, ip: null }));
     const reason = end.kind === "fallback" ? end.reason : null;
     // FIX-C (run 1 Q4, Q9): the engine line shown must answer the question (the typed what-if's own line), or the
     // copy says plainly that the coach could not answer it.

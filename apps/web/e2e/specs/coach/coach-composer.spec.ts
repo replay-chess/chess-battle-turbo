@@ -3,7 +3,7 @@
 // The box is a one-line textarea: Shift+Enter adds a line and sends nothing; Enter sends once (a second Enter while
 // the answer starts neither sends again nor stops it); the 500-character cap and its counter stay. A suggestion chip
 // asked again at the same ply is answered from the stored answer (`meta.replay`, not counted): its bubble says
-// "Earlier answer", a fresh answer does not.
+// "Same answer as before", a fresh answer does not.
 import type { Request } from "@playwright/test";
 import { coachDevice, chip, composer, expect, openCoach, settled, tag, test, visibleTestId } from "../../fixtures/coach";
 
@@ -73,7 +73,7 @@ test.describe("coach composer on desktop-1440", () => {
     await input.fill("");
   });
 
-  test("a chip asked again at the same ply is the stored answer, marked Earlier answer @p7", async ({ page, coach }) => {
+  test("a chip asked again at the same ply is the stored answer, captioned Same answer as before @p7", async ({ page, coach }) => {
     test.setTimeout(240_000);
     const user = await coach.lease("coach-fresh");
     await openCoach(page, `/review/${user.ref}/coach?ply=36`);
@@ -90,9 +90,8 @@ test.describe("coach composer on desktop-1440", () => {
     await expect(replayed).toHaveAttribute("data-status", "complete");
     // The bubble's data-replay is the stream's meta.replay (the client sets it from the meta frame).
     await expect(replayed).toHaveAttribute("data-replay", "");
-    // The caption is drawn by coach.css above the replayed answer's text.
-    const caption = await replayed.locator(".co-coach__body").evaluate((el) => getComputedStyle(el, "::before").content);
-    expect(caption).toBe('"Earlier answer"');
+    // Round 9 item L: the caption is an element above the replayed answer's text ("Same answer as before").
+    await expect(replayed.getByTestId("coach-replay-caption")).toHaveText("Same answer as before");
     await expect(fresh).not.toHaveAttribute("data-replay");
   });
 });
