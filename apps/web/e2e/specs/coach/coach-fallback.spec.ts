@@ -59,7 +59,7 @@ for (const device of ["desktop-1440", "iphone"] as const satisfies readonly Coac
         await expect(page.getByTestId("coach-user-bubble").last()).toContainText("What if Nb5?", { timeout: 15_000 });
         bubble = await settled(page, 2);
         await expect(bubble).toHaveAttribute("data-status", "fallback");
-        await expect(bubble).toContainText("The engine is offline right now, so I can’t check Nb5.");
+        await expect(bubble).toContainText("The engine couldn’t check Nb5 just now. Try again in a minute.");
         await off();
 
         // 3. The provider is down → the coach-offline copy (not counted).

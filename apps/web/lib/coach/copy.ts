@@ -171,7 +171,9 @@ export function fallbackReasonLine(reason: FallbackReasonName, san?: string | nu
     case "unverified":
       return "Its explanation didn’t pass our checks, so we’re showing the engine instead.";
     case "engine_unavailable":
-      return `The engine is offline right now, so I can’t check ${san ? san : "that move"}.`;
+      // Round 7 E: the worker can be reachable and still fail (a refused signature, a busy queue, a slow search), so
+      // never "offline": what failed, and that a retry may work.
+      return `The engine couldn’t check ${san ? san : "that move"} just now. Try again in a minute.`;
     case "refusal":
       return "I can’t help with that one. Here is the engine’s line for this position.";
     case "paused":
@@ -194,7 +196,9 @@ export function fallbackText(
   if (!line) {
     const text = reason === "refusal" || reason === "unverified" || reason === "paused"
       ? `I’m not certain about this one. ${fallbackReasonLine(reason, san)}`
-      : COACH_AND_ENGINE_OFFLINE;
+      : reason === "engine_unavailable"
+        ? fallbackReasonLine(reason, san)
+        : COACH_AND_ENGINE_OFFLINE;
     return text.slice(0, FALLBACK_TEXT_MAX);
   }
   const first = unrelated

@@ -39,7 +39,7 @@ const isSq = (s: string): s is Sq => SQ.test(s);
 /** "Position after 18…Bg3, White to move. Play a move to ask what if." (the boards' aria-label). */
 export function boardLabel(positionLabel: string, canMove: boolean): string {
   const [where = positionLabel, who] = positionLabel.split(" · ");
-  const lead = /^after\b/i.test(where) ? `Position ${where.charAt(0).toLowerCase()}${where.slice(1)}` : where;
+  const lead = /^(?:after|before)\b/i.test(where) ? `Position ${where.charAt(0).toLowerCase()}${where.slice(1)}` : where;
   const base = who ? `${lead}, ${who}.` : `${lead}.`;
   return canMove ? `${base} Play a move to ask what if.` : base;
 }

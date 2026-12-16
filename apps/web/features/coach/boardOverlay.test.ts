@@ -46,6 +46,7 @@ describe("coachBoardView", () => {
 
   it("boardLabel without a side-to-move part", () => {
     assert.equal(boardLabel("After 18…Bg3", false), "Position after 18…Bg3.");
+    assert.equal(boardLabel("Before 19.Qd2 · White to move", false), "Position before 19.Qd2, White to move.");
   });
 });
 

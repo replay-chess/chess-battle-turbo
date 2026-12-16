@@ -145,7 +145,7 @@ const FALLBACK_REASON_LINE: Record<FallbackReason, string> = {
   upstream: "The coach is offline right now, so this answer isn’t verified.",
   timeout: "The coach took too long to answer, so this answer isn’t verified.",
   unverified: "Its explanation didn’t pass our checks, so we’re showing the engine instead.",
-  engine_unavailable: "The engine is offline right now, so I can’t check Nd5.",
+  engine_unavailable: "The engine couldn’t check Nd5 just now. Try again in a minute.",
   refusal: "I can’t help with that one. Here is the engine’s line for this position.",
   paused: "The coach is taking a short break.",
 };

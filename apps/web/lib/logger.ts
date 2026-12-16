@@ -12,6 +12,15 @@ import { loadedSentry, withSentry } from "@/lib/sentry/lazy";
 
 const isDev = process.env.NODE_ENV === "development";
 
+/**
+ * Round 7 E (dev: `coach.engine_call_failed` never showed in the Vercel runtime logs): the console was written only in
+ * development, so a deployed server's warn and error lines went to Sentry Logs alone (lazily loaded, and dropped when
+ * the function ends first). Vercel's runtime logs are the function's stdout/stderr, so on the server warn and error
+ * lines always go to the console as well (info stays Sentry-only, so the logs are not one line per request). The
+ * browser's console stays quiet outside development. Context values are ids and small enums only (the rule above).
+ */
+const serverConsole = typeof window === "undefined" && process.env.NODE_ENV !== "test";
+
 export type LogContext = Record<string, string | number | boolean | null | undefined>;
 
 function getTraceId(): string | undefined {
@@ -64,7 +73,7 @@ export const logger = {
 
   warn(message: string, context?: LogContext): void {
     const formatted = prefixed(message, context);
-    if (isDev) console.warn(formatted);
+    if (isDev || serverConsole) console.warn(formatted);
     withSentry((Sentry) => Sentry.logger.warn(formatted));
   },
 
@@ -80,6 +89,9 @@ export const logger = {
       } else {
         console.error(formatted);
       }
+    } else if (serverConsole) {
+      // The error's name only (its message or stack can carry user input; Sentry gets the object itself).
+      console.error(err instanceof Error ? `${formatted} (${err.name})` : formatted);
     }
     withSentry((Sentry) => Sentry.logger.error(formatted));
     if (err !== undefined) captureError(message, err, context);
