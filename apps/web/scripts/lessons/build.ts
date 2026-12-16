@@ -151,6 +151,64 @@ export function sanLegal(fen: string, san: string): boolean {
   return new Chess(fen).moves().some((m) => m.replace(/[+#]$/, "") === bare);
 }
 
+// ── counting claims (fix-r6) ──────────────────────────────────────────────────────────────────────────────────────
+// Staging 6065f6db m9: the Opera lesson said "Black has guarded d7 twice" where d7 is defended four times (Ke8, Qe7,
+// Nf6, Rd8). Prose that counts the guards or attackers of a square is checked against the position it describes:
+//   "<side?> … guards / defends / attacks / protects <sq> once | twice | three times | N times"
+//   "<sq> is guarded / defended / attacked once | twice | … "
+//   "… guards <sq> a second | third | fourth time" (the count after it)
+//   "only one (<colour>) piece guards <sq>" / "only the <piece> guards <sq>" (one guard, of that kind)
+// The side counted is the one named in the sentence (White / Black); else the defender of the piece on the square for
+// guard words and its opponent for attack words. A claim the position contradicts is an issue (the build stops).
+const COUNT_WORDS: Record<string, number> = { once: 1, twice: 2, "three times": 3, "four times": 4, "five times": 5, "six times": 6 };
+const ORDINALS: Record<string, number> = { second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 };
+const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+const PIECE_WORDS: Record<string, string> = { king: "k", queen: "q", rook: "r", bishop: "b", knight: "n", pawn: "p" };
+const GUARD = "guard|guards|guarded|defend|defends|defended|protect|protects|protected";
+const ATTACK = "attack|attacks|attacked";
+
+/** The pieces of `color` that attack `square` in `fen` (pins ignored, as a reader counts). */
+function attackersOf(fen: string, square: string, color: "w" | "b"): { type: string; square: string }[] {
+  const chess = new Chess(fen);
+  return chess.attackers(square as Parameters<Chess["attackers"]>[0], color).map((sq) => ({ type: chess.get(sq)!.type, square: sq }));
+}
+
+/** Every counting claim of `text` the position `fen` contradicts ("" when none). */
+export function countClaimIssues(text: string, fen: string): string[] {
+  const issues: string[] = [];
+  const chess = new Chess(fen);
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    const named = /\bwhite\b/i.test(sentence) ? "w" : /\bblack\b/i.test(sentence) ? "b" : null;
+    /** The side(s) the claim may be about: the named one, else the square's defender / attacker, else either. */
+    const sidesFor = (sq: string, guard: boolean): ("w" | "b")[] => {
+      if (named) return [named];
+      const on = chess.get(sq as Parameters<Chess["get"]>[0]);
+      if (!on) return ["w", "b"];
+      return [guard ? on.color : on.color === "w" ? "b" : "w"];
+    };
+    const check = (verb: string, sq: string, want: number, piece: string | null, phrase: string) => {
+      const guard = new RegExp(`^(${GUARD})$`, "i").test(verb);
+      const found = sidesFor(sq, guard).map((side) => ({ side, got: attackersOf(fen, sq, side) }));
+      if (found.some(({ got }) => got.length === want && (!piece || got[0]!.type === piece))) return;
+      const seen = found
+        .map(({ side, got }) => `${side === "w" ? "White" : "Black"} ${guard ? "guards" : "attacks"} ${sq} ${got.length} time(s) (${got.map((g) => g.type.toUpperCase() + g.square).join(", ") || "none"})`)
+        .join("; ");
+      issues.push(`"${phrase}": ${seen}${piece ? `, and the claim names one ${Object.keys(PIECE_WORDS).find((k) => PIECE_WORDS[k] === piece)}` : ""}`);
+    };
+    const counted = new RegExp(`\\b(${GUARD}|${ATTACK})\\s+([a-h][1-8])\\s+(once|twice|three times|four times|five times|six times|(\\d+) times)\\b`, "gi");
+    for (const m of sentence.matchAll(counted)) check(m[1]!, m[2]!.toLowerCase(), m[4] ? Number(m[4]) : COUNT_WORDS[m[3]!.toLowerCase()]!, null, m[0]);
+    const passive = new RegExp(`\\b([a-h][1-8])\\s+is\\s+(?:now\\s+)?(${GUARD}|${ATTACK})\\s+(once|twice|three times|four times|five times|six times|(\\d+) times)\\b`, "gi");
+    for (const m of sentence.matchAll(passive)) check(m[2]!, m[1]!.toLowerCase(), m[4] ? Number(m[4]) : COUNT_WORDS[m[3]!.toLowerCase()]!, null, m[0]);
+    const ordinal = new RegExp(`\\b(${GUARD}|${ATTACK})\\s+([a-h][1-8])\\s+a\\s+(second|third|fourth|fifth|sixth)\\s+time\\b`, "gi");
+    for (const m of sentence.matchAll(ordinal)) check(m[1]!, m[2]!.toLowerCase(), ORDINALS[m[3]!.toLowerCase()]!, null, m[0]);
+    const onlyN = new RegExp(`\\bonly\\s+(one|two|three|four|five)\\s+(?:white\\s+|black\\s+)?pieces?\\s+(${GUARD}|${ATTACK})\\s+([a-h][1-8])\\b`, "gi");
+    for (const m of sentence.matchAll(onlyN)) check(m[2]!, m[3]!.toLowerCase(), NUMBER_WORDS[m[1]!.toLowerCase()]!, null, m[0]);
+    const onlyThe = new RegExp(`\\bonly\\s+the\\s+(king|queen|rook|bishop|knight|pawn)\\s+(${GUARD}|${ATTACK})\\s+([a-h][1-8])\\b`, "gi");
+    for (const m of sentence.matchAll(onlyThe)) check(m[2]!, m[3]!.toLowerCase(), 1, PIECE_WORDS[m[1]!.toLowerCase()]!, m[0]);
+  }
+  return issues;
+}
+
 /** Plan 8.6 step 8. */
 export function defaultDurationSec(plies: number, checkpoints: number): number {
   return Math.round((plies * 8 + checkpoints * 45) / 60) * 60;
@@ -209,10 +267,14 @@ export function buildLesson(raw: unknown, pgn: string | null, opts: { knownOpeni
   }
 
   // 3 + 6 (lengths and SAN tokens per ply).
-  const proseCheck = (label: string, text: string, plyBefore: number, plyAfter: number) => {
+  const proseCheck = (label: string, text: string, plyBefore: number, plyAfter: number, claimsAt: number | null = null) => {
     for (const tok of sanTokens(text)) {
       const ok = [plyBefore, plyAfter].some((p) => p >= 0 && p <= moves.length && sanLegal(fenAt(p), tok));
       if (!ok) issues.push(`${label}: "${tok}" is not a legal move around ply ${plyAfter}`);
+    }
+    // fix-r6: counting claims ("guarded d7 twice") against the position the text describes.
+    if (claimsAt !== null && claimsAt >= 0 && claimsAt <= moves.length) {
+      for (const issue of countClaimIssues(text, fenAt(claimsAt))) issues.push(`${label}: ${issue}`);
     }
   };
   const steps: StepRow[] = [];
@@ -221,10 +283,11 @@ export function buildLesson(raw: unknown, pgn: string | null, opts: { knownOpeni
     const narration = f.narration[String(ply)] ?? null;
     const cp = cps.get(ply) ?? null;
     if (narration && narration.length > 600) issues.push(`narration of ply ${ply} is over 600 characters`);
-    if (narration) proseCheck(`narration ${ply}`, narration, ply - 1, ply);
+    // Narration follows its ply (the position after it); a checkpoint's prompt and hint ask about the position before.
+    if (narration) proseCheck(`narration ${ply}`, narration, ply - 1, ply, ply);
     if (cp) {
-      proseCheck(`prompt ${ply}`, cp.prompt, ply - 1, ply);
-      proseCheck(`hint ${ply}`, cp.hint, ply - 1, ply);
+      proseCheck(`prompt ${ply}`, cp.prompt, ply - 1, ply, ply - 1);
+      proseCheck(`hint ${ply}`, cp.hint, ply - 1, ply, ply - 1);
       proseCheck(`correctText ${ply}`, cp.correctText, ply - 1, ply);
       for (const u of cp.alsoAccept ?? []) {
         const legal = new Chess(fenAt(ply - 1)).moves({ verbose: true }).some((x) => uciOf(x) === u);

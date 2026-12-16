@@ -32,7 +32,7 @@ export { expect } from "@playwright/test";
 export const SLUG = "morphy-opera-game";
 export const LESSON = `/learn/lessons/${SLUG}`;
 export const START_PLY = 18;
-export const PROMPT_25 = "Your turn. Black has guarded d7 twice. What did Morphy play?";
+export const PROMPT_25 = "Your turn. Black defends d7 four times. What did Morphy play?";
 export const HINT_25 = "Count the attackers and defenders of d7. Can you remove one?";
 /** Autoplay step at 1× (TRN `AUTOPLAY_BASE_MS`). */
 export const STEP_MS = 2_000;
