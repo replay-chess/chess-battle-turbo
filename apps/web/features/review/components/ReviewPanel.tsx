@@ -119,7 +119,8 @@ export function ReviewPanel() {
     <div className="rv-side" data-testid="review-panel" aria-label={COPY.panelLabel} role="region" data-state={phase.kind} data-mode={mode}>
       <TopBarTitle>
         <span style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0 }}>
-          <span className="rv-lbl" data-testid="review-topbar-title" style={{ display: "block", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+          {/* fix-r5 F12: a cut title keeps its whole text as the title (hover, long-press where supported). */}
+          <span className="rv-lbl" data-testid="review-topbar-title" title={reviewTitle(opponent)} style={{ display: "block", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
             {reviewTitle(opponent)}
           </span>
           <CoachTopBarLink />
@@ -128,10 +129,10 @@ export function ReviewPanel() {
 
       {/* ── side mode ── */}
       <header className="rv-head" data-rv-side="">
-        <h2 className="rv-h2" data-testid="review-title">
+        <h2 className="rv-h2" data-testid="review-title" title={reviewTitle(opponent)}>
           {reviewTitle(opponent)}
         </h2>
-        <span className="rv-lbl" data-testid="review-meta">
+        <span className="rv-lbl" data-testid="review-meta" title={reviewMeta(dto.game.tc.label, dto.game.opening, dto.game.endLabel)}>
           {reviewMeta(dto.game.tc.label, dto.game.opening, dto.game.endLabel)}
         </span>
       </header>

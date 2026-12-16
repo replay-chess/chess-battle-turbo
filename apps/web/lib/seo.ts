@@ -2,6 +2,13 @@ import type { Metadata } from "next";
 
 export const BASE_URL = "https://www.playchess.tech";
 
+/**
+ * Every page title ends "| ReplayChess" (the root layout's template). A layout that sets a plain string title resets
+ * Next's template for every segment below it (fix-r5 F10, staging 2026-12-16: /train's "Train" left Puzzles, Weakness
+ * profile, the bank session and Today's Training without the suffix), so createMetadata passes the template on.
+ */
+export const TITLE_TEMPLATE = "%s | ReplayChess";
+
 /** Escapes </script> sequences to prevent XSS in JSON-LD script tags */
 export function safeJsonLd(obj: unknown): string {
   return JSON.stringify(obj).replace(/</g, "\\u003c");
@@ -37,7 +44,9 @@ export function createMetadata({
       : "/og-image.jpg");
 
   return {
-    title,
+    // { default, template }: the same title for this segment (the parent's template still applies to `default`), and
+    // the template handed on to the segments below (a plain string would reset it).
+    title: { default: title, template: TITLE_TEMPLATE },
     description,
     alternates: { canonical: url },
     openGraph: {

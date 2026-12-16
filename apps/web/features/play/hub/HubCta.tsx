@@ -1,7 +1,8 @@
 "use client";
 // The hub's footer (phase-09 plan §4.1; board V3PlayHub `.pfoot`): the 48 px primary CTA ("Creating game…" while a
 // create is in flight) and the note line (hidden on short screens, `.tall`). Disabled offline ("Needs a connection"),
-// in `limit`, and on Online while a live game is in progress. The Online CTA prefetches /play/online on intent.
+// in `limit`, on Online while a live game is in progress, and until the page has hydrated (`pending`, fix-r5 F13). The
+// Online CTA prefetches /play/online on intent.
 import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RetryCountdown } from "@/components/system/RetryCountdown";
@@ -14,6 +15,7 @@ export function HubCta({
   disabled,
   disabledNote,
   onClick,
+  pending = false,
   onIntent,
   rateLimited,
   onRateReady,
@@ -25,6 +27,11 @@ export function HubCta({
   /** Replaces the note while the CTA is disabled for a reason the member should read. */
   disabledNote: string | null;
   onClick: () => void;
+  /**
+   * Not hydrated yet (fix-r5 F13, lib/hooks/useHydrated.ts): the server's button has no handler, so it renders disabled
+   * with the pending look and a click is never lost; the label stays (nothing is being created).
+   */
+  pending?: boolean;
   /** Hover / focus (the Online prefetch). */
   onIntent?: () => void;
   /** A 429 from the create request: the countdown row under the CTA. */
@@ -39,7 +46,9 @@ export function HubCta({
         block
         loading={busy}
         loadingLabel={CREATING_LABEL}
-        disabled={disabled}
+        disabled={disabled || pending}
+        aria-busy={pending || undefined}
+        data-pending={pending ? "" : undefined}
         iconStart={busy ? undefined : <Play aria-hidden="true" />}
         onClick={onClick}
         onPointerEnter={onIntent}

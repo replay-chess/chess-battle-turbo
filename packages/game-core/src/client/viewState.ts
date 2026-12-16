@@ -382,7 +382,11 @@ export function deriveViewState(g: ClientGame, serverNow: number): ViewState {
   // so the offerer never saw it: it also stays up through the rematch's first-move window until the first move.
   const rematchOpening =
     primary === "rematch_study" || (player && s.phase === "first_move" && !!s.rematchOf && plies === 0 && !connDown);
-  if (rematchOpening && !toast && !g.acceptedRematch)
+  // fix-r5 F6 (staging 2026-12-16 m11: the offerer never saw it on build 25cc9be2): a capped rematch's pair-cap note
+  // (the store toast, 12 s from the join) took the toast slot for the whole opening, so the accepted note never showed.
+  // The two queue instead: this note first (until the first move), then the pair-cap note, whose 12 s run from when it
+  // is SHOWN (features/game/screen/GameToast.tsx times the toast on screen, not the stored one).
+  if (rematchOpening && (!toast || toast.code === "pair_cap") && !g.acceptedRematch)
     toast = { code: "rematch_accepted", kind: "good", at: 0, params: { color: me } };
 
   // ── status line ──

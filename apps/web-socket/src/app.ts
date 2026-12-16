@@ -5,6 +5,8 @@
 //   socket.io       ── handshake (server/handshake.ts) ─┬─ proto 2 → commands/* over game/LiveSession (+ user room,
 //                                                       │             session:hello, RTT watch, lobby events)
 //                                                       └─ no proto, PROTOCOL_V1=on → src/v1 handlers (+ lobby events)
+import { GamesChangedEvent } from "@repo/contracts/socket/analysis";
+import { memberRefs } from "./analysis/afterEnd";
 import type { LegendPoolEntry } from "@repo/game-core/matchmaking/types";
 import express, { type Express } from "express";
 import { createServer, type Server as HttpServer } from "node:http";
@@ -200,6 +202,14 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     },
     // P9 (FIX-3): any session that enters this process (first game:join, spectator, restore, rematch, queue) ends both
     // players' searches: a player is never in two live games.
+    // fix-r5 F7 (staging 2026-12-16 N3: a hub tab opened before a game never showed "game in progress" when the game
+    // started by rematch): a rematch starts a live game outside any page, so both players' user rooms hear
+    // `games:changed {gameRef}`, the one "your live game changed" frame the hub reads (as at a game's end).
+    onRematchCreated: (session, newRef) => {
+      const changed = GamesChangedEvent.safeParse({ v: 1, gameRef: newRef });
+      if (!changed.success) return;
+      for (const ref of memberRefs(session)) userRooms.emitToUser(ref, "games:changed", changed.data);
+    },
     onAdopted: (session) => {
       queue?.noteGameStarted(session.ref);
       // P10: a live game is its players' presence activity (spectatable for quick and tournament games, §8.8).

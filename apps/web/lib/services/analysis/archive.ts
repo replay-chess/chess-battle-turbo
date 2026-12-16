@@ -25,6 +25,7 @@ import { isValidTimeZone } from "@repo/chess-training/tz";
 import { ApiError } from "@/lib/api/api-error";
 import { fnv1a64 } from "@/lib/api/etag";
 import type { Viewer } from "@/lib/auth/viewer";
+import { legendOpponentName } from "@/lib/games/legend-opponent";
 import type { GamesDb } from "@/lib/games/snapshot.server";
 import {
   archiveCountsSql,
@@ -141,7 +142,8 @@ const roundOrNull = (v: number | null): number | null =>
 /** One archive row (GameRowDTO). Only the ref leaves the server. */
 export function gameRowOf(row: ArchiveRow, nowMs: number, timeZone = "UTC"): GameRowDTO {
   const kind = opponentKindOf({ opponentUserId: row.opponentUserId, mode: row.mode, source: row.source, opponentIsLegend: false });
-  const name = row.opponentName.trim().slice(0, 120) || (kind === "bot" ? "Engine" : "Opponent");
+  // A legend game names the legend the engine played, not "Engine 2200" (fix-r5 F8).
+  const name = legendOpponentName({ ...row, opponentName: row.opponentName.trim() }).slice(0, 120) || (kind === "bot" ? "Engine" : "Opponent");
   const tc = tcOf({ timeClass: row.timeClass, initialTimeSeconds: row.initialTimeSeconds, incrementSeconds: row.incrementSeconds });
   // The shared rule (opening-name.ts): a stored proper name as it is, else the book's line for the moves, else the
   // provider's name without its move tail (names stored from a Chess.com slug before the fix).

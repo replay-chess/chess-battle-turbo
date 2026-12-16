@@ -1,7 +1,8 @@
 // CHL-1 `POST /api/challenges` (phase-09 plan §7.1, §7.5, §8.9): a member creates a friend challenge link. Member only
 // (402 otherwise, route()); `Idempotency-Key` (UUID v4) required: a replay answers the stored 201 with
 // `Idempotent-Replayed: true`, the same key with another body is 422 idempotency_key_reused, one still running is 409
-// in_flight. Burst limit `challenge-create` 10 / 60 s (registry); the durable 50-a-day cap and the 6th-open-link
+// in_flight; a key whose link is no longer OPEN (cancelled, accepted, declined, expired) is never replayed: the press is
+// new, so a new link is made (fix-r5 F1). Burst limit `challenge-create` 10 / 60 s (registry); the durable 50-a-day cap and the 6th-open-link
 // auto-cancel are counted from the rows inside the create statement (@repo/domain/play createChallenge). Flag
 // `play-hub-v3`: 404 while off for the creator (lib/data/challenges challengeCreateEnabledFor).
 import { playEndpoints } from "@repo/contracts/http/registry";
@@ -37,6 +38,10 @@ export const POST = route(playEndpoints.challengeCreate, async (ctx) => {
       } catch (err) {
         throw toApiError(err);
       }
+    },
+    {
+      replayable: async (body) =>
+        (await prisma.challenge.findUnique({ where: { code: body.code }, select: { status: true } }))?.status === "OPEN",
     },
   );
   return respondWith(out.body, {

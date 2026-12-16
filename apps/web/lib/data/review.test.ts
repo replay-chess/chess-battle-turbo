@@ -90,6 +90,8 @@ function row(overrides: Partial<ReviewRow> = {}): ReviewRow {
     oppAccuracy: graded.accuracy.b,
     oppPhaseAccuracy: [92, 88, -1],
     ratedSinceStart: 0,
+    oppPoolGames: null,
+    oppRatedSinceStart: 0,
     positionRef: null,
     legendMoveNumber: null,
     legendMeta: null,

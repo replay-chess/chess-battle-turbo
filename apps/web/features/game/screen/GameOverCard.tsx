@@ -15,6 +15,7 @@ import { trackGame } from "@/lib/analytics/game-events";
 import { useFlag } from "@/lib/flags/client";
 import { gamePgnHref } from "@/lib/api/queries/games";
 import { BUTTONS, copyCtx, newGameHref, ratingChangeLine, resultCopy } from "../copy";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useRatingResult } from "../live/ratingResults";
 import { useController, useGame, useView } from "./GameContext";
 import { IconArrow, IconDownload, IconLink, IconNext, IconReload, IconShare } from "./icons";
@@ -100,6 +101,37 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   const playHubV3 = useFlag("play-hub-v3");
   const mine = state.you.role === "player" && state.you.color ? state.you.color : null;
   const rating = useRatingResult(state.ref, mine);
+  // fix-r5 F2 (staging 2026-12-16, 600 × 440: in the two-column layout only "DEFEAT" showed and no sheet opened): on a
+  // short side-mode stage (game.css shows .g-sheetprobe only there) the game's end opens the card in the Result sheet
+  // by itself, once, as GameActionBar does for the folded stack layout; the panel's own copy stays for later.
+  const probe = useRef<HTMLSpanElement>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const autoOpened = useRef(false);
+  const over = view.result !== null;
+  useEffect(() => {
+    if (inSheet || !over) return;
+    const check = () => {
+      const el = probe.current;
+      if (autoOpened.current || !el || getComputedStyle(el).display === "none") return;
+      autoOpened.current = true;
+      setSheetOpen(true);
+    };
+    check();
+    // A stage made short after the end (a rotation, a resized window) opens it then, still once: the stage's own size
+    // decides (its container queries), so it is observed, and read on the next frame once the queries applied.
+    const stage = probe.current?.closest(".rc-stage");
+    let frame = 0;
+    const later = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(check);
+    };
+    const ro = stage && typeof ResizeObserver !== "undefined" ? new ResizeObserver(later) : null;
+    if (stage) ro?.observe(stage);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro?.disconnect();
+    };
+  }, [inSheet, over]);
   const r = view.result;
   if (!r) return null;
 
@@ -268,6 +300,18 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
           <LiveGamesSheet open={watchOpen} onOpenChange={setWatchOpen} />
         </Suspense>
       ) : null}
+      {inSheet ? null : (
+        <>
+          <span ref={probe} className="g-sheetprobe" aria-hidden="true" />
+          <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+            {sheetOpen ? (
+              <SheetContent title={BUTTONS.result} hideTitle data-testid="result-sheet">
+                <GameOverCard slots={slots} inSheet />
+              </SheetContent>
+            ) : null}
+          </Sheet>
+        </>
+      )}
     </div>
   );
 }

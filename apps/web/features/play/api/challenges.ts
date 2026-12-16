@@ -6,10 +6,11 @@
 // (lib/api/schema.ts explains why a `devSchema()` call would not), so zod never reaches the client bundle. Every other
 // value comes from the zod-free `@repo/contracts/http/play-paths` (api.test.ts checks both rules).
 //
-// - Create (CHL-1) sends an `Idempotency-Key` kept in sessionStorage per option hash (`rc:idem:challenge:<hash>`), so
-//   a double click or a reload replays the same link instead of making a second one; the key is forgotten on success
-//   (New Link then makes a new link). Storage may be blocked (private mode): every access is inside try/catch and a
-//   fresh key is still correct for that one request.
+// - Create (CHL-1) sends ONE `Idempotency-Key` per press (lib/api/intent-key.ts, fix-r5 F1), recorded in sessionStorage
+//   per option hash (`rc:idem:challenge:<hash>`) only while the request runs, so a double click or a reload during it
+//   replays the same link instead of making a second one; it is forgotten on ANY answer (before fix-r5 an error kept
+//   it, so the next press with the same options replayed the stored 4xx, e.g. 409 already_in_game after that game had
+//   ended). Storage may be blocked (private mode): every access is inside try/catch and a fresh key is still correct.
 // - Accept (CHL-3) is naturally idempotent (a repeat by the accepter returns the same gameRef); on 200 the game route
 //   is prefetched and replaced in. Decline (CHL-4) toasts and goes back to the hub. Cancel (CHL-5) is not optimistic
 //   (it could race an accept): 409 `already_started` sends the creator to the game.
@@ -32,19 +33,10 @@ import { toast } from "sonner";
 import { api } from "@/lib/api/client";
 import { endpoints } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/errors";
+import { beginIntent, intentStore, withIntent, type IntentStore } from "@/lib/api/intent-key";
 import { qk } from "@/lib/api/keys";
 
 // ── Idempotency keys per option hash (shared with ./shares.ts) ─────────────────────────────────────────────────────
-type KeyStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-function sessionStore(): KeyStore | null {
-  try {
-    return typeof window === "undefined" ? null : window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
 /** JSON with sorted keys and undefined dropped: the same options always give the same slot. */
 export function canonicalOptions(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
@@ -71,49 +63,28 @@ export function optionHash(text: string): string {
   return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
 }
 
-function uuidV4(): string {
-  const c = globalThis.crypto;
-  if (c?.randomUUID) return c.randomUUID();
-  const b = new Uint8Array(16);
-  c?.getRandomValues?.(b);
-  b[6] = (b[6]! & 0x0f) | 0x40;
-  b[8] = (b[8]! & 0x3f) | 0x80;
-  const hex = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-/** The sessionStorage slot of a create request's key. */
+/** The sessionStorage slot of a create press's key. */
 export function idempotencySlot(kind: "challenge" | "share", options: unknown): string {
   return `rc:idem:${kind}:${optionHash(canonicalOptions(options))}`;
 }
 
-/** The stored key for these options, or a new UUID v4 stored for the next attempt. Never throws. */
-export function optionIdempotencyKey(kind: "challenge" | "share", options: unknown, store: KeyStore | null = sessionStore()): string {
-  const slot = idempotencySlot(kind, options);
-  try {
-    const existing = store?.getItem(slot);
-    if (existing && UUID.test(existing)) return existing;
-  } catch {
-    // unreadable storage: a fresh key below
-  }
-  const key = uuidV4();
-  try {
-    store?.setItem(slot, key);
-  } catch {
-    // storage full or blocked: the key still works for this request
-  }
-  return key;
+/** The key of a press with these options: the in-flight one while a press of them runs, else a new UUID v4. Never throws. */
+export function optionIdempotencyKey(kind: "challenge" | "share", options: unknown, store: IntentStore | null = intentStore(), now: number = Date.now()): string {
+  return beginIntent(idempotencySlot(kind, options), now, store);
 }
 
-/** Forgets the key once the create succeeded, so the same options make a new resource next time. Never throws. */
-export function forgetOptionIdempotencyKey(kind: "challenge" | "share", options: unknown, store: KeyStore | null = sessionStore()): void {
+/** Forgets the press's key (any answer: the next press is a new intent). Never throws. */
+export function forgetOptionIdempotencyKey(kind: "challenge" | "share", options: unknown, store: IntentStore | null = intentStore()): void {
   try {
     store?.removeItem(idempotencySlot(kind, options));
   } catch {
     // storage unavailable: nothing was stored either
   }
+}
+
+/** One press of a create with these options: its own key, forgotten on any answer. */
+export function withOptionIntent<T>(kind: "challenge" | "share", options: unknown, run: (key: string) => Promise<T>, opts: { store?: IntentStore | null; now?: number } = {}): Promise<T> {
+  return withIntent(idempotencySlot(kind, options), run, opts);
 }
 
 // ── Requests ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -227,9 +198,8 @@ export function useCreateChallenge(options: { navigate?: boolean; paywall?: "inl
   const queryClient = useQueryClient();
   const router = useRouter();
   return useMutation({
-    mutationFn: (body: ChallengeCreateInput) => createChallengeRequest(body, optionIdempotencyKey("challenge", body)),
-    onSuccess: (data, body) => {
-      forgetOptionIdempotencyKey("challenge", body);
+    mutationFn: (body: ChallengeCreateInput) => withOptionIntent("challenge", body, (key) => createChallengeRequest(body, key)),
+    onSuccess: (data) => {
       queryClient.setQueryData(qk.games.challenge(data.code), data.challenge);
       if (options.navigate ?? true) router.push(challengeSharePath(data.code));
     },

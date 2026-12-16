@@ -173,6 +173,42 @@ describe("P2 game routes (Postgres)", { skip: url ? false : "TEST_DATABASE_URL n
     assert.equal(noKey.status, 400);
   });
 
+  it("fix-r5 F1: a key whose game has ENDED is not replayed: the same body with it creates a new game", async () => {
+    const key = randomUUID();
+    const body = { mode: "BOT", start: { kind: "initial" }, color: "w", botElo: 1000, tc: { initialSeconds: 300, incrementSeconds: 3 } };
+    const first = await createGame("a", body, key);
+    assert.equal(first.status, 201);
+    const ref = ((await jsonOf(first)).data as { game: { ref: string } }).game.ref;
+    const done = await call(complete, "POST", `/api/games/${ref}/complete`, "a", {
+      params: { ref },
+      body: { rev: 0, moves: [], clocksMs: [], result: "aborted", method: "aborted", assists: { hints: 0, undos: 0 }, endedAtClient: Date.now() },
+    });
+    assert.equal(done.status, 200, await done.clone().text());
+    const again = await createGame("a", body, key);
+    assert.equal(again.status, 201);
+    assert.equal(again.headers.get("idempotent-replayed"), null, "the finished game is never handed back");
+    const fresh = ((await jsonOf(again)).data as { game: { ref: string; status: string } }).game;
+    assert.notEqual(fresh.ref, ref);
+    assert.equal(fresh.status, "IN_PROGRESS");
+    // The new game is now what that key replays (a retry of this press's lost answer).
+    const retry = await createGame("a", body, key);
+    assert.equal(retry.headers.get("idempotent-replayed"), "true");
+    assert.equal(((await jsonOf(retry)).data as { game: { ref: string } }).game.ref, fresh.ref);
+  });
+
+  it("fix-r5 F8: a finished game keeps the clocks as it ended (the client's final values when plausible)", async () => {
+    const play = async (finalClocksMs: { w: number; b: number }) => {
+      const res = await createGame("a", { mode: "BOT", start: { kind: "initial" }, color: "w", botElo: 1100, tc: { initialSeconds: 900, incrementSeconds: 0 } });
+      const ref = ((await jsonOf(res)).data as { game: { ref: string } }).game.ref;
+      const body = { rev: 2, moves: ["e2e4", "e7e5"], clocksMs: [900000, 900000], result: "b", method: "resignation", assists: { hints: 0, undos: 0 }, endedAtClient: Date.now(), finalClocksMs };
+      const done = await call(complete, "POST", `/api/games/${ref}/complete`, "a", { params: { ref }, body });
+      assert.equal(done.status, 200, await done.clone().text());
+      return db.game.findUniqueOrThrow({ where: { referenceId: ref }, select: { whiteTimeMs: true, blackTimeMs: true } });
+    };
+    assert.deepEqual(await play({ w: 873000, b: 900000 }), { whiteTimeMs: 873000, blackTimeMs: 900000 }, "14:33 at the resignation, not 15:00");
+    assert.deepEqual(await play({ w: 990000, b: 900000 }), { whiteTimeMs: 900000, blackTimeMs: 900000 }, "a clock above the last one is ignored");
+  });
+
   it("LEGEND_BOT → 400 mode_not_available; an unknown position → 404 (stored and replayed)", async () => {
     const legendBot = await createGame("a", { mode: "LEGEND_BOT" });
     assert.equal(legendBot.status, 400);

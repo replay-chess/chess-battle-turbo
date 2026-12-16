@@ -586,6 +586,12 @@ export class Matchmaker {
         });
         return;
       }
+      case "held": {
+        // fix-r5 F14: the only compatible opponent is the one just played; say so plainly (once per search).
+        effect.e.heldSent = true;
+        this.emitTo(effect.e, "queue:held", { reason: "recent_opponent", until: effect.until });
+        return;
+      }
       case "pair":
         void this.createPair(effect.a, effect.b, effect.preset, effect.merged);
         return;

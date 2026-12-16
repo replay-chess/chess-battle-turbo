@@ -3,8 +3,9 @@
 // paths from the endpoint registry. Schemas only through the folded `NODE_ENV` literal (see ./challenges.ts); other
 // values from the zod-free `@repo/contracts/http/play-paths`.
 //
-// - Create (SP-1) from the Share Position dialog: an `Idempotency-Key` per option hash in sessionStorage
-//   (`rc:idem:share:<hash>`), forgotten on success; the dialog shows the link from the answer.
+// - Create (SP-1) from the Share Position dialog: ONE `Idempotency-Key` per press, held per option hash in
+//   sessionStorage (`rc:idem:share:<hash>`) only while the request runs and forgotten on any answer (fix-r5 F1); the
+//   dialog shows the link from the answer.
 // - Revoke (SP-3) is optimistic: the owner's view turns `not_found` at once (the cached projection becomes `null`) and
 //   rolls back with the toast "Couldn't stop sharing. Try again." on any error.
 import { fillPath } from "@repo/contracts/http/endpoint";
@@ -20,7 +21,7 @@ import { api } from "@/lib/api/client";
 import { endpoints } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/errors";
 import { qk } from "@/lib/api/keys";
-import { forgetOptionIdempotencyKey, optionIdempotencyKey } from "./challenges";
+import { withOptionIntent } from "./challenges";
 
 export const STOP_SHARING_FAILED_TEXT = "Couldn't stop sharing. Try again.";
 export const STOP_SHARING_DONE_TEXT = "Link stopped working.";
@@ -66,8 +67,7 @@ export function shareQuery(code: string) {
 /** SP-1 from the Share Position dialog (review moment, compare view, practice and legend positions). */
 export function useCreatePositionShare() {
   return useMutation({
-    mutationFn: (body: SharePositionCreateInput) => createPositionShareRequest(body, optionIdempotencyKey("share", body)),
-    onSuccess: (_data, body) => forgetOptionIdempotencyKey("share", body),
+    mutationFn: (body: SharePositionCreateInput) => withOptionIntent("share", body, (key) => createPositionShareRequest(body, key)),
     meta: { object: "the share link", verb: "create", errorUi: "inline" },
   });
 }

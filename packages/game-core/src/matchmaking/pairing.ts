@@ -32,9 +32,12 @@ export function tick<E extends PairingEntry>(
     .filter((e) => e.connected && !e.pairing && waited(e) < cfg.TIMEOUT_MS)
     .sort((a, b) => a.joinedAt - b.joinedAt);
   const taken = new Set<string>();
+  /** Entries whose only compatible opponents this tick were held back as recent opponents: when they are free. */
+  const heldUntil = new Map<E, number>();
   for (const a of live) {
     if (taken.has(a.userRef)) continue;
     let best: { b: E; gap: number; same: boolean } | null = null;
+    let held: number | null = null;
     for (const b of live) {
       if (b.userRef === a.userRef || taken.has(b.userRef)) continue;
       const same = a.preset === b.preset;
@@ -44,6 +47,11 @@ export function tick<E extends PairingEntry>(
       if (gap > Math.min(range(a), range(b))) continue;
       const last = deps.recentlyPlayed(a, b);
       if (last !== null && last < cfg.RECENT_OPPONENT_MS && (waited(a) < cfg.WIDEN_AT_MS || waited(b) < cfg.WIDEN_AT_MS)) {
+        // Free again once both have waited WIDEN_AT_MS, or once the pair's RECENT_OPPONENT_MS has run out.
+        if (!deps.isBlocked(a, b)) {
+          const free = Math.min(now + (cfg.RECENT_OPPONENT_MS - last), Math.max(a.joinedAt, b.joinedAt) + cfg.WIDEN_AT_MS);
+          held = held === null ? free : Math.min(held, free);
+        }
         continue;
       }
       if (deps.isBlocked(a, b)) continue;
@@ -57,8 +65,10 @@ export function tick<E extends PairingEntry>(
       taken.add(a.userRef);
       taken.add(best.b.userRef);
       out.push({ kind: "pair", a, b: best.b, preset: a.preset, merged: !best.same });
-    }
+    } else if (held !== null) heldUntil.set(a, held);
   }
+  // fix-r5 F14: say so once per search, to an entry still unpaired this tick.
+  for (const [e, until] of heldUntil) if (!taken.has(e.userRef) && !e.heldSent) out.push({ kind: "held", e, until });
   return out;
 }
 

@@ -12,6 +12,8 @@ export interface CompleteBody {
   method: EndMethod;
   assists: { hints: number; undos: number };
   endedAtClient: number;
+  /** fix-r5 F8: both clocks as the game ended (contracts CompleteBody.finalClocksMs); timed games only. */
+  finalClocksMs?: { w: number; b: number };
 }
 
 export interface BotJournal {

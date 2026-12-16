@@ -63,7 +63,8 @@ function head(meta: PageMeta): string {
   return [
     `<head><meta charset="utf-8">`,
     `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`,
-    `<title>${t}</title>`,
+    // The site's title suffix, as every Next page gets from the root template (fix-r5 F10); unfurls keep the bare title.
+    `<title>${t} | ReplayChess</title>`,
     `<meta name="description" content="${d}">`,
     `<meta name="robots" content="noindex, nofollow">`,
     `<meta name="referrer" content="no-referrer">`,
@@ -108,7 +109,7 @@ function playerLine(view: ShareView, side: "w" | "b"): string {
   const p = view.players[side];
   return [
     `<span class="player"><span class="name">${esc(p.name)}</span>`,
-    p.rating !== null ? `<span class="sub">${p.rating}</span>` : "",
+    p.rating !== null ? `<span class="sub">${p.rating}${p.provisional ? "?" : ""}</span>` : "",
     `<span class="sub">${side === "w" ? "White" : "Black"}</span></span>`,
   ].join("");
 }

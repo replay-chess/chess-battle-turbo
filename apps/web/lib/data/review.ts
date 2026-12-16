@@ -9,7 +9,7 @@ import type { ReviewCompleteView, ReviewDTO, ReviewStatusDTO } from "@repo/contr
 import type { Viewer } from "@/lib/auth/viewer";
 import { requestNow } from "@/lib/api/now";
 import { getFlags } from "@/lib/flags";
-import { withOwnReviewProvisional } from "@/lib/games/displayed-rating";
+import { withReviewProvisional } from "@/lib/games/displayed-rating";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
 import {
@@ -36,7 +36,7 @@ export const reviewVisible = cache(
  */
 export const getReview = cache(async (viewer: Viewer, ref: string): Promise<ReviewDTO> => {
   const [{ dto, row }, flags] = await Promise.all([readReview(rawDb(prisma), viewer, ref, (await requestNow()).getTime()), getFlags(viewer)]);
-  return flags["play-hub-v3"] ? withOwnReviewProvisional(dto, viewer.ratings, row.ratedSinceStart) : dto;
+  return flags["play-hub-v3"] ? withReviewProvisional(dto, viewer.ratings, row) : dto;
 });
 
 /** ReviewStatusDTO for `qk.review.status(ref)` (the game-over card's server seed). */

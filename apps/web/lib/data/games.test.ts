@@ -193,6 +193,9 @@ describe("rows", () => {
     assert.equal(gameRowOf(archiveRow(1, { endedAt: new Date("2025-03-02T10:00:00Z") }), NOW).playedAtLabel, "Mar 2, 2025");
     const bot = gameRowOf(archiveRow(2, { mode: "BOT", opponentUserId: null, opponentName: "", ecoCode: "X99" }), NOW);
     assert.deepEqual({ n: bot.opponent.name, k: bot.opponent.kind, o: bot.opening }, { n: "Engine", k: "bot", o: null });
+    // fix-r5 F8: a legend game names the legend the engine played, never "Engine 2200".
+    const legend = gameRowOf(archiveRow(5, { mode: "LEGEND_BOT", opponentUserId: null, opponentName: "Engine 2200", positionTitle: "Kasparov vs Topalov", color: "w" }), NOW);
+    assert.deepEqual({ n: legend.opponent.name, r: legend.opponent.rating, p: legend.positionTitle }, { n: "Topalov", r: legend.opponent.rating, p: "Kasparov vs Topalov" });
     const queued = gameRowOf(archiveRow(3, { analysisStatus: "QUEUED", accuracy: null, momentsCount: 0, headline: null }), NOW);
     assert.deepEqual({ s: queued.analysisStatus, a: queued.accuracy, h: queued.headline }, { s: "queued", a: null, h: null });
     const untimed = gameRowOf(archiveRow(4, { timeClass: "UNTIMED", initialTimeSeconds: 0 }), NOW);

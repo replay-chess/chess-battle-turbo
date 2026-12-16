@@ -1,10 +1,12 @@
 "use client";
 // Game mutations (phase-02 plan §5.3.1, §5.3.3, §5.4).
 //
-// useCreateBotGame(): POST /api/games with an Idempotency-Key kept in sessionStorage per request body for 60 s
-//   (`rc:idem:bot:<sha1(canonical body)>`), so a double click or a reload inside a minute reuses the key and the
-//   server replays the same game instead of creating a second one. 409 in_flight → one silent retry after
-//   retryAfterSec. 402 goes to /pricing through the QueryProvider; 422 and 400 are for the entry page to show inline.
+// useCreateBotGame(): POST /api/games with ONE Idempotency-Key per press (lib/api/intent-key.ts; fix-r5 F1, staging
+//   2026-12-16 N1: the key used to live 60 s per settings hash after the game was made, so Play the Bot pressed again
+//   with the same settings reopened the FINISHED game). The press's key is recorded in sessionStorage under
+//   `rc:idem:bot:<sha1(canonical body)>` only while its request runs (a double press or a reload during it resends the
+//   same key) and is forgotten on any answer. 409 in_flight → one silent retry after retryAfterSec (same key).
+//   402 goes to /pricing through the QueryProvider; 422 and 400 are for the entry page to show inline.
 // useCompleteBotGame(): POST /api/games/[ref]/complete with retries at 1 s, 4 s and 15 s on network errors and 5xx
 //   (409/422 are final). The pending-complete queue (WEB/features/game/local/pendingCompletes.ts, WP-H) calls
 //   completeBotGameRequest() directly. 422 illegal_moves → "This game couldn't be saved." + a Sentry message.
@@ -12,6 +14,7 @@
 import type { CompleteBody, CompleteResponse, GameCreateInput, GameCreateResponse, GameSnapshot } from "@repo/contracts/http/games";
 import { CompleteResponse as CompleteResponseSchema, GameCreateResponse as GameCreateResponseSchema } from "@repo/contracts/http/games";
 import { withSentry } from "@/lib/sentry/lazy";
+import { withIntent, type IntentStore } from "../intent-key";
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -21,8 +24,6 @@ import { ApiError } from "../errors";
 import { qk } from "../keys";
 import { gamePath } from "../queries/games";
 
-/** How long a create request reuses its Idempotency-Key (plan §5.3.1). */
-export const BOT_IDEMPOTENCY_TTL_MS = 60_000;
 const IDEM_PREFIX = "rc:idem:bot:";
 /** Delays between complete retries (network errors and 5xx only). */
 export const COMPLETE_RETRY_DELAYS_MS = [1_000, 4_000, 15_000] as const;
@@ -46,7 +47,7 @@ async function sha1Hex(text: string): Promise<string> {
     const digest = await subtle.digest("SHA-1", new TextEncoder().encode(text));
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
   }
-  // No SubtleCrypto (insecure origin): a 32-bit FNV-1a is enough for a 60 s per-tab slot.
+  // No SubtleCrypto (insecure origin): a 32-bit FNV-1a is enough for a per-tab slot name.
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
@@ -55,46 +56,14 @@ async function sha1Hex(text: string): Promise<string> {
   return h.toString(16).padStart(8, "0");
 }
 
-function uuidV4(): string {
-  const c = globalThis.crypto;
-  if (c?.randomUUID) return c.randomUUID();
-  const b = new Uint8Array(16);
-  c?.getRandomValues?.(b);
-  b[6] = (b[6]! & 0x0f) | 0x40;
-  b[8] = (b[8]! & 0x3f) | 0x80;
-  const hex = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+/** The sessionStorage slot of a create press for this body (`rc:idem:bot:<sha1>`; it holds the key while in flight). */
+export async function botIntentSlot(body: unknown): Promise<string> {
+  return IDEM_PREFIX + (await sha1Hex(canonicalBody(body)));
 }
 
-type KeyStore = Pick<Storage, "getItem" | "setItem">;
-
-function sessionStore(): KeyStore | null {
-  try {
-    return typeof window === "undefined" ? null : window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
-/** The Idempotency-Key for this body: reused for 60 s, then a fresh UUID v4. Never throws (storage may be blocked). */
-export async function idempotencyKeyFor(body: unknown, now: number = Date.now(), store: KeyStore | null = sessionStore()): Promise<string> {
-  const slot = IDEM_PREFIX + (await sha1Hex(canonicalBody(body)));
-  try {
-    const raw = store?.getItem(slot);
-    if (raw) {
-      const saved = JSON.parse(raw) as { key?: unknown; at?: unknown };
-      if (typeof saved.key === "string" && typeof saved.at === "number" && now - saved.at < BOT_IDEMPOTENCY_TTL_MS) return saved.key;
-    }
-  } catch {
-    // unreadable slot: a fresh key
-  }
-  const key = uuidV4();
-  try {
-    store?.setItem(slot, JSON.stringify({ key, at: now }));
-  } catch {
-    // storage full or blocked: the key still works for this request
-  }
-  return key;
+/** One press: POST /api/games with a fresh key (reused only by this press's own retry, or a press while it runs). */
+export async function createBotGameOnce(body: GameCreateInput, opts: { store?: IntentStore | null; now?: number } = {}): Promise<GameSnapshot> {
+  return withIntent(await botIntentSlot(body), (key) => createBotGameRequest(body, key), opts);
 }
 
 /** POST /api/games once, plus one silent retry on 409 in_flight (same key). */
@@ -114,7 +83,7 @@ export function useCreateBotGame(options: { navigate?: boolean } = {}) {
   const queryClient = useQueryClient();
   const router = useRouter();
   return useMutation({
-    mutationFn: async (body: GameCreateInput) => createBotGameRequest(body, await idempotencyKeyFor(body)),
+    mutationFn: (body: GameCreateInput) => createBotGameOnce(body),
     onSuccess: (game) => {
       queryClient.setQueryData(qk.games.detail(game.ref), game);
       if (options.navigate ?? true) router.push(`/game/${game.ref}`);

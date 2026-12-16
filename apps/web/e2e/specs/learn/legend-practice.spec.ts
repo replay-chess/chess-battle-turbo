@@ -165,7 +165,9 @@ test(
     await helper.waitForTurn("b", 60_000);
     await helper.resign();
     await expect(helper.gameResult()).toContainText("Defeat", { timeout: 15_000 });
-    await expect(page.getByTestId("legend-teaser-head")).toHaveText("You played the other side this time.", { timeout: 60_000 });
+    // No move of the member's in this game (resigned on its first turn): the round-1 copy (teaser-copy.ts NO_MOVE_TEXT,
+    // c9a5839a) says so; this line still expected the pre-round-1 "other side" headline (failing on 25cc9be2 too).
+    await expect(page.getByTestId("legend-teaser-head")).toHaveText("You didn't play a move this time.", { timeout: 60_000 });
     await page.getByTestId("legend-restart-over").click();
     await page.waitForURL((u) => /\/game\//.test(u.pathname) && !u.pathname.endsWith(third), { timeout: 60_000, waitUntil: "commit" });
     await expect(page.getByTestId("legend-game-header")).toContainText("game 4");

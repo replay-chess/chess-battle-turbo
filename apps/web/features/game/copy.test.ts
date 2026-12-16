@@ -17,6 +17,7 @@ import {
   statusText,
   subText,
   toastText,
+  ZONE,
 } from "./copy";
 
 const MINOR = new Set(["a", "an", "the", "to", "of", "for", "and", "or", "in", "on", "at", "as"]);
@@ -138,4 +139,16 @@ test("helpers: premove label, draw cooldown in own moves, spectator header", () 
 
 test("all 50 lit states are covered by the copy tables (no state renders without text)", () => {
   assert.equal(LIT_STATES.length, 50);
+});
+
+// fix-r5 F12 (staging 2026-12-16 m12): no "Right-click" or "right-drag" on a touch screen.
+test("touch wording: the premove toast and the study lines name what a finger can do", () => {
+  const pm = { code: "premove_set" as ToastCode, kind: TOAST_KIND.premove_set, at: 0, params: { uci: "d1d7" } };
+  assert.match(toastText(pm, ctx, state, 20), /Right-click or Esc to cancel\.$/);
+  const touch = toastText(pm, ctx, state, 20, 0, { touch: true });
+  assert.match(touch, /^Premove set: .+\. Tap the piece again to cancel\.$/);
+  assert.doesNotMatch(touch, /right-click|esc/i);
+  assert.doesNotMatch(ZONE.studyBodyTouch, /right-drag/i);
+  assert.doesNotMatch(ZONE.legendStudyPlan(true), /right-drag/i);
+  assert.match(ZONE.legendStudyPlan(false), /right-drag/);
 });

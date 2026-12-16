@@ -139,6 +139,20 @@ test("end detection, resign, abort (< 2 plies only), draws; every complete body 
   assert.equal(verify(drawn).method, "agreement");
 });
 
+test("fix-r5 F8: the complete body carries both clocks as the game ended (the thinking time before a resignation included)", () => {
+  // 15+0: two plies start the clocks; White thinks 27 s and resigns. The last move clocks still say 15:00 for White.
+  let g = local.createLocalGame(snapshot({ initialTimeSeconds: 900, whiteTimeMs: 900_000, blackTimeMs: 900_000 }), T);
+  g = ok(local.humanMove(g, "e2e4", T + 1_000));
+  g = ok(local.botMove(g, "e7e5", T + 2_000));
+  const r = ok(local.resign(g, T + 29_000));
+  const body = local.completeBody(r, T + 29_000)!;
+  assert.deepEqual(body.finalClocksMs, { w: 873_000, b: 900_000 });
+  assert.ok(body.finalClocksMs!.w <= body.clocksMs[0]!, "never above White's last clock");
+  // An untimed game sends none.
+  const untimed = ok(local.resign(ok(local.humanMove(local.createLocalGame(snapshot({ timeClass: "UNTIMED", initialTimeSeconds: 0, whiteTimeMs: null, blackTimeMs: null }), T), "e2e4", T)), T + 1));
+  assert.equal(local.completeBody(untimed, T + 1)!.finalClocksMs, undefined);
+});
+
 test("flag on tick; pause while hidden on the human's turn", () => {
   let g = local.createLocalGame(snapshot({ initialTimeSeconds: 60, whiteTimeMs: 60_000, blackTimeMs: 60_000 }), T);
   g = ok(local.humanMove(g, "e2e4", T));

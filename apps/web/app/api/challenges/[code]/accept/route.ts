@@ -2,7 +2,8 @@
 // (402 otherwise). One interactive transaction creates the FRIEND game (@repo/domain/play acceptChallenge); naturally
 // idempotent: the accepter's repeat answers 200 with the same gameRef. 409 conflict (already_started + gameRef,
 // own_link, already_in_game + gameRef), 410 gone (expired, cancelled, declined, creator_unavailable), 404.
-// After a new accept: `challenge:accepted` to the creator's user room (internalFetch, kid web), the cached projection
+// After a new accept: `challenge:accepted` to the creator's user room (internalFetch, kid web), `games:changed` to the
+// accepter's (fix-r5 F7: their other tabs), the cached projection
 // purged (`challenge:<code>`), and the server events `challenge_accepted` and `game_created`.
 // P10 (phase-10 plan §7.4, §8.11): creator and accepter who block each other (either way) get 410 `creator_unavailable`
 // (the block is never revealed), and the creator gets a CHALLENGE notification (push/email per their switches, only with
@@ -14,6 +15,7 @@ import { route } from "@/lib/api/route";
 import { ApiError } from "@/lib/api/api-error";
 import { capturePlayServerEvent, challengeDeps, emitChallengeEvent, purgeChallenge, toApiError } from "@/lib/data/challenges";
 import { challengeBlocked, notifyChallengeAccepted } from "@/lib/notify/producers.server";
+import { emitGamesChanged } from "@/lib/games/complete-analysis.server";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { getFlags } from "@/lib/flags";
 import { prisma } from "@/lib/prisma";
@@ -37,6 +39,9 @@ export const POST = route(playEndpoints.challengeAccept, async (ctx) => {
       purgeChallenge(ctx, code);
       ctx.after(async () => {
         await emitChallengeEvent({ event: "challenge:accepted", code, creatorRef: out.creatorRef, byName: viewer.user.name, gameRef: out.gameRef });
+        // fix-r5 F7 (staging 2026-12-16 N3): the accepter's OWN other tabs (a hub opened before) hear the new live game
+        // too: `games:changed {gameRef}`, the frame the hub's banner reads for every way a game starts.
+        await emitGamesChanged([viewer.ref], out.gameRef);
         // P10 (plan §8.11; verify-1 M7): only a creator with no live socket is notified (one watching sees it live). The
         // socket is asked only after the producer's gate passed (the creator has account-v3).
         const creatorOnline = async () => {

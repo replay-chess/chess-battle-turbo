@@ -79,7 +79,7 @@ export function Button({
   const shared = {
     className: classes,
     "aria-pressed": pressed,
-    "aria-busy": loading || undefined,
+    "aria-busy": loading || props["aria-busy"] || undefined,
     "aria-disabled": loading ? true : props["aria-disabled"],
     onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
       if (loading) {

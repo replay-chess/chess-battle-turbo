@@ -13,7 +13,8 @@
 //   - Sentry (plan §10.2): `train.outbox.age_s` (the batch's oldest attempt, on every applied flush); a failed flush is
 //     a breadcrumb, and the 3rd consecutive failure is captured once (`train.outbox.flush_failed`, FIX-2).
 // The runner subscribes to the same events for its own patches (rating chip, streak, capRemaining, toasts).
-import type { AttemptIn, AttemptsResult, TrainToday } from "@repo/contracts/http/train";
+import type { AttemptIn, AttemptsResult, BankPage, TrainToday } from "@repo/contracts/http/train";
+import type { WeaknessPayload } from "@repo/contracts/http/weakness";
 import { AttemptsResult as AttemptsResultSchema } from "@repo/contracts/http/train";
 import type { QueryClient } from "@tanstack/react-query";
 import { trackTrain } from "@/lib/analytics/train-events";
@@ -21,6 +22,7 @@ import { api } from "@/lib/api/client";
 import { endpoints } from "@/lib/api/endpoints";
 import { reactToApiError } from "@/lib/api/errors";
 import { qk } from "@/lib/api/keys";
+import type { BankListData, BankListPage } from "@/lib/api/queries/train";
 import { applyBankDue } from "@/lib/realtime/handlers/train";
 import { withSentry } from "@/lib/sentry/lazy";
 import { mayFlushFor } from "./active-user";
@@ -87,6 +89,38 @@ export function disposeOtherSchedulers(keep: string | null): void {
 export const ATTEMPT_STALE_KEYS = [qk.train.today(), ["train", "bank"] as const, qk.home(), qk.train.weakness()];
 /** Of those, the keys a mounted screen refetches right away (the server has the new rating once the batch applied). */
 export const ATTEMPT_REFETCH_KEYS = [qk.train.weakness()];
+
+/**
+ * fix-r5 F9 (staging 2026-12-16: the Weakness Profile showed the previous puzzle rating for ~2 s after a graded puzzle,
+ * and the Mistake Bank opened ~2 s after a grade showed the old "today / due" counts until a reload): the answer of an
+ * applied batch updates what it knows at once, and drops what it cannot patch, so no stale number is ever painted:
+ *   - the Weakness Profile's puzzle rating (`rating`, its drill's "near {rating}") from the batch's rating;
+ *   - every cached bank list: a mounted one gets the exact `due` (the badge's `bankDue`) and `capRemaining` and refetches
+ *     for the rest; one nobody shows is removed, so the next visit renders the server's seed instead of the old copy;
+ *   - the Weakness Profile nobody shows is removed for the same reason (its in-bank counts moved too).
+ */
+export function applyAttemptsToCache(qc: QueryClient, result: Pick<AttemptsResult, "bankDue" | "capRemaining" | "rating">): void {
+  if (result.rating) {
+    const rating = Math.round(result.rating.value);
+    qc.setQueryData<WeaknessPayload>(qk.train.weakness(), (d) => (d && d.rating !== rating ? { ...d, rating } : d));
+  }
+  for (const q of qc.getQueryCache().findAll({ queryKey: ["train", "bank"] })) {
+    if (q.getObserversCount() === 0) {
+      qc.removeQueries({ queryKey: q.queryKey, exact: true });
+      continue;
+    }
+    qc.setQueryData<BankListData>(q.queryKey, (d) => {
+      const first = d?.pages[0];
+      if (!d || !first || !("state" in first.data)) return d;
+      const page: BankPage = first.data;
+      const counts = { ...page.counts, due: result.bankDue, capRemaining: result.capRemaining, dueRaw: Math.max(page.counts.dueRaw, result.bankDue) };
+      return { ...d, pages: [{ ...first, data: { ...page, counts } } as BankListPage, ...d.pages.slice(1)] };
+    });
+    void qc.invalidateQueries({ queryKey: q.queryKey, exact: true, refetchType: "active" });
+  }
+  const weakness = qc.getQueryCache().find({ queryKey: qk.train.weakness(), exact: true });
+  if (weakness && weakness.getObserversCount() === 0) qc.removeQueries({ queryKey: qk.train.weakness(), exact: true });
+}
 
 /** Plan bit i = step i done; the newly set bits of `after` over `before`. */
 export function newPlanSteps(before: number, after: number): number[] {
@@ -182,6 +216,7 @@ export function installAttemptsSync(
       failures = 0;
       sentry.metric("train.outbox.age_s", oldestAgeSeconds(e.attempts, now()), "second");
       applyBankDue(qc, e.result.bankDue);
+      applyAttemptsToCache(qc, e.result);
       markStaleEverywhere(qc, ATTEMPT_STALE_KEYS);
       for (const queryKey of ATTEMPT_REFETCH_KEYS) void qc.invalidateQueries({ queryKey, exact: true, refetchType: "active" });
       const wasOffline = offlineSince !== null;

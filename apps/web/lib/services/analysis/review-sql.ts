@@ -87,7 +87,17 @@ const PLAYER_COLUMNS = Prisma.sql`
     WHERE x."userId" = gp."userId" AND x."endedAt" >= COALESCE(g."startedAt", g."createdAt") AND x.rated
       AND x."ratingAfter" IS NOT NULL
       AND (CASE x."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE x."timeClass"::text END)
-        = (CASE g."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE g."timeClass"::text END)) AS "ratedSinceStart"`;
+        = (CASE g."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE g."timeClass"::text END)) AS "ratedSinceStart",
+  -- fix-r5 F8 (2026-12-16 staging m3b): the same for a member OPPONENT, so their card's "?" is their provisional state at
+  -- the start too: their pool's rated games now (null: no row yet, a seed) and those finished since the game started.
+  (SELECT r.games FROM player_ratings r
+    WHERE r."userId" = opp."userId"
+      AND r.pool::text = (CASE g."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE g."timeClass"::text END)) AS "oppPoolGames",
+  (SELECT count(*)::int FROM game_players x
+    WHERE opp."userId" IS NOT NULL AND x."userId" = opp."userId" AND x."endedAt" >= COALESCE(g."startedAt", g."createdAt") AND x.rated
+      AND x."ratingAfter" IS NOT NULL
+      AND (CASE x."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE x."timeClass"::text END)
+        = (CASE g."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE g."timeClass"::text END)) AS "oppRatedSinceStart"`;
 
 /** The legend position as far as the comparison needs it (names per side, the PGN, the result metadata). */
 const LEGEND_SOURCE_COLUMNS = Prisma.sql`
@@ -241,6 +251,9 @@ export type PlayerColumns = {
   oppPhaseAccuracy: number[] | null;
   /** The member's rated games of this pool finished since this game started (this one included). */
   ratedSinceStart: number;
+  /** fix-r5 F8: a member opponent's rated games in this pool now (null: no row) and since this game started. */
+  oppPoolGames: number | null;
+  oppRatedSinceStart: number;
 };
 
 export type LegendSourceColumns = {

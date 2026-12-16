@@ -70,10 +70,21 @@ function staticResults(q: string, types: Set<SearchType>, entries: readonly Stat
     .map((e) => ({ type: e.type, ref: e.id, title: e.title, subtitle: e.subtitle, href: e.href, score: e.score }));
 }
 
+/**
+ * A query that is a whole word of a person's name ("anderssen", "paul morphy") names that person: it scores as a title
+ * match, so the legend leads the openings that merely contain the name ("Anderssen Opening", title prefix 3) on the
+ * type order (fix-r5 F11, staging 2026-12-16: the Legend row ranked below two Opening rows).
+ */
+export function namesPerson(q: string, name: string): boolean {
+  const words = name.toLowerCase().split(/[\s\-–—.,'’]+/).filter(Boolean);
+  const asked = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return asked.length > 0 && asked.every((w) => words.includes(w));
+}
+
 export function filterLegends(q: string, legends: readonly LegendHit[], href: SearchDeps["href"]["legend"]): Ranked[] {
   const out: Ranked[] = [];
   for (const l of legends) {
-    const score = matchScore(q, l.name, l.style ?? "");
+    const score = namesPerson(q, l.name) ? 3 : matchScore(q, l.name, l.style ?? "");
     if (!score) continue;
     const subtitle = ["Legend", l.years].filter(Boolean).join(" · ");
     out.push({ type: "legend", ref: cut(l.slug, 80), title: cut(l.name, 120), subtitle: cut(subtitle, 160), href: href(l), score });

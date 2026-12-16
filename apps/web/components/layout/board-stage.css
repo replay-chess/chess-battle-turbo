@@ -63,8 +63,9 @@
      the game's (fix-r4, staging 2026-12-15 m8: 530 px at 1024 × 768 against the bot and lesson boards' 590, the
      trainer's 360 px minimum taking the 60 px); the panel takes what is left up to 380 px. */
   .rc-stage__in[data-aside-w="trainer"] { --rc-aside-min: 300px; --rc-aside-max: 380px; }
-  /* label bars: 2 × (42 + 6) = 96 px, the design's --bars (side mode; the density step and stack mode below) */
-  .rc-stage__in[data-bars="labels"] { --rc-bar-h: 42px; }
+  /* Label bars (the trainer, the lesson) are as tall as the player bars: one sizing rule for every board screen, so the
+     puzzle, Mistake Bank, lesson, bot, queue and legend boards are one size at every stage size (fix-r5 F4, staging
+     2026-12-16: 550 vs 583 px at 1024 × 723; the 42 / 34 px label bars made a height-set board 12 px larger). */
 
   .rc-stage__col   { flex: none; width: var(--rc-board); display: flex; flex-direction: column; gap: var(--rc-bar-gap); }
   .rc-stage__bar   { flex: none; height: var(--rc-bar-h); min-width: 0; display: flex; align-items: center; }
@@ -90,7 +91,6 @@
   /* density step: the design's max-height:620px, measured on the stage so a banner also triggers it */
   @container rc-stage (height <= 620px) {
     .rc-stage__in { --rc-px: 16px; --rc-py: 8px; --rc-bar-h: 40px; --rc-bar-gap: 4px; }
-    .rc-stage__in[data-bars="labels"] { --rc-bar-h: 34px; }   /* the design's .pbar at max-height 620 */
   }
 
   /* stack mode: phones, iPad portrait, or too narrow for 220 board + 300 aside */

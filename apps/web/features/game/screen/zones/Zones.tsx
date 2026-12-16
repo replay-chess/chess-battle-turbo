@@ -8,8 +8,10 @@ import Link from "next/link";
 import { restartStage } from "@repo/game-core/client/viewState";
 import { FIRST_MOVE_MS, GRACE_MS, STUDY_SECONDS_NON_INITIAL } from "@repo/game-core/constants";
 import { isInitialFen } from "@repo/game-core/rules/chess";
+import { useMediaQuery } from "@/components/ui/use-media-query";
 import { useCancelLegacyChallenge } from "@/lib/api/mutations/games";
 import { useFlag } from "@/lib/flags/client";
+import { COARSE_MQ } from "@/lib/layout/media-queries";
 import { reviewHref } from "@/lib/routes";
 import { ReviewEndedLazy } from "@/features/review/game-over/lazy";
 import { useCountdown } from "../../clock/useCountdown";
@@ -79,6 +81,8 @@ export function StudyZone() {
   const view = useView();
   const state = useGame((g) => g.state);
   const ctx = copyCtx(state);
+  // fix-r5 F12: no right-drag on a touch screen.
+  const touch = useMediaQuery(COARSE_MQ);
   const study = state.study;
   const cd = useCountdown(study?.endsAt ?? null, controller.serverNow, STUDY_SECONDS_NON_INITIAL * 1000, state.serverNow);
   const last5 = view.modifiers.has("study_last5") || cd.ms <= 5_000;
@@ -109,7 +113,7 @@ export function StudyZone() {
           </span>
         </div>
       ) : null}
-      <p className="g-body g-tall">{ZONE.studyBody}</p>
+      <p className="g-body g-tall">{touch ? ZONE.studyBodyTouch : ZONE.studyBody}</p>
       {ctx.spectator ? null : (
         <button
           type="button"

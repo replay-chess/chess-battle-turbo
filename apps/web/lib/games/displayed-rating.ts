@@ -81,3 +81,28 @@ export function withOwnReviewProvisional<D extends { game: { tc: { timeClass: st
   const gamesAtStart = typeof ratedSinceStart === "number" ? Math.max(0, r.games - ratedSinceStart) : r.games;
   return { ...dto, players: { ...dto.players, [side]: { ...card, provisional: isProvisional(gamesAtStart) } } };
 }
+
+/** What the review read knows about the provisional state at the game's start (review-sql PLAYER_COLUMNS). */
+export type ReviewProvisionalFacts = { ratedSinceStart?: number | null; oppPoolGames?: number | null; oppRatedSinceStart?: number | null };
+
+/**
+ * Both review cards' "?" (fix-r5 F8, 2026-12-16 staging m3b: the OPPONENT's card read "2620" for a player who was
+ * "2620?" when the game started; round 4 fixed the viewer's own only). The own card as `withOwnReviewProvisional`; a
+ * member opponent's card from their pool's rated games then (their games now, `oppPoolGames`, null = no row yet = a
+ * seed with none, minus `oppRatedSinceStart`). Bots, legends and imported players are untouched, and so is everything
+ * with `poolRatings` null (play-hub-v3 off: the legacy ratings, no "?").
+ */
+export function withReviewProvisional<D extends { game: { tc: { timeClass: string | null } }; players: { w: ReviewCardLike; b: ReviewCardLike } }>(
+  dto: D,
+  poolRatings: PoolRatings | undefined,
+  facts: ReviewProvisionalFacts,
+): D {
+  const own = withOwnReviewProvisional(dto, poolRatings, facts.ratedSinceStart);
+  if (!poolRatings || !own.game.tc.timeClass) return own;
+  const side = own.players.w.isYou ? "b" : own.players.b.isYou ? "w" : null;
+  if (!side) return own;
+  const card = own.players[side];
+  if (card.kind !== "member" || card.rating === null || card.provisional !== undefined) return own;
+  const gamesAtStart = Math.max(0, (facts.oppPoolGames ?? 0) - (facts.oppRatedSinceStart ?? 0));
+  return { ...own, players: { ...own.players, [side]: { ...card, provisional: isProvisional(gamesAtStart) } } };
+}

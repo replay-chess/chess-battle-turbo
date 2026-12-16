@@ -49,6 +49,14 @@ function memoryDb() {
         rows.delete(k(v));
         return Promise.resolve(1);
       }
+      if (text.includes("SET status = 0")) {
+        const row = rows.get(`${String(v[1])}:${String(v[2])}`);
+        if (row && row.status === 1 && row.createdAt.getTime() === (v[3] as Date).getTime()) {
+          Object.assign(row, { status: 0, responseStatus: null, responseBody: null, createdAt: v[0] as Date });
+          return Promise.resolve(1);
+        }
+        return Promise.resolve(0);
+      }
       if (text.includes(`SET "createdAt"`)) {
         const row = rows.get(`${String(v[1])}:${String(v[2])}`);
         if (row && row.status === 0 && row.createdAt.getTime() === (v[3] as Date).getTime()) {
@@ -136,5 +144,25 @@ describe("withIdempotency", () => {
     assert.equal(rows.size, 0);
     const retried = await withIdempotency(db, scope(), async () => ({ status: 201, body: { ok: true } }));
     assert.equal(retried.replayed, false);
+  });
+
+  it("fix-r5 F1: a stored success whose resource has ended is not replayed: the key is taken over and the create runs", async () => {
+    const { db, rows } = memoryDb();
+    const first = await withIdempotency(db, scope(), async () => ({ status: 201, body: { ref: "g1" } }));
+    assert.equal(first.replayed, false);
+    // Still open: the same key replays (a retry of a lost answer).
+    const open = await withIdempotency(db, scope({ now: new Date(1_001_000) }), async () => ({ status: 201, body: { ref: "g2" } }), { replayable: async () => true });
+    assert.deepEqual(open, { status: 201, body: { ref: "g1" }, replayed: true });
+    // Ended: a new press that reused an old key gets a NEW resource, stored for its own retries.
+    const seen: unknown[] = [];
+    const fresh = await withIdempotency(db, scope({ now: new Date(1_100_000) }), async () => ({ status: 201, body: { ref: "g3" } }), {
+      replayable: async (b) => (seen.push(b), false),
+    });
+    assert.deepEqual(seen, [{ ref: "g1" }]);
+    assert.deepEqual(fresh, { status: 201, body: { ref: "g3" }, replayed: false });
+    assert.deepEqual(rows.get(`5:${KEY}`)?.responseBody, { ref: "g3" });
+    // A check that fails counts as replayable; a stored 4xx is never re-run.
+    const safe = await withIdempotency(db, scope({ now: new Date(1_200_000) }), async () => ({ status: 201, body: { ref: "g4" } }), { replayable: async () => Promise.reject(new Error("db down")) });
+    assert.equal(safe.replayed, true);
   });
 });

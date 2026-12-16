@@ -22,7 +22,7 @@ import {
   streakLines,
   viewedState,
 } from "./model";
-import { IDEMPOTENCY_REUSE_MS, keyFor, runnerHref } from "./session";
+import { IDEMPOTENCY_REUSE_MS, keyFor, runnerHref, sendWithIntentKey, type KeyState } from "./session";
 import { dayWord, localDayKey, safeTimeZone } from "./when";
 
 const NOW = Date.parse(P5_FIXTURE_NOW); // Thu 2026-11-12 19:00Z
@@ -150,6 +150,24 @@ describe("W2 helpers", () => {
     assert.equal(keyFor(a, "{daily}", 1_000 + IDEMPOTENCY_REUSE_MS - 1, make).key, "k1");
     assert.equal(keyFor(a, "{daily}", 1_000 + IDEMPOTENCY_REUSE_MS, make).key, "k2");
     assert.equal(keyFor(a, "{bank}", 1_500, make).key, "k3");
+  });
+
+  it("fix-r5 F1: one key per click: a click after an answered one (created or failed) sends a new key; a double click shares it", async () => {
+    const holder: { current: KeyState | null } = { current: null };
+    const sent: string[] = [];
+    await sendWithIntentKey(holder, "{daily}", async (k) => void sent.push(k), () => false, () => 1_000);
+    assert.equal(holder.current, null, "nothing outlives the answer");
+    await sendWithIntentKey(holder, "{daily}", async (k) => void sent.push(k), () => false, () => 1_500);
+    assert.notEqual(sent[0], sent[1], "same body 0.5 s later after a created session: a new intent");
+    await assert.rejects(sendWithIntentKey(holder, "{daily}", async () => Promise.reject(new Error("429")), () => false, () => 2_000));
+    assert.equal(holder.current, null);
+    let release!: () => void;
+    const first = sendWithIntentKey(holder, "{bank}", (k) => (sent.push(k), new Promise<void>((r) => (release = r))), () => false, () => 3_000);
+    const second = sendWithIntentKey(holder, "{bank}", async (k) => void sent.push(k), () => false, () => 3_100);
+    await second;
+    release();
+    await first;
+    assert.equal(sent.at(-1), sent.at(-2), "the double click while the first runs shares its key");
   });
 
   it("puzzle sessions run on /train/puzzles, the rest on the bank runner", () => {

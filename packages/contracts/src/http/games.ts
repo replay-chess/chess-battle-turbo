@@ -187,6 +187,12 @@ export const CompleteBody = z
     assists: Assists,
     /** Client epoch ms (informational; the server stamps endedAt). */
     endedAtClient: z.number().int().min(0),
+    /**
+     * fix-r5 F8 (staging 2026-12-16: a reopened game read 14:45 where the clock stood at 14:18 at the resignation): both
+     * clocks when the game ended, the side to move's thinking time included. Optional (an older client omits it); the
+     * server keeps a value only when it is not above that side's last clock (lib/games/complete-bot-game.server.ts).
+     */
+    finalClocksMs: z.object({ w: z.number().int().min(0), b: z.number().int().min(0) }).optional(),
   })
   .refine(clocksMatchMoves, CLOCKS_ISSUE);
 export type CompleteBody = z.infer<typeof CompleteBody>;

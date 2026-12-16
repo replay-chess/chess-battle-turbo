@@ -208,11 +208,21 @@ const TYPE_HINT: Record<SearchResult["type"], string> = {
   game: "Game",
 };
 
-/** Server results as palette rows (pages are already the palette's own rows). Ids keep P1's `legend-<…>` form. */
+/**
+ * Server results as palette rows (pages are already the palette's own rows). Ids keep P1's `legend-<…>` form. A game
+ * row's hint carries its result and day ("Game · Won · 12 Nov 2026", the server's subtitle): five "vs Engine 800 · Game"
+ * rows could not be told apart (fix-r5 F11, staging 2026-12-16).
+ */
 export function paletteRowsOf(results: readonly SearchResult[]): PaletteRow[] {
   return results
     .filter((r) => r.type !== "page")
-    .map((r) => ({ id: `${r.type}-${r.ref}`, group: "legends" as const, title: r.title, hint: TYPE_HINT[r.type], href: r.href }));
+    .map((r) => ({
+      id: `${r.type}-${r.ref}`,
+      group: "legends" as const,
+      title: r.title,
+      hint: r.type === "game" && r.subtitle ? `${TYPE_HINT.game} · ${r.subtitle}` : TYPE_HINT[r.type],
+      href: r.href,
+    }));
 }
 
 type LegendResult = { query: string; attempt: number; status: "ok" | "failed"; failure: FailureKind | null; rows: PaletteRow[] };

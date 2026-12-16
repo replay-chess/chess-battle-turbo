@@ -115,6 +115,18 @@
     .qu-box > .qu-lbl, .qu-stack > .qu-lbl[data-tone] { display: none; }
   }
 
+  /* fix-r5 F3: an ending state's actions, pinned under the card like Cancel Search (QueueCard `actions`); on a short
+     card (the stack aside under 200 px: 592 × 723, 768 × 723) they share one row so the heading keeps its room, and
+     the explanation scrolls above them. */
+  .qu-acts > .qu-row, .qu-acts > div:not([class]) { display: flex; gap: 6px; }
+  .qu-acts > :is(a, button) { width: 100%; }
+  @container qu-aside (height < 200px) {
+    .qu-acts { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+    .qu-acts > *, .qu-acts > :is(a, button), .qu-acts > .qu-row > * { flex: 1 1 auto; width: auto; min-width: max-content; }
+    .qu-acts > .qu-row { display: contents; }
+    .qu-acts > p { flex-basis: 100%; margin: 0; font-size: 0.8125rem; }
+  }
+
   .qu-dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 0.8125rem; }
   .qu-dl dt { align-self: center; }
   .qu-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }

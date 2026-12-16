@@ -10,6 +10,7 @@ import { qk } from "../keys";
 import {
   SHARE_KEY_PREFIX,
   createShareRequest,
+  createShareOnce,
   forgetShareIdempotencyKey,
   revokeShareRequest,
   shareIdempotencyKey,
@@ -51,15 +52,34 @@ function capture(status: number, body: unknown) {
 }
 
 describe("share Idempotency-Key", () => {
-  it("one UUID v4 per game for the tab session; forgotten after Stop Sharing", () => {
+  it("one UUID v4 per game while a create runs; forgotten after Stop Sharing", () => {
     const store = memoryStore();
     const a = shareIdempotencyKey(REF, store);
     assert.match(a, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     assert.equal(shareIdempotencyKey(REF, store), a);
-    assert.equal(store.m.get(`${SHARE_KEY_PREFIX}${REF}`), a);
+    assert.equal(JSON.parse(store.m.get(`${SHARE_KEY_PREFIX}${REF}`)!).key, a);
     assert.notEqual(shareIdempotencyKey("cother00000000000000000000", store), a);
     forgetShareIdempotencyKey(REF, store);
     assert.notEqual(shareIdempotencyKey(REF, store), a);
+  });
+
+  it("fix-r5 F1: Try Again after an answer (a 429, a created link) sends a new key, never the stored replay", async () => {
+    const store = memoryStore();
+    const keys: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (_u: string, init: RequestInit) => {
+      keys.push(new Headers(init.headers).get("Idempotency-Key") ?? "");
+      return new Response(JSON.stringify({ error: { code: "rate_limited", message: "Slow down." } }), { status: 429, headers: { "content-type": "application/json", "retry-after": "1" } });
+    }) as typeof fetch;
+    try {
+      await assert.rejects(createShareOnce(REF, {}, { store }));
+      await assert.rejects(createShareOnce(REF, {}, { store }));
+    } finally {
+      globalThis.fetch = real;
+    }
+    assert.equal(keys.length, 2);
+    assert.notEqual(keys[0], keys[1]);
+    assert.equal(store.m.size, 0);
   });
 
   it("works without storage (private mode, SSR): a fresh key each time, no throw", () => {

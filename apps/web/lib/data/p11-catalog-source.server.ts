@@ -38,11 +38,9 @@ import {
   classifyOpeningQ,
   colorOf,
   eraKeyOf,
-  formatLine,
   initialsOf,
   isLiving,
   moveLabel,
-  normaliseCatalogQ,
   prefixToPosition,
   sansOf,
   scoreOpening,
@@ -52,6 +50,7 @@ import {
   type Color,
   type EraKey,
 } from "./p11-catalog-rules";
+import { openingsReadOf, type OpeningIndexEntry, type OpeningSqlRow, type OpeningVolumeRow, type OpeningsRead } from "./p11-catalog-openings";
 
 export type { Color, EraKey };
 
@@ -306,72 +305,6 @@ async function loadPositionsVolume(): Promise<PositionVolumeRow[]> {
   return out;
 }
 
-type OpeningIndexEntry = [ref: string, slug: string, letter: Letter, mainline: 0 | 1];
-
-type OpeningSqlRow = {
-  ref: string;
-  eco: string;
-  name: string;
-  moveCount: number;
-  slug: string | null;
-  pgn: string;
-  fen: string;
-  sideToMove: string;
-  hasExplanation: boolean;
-};
-
-/** P8 §8.1 opening slugs over every active opening (needs the whole table: the shortest line of a name owns its slug). */
-function slugIndexOf(rows: readonly Pick<OpeningSqlRow, "ref" | "eco" | "name" | "moveCount" | "slug">[]): OpeningIndexEntry[] {
-  const byName = new Map<string, (typeof rows)[number][]>();
-  for (const r of rows) {
-    const group = byName.get(r.name);
-    if (group) group.push(r);
-    else byName.set(r.name, [r]);
-  }
-  // Mainline = fewest plies, then lowest eco, then lowest id (rows are in id order, so a stable sort keeps it).
-  const mainline = new Set<string>();
-  for (const group of byName.values()) {
-    const owner = [...group].sort((a, b) => a.moveCount - b.moveCount || a.eco.localeCompare(b.eco))[0]!;
-    mainline.add(owner.ref);
-  }
-  // Stored slugs first (assignSlugs); then mainlines claim their base slug, so a variant can never take it.
-  const ordered = [...rows.filter((r) => mainline.has(r.ref)), ...rows.filter((r) => !mainline.has(r.ref))];
-  const assigned = assignSlugs(ordered, (r) => r.slug, (r) => (mainline.has(r.ref) ? slugify(r.name) : `${slugify(r.name)}-${r.eco.toLowerCase()}`));
-  const slugs = new Map(ordered.map((r, i) => [r.ref, assigned[i]!]));
-  return rows.map((r) => [r.ref, slugs.get(r.ref)!, r.eco.charAt(0).toLowerCase() as Letter, mainline.has(r.ref) ? 1 : 0]);
-}
-
-/** One row of an opening volume (precomputed once per volume build, P8 §8.9). */
-type OpeningVolumeRow = OpeningCard & {
-  fen: string;
-  pgn: string;
-  isMainline: boolean;
-  nameNorm: string;
-  movesNorm: string;
-  hasExplanation: boolean;
-};
-
-function openingVolumeRow(r: OpeningSqlRow, entry: OpeningIndexEntry): OpeningVolumeRow {
-  const sans = sansOf(r.pgn) ?? [];
-  return {
-    slug: entry[1],
-    ref: r.ref,
-    eco: r.eco,
-    name: r.name,
-    line: formatLine(sans),
-    placement: r.fen.split(" ")[0] ?? "",
-    sideToMove: colorOf(r.sideToMove),
-    fen: r.fen,
-    pgn: r.pgn,
-    isMainline: entry[3] === 1,
-    nameNorm: normaliseCatalogQ(r.name),
-    movesNorm: sans.join(" ").toLowerCase(),
-    hasExplanation: r.hasExplanation,
-  };
-}
-
-type OpeningsRead = { index: OpeningIndexEntry[]; byLetter: Record<Letter, OpeningVolumeRow[]> };
-
 /**
  * fix-r4 (staging 2026-12-15 finding 5): the slug index and the five letter volumes are filled from ONE statement over
  * the openings table. Each used to run its own statement on a Data Cache miss, and every letter loader read the index
@@ -390,11 +323,7 @@ async function queryAllOpenings(): Promise<OpeningsRead> {
       FROM openings
      WHERE "isActive"
      ORDER BY id`);
-  const index = slugIndexOf(rows);
-  const byLetter = Object.fromEntries(LETTERS.map((l) => [l, [] as OpeningVolumeRow[]])) as Record<Letter, OpeningVolumeRow[]>;
-  // The letter of a row is its index entry's (upper(left(eco, 1)), as the per-letter statement filtered).
-  rows.forEach((r, i) => byLetter[index[i]![2]]?.push(openingVolumeRow(r, index[i]!)));
-  return { index, byLetter };
+  return openingsReadOf(rows);
 }
 
 function readAllOpenings(): Promise<OpeningsRead> {

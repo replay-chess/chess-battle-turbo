@@ -5,8 +5,8 @@
 //
 // Data: the review payload and the viewer's live link from the caches the RSC seeded (`qk.review.detail`,
 // `qk.review.share` from getActiveShare). The page never creates on GET; when there is no live link this screen sends
-// A10 once on mount (lib/api/mutations/share: Idempotency-Key from sessionStorage `rc:share:<ref>`, so a reload or a
-// double effect replays the same answer, and an identical live link is reused), then warms the image: `ready` when it
+// A10 when the member asks (lib/api/mutations/share createShareOnce: one Idempotency-Key per press, held in
+// sessionStorage `rc:share:<ref>` only while the request runs; an identical live link is reused), then warms the image: `ready` when it
 // loads, or after 2 s. Toggling the username is optimistic (the preview re-renders locally) → A11
 // PATCH → the new image URL; Stop Sharing is optimistic (`revoked`) → DELETE; both roll back with a toast on error.
 // Copy Link, Post to X and Copy PGN (built in the browser, P3-D18) are local only. A 429 shows the wait inline.
@@ -26,10 +26,9 @@ import { CheckboxRow } from "@/components/ui/checkbox";
 import { qk } from "@/lib/api/keys";
 import { ApiError, reactToApiError } from "@/lib/api/errors";
 import {
-  createShareRequest,
+  createShareOnce,
   forgetShareIdempotencyKey,
   revokeShareRequest,
-  shareIdempotencyKey,
   updateShareRequest,
   writeShareCaches,
 } from "@/lib/api/mutations/share";
@@ -113,7 +112,7 @@ export function ShareScreen({ refId, from, demo }: { refId: string; from: ShareF
       return;
     }
     dispatch({ type: "create" });
-    createShareRequest(refId, { showUsername: state.showUsername, from }, shareIdempotencyKey(refId))
+    createShareOnce(refId, { showUsername: state.showUsername, from })
       .then((share) => {
         writeShareCaches(qc, refId, share);
         dispatch({ type: "created", share });

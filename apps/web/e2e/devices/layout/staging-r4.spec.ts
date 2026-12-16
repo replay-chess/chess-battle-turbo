@@ -146,7 +146,7 @@ const QUEUE_STATES: { name: string; path: string; heading: string; action: strin
   { name: "widened", path: "/dev/ui/play/queue?state=widened", heading: '[data-testid="queue-card"] h1', action: '[data-testid="queue-cancel"]' },
   { name: "timeout", path: "/dev/ui/play/queue?state=timeout", heading: '[data-testid="queue-card"] h1', action: '[data-testid="queue-play-bot"]' },
   { name: "error", path: "/dev/ui/play/queue?state=error", heading: '[data-testid="queue-card"] h1', action: '[data-testid="queue-retry"]' },
-  { name: "error in_game", path: "/dev/ui/play/queue?state=error&variant=in_game", heading: '[data-testid="queue-card"] h1', action: '[data-testid="queue-card"] :is(a, button)' },
+  { name: "error in_game", path: "/dev/ui/play/queue?state=error&variant=in_game", heading: '[data-testid="queue-card"] h1', action: '[data-testid="queue-actions"] :is(a, button)' },
   { name: "error rate_limited", path: "/dev/ui/play/queue?state=error&variant=rate_limited", heading: '[data-testid="queue-card"] h1', action: '[data-testid="queue-retry"]' },
   { name: "offline", path: "/dev/ui/play/queue?state=offline&offline_action=1", heading: '[data-testid="queue-card"] h1', action: '[data-testid="queue-offline-action"]' },
   { name: "match found", path: "/dev/ui/play/match?state=countdown", heading: '[data-testid="match-opponent"]', action: '[data-testid="match-go"]' },

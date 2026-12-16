@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiError } from "@/lib/api/errors";
-import { frameGameRef, LIVE_RECHECK_MS, liveGameState } from "./live-check";
+import { frameGameRef, LIVE_RECHECK_MS, liveGameState, startedGameBanner } from "./live-check";
 
 describe("liveGameState", () => {
   it("open while IN_PROGRESS or WAITING_FOR_OPPONENT; ended for every finished status", async () => {
@@ -34,5 +34,29 @@ describe("the live signals (fix-r3 follow-up)", () => {
 
   it("a missed frame heals within the slow re-check", () => {
     assert.ok(LIVE_RECHECK_MS <= 15_000);
+  });
+});
+
+// fix-r5 F7 (staging 2026-12-16 N3): a game that started elsewhere (accepted in another tab, a rematch) reaches the hub
+// as `games:changed {gameRef}`; only an open human game the viewer plays becomes the banner.
+describe("startedGameBanner", () => {
+  const REF = "cmxp9vi79uoq2d3ao06nymbut";
+  const snap = (over: Record<string, unknown> = {}) => async () => ({
+    status: "IN_PROGRESS",
+    mode: "FRIEND",
+    you: { role: "player", color: "b" as const },
+    players: { w: { displayName: "TestPool23 E2E" }, b: { displayName: "TestPool22 E2E" } },
+    ...over,
+  });
+  it("an open human game the viewer plays: the banner with the opponent's name", async () => {
+    assert.deepEqual(await startedGameBanner(REF, snap()), { ref: REF, opponentName: "TestPool23 E2E" });
+    assert.deepEqual(await startedGameBanner(REF, snap({ mode: "ONLINE", status: "WAITING_FOR_OPPONENT", players: {} })), { ref: REF, opponentName: null });
+  });
+  it("an ended game, an engine game, a spectated one, or a failed read: nothing", async () => {
+    assert.equal(await startedGameBanner(REF, snap({ status: "COMPLETED" })), null);
+    assert.equal(await startedGameBanner(REF, snap({ mode: "BOT" })), null);
+    assert.equal(await startedGameBanner(REF, snap({ mode: "LEGEND_BOT" })), null);
+    assert.equal(await startedGameBanner(REF, snap({ you: { role: "spectator", color: null } })), null);
+    assert.equal(await startedGameBanner(REF, async () => Promise.reject(new Error("network"))), null);
   });
 });
