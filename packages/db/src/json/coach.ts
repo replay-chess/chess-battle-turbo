@@ -55,6 +55,8 @@ export const CoachStoredSentence = Sentence.extend({
       k: z.array(z.string().min(1).max(60)).min(1).max(2),
       l: z.string().min(1).max(80).optional(),
       j: z.string().min(1).max(40).optional(),
+      /** Round 7: which claims were said in their short form ("In that line, …"), by position in `k`. */
+      s: z.array(z.number().int().min(0).max(1)).min(1).max(2).optional(),
     })
     .optional(),
 });

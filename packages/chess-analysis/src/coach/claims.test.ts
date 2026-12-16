@@ -38,7 +38,8 @@ const text = (cat: Catalogue, key: string) => {
 
 /** Every claim passes the verifier on the catalogue's own scope (the renderer's backstop). */
 function assertAllVerify(cat: Catalogue, label: string): void {
-  for (const c of cat.claims) {
+  // (Quoted authored text, the opening notes, is the owner's and is not re-verified: decisions.md CAT-12.)
+  for (const c of cat.claims.filter((x) => !x.quoted)) {
     const r = verifySentence(c.text, cat.verifyScope);
     assert.ok(r.ok, `${label} ${c.key}: "${c.text}" → ${r.ok ? "" : r.failures.map((f) => `${f.rule} ${f.token} (${f.reason})`).join("; ")}`);
   }
@@ -353,9 +354,13 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
   });
   it("threats are the captures the other side would win; safe squares are where the piece does not hang", () => {
     const t = buildGameCatalogue(S.RUN4_23, { ply: 0, question: typed("What is Black threatening?") });
-    assert.equal(text(t, "threat.b7"), "Your opponent's rook on b8 and the queen on c6 attack your pawn on b7, and your pawn on b7 is hanging.");
+    assert.equal(text(t, "threat.b7"), "Your opponent's rook on b8 and the queen on c6 attack your pawn on b7, and your pawn on b7 has no defenders.");
     const s = buildGameCatalogue(S.GAME_A_34, { ply: 0, question: typed("My queen on g3 is attacked. Which squares can it go to safely?") });
-    assert.equal(text(s, "safe.g3.h4"), "After 34.Qh4 your queen on h4 is attacked by the queen on f6 and defended by your knight on f3 and your king on h3.");
+    // The complete list (run 5 Q7 got one square), the engine's move first; the first squares also in detail.
+    const list = text(s, "safe.g3.list");
+    assert.match(list, /^Your queen on g3 can go to 34\.Q\w+(?:, 34\.Q\w+)*(?: or 34\.Q\w+)? without being lost\.$/);
+    const safeTo = s.claims.filter((x) => x.kind === "safe_move" && x.params.safe).map((x) => String(x.params.to));
+    for (const to of safeTo) assert.ok(list.includes(to), `${to} in the list`);
     for (const c of s.claims.filter((x) => x.kind === "safe_move" && x.params.safe)) {
       const after = new Chess(S.GAME_A_34.startFen);
       after.move({ from: String(c.params.from), to: String(c.params.to) });
@@ -366,7 +371,7 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
     const cat = buildGameCatalogue(S.BANK_29, { ply: 0, question: typed("Is this the same game where I missed 12.Qg5+?") });
     assert.equal(text(cat, "question.22.Qg5"), "There is no 12.Qg5+ in this game.");
     const a12 = buildGameCatalogue(S.GAME_A_12, { ply: 0, question: typed("Did I miss 12.Qg5+ here?") });
-    assert.equal(text(a12, "question.22.Qg5.played"), "In this game the move at that point was 12.Bf4.");
+    assert.equal(text(a12, "question.22.Qg5.played"), "At move 12 of this game the move played was 12.Bf4.");
   });
   it("what-ifs: illegal (with the reason), with the engine's line, and with the engine down", () => {
     const q6 = typedWhatIf("In that line, what if Black answered 12.Qg5+ with Kf8?", S.stagingScope("general"));
@@ -374,7 +379,7 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
     assert.equal(text(g, "whatif.illegal"), "12…Kf8 is not legal after 12.Qg5+: Black is in check from the queen on g5, and f8 is covered by your bishop on h6.");
     const nxe4 = typedWhatIf("What if Nxe4?", S.stagingScope("a9-after-bxa6"));
     const withEngine = buildGameCatalogue(S.GAME_A_9, { ply: 1, question: typed("What if Nxe4?"), whatIf: catalogueWhatIf(nxe4, { replyPv: ["g5h6", "f8e8", "a6b5", "c7c6", "c3e4", "c6b5", "h6g7"], eval: 350 }) });
-    assert.equal(text(withEngine, "whatif.reply"), "After 9…Nxe4 your best reply is 10.Bh6+.");
+    assert.equal(text(withEngine, "whatif.reply"), "After 9…Nxe4 your best reply is 10.Bh6+, which gives check.");
     assert.equal(text(withEngine, "whatif.eval"), "After 9…Nxe4 you would be clearly better (+3.5 for White).");
     const down = buildGameCatalogue(S.GAME_A_9, { ply: 1, question: typed("What if Nxe4?"), whatIf: catalogueWhatIf(nxe4, null) });
     assert.equal(text(down, "whatif.no_engine"), "The engine is unavailable right now, so I can't give the line after 9…Nxe4.");

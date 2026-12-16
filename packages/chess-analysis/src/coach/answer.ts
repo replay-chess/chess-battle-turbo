@@ -245,6 +245,8 @@ export function connectiveProblem(text: string): string | null {
 export interface RenderedSentence {
   text: string;
   keys: string[];
+  /** Per key: 1 when the claim was said in its short form. */
+  forms?: number[];
   ids: string[];
   lead: string | null;
   joiner: string | null;
@@ -254,7 +256,7 @@ export interface RenderedSentence {
 /** A problem with one item (for the regenerate message and the logs; never shown). */
 export interface ItemProblem {
   index: number;
-  kind: "unreadable" | "unknown_claim" | "chess_in_say" | "repeat" | "limit" | "backstop";
+  kind: "unreadable" | "unknown_claim" | "chess_in_say" | "repeat" | "limit" | "backstop" | "composer";
   detail: string;
 }
 
@@ -265,6 +267,14 @@ const NO_COMMA_JOINER_RE = /^(?:and\s+then)$/i;
 /** A lead that is a bare conjunction takes no comma ("But after 12.Bf4 …", not "But, after …"). */
 const CONJUNCTION_LEAD_RE = /^(?:and|but|or|yet|then|because|since|while|although|though)$/i;
 
+/** The opening words two claims share when they are a frame ("In this game "), else null. */
+function sharedFrame(a: string, b: string): string | null {
+  const m = /^(?:In|Along|At|From|On|During) [^,]*?(?= (?:you|your|the|it|there|material)\b)/.exec(a);
+  if (!m) return null;
+  const frame = m[0];
+  return frame.split(" ").length >= 2 && b.startsWith(`${frame} `) ? frame : null;
+}
+
 /** Composes one sentence from a lead, one or two claims and a joiner. */
 export function compose(lead: string | null, claims: readonly Claim[], joiner: string | null): string {
   const first = claims[0];
@@ -274,7 +284,13 @@ export function compose(lead: string | null, claims: readonly Claim[], joiner: s
     const j = joiner ?? "and";
     // The second claim's "After 20.Nb5," is dropped when the first one starts with the same words.
     const same = /^(After|Before) [^,]+, /.exec(first.text)?.[0];
-    const second = same && claims[1].text.startsWith(same) ? claims[1].text.slice(same.length) : claims[1].text;
+    let second = same && claims[1].text.startsWith(same) ? claims[1].text.slice(same.length) : claims[1].text;
+    // A shared frame is said once ("In this game you made …, and your opponent made …": dev two-player pass).
+    const frame = sharedFrame(first.text, second);
+    if (frame) second = second.slice(frame.length).trimStart();
+    // A move the first claim named is "it" in the second ("Your 11.Nf1 was the best move, and after it …").
+    const named = /^[Aa]fter (\d+(?:\.|…)[^\s,]+),? /.exec(second);
+    if (named && first.text.includes(named[1] as string)) second = `after it ${second.slice(named[0].length)}`;
     body = `${body}${NO_COMMA_JOINER_RE.test(j) ? "" : ","} ${j} ${claimBody(second)}`;
   }
   if (!lead) return sentence(body);
@@ -283,31 +299,96 @@ export function compose(lead: string | null, claims: readonly Claim[], joiner: s
   return sentence(`${l}${sep}${body}`);
 }
 
-type Pending = { lead: string | null; intro: string | null; claims: Claim[]; joiner: string | null; ids: string[] };
+type Pending = { lead: string | null; claims: Claim[]; joiner: string | null; ids: string[]; server?: boolean };
+
+/* Connectives by what they mean (Round 7, the composer): a word that claims a relation is used only where the claims
+ * have it. */
+/** Contrast: only between server-marked contrasting claims (played vs the engine's choice, before vs after). */
+const CONTRAST_RE = /^(?:but|yet|whereas|however|instead|still|though|although|on the other hand|by contrast|in contrast|while)\b/i;
+/** Time: only when the second claim is about a later move. */
+const TIME_RE = /^(?:then|and then|after that|next|afterwards|later|later on|finally)\b/i;
+/** Addition: never the first words of an answer ("Another theme …", "Also, …"). */
+const ADDITIVE_RE = /^(?:also|another|too|again|and|plus|besides|moreover|furthermore|additionally|in addition|as well|meanwhile|on top of that|what is more)\b/i;
+
+/** The "can't tell" claims: never after the answer said something. */
+const CANT_TELL: ReadonlySet<string> = new Set(["meta.unknown", "meta.more", "meta.plan"]);
+
+/** Two claims that contrast: the same move, seen from two sides the server marked (played/engine, before/after). */
+export function contrasts(a: Claim | null | undefined, b: Claim | null | undefined): boolean {
+  if (!a?.facet || !b?.facet) return false;
+  const [fa, pa] = a.facet.split(":");
+  const [fb, pb] = b.facet.split(":");
+  if (pa !== pb || fa === fb) return false;
+  const pair = new Set([fa, fb]);
+  return (pair.has("played") && pair.has("engine")) || (pair.has("before") && pair.has("after")) || (pair.has("after") && pair.has("engine"));
+}
+
+/** The second claim is about a later move than the first. */
+export function follows(a: Claim | null | undefined, b: Claim | null | undefined): boolean {
+  return a?.ply !== undefined && b?.ply !== undefined && b.ply > a.ply;
+}
+
+const SAN_TOKEN_RE = /(?:\d+(?:\.|…|\.\.\.))?(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][1-8](?:=[QRBN])?)[+#]?/g;
+
+/** The quoted lines of a text: runs of three moves or more within one clause, move numbers dropped. */
+export function sanRuns(text: string): string[] {
+  return text
+    .split(/[,.;:](?:\s|$)/)
+    .map((part) => part.match(SAN_TOKEN_RE) ?? [])
+    .filter((r) => r.length >= 3)
+    .map((r) => r.map((x) => x.replace(/^\d+(?:\.|…|\.\.\.)/, "")).join(" "));
+}
+
+/** Word n-grams of a text (lower case, notation kept). */
+export function ngrams(text: string, n: number): string[] {
+  const w = text.toLowerCase().replace(/[^a-z0-9…+#=.' -]/g, " ").replace(/\.(?=\s|$)/g, " ").split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (let i = 0; i + n <= w.length; i++) out.push(w.slice(i, i + n).join(" "));
+  return out;
+}
 
 /**
- * Items → sentences, in order, as soon as each is settled. A sentence is settled when the next item cannot extend it
- * (a lead, a standalone connective, a claim without a joiner before it) or the answer ends. A standalone connective
- * sentence ("Good question.") is shown only before a claim sentence; a lead or joiner whose claim never comes is
- * dropped. Every sentence passes the verifier on the catalogue's scope before it is returned; a joined one that does
- * not is returned as its claims alone (each passed when the catalogue was built), and a claim that still fails is
- * dropped with a `backstop` problem (a catalogue bug: tests assert it never happens).
+ * Items → sentences, in order, as soon as each is settled. The SERVER composes (Round 7): the model picks claims and
+ * plain connecting words; the composer decides what is said and how.
+ * - The question's required claims (`opts.required`, from `routeQuestion`) are said first, in the route's order,
+ *   before anything the model picked (the direct answer first); the model's picks follow.
+ * - A claim whose every assertion (`facts`) an earlier sentence made is not said again; a claim about a line or a
+ *   move already named is said in its short form ("In that line, after 11.Nxe5, material is level").
+ * - A lead-in never stands alone (a standalone "Good question." is dropped); an answer never starts with an additive
+ *   word ("Another …", "Also, …") or a bare conjunction; "but"/"yet"/"whereas"/"instead" only between contrasting
+ *   claims, "then" only towards a later move; each lead-in once per answer; "Instead" never before a claim that says
+ *   "instead"; a lead whose words the claim repeats ("Here, your best move here …") is dropped.
+ * - A claim about how the game ended is never joined to a claim about an earlier move; quoted authored text (opening
+ *   notes) is never joined and is not re-verified (owner-curated; `quoted`).
+ * Every other sentence passes the verifier on the catalogue's scope before it is returned; a joined one that does not
+ * is returned as its claims alone, and a claim that still fails is dropped with a `backstop` problem.
  */
 export class AnswerRenderer {
   private readonly byId: Map<string, Claim>;
+  private readonly byKey: Map<string, Claim>;
   private readonly shownKeys = new Set<string>();
+  private readonly asserted = new Set<string>();
+  private readonly leadsUsed = new Set<string>();
+  private readonly shownText: string[] = [];
+  /** The text of the last sentence that quoted a line (what "that line" refers to). */
+  private lastQuote: string | null = null;
+  private lastClaim: Claim | null = null;
   private pending: Pending | null = null;
   private index = -1;
   private count = 0;
+  private started = false;
+  private readonly required: string[];
   readonly problems: ItemProblem[] = [];
   /** Claims accepted (ids), in order. */
   readonly accepted: string[] = [];
 
   constructor(
     private readonly catalogue: Catalogue,
-    private readonly opts: { scope?: VerifyScope; maxSentences?: number } = {},
+    private readonly opts: { scope?: VerifyScope; maxSentences?: number; required?: readonly string[]; eager?: boolean } = {},
   ) {
     this.byId = new Map(catalogue.claims.map((c) => [c.id, c]));
+    this.byKey = new Map(catalogue.claims.map((c) => [c.key, c]));
+    this.required = (opts.required ?? []).filter((k) => this.byKey.has(k));
   }
 
   /** The number of sentences returned so far. */
@@ -315,29 +396,79 @@ export class AnswerRenderer {
     return this.count;
   }
 
+  /**
+   * The direct answer: every required claim, in the route's order, before the model's own claims (live run r7a: the
+   * model's picks interleaved with them quoted a line before the line itself); [] when there are none. Streaming, it is
+   * said with the model's first usable claim; `eager` (whole lists) says it at once.
+   */
+  start(): RenderedSentence[] {
+    if (this.started) return [];
+    this.started = true;
+    const out: RenderedSentence[] = [];
+    for (const k of this.required) {
+      const c = this.byKey.get(k) as Claim;
+      if (this.shownKeys.has(k) || this.redundant(c)) continue;
+      out.push(...this.emit({ lead: null, claims: [c], joiner: null, ids: [c.id], server: true }));
+    }
+    return out;
+  }
+
   /** One raw item (as `ItemStream` returns it) → the sentences it settles. */
   push(raw: unknown): RenderedSentence[] {
+    const out: RenderedSentence[] = this.opts.eager ? this.start() : [];
     this.index += 1;
     const i = this.index;
     if (i >= ANSWER_LIMITS.items) {
       this.problems.push({ index: i, kind: "limit", detail: "too many items" });
-      return [];
+      return out;
     }
     const items = readItems(raw);
     if (items.length === 0) {
       this.problems.push({ index: i, kind: "unreadable", detail: JSON.stringify(raw ?? null).slice(0, 80) });
-      return [];
+      return out;
     }
-    const out: RenderedSentence[] = [];
     for (const item of items) out.push(...("say" in item ? this.pushSay(i, item.say) : this.pushClaim(i, item.claim)));
     return out;
   }
 
-  /** The answer ended: the sentence still open (if it has a claim). */
+  /**
+   * The model finished normally having added nothing usable and with no problem at all (live runs r7f–h: told that
+   * the server says the <said> claims, it sometimes answers `{"items": []}`): the server's direct answer. An answer
+   * with refused items still regenerates (`start` is not called), as does a refusal or a cut answer (not finished).
+   */
+  finishedQuietly(): RenderedSentence[] {
+    if (this.started || this.problems.length > 0) return [];
+    return this.start();
+  }
+
+  /** The answer ended: the sentence still open (if it has a claim). (The required claims came with `start`.) */
   flush(): RenderedSentence[] {
+    const out = this.opts.eager ? this.start() : [];
     const p = this.pending;
     this.pending = null;
-    return p && p.claims.length > 0 ? this.emit(p) : [];
+    if (p && p.claims.length > 0) out.push(...this.emit(p));
+    return out;
+  }
+
+  private saidSomething(): boolean {
+    for (const k of this.shownKeys) if (!k.startsWith("meta.")) return true;
+    return false;
+  }
+
+  /** Every assertion of the claim was already made. */
+  private redundant(c: Claim): boolean {
+    const facts = c.facts ?? [c.key];
+    const open = new Set((this.pending?.claims ?? []).flatMap((x) => x.facts ?? [x.key]));
+    return facts.length > 0 && facts.every((f) => this.asserted.has(f) || open.has(f));
+  }
+
+  /** A run of six words, or a quoted line of three moves or more, an earlier sentence said (repetition to a reader). */
+  private repeats(text: string, others: readonly string[] = this.shownText): boolean {
+    const seen = new Set(others.flatMap((t) => ngrams(t, 6)));
+    if (ngrams(text, 6).some((g) => seen.has(g))) return true;
+    // (A quote that starts the same way as one already said repeats it: "22.d7 Nxe5 23.Nxe5 Bf4" after the whole line.)
+    const lines = others.flatMap(sanRuns);
+    return sanRuns(text).some((r) => lines.some((x) => x.startsWith(r) || r.startsWith(x)));
   }
 
   private pushSay(i: number, say: string): RenderedSentence[] {
@@ -353,22 +484,20 @@ export class AnswerRenderer {
       this.pending.joiner = bare.toLowerCase();
       return out;
     }
-    // A joiner with no claim before it ("While after 20…Bxe4, …") would start a sentence with a dangling conjunction.
-    if (/^(?:while|whereas|yet)$/i.test(bare) && !(this.pending && this.pending.claims.length > 0)) {
-      this.problems.push({ index: i, kind: "chess_in_say", detail: "orphan joiner" });
+    // A joiner with no claim before it ("While after 20…Bxe4, …"; or "and" after a claim the composer dropped) would
+    // start a sentence with a dangling conjunction.
+    if ((/^(?:while|whereas|yet)$/i.test(bare) || (JOINER_RE.test(bare) && say.trim() === say.trim().toLowerCase())) && !(this.pending && this.pending.claims.length > 0)) {
+      this.problems.push({ index: i, kind: "composer", detail: "orphan joiner" });
+      return out;
+    }
+    // A standalone sentence ("Good question.") is a lead-in with nothing to lead: never shown.
+    if (/[.!?]$/.test(say)) {
+      this.problems.push({ index: i, kind: "composer", detail: "standalone lead-in" });
       return out;
     }
     // Anything else ends the open sentence and leads the next one.
     if (this.pending && this.pending.claims.length > 0) out.push(...this.emit(this.pending));
-    const standalone = /[.!?]$/.test(say);
-    const keep = this.pending && this.pending.claims.length === 0 ? this.pending : null;
-    this.pending = {
-      lead: standalone ? (keep?.lead ?? null) : say,
-      intro: standalone ? say : (keep?.intro ?? null),
-      claims: [],
-      joiner: null,
-      ids: [],
-    };
+    this.pending = { lead: say, claims: [], joiner: null, ids: [] };
     return out;
   }
 
@@ -381,66 +510,198 @@ export class AnswerRenderer {
       if (this.pending) this.pending.joiner = null;
       return [];
     }
-    if (this.shownKeys.has(claim.key) || this.pending?.claims.some((c) => c.key === claim.key)) {
-      this.problems.push({ index: i, kind: "repeat", detail: id });
+    // "I can't tell you (more about) that" once the answer said something: it contradicts the answer (run 5 Q9, Q33).
+    if (CANT_TELL.has(claim.key) && (this.saidSomething() || this.pending?.claims.some((c) => c.kind !== "meta"))) {
+      this.problems.push({ index: i, kind: "composer", detail: "can't-tell after an answer" });
+      if (this.pending && this.pending.claims.length === 0) this.pending = null;
       return [];
     }
-    this.accepted.push(id);
+    if (this.shownKeys.has(claim.key) || this.pending?.claims.some((c) => c.key === claim.key) || this.redundant(claim)) {
+      this.problems.push({ index: i, kind: "repeat", detail: id });
+      if (this.pending && this.pending.claims.length === 0) this.pending = null;
+      if (this.pending) this.pending.joiner = null;
+      return [];
+    }
+    // The required claims come with the model's first usable claim (not before: an answer the model refused, or one
+    // with no usable item, still regenerates or falls back as it did); the model's own claim follows them.
     const out: RenderedSentence[] = [];
+    if (!this.started) {
+      out.push(...this.start());
+      // (Live run r7n: a first "I can't tell you more" came after the direct answer it then contradicted.)
+      if (this.shownKeys.has(claim.key) || this.redundant(claim) || (CANT_TELL.has(claim.key) && this.saidSomething())) {
+        this.problems.push({ index: i, kind: "repeat", detail: id });
+        if (this.pending && this.pending.claims.length === 0) this.pending = null;
+        return out;
+      }
+    }
+    this.accepted.push(id);
     if (this.pending && this.pending.claims.length === 1 && this.pending.joiner) {
       this.pending.claims.push(claim);
       this.pending.ids.push(id);
       const p = this.pending;
       this.pending = null;
-      return this.emit(p);
+      return [...out, ...this.emit(p)];
     }
     if (this.pending && this.pending.claims.length > 0) {
       out.push(...this.emit(this.pending));
       this.pending = null;
     }
     const lead = this.pending?.lead ?? null;
-    const intro = this.pending?.intro ?? null;
-    this.pending = { lead, intro, claims: [claim], joiner: null, ids: [id] };
+    this.pending = { lead, claims: [claim], joiner: null, ids: [id] };
     return out;
+  }
+
+  /** The lead-in as the composer allows it here, or null. */
+  private allowedLead(lead: string | null, first: Claim): string | null {
+    if (!lead) return null;
+    const l = lead.trim().replace(/[,:;—–-]+$/, "").trim();
+    const norm = l.toLowerCase();
+    const why = (() => {
+      if (!l) return "empty";
+      if (this.leadsUsed.has(norm)) return "lead used twice";
+      if (this.count === 0 && (ADDITIVE_RE.test(l) || CONTRAST_RE.test(l) || TIME_RE.test(l) || CONJUNCTION_LEAD_RE.test(l))) return "answer opens with a connective";
+      if (CONTRAST_RE.test(l) && !contrasts(this.lastClaim, first)) return "contrast without contrasting claims";
+      if (/^instead\b/i.test(l) && /\binstead\b/i.test(first.text)) return "instead twice";
+      if (TIME_RE.test(l) && !follows(this.lastClaim, first)) return "time word without a later move";
+      if (first.end && this.lastClaim && this.lastClaim.ply !== undefined && !this.lastClaim.end && (TIME_RE.test(l) || ADDITIVE_RE.test(l))) return "ending tied to a move";
+      const words = norm.split(/\s+/).filter((w) => w.length > 2);
+      const body = first.text.toLowerCase();
+      if (words.some((w) => new RegExp(`\\b${w}\\b`).test(body))) return "lead repeats the claim's words";
+      return null;
+    })();
+    if (why) {
+      this.problems.push({ index: this.index, kind: "composer", detail: why });
+      return null;
+    }
+    return lead;
+  }
+
+  /** The joiner as the composer allows it between two claims: null = say them apart. */
+  private allowedJoiner(j: string | null, a: Claim, b: Claim): string | null | false {
+    if (a.quoted || b.quoted) return false;
+    // Each move of a line in its own sentence ("move by move").
+    if (a.kind === "move_note" || b.kind === "move_note") return false;
+    // A claim that refers to a point in the question is never joined to another (r7k: "that point" read as the line's).
+    if (a.kind === "question_move" || b.kind === "question_move") return false;
+    if (!!a.end !== !!b.end) return false;
+    const word = (j ?? "and").toLowerCase();
+    if (/^(?:but|yet|whereas|while)$/.test(word) && !contrasts(a, b)) return "and";
+    if (/^(?:then|and then)$/.test(word) && !follows(a, b)) return "and";
+    return word;
+  }
+
+  /** The claim's text here: the short form when what it refers to was just said. */
+  private formOf(c: Claim, prev: Claim | null = null): Claim[] {
+    if (!c.short || !c.anchor) return [c];
+    const last = prev ?? this.lastClaim;
+    const said = c.anchor.startsWith("fact:")
+      ? this.asserted.has(c.anchor.slice(5)) || (!!prev && (prev.facts ?? []).includes(c.anchor.slice(5)))
+      : c.anchor.startsWith("last:")
+        ? !!last && c.anchor.slice(5).split("|").includes(last.key)
+        : (!!this.lastQuote && this.lastQuote.includes(c.anchor)) || (!!prev && prev.text.includes(c.anchor));
+    return said ? [{ ...c, text: c.short }, c] : [c];
+  }
+
+  private verify(text: string, claims: readonly Claim[]): Check[] | null {
+    if (claims.some((c) => c.quoted)) return [];
+    const r = verifySentence(text, this.opts.scope ?? this.catalogue.verifyScope);
+    return r.ok ? r.checks : null;
   }
 
   private emit(p: Pending): RenderedSentence[] {
     const max = this.opts.maxSentences ?? ANSWER_LIMITS.sentences;
-    const out: RenderedSentence[] = [];
-    const tryOne = (lead: string | null, claims: Claim[], joiner: string | null): RenderedSentence | null => {
-      const text = compose(lead, claims, joiner);
-      const r = verifySentence(text, this.opts.scope ?? this.catalogue.verifyScope);
-      if (!r.ok) return null;
-      return { text, keys: claims.map((c) => c.key), ids: claims.map((c) => c.id), lead, joiner: claims.length > 1 ? joiner : null, checks: r.checks };
+    // Room for the required claims still to come: the model's sentences never crowd them out.
+    const owed = p.server ? 0 : this.required.filter((k) => !this.shownKeys.has(k) && !p.claims.some((c) => c.key === k)).length;
+    if (this.count >= max - owed) {
+      this.problems.push({ index: this.index, kind: "limit", detail: "sentence cap" });
+      return [];
+    }
+    const lead = p.claims[0]?.quoted ? null : this.allowedLead(p.lead, p.claims[0] as Claim);
+    const tryOne = (lead2: string | null, claims: Claim[], joiner: string | null, before: Claim | null = null): RenderedSentence | null => {
+      // Each claim in its short form when it may have one, else in full.
+      const forms = claims.map((c, k) => this.formOf(c, k > 0 ? (claims[k - 1] as Claim) : before));
+      const combos: Claim[][] = forms.length === 1 ? (forms[0] as Claim[]).map((x) => [x]) : (forms[0] as Claim[]).flatMap((x) => (forms[1] as Claim[]).map((y) => [x, y]));
+      for (const combo of combos) {
+        // A short form that opens with its own connective ("Then 23.Nxe5 …", "Of those squares, …") takes no lead, and
+        // one that refers back ("…, including that one") takes no additive one ("Also, … including that one").
+        const short0 = (combo[0] as Claim).text !== (claims[0] as Claim).text;
+        const ownLead = /^(?:then|in that line|of those|at the end of that line|before it|that was)\b/i.test((combo[0] as Claim).text) || (short0 && !!lead2 && ADDITIVE_RE.test(lead2));
+        const text = compose(ownLead ? null : lead2, combo, joiner);
+        const checks = this.verify(text, combo);
+        const forms = combo.map((x, k) => (x.text !== (claims[k] as Claim).text ? 1 : 0));
+        if (checks) return { text, keys: claims.map((c) => c.key), ids: claims.map((c) => c.id), lead: lead2, joiner: claims.length > 1 ? joiner : null, checks, ...(forms.some(Boolean) ? { forms } : {}) };
+      }
+      return null;
     };
     const candidates: RenderedSentence[] = [];
-    const whole = tryOne(p.lead, p.claims, p.joiner);
-    if (whole) candidates.push(whole);
+    let joined: RenderedSentence | null = null;
+    if (p.claims.length === 2) {
+      const j = this.allowedJoiner(p.joiner, p.claims[0] as Claim, p.claims[1] as Claim);
+      if (j !== false) joined = tryOne(lead, p.claims, j);
+    } else joined = tryOne(lead, p.claims, p.joiner);
+    if (joined) candidates.push(joined);
     else {
-      // The joined (or led) sentence did not pass: each claim on its own, without connectives.
-      for (const c of p.claims) {
-        const alone = tryOne(null, [c], null);
+      // The joined (or led) sentence did not pass, or may not be joined: each claim on its own, without connectives
+      // (the lead stays with the first when it passes with it).
+      p.claims.forEach((c, k) => {
+        const alone = (k === 0 && lead ? tryOne(lead, [c], null) : null) ?? tryOne(null, [c], null, k > 0 ? (p.claims[0] as Claim) : null);
         if (alone) candidates.push(alone);
         else this.problems.push({ index: this.index, kind: "backstop", detail: c.key });
+      });
+    }
+    // Say less rather than repeat: a sentence the model chose that repeats six words of an earlier one (or a joined
+    // sentence whose two halves share six words) is said apart, and a part that still repeats is dropped (a required
+    // claim is always said).
+    const fresh: RenderedSentence[] = [];
+    for (const s of candidates) {
+      const inner = s.keys.length === 2 && (() => {
+        const a = new Set(ngrams((p.claims[0] as Claim).text, 6));
+        return ngrams((p.claims[1] as Claim).text, 6).some((g) => a.has(g));
+      })();
+      if (!inner && (p.server || !this.repeats(s.text, [...this.shownText, ...fresh.map((x) => x.text)]))) {
+        fresh.push(s);
+        continue;
+      }
+      // Said apart in order; the second may refer back to the first only when the first was kept.
+      let keptFirst = false;
+      const claimsOf = s.keys.length === 2 ? p.claims : [];
+      const parts = s.keys.length === 2 ? claimsOf.map((_, k) => k) : [-1];
+      for (const k of parts) {
+        const part = k < 0 ? s : ((k === 0 && s.lead ? tryOne(s.lead, [claimsOf[0] as Claim], null) : null) ?? tryOne(null, [claimsOf[k] as Claim], null, k > 0 && keptFirst ? (claimsOf[0] as Claim) : null));
+        if (!part) continue;
+        const rep = this.repeats(part.text, [...this.shownText, ...fresh.map((x) => x.text)]);
+        if (!rep || p.server || part.keys.some((kk) => this.required.includes(kk))) {
+          fresh.push(part);
+          if (k === 0) keptFirst = true;
+        } else this.problems.push({ index: this.index, kind: "repeat", detail: `six words: ${part.keys.join("+")}` });
       }
     }
-    if (candidates.length > 0 && p.intro) {
-      const introText = sentence(p.intro);
-      if (this.count + candidates.length < max) out.push({ text: introText, keys: [], ids: [], lead: p.intro, joiner: null, checks: [] });
-    }
-    out.push(...candidates);
+    candidates.length = 0;
+    candidates.push(...fresh);
     const room = Math.max(0, max - this.count);
-    const kept = out.slice(0, room);
-    if (kept.length < out.length) this.problems.push({ index: this.index, kind: "limit", detail: "sentence cap" });
-    for (const s of kept) for (const k of s.keys) this.shownKeys.add(k);
+    const kept = candidates.slice(0, room);
+    if (kept.length < candidates.length) this.problems.push({ index: this.index, kind: "limit", detail: "sentence cap" });
+    for (const s of kept) {
+      if (s.lead) this.leadsUsed.add(s.lead.trim().replace(/[,:;—–-]+$/, "").trim().toLowerCase());
+      for (const k of s.keys) {
+        this.shownKeys.add(k);
+        const c = this.byKey.get(k);
+        if (!c) continue;
+        for (const f of c.facts ?? [c.key]) this.asserted.add(f);
+        this.lastClaim = c;
+        if (c.kind === "line") this.lastQuote = s.text;
+      }
+      this.shownText.push(s.text);
+    }
     this.count += kept.length;
     return kept;
   }
 }
 
 /** Renders a whole item list at once (replays, the worker, tests). */
-export function renderAnswer(catalogue: Catalogue, raw: readonly unknown[], opts: { scope?: VerifyScope; maxSentences?: number } = {}): { sentences: RenderedSentence[]; problems: ItemProblem[] } {
-  const r = new AnswerRenderer(catalogue, opts);
+export function renderAnswer(catalogue: Catalogue, raw: readonly unknown[], opts: { scope?: VerifyScope; maxSentences?: number; required?: readonly string[]; eager?: boolean } = {}): { sentences: RenderedSentence[]; problems: ItemProblem[] } {
+  // (Whole lists: the required claims are said even with no model item: code answers, the review's server text.)
+  const r = new AnswerRenderer(catalogue, { eager: true, ...opts });
   const sentences: RenderedSentence[] = [];
   for (const item of raw) sentences.push(...r.push(item));
   sentences.push(...r.flush());
@@ -451,22 +712,23 @@ export function renderAnswer(catalogue: Catalogue, raw: readonly unknown[], opts
  * The stored assembly of a sentence (`a` on the stored sentence): the claim keys and the connectives, so a replay can
  * rebuild the catalogue and render the same sentence again. Null for a connective-only sentence.
  */
-export type StoredAssembly = { k: string[]; l?: string; j?: string };
+export type StoredAssembly = { k: string[]; l?: string; j?: string; s?: number[] };
 
 export function assemblyOf(s: RenderedSentence): StoredAssembly | null {
   if (s.keys.length === 0) return null;
-  return { k: s.keys, ...(s.lead ? { l: s.lead } : {}), ...(s.joiner ? { j: s.joiner } : {}) };
+  return { k: s.keys, ...(s.lead ? { l: s.lead } : {}), ...(s.joiner ? { j: s.joiner } : {}), ...(s.forms ? { s: s.forms } : {}) };
 }
 
 /** Re-renders a stored sentence from a rebuilt catalogue: null when a key is gone or the sentence does not pass. */
 export function rerender(catalogue: Catalogue, a: StoredAssembly, scope?: VerifyScope): RenderedSentence | null {
   const claims = a.k.map((k) => catalogue.claims.find((c) => c.key === k));
   if (claims.some((c) => !c) || claims.length === 0) return null;
-  const list = claims as Claim[];
+  const list = (claims as Claim[]).map((c, i) => (a.s?.[i] === 1 && c.short ? { ...c, text: c.short } : c));
   const lead = a.l && !connectiveProblem(a.l) ? a.l : null;
   const joiner = a.j && !connectiveProblem(a.j) ? a.j : null;
   const text = compose(lead, list, joiner);
+  if (list.some((c) => c.quoted)) return { text, keys: a.k, ids: list.map((c) => c.id), lead, joiner, checks: [], ...(a.s ? { forms: a.s } : {}) };
   const r = verifySentence(text, scope ?? catalogue.verifyScope);
   if (!r.ok) return null;
-  return { text, keys: a.k, ids: list.map((c) => c.id), lead, joiner, checks: r.checks };
+  return { text, keys: a.k, ids: list.map((c) => c.id), lead, joiner, checks: r.checks, ...(a.s ? { forms: a.s } : {}) };
 }

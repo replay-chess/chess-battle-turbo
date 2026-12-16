@@ -68,6 +68,7 @@ export const CLAIM_KINDS = [
   "check_replies",
   "position_end",
   "material",
+  "plan",
   "question_move",
   // a move (the one that led here, the one played from here, a key moment)
   "move_played",
@@ -88,6 +89,8 @@ export const CLAIM_KINDS = [
   "line_material",
   "line_trade",
   "line_mate",
+  "move_note",
+  "line_point",
   // squares
   "attack_defence",
   "hanging",
@@ -103,6 +106,7 @@ export const CLAIM_KINDS = [
   "grade_counts",
   "time_class",
   "opening",
+  "opening_notes",
   "book",
   "left_book",
   // the general thread
@@ -139,6 +143,25 @@ export interface Claim {
   text: string;
   /** Moves the claim names (SAN as written, without move numbers), for the board arrows. */
   moves: readonly string[];
+  /**
+   * Round 7, the composer: what the claim asserts, as atoms ("grade:16", "seq:<epd>:<ucis>", "attack:e4@now"). A claim
+   * whose every atom an earlier sentence of the answer already asserted is not shown again.
+   */
+  facts?: string[];
+  /**
+   * A shorter rendering for when `anchor` was already said: a quoted line (text the last line-quoting sentence
+   * holds), `fact:<atom>` (an assertion made), or `last:<key>|<key>` (the previous sentence's claim, for "it").
+   */
+  short?: string;
+  anchor?: string;
+  /** "played:16" | "engine:16" | "before:16" | "after:16": what "but"/"instead" may contrast. */
+  facet?: string;
+  /** The ply the claim is about (sequence for "then"). */
+  ply?: number;
+  /** Authored text quoted verbatim with its source (opening notes): not re-verified, never joined. */
+  quoted?: boolean;
+  /** About how the game ended: never joined to a claim about an earlier move. */
+  end?: boolean;
 }
 
 export interface Catalogue {
@@ -205,7 +228,7 @@ export function listWords(items: readonly string[], joiner = "and"): string {
 export function sentence(text: string): string {
   const t = text.trim();
   const s = t.charAt(0).toUpperCase() + t.slice(1);
-  return /[.!?]$/.test(s) ? s : `${s}.`;
+  return /[.!?]["”]?$/.test(s) ? s : `${s}.`;
 }
 
 /** First words that keep their capital after a connective: the pronoun "I", the sides. */
@@ -312,9 +335,53 @@ class Builder {
     this.counters[group] += 1;
     const id = `${group === "game" ? "g" : "t"}${this.counters[group]}`;
     const claim: Claim = { id, key, kind, group, params, text: sentence(text), moves: moves.map((m) => m.replace(/^\d+(?:\.\.\.|…|\.)\s?/, "")) };
+    deriveComposition(claim);
     this.claims.push(claim);
     return claim;
   }
+}
+
+/**
+ * The composer's metadata from a claim's key (atoms, facet, ply); builders that know more (line quotes, squares) set
+ * or extend it after `add`.
+ */
+function deriveComposition(c: Claim): void {
+  const m = /^move\.(\d+)\.([a-z_]+)/.exec(c.key);
+  if (m) {
+    const p = Number(m[1]);
+    const what = m[2] as string;
+    c.ply = p;
+    const atoms: Record<string, string[]> = {
+      grade: c.params.grade === "BEST" ? [`grade:${p}`, `engine:${p}`] : [`grade:${p}`],
+      swing: [`grade:${p}`, `before:${p}`, `after:${p}`],
+      before: [`before:${p}`],
+      after: [`after:${p}`],
+      played: [`played:${p}`],
+      engine: [`engine:${p}`],
+      engine_kept: [`engine:${p}`, `best_eval:${p}`],
+      best_eval: [`best_eval:${p}`],
+      compare: [`engine:${p}`, `best_eval:${p}`, `after:${p}`],
+      allowed: [`allowed:${p}`],
+    };
+    c.facts = atoms[what] ?? [c.key];
+    c.facet = what === "before" ? `before:${p}` : ["engine", "engine_kept", "best_eval", "bestfx", "compare"].includes(what) ? `engine:${p}` : what === "after" ? `after:${p}` : `played:${p}`;
+    return;
+  }
+  const mm = /^moment\.(\d+)$/.exec(c.key);
+  if (mm) {
+    c.ply = Number(mm[1]);
+    c.facts = c.params.best ? [`grade:${c.ply}`, `engine:${c.ply}`] : [`grade:${c.ply}`];
+    c.facet = `played:${c.ply}`;
+    return;
+  }
+  const ln = /^line\.(best|reply)\.(\d+)\./.exec(c.key);
+  if (ln) {
+    const p = Number(ln[2]);
+    c.ply = ln[1] === "reply" ? p - 1 : p;
+    c.facet = ln[1] === "reply" ? `played:${p - 1}` : `engine:${p}`;
+  }
+  if (c.kind === "ending" || c.kind === "grade_counts" || c.key === "game.ending_eval") c.end = c.kind === "ending" || c.key === "game.ending_eval";
+  c.facts ??= [c.key];
 }
 
 /** The material of a line step by step, from the member's side. */
@@ -450,12 +517,39 @@ function gameClaims(input: CoachGameInput, b: Builder): void {
     b.add("ending", "game.result", word, { result: input.result });
   }
   if (input.timeClass && TIME_WORD[input.timeClass]) b.add("time_class", "game.time", `This was ${TIME_WORD[input.timeClass]}.`, { timeClass: input.timeClass });
+  // Run 5: "You resigned" while winning by +9.8 is part of how the game ended.
+  const final = input.evals[n];
+  if (final !== undefined && input.result === "loss" && (input.endMethod === "RESIGNATION" || input.endMethod === "TIMEOUT")) {
+    const band = evalBand(final, user);
+    if (band === "winning" || band === "clearly_better" || band === "mating") {
+      const how = input.endMethod === "RESIGNATION" ? "You resigned" : "You ran out of time";
+      const words = band === "clearly_better" ? "a clearly better position" : "a winning position";
+      const c = b.add("ending", "game.ending_eval", `${how} after ${plyText(n - 1)}, in ${words} (${evalNumber(final)}).`, { eval: formatEval(final) });
+      if (c) Object.assign(c, { end: true, facts: ["game.ending", "game.ending_eval"] });
+    }
+  }
 
   // The opening (our ECO table only), the book moves of this game and where it left book.
   const opening = cleanOpening(input.opening);
   if (opening) {
     const name = opening.eco ? `${opening.name} (${opening.eco})` : opening.name;
     b.add("opening", "game.opening", pick("game.opening", [`This game was a ${name}.`, `The opening of this game was the ${name}.`]), { name: opening.name, eco: opening.eco });
+    // The openings library's authored notes for this opening, quoted verbatim with their source (not re-verified:
+    // owner-curated text; the claim is what the notes say). None → said honestly.
+    const notes = input.openingNotes;
+    if (notes && notes.notes.length > 0) {
+      // As many whole notes as fit one sentence of the coach (400 characters with the lead-in).
+      let quoted = "";
+      for (const x of notes.notes.map((y) => y.trim()).filter(Boolean)) {
+        const next = quoted ? `${quoted} ${x}` : x;
+        if (next.length > 300) break;
+        quoted = next;
+      }
+      const c = b.add("opening_notes", "game.opening_notes", `From the openings library's notes on the ${notes.opening}: "${quoted}"`, { opening: notes.opening, source: "openings.moveNotes" });
+      if (c) c.quoted = true;
+    } else {
+      b.add("opening_notes", "game.opening_no_notes", `The openings library has no notes on the ${opening.name} yet.`, { opening: opening.name });
+    }
     let book = 0;
     while (book < n && input.judgements[book] === J.BOOK) book++;
     // The quote stops before a quiet move, never right before a capture (V14).
@@ -489,6 +583,7 @@ function gameClaims(input: CoachGameInput, b: Builder): void {
         const v = verifySentence(text, scope);
         return v.ok || !v.failures.some((f) => f.rule === "V14");
       },
+      passes: (text: string) => verifySentence(text, scope).ok,
     } as unknown as TurnCtx;
     const reply = linePv(input, k + 1);
     if (k + 1 <= n && reply.length > 0) {
@@ -524,6 +619,14 @@ function gameClaims(input: CoachGameInput, b: Builder): void {
     }
   }
 
+  // The member's finest move (run 5: "Your 23.Nxe5 was a great move" for a forced recapture): see `positivePly`.
+  const good = positivePly(input);
+  if (good !== null) {
+    const name = judgementName(input.judgements[good] ?? 0) as JudgementName;
+    const c = b.add("moment", "game.positive", `Your finest move of the game was ${plyText(good)}, ${GRADE_WORD[name]}.`, { ply: good, grade: name, by: "you" }, [r.san[good] as string]);
+    if (c) Object.assign(c, { facts: [`grade:${good}`], ply: good });
+  }
+
   // How many moves of each bad grade each side played.
   const counts = { you: new Map<JudgementName, number>(), opp: new Map<JudgementName, number>() };
   for (let p = 0; p < n; p++) {
@@ -540,10 +643,61 @@ function gameClaims(input: CoachGameInput, b: Builder): void {
         const noun = g === "INACCURACY" ? (c === 1 ? "inaccuracy" : "inaccuracies") : g === "MISS" ? (c === 1 ? "miss" : "misses") : `${g.toLowerCase()}${c === 1 ? "" : "s"}`;
         return `${numberWord(c)} ${noun}`;
       });
-  const mine = countWords(counts.you);
-  b.add("grade_counts", "game.counts.you", mine.length ? `In this game you made ${listWords(mine)}.` : "In this game you made no blunders, mistakes or misses.", { side: "you" });
-  const theirs = countWords(counts.opp);
-  b.add("grade_counts", "game.counts.opponent", theirs.length ? `In this game your opponent made ${listWords(theirs)}.` : "In this game your opponent made no blunders, mistakes or misses.", { side: "your opponent" });
+  // Right after a sentence that named one of the counted moves, the count says so ("…, including that one"; "That was
+  // your only blunder in this game."): the dev two-player pass read "Also … two inaccuracies" as two more.
+  const badPlies = (side: Who) => {
+    const out: number[] = [];
+    for (let p = 0; p < n; p++) {
+      const name = judgementName(input.judgements[p] ?? 0);
+      if (name && BAD.has(name) && who(p) === side) out.push(p);
+    }
+    return out;
+  };
+  const countClaim = (key: string, side: Who, m: Map<JudgementName, number>) => {
+    const words = countWords(m);
+    const subject = side === "you" ? "you" : "your opponent";
+    const text = words.length ? `In this game ${subject} made ${listWords(words)}.` : `In this game ${subject} made no blunders, mistakes or misses.`;
+    const c = b.add("grade_counts", key, text, { side: side === "you" ? "you" : "your opponent" });
+    const plies = badPlies(side);
+    if (!c || plies.length === 0) return;
+    const total = [...m.values()].reduce((x, y) => x + y, 0);
+    const only = total === 1 ? (judgementName(input.judgements[plies[0] as number] ?? 0) as JudgementName) : null;
+    const short = only
+      ? `That was ${side === "you" ? "your" : "your opponent's"} only ${only === "INACCURACY" ? "inaccuracy" : only === "MISS" ? "miss" : only.toLowerCase()} in this game.`
+      : `${text.replace(/\.$/, "")}, including that one.`;
+    Object.assign(c, { short, anchor: `last:${plies.flatMap((p) => [`moment.${p}`, `move.${p}.grade`, `move.${p}.swing`, `game.decisive.${p}`]).join("|")}` });
+  };
+  countClaim("game.counts.you", "you", counts.you);
+  countClaim("game.counts.opponent", "your opponent", counts.opp);
+  // Both clean: one sentence, not the same frame twice (dev two-player pass).
+  if (counts.you.size === 0 && counts.opp.size === 0) {
+    const c = b.add("grade_counts", "game.counts.both", "In this game you made no blunders, mistakes or misses, and neither did your opponent.", { side: "both" });
+    if (c) c.facts = ["game.counts.you", "game.counts.opponent"];
+  }
+}
+
+/**
+ * The member's finest move by the review's grading, with a sane rule: graded BRILLIANT or GREAT (else the review's own
+ * best decision when it is one of those or BEST), never a recapture on the square the opponent just took on, never
+ * the only legal move. Null when no move qualifies.
+ */
+export function positivePly(input: CoachGameInput): number | null {
+  const r = replayOf(input);
+  const ok = (p: number): boolean => {
+    if (p < 0 || p >= r.san.length || moverAt(p, r.startMover) !== input.userColor) return false;
+    const pos = new Chess(r.fens[p] as string);
+    if (pos.moves().length <= 1) return false;
+    const to = (r.uci[p] as string).slice(2, 4);
+    const prev = p > 0 ? r.uci[p - 1] : undefined;
+    if (prev && prev.slice(2, 4) === to && /x/.test(r.san[p - 1] as string) && /x/.test(r.san[p] as string)) return false;
+    return true;
+  };
+  for (const want of ["BRILLIANT", "GREAT"] as const) {
+    for (let p = 0; p < r.san.length; p++) if (judgementName(input.judgements[p] ?? 0) === want && ok(p)) return p;
+  }
+  const bp = input.bestPly;
+  if (bp !== null && bp !== undefined && ok(bp) && ["BRILLIANT", "GREAT", "BEST"].includes(judgementName(input.judgements[bp] ?? 0) ?? "")) return bp;
+  return null;
 }
 
 function moveNoOf(input: { startPly: number }, p: number): number {
@@ -564,6 +718,10 @@ function linePv(input: CoachGameInput, ply: number): string[] {
 interface TurnCtx {
   /** True when a line quote is complete for the verifier (never stops before a take-back another known line shows). */
   quotable?: (text: string) => boolean;
+  /** True when the whole sentence passes the verifier on the turn's scope (new kinds pick a wording that does). */
+  passes?: (text: string) => boolean;
+  /** The same with extra tool lines in the scope (a line the server computed, as the backstop will get it). */
+  passesWith?: (text: string, lines: { fen: string; uci: string[] }[]) => boolean;
   input: CoachGameInput;
   user: Color;
   ply: number;
@@ -612,13 +770,16 @@ function moveClaims(t: TurnCtx, p: number, role: "last" | "next"): void {
   // The grade with the swing in one sentence (reads better than three).
   if (name && before !== undefined && afterEval !== undefined && !isMateEval(before) && !isMateEval(afterEval) && evalBand(before, user) !== evalBand(afterEval, user)) {
     const whose = mover === "you" ? "Your" : "Your opponent's";
-    b.add(
+    const sw = b.add(
       "move_grade",
       `${k}.swing`,
       `${whose} ${label} was ${GRADE_WORD[name]}: before it ${evalPast(before, user)} ${evalParen(before)}, and after it ${evalPast(afterEval, user)} ${evalParen(afterEval)}.`,
       { ply: p, grade: name, before: formatEval(before), after: formatEval(afterEval) },
       [san],
     );
+    // Once the grade was said ("7.Bh6 was a blunder."), the swing without it (run 5 Q1 said the grade twice).
+    // ("it" = the move the sentence just before named: only right after that move's grade.)
+    if (sw) Object.assign(sw, { short: `Before it ${evalPast(before, user)} ${evalParen(before)}, and after it ${evalPast(afterEval, user)} ${evalParen(afterEval)}.`, anchor: `last:move.${p}.grade|moment.${p}` });
   }
   // The engine's move instead, and what it kept.
   const pv = linePv(input, p);
@@ -637,9 +798,34 @@ function moveClaims(t: TurnCtx, p: number, role: "last" | "next"): void {
       if (!isMateEval(before)) {
         b.add("engine_choice", `${k}.engine_kept`, `The engine preferred ${bestLabel}, which kept ${evalPhrase(before, user).replace(/^you are\b/, "you").replace(/^the position is\b/, "the position")} ${evalParen(before)}.`, { ply: p, best: bestLabel, eval: formatEval(before) }, [bestSan]);
       }
+      // The comparison in one sentence: what the engine's move kept vs what the move played left.
+      if (!isMateEval(before) && afterEval !== undefined && !isMateEval(afterEval) && evalBand(before, user) !== evalBand(afterEval, user)) {
+        b.add(
+          "engine_choice",
+          `${k}.compare`,
+          `${bestLabel} would have kept ${evalPhrase(before, user).replace(/^you are\b/, "you").replace(/^the position is\b/, "the position")} ${evalParen(before)}; after ${label} ${evalPast(afterEval, user)} ${evalParen(afterEval)}.`,
+          { ply: p, best: bestLabel, before: formatEval(before), after: formatEval(afterEval) },
+          [bestSan, san],
+        );
+      }
     }
   } else if (bestSan && bestSan === san && name !== "BEST") {
     b.add("engine_choice", `${k}.engine`, `${label} was also the engine's choice.`, { ply: p, best: label, played: label }, [san]);
+  }
+  // What a bad move allowed: the opponent's best reply and what it does (run 5: "what it allowed" vs what happened).
+  const replyUci = linePv(input, p + 1)[0];
+  if (replyUci && name && BAD.has(name) && p + 1 <= t.n) {
+    try {
+      const rc = new Chess(after);
+      const rm = rc.move({ from: replyUci.slice(0, 2), to: replyUci.slice(2, 4), promotion: replyUci[4] });
+      const clauses = moveClauses(after, rm, user);
+      const rLabel = `${moveLabel(p + 1, input.startPly)}${rm.san}`;
+      const whose = mover === "you" ? "your opponent's" : "your";
+      const text = passingText(t, clauses, (cl) => `After ${label} ${whose} best reply is ${cl.length ? describeMove(rLabel, cl, rm, user, true) : rLabel}.`);
+      if (text) b.add("move_grade", `${k}.allowed`, text, { ply: p, reply: rLabel }, [san, rm.san]);
+    } catch {
+      // the stored reply is not legal here: nothing said
+    }
   }
   // What the move does on the board, and what the engine's move instead would have done.
   boardEffects(t, fen, r.uci[p] as string, label, `${k}.fx`, mover);
@@ -683,7 +869,19 @@ function hangingOf(fen: string, color: Color): string[] {
 }
 
 /** What one move does on the board: the capture, the check, a fork, a pin it makes, a discovered attack, what it hits. */
+/** The composer's atom for "what a move does" from a position (a note, an effect, the best move's description). */
+export function doesAtom(fen: string, uci: string, full = false): string {
+  return `${full ? "does+" : "does"}:${fen.split(" ").slice(0, 4).join(" ")}:${uci}`;
+}
+
 function boardEffects(t: TurnCtx, fen: string, uci: string, label: string, key: string, mover: Who): void {
+  const before = t.b.claims.length;
+  boardEffectsInner(t, fen, uci, label, key, mover);
+  // Each effect says part of what the move does: once a note said all of it, the effect is not said again.
+  for (const c of t.b.claims.slice(before)) if (c.key.startsWith(`${key}.`)) c.facts = [doesAtom(fen, uci)];
+}
+
+function boardEffectsInner(t: TurnCtx, fen: string, uci: string, label: string, key: string, mover: Who): void {
   const { b, user } = t;
   if (!uci) return;
   const c = new Chess(fen);
@@ -794,7 +992,7 @@ function lineClaims(
   t: TurnCtx,
   fen: string,
   uciLine: readonly string[],
-  opts: { key: string; kind: "best" | "reply" | "game" | "whatif"; eval: number | null; intro: (quoted: string) => string; by: Who; anchorLabel?: string },
+  opts: { key: string; kind: "best" | "reply" | "game" | "whatif"; eval: number | null; intro: (quoted: string) => string; by: Who; anchorLabel?: string; evalsAfter?: readonly (number | undefined)[] },
 ): void {
   const { b, user } = t;
   const sans = sanLine(fen, uciLine.slice(0, 12));
@@ -808,16 +1006,27 @@ function lineClaims(
   const full = quote(steps);
   const evalTail = opts.eval !== null && !isMateEval(opts.eval) && opts.kind !== "game" ? `, about ${evalNumber(opts.eval)}` : "";
   const last = steps[steps.length - 1]!;
+  // The composer's atoms: the same moves from the same position are one quote, whichever claim quotes them.
+  const epd = fen.split(" ").slice(0, 4).join(" ");
+  const seq = (n: number) => `seq:${epd}:${steps.slice(0, n).map((x) => x.san).join(",")}`;
   // A line that ends in mate says so in the same sentence (no second sentence repeating the moves).
   const fullText = steps[steps.length - 1]!.mate ? `${opts.intro(full)}, which ends in checkmate.` : `${opts.intro(full)}${evalTail}.`;
   if (t.quotable && !t.quotable(fullText)) return;
-  b.add("line", `${opts.key}.line`, fullText, { kind: opts.kind, plies: steps.length, eval: opts.eval === null ? null : formatEval(opts.eval) }, steps.map((s) => s.san));
+  const lineClaim = b.add("line", `${opts.key}.line`, fullText, { kind: opts.kind, plies: steps.length, eval: opts.eval === null ? null : formatEval(opts.eval) }, steps.map((s) => s.san));
+  if (lineClaim) lineClaim.facts = [seq(steps.length)];
+  // Each move of the line in one clause (what it takes, attacks, defends, threatens): "move by move".
+  if (opts.kind !== "game") moveNotes(t, fen, steps, opts.key);
+  // The point of the line: its first gain of material (or the mate), at its own move.
+  linePoint(t, fen, steps, opts.key, full);
   // Only kings and pawns left at the end of a line that took pieces off: a pawn ending.
   const endBoard = new Chess(fen);
   for (const st of steps) endBoard.move(st.san);
   const left = endBoard.board().flat().filter((x) => x && x.type !== "k" && x.type !== "p").length;
   const startPieces = new Chess(fen).board().flat().filter((x) => x && x.type !== "k" && x.type !== "p").length;
-  if (left === 0 && startPieces > 0) b.add("line_trade", `${opts.key}.pawn_ending`, `After ${full} it is a pawn ending.`, {}, steps.map((s) => s.san));
+  if (left === 0 && startPieces > 0) {
+    const c = b.add("line_trade", `${opts.key}.pawn_ending`, `After ${full} it is a pawn ending.`, {}, steps.map((s) => s.san));
+    if (c) Object.assign(c, { short: `At the end of that line it is a pawn ending.`, anchor: full });
+  }
   if (last.mate) {
     // What covers the mating square (the mating piece's helpers): "your bishop on h6 covers g7".
     const beforeMate = new Chess(fen);
@@ -831,7 +1040,8 @@ function lineClaims(
   } else if (last.stalemate) {
     b.add("line_mate", `${opts.key}.stalemate`, `${full} ends in stalemate.`, {}, steps.map((s) => s.san));
   }
-  // Material after each prefix that changes it, and the whole line.
+  // Material after each prefix that changes it, and the whole line. Once the line was quoted, a count refers back to it
+  // ("In that line, after 11.Nxe5, material is level"); a count equal to the previous one of the line is not repeated.
   const changes = steps.some((s) => s.balance !== start);
   if (changes) {
     for (const cut of materialCuts(steps, start)) {
@@ -842,19 +1052,186 @@ function lineClaims(
       if (end.captured && cut === steps.length && endAttacked(fen, part)) continue;
       const q = quote(part);
       const key = `${opts.key}.mat.${cut}`;
-      // The balance at the end of the quote (the position's own balance is the `material` claim: a line that costs you a
-      // pawn can still end "a pawn up").
+      // The balance at the end of the quote; when it disagrees with the engine's verdict on the line, the verdict too
+      // ("three pawns' worth of material down, though the engine rates it +4.9 for White": run 5 Q8).
+      // (A game continuation: the engine's verdict on the position at the end of the quote.)
+      const ev = opts.kind === "game" ? (opts.evalsAfter?.[cut] ?? null) : opts.eval;
+      const sgn = ev !== null && !isMateEval(ev) ? Math.sign(user === "w" ? ev : -ev) : 0;
+      const disagree = sgn !== 0 && end.balance !== 0 && Math.sign(end.balance) !== sgn && Math.abs(ev as number) >= 150;
+      const tail = disagree ? `, though the engine rates it ${evalNumber(ev as number)}` : "";
       const lead = pick(key, [`Along ${q}`, `After ${q}`]);
-      const text = `${lead} ${balanceWords(end.balance, key)}.`;
+      const text = `${lead} ${balanceWords(end.balance, key)}${tail}.`;
       if (t.quotable && !t.quotable(text)) continue;
-      b.add("line_material", key, text, { plies: cut, balance: end.balance }, part.map((s) => s.san));
+      const c = b.add("line_material", key, text, { plies: cut, balance: end.balance }, part.map((s) => s.san));
+      // (A count equal to one the answer already gave for this line is not given again.)
+      if (c) Object.assign(c, { facts: [`balance:${epd}:${opts.key}:${end.balance}`], short: `In that line, after ${end.label}, ${balanceWords(end.balance, key)}${tail}.`, anchor: full });
       const traded = tradedTypes(part, user);
       if (traded.length > 0 && cut === steps.length) {
-        b.add("line_trade", `${opts.key}.trade`, `Along ${q} the ${listWords(traded.map((x) => PLURAL[x]))} ${traded.length === 1 && traded[0] !== "q" ? "are" : "are"} traded.`, { traded: traded.map((x) => PIECE[x]) }, part.map((s) => s.san));
+        const words = listWords(traded.map((x) => PLURAL[x]));
+        const tc = b.add("line_trade", `${opts.key}.trade`, `Along ${q} the ${words} are traded.`, { traded: traded.map((x) => PIECE[x]) }, part.map((s) => s.san));
+        if (tc) Object.assign(tc, { short: `In that line the ${words} are traded.`, anchor: full });
       }
     }
   } else if (steps.length >= 2) {
-    b.add("line_material", `${opts.key}.mat.level`, `Along ${full} material stays as it was.`, { plies: steps.length, balance: start }, steps.map((s) => s.san));
+    const c = b.add("line_material", `${opts.key}.mat.level`, `Along ${full} material stays as it was.`, { plies: steps.length, balance: start }, steps.map((s) => s.san));
+    if (c) Object.assign(c, { short: `In that line material stays as it was.`, anchor: full });
+  }
+}
+
+/** One clause per thing a move does: takes X, promotes, gives check, attacks Y, defends Z, threatens to promote. */
+export function moveClauses(fen: string, m: Move, user: Color): string[] {
+  const out: string[] = [];
+  const enemy: Color = m.color === "w" ? "b" : "w";
+  const own = (c: Color) => (c === user ? "your" : "your opponent's");
+  if (m.captured) {
+    const sq = m.flags.includes("e") ? `${m.to[0]}${m.from[1]}` : m.to;
+    out.push(`takes ${own(enemy)} ${PIECE[m.captured as PieceType]} on ${sq}`);
+  }
+  if (m.promotion) out.push(`promotes the pawn to a ${PIECE[m.promotion as PieceType]}`);
+  const after = new Chess(m.after);
+  if (after.isCheckmate()) {
+    out.push("is checkmate");
+    return out;
+  }
+  if (after.inCheck()) out.push("gives check");
+  // What the moved piece newly attacks: enemy pieces worth 3 or more, or loose ones.
+  const before = fen;
+  const hits = enemyAttacked(m.after, m.to, enemy).filter((x) => {
+    const pc = pieceAt(m.after, x);
+    if (!pc) return false;
+    const was = attackersOf(before, x, m.color as Color).includes(m.from);
+    return !was && (pc.type !== "p" || guardsOf(m.after, x, enemy).length === 0);
+  });
+  if (hits.length > 0) out.push(`${SUBJECT_MARK}attacks ${listWords(hits.slice(0, 3).map((x) => theRefEnemy(m.after, x, user)))}`);
+  // A pawn that reaches the seventh rank with a promotion square it could take or step onto next.
+  if (m.piece === "p" && !m.promotion && (m.color === "w" ? m.to[1] === "7" : m.to[1] === "2")) {
+    const parts = m.after.split(" ");
+    parts[1] = m.color;
+    parts[3] = "-";
+    try {
+      const next = new Chess(parts.join(" "));
+      if (next.moves({ square: m.to as Square, verbose: true }).some((x) => !!x.promotion)) out.push(`${SUBJECT_MARK}threatens to promote`);
+    } catch {
+      // not a position chess.js accepts with the side flipped (a check): no promotion threat said
+    }
+  }
+  // Own pieces that hung before the move and are guarded after it.
+  const saved = attackedOf(before, m.color as Color).filter((x) => x !== m.from && guardsOf(before, x, m.color as Color).length === 0 && guardsOf(m.after, x, m.color as Color).includes(m.to));
+  if (saved.length > 0) out.push(`${SUBJECT_MARK}defends ${listWords(saved.slice(0, 2).map((x) => pieceRef(m.after, x, user)))}`);
+  return out;
+}
+
+/** The first of `build(clauses)` over shrinking clause sets that passes (`passes` absent: the full set). */
+function passingText(t: TurnCtx, clauses: readonly string[], build: (c: readonly string[]) => string): string | null {
+  let kept = [...clauses];
+  for (;;) {
+    const text = build(kept);
+    if (!t.passes || t.passes(text)) return text;
+    const drop = kept.findIndex((x) => /threatens|attacks|defends/.test(x));
+    if (drop < 0) return null;
+    kept = kept.filter((_, k) => k !== drop);
+  }
+}
+
+/** Clauses that need the moved piece named as their subject once something else came first. */
+const SUBJECT_MARK = "\u0000";
+
+/**
+ * "19.Rxf5 takes your opponent's bishop on f5; after it your rook on f5 attacks the knight on f6": what a move does,
+ * as the verifier reads it (an attack said after a capture names the moved piece, else it is read of the captured one).
+ */
+export function describeMove(label: string, clauses: readonly string[], m: Move, user: Color, rel = false): string {
+  const plain = clauses.filter((c) => !c.startsWith(SUBJECT_MARK));
+  const marked = clauses.filter((c) => c.startsWith(SUBJECT_MARK)).map((c) => c.slice(1));
+  const verb = rel ? "which " : "";
+  if (plain.length === 0) return `${label}${rel ? ", which" : ""} ${listWords(marked)}`.replace(/\s+/g, " ");
+  const head = `${label}${rel ? "," : ""} ${verb}${listWords(plain)}`;
+  if (marked.length === 0) return head;
+  return `${head}; after it ${pieceRef(m.after, m.to, user)} ${listWords(marked)}`;
+}
+
+/** "Move by move": each move of a line in one sentence (only the moves that do something). */
+function moveNotes(t: TurnCtx, fen: string, steps: readonly LineStep[], key: string): void {
+  const { b, user } = t;
+  const c = new Chess(fen);
+  const prevNotes: string[] = [];
+  steps.slice(0, 8).forEach((st, i) => {
+    const before = c.fen();
+    let m: Move;
+    try {
+      m = c.move(st.san);
+    } catch {
+      return;
+    }
+    let clauses = moveClauses(before, m, user);
+    // A piece the next move of the line simply takes does not get to attack anything (run 5 Q12: "22.Qxe6 … attacks
+    // the bishop on c8 and the knight on g8" when 22…Bxe6 takes the queen): only what the move itself did.
+    const next = steps[i + 1];
+    if (next?.captured) {
+      try {
+        const nm = new Chess(m.after).move(next.san);
+        if (nm.to === m.to) clauses = clauses.filter((x) => !x.startsWith(SUBJECT_MARK));
+      } catch {
+        // keep the clauses
+      }
+    }
+    if (clauses.length === 0) return;
+    // The quote ends where the line goes quiet (never right before a take-back: V14); a clause the verifier cannot
+    // stand behind is left out (the note is then shorter, never wrong).
+    let e = i + 1;
+    while (e < steps.length && steps[e - 1]!.captured) e++;
+    let kept = [...clauses];
+    let full = "";
+    let said = "";
+    for (;;) {
+      said = describeMove(st.label, kept, m, user);
+      full = i === 0 && e === 1 ? `${said}.` : `In ${quote(steps.slice(0, e))}, ${said}.`;
+      if (!t.passes || t.passes(full)) break;
+      const drop = kept.findIndex((x) => /threatens|attacks|defends/.test(x));
+      if (drop < 0) return;
+      kept = kept.filter((_, k) => k !== drop);
+      if (kept.length === 0) return;
+    }
+    const text = i === 0 ? `${said}.` : `Then ${said}.`;
+    const note = b.add("move_note", `${key}.note.${i}`, full, { index: i, line: key }, steps.slice(0, e).map((x) => x.san));
+    const uci = `${m.from}${m.to}${m.promotion ?? ""}`;
+    // Short ("Then 23.Nxe5 takes …") only right after the line or the note before it; the first note right after the line.
+    if (note) Object.assign(note, { facts: [doesAtom(before, uci), doesAtom(before, uci, true)], short: text, anchor: `last:${[`${key}.line`, ...prevNotes.slice(-1)].join("|")}`, ply: i });
+    if (note) prevNotes.push(note.key);
+
+  });
+}
+
+/** The point of a line: its first move after which the line's first mover is ahead in material for good, or the mate. */
+function linePoint(t: TurnCtx, fen: string, steps: readonly LineStep[], key: string, full: string): void {
+  const { b, user } = t;
+  if (steps.length < 2) return;
+  const mover = steps[0]!.color;
+  const sign = mover === user ? 1 : -1;
+  const startBal = sign * materialBalance(fen, user);
+  const c = new Chess(fen);
+  for (let i = 0; i < steps.length; i++) {
+    const before = c.fen();
+    const m = c.move(steps[i]!.san);
+    if (steps[i]!.mate) return; // the line's own claim says "which ends in checkmate"
+    if (m.color !== mover || !m.captured) continue;
+    // Ahead for good: no later position of the line falls back to the start balance.
+    const later = steps.slice(i).map((x) => sign * x.balance);
+    if (later.every((v) => v > startBal)) {
+      // (Won by the line's first move: its first note says that; no separate "point".)
+      if (i === 0) return;
+      const clauses = moveClauses(before, m, user).filter((x) => x.startsWith("takes") || x.startsWith("promotes"));
+      const text = `The point of ${full.split(" ")[0]} is ${steps[i]!.label}, which ${listWords(clauses)}.`;
+      if (t.quotable && !t.quotable(text)) return;
+      // (The quote runs on while the next move takes back: it never stops before a recapture, V14.)
+      let e = i + 1;
+      while (e < steps.length && steps[e - 1]!.captured) e++;
+      const pt = `In ${quote(steps.slice(0, e))}, the point is ${steps[i]!.label}, which ${listWords(clauses)}.`;
+      if (t.passes && !t.passes(pt)) return;
+      const pc = b.add("line_point", `${key}.point`, pt, { index: i }, steps.slice(0, e).map((x) => x.san));
+      if (pc) Object.assign(pc, { facts: [`point:${key}`], short: `The point of that line is ${steps[i]!.label}, which ${listWords(clauses)}.`, anchor: full });
+      return;
+    }
   }
 }
 
@@ -886,12 +1263,17 @@ function squareClaims(t: TurnCtx, positions: readonly { where: string; label: st
         else if (pinned.length > 0) text = `${lead}${subject} is attacked by ${by} and has no defender that can take back: its only defender, ${theRef(pos.fen, pinned[0]!, user)}, is pinned`;
         else text = `${lead}${subject} is attacked by ${by} and has no defenders`;
       }
-      b.add("attack_defence", key, text, { square: sq, attackers: attackers, defenders: guards, pinnedDefenders: pinned, where: pos.where });
+      const at = `${sq}@${pos.where}`;
+      const ad = b.add("attack_defence", key, text, { square: sq, attackers: attackers, defenders: guards, pinnedDefenders: pinned, where: pos.where });
+      // "Attacked by X with no defenders" already says it hangs: a later "is hanging" adds nothing (run 5 Q4/Q5).
+      if (ad) ad.facts = attackers.length > 0 ? (guards.length === 0 ? [`attack:${at}`, `hang:${at}`] : [`attack:${at}`, `guard:${at}`]) : [`guard:${at}`];
       count++;
-      // Not after the engine's own move: a piece it puts en prise is a tactic the line answers, not a loose piece.
-      // Nor for the piece that has just captured (the exchange is still on: "hanging" would read as a mistake).
-      if (attackers.length > 0 && isHanging(pos.fen, sq) && !pos.where.startsWith("best") && !pos.goodMove && pos.tookOn !== sq) {
-        b.add("hanging", `${key}.hanging`, `${lead}${subject} is hanging.`, { square: sq, where: pos.where });
+      // "Hanging" only for a piece that is attacked and has NO real defender, so taking it wins it outright (run 5: a
+      // defended queen attacked by a knight was called "hanging"; it is attacked, not hanging). Not after the engine's
+      // own move, a good move, or for the piece that has just captured (the exchange is still on).
+      if (attackers.length > 0 && guards.length === 0 && isHanging(pos.fen, sq) && !pos.where.startsWith("best") && !pos.goodMove && pos.tookOn !== sq) {
+        const h = b.add("hanging", `${key}.hanging`, `${lead}${subject} is hanging.`, { square: sq, where: pos.where });
+        if (h) h.facts = [`hang:${at}`];
       }
     }
   }
@@ -931,7 +1313,40 @@ function positionClaims(t: TurnCtx): void {
   const best = sanLine(fen, linePv(input, ply).slice(0, 1))[0];
   if (best) {
     const label = `${moveLabel(ply, input.startPly)}${best}`;
-    b.add("engine_choice", "pos.best", stm === user ? `Your best move here is ${label}.` : `Your opponent's best move here is ${label}.`, { best: label, side: stm === user ? "you" : "your opponent" }, [best]);
+    // The best move with what it does ("Your best move here is 22.d7, which attacks the bishop on c8 and threatens to
+    // promote": run 5 Q32 never got to the promotion); the plan claim says the same as a plan (one of the two is said).
+    let clauses: string[] = [];
+    let pm: Move | null = null;
+    try {
+      pm = new Chess(fen).move(best);
+      clauses = moveClauses(fen, pm, user);
+    } catch {
+      // no clauses
+    }
+    const whoBest = stm === user ? "Your best move here is" : "Your opponent's best move here is";
+    const bestText = (pm && clauses.length > 0 ? passingText(t, clauses, (cl) => `${whoBest} ${cl.length ? describeMove(label, cl, pm as Move, user, true) : label}.`) : null) ?? `${whoBest} ${label}.`;
+    const pb = b.add("engine_choice", "pos.best", bestText, { best: label, side: stm === user ? "you" : "your opponent" }, [best]);
+    const said = bestText !== `${whoBest} ${label}.`;
+    const bu = pm ? `${pm.from}${pm.to}${pm.promotion ?? ""}` : "";
+    // (When the game's move here was that move, its grade says the same: "Your 22.d7 was the best move" after it is a
+    // repeat, live run r7l.)
+    const playedHere = linePv(input, ply)[0] !== undefined && replayOf(input).uci[ply] === bu && judgementName(input.judgements[ply] ?? 0) === "BEST";
+    const gradeAtom = playedHere ? [`grade:${ply}`] : [];
+    if (pb) Object.assign(pb, { facts: said ? [`engine:${ply}`, doesAtom(fen, bu), doesAtom(fen, bu, true), ...gradeAtom] : [`engine:${ply}`, ...gradeAtom], facet: `engine:${ply}`, ply });
+    if (pm && clauses.length > 0) {
+      const who2 = stm === user ? "Your" : "Your opponent's";
+      const text = passingText(t, clauses, (cl) => `${who2} plan here starts with ${cl.length ? describeMove(label, cl, pm as Move, user, true) : label}.`);
+      const pc = text ? b.add("plan", "plan.position", text, { best: label }, [best]) : null;
+      if (pc) Object.assign(pc, { facts: [`engine:${ply}`, doesAtom(fen, bu), doesAtom(fen, bu, true)], facet: `engine:${ply}`, ply });
+    }
+  }
+  // The member's pieces with no defender at all (run 5 Q33 missed the undefended bishop on c4).
+  const loose: string[] = [];
+  for (const row of c.board()) for (const cell of row) if (cell && cell.color === user && cell.type !== "k" && guardsOf(fen, cell.square, user).length === 0) loose.push(cell.square);
+  if (loose.length > 0) {
+    const listText = listWords(loose.slice(0, 8).map((sq) => pieceRef(fen, sq, user)));
+    const uc = b.add("attack_defence", "pos.undefended", loose.length === 1 ? `${lead}your only piece with no defenders is ${listText.replace(/^your /, "your ")}.` : `${lead}your pieces with no defenders are ${listText}.`, { squares: loose });
+    if (uc) uc.facts = ["undefended:now"];
   }
   if (c.isCheckmate()) b.add("position_end", "pos.mate", `${lead}it is checkmate.`, {});
   else if (c.isStalemate()) b.add("position_end", "pos.stalemate", `${lead}it is stalemate.`, {});
@@ -977,22 +1392,48 @@ function threatClaims(t: TurnCtx): void {
   }
   const flippedFen = flipped.fen();
   const owner = other === user ? "you" : "your opponent";
-  // Grouped by the piece that would be lost: "the rook on b8 and the queen on c6 attack your pawn on b7".
+  // Grouped by the piece attacked: "the rook on b8 and the queen on c6 attack your pawn on b7". Only pieces whose
+  // capture wins material by static exchange, and "has no defenders" only when nothing defends it.
   const byVictim = new Map<string, { from: string[]; san: string }>();
   for (const m of flipped.moves({ verbose: true })) {
+    if (!m.captured) continue;
     const probe = new Chess(flippedFen);
     probe.move(m.san);
-    if (!m.captured || probe.isCheckmate()) continue;
+    if (probe.isCheckmate()) continue;
     const gain = exchangeGainFast(flippedFen, `${m.from}${m.to}${m.promotion ?? ""}`);
-    if (gain === null || gain <= 0 || !isHanging(fen, m.to)) continue;
+    if (gain === null || gain <= 0) continue;
     const v = byVictim.get(m.to) ?? { from: [], san: m.san };
     if (!v.from.includes(m.from)) v.from.push(m.from);
     byVictim.set(m.to, v);
   }
-  for (const [to, v] of [...byVictim.entries()].slice(0, 3)) {
+  // Victims of exactly the same attackers are said together ("Your opponent's queen on c6 attacks your pawn on e4 and
+  // your pawn on c2": the r7 lint saw the same attacker said once per victim).
+  const victims = [...byVictim.entries()].slice(0, 4);
+  const bySet = new Map<string, { from: string[]; to: string[] }>();
+  for (const [to, v] of victims) {
+    const k = [...v.from].sort().join(",");
+    const g = bySet.get(k) ?? { from: v.from, to: [] };
+    g.to.push(to);
+    bySet.set(k, g);
+  }
+  for (const g of bySet.values()) {
+    const attackers = listWords(g.from.map((f, i) => (i === 0 ? pieceRef(fen, f, user) : theRef(fen, f, user))));
+    const verb = g.from.length === 1 ? "attacks" : "attack";
+    if (g.to.length > 1) {
+      const c = b.add("threat", `threat.${g.to.join(".")}`, `${attackers} ${verb} ${listWords(g.to.map((x) => pieceRef(fen, x, user)))}.`, { by: owner, attackers: g.from, victims: g.to });
+      if (c) c.facts = g.to.map((x) => `attack:${x}@now`);
+      continue;
+    }
+    const to = g.to[0] as string;
     const victim = pieceRef(fen, to, user);
-    const attackers = listWords(v.from.map((f, i) => (i === 0 ? pieceRef(fen, f, user) : theRef(fen, f, user))));
-    b.add("threat", `threat.${to}`, `${attackers} ${v.from.length === 1 ? "attacks" : "attack"} ${victim}, and ${victim} is hanging.`, { by: owner, move: v.san, attackers: v.from });
+    const loose = guardsOf(fen, to, stm).length === 0 && attackersOf(fen, to, stm).length === 0;
+    // Its defenders too (run 5 Q5 said the threat, then the attackers and defenders, four times over).
+    const guards = guardsOf(fen, to, stm);
+    const tail = loose ? `, and ${victim} has no defenders` : guards.length > 0 && guards.length === attackersOf(fen, to, stm).length ? `, which is defended by ${listWords(guards.map((x) => pieceRef(fen, x, user)))}` : "";
+    let text = `${attackers} ${verb} ${victim}${tail}.`;
+    if (tail.startsWith(", which") && t.passes && !t.passes(text)) text = `${attackers} ${verb} ${victim}.`;
+    const c = b.add("threat", `threat.${to}`, text, { by: owner, move: byVictim.get(to)!.san, attackers: g.from });
+    if (c) c.facts = loose ? [`attack:${to}@now`, `hang:${to}@now`] : text.includes(", which") ? [`attack:${to}@now`, `guard:${to}@now`] : [`attack:${to}@now`];
   }
 }
 
@@ -1004,13 +1445,17 @@ function safeMoveClaims(t: TurnCtx): void {
   if (stm !== user) return;
   if (!/\b(?:safe|safely|where can|which squares|go to|move to|retreat|escape)\b/i.test(t.question)) return;
   const named = [...t.question.matchAll(/(?<![A-Za-z0-9])([a-h][1-8])(?![A-Za-z0-9])/g)].map((m) => m[1] as string).filter((sq) => pieceAt(fen, sq)?.color === user);
-  const targets = named.length ? named : hangingOf(fen, user);
+  // "Where can my queen go safely?": the member's piece of that kind (run 5 Q7 named no square).
+  const word = /\b(queen|rook|bishop|knight|king)\b/i.exec(t.question)?.[1]?.toLowerCase();
+  const ofKind = word ? (c.findPiece({ type: ({ queen: "q", rook: "r", bishop: "b", knight: "n", king: "k" } as const)[word as "queen"], color: user }) as string[]) : [];
+  const targets = named.length ? named : ofKind.length ? ofKind : attackedOf(fen, user);
   for (const sq of targets.slice(0, 1)) {
     const moves = c.moves({ square: sq as Square, verbose: true });
     const safe: Move[] = [];
     const unsafe: Move[] = [];
     const engineMove = linePv(input, ply)[0] ?? "";
     const hangingBefore = new Set(hangingOf(fen, stm));
+    let selfHangs = 0;
     for (const m of moves) {
       const after = m.after;
       const attacked = attackersOf(after, m.to, stm === "w" ? "b" : "w").length > 0;
@@ -1018,11 +1463,42 @@ function safeMoveClaims(t: TurnCtx): void {
       // Safe = the piece does not hang there AND it leaves no other piece of yours newly hanging (the engine's own move
       // counts as safe: its line has the answer to what static counting would call loose).
       const leaves = hangingOf(after, stm).filter((x) => x !== m.to && !hangingBefore.has(x));
-      if ((attacked && isHanging(after, m.to)) || (!isEngine && leaves.length > 0)) unsafe.push(m);
+      if (attacked && isHanging(after, m.to)) {
+        unsafe.push(m);
+        selfHangs++;
+      } else if (!isEngine && leaves.length > 0) unsafe.push(m);
       else safe.push(m);
     }
     safe.sort((a, b) => Number(`${b.from}${b.to}` === engineMove.slice(0, 4)) - Number(`${a.from}${a.to}` === engineMove.slice(0, 4)));
-    for (const m of safe.slice(0, 4)) {
+    // The complete list of squares where the piece itself is not lost, the engine's move first (run 5 Q7 got one
+    // square), and then which of them also leave no other piece hanging.
+    const selfSafe = [...safe, ...unsafe.filter((m) => !(attackersOf(m.after, m.to, stm === "w" ? "b" : "w").length > 0 && isHanging(m.after, m.to)))];
+    selfSafe.sort((a, b2) => Number(`${b2.from}${b2.to}` === engineMove.slice(0, 4)) - Number(`${a.from}${a.to}` === engineMove.slice(0, 4)));
+    if (selfSafe.length > 0) {
+      const lab = (m: Move) => `${moveLabel(ply, input.startPly)}${m.san}`;
+      const head = pieceRef(fen, sq, user);
+      const cap = `${head.charAt(0).toUpperCase()}${head.slice(1)}`;
+      for (const m of selfSafe) b.lines.push({ fen, uci: [`${m.from}${m.to}${m.promotion ?? ""}`] });
+      const text = `${cap} can go to ${listWords(selfSafe.slice(0, 10).map(lab), "or")} without being lost${selfSafe.length > 10 ? " (and other squares)" : ""}.`;
+      const lc = b.add("safe_move", `safe.${sq}.list`, text, { square: sq, count: selfSafe.length }, selfSafe.slice(0, 10).map((m) => m.san));
+      if (lc) lc.facts = [`safe:${sq}`];
+      if (safe.length > 0 && safe.length < selfSafe.length) {
+        // The pieces the other squares would leave hanging (run 5 Q7: every queen move but 22.Qc3 drops the knight).
+        const dropped = new Set<string>();
+        for (const m of selfSafe) if (!safe.includes(m)) for (const x of hangingOf(m.after, stm)) if (x !== m.to && !hangingBefore.has(x)) dropped.add(x);
+        const kept = [...dropped].filter((x) => safe.every((m) => guardsOf(m.after, x, stm).length > 0));
+        if (kept.length > 0) {
+          const keep = safe.slice(0, 6).map(lab);
+          const what = listWords(kept.slice(0, 3).map((x) => pieceRef(fen, x, user)));
+          const kt = keep.length === 1 ? `Of those squares, ${keep[0]} is the one that keeps ${what} defended.` : `Of those squares, ${listWords(keep)} keep ${what} defended.`;
+          if (!t.passesWith || t.passesWith(kt, safe.map((m) => ({ fen, uci: [`${m.from}${m.to}${m.promotion ?? ""}`] })))) {
+            const kc = b.add("safe_move", `safe.${sq}.keeps`, kt, { square: sq }, safe.slice(0, 6).map((m) => m.san));
+            if (kc) Object.assign(kc, { facts: [`safe.keeps:${sq}`] });
+          }
+        }
+      }
+    }
+    for (const m of safe.slice(0, 2)) {
       const label = `${moveLabel(ply, input.startPly)}${m.san}`;
       const guards = guardsOf(m.after, m.to, stm);
       const attackers = attackersOf(m.after, m.to, stm === "w" ? "b" : "w");
@@ -1033,7 +1509,7 @@ function safeMoveClaims(t: TurnCtx): void {
           : `After ${label} ${subject} is attacked by ${listWords(attackers.map((a) => theRef(m.after, a, user)))} and defended by ${listWords(guards.map((g) => theRef(m.after, g, user)))}`;
       if (b.add("safe_move", `safe.${m.from}.${m.to}`, text, { from: m.from, to: m.to, safe: true }, [m.san])) b.lines.push({ fen, uci: [`${m.from}${m.to}${m.promotion ?? ""}`] });
     }
-    if (moves.length > 0 && safe.length === 0) {
+    if (moves.length > 0 && safe.length === 0 && selfHangs === moves.length) {
       b.add("safe_move", `safe.${sq}.none`, `Every move of ${pieceRef(fen, sq, user)} leaves it hanging.`, { square: sq });
     }
   }
@@ -1095,7 +1571,10 @@ function questionMoveClaims(t: TurnCtx): void {
       b.add("question_move", key, `In this game ${who === "you" ? "you" : "your opponent"} played ${t.plyText(p)}.`, { move: shown, inGame: true }, [played]);
     } else {
       b.add("question_move", key, `There is no ${shown} in this game.`, { move: shown, inGame: false });
-      b.add("question_move", `${key}.played`, `In this game the move at that point was ${t.plyText(p)}.`, { played: t.plyText(p) }, [played]);
+      // (Live run r7k joined "In that line, after 27…c4, …, and in this game the move at that point was 22.d7": "that
+      // point" read as 27…c4. In full the move number is named; "at that point" only right after the question claim.)
+      const qc = b.add("question_move", `${key}.played`, `At move ${moveNoOf(input, p)} of this game the move played was ${t.plyText(p)}.`, { played: t.plyText(p) }, [played]);
+      if (qc) Object.assign(qc, { short: `In this game the move at that point was ${t.plyText(p)}.`, anchor: `last:${key}` });
     }
   }
 }
@@ -1128,7 +1607,19 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
       const rAbs = abs + 1;
       const replyLabel = `${Math.floor(rAbs / 2) + 1}${rAbs % 2 === 0 ? "." : "…"}${reply}`;
       const replier = moverWho === "you" ? "your opponent's" : "your";
-      b.add("whatif_reply", "whatif.reply", `After ${label} ${replier} best reply is ${replyLabel}.`, { move: label, reply: replyLabel }, [m.san, reply]);
+      // What the reply does ("…22…Bxe6, which takes your queen on e6": run 5 Q12).
+      let text = `After ${label} ${replier} best reply is ${replyLabel}.`;
+      try {
+        const rm = new Chess(m.after).move(reply);
+        const clauses = moveClauses(m.after, rm, user);
+        const lines = [{ fen: w.fen, uci: [w.uci, ...w.replyPv.slice(0, 1)] }];
+        const ok = (x: string) => (t.passesWith ? t.passesWith(x, lines) : !t.passes || t.passes(x));
+        const withClauses = clauses.length ? passingText({ ...t, passes: ok }, clauses, (cl) => `After ${label} ${replier} best reply is ${cl.length ? describeMove(replyLabel, cl, rm, user, true) : replyLabel}.`) : null;
+        if (withClauses) text = withClauses;
+      } catch {
+        // the plain reply
+      }
+      b.add("whatif_reply", "whatif.reply", text, { move: label, reply: replyLabel }, [m.san, reply]);
     }
     lineClaims(t, w.fen, [w.uci, ...w.replyPv], {
       key: "whatif",
@@ -1143,12 +1634,47 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
     b.add("whatif_eval", "whatif.eval", mate ? `After ${label} ${mate}.` : `After ${label} ${evalPhrase(w.eval, user).replace(/^you are\b/, "you would be").replace(/^the position is\b/, "the position would be")} ${evalParen(w.eval)}.`, { move: label, eval: formatEval(w.eval) }, [m.san]);
   }
   // What the board shows about the move itself.
+  // Run 5 Q12 ("22.Qxe6 forks the bishop on c8 and the knight on g8" when …Bxe6 simply takes the queen): whether the
+  // moved piece can be taken with a gain comes first, and then no fork is claimed for it.
+  const takers = attackersOf(m.after, m.to, m.color === "w" ? "b" : "w");
+  // With the engine: only when its own reply takes the piece there (a capture the engine does not play is not the
+  // story: Nxe4 that forks and is "takeable" can still be the right move). Without it: by static exchange.
+  const replyTo = w.replyPv && w.replyPv.length > 0 ? w.replyPv[0]!.slice(2, 4) : null;
+  const loses = takers.some((sq) => {
+    if (w.replyPv && (replyTo !== m.to || w.replyPv[0]!.slice(0, 2) !== sq)) return false;
+    const g = exchangeGainFast(m.after, `${sq}${m.to}`);
+    return g !== null && g > 0;
+  });
+  if (loses && w.replyPv === null && !new Chess(m.after).isCheckmate()) {
+    // (With the engine, its line and the material along it say this.) The exchange on that square, least valuable piece first each time, as a line the scope knows (a tool line).
+    const ex = new Chess(m.after);
+    const seqUci: string[] = [w.uci];
+    for (let k = 0; k < 4; k++) {
+      const caps = ex.moves({ verbose: true }).filter((x) => x.to === m.to && x.captured);
+      if (caps.length === 0) break;
+      caps.sort((a, b2) => PIECE_VALUE[a.piece as PieceType] - PIECE_VALUE[b2.piece as PieceType]);
+      const cm = ex.move(caps[0]!.san);
+      seqUci.push(`${cm.from}${cm.to}${cm.promotion ?? ""}`);
+    }
+    t.b.lines.push({ fen: w.fen, uci: seqUci });
+    const steps = lineSteps(w.fen, sanLine(w.fen, seqUci), user, absPlyOf(w.fen));
+    const endBal = steps[steps.length - 1]?.balance ?? 0;
+    const text = `After ${quote(steps)} ${balanceWords(endBal, "whatif.loses")}.`;
+    const ok = t.passesWith ? t.passesWith(text, [{ fen: w.fen, uci: seqUci }]) : !t.passes || t.passes(text);
+    if (steps.length >= 2 && ok) {
+      const c = b.add("whatif_board", "whatif.loses", text, { square: m.to }, steps.map((x) => x.san));
+      if (c) c.facts = ["whatif.loses"];
+    }
+  }
   const fx = new Builder("turn");
   boardEffects({ ...t, b: fx }, w.fen, w.uci, label, "whatif.fx", moverWho);
-  for (const x of fx.claims) b.add(x.kind === "capture" || x.kind === "gives_check" ? "whatif_board" : x.kind, x.key, x.text, x.params, x.moves);
-  const takers = attackersOf(m.after, m.to, m.color === "w" ? "b" : "w");
+  for (const x of fx.claims) {
+    if (loses && (x.kind === "fork" || x.kind === "move_attacks" || x.kind === "discovered")) continue;
+    b.add(x.kind === "capture" || x.kind === "gives_check" ? "whatif_board" : x.kind, x.key, x.text, x.params, x.moves);
+  }
   if (takers.length > 0 && !new Chess(m.after).isCheckmate()) {
-    b.add("whatif_board", "whatif.takers", `After ${label}, ${pieceRef(m.after, m.to, user)} can be taken by ${listWords(takers.map((s) => pieceRef(m.after, s, user)))}.`, { square: m.to }, [m.san]);
+    const tk = b.add("whatif_board", "whatif.takers", `After ${label}, ${pieceRef(m.after, m.to, user)} can be taken by ${listWords(takers.map((s) => pieceRef(m.after, s, user)))}.`, { square: m.to }, [m.san]);
+    if (tk) tk.facts = ["whatif.takers"];
   }
 }
 
@@ -1170,6 +1696,7 @@ function metaClaims(b: Builder, general: boolean): void {
   b.add("meta", "meta.offtopic", META.offTopic, {});
   b.add("meta", "meta.instructions", META.instructions, {});
   b.add("meta", "meta.plan", general ? "I can't give you a plan beyond what your games and training show." : META.plan, {});
+  b.add("meta", "meta.english", "I answer in English for now.", {});
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -1226,6 +1753,8 @@ export function buildGameCatalogue(input: CoachGameInput, turn: CatalogueTurn, o
       const v = verifySentence(text, lineScope);
       return v.ok || !v.failures.some((f) => f.rule === "V14");
     },
+    passes: (text) => verifySentence(text, lineScope).ok,
+    passesWith: (text, lines) => verifySentence(text, gameTurnScope(input, { ...turn, ply }, null, lines)).ok,
     input,
     user,
     ply,
@@ -1294,13 +1823,13 @@ export function buildGameCatalogue(input: CoachGameInput, turn: CatalogueTurn, o
   if (ply < n) {
     const cont = r.uci.slice(ply, quietEnd(ply, 6));
     if (cont.length >= 2) {
-      lineClaims(t, fen, cont, { key: `line.game.${ply}`, kind: "game", eval: null, by: t.who(ply), intro: (q) => `The game went on ${q}` });
+      lineClaims(t, fen, cont, { key: `line.game.${ply}`, kind: "game", eval: null, by: t.who(ply), intro: (q) => `The game went on ${q}`, evalsAfter: input.evals.slice(ply) });
     }
   }
   if (ply > 0 && ply - 1 < n) {
     // The last move with its answer in the game (what the last move ran into).
     const cont = r.uci.slice(ply - 1, quietEnd(ply - 1, 4));
-    if (cont.length >= 2) lineClaims(t, r.fens[ply - 1] as string, cont, { key: `line.game.${ply - 1}`, kind: "game", eval: null, by: t.who(ply - 1), intro: (q) => `The game went ${q}` });
+    if (cont.length >= 2) lineClaims(t, r.fens[ply - 1] as string, cont, { key: `line.game.${ply - 1}`, kind: "game", eval: null, by: t.who(ply - 1), intro: (q) => `The game went ${q}`, evalsAfter: input.evals.slice(ply - 1) });
   }
 
   // The board: pins, attackers and defenders of the pieces in play, threats, safe squares.
@@ -1369,7 +1898,8 @@ export function buildGeneralCatalogue(
       // (the naming is P6's own phrase; the verifier reads it as a name: `labels`)
       b.add("weakness", "weakness.top", `${lead} is ${top[0].theme.toLowerCase()}: ${top[0].rateWords}.`, { theme: top[0].theme, preliminary: w.preliminary });
     }
-    for (const [i, x] of top.slice(1).entries()) b.add("weakness", `weakness.${i + 2}`, `Another theme in your games is ${x.theme.toLowerCase()}: ${x.rateWords}.`, { theme: x.theme });
+    // (Never "Another theme …": the answer may not have said the first one yet; run 5 Q23 opened with it.)
+    for (const [i, x] of top.slice(1).entries()) b.add("weakness", `weakness.${i + 2}`, `Your ${["second", "third", "fourth", "fifth"][i] ?? "next"} theme is ${x.theme.toLowerCase()}: ${x.rateWords}.`, { theme: x.theme });
     if (top.length > 0) b.add("study", "study.themes", `Practise these themes this week: ${listWords(top.map((x) => x.theme.toLowerCase()))}.`, { themes: top.map((x) => x.theme) });
     const plan = (w.weekPlan ?? []).filter((x) => safe(x.label)).slice(0, 4);
     if (plan.length > 0) b.add("week_plan", "study.week_plan", `Your plan for this week: ${listWords(plan.map((x) => x.label.charAt(0).toLowerCase() + x.label.slice(1)))}.`, { steps: plan.map((x) => x.label) });

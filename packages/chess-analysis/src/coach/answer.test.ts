@@ -152,12 +152,12 @@ describe("AnswerRenderer", () => {
       assert.equal(sentences.length, 1, c.id);
     }
   });
-  it("a repeated claim is shown once; a standalone connective only before a claim", () => {
+  it("a repeated claim is shown once; a standalone connective is never shown (Round 7: a lead-in never stands alone)", () => {
     const a = renderAnswer(cat, [claim("move.0.grade"), claim("move.0.grade"), say("Good question.")]);
-    assert.deepEqual(a.problems.map((p) => p.kind), ["repeat"]);
+    assert.deepEqual(a.problems.map((p) => p.kind), ["repeat", "composer"]);
     assert.deepEqual(a.sentences.map((s) => s.text), ["Your 9.Bxa6 was a blunder."]);
     const b = renderAnswer(cat, [say("Good question."), claim("move.0.grade")]);
-    assert.deepEqual(b.sentences.map((s) => s.text), ["Good question.", "Your 9.Bxa6 was a blunder."]);
+    assert.deepEqual(b.sentences.map((s) => s.text), ["Your 9.Bxa6 was a blunder."]);
   });
   it("a connective without a word, and a joiner with nothing to join, are refused", () => {
     assert.equal(connectiveProblem(":"), "empty");
