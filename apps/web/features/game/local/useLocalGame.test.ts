@@ -543,6 +543,26 @@ test("resume: a newer journal wins (reload resumes at the same ply); an older on
   h.detach();
 });
 
+// fix-r6 (staging m3: after a reload the bot clock showed the server's older checkpoint, up to 20 s higher, for
+// 80–300 ms, then dropped): the clocks are "pending" (digits hidden) from the first render until resume() ran.
+test("regression: staging m3 — bot clocks stay pending (no digits) until the journal resumed, then show the journal's clocks", async () => {
+  const journal = new Map<string, BotJournal>([
+    [REF, { v: 1, rev: 4, moves: ["e2e4", "e7e5", "g1f3", "b8c6"], clocksMs: [600000, 600000, 590000, 580000], startedAt: T, assists: { hints: 0, undos: 0 }, updatedAt: T }],
+  ]);
+  const snap = snapshotOf({ ...snapshotRecord(), moves: "e2e4 e7e5", moveClocksMs: [600_000, 600_000], clockRunning: "w", meta: { rev: 2 } } as GameRecord, { role: "player", color: "w" }, T);
+  const g = rig(snap, { journal, attach: false });
+  assert.equal(view(g.ctl).bot?.clocksPending, true, "server render and hydration: the checkpoint's clocks are not shown");
+  const { clockSourceFor } = await import("../clock/clockStore");
+  assert.equal(clockSourceFor(g.ctl).initial("w").pending, true);
+  const detach = g.ctl.attach();
+  assert.equal(view(g.ctl).bot?.clocksPending, false, "resumed: the real clocks show");
+  assert.equal(view(g.ctl).state.clocks.w, 590_000, "the journal's clock, lower than the checkpoint's 600 000");
+  detach();
+
+  const ended = rig(snapshotOf({ ...snapshotRecord(), status: "COMPLETED", phase: "ENDED", endMethod: "RESIGNATION", outcome: "BLACK", completedAt: T } as GameRecord, { role: "player", color: "w" }, T), { attach: false });
+  assert.notEqual(ended.ctl.store.getState().bot?.clocksPending, true, "a finished game shows its stored clocks at once");
+});
+
 function snapshotRecord(): GameRecord {
   return {
     referenceId: REF,
