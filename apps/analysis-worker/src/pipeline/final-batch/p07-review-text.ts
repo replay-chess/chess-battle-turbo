@@ -79,8 +79,21 @@ export function reviewTextEnqueueStatement(ctx: FinalBatchContext, limits: Revie
    WHERE EXISTS (SELECT 1 FROM due) AND s.entitled AND NOT s.capped
   ON CONFLICT ("dedupeKey") DO NOTHING
   RETURNING 1
+), server AS (
+  -- Round 8 (run 6: an imported game still showed the old template): every other entitled member side (a backlog
+  -- analysis such as an import, a member over the model budget) gets the server's own
+  -- text at once, which needs no model call (llm:false: the worker's server-composed review, status TEMPLATE); the
+  -- model refines it later when the review is opened and the text is due (the web's lazy enqueue revives a gate TEMPLATE).
+  INSERT INTO jobs (kind, "dedupeKey", priority, "fairSeq", payload, "userId", "gameId", "runAt", "maxAttempts", "createdAt")
+  SELECT 'REVIEW_TEXT', 'review_text:' || $1::bigint || ':' || s.color || ':v' || $2::int, $10::smallint, 0,
+         jsonb_build_object('v', 1, 'gameId', $1::bigint::text, 'color', s.color, 'promptVersion', $2::int, 'llm', false),
+         s.uid, $1::bigint, ${NOW}, $4::smallint, ${NOW}
+    FROM s
+   WHERE s.entitled AND NOT (EXISTS (SELECT 1 FROM due) AND NOT s.capped)
+  ON CONFLICT ("dedupeKey") DO NOTHING
+  RETURNING 1
 )
-SELECT (SELECT count(*) FROM q)::int AS queued,
+SELECT (SELECT count(*) FROM q)::int AS queued, (SELECT count(*) FROM server)::int AS "serverText",
        CASE WHEN EXISTS (SELECT 1 FROM due) THEN (SELECT count(*) FROM s WHERE NOT s.entitled) ELSE 0 END::int AS "notEntitled",
        CASE WHEN EXISTS (SELECT 1 FROM due) THEN (SELECT count(*) FROM s WHERE s.entitled AND s.capped) ELSE 0 END::int AS capped`,
     [
@@ -93,6 +106,7 @@ SELECT (SELECT count(*) FROM q)::int AS queued,
       limits.perDay,
       limits.perMonth,
       limits.costMicroUsdPerMonth,
+      JOB_PRIORITY.BACKLOG,
     ],
   );
 }

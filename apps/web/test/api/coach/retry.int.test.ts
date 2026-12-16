@@ -34,8 +34,10 @@ describe("CO-4 retry (Postgres, SSE)", { skip: url ? false : "TEST_DATABASE_URL 
   const code = (r: StreamResult) => ErrorEnvelope.parse(r.json).error;
 
   it("a FALLBACK answer: regenerated in place with the same refs, COMPLETE, counted once", async () => {
-    const first = await w.ask(member, g01Ask(game), { fault: "unverified_twice", faultAt: 0 });
-    assert.equal(frameOf(first.frames, "fallback")?.data.reason, "unverified");
+    // (Round 8: two unusable drafts on a question with a direct answer give that answer, not a fallback; the model
+    // being down still falls back.)
+    const first = await w.ask(member, g01Ask(game), { fault: "llm_down" });
+    assert.ok(frameOf(first.frames, "fallback"), JSON.stringify(first.frames.map((f) => f.event)));
     const ref = meta(first).coachMessageRef;
     const before = (await w.usageDay(member, today())).questions;
     const r = await w.retry(member, ref);
@@ -44,7 +46,7 @@ describe("CO-4 retry (Postgres, SSE)", { skip: url ? false : "TEST_DATABASE_URL 
     assert.deepEqual(w.problems(r.frames), []);
     assert.deepEqual(meta(r), { ...meta(first), model: "llm", replay: false });
     assert.ok(framesOf(r.frames, "sentence").length >= 2);
-    assert.deepEqual(frameOf(r.frames, "done")!.data, { verified: true, counted: true, truncated: false, stopped: false });
+    assert.deepEqual(frameOf(r.frames, "done")!.data, { verified: true, counted: true, truncated: false, stopped: false }, framesOf(r.frames, "sentence").map((f) => f.data.text).join(" | "));
     const row = await w.coachRow(ref);
     assert.equal(row.status, "COMPLETE");
     assert.equal(row.fallback, null, "the old fallback is cleared");

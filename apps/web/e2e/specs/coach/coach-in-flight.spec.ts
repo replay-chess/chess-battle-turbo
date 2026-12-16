@@ -23,9 +23,13 @@ test.describe("coach in flight on desktop-1440", () => {
       await withCoachFault(page, "slow");
       const q1 = `Why was 19.Qd2 a miss? ${tag()}`;
       await ask(page, q1, telemetry);
-      // (Round 7: the first item brings the server's 3-sentence direct answer at once; the second tab asks once the slow
-      // model's own sentences have started, so page 1 ends within the second tab's two resends, as before.)
-      await expect(page.getByTestId("coach-bubble").first().getByTestId("coach-sentence").nth(3)).toBeVisible({ timeout: 30_000 });
+      // (Round 7: the first item brings the server's 3-sentence direct answer at once; the second tab asks once it is
+      // shown and the slow model is still writing (round 8: its next claim may repeat a said eval and be dropped, so the
+      // 4th sentence is not waited for), so page 1 ends within the second tab's two resends, as before.)
+      await expect(page.getByTestId("coach-bubble").first().getByTestId("coach-sentence").nth(2)).toBeVisible({ timeout: 30_000 });
+      // (The slow mock writes one item a second; the second tab's two resends 2 s apart cover the last ~4 s of it.)
+      await page.waitForTimeout(1_500);
+      await expect(page.getByTestId("coach-root")).toHaveAttribute("data-phase", /streaming|thinking|sending/);
 
       const statuses: number[] = [];
       second.on("response", (r) => {

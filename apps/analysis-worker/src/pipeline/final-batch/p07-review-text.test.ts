@@ -54,7 +54,11 @@ describe("p07-review-text extension", () => {
       REVIEW_TEXT_LIMITS.perDay,
       REVIEW_TEXT_LIMITS.perMonth,
       REVIEW_TEXT_LIMITS.costMicroUsdPerMonth,
+      JOB_PRIORITY.BACKLOG,
     ]);
+    // Round 8: every other member side gets the server-composed text at once (llm:false, no model call).
+    assert.match(st!.text, /'llm', false\)/);
+    assert.match(st!.text, /WHERE s\.entitled AND NOT \(EXISTS \(SELECT 1 FROM due\) AND NOT s\.capped\)/);
   });
 
   it("FIX-3 B1: only entitled members under their review-text budget are queued (the configured limits)", () => {
@@ -63,6 +67,6 @@ describe("p07-review-text extension", () => {
     assert.ok(st!.text.includes(entitledSqlText("u")), "the entitled predicate");
     assert.match(st!.text, /WHERE EXISTS \(SELECT 1 FROM due\) AND s\.entitled AND NOT s\.capped/);
     assert.match(st!.text, /FROM coach_review_text_days d/);
-    assert.deepEqual(st!.values.slice(6), [2, 9, 777]);
+    assert.deepEqual(st!.values.slice(6, 9), [2, 9, 777]);
   });
 });

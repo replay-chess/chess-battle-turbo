@@ -41,8 +41,9 @@ test.describe("coach retract on desktop-1440", () => {
       await expect(bubble).toHaveAttribute("data-status", "complete");
       await expect(bubble).toHaveAttribute("data-verified", "");
       // Round 7: the first valid claim brings the server's direct answer (the grade, what the engine's move kept, what
-      // the move allowed); the second valid claim follows: four sentences.
-      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(4);
+      // the move allowed). Round 8: the second valid claim ("Before 19.Qd2 you were clearly better.") repeats the eval
+      // the comparison said, so it is dropped: three sentences.
+      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(3);
       await expect(bubble).not.toContainText(BAD);
       const counts = await page.evaluate(() => (window as unknown as { __counts: number[] }).__counts);
       const shown = counts.filter((c) => c > 0);
@@ -70,7 +71,8 @@ test.describe("coach retract on desktop-1440", () => {
       await expect(bubble).toHaveAttribute("data-status", "complete");
       await expect(bubble).toHaveAttribute("data-verified", "");
       // Round 7: the regenerated answer opens with the server's direct answer (3 sentences) before the model's claims.
-      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(5);
+      // Round 8: of those, "Before 19.Qd2 you were clearly better." repeats the comparison's eval and is dropped.
+      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(4);
       await expect(bubble).not.toContainText(BAD);
       expect((await labels()).some((l) => /Re-checking the answer/i.test(l)), `labels: ${(await labels()).join(" → ")}`).toBe(true);
       const row = (await answersTo(reviewDb, user.uid, question))[0];

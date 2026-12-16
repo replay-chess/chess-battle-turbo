@@ -214,6 +214,16 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
          FROM ${env.schema}.jobs WHERE kind = 'REVIEW_TEXT' AND "gameId" = $1 ORDER BY "dedupeKey"`,
       [gameId],
     );
+  /** Round 8: earlier tests' jobs still queued (a retry 30 s out that came due) are set aside, so a runner here takes
+   *  only this test's jobs (the runner takes the most urgent due job, whatever its game). */
+  const onlyThisGame = (gameId: string) =>
+    q(`UPDATE ${env.schema}.jobs SET status = 'DONE', "lockedBy" = NULL WHERE kind = 'REVIEW_TEXT' AND status = 'QUEUED' AND "gameId" <> $1`, [gameId]);
+  /** Round 8: the final batch's server-only text (llm:false, BACKLOG) for these sides; removed so later runs drain less. */
+  const serverOnly = async (gameId: string, colors: ("w" | "b")[], why: string) => {
+    const jobs = await textJobs(gameId);
+    assert.deepEqual(jobs.map((j) => [j.dedupeKey, j.priority, j.payload.llm]), colors.map((c) => [reviewTextDedupeKey(gameId, c, REVIEW_PROMPT_VERSION), JOB_PRIORITY.BACKLOG, false]), why);
+    await q(`DELETE FROM ${env.schema}.jobs WHERE kind = 'REVIEW_TEXT' AND "gameId" = $1`, [gameId]);
+  };
   const review = async (gameId: string, color: string) =>
     (
       await q<{ content: unknown; textStatus: string; model: string | null; promptVersion: number | null }>(
@@ -249,7 +259,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
   let black: TestUser;
   let g01: { id: string; ref: string };
 
-  it("an analysis at GAME_ENDED queues REVIEW_TEXT per member side in its final batch; BACKLOG and a second run queue none", async () => {
+  it("an analysis at GAME_ENDED queues REVIEW_TEXT per member side in its final batch; BACKLOG queues the server's text only, a second run none", async () => {
     white = await makeUser(env.owner, "rtw");
     black = await makeUser(env.owner, "rtb");
     await entitle(white);
@@ -269,7 +279,9 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
 
     const backlog = await game(white, black, CC0[0]!.uci, CC0[0]!.winner);
     await analyse(backlog, JOB_PRIORITY.BACKLOG);
-    assert.equal((await textJobs(backlog.id)).length, 0, "a backlog analysis waits for the page open");
+    // Round 8 (run 6: an imported game kept the old template): a backlog analysis queues the server's own text at once
+    // (no model call); the model text waits for the page open.
+    await serverOnly(backlog.id, ["b", "w"], "a backlog analysis: the server's text only");
 
     configureReviewTextEnqueue(false);
     const off = await game(white, black, CC0[1]!.uci, CC0[1]!.winner);
@@ -543,6 +555,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     for (const g of CC0.slice(2)) {
       const real = await game(white, black, g.uci, g.winner, g.speed === "rapid" ? "RAPID" : "BLITZ");
       await analyse(real);
+      await onlyThisGame(real.id);
       for (const color of ["w", "b"] as const) {
         assert.equal(await runner(textHandlers().handlers).run(["REVIEW_TEXT"]), "done");
         const row = await review(real.id, color);
@@ -567,6 +580,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
        VALUES ('REVIEW_TEXT', $3, 0, $1, $4::jsonb, $5, $2, (now() AT TIME ZONE 'UTC') - interval '1 second', 3)`,
       [reviewTextDedupeKey(g.id, "b", REVIEW_PROMPT_VERSION), g.id, JOB_PRIORITY.GAME_ENDED, JSON.stringify({ v: 1, gameId: g.id, color: "b", promptVersion: REVIEW_PROMPT_VERSION, llm: true }), nonMember.id],
     );
+    await onlyThisGame(g.id);
     const spy = new ScriptedLlm([(a) => a]);
     const telemetry = new RecordingTelemetry();
     assert.equal(await runner(textHandlers({ llm: spy }).handlers, new RecordingEmitter(), () => null, telemetry).run(["REVIEW_TEXT"]), "done");
@@ -579,7 +593,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.equal(res!.result.reason, "not_entitled");
   });
 
-  it("FIX-3 B1/S3: a member at the per-day, per-month or monthly cost cap is neither queued nor called", async () => {
+  it("FIX-3 B1/S3 + round 8: a member at the per-day, per-month or monthly cost cap gets no model text queued and no call (the server's own text only)", async () => {
     const m = await makeUser(env.owner, "rtc");
     await entitle(m);
     const nonEntitledOpp = await makeUser(env.owner, "rto");
@@ -596,11 +610,12 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
       await setToday(2, 0);
       const capped = await game(m, nonEntitledOpp, G01, "black");
       await analyse(capped);
-      assert.equal((await textJobs(capped.id)).length, 0, "day cap: not queued");
+      // (Round 8: over the cap the server's own text is still queued: llm:false, no model call.)
+      await serverOnly(capped.id, ["w"], "day cap: no model text queued");
       await setToday(1, 50_000);
       const costCapped = await game(m, nonEntitledOpp, G01, "black");
       await analyse(costCapped);
-      assert.equal((await textJobs(costCapped.id)).length, 0, "monthly cost cap: not queued");
+      await serverOnly(costCapped.id, ["w"], "monthly cost cap: no model text queued");
       // last month's rows do not count against this month
       await setToday(0, 0);
       await q(
@@ -613,6 +628,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
       assert.equal((await textJobs(fresh.id)).length, 1, "under budget: queued (last month's rows are not this month)");
 
       // Run: the queued job of `fresh` meets a budget spent since it was queued (a backlog) → TEMPLATE, no call.
+      await onlyThisGame(fresh.id);
       const spy = new ScriptedLlm([(a) => a]);
       for (const [texts, cost, why] of [
         [2, 0, "day"],

@@ -8,6 +8,8 @@
 //   s ≥ +25       "{phase} won it" when the member won the game; otherwise "{phase} gained ground" (2026-12-15
 //                 staging: "Middlegame won it" on a game the member lost by resignation; the token follows the result
 //                 from the member's side, and an unknown result never claims a win)
+//   a member move in the phase lost ≥ 25 Win% (round 8, run 6: "middlegame solid" on a game the member threw
+//                 +4.6 away at move 10)   "{phase} slipped"
 //   a ≥ 90        "{phase} solid"
 //   a ≥ 75        "{phase} equal"
 //   else          "{phase} slipped"
@@ -34,12 +36,15 @@ export interface PhaseLineInput {
   side: Color;
   /** The game's result for the member (null or omitted = unknown): only a win lets a phase have "won it". */
   result?: MemberResult | null;
+  /** Who moves from position 0 (default White): which one-ply drops are the member's own moves. */
+  startMover?: Color;
 }
 
-function token(name: string, acc: number, swing: number, result: MemberResult | null): string {
+function token(name: string, acc: number, swing: number, result: MemberResult | null, worstDrop = 0): string {
   if (acc === PHASE_NOT_REACHED) return `${name} not reached`;
   if (swing <= -PHASE_SWING) return `${name} lost the thread`;
   if (swing >= PHASE_SWING) return result === "win" ? `${name} won it` : `${name} gained ground`;
+  if (worstDrop >= PHASE_SWING) return `${name} slipped`;
   const a = Math.round(acc);
   if (a >= PHASE_SOLID_FROM) return `${name} solid`;
   if (a >= PHASE_EQUAL_FROM) return `${name} equal`;
@@ -57,9 +62,25 @@ export function phaseSwings(input: Omit<PhaseLineInput, "phaseAccuracy">): [numb
   ) as [number, number, number];
 }
 
+/** The member's largest one-move Win% loss within each phase (their own moves only; 0 for a phase not reached). */
+export function phaseWorstDrops(input: Omit<PhaseLineInput, "phaseAccuracy">): [number, number, number] {
+  const mine = (i: number) => {
+    const w = input.series[i] as number;
+    return input.side === "w" ? w : 100 - w;
+  };
+  const first = input.startMover ?? "w";
+  const memberMoves = (i: number) => ((i % 2 === 0) === (first === input.side));
+  return phaseBounds(input.series.length - 1, input.division).map(([from, to]) => {
+    let worst = 0;
+    for (let i = from; i < to; i++) if (memberMoves(i)) worst = Math.max(worst, mine(i) - mine(i + 1));
+    return worst;
+  }) as [number, number, number];
+}
+
 export function phaseLine(input: PhaseLineInput): string {
   const swings = phaseSwings(input);
-  const tokens = PHASE_NAMES.map((name, k) => token(name, input.phaseAccuracy[k] ?? PHASE_NOT_REACHED, swings[k]!, input.result ?? null));
+  const drops = phaseWorstDrops(input);
+  const tokens = PHASE_NAMES.map((name, k) => token(name, input.phaseAccuracy[k] ?? PHASE_NOT_REACHED, swings[k]!, input.result ?? null, drops[k]!));
   const line = tokens.join(" · ");
   return line.charAt(0).toUpperCase() + line.slice(1);
 }

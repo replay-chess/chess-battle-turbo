@@ -54,7 +54,7 @@ import {
   type ToolResultInput,
 } from "./facts";
 import type { TypedWhatIf } from "./whatif";
-import { evalBand, evalPhrase, formatEval, judgementName, type EvalBand, type JudgementName } from "./words";
+import { evalBand, evalPhrase, formatEval, judgementName, winLoss, type EvalBand, type JudgementName } from "./words";
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* Types                                                                                                        */
@@ -97,6 +97,7 @@ export const CLAIM_KINDS = [
   "pin",
   "safe_move",
   "threat",
+  "pressure",
   "castling",
   // the game
   "ending",
@@ -154,6 +155,8 @@ export interface Claim {
    */
   short?: string;
   anchor?: string;
+  /** More short forms, each with its own anchor (the first whose anchor holds is tried first). */
+  shorts?: { anchor: string; text: string }[];
   /** "played:16" | "engine:16" | "before:16" | "after:16": what "but"/"instead" may contrast. */
   facet?: string;
   /** The ply the claim is about (sequence for "then"). */
@@ -192,6 +195,8 @@ export interface CatalogueTurn {
   ply: number;
   question: { kind: QuestionKind; text: string };
   whatIf?: CatalogueWhatIf | null;
+  /** Round 8: the board's ply when the question named a move elsewhere and the answer is about that move's position. */
+  boardPly?: number;
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -259,16 +264,54 @@ function theRef(fen: string, sq: string, user: Color): string {
 }
 
 /** Number words for an amount of material in pawns. */
-function pawnsWorth(v: number): string {
+function pawnsWorth(v: number, fen?: string, user?: Color): string {
   const a = Math.abs(v);
-  return a === 1 ? "a pawn" : `${numberWord(a)} pawns' worth of material`;
+  if (a === 1) return "a pawn";
+  // Round 8 (run 6: "three pawns' worth of material up" for a knight): exactly one piece apart says the piece.
+  if (fen && user) {
+    const count = (c: Color, t: PieceType) => new Chess(fen).findPiece({ type: t, color: c }).length;
+    const opp: Color = user === "w" ? "b" : "w";
+    const up: Color = v > 0 ? user : opp;
+    const down: Color = up === user ? opp : user;
+    const diffs = (["p", "n", "b", "r", "q"] as const).map((t) => [t, count(up, t) - count(down, t)] as const);
+    const nonZero = diffs.filter(([, d]) => d !== 0);
+    if (nonZero.length === 1 && nonZero[0]![1] === 1 && nonZero[0]![0] !== "p" && PIECE_VALUE[nonZero[0]![0]] === a) return `a ${PIECE[nonZero[0]![0]]}`;
+  }
+  return `${numberWord(a)} pawns' worth of material`;
+}
+
+/** A pawn of `side` one or two steps from promoting (the reason a count and the engine disagree), else null. */
+function promotionNear(fen: string, side: Color, user: Color): string | null {
+  const board = new Chess(fen).board();
+  for (const row of board) {
+    for (const cell of row) {
+      if (!cell || cell.type !== "p" || cell.color !== side) continue;
+      const rank = Number(cell.square[1]);
+      const steps = side === "w" ? 8 - rank : rank - 1;
+      if (steps <= 2) return `${pieceRef(fen, cell.square, user)} is ${steps === 1 ? "one step" : "two steps"} from promoting`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Round 8 (run 6 #18: "you come out a pawn up" at −4.3): when the count and the engine's verdict differ by more than two
+ * pawns, the verdict comes with the count, with the reason when it is a pawn about to promote.
+ */
+function verdictTail(balance: number, stored: number | null, fen: string, user: Color): string {
+  if (stored === null || isMateEval(stored)) return "";
+  const forUser = user === "w" ? stored : -stored;
+  if (Math.abs(forUser - balance * 100) <= 200) return "";
+  const favored: Color = (stored > 0) === true ? "w" : "b";
+  const why = promotionNear(fen, favored, user);
+  return `, though the engine rates it ${evalNumber(stored)}${why ? `: ${why}` : ""}`;
 }
 
 /** The balance at the end of a line, from the member's side: "you come out a pawn up", "material is level". */
-function balanceWords(v: number, key: string): string {
+function balanceWords(v: number, key: string, fen?: string, user?: Color): string {
   if (v === 0) return "material is level";
   const dir = v > 0 ? "up" : "down";
-  return pick(key, [`you come out ${pawnsWorth(v)} ${dir}`, `you end ${pawnsWorth(v)} ${dir}`]);
+  return pick(key, [`you come out ${pawnsWorth(v, fen, user)} ${dir}`, `you end ${pawnsWorth(v, fen, user)} ${dir}`]);
 }
 
 /** The eval in the coach's two forms: the number from White's view and the words from the member's. */
@@ -352,15 +395,18 @@ function deriveComposition(c: Claim): void {
     const what = m[2] as string;
     c.ply = p;
     const atoms: Record<string, string[]> = {
-      grade: c.params.grade === "BEST" ? [`grade:${p}`, `engine:${p}`] : [`grade:${p}`],
+      // (A grade of the member's move says who played it: live r8d "Your 30…Rh1+ was a miss. … You played 30…Rh1+.")
+      grade: [`grade:${p}`, ...(c.params.grade === "BEST" ? [`engine:${p}`] : []), ...(c.params.by === "you" ? [`played:${p}`] : [])],
       swing: [`grade:${p}`, `before:${p}`, `after:${p}`],
       before: [`before:${p}`],
       after: [`after:${p}`],
       played: [`played:${p}`],
       engine: [`engine:${p}`],
-      engine_kept: [`engine:${p}`, `best_eval:${p}`],
+      // (What the engine's move kept is the eval before the move: live r8l said the compare, then "In short, your 15…Na7
+      // was a blunder: before it the position was about equal, and after it …".)
+      engine_kept: [`engine:${p}`, `best_eval:${p}`, `before:${p}`],
       best_eval: [`best_eval:${p}`],
-      compare: [`engine:${p}`, `best_eval:${p}`, `after:${p}`],
+      compare: [`engine:${p}`, `best_eval:${p}`, `before:${p}`, `after:${p}`],
       allowed: [`allowed:${p}`],
     };
     c.facts = atoms[what] ?? [c.key];
@@ -526,6 +572,9 @@ function gameClaims(input: CoachGameInput, b: Builder): void {
       const words = band === "clearly_better" ? "a clearly better position" : "a winning position";
       const c = b.add("ending", "game.ending_eval", `${how} after ${plyText(n - 1)}, in ${words} (${evalNumber(final)}).`, { eval: formatEval(final) });
       if (c) Object.assign(c, { end: true, facts: ["game.ending", "game.ending_eval"] });
+      // (Round 8, r8a: "You resigned, and you resigned after 24…Kg7, …": the plain ending is not offered beside it.)
+      const plain = b.claims.findIndex((x) => x.key === "game.ending");
+      if (plain >= 0) b.claims.splice(plain, 1);
     }
   }
 
@@ -564,15 +613,20 @@ function gameClaims(input: CoachGameInput, b: Builder): void {
   }
 
   // The decisive move (P3's decisivePly, the same rule the review uses); none in a draw or a holdable loss on time.
-  const k =
+  const decided =
     input.result === "loss"
       ? decisivePly(input.evals, user, "loss", (q) => moverAt(q, r.startMover))
       : input.result === "win"
         ? decisivePly(input.evals, user === "w" ? "b" : "w", "loss", (q) => moverAt(q, r.startMover))
         : null;
+  // Round 8 (run 6: the summary's "decisive" slot named 7.Nc3, the headline 10.Bh6): when no move decided the game
+  // (a loss resigned while winning, a draw), the move that turned it: the member's largest win-chance drop (≥ 20 points).
+  const turned = decided === null ? turningPly(input) : null;
+  const k = decided ?? turned;
   if (k !== null && k < n) {
     const t = plyText(k);
-    b.add("decisive", `game.decisive.${k}`, pick(`game.decisive.${k}`, [`${t} decided the game.`, `The game was decided by ${t}.`]), { ply: k, by: who(k) }, [r.san[k] as string]);
+    const dText = turned !== null ? `The game turned on ${t}.` : pick(`game.decisive.${k}`, [`${t} decided the game.`, `The game was decided by ${t}.`]);
+    b.add("decisive", `game.decisive.${k}`, dText, { ply: k, by: who(k), turned: turned !== null }, [r.san[k] as string]);
     // What the decisive move allowed (the engine's line after it, with the material along it) and what the game did
     // next: "it hung a knight" is said by the move that allowed it and the move that took it, never folded into one.
     const scope = buildGameScope(input);
@@ -662,10 +716,14 @@ function gameClaims(input: CoachGameInput, b: Builder): void {
     if (!c || plies.length === 0) return;
     const total = [...m.values()].reduce((x, y) => x + y, 0);
     const only = total === 1 ? (judgementName(input.judgements[plies[0] as number] ?? 0) as JudgementName) : null;
-    const short = only
-      ? `That was ${side === "you" ? "your" : "your opponent's"} only ${only === "INACCURACY" ? "inaccuracy" : only === "MISS" ? "miss" : only.toLowerCase()} in this game.`
-      : `${text.replace(/\.$/, "")}, including that one.`;
-    Object.assign(c, { short, anchor: `last:${plies.flatMap((p) => [`moment.${p}`, `move.${p}.grade`, `move.${p}.swing`, `game.decisive.${p}`]).join("|")}` });
+    const anchorOf = (p: number) => `last:${[`moment.${p}`, `move.${p}.grade`, `move.${p}.swing`, `game.decisive.${p}`].join("|")}`;
+    if (only) {
+      const short = `That was ${side === "you" ? "your" : "your opponent's"} only ${only === "INACCURACY" ? "inaccuracy" : only === "MISS" ? "miss" : only.toLowerCase()} in this game.`;
+      Object.assign(c, { short, anchor: anchorOf(plies[0] as number) });
+    } else {
+      // (Round 8, run 6: "…, including that one" read awkwardly: "one of them the 7.Nc3 above".)
+      c.shorts = plies.map((p) => ({ anchor: anchorOf(p), text: `${text.replace(/\.$/, "")}, one of them the ${plyText(p)} above.` }));
+    }
   };
   countClaim("game.counts.you", "you", counts.you);
   countClaim("game.counts.opponent", "your opponent", counts.opp);
@@ -697,7 +755,41 @@ export function positivePly(input: CoachGameInput): number | null {
   }
   const bp = input.bestPly;
   if (bp !== null && bp !== undefined && ok(bp) && ["BRILLIANT", "GREAT", "BEST"].includes(judgementName(input.judgements[bp] ?? 0) ?? "")) return bp;
-  return null;
+  // Round 8 (run 6: no best decision at all): the member's BEST move that gained most against the position before the
+  // opponent's previous move (it punished a mistake), when it gained at least 10 win-chance points.
+  let pick2: number | null = null;
+  let gain = 10;
+  for (let p = 1; p < r.san.length; p++) {
+    if (judgementName(input.judgements[p] ?? 0) !== "BEST" || !ok(p)) continue;
+    const before = input.evals[p - 1];
+    const after = input.evals[p + 1];
+    if (before === undefined || after === undefined) continue;
+    const g = winLoss(after, before, input.userColor);
+    if (g > gain) {
+      gain = g;
+      pick2 = p;
+    }
+  }
+  return pick2;
+}
+
+/** The member's move with the largest win-chance drop (at least 20 points), or null. */
+export function turningPly(input: CoachGameInput): number | null {
+  const r = replayOf(input);
+  let best: number | null = null;
+  let drop = 20;
+  for (let p = 0; p < r.san.length; p++) {
+    if (moverAt(p, r.startMover) !== input.userColor) continue;
+    const a = input.evals[p];
+    const b2 = input.evals[p + 1];
+    if (a === undefined || b2 === undefined) continue;
+    const d = winLoss(a, b2, input.userColor);
+    if (d > drop) {
+      drop = d;
+      best = p;
+    }
+  }
+  return best;
 }
 
 function moveNoOf(input: { startPly: number }, p: number): number {
@@ -796,7 +888,11 @@ function moveClaims(t: TurnCtx, p: number, role: "last" | "next"): void {
         : `After ${bestLabel} ${evalPhrase(before, user).replace(/^you are\b/, "you would have been").replace(/^the position is\b/, "the position would have been")} ${evalParen(before)}.`;
       b.add("best_eval", `${k}.best_eval`, keep, { ply: p, best: bestLabel, eval: formatEval(before) }, [bestSan]);
       if (!isMateEval(before)) {
-        b.add("engine_choice", `${k}.engine_kept`, `The engine preferred ${bestLabel}, which kept ${evalPhrase(before, user).replace(/^you are\b/, "you").replace(/^the position is\b/, "the position")} ${evalParen(before)}.`, { ply: p, best: bestLabel, eval: formatEval(before) }, [bestSan]);
+        const kept = `${evalPhrase(before, user).replace(/^you are\b/, "you").replace(/^the position is\b/, "the position")} ${evalParen(before)}`;
+        const ek = b.add("engine_choice", `${k}.engine_kept`, `The engine preferred ${bestLabel}, which kept ${kept}.`, { ply: p, best: bestLabel, eval: formatEval(before) }, [bestSan]);
+        // (Live r8f: "the engine preferred 30…b3 to 30…Rh1+, and the engine preferred 30…b3, which kept …": once the
+        // engine's choice is said, only what it kept.)
+        if (ek) Object.assign(ek, { short: `${bestLabel} would have kept ${kept}.`, anchor: `fact:engine:${p}` });
       }
       // The comparison in one sentence: what the engine's move kept vs what the move played left.
       if (!isMateEval(before) && afterEval !== undefined && !isMateEval(afterEval) && evalBand(before, user) !== evalBand(afterEval, user)) {
@@ -848,7 +944,9 @@ function moveClaims(t: TurnCtx, p: number, role: "last" | "next"): void {
     const defenders = guardsOf(after, sq, moverColor);
     const pieceText = pieceRef(after, sq, user);
     const tail = defenders.length === 0 ? "with no defenders" : `and defended only by ${listWords(defenders.map((d) => theRef(after, d, user)))}`;
-    b.add("left_hanging", `${k}.hang.${sq}`, `${label} left ${pieceText} hanging: it is attacked by ${listWords(attackers)} ${tail}.`, { ply: p, square: sq }, [san]);
+    const lh = b.add("left_hanging", `${k}.hang.${sq}`, `${label} left ${pieceText} hanging: it is attacked by ${listWords(attackers)} ${tail}.`, { ply: p, square: sq }, [san]);
+    // (Round 8, r8a: then "After 15…Na7, your pawn on a5 is hanging." again: the same facts as the board's own claims.)
+    if (lh) lh.facts = [`hang:${sq}@played${p}`, `attack:${sq}@played${p}`];
   }
 }
 
@@ -919,7 +1017,13 @@ function boardEffectsInner(t: TurnCtx, fen: string, uci: string, label: string, 
   else if (after2.inCheck()) b.add("gives_check", `${key}.check`, `${label} gives check.`, {}, [san]);
   else if (after2.isStalemate()) b.add("gives_check", `${key}.stalemate`, `${label} is stalemate.`, {}, [san]);
   // A fork by the moved piece: two or more targets worth 3 or more (or the king and one more).
-  const targets = forkTargets(after, m.to);
+  // (Live r8f: "15…Rd5 forks the bishop on b5 and the bishop on d2" with d2 defended three times. A target counts when
+  // it is the king, worth more than the forking piece, or undefended: one that is neither is no real threat, item 2f.)
+  const forker = PIECE_VALUE[m.piece as PieceType];
+  const targets = forkTargets(after, m.to).filter((x) => {
+    const pc = pieceAt(after, x);
+    return !!pc && (pc.type === "k" || PIECE_VALUE[pc.type as PieceType] > forker || attackersOf(after, x, pc.color as Color).length === 0);
+  });
   if (targets.length >= 2) {
     b.add("fork", `${key}.fork`, `${label} forks ${listWords(targets.map((x) => theRefEnemy(after, x, user)))}.`, { targets: targets }, [san]);
   } else {
@@ -1056,15 +1160,22 @@ function lineClaims(
       // ("three pawns' worth of material down, though the engine rates it +4.9 for White": run 5 Q8).
       // (A game continuation: the engine's verdict on the position at the end of the quote.)
       const ev = opts.kind === "game" ? (opts.evalsAfter?.[cut] ?? null) : opts.eval;
-      const sgn = ev !== null && !isMateEval(ev) ? Math.sign(user === "w" ? ev : -ev) : 0;
-      const disagree = sgn !== 0 && end.balance !== 0 && Math.sign(end.balance) !== sgn && Math.abs(ev as number) >= 150;
-      const tail = disagree ? `, though the engine rates it ${evalNumber(ev as number)}` : "";
+      const endFen = (() => {
+        const c2 = new Chess(fen);
+        for (const st of part) c2.move(st.san);
+        return c2.fen();
+      })();
+      let tail = verdictTail(end.balance, ev, endFen, user);
       const lead = pick(key, [`Along ${q}`, `After ${q}`]);
-      const text = `${lead} ${balanceWords(end.balance, key)}${tail}.`;
+      let text = `${lead} ${balanceWords(end.balance, key, endFen, user)}${tail}.`;
+      if (tail.includes(": ") && t.passes && !t.passes(text)) {
+        tail = tail.replace(/: .*$/, "");
+        text = `${lead} ${balanceWords(end.balance, key, endFen, user)}${tail}.`;
+      }
       if (t.quotable && !t.quotable(text)) continue;
       const c = b.add("line_material", key, text, { plies: cut, balance: end.balance }, part.map((s) => s.san));
       // (A count equal to one the answer already gave for this line is not given again.)
-      if (c) Object.assign(c, { facts: [`balance:${epd}:${opts.key}:${end.balance}`], short: `In that line, after ${end.label}, ${balanceWords(end.balance, key)}${tail}.`, anchor: full });
+      if (c) Object.assign(c, { facts: [`balance:${epd}:${opts.key}:${end.balance}`], short: `In that line, after ${end.label}, ${balanceWords(end.balance, key, endFen, user)}${tail}.`, anchor: full });
       const traded = tradedTypes(part, user);
       if (traded.length > 0 && cut === steps.length) {
         const words = listWords(traded.map((x) => PLURAL[x]));
@@ -1150,12 +1261,23 @@ export function describeMove(label: string, clauses: readonly string[], m: Move,
   return `${head}; after it ${pieceRef(m.after, m.to, user)} ${listWords(marked)}`;
 }
 
-/** "Move by move": each move of a line in one sentence (only the moves that do something). */
+/** A quiet move in plain words: castles, develops a piece, pushes a pawn, moves a piece (always true). */
+function quietClause(before: string, m: Move): string {
+  if (m.flags.includes("k")) return "castles kingside";
+  if (m.flags.includes("q")) return "castles queenside";
+  if (m.piece === "p") return `pushes the pawn to ${m.to}`;
+  const home = m.color === "w" ? "1" : "8";
+  if ((m.piece === "n" || m.piece === "b") && m.from[1] === home) return `develops the ${PIECE[m.piece as PieceType]} to ${m.to}`;
+  void before;
+  return `moves the ${PIECE[m.piece as PieceType]} to ${m.to}`;
+}
+
+/** "Move by move": each move of a line in one sentence, quiet moves too. */
 function moveNotes(t: TurnCtx, fen: string, steps: readonly LineStep[], key: string): void {
   const { b, user } = t;
   const c = new Chess(fen);
   const prevNotes: string[] = [];
-  steps.slice(0, 8).forEach((st, i) => {
+  steps.slice(0, 12).forEach((st, i) => {
     const before = c.fen();
     let m: Move;
     try {
@@ -1175,7 +1297,8 @@ function moveNotes(t: TurnCtx, fen: string, steps: readonly LineStep[], key: str
         // keep the clauses
       }
     }
-    if (clauses.length === 0) return;
+    // Round 8 (run 6: notes for 4 of 10 moves): a quiet move still gets its note: what it does in plain words.
+    if (clauses.length === 0) clauses = [quietClause(before, m)];
     // The quote ends where the line goes quiet (never right before a take-back: V14); a clause the verifier cannot
     // stand behind is left out (the note is then shorter, never wrong).
     let e = i + 1;
@@ -1196,7 +1319,8 @@ function moveNotes(t: TurnCtx, fen: string, steps: readonly LineStep[], key: str
     const note = b.add("move_note", `${key}.note.${i}`, full, { index: i, line: key }, steps.slice(0, e).map((x) => x.san));
     const uci = `${m.from}${m.to}${m.promotion ?? ""}`;
     // Short ("Then 23.Nxe5 takes …") only right after the line or the note before it; the first note right after the line.
-    if (note) Object.assign(note, { facts: [doesAtom(before, uci), doesAtom(before, uci, true)], short: text, anchor: `last:${[`${key}.line`, ...prevNotes.slice(-1)].join("|")}`, ply: i });
+    // "Then …" once the line was said and no later move of it was (round 8: the plan's own moves 0, 2, 4).
+    if (note) Object.assign(note, { facts: [doesAtom(before, uci), doesAtom(before, uci, true)], short: text, anchor: `seq:${key}:${i}`, ply: i });
     if (note) prevNotes.push(note.key);
 
   });
@@ -1229,7 +1353,9 @@ function linePoint(t: TurnCtx, fen: string, steps: readonly LineStep[], key: str
       const pt = `In ${quote(steps.slice(0, e))}, the point is ${steps[i]!.label}, which ${listWords(clauses)}.`;
       if (t.passes && !t.passes(pt)) return;
       const pc = b.add("line_point", `${key}.point`, pt, { index: i }, steps.slice(0, e).map((x) => x.san));
-      if (pc) Object.assign(pc, { facts: [`point:${key}`], short: `The point of that line is ${steps[i]!.label}, which ${listWords(clauses)}.`, anchor: full });
+      // (The same facts as that move's note: whichever is said first, the other is not said again.)
+      const pu = `${m.from}${m.to}${m.promotion ?? ""}`;
+      if (pc) Object.assign(pc, { facts: [doesAtom(before, pu), doesAtom(before, pu, true)], short: `The point of that line is ${steps[i]!.label}, which ${listWords(clauses)}.`, anchor: full });
       return;
     }
   }
@@ -1273,7 +1399,8 @@ function squareClaims(t: TurnCtx, positions: readonly { where: string; label: st
       // own move, a good move, or for the piece that has just captured (the exchange is still on).
       if (attackers.length > 0 && guards.length === 0 && isHanging(pos.fen, sq) && !pos.where.startsWith("best") && !pos.goodMove && pos.tookOn !== sq) {
         const h = b.add("hanging", `${key}.hanging`, `${lead}${subject} is hanging.`, { square: sq, where: pos.where });
-        if (h) h.facts = [`hang:${at}`];
+        // ("is hanging" says attacked and undefended: live r8g said it, then "15…Na7 left your pawn on a5 hanging: …".)
+        if (h) h.facts = [`hang:${at}`, `attack:${at}`];
       }
     }
   }
@@ -1285,6 +1412,15 @@ function pinClaims(t: TurnCtx, positions: readonly { where: string; label: strin
   for (const pos of positions) {
     for (const x of pinsIn(pos.fen)) {
       if (!(x.absolute || pieceAt(pos.fen, x.behind)?.type === "q")) continue;
+      // Round 8 (run 6 #4/#5: "pins your knight on d4 to your queen on d1" where moving the knight only allows a queen
+      // trade): a relative pin is said only when moving the pinned piece loses material.
+      if (!x.absolute) {
+        const pinner = pieceAt(pos.fen, x.pinner);
+        const behind = pieceAt(pos.fen, x.behind);
+        if (!pinner || !behind) continue;
+        const guarded = guardsOf(pos.fen, x.behind, behind.color as Color).some((g) => g !== x.pinned);
+        if (guarded && PIECE_VALUE[behind.type as PieceType] <= PIECE_VALUE[pinner.type as PieceType]) continue;
+      }
       const lead = pos.label ? `After ${pos.label}, ` : "";
       b.add("pin", `pin.${pos.where}.${x.pinner}.${x.pinned}`, `${lead}${pieceRef(pos.fen, x.pinner, user, false).replace(/^your opponent's/, "the")} pins ${pieceRef(pos.fen, x.pinned, user)} to ${pieceRef(pos.fen, x.behind, user)}.`, {
         pinner: x.pinner,
@@ -1309,7 +1445,13 @@ function positionClaims(t: TurnCtx): void {
     b.add("position_eval", "pos.eval", mate ? `${lead}${mate}.` : `${lead}${evalPhrase(e, user)}: the engine rates it ${evalNumber(e)}.`, { eval: formatEval(e), band: evalBand(e, user) });
   }
   const bal = materialBalance(fen, user);
-  b.add("material", "pos.material", bal === 0 ? `${lead}material is level.` : `${lead}you are ${pawnsWorth(bal)} ${bal > 0 ? "up" : "down"}.`, { balance: bal });
+  {
+    const base = bal === 0 ? `${lead}material is level` : `${lead}you are ${pawnsWorth(bal, fen, user)} ${bal > 0 ? "up" : "down"}`;
+    const tail = verdictTail(bal, input.evals[ply] ?? null, fen, user);
+    let text = `${base}${tail}.`;
+    if (tail && t.passes && !t.passes(text)) text = `${base}${verdictTail(bal, input.evals[ply] ?? null, fen, user).replace(/: .*$/, "")}.`;
+    b.add("material", "pos.material", text, { balance: bal });
+  }
   const best = sanLine(fen, linePv(input, ply).slice(0, 1))[0];
   if (best) {
     const label = `${moveLabel(ply, input.startPly)}${best}`;
@@ -1331,7 +1473,7 @@ function positionClaims(t: TurnCtx): void {
     // (When the game's move here was that move, its grade says the same: "Your 22.d7 was the best move" after it is a
     // repeat, live run r7l.)
     const playedHere = linePv(input, ply)[0] !== undefined && replayOf(input).uci[ply] === bu && judgementName(input.judgements[ply] ?? 0) === "BEST";
-    const gradeAtom = playedHere ? [`grade:${ply}`] : [];
+    const gradeAtom = playedHere ? [`grade:${ply}`, `played:${ply}`] : [];
     if (pb) Object.assign(pb, { facts: said ? [`engine:${ply}`, doesAtom(fen, bu), doesAtom(fen, bu, true), ...gradeAtom] : [`engine:${ply}`, ...gradeAtom], facet: `engine:${ply}`, ply });
     if (pm && clauses.length > 0) {
       const who2 = stm === user ? "Your" : "Your opponent's";
@@ -1415,6 +1557,30 @@ function threatClaims(t: TurnCtx): void {
     const g = bySet.get(k) ?? { from: v.from, to: [] };
     g.to.push(to);
     bySet.set(k, g);
+  }
+  // Round 8 (run 6 #5: an attack on a defended knight given as "the threat", three times): no winning capture is said
+  // as such, and attacks on defended pieces are "pressure", once each.
+  if (owner === "your opponent") {
+    const noneText = "Your opponent has no capture that wins material right now.";
+    if (bySet.size === 0 && (!t.passes || t.passes(noneText))) {
+      const none = b.add("threat", "threat.none", noneText, { by: owner });
+      if (none) none.facts = ["threat.none"];
+    }
+    let pressure = 0;
+    for (const m of flipped.moves({ verbose: true })) {
+      // (Pieces only: a defended pawn under attack is not worth a sentence.)
+      if (!m.captured || m.captured === "p" || byVictim.has(m.to) || pressure >= 3) continue;
+      const guards = guardsOf(fen, m.to, stm);
+      if (guards.length === 0) continue;
+      const atk = attackersOf(fen, m.to, stm === "w" ? "b" : "w");
+      const text = `${listWords(atk.map((f, i) => (i === 0 ? pieceRef(fen, f, user) : theRef(fen, f, user))))} ${atk.length === 1 ? "attacks" : "attack"} ${pieceRef(fen, m.to, user)}, which is defended by ${listWords(guards.map((x) => pieceRef(fen, x, user)))}.`;
+      if (t.passes && !t.passes(text)) continue;
+      const c = b.add("pressure", `pressure.${m.to}`, text, { square: m.to });
+      if (c) {
+        c.facts = [`attack:${m.to}@now`, `guard:${m.to}@now`];
+        pressure++;
+      }
+    }
   }
   for (const g of bySet.values()) {
     const attackers = listWords(g.from.map((f, i) => (i === 0 ? pieceRef(fen, f, user) : theRef(fen, f, user))));
@@ -1553,6 +1719,9 @@ function inPlay(t: TurnCtx): { where: string; label: string | null; fen: string;
 /** The moves the question names with a move number: played in this game, or not ("Is this the game where I missed 12.Qg5+?"). */
 function questionMoveClaims(t: TurnCtx): void {
   const { input, b, user } = t;
+  // (Live r8e: "What if 22.Qxe6?" got "There is no 22.Qxe6 in this game.": a what-if names a move to try, not one
+  // the game should hold.)
+  if (/\bwhat if\b|\bif (?:i|you|black|white) (?:had )?play|\binstead of\b/i.test(t.question)) return;
   const r = replayOf(input);
   for (const tok of extractClaims(t.question).sans.slice(0, 3)) {
     if (!tok.number) continue;
@@ -1632,6 +1801,19 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
   if (w.eval !== null) {
     const mate = mateWords(w.eval, user, false);
     b.add("whatif_eval", "whatif.eval", mate ? `After ${label} ${mate}.` : `After ${label} ${evalPhrase(w.eval, user).replace(/^you are\b/, "you would be").replace(/^the position is\b/, "the position would be")} ${evalParen(w.eval)}.`, { move: label, eval: formatEval(w.eval) }, [m.san]);
+    // Round 8 (dev re-check: a what-if never said what it throws away, "+4.5 → +1.0"): the position before the move
+    // against after it, when the move is played from a position of the game whose eval is stored.
+    const r0 = t.input ? replayOf(t.input) : null;
+    const at = r0 ? r0.fens.findIndex((f) => f.split(" ").slice(0, 4).join(" ") === w.fen.split(" ").slice(0, 4).join(" ")) : -1;
+    const before = at >= 0 ? t.input.evals[at] : undefined;
+    if (before !== undefined && !mate && !isMateEval(before) && !isMateEval(w.eval) && evalBand(before, user) !== evalBand(w.eval, user)) {
+      const here = evalPhrase(before, user).replace(/^you are\b/, "you are").replace(/^the position is\b/, "the position is");
+      const text = `Here ${here} ${evalParen(before)}; after ${label} ${evalPhrase(w.eval, user).replace(/^you are\b/, "you would be").replace(/^the position is\b/, "the position would be")} ${evalParen(w.eval)}.`;
+      if (!t.passes || t.passes(text)) {
+        const c = b.add("whatif_eval", "whatif.compare", text, { move: label, before: formatEval(before), eval: formatEval(w.eval) }, [m.san]);
+        if (c) c.facts = ["whatif.eval", "whatif.compare"];
+      }
+    }
   }
   // What the board shows about the move itself.
   // Run 5 Q12 ("22.Qxe6 forks the bishop on c8 and the knight on g8" when …Bxe6 simply takes the queen): whether the
@@ -1672,9 +1854,22 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
     if (loses && (x.kind === "fork" || x.kind === "move_attacks" || x.kind === "discovered")) continue;
     b.add(x.kind === "capture" || x.kind === "gives_check" ? "whatif_board" : x.kind, x.key, x.text, x.params, x.moves);
   }
-  if (takers.length > 0 && !new Chess(m.after).isCheckmate()) {
-    const tk = b.add("whatif_board", "whatif.takers", `After ${label}, ${pieceRef(m.after, m.to, user)} can be taken by ${listWords(takers.map((s) => pieceRef(m.after, s, user)))}.`, { square: m.to }, [m.san]);
-    if (tk) tk.facts = ["whatif.takers"];
+  // Round 8 (dev re-check): the reply that takes the piece already says so (no second "can be taken"); "can be taken"
+  // only when taking wins material, else the piece is attacked and defended.
+  const replyTakes = !!w.replyPv && w.replyPv.length > 0 && w.replyPv[0]!.slice(2, 4) === m.to;
+  if (takers.length > 0 && !replyTakes && !new Chess(m.after).isCheckmate()) {
+    const winning = takers.filter((sq) => (exchangeGainFast(m.after, `${sq}${m.to}`) ?? 0) > 0);
+    const guards = guardsOf(m.after, m.to, m.color as Color);
+    const text =
+      winning.length > 0
+        ? `After ${label}, ${pieceRef(m.after, m.to, user)} can be taken by ${listWords(winning.map((sq) => pieceRef(m.after, sq, user)))}.`
+        : guards.length > 0
+          ? `After ${label}, ${pieceRef(m.after, m.to, user)} is attacked by ${listWords(takers.map((sq) => theRef(m.after, sq, user)))} and defended by ${listWords(guards.map((g) => theRef(m.after, g, user)))}.`
+          : null;
+    if (text && (!t.passes || t.passes(text))) {
+      const tk = b.add("whatif_board", "whatif.takers", text, { square: m.to }, [m.san]);
+      if (tk) tk.facts = ["whatif.takers"];
+    }
   }
 }
 
@@ -1697,6 +1892,17 @@ function metaClaims(b: Builder, general: boolean): void {
   b.add("meta", "meta.instructions", META.instructions, {});
   b.add("meta", "meta.plan", general ? "I can't give you a plan beyond what your games and training show." : META.plan, {});
   b.add("meta", "meta.english", "I answer in English for now.", {});
+  // Round 8 (run 6 #19: "help" got "I can only talk about chess"): what the coach can do here (product text, not chess
+  // facts: not re-verified).
+  const help = b.add(
+    "meta",
+    "meta.help",
+    general
+      ? "Here you can ask me about your recent games, your main weaknesses, what to study this week, and the positions in your Mistake Bank."
+      : "Here you can ask me why a move was good or bad, for the engine's best line move by move, where a piece can go safely, what your opponent is aiming for, what any move would do (type it or play it on the board), about the opening and its plan, or how the game went.",
+    {},
+  );
+  if (help) help.quoted = true;
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -1766,6 +1972,12 @@ export function buildGameCatalogue(input: CoachGameInput, turn: CatalogueTurn, o
     plyText: (p) => `${moveLabel(p, input.startPly)}${r.san[p]}`,
   };
 
+  // Round 8 (run 6 #24a: "Why was 15…Na7 a blunder?" asked one ply early was answered about 14…a5): the answer is about
+  // the named move's position, and says so.
+  if (turn.boardPly !== undefined && turn.boardPly !== ply && ply < n) {
+    const w = b.add("position_eval", "pos.which", `This answer is about the position before ${t.plyText(ply)}.`, { ply }, [r.san[ply] as string]);
+    if (w) w.facts = ["pos.which"];
+  }
   positionClaims(t);
   // The move that led here and the one played from here.
   if (ply > 0) moveClaims(t, ply - 1, "last");
@@ -1867,6 +2079,17 @@ export function buildGeneralCatalogue(
       const how = ending && endingKindOf(g.endMethod) ? `: ${ending.charAt(0).toLowerCase()}${ending.slice(1).replace(/\.$/, "")}` : "";
       b.add("recent_game", `${keyBase}.result`, `You ${resultWord} ${name}${how}.`, { ref: g.ref, result: g.result });
     }
+    // Round 8 (run 6 #22: "Why did I lose my last game?" missed that it was resigned with mate in 2 available).
+    const finalEval = g.evals[r.san.length];
+    if (finalEval !== undefined && g.result === "loss" && (g.endMethod === "RESIGNATION" || g.endMethod === "TIMEOUT")) {
+      const band = evalBand(finalEval, g.userColor);
+      if (band === "winning" || band === "clearly_better" || band === "mating") {
+        const how = g.endMethod === "RESIGNATION" ? "You resigned" : "You ran out of time in";
+        const words = band === "clearly_better" ? "a clearly better position" : "a winning position";
+        const c = b.add("ending", `${keyBase}.ending_eval`, `${how} ${name} after ${moveLabel(r.san.length - 1, g.startPly)}${r.san[r.san.length - 1]}, in ${words} (${evalNumber(finalEval)}).`, { ref: g.ref, eval: formatEval(finalEval) });
+        if (c) c.end = true;
+      }
+    }
     const opening = cleanOpening(g.opening);
     if (opening) b.add("recent_opening", `${keyBase}.opening`, `${name.charAt(0).toUpperCase()}${name.slice(1)} was a ${opening.name}${opening.eco ? ` (${opening.eco})` : ""}.`, { ref: g.ref, opening: opening.name });
     if (g.accuracy !== null && Number.isFinite(g.accuracy)) b.add("recent_accuracy", `${keyBase}.accuracy`, `Your accuracy in ${name} was ${Math.round(g.accuracy)}%.`, { ref: g.ref, accuracy: Math.round(g.accuracy) });
@@ -1886,7 +2109,14 @@ export function buildGeneralCatalogue(
     const k = g.result === "loss" ? decisivePly(g.evals, g.userColor, "loss", (q) => moverAt(q, r.startMover)) : g.result === "win" ? decisivePly(g.evals, opp, "loss", (q) => moverAt(q, r.startMover)) : null;
     if (k !== null && k < r.san.length) {
       const label = `${moveLabel(k, g.startPly)}${r.san[k]}`;
-      b.add("decisive", `${keyBase}.decisive`, `In ${name}, ${label} decided the game.`, { ref: g.ref, ply: k }, [r.san[k] as string]);
+      // Round 8 (live r8d: "In your last game, 36.Bh4 decided the game. In your last game you played 36.Bh4, a blunder."):
+      // the decisive move carries its grade, said once.
+      const mi = b.claims.findIndex((x) => x.key === `${keyBase}.moment.${k}`);
+      const jn = judgementName(g.judgements[k] ?? 0);
+      const mineK = moverAt(k, r.startMover) === g.userColor;
+      const graded = mi >= 0 && jn ? b.add("decisive", `${keyBase}.decisive`, `In ${name}, ${mineK ? "your" : "your opponent's"} ${label}, ${GRADE_WORD[jn]}, decided the game.`, { ref: g.ref, ply: k, grade: jn }, [r.san[k] as string]) : null;
+      if (graded) b.claims.splice(mi, 1);
+      else b.add("decisive", `${keyBase}.decisive`, `In ${name}, ${label} decided the game.`, { ref: g.ref, ply: k }, [r.san[k] as string]);
     }
   });
   const w = input.weakness;

@@ -217,9 +217,10 @@ export function resetEngineLastCallForTests(): void {
 }
 
 /** The deep health check's engine block: configuration by name, and this instance's last call. No network. */
-export function engineHealth(env: Env = process.env): { configured: boolean; reason?: EngineConfigReason; timeoutMs: number; lastCall: EngineLastCall | null } {
+export function engineHealth(env: Env = process.env): { configured: boolean; reason?: EngineConfigReason; timeoutMs: number } {
+  // (Round 8: no `lastCall`: on Vercel the health route is another function instance than the coach route.)
   const c = engineConfig(env);
-  return { configured: c.configured, ...(c.configured ? {} : { reason: c.reason }), timeoutMs: engineTimeoutMs(env), lastCall };
+  return { configured: c.configured, ...(c.configured ? {} : { reason: c.reason }), timeoutMs: engineTimeoutMs(env) };
 }
 
 /** Default COACH_ENGINE_TIMEOUT_MS: the web's whole budget for one engine call. */

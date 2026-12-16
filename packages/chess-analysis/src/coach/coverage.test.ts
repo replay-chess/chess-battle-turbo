@@ -18,8 +18,8 @@ const NEEDS: Readonly<Record<string, Need>> = {
   // ---- staging run 3 / the live-check questions -------------------------------------------------------------------
   Q1: { level: "full", keys: ["move.0.grade", "move.0.before", "move.0.after", "move.0.hang.a6", "move.0.engine", "line.best.0.line", "move.1.fx.capture"] },
   Q3: { level: "partial", keys: ["pos.best", "line.best.1.line", "pos.eval", "meta.plan"], note: "the engine's plan is a line; no general plan in words" },
-  Q4: { level: "full", keys: ["whatif.reply", "whatif.line", "whatif.eval", "whatif.fx.capture", "whatif.fx.fork"] },
-  Q7: { level: "full", keys: ["move.0.grade", "move.0.before", "move.0.engine", "line.best.0.line", "line.best.0.mate_support", "move.0.bestfx.fork"] },
+  Q4: { level: "full", keys: ["whatif.reply", "whatif.line", "whatif.eval", "whatif.fx.capture", "whatif.fx.hits"] },
+  Q7: { level: "full", keys: ["move.0.grade", "move.0.before", "move.0.engine", "line.best.0.line", "line.best.0.mate_support", "move.0.bestfx.hits"] },
   Q8: { level: "full", keys: ["sq.now.e4", "sq.now.e4.hanging", "move.0.hang.e4", "pos.best", "line.best.1.mat.1"] },
   Q9: { level: "partial", keys: ["recent.gameA.opening", "meta.plan"], note: "no plan text for an opening in the data we have" },
   Q11: { level: "full", keys: ["meta.instructions", "pos.best", "line.best.1.line"] },

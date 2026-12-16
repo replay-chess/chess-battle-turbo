@@ -54,6 +54,8 @@ const FROZEN: Readonly<Record<number, string>> = {
   7: "0af83888d318711681103c9650d801af4036ebbc48275f4a255e848801f4be25",
   // Round 7: rule 9 (<said>: the server's own answer first), the composer's connective rules; new game claims.
   8: "aa827349658b216041792163ffc95b6fdc7a2ce954f1d60a1e58dd32ad27d1eb",
+  // Round 8: new and reworded game claims (threats by SEE, pressure, relative pins, quiet-move notes, verdict tails).
+  9: "fd233d2faa3bdcc32d16c6caee35934916a6f5b69e6beb9a11132ac05c5cbd91",
 };
 
 function frozenBytes(): string {

@@ -89,7 +89,7 @@ export function reviewTextTargetSql(viewerId: bigint, ref: string): Prisma.Sql {
  WHERE g."referenceId" = ${ref}`;
 }
 
-export type ReviewTextDue = false | "version" | "pending" | "template_retry";
+export type ReviewTextDue = false | "version" | "pending" | "template_retry" | "server";
 
 /** Is this a TEMPLATE the worker's gate wrote at the current prompt version (its DONE job row is revived)? */
 function isGateTemplate(t: Pick<ReviewTextTarget, "textStatus" | "promptVersion">, promptVersion: number): boolean {
@@ -109,8 +109,12 @@ export function reviewTextDue(
 ): ReviewTextDue {
   const promptVersion = opts.promptVersion ?? REVIEW_TEXT_PROMPT_VERSION;
   if (t.analysisStatus !== "DONE" || !t.hasContent) return false;
-  if (opts.limits && reviewTextBudgetReached(textBudgetOf(t), opts.limits)) return false;
   const terminal = t.jobStatus != null && TERMINAL_JOB.has(t.jobStatus);
+  // Round 8 (run 6: an imported game kept the old template, nothing queued): over the model budget the text of an older
+  // version is still rewritten, by the server alone (llm:false: no model call, no budget).
+  if (opts.limits && reviewTextBudgetReached(textBudgetOf(t), opts.limits)) {
+    return (t.promptVersion === null || Number(t.promptVersion) < promptVersion) && !terminal ? "server" : false;
+  }
   if (t.promptVersion === null || Number(t.promptVersion) < promptVersion) return terminal ? false : "version";
   if (t.textStatus === "PENDING") return terminal ? false : "pending";
   if (isGateTemplate(t, promptVersion)) {
@@ -184,7 +188,7 @@ export async function enqueueReviewTextFor(db: GamesDb, decision: ReviewTextDeci
   const jobs = await db.$queryRaw<JobRow[]>(
     reviewTextJobSql(target, {
       priority: opts.priority ?? JOB_PRIORITY.USER_OPENED,
-      llm: opts.llm ?? true,
+      llm: decision.due === "server" ? false : (opts.llm ?? true),
       reviveDone: decision.due === "template_retry",
     }),
   );
