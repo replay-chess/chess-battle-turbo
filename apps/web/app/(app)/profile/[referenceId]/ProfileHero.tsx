@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "motion/react";
 import Image from "next/image";
 import { getInitials } from "@/lib/utils";
 import { Link as LinkIcon, Check, ExternalLink } from "lucide-react";
+import type { LegacyReplayRatings } from "@/lib/profile/legacy-ratings";
 
 interface ProfileUser {
   referenceId: string;
@@ -30,7 +31,15 @@ interface ProfileChessComProfile {
 interface ProfileHeroProps {
   user: ProfileUser;
   chessComProfile: ProfileChessComProfile | null;
+  /** fix-r6: the ReplayChess ratings (the sidebar's numbers); absent from an older API answer. */
+  replayRatings?: LegacyReplayRatings | null;
 }
+
+const REPLAY_POOLS = [
+  { key: "rapid", label: "Rapid", icon: "♜" },
+  { key: "blitz", label: "Blitz", icon: "♞" },
+  { key: "bullet", label: "Bullet", icon: "♟" },
+] as const;
 
 const RATING_CATEGORIES = [
   { key: "rapid", label: "Rapid", icon: "♜" },
@@ -46,7 +55,8 @@ function formatMemberSince(dateString: string): string {
   });
 }
 
-export function ProfileHero({ user, chessComProfile }: ProfileHeroProps) {
+export function ProfileHero({ user, chessComProfile, replayRatings = null }: ProfileHeroProps) {
+  const hasReplay = !!replayRatings && REPLAY_POOLS.some(({ key }) => replayRatings[key] !== null);
   const [copied, setCopied] = useState(false);
 
   const handleShare = async () => {
@@ -198,9 +208,45 @@ export function ProfileHero({ user, chessComProfile }: ProfileHeroProps) {
         </div>
       </div>
 
-      {/* Chess.com ratings strip */}
+      {/* fix-r6: the ReplayChess ratings first, the numbers the sidebar and the games show. */}
+      {hasReplay && replayRatings ? (
+        <div className="border-t border-cb-border" data-testid="profile-replay-ratings">
+          <p
+            style={{ fontFamily: "'Geist', sans-serif" }}
+            className="px-3 pt-3 sm:px-5 text-cb-text-faint text-[10px] tracking-[0.15em] uppercase"
+          >
+            ReplayChess rating
+          </p>
+          <div className="grid grid-cols-3 gap-px bg-cb-hover">
+            {REPLAY_POOLS.map(({ key, label, icon }) => {
+              const r = replayRatings[key];
+              return (
+                <div key={key} className="bg-cb-bg px-3 py-3.5 sm:px-5 sm:py-4 text-center sm:text-left" data-testid={`profile-replay-${key}`}>
+                  <div className="flex items-center justify-center sm:justify-start gap-1.5 mb-1.5">
+                    <span className="text-cb-text-faint text-xs hidden sm:inline">{icon}</span>
+                    <p style={{ fontFamily: "'Geist', sans-serif" }} className="text-cb-text-faint text-[9px] sm:text-[10px] tracking-[0.15em] uppercase">
+                      {label}
+                    </p>
+                  </div>
+                  <p style={{ fontFamily: "'Geist Mono', monospace" }} className="text-cb-text text-lg sm:text-xl font-medium leading-none">
+                    {r ? `${r.rating}${r.provisional ? "?" : ""}` : "—"}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Chess.com ratings strip, named by its source (fix-r6: it read as this site's rating). */}
       {chessComProfile && (
-        <div className="border-t border-cb-border">
+        <div className="border-t border-cb-border" data-testid="profile-chesscom-ratings">
+          <p
+            style={{ fontFamily: "'Geist', sans-serif" }}
+            className="px-3 pt-3 sm:px-5 text-cb-text-faint text-[10px] tracking-[0.15em] uppercase"
+          >
+            Chess.com rating
+          </p>
           <div className="grid grid-cols-4 gap-px bg-cb-hover">
             {RATING_CATEGORIES.map(({ key, label, icon }) => {
               const rating = chessComProfile[
