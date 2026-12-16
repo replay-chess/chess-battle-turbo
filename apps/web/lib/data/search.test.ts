@@ -231,3 +231,41 @@ describe("helpers", () => {
     assert.equal(gameSubtitle({ result: "WIN", endedAt }, "America/Los_Angeles"), "Won · 3 Jan 2026");
   });
 });
+
+// fix-r6 (staging 6065f6db m7): legend games named by the legend for every member, identical rows told apart, and
+// "dragon" bringing the Sicilian Dragon first among the Dragon lines.
+describe("fix-r6 palette rows", () => {
+  const at = (iso: string) => new Date(iso);
+  it("a legend game is 'vs <legend> (<engine rating>)', from either side of the position", async () => {
+    const { gameResults } = await import("./search");
+    const base = { result: "LOSS" as const, endedAt: at("2026-12-16T09:14:00Z"), mode: "LEGEND_BOT", positionTitle: "Kasparov vs Topalov", opponentName: "Engine 2200", opponentRating: 2200 };
+    assert.equal(gameResults("topalov", [{ ...base, ref: "g1", color: "w" }])[0]!.title, "vs Topalov (2200)");
+    assert.equal(gameResults("kasparov", [{ ...base, ref: "g2", color: "b" }])[0]!.title, "vs Kasparov (2200)");
+    assert.equal(gameResults("engine", [{ ...base, ref: "g3", mode: "BOT", color: "w", positionTitle: null, opponentName: "Engine 400" }])[0]!.title, "vs Engine 400");
+  });
+
+  it("rows that would read alike carry the time, then the move count", async () => {
+    const { gameResults } = await import("./search");
+    const g = (ref: string, iso: string, plies: number): GameHit => ({ ref, opponentName: "Engine 400", result: "LOSS", endedAt: at(iso), mode: "BOT", color: "w", plies });
+    const out = gameResults("engine", [g("a", "2026-12-16T09:14:10Z", 20), g("b", "2026-12-16T09:20:00Z", 30), g("c", "2026-12-16T09:20:30Z", 41), g("d", "2026-12-15T10:00:00Z", 8)]);
+    assert.deepEqual(
+      out.map((r) => r.subtitle),
+      ["Lost · 16 Dec 2026, 09:14", "Lost · 16 Dec 2026, 09:20 · 15 moves", "Lost · 16 Dec 2026, 09:20 · 21 moves", "Lost · 15 Dec 2026"],
+    );
+    assert.equal(new Set(out.map((r) => `${r.title}|${r.subtitle}`)).size, out.length);
+  });
+
+  it("'dragon': the variation that begins with the word scores above lines that only contain it", async () => {
+    const { scoreOpening, classifyOpeningQ } = await import("./p11-catalog-rules");
+    const q = classifyOpeningQ("dragon");
+    const row = (nameNorm: string) => ({ eco: "B70", nameNorm, movesNorm: "e4 c5", isMainline: false });
+    assert.ok(scoreOpening(row("sicilian defense: dragon variation"), q) > scoreOpening(row("sicilian defense: accelerated dragon"), q));
+    assert.ok(scoreOpening(row("sicilian defense: dragon variation"), q) > scoreOpening(row("pirc defense: austrian attack, dragon formation"), q));
+  });
+
+  it("openings keep the catalogue's order inside their score (the palette re-scores titles alike)", () => {
+    const o = (slug: string, name: string): OpeningHit => ({ slug, ref: slug, eco: "B70", name, line: "1.e4 c5", placement: "8/8/8/8/8/8/8/8", sideToMove: "w" });
+    const ranked = rank([openingResults("dragon", [o("dragon", "Sicilian Defense: Dragon Variation"), o("acc", "Sicilian Defense: Accelerated Dragon"), o("eng", "English Opening: King's English Variation, Reversed Dragon")], (x) => `/openings/${x.slug}`)], 10);
+    assert.equal(ranked[0]!.title, "Sicilian Defense: Dragon Variation");
+  });
+});

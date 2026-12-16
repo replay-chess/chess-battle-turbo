@@ -13,6 +13,7 @@ import { join, relative } from "node:path";
 import { describe, it } from "node:test";
 import { TITLE_TEMPLATE, createMetadata } from "@/lib/seo";
 import { noticePage } from "./r/[code]/html";
+import { joinPageTitle } from "@/features/play/challenge/challenge-copy";
 
 const APP = import.meta.dirname;
 
@@ -96,6 +97,24 @@ describe("page titles keep the site suffix", () => {
     assert.deepEqual(resettingTitles(`export const metadata = createMetadata({ title: "Train", description: "d", path: "/t" });`), []);
     assert.deepEqual(resettingTitles(`export const metadata = { openGraph: { title: "x" }, title: { absolute: "A" } };`), []);
     assert.equal(resettingTitles(`export async function generateMetadata() { return { title: name }; }`).length, 1);
+  });
+
+  // fix-r6 (staging A11: the join page read "TestPool23 E2E challenges you · ReplayChess"; /train/bank read "Train").
+  it("hand-written absolute titles end \"| ReplayChess\", never \"· ReplayChess\"", () => {
+    const creator = { displayName: "Martin K" } as Parameters<typeof joinPageTitle>[0]["creator"];
+    for (const status of ["open", "expired", "accepted", "cancelled", "declined", "unavailable"] as const) {
+      assert.match(joinPageTitle({ creator, status }), / \| ReplayChess$/, status);
+    }
+    const offenders = walk(APP)
+      .concat(walk(join(APP, "../features")))
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
+      .filter((f) => /· ReplayChess["`]/.test(readFileSync(f, "utf8")))
+      .map((f) => relative(APP, f));
+    assert.deepEqual(offenders, []);
+  });
+
+  it("the Mistake Bank list has its own title", () => {
+    assert.match(readFileSync(join(APP, "(app)/train/bank/(list)/page.tsx"), "utf8"), /title:\s*"Mistake Bank"/);
   });
 
   it("the public share page (a route handler's own HTML) ends its <title> with the suffix", () => {

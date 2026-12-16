@@ -279,7 +279,11 @@ export const GameRowDTO = z.object({
   ref: Ref,
   color: Color,
   result: GameResultFilter,
-  opponent: z.object({ name: z.string().min(1).max(120), rating: z.number().int().nullable(), kind: PlayerKind }),
+  /**
+   * fix-r6 (staging 6065f6db m8: "TestPool22 E2E (2056)" for a "2056?" player): `provisional` marks a member opponent
+   * who had fewer than 5 rated games in the game's pool when it started (the review cards' rule); absent otherwise.
+   */
+  opponent: z.object({ name: z.string().min(1).max(120), rating: z.number().int().nullable(), kind: PlayerKind, provisional: z.boolean().optional() }),
   /** The review headline ("Missed Rxf5 · move 19"); null until done. */
   headline: z.string().max(80).nullable(),
   opening: Opening.nullable(),

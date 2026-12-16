@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const result = await load((await params).username);
   if (!result || result.kind !== "found") return { title: "Player", robots: { index: false, follow: false } };
   const p = result.body.player;
-  const title = `${p.displayName} (@${p.username}) · ReplayChess`;
+  const title = `${p.displayName} (@${p.username}) | ReplayChess`;
   const description = [p.headline ? `${p.headline.label} ${p.headline.rating}` : null, p.gamesTotal !== null ? `${p.gamesTotal} games` : null]
     .filter(Boolean)
     .join(" · ");

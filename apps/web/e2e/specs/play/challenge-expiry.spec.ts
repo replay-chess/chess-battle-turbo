@@ -23,7 +23,7 @@ test.describe("challenge expiry @p9", () => {
     await expect(K.getByTestId("challenge-unavailable")).toContainText("This Link Has Expired");
     await expect(K.getByTestId("challenge-unavailable")).not.toContainText("Doesn't Exist");
 
-    await expect(K).toHaveTitle("This Link Has Expired · ReplayChess");
+    await expect(K).toHaveTitle("This Link Has Expired | ReplayChess");
 
     // staging 2026-12-04 m3: a row the daily HOUSEKEEPING statement marked EXPIRED (the P9 dev seed's SEEDEXP1, created
     // through the product and expired by the worker's own statement) reads the same; a cancelled one (SEEDCAN1) reads
@@ -32,10 +32,10 @@ test.describe("challenge expiry @p9", () => {
     if (seeded[0]?.n === 2) {
       await gotoOk(K, "/join/SEEDEXP1");
       await expect(K.getByTestId("challenge-unavailable")).toHaveAttribute("data-reason", "expired");
-      await expect(K).toHaveTitle("This Link Has Expired · ReplayChess");
+      await expect(K).toHaveTitle("This Link Has Expired | ReplayChess");
       await gotoOk(K, "/join/SEEDCAN1");
       await expect(K.getByTestId("challenge-unavailable")).toContainText("Doesn");
-      await expect(K).toHaveTitle("This Game Doesn’t Exist · ReplayChess");
+      await expect(K).toHaveTitle("This Game Doesn’t Exist | ReplayChess");
     } else {
       testInfo.annotations.push({ type: "skip-part", description: "no P9 dev seed (SEEDEXP1) in this database" });
     }

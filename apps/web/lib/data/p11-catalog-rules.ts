@@ -129,12 +129,22 @@ export function classifyOpeningQ(q: string): OpeningQuery {
 /** What the P8 §8.9 score reads of an opening row (precomputed once per volume build). */
 export type OpeningScoreInput = { eco: string; nameNorm: string; movesNorm: string; isMainline: boolean };
 
+/**
+ * The query begins the variation's name, the part after "Family: " ("dragon" → "Sicilian Defense: Dragon Variation", not
+ * "…: Accelerated Dragon"). fix-r6 (staging 6065f6db m7: "dragon" did not bring the Sicilian Dragon into the palette's
+ * top 10; every Dragon line scored alike and the shorter English / Pirc lines came first).
+ */
+function variationStarts(nameNorm: string, q: string): boolean {
+  const i = nameNorm.indexOf(": ");
+  return i >= 0 && nameNorm.slice(i + 2).startsWith(q);
+}
+
 /** P8 §8.9 score; 0 means no match (mainline alone is not a match). */
 export function scoreOpening(row: OpeningScoreInput, q: OpeningQuery): number {
   let score = 0;
   if (q.kind === "eco" && row.eco === q.eco) score += 1000;
   if (q.kind === "moves" && row.movesNorm.startsWith(q.moves)) score += 500;
-  if (q.kind === "name" && row.nameNorm.includes(q.name)) score += 100 + (row.nameNorm.startsWith(q.name) ? 50 : 0);
+  if (q.kind === "name" && row.nameNorm.includes(q.name)) score += 100 + (row.nameNorm.startsWith(q.name) ? 50 : variationStarts(row.nameNorm, q.name) ? 40 : 0);
   if (row.isMainline) score += 10;
   return score > 10 ? score : 0;
 }

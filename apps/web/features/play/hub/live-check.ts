@@ -82,6 +82,17 @@ export function frameGameRef(raw: unknown): string | null {
 type Banner = { ref: string; opponentName: string | null };
 
 /**
+ * The banner of a `queue:matched` frame (fix-r6, staging A7: a queue match's banner read only "You have a game in
+ * progress.", without the opponent the frame already names). Null when the frame names no game.
+ */
+export function matchedBanner(raw: unknown): Banner | null {
+  const ref = matchedGameRef(raw);
+  if (!ref) return null;
+  const name = (raw as { opponent?: { displayName?: unknown } }).opponent?.displayName;
+  return { ref, opponentName: typeof name === "string" && name.trim() ? name.trim() : null };
+}
+
+/**
  * The hub's live game, kept current without a navigation (fix-r3 follow-up, two-player pass on 98637e74: a Friend tab
  * opened during a game kept "You have a game in progress" and the disabled Create Challenge Link for 40 s and more
  * after the game ended by abandonment, for both players; the check ran on mount and on back-forward restore only).
@@ -181,8 +192,8 @@ export function useLiveGameBanner(initial: Banner | null, enabled = true): [Bann
         }),
         rt.on<unknown>(QUEUE_MATCHED, (raw) => {
           if (isQueueingHere()) return;
-          const gameRef = matchedGameRef(raw);
-          if (gameRef) setBanner((b) => (b?.ref === gameRef ? b : { ref: gameRef, opponentName: null }));
+          const next = matchedBanner(raw);
+          if (next) setBanner((b) => (b?.ref === next.ref && b.opponentName ? b : next));
         }),
       ];
       detach = () => {

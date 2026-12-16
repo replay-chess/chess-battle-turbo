@@ -110,7 +110,19 @@ SELECT gp."gameId", g."referenceId" AS ref, gp.color, gp.result::text AS result,
        g."openingName", g."initialTimeSeconds", g."incrementSeconds", g.meta->'position'->>'name' AS "positionTitle",
        (NOT ${LEGEND_POSITION}) AS "positionIsOpening",
        (lc."gameId" IS NOT NULL) AS "hasComparison", g."startingFen",
-       left(g.moves, ${OPENING_MOVES_CHARS}::int) AS "openingMoves"
+       left(g.moves, ${OPENING_MOVES_CHARS}::int) AS "openingMoves",
+       -- fix-r6 (staging m8): a member opponent's pool games now and those rated since this game started, so the row
+       -- keeps their "?" as it was at the start (the review cards' rule, review-sql.ts). Human games only.
+       CASE WHEN gp."opponentUserId" IS NOT NULL AND gp."opponentRating" IS NOT NULL THEN
+         (SELECT r.games FROM player_ratings r
+           WHERE r."userId" = gp."opponentUserId"
+             AND r.pool::text = (CASE gp."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE gp."timeClass"::text END)) END AS "oppPoolGames",
+       CASE WHEN gp."opponentUserId" IS NOT NULL AND gp."opponentRating" IS NOT NULL THEN
+         (SELECT count(*)::int FROM game_players x
+           WHERE x."userId" = gp."opponentUserId" AND x."endedAt" >= COALESCE(g."startedAt", g."createdAt") AND x.rated
+             AND x."ratingAfter" IS NOT NULL
+             AND (CASE x."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE x."timeClass"::text END)
+               = (CASE gp."timeClass"::text WHEN 'CLASSICAL' THEN 'RAPID' ELSE gp."timeClass"::text END)) END AS "oppRatedSinceStart"
   FROM game_players gp
   JOIN games g ON g.id = gp."gameId"
   LEFT JOIN legend_comparisons lc ON lc."gameId" = gp."gameId" AND lc."userId" = gp."userId"
@@ -160,6 +172,10 @@ export type ArchiveRow = {
   opponentName: string;
   opponentRating: number | null;
   opponentUserId: bigint | null;
+  /** fix-r6: the member opponent's pool games now (null: no row, or not a member opponent). */
+  oppPoolGames?: number | null;
+  /** fix-r6: of those, rated games finished since this game started (null: not a member opponent). */
+  oppRatedSinceStart?: number | null;
   ratingDelta: number | null;
   accuracy: number | null;
   headline: string | null;

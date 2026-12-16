@@ -6,7 +6,7 @@
 import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RetryCountdown } from "@/components/system/RetryCountdown";
-import { CREATING_LABEL } from "./hub-copy";
+import { ctaLoadingLabel } from "./hub-copy";
 
 export function HubCta({
   label,
@@ -14,6 +14,7 @@ export function HubCta({
   busy,
   disabled,
   disabledNote,
+  notice = null,
   onClick,
   pending = false,
   onIntent,
@@ -26,6 +27,8 @@ export function HubCta({
   disabled: boolean;
   /** Replaces the note while the CTA is disabled for a reason the member should read. */
   disabledNote: string | null;
+  /** fix-r6: replaces the note on an ENABLED CTA with something the member should read (a live game's clock runs). */
+  notice?: string | null;
   onClick: () => void;
   /**
    * Not hydrated yet (fix-r5 F13, lib/hooks/useHydrated.ts): the server's button has no handler, so it renders disabled
@@ -45,7 +48,7 @@ export function HubCta({
         size="lg"
         block
         loading={busy}
-        loadingLabel={CREATING_LABEL}
+        loadingLabel={ctaLoadingLabel(pending)}
         disabled={disabled || pending}
         aria-busy={pending || undefined}
         data-pending={pending ? "" : undefined}
@@ -58,8 +61,8 @@ export function HubCta({
         {label}
       </Button>
       {rateLimited ? <RetryCountdown error={rateLimited} onReady={onRateReady} data-testid="hub-retry" /> : null}
-      <span className={disabledNote ? "hub-soft hub-note" : "hub-soft hub-note hub-tall"} data-testid="hub-cta-note">
-        {disabledNote ?? note}
+      <span className={disabledNote || notice ? "hub-soft hub-note" : "hub-soft hub-note hub-tall"} data-testid="hub-cta-note" data-notice={!disabledNote && notice ? "" : undefined}>
+        {disabledNote ?? notice ?? note}
       </span>
     </div>
   );

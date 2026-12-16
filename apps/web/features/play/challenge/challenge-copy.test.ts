@@ -84,13 +84,13 @@ describe("joinPageTitle", () => {
   it("names the creator only while the link is open", () => {
     const open = challengePublicFixture("open");
     const name = open.creator.displayName;
-    assert.equal(joinPageTitle(open), `${name} challenges you · ReplayChess`);
-    assert.equal(joinPageTitle({ ...open, status: "expired" }), "This Link Has Expired · ReplayChess");
+    assert.equal(joinPageTitle(open), `${name} challenges you | ReplayChess`);
+    assert.equal(joinPageTitle({ ...open, status: "expired" }), "This Link Has Expired | ReplayChess");
     for (const status of ["cancelled", "declined", "unavailable"] as const) {
       const t = joinPageTitle({ ...open, status });
-      assert.equal(t, "This Game Doesn’t Exist · ReplayChess", status);
+      assert.equal(t, "This Game Doesn’t Exist | ReplayChess", status);
       assert.ok(!t.includes(name), status);
     }
-    assert.equal(joinPageTitle({ ...open, status: "accepted" }), "Someone Else Joined First · ReplayChess");
+    assert.equal(joinPageTitle({ ...open, status: "accepted" }), "Someone Else Joined First | ReplayChess");
   });
 });

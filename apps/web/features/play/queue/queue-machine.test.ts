@@ -136,8 +136,14 @@ describe("queueReducer", () => {
     const held = ev["queue:held"];
     const m = run([ok(), { type: "held", until: held.until }]);
     assert.equal(m.state, "searching");
-    assert.deepEqual(m.held, { until: held.until });
-    assert.equal(announcement(m, "5+3"), "The only player waiting is the one you just played. You can be paired with them again in a few seconds, or with anyone new who joins.");
+    assert.deepEqual(m.held, { until: held.until, seconds: null });
+    assert.equal(announcement(m, "5+3"), "The only player waiting is the one you just played. You can be paired with them again soon, or with anyone new who joins.");
+    // fix-r6 (staging A8: "in a few seconds" for a 22 s wait): the event's arrival time gives the real seconds.
+    const offset = m.join!.offsetMs;
+    const timed = run([ok(), { type: "held", until: held.until, clientNow: held.until - offset - 21_400 }]);
+    assert.equal(timed.held?.seconds, 22);
+    assert.equal(announcement(timed, "5+3"), "The only player waiting is the one you just played. You can be paired with them again in about 22 s, or with anyone new who joins.");
+    assert.doesNotMatch(announcement(timed, "5+3"), /a few seconds/);
     assert.equal(QUEUE_COPY.heldBanner(12), "The only player waiting is the one you just played. You can be paired with them again in 12 s, or with anyone new who joins.");
     const widened = run([ok(), { type: "held", until: held.until }, { type: "status", range: ev["queue:status"].range, merged: false }]);
     assert.equal(widened.state, "widened");

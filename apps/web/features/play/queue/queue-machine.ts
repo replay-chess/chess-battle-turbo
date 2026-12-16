@@ -165,7 +165,7 @@ export type QueueModel = {
    * fix-r5 F14 (`queue:held`): the member's only compatible opponent is the one they just played, held back until
    * `until` (server ms); the card says so instead of leaving the widening to explain the wait.
    */
-  held: { until: number } | null;
+  held: { until: number; /** fix-r6: whole seconds left when the event arrived (the status line's "about N s"). */ seconds?: number | null } | null;
   match: MatchInfo | null;
   error: QueueError | null;
   searchedMs: number | null;
@@ -215,7 +215,7 @@ export type QueueEvent =
   | { type: "ack_timeout" }
   | { type: "connect_failed" }
   | { type: "status"; range: QueueRange; merged: boolean }
-  | { type: "held"; until: number }
+  | { type: "held"; until: number; clientNow?: number }
   | { type: "matched"; event: QueueMatchedEvent; clientNow: number }
   | { type: "timeout"; searchedMs: number }
   | { type: "moved" }
@@ -289,7 +289,13 @@ export function queueReducer(m: QueueModel, e: QueueEvent): QueueModel {
       return { ...m, state: "widened", widened: { range: e.range, merged: e.merged } };
     case "held":
       if (m.state !== "searching" && m.state !== "widened") return m;
-      return { ...m, held: { until: e.until } };
+      return {
+        ...m,
+        held: {
+          until: e.until,
+          seconds: e.clientNow !== undefined && m.join ? Math.max(0, Math.ceil((e.until - (e.clientNow + m.join.offsetMs)) / 1_000)) : null,
+        },
+      };
     case "matched":
       // A match made while this tab was cancelling or briefly offline still has to be played (else a no-show). A tab
       // whose search moved to another tab leaves the match to that tab (it toasts "Match found in another tab").
@@ -380,6 +386,9 @@ export function poolOf(m: QueueModel, tc: TcPreset): TcGroup {
 }
 
 // ── Copy (from the boards; plan §4.2 / §4.3, D13) ───────────────────────────────────────────────────────────────────
+/** A held wait whose end is not known here (an older server's event): no number. */
+const QUEUE_COPY_HELD_UNKNOWN = "The only player waiting is the one you just played. You can be paired with them again soon, or with anyone new who joins.";
+
 export const QUEUE_COPY = {
   cancel: "Cancel Search",
   backToPlay: "Back to Play",
@@ -397,9 +406,16 @@ export const QUEUE_COPY = {
   /** fix-r5 F14: the wait is the 60 s skip of the opponent just played, not the rating range. */
   heldBanner: (secondsLeft: number | null) =>
     secondsLeft === null
-      ? "The only player waiting is the one you just played. You can be paired with them again in a few seconds, or with anyone new who joins."
+      ? QUEUE_COPY_HELD_UNKNOWN
       : secondsLeft > 0
         ? `The only player waiting is the one you just played. You can be paired with them again in ${secondsLeft} s, or with anyone new who joins.`
+        : "The only player waiting is the one you just played. You can be paired with them again now.",
+  /** fix-r6 (staging A8: the status line said "in a few seconds" for a 22 s wait): the seconds when the wait began. */
+  heldAnnouncement: (seconds: number | null | undefined) =>
+    seconds == null
+      ? QUEUE_COPY_HELD_UNKNOWN
+      : seconds > 0
+        ? `The only player waiting is the one you just played. You can be paired with them again in about ${seconds} s, or with anyone new who joins.`
         : "The only player waiting is the one you just played. You can be paired with them again now.",
   widenedBanner: (plusMinus: number, merged: boolean, pool: TcGroup) =>
     `Still looking. We widened the range to ±${plusMinus} so you get a game sooner.${merged ? ` Other ${poolLabel(pool)} time controls can match you now.` : ""}`,
@@ -455,9 +471,9 @@ export function announcement(m: QueueModel, tc: TcPreset): string {
       return QUEUE_COPY.joining(pool);
     case "searching":
       // fix-r5 F14: the reason of the wait, once (the banner counts down; the announcement does not repeat each second).
-      return m.held ? QUEUE_COPY.heldBanner(null) : QUEUE_COPY.finding;
+      return m.held ? QUEUE_COPY.heldAnnouncement(m.held.seconds) : QUEUE_COPY.finding;
     case "widened":
-      if (m.held) return QUEUE_COPY.heldBanner(null);
+      if (m.held) return QUEUE_COPY.heldAnnouncement(m.held.seconds);
       return QUEUE_COPY.widenedBanner(m.widened?.range.plusMinus ?? 200, m.widened?.merged ?? false, pool);
     case "cancelling":
       return QUEUE_COPY.cancellingTitle;

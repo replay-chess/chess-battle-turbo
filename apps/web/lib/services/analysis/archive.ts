@@ -26,6 +26,7 @@ import { ApiError } from "@/lib/api/api-error";
 import { fnv1a64 } from "@/lib/api/etag";
 import type { Viewer } from "@/lib/auth/viewer";
 import { legendOpponentName } from "@/lib/games/legend-opponent";
+import { isProvisional } from "@repo/game-core/rating/game";
 import type { GamesDb } from "@/lib/games/snapshot.server";
 import {
   archiveCountsSql,
@@ -139,6 +140,18 @@ const SOURCE_WIRE: Record<ArchiveRow["source"], GameRowDTO["source"]> = {
 const roundOrNull = (v: number | null): number | null =>
   v === null || !Number.isFinite(v) ? null : Math.min(100, Math.max(0, Math.round(v)));
 
+/**
+ * fix-r6 (staging m8): a member opponent's "?" as it was when the game started (fewer than 5 rated games in the pool
+ * then: their games now minus those rated since; no row = a seed with none). Nothing for bots, legends and imports.
+ */
+export function opponentProvisional(
+  row: Pick<ArchiveRow, "opponentRating" | "oppPoolGames" | "oppRatedSinceStart">,
+  kind: GameRowDTO["opponent"]["kind"],
+): { provisional?: boolean } {
+  if (kind !== "member" || row.opponentRating === null || row.oppRatedSinceStart === undefined || row.oppRatedSinceStart === null) return {};
+  return { provisional: isProvisional(Math.max(0, (row.oppPoolGames ?? 0) - row.oppRatedSinceStart)) };
+}
+
 /** One archive row (GameRowDTO). Only the ref leaves the server. */
 export function gameRowOf(row: ArchiveRow, nowMs: number, timeZone = "UTC"): GameRowDTO {
   const kind = opponentKindOf({ opponentUserId: row.opponentUserId, mode: row.mode, source: row.source, opponentIsLegend: false });
@@ -156,7 +169,7 @@ export function gameRowOf(row: ArchiveRow, nowMs: number, timeZone = "UTC"): Gam
     ref: row.ref,
     color: row.color,
     result: RESULT_WIRE[row.result],
-    opponent: { name, rating: row.opponentRating, kind },
+    opponent: { name, rating: row.opponentRating, kind, ...opponentProvisional(row, kind) },
     headline: row.headline ? row.headline.slice(0, 80) : null,
     opening,
     // FIX-6 (item 3, D-P6-FIX6-3): a game started from an opening preset ("Open Game") is named by its opening, the

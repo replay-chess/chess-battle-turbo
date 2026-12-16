@@ -33,7 +33,7 @@ test.describe("challenge link preview @p9", () => {
     const og = /<meta property="og:image" content="([^"]+)"/.exec(text)?.[1];
     expect(og).toBe(`${site}/og/challenge/${code}`);
     expect(text).toMatch(/<meta name="robots" content="noindex, nofollow"/);
-    expect(text).toMatch(/<title>[^<]+ challenges you · ReplayChess<\/title>/);
+    expect(text).toMatch(/<title>[^<]+ challenges you | ReplayChess<\/title>/);
     await gotoOk(playerA.page, `/play/friend/${code}`);
     await clickReady(playerA.page, "challenge-cancel");
   });

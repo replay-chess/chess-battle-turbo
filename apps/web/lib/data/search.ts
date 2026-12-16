@@ -21,12 +21,24 @@
 import type { SearchResult, SearchType } from "@repo/contracts/http/search";
 import { SEARCH_TYPES } from "@repo/contracts/http/search";
 import { STATIC_PAGES, helpEntriesFrom, matchScore, searchStaticEntries, type StaticEntry } from "@/lib/search/page-index";
+import { legendOpponentName } from "@/lib/games/legend-opponent";
 
 /** What the ranking reads from the catalogue (P8 DTO shapes, the fields search uses). */
 export type LegendHit = { slug: string; ref: string; name: string; years: string; style: string | null };
 export type PositionHit = { slug: string; ref: string; white: string; black: string; event: string | null; year: number | null; fen: string };
 export type OpeningHit = { slug: string; ref: string; eco: string; name: string; line: string; placement: string; sideToMove: "w" | "b" };
-export type GameHit = { ref: string; opponentName: string; result: "WIN" | "LOSS" | "DRAW"; endedAt: Date };
+export type GameHit = {
+  ref: string;
+  opponentName: string;
+  result: "WIN" | "LOSS" | "DRAW";
+  endedAt: Date;
+  /** fix-r6: what names a legend game by the legend (legendOpponentName) and tells identical rows apart. */
+  mode?: string | null;
+  color?: "w" | "b" | null;
+  positionTitle?: string | null;
+  opponentRating?: number | null;
+  plies?: number | null;
+};
 
 export type SearchDeps = {
   legends: () => Promise<readonly LegendHit[]>;
@@ -50,7 +62,8 @@ export function allowedTypes(requested: readonly SearchType[] | undefined, membe
   return new Set(requested ? base.filter((t) => requested.includes(t)) : base);
 }
 
-type Ranked = SearchResult & { score: number };
+/** `order`: the source's own rank within its type (the openings' catalogue score), for ties inside one type. */
+type Ranked = SearchResult & { score: number; order?: number };
 
 const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
@@ -119,7 +132,8 @@ export function openingResults(q: string, openings: readonly OpeningHit[], href:
     names.add(key);
     return true;
   });
-  return unique.map((o) => ({
+  return unique.map((o, i) => ({
+    order: i,
     type: "opening" as const,
     ref: cut(o.slug, 80),
     title: cut(o.name, 120),
@@ -130,21 +144,59 @@ export function openingResults(q: string, openings: readonly OpeningHit[], href:
   }));
 }
 
-/** The member's games, scored on the opponent's name (the SQL already matched it, so at least 1). */
+/**
+ * The row's opponent: a legend game names the legend the engine played, with the engine's strength ("vs Topalov
+ * (2200)", as the archive and Home do: fix-r6, staging 6065f6db m7, member B saw "vs Engine 2200").
+ */
+export function gameTitle(g: GameHit): string {
+  if (g.mode !== "LEGEND_BOT") return `vs ${g.opponentName}`;
+  const legend = legendOpponentName({ mode: g.mode, positionTitle: g.positionTitle ?? null, color: g.color ?? null, opponentName: g.opponentName });
+  return g.opponentRating ? `vs ${legend} (${g.opponentRating})` : `vs ${legend}`;
+}
+
+/** "16 Dec 2026, 09:14" in the member's zone: what tells two games of one day apart. */
+function dayAndTime(d: Date, timeZone: string): string {
+  const day = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone });
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
+  return `${day}, ${time}`;
+}
+
+/**
+ * The member's games, scored on the opponent's name (the SQL already matched it, so at least 1). Rows that would read
+ * alike (fix-r6, staging 6065f6db m7: four "vs Engine 400 · Lost · 16 Dec 2026") carry the time, then the move count.
+ */
 export function gameResults(q: string, games: readonly GameHit[], timeZone = "UTC"): Ranked[] {
-  return games.map((g) => ({
+  const rows = games.map((g) => ({ g, title: cut(gameTitle(g), 120), subtitle: gameSubtitle(g, timeZone) }));
+  const count = (key: (r: (typeof rows)[number]) => string) => {
+    const n = new Map<string, number>();
+    for (const r of rows) n.set(key(r), (n.get(key(r)) ?? 0) + 1);
+    return n;
+  };
+  const same = count((r) => `${r.title}|${r.subtitle}`);
+  for (const r of rows) {
+    if ((same.get(`${r.title}|${r.subtitle}`) ?? 0) < 2) continue;
+    const word = r.g.result === "WIN" ? "Won" : r.g.result === "LOSS" ? "Lost" : "Drawn";
+    r.subtitle = `${word} · ${dayAndTime(r.g.endedAt, timeZone)}`;
+  }
+  const still = count((r) => `${r.title}|${r.subtitle}`);
+  for (const r of rows) {
+    if ((still.get(`${r.title}|${r.subtitle}`) ?? 0) >= 2 && r.g.plies) r.subtitle = `${r.subtitle} · ${Math.ceil(r.g.plies / 2)} moves`;
+  }
+  return rows.map(({ g, title, subtitle }) => ({
     type: "game" as const,
     ref: cut(g.ref, 80),
-    title: cut(`vs ${g.opponentName}`, 120),
-    subtitle: gameSubtitle(g, timeZone),
+    title,
+    subtitle: cut(subtitle, 160),
     href: `/review/${encodeURIComponent(g.ref)}`,
-    score: Math.max(1, matchScore(q, g.opponentName)),
+    score: Math.max(1, matchScore(q, title.slice(3))),
   }));
 }
 
 /** Sorts by score, type order and title, then lets at most LEAD_PER_TYPE of a type lead; cuts to `limit`. */
 export function rank(lists: readonly Ranked[][], limit: number): SearchResult[] {
-  const all = lists.flat().sort((a, b) => b.score - a.score || TYPE_ORDER[a.type] - TYPE_ORDER[b.type] || a.title.localeCompare(b.title));
+  const all = lists
+    .flat()
+    .sort((a, b) => b.score - a.score || TYPE_ORDER[a.type] - TYPE_ORDER[b.type] || (a.order ?? 0) - (b.order ?? 0) || a.title.localeCompare(b.title));
   const seen = new Map<SearchType, number>();
   const lead: Ranked[] = [];
   const rest: Ranked[] = [];
@@ -155,8 +207,9 @@ export function rank(lists: readonly Ranked[][], limit: number): SearchResult[] 
       seen.set(r.type, n + 1);
     } else rest.push(r);
   }
-  return [...lead, ...rest].slice(0, limit).map(({ score: _score, ...r }) => {
+  return [...lead, ...rest].slice(0, limit).map(({ score: _score, order: _order, ...r }) => {
     void _score;
+    void _order;
     return r;
   });
 }
@@ -202,23 +255,27 @@ export function likePattern(q: string): string {
  */
 export async function searchMyGames(userId: bigint, q: string, limit: number): Promise<GameHit[]> {
   const [{ prisma }, { rawDb }] = await Promise.all([import("@/lib/prisma"), import("@/lib/games/snapshot.server")]);
-  const rows = await rawDb(prisma).$queryRaw<{ ref: string; opponentName: string; result: GameHit["result"]; endedAt: Date }[]>(
-    await myGamesSql(userId, q, limit),
-  );
-  return rows.map((r) => ({ ref: r.ref, opponentName: r.opponentName, result: r.result, endedAt: new Date(r.endedAt) }));
+  const rows = await rawDb(prisma).$queryRaw<
+    { ref: string; opponentName: string; result: GameHit["result"]; endedAt: Date; mode: string; color: "w" | "b"; positionTitle: string | null; opponentRating: number | null; plies: number | null }[]
+  >(await myGamesSql(userId, q, limit));
+  return rows.map((r) => ({ ...r, endedAt: new Date(r.endedAt) }));
 }
 
 /** The statement of searchMyGames (also planned by scripts/explain-hot-queries.ts, the P11 rows). */
 export async function myGamesSql(userId: bigint, q: string, limit: number) {
   const [{ Prisma }, { FINISHED }] = await Promise.all([import("@repo/db"), import("@/lib/services/analysis/archive-sql")]);
   return Prisma.sql`
-    SELECT g."referenceId" AS ref, gp."opponentName", gp.result::text AS result, gp."endedAt"
+    SELECT g."referenceId" AS ref, gp."opponentName", gp.result::text AS result, gp."endedAt",
+           gp.mode::text AS mode, gp.color, g.meta->'position'->>'name' AS "positionTitle", gp."opponentRating",
+           g."plyCount"::int AS plies
       FROM game_players gp
       JOIN games g ON g.id = gp."gameId"
      WHERE gp."userId" = ${userId}
        AND gp."endedAt" IS NOT NULL
        AND ${FINISHED}
-       AND gp."opponentName" ILIKE ${likePattern(q)} ESCAPE '\\'
+       -- fix-r6: a legend game is found by the legend's name too (its row is named by the legend)
+       AND (gp."opponentName" ILIKE ${likePattern(q)} ESCAPE '\\'
+            OR (gp.mode = 'LEGEND_BOT' AND g.meta->'position'->>'name' ILIKE ${likePattern(q)} ESCAPE '\\'))
      ORDER BY gp."endedAt" DESC, gp."gameId" DESC
      LIMIT ${limit}`;
 }

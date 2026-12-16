@@ -71,7 +71,10 @@ export function GameRow({ row, id, selected, index, onPick, onOpen, measureRef, 
           {row.opponent.rating != null ? (
             <>
               <span className="sr-only"> (</span>
-              <span className="ml-1.5 font-mono text-xs text-cb-text-soft">{row.opponent.rating}</span>
+              <span className="ml-1.5 font-mono text-xs text-cb-text-soft" data-testid="game-row-opp-rating">
+                {row.opponent.rating}
+                {row.opponent.provisional ? "?" : ""}
+              </span>
               <span className="sr-only">)</span>
             </>
           ) : null}

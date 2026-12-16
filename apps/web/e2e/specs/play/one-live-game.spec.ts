@@ -70,6 +70,16 @@ test.describe("one live game per player @p9", () => {
     await expect(staleHub).toHaveURL(/\/play(\?|$)/);
     await staleHub.close();
 
+    // fix-r6 (staging 6065f6db M1; owner undecided whether to block): Play the Bot stays enabled but says what the live
+    // game is doing, with the banner's Return to Game still there.
+    await gotoOk(L, "/play?tab=bot");
+    await expect(L.locator('[data-testid="play-hub"][data-ready]')).toHaveCount(1, { timeout: 90_000 });
+    await expect(L.getByTestId("hub-cta")).toBeEnabled();
+    await expect(L.getByTestId("hub-cta-note")).toHaveText(/^You’re still in a game against .+: its clock keeps running\.$/);
+    await expect(L.getByTestId("hub-cta-note")).toBeVisible();
+    await expect(L.getByTestId("hub-live-game-return")).toBeVisible();
+    await expect(L.getByTestId("hub-live-game-return")).toHaveAttribute("href", `/game/${gameRef}`);
+
     // The queue page sends a busy member to the game.
     await L.goto("/play/online?tc=5%2B3&pos=start&color=random", { timeout: 120_000 });
     await L.waitForURL((u) => u.pathname === `/game/${gameRef}`, { timeout: 60_000 });
