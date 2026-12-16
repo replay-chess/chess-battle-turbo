@@ -34,7 +34,7 @@
 // the same pure code P3 writes them with) and used only when the rebuilt key moments are the stored ones.
 import { gradeAnalysis } from "@repo/chess-analysis/analysis";
 import { renderAnswer, type RenderedSentence } from "@repo/chess-analysis/coach/answer";
-import { buildGameCatalogue, buildGameClaims, type Catalogue, type Claim, type ClaimKind } from "@repo/chess-analysis/coach/claims";
+import { buildGameCatalogue, buildGameClaims, positivePly, type Catalogue, type Claim, type ClaimKind } from "@repo/chess-analysis/coach/claims";
 import { buildGameScope, replayOf, sanLine, type CoachGameInput } from "@repo/chess-analysis/coach/facts";
 import { moveLabel } from "@repo/chess-analysis/codec";
 import { endingSentence } from "@repo/chess-analysis/text/ending";
@@ -403,8 +403,9 @@ export function reviewCataloguesOf(input: CoachGameInput, template: TemplateText
     const own = turnClaimsOf(input, m.ply, `m${m.ply}.`);
     moments.set(m.ply, { scope: "game", claims: [...gameClaims, ...own.claims], verifyScope: own.scope });
   }
-  const n = input.moves.length;
-  const bestPly = template.bestDecision !== null && input.bestPly !== null && input.bestPly !== undefined && input.bestPly >= 0 && input.bestPly < n ? input.bestPly : null;
+  // Round 7 (run 5: "Your 23.Nxe5 was a great move" for a forced recapture): the best decision is the member's finest
+  // move by the sane rule (`positivePly`), not a recapture or an only move; none when no move qualifies.
+  const bestPly = template.bestDecision !== null ? positivePly(input) : null;
   let best: Catalogue | null = null;
   if (bestPly !== null) {
     const own = turnClaimsOf(input, bestPly, "b.");
@@ -507,9 +508,9 @@ const MISSING: FieldRender = { ok: false, sentences: [], problems: ["missing fro
 export function renderField(
   cat: Catalogue,
   items: readonly unknown[],
-  limits: { maxSentences: number; sentenceChars: number; totalChars?: number; exactlyOne?: boolean },
+  limits: { maxSentences: number; sentenceChars: number; totalChars?: number; exactlyOne?: boolean; required?: readonly string[] },
 ): FieldRender {
-  const { sentences, problems } = renderAnswer(cat, items, { maxSentences: limits.maxSentences });
+  const { sentences, problems } = renderAnswer(cat, items, { maxSentences: limits.maxSentences, ...(limits.required ? { required: limits.required } : {}) });
   const out = problems.map((p) => `${p.kind}: ${p.detail}`.slice(0, 120));
   let ok = true;
   if (!sentences.some((x) => x.keys.length > 0)) {
@@ -550,12 +551,19 @@ function renderCoachLine(answer: ReviewTextV2, cats: ReviewCatalogues): FieldRen
   return onGame;
 }
 
+/** Claims a moment's why never says: its grade (the moment's label already says it: run 5 "20.Ne4 was a miss." twice). */
+function gradeOnly(cat: Catalogue, ply: number): Set<string> {
+  return new Set(cat.claims.filter((c) => c.key === `move.${ply}.grade` || c.key === `moment.${ply}` || c.key === `move.${ply}.swing`).map((c) => c.id));
+}
+
 export function renderReview(answer: ReviewTextV2, cats: ReviewCatalogues): ReviewRender {
   const moments = new Map<number, FieldRender>();
   for (const m of answer.moments) {
     const cat = cats.moments.get(m.ply);
     if (!cat || moments.has(m.ply)) continue;
-    moments.set(m.ply, renderField(cat, m.why, { maxSentences: L.whySentences, sentenceChars: L.sentenceChars }));
+    const skip = gradeOnly(cat, m.ply);
+    const why = m.why.filter((it) => !(it && typeof it.claim === "string" && skip.has(it.claim)));
+    moments.set(m.ply, renderField(cat, why, { maxSentences: L.whySentences, sentenceChars: L.sentenceChars }));
   }
   return {
     summary: renderField(cats.game, answer.summary, { maxSentences: L.summarySentences, sentenceChars: L.sentenceChars }),
@@ -568,6 +576,97 @@ export function renderReview(answer: ReviewTextV2, cats: ReviewCatalogues): Revi
           : renderField(cats.best, answer.bestDecision, { maxSentences: L.bestDecisionSentences, sentenceChars: L.bestDecisionChars, totalChars: L.bestDecisionChars }),
     moments,
   };
+}
+
+/**
+ * Round 7: every field composed by the server from its catalogue's claims (no model): the summary always (its shape:
+ * how the game ended, the decisive move with what it allowed, the member's finest move, the grade counts last), and
+ * each other field where the model's did not render, so a review never keeps an unverified template line.
+ */
+export function summaryKeys(cats: ReviewCatalogues): string[] {
+  const g = cats.game.claims;
+  const has = (k: string) => g.some((c) => c.key === k);
+  const out: string[] = [];
+  out.push(...["game.ending_eval", "game.ending", "game.result"].filter(has).slice(0, 1));
+  const decisive = g.find((c) => /^game\.decisive\.\d+$/.test(c.key));
+  if (decisive) {
+    out.push(decisive.key);
+    const allowed = [`${decisive.key}.reply.point`, `${decisive.key}.reply.mat`].find((k) => has(k)) ?? g.find((c) => c.key.startsWith(`${decisive.key}.reply.mat.`))?.key;
+    if (allowed) out.push(allowed);
+  } else {
+    // No decisive move (a game resigned or drawn without one): the member's first bad key moment says what went wrong.
+    const bad = g.find((c) => c.kind === "moment" && /^moment\.\d+$/.test(c.key) && c.params.by === "you" && ["BLUNDER", "MISTAKE", "MISS"].includes(String(c.params.grade)));
+    if (bad) out.push(bad.key);
+  }
+  if (has("game.positive")) out.push("game.positive");
+  out.push(has("game.counts.both") ? "game.counts.both" : "game.counts.you");
+  return out.filter(has);
+}
+
+export function whyKeys(cat: Catalogue, ply: number): string[] {
+  const has = (k: string) => cat.claims.some((c) => c.key === k);
+  const hang = cat.claims.filter((c) => c.key.startsWith(`move.${ply}.hang.`)).map((c) => c.key);
+  return [`move.${ply}.compare`, `move.${ply}.engine_kept`, `move.${ply}.allowed`, ...hang, `line.best.${ply}.point`, `line.reply.${ply + 1}.point`, `move.${ply}.engine`, `line.best.${ply}.note.0`, `line.best.${ply}.line`].filter(has);
+}
+
+export function serverReview(cats: ReviewCatalogues, template: TemplateText): ReviewRender {
+  const summary = renderField(cats.game, [], { maxSentences: L.summarySentences, sentenceChars: L.sentenceChars, required: summaryKeys(cats) });
+  const coachKeys = (() => {
+    const g = cats.game.claims;
+    const decisive = g.find((c) => /^game\.decisive\.\d+$/.test(c.key));
+    const first = template.moments[0] ? g.find((c) => c.key === `moment.${template.moments[0]!.ply}`) : undefined;
+    return [decisive, first, g.find((c) => c.key === "game.ending_eval"), cats.ending].filter((c): c is Claim => !!c && c.text.length <= L.coachLineChars).map((c) => c.key);
+  })();
+  let coachLine: FieldRender = { ok: false, sentences: [], problems: ["empty_field: no usable claim"] };
+  for (const k of coachKeys) {
+    coachLine = renderField(cats.game, [], { maxSentences: 1, sentenceChars: L.coachLineChars, exactlyOne: true, required: [k] });
+    if (coachLine.ok) break;
+  }
+  const moments = new Map<number, FieldRender>();
+  for (const m of template.moments) {
+    const cat = cats.moments.get(m.ply);
+    if (!cat || moments.has(m.ply)) continue;
+    moments.set(m.ply, renderField(cat, [], { maxSentences: L.whySentences, sentenceChars: L.sentenceChars, required: whyKeys(cat, m.ply) }));
+  }
+  let bestDecision: FieldRender | null = null;
+  if (cats.best && cats.bestPly !== null) {
+    const bp = cats.bestPly;
+    const keys = [`move.${bp}.grade`, `line.best.${bp}.note.0`].filter((k) => cats.best!.claims.some((c) => c.key === k));
+    bestDecision = renderField(cats.best, [], { maxSentences: L.bestDecisionSentences, sentenceChars: L.bestDecisionChars, totalChars: L.bestDecisionChars, required: keys });
+    if (!bestDecision.ok && keys.length > 1) bestDecision = renderField(cats.best, [], { maxSentences: 1, sentenceChars: L.bestDecisionChars, totalChars: L.bestDecisionChars, required: keys.slice(0, 1) });
+  }
+  return { summary, coachLine, bestDecision, moments };
+}
+
+/** The model's fields where they rendered, the server's elsewhere; the summary is always the server's. */
+export function withServer(model: ReviewRender | null, server: ReviewRender): ReviewRender {
+  const pick = (a: FieldRender | undefined | null, b: FieldRender): FieldRender => (a?.ok ? a : b.ok ? b : (a ?? b));
+  const moments = new Map<number, FieldRender>();
+  for (const [ply, f] of server.moments) moments.set(ply, pick(model?.moments.get(ply), f));
+  return {
+    summary: server.summary.ok ? server.summary : (model?.summary ?? server.summary),
+    coachLine: pick(model?.coachLine, server.coachLine),
+    bestDecision: server.bestDecision === null ? (model?.bestDecision ?? null) : pick(model?.bestDecision, server.bestDecision),
+    moments,
+  };
+}
+
+/**
+ * The server's text as a whole review (no model call): the gate paths (breaker, model off, not entitled, member cap)
+ * and the terminal failure store it with their own status, so no member payload keeps an unverified template line.
+ * Falls back to the templates when the game cannot be read (no analysis input).
+ */
+export function serverPlan(loaded: LoadedReviewText, color: "w" | "b", template: TemplateText, status: "TEMPLATE" | "FALLBACK"): PatchPlan {
+  try {
+    const input = coachInputOf(loaded, color);
+    const cats = reviewCataloguesOf(input, template);
+    const render = withServer(null, serverReview(cats, template));
+    withEndingClaim(render.summary, cats);
+    const plan = patchOf(render, template);
+    return { ...plan, status, source: "template" };
+  } catch {
+    return templatePatch(template, status);
+  }
 }
 
 /** The fields that did not render, for the regenerate message, `failedFields` and the fallback log. */
@@ -654,16 +753,17 @@ export function patchOf(render: ReviewRender, template: TemplateText): PatchPlan
     kept++;
     return fallback;
   };
+  // Round 7: a field that did not render stores nothing unverified (no template line in a member's payload): the
+  // coach line and the best decision are left out, a why is left empty; only the summary keeps the template (the
+  // server's summary always renders: its counts claim exists for every game).
   const summary = choose(render.summary, () => verified(render.summary.sentences), template.summary);
-  const coachLine =
-    template.coachLine === null && !render.coachLine.ok
-      ? null
-      : choose(render.coachLine, () => ({ t: render.coachLine.sentences.map((x) => x.text).join(" "), v: true }), template.coachLine);
+  const coachLine = choose(render.coachLine, () => ({ t: render.coachLine.sentences.map((x) => x.text).join(" "), v: true }), null);
+  // (No best decision when no move qualifies: P3's template line may name a forced recapture.)
   const bestDecision =
-    template.bestDecision === null ? null : choose(render.bestDecision, () => render.bestDecision!.sentences.map((x) => x.text).join(" "), template.bestDecision);
+    template.bestDecision === null || render.bestDecision === null ? null : choose(render.bestDecision, () => render.bestDecision!.sentences.map((x) => x.text).join(" "), null);
   const moments = template.moments.map((t) => {
     const m = render.moments.get(t.ply);
-    const why = choose(m, () => verified(m!.sentences), t.why);
+    const why = choose(m, () => verified(m!.sentences), [] as Sentence[]);
     return { ply: t.ply, ask: t.ask, ...(why.length ? { why } : {}), plan: t.plan };
   });
   return {
@@ -1042,13 +1142,20 @@ export async function modelReview(args: {
   const first = await args.ask(messages);
   calls.push(first);
   let model: string | null = first.model;
+  const server = serverReview(args.cats, args.template);
   if (first.outcome === "refusal") {
-    return { plan: templatePatch(args.template, "FALLBACK"), calls, model, regenerated: false, remaining: [], refused: first.refusalCategory ?? "content_filter", render: null };
+    // Round 7: the server's own text (verified claims), not the template.
+    // (No model text: FALLBACK with source "template", the stored-row rule for text the model did not write.)
+    const sr = withServer(null, server);
+    withEndingClaim(sr.summary, args.cats);
+    const plan: PatchPlan = { ...patchOf(sr, args.template), status: "FALLBACK", source: "template" };
+    return { plan, calls, model, regenerated: false, remaining: failuresOf(sr, args.template), refused: first.refusalCategory ?? "content_filter", render: sr };
   }
   let regenerated = false;
   const firstValue = first.value;
   let render = firstValue ? await verify("first", () => renderReview(firstValue, args.cats)) : null;
-  if (!render || !render.summary.ok) {
+  // Regenerate only when the answer could not be read at all (job 4793: a field that fails is filled by the server).
+  if (!render) {
     const failed = render ? failuresOf(render, args.template) : [{ field: "answer", problems: [first.outcome, ...first.issues.slice(0, 3)] }];
     args.beforeRegenerate?.();
     regenerated = true;
@@ -1061,11 +1168,12 @@ export async function modelReview(args: {
       model = retry.model;
     }
   }
-  if (render) withEndingClaim(render.summary, args.cats);
-  const plan = render ? patchOf(render, args.template) : templatePatch(args.template, "FALLBACK");
-  if (!render) plan.failedFields = 2 + args.template.moments.length + (args.template.bestDecision === null ? 0 : 1);
+  const modelText = render !== null;
+  render = withServer(render, server);
+  withEndingClaim(render.summary, args.cats);
+  const plan = modelText ? patchOf(render, args.template) : { ...patchOf(render, args.template), status: "FALLBACK" as const, source: "template" as const };
   if (args.ending) withEnding(plan, args.ending, args.scopes);
-  const remaining = render ? failuresOf(render, args.template) : [];
+  const remaining = failuresOf(render, args.template);
   return { plan, calls, model, regenerated, remaining, refused: null, render };
 }
 
@@ -1131,7 +1239,7 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
           if (reason === "not_entitled" || reason === "member_cap") {
             ctx.telemetry.metric("count", "worker.review_text.skipped", 1, { source: "run", reason });
           }
-          const w: WriteInput = { plan: templatePatch(template, "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
+          const w: WriteInput = { plan: serverPlan(loaded, color, template, "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
           logFallback({ status: "TEMPLATE", reasons: [GATE_REASON[reason]] }, "info");
           await commit(ctx, loaded, w, { status: "TEMPLATE", reason, fallbackReasons: [GATE_REASON[reason]] });
           await announce(ctx, deps, loaded, w, { ms: ctx.clock.now() - started, regenerated: false });
@@ -1237,7 +1345,7 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
       if (!loaded?.content) return;
       const book = deps.book ? await deps.book.get().catch(() => null) : null;
       const template = templateText(loaded, ctx.payload.color, book ? (epd) => book.book.has(epd) : undefined);
-      const w: WriteInput = { plan: templatePatch(template, "FALLBACK"), model: null, costMicroUsd: 0, bankTexts: [] };
+      const w: WriteInput = { plan: serverPlan(loaded, ctx.payload.color, template, "FALLBACK"), model: null, costMicroUsd: 0, bankTexts: [] };
       // FIX-C D: the terminal fallback (the per-attempt `upstream_<kind>` lines above say what failed).
       ctx.log.warn("review text fallback", { ...fallbackLogFields({ gameId: ctx.payload.gameId, color: ctx.payload.color, status: "FALLBACK", reasons: ["job_failed"] }), code });
       await ctx.db.query(writeStatements(ctx, loaded, w)[0]!);

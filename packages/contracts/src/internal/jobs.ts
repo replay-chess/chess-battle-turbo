@@ -259,7 +259,10 @@ export function weaknessDedupeKey(userId: Id): string {
 // 3: FIX-C round 6: the summary says how the game ended; each line's material by prefix in the facts.
 // 4: coach catalogue: the model picks claim ids (`ReviewTextV2` items) instead of writing chess prose; ask, plan and the
 //    bank texts are P3/P5's templates.
-export const REVIEW_TEXT_PROMPT_VERSION = 4;
+// 5: Round 7: the summary is composed by the server (the ending, the decisive move and what it allowed, the member's
+//    finest move, the counts); a field the model's answer does not render is composed by the server too, and no
+//    template line is stored on the model path; the best decision is never a recapture or an only move.
+export const REVIEW_TEXT_PROMPT_VERSION = 5;
 
 /**
  * `review_text:<gameId>:<color>:v<promptVersion>`: one REVIEW_TEXT row per game side and prompt version (phase-07

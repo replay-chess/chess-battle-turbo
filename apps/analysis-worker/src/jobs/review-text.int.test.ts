@@ -371,23 +371,21 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.equal((await textJobs(g01.id)).filter((j) => j.dedupeKey.endsWith(`:w:v${REVIEW_PROMPT_VERSION}`)).length, 1);
   });
 
-  it("one regenerate for an unusable summary; a bad other field keeps its template without a regenerate", async () => {
+  it("Round 7: a bad model summary or coach line needs no regenerate: the server composes them (READY, every line verified)", async () => {
     await reset(g01.id);
     await requeue(g01.id, "w");
-    // call 1: a summary of unknown ids and a connective with chess in it; call 2: the mock's good answer
+    // a summary of unknown ids and a connective with chess in it: the summary is the server's anyway
     const bad = "Your opponent missed 1.e4 which wins the queen by force.";
-    const fixed = new ScriptedLlm([(a) => ({ ...a, summary: [{ claim: null, say: bad }, { claim: "g999", say: null }] }), (a) => a]);
+    const fixed = new ScriptedLlm([(a) => ({ ...a, summary: [{ claim: null, say: bad }, { claim: "g999", say: null }] })]);
     const telemetry = new RecordingTelemetry();
     assert.equal(await runner(textHandlers({ llm: fixed }).handlers, new RecordingEmitter(), () => null, telemetry).run(["REVIEW_TEXT"]), "done");
-    assert.equal(fixed.calls.length, 2, "one regenerate");
-    // §10.2: review_text.job → llm.parse (each call) and review_text.verify (each check)
+    assert.equal(fixed.calls.length, 1, "no regenerate");
+    // §10.2: review_text.job → llm.parse and review_text.verify
     const spans = telemetry.spans.filter((x) => x.name !== "job");
     assert.deepEqual(
       spans.map((x) => [x.name, x.parent]),
       [
         ["review_text.job", spans[0]!.parent],
-        ["llm.parse", "review_text.job"],
-        ["review_text.verify", "review_text.job"],
         ["llm.parse", "review_text.job"],
         ["review_text.verify", "review_text.job"],
       ],
@@ -398,30 +396,23 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.equal(readyMs[0]!.kind, "distribution");
     assert.ok(readyMs[0]!.value >= 0 && readyMs[0]!.value < 86_400_000, String(readyMs[0]!.value));
     assert.deepEqual({ ...readyMs[0]!.attributes, priority: undefined }, { status: "ready", source: "llm", priority: undefined });
-    const regen = String(fixed.calls[1]!.messages.at(-1)!.content);
-    assert.match(regen, /summary: .*unknown_claim: g999/);
-    assert.match(regen, /chess_in_say/);
-    assert.ok(!regen.includes(bad), "the refused connective is never quoted back");
     const c1 = ReviewContentV1.parse((await review(g01.id, "w")).content);
     assert.ok(!c1.summary.some((s) => s.t.includes(bad)));
-    assert.ok(c1.summary.some((s) => s.v), "the regenerated summary is rendered from claims");
+    assert.ok(c1.summary.length > 0 && c1.summary.every((s) => s.v), "the summary is composed from claims");
+    await assertVerified(g01.id, "w");
 
-    // the coach line is unknown ids only → no regenerate (the summary rendered): that field keeps the template, FALLBACK
+    // the coach line is unknown ids only → no regenerate: the server's coach line (verified), READY
     await reset(g01.id);
     await requeue(g01.id, "w");
     const stubborn = new ScriptedLlm([(a) => ({ ...a, coachLine: [{ claim: "g999", say: null }] })]);
-    const logs: { msg: string; fields: Record<string, unknown> }[] = [];
-    assert.equal(await runner(textHandlers({ llm: stubborn }).handlers, new RecordingEmitter(), () => null, new RecordingTelemetry(), logs).run(["REVIEW_TEXT"]), "done");
+    assert.equal(await runner(textHandlers({ llm: stubborn }).handlers).run(["REVIEW_TEXT"]), "done");
     assert.equal(stubborn.calls.length, 1);
     const row = await review(g01.id, "w");
     const c2 = ReviewContentV1.parse(row.content);
-    assert.equal(row.textStatus, "FALLBACK");
-    assert.equal(c2.coachLine?.v ?? false, false, "the coach line is the template (v:false)");
+    assert.equal(row.textStatus, "READY");
+    assert.equal(c2.coachLine?.v, true, "the server's coach line, verified");
     assert.equal(c2.source, "llm");
-    // FIX-C D: the fallback log says why, by code
-    const line = logs.find((l) => l.msg === "review text fallback");
-    assert.ok(line, "one fallback line");
-    assert.ok((line.fields.reasons as string[]).includes("unknown_claim"), JSON.stringify(line.fields.reasons));
+    await assertVerified(g01.id, "w");
   });
 
   it("FIX-C two-player test: the member who LEFT is never told the opponent abandoned; the facts say who ended it", async () => {
@@ -453,7 +444,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     }
   });
 
-  it("a refusal → the templates for everything (FALLBACK, source template)", async () => {
+  it("a refusal → the server's text for everything (FALLBACK, source template: the model wrote nothing; every line verified)", async () => {
     await reset(g01.id);
     await requeue(g01.id, "w");
     assert.equal(await runner(textHandlers({ mockFault: "refusal" }).handlers).run(["REVIEW_TEXT"]), "done");
@@ -461,7 +452,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     const c = ReviewContentV1.parse(row.content);
     assert.equal(row.textStatus, "FALLBACK");
     assert.equal(c.source, "template");
-    assert.ok([...c.summary, ...c.moments.flatMap((m) => m.why)].every((s) => !s.v));
+    assert.ok([...c.summary, ...c.moments.flatMap((m) => m.why)].every((s) => s.v), "no unverified template line (round 7)");
     assert.equal(row.model, null);
   });
 
@@ -523,7 +514,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
       return { member: Number(u?.bg ?? 0), day: Number(d?.bg ?? 0) };
     };
     const before = await bg();
-    // call 1: a summary of unknown ids (a paid call that forces the regenerate); call 2: the provider is down
+    // call 1: an answer that cannot be read (a paid call that forces the regenerate); call 2: the provider is down
     const inner = createMockTextClient();
     const costs: number[] = [];
     const flaky: WorkerLlm = {
@@ -531,7 +522,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
       async completeJson<T>(req: JsonRequest<T>): Promise<JsonResult<T>> {
         const answer = structuredClone(req.mock?.answer) as Record<string, unknown>;
         if (costs.length === 0) {
-          const r = await inner.completeJson({ ...req, mock: { answer: { ...answer, summary: [{ claim: "g999", say: null }] }, fault: "normal" } });
+          const r = await inner.completeJson({ ...req, mock: { answer: { ...answer, summary: "not a list" }, fault: "normal" } });
           costs.push(r.cost.microUsd);
           return r;
         }

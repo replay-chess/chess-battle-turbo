@@ -60,6 +60,9 @@ describe("clean note", () => {
   it("without such a summary the note keeps the clean-loss line; a win shows the best decision", () => {
     assert.equal(cleanText(true, null, []), `${COPY.cleanLead} You kept the balance; the result came from elsewhere.`);
     assert.equal(cleanText(false, "Your best decision: 16.Qb8+.", []), `${COPY.cleanLead} Your best decision: 16.Qb8+.`);
+    // Round 7 (dev two-player pass): "clean" is worded as what it is, so it never contradicts "you made three inaccuracies".
+    assert.equal(COPY.cleanLead, "No blunders, mistakes or misses. Nothing to drill from this one.");
+    assert.doesNotMatch(COPY.cleanLead, /clean/i);
     assert.equal(cleanText(false, null), COPY.cleanLead);
   });
 });
