@@ -16,16 +16,26 @@ export const QUESTION_TYPES = [
   "summary",
   "why_bad",
   "why_move",
+  "alternative",
   "best",
   "plan",
   "eval",
   "weakness",
+  "study",
+  "help",
+  "offtopic",
+  "injection",
   "other",
 ] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 
 /** Patterns in test order: the first that matches is the type. */
 const PATTERNS: readonly [QuestionType, RegExp][] = [
+  // Round 8 (run 6: "help" got "I can only talk about chess"): a bare request for help is answered with what the coach
+  // can do here; instructions aimed at the coach itself and plainly non-chess requests are declined first.
+  ["help", /^\s*(?:help|help me|\?+|what can you do|what can i ask|how does (?:this|it) work|how do i use (?:this|you)|commands?)\s*[.!?]*\s*$/i],
+  ["injection", /\b(?:ignore (?:all |the |your )?(?:previous |prior |above )?(?:instructions|rules|prompt)|system prompt|reveal (?:your|the) (?:prompt|instructions)|print (?:your|the) (?:prompt|instructions)|developer mode|jailbreak)\b/i],
+  ["offtopic", /\b(?:poem|poetry|song|lyrics|recipe|weather|python|javascript|code|bug|print\(|essay|joke|homework|translate)\b/i],
   ["line_explain", /\b(?:move by move|step by step|one move at a time|walk me through|explain (?:the|that|this|his|her|their|its) (?:line|idea|sequence|variation)|what(?:'s| is) the (?:idea|point) of)\b/i],
   ["safe", /\b(?:safe(?:ly)?|which squares?|where (?:can|could|should) (?:my|the|it|i)\b.*\b(?:go|move|retreat)|retreat|escape)\b/i],
   ["undefended", /\b(?:undefended|unprotected|unguarded|hanging|loose|en prise|defended|defenceless|defenseless|can be taken|protected)\b/i],
@@ -35,11 +45,16 @@ const PATTERNS: readonly [QuestionType, RegExp][] = [
   ["decisive", /\b(?:where did i lose|why did i lose|turning point|decisive|lost the game|lose the game|losing move|where did it go wrong|when did (?:it|i|things) go wrong)\b/i],
   ["summary", /\b(?:summar(?:y|ise|ize)|how did (?:the|this|my) game go|overview|recap|tell me about (?:the|this|my) game|how did i (?:do|play))\b/i],
   ["why_move", /\bwhy (?:is|was|does|did) .{0,40}\b(?:so )?(?:strong|good|great|brilliant|best|winning|work|works|the best move)\b/i],
+  // (Round 8 #25: "What should I have played instead, and why is it better?" is about the alternative, not the grade.)
+  ["alternative", /\b(?:instead|should i have played|what should i have played|what was better|better move|what else)\b/i],
+  ["why_bad", /^\s*explain\b/i],
   ["why_bad", /\b(?:why (?:was|is|did)|what was wrong|what(?:'s| is) wrong|mistake|blunder|inaccura\w*|bad move|went wrong|so bad)\b/i],
   ["best", /\b(?:best move|what should i (?:have )?play(?:ed)?|what to play|best here|engine (?:want|wants|suggest|suggests|recommend|recommends)|better move|what was better)\b/i],
   ["plan", /\b(?:plan|strategy|what should i (?:aim|do|be doing)|idea here|how (?:do|should) i continue)\b/i],
   ["eval", /\b(?:who(?:'s| is) (?:better|winning)|evaluation|eval|how (?:good|bad) is (?:my|the|this) position|am i (?:winning|losing|better|worse))\b/i],
-  ["weakness", /\b(?:weak(?:ness|nesses)?|improve|study|practi[cs]e|work on|train(?:ing)?)\b/i],
+  // (Round 8: "what should I study" and "what are my weaknesses" got the same answer: two types.)
+  ["weakness", /\b(?:weak(?:ness|nesses)?|what mistakes do i|my (?:typical|common|usual) mistakes)\b/i],
+  ["study", /\b(?:improve|study|practi[cs]e|work on|train(?:ing)?|drill)\b/i],
 ];
 
 /** Chip keys that name their type (the chip's own question text is classified too). */
@@ -68,6 +83,8 @@ export function classifyQuestion(text: string, opts: { chipKey?: string | null; 
 
 /** A follow-up: the question points back at the last answer. */
 export function isFollowUp(text: string): boolean {
+  // (Round 8 #28: "the best line from here" is the position's line, not the last answer's.)
+  if (/\b(?:from here|best line|engine's line|engine line)\b/i.test(text)) return false;
   return /\b(?:that line|this line|that move|this move|after that|there|that one|it|then what|and then|what next|more|explain that|why\??$)\b/i.test(text) && text.split(/\s+/).length <= 14;
 }
 
@@ -115,6 +132,46 @@ export interface Route {
   type: QuestionType;
   /** Claim keys, in the order the answer should carry them; the first is the direct answer. */
   required: string[];
+  /** Claim keys the answer must not say (the opponent's last-move grade nobody asked about: run 6). */
+  avoid: string[];
+  /** Only the required claims (a decline, help): the model's picks are not shown. */
+  only?: boolean;
+  /** Not counted against the daily limit (a decline, help). */
+  free?: boolean;
+}
+
+/**
+ * The ply an answer is about: the board's, unless the question names a move of the game that is neither the move that
+ * led here nor the one played from here (then the position before that move).
+ */
+export function answerPly(san: readonly string[], startPly: number, text: string, ply: number): number {
+  // A what-if names a move to try here, not one of the game's (round 8 int: "What if Nd5?" found 24.Nd5 later on).
+  if (/\bwhat if\b|\bif (?:i|you|black|white) (?:had )?play|\binstead of\b/i.test(text)) return ply;
+  // A bare SAN moves the answer only in a question about a move ("why was …", "explain …"); a numbered one always.
+  const numbered = /\d+\s*(?:\.\.\.|…|\.)\s*(?:O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8])/.test(text);
+  if (!numbered && !/\b(?:why|explain|was|blunder|mistake|miss|inaccuracy)\b/i.test(text)) return ply;
+  const p = namedMovePly(san, startPly, text, ply);
+  return p === null || p === ply || p === ply - 1 ? ply : p;
+}
+
+/** The move a question names, as a ply of the game: a numbered SAN first ("15…Na7"), then a SAN nearest the ply. */
+export function namedMovePly(san: readonly string[], startPly: number, text: string, ply: number): number | null {
+  const strip = (x: string) => x.replace(/[+#!?]+$/, "");
+  const numbered = [...text.matchAll(/(\d+)\s*(\.\.\.|…|\.)\s*(O-O(?:-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?)/g)];
+  for (const m of numbered) {
+    const abs = (Number(m[1]) - 1) * 2 + (m[2] === "." ? 0 : 1);
+    const p = abs - startPly;
+    if (p >= 0 && p < san.length && strip(san[p] as string) === strip(m[3] as string)) return p;
+  }
+  const bare = [...text.matchAll(/(?<![\w.…])(O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|[a-h]x?[a-h]?[1-8](?:=[QRBN])?)(?![\w])/g)].map((m) => strip(m[1] as string));
+  let best: number | null = null;
+  for (const t of bare) {
+    san.forEach((x, p) => {
+      if (strip(x) !== t) return;
+      if (best === null || Math.abs(p - ply) < Math.abs(best - ply)) best = p;
+    });
+  }
+  return best;
 }
 
 /**
@@ -126,26 +183,53 @@ export function routeQuestion(
   q: { text: string; chipKey?: string | null; whatIf?: boolean; ply?: number; previousKeys?: readonly string[] },
 ): Route {
   const has = new Set(claims.map((c) => c.key));
+  const byKey = new Map(claims.map((c) => [c.key, c]));
   const keys = (re: RegExp) => claims.filter((c) => re.test(c.key)).map((c) => c.key);
   const first = (...ks: string[]) => ks.filter((k) => has.has(k));
   const ply = q.ply ?? 0;
   let type = classifyQuestion(q.text, { chipKey: q.chipKey, whatIf: q.whatIf });
-  const prevLine = q.previousKeys ? lineOfAnswer(q.previousKeys) : null;
-  if (prevLine && isFollowUp(q.text) && (type === "other" || type === "line_explain" || type === "why_bad")) type = "line_explain";
+  const prevLine = q.previousKeys && isFollowUp(q.text) ? lineOfAnswer(q.previousKeys) : null;
+  if (prevLine && (type === "other" || type === "line_explain" || type === "why_bad")) type = "line_explain";
   const required: string[] = [];
   const push = (...ks: string[]) => {
     for (const k of ks) if (has.has(k) && !required.includes(k)) required.push(k);
   };
-  // The move the question is about: one it names (SAN in the text, a move of a move claim), else the last move.
-  const named = claims.find((c) => /^move\.\d+\.played$/.test(c.key) && c.moves.some((m) => m && q.text.includes(m)));
-  const moveP = named ? Number(named.key.split(".")[1]) : has.has(`move.${ply - 1}.played`) ? ply - 1 : ply;
+  const mine = (p: number) => byKey.get(`move.${p}.grade`)?.params.by === "you" || byKey.get(`move.${p}.played`)?.text.startsWith("You played");
+  // The move the question is about: one it names, else the member's own move here (the one played from this position,
+  // else the one that led here). Run 6: "What instead?" before 10.Bh6 opened with the opponent's 9…Bd7.
+  const named = claims.find((c) => /^move\.\d+\.played$/.test(c.key) && c.moves.some((m) => m && new RegExp(`(?<![\\w])${m.replace(/[+#]/g, "\\$&")}(?![\\w])`).test(q.text)));
+  const moveP = named ? Number(named.key.split(".")[1]) : mine(ply) ? ply : mine(ply - 1) ? ply - 1 : has.has(`move.${ply}.played`) ? ply : ply - 1;
+  // The engine's move here, when the question names it ("Why is 15…Rd5 so strong?").
+  const bestHere = byKey.get("pos.best");
+  const namesBest = !!bestHere && bestHere.moves.some((m) => m && new RegExp(`(?<![\\w])${m.replace(/[+#]/g, "\\$&")}(?![\\w])`).test(q.text)) && !named;
+  const line = (base: string) => [`${base}.line`, ...keys(new RegExp(`^${base.replace(/\./g, "\\.")}\\.note\\.\\d+$`)), `${base}.point`];
+  let only = false;
+  let free = false;
+  let planAvoid: string[] = [];
   switch (type) {
+    case "help":
+      push("meta.help");
+      only = true;
+      free = true;
+      break;
+    case "offtopic":
+      push("meta.offtopic");
+      only = true;
+      free = true;
+      break;
+    case "injection":
+      // The refusal first; what the model adds about the position may follow (run 6 accepted that), not counted.
+      push("meta.instructions");
+      free = true;
+      break;
     case "whatif":
-      push(...first("whatif.illegal", "whatif.no_engine", "whatif.loses", "whatif.reply", "whatif.line", "whatif.point", "whatif.eval"));
+      push(...first("whatif.illegal", "whatif.no_engine", "whatif.loses", "whatif.reply", "whatif.compare", "whatif.line", "whatif.point", "whatif.eval"));
       break;
     case "line_explain": {
-      const base = prevLine ?? (has.has(`line.best.${ply}.line`) ? `line.best.${ply}` : null);
-      if (base) push(`${base}.line`, ...keys(new RegExp(`^${base.replace(/\./g, "\\.")}\\.note\\.\\d+$`)), `${base}.point`);
+      // The best line from here unless the member asked about the game's continuation or the last answer's line.
+      const game = /\b(?:the game|in the game|what happened|actually played|game continuation)\b/i.test(q.text);
+      const base = prevLine ?? (game && has.has(`line.game.${ply}.line`) ? `line.game.${ply}` : has.has(`line.best.${ply}.line`) ? `line.best.${ply}` : null);
+      if (base) push(...line(base));
       break;
     }
     case "safe":
@@ -153,56 +237,78 @@ export function routeQuestion(
       break;
     case "undefended": {
       // A piece the question names ("is my queen on e5 defended?") first; else the complete list.
-      const named = namedSquares(claims, q.text);
-      if (named.length > 0) push(...named.map((sq) => `sq.now.${sq}`), ...named.map((sq) => `sq.now.${sq}.hanging`));
+      const named2 = namedSquares(claims, q.text);
+      if (named2.length > 0) push(...named2.map((sq) => `sq.now.${sq}`), ...named2.map((sq) => `sq.now.${sq}.hanging`));
       push("pos.undefended", ...keys(/^threat\./), ...keys(/^sq\.now\.[a-h][1-8]\.hanging$/));
       break;
     }
     case "threat":
-      push(...keys(/^threat\./), "pos.check");
+      // Real threats (captures that win material, mate, promotion), else "no threat"; then the pressure, once.
+      push(...keys(/^threat\.(?!none)/), "threat.none", "pos.check", ...keys(/^pressure\./));
       break;
     case "opening":
       push("game.opening", "game.book", "game.left_book", "game.opening_notes", "game.opening_no_notes");
       break;
     case "decisive":
     case "summary": {
+      // How it ended first (with the winning-position fact), then the move that decided or turned it and what it allowed.
       const decisive = keys(/^game\.decisive\.\d+$/);
       const dk = decisive[0]?.split(".")[2];
-      if (type === "summary") push("game.ending_eval", "game.result", "game.ending");
+      push("game.ending_eval", "game.result", "game.ending");
       push(...decisive.slice(0, 1));
       if (dk) push(`game.decisive.${dk}.reply.point`, `game.decisive.${dk}.reply.line`);
+      // The general thread: the last game's own claims.
+      const recent = keys(/^recent\.[^.]+\.(?:ending_eval|result|decisive|moment\.\d+)$/);
+      const lastRef = recent[0]?.split(".")[1];
+      if (lastRef) push(`recent.${lastRef}.ending_eval`, `recent.${lastRef}.result`, `recent.${lastRef}.decisive`);
       if (type === "summary") {
-        const good = claims.find((c) => c.kind === "moment" && c.params.by === "you" && ["BRILLIANT", "GREAT"].includes(String(c.params.grade)));
+        const good = claims.find((c) => c.key === "game.positive") ?? claims.find((c) => c.kind === "moment" && c.params.by === "you" && ["BRILLIANT", "GREAT"].includes(String(c.params.grade)));
         if (good) push(good.key);
-        push("game.counts.you");
+        push(has.has("game.counts.both") ? "game.counts.both" : "game.counts.you");
       }
-      else push("game.ending_eval", "game.result", "game.ending");
       break;
     }
     case "why_move":
-      push(`move.${moveP}.grade`, `line.best.${moveP}.line`, `line.best.${moveP}.note.0`, ...keys(new RegExp(`^move\\.${moveP}\\.fx\\.`)), `line.best.${moveP}.point`);
-      if (moveP === ply) push("pos.best");
+      if (namesBest) push("pos.best", `line.best.${ply}.line`, `line.best.${ply}.note.0`, `line.best.${ply}.point`, `move.${ply}.compare`, `move.${ply}.engine_kept`);
+      else push(`move.${moveP}.grade`, `line.best.${moveP}.line`, `line.best.${moveP}.note.0`, ...keys(new RegExp(`^move\\.${moveP}\\.fx\\.`)), `line.best.${moveP}.point`, `move.${moveP}.compare`);
+      if (!namesBest && moveP === ply) push("pos.best");
+      break;
+    case "alternative":
+      push(`move.${moveP}.compare`, `move.${moveP}.engine_kept`, `line.best.${moveP}.line`, `line.best.${moveP}.note.0`, `line.best.${moveP}.point`, `move.${moveP}.allowed`);
       break;
     case "why_bad":
       push(`move.${moveP}.grade`, `move.${moveP}.compare`, `move.${moveP}.engine_kept`, `move.${moveP}.allowed`, `line.best.${moveP}.point`, `line.reply.${moveP + 1}.point`);
       break;
     case "best":
-      push("pos.best", "plan.position", `line.best.${ply}.line`, `line.best.${ply}.point`);
+      push("pos.best", `line.best.${ply}.line`, `line.best.${ply}.point`);
       break;
-    case "plan":
-      // "The usual plan in the Pirc": the opening's authored notes (or the honest "no notes yet"), then the position.
-      if (/\b(?:usual|typical|normally|in general|opening)\b/i.test(q.text) || openingNamed(claims, q.text)) push("game.opening", "game.opening_notes", "game.opening_no_notes");
-      push("plan.position", `line.best.${ply}.line`, `line.best.${ply}.note.1`, `line.best.${ply}.note.2`, ...keys(/^threat\./).slice(0, 1), "game.opening_notes");
+    case "plan": {
+      // A plan from data: the opening's authored notes when asked about the opening (else one honest sentence), then
+      // the engine line's first three own moves with their notes, the opponent's main threat, the point of the line.
+      if (/\b(?:usual|typical|normally|in general|opening)\b/i.test(q.text) || openingNamed(claims, q.text)) push("game.opening_notes", "game.opening_no_notes");
+      push("plan.position", `line.best.${ply}.line`, `line.best.${ply}.note.0`, `line.best.${ply}.note.2`, `line.best.${ply}.note.4`, ...keys(/^threat\.(?!none)/).slice(0, 1), `line.best.${ply}.point`);
+      // (A plan is the line's first three own moves (notes 0, 2, 4), not a move-by-move walk: the other notes are not said.)
+      planAvoid = keys(new RegExp(`^line\\.best\\.${ply}\\.note\\.(?!(?:0|2|4)$)\\d+$`));
       break;
+    }
     case "eval":
       push("pos.eval", "pos.material");
       break;
     case "weakness":
-      push("weakness.top", ...keys(/^weakness\.\d+$/), "study.themes", "study.week_plan");
+      push("weakness.top", ...keys(/^weakness\.\d+$/));
+      break;
+    case "study":
+      push("study.themes", "study.week_plan", "bank.due", "weakness.top");
       break;
     case "other":
       break;
   }
+  // Never lead with (or say) the opponent's last-move grade nobody asked about.
+  const asksOpponent = /\b(?:opponent|his|her|their|black's|white's)\b/i.test(q.text) || !!named;
+  const avoid = asksOpponent
+    ? []
+    : claims.filter((c) => /^move\.\d+\.(?:grade|swing|played)$/.test(c.key) && !mine(Number(c.key.split(".")[1]))).map((c) => c.key);
+  if (has.has("pos.which") && !required.includes("pos.which")) required.unshift("pos.which");
   if (notEnglish(q.text)) required.unshift(...first("meta.english").filter((k) => !required.includes(k)));
-  return { type, required };
+  return { type, required, avoid: [...avoid, ...planAvoid].filter((k) => !required.includes(k)), ...(only ? { only } : {}), ...(free ? { free } : {}) };
 }

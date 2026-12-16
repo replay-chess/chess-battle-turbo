@@ -164,16 +164,36 @@ export type StopOutcome = "stopped" | "noop" | "not_found";
  * finished message is a no-op; a message that is not the viewer's is `not_found`.
  */
 export async function requestStop(db: Db, viewer: Pick<Viewer, "id">, ref: string, now: Date): Promise<StopOutcome> {
-  const rows = await db.$queryRaw<{ found: unknown; stopped: unknown }[]>(Prisma.sql`
+  // Round 8 (run 6: Stop at 0.4 s, before `meta`, then Try again → 409 for two minutes): the page that has no ref yet
+  // stops by its question's clientId; the answer row is the one whose question carries it.
+  const byClient = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ref);
+  const target = byClient
+    ? Prisma.sql`SELECT c.id, c.status FROM coach_messages c JOIN coach_messages u ON u.id = c."questionId"
+                  WHERE u."clientId" = ${ref}::uuid AND u."userId" = ${viewer.id} AND c."userId" = ${viewer.id} AND c.role = 'COACH'::"CoachRole"`
+    : Prisma.sql`SELECT id, status FROM coach_messages WHERE "referenceId" = ${ref} AND "userId" = ${viewer.id}`;
+  const once = async () =>
+    (
+      await db.$queryRaw<{ found: unknown; stopped: unknown }[]>(Prisma.sql`
     WITH target AS (
-      SELECT id, status FROM coach_messages WHERE "referenceId" = ${ref} AND "userId" = ${viewer.id}
+      ${target}
     ), stop AS (
       UPDATE coach_messages c SET "stopRequestedAt" = COALESCE(c."stopRequestedAt", ${at(now)})
         FROM target WHERE c.id = target.id AND target.status = 'STREAMING'::"CoachMessageStatus"
       RETURNING c.id
     )
-    SELECT (SELECT count(*) FROM target) AS found, (SELECT count(*) FROM stop) AS stopped`);
-  const r = rows[0];
+    SELECT (SELECT count(*) FROM target) AS found, (SELECT count(*) FROM stop) AS stopped`)
+    )[0];
+  let r = await once();
+  // A Stop by clientId can arrive before the ask has stored its question (a Stop at 0.4 s, the ask still in auth or
+  // context): the beacon's request waits for it, up to STOP_WAIT_MS (the page has gone on; nobody waits on this).
+  for (let waited = 0; byClient && (!r || num(r.found) === 0) && waited < STOP_WAIT_MS; waited += STOP_POLL_MS) {
+    await new Promise((res) => setTimeout(res, STOP_POLL_MS));
+    r = await once();
+  }
   if (!r || num(r.found) === 0) return "not_found";
   return num(r.stopped) > 0 ? "stopped" : "noop";
 }
+
+/** How long a Stop by clientId waits for its question to be stored, and how often it looks (round 8). */
+const STOP_WAIT_MS = 4_000;
+const STOP_POLL_MS = 250;

@@ -215,6 +215,8 @@ function readsAnyClaim(c: Claims): string | null {
 export function connectiveProblem(text: string): string | null {
   const t = text.trim();
   if (!t || !/[A-Za-z]/.test(t)) return "empty";
+  // (Live r8d: a lead ". Also," made the sentence ". Also, your most common mistake …".)
+  if (/^[^A-Za-z]/.test(t)) return "punctuation first";
   if (t.length > ANSWER_LIMITS.sayChars) return "too long";
   if (/[<>[\]{}"`]|https?:|www\.|@/.test(t)) return "markup or link";
   if (NOTATION_RE.test(t)) return "notation";
@@ -304,7 +306,7 @@ type Pending = { lead: string | null; claims: Claim[]; joiner: string | null; id
 /* Connectives by what they mean (Round 7, the composer): a word that claims a relation is used only where the claims
  * have it. */
 /** Contrast: only between server-marked contrasting claims (played vs the engine's choice, before vs after). */
-const CONTRAST_RE = /^(?:but|yet|whereas|however|instead|still|though|although|on the other hand|by contrast|in contrast|while)\b/i;
+const CONTRAST_RE = /^(?:but|yet|whereas|however|instead|still|though|although|even though|even so|on the other hand|by contrast|in contrast|while|despite that|nevertheless|nonetheless)\b/i;
 /** Time: only when the second claim is about a later move. */
 const TIME_RE = /^(?:then|and then|after that|next|afterwards|later|later on|finally)\b/i;
 /** Addition: never the first words of an answer ("Another theme …", "Also, …"). */
@@ -384,11 +386,22 @@ export class AnswerRenderer {
 
   constructor(
     private readonly catalogue: Catalogue,
-    private readonly opts: { scope?: VerifyScope; maxSentences?: number; required?: readonly string[]; eager?: boolean } = {},
+    private readonly opts: {
+      scope?: VerifyScope;
+      maxSentences?: number;
+      required?: readonly string[];
+      eager?: boolean;
+      /** Claim keys never said (route.avoid: the opponent's last-move grade nobody asked about). */
+      avoid?: readonly string[];
+      /** Claim keys the thread's last two answers said: not restated unless it is the direct answer (round 8). */
+      recent?: readonly string[];
+    } = {},
   ) {
     this.byId = new Map(catalogue.claims.map((c) => [c.id, c]));
     this.byKey = new Map(catalogue.claims.map((c) => [c.key, c]));
-    this.required = (opts.required ?? []).filter((k) => this.byKey.has(k));
+    // (A required claim the last two answers said is referenced by them, not said again, unless it is the direct answer.)
+    const recent = new Set(opts.recent ?? []);
+    this.required = (opts.required ?? []).filter((k, i) => this.byKey.has(k) && (i === 0 || !recent.has(k)));
   }
 
   /** The number of sentences returned so far. */
@@ -510,6 +523,13 @@ export class AnswerRenderer {
       if (this.pending) this.pending.joiner = null;
       return [];
     }
+    // Round 8: a claim the route says not to say, or one the last two answers said (cross-answer de-duplication).
+    if ((this.opts.avoid ?? []).includes(claim.key) || ((this.opts.recent ?? []).includes(claim.key) && claim.key !== this.required[0])) {
+      this.problems.push({ index: i, kind: "repeat", detail: `avoid: ${claim.key}` });
+      if (this.pending && this.pending.claims.length === 0) this.pending = null;
+      if (this.pending) this.pending.joiner = null;
+      return [];
+    }
     // "I can't tell you (more about) that" once the answer said something: it contradicts the answer (run 5 Q9, Q33).
     if (CANT_TELL.has(claim.key) && (this.saidSomething() || this.pending?.claims.some((c) => c.kind !== "meta"))) {
       this.problems.push({ index: i, kind: "composer", detail: "can't-tell after an answer" });
@@ -560,6 +580,8 @@ export class AnswerRenderer {
       if (!l) return "empty";
       if (this.leadsUsed.has(norm)) return "lead used twice";
       if (this.count === 0 && (ADDITIVE_RE.test(l) || CONTRAST_RE.test(l) || TIME_RE.test(l) || CONJUNCTION_LEAD_RE.test(l))) return "answer opens with a connective";
+      // (Live r8h: "First, you are winning …" as the sixth sentence.)
+      if (this.count > 0 && /^(?:first|firstly|to begin|to start|first of all)\b/i.test(l)) return "an opening word mid-answer";
       if (CONTRAST_RE.test(l) && !contrasts(this.lastClaim, first)) return "contrast without contrasting claims";
       if (/^instead\b/i.test(l) && /\binstead\b/i.test(first.text)) return "instead twice";
       if (TIME_RE.test(l) && !follows(this.lastClaim, first)) return "time word without a later move";
@@ -591,9 +613,37 @@ export class AnswerRenderer {
   }
 
   /** The claim's text here: the short form when what it refers to was just said. */
+  /**
+   * Round 8 (run 6: "After 14…Qxd6" three times in one answer, "+5.4" three times): a position frame an earlier sentence
+   * of the answer opened with is not said again, and an evaluation already said is not repeated in brackets. Each
+   * trimmed form is used only when it passes the verifier (the caller tries the forms in order).
+   */
+  private trimmed(c: Claim, prevText: string | null = null): Claim[] {
+    const said = [...this.shownText, ...(prevText ? [prevText] : [])];
+    let text = c.text;
+    const frame = /^((?:After [^,]{2,30}|In your (?:last|previous) game|In this game), )/.exec(text)?.[1];
+    if (frame && said.some((t) => t.startsWith(frame))) text = text.slice(frame.length).replace(/^./, (x) => x.toUpperCase());
+    const nums = [...text.matchAll(/ \(([+−-]?\d+\.\d|M\d+) for (?:White|Black)\)/g)];
+    for (const n of nums) if (said.some((t) => t.includes(`${n[1]} for `))) text = text.replace(n[0], "");
+    return text === c.text ? [] : [{ ...c, text }];
+  }
+
   private formOf(c: Claim, prev: Claim | null = null): Claim[] {
-    if (!c.short || !c.anchor) return [c];
+    return [...this.formOf0(c, prev).flatMap((x) => [...this.trimmed(x, prev?.text ?? null), x])];
+  }
+
+  private formOf0(c: Claim, prev: Claim | null = null): Claim[] {
     const last = prev ?? this.lastClaim;
+    // (Several short forms, each with its own anchor: the one whose anchor holds.)
+    for (const sf of c.shorts ?? []) if (sf.anchor.startsWith("last:") && !!last && sf.anchor.slice(5).split("|").includes(last.key)) return [{ ...c, text: sf.text }, c];
+    if (!c.short || !c.anchor) return [c];
+    if (c.anchor.startsWith("seq:")) {
+      // A note in sequence: its line was said in this answer, and no later note of that line yet.
+      const [, key, idx] = /^seq:(.+):(\d+)$/.exec(c.anchor) ?? [];
+      const lineSaid = this.shownKeys.has(`${key}.line`) || prev?.key === `${key}.line`;
+      const later = [...this.shownKeys].some((k) => k.startsWith(`${key}.note.`) && Number(k.split(".").pop()) > Number(idx));
+      return lineSaid && !later ? [{ ...c, text: c.short }, c] : [c];
+    }
     const said = c.anchor.startsWith("fact:")
       ? this.asserted.has(c.anchor.slice(5)) || (!!prev && (prev.facts ?? []).includes(c.anchor.slice(5)))
       : c.anchor.startsWith("last:")
@@ -699,7 +749,11 @@ export class AnswerRenderer {
 }
 
 /** Renders a whole item list at once (replays, the worker, tests). */
-export function renderAnswer(catalogue: Catalogue, raw: readonly unknown[], opts: { scope?: VerifyScope; maxSentences?: number; required?: readonly string[]; eager?: boolean } = {}): { sentences: RenderedSentence[]; problems: ItemProblem[] } {
+export function renderAnswer(
+  catalogue: Catalogue,
+  raw: readonly unknown[],
+  opts: { scope?: VerifyScope; maxSentences?: number; required?: readonly string[]; eager?: boolean; avoid?: readonly string[]; recent?: readonly string[] } = {},
+): { sentences: RenderedSentence[]; problems: ItemProblem[] } {
   // (Whole lists: the required claims are said even with no model item: code answers, the review's server text.)
   const r = new AnswerRenderer(catalogue, { eager: true, ...opts });
   const sentences: RenderedSentence[] = [];
@@ -720,9 +774,24 @@ export function assemblyOf(s: RenderedSentence): StoredAssembly | null {
 }
 
 /** Re-renders a stored sentence from a rebuilt catalogue: null when a key is gone or the sentence does not pass. */
-export function rerender(catalogue: Catalogue, a: StoredAssembly, scope?: VerifyScope): RenderedSentence | null {
+export function rerender(catalogue: Catalogue, a: StoredAssembly, scope?: VerifyScope, storedText?: string): RenderedSentence | null {
   const claims = a.k.map((k) => catalogue.claims.find((c) => c.key === k));
   if (claims.some((c) => !c) || claims.length === 0) return null;
+  // Round 8: the sentence as it was shown (its short or trimmed form depended on the sentences before it) when it still
+  // passes today's verifier; else re-rendered from its claims.
+  // (Its words must come from the claims and connectives it was built from: "(stale text)" is not that sentence.)
+  const pool = new Set(
+    [...(claims as Claim[]).flatMap((c) => [c.text, c.short ?? "", ...(c.shorts ?? []).map((x) => x.text)]), a.l ?? "", a.j ?? "", "it then before after"]
+      .join(" ")
+      .toLowerCase()
+      .match(/[a-z']+/g) ?? [],
+  );
+  const own = (storedText ?? "").toLowerCase().match(/[a-z']+/g) ?? [];
+  if (storedText && own.length > 0 && own.every((w) => pool.has(w))) {
+    const quoted = (claims as Claim[]).some((c) => c.quoted);
+    const r0 = quoted ? null : verifySentence(storedText, scope ?? catalogue.verifyScope);
+    if (quoted || r0?.ok) return { text: storedText, keys: a.k, ids: (claims as Claim[]).map((c) => c.id), lead: a.l ?? null, joiner: a.j ?? null, checks: r0?.ok ? r0.checks : [], ...(a.s ? { forms: a.s } : {}) };
+  }
   const list = (claims as Claim[]).map((c, i) => (a.s?.[i] === 1 && c.short ? { ...c, text: c.short } : c));
   const lead = a.l && !connectiveProblem(a.l) ? a.l : null;
   const joiner = a.j && !connectiveProblem(a.j) ? a.j : null;

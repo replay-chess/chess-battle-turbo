@@ -17,8 +17,10 @@
 // sentences carry their claim keys; the history is the keys shown). Rows of 6 and below are never replayed as they
 // are, reused or fed back. 8 (Round 7): the server routes the question and says the claims that answer it first
 // (<said>); the composer drops repeats, uses short forms ("In that line, …") and checks every connective's meaning; a
-// stored assembly may carry `s` (short forms).
-export const PROMPT_VERSION = 8;
+// stored assembly may carry `s` (short forms). 9 (Round 8): new and reworded game claims (threats by SEE, pressure,
+// relative pins, quiet-move notes, the position a named move is answered at, the engine's verdict beside a material
+// count, the what-if comparison).
+export const PROMPT_VERSION = 9;
 
 /** The build canary inside SYSTEM_V1 (never in the facts, never in an answer). */
 export const PROMPT_CANARY = "RC-CANARY-7c3e91a4";

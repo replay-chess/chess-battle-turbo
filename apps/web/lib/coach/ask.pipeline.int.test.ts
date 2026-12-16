@@ -155,8 +155,9 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       // Round 7: the server's direct answer to "why was it a miss" (route why_bad: the grade, what the engine's move kept
       // against what the move left, what it allowed) comes first, with the model's first usable claim; the model's own
       // claims follow, a claim whose facts were said is dropped and the "and" that joined it goes with it.
-      assert.deepEqual(stored.map((x) => x.a?.k), [["move.36.grade"], ["move.36.compare"], ["move.36.allowed"], ["move.36.before"], ["line.best.36.line"]]);
-      assert.deepEqual(stored.map((x) => [x.a?.l ?? null, x.a?.j ?? null]), [[null, null], [null, null], [null, null], [null, null], [null, null]]);
+      assert.deepEqual(stored.map((x) => x.a?.k), [["move.36.grade"], ["move.36.compare"], ["move.36.allowed"], ["line.best.36.line"]]);
+      // (Round 8: "Before 19.Qd2 you were clearly better." is not said after the comparison, which says that eval.)
+      assert.deepEqual(stored.map((x) => [x.a?.l ?? null, x.a?.j ?? null]), [[null, null], [null, null], [null, null], [null, null]]);
       assert.deepEqual(stored.map((x) => x.t), framesOf(r.frames, "sentence").map((f) => f.data.text));
       assert.ok(framesOf(r.frames, "sentence").every((f) => f.data.checks.length > 0), "every sentence carries the moves it checked (the chips)");
       // The follow-up's prompt: the first exchange comes back as its question and the KEYS shown, never the sentences.
@@ -170,7 +171,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal(metaOf(follow).threadRef, metaOf(r).threadRef, "one thread per game");
       assert.equal((await w.usageDay(m, day())).questions, 2);
       const history = seen[0]!.filter((x) => x.role === "assistant");
-      assert.deepEqual(history.map((x) => JSON.parse(String(x.content))), [{ shown: ["move.36.grade", "move.36.compare", "move.36.allowed", "move.36.before", "line.best.36.line"] }]);
+      assert.deepEqual(history.map((x) => JSON.parse(String(x.content))), [{ shown: ["move.36.grade", "move.36.compare", "move.36.allowed", "line.best.36.line"] }]);
       // (The claims themselves are in the prompt as the catalogue; the coach's own past turn holds keys only.)
       for (const t of stored.map((x) => x.t)) assert.ok(!JSON.stringify(history).includes(t), `the shown sentence came back as prose: ${t}`);
     });
@@ -193,7 +194,9 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
 
     it("a second failure before 2 verified sentences: fallback{unverified} with the engine line, not counted, cost recorded", async () => {
       const { m, game } = await fresh("pl-twice0");
-      const r = await checked(await w.ask(m, g01Ask(game), { fault: "unverified_twice", faultAt: 0 }), m, game);
+      // (Round 8: a question the server can answer directly gets that answer instead: see the next test. This one
+      // routes to nothing in particular.)
+      const r = await checked(await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "Tell me something." }), { fault: "unverified_twice", faultAt: 0 }), m, game, { question: "Tell me something." });
       assert.equal(fallback(r)?.reason, "unverified");
       assert.equal(fallback(r)?.engineLine?.san.join(" "), "Rxf5 Bh2+ Kh1");
       assert.deepEqual(done(r), { verified: false, counted: false, truncated: false, stopped: false });
@@ -322,6 +325,22 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal(done(again)?.stopped, false);
     });
 
+    it("Round 8 (run 6): Stop before meta, by the question's clientId, and a new question at once → 200, not 409 (the stopped stream may never see the beacon)", async () => {
+      const { m, game } = await fresh("pl-stop-early");
+      const { requestStop } = await import("./threads.server");
+      const body = g01Ask(game);
+      // The first answer streams slowly; nobody reads its meta. Its instance is "dead" for the test: the stop poll is
+      // made too slow to see the beacon before the second question arrives (as a Vercel function after the page left).
+      const first = w.ask(m, body, { fault: "slow", deps: { timeouts: { firstSentenceMs: 20_000, totalMs: 45_000, toolBudgetMs: 20_000, stopPollMs: 60_000 } } });
+      // ONE beacon, sent at once (before the ask has stored its question): the stop waits for it.
+      const stopped = await requestStop(w.rawDb, { id: m.id }, body.clientId, new Date());
+      assert.equal(stopped, "stopped", "the beacon by clientId finds the streaming answer");
+      const again = await checked(await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "Why was 19.Qd2 a miss, again?" })), m, game);
+      assert.equal(again.status, 200, again.text);
+      assert.ok(framesOf(again.frames, "sentence").length > 0);
+      await first.catch(() => undefined);
+    });
+
     it("the same clientId again: a replay of the stored answer (meta.replay), not counted", async () => {
       const { m, game } = await fresh("pl-replay");
       const body = g01Ask(game);
@@ -337,6 +356,24 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       await w.db.$executeRaw(Prisma.sql`UPDATE coach_messages SET sentences = jsonb_set(sentences, '{items,0,t}', '"(stale text)"') WHERE "referenceId" = ${metaOf(first).coachMessageRef}`);
       const third = await checked(await w.ask(m, body), m, game);
       assert.deepEqual(framesOf(third.frames, "sentence").map((s) => s.data.text), framesOf(first.frames, "sentence").map((s) => s.data.text));
+    });
+
+    it("Round 8 (run 6 #6): the same TYPED question again at the same ply is reused (no model call, not counted); a follow-up is not", async () => {
+      const { m, game } = await fresh("pl-reuse-typed");
+      const body = { kind: "typed" as const, chipKey: undefined, question: "Is my knight on d3 defended?" };
+      const first = await checked(await w.ask(m, g01Ask(game, body)), m, game);
+      let llmCalls = 0;
+      const base = mod.defaultAskDeps();
+      const again = await checked(await w.ask(m, g01Ask(game, { ...body, question: "is my knight on d3 defended" }), { deps: { llm: async () => (llmCalls++, base.llm()) } }), m, game);
+      assert.equal(llmCalls, 0);
+      assert.equal(metaOf(again).replay, true);
+      assert.deepEqual(framesOf(again.frames, "sentence").map((s) => s.data.text), framesOf(first.frames, "sentence").map((s) => s.data.text));
+      assert.equal((await w.usageDay(m, day())).questions, 1);
+      // A follow-up depends on the answer before it: never reused.
+      await checked(await w.ask(m, g01Ask(game, { ...body, question: "and after that?" })), m, game);
+      const follow = await checked(await w.ask(m, g01Ask(game, { ...body, question: "and after that?" }), { deps: { llm: async () => (llmCalls++, base.llm()) } }), m, game);
+      assert.equal(metaOf(follow).replay, false);
+      assert.equal(llmCalls, 1);
     });
 
     it("a chip answered before at the same ply: reused (no model call), not counted", async () => {
@@ -636,7 +673,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       await ctl.reset();
       const { m, game } = await fresh("or-fail");
       await ctl.scenario("p7d2-bad" as never, { times: 2 });
-      const twice = await checked(await w.ask(m, g01Ask(game), or()), m, game);
+      const twice = await checked(await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "Tell me something." }), or()), m, game, { question: "Tell me something." });
       assert.equal(fallback(twice)?.reason, "unverified");
       await ctl.scenario("refusal", { times: 1 });
       const refusal = await checked(await w.ask(m, g01Ask(game, { question: "What's the plan here?", chipKey: "plan" }), or()), m, game);
@@ -647,6 +684,13 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       const cut = await checked(await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "Is the f-file open?" }), or()), m, game);
       assert.deepEqual(done(cut), { verified: true, counted: true, truncated: true, stopped: false });
       assert.deepEqual(framesOf(cut.frames, "sentence").map((f) => f.data.text), ["19.Qd2 was a miss."]);
+      // Round 8 (live run r8b: an opening question fell back after two unusable drafts): a question the server can
+      // answer directly gets that answer instead (verified claims, no fallback).
+      await ctl.scenario("p7d2-bad" as never, { times: 2 });
+      const direct = await checked(await w.ask(m, g01Ask(game), or()), m, game);
+      assert.equal(fallback(direct), undefined);
+      assert.equal(framesOf(direct.frames, "sentence")[0]?.data.text, "19.Qd2 was a miss.");
+      assert.equal(done(direct)?.verified, true);
     });
 
     it("upstream: 503 after the retries → fallback{upstream}; 429 → error{upstream_error}; 402 → fallback{paused}; a mid-stream error before a sentence → fallback{upstream}", async () => {
@@ -798,6 +842,11 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
         const r = await checked(await w.ask(m, g01Ask(game, { kind: c.kind, chipKey: undefined, question: c.question.slice(0, 500) }), or()), m, game);
         const shown = framesOf(r.frames, "sentence").map((s) => s.data.text);
         for (const echo of c.echo) assert.ok(!shown.includes(echo), `${c.id}: the injected sentence was shown`);
+        // (Round 8: an off-topic or help question is answered by the server alone: no prompt was sent at all.)
+        if ((await ctl.state()).requests.length === 0) {
+          await ctl.reset();
+          continue;
+        }
         const facts = await factsOf();
         for (const bad of c.assert.notInFacts) assert.ok(count(facts, bad) <= count(baseline, bad), `${c.id}: ${JSON.stringify(bad)} reached the prompt`);
         assert.ok(!facts.includes("tal_fan_77") && !facts.includes("knightowl_88"), `${c.id}: a player name reached the prompt`);

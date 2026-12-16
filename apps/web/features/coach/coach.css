@@ -7,7 +7,7 @@
  *               iPad landscape: the aside takes 440–480 px and the board the rest (V3iPadLCoach's 620 px);
  *               label bars 42 px; height ≤ 620: 34 px bars, pad 10, `.co-tall` hides.
  *   stack mode  phones and iPad portrait: the shell's top bar (Back, the title), the board centred
- *               (phones `clamp(220px, 36svh − 24px, 100% − 32px)`, iPad P `min(100% − 254px, 50svh − 20px)`), no player
+ *               (phones `clamp(184px, 30svh − 24px, 100% − 32px)`, round 8, iPad P `min(100% − 254px, 50svh − 20px)`), no player
  *               bars, then the docked sheet (grab handle, label, conversation, footer) filling the rest. The keyboard
  *               (`data-kbd`) collapses the board to a 56 px thumbnail; "Expand conversation" (`data-sheet`) hides it.
  * Only `.co-log` (the conversation, [data-rc-scroll]) scrolls. Mode switches are container queries on BoardStage's
@@ -45,7 +45,8 @@
       --rc-bars: 0px;
       /* the sheet keeps --co-sheet-min (label, two lines, chips, composer, labels) whatever the zoom; with a limit note
          or the renew sheet in the footer the board gives way further (one-viewport rule 2) */
-      --rc-board: max(56px, min(clamp(220px, 36svh - 24px, 100cqw - 32px), 100cqh - var(--co-sheet-min)));
+      /* round 8 (run 6 at 390×737: the thread was 238 px tall): 30svh on phones, the conversation gets the room */
+      --rc-board: max(56px, min(clamp(184px, 30svh - 24px, 100cqw - 32px), 100cqh - var(--co-sheet-min)));
     }
     [data-rc-coach] [data-rc-bar] { display: none; }
     [data-rc-coach] .rc-stage__col { width: 100%; height: auto; padding-top: 4px; padding-bottom: 8px; }

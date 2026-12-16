@@ -248,6 +248,11 @@ export type CoachContext = z.infer<typeof CoachContext>;
 export const COACH_THREAD_PAGE_MAX = 30;
 
 export const CoachRefParams = z.object({ ref: Ref });
+/**
+ * CO-9's target: the answer's ref, or (round 8: a Stop before `meta`, when the page has no ref yet) the question's
+ * clientId, so the stream that never told the page its ref can still be stopped.
+ */
+export const CoachStopParams = z.object({ ref: z.union([Ref, z.string().uuid()]) });
 export type CoachRefParams = z.infer<typeof CoachRefParams>;
 
 export const CoachThreadMessagesQuery = z.strictObject({

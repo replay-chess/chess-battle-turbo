@@ -17,6 +17,7 @@
 // test/integration/coach-query-budget.int.test.ts): the partial uniques coach_messages_streaming_key and
 // coach_messages_user_client_key, coach_messages_threadId_createdAt_idx, the PKs and the referenceId uniques.
 // Refs are generated here (Prisma's cuid() default runs in the client, not in SQL), in the wire `Ref` shape.
+import { isFollowUp } from "@repo/chess-analysis/coach/route";
 import { newGameRef } from "@repo/db/games";
 import { Prisma } from "@repo/db";
 import { buildAnnotations, buildFallback, buildSentences, parseAnnotations, parseFallback, parseSentences } from "@repo/db/json";
@@ -74,10 +75,18 @@ export function askPrestreamSql(i: AskInsert): Prisma.Sql {
        WHERE "userId" = ${i.userId} AND status = 'STREAMING'::"CoachMessageStatus"
          AND "createdAt" < ${now} - interval '${Prisma.raw(String(STREAMING_STALE_SEC))} seconds'
       RETURNING id
+    ), stopped AS (
+      -- Round 8: an answer the member stopped is over for the one-answer-at-a-time rule, whether or not its instance
+      -- is still alive to see the beacon (a Vercel function never sees the page go away): ABORTED now; its own final
+      -- write, if it comes, finds it no longer STREAMING.
+      UPDATE coach_messages SET status = 'ABORTED'::"CoachMessageStatus"
+       WHERE "userId" = ${i.userId} AND status = 'STREAMING'::"CoachMessageStatus" AND "stopRequestedAt" IS NOT NULL
+      RETURNING id
     ), busy AS (
       SELECT id FROM coach_messages
-       WHERE "userId" = ${i.userId} AND status = 'STREAMING'::"CoachMessageStatus"
+       WHERE "userId" = ${i.userId} AND status = 'STREAMING'::"CoachMessageStatus" AND "stopRequestedAt" IS NULL
          AND "createdAt" >= ${now} - interval '${Prisma.raw(String(STREAMING_STALE_SEC))} seconds'
+         AND id NOT IN (SELECT id FROM stopped)
        LIMIT 1
     ), prior AS (
       SELECT id, "referenceId", "threadId" FROM coach_messages
@@ -95,6 +104,7 @@ export function askPrestreamSql(i: AskInsert): Prisma.Sql {
              ${i.fen}, ${i.whatIfUci}, ${i.question}, 'COMPLETE'::"CoachMessageStatus", ${i.clientId}::uuid, ${i.promptVersion}::smallint, ${now}
         FROM thread
        WHERE NOT EXISTS (SELECT 1 FROM busy) AND NOT EXISTS (SELECT 1 FROM prior) AND (SELECT count(*) FROM sweep) >= 0
+         AND (SELECT count(*) FROM stopped) >= 0
       ON CONFLICT ("userId", "clientId") WHERE "clientId" IS NOT NULL DO NOTHING
       RETURNING id, "referenceId"
     ), a AS (
@@ -122,10 +132,13 @@ export function askPrestreamSql(i: AskInsert): Prisma.Sql {
       -- words (case, spaces and punctuation aside), answered and verified under this prompt version.
       SELECT c.sentences, c.annotations
         FROM coach_messages c JOIN coach_messages u ON u.id = c."questionId", thread
-       WHERE ${i.kind === "CHIP" && i.chipKey !== null}::boolean
+       -- Round 8 (run 6 #6: the same typed question at the same ply was answered and counted again): a TYPED question
+       -- with the same words as an earlier one at this ply is reused too.
+       -- (Not a follow-up such as "and after that?": its answer depends on the answer before it.)
+       WHERE ${(i.kind === "CHIP" && i.chipKey !== null) || (i.kind === "TYPED" && !isFollowUp(i.question))}::boolean
          AND c."threadId" = thread.id AND c.role = 'COACH'::"CoachRole"
          AND (
-           (c.kind = 'CHIP'::"CoachMessageKind" AND c."chipKey" = ${i.chipKey})
+           (${i.kind === "CHIP"}::boolean AND c.kind = 'CHIP'::"CoachMessageKind" AND c."chipKey" = ${i.chipKey})
            OR (c.kind = 'TYPED'::"CoachMessageKind"
                AND lower(regexp_replace(u.text, '[^[:alnum:]]+', '', 'g')) = lower(regexp_replace(${i.question}, '[^[:alnum:]]+', '', 'g')))
          )
@@ -351,7 +364,10 @@ export type RetryTarget = {
  */
 export function retryTargetSql(userId: bigint, ref: string): Prisma.Sql {
   return Prisma.sql`
-    SELECT c.id AS "coachMessageId", c."referenceId" AS "coachMessageRef", c.status::text AS status, c."createdAt",
+    SELECT c.id AS "coachMessageId", c."referenceId" AS "coachMessageRef",
+           -- (Round 8: a stream the member stopped is over, whether or not its instance saw the beacon.)
+           CASE WHEN c.status = 'STREAMING'::"CoachMessageStatus" AND c."stopRequestedAt" IS NOT NULL THEN 'ABORTED' ELSE c.status::text END AS status,
+           c."createdAt",
            t.id AS "threadId", t."referenceId" AS "threadRef", t.kind::text AS "threadKind", t."subjectKey",
            q.id AS "qId", q."referenceId" AS "qRef", q.kind::text AS "qKind", q."chipKey" AS "qChipKey", q.ply AS "qPly",
            q.text AS "qText", q."whatIfUci" AS "qWhatIfUci",
@@ -442,6 +458,7 @@ export function retryClaimSql(input: { userId: bigint; coachMessageId: bigint; q
              "promptVersion" = ${input.promptVersion}::smallint, "createdAt" = ${now}
        WHERE id = ${input.coachMessageId} AND "userId" = ${input.userId}
          AND (status IN ('FAILED'::"CoachMessageStatus", 'FALLBACK'::"CoachMessageStatus", 'ABORTED'::"CoachMessageStatus")
+              OR (status = 'STREAMING'::"CoachMessageStatus" AND "stopRequestedAt" IS NOT NULL)
               OR (status = 'STREAMING'::"CoachMessageStatus"
                   AND "createdAt" < ${now} - interval '${Prisma.raw(String(STREAMING_STALE_SEC))} seconds'))
          AND (SELECT count(*) FROM sweep) >= 0

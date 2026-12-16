@@ -22,24 +22,15 @@ export const HealthData = z.object({
   features: z.object({ learnPlayer: z.boolean() }).optional(),
   /**
    * Round 7 E, deep=1 only: the coach's engine (the worker's `/engine/analyse`), in names and numbers only, never a URL
-   * or key. `reason` when not configured; `lastCall` = this server instance's last engine call (null: none yet).
+   * or key; `reason` when not configured. (Round 8: the last call is no longer reported: on Vercel the health route runs
+   * in another function instance than the coach route, so it never saw the coach's calls; the warn log line
+   * `coach.engine_call_failed` carries the failures.)
    */
   engine: z
     .object({
       configured: z.boolean(),
       reason: z.enum(["no_url", "bad_url", "no_secret", "secret_malformed", "no_webwk_key"]).optional(),
       timeoutMs: z.number().int(),
-      lastCall: z
-        .object({
-          ok: z.boolean(),
-          reason: z.string().max(32).nullable(),
-          status: z.number().int().nullable(),
-          ms: z.number(),
-          at: IsoDateTime,
-          purpose: z.string().max(24),
-          detail: z.string().max(120).nullable(),
-        })
-        .nullable(),
     })
     .optional(),
 });

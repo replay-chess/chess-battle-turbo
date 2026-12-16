@@ -148,8 +148,10 @@ export const httpCoachTransport: CoachTransport = {
   stop: (ref) => {
     const url = `/api/coach/messages/${enc(ref)}/stop`;
     try {
-      if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function" && navigator.sendBeacon(url)) return;
-      void fetch(url, { method: "POST", keepalive: true, credentials: "same-origin" }).catch(() => undefined);
+      // (Client only: `navigator` exists; a browser without sendBeacon gets the keepalive fetch.)
+      if (navigator.sendBeacon?.(url)) return;
+      // (credentials: "same-origin" is fetch's default.)
+      void fetch(url, { method: "POST", keepalive: true }).catch(() => undefined);
     } catch {
       // A beacon that cannot be queued: the server's 90 s sweep ends the row (§7.4).
     }
@@ -575,7 +577,9 @@ export function useCoachStream(opts: UseCoachStreamOptions): CoachStream {
     if (!isBusy(s.phase)) return;
     // The ref first: STOP clears the active turn.
     const turn = activeTurn(s);
-    const ref = turn?.coachMessageRef ?? null;
+    // Round 8 (run 6: Stop at 0.4 s, before `meta`, then 409 for two minutes): with no ref yet the question's clientId
+    // names the stream (the server waits a few seconds for that question to be stored).
+    const ref = turn?.coachMessageRef ?? turn?.clientId;
     dispatch({ type: "STOP", now: now() });
     controller.current?.abort();
     if (ref) runtime.transport.stop(ref);

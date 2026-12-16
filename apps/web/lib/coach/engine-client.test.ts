@@ -103,17 +103,9 @@ describe("analysePosition failures, in names (no network)", () => {
 });
 
 describe("the deep health engine block", () => {
-  it("configured + reason, the last call (names, status, ms, at), never a URL or key", () => {
-    resetEngineLastCallForTests();
-    assert.deepEqual(engineHealth(ENV), { configured: true, timeoutMs: 5_000, lastCall: null });
-    recordEngineCall({ ok: false, reason: "not_configured", status: 401, ms: 1_412, detail: "the worker refused the signature (401: the webwk key, the signed path or the clock)" }, "whatif", new Date("2026-12-15T10:00:00Z"));
-    const h = engineHealth({ ANALYSIS_WORKER_URL: URL_ });
-    assert.deepEqual(h, {
-      configured: false,
-      reason: "no_secret",
-      timeoutMs: 5_000,
-      lastCall: { ok: false, reason: "not_configured", status: 401, ms: 1_412, at: "2026-12-15T10:00:00.000Z", purpose: "whatif", detail: "the worker refused the signature (401: the webwk key, the signed path or the clock)" },
-    });
+  it("configured + reason and the budget, never a URL or key (round 8: no last call, another instance answers health)", () => {
+    assert.deepEqual(engineHealth(ENV), { configured: true, timeoutMs: 5_000 });
+    assert.deepEqual(engineHealth({ ANALYSIS_WORKER_URL: URL_ }), { configured: false, reason: "no_secret", timeoutMs: 5_000 });
     const text = JSON.stringify(engineHealth(ENV));
     assert.ok(!text.includes(KEY) && !text.includes("worker.example.test"), text);
   });

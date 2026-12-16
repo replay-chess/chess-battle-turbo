@@ -66,4 +66,12 @@ describe("explainKeys: an explanation by code", () => {
     const n = G01.game.moves.length;
     assert.deepEqual(explainKeys(buildGameCatalogue(G01.game, { ply: n, question: { kind: "explain", text: "" } }), n), []);
   });
+  it("round 8 (run 6 #15): the bank text never says the same move and number twice", () => {
+    const parts = ["b3 was the move here, about +4.3 for you. Rh1+ let it go.", "b3 is the engine's choice here, about +4.3 for you."];
+    assert.deepEqual(bankSentences(parts), ["b3 was the move here, about +4.3 for you.", "Rh1+ let it go."]);
+  });
+  it("round 8: the same move and the same piece is a repeat; a move said once more with what it wins is not", () => {
+    assert.deepEqual(bankSentences(["Rxf5 won a bishop here, about +2.7 for you.", "Qd2 let it go.", "Rxf5 wins the bishop."]), ["Rxf5 won a bishop here, about +2.7 for you.", "Qd2 let it go."]);
+    assert.deepEqual(bankSentences(["19.Qd2 missed Rxf5.", "19.Rxf5 wins a whole piece."]), ["19.Qd2 missed Rxf5.", "19.Rxf5 wins a whole piece."]);
+  });
 });

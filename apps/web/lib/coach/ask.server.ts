@@ -58,7 +58,7 @@ import {
   type StoredAssembly,
 } from "@repo/chess-analysis/coach/answer";
 import { engineLine, engineLineMoves, type EngineLineView } from "@repo/chess-analysis/coach/engine-line";
-import { routeQuestion, type Route } from "@repo/chess-analysis/coach/route";
+import { answerPly, routeQuestion, type Route } from "@repo/chess-analysis/coach/route";
 import { judgementName } from "@repo/chess-analysis/coach/words";
 import { typedWhatIf, type TypedWhatIf } from "@repo/chess-analysis/coach/whatif";
 import { verifySentence, type Check, type VerifyScope } from "@repo/chess-analysis/verify/index";
@@ -374,7 +374,7 @@ function rerenderWith(context: Context, question: Question): Recheck {
     cat ??= context.game
       ? buildGameCatalogue(context.game.input, { ply: question.ply, question: { kind: question.kind, text: question.text } }, { canary: PROMPT_CANARY })
       : buildGeneralCatalogue(context.general!.input, { question: { kind: question.kind, text: question.text }, askedFen: context.askedFen, userColor: context.userColor }, { canary: PROMPT_CANARY });
-    const again = rerender(cat, assembly);
+    const again = rerender(cat, assembly, undefined, text);
     if (!again) return { ok: true, text, checks: undefined };
     return { ok: true, text: again.text, checks: again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) };
   };
@@ -767,18 +767,30 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   const playedJudgement = input ? judgementName(input.judgements[p.question.ply] ?? 0) : null;
   const playedBad = playedJudgement !== null && ["BLUNDER", "MISTAKE", "MISS", "INACCURACY"].includes(playedJudgement);
 
+  /**
+   * Round 8 (run 6 #24a): a typed or chip question that names a move elsewhere in the game is answered at that move's
+   * position (the answer says which); what-ifs and explanations stay at the board's ply.
+   */
+  const aPly =
+    input && (p.question.kind === "typed" || p.question.kind === "chip") && !p.question.whatIfUci
+      ? answerPly(replayOf(input).san, input.startPly, p.question.text, p.question.ply)
+      : p.question.ply;
   /** The catalogue of this turn (rebuilt when the what-if changes it). */
   let cat: Catalogue | null = null;
   const catalogue = (): Catalogue => {
     if (cat) return cat;
     const question = { kind: p.question.kind, text: p.question.text };
     cat = input
-      ? buildGameCatalogue(input, { ply: p.question.ply, question, whatIf: catWhatIf }, { canary: PROMPT_CANARY })
+      ? buildGameCatalogue(input, { ply: aPly, question, whatIf: catWhatIf, boardPly: p.question.ply }, { canary: PROMPT_CANARY })
       : buildGeneralCatalogue(p.context.general!.input, { question, askedFen: p.context.askedFen, userColor: p.context.userColor, whatIf: catWhatIf }, { canary: PROMPT_CANARY });
     return cat;
   };
   /** The verifier scope stored text is re-checked in (the catalogue's: the same facts the claims were built from). */
   const scope = (): VerifyScope => catalogue().verifyScope;
+  /** Round 8 item 4: stored explain text (review or bank) is checked in the plain verify scope: it holds the same
+   *  facts, without building every claim of the catalogue first (≈ 10× cheaper), so the text is on screen at once. */
+  let ls: VerifyScope | null = null;
+  const storedScope = (): VerifyScope => (ls ??= cat ? cat.verifyScope : contextScope(p.context, p.question));
 
   /**
    * Round 7: the question's type and the claims that answer it (route.ts), on this turn's catalogue. The renderer says
@@ -786,6 +798,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
    * the keys the thread's last answer showed.
    */
   let routed: { cat: Catalogue; route: Route } | null = null;
+  /** Round 8: the claim keys of the thread's last two answers (a claim they said is referenced, not restated). */
+  const recentKeys = (): string[] => historyPairsOf(p.history, PROMPT_VERSION).slice(-2).flatMap((x) => x.keys);
   const route = (): Route => {
     const c = catalogue();
     if (routed && routed.cat === c) return routed.route;
@@ -794,7 +808,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       text: p.question.text,
       chipKey: p.question.chipKey,
       whatIf: catWhatIf !== null && catWhatIf !== undefined,
-      ply: p.question.ply,
+      ply: aPly,
       previousKeys: prior[prior.length - 1]?.keys ?? [],
     });
     routed = { cat: c, route: r };
@@ -851,7 +865,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   const draft = async (llm: LlmProvider, attempt: 1 | 2, messages: ChatMessage[]): Promise<AttemptOutcome> => {
     // The required claims only on the first attempt (a second one runs only when the first showed nothing).
     // (The second attempt runs only when the first showed nothing: the direct answer is still owed.)
-    const renderer = new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX, required: route().required });
+    const renderer = new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX, required: route().required, avoid: route().avoid, recent: recentKeys() });
     const reader = new ItemStream();
     const attemptCtl = new AbortController();
     const signal = AbortSignal.any([stop.signal, attemptCtl.signal]);
@@ -1042,6 +1056,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       }
       writer.send("status", { phase: "thinking" });
     }
+    // Round 8 (run 6 #16, #19): help and an off-topic request are answered by the server alone (no model call, free).
+    if (route().only) return codeAnswer(route().required);
 
     let llm: LlmProvider;
     let ttl: CacheTtl;
@@ -1063,7 +1079,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         ttl,
         catalogue: c,
         gameContext: input ? gameContext(input) : "Context: the player's recent games and training (no single game).",
-        turnContext: input ? turnContext(input, p.question.ply) : null,
+        turnContext: input ? turnContext(input, aPly) : null,
         history,
         question: p.question.text,
         said: route().required,
@@ -1079,6 +1095,16 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       writer.send("status", { phase: "rechecking", label: "Re-checking the answer" });
       const again: ChatMessage[] = [...base, ...(first.kind === "ok" && first.message ? [first.message as ChatMessage] : []), regenerateMessage(first.problems)];
       last = await draft(llm, 2, again);
+    }
+    // Round 8 (live run r8b: an opening question fell back after two unusable drafts): when the model gave nothing
+    // usable twice but the server knows the direct answer, the member gets that (verified claims) instead of a fallback.
+    // (The test fault `unverified_twice` at 0 keeps its contract, "both drafts fail → the fallback": the fallback UI
+    // is still reached for questions with no direct answer, and e2e drives it with that fault.)
+    const forcedFallback = p.faults.llm === "unverified_twice" && (p.faults.unverifiedAt ?? 0) === 0;
+    if ((last.kind === "ok" || last.kind === "max_tokens") && sentences.length === 0 && !stop.signal.aborted && !forcedFallback && route().required.length > 0) {
+      const c2 = catalogue();
+      for (const x of renderAnswer(c2, [], { maxSentences: COACH_SENTENCES_MAX, required: route().required, avoid: route().avoid }).sentences) emitRendered(x);
+      if (sentences.length > 0) return { kind: "complete", truncated: false };
     }
     switch (last.kind) {
       case "ok":
@@ -1146,7 +1172,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
             : [];
       const passes = (list: readonly Sentence[]) => {
         if (list.length === 0) return false;
-        const failed = list.filter((x) => x.v).map((x) => verifySentence(x.t.slice(0, COACH_SENTENCE_MAX), scope())).filter((r) => !r.ok);
+        const failed = list.filter((x) => x.v).map((x) => verifySentence(x.t.slice(0, COACH_SENTENCE_MAX), storedScope())).filter((r) => !r.ok);
         // Stored text that fails today's verifier is skipped (a fresh answer); say so, with the rules only.
         if (failed.length > 0) {
           logger.warn("coach.stored_text_skipped", {
@@ -1223,14 +1249,14 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       // checks of today's verifier (the caller made sure every sentence of it passes).
       let checks = replay ? s.c : undefined;
       if (replay && assembly) {
-        const again = rerender(catalogue(), assembly);
+        const again = rerender(catalogue(), assembly, undefined, text);
         if (again) {
           text = again.text.slice(0, COACH_SENTENCE_MAX);
           checks = again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source }));
         }
       }
       if (!checks) {
-        const again = verifySentence(text, scope());
+        const again = verifySentence(text, replay ? scope() : storedScope());
         if (!again.ok) continue;
         checks = again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source }));
       }
@@ -1252,7 +1278,10 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     const cost = answerCostOf(calls, deps.prices());
     if (cost.unknownModels.length > 0) reportCostUnknown(cost.unknownModels, "chat");
     const latencyMs = Math.round(deps.perf() - p.startedAt);
-    const counted = end.kind === "complete" && !o.replay && !o.stored && calls.length > 0;
+    // Round 8 (run 6: the poem, "help" and the injection were counted): a decline, or an answer with no chess claim in
+    // it, is not counted.
+    const substantive = sentences.some((x) => (x.a?.k ?? []).some((k) => !k.startsWith("meta.")));
+    const counted = end.kind === "complete" && !o.replay && !o.stored && calls.length > 0 && substantive && !(routed?.route.free ?? false);
     const reason = end.kind === "fallback" ? end.reason : null;
     // FIX-C (run 1 Q4, Q9): the engine line shown must answer the question (the typed what-if's own line), or the
     // copy says plainly that the coach could not answer it.

@@ -213,11 +213,11 @@ describe("claim catalogue: shape", () => {
     assert.deepEqual(other.claims.filter((c) => c.group === "game"), buildGameClaims(S.BANK_29));
     assert.deepEqual(cat.claims.filter((c) => c.group === "game"), buildGameClaims(S.BANK_29));
   });
-  it("has 30-60 claims on a typical turn and always the can't-tell claims", () => {
+  it("has 20-110 claims on a typical turn (round 8: a note for every move of a line) and always the can't-tell claims", () => {
     for (const id of STAGING_IDS) {
       const { input, ply } = S.stagingInput(id);
       const n = buildGameCatalogue(input!, { ply, question: typed("Why?") }).claims.length;
-      assert.ok(n >= 20 && n <= 80, `${id}: ${n}`);
+      assert.ok(n >= 20 && n <= 110, `${id}: ${n}`);
     }
     for (const k of ["meta.unknown", "meta.more", "meta.offtopic", "meta.instructions", "meta.plan"]) assert.ok(keys(cat).has(k), k);
   });
@@ -265,9 +265,10 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
   });
   it("material by prefix: the count at the last quoted move (run 4 F2/F3/F4), never cut before a capture", () => {
     const f2 = buildGameCatalogue(S.RUN4_9, { ply: 1, question: typed("") });
-    assert.equal(text(f2, "line.best.1.mat.7"), "After 9…Bxg5 10.dxe5 dxe5 11.Qg3 Bf6 12.Rad1 Qe7 you end three pawns' worth of material down.");
+    // (Round 8: exactly one piece apart says the piece.)
+    assert.equal(text(f2, "line.best.1.mat.7"), "After 9…Bxg5 10.dxe5 dxe5 11.Qg3 Bf6 12.Rad1 Qe7 you end a bishop down.");
     const f3 = buildGameCatalogue(S.RUN4_23, { ply: 0, question: typed("") });
-    assert.match(text(f3, "line.best.0.mat.8"), /26\.Qe7\+ Kh6 you (?:end|come out) three pawns' worth of material up\.$/);
+    assert.match(text(f3, "line.best.0.mat.8"), /26\.Qe7\+ Kh6 you (?:end|come out) three pawns' worth of material up(?:, though the engine rates it \+5\.2 for White: your pawn on b7 is one step from promoting)?\.$/);
     assert.ok(!keys(f3).has("line.best.0.trade"), "a rook for a queen is not a queen trade");
     const f4 = buildGameCatalogue(S.RUN4_30, { ply: 0, question: typed("") });
     assert.match(text(f4, "line.best.0.mat.8"), /34\.e6 material is level\.$/);
@@ -305,11 +306,12 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
   it("promotion: the promoted piece and the material it brings", () => {
     const cat = buildGameCatalogue(PROMOTION, { ply: 0, question: typed("") });
     assert.equal(text(cat, "move.0.fx.promotion"), "50.a8=Q promotes the pawn to a queen.");
-    assert.equal(text(cat, "pos.material"), "You are a pawn up.");
+    // (Round 8: a count far from the engine's verdict carries it, with the pawn about to promote as the reason.)
+    assert.equal(text(cat, "pos.material"), "You are a pawn up, though the engine rates it +9.0 for White: your pawn on a7 is one step from promoting.");
     const c = new Chess(PROMOTION.startFen);
     c.move("a8=Q");
     assert.equal(materialBalance(c.fen(), "w"), 9);
-    assert.match(text(cat, "line.best.0.mat.1"), /nine pawns' worth of material up/);
+    assert.match(text(cat, "line.best.0.mat.1"), /(?:nine pawns' worth of material|a queen) up/);
   });
   it("castling rights and the castling moves themselves", () => {
     const cat = buildGameCatalogue(CASTLING, { ply: 0, question: typed("Can I castle here?") });
@@ -324,7 +326,7 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
   });
   it("a zwischenzug in a line: the count after the capture, and level again at the end", () => {
     const cat = buildGameCatalogue(ZWISCHENZUG, { ply: 0, question: typed("") });
-    assert.equal(text(cat, "line.best.0.mat.4"), "After 5.Re1 d5 6.Bxd5 Qxd5 you end three pawns' worth of material down.");
+    assert.equal(text(cat, "line.best.0.mat.4"), "After 5.Re1 d5 6.Bxd5 Qxd5 you end a bishop down, though the engine rates it +0.3 for White.");
     assert.equal(text(cat, "line.best.0.mat.7"), "Along 5.Re1 d5 6.Bxd5 Qxd5 7.Nc3 Qa5 8.Nxe4 material is level.");
     assert.equal(text(cat, "pos.material"), "You are a pawn down.");
   });
@@ -342,7 +344,8 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
     const a12 = buildGameCatalogue(S.GAME_A_12, { ply: 0, question: typed("") });
     assert.equal(text(a12, "line.best.0.line"), "From here the engine's line is 12.Qg5+ Kh7 13.Qg7#, which ends in checkmate.");
     assert.equal(text(a12, "line.best.0.mate_support"), "In 12.Qg5+ Kh7 13.Qg7#, your bishop on h6 covers g7.");
-    assert.equal(text(a12, "move.0.bestfx.fork"), "12.Qg5+ forks the king on g8 and the knight on f6.");
+    // Round 8 (item 2f): the knight on f6 is defended by the bishop on e7 and worth less than the queen: no fork.
+    assert.equal(text(a12, "move.0.bestfx.hits"), "After 12.Qg5+ your queen on g5 attacks the knight on f6.");
   });
   it("a check, the move that blocks it and the legal replies (bank game, 28…Qb1+)", () => {
     const cat = buildGameCatalogue(S.BANK_29, { ply: 0, question: typed("") });

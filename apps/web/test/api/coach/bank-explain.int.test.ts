@@ -71,12 +71,16 @@ describe("Explain without the model (Postgres, SSE)", { skip: url ? false : "TES
     const shown = framesOf(r.frames, "sentence").map((s) => s.data.text);
     // The card's own read-time text (P5): its context line, then why the best move works.
     assert.equal(shown[0], "Rxf5 won a bishop here, about +2.7 for you.", shown.join(" | "));
-    assert.ok(shown.includes("Rxf5 wins the bishop."), shown.join(" | "));
+    // Round 8 (run 6 #15): "Rxf5 wins the bishop." repeats the first sentence's move: not said twice.
+    assert.ok(!shown.includes("Rxf5 wins the bishop."), shown.join(" | "));
     assert.equal(frameOf(r.frames, "fallback"), undefined);
     assert.equal(frameOf(r.frames, "done")?.data.counted, false);
     assert.equal((await w.usageDay(m, day())).questions, 0, "an explanation is never counted");
-    assert.equal((await w.coachRow(frameOf(r.frames, "meta")!.data.coachMessageRef)).model, "stored");
+    const row = await w.coachRow(frameOf(r.frames, "meta")!.data.coachMessageRef);
+    assert.equal(row.model, "stored");
     assert.ok(ms < 3_000, `${Math.round(ms)} ms`);
+    // Round 8 item 4: the bank's text is on screen fast (target < 300 ms from the request to the first sentence).
+    assert.ok((row.firstSentenceMs ?? 9_999) < 300, `first sentence after ${row.firstSentenceMs} ms`);
   });
 
   it("no bank row, no verified review text: the move's own claims by code, stored, no model call, not counted", async () => {

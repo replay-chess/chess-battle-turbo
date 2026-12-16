@@ -118,6 +118,20 @@ for (const size of SIZES) {
   });
 }
 
+// Round 8 (run 6 at 390 × 737: board 239 px, thread 238 px): in stack mode on a phone the board gives the thread room.
+test("coach at 390×737 (phone, stack mode): the thread is taller than the board @p7", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-1440@100", "sizes are set by the spec; one project");
+  await page.setViewportSize({ width: 390, height: 737 });
+  await gotoStable(page, "/dev/ui/coach?state=suggested&history=3");
+  await expect(page.getByTestId("coach-root")).toHaveAttribute("data-board-state", "suggested", { timeout: 30_000 });
+  const g = await rects(page);
+  inside(g.board, g.innerW, g.innerH, "the board");
+  inside(g.composer, g.innerW, g.innerH, "the composer");
+  expect(g.board!.height, "the phone board shrinks (30svh − 24 px)").toBeLessThanOrEqual(210);
+  expect(g.logClient!.clientHeight, `thread viewport ${g.logClient!.clientHeight} px > board ${Math.round(g.board!.height)} px`).toBeGreaterThan(g.board!.height + 40);
+  expect(g.scrollH, "no document scroll").toBeLessThanOrEqual(g.innerH + 1);
+});
+
 test("coach at 768×591: New answer shows under the thread, never over the reply @p7", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-1440@100", "sizes are set by the spec; one project");
   await page.setViewportSize({ width: 768, height: 591 });

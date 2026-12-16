@@ -93,7 +93,19 @@ export function bankSentences(parts: readonly string[]): string[] {
     const sp = new SentenceSplitter();
     out.push(...sp.push(part), ...sp.flush());
   }
-  return out.map((x) => x.trim()).filter(Boolean).slice(0, COACH_SENTENCES_MAX);
+  // Round 8 (run 6 #15: "b3 was the move here, about +4.3 for you. Rh1+ let it go. b3 is the engine's choice here, about
+  // +4.3 for you."): a sentence whose moves and numbers an earlier sentence already said is not said again.
+  const said: Set<string>[] = [];
+  const kept: string[] = [];
+  for (const x of out.map((y) => y.trim()).filter(Boolean)) {
+    const atoms = new Set([...(x.match(/(?:O-O(?:-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?)[+#]?|[+−-]\d+\.\d|\b(?:pawn|knight|bishop|rook|queen|piece)s?\b/g) ?? [])].map((a) => a.replace(/[+#]$/, "").replace("−", "-").replace(/s$/, "")));
+    // (Only a sentence that repeats a number or a piece too: "19.Rxf5 wins a whole piece." after "19.Qd2 missed Rxf5."
+    // says more; "Rxf5 wins the bishop." after "Rxf5 won a bishop here, about +2.7 for you." does not.)
+    if ([...atoms].some((a) => /\d\.\d|^[a-z]{4,}$/.test(a)) && said.some((s0) => [...atoms].every((a) => s0.has(a)))) continue;
+    said.push(atoms);
+    kept.push(x);
+  }
+  return kept.slice(0, COACH_SENTENCES_MAX);
 }
 
 /** The bank card's text of the member's mistake at this game ply, as sentences (empty: none, or a read error). */

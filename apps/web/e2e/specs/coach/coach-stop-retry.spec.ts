@@ -21,6 +21,42 @@ test.describe("coach Stop then Try again on desktop-1440", () => {
   test.use(coachDevice("desktop-1440"));
 
   test(
+    "Round 8 (run 6): Stop at 0.4 s on a slow stream the server keeps writing, Try again within 1 s → 200 and an answer, no 409 @p7 @local-only",
+    { tag: coachStateTags("desktop-1440", "streaming") },
+    async ({ page, coach, telemetry }) => {
+      test.setTimeout(240_000);
+      const user = await coach.lease("coach-fresh");
+      await openCoach(page, `/review/${user.ref}/coach?ply=36`);
+      await withCoachFault(page, "slow");
+      // The first question's stream goes on at the server after the page stops (as on Vercel, where the page leaving
+      // never reaches the function): the route keeps the server's request open and gives the page nothing.
+      let posts = 0;
+      await page.route(CO3, async (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        posts += 1;
+        if (posts > 1) return route.fallback();
+        void route.fetch().catch(() => undefined);
+        await new Promise((r) => setTimeout(r, 60_000));
+        await route.abort().catch(() => undefined);
+      });
+      const statuses: number[] = [];
+      page.on("response", (r) => {
+        if (isCo3(r.request())) statuses.push(r.status());
+      });
+      await ask(page, `Why was 19.Qd2 a miss? ${tag()}`, telemetry);
+      await page.waitForTimeout(400);
+      await visibleTestId(page, "coach-stop").click();
+      await expect(page.getByTestId("coach-bubble").first()).toHaveAttribute("data-status", "stopped", { timeout: 5_000 });
+      await page.waitForTimeout(800);
+      await visibleTestId(page, "coach-try-again").click();
+      const bubble = await settled(page, 1, 60_000);
+      await expect(bubble).toHaveAttribute("data-status", "complete");
+      await expect(bubble.getByTestId("coach-sentence").first()).toBeVisible();
+      expect(statuses.filter((x) => x === 409), `CO-3 statuses ${statuses.join(",")}`).toEqual([]);
+    },
+  );
+
+  test(
     "Stop before meta → Try again re-asks with a fresh clientId (no replay of the stopped one) @p7 @local-only",
     { tag: coachStateTags("desktop-1440", "streaming") },
     async ({ page, coach, reviewDb, telemetry }) => {
@@ -59,19 +95,25 @@ test.describe("coach Stop then Try again on desktop-1440", () => {
       await expect
         .poll(async () => (await answersTo(reviewDb, user.uid, question))[0]?.status ?? "none", { timeout: 60_000, intervals: [250] })
         .toMatch(/^(COMPLETE|FALLBACK|ABORTED)$/);
+      const firstStatus = (await answersTo(reviewDb, user.uid, question))[0]?.status;
 
       await visibleTestId(page, "coach-try-again").click();
       const bubble = await settled(page, 1, 90_000);
       await expect(bubble).toHaveAttribute("data-status", "complete");
-      await expect(bubble).not.toHaveAttribute("data-replay");
+      // Round 8 (2g): the same typed question at the same ply is reused like a chip. When the server finished the
+      // stopped answer (the page never saw it), Try again shows that answer (a replay, not counted); when the Stop
+      // reached it first (ABORTED), the re-ask is a fresh answer.
+      if (firstStatus === "COMPLETE") await expect(bubble).toHaveAttribute("data-replay", "");
+      else await expect(bubble).not.toHaveAttribute("data-replay");
       await expect(bubble.getByTestId("coach-sentence").first()).toBeVisible();
 
       expect(clientIds, "two CO-3 posts").toHaveLength(2);
       expect(clientIds[1], "Try again is a new question, not the stopped clientId").not.toBe(clientIds[0]);
       expect(retries, "no CO-4: there was no coach message to retry").toEqual([]);
-      // Two questions with this text on the server: the first (answered while the page waited) and the re-ask.
+      // Two questions with this text on the server: the first (answered or stopped while the page waited) and the re-ask
+      // (a fresh answer, or the reuse of the first).
       await expect.poll(async () => (await answersTo(reviewDb, user.uid, question)).length, { timeout: 15_000 }).toBe(2);
-      expect((await answersTo(reviewDb, user.uid, question))[0]?.status, "the re-ask is a fresh, complete answer").toBe("COMPLETE");
+      expect((await answersTo(reviewDb, user.uid, question))[0]?.status, "the re-ask is complete").toBe("COMPLETE");
     },
   );
 

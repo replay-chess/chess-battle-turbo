@@ -42,7 +42,8 @@ describe("CO-3 idempotency (Postgres)", { skip: url ? false : "TEST_DATABASE_URL
   it("a replay of a fallback answer shows the fallback again; of a stopped one, done{stopped:true}", async () => {
     const m = await w.member("idem-fallback");
     const game = (await w.games(m, ["GAME"])).GAME!;
-    const fb = g01Ask(game);
+    // (Round 8: a question with a direct answer gets that answer after two unusable drafts; this one has none.)
+    const fb = g01Ask(game, { kind: "typed", chipKey: undefined, question: "Tell me something." });
     await w.ask(m, fb, { fault: "unverified_twice", faultAt: 0 });
     const again = await w.ask(m, fb);
     assert.equal(frameOf(again.frames, "fallback")?.data.reason, "unverified");

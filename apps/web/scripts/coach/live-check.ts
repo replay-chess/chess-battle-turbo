@@ -22,8 +22,9 @@ import { buildGameCatalogue, buildGeneralCatalogue, catalogueWhatIf, gameContext
 import { ANSWER_JSON_SCHEMA, ANSWER_SCHEMA_NAME, AnswerRenderer, ItemStream, renderAnswer, type ItemProblem } from "@repo/chess-analysis/coach/answer";
 import { typedWhatIf } from "@repo/chess-analysis/coach/whatif";
 import { verifySentence } from "@repo/chess-analysis/verify/index";
-import { GAME_A_GENERAL, GENERAL_BANK, GENERAL_WEAKNESS, RUN3_QUESTIONS, RUN4_QUESTIONS, RUN5_QUESTIONS, stagingInput, stagingScope } from "@repo/chess-analysis/fixtures/coach/staging";
-import { routeQuestion } from "@repo/chess-analysis/coach/route";
+import { GAME_A_GENERAL, GENERAL_BANK, GENERAL_WEAKNESS, RUN3_QUESTIONS, RUN4_QUESTIONS, RUN5_QUESTIONS, RUN6_QUESTIONS, stagingInput, stagingScope } from "@repo/chess-analysis/fixtures/coach/staging";
+import { answerPly, routeQuestion } from "@repo/chess-analysis/coach/route";
+import { replayOf } from "@repo/chess-analysis/coach/facts";
 import type { ChatMessage } from "@repo/contracts/internal/openrouter";
 import { assemblePrompt, PROMPT_CANARY, regenerateMessage } from "@/lib/coach/prompt";
 import { storedEvalOf } from "@/lib/coach/tools";
@@ -112,7 +113,9 @@ const GENERAL = { recentGames: [GAME_A_GENERAL], weakness: GENERAL_WEAKNESS, ban
 
 async function ask(q: Question, previousKeys: string[] = []): Promise<Row> {
   const started = performance.now();
-  const { input, ply } = stagingInput(q.scope);
+  const { input, ply: boardPly } = stagingInput(q.scope);
+  // As the pipeline (round 8): a question naming a move elsewhere in the game is answered at that move's position.
+  const ply = input && q.kind === "typed" ? answerPly(replayOf(input).san, input.startPly, q.question, boardPly) : boardPly;
   const row: Row = { id: q.id, question: q.question, outcome: "fallback", shown: [], refused: [], claims: 0, model: null, ms: 0, firstSentenceMs: null, firstModelSentenceMs: null, type: "", required: [], calls: 0, inputTokens: 0, outputTokens: 0, reasoningTokens: 0, costMicroUsd: 0, regenerated: false };
   const base = { ...stagingScope(q.scope), canary: PROMPT_CANARY };
   // As the pipeline: a what-if typed in the question is read by code first; the engine runs a legal one.
@@ -125,7 +128,7 @@ async function ask(q: Question, previousKeys: string[] = []): Promise<Row> {
   const whatIf = catalogueWhatIf(typed, engineLine);
   const question = { kind: q.kind, text: q.question };
   const cat: Catalogue = input
-    ? buildGameCatalogue(input, { ply, question, whatIf }, { canary: PROMPT_CANARY })
+    ? buildGameCatalogue(input, { ply, question, whatIf, boardPly }, { canary: PROMPT_CANARY })
     : buildGeneralCatalogue(GENERAL, { question, askedFen: GAME_A_GENERAL.startFen, userColor: "w", whatIf }, { canary: PROMPT_CANARY });
   row.claims = cat.claims.length;
   // As the pipeline (Round 7): the question routed by the server, its required claims said by the renderer.
@@ -142,12 +145,13 @@ async function ask(q: Question, previousKeys: string[] = []): Promise<Row> {
   // Code answers: an illegal what-if; a legal one with the engine down.
   const code = (keys: string[]) => {
     const items = keys.map((k) => cat.claims.find((c) => c.key === k)).filter((c) => !!c).map((c) => ({ claim: c!.id, say: null }));
-    for (const s of renderAnswer(cat, items, { required: route.required }).sentences) show(s.text, s.keys);
+    for (const s of renderAnswer(cat, items, { required: route.required, avoid: route.avoid }).sentences) show(s.text, s.keys);
     row.outcome = "code";
     row.ms = Math.round(performance.now() - started);
     return row;
   };
   if (whatIf?.kind === "illegal") return code(["whatif.illegal"]);
+  if (route.only) return code(route.required);
   if (whatIf?.kind === "legal" && whatIf.replyPv === null) return code(cat.claims.filter((c) => c.key.startsWith("whatif.")).map((c) => c.key));
 
   const { getLlm } = await import("@/lib/coach/llm");
@@ -168,7 +172,7 @@ async function ask(q: Question, previousKeys: string[] = []): Promise<Row> {
       if (row.shown.length > 0) break;
       row.regenerated = true;
     }
-    const renderer = new AnswerRenderer(cat, { maxSentences: 12, required: route.required });
+    const renderer = new AnswerRenderer(cat, { maxSentences: 12, required: route.required, avoid: route.avoid, recent: previousKeys });
     const reader = new ItemStream();
     const req = attempt === 1 ? messages : [...messages, ...(firstMessage ? [firstMessage] : []), regenerateMessage(problems)];
     const stream = llm.stream({ purpose: "chat", messages: req, responseFormat: { name: ANSWER_SCHEMA_NAME, schema: ANSWER_JSON_SCHEMA, strict: true }, signal: new AbortController().signal });
@@ -193,6 +197,11 @@ async function ask(q: Question, previousKeys: string[] = []): Promise<Row> {
     problems = renderer.problems;
     firstMessage = final.message as ChatMessage;
     for (const p of renderer.problems) row.refused.push(`attempt ${attempt}: ${p.kind} ${p.detail}`);
+  }
+  // As the pipeline (round 8): two unusable drafts and a known direct answer → the server's answer.
+  if (row.shown.length === 0 && route.required.length > 0) {
+    for (const s of renderAnswer(cat, [], { required: route.required, avoid: route.avoid }).sentences) show(s.text, s.keys);
+    if (row.shown.length > 0) row.refused.push("server answer after two unusable drafts");
   }
   row.outcome = row.shown.length > 0 ? "answered" : "fallback";
   row.ms = Math.round(performance.now() - started);
@@ -360,8 +369,11 @@ async function main(): Promise<void> {
   if (reviewArg > 0) return reviewLive(Number(process.argv[reviewArg + 1]) || 1);
   const onlyArg = process.argv.indexOf("--only");
   const only = onlyArg > 0 ? new Set((process.argv[onlyArg + 1] ?? "").split(",")) : null;
+  // `--run6`: browser run 6's questions on the fixtures plus run 5's (round 8: 27 questions).
   // `--run5`: browser run 5's questions on the fixtures plus run 4's move-by-move question (14, the Round 7 measure).
-  const questions: readonly Question[] = process.argv.includes("--run5")
+  const questions: readonly Question[] = process.argv.includes("--run6")
+    ? [...RUN6_QUESTIONS, ...RUN5_QUESTIONS]
+    : process.argv.includes("--run5")
     ? [...RUN5_QUESTIONS, ...RUN4_QUESTIONS.filter((x) => x.id === "R4-Q3")]
     : process.argv.includes("--run4")
       ? [...RUN3_QUESTIONS, ...RUN4_QUESTIONS]
