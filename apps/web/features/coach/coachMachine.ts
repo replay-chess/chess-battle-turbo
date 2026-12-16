@@ -244,9 +244,27 @@ export type CoachAction =
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g;
 const LINE_BREAKS = /[\t\n\r\u2028\u2029]+/g;
 
+/**
+ * The question's length as it would be sent (what the counter shows): line breaks folded, control characters
+ * stripped, trimmed, not cut. Round 7 D4 (staging: a pasted 520-character question was cut to 500 without a word):
+ * over 500 the box shows the counter in red and Send is disabled; nothing is cut.
+ */
+export function questionLength(text: string): number {
+  return foldQuestion(text).length;
+}
+
+/** How many characters the question is over the 500 limit, as it would be sent (0: within it). */
+export function questionOver(text: string): number {
+  return Math.max(0, questionLength(text) - COACH_QUESTION_MAX_CHARS);
+}
+
+function foldQuestion(text: string): string {
+  return text.replace(LINE_BREAKS, " ").replace(CONTROL, "").replace(/ {2,}/g, " ").trim();
+}
+
 /** §4.2.4: trimmed, control characters stripped (the server validates again), at most 500 characters. */
 export function sanitizeQuestion(text: string): string {
-  return text.replace(LINE_BREAKS, " ").replace(CONTROL, "").replace(/ {2,}/g, " ").trim().slice(0, COACH_QUESTION_MAX_CHARS).trim();
+  return foldQuestion(text).slice(0, COACH_QUESTION_MAX_CHARS).trim();
 }
 
 const SUBSCRIPTION_REASONS: readonly SubscriptionReason[] = ["trial_available", "trial_used", "expired", "payment_failed"];
@@ -412,6 +430,7 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
   switch (a.type) {
     case "ASK": {
       if (!canAsk(s)) return s;
+      // (A typed question over the limit never gets here: the composer disables Send and Enter over 500, D4.)
       const question = sanitizeQuestion(a.ask.question);
       if (!question) return s;
       if (a.ask.kind === "whatif" && !a.ask.whatIfUci) return s;
@@ -506,7 +525,9 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
     }
 
     case "INPUT": {
-      const draft = a.text.slice(0, COACH_QUESTION_MAX_CHARS);
+      // D4: the draft is kept whole (the composer shows how far over 500 it is and blocks Send); only an absurd paste is
+      // bounded, far above the limit, so the counter still shows it over the limit.
+      const draft = a.text.slice(0, 1e4);
       if (draft === s.draft) return s;
       const next = { ...s, draft, notice: null };
       const idle = s.phase === "suggested" || s.phase === "typing" || s.phase === "explain" || s.phase === "answered" ||
@@ -885,7 +906,7 @@ export function composerView(s: CoachState): {
     !s.online || s.limit !== null || s.paywall !== null || s.phase === "not_ready" || s.phase === "loading" || s.phase === "in_flight";
   return {
     inputDisabled,
-    sendEnabled: busy || (!inputDisabled && canAsk(s) && sanitizeQuestion(s.draft).length > 0),
+    sendEnabled: busy || (!inputDisabled && canAsk(s) && sanitizeQuestion(s.draft).length > 0 && s.draft.length <= COACH_QUESTION_MAX_CHARS),
     mode: busy ? "stop" : "send",
     // A disabled box says why (verify-1 UI 12): offline, ended, a fair-use pause, a burst or another answer in flight.
     placeholder: !s.online ? "offline" : s.paywall ? "ended" : s.limit?.kind === "fair_use" ? "paused" : s.limit || s.phase === "in_flight" ? "wait" : "ask",

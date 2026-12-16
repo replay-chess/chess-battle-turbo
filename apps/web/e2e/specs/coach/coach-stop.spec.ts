@@ -64,8 +64,9 @@ test.describe("coach stop on desktop-1440", () => {
       const beacon = await page.request.post(`/api/coach/messages/${ref}/stop`);
       expect(beacon.status()).toBe(204);
       await expect.poll(async () => (await answersTo(reviewDb, user.uid, question))[0]?.status ?? "none", { timeout: 5_000, intervals: [100] }).toBe("ABORTED");
-      // Before round 6 the beacon was read only at the 3rd sentence; now within one 600 ms poll.
-      expect(await bubble.getByTestId("coach-sentence").count()).toBeLessThanOrEqual(2);
+      // Before round 6 the beacon was read only at the 3rd sentence; now within one 600 ms poll. (Round 7: the first claim
+      // brings the server's 3-sentence direct answer at once; the poll stops what the slow model adds after it.)
+      expect(await bubble.getByTestId("coach-sentence").count()).toBeLessThanOrEqual(3);
       expect(await questionsUsed(reviewDb, user.uid), "a stopped answer is not counted").toBe(q0);
 
       await expect(bubble.getByTestId("coach-try-again")).toBeVisible({ timeout: 10_000 });

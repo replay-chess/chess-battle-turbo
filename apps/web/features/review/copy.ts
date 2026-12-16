@@ -48,7 +48,9 @@ export const COPY = {
   terminal: "We couldn’t analyse this game. Your moves are still here.",
   skipped: "This game is too short to review.",
   noMoments: "No turning points to review in this game.",
-  cleanLead: "Clean game. Nothing to drill from this one.",
+  // (Round 7: "clean" is no blunders, mistakes or misses, and says so: the dev two-player pass read "Clean game"
+  // next to "you made three inaccuracies".)
+  cleanLead: "No blunders, mistakes or misses. Nothing to drill from this one.",
   startFailed: "Couldn’t start the analysis. Try again.",
   retryFailed: "Retry failed. Try again in a minute.",
   refreshFailed: "Couldn’t refresh the review. Your progress is saved.",

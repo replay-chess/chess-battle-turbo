@@ -113,7 +113,8 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
     if (gameRef && opts.reverify !== false) {
       const game = await w.coachGame(m, gameRef);
       const scope = buildGameCatalogue(game.input, { ply: opts.ply ?? 36, question: { kind: "typed", text: opts.question ?? "" } }).verifyScope;
-      for (const s of framesOf(r.frames, "sentence")) assert.ok(verifySentence(s.data.text, scope).ok, `unverified sentence shown: ${s.data.text}`);
+      // (The openings library's authored notes are quoted with their source and not re-verified: CAT-12.)
+      for (const s of framesOf(r.frames, "sentence")) if (!s.data.text.startsWith("From the openings library's notes on ")) assert.ok(verifySentence(s.data.text, scope).ok, `unverified sentence shown: ${s.data.text}`);
     }
     return r;
   }
@@ -151,8 +152,11 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.ok(ann.some((a) => a.data.arrows.some((x) => x.from === "f1" && x.to === "f5" && x.tone === "pv-1")), "Rxf5 drawn as the engine's move");
       // Coach catalogue: each stored sentence keeps the claim keys (and connectives) it was rendered from.
       const stored = storedSentences(row);
-      assert.deepEqual(stored.map((x) => x.a?.k), [["move.36.grade", "move.36.before"], ["move.36.after"], ["move.36.engine"], ["line.best.36.line"]]);
-      assert.deepEqual(stored.map((x) => [x.a?.l ?? null, x.a?.j ?? null]), [[null, "and"], ["In short,", null], [null, null], [null, null]]);
+      // Round 7: the server's direct answer to "why was it a miss" (route why_bad: the grade, what the engine's move kept
+      // against what the move left, what it allowed) comes first, with the model's first usable claim; the model's own
+      // claims follow, a claim whose facts were said is dropped and the "and" that joined it goes with it.
+      assert.deepEqual(stored.map((x) => x.a?.k), [["move.36.grade"], ["move.36.compare"], ["move.36.allowed"], ["move.36.before"], ["line.best.36.line"]]);
+      assert.deepEqual(stored.map((x) => [x.a?.l ?? null, x.a?.j ?? null]), [[null, null], [null, null], [null, null], [null, null], [null, null]]);
       assert.deepEqual(stored.map((x) => x.t), framesOf(r.frames, "sentence").map((f) => f.data.text));
       assert.ok(framesOf(r.frames, "sentence").every((f) => f.data.checks.length > 0), "every sentence carries the moves it checked (the chips)");
       // The follow-up's prompt: the first exchange comes back as its question and the KEYS shown, never the sentences.
@@ -166,7 +170,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal(metaOf(follow).threadRef, metaOf(r).threadRef, "one thread per game");
       assert.equal((await w.usageDay(m, day())).questions, 2);
       const history = seen[0]!.filter((x) => x.role === "assistant");
-      assert.deepEqual(history.map((x) => JSON.parse(String(x.content))), [{ shown: ["move.36.grade", "move.36.before", "move.36.after", "move.36.engine", "line.best.36.line"] }]);
+      assert.deepEqual(history.map((x) => JSON.parse(String(x.content))), [{ shown: ["move.36.grade", "move.36.compare", "move.36.allowed", "move.36.before", "line.best.36.line"] }]);
       // (The claims themselves are in the prompt as the catalogue; the coach's own past turn holds keys only.)
       for (const t of stored.map((x) => x.t)) assert.ok(!JSON.stringify(history).includes(t), `the shown sentence came back as prose: ${t}`);
     });
@@ -207,7 +211,13 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       const r = await checked(await w.ask(m, g01Ask(game), { fault: "unverified_twice", faultAt: 2 }), m, game);
       const s = framesOf(r.frames, "sentence").map((f) => f.data.text);
       // Draft 1 was refused items only (nothing shown: the regenerate); draft 2 cites 2 valid claims, then refused items.
-      assert.equal(s.length, 2, r.text);
+      // Round 7: the second draft's first valid claim brings the server's direct answer (the grade, what the engine's
+      // move kept, what the move allowed); the model's claims those repeat are not said again.
+      assert.deepEqual(s.slice(0, 3), [
+        "19.Qd2 was a miss.",
+        "19.Rxf5 would have kept you clearly better (+2.9 for White); after 19.Qd2 you were slightly worse (−0.6 for White).",
+        "After 19.Qd2 your opponent's best reply is 19…Bh7.",
+      ], r.text);
       assert.equal(framesOf(r.frames, "retract").length, 0, "nothing shown was taken back");
       assert.ok(!s.some((x) => x.includes(BAD)));
       // A refused item is skipped, not a cut: the answer is complete (not truncated).
@@ -227,8 +237,12 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
     it("max_tokens: the complete items are kept, the cut one never parsed, truncated", async () => {
       const { m, game } = await fresh("pl-maxtok");
       const r = await checked(await w.ask(m, g01Ask(game), { fault: "max_tokens" }), m, game);
-      // The mock's first claim (its joiner waiting for a claim that was cut) is the one sentence.
-      assert.deepEqual(framesOf(r.frames, "sentence").map((f) => f.data.text), ["19.Qd2 was a miss."]);
+      // The mock's first claim brings the server's direct answer (round 7); the claim cut by max_tokens is never parsed.
+      assert.deepEqual(framesOf(r.frames, "sentence").map((f) => f.data.text), [
+        "19.Qd2 was a miss.",
+        "19.Rxf5 would have kept you clearly better (+2.9 for White); after 19.Qd2 you were slightly worse (−0.6 for White).",
+        "After 19.Qd2 your opponent's best reply is 19…Bh7.",
+      ]);
       assert.deepEqual(done(r), { verified: true, counted: true, truncated: true, stopped: false });
     });
 
@@ -292,9 +306,10 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       });
       await checked(r, m, game);
       const shown = framesOf(r.frames, "sentence").length;
-      // The slow mock sends one sentence a second; the 600 ms poll stops it before the 4-sentence answer ends.
-      // Before round 6 the beacon was read only at the 3rd sentence (and never in a shorter answer).
-      assert.ok(shown >= 1 && shown <= 2, `stopped within a poll (${shown} sentences)`);
+      // The slow mock sends one item a second; its first claim brings the server's 3-sentence direct answer at once
+      // (round 7), and the 600 ms poll stops it before the 5-sentence answer ends. Before round 6 the beacon was read
+      // only at the 3rd sentence (and never in a shorter answer).
+      assert.ok(shown >= 1 && shown <= 3, `stopped within a poll (${shown} sentences)`);
       assert.deepEqual(done(r), { verified: true, counted: false, truncated: true, stopped: true });
       assert.equal(frameOf(r.frames, "quota"), undefined);
       const row = await w.coachRow(metaOf(r).coachMessageRef);
@@ -401,7 +416,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       );
       assert.equal(llmCalls, 0);
       assert.equal(fallback(r)?.reason, "engine_unavailable");
-      assert.match(fallback(r)!.text, /The engine is offline right now, so I can’t check Nd5\./);
+      assert.match(fallback(r)!.text, /The engine couldn’t check Nd5 just now\. Try again in a minute\./);
       assert.equal(fallback(r)?.engineLine?.san[0], "Rxf5", "the position's stored line is kept");
       assert.equal(done(r)?.counted, false);
     });
@@ -435,6 +450,11 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal(keys[0], "whatif.no_engine");
       assert.ok(keys.includes("whatif.takers") && keys.every((k) => typeof k === "string" && k.startsWith("whatif.")), keys.join(","));
       assert.equal(done(down)?.counted, false);
+      // Round 7 (dev browser pass): a non-answer is never marked verified, and its sentence draws nothing on the board.
+      assert.equal(done(down)?.verified, false);
+      assert.equal(done(illegal)?.verified, true);
+      assert.ok(!framesOf(down.frames, "annotation").some((a) => a.data.i === 0), "no board action for the engine-down sentence");
+      assert.equal((await w.coachRow(metaOf(down).coachMessageRef)).verified, false);
       assert.equal(llmCalls, 0, "no model call for either");
       assert.equal((await w.usageDay(m, day())).questions, 0);
     });
@@ -590,8 +610,9 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       const r = await checked(await w.ask(m, g01Ask(game), or()), m, game);
       assert.equal(framesOf(r.frames, "retract").length, 0, "nothing shown is ever taken back");
       // Each valid claim its own sentence (the refused connective takes nothing with it), the last led by "In short,".
+      // (Round 7: the server's direct answer comes first; the engine's choice, said by "compare", is not said again.)
       const shown = storedSentences(await w.coachRow(metaOf(r).coachMessageRef));
-      assert.deepEqual(shown.map((x) => x.a), [{ k: ["move.36.grade"] }, { k: ["move.36.engine"] }, { k: ["line.best.36.line"], l: "In short," }]);
+      assert.deepEqual(shown.map((x) => x.a), [{ k: ["move.36.grade"] }, { k: ["move.36.compare"] }, { k: ["move.36.allowed"] }, { k: ["line.best.36.line"], l: "In short," }]);
       assert.ok(framesOf(r.frames, "sentence").every((f) => !/rook wins|t999/.test(f.data.text)));
       assert.deepEqual(done(r), { verified: true, counted: true, truncated: false, stopped: false });
       assert.equal((await ctl.state()).requests.length - before, 1, "no regenerate after something was shown");

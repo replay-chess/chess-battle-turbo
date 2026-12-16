@@ -54,10 +54,22 @@ test.describe("coach composer on desktop-1440", () => {
     await expect(page.getByTestId("coach-user-bubble")).toHaveCount(1);
     await expect(input).toHaveValue("");
 
-    // The 500-character cap and the "500 / 500" counter.
+    // Round 7 D4: over 500 characters nothing is cut: the counter shows the full length in red, Send is disabled, Enter does
+    // nothing (no CO-3 post); back at 500 it sends. The server refuses a longer question with 400 (ask.int.test.ts).
     await input.fill("x".repeat(520));
-    await expect(input).toHaveValue("x".repeat(500));
+    await expect(input).toHaveValue("x".repeat(520));
+    await expect(visibleTestId(page, "coach-counter")).toHaveText("520 / 500");
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(visibleTestId(page, "coach-send")).toBeDisabled();
+    await input.press("Enter");
+    await page.waitForTimeout(500);
+    expect(posts, "no post over the limit").toHaveLength(1);
+    await expect(page.getByTestId("coach-user-bubble")).toHaveCount(1);
+    await input.press("Backspace");
+    await expect(visibleTestId(page, "coach-counter")).toHaveText("519 / 500");
+    await input.fill("x".repeat(500));
     await expect(visibleTestId(page, "coach-counter")).toHaveText("500 / 500");
+    await expect(visibleTestId(page, "coach-send")).toBeEnabled();
     await input.fill("");
   });
 

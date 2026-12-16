@@ -25,7 +25,7 @@ import { workerOrigin, workerSignature } from "@/lib/services/analysis/kick";
 type Env = Readonly<Record<string, string | undefined>>;
 
 export type EngineFailure =
-  /** ANALYSIS_WORKER_URL or the `webwk` key is missing. */
+  /** ANALYSIS_WORKER_URL or the `webwk` key is missing or unusable (`detail`: an EngineConfigReason), or 401/403. */
   | "not_configured"
   /** The worker did not answer (connection refused, reset, the 2.5 s budget ran out). */
   | "unavailable"
@@ -82,6 +82,47 @@ function failureOf(status: number, body: unknown): { reason: EngineFailure; at?:
   return { reason: "bad_response" };
 }
 
+/**
+ * Why the engine is not configured, by name only (round 7 E): `no_url` (ANALYSIS_WORKER_URL unset or blank),
+ * `bad_url` (not an http(s) URL: fetch would fail at once), `no_secret` (INTERNAL_API_SECRET unset), `secret_malformed`
+ * (it does not parse as a key ring), `no_webwk_key` (no `webwk` key: the worker would refuse every call).
+ */
+export type EngineConfigReason = "no_url" | "bad_url" | "no_secret" | "secret_malformed" | "no_webwk_key";
+
+/** The engine's configuration as names only: never a URL, a key or a key id other than the fixed `webwk`. */
+export function engineConfig(env: Env = process.env): { configured: true } | { configured: false; reason: EngineConfigReason } {
+  const origin = workerOrigin(env);
+  if (!origin) return { configured: false, reason: "no_url" };
+  if (!isHttpUrl(origin)) return { configured: false, reason: "bad_url" };
+  try {
+    workerSignature(env, "POST", ENGINE_ANALYSE_PATH, "{}", Date.now());
+  } catch (err) {
+    if (!(err instanceof InternalFetchConfigError)) return { configured: false, reason: "secret_malformed" };
+    if (!env.INTERNAL_API_SECRET?.trim() || /is not set/.test(err.message)) return { configured: false, reason: "no_secret" };
+    return { configured: false, reason: /has no webwk key/.test(err.message) ? "no_webwk_key" : "secret_malformed" };
+  }
+  return { configured: true };
+}
+
+function isHttpUrl(origin: string): boolean {
+  try {
+    const u = new URL(origin);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/** A fetch failure's error code (`ECONNREFUSED`, `UND_ERR_CONNECT_TIMEOUT`, `CERT_HAS_EXPIRED`, …): a name, never text. */
+export function fetchErrorCode(err: unknown): string | null {
+  const codeOf = (e: unknown) => {
+    const c = e && typeof e === "object" ? (e as { code?: unknown }).code : undefined;
+    return typeof c === "string" && /^[A-Z0-9_]{2,48}$/.test(c) ? c : null;
+  };
+  const cause = err && typeof err === "object" ? (err as { cause?: unknown }).cause : undefined;
+  return codeOf(cause) ?? codeOf(err) ?? (err instanceof Error && /^[A-Za-z]{2,40}$/.test(err.name) && err.name !== "Error" ? err.name : null);
+}
+
 /** One signed `/engine/analyse` call. Never throws. */
 export async function analysePosition(input: EngineAnalyseBodyInput, options: EngineClientOptions = {}): Promise<EngineResult> {
   const env = options.env ?? process.env;
@@ -90,15 +131,15 @@ export async function analysePosition(input: EngineAnalyseBodyInput, options: En
   const elapsed = () => Math.max(0, Math.round(perf() - started));
   const parsed = EngineAnalyseBody.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "bad_response", ms: elapsed() };
-  const origin = workerOrigin(env);
-  if (!origin) return { ok: false, reason: "not_configured", detail: "ANALYSIS_WORKER_URL is not set", ms: elapsed() };
+  const config = engineConfig(env);
+  if (!config.configured) return { ok: false, reason: "not_configured", detail: config.reason, ms: elapsed() };
+  const origin = workerOrigin(env) as string;
   const text = JSON.stringify(parsed.data);
   let headers: Record<string, string>;
   try {
     headers = { ...workerSignature(env, "POST", ENGINE_ANALYSE_PATH, text, (options.nowMs ?? Date.now)()), "content-type": "application/json" };
-  } catch (err) {
-    if (err instanceof InternalFetchConfigError) return { ok: false, reason: "not_configured", detail: "INTERNAL_API_SECRET has no webwk key", ms: elapsed() };
-    throw err;
+  } catch {
+    return { ok: false, reason: "not_configured", detail: "secret_malformed", ms: elapsed() };
   }
   const budget = AbortSignal.timeout(options.timeoutMs ?? ENGINE_CLIENT_TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, budget]) : budget;
@@ -111,7 +152,9 @@ export async function analysePosition(input: EngineAnalyseBodyInput, options: En
     } catch (err) {
       if (options.signal?.aborted) return { ok: false, reason: "aborted", ms: elapsed() };
       if (attempt === 1 && !budget.aborted && isConnectError(err)) continue;
-      return { ok: false, reason: "unavailable", detail: budget.aborted ? `no answer within ${options.timeoutMs ?? ENGINE_CLIENT_TIMEOUT_MS} ms` : isConnectError(err) ? "connect error" : "fetch failed", ms: elapsed() };
+      const code = fetchErrorCode(err);
+      const what = budget.aborted ? `no answer within ${options.timeoutMs ?? ENGINE_CLIENT_TIMEOUT_MS} ms` : isConnectError(err) ? "connect error" : "fetch failed";
+      return { ok: false, reason: "unavailable", detail: code && !budget.aborted ? `${what} (${code})` : what, ms: elapsed() };
     }
     let body: unknown = null;
     try {
@@ -140,6 +183,45 @@ export function logEngineFailure(r: EngineResult, purpose: string): void {
   logger.warn("coach.engine_call_failed", { purpose, reason: r.reason, status: r.status ?? null, ms: r.ms, detail: r.detail ?? null });
 }
 
+/**
+ * Round 7 E: the last engine call of this server instance, for `GET /api/health?deep=1` (names and numbers only: the
+ * reason enum, the HTTP status, the time it took, when, and which feature asked). Per instance: on Vercel another
+ * instance may answer the health call, so ask a what-if and read health a few times.
+ */
+export type EngineLastCall = { ok: boolean; reason: EngineFailure | null; status: number | null; ms: number; at: string; purpose: string; detail: string | null };
+
+let lastCall: EngineLastCall | null = null;
+
+/** Records a finished call (an aborted one says nothing about the engine and is skipped). */
+export function recordEngineCall(r: EngineResult, purpose: string, at: Date = new Date()): void {
+  if (!r.ok && r.reason === "aborted") return;
+  lastCall = {
+    ok: r.ok,
+    reason: r.ok ? null : r.reason,
+    status: r.ok ? 200 : (r.status ?? null),
+    ms: r.ms,
+    at: at.toISOString(),
+    purpose: /^[a-z_]{1,24}$/.test(purpose) ? purpose : "engine",
+    detail: r.ok ? null : (r.detail ?? null)?.slice(0, 120) ?? null,
+  };
+}
+
+/** The last recorded call, or null (none since this instance started). */
+export function engineLastCall(): EngineLastCall | null {
+  return lastCall;
+}
+
+/** Test seam. */
+export function resetEngineLastCallForTests(): void {
+  lastCall = null;
+}
+
+/** The deep health check's engine block: configuration by name, and this instance's last call. No network. */
+export function engineHealth(env: Env = process.env): { configured: boolean; reason?: EngineConfigReason; timeoutMs: number; lastCall: EngineLastCall | null } {
+  const c = engineConfig(env);
+  return { configured: c.configured, ...(c.configured ? {} : { reason: c.reason }), timeoutMs: engineTimeoutMs(env), lastCall };
+}
+
 /** Default COACH_ENGINE_TIMEOUT_MS: the web's whole budget for one engine call. */
 export const COACH_ENGINE_TIMEOUT_DEFAULT_MS = 5_000;
 /** Default COACH_WHATIF_NODES: a small search for a what-if (an answer in about a second on the 1-CPU worker). */
@@ -163,6 +245,8 @@ export function whatIfNodes(env: Env = process.env): number {
 /** The production engine client (env from the process). */
 export const workerEngine: EngineClient = async (body, opts) => {
   const r = await analysePosition(body, { timeoutMs: engineTimeoutMs(), ...(opts?.signal ? { signal: opts.signal } : {}) });
-  logEngineFailure(r, body.reqId?.split("-")[0] ?? "engine");
+  const purpose = body.reqId?.split("-")[0] ?? "engine";
+  logEngineFailure(r, purpose);
+  recordEngineCall(r, purpose);
   return r;
 };

@@ -149,7 +149,7 @@ describe("CoachBubble", () => {
     assert.doesNotMatch(text(out), /VERIFIED/);
     const [first, reason] = bubble.fallbackLines(fixtureFallback("engine_unavailable").text);
     assert.match(first, /\(\+[\d.]+\)\.$/);
-    assert.equal(reason, "The engine is offline right now, so I can’t check Nd5.");
+    assert.equal(reason, "The engine couldn’t check Nd5 just now. Try again in a minute.");
   });
 
   it("a dropped stream: 'Connection lost' when sentences arrived, otherwise 'couldn't answer', each with the stored line", () => {
@@ -219,13 +219,24 @@ describe("CoachComposer and chips", () => {
   it("the hidden label, the 500 cap, Send ↔ Stop, the placeholders", () => {
     const out = html(createElement(composer.CoachComposer, base));
     assert.match(out, /<label for="coach-q" class="co-vh">Your question<\/label>/);
-    assert.match(out, /maxLength="500"/);
+    // D4: no maxLength (a paste over 500 is never cut); the counter and the disabled Send say why.
+    assert.doesNotMatch(out, /maxLength/i);
     assert.match(out, /placeholder="Ask about this position"/);
     assert.match(out, /aria-label="Send question"[^>]*disabled=""|disabled=""[^>]*aria-label="Send question"/);
     assert.match(html(createElement(composer.CoachComposer, { ...base, mode: "stop" })), /aria-label="Stop answer"/);
     assert.match(html(createElement(composer.CoachComposer, { ...base, placeholder: "offline", inputDisabled: true })), /placeholder="Needs a connection"/);
     assert.match(html(createElement(composer.CoachComposer, { ...base, placeholder: "ended", inputDisabled: true })), /placeholder="Membership ended"/);
     assert.match(html(createElement(composer.CoachComposer, { ...base, scope: "general" })), /placeholder="Ask about your games"/);
+  });
+
+  it("D4: the counter from 450, red from 500 (the full length shown, never cut), and aria-invalid over it", () => {
+    assert.equal(html(createElement(composer.ComposerCounter, { length: 449 })), "");
+    assert.match(html(createElement(composer.ComposerCounter, { length: 452 })), />452 \/ 500</);
+    assert.match(html(createElement(composer.ComposerCounter, { length: 500 })), /data-over=""/);
+    const over = html(createElement(composer.ComposerCounter, { length: 520 }));
+    assert.match(over, /data-over=""/);
+    assert.match(over, />520 \/ 500</);
+    assert.match(html(createElement(composer.CoachComposer, { ...base, value: "z".repeat(520) })), /aria-invalid="true"/);
   });
 
   it("m4: a one-line textarea (Shift+Enter adds a line) with the 500 cap", () => {

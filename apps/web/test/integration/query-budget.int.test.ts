@@ -13,6 +13,7 @@
 // P8: the catalogue routes read volumes that start with `import "server-only"` (resolvable only by Next.js).
 import "../helpers/server-only-stub";
 import assert from "node:assert/strict";
+import { HealthData } from "@repo/contracts/http/system";
 import { after, before, describe, it } from "node:test";
 import type { RouteHandler } from "@/lib/api/route";
 import { installTestDeps, noParams, request, viewerFixture } from "../helpers/route-harness";
@@ -60,6 +61,12 @@ describe("query budgets", { skip: url ? false : "TEST_DATABASE_URL not set" }, (
       const res = await health(request("/api/health?deep=1", { headers: { "x-forwarded-for": ip } }), noParams());
       assert.equal(res.status, 200, await res.clone().text());
       assert.equal(routeStatements(t.recorded), 2);
+      // Round 7 E: the engine block (names only; no statement, no network), never the worker URL or a key.
+      const text = await res.clone().text();
+      const data = HealthData.parse((JSON.parse(text) as { data: unknown }).data);
+      assert.equal(typeof data.engine?.configured, "boolean");
+      if (data.engine && !data.engine.configured) assert.ok(data.engine.reason, "a reason when not configured");
+      for (const v of [process.env.ANALYSIS_WORKER_URL, process.env.INTERNAL_API_SECRET]) if (v?.trim()) assert.ok(!text.includes(v.trim()), "no URL or key");
     } finally {
       t.restore();
     }

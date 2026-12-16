@@ -84,6 +84,11 @@ export interface CoachGameInput {
   bestPly?: number | null;
   /** `progress.planChips`: the plan chip the member picked per moment ply. */
   planChips?: Readonly<Record<string, string>> | null;
+  /**
+   * Round 7: the authored notes of the game's opening (Phase 8's `openings.moveNotes`, from content/openings/notes),
+   * quoted verbatim with their source by the coach; null when the openings library has none for this opening.
+   */
+  openingNotes?: { opening: string; notes: readonly string[] } | null;
   /** `game_analyses` middlegamePly / endgamePly; computed from the moves when absent. */
   division?: Division | null;
 }

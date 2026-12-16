@@ -58,10 +58,9 @@ import {
   type StoredAssembly,
 } from "@repo/chess-analysis/coach/answer";
 import { engineLine, engineLineMoves, type EngineLineView } from "@repo/chess-analysis/coach/engine-line";
+import { routeQuestion, type Route } from "@repo/chess-analysis/coach/route";
 import { judgementName } from "@repo/chess-analysis/coach/words";
-import { SentenceSplitter } from "@repo/chess-analysis/text/sentences";
 import { typedWhatIf, type TypedWhatIf } from "@repo/chess-analysis/coach/whatif";
-import { Prisma } from "@repo/db";
 import { verifySentence, type Check, type VerifyScope } from "@repo/chess-analysis/verify/index";
 import { buildGeneralScope, buildVerifyScope } from "@repo/chess-analysis/coach/facts";
 import type { AssistantMessage, ChatMessage, PriceTable, TokenUsage } from "@repo/contracts/internal/openrouter";
@@ -109,6 +108,8 @@ import { chatChargeSql, fairUseError, loadQuota, type QuotaResult } from "./quot
 import { captureCoachServerEvent, coachCount, coachDistribution, coachRequestSpan, coachSpan, coachSpanDone, reportBreakerTripped, reportCostUnknown, reportZeroCacheRead, type SpanSetter } from "./telemetry.server";
 import { storedEvalOf, type ToolName, type ToolOutcome } from "./tools";
 import { createSseWriter, type SseWriter } from "./sse-writer";
+import { bankTextAt } from "./bank-explain.server";
+import { explainKeys } from "./explain";
 
 /** A stored sentence of this pipeline: the contract's sentence plus how it was assembled from the catalogue. */
 type StoredSentence = Sentence & { a?: StoredAssembly };
@@ -377,27 +378,6 @@ function rerenderWith(context: Context, question: Question): Recheck {
     if (!again) return { ok: true, text, checks: undefined };
     return { ok: true, text: again.text, checks: again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) };
   };
-}
-
-/** FIX-C (staging run 1 M3): the verified Mistake Bank text of the member's mistake at this game ply, if any. */
-async function bankTextAt(db: Db, userId: bigint, gameId: bigint, ply: number): Promise<string[]> {
-  try {
-    const rows = await db.$queryRaw<{ texts: unknown }[]>(
-      Prisma.sql`SELECT texts FROM mistakes WHERE "userId" = ${userId} AND "lastGameId" = ${gameId} AND "lastPly" = ${ply}::smallint
-                  AND texts IS NOT NULL AND "textVerifiedAt" IS NOT NULL AND "hiddenAt" IS NULL LIMIT 1`,
-    );
-    const t = rows[0]?.texts as { wrong?: unknown; correct?: unknown; cost?: unknown } | undefined;
-    if (!t) return [];
-    const out: string[] = [];
-    for (const part of [t.wrong, t.correct, t.cost]) {
-      if (typeof part !== "string" || !part.trim()) continue;
-      const sp = new SentenceSplitter();
-      out.push(...sp.push(part), ...sp.flush());
-    }
-    return out.map((x) => x.trim()).filter(Boolean).slice(0, COACH_SENTENCES_MAX);
-  } catch {
-    return [];
-  }
 }
 
 // ── CO-3 ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -800,7 +780,28 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   /** The verifier scope stored text is re-checked in (the catalogue's: the same facts the claims were built from). */
   const scope = (): VerifyScope => catalogue().verifyScope;
 
-  const emitSentence = (text: string, checks: readonly Check[], assembly: StoredAssembly | null = null): void => {
+  /**
+   * Round 7: the question's type and the claims that answer it (route.ts), on this turn's catalogue. The renderer says
+   * the first before the model's first item and any other the model left out at the end; a follow-up resolves against
+   * the keys the thread's last answer showed.
+   */
+  let routed: { cat: Catalogue; route: Route } | null = null;
+  const route = (): Route => {
+    const c = catalogue();
+    if (routed && routed.cat === c) return routed.route;
+    const prior = historyPairsOf(p.history, PROMPT_VERSION);
+    const r = routeQuestion(c.claims, {
+      text: p.question.text,
+      chipKey: p.question.chipKey,
+      whatIf: catWhatIf !== null && catWhatIf !== undefined,
+      ply: p.question.ply,
+      previousKeys: prior[prior.length - 1]?.keys ?? [],
+    });
+    routed = { cat: c, route: r };
+    return r;
+  };
+
+  const emitSentence = (text: string, checks: readonly Check[], assembly: StoredAssembly | null = null, noBoard = false): void => {
     const i = sentences.length;
     const c = checks.slice(0, 12).map((x) => ({ san: x.san.slice(0, 10), source: x.source }));
     // FIX-3 S2: the checked moves travel with the stored sentence; the catalogue's assembly lets a replay re-render it.
@@ -810,13 +811,13 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       o.firstSentenceMs = Math.round(firstAt - p.startedAt);
     }
     writer.send("sentence", { i, text, verified: true, checks: c });
-    const ann = sentenceAnnotation(text, checks, { askedFen: p.context.askedFen, bestSan, playedSan, playedBad, line: p.context.engineLine });
+    const ann = noBoard ? null : sentenceAnnotation(text, checks, { askedFen: p.context.askedFen, bestSan, playedSan, playedBad, line: p.context.engineLine });
     if (ann) {
       writer.send("annotation", { i, ...ann });
       mergeAnnotations(annotations, ann);
     }
   };
-  const emitRendered = (s: RenderedSentence) => emitSentence(s.text.slice(0, COACH_SENTENCE_MAX), s.checks, assemblyOf(s));
+  const emitRendered = (s: RenderedSentence) => emitSentence(s.text.slice(0, COACH_SENTENCE_MAX), s.checks, assemblyOf(s), s.keys.includes("whatif.no_engine"));
 
   /** §10.2 "Errors": captures carry the served (else requested) model and the attempt. */
   const errorTags = (): Record<string, string> => ({ model: (o.model ?? o.requestedModel ?? "none").slice(0, 100), attempt: o.regenerated ? "2" : "1" });
@@ -848,7 +849,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
 
   /** One model call: the JSON items, rendered and shown sentence by sentence as each settles. */
   const draft = async (llm: LlmProvider, attempt: 1 | 2, messages: ChatMessage[]): Promise<AttemptOutcome> => {
-    const renderer = new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX });
+    // The required claims only on the first attempt (a second one runs only when the first showed nothing).
+    // (The second attempt runs only when the first showed nothing: the direct answer is still owed.)
+    const renderer = new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX, required: route().required });
     const reader = new ItemStream();
     const attemptCtl = new AbortController();
     const signal = AbortSignal.any([stop.signal, attemptCtl.signal]);
@@ -863,6 +866,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         }
         emitRendered(s);
         await midStream();
+        // (Round 7: the server's direct answer comes as several sentences at once; a turn of the event loop between
+        // them lets a client that went away, or a Stop, end the answer between two sentences.)
+        if (list.length > 1) await new Promise<void>((resolve) => setImmediate(resolve));
         if (stop.signal.aborted) return false;
       }
       return true;
@@ -914,7 +920,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       });
       return { final: out, error };
     });
-    // The open sentence (complete items only: a cut item never parsed) unless the member stopped.
+    // The open sentence (complete items only: a cut item never parsed) unless the member stopped; a model that finished
+    // normally adding nothing gets the server's direct answer.
+    if (!stop.signal.aborted && !limit && streamed.error === null && streamed.final?.stop === "end_turn") await show(renderer.finishedQuietly());
     if (!stop.signal.aborted && !limit) await show(renderer.flush());
     if (renderer.problems.length > 0) {
       const counts: Record<string, number> = {};
@@ -922,7 +930,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       logger.info("coach.answer_items", { attempt, accepted: renderer.accepted.length, shown: renderer.sentences, ...counts });
       if (counts.backstop) reportSentry("coach.catalogue_backstop", "warning", { attempt: String(attempt) });
     }
-    coachSpanDone("coach.verify", { attempt, sentences: renderer.sentences, failed_rules: renderer.problems.map((x) => x.kind).join(",").slice(0, 200) }, verifyStarted, Date.now());
+    // (The composer's own choices, a repeat dropped or a connective it would not use, are not failures.)
+    const failed = renderer.problems.filter((x) => x.kind !== "repeat" && x.kind !== "composer");
+    coachSpanDone("coach.verify", { attempt, sentences: renderer.sentences, failed_rules: failed.map((x) => x.kind).join(",").slice(0, 200) }, verifyStarted, Date.now());
     if (streamed.error !== null) {
       // FIX-3 M1: a call that failed after output started was billed; its estimate is charged with the answer.
       const spent = streamed.error instanceof LlmError ? streamed.error.spent : null;
@@ -945,7 +955,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
 
   /** The answer: what-if pre-run, the code answers, two model calls at most. Resolves with the terminal kind. */
   type End =
-    | { kind: "complete"; truncated: boolean }
+    | { kind: "complete"; truncated: boolean; nonAnswer?: boolean }
     | { kind: "fallback"; reason: FallbackReason }
     | { kind: "error"; code: "upstream_error" | "upstream_timeout" | "internal" }
     | { kind: "aborted" };
@@ -976,12 +986,14 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   };
 
   /** A code answer: the named claims of the catalogue, rendered and shown (no model call, not counted). */
-  const codeAnswer = (keys: readonly string[]): End => {
+  const codeAnswer = (keys: readonly string[], nonAnswer = false): End => {
     writer.send("status", { phase: "writing" });
     const c = catalogue();
     const items = keys.map((k) => c.claims.find((x) => x.key === k)).filter((x): x is NonNullable<typeof x> => !!x).map((x) => ({ claim: x.id }));
-    for (const s of renderAnswer(c, items, { maxSentences: COACH_SENTENCES_MAX }).sentences) emitRendered(s);
-    return sentences.length > 0 ? { kind: "complete", truncated: false } : { kind: "fallback", reason: "unverified" };
+    for (const s of renderAnswer(c, items, { maxSentences: COACH_SENTENCES_MAX, required: route().required }).sentences) emitRendered(s);
+    // Round 7 (dev browser pass): "The engine is unavailable right now …" is not an answer: the turn is not marked
+    // verified (no badge) and that sentence draws nothing on the board.
+    return sentences.length > 0 ? { kind: "complete", truncated: false, ...(nonAnswer ? { nonAnswer: true } : {}) } : { kind: "fallback", reason: "unverified" };
   };
 
   const answer = async (): Promise<End> => {
@@ -1025,7 +1037,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
           const keys = catalogue()
             .claims.filter((c) => c.key.startsWith("whatif."))
             .map((c) => c.key);
-          return codeAnswer(keys);
+          return codeAnswer(keys, true);
         }
       }
       writer.send("status", { phase: "thinking" });
@@ -1054,6 +1066,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         turnContext: input ? turnContext(input, p.question.ply) : null,
         history,
         question: p.question.text,
+        said: route().required,
       }),
     );
 
@@ -1124,11 +1137,12 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
           ? (game.content?.moments.find((m) => m.ply === p.question.ply)?.why ?? []).filter((x) => x.v)
           : [];
       const storedSource: "review" | "bank" | null = reviewWhy.length > 0 ? "review" : p.question.kind === "explain" && game ? "bank" : null;
+      // Round 7 D1: the bank card's own text (stored verified, else P5's read-time text of the same mistake row).
       const storedExplain =
         storedSource === "review"
           ? reviewWhy
           : storedSource === "bank" && game
-            ? (await bankTextAt(deps.db, p.viewer.id, game.gameId, p.question.ply)).map((t) => ({ t, v: true }) as Sentence)
+            ? (await bankTextAt(deps.db, p.viewer.id, game.gameId, p.question.ply)).sentences.map((t) => ({ t, v: true }) as Sentence)
             : [];
       const passes = (list: readonly Sentence[]) => {
         if (list.length === 0) return false;
@@ -1155,6 +1169,17 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       } else if (storedExplain.length > 0 && passes(storedExplain)) {
         writer.send("meta", { ...p.meta, model: "stored" });
         end = await streamStored(storedExplain, null, false);
+        model = "stored";
+      } else if (p.question.kind === "explain" && game && explainKeys(catalogue(), p.question.ply).length > 0) {
+        // Round 7 D1/D2: an explanation with no stored text that passes is the move's own claims, by code: never a
+        // model call, never counted (plan T2, the help's "explanations of your key moments don't count").
+        writer.send("meta", { ...p.meta, model: "stored" });
+        writer.send("status", { phase: "writing" });
+        o.stored = true;
+        const c = catalogue();
+        const items = explainKeys(c, p.question.ply).map((k) => ({ claim: c.claims.find((x) => x.key === k)!.id, say: null }));
+        for (const s of renderAnswer(c, items, { maxSentences: COACH_SENTENCES_MAX }).sentences) emitRendered(s);
+        end = sentences.length > 0 ? { kind: "complete", truncated: false } : { kind: "fallback", reason: "unverified" };
         model = "stored";
       } else if (p.breaker.tripped) {
         if (p.breaker.firstTrip) {
@@ -1248,7 +1273,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     const kept = end.kind === "fallback" ? [] : sentences;
     o.status = end.kind === "complete" ? "complete" : end.kind === "fallback" ? "fallback" : end.kind === "error" ? "failed" : "aborted";
     o.stopSource = stopSource ?? (deadline ? "deadline" : null);
-    o.verified = end.kind === "complete";
+    o.verified = end.kind === "complete" && !end.nonAnswer;
     o.truncated = end.kind === "complete" && end.truncated;
     o.counted = counted;
     o.sentences = kept.length;
@@ -1265,7 +1290,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         now: ctx.now,
         status,
         sentences: kept,
-        verified: end.kind === "complete",
+        verified: end.kind === "complete" && !end.nonAnswer,
         fallback: fallback ? { reason: fallback.reason, text: fallback.text, engineLine: fallback.engineLine } : null,
         annotations: kept.length > 0 && (annotations.arrows.length > 0 || annotations.squares.length > 0 || annotations.line) ? annotations : null,
         model,
@@ -1313,7 +1338,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       // The pre-stream quota is a safe stand-in (the charge is already committed).
     }
     writer.send("quota", quotaFrame);
-    writer.send("done", { verified: end.kind === "complete", counted, truncated: end.kind === "complete" && end.truncated, stopped: false });
+    writer.send("done", { verified: end.kind === "complete" && !end.nonAnswer, counted, truncated: end.kind === "complete" && end.truncated, stopped: false });
     writer.close();
     return o;
   };

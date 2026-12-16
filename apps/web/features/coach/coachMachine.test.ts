@@ -21,6 +21,7 @@ import {
   liveRefs,
   needsRecovery,
   sanitizeQuestion,
+  questionOver,
   turnAnnotation,
   turnText,
   type CoachAction,
@@ -128,7 +129,7 @@ describe("init", () => {
 });
 
 describe("INPUT", () => {
-  it("typing ↔ suggested; editing the explain question leaves explain; the draft is capped at 500", () => {
+  it("typing ↔ suggested; editing the explain question leaves explain; the draft is kept whole over 500 (D4)", () => {
     let s = run(init(), { type: "INPUT", text: "What if Nd5?" });
     assert.equal(s.phase, "typing");
     s = run(s, { type: "INPUT", text: "   " });
@@ -137,7 +138,7 @@ describe("INPUT", () => {
     assert.equal(e.phase, "typing");
     e = run(e, { type: "INPUT", text: "Why was 19.Qd2 a miss?" });
     assert.equal(e.phase, "explain");
-    assert.equal(run(init(), { type: "INPUT", text: "x".repeat(600) }).draft.length, 500);
+    assert.equal(run(init(), { type: "INPUT", text: "x".repeat(600) }).draft.length, 600, "never cut: the composer blocks Send instead");
   });
 
   it("while busy the draft changes but the phase does not", () => {
@@ -667,6 +668,19 @@ describe("helpers", () => {
     assert.equal(sanitizeQuestion("  Why\u0000 was\n19.Qd2\ta miss?\u202E  "), "Why was 19.Qd2 a miss?");
     assert.equal(sanitizeQuestion("x".repeat(700)).length, 500);
     assert.equal(sanitizeQuestion("\u0007\u0008"), "");
+  });
+
+  it("D4: a typed question over 500 characters is never sent cut: Send disabled (Send and Enter are the composer's), the draft kept", () => {
+    assert.equal(questionOver("x".repeat(500)), 0);
+    assert.equal(questionOver("x".repeat(520)), 20);
+    assert.equal(questionOver(` ${"x".repeat(500)}\n\n`), 0, "counted as sent: trimmed, line breaks folded");
+    const long = "y".repeat(520);
+    let s = run(init(), { type: "INPUT", text: long });
+    assert.equal(composerView(s).sendEnabled, false);
+    assert.equal(s.phase, "typing");
+    assert.equal(s.draft, long, "nothing cut");
+    s = run(s, { type: "INPUT", text: long.slice(0, 500) });
+    assert.equal(composerView(s).sendEnabled, true);
   });
 
   it("boardState covers every phase in the §4.2.3 table", () => {

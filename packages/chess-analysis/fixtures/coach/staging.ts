@@ -307,7 +307,51 @@ export function generalSan(ply: number): string {
 
 /* ---- Scopes ------------------------------------------------------------------------------------------------- */
 
+/* ---- Run 5 (browser run 5, build a7540d7b): the new bot game, a Pirc (B08) as White, after 21…Nc6 ----------------- */
+
+/**
+ * Move 22 of `cmxozsfkljkw0qro9irh7f173`, FEN from the run-5 report (Q33): the queen on e5 is attacked by the knight
+ * on c6 and defended by the knight on f3 and the rook on e1; the bishop on c4 and the pawn on a3 have no defenders.
+ * The game went 22.d7 Nxe5 23.Nxe5 Bf4 24.Nf7+ Kg7 and White resigned, winning (+9.8). Evals and lines: the report's
+ * (+5.0 for 22.d7, +9.8 at the end); the line after 23.Nxe5 ends 25.dxc8=Q (the promotion the report says Q32 missed).
+ */
+export const RUN5_22 = segment({
+  fen: "r1bq2nk/1p5p/2nPpNpb/2p1Q3/p1B5/P4N1P/1PP2PP1/3RR1K1 w - - 1 22",
+  san: ["d7", "Nxe5", "Nxe5", "Bf4", "Nf7+", "Kg7"],
+  evals: [500, 500, 520, 520, 900, 980, 980],
+  lines: {
+    0: ["d7", "Nxe5", "Nxe5", "Bf4", "Nf7+", "Kg7"],
+    1: ["Nxe5", "Nxe5", "Bf4", "Nf7+", "Kg7"],
+    3: ["Bf4", "Nf7+", "Kg7", "dxc8=Q", "Qxc8"],
+    5: ["Kg7", "dxc8=Q"],
+  },
+  judgements: { 0: J.BEST, 1: J.GOOD, 2: J.BEST, 3: J.GOOD, 4: J.BEST, 5: J.GOOD },
+  userColor: "w",
+  result: "loss",
+  endMethod: "RESIGNATION",
+  opening: { eco: "B08", name: "Pirc Defense: Classical Variation" },
+  moments: [],
+});
+
+/**
+ * Run 5's checkmate review (`cmx4yu9ngtf1rtf1ibjup2fy1`): a legend replay that starts at move 10 (the Opera game,
+ * 10.Nxb5 … 17.Rd8#), the member White. Its review rewrite failed (job 4793); the server's text must render.
+ */
+export const LEGEND_OPERA_10 = segment({
+  fen: "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+  san: ["Nxb5", "cxb5", "Bxb5+", "Nbd7", "O-O-O", "Rd8", "Rxd7", "Rxd7", "Rd1", "Qe6", "Bxd7+", "Nxd7", "Qb8+", "Nxb8", "Rd8#"],
+  evals: [130, 140, 130, 150, 160, 170, 300, 320, 330, 340, 600, 650, mate("w", 2), mate("w", 1), mate("w", 1), mate("w", 0)],
+  lines: { 0: ["Nxb5", "cxb5", "Bxb5+"], 12: ["Qb8+", "Nxb8", "Rd8#"] },
+  judgements: { 0: J.BEST, 2: J.GOOD, 4: J.BEST, 6: J.GOOD, 8: J.GOOD, 10: J.GOOD, 12: J.BRILLIANT, 14: J.BEST, 5: J.MISTAKE },
+  userColor: "w",
+  result: "win",
+  endMethod: "CHECKMATE",
+  opening: { eco: "C41", name: "Philidor Defense" },
+  moments: [12],
+});
+
 export type StagingScopeId =
+  | "run5-22"
   | "a9-after-bxa6"
   | "a9-before-bxa6"
   | "a12"
@@ -356,6 +400,8 @@ export function stagingScope(id: StagingScopeId, toolResults: readonly ToolResul
     case "a9-whatif-nxe4":
       // "What if 9…Nxe4?" asked after 9.Bxa6 (the engine's reply left out, as when it is offline).
       return buildVerifyScope(GAME_A_9, { ply: 1, question: { kind: "typed", text: "What if Nxe4?" }, whatIf: { uci: "f6e4", replyPv: [], eval: null } }, { toolResults });
+    case "run5-22":
+      return q(RUN5_22, 0);
     case "run4-9":
       return q(RUN4_9, 0);
     case "run4-9-after":
@@ -406,6 +452,7 @@ export function stagingInput(id: StagingScopeId): { input: CoachGameInput | null
     "a9-whatif-nxe4": { input: GAME_A_9, ply: 1 },
     "a9-whatif-nxe4-pv": { input: GAME_A_9, ply: 1 },
     "bank29-q16": { input: BANK_29, ply: 0 },
+    "run5-22": { input: RUN5_22, ply: 0 },
     "run4-9": { input: RUN4_9, ply: 0 },
     "run4-9-after": { input: RUN4_9, ply: 1 },
     "run4-23": { input: RUN4_23, ply: 0 },
@@ -786,6 +833,23 @@ export const RUN4_QUESTIONS: readonly { id: string; scope: StagingScopeId; kind:
   { id: "R4-Q18", scope: "bank29-abandon-win", kind: "typed", question: "What opening was this and what is the plan? How did the game end?" },
   { id: "R4-Q19", scope: "run4-23", kind: "typed", question: "What is Black's plan here, and how should I meet it?" },
   { id: "R4-Q22", scope: "run4-23", kind: "typed", question: "What's the plan here?" },
+];
+
+/** Browser run 5's questions on the fixtures (the coordinator's Round 7: "add run-5 questions"). */
+export const RUN5_QUESTIONS: readonly { id: string; scope: StagingScopeId; kind: "typed" | "explain"; question: string; chipKey?: string; follows?: string }[] = [
+  { id: "R5-Q4", scope: "run5-22", kind: "typed", question: "Is my queen on e5 defended, and what attacks it?" },
+  { id: "R5-Q5", scope: "run5-22", kind: "typed", question: "What is Black threatening?", chipKey: "threat" },
+  { id: "R5-Q7", scope: "run5-22", kind: "typed", question: "Where can my queen go safely?" },
+  { id: "R5-Q9", scope: "run5-22", kind: "typed", question: "What opening was this, and where did we leave book?" },
+  { id: "R5-Q10", scope: "run5-22", kind: "typed", question: "What is the usual plan in the Pirc?" },
+  { id: "R5-Q11", scope: "run5-22", kind: "typed", question: "How did the game end, and why did I lose?" },
+  { id: "R5-Q12", scope: "run5-22", kind: "typed", question: "What if 22.Qxe6?" },
+  { id: "R5-Q30", scope: "run5-22", kind: "typed", question: "What is the best move here?" },
+  { id: "R5-Q8", scope: "run5-22", kind: "typed", question: "and after that?", follows: "R5-Q30" },
+  { id: "R5-Q31", scope: "run5-22", kind: "typed", question: "What's the plan here?", chipKey: "plan" },
+  { id: "R5-Q32", scope: "run5-22", kind: "typed", question: "Why is 22.d7 so strong?" },
+  { id: "R5-Q33", scope: "run5-22", kind: "typed", question: "Which of my pieces are undefended?" },
+  { id: "R5-Q18", scope: "run5-22", kind: "typed", question: "¿Por qué mi jugada fue mala?" },
 ];
 
 /**

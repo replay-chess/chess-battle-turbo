@@ -23,7 +23,9 @@ test.describe("coach in flight on desktop-1440", () => {
       await withCoachFault(page, "slow");
       const q1 = `Why was 19.Qd2 a miss? ${tag()}`;
       await ask(page, q1, telemetry);
-      await expect(page.getByTestId("coach-bubble").first().getByTestId("coach-sentence").first()).toBeVisible({ timeout: 30_000 });
+      // (Round 7: the first item brings the server's 3-sentence direct answer at once; the second tab asks once the slow
+      // model's own sentences have started, so page 1 ends within the second tab's two resends, as before.)
+      await expect(page.getByTestId("coach-bubble").first().getByTestId("coach-sentence").nth(3)).toBeVisible({ timeout: 30_000 });
 
       const statuses: number[] = [];
       second.on("response", (r) => {

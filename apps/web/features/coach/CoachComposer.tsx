@@ -2,8 +2,8 @@
 
 // The question box (phase-07 plan §4.2.2, §4.2.4, §4.2.5; V3CoachTyping): a form with a visually hidden label "Your
 // question", a 48 px textarea that grows with its text up to a few lines (CSS `field-sizing`; placeholder "Ask about
-// this position", "Needs a connection" offline, "Membership ended" in the paywall), `maxLength` 500 with a counter from
-// 450, and one 48 px solid button that is "Send question" or, while an answer streams, "Stop answer". Enter sends (never
+// this position", "Needs a connection" offline, "Membership ended" in the paywall), a counter from 450 characters (red
+// and Send disabled over 500: the text is never cut, round 7 D4), and one 48 px solid button that is "Send question" or, while an answer streams, "Stop answer". Enter sends (never
 // Stop: a second Enter while the answer starts does nothing), Shift+Enter adds a line; ↑ in an empty box recalls the
 // last question. The box is `data-testid="coach-composer"` (the one-viewport rule 2: it is always inside the viewport
 // outside the paywall).
@@ -64,7 +64,9 @@ export function CoachComposer({
   onRecall: () => string | null;
 }) {
   const shown = placeholder === "ask" && scope === "general" ? PLACEHOLDER.general : PLACEHOLDER[placeholder];
-  const counting = value.length >= COUNTER_FROM;
+  // (The length typed, as the counter shows it: over 500 the counter is red and Send is disabled.)
+  const length = value.length;
+  const counting = length >= COUNTER_FROM;
   return (
     <form
       className="co-form"
@@ -83,7 +85,7 @@ export function CoachComposer({
         id="coach-q"
         className="co-input"
         value={value}
-        maxLength={COACH_QUESTION_MAX_CHARS}
+        aria-invalid={length > COACH_QUESTION_MAX_CHARS || undefined}
         disabled={inputDisabled}
         placeholder={shown}
         enterKeyHint="send"
@@ -115,14 +117,17 @@ export function CoachComposer({
       )}
       {counting ? (
         <span id="coach-q-count" className="co-vh" aria-live="polite">
-          {value.length} of {COACH_QUESTION_MAX_CHARS} characters
+          {length} of {COACH_QUESTION_MAX_CHARS} characters
         </span>
       ) : null}
     </form>
   );
 }
 
-/** The visible counter under the box ("452 / 500"), only from 450 characters on. */
+/**
+ * The visible counter under the box ("452 / 500"), only from 450 characters on; red from 500 (over it Send is disabled
+ * until the question is shortened: nothing is cut, round 7 D4).
+ */
 export function ComposerCounter({ length }: { length: number }) {
   if (length < COUNTER_FROM) return null;
   return (

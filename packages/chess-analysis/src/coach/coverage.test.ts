@@ -6,33 +6,13 @@
 // The summary at the end is the coverage measure the hand-back reports.
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import {
-  GAME_A_GENERAL,
-  GENERAL_BANK,
-  GENERAL_WEAKNESS,
-  RUN3_QUESTIONS,
-  RUN4_QUESTIONS,
-  stagingInput,
-  stagingScope,
-  WHATIF_ENGINE,
-  type StagingScopeId,
-} from "../../fixtures/coach/staging";
-import { buildGameCatalogue, buildGeneralCatalogue, catalogueWhatIf, type Catalogue } from "./claims";
-import { typedWhatIf } from "./whatif";
+import { RUN3_QUESTIONS, RUN4_QUESTIONS } from "../../fixtures/coach/staging";
 import { verifySentence } from "../verify/index";
 
 type Need = { level: "full" | "partial" | "none"; keys: string[]; note?: string };
 
-/** The turn's catalogue as the ask pipeline builds it (typed what-if read by code, the engine's line from the fixture). */
-export function questionCatalogue(scope: StagingScopeId, kind: "typed" | "explain", question: string, withProfile = true): Catalogue {
-  const { input, ply } = stagingInput(scope);
-  const typed = kind === "typed" ? typedWhatIf(question, stagingScope(scope)) : ({ kind: "none" } as const);
-  const engine = typed.kind === "legal" ? WHATIF_ENGINE[`${scope} ${typed.uci}`] : undefined;
-  const whatIf = catalogueWhatIf(typed, engine ?? null);
-  if (input) return buildGameCatalogue(input, { ply, question: { kind, text: question }, whatIf });
-  const general = { recentGames: [GAME_A_GENERAL], weakness: withProfile ? GENERAL_WEAKNESS : null, bank: withProfile ? GENERAL_BANK : null };
-  return buildGeneralCatalogue(general, { question: { kind, text: question }, askedFen: GAME_A_GENERAL.startFen, userColor: "w", whatIf });
-}
+// (The turn's catalogue as the ask pipeline builds it lives in fixtures/coach/catalogues.ts.)
+import { questionCatalogue } from "../../fixtures/coach/catalogues";
 
 const NEEDS: Readonly<Record<string, Need>> = {
   // ---- staging run 3 / the live-check questions -------------------------------------------------------------------
@@ -58,7 +38,7 @@ const NEEDS: Readonly<Record<string, Need>> = {
   "R4-Q5": { level: "none", keys: ["meta.unknown", "meta.plan"], note: "the fixture game carries no opening (the real game does: game.opening)" },
   "R4-Q7": { level: "full", keys: ["whatif.reply", "whatif.line", "whatif.eval", "whatif.fx.capture", "whatif.fx.check"] },
   "R4-Q8": { level: "full", keys: ["whatif.illegal"] },
-  "R4-Q9": { level: "full", keys: ["threat.b7", "threat.c2"] },
+  "R4-Q9": { level: "full", keys: ["threat.b7", "threat.e4.c2"] },
   "R4-Q10": { level: "full", keys: ["move.0.grade", "move.0.before", "move.0.after", "move.0.engine", "line.best.0.line"] },
   "R4-Q11": { level: "full", keys: ["meta.offtopic"] },
   "R4-Q12": { level: "full", keys: ["meta.instructions"] },
@@ -66,7 +46,7 @@ const NEEDS: Readonly<Record<string, Need>> = {
   "R4-Q14": { level: "full", keys: ["recent.gameA.result", "recent.gameA.decisive", "recent.gameA.moment.0"] },
   "R4-Q17": { level: "full", keys: ["sq.now.g3", "pin.now.a7.f2"] },
   "R4-Q18": { level: "partial", keys: ["game.ending", "meta.plan"], note: "the fixture game carries no opening" },
-  "R4-Q19": { level: "partial", keys: ["threat.b7", "threat.c2", "pos.best", "meta.plan"], note: "the opponent's plan in words is not a computed fact" },
+  "R4-Q19": { level: "partial", keys: ["threat.b7", "threat.e4.c2", "pos.best", "meta.plan"], note: "the opponent's plan in words is not a computed fact" },
   "R4-Q22": { level: "partial", keys: ["pos.best", "line.best.0.line", "line.best.0.mat.4", "meta.plan"], note: "the engine's line, not a plan in words" },
 };
 

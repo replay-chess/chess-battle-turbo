@@ -20,6 +20,28 @@ export const HealthData = z.object({
    * player (`/learn/lessons/*`), so a lesson may be published; it says nothing about the `learn-v3` flag.
    */
   features: z.object({ learnPlayer: z.boolean() }).optional(),
+  /**
+   * Round 7 E, deep=1 only: the coach's engine (the worker's `/engine/analyse`), in names and numbers only, never a URL
+   * or key. `reason` when not configured; `lastCall` = this server instance's last engine call (null: none yet).
+   */
+  engine: z
+    .object({
+      configured: z.boolean(),
+      reason: z.enum(["no_url", "bad_url", "no_secret", "secret_malformed", "no_webwk_key"]).optional(),
+      timeoutMs: z.number().int(),
+      lastCall: z
+        .object({
+          ok: z.boolean(),
+          reason: z.string().max(32).nullable(),
+          status: z.number().int().nullable(),
+          ms: z.number(),
+          at: IsoDateTime,
+          purpose: z.string().max(24),
+          detail: z.string().max(120).nullable(),
+        })
+        .nullable(),
+    })
+    .optional(),
 });
 export type HealthData = z.infer<typeof HealthData>;
 

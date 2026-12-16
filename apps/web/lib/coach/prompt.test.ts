@@ -52,6 +52,8 @@ const FROZEN: Readonly<Record<number, string>> = {
   6: "b3b4f1105b1e9d76f35ed77c9a7e8b34b3584a341bdbe396ab6013d2a7517674",
   // Coach catalogue: the system prompt is the claim contract; block 2 lists the game's claims.
   7: "0af83888d318711681103c9650d801af4036ebbc48275f4a255e848801f4be25",
+  // Round 7: rule 9 (<said>: the server's own answer first), the composer's connective rules; new game claims.
+  8: "aa827349658b216041792163ffc95b6fdc7a2ce954f1d60a1e58dd32ad27d1eb",
 };
 
 function frozenBytes(): string {

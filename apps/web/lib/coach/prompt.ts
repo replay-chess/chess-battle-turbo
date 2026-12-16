@@ -47,11 +47,13 @@ export function gameClaimsMessage(catalogue: Catalogue, context: string | null):
   return { role: "user", content: [part(`<game_claims>\n${head}${lines.join("\n") || "(none)"}\n</game_claims>`, "5m")] };
 }
 
-/** Block 4: this turn's claims and the question. */
-export function turnMessage(catalogue: Catalogue, question: string, context: string | null): ChatMessage {
+/** Block 4: this turn's claims, what the server already says (Round 7: the routed question's direct answer), the question. */
+export function turnMessage(catalogue: Catalogue, question: string, context: string | null, said: readonly string[] = []): ChatMessage {
   const lines = catalogue.claims.filter((c) => c.group === "turn").map(claimLine);
   const head = context ? `${context}\n` : "";
-  return { role: "user", content: `<claims>\n${head}${lines.join("\n")}\n</claims>\n<question>\n${questionText(question)}\n</question>` };
+  const ids = said.map((k) => catalogue.claims.find((c) => c.key === k)?.id).filter((x): x is string => !!x);
+  const saidBlock = ids.length > 0 ? `<said>\n${ids.join(" ")}\n</said>\n` : "";
+  return { role: "user", content: `<claims>\n${head}${lines.join("\n")}\n</claims>\n${saidBlock}<question>\n${questionText(question)}\n</question>` };
 }
 
 /** One earlier exchange of the thread, as stored: the question and the keys of the claims shown. */
@@ -115,6 +117,8 @@ export type PromptInput = {
   turnContext: string | null;
   history: readonly HistoryPair[];
   question: string;
+  /** The claim keys the server says itself for this question (route.ts), in order. */
+  said?: readonly string[];
 };
 
 /** Blocks 1–4 in order. */
@@ -123,7 +127,7 @@ export function assemblePrompt(input: PromptInput): ChatMessage[] {
     systemMessage(input.ttl),
     gameClaimsMessage(input.catalogue, input.gameContext),
     ...historyMessages(input.history),
-    turnMessage(input.catalogue, input.question, input.turnContext),
+    turnMessage(input.catalogue, input.question, input.turnContext, input.said ?? []),
   ];
 }
 

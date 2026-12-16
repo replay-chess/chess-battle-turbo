@@ -110,7 +110,7 @@ describe("fallback text", () => {
     // FIX-C: a line that does not answer the question says so plainly.
     assert.match(fallbackText("unverified", line, null, true), /^I’m not certain about this one\. I couldn’t answer that question, so here is the engine’s best line in this position: 19\.Rxf5/);
     assert.equal(fallbackText("unverified", line), `${first} Its explanation didn’t pass our checks, so we’re showing the engine instead.`);
-    assert.equal(fallbackText("engine_unavailable", line, "Nd5"), `${first} The engine is offline right now, so I can’t check Nd5.`);
+    assert.equal(fallbackText("engine_unavailable", line, "Nd5"), `${first} The engine couldn’t check Nd5 just now. Try again in a minute.`);
     assert.equal(fallbackText("refusal", line), `${first} I can’t help with that one. Here is the engine’s line for this position.`);
     assert.equal(fallbackText("paused", line), `${first} The coach is taking a short break.`);
     for (const r of ["upstream", "timeout", "unverified", "engine_unavailable", "refusal", "paused"] as const) {
@@ -119,7 +119,10 @@ describe("fallback text", () => {
   });
   it("without an engine line", () => {
     assert.equal(fallbackText("upstream", null), "The coach and the engine are offline. Try again in a minute.");
-    assert.equal(fallbackText("engine_unavailable", null), "The coach and the engine are offline. Try again in a minute.");
+    // Round 7 E: a failing engine is not an offline coach (nor, necessarily, an offline engine).
+    assert.equal(fallbackText("engine_unavailable", null, "Nd5"), "The engine couldn’t check Nd5 just now. Try again in a minute.");
+    assert.equal(fallbackText("engine_unavailable", null), "The engine couldn’t check that move just now. Try again in a minute.");
+    assert.doesNotMatch(fallbackText("engine_unavailable", { moves: "19.Rxf5", evalText: "+2.7" }, "Nd5"), /offline/);
     assert.equal(fallbackText("paused", null), "I’m not certain about this one. The coach is taking a short break.");
   });
 });

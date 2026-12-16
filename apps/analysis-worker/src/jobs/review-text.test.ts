@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { G01 } from "@repo/chess-analysis/fixtures/coach";
-import { BANK_29, B1_60, GAME_A_12, GAME_A_9, RUN4_23, RUN4_9 } from "@repo/chess-analysis/fixtures/coach/staging";
+import { BANK_29, B1_60, GAME_A_12, GAME_A_9, LEGEND_OPERA_10, RUN4_23, RUN4_9, RUN5_22 } from "@repo/chess-analysis/fixtures/coach/staging";
 import type { CoachGameInput } from "@repo/chess-analysis/coach/facts";
 import { verifySentence } from "@repo/chess-analysis/verify/index";
 import { REVIEW_TEXT_PROMPT_VERSION } from "@repo/contracts/internal/jobs";
@@ -31,7 +31,9 @@ import {
   reviewCataloguesOf,
   reviewFactsOf,
   scopesOf,
+  serverReview,
   templatePatch,
+  withServer,
   templateText,
   toLoaded,
   verifiedMistakeTexts,
@@ -98,8 +100,11 @@ describe("REVIEW_TEXT catalogues and facts (coach catalogue)", () => {
     assert.equal(liveCats.ending?.text, "You resigned.");
   });
 
-  it("a best decision gets its own b.t… claims only when the template has one", () => {
-    const input: CoachGameInput = { ...GAME_A_12, bestPly: 0, moments: [{ ply: 0 }] };
+  it("a best decision gets its own b.t… claims only when the template has one and a move qualifies (Round 7: never a recapture or a miss)", () => {
+    // 12.Bf4 was a miss: no best decision for it.
+    const miss: CoachGameInput = { ...GAME_A_12, bestPly: 0, moments: [{ ply: 0 }] };
+    assert.equal(reviewCataloguesOf(miss, templateFor(miss, "A template best decision.")).best, null);
+    const input: CoachGameInput = { ...GAME_A_12, judgements: GAME_A_12.judgements.map((j, i) => (i === 2 ? 2 : j)), bestPly: 2, moments: [{ ply: 0 }] };
     const cats = reviewCataloguesOf(input, templateFor(input, "A template best decision."));
     assert.ok(cats.best && cats.best.claims.some((x) => x.id.startsWith("b.t")));
     assert.equal(reviewCataloguesOf(input, templateFor(input, null)).best, null);
@@ -174,7 +179,7 @@ describe("REVIEW_TEXT rendering from claims", () => {
     assert.match(led.summary.sentences[0]!.text, /^In short, /);
   });
 
-  it("a coach line stops at its one sentence; an empty field keeps its template", () => {
+  it("a coach line stops at its one sentence; an empty field stores nothing unverified (Round 7: no template line)", () => {
     const ans = mockAnswerOf(liveCats, liveTemplate);
     const ids = liveCats.game.claims.map((x) => x.id);
     const r = renderReview({ ...ans, coachLine: [c(ids[0]!), c(ids[1]!)], moments: [{ ply: 24, why: [] }] }, liveCats);
@@ -184,11 +189,11 @@ describe("REVIEW_TEXT rendering from claims", () => {
     assert.equal(r.moments.get(24)!.ok, false);
     const plan = patchOf(r, liveTemplate);
     assert.equal(plan.patch.coachLine!.v, true);
-    assert.deepEqual(plan.patch.moments![0]!.why, liveTemplate.moments[0]!.why);
+    assert.equal(plan.patch.moments![0]!.why, undefined);
     assert.equal(plan.status, "FALLBACK");
-    // an empty coach line keeps the template
+    // an empty coach line is left out (the job fills it from the server's claims before this: withServer)
     const empty = patchOf(renderReview({ ...ans, coachLine: [] }, liveCats), liveTemplate);
-    assert.deepEqual(empty.patch.coachLine, liveTemplate.coachLine);
+    assert.equal(empty.patch.coachLine, null);
   });
 
   it("moments the facts did not name are ignored; a missing moment keeps its template", () => {
@@ -274,40 +279,53 @@ describe("REVIEW_TEXT model step (one regenerate, only for an unusable summary)"
     assert.equal(r.regenerated, false);
   });
 
-  it("a bad coach line alone does not regenerate (the field keeps its template)", async () => {
+  // Round 7 (job 4793 kept an unverified template line after unknown_claim / empty_field / too_many_sentences): a field
+  // the model's answer does not render is composed by the server from its claims; nothing unverified is stored.
+  const allVerified = (plan: { patch: ReviewTextPatch }) => {
+    const p = plan.patch;
+    assert.ok((p.summary ?? []).every((x) => x.v));
+    assert.ok(p.coachLine === null || p.coachLine === undefined || p.coachLine.v);
+    for (const m of p.moments ?? []) for (const w of m.why ?? []) assert.ok(w.v, w.t);
+  };
+  it("a bad coach line alone does not regenerate: the server's coach line, READY", async () => {
     const { out, seen } = run([result({ ...mockAnswerOf(liveCats, liveTemplate), coachLine: [c("g999")] })]);
     const r = await out;
     assert.equal(seen.length, 1);
-    assert.equal(r.plan.status, "FALLBACK");
-    assert.deepEqual(r.remaining.map((f) => f.field), ["coachLine"]);
-  });
-
-  it("an unusable summary regenerates once; the message lists what could not be used and never asks to reword chess", async () => {
-    const good = mockAnswerOf(liveCats, liveTemplate);
-    const { out, seen } = run([result({ ...good, summary: [c("g999"), say("the queen is lost")] }), result(good)]);
-    const r = await out;
-    assert.equal(seen.length, 2);
-    assert.equal(r.regenerated, true);
-    assert.match(seen[1]!, /summary: .*unknown_claim: g999/);
-    assert.match(seen[1]!, /chess_in_say/);
-    assert.doesNotMatch(seen[1]!, /reword|rewrite the rejected/i);
     assert.equal(r.plan.status, "READY");
+    assert.deepEqual(r.remaining, []);
+    allVerified(r.plan);
   });
 
-  it("no JSON twice → templates (FALLBACK)", async () => {
+  it("the summary is the server's (its shape: the ending, the decisive move and what it allowed, the finest move, the counts last); a bad model summary needs no regenerate", async () => {
+    const good = mockAnswerOf(liveCats, liveTemplate);
+    const { out, seen } = run([result({ ...good, summary: [c("g999"), say("the queen is lost")] })]);
+    const r = await out;
+    assert.equal(seen.length, 1);
+    assert.equal(r.regenerated, false);
+    assert.equal(r.plan.status, "READY");
+    const keys = r.render!.summary.sentences.flatMap((x) => x.keys);
+    assert.match(keys[0]!, /^game\.(?:ending_eval|ending|result)$/);
+    if (keys.includes("game.counts.you")) assert.equal(keys[keys.length - 1], "game.counts.you");
+    allVerified(r.plan);
+  });
+
+  it("no JSON twice → one regenerate, then the server's text (FALLBACK, source template: the model wrote nothing; every line verified)", async () => {
     const { out, seen } = run([result(null, "invalid_json")]);
     const r = await out;
     assert.equal(seen.length, 2);
-    assert.equal(r.plan.source, "template");
     assert.equal(r.plan.status, "FALLBACK");
+    assert.equal(r.plan.source, "template");
+    allVerified(r.plan);
   });
 
-  it("a refusal → the templates, no regenerate", async () => {
+  it("a refusal → the server's text, no regenerate", async () => {
     const { out, seen } = run([result(null, "refusal")]);
     const r = await out;
     assert.equal(seen.length, 1);
     assert.equal(r.refused, "content_filter");
+    assert.equal(r.plan.status, "FALLBACK");
     assert.equal(r.plan.source, "template");
+    allVerified(r.plan);
   });
 
   it("the regenerate message", () => {
@@ -317,13 +335,47 @@ describe("REVIEW_TEXT model step (one regenerate, only for an unusable summary)"
   });
 });
 
+describe("REVIEW_TEXT server text (Round 7)", () => {
+  const verifiedOn = (sentences: readonly { text: string }[], scope: Parameters<typeof verifySentence>[1]) => {
+    for (const x of sentences) assert.ok(verifySentence(x.text, scope).ok, x.text);
+  };
+  it("a legend replay from move 10 (run 5's checkmate review, job 4793) gets every field from the server, verified", () => {
+    const input: CoachGameInput = { ...LEGEND_OPERA_10, bestPly: 12 };
+    const template = templateFor(input, "A template best decision.");
+    const cats = reviewCataloguesOf(input, template);
+    const r = withServer(null, serverReview(cats, template));
+    assert.deepEqual(failuresOf(r, template), []);
+    const plan = patchOf(r, template);
+    assert.equal(plan.status, "READY");
+    ReviewTextPatch.parse(plan.patch);
+    verifiedOn(r.summary.sentences, cats.game.verifyScope);
+    assert.match(r.summary.sentences[0]!.text, /checkmate/i);
+    // The finest move: 16.Qb8+ (brilliant), not a recapture.
+    assert.ok(r.summary.sentences.some((x) => x.text === "Your finest move of the game was 16.Qb8+, brilliant."), r.summary.sentences.map((x) => x.text).join(" | "));
+    for (const [ply, f] of r.moments) {
+      assert.ok(f.ok, `why@${ply}: ${f.problems.join("; ")}`);
+      // The moment's label says the grade: the why never says it again.
+      assert.ok(!f.sentences.some((x) => /\bwas (?:a |an )?(?:blunder|mistake|miss|inaccuracy|brilliant|great move|the best move)\b/.test(x.text)), f.sentences.map((x) => x.text).join(" | "));
+    }
+  });
+  it("a resignation while winning says so first (run 5: \"You resigned\" while +9.8), and a forced recapture is never the best decision", () => {
+    const input: CoachGameInput = { ...RUN5_22, judgements: RUN5_22.judgements.map((j, i) => (i === 2 ? 2 : j)), bestPly: 2, moments: [] };
+    const template = templateFor(input, "Your 23.Nxe5 was a great move.");
+    const cats = reviewCataloguesOf(input, template);
+    assert.equal(cats.best, null, "23.Nxe5 recaptures on e5: not a best decision");
+    const r = withServer(null, serverReview(cats, template));
+    assert.equal(r.summary.sentences[0]!.text, "You resigned after 24…Kg7, in a winning position (+9.8 for White).");
+    assert.equal(patchOf(r, template).patch.bestDecision, null);
+  });
+});
+
 describe("REVIEW_TEXT bank texts (P5's explainer, verified)", () => {
   it("each bank text is P5's own explainer text, kept only when every sentence passes the verifier at its ply", () => {
     const scopes = scopesOf(liveInput);
     const texts = verifiedMistakeTexts(loaded.mistakes, scopes);
     assert.equal(texts.length, 1);
     assert.equal(texts[0]!.ref, "live-mistake-24");
-    assert.match(texts[0]!.correct, /^Nxe5 wins the pawn\./);
+    assert.match(texts[0]!.correct, /^Nxe5 wins a pawn\./);
     for (const t of [texts[0]!.correct, texts[0]!.wrong!]) assert.ok(verifySentence(t, scopes.moment(24)).ok, t);
     // a bank text that does not pass is not stored
     const wrongPly = verifiedMistakeTexts([{ ...loaded.mistakes[0]!, ply: 2 }], scopes);
@@ -361,9 +413,9 @@ describe("REVIEW_TEXT schema, templates, version", () => {
     assert.equal(breakerTripped({ spentMicroUsd: 8_000_000, budgetMicroUsd: 8_000_000 }, 5_000_000), true);
   });
 
-  it("the prompt version is the contracts' REVIEW_TEXT_PROMPT_VERSION (4: the catalogue), which the web enqueue re-exports", () => {
+  it("the prompt version is the contracts' REVIEW_TEXT_PROMPT_VERSION (5: Round 7's server-composed summary), which the web enqueue re-exports", () => {
     assert.equal(REVIEW_PROMPT_VERSION, REVIEW_TEXT_PROMPT_VERSION);
-    assert.equal(REVIEW_PROMPT_VERSION, 4);
+    assert.equal(REVIEW_PROMPT_VERSION, 5);
     const web = readFileSync(fileURLToPath(new URL("../../../web/lib/review/enqueue-review-text.ts", import.meta.url)), "utf8");
     assert.match(web, /import \{[^}]*\bREVIEW_TEXT_PROMPT_VERSION\b[^}]*\} from "@repo\/contracts\/internal\/jobs";/, "the web reads the contracts' constant");
     assert.match(web, /export \{ REVIEW_TEXT_PROMPT_VERSION \};/, "and re-exports it");

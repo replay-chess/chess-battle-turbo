@@ -9,6 +9,10 @@
 //   - every size: the board and the composer are inside the viewport and the document does not scroll;
 //   - 768 × 591: scrolled up while an answer streams, "New answer" shows in its own row under the thread, never over
 //     the reply, and it is the element under its own centre.
+// Round 7 D6 (staging run 5 at 768 × 639: "Engine 8… ≈800 · Black After 21…", "TestPool24 E… 2711? · White Play…"):
+// at 768 × 639 too, with the stress fixtures (a 96-character opponent, "After 118…Bg3 · White to move"), the rating and
+// colour and the position label / what-if hint are never cut (a bar too narrow for one line puts the label on a second
+// line under the name), and only a long name ends in an ellipsis.
 // Runs once, on desktop-1440@100 (the sizes are set here; the device × zoom matrix is coach-layout.spec.ts).
 import type { Page } from "@playwright/test";
 import { expect, gotoStable, test } from "../layout/fixtures";
@@ -17,6 +21,7 @@ const SIZES = [
   { width: 1440, height: 739, side: true },
   { width: 1024, height: 591, side: true },
   { width: 768, height: 591, side: true },
+  { width: 768, height: 639, side: true },
   { width: 545, height: 563, side: false },
 ] as const;
 
@@ -33,12 +38,26 @@ async function rects(page: Page) {
     const name = bar?.querySelector<HTMLElement>(".co-pbar__name") ?? null;
     const meta = bar?.querySelector<HTMLElement>(".co-pbar__meta") ?? null;
     const label = bar?.querySelector<HTMLElement>('[data-testid="coach-position-label"]') ?? null;
+    const cut = (el: HTMLElement | null) => (el ? el.scrollWidth > el.clientWidth + 1 : null);
+    const bottom = visible('[data-testid="coach-bar-bottom"]');
+    const bName = bottom?.querySelector<HTMLElement>(".co-pbar__name") ?? null;
+    const bMeta = bottom?.querySelector<HTMLElement>(".co-pbar__meta") ?? null;
+    const bHint = bottom?.querySelector<HTMLElement>(":scope > .co-pbar__hint") ?? null;
     const log = visible('[data-testid="coach-log"]');
     return {
       barText: bar?.textContent?.replace(/\s+/g, " ").trim() ?? null,
       name: box(name),
       nameText: name?.textContent ?? null,
       nameTruncated: name ? name.scrollWidth > name.clientWidth + 1 : null,
+      metaText: meta?.textContent ?? null,
+      metaCut: cut(meta),
+      labelText: label?.textContent ?? null,
+      labelCut: cut(label),
+      bottomNameCut: cut(bName),
+      bottomMetaCut: cut(bMeta),
+      bottomHint: bHint ? { text: bHint.textContent, cut: cut(bHint) } : null,
+      bottomNameBox: box(bName),
+      bottomMetaBox: box(bMeta),
       meta: box(meta),
       label: box(label),
       log: box(log),
@@ -85,7 +104,13 @@ for (const size of SIZES) {
     expect(g.name!.width, "the name has room").toBeGreaterThan(20);
     expect(g.barText).toMatch(/^TF ?tal_fan_77 (\d+ · )?(White|Black) After /);
     expect(g.barText).not.toMatch(/(White|Black)After/);
-    expect(g.label!.left - g.meta!.right, "a gap between the colour and the position label").toBeGreaterThanOrEqual(8);
+    // On one line after a visible gap, or (a narrow bar) on its own line under the name.
+    if (g.label!.top < g.name!.bottom - 1) expect(g.label!.left - g.meta!.right, "a gap between the colour and the position label").toBeGreaterThanOrEqual(8);
+    expect(g.metaCut, "rating · colour never cut").toBe(false);
+    expect(g.labelCut, `the position label is not cut (${g.labelText})`).toBe(false);
+    expect(g.bottomNameCut, "your name is not cut").toBe(false);
+    expect(g.bottomMetaCut, "your rating · colour never cut").toBe(false);
+    if (g.bottomHint) expect(g.bottomHint.cut, `the what-if hint is not cut (${g.bottomHint.text})`).toBe(false);
 
     // The thread: the aside fills the stage's height; its viewport is not a slot.
     expect(g.logClient!.clientHeight, `thread viewport ≥ ${MIN_LOG_PX} px`).toBeGreaterThanOrEqual(MIN_LOG_PX);
@@ -130,4 +155,21 @@ test("coach at 768×591: New answer shows under the thread, never over the reply
   await pill.click();
   await expect(page.getByTestId("coach-new-answer")).toHaveCount(0);
   await expect(page.getByTestId("coach-bubble").last()).toBeInViewport();
+});
+
+test("coach at 768×639 with a 96-character opponent: only the name ends in an ellipsis @p7", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-1440@100", "sizes are set by the spec; one project");
+  await page.setViewportSize({ width: 768, height: 639 });
+  await gotoStable(page, "/dev/ui/coach?state=suggested&history=3&stress=1");
+  await expect(page.getByTestId("coach-root")).toHaveAttribute("data-board-state", "suggested", { timeout: 30_000 });
+  const g = await rects(page);
+  inside(g.board, g.innerW, g.innerH, "the board");
+  expect(g.nameTruncated, "the 96-character name ends in an ellipsis").toBe(true);
+  expect(g.name!.width, "the name still has room").toBeGreaterThan(60);
+  expect(g.metaText).toMatch(/^\d+ · (White|Black)$/);
+  expect(g.metaCut, "rating · colour never cut").toBe(false);
+  expect(g.labelText).toBe("After 118…Bg3 · White to move");
+  expect(g.labelCut, "the position label is not cut").toBe(false);
+  expect(g.meta!.right, "rating · colour inside the bar").toBeLessThanOrEqual(g.board!.right + 1);
+  expect(g.scrollW, "no horizontal scroll").toBeLessThanOrEqual(g.innerW + 1);
 });
