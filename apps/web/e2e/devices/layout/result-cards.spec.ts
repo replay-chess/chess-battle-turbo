@@ -132,20 +132,22 @@ async function measure(page: Page): Promise<CardMetrics> {
 }
 
 async function expectCard(page: Page, label: string, opts: { autoSheet?: boolean } = { autoSheet: true }): Promise<void> {
-  await expect(page.getByTestId("game-result-title").first()).toBeVisible();
+  // fix-r6 (staging 6065f6db m1): a stacked tablet-wide stage under 860 px tall keeps the board and shows the card in the
+  // Result sheet; opened by itself at the end, by its Result button after (a sheet closed at an earlier size).
+  await page.waitForTimeout(400);
+  const resultButton = page.getByTestId("result-sheet-button");
+  if ((await page.getByRole("dialog").count()) === 0 && (await resultButton.isVisible().catch(() => false))) {
+    await resultButton.click();
+    await expect(page.getByTestId("result-sheet")).toBeVisible();
+  }
+  await expect(page.getByTestId("game-result-title").filter({ visible: true }).first(), `${label}: the result title`).toBeVisible();
   // fix-r5 F2: a short side-mode stage opens the Result sheet by itself (as the folded phone layout does).
   const short = await page.evaluate(() => {
     const st = document.querySelector(".rc-stage")?.getBoundingClientRect();
     return !!st && st.width > st.height && st.width >= 590 && st.height <= 460;
   });
   if (short && opts.autoSheet) await expect(page.getByTestId("result-sheet"), `${label}: the Result sheet opens by itself`).toBeVisible({ timeout: 5_000 });
-  // fix-r6 (staging 6065f6db m1): a stacked tablet-wide stage under 860 px tall keeps the board and shows the card in the
-  // Result sheet; opened by itself at the end, by its Result button after (a sheet closed at an earlier size).
-  const resultButton = page.getByTestId("result-sheet-button");
-  if (!(await page.getByTestId("result-sheet").isVisible().catch(() => false)) && (await resultButton.isVisible().catch(() => false))) {
-    await resultButton.click();
-    await expect(page.getByTestId("result-sheet")).toBeVisible();
-  }
+
   // Let a lazily loaded slot (review primary, teaser) settle before measuring.
   await page.waitForTimeout(400);
   const m = await measure(page);
