@@ -53,6 +53,10 @@ describe("enqueue-review-text", () => {
     // Round 9 item K: with the model text off, an older text is still due, as the server's (no model call).
     assert.equal(reviewTextDue(target({ textStatus: "READY", promptVersion: REVIEW_TEXT_PROMPT_VERSION - 1 }), { ...open, serverOnly: true }), "server");
     assert.equal(reviewTextDue(target({ textStatus: "TEMPLATE", promptVersion: REVIEW_TEXT_PROMPT_VERSION }), { ...open, serverOnly: true }), false);
+    // Round 9 follow-up 3: the server's COMPOSED text is never re-written by the server, and waits for the model's like a
+    // gate template when the model is on.
+    assert.equal(reviewTextDue(target({ textStatus: "COMPOSED", promptVersion: REVIEW_TEXT_PROMPT_VERSION }), { ...open, serverOnly: true }), false);
+    assert.equal(reviewTextDue(target({ textStatus: "COMPOSED", promptVersion: REVIEW_TEXT_PROMPT_VERSION, textUpdatedAt: new Date(0).toISOString() } as never), open), "template_retry");
     assert.equal(needsReviewText(target({ textStatus: "FALLBACK", promptVersion: 0 }), open), true);
     assert.equal(needsReviewText(target({ textStatus: "READY", promptVersion: REVIEW_TEXT_PROMPT_VERSION }), open), false);
     assert.equal(needsReviewText(target({ textStatus: "FALLBACK", promptVersion: REVIEW_TEXT_PROMPT_VERSION }), open), false, "a terminal fallback");

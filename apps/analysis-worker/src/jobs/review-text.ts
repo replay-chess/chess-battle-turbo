@@ -665,7 +665,7 @@ export function withServer(model: ReviewRender | null, server: ReviewRender): Re
  * and the terminal failure store it with their own status, so no member payload keeps an unverified template line.
  * Falls back to the templates when the game cannot be read (no analysis input).
  */
-export function serverPlan(loaded: LoadedReviewText, color: "w" | "b", template: TemplateText, status: "TEMPLATE" | "FALLBACK" | "READY"): PatchPlan {
+export function serverPlan(loaded: LoadedReviewText, color: "w" | "b", template: TemplateText, status: "TEMPLATE" | "FALLBACK" | "COMPOSED"): PatchPlan {
   try {
     const input = coachInputOf(loaded, color);
     const cats = reviewCataloguesOf(input, template);
@@ -674,9 +674,12 @@ export function serverPlan(loaded: LoadedReviewText, color: "w" | "b", template:
     const plan = patchOf(render, template);
     // Round 9 item K (run 8: an import's composed text still read `textStatus` "template"): a job that asked for the
     // server's text (llm:false) stores it READY when the summary was composed from verified claims.
-    return { ...plan, status: status === "READY" && !render.summary.ok ? "TEMPLATE" : status, source: "template" };
+    // (COMPOSED only when every stored sentence is a verified claim; else the gates' TEMPLATE.)
+    const all = [...(plan.patch.summary ?? []), ...(plan.patch.coachLine ? [plan.patch.coachLine] : []), ...(plan.patch.moments ?? []).flatMap((m) => m.why ?? [])];
+    const composed = status === "COMPOSED" && render.summary.ok && all.length > 0 && all.every((x) => x.v);
+    return { ...plan, status: status === "COMPOSED" && !composed ? "TEMPLATE" : status, source: "template" };
   } catch {
-    return templatePatch(template, status === "READY" ? "TEMPLATE" : status);
+    return templatePatch(template, status === "COMPOSED" ? "TEMPLATE" : status);
   }
 }
 
@@ -1252,9 +1255,9 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
           if (reason === "not_entitled" || reason === "member_cap") {
             ctx.telemetry.metric("count", "worker.review_text.skipped", 1, { source: "run", reason });
           }
-          // (Round 9 item K: READY stays the model's (packages/db review-text: "READY text must be model-written"); the
-          // server's text asked for on purpose, llm:false, is stored TEMPLATE like the gates' (owner decision, hand-back).)
-          const w: WriteInput = { plan: serverPlan(loaded, color, template, "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
+          // (Round 9 follow-up 3: the server's text asked for on purpose, llm:false, is COMPOSED when every sentence is a
+          // verified claim; READY stays the model's.)
+          const w: WriteInput = { plan: serverPlan(loaded, color, template, reason === "server" ? "COMPOSED" : "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
           const gate = reason === "server" ? "disabled" : reason;
           logFallback({ status: w.plan.status, reasons: [GATE_REASON[gate]] }, "info");
           await commit(ctx, loaded, w, { status: w.plan.status, reason: gate, fallbackReasons: [GATE_REASON[gate]] });

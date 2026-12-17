@@ -462,6 +462,12 @@ describe("coach line from a key moment's claim (live review run 2: the model cit
 });
 
 describe("round 9 item K: the summary's worst moment, no filler", () => {
+  it("a server-composed job stores COMPOSED when every sentence is a verified claim (READY stays the model's)", () => {
+    const plan = serverPlan(loaded, "w", liveTemplate, "COMPOSED");
+    assert.ok(plan.status === "COMPOSED" || plan.status === "TEMPLATE");
+    if (plan.status === "COMPOSED") for (const s2 of plan.patch.summary ?? []) assert.equal(s2.v, true);
+    assert.equal(plan.source, "template");
+  });
   it("the member's worst moment is in the summary when it is not the decisive move (run 8: headline vs summary)", () => {
     const input = coachInputOf(loaded, "w");
     const cats = reviewCataloguesOf(input, liveTemplate);

@@ -55,7 +55,9 @@ export const ReviewTextPatch = z
 export type ReviewTextPatch = z.infer<typeof ReviewTextPatch>;
 
 /** The statuses this writer sets (PENDING is the analysis's, before any document exists). */
-export const REVIEW_TEXT_WRITE_STATUSES = ["READY", "FALLBACK", "TEMPLATE"] as const;
+// Round 9 follow-up 3: COMPOSED is the server's text built from verified claims (no model): every sentence verified,
+// source template. READY stays the model's (the VERIFIED tag); the column is a varchar, no migration.
+export const REVIEW_TEXT_WRITE_STATUSES = ["READY", "FALLBACK", "TEMPLATE", "COMPOSED"] as const;
 export type ReviewTextWriteStatus = (typeof REVIEW_TEXT_WRITE_STATUSES)[number];
 
 export interface ReviewTextInput {
@@ -101,6 +103,10 @@ export function validateReviewTextInput(input: ReviewTextInput): ReviewTextInput
   if (input.textStatus === "READY") {
     if (input.source !== "llm") throw new RangeError("READY text must be model-written (source llm)");
     if (patchSentences(patch).some((s) => !s.v)) throw new RangeError("READY text must have every sentence verified");
+  }
+  if (input.textStatus === "COMPOSED") {
+    if (input.source !== "template") throw new RangeError("COMPOSED text is the server's (source template)");
+    if (patchSentences(patch).some((s) => !s.v)) throw new RangeError("COMPOSED text must have every sentence verified");
   }
   if (input.textStatus === "TEMPLATE" && input.source !== "template") {
     throw new RangeError("TEMPLATE text must have source template");

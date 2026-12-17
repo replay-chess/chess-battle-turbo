@@ -15508,7 +15508,8 @@
           "pending",
           "template",
           "ready",
-          "fallback"
+          "fallback",
+          "composed"
         ],
         "type": "string"
       },

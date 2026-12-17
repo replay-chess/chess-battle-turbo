@@ -93,7 +93,8 @@ export type ReviewTextDue = false | "version" | "pending" | "template_retry" | "
 
 /** Is this a TEMPLATE the worker's gate wrote at the current prompt version (its DONE job row is revived)? */
 function isGateTemplate(t: Pick<ReviewTextTarget, "textStatus" | "promptVersion">, promptVersion: number): boolean {
-  return t.textStatus === "TEMPLATE" && t.promptVersion !== null && Number(t.promptVersion) >= promptVersion;
+  // (Round 9 follow-up 3: the server's COMPOSED text waits for the model's like a gate template, when the model is on.)
+  return (t.textStatus === "TEMPLATE" || t.textStatus === "COMPOSED") && t.promptVersion !== null && Number(t.promptVersion) >= promptVersion;
 }
 
 /** The target's budget use as numbers (the driver may hand the JSON column back as text). */

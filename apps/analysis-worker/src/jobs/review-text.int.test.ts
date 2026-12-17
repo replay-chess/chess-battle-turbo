@@ -468,7 +468,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.equal(row.model, null);
   });
 
-  it("breaker tripped, REVIEW_LLM_TEXT off, payload llm:false → TEMPLATE with no LLM call", async () => {
+  it("breaker tripped, REVIEW_LLM_TEXT off → TEMPLATE; payload llm:false → the server's COMPOSED text (round 9); no LLM call", async () => {
     const spy = new ScriptedLlm([(a) => a]);
     // the breaker: today's spend at the budget
     await q(`INSERT INTO ${env.schema}.coach_spend_days (day, "chatCostMicroUsd", "budgetMicroUsd") VALUES ((now() AT TIME ZONE 'UTC')::date, 9000000, 1000)
@@ -487,7 +487,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     await reset(g01.id);
     await requeue(g01.id, "w", { v: 1, gameId: g01.id, color: "w", promptVersion: 1, llm: false });
     assert.equal(await runner(textHandlers({ llm: spy }).handlers).run(["REVIEW_TEXT"]), "done");
-    assert.equal((await review(g01.id, "w")).textStatus, "TEMPLATE");
+    assert.equal((await review(g01.id, "w")).textStatus, "COMPOSED");
     assert.equal(spy.calls.length, 0, "no model call in any of the three");
   });
 
