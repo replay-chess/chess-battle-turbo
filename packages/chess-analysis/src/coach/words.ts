@@ -108,6 +108,29 @@ export function acceptedBands(stored: number, subject: Color): EvalBand[] {
   return [...out];
 }
 
+/** The band boundaries in pawns for the subject (EVAL_BAND_FLOOR's +0.5, +1.5, +3.0; below equal their mirrors). */
+export const EVAL_BAND_PAWNS: readonly number[] = [0.5, 1.5, 3.0];
+/** Round 9 clean-up (item 6): no band word for an eval this close (in pawns) to a band boundary in a what-if comparison. */
+export const BAND_WORD_MARGIN_PAWNS = 0.3;
+
+/**
+ * Round 9 clean-up (item 6, #13: "+2.8 clearly better" where a deeper search said +4.0 "winning"): may a band word be
+ * said of a position whose evals (White POV; the stored analysis and the request's own search, when both exist) are
+ * these? Only when every centipawn eval is more than BAND_WORD_MARGIN_PAWNS from a band boundary and all of them (mates
+ * included) fall in one band for `subject`. Otherwise the number is said with a neutral phrase ("about +2.8 for White").
+ * The what-if comparison claim and the verifier (V9) read this one rule.
+ */
+export function bandWordSafe(evals: readonly number[], subject: Color): boolean {
+  if (evals.length === 0) return false;
+  const bands = new Set(evals.map((e) => evalBand(e, subject)));
+  if (bands.size !== 1) return false;
+  return evals.every((e) => {
+    if (isMateEval(e)) return true;
+    const pawns = Math.abs(e) / 100;
+    return EVAL_BAND_PAWNS.every((b) => Math.abs(pawns - b) > BAND_WORD_MARGIN_PAWNS + 1e-9);
+  });
+}
+
 /** The facts packet's eval word for a stored eval and subject ("clearly better", "forced mate", …). */
 export function evalWords(stored: number, subject: Color): string {
   return EVAL_WORDS[evalBand(stored, subject)][0] as string;

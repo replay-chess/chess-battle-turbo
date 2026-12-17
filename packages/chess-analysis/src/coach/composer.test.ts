@@ -213,7 +213,8 @@ describe("round 8: browser run 6 (routing)", () => {
   });
   it("what-ifs (dev re-check): what the move throws away is said; a capture is said once; \"can be taken\" only when it wins", () => {
     const a = routed("run4-23", "What if I play 23.Qxf6+?");
-    assert.ok(a.texts.includes("Here you are winning (+5.2 for White); after 23.Qxf6+ you would be clearly worse (−1.5 for White)."), a.texts.join(" | "));
+    // (Round 9 clean-up item 6: −1.5 is on the slightly/clearly worse boundary: the number, with no band word.)
+    assert.ok(a.texts.includes("Here you are winning (+5.2 for White); after 23.Qxf6+ it would be about −1.5 for White."), a.texts.join(" | "));
     assert.ok(!a.cat.claims.some((c) => c.key === "whatif.takers"), "the reply 23…Qxf6 already says it takes the queen");
     for (const c of a.cat.claims.filter((x) => /can be taken by/.test(x.text))) assert.ok(c.key === "whatif.takers");
   });

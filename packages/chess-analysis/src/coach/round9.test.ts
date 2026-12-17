@@ -106,10 +106,10 @@ describe("round 9: claims proven on the real games", () => {
   it("F: every what-if is compared with the position now, and its material is the change it causes (run 8 #12)", () => {
     const input = game("cmxpp6v81", "w", { base: 396 });
     const fen = replayOf(input).fens[28]!;
-    const cat = buildGameCatalogue(input, { ply: 28, question: { kind: "whatif", text: "What if 15.h3?" }, whatIf: { kind: "legal", fen, uci: "h2h3", anchor: null, replyPv: ["e6d5", "c3d5", "c6d5", "c2c4", "g8e7"], eval: -10 } });
+    const cat = buildGameCatalogue(input, { ply: 28, question: { kind: "whatif", text: "What if 15.h3?" }, whatIf: { kind: "legal", fen, uci: "h2h3", anchor: null, replyPv: ["e6d5", "c3d5", "c6d5", "c2c4", "g8e7"], eval: -10, baseEval: 396 } });
     assert.equal(text(cat, "whatif.compare"), "Here you are winning (+4.0 for White); after 15.h3 the position would be about equal (−0.1 for White).");
     assert.ok(!cat.claims.some((c) => /a knight down/.test(c.text)), "no pre-existing balance as the line's result");
-    const good = buildGameCatalogue(input, { ply: 28, question: { kind: "whatif", text: "What if 15.Ne4?" }, whatIf: { kind: "legal", fen, uci: "c3e4", anchor: null, replyPv: ["d6e7"], eval: 430 } });
+    const good = buildGameCatalogue(input, { ply: 28, question: { kind: "whatif", text: "What if 15.Ne4?" }, whatIf: { kind: "legal", fen, uci: "c3e4", anchor: null, replyPv: ["d6e7"], eval: 430, baseEval: 396 } });
     assert.equal(text(good, "whatif.compare"), "Here you are winning (+4.0 for White); after 15.Ne4 you would still be winning (+4.3 for White).");
     const r = routeQuestion(good.claims, { text: "What if 15.Ne4?", whatIf: true, ply: 28 });
     assert.equal(r.required[0], "whatif.compare");

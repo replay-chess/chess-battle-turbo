@@ -13,7 +13,7 @@
 import { epdOf, materialBalance, type PieceType } from "../board";
 import { evalFor, isMateEval, mateMoves, type Color } from "../codec";
 import { WIN_CP_CLAMP, winPct } from "../winpct";
-import { acceptedBands, judgementName, severityFromLoss, winLoss, type JudgementName } from "../coach/words";
+import { acceptedBands, bandWordSafe, judgementName, severityFromLoss, winLoss, type JudgementName } from "../coach/words";
 import { endedBy, endingKindOf } from "../text/ending";
 import { subjectOf, type Claims, type Owner, type TokenRef } from "./extract";
 import {
@@ -1255,6 +1255,12 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
   // FIX-C (run 2 W2, run 3 W1): eval words are bound like numbers: the position after the move they follow ("9.e5
   // … after which you are slightly worse" is about the position after 9.e5), never any position the sentence names.
   const beforeFens = uniq([scope.askedFen, ...resolved.flatMap((r) => (r ? [r.move.fenBefore] : [])), ...c.whatIfFens, ...(lastGameMove ? [lastGameMove.fenBefore] : [])]);
+  // Item 6: a what-if comparison, its clause cut (the ";") and the move it compares (the first move after the cut).
+  const compareCut = /^\s*Here\b[^;]*;\s*after\b/i.test(claims.text) ? claims.text.indexOf(";") : -1;
+  const comparePivot = compareCut >= 0 ? (bindSpans.find((m) => m.start > compareCut) ?? null) : null;
+  /** The evals of the position after a move: the facts' evals of that position and each occurrence's eval after it. */
+  const afterEvalsOf = (m: ResolvedMove): number[] =>
+    uniq([...occurrencesOf(c, m).flatMap((o) => (o.evalAfter !== null ? [o.evalAfter] : [])), ...evalsOf(c, m.fenAfter)]);
   for (const e of claims.evals) {
     // No side named ("the position is equal", "a dead draw"): the band must hold for one side.
     const colors: Color[] = e.subject === "any" ? [user, other(user)] : [ownerColor(e.subject, user) ?? user];
@@ -1275,6 +1281,16 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     const fits = (v: number) => colors.some((color) => acceptedBands(v, color).some((b) => e.bands.includes(b)));
     const ok = evals.length > 0 && (e.negated ? evals.some((v) => !fits(v)) : evals.some(fits));
     if (!ok) failures.push({ rule: "V9", token: e.text, reason: evals.length ? "wrong band or side" : "no eval fact" });
+    // Round 9 clean-up (item 6): in a what-if comparison ("Here …; after M you would be …") a band word stands only where
+    // it cannot be the wrong one: every eval of its position more than 0.3 pawns from a band boundary, and the searches
+    // that position has (the stored analysis, the request's own) in one band (words.ts `bandWordSafe`, the rule the
+    // claim itself follows); otherwise the number with a neutral phrase.
+    if (ok && compareCut >= 0 && comparePivot) {
+      const cands = e.start < compareCut ? evalsOf(c, comparePivot.move.fenBefore) : afterEvalsOf(comparePivot.move);
+      if (!colors.some((color) => bandWordSafe(cands, color))) {
+        failures.push({ rule: "V9", token: e.text, reason: "band word near a band boundary or where the searches disagree (what-if comparison)" });
+      }
+    }
   }
 
   /* ---- V10: mate claims -------------------------------------------------------------------------------------- */

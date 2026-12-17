@@ -56,7 +56,7 @@ import {
   type ToolResultInput,
 } from "./facts";
 import type { TypedWhatIf } from "./whatif";
-import { evalBand, evalPhrase, formatEval, judgementName, winLoss, type EvalBand, type JudgementName } from "./words";
+import { bandWordSafe, evalBand, evalPhrase, formatEval, judgementName, winLoss, type EvalBand, type JudgementName } from "./words";
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* Types                                                                                                        */
@@ -190,6 +190,13 @@ export type CatalogueWhatIf =
       replyPv: readonly string[] | null;
       /** Stored eval (White POV) after the move, or null. */
       eval: number | null;
+      /**
+       * Round 9 clean-up (item 6): the same request's search of the position the move is played in (White POV), with
+       * the same node budget as the one after the move, and its line; null or absent when it did not answer. The
+       * "Here …; after …" comparison is said only with it.
+       */
+      baseEval?: number | null;
+      basePv?: readonly string[] | null;
     };
 
 export interface CatalogueTurn {
@@ -1551,22 +1558,53 @@ function moveNotes(t: TurnCtx, fen: string, steps: readonly LineStep[], key: str
   });
 }
 
-/** The point of a line: its first move after which the line's first mover is ahead in material for good, or the mate. */
+/**
+ * The game move that led to `fen` when it was a capture (a position of the game only): its mover, the square it took
+ * on and the position before it. A move of a line from `fen` that takes on that square is a recapture.
+ */
+function gameCaptureInto(t: Pick<TurnCtx, "input">, fen: string): { color: Color; to: string; fenBefore: string } | null {
+  if (!t.input || !Array.isArray(t.input.moves)) return null;
+  try {
+    const r = replayOf(t.input);
+    const epd = fen.split(" ").slice(0, 4).join(" ");
+    const k = r.fens.findIndex((f) => f.split(" ").slice(0, 4).join(" ") === epd);
+    if (k <= 0) return null;
+    const u = r.uci[k - 1] as string;
+    const m = new Chess(r.fens[k - 1] as string).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+    return m.captured ? { color: m.color as Color, to: m.to, fenBefore: r.fens[k - 1] as string } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The point of a line: its first move after which the line's first mover is ahead in material for good, or the mate.
+ * Round 9 clean-up (item 7): "ahead" is net of the game's last exchange: when the line starts right after the opponent
+ * took something, taking it back only restores the balance before that capture, so a plain recapture is never the point.
+ */
 function linePoint(t: TurnCtx, fen: string, steps: readonly LineStep[], key: string, full: string): void {
   const { b, user } = t;
   if (steps.length < 2) return;
   const mover = steps[0]!.color;
   const sign = mover === user ? 1 : -1;
+  const into = gameCaptureInto(t, fen);
   const startBal = sign * materialBalance(fen, user);
+  const balAt = (k: number) => (k < 0 ? startBal : sign * steps[k]!.balance);
   const c = new Chess(fen);
   for (let i = 0; i < steps.length; i++) {
     const before = c.fen();
     const m = c.move(steps[i]!.san);
     if (steps[i]!.mate) return; // the line's own claim says "which ends in checkmate"
     if (m.color !== mover || !m.captured) continue;
-    // Ahead for good: no later position of the line falls back to the start balance.
+    // Round 9 clean-up (item 7): the point wins material NET. A plain recapture (on the square the line's previous move,
+    // or the game's last move, has just taken on) only restores the balance before that capture, so its gain is
+    // counted from there; any other capture from the balance just before it (a trade given straight back is no gain).
+    const recapturesLine = i > 0 && steps[i - 1]!.captured !== null && steps[i - 1]!.to === m.to;
+    const recapturesGame = !recapturesLine && into !== null && into.color !== mover && into.to === m.to && steps.slice(0, i).every((x) => x.to !== m.to);
+    const base = recapturesLine ? balAt(i - 2) : recapturesGame ? sign * materialBalance(into!.fenBefore, user) : balAt(i - 1);
+    // Ahead for good: no later position of the line falls back to the start balance or to that base.
     const later = steps.slice(i).map((x) => sign * x.balance);
-    if (later.every((v) => v > startBal)) {
+    if (later.every((v) => v > Math.max(startBal, base))) {
       // (Won by the line's first move: its first note says that; no separate "point".)
       if (i === 0) return;
       const clauses = moveClauses(before, m, user).filter((x) => x.startsWith("takes") || x.startsWith("promotes"));
@@ -2102,8 +2140,9 @@ function structureClaims(t: TurnCtx): void {
     if (m.piece !== "p") continue;
     const other: Color = m.color === "w" ? "b" : "w";
     const hit = enemyAttacked(m.after, m.to, other).filter((x) => pieceAt(m.after, x)?.type === "p");
-    // (Taking back a pawn that has just arrived is a recapture, not a break.)
-    const recapture = i > 0 && steps[i - 1]!.to === m.to;
+    // (Taking back a pawn that has just arrived is a recapture, not a break; so is the line's first move taking on the
+    // square where the game's last move has just captured: round 9 clean-up item 7.)
+    const recapture = i > 0 ? steps[i - 1]!.to === m.to : gameCaptureInto(t, fen)?.to === m.to;
     if (recapture || !(m.captured === "p" || hit.length > 0)) continue;
     let e = i + 1;
     while (e < steps.length && steps[e - 1]!.captured) e++;
@@ -2513,15 +2552,31 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
     const r0 = t.input ? replayOf(t.input) : null;
     const at = r0 ? r0.fens.findIndex((f) => f.split(" ").slice(0, 4).join(" ") === w.fen.split(" ").slice(0, 4).join(" ")) : -1;
     const before = at >= 0 ? t.input.evals[at] : undefined;
+    // Round 9 clean-up (item 6, #13: the stored +2.8 "clearly better" against the what-if's 100k-node search; a deeper
+    // search said +4.0 "winning"): both sides of the comparison come from the request's own searches with the same node
+    // budget (the position now, `baseEval`, and after the move, `eval`); without the first there is no comparison.
+    const base = w.baseEval ?? null;
     // Round 9 item F (run 8 #10, #12, #13: no comparison for a good or quiet move): on every what-if, "still" when the
     // band does not change.
-    if (before !== undefined && !mate && !isMateEval(before) && !isMateEval(w.eval)) {
-      const here = evalPhrase(before, user).replace(/^you are\b/, "you are").replace(/^the position is\b/, "the position is");
-      const same = evalBand(before, user) === evalBand(w.eval, user);
-      const then = evalPhrase(w.eval, user).replace(/^you are\b/, same ? "you would still be" : "you would be").replace(/^the position is\b/, same ? "the position would still be" : "the position would be");
-      const text = `Here ${here} ${evalParen(before)}; after ${label} ${then} ${evalParen(w.eval)}.`;
-      if (!t.passes || t.passes(text)) {
-        const c = b.add("whatif_eval", "whatif.compare", text, { move: label, before: formatEval(before), eval: formatEval(w.eval) }, [m.san]);
+    if (base !== null && !mate && !isMateEval(base) && !isMateEval(w.eval)) {
+      // A band word only where it cannot be the wrong one: every eval of that position more than 0.3 pawns from a band
+      // boundary and the searches (the stored analysis and this request's) in one band; else the number, neutrally.
+      const playedHere = at >= 0 && r0 !== null && r0.uci[at] === w.uci;
+      const hereEvals = [base, ...(before !== undefined ? [before] : [])];
+      const thenEvals = [w.eval, ...(playedHere && t.input.evals[at + 1] !== undefined ? [t.input.evals[at + 1]!] : [])];
+      const compareText = (bands: boolean): string => {
+        const hereBand = bands && bandWordSafe(hereEvals, user);
+        const thenBand = bands && bandWordSafe(thenEvals, user);
+        const same = hereBand && thenBand && evalBand(base, user) === evalBand(w.eval!, user);
+        const here = hereBand ? `${evalPhrase(base, user)} ${evalParen(base)}` : `it is about ${evalNumber(base)}`;
+        const then = thenBand
+          ? `${evalPhrase(w.eval!, user).replace(/^you are\b/, same ? "you would still be" : "you would be").replace(/^the position is\b/, same ? "the position would still be" : "the position would be")} ${evalParen(w.eval!)}`
+          : `it would be about ${evalNumber(w.eval!)}`;
+        return `Here ${here}; after ${label} ${then}.`;
+      };
+      const text = [compareText(true), compareText(false)].find((x) => !t.passes || t.passes(x));
+      if (text) {
+        const c = b.add("whatif_eval", "whatif.compare", text, { move: label, before: formatEval(base), eval: formatEval(w.eval) }, [m.san]);
         if (c) c.facts = ["whatif.eval", "whatif.compare"];
       }
       // Round 9 follow-up 4b (#11, #12: "no why"): a move that costs a pawn or more of eval with no provable tactic is
@@ -2539,11 +2594,14 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
           return true;
         }
       });
-      if (quiet && !m.captured && forMe(before) - forMe(w.eval) >= 100 && forMe(before) - forMe(w.eval) < 300 && bestHere && bestHere !== w.uci) {
+      // (Item 6: the drop and what the engine's choice keeps are read from the same searches as the comparison.)
+      if (quiet && !m.captured && forMe(base) - forMe(w.eval) >= 100 && forMe(base) - forMe(w.eval) < 300 && bestHere && bestHere !== w.uci) {
         try {
           const bm = new Chess(w.fen).move({ from: bestHere.slice(0, 2), to: bestHere.slice(2, 4), promotion: bestHere[4] });
           const bl = `${Math.floor(abs / 2) + 1}${abs % 2 === 0 ? "." : "…"}${bm.san}`;
-          const kept = `${evalPhrase(before, user).replace(/^you are\b/, "you").replace(/^the position is\b/, "the position")} ${evalParen(before)}`;
+          const kept = bandWordSafe(hereEvals, user)
+            ? `${evalPhrase(base, user).replace(/^you are\b/, "you").replace(/^the position is\b/, "the position")} ${evalParen(base)}`
+            : `it at about ${evalNumber(base)}`;
           const sl = `${label} is a slower move: the engine's choice here is ${bl}, which keeps ${kept}.`;
           if (!t.passes || t.passes(sl)) {
             const c3 = b.add("whatif_eval", "whatif.slower", sl, { move: label, best: bl }, [m.san, bm.san]);
@@ -2656,9 +2714,16 @@ function metaClaims(b: Builder, general: boolean): void {
  */
 function whatIfTools(w: Extract<CatalogueWhatIf, { kind: "legal" }>): ToolResultInput[] {
   return [
+    ...whatIfBaseTools(w),
     { kind: "play", fen: w.fen, uci: [w.uci], evalAfter: w.eval },
     ...(w.replyPv && w.replyPv.length > 0 ? [{ kind: "play" as const, fen: w.fen, uci: [w.uci, ...w.replyPv], evalAfter: w.eval }] : []),
   ];
+}
+
+/** Item 6: the request's own search of the what-if's start position, as an eval fact of that position. */
+function whatIfBaseTools(w: Extract<CatalogueWhatIf, { kind: "legal" }>): ToolResultInput[] {
+  if (w.baseEval === null || w.baseEval === undefined) return [];
+  return [{ kind: "analyse", fen: w.fen, lines: [{ uci: (w.basePv ?? []).slice(0, 1), eval: w.baseEval }] }];
 }
 
 /** The verifier scope of a game turn with its what-if, as the pipeline builds it (the backstop's scope). */
@@ -2670,8 +2735,10 @@ export function gameTurnScope(input: CoachGameInput, turn: CatalogueTurn, canary
   const toolResults: ToolResultInput[] = [];
   let whatIf = null as { uci: string; replyPv: readonly string[]; eval: number | null } | null;
   if (w && w.kind === "legal") {
-    if (w.fen === asked) whatIf = { uci: w.uci, replyPv: w.replyPv ?? [], eval: w.eval };
-    else toolResults.push(...whatIfTools(w));
+    if (w.fen === asked) {
+      whatIf = { uci: w.uci, replyPv: w.replyPv ?? [], eval: w.eval };
+      toolResults.push(...whatIfBaseTools(w));
+    } else toolResults.push(...whatIfTools(w));
   }
   for (const l of extra) toolResults.push({ kind: "play", fen: l.fen, uci: l.uci, evalAfter: l.evalAfter ?? null });
   return buildVerifyScope(input, { ply, question: turn.question, whatIf }, { toolResults, canary });
@@ -3045,10 +3112,21 @@ export function buildGeneralCatalogue(
  * A typed what-if (whatif.ts) and the engine's answer to it as the catalogue reads it: illegal → its reason; legal →
  * the move with the engine's line (`engine` undefined or null: the engine did not answer). None → null.
  */
-export function catalogueWhatIf(typed: TypedWhatIf, engine: { replyPv: readonly string[]; eval: number | null } | null | undefined): CatalogueWhatIf | null {
+export function catalogueWhatIf(
+  typed: TypedWhatIf,
+  engine: { replyPv: readonly string[]; eval: number | null; baseEval?: number | null; basePv?: readonly string[] | null } | null | undefined,
+): CatalogueWhatIf | null {
   if (typed.kind === "none") return null;
   if (typed.kind === "illegal") return { kind: "illegal", san: typed.san, text: typed.text };
-  return { kind: "legal", fen: typed.fen, uci: typed.uci, anchor: typed.anchor, replyPv: engine ? engine.replyPv : null, eval: engine ? engine.eval : null };
+  return {
+    kind: "legal",
+    fen: typed.fen,
+    uci: typed.uci,
+    anchor: typed.anchor,
+    replyPv: engine ? engine.replyPv : null,
+    eval: engine ? engine.eval : null,
+    ...(engine && engine.baseEval !== undefined ? { baseEval: engine.baseEval, basePv: engine.basePv ?? null } : {}),
+  };
 }
 
 /** The game block's one-line context for the model (never shown): the member's colour and the game's length. */

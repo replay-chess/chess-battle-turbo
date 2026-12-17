@@ -949,10 +949,12 @@ export const RUN6_QUESTIONS: readonly { id: string; scope: StagingScopeId; kind:
  * lane gave them in the live runs (Stockfish 250k nodes); 23.Qxf6+ is the forced recapture sequence with an eval set by
  * hand (only its moves matter to the catalogue). Keyed by scope and the move's UCI.
  */
-export const WHATIF_ENGINE: Readonly<Record<string, { replyPv: readonly string[]; eval: number }>> = {
-  "a9-after-bxa6 f6e4": { replyPv: ["g5h6", "f8e8", "a6b5", "c7c6", "c3e4", "c6b5", "h6g7"], eval: 350 },
-  "bank29 g1f2": { replyPv: ["b1b2", "f2g3", "e8b8", "f3c6", "h7h6", "d4d5", "b4b3"], eval: 0 },
-  "run4-23 e5f6": { replyPv: ["c6f6", "f1f6", "g7f6"], eval: -150 },
+// (Round 9 clean-up item 6: each what-if also carries the same request's search of the position it is played in,
+// `baseEval`, at the same node budget; here the stored evals of those positions.)
+export const WHATIF_ENGINE: Readonly<Record<string, { replyPv: readonly string[]; eval: number; baseEval: number; basePv: readonly string[] }>> = {
+  "a9-after-bxa6 f6e4": { replyPv: ["g5h6", "f8e8", "a6b5", "c7c6", "c3e4", "c6b5", "h6g7"], eval: 350, baseEval: -80, basePv: [] },
+  "bank29 g1f2": { replyPv: ["b1b2", "f2g3", "e8b8", "f3c6", "h7h6", "d4d5", "b4b3"], eval: 0, baseEval: 0, basePv: [] },
+  "run4-23 e5f6": { replyPv: ["c6f6", "f1f6", "g7f6"], eval: -150, baseEval: 520, basePv: [] },
 };
 
 /** The general thread's member data for the study questions (a P6 profile and a bank as TR-5 / P5 would serve them). */
