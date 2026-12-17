@@ -164,6 +164,8 @@ export const SAME_CLIENT_POLL_MS = 300;
 export const IN_FLIGHT_RETRY_SEC = 2;
 /** Round 9 item B: a best line the answer may quote is at least this many plies when the engine has them. */
 export const LINE_MIN_PLIES = 6;
+/** Round 10: engine searches one question runs at once (the worker's interactive engine answers 503 when crowded). */
+export const ENGINE_PARALLEL = 2;
 /** Round 9 item I: no second model call once this much of the answer's time is gone (the server's answer instead). */
 export const REGENERATE_BEFORE_MS = 5_000;
 /** Round 9 item H: what the model may add after a direct answer of two sentences or more. */
@@ -906,14 +908,35 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // (Every question about the position may quote its best line: only the game-level ones never do.)
     if (!["opening", "summary", "decisive", "help", "offtopic", "injection", "weakness", "study", "week_best"].includes(type)) plies.add(aPly);
     if (["why_move", "alternative", "why_bad"].includes(type) && aPly > 0) plies.add(aPly - 1);
-    const jobs: Promise<void>[] = [];
+    // Round 10 (live run r10a: 503 "busy" from the worker's interactive engine when three or four searches arrived at
+    // once): the searches are tasks run at most ENGINE_PARALLEL at a time, the threat search first.
+    const tasks: (() => Promise<void>)[] = [];
     const extended: Record<string, { pv: string; alts: readonly string[]; d: number; e?: number }> = {};
     // Round 10 (item 5, run 9 #8: "15.Nxe6 …, about +4.0", the eval of the analysis' shallower search, while a what-if
     // of 15.Nxe6 then said +2.8): a question whose answer is the position's line searches that line now (the stored best
-    // move first), and the line carries the eval of THAT search; a plan also asks the engine's own first choice.
+    // move first), and the line carries the eval of THAT search; a plan asks the engine's own first choice instead.
     const lineFirst = ["plan", "line_explain", "why_move"].includes(type);
     const sign = g.userColor === "w" ? 1 : -1;
-    let free: { pv: string[]; e: number } | null = null;
+    const forcedLine = (ply: number, research: boolean) => async (): Promise<void> => {
+      const stored = g.lines?.[String(ply)];
+      const have = stored?.pv ? stored.pv.split(" ").filter(Boolean).length : 0;
+      const best = decodeMove(g.best[ply] ?? 0);
+      const fen = r.fens[ply];
+      if (!best || !fen) return;
+      const started = deps.perf();
+      const res = await engine({ v: 1, fen, moves: [best], multipv: 1, nodes: whatIfNodes(), reqId: `line-${ply}-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+      stages.engine = Math.max(stages.engine, deps.perf() - started);
+      if (!res.ok) return;
+      const tail = res.result.lines[0]?.pvUci ?? [];
+      const ev = res.result.lines[0] ? storedEvalOf(res.result.lines[0]) : null;
+      // (A fresh line shorter than the stored one keeps the stored one, with the stored eval.)
+      if (tail.length + 1 <= have && !(research && tail.length + 1 >= LINE_MIN_PLIES)) return;
+      // (Within 0.3 pawns of the stored eval the line keeps the stored number: one answer never shows two numbers for the
+      // same position that differ only by search noise.)
+      const se = g.evals[ply];
+      const own = ev !== null && !(se !== undefined && Math.abs(ev - se) <= 30);
+      extended[String(ply)] = { pv: [best, ...tail].join(" "), alts: stored?.alts ?? [], d: stored?.d ?? 0, ...(own ? { e: ev as number } : {}) };
+    };
     for (const ply of plies) {
       const stored = g.lines?.[String(ply)];
       const have = stored?.pv ? stored.pv.split(" ").filter(Boolean).length : 0;
@@ -921,36 +944,42 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       const fen = r.fens[ply];
       const research = lineFirst && ply === aPly;
       if ((have >= LINE_MIN_PLIES && !research) || !best || !fen) continue;
-      jobs.push(
-        (async () => {
+      if (type === "plan" && ply === aPly) {
+        // One search: the engine's own first choice. Its line is the plan's when it starts with the stored best move
+        // (that line's own eval) or rates the position 0.3 better for the member; else the stored best's line is
+        // searched as for any other question.
+        tasks.push(async () => {
+          const res = await engine({ v: 1, fen, multipv: 1, nodes: whatIfNodes(), reqId: `first-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+          const l = res.ok ? res.result.lines[0] : undefined;
+          const ev = l ? storedEvalOf(l) : null;
+          const se = g.evals[ply] ?? null;
+          if (l && ev !== null && l.pvUci.length >= LINE_MIN_PLIES && (l.pvUci[0] === best || (se !== null && sign * (ev - se) >= 30))) {
+            const own = !(se !== null && Math.abs(ev - se) <= 30) || l.pvUci[0] !== best;
+            extended[String(ply)] = { pv: l.pvUci.join(" "), alts: stored?.alts ?? [], d: stored?.d ?? 0, ...(own ? { e: ev } : {}) };
+            return;
+          }
+          if (!stop.signal.aborted) await forcedLine(ply, true)();
+        });
+        continue;
+      }
+      tasks.push(forcedLine(ply, research));
+    }
+    if (type === "threat" || type === "defend" || type === "plan" || type === "undefended") {
+      const fen = r.fens[aPly];
+      const flipped = fen ? nullMoveFen(fen) : null;
+      if (flipped) {
+        tasks.unshift(async () => {
           const started = deps.perf();
-          const res = await engine({ v: 1, fen, moves: [best], multipv: 1, nodes: whatIfNodes(), reqId: `line-${ply}-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
-          stages.engine = Math.max(stages.engine, deps.perf() - started);
-          if (!res.ok) return;
-          const tail = res.result.lines[0]?.pvUci ?? [];
-          const ev = res.result.lines[0] ? storedEvalOf(res.result.lines[0]) : null;
-          // (A fresh line shorter than the stored one keeps the stored one, with the stored eval.)
-          if (tail.length + 1 <= have && !(research && tail.length + 1 >= LINE_MIN_PLIES)) return;
-          // (Within 0.3 pawns of the stored eval the line keeps the stored number: one answer never shows two numbers
-          // for the same position that differ only by search noise.)
-          const se = g.evals[ply];
-          const own = ev !== null && !(se !== undefined && Math.abs(ev - se) <= 30);
-          extended[String(ply)] = { pv: [best, ...tail].join(" "), alts: stored?.alts ?? [], d: stored?.d ?? 0, ...(own ? { e: ev as number } : {}) };
-        })(),
-      );
-      if (type === "plan" && ply === aPly && fen) {
-        jobs.push(
-          (async () => {
-            const res = await engine({ v: 1, fen, multipv: 1, nodes: whatIfNodes(), reqId: `first-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
-            const l = res.ok ? res.result.lines[0] : undefined;
-            const ev = l ? storedEvalOf(l) : null;
-            if (l && ev !== null && l.pvUci.length >= LINE_MIN_PLIES) free = { pv: [...l.pvUci], e: ev };
-          })(),
-        );
+          const res = await engine({ v: 1, fen: flipped, multipv: 1, nodes: whatIfNodes(), reqId: `null-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+          stages.threatEngine = deps.perf() - started;
+          const line = res.ok ? res.result.lines[0] : undefined;
+          const ev = line ? storedEvalOf(line) : null;
+          if (line && ev !== null) nullThreat = { fen: flipped, pv: line.pvUci, eval: ev };
+        });
       }
     }
     // Round 10 (item 7, run 9 #25: "why not 31.Kxh3?"): for "how do I deal with it", the member's most valuable capture
-    // that is not the engine's move is searched too, so the answer can say what it allows.
+    // that is not the engine's move is searched too (last), so the answer can say what it allows.
     if (type === "defend") {
       const fen = r.fens[aPly];
       const bestU = decodeMove(g.best[aPly] ?? 0);
@@ -961,43 +990,25 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         const cap = caps[0];
         if (cap && (VAL[cap.captured ?? "p"] ?? 0) >= 3) {
           const cu = `${cap.from}${cap.to}${cap.promotion ?? ""}`;
-          jobs.push(
-            (async () => {
-              const res = await engine({ v: 1, fen, moves: [cu], multipv: 1, nodes: whatIfNodes(), reqId: `cap-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
-              const l = res.ok ? res.result.lines[0] : undefined;
-              const ev = l ? storedEvalOf(l) : null;
-              if (l && ev !== null) defendCapture = { uci: cu, pv: [...l.pvUci], eval: ev };
-            })(),
-          );
+          tasks.push(async () => {
+            const res = await engine({ v: 1, fen, moves: [cu], multipv: 1, nodes: whatIfNodes(), reqId: `cap-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+            const l = res.ok ? res.result.lines[0] : undefined;
+            const ev = l ? storedEvalOf(l) : null;
+            if (l && ev !== null) defendCapture = { uci: cu, pv: [...l.pvUci], eval: ev };
+          });
         }
       }
     }
-    if (type === "threat" || type === "defend" || type === "plan" || type === "undefended") {
-      const fen = r.fens[aPly];
-      const flipped = fen ? nullMoveFen(fen) : null;
-      if (flipped) {
-        jobs.push(
-          (async () => {
-            const started = deps.perf();
-            const res = await engine({ v: 1, fen: flipped, multipv: 1, nodes: whatIfNodes(), reqId: `null-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
-            stages.threatEngine = deps.perf() - started;
-              const line = res.ok ? res.result.lines[0] : undefined;
-            const ev = line ? storedEvalOf(line) : null;
-            if (line && ev !== null) nullThreat = { fen: flipped, pv: line.pvUci, eval: ev };
-          })(),
-        );
-      }
-    }
-    if (jobs.length === 0) return;
-    await Promise.all(jobs);
-    // A plan starts from the engine's own first choice: the free search's line when its first move differs from the
-    // stored best and it rates the position better for the member by 0.3 or more than the stored best's line.
-    const f = free as { pv: string[]; e: number } | null;
-    const forced = extended[String(aPly)];
-    const forcedEval = forced?.e ?? g.evals[aPly] ?? null;
-    if (f && f.pv[0] !== decodeMove(g.best[aPly] ?? 0) && forcedEval !== null && sign * (f.e - forcedEval) >= 30) {
-      extended[String(aPly)] = { pv: f.pv.join(" "), alts: g.lines?.[String(aPly)]?.alts ?? [], d: g.lines?.[String(aPly)]?.d ?? 0, e: f.e };
-    }
+    if (tasks.length === 0) return;
+    const queue = [...tasks];
+    await Promise.all(
+      Array.from({ length: Math.min(ENGINE_PARALLEL, queue.length) }, async () => {
+        for (let t = queue.shift(); t; t = queue.shift()) {
+          if (stop.signal.aborted) return;
+          await t();
+        }
+      }),
+    );
     if (Object.keys(extended).length > 0) input = { ...g, lines: { ...(g.lines ?? {}), ...extended } };
     cat = null;
   };
