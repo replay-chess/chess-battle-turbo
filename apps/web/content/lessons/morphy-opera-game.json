@@ -17,28 +17,28 @@
   "playItOut": { "position": "opera-game", "ply": 18 },
   "mentions": [],
   "intro": "Morphy, playing White, has just seen Black push b5. Press play and watch how fast his pieces arrive. The lesson stops three times for you to find his move.",
-  "story": "Paris, 1858. Morphy is at the opera, playing between acts against the Duke of Brunswick and Count Isouard, who consult on every move. He is a pawn up in development terms already, and he spends material to keep it that way.",
-  "outro": "Rd8 is mate. Development beat material: Morphy was down a queen and a knight.",
+  "story": "Paris, 1858. Morphy is at the opera, playing between acts against the Duke of Brunswick and Count Isouard, who consult on every move. He is already ahead in development, and he spends material to keep his pieces moving.",
+  "outro": "Rd8 is mate. Development beat material: Morphy mated with a rook and a bishop while Black still had a queen, a rook, a bishop and a knight.",
   "narration": {
-    "19": "Morphy gives a knight for two pawns to open lines. Development beats material.",
-    "20": "Black takes. Now every White piece points at the black king.",
-    "21": "Check. The bishop will pin whatever blocks on d7.",
+    "19": "Morphy takes the pawn on b5 and offers his knight to open lines toward the black king.",
+    "20": "Black takes the knight. The c-pawn has left c6, so the bishop can now take on b5 with check.",
+    "21": "Check. Black can block on c6 or d7, or step aside with the king. A piece that blocks on d7 will be pinned to the king.",
     "22": "Black blocks with the knight. It is pinned to the king.",
-    "23": "Castling long brings the rook to the d-file in one move.",
+    "23": "Castling long brings the rook to the d-file in one move. The bishop and the rook now both attack d7.",
     "24": "The rook joins the guard: Black now defends d7 four times.",
-    "26": "Black takes back with the rook.",
-    "27": "The second rook joins. The pinned rook on d7 can’t hold.",
-    "28": "Black’s queen offers a trade to free the position.",
-    "29": "Bishop takes with check, and the knight has to recapture.",
-    "30": "Now only the knight on d7 stands between White’s rook and d8.",
-    "32": "Forced. The knight takes the queen."
+    "26": "Black takes back with the rook. The black rook on d7 is pinned as well.",
+    "27": "The second rook joins the attack on d7. The black rook there is pinned to its king and cannot move.",
+    "28": "Black offers a queen trade: from e6 the queen attacks White’s queen on b3.",
+    "29": "Bishop takes the rook with check. Black takes back with the knight, though Ke7, Kd8 and Qxd7 were also legal.",
+    "30": "Now only the knight on d7 stands between White’s rook and d8. Only the black king guards d8.",
+    "32": "Forced. The knight takes the queen, and the d-file is open."
   },
   "checkpoints": [
     {
       "ply": 25,
       "prompt": "Your turn. Black defends d7 four times. What did Morphy play?",
-      "hint": "Count the attackers and defenders of d7. Can you remove one?",
-      "correctText": "Correct, because the rook removes a defender: Rxd7, rook takes knight.",
+      "hint": "The knight on d7 is pinned to its king. Which of your pieces can take it?",
+      "correctText": "Correct: Rxd7, the rook takes the pinned knight. Whatever takes back on d7 is pinned in turn.",
       "badge": "best"
     },
     {
@@ -52,7 +52,7 @@
       "ply": 33,
       "prompt": "Your turn. Finish it the way Morphy did.",
       "hint": "The rook on d1 has a clear path.",
-      "correctText": "Correct, because d8 is no longer guarded: Rd8 is mate.",
+      "correctText": "Correct: Rd8 is mate. The bishop on g5 protects the rook, so the king cannot take it.",
       "badge": "best"
     }
   ]

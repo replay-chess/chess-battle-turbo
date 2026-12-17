@@ -4,7 +4,7 @@
 // [Source], headers that do not match, an unconfirmed theme). An unchanged lesson diffs to nothing (contentVersion kept).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildLesson, countClaimIssues, defaultDurationSec, lessonDiff, publishGate, readLessonFiles, sanLegal, sanTokens } from "./build";
+import { buildLesson, countClaimIssues, defaultDurationSec, forcedClaimIssues, lessonDiff, pinClaimIssues, pinnedSquares, publishGate, readLessonFiles, sanLegal, sanTokens } from "./build";
 
 const files = readLessonFiles();
 const opera = files.find((f) => f.file === "morphy-opera-game.json")!;
@@ -143,6 +143,60 @@ describe("counting claims", () => {
     for (const f of files) {
       const built = buildLesson(f.raw, f.pgn);
       assert.deepEqual(built.issues.filter((i) => /time\(s\)/.test(i)), [], f.file);
+    }
+  });
+});
+
+// fix-r7 (staging run 9: the deployed Opera text still said "Black guards d7 a second time", "the knight has to
+// recapture" with Ke7, Kd8 and Qxd7 legal, and "Now only the knight guards d8"; the correctText said "d8 is no longer
+// guarded" while Black's king guarded it): forcing words, pins, zero guards and the wider "only …" forms.
+describe("fix-r7 claims", () => {
+  const AFTER_24 = "3rkb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 3 13";
+  const AFTER_28 = "4kb1r/p2r1ppp/4qn2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 2 15"; // 14…Qe6
+  const AFTER_29 = "4kb1r/p2B1ppp/4qn2/4p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 0 15"; // 15.Bxd7+: Ke7, Kd8, Qxd7, Nxd7
+  const AFTER_31 = "1Q2kb1r/p2n1ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 b k - 1 16"; // 16.Qb8+: Nxb8 only
+  const AFTER_32 = "1n2kb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 w k - 0 17";
+  it("'has to' / 'forced' / 'must' need exactly one legal move before or after the ply", () => {
+    assert.equal(forcedClaimIssues("Bishop takes with check, and the knight has to recapture.", [AFTER_28, AFTER_29]).length, 1);
+    assert.match(forcedClaimIssues("The knight has to recapture.", [AFTER_28, AFTER_29])[0]!, /47 \/ 4 legal moves/);
+    assert.deepEqual(forcedClaimIssues("Forced. The knight takes the queen.", [AFTER_31, AFTER_32]), []);
+    assert.deepEqual(forcedClaimIssues("A check that the knight must answer.", [AFTER_28, AFTER_31]), []);
+    assert.equal(forcedClaimIssues("Black is forced to take.", [AFTER_29]).length, 1);
+    assert.deepEqual(forcedClaimIssues("Black takes back with the knight, though Ke7, Kd8 and Qxd7 were also legal.", [AFTER_28, AFTER_29]), []);
+  });
+  it("'a second time', 'the second defender of', 'only the <piece> on <sq>', 'is guarded only by', 'no longer guarded'", () => {
+    assert.equal(countClaimIssues("Black guards d7 a second time.", AFTER_24).length, 1);
+    assert.equal(countClaimIssues("The rook defends d7 for a second time.", AFTER_24).length, 1);
+    assert.equal(countClaimIssues("The rook is the second defender of d7.", AFTER_24).length, 1);
+    assert.deepEqual(countClaimIssues("The rook is the fourth defender of d7.", AFTER_24), []);
+    const AFTER_30 = "4k2r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16";
+    assert.equal(countClaimIssues("Now only the knight guards d8.", AFTER_30).length, 1);
+    assert.equal(countClaimIssues("Only the black knight on d7 guards d8.", AFTER_30).length, 1);
+    assert.deepEqual(countClaimIssues("Only the black king guards d8.", AFTER_30), []);
+    assert.deepEqual(countClaimIssues("Only the king on e8 guards d8.", AFTER_30), []);
+    assert.equal(countClaimIssues("d8 is guarded only by the knight.", AFTER_30).length, 1);
+    assert.deepEqual(countClaimIssues("d8 is guarded only by the king.", AFTER_30), []);
+    assert.equal(countClaimIssues("Correct, because d8 is no longer guarded: Rd8 is mate.", AFTER_32).length, 1);
+    assert.equal(countClaimIssues("Nothing guards d8.", AFTER_32).length, 1);
+  });
+  it("pin claims: the named piece, or the piece the ply moved ('It is pinned'), must be pinned to its king", () => {
+    const AFTER_22 = "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R w KQkq - 2 12"; // 11…Nbd7
+    assert.deepEqual(pinnedSquares(AFTER_22), ["d7"]);
+    assert.deepEqual(pinClaimIssues("Black blocks with the knight. It is pinned to the king.", AFTER_22, "d7"), []);
+    assert.equal(pinClaimIssues("The knight on f6 is pinned.", AFTER_22, "d7").length, 1);
+    assert.equal(pinClaimIssues("The white bishop is pinned.", AFTER_22, "d7").length, 1);
+    assert.deepEqual(pinClaimIssues("A piece that blocks on d7 will be pinned.", AFTER_22, "d7"), [], "a future pin is not a claim about this position");
+  });
+  it("the Opera Game's prose passes every check, and its old lines fail them", () => {
+    assert.deepEqual(buildLesson(opera.raw, opera.pgn).issues, []);
+    const old = clone(opera.raw) as { narration: Record<string, string>; checkpoints: { ply: number; correctText: string }[] };
+    old.narration["24"] = "Black guards d7 a second time.";
+    old.narration["29"] = "Bishop takes with check, and the knight has to recapture.";
+    old.narration["30"] = "Now only the knight guards d8.";
+    old.checkpoints.find((c) => c.ply === 33)!.correctText = "Correct, because d8 is no longer guarded: Rd8 is mate.";
+    const issues = buildLesson(old, opera.pgn).issues;
+    for (const ply of ["narration 24", "narration 29", "narration 30", "correctText 33"]) {
+      assert.ok(issues.some((i) => i.startsWith(ply)), `${ply} is flagged: ${issues.join(" | ")}`);
     }
   });
 });

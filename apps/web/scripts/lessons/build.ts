@@ -186,10 +186,10 @@ export function countClaimIssues(text: string, fen: string): string[] {
       if (!on) return ["w", "b"];
       return [guard ? on.color : on.color === "w" ? "b" : "w"];
     };
-    const check = (verb: string, sq: string, want: number, piece: string | null, phrase: string) => {
+    const check = (verb: string, sq: string, want: number, piece: string | null, phrase: string, on: string | null = null) => {
       const guard = new RegExp(`^(${GUARD})$`, "i").test(verb);
       const found = sidesFor(sq, guard).map((side) => ({ side, got: attackersOf(fen, sq, side) }));
-      if (found.some(({ got }) => got.length === want && (!piece || got[0]!.type === piece))) return;
+      if (found.some(({ got }) => got.length === want && (!piece || (got[0]!.type === piece && (!on || got[0]!.square === on))))) return;
       const seen = found
         .map(({ side, got }) => `${side === "w" ? "White" : "Black"} ${guard ? "guards" : "attacks"} ${sq} ${got.length} time(s) (${got.map((g) => g.type.toUpperCase() + g.square).join(", ") || "none"})`)
         .join("; ");
@@ -199,12 +199,99 @@ export function countClaimIssues(text: string, fen: string): string[] {
     for (const m of sentence.matchAll(counted)) check(m[1]!, m[2]!.toLowerCase(), m[4] ? Number(m[4]) : COUNT_WORDS[m[3]!.toLowerCase()]!, null, m[0]);
     const passive = new RegExp(`\\b([a-h][1-8])\\s+is\\s+(?:now\\s+)?(${GUARD}|${ATTACK})\\s+(once|twice|three times|four times|five times|six times|(\\d+) times)\\b`, "gi");
     for (const m of sentence.matchAll(passive)) check(m[2]!, m[1]!.toLowerCase(), m[4] ? Number(m[4]) : COUNT_WORDS[m[3]!.toLowerCase()]!, null, m[0]);
-    const ordinal = new RegExp(`\\b(${GUARD}|${ATTACK})\\s+([a-h][1-8])\\s+a\\s+(second|third|fourth|fifth|sixth)\\s+time\\b`, "gi");
+    const ordinal = new RegExp(`\\b(${GUARD}|${ATTACK})\\s+([a-h][1-8])\\s+(?:for\\s+)?a\\s+(second|third|fourth|fifth|sixth)\\s+time\\b`, "gi");
     for (const m of sentence.matchAll(ordinal)) check(m[1]!, m[2]!.toLowerCase(), ORDINALS[m[3]!.toLowerCase()]!, null, m[0]);
+    // fix-r7: "the second defender of d7", "a third attacker on d7".
+    const nth = new RegExp(`\\b(second|third|fourth|fifth|sixth)\\s+(defender|guard|protector|attacker)\\s+(?:of|on)\\s+([a-h][1-8])\\b`, "gi");
+    for (const m of sentence.matchAll(nth)) check(/attacker/i.test(m[2]!) ? "attacks" : "guards", m[3]!.toLowerCase(), ORDINALS[m[1]!.toLowerCase()]!, null, m[0]);
     const onlyN = new RegExp(`\\bonly\\s+(one|two|three|four|five)\\s+(?:white\\s+|black\\s+)?pieces?\\s+(${GUARD}|${ATTACK})\\s+([a-h][1-8])\\b`, "gi");
     for (const m of sentence.matchAll(onlyN)) check(m[2]!, m[3]!.toLowerCase(), NUMBER_WORDS[m[1]!.toLowerCase()]!, null, m[0]);
-    const onlyThe = new RegExp(`\\bonly\\s+the\\s+(king|queen|rook|bishop|knight|pawn)\\s+(${GUARD}|${ATTACK})\\s+([a-h][1-8])\\b`, "gi");
-    for (const m of sentence.matchAll(onlyThe)) check(m[2]!, m[3]!.toLowerCase(), 1, PIECE_WORDS[m[1]!.toLowerCase()]!, m[0]);
+    // "only the knight guards d8", fix-r7: "only the white knight on d7 guards d8", "only Black's king defends d8".
+    const onlyThe = new RegExp(
+      `\\bonly\\s+(?:the\\s+|(?:white|black)['’]s\\s+)?(?:white\\s+|black\\s+)?(king|queen|rook|bishop|knight|pawn)(?:\\s+on\\s+([a-h][1-8]))?\\s+(?:still\\s+|now\\s+)?(${GUARD}|${ATTACK})\\s+([a-h][1-8])\\b`,
+      "gi",
+    );
+    for (const m of sentence.matchAll(onlyThe)) check(m[3]!, m[4]!.toLowerCase(), 1, PIECE_WORDS[m[1]!.toLowerCase()]!, m[0], m[2]?.toLowerCase() ?? null);
+    // fix-r7: "d8 is guarded only by the king" (passive).
+    const onlyBy = new RegExp(`\\b([a-h][1-8])\\s+is\\s+(?:now\\s+|still\\s+)?(${GUARD}|${ATTACK})\\s+only\\s+by\\s+(?:the\\s+)?(?:white\\s+|black\\s+)?(king|queen|rook|bishop|knight|pawn)(?:\\s+on\\s+([a-h][1-8]))?\\b`, "gi");
+    for (const m of sentence.matchAll(onlyBy)) check(m[2]!, m[1]!.toLowerCase(), 1, PIECE_WORDS[m[3]!.toLowerCase()]!, m[0], m[4]?.toLowerCase() ?? null);
+    // fix-r7 (the Opera correctText "d8 is no longer guarded" while Black's king still guarded it): zero guards.
+    const none = new RegExp(`\\b([a-h][1-8])\\s+is\\s+(?:no\\s+longer|not|now\\s+not|left)\\s+(?:${GUARD}|un(?:guarded|defended|protected))\\b|\\b(?:nothing|no\\s+piece|nobody)\\s+(?:${GUARD})\\s+([a-h][1-8])\\b|\\b([a-h][1-8])\\s+is\\s+(?:now\\s+)?(?:unguarded|undefended|unprotected)\\b`, "gi");
+    for (const m of sentence.matchAll(none)) check("guards", (m[1] ?? m[2] ?? m[3])!.toLowerCase(), 0, null, m[0]);
+  }
+  return issues;
+}
+
+// ── forcing and pin claims (fix-r7) ─────────────────────────────────────────────────────────────────────────────
+// Staging run 9: "Bishop takes with check, and the knight has to recapture." passed the build while Ke7, Kd8 and Qxd7
+// were also legal. A sentence that says a move is forced ("forced", "has to", "have to", "must", "no choice", "the only
+// move") is true only when one of the positions it can describe (the one before the ply's move: the move itself was
+// forced; the one after it: the reply is forced) has exactly ONE legal move. The engine sense ("every other move loses
+// at once") is deliberately not accepted: prose that means it says so ("the only good move"), which this check ignores.
+const FORCING = /\b(forced|has to|have to|had to|must|no choice|only (?:legal )?move|only reply)\b/i;
+const IGNORE_FORCING = /\bonly good move\b/i;
+
+/** Every forcing claim of `text` that none of `fens` bears out (exactly one legal move). */
+export function forcedClaimIssues(text: string, fens: readonly string[]): string[] {
+  const issues: string[] = [];
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    const m = FORCING.exec(sentence);
+    if (!m || IGNORE_FORCING.test(sentence)) continue;
+    const counts = fens.map((fen) => new Chess(fen).moves().length);
+    if (counts.some((n) => n === 1)) continue;
+    issues.push(`"${sentence.trim()}" says "${m[1]}", but the side to move has ${counts.join(" / ")} legal moves (${fens
+      .map((fen) => new Chess(fen).moves().slice(0, 6).join(" "))
+      .join(" / ")})`);
+  }
+  return issues;
+}
+
+/** The squares of the pieces (kings aside) pinned to their own king in `fen` (absolute pins). */
+export function pinnedSquares(fen: string): string[] {
+  const board = new Chess(fen);
+  const out: string[] = [];
+  for (const row of board.board()) {
+    for (const p of row) {
+      if (!p || p.type === "k") continue;
+      const king = board.findPiece({ type: "k", color: p.color })[0];
+      if (!king) continue;
+      const enemy = p.color === "w" ? "b" : "w";
+      const without = new Chess(fen, { skipValidation: true });
+      without.remove(p.square);
+      if (without.isAttacked(king, enemy) && !board.isAttacked(king, enemy)) out.push(p.square);
+    }
+  }
+  return out;
+}
+
+/**
+ * Every pin claim of `text` the position contradicts: "<the|a|the white|the black> <piece>[ on <sq>] … is pinned",
+ * "the piece on <sq> is pinned", and "It is pinned" (the piece the ply's move put on `movedTo`).
+ */
+export function pinClaimIssues(text: string, fen: string, movedTo: string | null): string[] {
+  const issues: string[] = [];
+  const board = new Chess(fen);
+  const pinned = pinnedSquares(fen);
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    if (!/\bpinned\b/i.test(sentence) || /\b(?:will|would|could|can|may)\s+(?:be\s+)?pin/i.test(sentence)) continue;
+    const named = /\b(?:(white|black)\s+)?(king|queen|rook|bishop|knight|pawn|piece)(?:\s+(?:on|there\s+on)\s+([a-h][1-8]))?\b[^.!?]*?\b(?:is|stays|remains)\s+(?:now\s+|still\s+|also\s+)?pinned\b/i.exec(sentence);
+    const it = /^\s*(?:it|that\s+piece)\s+is\s+(?:now\s+)?pinned\b/i.test(sentence) || /\.\s*It\s+is\s+pinned\b/.test(sentence);
+    let candidates: string[];
+    let what: string;
+    if (named) {
+      const color = named[1]?.toLowerCase()[0] as "w" | "b" | undefined;
+      const type = PIECE_WORDS[named[2]!.toLowerCase()] ?? null;
+      const on = named[3]?.toLowerCase() ?? null;
+      candidates = pinned.filter((sq) => {
+        const p = board.get(sq as Parameters<Chess["get"]>[0]);
+        return p && (!color || p.color === color) && (!type || p.type === type) && (!on || sq === on);
+      });
+      what = named[0];
+    } else if (it && movedTo) {
+      candidates = pinned.filter((sq) => sq === movedTo);
+      what = `the piece on ${movedTo}`;
+    } else continue;
+    if (candidates.length === 0) issues.push(`"${what}": no such piece is pinned (pinned: ${pinned.join(", ") || "none"})`);
   }
   return issues;
 }
@@ -267,15 +354,27 @@ export function buildLesson(raw: unknown, pgn: string | null, opts: { knownOpeni
   }
 
   // 3 + 6 (lengths and SAN tokens per ply).
-  const proseCheck = (label: string, text: string, plyBefore: number, plyAfter: number, claimsAt: number | null = null) => {
+  const proseCheck = (label: string, text: string, plyBefore: number, plyAfter: number, claimsAt: number | readonly number[] | null = null) => {
+    const inGame = (p: number) => p >= 0 && p <= moves.length;
     for (const tok of sanTokens(text)) {
-      const ok = [plyBefore, plyAfter].some((p) => p >= 0 && p <= moves.length && sanLegal(fenAt(p), tok));
+      const ok = [plyBefore, plyAfter].some((p) => inGame(p) && sanLegal(fenAt(p), tok));
       if (!ok) issues.push(`${label}: "${tok}" is not a legal move around ply ${plyAfter}`);
     }
-    // fix-r6: counting claims ("guarded d7 twice") against the position the text describes.
-    if (claimsAt !== null && claimsAt >= 0 && claimsAt <= moves.length) {
-      for (const issue of countClaimIssues(text, fenAt(claimsAt))) issues.push(`${label}: ${issue}`);
+    // fix-r6: counting claims ("guarded d7 twice") against the position the text describes. fix-r7: a text that can
+    // describe either side of its move (a correctText) passes when one of those positions bears every claim out; and
+    // the pin claims ("It is pinned") in the same position(s).
+    const at = (claimsAt === null ? [] : typeof claimsAt === "number" ? [claimsAt] : [...claimsAt]).filter(inGame);
+    if (at.length > 0) {
+      const per = at.map((p) => [
+        ...countClaimIssues(text, fenAt(p)),
+        ...pinClaimIssues(text, fenAt(p), p > 0 && p === plyAfter ? moves[p - 1]!.to : null),
+      ]);
+      const best = per.reduce((a, b) => (b.length < a.length ? b : a));
+      for (const issue of best) issues.push(`${label}: ${issue}`);
     }
+    // fix-r7: "forced" / "has to" / "must": exactly one legal move before or after the ply's move.
+    const window = [plyBefore, plyAfter].filter(inGame).map(fenAt);
+    for (const issue of forcedClaimIssues(text, window)) issues.push(`${label}: ${issue}`);
   };
   const steps: StepRow[] = [];
   for (let ply = f.startPly + 1; ply <= f.endPly; ply++) {
@@ -288,7 +387,7 @@ export function buildLesson(raw: unknown, pgn: string | null, opts: { knownOpeni
     if (cp) {
       proseCheck(`prompt ${ply}`, cp.prompt, ply - 1, ply, ply - 1);
       proseCheck(`hint ${ply}`, cp.hint, ply - 1, ply, ply - 1);
-      proseCheck(`correctText ${ply}`, cp.correctText, ply - 1, ply);
+      proseCheck(`correctText ${ply}`, cp.correctText, ply - 1, ply, [ply - 1, ply]);
       for (const u of cp.alsoAccept ?? []) {
         const legal = new Chess(fenAt(ply - 1)).moves({ verbose: true }).some((x) => uciOf(x) === u);
         if (!legal) issues.push(`alsoAccept ${u} is not legal at ply ${ply}`);
@@ -302,9 +401,9 @@ export function buildLesson(raw: unknown, pgn: string | null, opts: { knownOpeni
       alsoAccept: cp?.alsoAccept?.length ? cp.alsoAccept.join(" ") : null,
     });
   }
-  proseCheck("intro", f.intro, f.startPly - 1, f.startPly);
-  proseCheck("story", f.story, f.startPly - 1, f.startPly);
-  proseCheck("outro", f.outro, f.endPly - 1, f.endPly);
+  proseCheck("intro", f.intro, f.startPly - 1, f.startPly, f.startPly);
+  proseCheck("story", f.story, f.startPly - 1, f.startPly, f.startPly);
+  proseCheck("outro", f.outro, f.endPly - 1, f.endPly, f.endPly);
 
   // 7.
   if (f.mentions.length && opts.knownOpeningNames) {
