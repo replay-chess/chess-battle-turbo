@@ -1227,7 +1227,11 @@ export function buildGeneralScope(input: GeneralInput, askedFen: string, userCol
     decisive: input.recentGames.slice(0, GENERAL_GAMES).flatMap((g) => decisiveMoves(g)),
     turning: input.recentGames.slice(0, GENERAL_GAMES).flatMap((g) => turningMoves(g)),
     endMethods: input.recentGames.slice(0, GENERAL_GAMES).map((g) => g.endMethod),
-    endings: input.recentGames.slice(0, GENERAL_GAMES).map((g) => ({ method: g.endMethod, result: g.result, userColor: g.userColor })),
+    endings: [
+      ...input.recentGames.slice(0, GENERAL_GAMES).map((g) => ({ method: g.endMethod, result: g.result, userColor: g.userColor })),
+      // (Round 9 item G: a finished game not analysed yet ended too.)
+      ...(input.finished ?? []).filter((f) => !f.analysed && !input.recentGames.some((g) => g.ref === f.ref)).slice(0, GENERAL_GAMES).map((f) => ({ method: f.endMethod, result: f.result, userColor: f.userColor })),
+    ],
   };
 }
 

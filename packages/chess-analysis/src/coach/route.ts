@@ -311,7 +311,15 @@ export function routeQuestion(
       const recent = keys(/^recent\.[^.]+\.(?:ending_eval|result|decisive|moment\.\d+|unanalysed)$/);
       const lastRef = recent[0]?.split(".")[1];
       // (Round 9 item G: the newest FINISHED game; one not analysed yet says so and offers the analysis.)
-      if (lastRef) push(`recent.${lastRef}.ending_eval`, `recent.${lastRef}.result`, `recent.${lastRef}.decisive`, `recent.${lastRef}.decisive.allowed`, `recent.${lastRef}.unanalysed`);
+      if (lastRef) push(`recent.${lastRef}.ending_eval`, `recent.${lastRef}.result`, `recent.${lastRef}.decisive`, `recent.${lastRef}.decisive.allowed`, `recent.${lastRef}.last_move`, `recent.${lastRef}.unanalysed`);
+      // The last game not analysed yet: the nearest thing is the newest analysed game with that result (a loss for
+      // "why did I lose"), named by its place.
+      if (lastRef && has.has(`recent.${lastRef}.unanalysed`)) {
+        const want = /\b(?:lose|lost|loss)\b/i.test(q.text) ? "loss" : /\b(?:win|won)\b/i.test(q.text) ? "win" : null;
+        const near = claims.find((c) => /^recent\.[^.]+\.result$/.test(c.key) && c.params.ref !== lastRef && (want === null || c.params.result === want));
+        const nr = near ? String(near.params.ref) : null;
+        if (nr) push(`recent.${nr}.ending_eval`, `recent.${nr}.result`, `recent.${nr}.decisive`, `recent.${nr}.decisive.allowed`);
+      }
       if (type === "summary") {
         const good = claims.find((c) => c.key === "game.positive") ?? claims.find((c) => c.kind === "moment" && c.params.by === "you" && ["BRILLIANT", "GREAT"].includes(String(c.params.grade)));
         if (good) push(good.key);

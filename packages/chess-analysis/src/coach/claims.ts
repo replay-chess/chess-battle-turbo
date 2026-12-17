@@ -2557,11 +2557,17 @@ export function buildGeneralCatalogue(
     const lastLabel = fr.san.length > 0 ? `${moveLabel(fr.san.length - 1, f.startPly)}${fr.san[fr.san.length - 1]}` : null;
     if (resultWord) {
       const how = ending && endingKindOf(f.endMethod) ? `: ${ending.charAt(0).toLowerCase()}${ending.slice(1).replace(/\.$/, "")}` : "";
-      const lastMine = fr.san.length > 0 && moverAt(fr.san.length - 1, fr.startMover) === f.userColor;
-      const withMove = lastLabel && how ? `You ${resultWord} ${name}${how} after ${lastMine ? "your" : "your opponent's"} ${lastLabel}.` : null;
-      const text = withMove && passes(withMove) ? withMove : `You ${resultWord} ${name}${how}.`;
-      const c = b.add("recent_game", `${keyBase}.result`, text, { ref: f.ref, result: f.result });
+      // ("You lost your last game" reads to the backstop as a game decided by a move; an unanalysed game has none.)
+      const noun = f.result === "win" ? "a win" : f.result === "loss" ? "a loss" : "a draw";
+      const c = b.add("recent_game", `${keyBase}.result`, `${name.charAt(0).toUpperCase()}${name.slice(1)} was ${noun}${how}.`, { ref: f.ref, result: f.result });
       if (c) c.end = true;
+      void resultWord;
+      // Its last move, by whom (what the board alone says about how it ended).
+      const lastMine = fr.san.length > 0 && moverAt(fr.san.length - 1, fr.startMover) === f.userColor;
+      const how2 = f.endMethod === "RESIGNATION" ? (f.result === "loss" ? "you resigned" : f.result === "win" ? "your opponent resigned" : null) : null;
+      const lastText = lastLabel ? (how2 ? `In ${name} ${how2} after ${lastLabel}.` : `${name.charAt(0).toUpperCase()}${name.slice(1)} ended after ${lastLabel}.`) : null;
+      void lastMine;
+      if (lastText && passes(lastText)) b.add("recent_game", `${keyBase}.last_move`, lastText, { ref: f.ref }, [fr.san[fr.san.length - 1] as string]);
     }
     const opening = cleanOpening(f.opening);
     if (opening) b.add("recent_opening", `${keyBase}.opening`, `${name.charAt(0).toUpperCase()}${name.slice(1)} was a ${opening.name}${opening.eco ? ` (${opening.eco})` : ""}.`, { ref: f.ref, opening: opening.name });
