@@ -39,6 +39,8 @@ import {
   verifiedMistakeTexts,
   withEndingClaim,
   type TemplateText,
+  serverPlan,
+  summaryKeys,
 } from "./review-text";
 
 const PLAN = { attack: "Attack.", defend: "Defend.", trade: "Trade.", improve: "Improve.", unsure: "Look first." };
@@ -456,5 +458,25 @@ describe("coach line from a key moment's claim (live review run 2: the model cit
   it("an id that no catalogue holds still fails", () => {
     const answer: ReviewTextV2 = { summary: [], coachLine: [c(`m${G01.askedPly}.t999`)], moments: [], bestDecision: null };
     assert.equal(renderReview(answer, g01Cats).coachLine.ok, false);
+  });
+});
+
+describe("round 9 item K: the server's text asked for on purpose, and the summary's worst moment", () => {
+  it("a server-composed job (llm:false) stores READY when the summary renders; the gates keep TEMPLATE", () => {
+    const ready = serverPlan(loaded, "w", liveTemplate, "READY");
+    assert.equal(ready.status, "READY");
+    assert.equal(ready.source, "template");
+    assert.equal(serverPlan(loaded, "w", liveTemplate, "TEMPLATE").status, "TEMPLATE");
+  });
+  it("the member's worst moment is in the summary when it is not the decisive move (run 8: headline vs summary)", () => {
+    const input = coachInputOf(loaded, "w");
+    const cats = reviewCataloguesOf(input, liveTemplate);
+    const keys = summaryKeys(cats);
+    const decisive = cats.game.claims.find((c) => /^game\.decisive\.\d+$/.test(c.key));
+    const worst = cats.game.claims.find((c) => c.kind === "moment" && c.params.by === "you" && ["BLUNDER", "MISS", "MISTAKE"].includes(String(c.params.grade)));
+    if (worst && (!decisive || decisive.params.ply !== worst.params.ply)) assert.ok(keys.some((k) => /^moment\.\d+$/.test(k)), keys.join(", "));
+    // No filler: no lone "gives check" or "moves the king" sentence in the server's summary.
+    const plan = serverPlan(loaded, "w", liveTemplate, "READY");
+    for (const s of plan.patch.summary ?? []) assert.doesNotMatch(s.t, /^\S+ gives check\.$|moves the (?:king|queen|rook|bishop|knight) to/, s.t);
   });
 });

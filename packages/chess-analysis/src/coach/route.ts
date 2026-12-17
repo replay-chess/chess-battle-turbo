@@ -244,7 +244,9 @@ export function routeQuestion(
       break;
     case "whatif":
       // Round 9 item F: the comparison with the position now first (on every what-if), then the reply and its line.
-      push(...first("whatif.illegal", "whatif.no_engine", "whatif.compare", "whatif.reply", "whatif.loses", "whatif.line", "whatif.point", "whatif.eval"));
+      push(...first("whatif.illegal", "whatif.no_engine", "whatif.compare"));
+      // Then what the move itself does, the reply and what the reply leaves under attack (the why), the line.
+      push(...keys(/^whatif\.fx\.(?:fork|hits|pin|discovered|capture)$/).slice(0, 1), ...first("whatif.reply"), ...keys(/^whatif\.after\./).slice(0, 2), ...first("whatif.loses", "whatif.line", "whatif.point", "whatif.eval"));
       break;
     case "line_explain": {
       // The best line from here unless the member asked about the game's continuation or the last answer's line.
@@ -363,7 +365,8 @@ export function routeQuestion(
       break;
     }
     case "study":
-      push("study.themes", "study.week_plan", "bank.due", "weakness.top");
+      // (Round 9: the themes and the plan; the profile's own rows are the weakness question's.)
+      push("study.themes", "study.week_plan", "bank.due", "bank.theme");
       break;
     case "other":
       break;

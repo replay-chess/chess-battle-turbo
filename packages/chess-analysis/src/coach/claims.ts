@@ -1346,6 +1346,9 @@ export function moveClauses(fen: string, m: Move, user: Color): string[] {
   const saved = attackedOf(before, m.color as Color).filter((x) => x !== m.from && guardsOf(before, x, m.color as Color).length === 0 && guardsOf(m.after, x, m.color as Color).includes(m.to));
   if (saved.length > 0) out.push(`${SUBJECT_MARK}defends ${listWords(saved.slice(0, 2).map((x) => pieceRef(m.after, x, user)))}`);
   out.push(...positionalClauses(fen, m, user, saved));
+  // Round 9 (blind scoring, run 8 #8: the plan's 15.Nxe6 never said it uncovers the queen on d1 against the queen on d6).
+  const disc = discoveredBy(fen, m.after, m.from, m.to, m.color as Color);
+  if (disc) out.push(`uncovers an attack: ${theRef(m.after, disc.from, user)} now attacks ${theRefEnemy(m.after, disc.target, user)}`);
   return out;
 }
 
@@ -1474,6 +1477,7 @@ function moveNotes(t: TurnCtx, fen: string, steps: readonly LineStep[], key: str
   const { b, user } = t;
   const c = new Chess(fen);
   const prevNotes: string[] = [];
+  let skip = -1;
   steps.slice(0, 12).forEach((st, i) => {
     const before = c.fen();
     let m: Move;
@@ -1481,6 +1485,23 @@ function moveNotes(t: TurnCtx, fen: string, steps: readonly LineStep[], key: str
       m = c.move(st.san);
     } catch {
       return;
+    }
+    if (i === skip) return;
+    // Round 9 (blind scoring: "notes that are just captures and recaptures"): an even trade on one square is one note,
+    // "Then 14…Bxe3 15.Rxe3 trades the bishops", not two.
+    const nx = steps[i + 1];
+    if (st.captured && nx?.captured && nx.to === st.to && st.captured === nx.captured && st.captured !== "p" && !st.check && !nx.check) {
+      const plural = PLURAL[st.captured];
+      let e2 = i + 2;
+      while (e2 < steps.length && steps[e2 - 1]!.captured) e2++;
+      const full2 = `In ${quote(steps.slice(0, e2))}, ${st.label} ${nx.san} trades the ${plural}.`;
+      if (!t.passes || t.passes(full2)) {
+        const note = b.add("move_note", `${key}.note.${i}`, full2, { index: i, line: key }, steps.slice(0, e2).map((x) => x.san));
+        const uci = `${m.from}${m.to}${m.promotion ?? ""}`;
+        if (note) Object.assign(note, { facts: [doesAtom(before, uci), doesAtom(before, uci, true)], short: `${i === 0 ? "" : "Then "}${st.label} ${nx.san} trades the ${plural}.`.replace(/^./, (x) => x.toUpperCase()), anchor: `seq:${key}:${i}`, ply: i });
+        skip = i + 1;
+        return;
+      }
     }
     let clauses = moveClauses(before, m, user);
     // A piece the next move of the line simply takes does not get to attack anything (run 5 Q12: "22.Qxe6 … attacks
@@ -2246,6 +2267,38 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
         // the plain reply
       }
       const wr = b.add("whatif_reply", "whatif.reply", text, { move: label, reply: replyLabel }, [m.san, reply]);
+      // Round 9 item F (blind scoring: "no why" on what-ifs): what the reply leaves under attack. Each of the member's
+      // pieces that is then attacked more often than defended, or hangs, after the move and the reply.
+      try {
+        const rm2 = new Chess(m.after).move(reply);
+        const pos = rm2.after;
+        const side: Color = m.color as Color;
+        const enemy2: Color = side === "w" ? "b" : "w";
+        let k2 = 0;
+        for (const row of new Chess(pos).board()) {
+          for (const cell of row) {
+            if (!cell || cell.color !== side || cell.type === "k" || k2 >= 2) continue;
+            const atk = attackersOf(pos, cell.square, enemy2);
+            if (atk.length === 0) continue;
+            const grd = guardsOf(pos, cell.square, side);
+            if (!(isHanging(pos, cell.square) || atk.length > grd.length)) continue;
+            const lead = `After ${label} ${reply}, `;
+            const tail = grd.length === 0 ? "and has no defenders" : `and defended only by ${listWords(grd.map((g2) => theRef(pos, g2, user)))}`;
+            const t2 = `${lead}${pieceRef(pos, cell.square, user)} is attacked by ${listWords(atk.map((a2) => theRefEnemy(pos, a2, user)))} ${tail}.`;
+            const lines2 = [{ fen: w.fen, uci: [w.uci, ...w.replyPv.slice(0, 1)] }];
+            const ok2 = t.passesWith ? t.passesWith(t2, lines2) : !t.passes || t.passes(t2);
+            if (!ok2) continue;
+            const c2 = b.add("attack_defence", `whatif.after.${cell.square}`, t2, { square: cell.square }, [m.san, reply]);
+            if (c2) {
+              b.lines.push(...lines2);
+              c2.facts = [`whatif.after.${cell.square}`];
+              k2++;
+            }
+          }
+        }
+      } catch {
+        // nothing more said
+      }
       // (Run 8 #35: the reply's capture was said again by its note: the same facts, said once.)
       if (wr) {
         const ru = w.replyPv[0] as string;

@@ -17,6 +17,10 @@ if (url) process.env.DATABASE_URL = url;
 
 describe("CO-3 idempotency (Postgres)", { skip: url ? false : "TEST_DATABASE_URL not set" }, () => {
   const w = askWorld(url ?? "");
+  // Round 9: the model's paths (fallback, regenerate) on a question with a direct answer: the lead waits for the model.
+  before(async () => {
+    (await import("@/lib/coach/ask.server")).setAskDepsForTests({ earlyLead: false });
+  });
   before(() => w.setup());
   after(() => w.teardown());
 

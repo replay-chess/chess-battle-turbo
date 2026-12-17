@@ -148,7 +148,7 @@ export async function runRealEval(argv: readonly string[]): Promise<void> {
     const thread = `${q.account}:${q.game ?? "general"}`;
     const prev = threadAnswers.get(thread) ?? [];
     const answer = [...row.sentences, ...(row.fallback ? [row.fallback] : [])].join(" ");
-    packet.push({ id: q.id, scored: q.scored, question: q.text, how: q.kind === "whatif" ? "played on the board as a what-if" : q.kind === "chip" ? "a suggested question chip" : "typed", context: q.game ? position(q) : { thread: "the member's general coach thread (recent games, weakness profile, training)" }, previousAnswersInThisThread: prev.slice(-2), answer });
+    packet.push({ id: q.id, scored: q.scored, question: q.text, how: `${q.kind === "whatif" ? "played on the board as a what-if" : q.kind === "chip" ? "a suggested question chip" : "typed"}${row.replay ? "; the same question was asked before at this position, so the coach showed its earlier answer again under the caption \"Same answer as before\" (not counted)" : ""}`, context: q.game ? position(q) : { thread: "the member's general coach thread (recent games, weakness profile, training)" }, previousAnswersInThisThread: prev.slice(-2), answer });
     threadAnswers.set(thread, [...prev, answer]);
     console.log(`#${q.id.padEnd(3)} ${String(row.status).padEnd(4)} first ${String(row.firstSentenceMs ?? "-").padStart(6)} ms total ${String(row.totalMs).padStart(6)} ms counted ${row.counted} ${row.replay ? "replay " : ""}${row.model ?? ""}`);
     console.log(`     ? ${q.text}`);

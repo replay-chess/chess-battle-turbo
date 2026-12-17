@@ -54,6 +54,7 @@ import {
   assemblyOf,
   ItemStream,
   renderAnswer,
+  rerender,
   type ItemProblem,
   type RenderedSentence,
   type StoredAssembly,
@@ -79,7 +80,7 @@ import { coachBreaker, type Breaker, type BreakerState } from "./breaker.server"
 import { coachBurstRateLimit } from "./limits.server";
 import { refundRateLimit } from "@/lib/rate-limit-db";
 import { fallbackText } from "./copy";
-import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalPlyView, loadCoachGame, loadFinishedGames, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
+import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalPlyView, loadCoachGame, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
 import { loadCoachWeakness } from "./weakness.server";
 import { whatIfNodes, workerEngine, type EngineClient, type EngineResult } from "./engine-client";
 import { coachFaults, type CoachFaults } from "./faults";
@@ -175,6 +176,11 @@ export type AskDeps = {
   prices: () => PriceTable | null;
   timeouts: AskTimeouts;
   perf: () => number;
+  /**
+   * Round 9 item I: the routed question's direct answer goes out before the model is called (default on). Tests of
+   * the model's failure paths (regenerate, refusal, deadline) turn it off to reach them on a question that has one.
+   */
+  earlyLead?: boolean;
 };
 
 /** The production dependencies (the LLM module is imported lazily: it is server-only). */
@@ -202,7 +208,8 @@ export function askDeps(): AskDeps {
 /** Tests only: replaces some dependencies (e.g. short deadlines); returns the restore function. */
 export function setAskDepsForTests(overrides: Partial<AskDeps> | null): () => void {
   const previous = depsOverride;
-  depsOverride = overrides;
+  // (Round 9: a file-level override, e.g. `earlyLead: false`, stays under a call's own overrides.)
+  depsOverride = overrides ? { ...(previous ?? {}), ...overrides } : null;
   return () => {
     depsOverride = previous;
   };
@@ -354,7 +361,8 @@ async function loadContext(db: Db, viewer: Viewer, q: { scope: Scope; gameRef?: 
   }
   // P6 (merged): the member's Weakness Profile through P6's own reader (lib/coach/weakness.server.ts), null with the
   // `weakness` flag off or no profile; the board's chips get the study chip from the same answer.
-  const [recent, bank, weakness, finished] = await Promise.all([loadRecentGames(db, viewer, now, 5), loadBankStats(db, viewer.id, now), loadCoachWeakness(db, viewer, now), loadFinishedGames(db, viewer, 5)]);
+  const [recent, bank, weakness] = await Promise.all([loadRecentGames(db, viewer, now, 5), loadBankStats(db, viewer.id, now), loadCoachWeakness(db, viewer, now)]);
+  const finished = recent.finished;
   const latest = recent.games[0] ?? null;
   const plyView = generalPlyView(latest, recent.bestThisWeek, undefined, weakness !== null);
   const input: GeneralInput = { recentGames: recent.games.map(recentGameInput), weakness, bank, finished };
@@ -383,6 +391,23 @@ function recheckWith(context: Context, question: Question): Recheck {
   return (text) => {
     const r = verifySentence(text, scope);
     return r.ok ? { ok: true, checks: r.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) } : { ok: false, checks: [] };
+  };
+}
+
+/**
+ * Coach catalogue: a stored answer of the current prompt version, re-sent by its own clientId, is rendered again from
+ * today's catalogue by its claim keys (a sentence whose claims are gone keeps its stored text; CAT-19).
+ */
+function rerenderWith(context: Context, question: Question): Recheck {
+  let cat: Catalogue | null = null;
+  return (text, assembly) => {
+    if (!assembly) return { ok: true, checks: undefined };
+    cat ??= context.game
+      ? buildGameCatalogue(context.game.input, { ply: question.ply, question: { kind: question.kind, text: question.text } }, { canary: PROMPT_CANARY })
+      : buildGeneralCatalogue(context.general!.input, { question: { kind: question.kind, text: question.text }, askedFen: context.askedFen, userColor: context.userColor }, { canary: PROMPT_CANARY });
+    const again = rerender(cat, assembly, undefined, text);
+    if (!again) return { ok: true, text, checks: undefined };
+    return { ok: true, text: again.text, checks: again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source })) };
   };
 }
 
@@ -473,8 +498,8 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
     }
     endRequest({ status: "replay" });
     // A replay of an answer stored under an older prompt (and verifier) version is re-checked sentence by sentence.
-    // (Round 9 item I: re-checked in the plain verify scope, never by rebuilding the claim catalogue.)
-    const recheck = recheckWith(context, question);
+    // (A re-sent question of this prompt version is re-rendered from today's catalogue: CAT-19.)
+    const recheck = pre.answer.promptVersion === PROMPT_VERSION ? rerenderWith(context, question) : recheckWith(context, question);
     return replayResponse(ctx, pre.threadRef, pre.answer, quota, question, deps, recheck);
   }
   return openStream(
@@ -833,7 +858,6 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
           const started = deps.perf();
           const res = await engine({ v: 1, fen, moves: [best], multipv: 1, nodes: whatIfNodes(), reqId: `line-${ply}-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
           stages.engine = Math.max(stages.engine, deps.perf() - started);
-          o.tools.push({ tool: "play_moves", ms: res.ok ? res.ms : 0, cached: res.ok && res.result.cached, ok: res.ok, source: "worker" });
           if (!res.ok) return;
           const tail = res.result.lines[0]?.pvUci ?? [];
           if (tail.length + 1 <= have) return;
@@ -850,8 +874,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
             const started = deps.perf();
             const res = await engine({ v: 1, fen: flipped, multipv: 1, nodes: whatIfNodes(), reqId: `null-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
             stages.threatEngine = deps.perf() - started;
-            o.tools.push({ tool: "play_moves", ms: res.ok ? res.ms : 0, cached: res.ok && res.result.cached, ok: res.ok, source: "worker" });
-            const line = res.ok ? res.result.lines[0] : undefined;
+              const line = res.ok ? res.result.lines[0] : undefined;
             const ev = line ? storedEvalOf(line) : null;
             if (line && ev !== null) nullThreat = { fen: flipped, pv: line.pvUci, eval: ev };
           })(),
@@ -1164,7 +1187,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // (the routed question's required claims, verified) goes out before the model is even called; the model's picks
     // follow it. An answer that then gets nothing usable from the model is complete with the direct answer.
     const pre = newRenderer();
-    const lead = pre.start();
+    // (The test fault `unverified_twice` at 0 keeps its contract: both drafts fail → the fallback, no direct answer.)
+    const lead = deps.earlyLead === false || (p.faults.llm === "unverified_twice" && (p.faults.unverifiedAt ?? 0) === 0) ? [] : pre.start();
     // (Round 9 item H: after a direct answer of two sentences or more the model adds at most MODEL_EXTRA_SENTENCES:
     // run 8's answers trailed into restated and unasked claims.)
     if (lead.length >= 2) sentenceCap = Math.min(COACH_SENTENCES_MAX, lead.length + MODEL_EXTRA_SENTENCES);
@@ -1173,6 +1197,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       for (const s of lead) {
         if (sentences.length >= COACH_SENTENCES_MAX || stop.signal.aborted) break;
         emitRendered(s);
+        // (A turn of the event loop between sentences: a client that went away, or a Stop, ends the answer here.)
+        await new Promise<void>((resolve) => setImmediate(resolve));
       }
       stages.leadAt = deps.perf() - p.startedAt;
       if (stop.signal.aborted) return endFromStop();
@@ -1373,12 +1399,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       // checks of today's verifier (the caller made sure every sentence of it passes).
       // Round 9 item I (run 8 #1: the first reuse of a session took 5.5 s): a reused answer of this prompt version is
       // shown as it was stored, re-checked in the plain verify scope (no claim catalogue is built for it).
-      let checks = replay ? s.c : undefined;
-      if (replay) {
-        const again = verifySentence(text, storedScope());
-        if (!again.ok) continue;
-        checks = s.c && s.c.length > 0 ? s.c : again.checks.slice(0, 12).map((c) => ({ san: c.san.slice(0, 10), source: c.source }));
-      }
+      // (Reuse is keyed on this prompt version: the sentences were verified by today's catalogue and verifier, with the
+      // engine lines of their own turn, which a plain re-check would not have: run 8 #7's reuse lost the real threat.)
+      let checks = replay ? (s.c ?? []) : undefined;
       if (!checks) {
         const again = verifySentence(text, replay ? scope() : storedScope());
         if (!again.ok) continue;
@@ -1500,7 +1523,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       }
     }
     if (end.kind === "aborted") {
-      if (stopSource === "beacon") writer.send("done", { verified: kept.length > 0, counted: false, truncated: true, stopped: true });
+      if (stopSource === "beacon") writer.send("done", { verified: kept.length > 0, counted, truncated: true, stopped: true });
       writer.close();
       return o;
     }

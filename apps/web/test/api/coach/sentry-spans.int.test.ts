@@ -66,6 +66,10 @@ describe("coach Sentry spans (Postgres)", { skip: url ? false : "TEST_DATABASE_U
   const savedDsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
   before(async () => {
+
+    // Round 9: the model's paths (fallback, regenerate) on a question with a direct answer: the lead waits for the model.
+
+    (await import("@/lib/coach/ask.server")).setAskDepsForTests({ earlyLead: false });
     await w.setup();
     process.env.NEXT_PUBLIC_SENTRY_DSN = "https://public@sentry.invalid/1";
     resetSentryForTests();
