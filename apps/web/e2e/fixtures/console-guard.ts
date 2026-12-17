@@ -233,7 +233,10 @@ export function guardContext(context: BrowserContext, allow: RegExp[] = []): Con
   context.on("console", (msg) => {
     if (isBackgroundReadAbort(msg.text(), sinceNavigation(msg.page()))) return;
     const problem = classifyConsole(msg.type(), msg.text(), allow);
-    if (problem) problems.push({ ...problem, url: msg.page()?.url() });
+    // (Round 9 clean-up item 4: WebKit's "Origin … is not allowed by Access-Control-Allow-Origin. Status code: 421" names
+    // no URL in its text, and the page's URL is not the request's: the resource the message is about is reported too.)
+    const at = msg.location()?.url;
+    if (problem) problems.push({ ...problem, url: at && at !== msg.page()?.url() ? `${msg.page()?.url()}; resource ${at}` : msg.page()?.url() });
   });
   context.on("response", (res) => {
     let pageUrl: string | undefined;

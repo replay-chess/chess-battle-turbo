@@ -106,7 +106,7 @@ export interface CoachTurn {
   fallback: CoachFallbackView | null;
   done: CoachStreamFrame<"done"> | null;
   error: { code: CoachStreamFailure; retryable: boolean } | null;
-  /** Sends of this clientId (the first + `in_flight` resends; at most 3). */
+  /** Sends of this clientId (the first + `in_flight` resends, for at most IN_FLIGHT_WAIT_MS). */
   attempts: number;
   /** The draft before the question was sent; restored when the server refuses the question (429, 402, 401). */
   draftBefore: string;
@@ -126,6 +126,12 @@ export interface CoachEngineNote {
 }
 
 export type CoachEntry = CoachTurn | CoachEngineNote;
+
+/**
+ * How long a question answered `in_flight` (another tab's answer streams) keeps re-sending before it gives up: the
+ * server's whole-answer deadline (45 s) and the staleness sweep of a dead stream (90 s), with room for both.
+ */
+export const IN_FLIGHT_WAIT_MS = 100_000;
 
 export type CoachLimit =
   | { kind: "burst"; retryAfterSec: number; until: number }
@@ -672,7 +678,7 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
         if (index < 0) return { ...s, limit: null, phase: resting(s) };
         const turn = s.entries[index] as CoachTurn;
         if (!limit.resend) {
-          // Retried twice already: the other tab's answer reaches the thread through the cache; this bubble goes.
+          // Waited IN_FLIGHT_WAIT_MS already: the other tab's answer reaches the thread through the cache; this bubble goes.
           const dropped = dropTurn({ ...s, limit: null }, index);
           return afterIdle(dropped, resting(dropped));
         }
@@ -809,9 +815,12 @@ function httpError(s: CoachState, index: number, e: CoachHttpFailure, now: numbe
       return { ...next, phase: "paywall", limit: null, paywall: { reason, trigger: "http_402", sheetOpen: true } };
     }
     case "in_flight": {
-      // Another tab is answering: resend the SAME clientId after `retryAfterSec`, twice at most (§4.2.3).
+      // Another tab is answering: resend the SAME clientId after `retryAfterSec` (§4.2.3). Round 9 clean-up (item 3,
+      // two tabs: the second tab gave up after two resends while the first tab's answer was still streaming, and its
+      // question vanished): it keeps waiting, with the note, until that answer ends (the server ends every answer
+      // within 45 s; a dead one is swept after 90 s), and only gives up after IN_FLIGHT_WAIT_MS from its first send.
       const until = now + Math.max(1, e.retryAfterSec ?? 2) * 1000;
-      return { ...s, phase: "in_flight", limit: { kind: "in_flight", until, resend: turn.attempts < 3 } };
+      return { ...s, phase: "in_flight", limit: { kind: "in_flight", until, resend: until - turn.startedAt < IN_FLIGHT_WAIT_MS } };
     }
     case "conflict": {
       const reason = e.reason ?? (e.details?.reason as string | undefined);

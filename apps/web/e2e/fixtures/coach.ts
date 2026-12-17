@@ -78,6 +78,9 @@ export async function openCoach(page: Page, url: string): Promise<void> {
   await gotoOk(page, url);
   await expect(page.getByTestId("coach-root")).toBeVisible({ timeout: 90_000 });
   await expect(page.getByTestId("coach-root")).not.toHaveAttribute("data-phase", /loading/, { timeout: 60_000 });
+  // (Round 9 clean-up: the production server render already has a resting data-phase; a question typed or a board move
+  // made before React hydrated the screen was lost: coach-stop and coach-whatif on a loaded run showed an empty composer.)
+  await expect(page.getByTestId("coach-root")).toHaveAttribute("data-hydrated", "", { timeout: 60_000 });
 }
 
 /** The question box; on phones the sheet is expanded first when it is collapsed. */

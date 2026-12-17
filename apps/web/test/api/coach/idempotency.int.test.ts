@@ -80,6 +80,43 @@ describe("CO-3 idempotency (Postgres)", { skip: url ? false : "TEST_DATABASE_URL
     assert.equal(await w.db.coachMessage.count({ where: { userId: m.id, role: "USER" } }), 1, "the refused question left no row");
   });
 
+  it("round 9 clean-up item 3: a second tab asking while the first answer streams never aborts it; each 409 gives its burst hit back; the resend after it is answered", async () => {
+    const m = await w.member("idem-two-tabs");
+    const game = (await w.games(m, ["GAME"])).GAME!;
+    const second = g01Ask(game, { kind: "typed", chipKey: undefined, question: "Is my king safe?" });
+    const statuses: number[] = [];
+    // (The viewer's Clerk id is the signed-in user's, as in production: the burst bucket and its refund key on it.)
+    const viewer = { ...w.viewerOf(m), clerkUserId: `user_${m.ref}` };
+    // Tab 1 (the timeout fault: the direct answer at once, then a model that never answers until the deadline);
+    // tab 2 re-sends its question (the same clientId) seven times while it streams, as the page does every 2 s.
+    const deadline = { firstSentenceMs: 8_000, totalMs: 4_000, toolBudgetMs: 2_000 };
+    const first = await w.ask(m, g01Ask(game, { kind: "typed", chipKey: undefined, question: "Why was 19.Qd2 a miss? (tab 1)" }), {
+      fault: "timeout",
+      realRateLimit: true,
+      viewer,
+      // (This file holds the lead back for the model paths; this case needs the direct answer first.)
+      deps: { timeouts: deadline, earlyLead: true },
+      onFrame: async (f) => {
+        if (f.event !== "sentence" || statuses.length > 0) return;
+        for (let k = 0; k < 7; k++) statuses.push((await w.ask(m, second, { realRateLimit: true, viewer })).status);
+      },
+    });
+    assert.equal(first.status, 200, first.text);
+    assert.deepEqual(statuses, [409, 409, 409, 409, 409, 409, 409], "never a 429: the burst bucket (5 a minute) got every 409's hit back");
+    const done = frameOf(first.frames, "done")!.data;
+    assert.equal(done.stopped, false);
+    assert.equal(done.counted, true);
+    const row = await w.coachRow(frameOf(first.frames, "meta")!.data.coachMessageRef);
+    assert.equal(row.status, "COMPLETE", "tab 2 never aborted tab 1's answer");
+    assert.equal(row.stopRequestedAt, null);
+    // Tab 1's answer has ended: tab 2's next re-send of the same clientId is answered.
+    const answered = await w.ask(m, second, { realRateLimit: true, viewer });
+    assert.equal(answered.status, 200, answered.text);
+    assert.deepEqual(w.problems(answered.frames), []);
+    assert.equal(frameOf(answered.frames, "meta")?.data.replay, false);
+    assert.equal((await w.coachRow(frameOf(answered.frames, "meta")!.data.coachMessageRef)).status, "COMPLETE");
+  });
+
   it("FIX-C round 6: the same clientId while its answer still streams (the client's hedged re-send) waits and replays it: no second model call", async () => {
     const m = await w.member("idem-streaming");
     const game = (await w.games(m, ["GAME"])).GAME!;

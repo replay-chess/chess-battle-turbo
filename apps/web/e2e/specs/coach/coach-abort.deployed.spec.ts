@@ -6,10 +6,14 @@
 // frame, then aborts the request (the browser closes the connection, as a member closing the tab does). The answer row
 // must be `aborted` within 2 s (read through CO-5, the member's own GET: no database access is needed on a deployment)
 // and the day's fair-use meter moves by exactly one (CO-1 `quota.remainingToday`): round 9 counts an answer stopped
-// after a chess sentence was shown, once. Under `slow` the server's direct answer waits for the model's first
-// claim, so the abort lands mid-answer. The `slow` fault (a test server's e2e token)
-// paces the mock provider so the abort lands mid-answer; a deployment whose provider is a real model streams slower than
-// that anyway.
+// after a chess sentence was shown, once.
+// The contract (D19; FIX-C R6-5, CAT-16 for where it does not hold): a disconnect the function sees aborts the answer
+// (the CO-9 Stop beacon is the second path, for a platform that never shows the function the disconnect). So the abort
+// has to land while the answer is still open. Round 9 clean-up (item 2): under the `slow` fault it did not always:
+// with the direct answer held back for the model's first claim, an answer whose model JSON had one usable item (member
+// A's data changes run to run) said its first sentence as it ended, and the row was rightly COMPLETE. A test server's
+// e2e token now sends the `timeout` fault instead: the server's direct answer comes first, then the model hangs until
+// the answer's 45 s deadline, so the abort always lands mid-answer. A deployment's real model is still writing anyway.
 import { coachDevice, expect, gotoOk, test } from "../../fixtures/coach";
 
 test.describe.configure({ mode: "serial" });
@@ -33,7 +37,7 @@ test.describe("coach abort (deployed)", () => {
         const ctrl = new AbortController();
         const res = await fetch("/api/coach/messages", {
           method: "POST",
-          headers: { "content-type": "application/json", accept: "text/event-stream", ...(token ? { "x-e2e-token": token, "x-rc-fault": "slow" } : {}) },
+          headers: { "content-type": "application/json", accept: "text/event-stream", ...(token ? { "x-e2e-token": token, "x-rc-fault": "timeout" } : {}) },
           body: JSON.stringify({ clientId: crypto.randomUUID(), scope: "general", kind: "typed", question }),
           signal: ctrl.signal,
         });

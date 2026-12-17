@@ -485,11 +485,11 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
       );
       return { quota, breaker, context, pre };
     } catch (err) {
-      if (isUniqueViolation(err, "coach_messages_streaming_key")) throw new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
+      if (isUniqueViolation(err, "coach_messages_streaming_key")) throw inFlightError(ctx);
       throw err;
     }
   });
-  if (pre.kind === "busy") throw new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
+  if (pre.kind === "busy") throw inFlightError(ctx);
   if (pre.kind === "prior") {
     // FIX-C round 6 (run 4: headers 10-17 s late; the client now re-sends the same clientId after 4 s): the same
     // question while its answer still streams waits for that answer and replays it (never a second model call).
@@ -500,7 +500,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
         pre.answer = await answerByClientId(deps.db, viewer.id, body.clientId);
       }
     }
-    if (!pre.answer || pre.answer.status === "STREAMING") throw new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
+    if (!pre.answer || pre.answer.status === "STREAMING") throw inFlightError(ctx);
     // FIX-C (staging run 1 M4): the same question again after a Stop (or a failure) before any verified text is a
     // new attempt at it, not a replay of "stopped": it runs as CO-4 on the same answer row.
     // (Round 9 item J: Try again re-sends a stopped question's own clientId, so an ABORTED answer is asked afresh even when
@@ -540,6 +540,16 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
   );
 }
 
+/**
+ * 409 `in_flight` (one answer at a time per member). Round 9 clean-up (item 3, two tabs): the question was not taken,
+ * so its `coach-burst` hit is given back: the tab that waits for another tab's answer re-sends every
+ * IN_FLIGHT_RETRY_SEC until that answer ends (at most its 45 s deadline) and must never be turned into a 429 by it.
+ */
+function inFlightError(ctx: AskCtx): ApiError {
+  ctx.after(() => refundRateLimit(coachBurstRateLimit(), { clerkUserId: ctx.viewer.clerkUserId, ip: null }));
+  return new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
+}
+
 // ── CO-4 ───────────────────────────────────────────────────────────────────────────────────────────────────────
 /** CO-4: the same pipeline on the original question, the same thread and the same coachMessageRef. */
 export function handleRetry(ctx: AskCtx, ref: string, deps: AskDeps): Promise<Response> {
@@ -555,7 +565,7 @@ async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: S
   );
   if (!target || !target.question) throw new ApiError("not_found");
   // A live stream → 409; a dead one (STREAMING past the staleness window: the instance died) is retried (§7.4).
-  if (target.status === "STREAMING" && !isStaleStream(target.createdAt, ctx.now)) throw new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
+  if (target.status === "STREAMING" && !isStaleStream(target.createdAt, ctx.now)) throw inFlightError(ctx);
   // (Round 9 item J: an answer the member stopped is ABORTED here even when the server finished it first.)
   if (target.status === "COMPLETE") throw new ApiError("conflict", { details: { reason: "already_completed" } });
   if (quota.reached) {
@@ -575,10 +585,10 @@ async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: S
     );
     claimed = Number(rows[0]?.claimed ?? 0);
   } catch (err) {
-    if (isUniqueViolation(err, "coach_messages_streaming_key")) throw new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
+    if (isUniqueViolation(err, "coach_messages_streaming_key")) throw inFlightError(ctx);
     throw err;
   }
-  if (claimed === 0) throw new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
+  if (claimed === 0) throw inFlightError(ctx);
   return openStream(
     {
       viewer,
@@ -1132,17 +1142,30 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     return sentences.length > 0 ? { kind: "complete", truncated: false, ...(nonAnswer ? { nonAnswer: true } : {}) } : { kind: "fallback", reason: "unverified" };
   };
 
+  /**
+   * Round 9 clean-up (item 6, #13): a what-if is searched twice in parallel with the same node budget, the position the
+   * move is played in and the move itself, so both sides of "Here …; after M you would be …" come from the same search
+   * settings in this request (never the stored analysis against the interactive search).
+   */
+  const whatIfSearches = (fen: string, uci: string): Promise<[EngineResult, EngineResult]> =>
+    Promise.all([
+      engine({ v: 1, fen, moves: [uci], multipv: 1, nodes: whatIfNodes(), reqId: `whatif-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal }),
+      engine({ v: 1, fen, multipv: 1, nodes: whatIfNodes(), reqId: `whatif-base-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal }),
+    ]);
+  const baseOf = (r: EngineResult): { baseEval: number | null; basePv: string[] | null } =>
+    r.ok ? { baseEval: storedEval(r), basePv: r.result.lines[0]?.pvUci ?? null } : { baseEval: null, basePv: null };
+
   const answer = async (): Promise<End> => {
     if (p.question.whatIfUci) {
       const san = legalUci(p.context.askedFen, p.question.whatIfUci)?.san ?? p.question.whatIfUci;
       writer.send("status", { phase: "engine", label: `Checking ${san} with the engine`.slice(0, 80) });
-      const res = await engine({ v: 1, fen: p.context.askedFen, moves: [p.question.whatIfUci], multipv: 1, nodes: whatIfNodes(), reqId: `whatif-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+      const [res, base] = await whatIfSearches(p.context.askedFen, p.question.whatIfUci);
       o.tools.push({ tool: "play_moves", ms: res.ms, cached: res.ok && res.result.cached, ok: res.ok, source: "worker" });
       if (!res.ok) {
         if (stop.signal.aborted) return endFromStop();
         return { kind: "fallback", reason: "engine_unavailable" };
       }
-      catWhatIf = { kind: "legal", fen: p.context.askedFen, uci: p.question.whatIfUci, anchor: null, replyPv: res.result.lines[0]?.pvUci ?? [], eval: storedEval(res) };
+      catWhatIf = { kind: "legal", fen: p.context.askedFen, uci: p.question.whatIfUci, anchor: null, replyPv: res.result.lines[0]?.pvUci ?? [], eval: storedEval(res), ...baseOf(base) };
       cat = null;
     } else {
       // FIX-C (staging Q6, Q4): a what-if typed in the question is read by code. An illegal move gets the reason from
@@ -1155,12 +1178,12 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       }
       if (typed.kind === "legal") {
         writer.send("status", { phase: "engine", label: `Checking ${typed.san} with the engine`.slice(0, 80) });
-        const res = await engine({ v: 1, fen: typed.fen, moves: [typed.uci], multipv: 1, nodes: whatIfNodes(), reqId: `whatif-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+        const [res, base] = await whatIfSearches(typed.fen, typed.uci);
         o.tools.push({ tool: "play_moves", ms: res.ms, cached: res.ok && res.result.cached, ok: res.ok, source: "worker" });
         if (res.ok) {
           const replyPv = res.result.lines[0]?.pvUci ?? [];
           const ev = storedEval(res);
-          catWhatIf = { kind: "legal", fen: typed.fen, uci: typed.uci, anchor: typed.anchor, replyPv, eval: ev };
+          catWhatIf = { kind: "legal", fen: typed.fen, uci: typed.uci, anchor: typed.anchor, replyPv, eval: ev, ...baseOf(base) };
           const line = engineLine(typed.fen, [typed.uci, ...replyPv], ev ?? 0);
           if (line) typedLine = line;
           cat = null;
