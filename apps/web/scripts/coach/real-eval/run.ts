@@ -16,6 +16,7 @@ import { Chess } from "chess.js";
 import { Prisma, PrismaClient } from "@repo/db";
 import { poolEmail } from "../../../e2e/fixtures/users";
 import { askWorld, engineWorker, type Member } from "../../../test/api/coach/ask-world";
+import { repeatedAtoms, repetitionAtoms } from "@repo/chess-analysis/coach/answer";
 import { R8_QUESTIONS, type EvalQuestion } from "./questions";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -43,8 +44,30 @@ export type EvalRow = {
   model: string | null;
   phases: string[];
   timing: Record<string, unknown> | null;
+  /** Round 10 (item 4): the automatic repetition check (sentences that repeat the last two answers or this one). */
+  repeats?: string[];
   error?: string;
 };
+
+/**
+ * Round 10 (item 4): the eval's automatic repetition check. A sentence repeats when it asserts again (same quoted line,
+ * same attack or defence, six words naming a square or move, or only an evaluation already given) something said
+ * earlier in the same answer, or in the thread's previous two answers; the answer's first sentence (the direct
+ * answer's lead) is exempt from the cross-answer test. A reused answer ("Same answer as before") is not checked.
+ */
+export function repetitionOf(sentences: readonly string[], previous: readonly string[]): string[] {
+  const own = new Set<string>();
+  const cross = new Set(previous.flatMap((x) => repetitionAtoms(x)));
+  const out: string[] = [];
+  sentences.forEach((s, i) => {
+    const within = repeatedAtoms(s, own);
+    const before = i === 0 ? [] : repeatedAtoms(s, cross);
+    if (within.length > 0) out.push(`#${i + 1} within: ${within.slice(0, 2).join(", ")}`);
+    else if (before.length > 0) out.push(`#${i + 1} earlier answer: ${before.slice(0, 2).join(", ")}`);
+    for (const a of repetitionAtoms(s)) own.add(a);
+  });
+  return out;
+}
 
 function position(q: EvalQuestion): { fen: string; sideToMove: string; memberColor: string; movesSoFar: string; game: string } | null {
   if (!q.game) return null;
@@ -104,6 +127,7 @@ export async function runRealEval(argv: readonly string[]): Promise<void> {
   const rows: EvalRow[] = [];
   const packet: unknown[] = [];
   const threadAnswers = new Map<string, string[]>();
+  const threadSentences = new Map<string, string[][]>();
   for (const q of R8_QUESTIONS) {
     if (only && !only.has(q.id)) continue;
     const gameRef = q.game ? world.keys[q.game] : undefined;
@@ -147,6 +171,8 @@ export async function runRealEval(argv: readonly string[]): Promise<void> {
     rows.push(row);
     const thread = `${q.account}:${q.game ?? "general"}`;
     const prev = threadAnswers.get(thread) ?? [];
+    row.repeats = row.replay ? [] : repetitionOf(row.sentences, (threadSentences.get(thread) ?? []).slice(-2).flat());
+    threadSentences.set(thread, [...(threadSentences.get(thread) ?? []), row.sentences]);
     const answer = [...row.sentences, ...(row.fallback ? [row.fallback] : [])].join(" ");
     packet.push({ id: q.id, scored: q.scored, question: q.text, how: `${q.kind === "whatif" ? "played on the board as a what-if" : q.kind === "chip" ? "a suggested question chip" : "typed"}${row.replay ? "; the same question was asked before at this position, so the coach showed its earlier answer again under the caption \"Same answer as before\" (not counted)" : ""}`, context: q.game ? position(q) : { thread: "the member's general coach thread (recent games, weakness profile, training)" }, previousAnswersInThisThread: prev.slice(-2), answer });
     threadAnswers.set(thread, [...prev, answer]);
@@ -155,12 +181,16 @@ export async function runRealEval(argv: readonly string[]): Promise<void> {
     for (const s of row.sentences) console.log(`     > ${s}`);
     if (row.fallback) console.log(`     F ${row.fallback}`);
     if (row.error) console.log(`     ! ${row.error}`);
+    if (row.repeats && row.repeats.length > 0) console.log(`     R ${row.repeats.join(" | ")}`);
     if (row.timing) console.log(`     t ${JSON.stringify(row.timing)}`);
   }
   await w.teardown();
   const firsts = rows.map((r) => r.firstSentenceMs).filter((x): x is number => x !== null).sort((a, b) => a - b);
   const median = firsts.length ? firsts[Math.floor((firsts.length - 1) / 2)] : null;
+  const answered = rows.filter((r) => r.sentences.length > 0 && !r.replay);
+  const clean = answered.filter((r) => (r.repeats ?? []).length === 0).length;
   console.log(`\n${rows.length} questions; median first sentence ${median ?? "-"} ms; over 8 s: ${firsts.filter((x) => x > 8000).length}; max ${firsts[firsts.length - 1] ?? "-"} ms`);
+  console.log(`repetition-free (automatic check): ${clean}/${answered.length} = ${answered.length ? Math.round((100 * clean) / answered.length) : 0}%`);
   writeFileSync(out, JSON.stringify(rows, null, 1));
   writeFileSync(`${out}.packet.json`, JSON.stringify(packet, null, 1));
 }

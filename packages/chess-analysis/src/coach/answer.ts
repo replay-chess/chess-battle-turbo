@@ -312,6 +312,9 @@ const TIME_RE = /^(?:then|and then|after that|next|afterwards|later|later on|fin
 /** Addition: never the first words of an answer ("Another theme …", "Also, …"). */
 const ADDITIVE_RE = /^(?:also|another|too|again|and|plus|besides|moreover|furthermore|additionally|in addition|as well|meanwhile|on top of that|what is more)\b/i;
 
+/** Claims that frame the answer (which position it is about, the language): never its lead, never a repeat. */
+const FRAME_KEYS: ReadonlySet<string> = new Set(["pos.which", "meta.english"]);
+
 /** The "can't tell" claims: never after the answer said something. */
 const CANT_TELL: ReadonlySet<string> = new Set(["meta.unknown", "meta.more", "meta.plan"]);
 
@@ -347,6 +350,45 @@ export function ngrams(text: string, n: number): string[] {
   const out: string[] = [];
   for (let i = 0; i + n <= w.length; i++) out.push(w.slice(i, i + n).join(" "));
   return out;
+}
+
+/**
+ * Round 10 (item 4, run 9: 68% of answers free of repetition; "+6.0" three times in #26, the same attack twice in #6):
+ * what a sentence asserts, as atoms a reader would recognise when said again:
+ *   run:<moves>   a quoted line (three moves or more);
+ *   rel:<a>><b>   "the X on a attacks … on b" / "… on b is attacked by the X on a";
+ *   def:<a>><b>   "… on b … defended by your X on a";
+ *   ng:<words>    six words in a row that name a square or a move;
+ *   ev:<number>   an evaluation ("+6.0 for White", "M2 for White").
+ * Shared by the composer (no claim twice in an answer, none from the last two answers but the direct answer's lead)
+ * and the eval's automatic repetition check (scripts/coach/real-eval).
+ */
+export function repetitionAtoms(text: string): string[] {
+  const out = new Set<string>();
+  for (const r of sanRuns(text)) out.add(`run:${r}`);
+  const t = text.replace(/[’]/g, "'");
+  for (const m of t.matchAll(/\bon ([a-h][1-8])(?:,[^,.;]*?,)? attacks? (?:(?:your|the|your opponent's) )?(?:\w+ )?(?:\w+ )?on ([a-h][1-8])/g)) out.add(`rel:${m[1]}>${m[2]}`);
+  for (const m of t.matchAll(/\bon ([a-h][1-8]) (?:is|are|was|were|would be) (?:still )?attacked by (?:(?:your|the|your opponent's) )?\w+ on ([a-h][1-8])/g)) out.add(`rel:${m[2]}>${m[1]}`);
+  for (const m of t.matchAll(/\bon ([a-h][1-8])\b[^.;]*?\bdefended (?:only )?by (?:(?:your|the|your opponent's) )?\w+ on ([a-h][1-8])/g)) out.add(`def:${m[2]}>${m[1]}`);
+  const NOTATION = /(?:^|\s)(?:[a-h][1-8]|\d+(?:\.|…)\S+|[KQRBN][a-h1-8x]\S*|O-O)/;
+  for (const g of ngrams(t, 6)) if (NOTATION.test(` ${g}`)) out.add(`ng:${g}`);
+  for (const m of t.matchAll(/([+−-]?\d+\.\d|M\d+) for (?:White|Black)/g)) out.add(`ev:${m[1]!.replace("−", "-")}`);
+  return [...out];
+}
+
+/** The atoms of a sentence that make it a repeat of earlier ones (evaluations alone only for an eval-only sentence). */
+export function repeatedAtoms(text: string, seen: ReadonlySet<string>): string[] {
+  const atoms = repetitionAtoms(text);
+  const content = atoms.filter((a) => !a.startsWith("ev:"));
+  const hit = content.filter((a) => seen.has(a));
+  if (hit.length > 0) return hit;
+  // A sentence whose only assertion is an evaluation already said ("You are winning: the engine rates it +6.0 for
+  // White." after "… though the engine rates it +6.0 for White").
+  if (content.filter((a) => !a.startsWith("ng:")).length === 0) {
+    const ev = atoms.filter((a) => a.startsWith("ev:"));
+    if (ev.length > 0 && ev.every((a) => seen.has(a)) && !/\b(?:after|before|if|would)\b/i.test(text)) return ev;
+  }
+  return [];
 }
 
 /**
@@ -395,8 +437,11 @@ export class AnswerRenderer {
       avoid?: readonly string[];
       /** Claim keys the thread's last two answers said: not restated unless it is the direct answer (round 8). */
       recent?: readonly string[];
+      /** Round 10 (item 4): the sentences of the thread's last two answers (their atoms are not said again). */
+      recentText?: readonly string[];
     } = {},
   ) {
+    for (const x of opts.recentText ?? []) for (const a of repetitionAtoms(x)) this.recentAtoms.add(a);
     this.byId = new Map(catalogue.claims.map((c) => [c.id, c]));
     this.byKey = new Map(catalogue.claims.map((c) => [c.key, c]));
     // (A required claim the last two answers said is referenced by them, not said again, unless it is the direct answer.)
@@ -413,9 +458,19 @@ export class AnswerRenderer {
       if (k.startsWith("whatif.")) return false;
       return recent.has(k) || (f.length > 0 && f.every((x) => this.recentFacts.has(x)) && !k.startsWith("line."));
     };
-    this.required = (opts.required ?? []).filter((k, i) => this.byKey.has(k) && (i === 0 || !stale(k)));
+    // (Round 10, item 2: the direct answer's lead is the first required claim the catalogue HAS: run 9's weakness answer
+    // lost its first theme, and the second one, no longer first in the list, was then dropped as said before.)
+    const lead = (opts.required ?? []).find((k) => this.byKey.has(k) && !FRAME_KEYS.has(k));
+    this.leadKey = lead ?? null;
+    this.required = (opts.required ?? []).filter((k) => this.byKey.has(k) && (k === lead || FRAME_KEYS.has(k) || !stale(k)));
   }
   private readonly recentFacts = new Set<string>();
+  /** Round 10 (item 4): the atoms of the last two answers, and of this answer's sentences so far. */
+  private readonly recentAtoms = new Set<string>();
+  private readonly ownAtoms = new Set<string>();
+  /** The direct answer's lead claim (exempt from the cross-answer check, once). */
+  private readonly leadKey: string | null;
+  private leadSaid = false;
 
   /** The number of sentences returned so far. */
   get sentences(): number {
@@ -539,7 +594,7 @@ export class AnswerRenderer {
     // Round 8: a claim the route says not to say, or one the last two answers said (cross-answer de-duplication).
     const fresh = claim.key.startsWith("whatif.");
     const restated = !fresh && (claim.facts ?? []).length > 0 && (claim.facts ?? []).every((f) => this.recentFacts.has(f)) && !claim.key.startsWith("line.");
-    if ((this.opts.avoid ?? []).includes(claim.key) || (((!fresh && (this.opts.recent ?? []).includes(claim.key)) || restated) && claim.key !== this.required[0])) {
+    if ((this.opts.avoid ?? []).includes(claim.key) || (((!fresh && (this.opts.recent ?? []).includes(claim.key)) || restated) && claim.key !== this.leadKey)) {
       this.problems.push({ index: i, kind: "repeat", detail: `avoid: ${claim.key}` });
       if (this.pending && this.pending.claims.length === 0) this.pending = null;
       if (this.pending) this.pending.joiner = null;
@@ -742,7 +797,36 @@ export class AnswerRenderer {
       }
     }
     candidates.length = 0;
-    candidates.push(...fresh);
+    // Round 10 (item 4): no claim twice in one answer, and nothing the last two answers asserted, server claims
+    // included; only the direct answer's lead claim is exempt (once) from the cross-answer check, and a sentence that
+    // repeats only an evaluation is said without it when it has a form that does.
+    for (const s0 of fresh) {
+      let s1: RenderedSentence = s0;
+      const isLead = !this.leadSaid && this.leadKey !== null && s0.keys.includes(this.leadKey);
+      // (Claims that answer this question about a move or piece — a what-if, whether the recommended move meets each
+      // threat, a piece's own squares — are new even where they name an attack the last answer named.)
+      const own = s0.keys.every((k) => /^(?:whatif|defend|mob|safe)\./.test(k));
+      const seen = new Set([...this.ownAtoms, ...(isLead || own ? [] : this.recentAtoms)]);
+      if (repeatedAtoms(s0.text, seen).length > 0) {
+        this.problems.push({ index: this.index, kind: "repeat", detail: `atoms: ${s0.keys.join("+")}` });
+        continue;
+      }
+      // An evaluation this answer already gave is not given again inside a sentence that says something new.
+      const evs = repetitionAtoms(s0.text).filter((a) => a.startsWith("ev:"));
+      if (evs.some((a) => this.ownAtoms.has(a)) && s0.keys.every((k) => !this.byKey.get(k)?.quoted)) {
+        const stripped = s0.text
+          .replace(/,? (?:about|roughly) [+−-]?\d+\.\d for (?:White|Black)(?=[.;,])/g, "")
+          .replace(/ \([+−-]?\d+\.\d for (?:White|Black)\)/g, "")
+          .replace(/,? though the engine rates it [+−-]?\d+\.\d for (?:White|Black)(?=[.:;])/g, "");
+        if (stripped !== s0.text) {
+          const chk = verifySentence(stripped, this.opts.scope ?? this.catalogue.verifyScope);
+          if (chk.ok) s1 = { ...s0, text: stripped, checks: chk.checks };
+        }
+      }
+      if (isLead) this.leadSaid = true;
+      candidates.push(s1);
+      for (const a of repetitionAtoms(s1.text)) this.ownAtoms.add(a);
+    }
     const room = Math.max(0, max - this.count);
     const kept = candidates.slice(0, room);
     if (kept.length < candidates.length) this.problems.push({ index: this.index, kind: "limit", detail: "sentence cap" });
@@ -767,7 +851,7 @@ export class AnswerRenderer {
 export function renderAnswer(
   catalogue: Catalogue,
   raw: readonly unknown[],
-  opts: { scope?: VerifyScope; maxSentences?: number; required?: readonly string[]; eager?: boolean; avoid?: readonly string[]; recent?: readonly string[] } = {},
+  opts: { scope?: VerifyScope; maxSentences?: number; required?: readonly string[]; eager?: boolean; avoid?: readonly string[]; recent?: readonly string[]; recentText?: readonly string[] } = {},
 ): { sentences: RenderedSentence[]; problems: ItemProblem[] } {
   // (Whole lists: the required claims are said even with no model item: code answers, the review's server text.)
   const r = new AnswerRenderer(catalogue, { eager: true, ...opts });

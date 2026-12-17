@@ -50,6 +50,8 @@ export const ReviewTextPatch = z
     summary: z.array(Sentence).max(4).optional(),
     coachLine: Sentence.nullable().optional(),
     bestDecision: z.string().max(200).nullable().optional(),
+    /** Round 10 (item 12): the phase line recomputed by today's rules with the text (no re-analysis needed). */
+    phaseLine: z.string().max(120).optional(),
     moments: z.array(ReviewTextMomentPatch).max(3).optional(),
   })
   .refine((p) => new Set((p.moments ?? []).map((m) => m.ply)).size === (p.moments ?? []).length, {
@@ -136,6 +138,7 @@ function rootPatch(source: "template" | "llm", patch: ReviewTextPatch): Record<s
   if (patch.summary !== undefined) p.summary = patch.summary;
   if (patch.coachLine !== undefined) p.coachLine = patch.coachLine;
   if (patch.bestDecision !== undefined) p.bestDecision = patch.bestDecision;
+  if (patch.phaseLine !== undefined) p.phaseLine = patch.phaseLine;
   return p;
 }
 

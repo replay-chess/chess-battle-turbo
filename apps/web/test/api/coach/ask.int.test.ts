@@ -73,7 +73,7 @@ describe("CO-3 ask (Postgres, SSE)", { skip: url ? false : "TEST_DATABASE_URL no
     assert.equal(row.status, "COMPLETE");
     assert.equal(row.verified, true);
     assert.equal(row.model, "mock");
-    assert.equal(row.promptVersion, 10, "coach round 9: PROMPT_VERSION 10");
+    assert.equal(row.promptVersion, 11, "coach round 10: PROMPT_VERSION 11");
     assert.ok((row.firstSentenceMs ?? -1) >= 0);
     assert.ok((row.costMicroUsd ?? 0) > 0);
     assert.deepEqual(
@@ -186,7 +186,8 @@ describe("CO-3 ask (Postgres, SSE)", { skip: url ? false : "TEST_DATABASE_URL no
   it("the same answer through the real OpenRouter client against the local fake (served model stored)", async () => {
     const ctl = openrouterFakeAt(fakeBase);
     await ctl.reset();
-    const r = await w.ask(member, g01Ask(refs.GAME!, { kind: "typed", chipKey: undefined, question: "Why was 19.Qd2 a miss?" }), {
+    // (Round 10: a typed question with the chip's own words is that chip's question, reused; this one is new.)
+    const r = await w.ask(member, g01Ask(refs.GAME!, { kind: "typed", chipKey: undefined, question: "Why exactly was 19.Qd2 a miss?" }), {
       env: { COACH_LLM_PROVIDER: "openrouter", OPENROUTER_BASE_URL: `${fakeBase}/api/v1`, OPENROUTER_API_KEY: "sk-or-local-fake", COACH_CHAT_MODEL: FAKE_CHAT_MODEL },
     });
     assert.equal(r.status, 200, r.text);

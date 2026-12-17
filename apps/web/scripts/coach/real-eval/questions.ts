@@ -56,4 +56,12 @@ export const R8_QUESTIONS: readonly EvalQuestion[] = [
   { id: "36", account: "B", game: "c54", ply: 26, kind: "typed", text: "What is the usual plan in this opening?", scored: true },
   { id: "37", account: "B", game: "c54", ply: 26, kind: "typed", text: "Show me the best line from here move by move", scored: true },
   { id: "38", account: "B", game: "c54", ply: 26, kind: "chip", chipKey: "why_marked", text: "Why was 14.b4 a blunder?", scored: true },
+  // Round 10: the judge's run 9 C-account questions that exposed new failures (REPORT-run9.md), on this world.
+  { id: "39", account: "B", game: null, ply: 0, kind: "typed", text: "Why did I lose my last game?", scored: false, note: "run 9 #7: the same question again on /coach (reuse)" },
+  { id: "40", account: "B", game: null, ply: 0, kind: "typed", text: "why did I lose my last game", scored: false, note: "run 9 #7: a third time, other case and punctuation (reuse)" },
+  { id: "41", account: "A", game: null, ply: 0, kind: "typed", text: "What are my weaknesses?", scored: true, note: "run 9 C extra (A has no profile)" },
+  { id: "42", account: "A", game: null, ply: 0, kind: "chip", chipKey: "best_move_week", text: "What was my best move this week?", scored: true, note: "run 9 #32 on A's reviewed games" },
+  { id: "43", account: "A", game: "italianLoss", ply: 28, kind: "whatif", whatIfUci: "d4f5", text: "What if 15.Nf5?", scored: true, note: "run 9 #11: a what-if that may lose a piece within its line" },
+  { id: "44", account: "A", game: "italianLoss", ply: 10, kind: "typed", text: "What is the usual plan for White in this opening?", scored: true, note: "run 9 #9: an opening question early in the game" },
+  { id: "45", account: "A", game: "italianLoss", ply: 28, kind: "typed", text: "How should I deal with that threat?", scored: true, note: "run 9 #25: whether the move meets the two-move threat 15…O-O-O, and why not the obvious capture" },
 ];

@@ -60,9 +60,14 @@ export function coachWeaknessOf(p: WeaknessPayload): WeaknessInput | null {
           rateWords: rateWordsOf(r, p.listMode),
           gamesSeen: m ? Number(m[1]) : null,
           ofGames: m ? Number(m[2]) : null,
+          // Round 10 (item 2): the page's own numbers, so the coach says them as /train/weakness shows them.
+          you: r.you,
+          band: p.listMode === "vs_band" ? r.band : null,
+          under1min: r.unit === "per100_under1min",
         };
       }),
       weekPlan: p.weekPlan.map((w) => ({ kind: w.kind, label: w.label })),
+      strength: p.breakdown?.strengths[0] ?? null,
     };
   }
   if ((p.status === "insufficient" || p.status === "computing") && p.preliminary.length > 0) {

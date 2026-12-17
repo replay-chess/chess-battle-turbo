@@ -80,7 +80,7 @@ import { coachBreaker, type Breaker, type BreakerState } from "./breaker.server"
 import { coachBurstRateLimit } from "./limits.server";
 import { refundRateLimit } from "@/lib/rate-limit-db";
 import { fallbackText } from "./copy";
-import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalPlyView, loadCoachGame, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
+import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalContextSince, generalPlyView, loadCoachGame, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
 import { loadCoachWeakness } from "./weakness.server";
 import { whatIfNodes, workerEngine, type EngineClient, type EngineResult } from "./engine-client";
 import { coachFaults, type CoachFaults } from "./faults";
@@ -94,10 +94,13 @@ import {
   midStreamSql,
   answerByClientId,
   newRef,
+  reusable,
+  twinStreamingSql,
   persistFinal,
   historyPairsOf,
   isStaleStream,
   retryClaimSql,
+  recentAnswerTexts,
   runPrestream,
   stopProbeSql,
   stopRequested,
@@ -161,6 +164,8 @@ export const SAME_CLIENT_POLL_MS = 300;
 export const IN_FLIGHT_RETRY_SEC = 2;
 /** Round 9 item B: a best line the answer may quote is at least this many plies when the engine has them. */
 export const LINE_MIN_PLIES = 6;
+/** Round 10: engine searches one question runs at once (the worker's interactive engine answers 503 when crowded). */
+export const ENGINE_PARALLEL = 2;
 /** Round 9 item I: no second model call once this much of the answer's time is gone (the server's answer instead). */
 export const REGENERATE_BEFORE_MS = 5_000;
 /** Round 9 item H: what the model may add after a direct answer of two sentences or more. */
@@ -242,7 +247,7 @@ type Context = {
   scope: Scope;
   game: CoachGame | null;
   /** General thread: the recent games, the bank, and the newest game the board shows. */
-  general: { input: GeneralInput; latest: CoachGame | null; plyView: PlyView | null } | null;
+  general: { input: GeneralInput; latest: CoachGame | null; plyView: PlyView | null; since: Date | null } | null;
   askedFen: string;
   userColor: Color;
   engineLine: EngineLineView | null;
@@ -265,6 +270,8 @@ type Prepared = {
   /** CO-3 chip reuse. */
   reuse: { sentences: Sentence[]; annotations: StoredAnnotations | null } | null;
   retry: boolean;
+  /** Round 10 (item 10): the attempt being retried was stopped after it showed a chess claim (counted): not again. */
+  retryOfCounted?: boolean;
   startedAt: number;
   /** Ends the `coach.request` root span (§10.2) with the answer's outcome, once the stream is done. */
   endRequest: SpanSetter;
@@ -371,7 +378,7 @@ async function loadContext(db: Db, viewer: Viewer, q: { scope: Scope; gameRef?: 
   return {
     scope: "general",
     game: null,
-    general: { input, latest, plyView },
+    general: { input, latest, plyView, since: generalContextSince(recent) },
     askedFen: plyView?.position.fen ?? new Chess().fen(),
     userColor: latest?.userColor ?? "w",
     engineLine: plyView?.engineLine ?? null,
@@ -481,6 +488,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
           whatIfUci: question.whatIfUci,
           question: question.text,
           promptVersion: PROMPT_VERSION,
+          reuseSince: context.general?.since ?? null,
         }),
       );
       return { quota, breaker, context, pre };
@@ -489,7 +497,37 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
       throw err;
     }
   });
-  if (pre.kind === "busy") throw inFlightError(ctx);
+  if (pre.kind === "busy") {
+    // Round 10 (item 11): the same question sent again within TWIN_WINDOW_SEC while its answer streams (a second POST
+    // with a new clientId) waits for that answer and replays it, not counted; any other question gets the 409.
+    const twin = reusable({ kind: KIND_DB[question.kind], chipKey: question.chipKey, question: question.text, whatIfUci: question.whatIfUci })
+      ? (
+          await deps.db.$queryRaw<{ clientId: string }[]>(
+            twinStreamingSql({
+              userId: viewer.id,
+              now: ctx.now,
+              thread: context.game ? { ref: "", kind: "GAME", subjectKey: context.game.ref, gameId: context.game.gameId } : { ref: "", kind: "GENERAL", subjectKey: GENERAL_SUBJECT, gameId: null },
+              kind: KIND_DB[question.kind],
+              chipKey: question.chipKey,
+              ply: scope === "game" ? question.ply : null,
+              whatIfUci: question.whatIfUci,
+              question: question.text,
+            }),
+          )
+        )[0]?.clientId
+      : undefined;
+    if (!twin) throw inFlightError(ctx);
+    let answer = await answerByClientId(deps.db, viewer.id, twin);
+    const until = deps.perf() + deps.timeouts.totalMs + 5_000;
+    while (answer?.status === "STREAMING" && deps.perf() < until) {
+      await new Promise((r) => setTimeout(r, SAME_CLIENT_POLL_MS));
+      answer = await answerByClientId(deps.db, viewer.id, twin);
+    }
+    if (!answer || answer.status !== "COMPLETE") throw inFlightError(ctx);
+    endRequest({ status: "replay" });
+    const threadRef = (await loadPriorByClientId(deps.db, viewer.id, twin))?.threadRef ?? "";
+    return replayResponse(ctx, threadRef, answer, quota, question, deps, rerenderWith(context, question));
+  }
   if (pre.kind === "prior") {
     // FIX-C round 6 (run 4: headers 10-17 s late; the client now re-sends the same clientId after 4 s): the same
     // question while its answer still streams waits for that answer and replays it (never a second model call).
@@ -604,6 +642,7 @@ async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: S
       history: target.history,
       reuse: null,
       retry: true,
+      retryOfCounted: target.counted,
       startedAt,
       endRequest,
     },
@@ -839,12 +878,14 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   let sentenceCap = COACH_SENTENCES_MAX;
   /** Round 9 item E: the null-move search's threat (the side not to move moves twice), when the engine found one. */
   let nullThreat: NullMoveThreat | null = null;
+  /** Round 10 (item 7): "how do I deal with it": the engine's search of the obvious capture, when there is one. */
+  let defendCapture: { uci: string; pv: readonly string[]; eval: number } | null = null;
   const catalogue = (): Catalogue => {
     if (cat) return cat;
     const started = deps.perf();
     const question = { kind: p.question.kind, text: p.question.text };
     cat = input
-      ? buildGameCatalogue(input, { ply: aPly, question, whatIf: catWhatIf, boardPly: p.question.ply, nullThreat }, { canary: PROMPT_CANARY })
+      ? buildGameCatalogue(input, { ply: aPly, question, whatIf: catWhatIf, boardPly: p.question.ply, nullThreat, defendCapture }, { canary: PROMPT_CANARY })
       : buildGeneralCatalogue(p.context.general!.input, { question, askedFen: p.context.askedFen, userColor: p.context.userColor, whatIf: catWhatIf, now: ctx.now }, { canary: PROMPT_CANARY });
     stages.catalogue += deps.perf() - started;
     stages.catalogueBuilds += 1;
@@ -867,44 +908,107 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // (Every question about the position may quote its best line: only the game-level ones never do.)
     if (!["opening", "summary", "decisive", "help", "offtopic", "injection", "weakness", "study", "week_best"].includes(type)) plies.add(aPly);
     if (["why_move", "alternative", "why_bad"].includes(type) && aPly > 0) plies.add(aPly - 1);
-    const jobs: Promise<void>[] = [];
-    const extended: Record<string, { pv: string; alts: readonly string[]; d: number }> = {};
+    // Round 10 (live run r10a: 503 "busy" from the worker's interactive engine when three or four searches arrived at
+    // once): the searches are tasks run at most ENGINE_PARALLEL at a time, the threat search first.
+    const tasks: (() => Promise<void>)[] = [];
+    const extended: Record<string, { pv: string; alts: readonly string[]; d: number; e?: number }> = {};
+    // Round 10 (item 5, run 9 #8: "15.Nxe6 …, about +4.0", the eval of the analysis' shallower search, while a what-if
+    // of 15.Nxe6 then said +2.8): a question whose answer is the position's line searches that line now (the stored best
+    // move first), and the line carries the eval of THAT search; a plan asks the engine's own first choice instead.
+    const lineFirst = ["plan", "line_explain", "why_move"].includes(type);
+    const sign = g.userColor === "w" ? 1 : -1;
+    const forcedLine = (ply: number, research: boolean) => async (): Promise<void> => {
+      const stored = g.lines?.[String(ply)];
+      const have = stored?.pv ? stored.pv.split(" ").filter(Boolean).length : 0;
+      const best = decodeMove(g.best[ply] ?? 0);
+      const fen = r.fens[ply];
+      if (!best || !fen) return;
+      const started = deps.perf();
+      const res = await engine({ v: 1, fen, moves: [best], multipv: 1, nodes: whatIfNodes(), reqId: `line-${ply}-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+      stages.engine = Math.max(stages.engine, deps.perf() - started);
+      if (!res.ok) return;
+      const tail = res.result.lines[0]?.pvUci ?? [];
+      const ev = res.result.lines[0] ? storedEvalOf(res.result.lines[0]) : null;
+      // (A fresh line shorter than the stored one keeps the stored one, with the stored eval.)
+      if (tail.length + 1 <= have && !(research && tail.length + 1 >= LINE_MIN_PLIES)) return;
+      // (Within 0.3 pawns of the stored eval the line keeps the stored number: one answer never shows two numbers for the
+      // same position that differ only by search noise.)
+      const se = g.evals[ply];
+      const own = ev !== null && !(se !== undefined && Math.abs(ev - se) <= 30);
+      extended[String(ply)] = { pv: [best, ...tail].join(" "), alts: stored?.alts ?? [], d: stored?.d ?? 0, ...(own ? { e: ev as number } : {}) };
+    };
     for (const ply of plies) {
       const stored = g.lines?.[String(ply)];
       const have = stored?.pv ? stored.pv.split(" ").filter(Boolean).length : 0;
       const best = decodeMove(g.best[ply] ?? 0);
       const fen = r.fens[ply];
-      if (have >= LINE_MIN_PLIES || !best || !fen) continue;
-      jobs.push(
-        (async () => {
-          const started = deps.perf();
-          const res = await engine({ v: 1, fen, moves: [best], multipv: 1, nodes: whatIfNodes(), reqId: `line-${ply}-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
-          stages.engine = Math.max(stages.engine, deps.perf() - started);
-          if (!res.ok) return;
-          const tail = res.result.lines[0]?.pvUci ?? [];
-          if (tail.length + 1 <= have) return;
-          extended[String(ply)] = { pv: [best, ...tail].join(" "), alts: stored?.alts ?? [], d: stored?.d ?? 0 };
-        })(),
-      );
+      const research = lineFirst && ply === aPly;
+      if ((have >= LINE_MIN_PLIES && !research) || !best || !fen) continue;
+      if (type === "plan" && ply === aPly) {
+        // One search: the engine's own first choice. Its line is the plan's when it starts with the stored best move
+        // (that line's own eval) or rates the position 0.3 better for the member; else the stored best's line is
+        // searched as for any other question.
+        tasks.push(async () => {
+          const res = await engine({ v: 1, fen, multipv: 1, nodes: whatIfNodes(), reqId: `first-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+          const l = res.ok ? res.result.lines[0] : undefined;
+          const ev = l ? storedEvalOf(l) : null;
+          const se = g.evals[ply] ?? null;
+          if (l && ev !== null && l.pvUci.length >= LINE_MIN_PLIES && (l.pvUci[0] === best || (se !== null && sign * (ev - se) >= 30))) {
+            const own = !(se !== null && Math.abs(ev - se) <= 30) || l.pvUci[0] !== best;
+            extended[String(ply)] = { pv: l.pvUci.join(" "), alts: stored?.alts ?? [], d: stored?.d ?? 0, ...(own ? { e: ev } : {}) };
+            return;
+          }
+          if (!stop.signal.aborted) await forcedLine(ply, true)();
+        });
+        continue;
+      }
+      tasks.push(forcedLine(ply, research));
     }
     if (type === "threat" || type === "defend" || type === "plan" || type === "undefended") {
       const fen = r.fens[aPly];
       const flipped = fen ? nullMoveFen(fen) : null;
       if (flipped) {
-        jobs.push(
-          (async () => {
-            const started = deps.perf();
-            const res = await engine({ v: 1, fen: flipped, multipv: 1, nodes: whatIfNodes(), reqId: `null-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
-            stages.threatEngine = deps.perf() - started;
-              const line = res.ok ? res.result.lines[0] : undefined;
-            const ev = line ? storedEvalOf(line) : null;
-            if (line && ev !== null) nullThreat = { fen: flipped, pv: line.pvUci, eval: ev };
-          })(),
-        );
+        tasks.unshift(async () => {
+          const started = deps.perf();
+          const res = await engine({ v: 1, fen: flipped, multipv: 1, nodes: whatIfNodes(), reqId: `null-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+          stages.threatEngine = deps.perf() - started;
+          const line = res.ok ? res.result.lines[0] : undefined;
+          const ev = line ? storedEvalOf(line) : null;
+          if (line && ev !== null) nullThreat = { fen: flipped, pv: line.pvUci, eval: ev };
+        });
       }
     }
-    if (jobs.length === 0) return;
-    await Promise.all(jobs);
+    // Round 10 (item 7, run 9 #25: "why not 31.Kxh3?"): for "how do I deal with it", the member's most valuable capture
+    // that is not the engine's move is searched too (last), so the answer can say what it allows.
+    if (type === "defend") {
+      const fen = r.fens[aPly];
+      const bestU = decodeMove(g.best[aPly] ?? 0);
+      if (fen) {
+        const caps = new Chess(fen).moves({ verbose: true }).filter((m) => m.captured && `${m.from}${m.to}${m.promotion ?? ""}` !== bestU);
+        const VAL: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+        caps.sort((a, b) => (VAL[b.captured ?? "p"] ?? 0) - (VAL[a.captured ?? "p"] ?? 0));
+        const cap = caps[0];
+        if (cap && (VAL[cap.captured ?? "p"] ?? 0) >= 3) {
+          const cu = `${cap.from}${cap.to}${cap.promotion ?? ""}`;
+          tasks.push(async () => {
+            const res = await engine({ v: 1, fen, moves: [cu], multipv: 1, nodes: whatIfNodes(), reqId: `cap-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+            const l = res.ok ? res.result.lines[0] : undefined;
+            const ev = l ? storedEvalOf(l) : null;
+            if (l && ev !== null) defendCapture = { uci: cu, pv: [...l.pvUci], eval: ev };
+          });
+        }
+      }
+    }
+    if (tasks.length === 0) return;
+    const queue = [...tasks];
+    await Promise.all(
+      Array.from({ length: Math.min(ENGINE_PARALLEL, queue.length) }, async () => {
+        for (let t = queue.shift(); t; t = queue.shift()) {
+          if (stop.signal.aborted) return;
+          await t();
+        }
+      }),
+    );
     if (Object.keys(extended).length > 0) input = { ...g, lines: { ...(g.lines ?? {}), ...extended } };
     cat = null;
   };
@@ -963,7 +1067,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   const midStream = async (): Promise<void> => {
     if (sentences.length === 0 || sentences.length % MID_STREAM_EVERY !== 0 || stop.signal.aborted) return;
     try {
-      if (await stopRequested(deps.db, midStreamSql(p.coachMessageId, sentences))) stopWith("beacon");
+      if (await stopRequested(deps.db, midStreamSql(p.coachMessageId, sentences, ctx.now), ctx.now)) stopWith("beacon");
     } catch {
       // A failed progress write never fails the answer (the final transaction writes it again).
     }
@@ -985,7 +1089,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
   const engine: EngineClient = p.faults.engineDown ? async () => ({ ok: false, reason: "unavailable", ms: 0 }) : deps.engine;
 
   /** One model call: the JSON items, rendered and shown sentence by sentence as each settles. */
-  const newRenderer = () => new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX, required: route().required, avoid: route().avoid, recent: recentKeys() });
+  const recentText = recentAnswerTexts(p.history);
+  const newRenderer = () => new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX, required: route().required, avoid: route().avoid, recent: recentKeys(), recentText });
   const draft = async (llm: LlmProvider, attempt: 1 | 2, messages: ChatMessage[], pre: AnswerRenderer | null = null): Promise<AttemptOutcome> => {
     // The required claims only on the first attempt (a second one runs only when the first showed nothing).
     // (The second attempt runs only when the first showed nothing: the direct answer is still owed.)
@@ -1291,7 +1396,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     const forcedFallback = p.faults.llm === "unverified_twice" && (p.faults.unverifiedAt ?? 0) === 0;
     if ((last.kind === "ok" || last.kind === "max_tokens") && sentences.length === 0 && !stop.signal.aborted && !forcedFallback && route().required.length > 0) {
       const c2 = catalogue();
-      for (const x of renderAnswer(c2, [], { maxSentences: COACH_SENTENCES_MAX, required: route().required, avoid: route().avoid }).sentences) emitRendered(x);
+      for (const x of renderAnswer(c2, [], { maxSentences: COACH_SENTENCES_MAX, required: route().required, avoid: route().avoid, recent: recentKeys(), recentText }).sentences) emitRendered(x);
       if (sentences.length > 0) return { kind: "complete", truncated: false };
     }
     switch (last.kind) {
@@ -1332,7 +1437,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     const stopPoll = setInterval(() => {
       if (stop.signal.aborted || polling) return;
       polling = true;
-      stopRequested(deps.db, stopProbeSql(p.coachMessageId))
+      stopRequested(deps.db, stopProbeSql(p.coachMessageId), ctx.now)
         .then((requested) => {
           if (requested) stopWith("beacon");
         })
@@ -1431,8 +1536,10 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     writer.send("status", { phase: "writing" });
     for (const s of stored) {
       if (!s.v || sentences.length >= COACH_SENTENCES_MAX) continue;
+      // (Round 10: a reuse of a reused answer does not carry its "Next, you can ask …" twice.)
+      if (replay && ((s as StoredSentence).a?.k ?? []).every((k) => k === "meta.next") && (s as StoredSentence).a) continue;
       const i = sentences.length;
-      let text = s.t.slice(0, COACH_SENTENCE_MAX);
+      const text = s.t.slice(0, COACH_SENTENCE_MAX);
       const assembly = (s as StoredSentence).a ?? null;
       // Coach catalogue: a reused chip answer is rendered again from today's catalogue by its claim keys; a sentence
       // whose claims are gone keeps its stored text (same prompt version: it was built from verified claims).
@@ -1460,7 +1567,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       mergeAnnotations(annotations, ann);
     }
     // Round 9 follow-up 4e (#7, #20: the same answer again and nothing more): a reused answer ends with the next step.
-    if (replay && sentences.length > 0 && sentences.length < COACH_SENTENCES_MAX) {
+    // (Round 10: not on the general thread, where "the engine's line from here" points at no position.)
+    if (replay && sentences.length > 0 && sentences.length < COACH_SENTENCES_MAX && p.question.scope === "game") {
       const next = nextStepText(classifyQuestion(p.question.text, { chipKey: p.question.chipKey }));
       if (verifySentence(next, storedScope()).ok) {
         const i = sentences.length;
@@ -1479,7 +1587,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // it, is not counted.
     const substantive = sentences.some((x) => (x.a?.k ?? []).some((k) => !k.startsWith("meta.")));
     // Round 9 item J: a stopped answer counts only when a chess claim had already been shown (the member got an answer).
-    const counted = (end.kind === "complete" || (end.kind === "aborted" && stopSource !== null)) && !o.replay && !o.stored && (calls.length > 0 || stages.leadAt !== null) && substantive && !(routed?.route.free ?? false);
+    // Round 10 (item 10): the retry of an answer that was stopped after a chess claim (and counted then) is not counted
+    // again (run 9 #22: Stop after the first sentence, then Try again cost 2 questions).
+    const counted = (end.kind === "complete" || (end.kind === "aborted" && stopSource !== null)) && !o.replay && !o.stored && (calls.length > 0 || stages.leadAt !== null) && substantive && !(routed?.route.free ?? false) && !p.retryOfCounted;
     // Round 9 item J (run 8: Stop then Try again → 429 coach-burst): an attempt stopped before any text gives its burst
     // hit back.
     if (end.kind === "aborted" && sentences.length === 0) ctx.after(() => refundRateLimit(coachBurstRateLimit(), { clerkUserId: p.viewer.clerkUserId, ip: null }));
@@ -1555,6 +1665,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         promptVersion: PROMPT_VERSION,
         day: p.quota.today,
         counted,
+        claimedAt: ctx.now,
       }));
       deps.breaker.recordSpend(cost.microUsd, ctx.now);
       // §10.2: from the stop this instance saw (client abort or the beacon) to the ABORTED row persisted.

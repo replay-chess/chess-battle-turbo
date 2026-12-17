@@ -14,6 +14,7 @@ import { ApiError } from "@/lib/api/api-error";
 import type { Viewer } from "@/lib/auth/viewer";
 import type { GamesDb } from "@/lib/games/snapshot.server";
 import { asDate, at, num } from "@/lib/train/db.server";
+import { STOP_PENDING, STOP_PENDING_SEC } from "./persist.server";
 
 type Db = Pick<GamesDb, "$queryRaw">;
 
@@ -168,17 +169,31 @@ export async function requestStop(db: Db, viewer: Pick<Viewer, "id">, ref: strin
   // stops by its question's clientId; the answer row is the one whose question carries it.
   const byClient = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ref);
   const target = byClient
-    ? Prisma.sql`SELECT c.id, c.status FROM coach_messages c JOIN coach_messages u ON u.id = c."questionId"
+    ? Prisma.sql`SELECT c.id, c.status, c."stopRequestedAt", c."failedRules", c."createdAt" FROM coach_messages c JOIN coach_messages u ON u.id = c."questionId"
                   WHERE u."clientId" = ${ref}::uuid AND u."userId" = ${viewer.id} AND c."userId" = ${viewer.id} AND c.role = 'COACH'::"CoachRole"`
-    : Prisma.sql`SELECT id, status FROM coach_messages WHERE "referenceId" = ${ref} AND "userId" = ${viewer.id}`;
+    : Prisma.sql`SELECT id, status, "stopRequestedAt", "failedRules", "createdAt" FROM coach_messages WHERE "referenceId" = ${ref} AND "userId" = ${viewer.id}`;
   const once = async () =>
     (
       await db.$queryRaw<{ found: unknown; stopped: unknown }[]>(Prisma.sql`
     WITH target AS (
       ${target}
+    ), pending AS (
+      -- Round 10 (item 10, run 9 #13): the beacon of an attempt a Try again has already replaced (the claim marked it
+      -- STOP_PENDING, a few seconds ago): it is consumed here and the new attempt runs on.
+      UPDATE coach_messages c SET "failedRules" = array_remove(c."failedRules", ${STOP_PENDING})
+        FROM target WHERE c.id = target.id AND target.status = 'STREAMING'::"CoachMessageStatus"
+         AND ${STOP_PENDING} = ANY(target."failedRules") AND target."createdAt" > ${at(now)} - interval '${Prisma.raw(String(STOP_PENDING_SEC))} seconds'
+      RETURNING c.id
     ), stop AS (
       UPDATE coach_messages c SET "stopRequestedAt" = COALESCE(c."stopRequestedAt", ${at(now)})
         FROM target WHERE c.id = target.id AND target.status = 'STREAMING'::"CoachMessageStatus"
+         AND NOT (${STOP_PENDING} = ANY(target."failedRules") AND target."createdAt" > ${at(now)} - interval '${Prisma.raw(String(STOP_PENDING_SEC))} seconds')
+      RETURNING c.id
+    ), gone AS (
+      -- (Round 10: an attempt already ABORTED by the page going away records the Stop too, so a Try again after it
+      -- knows no beacon is still on its way.)
+      UPDATE coach_messages c SET "stopRequestedAt" = ${at(now)}
+        FROM target WHERE c.id = target.id AND target.status = 'ABORTED'::"CoachMessageStatus" AND target."stopRequestedAt" IS NULL
       RETURNING c.id
     ), late AS (
       -- Round 9 item J (run 8: Stop after the first sentence, the server had already finished; Try again → 409 and the
@@ -189,7 +204,9 @@ export async function requestStop(db: Db, viewer: Pick<Viewer, "id">, ref: strin
          AND c."createdAt" > ${at(now)} - interval '${Prisma.raw(String(LATE_STOP_SEC))} seconds'
       RETURNING c.id
     )
-    SELECT (SELECT count(*) FROM target) AS found, (SELECT count(*) FROM stop) + (SELECT count(*) FROM late) AS stopped`)
+    SELECT (SELECT count(*) FROM target) AS found,
+           (SELECT count(*) FROM stop) + (SELECT count(*) FROM late) + (SELECT count(*) FROM pending) AS stopped,
+           (SELECT count(*) FROM gone) AS gone`)
     )[0];
   let r = await once();
   // A Stop by clientId can arrive before the ask has stored its question (a Stop at 0.4 s, the ask still in auth or

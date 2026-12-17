@@ -68,9 +68,16 @@ export interface CoachTransport {
   context(input: { scope: "game"; gameRef: string } | { scope: "general" }, signal: AbortSignal): Promise<CoachContext>;
   /** CO-7: rating + reason. */
   feedback(ref: string, body: CoachFeedback): Promise<void>;
-  /** CO-9: the stop beacon. Never throws. */
-  stop(ref: string): void;
+  /**
+   * CO-9: the stop beacon. Never throws. Round 10 (item 10, run 9 #13: Try again 0.03 s after a Stop raced the Stop and
+   * the new attempt was stopped by it): the member's own Stop (`wait`) is a request whose end the hook waits for before
+   * any next request, so the server records the Stop before a Try again claims the answer; a page going away beacons.
+   */
+  stop(ref: string, opts?: { wait?: boolean }): void | Promise<void>;
 }
+
+/** Round 10 (item 10): how long a request after a Stop waits for the Stop to be recorded (then it goes anyway). */
+export const STOP_SETTLE_MS = 2_000;
 
 const enc = encodeURIComponent;
 
@@ -145,8 +152,19 @@ export const httpCoachTransport: CoachTransport = {
   feedback: async (ref, body) => {
     await api(`/api/coach/messages/${enc(ref)}/feedback`, { method: "POST", body });
   },
-  stop: (ref) => {
+  stop: (ref, opts) => {
     const url = `/api/coach/messages/${enc(ref)}/stop`;
+    if (opts?.wait) {
+      // (A keepalive fetch survives the page going on; its promise ends when the server has recorded the Stop.)
+      try {
+        return fetch(url, { method: "POST", keepalive: true }).then(
+          () => undefined,
+          () => undefined,
+        );
+      } catch {
+        return;
+      }
+    }
     try {
       // (Client only: `navigator` exists; a browser without sendBeacon gets the keepalive fetch.)
       if (navigator.sendBeacon?.(url)) return;
@@ -443,6 +461,8 @@ export function useCoachStream(opts: UseCoachStreamOptions): CoachStream {
   const controller = useRef<AbortController | null>(null);
   const written = useRef(new Set<string>());
   const recovering = useRef(new Set<string>());
+  /** Round 10 (item 10): the member's Stop, until the server has recorded it (the next request waits for it). */
+  const pendingStop = useRef<Promise<void> | null>(null);
   const optsRef = useRef(opts);
   useEffect(() => {
     stateRef.current = state;
@@ -458,7 +478,12 @@ export function useCoachStream(opts: UseCoachStreamOptions): CoachStream {
     const ac = new AbortController();
     controller.current = ac;
     const { transport } = runtime;
-    void runCoachRequest(request, {
+    const gate = pendingStop.current;
+    pendingStop.current = null;
+    const settled = gate ? Promise.race([gate, sleep(STOP_SETTLE_MS, ac.signal).catch(() => undefined)]) : Promise.resolve();
+    void settled.then(() => {
+      if (ac.signal.aborted) return;
+      return runCoachRequest(request, {
       transport,
       dispatch,
       signal: ac.signal,
@@ -484,6 +509,7 @@ export function useCoachStream(opts: UseCoachStreamOptions): CoachStream {
           if (quota) patchQuota(qc, quota);
         }
       },
+    });
     }).finally(() => {
       if (controller.current === ac) controller.current = null;
     });
@@ -582,7 +608,10 @@ export function useCoachStream(opts: UseCoachStreamOptions): CoachStream {
     const ref = turn?.coachMessageRef ?? turn?.clientId;
     dispatch({ type: "STOP", now: now() });
     controller.current?.abort();
-    if (ref) runtime.transport.stop(ref);
+    if (ref) {
+      const p = runtime.transport.stop(ref, { wait: true });
+      if (p) pendingStop.current = p;
+    }
     if (turn) trackCoach("coach_stopped", { afterMs: clampMs(now() - turn.startedAt), sentencesShown: Math.min(40, turn.sentences.length) });
   };
 

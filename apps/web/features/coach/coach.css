@@ -166,7 +166,7 @@
   /* a one-line textarea (48 px) that grows with Shift+Enter lines up to four (field-sizing; elsewhere it scrolls) */
   [data-rc-coach] .co-input {
     flex: 1 1 auto; min-width: 0; height: 48px; padding: 13px 12px; border: 1px solid var(--cb-border-strong); border-radius: 0;
-    background: var(--cb-bg); color: var(--cb-text); font: 0.9375rem/20px var(--font-sans);
+    background: var(--cb-bg); color: var(--cb-text); font: 1rem/20px var(--font-sans); /* round 10: 16 px (iOS zooms a smaller field on focus) */
     resize: none; overflow-y: auto; field-sizing: content; min-height: 48px; max-height: 108px;
   }
   @supports (field-sizing: content) { [data-rc-coach] textarea.co-input { height: auto; } }

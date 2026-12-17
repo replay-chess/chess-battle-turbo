@@ -149,7 +149,7 @@ export function coachGameSql(viewerId: bigint, ref: string): Prisma.Sql {
 /** The newest analysed games (general scope) and whether the member played a BRILLIANT or GREAT move this week. */
 export function recentGamesSql(viewerId: bigint, now: Date, limit: number): Prisma.Sql {
   return Prisma.sql`
-    SELECT ${GAME_COLUMNS}, NULL::text AS "legendName",
+    SELECT ${GAME_COLUMNS}, NULL::text AS "legendName", COALESCE(a."completedAt", a."updatedAt") AS "analysedAt",
            EXISTS (SELECT 1 FROM game_players w
                     WHERE w."userId" = ${viewerId} AND w."endedAt" >= ${at(now)} - interval '7 days'
                       AND (w.counts[2] > 0 OR w.counts[3] > 0)) AS "bestThisWeek",
@@ -314,11 +314,33 @@ export function liveGuard(game: CoachGame, endedAt: unknown): CoachGame {
 }
 
 /** The newest analysed games of the viewer, newest first (general scope; facts input for the general thread). */
-export async function loadRecentGames(db: Db, viewer: Pick<Viewer, "id">, now: Date, limit = 5): Promise<{ games: CoachGame[]; bestThisWeek: boolean; finished: FinishedGameInput[] }> {
-  const rows = await db.$queryRaw<(CoachGameRow & { bestThisWeek: boolean; finished: unknown })[]>(recentGamesSql(viewer.id, now, limit));
+export async function loadRecentGames(
+  db: Db,
+  viewer: Pick<Viewer, "id">,
+  now: Date,
+  limit = 5,
+): Promise<{ games: CoachGame[]; bestThisWeek: boolean; finished: FinishedGameInput[]; analysedAt: (Date | null)[] }> {
+  const rows = await db.$queryRaw<(CoachGameRow & { bestThisWeek: boolean; finished: unknown; analysedAt?: unknown })[]>(recentGamesSql(viewer.id, now, limit));
   const raw = rows[0]?.finished;
   const list = (typeof raw === "string" ? JSON.parse(raw) : raw) as FinishedRow[] | null | undefined;
-  return { games: rows.map(coachGameOf), bestThisWeek: rows.some((r) => r.bestThisWeek === true), finished: (Array.isArray(list) ? list : []).map(finishedOf) };
+  return {
+    games: rows.map(coachGameOf),
+    bestThisWeek: rows.some((r) => r.bestThisWeek === true),
+    finished: (Array.isArray(list) ? list : []).map(finishedOf),
+    analysedAt: rows.map((r) => asDate(r.analysedAt ?? null)),
+  };
+}
+
+/**
+ * Round 10 (item 1, run 9 #7: three identical "Why did I lose my last game?" on /coach were each answered and counted):
+ * the general thread's answers depend on the member's games, so an earlier answer is reused only when no game was
+ * finished or analysed after it. The newest of those moments (null: none known).
+ */
+export function generalContextSince(recent: { finished: readonly FinishedGameInput[]; analysedAt: readonly (Date | null)[] }): Date | null {
+  let t = 0;
+  for (const f of recent.finished) if (f.endedAt) t = Math.max(t, Date.parse(f.endedAt) || 0);
+  for (const a of recent.analysedAt) if (a) t = Math.max(t, a.getTime());
+  return t > 0 ? new Date(t) : null;
 }
 
 /** A loaded game as the general facts' `RecentGameInput` (no names). */
@@ -333,7 +355,7 @@ export function recentGameInput(game: CoachGame): RecentGameInput {
 export function finishedGamesSql(viewerId: bigint, limit: number): Prisma.Sql {
   return Prisma.sql`
     SELECT g."referenceId" AS ref, ${effectiveAnalysisStatusSql()} AS "analysisStatus", g."startingFen", g."startPly", g.moves,
-           g."endMethod"::text AS "endMethod", g."ecoCode", g."openingName", gp.color, gp.result::text AS result
+           g."endMethod"::text AS "endMethod", g."ecoCode", g."openingName", gp.color, gp.result::text AS result, gp."endedAt"
       FROM game_players gp
       JOIN games g ON g.id = gp."gameId"
      WHERE gp."userId" = ${viewerId} AND gp."endedAt" IS NOT NULL AND g."endMethod" IS DISTINCT FROM 'ABORTED'::"GameEndMethod"
@@ -341,7 +363,7 @@ export function finishedGamesSql(viewerId: bigint, limit: number): Prisma.Sql {
      LIMIT ${limit}::int`;
 }
 
-type FinishedRow = { ref: string; analysisStatus: string; startingFen: string; startPly: unknown; moves: string | null; endMethod: string | null; ecoCode: string | null; openingName: string | null; color: string; result: string | null };
+type FinishedRow = { ref: string; analysisStatus: string; startingFen: string; startPly: unknown; moves: string | null; endMethod: string | null; ecoCode: string | null; openingName: string | null; color: string; result: string | null; endedAt?: unknown };
 
 /** The newest finished games (general scope), analysed or not (one statement; `loadRecentGames` carries them too). */
 export async function loadFinishedGames(db: Db, viewer: Pick<Viewer, "id">, limit = 5): Promise<FinishedGameInput[]> {
@@ -356,6 +378,8 @@ function finishedOf(row: FinishedRow): FinishedGameInput {
     return {
       ref: row.ref,
       analysed: row.analysisStatus === "DONE",
+      skipped: row.analysisStatus === "SKIPPED",
+      endedAt: asDate(row.endedAt)?.toISOString() ?? null,
       result: row.result ? (RESULTS[row.result] ?? null) : null,
       endMethod: row.endMethod,
       startFen: row.startingFen,

@@ -5,6 +5,7 @@
 // s = Win% at the phase's last position − Win% at its first position (member POV), first match:
 //   not reached   "{phase} not reached"
 //   s ≤ −25       "{phase} lost the thread"
+//   a member move in the phase lost ≥ 25 Win% (round 10: before "won it"/"gained ground" too)   "{phase} slipped"
 //   s ≥ +25       "{phase} won it" when the member won the game; otherwise "{phase} gained ground" (2026-12-15
 //                 staging: "Middlegame won it" on a game the member lost by resignation; the token follows the result
 //                 from the member's side, and an unknown result never claims a win)
@@ -43,8 +44,10 @@ export interface PhaseLineInput {
 function token(name: string, acc: number, swing: number, result: MemberResult | null, worstDrop = 0): string {
   if (acc === PHASE_NOT_REACHED) return `${name} not reached`;
   if (swing <= -PHASE_SWING) return `${name} lost the thread`;
-  if (swing >= PHASE_SWING) return result === "win" ? `${name} won it` : `${name} gained ground`;
+  // (Round 10, item 12, run 9: "Opening gained ground" on the phase that held 10.Bh6, the move the summary says the
+  // game turned on: a phase where the member's own move lost 25 Win% or more has slipped, whatever the swing after.)
   if (worstDrop >= PHASE_SWING) return `${name} slipped`;
+  if (swing >= PHASE_SWING) return result === "win" ? `${name} won it` : `${name} gained ground`;
   const a = Math.round(acc);
   if (a >= PHASE_SOLID_FROM) return `${name} solid`;
   if (a >= PHASE_EQUAL_FROM) return `${name} equal`;

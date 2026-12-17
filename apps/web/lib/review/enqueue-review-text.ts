@@ -191,7 +191,10 @@ export async function enqueueReviewTextFor(db: GamesDb, decision: ReviewTextDeci
   const jobs = await db.$queryRaw<JobRow[]>(
     reviewTextJobSql(target, {
       priority: opts.priority ?? JOB_PRIORITY.USER_OPENED,
-      llm: decision.due === "server" ? false : (opts.llm ?? true),
+      // Round 10 (item 12, run 9: an outdated review was rewritten about 5 minutes after it was opened, by the model): an
+      // outdated text is rewritten by the server alone first (no model call: seconds); the model's text follows as for
+      // any composed text (a later open after REVIEW_TEXT_TEMPLATE_RETRY_MS revives the job with the model).
+      llm: decision.due === "server" || decision.due === "version" ? false : (opts.llm ?? true),
       reviveDone: decision.due === "template_retry",
     }),
   );

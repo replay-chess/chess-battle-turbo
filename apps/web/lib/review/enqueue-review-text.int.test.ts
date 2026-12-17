@@ -82,7 +82,8 @@ describe("enqueueReviewText (Postgres, P3 review seed rows)", { skip: URL_ ? fal
     assert.equal(rows[0]!.status, "QUEUED");
     assert.equal(rows[0]!.priority, JOB_PRIORITY.USER_OPENED);
     assert.equal(rows[0]!.userId, me.id);
-    assert.deepEqual(rows[0]!.payload, { v: 1, gameId: String(gameId), color, promptVersion: REVIEW_TEXT_PROMPT_VERSION, llm: true });
+    // (Round 10, item 12: an outdated text is rewritten by the server first, no model call: seconds, not minutes.)
+    assert.deepEqual(rows[0]!.payload, { v: 1, gameId: String(gameId), color, promptVersion: REVIEW_TEXT_PROMPT_VERSION, llm: false });
     assert.deepEqual(kicks, [{ v: 1, reason: "review_text", kinds: ["REVIEW_TEXT"] }]);
 
     await enqueueReviewText(rawDb(db), { viewerId: me.id, ref: refs.GAME! }, { kick });
@@ -150,7 +151,7 @@ describe("enqueueReviewText (Postgres, P3 review seed rows)", { skip: URL_ ? fal
     assert.equal(kicks.length, k0 + 1);
     assert.equal((await getReview(rawDb(db), viewer(me), refs.GAME!, Date.now())).dto.review?.textJobQueued, true);
   });
-  it("FIX-3 + round 8: a spent review-text budget queues no model text, only the server's own (llm:false); under it the open queues the model", async () => {
+  it("FIX-3 + round 8: a spent review-text budget queues no model text, only the server's own (llm:false); under it an outdated text is the server's first too (round 10)", async () => {
     const key = reviewTextDedupeKey(gameId, color, REVIEW_TEXT_PROMPT_VERSION);
     await db.$executeRaw(Prisma.sql`DELETE FROM jobs WHERE "dedupeKey" = ${key}`);
     await db.$executeRaw(Prisma.sql`UPDATE player_reviews SET "textStatus" = 'TEMPLATE', "promptVersion" = NULL WHERE "gameId" = ${gameId} AND color = ${color}`);
@@ -175,7 +176,8 @@ describe("enqueueReviewText (Postgres, P3 review seed rows)", { skip: URL_ ? fal
       await db.$executeRaw(Prisma.sql`DELETE FROM jobs WHERE "dedupeKey" = ${key}`);
       await setToday(1, 100);
       assert.equal((await enqueueReviewText(rawDb(db), { viewerId: me.id, ref: refs.GAME! }, { kick, limits })).outcome, "queued", "under budget");
-      assert.equal(((await textJob())[0] as { payload: { llm: boolean } }).payload.llm, true);
+      // (Round 10: an outdated text is the server's first under the budget too; the model's follows on a later open.)
+      assert.equal(((await textJob())[0] as { payload: { llm: boolean } }).payload.llm, false);
     } finally {
       await db.$executeRaw(Prisma.sql`DELETE FROM coach_review_text_days WHERE "userId" = ${me.id}`);
     }

@@ -291,13 +291,15 @@ const int = (n: number) => Math.max(0, Math.min(2_147_483_647, Math.round(n)));
  * two upserts the caller runs in ONE transaction with the message update. `answers` counts every answer the pipeline
  * closed (the D21 requests-per-hour input), `questions` only a counted one.
  */
-export function chatChargeSql(input: { userId: bigint; day: string; now: Date; counted: boolean; tokens: ChargeTokens; costMicroUsd: number }): Prisma.Sql[] {
+export function chatChargeSql(input: { userId: bigint; day: string; now: Date; counted: boolean; tokens: ChargeTokens; costMicroUsd: number; countedIf?: Prisma.Sql | undefined }): Prisma.Sql[] {
   const t = input.tokens;
   const cost = int(input.costMicroUsd);
+  // (Round 10: a counted question counts only while "countedIf" holds, read in the same transaction.)
+  const q = input.counted && input.countedIf ? Prisma.sql`(CASE WHEN ${input.countedIf} THEN 1 ELSE 0 END)` : Prisma.sql`${input.counted ? 1 : 0}`;
   return [
     Prisma.sql`
       INSERT INTO coach_usage_days ("userId", day, questions, "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens", "chatCostMicroUsd")
-      VALUES (${input.userId}, ${input.day}::date, ${input.counted ? 1 : 0}::int, ${int(t.inputTokens)}::int, ${int(t.outputTokens)}::int,
+      VALUES (${input.userId}, ${input.day}::date, ${q}::int, ${int(t.inputTokens)}::int, ${int(t.outputTokens)}::int,
               ${int(t.cacheReadTokens)}::int, ${int(t.cacheWriteTokens)}::int, ${cost}::int)
       ON CONFLICT ("userId", day) DO UPDATE SET
         questions          = coach_usage_days.questions + EXCLUDED.questions,

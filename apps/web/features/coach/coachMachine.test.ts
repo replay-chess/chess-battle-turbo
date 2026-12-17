@@ -705,3 +705,22 @@ describe("helpers", () => {
     );
   });
 });
+
+describe("round 10 item 11: one gesture, one question", () => {
+  it("a board what-if sends exactly one request whose clientId is the turn's; a second gesture while it is answered sends nothing; an in_flight resend keeps the clientId", () => {
+    let s = run(init(), ask("What if 19.h3?", { kind: "whatif", whatIfUci: "h2h3" }));
+    assert.equal(s.request?.type, "ask");
+    assert.equal(s.request?.clientId, CID);
+    assert.equal(turn(s).clientId, CID);
+    const seq = s.request!.seq;
+    // The same move dragged again (or the board echoing it) while the first is being answered: nothing more is sent.
+    s = run(s, ask("What if 19.h3?", { kind: "whatif", whatIfUci: "h2h3" }, CID2));
+    assert.equal(s.request?.seq, seq);
+    assert.equal(s.entries.filter((e) => e.type === "turn").length, 1);
+    // 409 in_flight, then the resend: the same request (same clientId), a new seq.
+    s = run(s, { type: "HTTP_ERROR", clientId: CID, now: T0, error: { status: 409, code: "in_flight", retryAfterSec: 2 } }, { type: "TICK", now: T0 + 2_100 });
+    assert.equal(s.request?.clientId, CID);
+    assert.equal(s.request?.type === "ask" ? s.request.body.clientId : null, CID);
+    assert.ok(s.request!.seq > seq);
+  });
+});
