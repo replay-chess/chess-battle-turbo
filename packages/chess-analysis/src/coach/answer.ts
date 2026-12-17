@@ -409,7 +409,8 @@ export class AnswerRenderer {
       const f = c?.facts ?? [];
       // (A what-if's keys name a different move every time: "whatif.reply" of another what-if is not a repeat, and a
       // piece's own claims answer each question about it.)
-      if (k.startsWith("whatif.") || k.startsWith("mob.")) return false;
+      // (Round 9 follow-up: a piece's claims said in the last two answers are not repeated either; its way out is new.)
+      if (k.startsWith("whatif.")) return false;
       return recent.has(k) || (f.length > 0 && f.every((x) => this.recentFacts.has(x)) && !k.startsWith("line."));
     };
     this.required = (opts.required ?? []).filter((k, i) => this.byKey.has(k) && (i === 0 || !stale(k)));
@@ -536,7 +537,7 @@ export class AnswerRenderer {
       return [];
     }
     // Round 8: a claim the route says not to say, or one the last two answers said (cross-answer de-duplication).
-    const fresh = claim.key.startsWith("whatif.") || claim.key.startsWith("mob.");
+    const fresh = claim.key.startsWith("whatif.");
     const restated = !fresh && (claim.facts ?? []).length > 0 && (claim.facts ?? []).every((f) => this.recentFacts.has(f)) && !claim.key.startsWith("line.");
     if ((this.opts.avoid ?? []).includes(claim.key) || (((!fresh && (this.opts.recent ?? []).includes(claim.key)) || restated) && claim.key !== this.required[0])) {
       this.problems.push({ index: i, kind: "repeat", detail: `avoid: ${claim.key}` });

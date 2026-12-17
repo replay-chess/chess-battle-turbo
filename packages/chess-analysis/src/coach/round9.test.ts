@@ -55,8 +55,11 @@ describe("round 9: claims proven on the real games", () => {
     const cat = buildGameCatalogue(input, { ply: 28, question: { kind: "typed", text: "What is my opponent threatening?" }, nullThreat: { fen: flipped, pv: ["e8c8", "d4e6", "d6e6", "e2g4", "d8d1", "g4e6", "d1d7", "a2a4"], eval: -148 } });
     assert.equal(text(cat, "threat.engine"), "Your opponent's real threat is 15…O-O-O, which castles queenside.");
     assert.equal(text(cat, "threat.engine.eval"), "If you made a move that changed nothing, after 15…O-O-O you would be slightly worse (−1.5 for White).");
+    // Follow-up 4a: why it is a threat (the rook joins the queen against the knight on d4).
+    assert.equal(text(cat, "threat.engine.why"), "After 15…O-O-O, your knight on d4 is attacked by the queen on d6, with the rook on d8 behind it, and defended only by your queen on d1.");
     const r = routeQuestion(cat.claims, { text: "What is my opponent threatening?", ply: 28 });
     assert.equal(r.required[0], "threat.engine");
+    assert.ok(r.required.includes("threat.engine.why"));
     // A swing under 1.5 pawns is no threat.
     const small = buildGameCatalogue(input, { ply: 28, question: { kind: "typed", text: "x" }, nullThreat: { fen: flipped, pv: ["e8c8"], eval: 300 } });
     assert.equal(text(small, "threat.engine"), undefined);

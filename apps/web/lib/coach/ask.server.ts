@@ -413,6 +413,14 @@ function rerenderWith(context: Context, question: Question): Recheck {
   };
 }
 
+/** Round 9 follow-up 4e: the next question worth asking after a reused answer (plain words, no chess claim). */
+export function nextStepText(type: string): string {
+  if (type === "threat") return "Next, you can ask how to stop it.";
+  if (type === "trap") return "Next, you can ask where it can go safely.";
+  if (type === "line_explain") return "Next, you can ask for the plan here.";
+  return "Next, you can ask for the engine's line from here, move by move.";
+}
+
 // ── CO-3 ───────────────────────────────────────────────────────────────────────────────────────────────────────
 /** CO-3: pre-stream checks, the idempotency CTE, then the SSE Response. */
 export function handleAsk(ctx: AskCtx, body: CoachAsk, deps: AskDeps): Promise<Response> {
@@ -1196,6 +1204,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // (Round 9 item H: after a direct answer of two sentences or more the model adds at most MODEL_EXTRA_SENTENCES:
     // run 8's answers trailed into restated and unasked claims.)
     if (lead.length >= 2) sentenceCap = Math.min(COACH_SENTENCES_MAX, lead.length + MODEL_EXTRA_SENTENCES);
+    // (Round 9 follow-up 4d: an opening question's answer is the notes and the structure, no model tail.)
+    if (route().noExtra && lead.length > 0) sentenceCap = lead.length;
     if (lead.length > 0) {
       writer.send("status", { phase: "writing" });
       for (const s of lead) {
@@ -1206,6 +1216,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       }
       stages.leadAt = deps.perf() - p.startedAt;
       if (stop.signal.aborted) return endFromStop();
+      // (Round 9 follow-up 4d: the direct answer is the whole answer: no model call.)
+      if (route().noExtra) return { kind: "complete", truncated: false };
     }
 
     const loaded = await provider;
@@ -1421,6 +1433,15 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     if (ann && sentences.length > 0 && (ann.arrows.length > 0 || ann.squares.length > 0 || ann.line)) {
       writer.send("annotation", { i: sentences.length - 1, ...ann });
       mergeAnnotations(annotations, ann);
+    }
+    // Round 9 follow-up 4e (#7, #20: the same answer again and nothing more): a reused answer ends with the next step.
+    if (replay && sentences.length > 0 && sentences.length < COACH_SENTENCES_MAX) {
+      const next = nextStepText(classifyQuestion(p.question.text, { chipKey: p.question.chipKey }));
+      if (verifySentence(next, storedScope()).ok) {
+        const i = sentences.length;
+        sentences.push({ t: next, v: true, c: [], a: { k: ["meta.next"] } });
+        writer.send("sentence", { i, text: next, verified: true, checks: [] });
+      }
     }
     return sentences.length > 0 ? { kind: "complete", truncated: false } : { kind: "fallback", reason: "unverified" };
   };

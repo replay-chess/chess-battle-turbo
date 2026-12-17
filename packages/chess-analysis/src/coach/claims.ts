@@ -1836,6 +1836,49 @@ function threatClaims(t: TurnCtx): void {
   nullThreatClaims(t, owner, stm);
 }
 
+/**
+ * Round 9 follow-up: attackers of `sq` by `color` counting a battery (a rook or queen behind a rook or queen on the same
+ * file or rank, a bishop or queen behind a bishop or queen on the same diagonal), each as [front, back | null].
+ */
+export function attackersWithBacking(fen: string, sq: string, color: Color): { front: string; back: string | null }[] {
+  const out: { front: string; back: string | null }[] = [];
+  const f = (x: string) => x.charCodeAt(0) - 97;
+  const r = (x: string) => Number(x[1]) - 1;
+  for (const a of attackersOf(fen, sq, color)) {
+    const pa = pieceAt(fen, a);
+    let back: string | null = null;
+    if (pa && (pa.type === "q" || pa.type === "r" || pa.type === "b")) {
+      const df = Math.sign(f(a) - f(sq));
+      const dr = Math.sign(r(a) - r(sq));
+      const ortho = df === 0 || dr === 0;
+      for (let x = f(a) + df, y = r(a) + dr; x >= 0 && x < 8 && y >= 0 && y < 8; x += df, y += dr) {
+        const s2 = `${String.fromCharCode(97 + x)}${y + 1}`;
+        const pb = pieceAt(fen, s2);
+        if (!pb) continue;
+        if (pb.color === color && (pb.type === "q" || (ortho ? pb.type === "r" : pb.type === "b"))) back = s2;
+        break;
+      }
+    }
+    out.push({ front: a, back });
+  }
+  return out;
+}
+
+/** "your knight on d4 is attacked by the queen on d6, with the rook on d8 behind it, and defended only by …", or null. */
+function pressureText(fen: string, sq: string, user: Color, lead: string): string | null {
+  const pc = pieceAt(fen, sq);
+  if (!pc || pc.type === "k") return null;
+  const enemy: Color = pc.color === "w" ? "b" : "w";
+  const atk = attackersWithBacking(fen, sq, enemy);
+  if (atk.length === 0) return null;
+  const n = atk.length + atk.filter((x) => x.back).length;
+  const guards = guardsOf(fen, sq, pc.color as Color);
+  if (n <= guards.length && !isHanging(fen, sq)) return null;
+  const by = listWords(atk.map((x) => `${theRefEnemy(fen, x.front, user)}${x.back ? `, with ${theRefEnemy(fen, x.back, user)} behind it` : ""}`));
+  const tail = guards.length === 0 ? "and has no defenders" : `and defended only by ${listWords(guards.map((g) => theRef(fen, g, user)))}`;
+  return `${lead}${pieceRef(fen, sq, user)} is attacked by ${by}${atk[atk.length - 1]!.back ? "," : ""} ${tail}.`;
+}
+
 /** The eval swing (stored, White POV) that makes a null-move line a threat: 1.5 pawns, or a mate for the threatening side. */
 export const NULL_THREAT_SWING_CP = 150;
 
@@ -1898,6 +1941,30 @@ function nullThreatClaims(t: TurnCtx, owner: Who, stm: Color): void {
   if (c && ok(evalText)) {
     const e = b.add("threat", "threat.engine.eval", evalText, { by: owner, eval: formatEval(nt.eval) }, [first.san]);
     if (e) e.facts = ["threat.engine.eval"];
+  }
+  // Round 9 follow-up 4a (blind scoring #6: "names 15…O-O-O with no reason"): what the threat move adds against one of
+  // the passing side's pieces, counting a battery ("…, with the rook on d8 behind it").
+  if (c) {
+    const passerColor: Color = stm;
+    const before = nt.fen;
+    for (const row of new Chess(m.after).board()) {
+      let said = false;
+      for (const cell of row) {
+        if (!cell || cell.color !== passerColor || cell.type === "k") continue;
+        const now = attackersWithBacking(m.after, cell.square, threatSide);
+        const was = attackersWithBacking(before, cell.square, threatSide);
+        const count = (xs: { back: string | null }[]) => xs.length + xs.filter((x) => x.back).length;
+        if (count(now) <= count(was) || !now.some((x) => x.front === m.to || x.back === m.to || (m.flags.includes("q") || m.flags.includes("k") ? true : false))) continue;
+        const why = pressureText(m.after, cell.square, user, `After ${first.label}, `);
+        if (why && ok(why)) {
+          const wy = b.add("threat", "threat.engine.why", why, { by: owner, square: cell.square }, [first.san]);
+          if (wy) wy.facts = ["threat.engine.why"];
+          said = true;
+          break;
+        }
+      }
+      if (said) break;
+    }
   }
   // What it wins: the first capture by the threatening side after which it stays ahead (as a line's point).
   if (steps.length >= 2) {
@@ -1997,6 +2064,109 @@ function safeMoveClaims(t: TurnCtx): void {
     }
     if (moves.length > 0 && safe.length === 0 && selfHangs === moves.length) {
       b.add("safe_move", `safe.${sq}.none`, `Every move of ${pieceRef(fen, sq, user)} leaves it hanging.`, { square: sq });
+    }
+  }
+}
+
+/**
+ * Round 9 follow-up 4d (#27, #36: no notes for the line, then unrelated tails): for "the usual plan in this opening"
+ * the position's pawn structure, as the board proves it: the open and half-open files, and the pawn breaks the
+ * engine's line plays within 6 plies (a pawn move that takes a pawn or attacks one).
+ */
+function structureClaims(t: TurnCtx): void {
+  const { b, user, fen, input, ply } = t;
+  if (!/\b(?:opening|usual|typical|plan|structure)\b/i.test(t.question)) return;
+  const c = new Chess(fen);
+  const pawns = (col: Color) => c.findPiece({ type: "p", color: col }) as string[];
+  const enemy: Color = user === "w" ? "b" : "w";
+  const files = "abcdefgh".split("");
+  const has = (col: Color, f: string) => pawns(col).some((sq) => sq[0] === f);
+  const open = files.filter((f) => !has(user, f) && !has(enemy, f));
+  const mine = files.filter((f) => !has(user, f) && has(enemy, f));
+  const theirs = files.filter((f) => has(user, f) && !has(enemy, f));
+  const fl = (xs: string[]) => listWords(xs.map((f) => `the ${f}-file`));
+  const parts: string[] = [];
+  if (open.length) parts.push(`${fl(open)} ${open.length === 1 ? "is" : "are"} open`);
+  if (mine.length) parts.push(`${fl(mine)} ${mine.length === 1 ? "is" : "are"} half-open for you`);
+  if (theirs.length) parts.push(`${fl(theirs)} ${theirs.length === 1 ? "is" : "are"} half-open for your opponent`);
+  if (parts.length) {
+    const text = `In this position ${listWords(parts)}.`;
+    if (!t.passes || t.passes(text)) b.add("plan", "struct.files", text, {});
+  }
+  const pv = linePv(input, ply).slice(0, 6);
+  const steps = lineSteps(fen, sanLine(fen, pv), user, absPlyOf(fen));
+  const board = new Chess(fen);
+  let k = 0;
+  for (let i = 0; i < steps.length && k < 2; i++) {
+    const m = board.move(steps[i]!.san);
+    if (m.piece !== "p") continue;
+    const other: Color = m.color === "w" ? "b" : "w";
+    const hit = enemyAttacked(m.after, m.to, other).filter((x) => pieceAt(m.after, x)?.type === "p");
+    // (Taking back a pawn that has just arrived is a recapture, not a break.)
+    const recapture = i > 0 && steps[i - 1]!.to === m.to;
+    if (recapture || !(m.captured === "p" || hit.length > 0)) continue;
+    let e = i + 1;
+    while (e < steps.length && steps[e - 1]!.captured) e++;
+    const what = m.captured === "p" ? `it takes ${m.color === user ? "your opponent's" : "your"} pawn on ${m.to}` : `it attacks ${theRefEnemy(m.after, hit[0]!, user)}`;
+    const text = `In ${quote(steps.slice(0, Math.max(e, 2)))}, ${steps[i]!.label} is a pawn break: ${what}.`;
+    if (t.passes && !t.passes(text)) continue;
+    if (b.add("plan", `struct.break.${i}`, text, {}, steps.slice(0, Math.max(e, 2)).map((x) => x.san))) k++;
+  }
+}
+
+/**
+ * Round 9 follow-up 4c (#25: "How should I deal with those threats?" recommended 16…b5, which stops neither): for each
+ * piece the opponent can win now by a capture (static exchange), whether the engine's move here still leaves it to be
+ * won, said as the board after that move shows it. Only on the member's move, only for "how do I deal with it".
+ */
+function defendClaims(t: TurnCtx): void {
+  const { b, user, fen, input, ply } = t;
+  if (!/\b(?:deal with|defend|stop|meet|handle|parry|answer|cope with)\b/i.test(t.question)) return;
+  const c = new Chess(fen);
+  if (c.turn() !== user || c.inCheck()) return;
+  const bu = linePv(input, ply)[0];
+  if (!bu) return;
+  let bm: Move;
+  try {
+    bm = new Chess(fen).move({ from: bu.slice(0, 2), to: bu.slice(2, 4), promotion: bu[4] });
+  } catch {
+    return;
+  }
+  const label = `${moveLabel(ply, input.startPly)}${bm.san}`;
+  const flipped = nullMoveFen(fen);
+  if (!flipped) return;
+  const enemy: Color = user === "w" ? "b" : "w";
+  const won = (pos: string, sq: string) => new Chess(pos).moves({ verbose: true }).some((m) => m.to === sq && !!m.captured && (exchangeGainFast(pos, `${m.from}${m.to}${m.promotion ?? ""}`) ?? 0) > 0);
+  const victims = [...new Set(new Chess(flipped).moves({ verbose: true }).filter((m) => m.captured && (exchangeGainFast(flipped, `${m.from}${m.to}${m.promotion ?? ""}`) ?? 0) > 0).map((m) => m.to))];
+  let k = 0;
+  let lost = 0;
+  // (The most valuable first; one "does not save it" sentence: the same words twice repeat to a reader.)
+  victims.sort((a2, b2) => PIECE_VALUE[(pieceAt(fen, b2)?.type ?? "p") as PieceType] - PIECE_VALUE[(pieceAt(fen, a2)?.type ?? "p") as PieceType]);
+  for (const sq of victims) {
+    if (k >= 3) break;
+    const after = bm.after;
+    const piece = pieceAt(after, sq);
+    let text: string;
+    if (sq === bm.from) {
+      text = `${label} moves ${pieceRef(fen, sq, user)} out of the attack.`;
+    } else if (!piece || piece.color !== user) {
+      continue;
+    } else if (won(after, sq)) {
+      if (lost++ > 0) continue;
+      const atk = attackersOf(after, sq, enemy);
+      const grd = guardsOf(after, sq, user);
+      text = `After ${label}, ${pieceRef(after, sq, user)} is still attacked by ${listWords(atk.map((a) => theRefEnemy(after, a, user)))}${grd.length === 0 ? " and has no defenders" : ` and defended only by ${listWords(grd.map((g) => theRef(after, g, user)))}`}: ${label} does not save it, and the engine lets it go.`;
+    } else {
+      const atk = attackersOf(after, sq, enemy);
+      const grd = guardsOf(after, sq, user);
+      text = atk.length === 0 ? `After ${label}, ${pieceRef(after, sq, user)} is no longer attacked.` : `After ${label}, ${pieceRef(after, sq, user)} is attacked by ${listWords(atk.map((a) => theRefEnemy(after, a, user)))} and defended by ${listWords(grd.map((g) => theRef(after, g, user)))}.`;
+    }
+    if (t.passes && !t.passes(text)) continue;
+    const dc = b.add("attack_defence", `defend.${sq}`, text, { square: sq }, [bm.san]);
+    if (dc) {
+      // (It names the threat to that piece too: the threat's own sentence is then not said again.)
+      dc.facts = [`defend:${sq}`, `attack:${sq}@now`, `hang:${sq}@now`, `guard:${sq}@now`];
+      k++;
     }
   }
 }
@@ -2113,6 +2283,26 @@ function mobilityClaims(t: TurnCtx): void {
       const steps = lineSteps(mine, sanLine(mine, seq), user, absPlyOf(mine));
       const net = steps.length >= 2 ? netWords(steps, user) : null;
       if (net) add(`mob.${sq}.unsafe.${x.m.to}`, `${quote(steps)} ${net}.`, steps.map((y) => y.san), [{ fen: mine, uci: seq }]);
+    }
+  }
+  // Round 9 follow-up 4e (#21: "no way out offered"): where the engine's line frees it, the first point at which it has
+  // a safe square again (the line quoted up to a quiet move).
+  if (safe.length === 0) {
+    const pv = linePv(input, ply).slice(0, 10);
+    const steps = lineSteps(fen, sanLine(fen, pv), user, absPlyOf(fen));
+    const board = new Chess(fen);
+    for (let i = 0; i < steps.length; i++) {
+      const mv = board.move(steps[i]!.san);
+      if (mv.from === sq || mv.to === sq) break;
+      if (steps[i + 1]?.captured) continue;
+      const pos = board.fen();
+      const mineNow = board.turn() === user ? pos : nullMoveFen(pos);
+      if (!mineNow) continue;
+      const free = squaresOf(mineNow, sq).filter((x) => x.safe && !x.m.captured);
+      if (free.length === 0) continue;
+      const q = quote(steps.slice(0, i + 1));
+      add(`mob.${sq}.way`, `In ${q}, ${subject} can come out to ${free[0]!.m.to}.`, steps.slice(0, i + 1).map((x) => x.san), []);
+      break;
     }
   }
   // Attacked now?
@@ -2275,16 +2465,18 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
         const side: Color = m.color as Color;
         const enemy2: Color = side === "w" ? "b" : "w";
         let k2 = 0;
+        const count = (f: string, sq2: string, col: Color) => {
+          const a = attackersWithBacking(f, sq2, col);
+          return a.length + a.filter((x) => x.back).length;
+        };
         for (const row of new Chess(pos).board()) {
           for (const cell of row) {
             if (!cell || cell.color !== side || cell.type === "k" || k2 >= 2) continue;
-            const atk = attackersOf(pos, cell.square, enemy2);
-            if (atk.length === 0) continue;
-            const grd = guardsOf(pos, cell.square, side);
-            if (!(isHanging(pos, cell.square) || atk.length > grd.length)) continue;
-            const lead = `After ${label} ${reply}, `;
-            const tail = grd.length === 0 ? "and has no defenders" : `and defended only by ${listWords(grd.map((g2) => theRef(pos, g2, user)))}`;
-            const t2 = `${lead}${pieceRef(pos, cell.square, user)} is attacked by ${listWords(atk.map((a2) => theRefEnemy(pos, a2, user)))} ${tail}.`;
+            // (Only what the move and the reply changed: more attackers, or fewer defenders, than in the position now.)
+            const more = count(pos, cell.square, enemy2) > count(w.fen, cell.square, enemy2) || guardsOf(pos, cell.square, side).length < guardsOf(w.fen, cell.square, side).length;
+            if (!more) continue;
+            const t2 = pressureText(pos, cell.square, user, `After ${label} ${reply}, `);
+            if (!t2) continue;
             const lines2 = [{ fen: w.fen, uci: [w.uci, ...w.replyPv.slice(0, 1)] }];
             const ok2 = t.passesWith ? t.passesWith(t2, lines2) : !t.passes || t.passes(t2);
             if (!ok2) continue;
@@ -2331,6 +2523,24 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
       if (!t.passes || t.passes(text)) {
         const c = b.add("whatif_eval", "whatif.compare", text, { move: label, before: formatEval(before), eval: formatEval(w.eval) }, [m.san]);
         if (c) c.facts = ["whatif.eval", "whatif.compare"];
+      }
+      // Round 9 follow-up 4b (#11, #12: "no why"): a move that costs a pawn or more of eval with no provable tactic is
+      // said to be slower than the engine's choice, which is named with what it kept.
+      const forMe = (e: number) => (m.color === "w" ? e : -e);
+      const bestHere = at >= 0 ? decodeMove(t.input.best[at] ?? 0) : null;
+      if (forMe(before) - forMe(w.eval) >= 100 && bestHere && bestHere !== w.uci) {
+        try {
+          const bm = new Chess(w.fen).move({ from: bestHere.slice(0, 2), to: bestHere.slice(2, 4), promotion: bestHere[4] });
+          const bl = `${Math.floor(abs / 2) + 1}${abs % 2 === 0 ? "." : "…"}${bm.san}`;
+          const kept = `${evalPhrase(before, user).replace(/^you are\b/, "you").replace(/^the position is\b/, "the position")} ${evalParen(before)}`;
+          const sl = `${label} is a slower move: the engine's choice here is ${bl}, which keeps ${kept}.`;
+          if (!t.passes || t.passes(sl)) {
+            const c3 = b.add("whatif_eval", "whatif.slower", sl, { move: label, best: bl }, [m.san, bm.san]);
+            if (c3) c3.facts = ["whatif.slower"];
+          }
+        } catch {
+          // no best move to name
+        }
       }
     }
   }
@@ -2571,6 +2781,8 @@ export function buildGameCatalogue(input: CoachGameInput, turn: CatalogueTurn, o
   threatClaims(t);
   safeMoveClaims(t);
   mobilityClaims(t);
+  defendClaims(t);
+  structureClaims(t);
 
   if (turn.whatIf) whatIfClaims(t, turn.whatIf);
   questionMoveClaims(t);

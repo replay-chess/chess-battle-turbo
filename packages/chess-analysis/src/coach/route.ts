@@ -157,6 +157,8 @@ export interface Route {
   only?: boolean;
   /** Not counted against the daily limit (a decline, help). */
   free?: boolean;
+  /** Round 9 follow-up 4d: the required claims are the whole answer (the model adds nothing after them). */
+  noExtra?: boolean;
 }
 
 /**
@@ -224,6 +226,7 @@ export function routeQuestion(
   const line = (base: string) => [`${base}.line`, ...keys(new RegExp(`^${base.replace(/\./g, "\\.")}\\.note\\.\\d+$`)), `${base}.point`];
   let only = false;
   let free = false;
+  let noExtra = false;
   let planAvoid: string[] = [];
   switch (type) {
     case "help":
@@ -247,6 +250,8 @@ export function routeQuestion(
       push(...first("whatif.illegal", "whatif.no_engine", "whatif.compare"));
       // Then what the move itself does, the reply and what the reply leaves under attack (the why), the line.
       push(...keys(/^whatif\.fx\.(?:fork|hits|pin|discovered|capture)$/).slice(0, 1), ...first("whatif.reply"), ...keys(/^whatif\.after\./).slice(0, 2), ...first("whatif.loses", "whatif.line", "whatif.point", "whatif.eval"));
+      // (No provable tactic in the reply: why it is still worse.)
+      if (!keys(/^whatif\.(?:after\.|loses)/).length) push(...first("whatif.slower"));
       break;
     case "line_explain": {
       // The best line from here unless the member asked about the game's continuation or the last answer's line.
@@ -269,7 +274,7 @@ export function routeQuestion(
       }
       if (mob.length > 0) {
         const sq = mob[0]!.split(".")[1];
-        const order = type === "trap" ? ["status", "squares", "threat"] : ["squares", "status", "threat"];
+        const order = type === "trap" ? ["status", "squares", "way", "threat"] : ["squares", "way", "status", "threat"];
         push(...order.map((x) => `mob.${sq}.${x}`), ...keys(new RegExp(`^mob\\.${sq}\\.unsafe\\.`)), ...keys(new RegExp(`^mob\\.${sq}\\.king\\.`)));
         break;
       }
@@ -295,7 +300,8 @@ export function routeQuestion(
       break;
     case "defend":
       // How to meet the threat: the engine's move here and what it does, its line, then the threats (once).
-      push("pos.best", `line.best.${ply}.line`, `line.best.${ply}.note.0`, `line.best.${ply}.note.1`, "threat.engine", ...keys(/^threat\.(?!none|engine)/));
+      // (Round 9 follow-up: each threat checked against the engine's move: stopped, or given up.)
+      push("pos.best", ...keys(/^defend\./), `line.best.${ply}.line`, `line.best.${ply}.note.0`, `line.best.${ply}.note.1`, "threat.engine", ...keys(/^threat\.(?!none|engine)/));
       break;
     case "material_eval":
       // The reason first: the count with the engine's verdict and why they differ, then the eval, then the line.
@@ -346,7 +352,13 @@ export function routeQuestion(
     case "plan": {
       // A plan from data: the opening's authored notes when asked about the opening (else one honest sentence), then
       // the engine line's first three own moves with their notes, the opponent's main threat, the point of the line.
-      if (/\b(?:usual|typical|normally|in general|opening)\b/i.test(q.text) || openingNamed(claims, q.text)) push("game.opening_notes", "game.opening_notes_end", "game.opening_no_notes");
+      if (/\b(?:usual|typical|normally|in general|opening)\b/i.test(q.text) || openingNamed(claims, q.text)) {
+        // Round 9 follow-up 4d: the library's notes for the line played, else that it has none, then the structure the
+        // board proves (files, the breaks the engine's line plays), and nothing else: no plan is invented.
+        push("game.opening_notes", "game.opening_notes_end", "game.opening_no_notes", "struct.files", ...keys(/^struct\.break\./));
+        noExtra = true;
+        break;
+      }
       // Round 9 item C: the line's first three own moves with their reasons (notes 0, 2, 4), the opponent's main idea
       // (note 1, or the null-move threat), and what the line achieves (its point).
       push("plan.position", `line.best.${ply}.line`, `line.best.${ply}.note.0`, `line.best.${ply}.note.1`, `line.best.${ply}.note.2`, `line.best.${ply}.note.4`, "threat.engine", ...keys(/^threat\.(?!none|engine)/).slice(0, 1), `line.best.${ply}.point`);
@@ -378,5 +390,5 @@ export function routeQuestion(
     : claims.filter((c) => /^move\.\d+\.(?:grade|swing|played)$/.test(c.key) && !mine(Number(c.key.split(".")[1]))).map((c) => c.key);
   if (has.has("pos.which") && !required.includes("pos.which")) required.unshift("pos.which");
   if (notEnglish(q.text)) required.unshift(...first("meta.english").filter((k) => !required.includes(k)));
-  return { type, required, avoid: [...avoid, ...planAvoid].filter((k) => !required.includes(k)), ...(only ? { only } : {}), ...(free ? { free } : {}) };
+  return { type, required, avoid: [...avoid, ...planAvoid].filter((k) => !required.includes(k)), ...(only ? { only } : {}), ...(free ? { free } : {}), ...(noExtra ? { noExtra } : {}) };
 }

@@ -99,4 +99,33 @@ describe("round 9: engine line, the lead first, Stop and counting (Postgres, rea
     const rows = await w.db.$queryRaw<{ q: number }[]>(Prisma.sql`SELECT COALESCE(sum(questions), 0)::int AS q FROM coach_usage_days WHERE "userId" = ${m.id}`);
     assert.equal(rows[0]?.q, 2, "usage = counted answers");
   });
+
+  it("J (follow-up 2): a Stop while the coach is still thinking (no sentence shown) is never counted and gives its burst hit back", async () => {
+    const { m, game } = await fresh("r9-stop-thinking");
+    const clerk = `user_${m.ref}`;
+    const key = `rl:coach-burst:c:${clerk}`;
+    const bucket = async () => Number((await w.db.$queryRaw<{ c: number }[]>(Prisma.sql`SELECT COALESCE(max(count), 0)::int AS c FROM rate_limit_buckets WHERE key = ${key}`))[0]?.c ?? 0);
+    // A normal question takes one hit (the limiter is real here).
+    const first = await w.ask(m, ask(game, 36, "Why was 19.Qd2 a miss?"), { realRateLimit: true, viewer: w.viewerOf(m, { clerkUserId: clerk }) });
+    assert.equal(first.status, 200);
+    assert.equal(await bucket(), 1);
+    const ac = new AbortController();
+    const r = await w.ask(m, ask(game, 36, "Tell me something about this position."), {
+      fault: "slow",
+      signal: ac.signal,
+      realRateLimit: true,
+      viewer: w.viewerOf(m, { clerkUserId: clerk }),
+      deps: { earlyLead: false },
+      onFrame: (f) => {
+        if (f.event === "status" && f.data.phase === "thinking") ac.abort("client");
+      },
+    });
+    assert.equal(framesOf(r.frames, "sentence").length, 0, "no sentence was shown");
+    const row = await w.coachRow(frameOf(r.frames, "meta")!.data.coachMessageRef);
+    assert.equal(row.status, "ABORTED");
+    const usage = await w.db.$queryRaw<{ q: number }[]>(Prisma.sql`SELECT COALESCE(sum(questions), 0)::int AS q FROM coach_usage_days WHERE "userId" = ${m.id}`);
+    assert.equal(usage[0]?.q, 1, "only the first question is counted");
+    // after(): the refund runs once the stream ended (the world runs the request's after() tasks).
+    assert.equal(await bucket(), 1, "the stopped attempt's burst hit is given back");
+  });
 });
