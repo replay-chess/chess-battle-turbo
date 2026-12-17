@@ -403,12 +403,13 @@ export const QUEUE_COPY = {
   finding: "Finding an Opponent",
   studyNote: "Study the position while you wait. You’ll get another 30 s once you’re matched.",
   restarting: "Server update · rejoining in a few seconds",
-  /** fix-r5 F14: the wait is the 60 s skip of the opponent just played, not the rating range. */
+  /** fix-r5 F14: the wait is the 60 s skip of the opponent just played, not the rating range. fix-r7 (staging run 9):
+   * "in about N s" on screen too (the pairing runs on the server's tick, so the second is approximate). */
   heldBanner: (secondsLeft: number | null) =>
     secondsLeft === null
       ? QUEUE_COPY_HELD_UNKNOWN
       : secondsLeft > 0
-        ? `The only player waiting is the one you just played. You can be paired with them again in ${secondsLeft} s, or with anyone new who joins.`
+        ? `The only player waiting is the one you just played. You can be paired with them again in about ${secondsLeft} s, or with anyone new who joins.`
         : "The only player waiting is the one you just played. You can be paired with them again now.",
   /** fix-r6 (staging A8: the status line said "in a few seconds" for a 22 s wait): the seconds when the wait began. */
   heldAnnouncement: (seconds: number | null | undefined) =>

@@ -154,34 +154,51 @@ export function gameTitle(g: GameHit): string {
   return g.opponentRating ? `vs ${legend} (${g.opponentRating})` : `vs ${legend}`;
 }
 
-/** "16 Dec 2026, 09:14" in the member's zone: what tells two games of one day apart. */
-function dayAndTime(d: Date, timeZone: string): string {
+/** "16 Dec 2026, 09:14" (or "…, 09:14:05" with `seconds`) in the member's zone: what tells two games of one day apart. */
+function dayAndTime(d: Date, timeZone: string, seconds = false): string {
   const day = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone });
-  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}), hourCycle: "h23", timeZone });
   return `${day}, ${time}`;
+}
+
+/** "1 move", "12 moves" (fix-r7: the palette read "1 moves"). */
+export function movesLabel(plies: number): string {
+  const n = Math.ceil(plies / 2);
+  return `${n} ${n === 1 ? "move" : "moves"}`;
 }
 
 /**
  * The member's games, scored on the opponent's name (the SQL already matched it, so at least 1). Rows that would read
  * alike (fix-r6, staging 6065f6db m7: four "vs Engine 400 · Lost · 16 Dec 2026") carry the time, then the move count.
+ * fix-r7 (staging run 9: "16 Dec 2026, 14:36 · 2 moves" still twice): then the seconds, then the member's colour, and
+ * as a last resort the game's short reference, until no two rows read the same.
  */
 export function gameResults(q: string, games: readonly GameHit[], timeZone = "UTC"): Ranked[] {
-  const rows = games.map((g) => ({ g, title: cut(gameTitle(g), 120), subtitle: gameSubtitle(g, timeZone) }));
-  const count = (key: (r: (typeof rows)[number]) => string) => {
+  const rows = games.map((g) => ({ g, title: cut(gameTitle(g), 120), subtitle: gameSubtitle(g, timeZone), seconds: false }));
+  const key = (r: (typeof rows)[number]) => `${r.title}|${r.subtitle}`;
+  /** Applies `step` to every row that still reads like another one. */
+  const refine = (step: (r: (typeof rows)[number]) => void) => {
     const n = new Map<string, number>();
     for (const r of rows) n.set(key(r), (n.get(key(r)) ?? 0) + 1);
-    return n;
+    for (const r of rows) if ((n.get(key(r)) ?? 0) >= 2) step(r);
   };
-  const same = count((r) => `${r.title}|${r.subtitle}`);
-  for (const r of rows) {
-    if ((same.get(`${r.title}|${r.subtitle}`) ?? 0) < 2) continue;
-    const word = r.g.result === "WIN" ? "Won" : r.g.result === "LOSS" ? "Lost" : "Drawn";
-    r.subtitle = `${word} · ${dayAndTime(r.g.endedAt, timeZone)}`;
-  }
-  const still = count((r) => `${r.title}|${r.subtitle}`);
-  for (const r of rows) {
-    if ((still.get(`${r.title}|${r.subtitle}`) ?? 0) >= 2 && r.g.plies) r.subtitle = `${r.subtitle} · ${Math.ceil(r.g.plies / 2)} moves`;
-  }
+  const word = (g: GameHit) => (g.result === "WIN" ? "Won" : g.result === "LOSS" ? "Lost" : "Drawn");
+  const compose = (r: (typeof rows)[number], extra: string[]) => `${word(r.g)} · ${dayAndTime(r.g.endedAt, timeZone, r.seconds)}${extra.map((e) => ` · ${e}`).join("")}`;
+  const extras = new Map<(typeof rows)[number], string[]>();
+  const add = (r: (typeof rows)[number], e: string | null) => {
+    const list = extras.get(r) ?? [];
+    if (e) list.push(e);
+    extras.set(r, list);
+    r.subtitle = compose(r, list);
+  };
+  refine((r) => add(r, null)); // the time
+  refine((r) => add(r, r.g.plies ? movesLabel(r.g.plies) : null)); // the move count
+  refine((r) => {
+    r.seconds = true; // the seconds
+    add(r, null);
+  });
+  refine((r) => add(r, r.g.color === "w" ? "as White" : r.g.color === "b" ? "as Black" : null)); // the colour
+  refine((r) => add(r, `#${r.g.ref.slice(-4)}`)); // never two rows alike
   return rows.map(({ g, title, subtitle }) => ({
     type: "game" as const,
     ref: cut(g.ref, 80),

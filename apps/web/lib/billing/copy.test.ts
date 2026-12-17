@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { COACH_LIMITS } from "./coach-limits";
 import {
+  renewalLabel,
   LEGACY_SALES_FAQS,
   MONEY_BACK_COPY,
   MONEY_BACK_DAYS,
@@ -142,5 +143,16 @@ describe("trialMembershipCopy", () => {
     });
     assert.equal(copy?.note, "Your trial ends on 8 Nov. You won't be charged.");
     assert.equal(copy?.dateLabel, "Trial ends");
+  });
+});
+
+// fix-r7 (staging run 9): the legacy profile and the billing card label a past period end "Renewal due".
+describe("renewalLabel", () => {
+  it("a future period end renews; a past one is due; none or a bad date renews", () => {
+    const now = Date.parse("2026-12-17T10:00:00.000Z");
+    assert.equal(renewalLabel("2027-01-22T00:00:00.000Z", now), "Renews on");
+    assert.equal(renewalLabel("2026-11-22T00:00:00.000Z", now), "Renewal due");
+    assert.equal(renewalLabel(null, now), "Renews on");
+    assert.equal(renewalLabel("not a date", now), "Renews on");
   });
 });

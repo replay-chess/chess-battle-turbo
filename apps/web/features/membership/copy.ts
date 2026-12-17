@@ -17,7 +17,7 @@ import {
   yearlySavePercent,
 } from "@/lib/billing/format";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
-import { MONEY_BACK_DAYS, SUPPORT_EMAIL } from "@/lib/billing/copy";
+import { MONEY_BACK_DAYS, renewalLabel, SUPPORT_EMAIL } from "@/lib/billing/copy";
 
 /**
  * The refund sentence of the cancel flow (§4.17 "keep note"). It says what the published Terms and Help say (P11 Q6:
@@ -100,9 +100,10 @@ export function planCardCopy(view: MembershipView, ctx: DateCtx): PlanCardCopy {
   switch (view.state) {
     case "active":
     case "active_yearly":
-      return { title, line: priceLine(view), sub: `Renews on ${longDate(end, ctx)}` };
+      // fix-r7: a period end already past reads "Renewal due" (lib/billing/copy.ts renewalLabel).
+      return { title, line: priceLine(view), sub: `${renewalLabel(end, (ctx.now ?? new Date()).getTime())} ${longDate(end, ctx)}` };
     case "legacy":
-      return { title, line: priceLine(view), sub: `Renews on ${longDate(end, ctx)} · grandfathered, no change unless you ask` };
+      return { title, line: priceLine(view), sub: `${renewalLabel(end, (ctx.now ?? new Date()).getTime())} ${longDate(end, ctx)} · grandfathered, no change unless you ask` };
     case "trial": {
       const first = view.plan.interval === "year" ? YEARLY_PRICE : MONTHLY_PRICE;
       const days = view.trial.daysLeft;

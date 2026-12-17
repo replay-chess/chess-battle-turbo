@@ -230,6 +230,16 @@ export const SUBSCRIBER_FAQS: FaqItem[] = [
   },
 ];
 
+/**
+ * fix-r7 (staging run 9: "Renews on Nov 22, 2026" on 17 Dec 2026): the label of an active plan's period end. A date
+ * already past is not a renewal to come: the record has not heard of the renewal yet (a webhook still to arrive, or a
+ * payment being retried), so it reads "Renewal due" with that date instead of promising a future renewal.
+ */
+export function renewalLabel(periodEnd: string | null | undefined, now: number = Date.now()): "Renews on" | "Renewal due" {
+  const at = periodEnd ? Date.parse(periodEnd) : NaN;
+  return Number.isFinite(at) && at < now ? "Renewal due" : "Renews on";
+}
+
 /** Formats an ISO timestamp as "Sep 10, 2026". Returns "—" for bad input. */
 export function formatBillingDate(iso: string): string {
   const date = new Date(iso);
