@@ -40,6 +40,9 @@
      narrows and the name gives way before the rating, which is never cut. */
   @container g-pchip (width < 300px) {
     .g-pchip > [data-variant]:first-child { display: none; }
+    /* fix-r7 (staging run 9, 700 × 440: "TestPool2…"): the WON / LOST tag gives way before the name; the result card
+       beside the board says the same, so on a bar this narrow the name stays whole. */
+    .g-pchip > .g-tag { display: none; }
     .g-pchip .g-nm__name { min-width: 0; }
     .g-pchip .g-clk { min-width: 64px; padding-inline: 6px; }
   }
@@ -219,6 +222,10 @@
   /* fix-r5 F2: a short side-mode stage (600 × 440: only "DEFEAT" showed) opens the Result sheet by itself, as the folded
      stack layout does; this probe tells GameActionBar so (it reads its computed display). */
   .g-sheetprobe { display: none; }
+  /* fix-r7 (staging run 9: at 700 × 440 the card showed twice, in the panel and in the sheet over the board, reload
+     included): while the Result sheet the panel's card opened is up, the panel's copy is hidden (its room is kept, so
+     nothing moves under the sheet); closed, the panel's card is the one. The sheet itself is portalled out of the zone. */
+  [data-g-result-zone][data-sheet-shown] { visibility: hidden; }
   @container rc-stage (orientation: landscape) and (width >= 590px) and (height <= 460px) {
     .g-sheetprobe { display: block; }
   }

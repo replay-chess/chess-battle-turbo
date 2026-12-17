@@ -6,6 +6,9 @@
 //                                            is patched to accepted (no fetch).
 //   challenge:declined {code, by}            the share page: toast "{name} declined. The link still works for someone
 //                                            else." (D3: the link stays open); elsewhere the same toast.
+//   challenge:invited {code, from, tc}       fix-r7: the opponent of a finished game made a new challenge for this member
+//                                            ("New Challenge with <name>" on the result card): a toast with Accept, which
+//                                            opens the join page (useChallengeInvites, mounted by PlayUserEvents).
 //
 // The share page registers the code it shows (`watchChallenge`), so the global hook (mounted once by the (app) layout
 // for signed-in viewers with `play-hub-v3` on) stays quiet for that code and the page owns the reaction. The global hook
@@ -128,4 +131,46 @@ export function useChallengeEvents(
       release();
     };
   }, [qc, enabled, epoch]);
+}
+
+// ── fix-r7: a new challenge after a finished game (`challenge:invited`) ─────────────────────────────────────────────
+export type ChallengeInvitedFrame = { v: 1; code: string; from: { displayName: string }; tc: string };
+
+/** A frame the toast may act on (its link must be a challenge code). */
+export function invitedFrameOf(frame: unknown): ChallengeInvitedFrame | null {
+  if (!frame || typeof frame !== "object") return null;
+  const f = frame as Partial<ChallengeInvitedFrame>;
+  if (typeof f.code !== "string" || !CODE.test(f.code)) return null;
+  const from = typeof f.from?.displayName === "string" && f.from.displayName.trim() ? f.from.displayName.trim() : "Your opponent";
+  const tc = typeof f.tc === "string" && /^\d{1,2}\+\d{1,2}$/.test(f.tc) ? f.tc : null;
+  return { v: 1, code: f.code, from: { displayName: from }, tc: tc ?? "" };
+}
+
+/** "Martin challenges you to a new game (3+2)". */
+export const invitedToast = (ev: ChallengeInvitedFrame) => `${ev.from.displayName} challenges you to a new game${ev.tc ? ` (${ev.tc})` : ""}`;
+
+/** The join page of an invite. */
+export const invitedHref = (ev: Pick<ChallengeInvitedFrame, "code">) => `/join/${ev.code}`;
+
+/** Subscribes to `challenge:invited` on the user room while mounted (re-subscribes when `epoch` changes). */
+export function useChallengeInvites(onInvite: (ev: ChallengeInvitedFrame) => void, epoch?: string): void {
+  const latest = useRef(onInvite);
+  useEffect(() => {
+    latest.current = onInvite;
+  });
+  useEffect(() => {
+    const rt = getRealtime();
+    if (!rt) return;
+    const release = rt.acquire("user");
+    const off = rt.on<{ useq?: unknown }>("challenge:invited", (raw) => {
+      if (raw && typeof raw === "object" && typeof raw.useq === "number") rt.noteUseq(raw.useq);
+      validateDev("challenge:invited", raw);
+      const ev = invitedFrameOf(raw);
+      if (ev) latest.current(ev);
+    });
+    return () => {
+      off();
+      release();
+    };
+  }, [epoch]);
 }

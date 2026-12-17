@@ -20,7 +20,14 @@ export function PlayerBar({ who, pos, playsAs }: { who: "me" | "opp"; pos: "top"
   const view = useView();
   const bar: BarView = view.bars[who];
   const side: Side = bar.side;
-  const player = useGame((g) => g.state.players[side]);
+  const seat = useGame((g) => g.state.players[side]);
+  // fix-r7 (staging run 9, 360 px: the legend game's opponent bar read "Engine 220…"): in a legend game the engine
+  // plays a side of the real game, so its bar carries that player's name ("Duke Karl of Brunswick", "Kasparov"), not
+  // "Engine 2200 · as …"; the engine's strength (≈2200) stays in the line's title (a long real name would push it
+  // under the result tag).
+  const engineAs = who === "opp" && seat.isBot && playsAs ? playsAs : null;
+  const player = engineAs ? { ...seat, displayName: engineAs } : seat;
+  const asName = engineAs ? undefined : playsAs;
   const ctx = copyCtx(useGame((g) => g.state));
   // Phase 10 (Settings › Pieces "Show material difference"; on without account-v3).
   const materialOn = usePrefs((p) => p.pieces.materialDiff);
@@ -64,26 +71,26 @@ export function PlayerBar({ who, pos, playsAs }: { who: "me" | "opp"; pos: "top"
           title={[
             player.displayName,
             player.rating ? (player.isBot ? `≈${player.rating}` : ratingValue(player.rating, player.provisional)) : null,
-            playsAs ? `as ${playsAs}` : null,
+            asName ? `as ${asName}` : null,
             player.isBot && player.rating ? UNCALIBRATED_NOTE : null,
           ]
             .filter(Boolean)
             .join(" · ")}
         >
           <span className="g-nm__name">{player.displayName}</span>
-          {player.rating && !(player.isBot && player.displayName.includes(String(player.rating))) ? (
+          {player.rating && !engineAs && !(player.isBot && player.displayName.includes(String(player.rating))) ? (
             <span className="g-mono g-soft g-nm__rating" style={{ fontSize: "0.75rem" }} data-testid={`player-rating-${pos}`}>
               {"\u00a0"}
               {player.isBot ? `≈${player.rating}` : ratingValue(player.rating, player.provisional)}
             </span>
           ) : null}
-          {playsAs ? (
+          {asName ? (
             // fix-r6 (staging 6065f6db A12: "· as Morphy" was cut to "as Mor…" at 360): whole or not at all. The empty
             // first item lets the words wrap onto a second line of this one-line box, which hides them (game.css).
             <span className="g-soft g-nm__as" style={{ fontSize: "0.75rem" }} data-testid={`player-as-${pos}`}>
               <span className="g-nm__as-gap" aria-hidden="true" />
               <span className="g-nm__as-t">
-                {"\u00a0"}· as {playsAs}
+                {"\u00a0"}· as {asName}
               </span>
             </span>
           ) : null}

@@ -111,6 +111,11 @@ export const ChallengeCreateBody = z
     color: ColorChoice,
     /** Downgraded to casual by the server when the start is not rated-eligible (§8.5). */
     rated: z.boolean().default(true),
+    /**
+     * fix-r7: the finished FRIEND / ONLINE game this challenge follows ("New Challenge with <name>" on its result card).
+     * The server tells that game's opponent (`challenge:invited` to their user room); the link works as any other.
+     */
+    rematchOf: Ref.optional(),
   })
   .superRefine((b, ctx) => {
     if (b.startFrom === "legend" && !b.positionSlug) ctx.addIssue({ code: "custom", path: ["positionSlug"], message: "Required" });

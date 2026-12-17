@@ -11,7 +11,7 @@ import type { ActionsVariant } from "@repo/game-core/client/viewState";
 import { trackGame } from "@/lib/analytics/game-events";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 import { BUTTONS, copyCtx, RESIGN_TITLE, resignBody } from "../copy";
 import { useController, useDispatch, useGame, usePrefs, useView } from "./GameContext";
@@ -127,16 +127,24 @@ function GameMenu({ actions, variant }: { actions: ActionsVariant; variant: "row
   );
 }
 
-function ResignConfirmBody() {
+function ResignConfirmBody({ inSheet = false }: { inSheet?: boolean } = {}) {
   const controller = useController();
   const dispatch = useDispatch();
   const state = useGame((g) => g.state);
   const ctx = copyCtx(state);
   return (
     <div className="g-pop">
-      <span className="g-pop__title" id="g-resign-title">
-        {RESIGN_TITLE}
-      </span>
+      {inSheet ? (
+        // fix-r7 (staging run 9): in the sheet this visible title is the dialog's title (no hidden twin).
+        <SheetTitle asChild>
+          {/* No id of its own: the dialog's aria-labelledby points at the id Radix gives its title. */}
+          <span className="g-pop__title">{RESIGN_TITLE}</span>
+        </SheetTitle>
+      ) : (
+        <span className="g-pop__title" id="g-resign-title">
+          {RESIGN_TITLE}
+        </span>
+      )}
       <span className="g-body" data-testid="resign-body">
         {resignBody(ctx, state.stakes).replace(`${RESIGN_TITLE} `, "")}
       </span>
@@ -335,8 +343,8 @@ export function GameActionBar({ resultSlots, botActions }: { resultSlots?: Resul
       {a === "over" ? null : <PrimaryActions variant="bar" botActions={botActions} />}
       {a === "spect" || a === "over" ? null : <GameMenu actions={a} variant="bar" />}
       <Sheet open={resignOpen && (mode ? mode === "stack" : stack)} onOpenChange={(open) => dispatch({ type: "resign", open })}>
-        <SheetContent title={RESIGN_TITLE} hideTitle data-testid="resign-confirm-sheet">
-          <ResignConfirmBody />
+        <SheetContent title={RESIGN_TITLE} hideTitle titleInBody data-testid="resign-confirm-sheet">
+          <ResignConfirmBody inSheet />
         </SheetContent>
       </Sheet>
     </div>

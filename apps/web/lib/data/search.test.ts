@@ -255,12 +255,46 @@ describe("fix-r6 palette rows", () => {
     assert.equal(new Set(out.map((r) => `${r.title}|${r.subtitle}`)).size, out.length);
   });
 
+  // fix-r7 (staging run 9: "16 Dec 2026, 14:36 · 2 moves" twice, "14:35 · 1 moves" twice): the seconds, then the
+  // colour, then the short ref; "1 move".
+  it("rows alike to the minute and the move count carry the seconds, then the colour, then the ref; one move is '1 move'", async () => {
+    const { gameResults, movesLabel } = await import("./search");
+    assert.equal(movesLabel(1), "1 move");
+    assert.equal(movesLabel(2), "1 move");
+    assert.equal(movesLabel(3), "2 moves");
+    const g = (ref: string, iso: string, plies: number, color: "w" | "b" = "w"): GameHit => ({ ref, opponentName: "Engine 800", result: "LOSS", endedAt: at(iso), mode: "BOT", color, plies });
+    const out = gameResults("engine", [
+      g("cmxaaaa1", "2026-12-16T14:36:05Z", 3),
+      g("cmxaaaa2", "2026-12-16T14:36:40Z", 3),
+      g("cmxaaaa3", "2026-12-16T14:35:12Z", 1, "w"),
+      g("cmxaaaa4", "2026-12-16T14:35:12Z", 1, "b"),
+      g("cmxaaaa5", "2026-12-16T14:33:09Z", 1),
+      g("cmxaaaa6", "2026-12-16T14:33:09Z", 1),
+    ]);
+    assert.deepEqual(
+      out.map((r) => r.subtitle),
+      [
+        "Lost · 16 Dec 2026, 14:36:05 · 2 moves",
+        "Lost · 16 Dec 2026, 14:36:40 · 2 moves",
+        "Lost · 16 Dec 2026, 14:35:12 · 1 move · as White",
+        "Lost · 16 Dec 2026, 14:35:12 · 1 move · as Black",
+        "Lost · 16 Dec 2026, 14:33:09 · 1 move · as White · #aaa5",
+        "Lost · 16 Dec 2026, 14:33:09 · 1 move · as White · #aaa6",
+      ],
+    );
+    assert.equal(new Set(out.map((r) => `${r.title}|${r.subtitle}`)).size, out.length);
+  });
+
   it("'dragon': the variation that begins with the word scores above lines that only contain it", async () => {
     const { scoreOpening, classifyOpeningQ } = await import("./p11-catalog-rules");
     const q = classifyOpeningQ("dragon");
     const row = (nameNorm: string) => ({ eco: "B70", nameNorm, movesNorm: "e4 c5", isMainline: false });
     assert.ok(scoreOpening(row("sicilian defense: dragon variation"), q) > scoreOpening(row("sicilian defense: accelerated dragon"), q));
     assert.ok(scoreOpening(row("sicilian defense: dragon variation"), q) > scoreOpening(row("pirc defense: austrian attack, dragon formation"), q));
+    // fix-r7 (staging run 9: "…Dragon Variation, Accelerated Dragon" came first): the variation above its sub-variations,
+    // both mainline rows of the catalogue.
+    const main = (nameNorm: string) => ({ ...row(nameNorm), isMainline: true });
+    assert.ok(scoreOpening(main("sicilian defense: dragon variation"), q) > scoreOpening(main("sicilian defense: dragon variation, accelerated dragon"), q));
   });
 
   it("openings keep the catalogue's order inside their score (the palette re-scores titles alike)", () => {

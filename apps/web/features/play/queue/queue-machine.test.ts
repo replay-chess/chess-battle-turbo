@@ -144,7 +144,7 @@ describe("queueReducer", () => {
     assert.equal(timed.held?.seconds, 22);
     assert.equal(announcement(timed, "5+3"), "The only player waiting is the one you just played. You can be paired with them again in about 22 s, or with anyone new who joins.");
     assert.doesNotMatch(announcement(timed, "5+3"), /a few seconds/);
-    assert.equal(QUEUE_COPY.heldBanner(12), "The only player waiting is the one you just played. You can be paired with them again in 12 s, or with anyone new who joins.");
+    assert.equal(QUEUE_COPY.heldBanner(12), "The only player waiting is the one you just played. You can be paired with them again in about 12 s, or with anyone new who joins.");
     const widened = run([ok(), { type: "held", until: held.until }, { type: "status", range: ev["queue:status"].range, merged: false }]);
     assert.equal(widened.state, "widened");
     assert.match(announcement(widened, "5+3"), /the one you just played/, "the widening never explains this wait");

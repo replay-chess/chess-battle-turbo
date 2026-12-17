@@ -24,6 +24,13 @@ export interface ClockView {
   pending?: boolean;
 }
 
+/**
+ * fix-r7 (staging run 9): the text of a pending clock. Round 6 only coloured the checkpoint's digits transparent, so the
+ * server's older (higher) value was still the chip's text for 70-300 ms after a reload. No digits until resume().
+ */
+export const CLOCK_PENDING_TEXT = "–:––";
+
+
 export interface ClockSource {
   subscribe(side: Side, listener: () => void): () => void;
   get(side: Side): ClockView;
@@ -54,7 +61,7 @@ export function clockSourceFor(controller: GameController): ClockSource {
     const ms = running ? remaining(s.clocks, side, at) : Math.max(0, s.clocks[side]);
     const idle = !running && (s.frozen !== null || s.clocks.run === null || s.phase !== "playing");
     const view: ClockView = { text: formatClock(ms), ms, tone: clockTone(ms, running), running, idle, low: running && ms < LOW_TIME_MS };
-    return store.getState().bot?.clocksPending ? { ...view, pending: true } : view;
+    return store.getState().bot?.clocksPending ? { ...view, text: CLOCK_PENDING_TEXT, tone: "default", low: false, pending: true } : view;
   }
 
   function refresh(): boolean {

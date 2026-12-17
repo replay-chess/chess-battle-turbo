@@ -11,7 +11,9 @@
 //     2026-12-16: at 768 × 723 the legend card sat in a 172 px scroller over a 136 px list, "More below" over its
 //     heading): a card that scrolls leaves the list no more than a sliver, and the cue never covers the title;
 //   - side mode on a short stage (≤ 460 px: 600 × 440 showed only "DEFEAT") opens the Result sheet by itself, with the
-//     title and every CTA on screen in it.
+//     title and every CTA on screen in it;
+//   - fix-r7: one card on screen at every size (the panel's copy is hidden while its sheet is open), reloads at
+//     700 × 440 and 600 × 440 included, with no player name cut there.
 //
 // Variants and their source:
 //   bot (real)             member A: POST /api/games (bot), resigned through PLAY-4 complete, /game/<ref> loaded
@@ -150,6 +152,8 @@ async function expectCard(page: Page, label: string, opts: { autoSheet?: boolean
 
   // Let a lazily loaded slot (review primary, teaser) settle before measuring.
   await page.waitForTimeout(400);
+  // fix-r7 (staging run 9, 700 × 440: the card showed twice, in the panel and in the sheet over the board): one card.
+  expect(await page.getByTestId("game-result-title").filter({ visible: true }).count(), `${label}: one result card on screen`).toBe(1);
   const m = await measure(page);
   expect(m.title, `${label}: the result title is on screen`).toBe(true);
   expect(m.cueOverTitle, `${label}: "More below" never covers the title`).toBe(false);
@@ -286,6 +290,58 @@ test("result card · bot (real game): reachable at every size @p2", async ({ pag
   await helper.resign();
   await expect(helper.gameResult()).toBeVisible({ timeout: 15_000 });
   await eachSize(page, testInfo.project.name, "bot (real)");
+});
+
+/**
+ * fix-r7 (staging run 9): at 700 × 440 the finished game's card showed twice after a reload (the panel's copy behind the
+ * Result sheet that a short side-mode stage opens by itself), and the player name read "TestPool2…". Reloaded at
+ * 700 × 440 and 600 × 440: one card with the sheet open, one with it closed, and no name cut in the bars.
+ */
+async function expectOneCardAfterReload(page: Page, label: string): Promise<void> {
+  for (const size of [
+    { width: 700, height: 440 },
+    { width: 600, height: 440 },
+  ]) {
+    const at = `${label} ${size.width}×${size.height} after a reload`;
+    await page.setViewportSize(size);
+    await page.reload();
+    await expect(page.getByTestId("game-result-title").filter({ visible: true }).first(), `${at}: the result title`).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("result-sheet"), `${at}: the Result sheet opens by itself`).toBeVisible({ timeout: 5_000 });
+    await page.waitForTimeout(400);
+    expect(await page.getByTestId("game-result-title").filter({ visible: true }).count(), `${at}: one card with the sheet open`).toBe(1);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("result-sheet")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(await page.getByTestId("game-result-title").filter({ visible: true }).count(), `${at}: one card with the sheet closed`).toBe(1);
+    const cut = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".g-pchip .g-nm__name")]
+        .filter((n) => n.getBoundingClientRect().width > 0 && n.scrollWidth > n.clientWidth + 1)
+        .map((n) => n.textContent ?? ""),
+    );
+    expect(cut, `${at}: no player name is cut`).toEqual([]);
+  }
+}
+
+test("result card · bot (real game): one card after a reload at 700 × 440 and 600 × 440 @p2", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== DESKTOP, `runs on ${DESKTOP}`);
+  test.setTimeout(180_000);
+  await member(page);
+  const res = await page.request.post("/api/games", {
+    data: { mode: "BOT", start: { kind: "initial" }, color: "w", botElo: 400, tc: { initialSeconds: 300, incrementSeconds: 0 } },
+    headers: { "Idempotency-Key": randomUUID() },
+  });
+  expect(res.status(), await res.text()).toBe(201);
+  const ref = ((await res.json()) as { data: { game: { ref: string } } }).data.game.ref;
+  await gotoStable(page, `/game/${ref}`);
+  const helper = new ChessBoardHelper(page);
+  await helper.waitForTurn("w", 30_000);
+  await helper.makeMove("e2", "e4");
+  await helper.waitForTurn("w", 60_000);
+  const completed = page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/games\/[^/]+\/complete$/.test(new URL(r.url()).pathname), { timeout: 60_000 });
+  await helper.resign();
+  await expect(helper.gameResult()).toBeVisible({ timeout: 15_000 });
+  expect((await completed).status()).toBe(200);
+  await expectOneCardAfterReload(page, "bot (real)");
 });
 
 test("result card · legend practice with the comparison (real game): reachable at every size @p8", async ({ page }, testInfo) => {

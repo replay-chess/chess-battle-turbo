@@ -205,6 +205,7 @@ describe("registry", () => {
       "review:text_ready",
       "challenge:accepted",
       "challenge:declined",
+      "challenge:invited",
       "prefs:updated",
       // P10 (phase-10 §5.4)
       "profile:updated",

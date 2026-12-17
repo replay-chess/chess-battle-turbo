@@ -1925,6 +1925,10 @@
             "default": true,
             "type": "boolean"
           },
+          "rematchOf": {
+            "pattern": "^c[a-z0-9]{20,31}$",
+            "type": "string"
+          },
           "sharedCode": {
             "pattern": "^[0-9a-hjkmnp-tv-z]{8}$",
             "type": "string"
@@ -19277,6 +19281,10 @@
                   "rated": {
                     "default": true,
                     "type": "boolean"
+                  },
+                  "rematchOf": {
+                    "pattern": "^c[a-z0-9]{20,31}$",
+                    "type": "string"
                   },
                   "sharedCode": {
                     "pattern": "^[0-9a-hjkmnp-tv-z]{8}$",

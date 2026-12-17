@@ -129,6 +129,8 @@ export const EMIT_EVENTS = {
   // P9 (phase-09 plan §7.3, §7.4): the web (kid `web`) answers to a challenge and the synced-preferences version.
   "challenge:accepted": userSpec("challenge:accepted"),
   "challenge:declined": userSpec("challenge:declined"),
+  // fix-r7: a new challenge after a finished game, to that game's opponent (CHL-1 `rematchOf`).
+  "challenge:invited": userSpec("challenge:invited"),
   "prefs:updated": userSpec("prefs:updated"),
   // P10 (phase-10 plan §5.4, §7.4): the web (kid `web`) emits profile and block changes; the worker (kid `wk`) the
   // export and milestone events. `entitlement:changed` (P4, above) gained an optional `cause`.

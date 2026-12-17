@@ -139,12 +139,22 @@ function variationStarts(nameNorm: string, q: string): boolean {
   return i >= 0 && nameNorm.slice(i + 2).startsWith(q);
 }
 
+/**
+ * fix-r7 (staging run 9: "dragon" still put "Sicilian Defense: Dragon Variation, Accelerated Dragon" above the plain
+ * "Sicilian Defense: Dragon Variation"): both begin their variation with the word, so the catalogue order decided. The
+ * variation itself (no ", <sub-variation>") now ranks above its sub-variations.
+ */
+function variationBonus(nameNorm: string, q: string): number {
+  if (!variationStarts(nameNorm, q)) return 0;
+  return nameNorm.slice(nameNorm.indexOf(": ") + 2).includes(", ") ? 40 : 45;
+}
+
 /** P8 §8.9 score; 0 means no match (mainline alone is not a match). */
 export function scoreOpening(row: OpeningScoreInput, q: OpeningQuery): number {
   let score = 0;
   if (q.kind === "eco" && row.eco === q.eco) score += 1000;
   if (q.kind === "moves" && row.movesNorm.startsWith(q.moves)) score += 500;
-  if (q.kind === "name" && row.nameNorm.includes(q.name)) score += 100 + (row.nameNorm.startsWith(q.name) ? 50 : variationStarts(row.nameNorm, q.name) ? 40 : 0);
+  if (q.kind === "name" && row.nameNorm.includes(q.name)) score += 100 + (row.nameNorm.startsWith(q.name) ? 50 : variationBonus(row.nameNorm, q.name));
   if (row.isMainline) score += 10;
   return score > 10 ? score : 0;
 }

@@ -381,6 +381,12 @@ export function resignBody(c: CopyCtx, stakes?: GameStakes | null): string {
 const REVIEW_STILL = "The coach will still review it.";
 export const RESIGN_TITLE = "Resign this game?";
 
+/** fix-r7 (staging run 9: the button swapped with no word of why): the one line under "New Challenge with <name>". */
+export const REMATCH_CLOSED = {
+  window: "The rematch window has closed",
+  left: (name: string) => `${name} has left the game`,
+} as const;
+
 // ── result card ──
 
 export const KIND_LABEL: Record<ResultView["kind"], string> = {

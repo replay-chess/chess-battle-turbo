@@ -141,6 +141,8 @@ export const SHARE_COPY = {
   cancelling: "Cancelling…",
   joined: "Your friend joined",
   goToBoard: "Go to the Board",
+  /** fix-r7: the action of the "challenges you to a new game" toast (opens the join page). */
+  accept: "Accept",
   expiredEyebrow: "Link expired",
   expiredBody: "Challenge links last 24 hours. Nobody used this one.",
   newLinkLong: "Create a New Link",

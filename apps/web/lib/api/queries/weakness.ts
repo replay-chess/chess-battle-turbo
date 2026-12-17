@@ -12,11 +12,14 @@
 //
 // Responses are checked against the zod schema in dev and test only (`NODE_ENV === "production" ? undefined : …` at the
 // call site, so the minifier drops the schema and zod from the production chunks).
+import { useSyncExternalStore } from "react";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import type { RecomputeBody, RecomputeResponse, WeaknessPayload } from "@repo/contracts/http/weakness";
 import { RecomputeResponse as RecomputeResponseSchema, WeaknessPayload as WeaknessPayloadSchema } from "@repo/contracts/http/weakness";
 import { fallbackInterval, type FallbackSchedule, type PollQuery } from "@/lib/realtime/fallback-interval";
 import { useConnection } from "@/lib/realtime/useConnection";
+import { outboxUser } from "@/lib/offline/active-user";
+import { echoedWeakness, echoNewerThan, subscribeTrainingEcho, trainingEchoVersion } from "@/lib/offline/training-echo";
 import { api } from "../client";
 import { endpoints } from "../endpoints";
 import { qk } from "../keys";
@@ -67,7 +70,10 @@ export function weaknessQuery(o: { socketLive?: boolean } = {}) {
   return queryOptions({
     queryKey: qk.train.weakness(),
     queryFn: ({ signal }): Promise<WeaknessPayload> => fetchWeakness(signal),
-    staleTime: (query) => weaknessStaleTime(query.state.data as WeaknessPayload | undefined),
+    // fix-r7: a payload older than the rating this tab's last grade answered (a navigation during the grade, Back) is
+    // stale at once, so the profile refetches it (lib/offline/training-echo.ts).
+    staleTime: (query) =>
+      echoNewerThan(outboxUser(), query.state.dataUpdatedAt) ? 0 : weaknessStaleTime(query.state.data as WeaknessPayload | undefined),
     gcTime: WEAKNESS_GC_MS,
     refetchOnWindowFocus: true,
     refetchInterval: (query) => weaknessPollInterval(query, socketLive),
@@ -76,10 +82,17 @@ export function weaknessQuery(o: { socketLive?: boolean } = {}) {
   });
 }
 
-/** The profile screen's read: the RSC-seeded cache (never suspends on first paint), polling only without a socket. */
+/**
+ * The profile screen's read: the RSC-seeded cache (never suspends on first paint), polling only without a socket.
+ * fix-r7: a payload older than the puzzle rating this tab's last grade answered shows that rating from the first paint
+ * (read-your-writes; the refetch its stale time starts then brings the server's own payload).
+ */
 export function useWeaknessQuery() {
   const conn = useConnection();
-  return useSuspenseQuery(weaknessQuery({ socketLive: conn === "live" }));
+  const q = useSuspenseQuery(weaknessQuery({ socketLive: conn === "live" }));
+  // Re-renders when the tab learns a newer rating after this screen mounted (the server render knows none: 0).
+  useSyncExternalStore(subscribeTrainingEcho, trainingEchoVersion, () => 0);
+  return { ...q, data: echoedWeakness(q.data, q.dataUpdatedAt, outboxUser()) };
 }
 
 /** TR-12: Retry, "Include bullet games", the orphaned auto-build. 429 carries `retryAfterSec`. */

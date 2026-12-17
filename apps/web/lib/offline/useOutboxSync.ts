@@ -12,6 +12,7 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { setOutboxUser } from "./active-user";
 import { listenCrossTab } from "./crossTab";
+import { clearOutboxPendingMark, outboxPendingMarked, trainingReadsSettled } from "./outbox-pending";
 
 /** localStorage hint written by the outbox (lib/offline/outbox.ts hintKey). */
 function hintedPending(userRef: string): boolean | null {
@@ -59,15 +60,21 @@ export function useOutboxSync(userRef: string | null | undefined): void {
       return loading;
     };
 
-    const flushIfQueued = (opts?: { keepalive?: boolean }) => {
+    const flushIfQueued = (opts?: { keepalive?: boolean }): Promise<unknown> | null => {
       flushLessonsIfQueued(userRef, opts);
       flushDrillsIfQueued(userRef, opts);
       const hint = hintedPending(userRef);
-      if (hint === false && !runtime) return;
-      void load().then((rt) => (disposed ? undefined : rt.flush(opts)));
+      if (hint === false && !runtime) return null;
+      const sent = load().then((rt) => (disposed ? undefined : rt.flush(opts)));
+      void sent.catch(() => undefined);
+      return sent;
     };
 
-    flushIfQueued();
+    // fix-r7: the mount flush ends the "a graded attempt is still on its way" mark of the layout's inline script
+    // (lib/offline/outbox-pending.ts) once it was answered and the training reads it made stale came back.
+    const first = flushIfQueued();
+    if (!first || !outboxPendingMarked()) clearOutboxPendingMark();
+    else void first.catch(() => undefined).then(() => trainingReadsSettled(qc)).finally(clearOutboxPendingMark);
     const onOnline = () => flushIfQueued();
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flushIfQueued({ keepalive: true });

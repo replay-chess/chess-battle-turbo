@@ -301,3 +301,55 @@ export async function challengeOptionsOf(record: ChallengeRecord): Promise<Chall
   }
   return { startFrom: "start", ...base };
 }
+
+// ── fix-r7: a new challenge after a finished game reaches that game's opponent ──────────────────────────────────────
+// Staging run 9: "New Challenge with <name>" on a result card made a link the creator had to send by hand, although
+// the opponent was often still on the same result card. CHL-1 with `rematchOf` (the finished game's ref) now tells
+// that opponent through `challenge:invited` to their user room; a tab of theirs shows a toast with Accept (the join
+// page). Only for a FRIEND / ONLINE game the creator played and that has ended, never between players who block each
+// other; the link itself is the same as any other.
+
+/** The opponent of `creatorId` in their finished FRIEND / ONLINE game `gameRef`, or null (not theirs, live, a bot…). */
+export async function rematchOpponent(creatorId: bigint, gameRef: string): Promise<{ userRef: string } | null> {
+  const rows = await rawDb(prisma).$queryRaw<{ userRef: string }[]>(Prisma.sql`
+    SELECT u."referenceId" AS "userRef"
+      FROM games g
+      JOIN game_players me ON me."gameId" = g.id AND me."userId" = ${creatorId}
+      JOIN game_players opp ON opp."gameId" = g.id AND opp."userId" <> ${creatorId}
+      JOIN users u ON u.id = opp."userId"
+     WHERE g."referenceId" = ${gameRef}
+       AND me.mode::text IN ('FRIEND', 'ONLINE')
+       AND me."endedAt" IS NOT NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM user_blocks b
+          WHERE (b."blockerId" = ${creatorId} AND b."blockedId" = opp."userId") OR (b."blockerId" = opp."userId" AND b."blockedId" = ${creatorId}))
+     LIMIT 1`);
+  return rows[0] ?? null;
+}
+
+/** The `/internal/emit` body of `challenge:invited` (dedupe: one frame per link). */
+export function challengeInvitedBody(e: { code: string; toRef: string; fromName: string; tc: string }) {
+  return {
+    v: 1 as const,
+    targets: [{ userRef: e.toRef }],
+    event: "challenge:invited" as const,
+    data: { v: 1 as const, code: e.code, from: { displayName: clipDisplayName(e.fromName.trim() || "Your friend") }, tc: e.tc.slice(0, 8) },
+    dedupeKey: `chl:${e.code}:challenge:invited`,
+  };
+}
+
+/** Tells the finished game's opponent about the new challenge; never throws (the link works without it). */
+export async function emitChallengeInvited(e: { creatorId: bigint; gameRef: string; code: string; fromName: string; tc: string }): Promise<boolean> {
+  try {
+    const opp = await rematchOpponent(e.creatorId, e.gameRef);
+    if (!opp) return false;
+    const res = await internalFetch("/internal/emit", {
+      body: challengeInvitedBody({ code: e.code, toRef: opp.userRef, fromName: e.fromName, tc: e.tc }),
+      timeoutMs: CHALLENGE_EMIT_TIMEOUT_MS,
+      ...(emitFetch ? { fetchImpl: emitFetch } : {}),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

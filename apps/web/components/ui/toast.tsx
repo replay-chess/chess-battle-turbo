@@ -15,6 +15,10 @@ export type NotifyOptions = {
   onUndo?: () => void;
   /** Replaces a toast with the same id instead of stacking. */
   id?: string | number;
+  /** fix-r7: a toast that asks for an answer (a challenge invite) stays longer than its type's default. */
+  duration?: number;
+  /** fix-r7: a specific test id (default `toast-<type>`). */
+  testId?: string;
 };
 
 const ICONS: Record<ToastIconName, typeof Check> = { Check, Info, TriangleAlert, WifiOff, Trophy, Undo2 };
@@ -46,7 +50,8 @@ export function ToastBody({ text, duration }: { text: React.ReactNode; duration:
 }
 
 function show(type: ToastType, text: React.ReactNode, opts: NotifyOptions = {}) {
-  const { duration, icon: iconName, tone } = TOAST_TYPES[type];
+  const { duration: typeDuration, icon: iconName, tone } = TOAST_TYPES[type];
+  const duration = opts.duration ?? typeDuration;
   const Icon = ICONS[iconName];
   const action =
     type === "undo"
@@ -61,7 +66,7 @@ function show(type: ToastType, text: React.ReactNode, opts: NotifyOptions = {}) 
     action,
     duration,
     id: opts.id,
-    testId: `toast-${type}`,
+    testId: opts.testId ?? `toast-${type}`,
   };
   const body = <ToastBody text={text} duration={duration} />;
   switch (type) {

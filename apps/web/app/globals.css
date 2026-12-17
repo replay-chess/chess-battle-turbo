@@ -582,6 +582,11 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
   transition-duration: 0.01ms !important;
 }
 
+/* fix-r7 (staging run 9): a full load while a graded attempt is still on its way (the (app) layout's inline script sets
+   the attribute from the outbox hint; useOutboxSync clears it once the queue was sent and the training reads came
+   back): the numbers the grade moves are not painted from the server's older read. lib/offline/outbox-pending.ts. */
+html[data-outbox-pending] [data-outbox-sensitive] { visibility: hidden; }
+
 /* Footer directory-badge carousel (see app/components/DirectoryBadges.tsx). */
 .rc-marquee {
   overflow: hidden;

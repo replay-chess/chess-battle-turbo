@@ -6,6 +6,7 @@ import { PendingBotCompletes } from "@/features/game/local/pendingCompletes";
 import { PlayUserEvents } from "@/features/play/challenge/PlayUserEvents";
 import { serverBuildId } from "@/lib/api/context";
 import { OutboxSync } from "@/lib/offline/useOutboxSync";
+import { outboxPendingScript } from "@/lib/offline/outbox-pending";
 import { qk } from "@/lib/api/keys";
 import { getViewer } from "@/lib/auth/viewer";
 import { meDataOf } from "@/lib/auth/viewer-dto";
@@ -56,6 +57,9 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
           <PrefsBootstrap />
           {viewer ? <PendingBotCompletes /> : null}
           {viewer ? <OutboxSync userRef={viewer.ref} /> : null}
+          {/* fix-r7: before the first paint, a graded attempt still queued on this device hides the numbers it moves
+              (lib/offline/outbox-pending.ts); useOutboxSync clears the mark once the queue was answered. */}
+          {viewer ? <script dangerouslySetInnerHTML={{ __html: outboxPendingScript(viewer.ref) }} /> : null}
           {viewer && flags["play-hub-v3"] ? <PlayUserEvents /> : null}
           <SystemNoticeRoot />
           <AppPwaRoots userRef={viewer?.ref ?? null} />

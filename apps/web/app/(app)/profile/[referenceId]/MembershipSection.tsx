@@ -38,7 +38,7 @@ import {
   type PlanChange,
   type PlanChangePreview,
 } from "@/lib/billing/subscription-action-rules";
-import { trialMembershipCopy } from "@/lib/billing/copy";
+import { renewalLabel, trialMembershipCopy } from "@/lib/billing/copy";
 import { MembershipModal } from "./MembershipModal";
 import { chromeClass, useChrome } from "@/components/shell/chrome-context";
 
@@ -418,7 +418,7 @@ export function MembershipSection() {
       ? "Access"
       : cancelling
         ? "Access until"
-        : "Renews on";
+        : renewalLabel(view.periodEnd);
   const priceLabel =
     view.priceCents !== null && view.interval
       ? describePlanPrice({ interval: view.interval, priceCents: view.priceCents })

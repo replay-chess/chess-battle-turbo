@@ -252,6 +252,20 @@ export const ChallengeDeclinedEvent = z.object({
 });
 export type ChallengeDeclinedEvent = z.infer<typeof ChallengeDeclinedEvent>;
 
+/**
+ * fix-r7 (staging run 9: "New Challenge with <name>" after a finished game reached the opponent only if the link was
+ * sent by hand): the web (kid `web`) tells the opponent of that game, in their user room, that the other player made a
+ * new challenge for them (CHL-1 with `rematchOf`); a tab shows a toast with Accept, which opens the join page `/join/<code>`.
+ * `tc` is the clock label ("3+2").
+ */
+export const ChallengeInvitedEvent = z.object({
+  v: z.literal(1),
+  code: ChallengeCodeWire,
+  from: z.object({ displayName: EventName }),
+  tc: z.string().min(1).max(8),
+});
+export type ChallengeInvitedEvent = z.infer<typeof ChallengeInvitedEvent>;
+
 /** Another device changed the viewer's preferences: a tab refetches `qk.prefs()` only when its version is lower (AP-24). */
 export const PrefsUpdatedEvent = z.object({
   v: z.literal(1),
@@ -325,6 +339,7 @@ export const USER_EVENTS = {
   "review:text_ready": ReviewTextReadyEvent,
   "challenge:accepted": ChallengeAcceptedEvent,
   "challenge:declined": ChallengeDeclinedEvent,
+  "challenge:invited": ChallengeInvitedEvent,
   "prefs:updated": PrefsUpdatedEvent,
   // P10
   "profile:updated": ProfileUpdatedEvent,
@@ -366,6 +381,8 @@ export const USER_EVENT_BUDGETS = {
   "review:text_ready": 120,
   "challenge:accepted": 120,
   "challenge:declined": 96,
+  // fix-r7: worst case 94 B (a 32-byte name, a 5-character clock label; test/user.p9.test.ts).
+  "challenge:invited": 112,
   "prefs:updated": 32,
   "profile:updated": 120,
   "blocks:changed": 64,
