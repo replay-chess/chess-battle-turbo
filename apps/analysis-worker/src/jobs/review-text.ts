@@ -1252,11 +1252,12 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
           if (reason === "not_entitled" || reason === "member_cap") {
             ctx.telemetry.metric("count", "worker.review_text.skipped", 1, { source: "run", reason });
           }
-          // (Round 9 item K: the server's text asked for on purpose, llm:false, is the review's text: READY.)
-          const w: WriteInput = { plan: serverPlan(loaded, color, template, reason === "server" ? "READY" : "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
+          // (Round 9 item K: READY stays the model's (packages/db review-text: "READY text must be model-written"); the
+          // server's text asked for on purpose, llm:false, is stored TEMPLATE like the gates' (owner decision, hand-back).)
+          const w: WriteInput = { plan: serverPlan(loaded, color, template, "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
           const gate = reason === "server" ? "disabled" : reason;
           logFallback({ status: w.plan.status, reasons: [GATE_REASON[gate]] }, "info");
-          await commit(ctx, loaded, w, { status: w.plan.status, reason, fallbackReasons: [GATE_REASON[gate]] });
+          await commit(ctx, loaded, w, { status: w.plan.status, reason: gate, fallbackReasons: [GATE_REASON[gate]] });
           await announce(ctx, deps, loaded, w, { ms: ctx.clock.now() - started, regenerated: false });
           return "done";
         };

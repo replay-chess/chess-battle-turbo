@@ -56,7 +56,7 @@ const FROZEN: Readonly<Record<number, string>> = {
   8: "aa827349658b216041792163ffc95b6fdc7a2ce954f1d60a1e58dd32ad27d1eb",
   // Round 8: new and reworded game claims (threats by SEE, pressure, relative pins, quiet-move notes, verdict tails).
   9: "fd233d2faa3bdcc32d16c6caee35934916a6f5b69e6beb9a11132ac05c5cbd91",
-  10: "06b8d4a7753219e80b27ccf89331a2444b07df254ca7a687a7b9ae7eb04e31b8",
+  10: "82163fefc104f9530e2ac3881842f4875cb4e3e78589530cf07e3992b3bf0377",
 };
 
 function frozenBytes(): string {
