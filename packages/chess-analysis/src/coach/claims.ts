@@ -2261,7 +2261,8 @@ function structureClaims(t: TurnCtx): void {
     let e = i + 1;
     while (e < steps.length && steps[e - 1]!.captured) e++;
     const what = m.captured === "p" ? `it takes ${m.color === user ? "your opponent's" : "your"} pawn on ${m.to}` : `it attacks ${theRefEnemy(m.after, hit[0]!, user)}`;
-    const text = `In ${quote(steps.slice(0, Math.max(e, 2)))}, ${steps[i]!.label} is a pawn break: ${what}.`;
+    // (Round 10: the line's own first move needs no "In 6.d4, 6.d4 …" frame.)
+    const text = i === 0 ? `The engine's move here, ${steps[0]!.label}, is a pawn break: ${what}.` : `In ${quote(steps.slice(0, Math.max(e, 2)))}, ${steps[i]!.label} is a pawn break: ${what}.`;
     if (t.passes && !t.passes(text)) continue;
     if (b.add("plan", `struct.break.${i}`, text, {}, steps.slice(0, Math.max(e, 2)).map((x) => x.san))) k++;
   }

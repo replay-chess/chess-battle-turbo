@@ -1556,7 +1556,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       mergeAnnotations(annotations, ann);
     }
     // Round 9 follow-up 4e (#7, #20: the same answer again and nothing more): a reused answer ends with the next step.
-    if (replay && sentences.length > 0 && sentences.length < COACH_SENTENCES_MAX) {
+    // (Round 10: not on the general thread, where "the engine's line from here" points at no position.)
+    if (replay && sentences.length > 0 && sentences.length < COACH_SENTENCES_MAX && p.question.scope === "game") {
       const next = nextStepText(classifyQuestion(p.question.text, { chipKey: p.question.chipKey }));
       if (verifySentence(next, storedScope()).ok) {
         const i = sentences.length;
