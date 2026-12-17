@@ -442,6 +442,10 @@ async function clearInTx(tx: Tx, userId: bigint): Promise<P07ClearReport> {
            (SELECT count(*)::int FROM coach_messages WHERE "userId" = ${userId}) AS messages`);
   await tx.$executeRaw(Prisma.sql`DELETE FROM coach_threads WHERE "userId" = ${userId}`);
   const usageDays = await tx.$executeRaw(Prisma.sql`DELETE FROM coach_usage_days WHERE "userId" = ${userId}`);
+  // Round 9 clean-up (item 1): the background review-text budget too. A persona reset is exact: a pool user that the
+  // day's earlier runs took to the per-day cap (15 texts) got the server's COMPOSED text instead of the model's
+  // (the final batch queues the model only under the cap), and review-llm-text.spec read that as a lost READY.
+  await tx.$executeRaw(Prisma.sql`DELETE FROM coach_review_text_days WHERE "userId" = ${userId}`);
   // Queued or finished REVIEW_TEXT rows of this user's sides (by the job's user, or a game the user plays).
   const reviewTextJobs = await tx.$executeRaw(Prisma.sql`
     DELETE FROM jobs j

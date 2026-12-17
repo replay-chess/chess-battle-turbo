@@ -358,3 +358,22 @@ export async function checkRateLimit(
   if (denied) return { allowed: false, retryAfterSec: denied.retryAfterSec, bucket: denied.bucket };
   return failedOpen ? { allowed: true, retryAfterSec: 0, failedOpen: true } : { allowed: true, retryAfterSec: 0 };
 }
+
+/**
+ * Round 9 item J (run 8: Stop + Try again tripped `coach-burst`): gives one hit back to a user bucket (an attempt that
+ * was stopped before any text counts nowhere). Best effort: an error is ignored, the window is never pushed below 0 and
+ * an expired window is left alone.
+ */
+export async function refundRateLimit(spec: RateLimitSpec, subject: RateLimitSubject, deps: Pick<RateLimitDeps, "query"> & { exec?: (sql: string, key: string) => Promise<unknown> } = {}): Promise<void> {
+  assertRateLimitSpec(spec);
+  const table = tableFor(storeFor(spec));
+  const exec =
+    deps.exec ??
+    (async (sql: string, key: string) => {
+      const { prisma } = await import("@/lib/prisma");
+      return prisma.$executeRawUnsafe(sql, key);
+    });
+  const sql = `UPDATE "${table}" SET "count" = GREATEST("count" - 1, 0) WHERE "key" = $1 AND "resetAt" > (now() AT TIME ZONE 'UTC')`;
+  await Promise.all(keysFor(spec, subject, "").map((key) => exec(sql, key).catch(() => undefined)));
+}
+

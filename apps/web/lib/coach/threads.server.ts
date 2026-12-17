@@ -180,8 +180,16 @@ export async function requestStop(db: Db, viewer: Pick<Viewer, "id">, ref: strin
       UPDATE coach_messages c SET "stopRequestedAt" = COALESCE(c."stopRequestedAt", ${at(now)})
         FROM target WHERE c.id = target.id AND target.status = 'STREAMING'::"CoachMessageStatus"
       RETURNING c.id
+    ), late AS (
+      -- Round 9 item J (run 8: Stop after the first sentence, the server had already finished; Try again → 409 and the
+      -- bubble silently became the whole answer): a Stop that comes just after the answer finished still stops it for
+      -- the member: the answer is ABORTED (what was shown stays, Try again asks afresh).
+      UPDATE coach_messages c SET status = 'ABORTED'::"CoachMessageStatus", "stopRequestedAt" = ${at(now)}
+        FROM target WHERE c.id = target.id AND target.status = 'COMPLETE'::"CoachMessageStatus"
+         AND c."createdAt" > ${at(now)} - interval '${Prisma.raw(String(LATE_STOP_SEC))} seconds'
+      RETURNING c.id
     )
-    SELECT (SELECT count(*) FROM target) AS found, (SELECT count(*) FROM stop) AS stopped`)
+    SELECT (SELECT count(*) FROM target) AS found, (SELECT count(*) FROM stop) + (SELECT count(*) FROM late) AS stopped`)
     )[0];
   let r = await once();
   // A Stop by clientId can arrive before the ask has stored its question (a Stop at 0.4 s, the ask still in auth or
@@ -193,6 +201,9 @@ export async function requestStop(db: Db, viewer: Pick<Viewer, "id">, ref: strin
   if (!r || num(r.found) === 0) return "not_found";
   return num(r.stopped) > 0 ? "stopped" : "noop";
 }
+
+/** Round 9 item J: a Stop this soon after the answer was claimed still stops a finished answer (45 s answer + 30 s). */
+export const LATE_STOP_SEC = 75;
 
 /** How long a Stop by clientId waits for its question to be stored, and how often it looks (round 8). */
 const STOP_WAIT_MS = 4_000;

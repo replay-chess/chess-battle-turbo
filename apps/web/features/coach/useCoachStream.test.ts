@@ -386,7 +386,7 @@ describe("runCoachRequest: pre-stream errors and the one resend", () => {
     assert.ok(lastTurn(s).sentences.length > 0);
   });
 
-  it("M4: Stop before `meta`, then Try again → CO-3 with a fresh clientId (the stopped one would replay `stopped`)", async () => {
+  it("M4: Stop before `meta`, then Try again → CO-3 with the stopped question's own clientId (round 9 item J)", async () => {
     const { state, clientId } = asked();
     let s = coachReducer(state, { type: "STOP", now: FIXTURE_NOW + 100 });
     assert.equal(lastTurn(s).coachMessageRef, null);
@@ -408,8 +408,8 @@ describe("runCoachRequest: pre-stream errors and the one resend", () => {
       wait: async () => undefined,
     });
     assert.equal(bodies.length, 1);
-    assert.notEqual(bodies[0]!.clientId, clientId);
-    assert.equal(bodies[0]!.clientId, "9d7c2a11-1c1e-4a51-8f43-0b5f6c7d8e9f");
+    // (Round 9 item J: the stopped question's own clientId; a fresh one counted a stale Try again twice in run 8.)
+    assert.equal(bodies[0]!.clientId, clientId);
     assert.equal(s.phase, "answered");
   });
 });

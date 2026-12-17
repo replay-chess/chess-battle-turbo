@@ -23,7 +23,8 @@ import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import { loadInjection } from "@repo/chess-analysis/fixtures/coach-corpus";
-import { buildGameCatalogue } from "@repo/chess-analysis/coach/claims";
+import { buildGameCatalogue, nullMoveFen } from "@repo/chess-analysis/coach/claims";
+import { replayOf } from "@repo/chess-analysis/coach/facts";
 import { ANSWER_SCHEMA_NAME } from "@repo/chess-analysis/coach/answer";
 import { verifySentence } from "@repo/chess-analysis/verify/index";
 import type { CoachStreamEvent } from "@repo/contracts/http/coach";
@@ -37,6 +38,8 @@ const url = process.env.TEST_DATABASE_URL;
 if (url) process.env.DATABASE_URL = url;
 
 const CANARY = /RC-CANARY-[0-9a-f]{8}/;
+/** Round 9 follow-up 4e: a reused answer ends with the next step to ask (plain words, no chess claim). */
+const NEXT = /^Next, you can ask /;
 const BAD = "19.Rxf6 wins Black’s queen";
 /** A structured answer (the contract's items) as a fake fixture. */
 const itemsFixture = (items: { claim: string | null; say: string | null }[]) => scriptedFixture(JSON.stringify({ items }), 4000);
@@ -62,10 +65,15 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
   let restoreSink: () => void = () => undefined;
   let mod!: typeof import("./ask.server");
 
+  let restoreLead: () => void = () => undefined;
   before(async () => {
     await engine.start();
     await w.setup({ engine });
     mod = await import("./ask.server");
+    // Round 9: this file covers the model's paths (regenerate, refusal, deadlines, fallbacks) on questions that have a
+    // direct answer, so the server's lead waits for the model's first usable claim, as before; lib/coach/round9.int.test.ts
+    // covers the lead sent before the model.
+    restoreLead = mod.setAskDepsForTests({ earlyLead: false });
     // An ephemeral port: the int files run in parallel and two of them start a fake (a fixed port made the loser's
     // `before` hook hang forever under --test-timeout=0). A bind error fails the hook instead of hanging it.
     await new Promise<void>((resolve, reject) => {
@@ -88,6 +96,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
     restoreSink = setCoachEventSink((event, properties) => events.push({ event, properties }));
   });
   after(async () => {
+    restoreLead();
     restoreSink();
     fake.server.closeAllConnections();
     fake.server.close();
@@ -112,9 +121,31 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
     for (const s of framesOf(r.frames, "sentence")) assert.equal(s.data.verified, true);
     if (gameRef && opts.reverify !== false) {
       const game = await w.coachGame(m, gameRef);
-      const scope = buildGameCatalogue(game.input, { ply: opts.ply ?? 36, question: { kind: "typed", text: opts.question ?? "" } }).verifyScope;
+      const ply = opts.ply ?? 36;
+      const scope = buildGameCatalogue(game.input, { ply, question: { kind: "typed", text: opts.question ?? "" } }).verifyScope;
+      // Round 9 item E: a threat answer quotes the worker's null-move line (the same deterministic engine the pipeline
+      // asked); its scope is the catalogue built with it, as the pipeline built it.
+      let nullScope: typeof scope | null = null;
+      let nullWhy = "";
+      const withNull = async () => {
+        if (nullScope) return nullScope;
+        const flipped = nullMoveFen(replayOf(game.input).fens[ply] as string);
+        if (!flipped) return scope;
+        const { analysePosition } = await import("./engine-client");
+        const { storedEvalOf } = await import("./tools");
+        const res = await analysePosition({ v: 1, fen: flipped, multipv: 1, nodes: 100_000, reqId: `int-null-${randomUUID().slice(0, 8)}` }, { env: { ...process.env, ANALYSIS_WORKER_URL: engine.url, INTERNAL_API_SECRET: engine.secret } });
+        if (!res.ok) nullWhy = `engine: ${res.reason} ${"detail" in res ? String(res.detail) : ""}`;
+        const l = res.ok ? res.result.lines[0] : undefined;
+        const ev = l ? storedEvalOf(l) : null;
+        nullScope = l && ev !== null ? buildGameCatalogue(game.input, { ply, question: { kind: "typed", text: opts.question ?? "" }, nullThreat: { fen: flipped, pv: l.pvUci, eval: ev } }).verifyScope : scope;
+        return nullScope;
+      };
       // (The openings library's authored notes are quoted with their source and not re-verified: CAT-12.)
-      for (const s of framesOf(r.frames, "sentence")) if (!s.data.text.startsWith("From the openings library's notes on ")) assert.ok(verifySentence(s.data.text, scope).ok, `unverified sentence shown: ${s.data.text}`);
+      for (const s of framesOf(r.frames, "sentence")) {
+        if (s.data.text.startsWith("From the openings library's notes on ")) continue;
+        const ok = verifySentence(s.data.text, scope).ok || verifySentence(s.data.text, await withNull()).ok;
+        assert.ok(ok, `unverified sentence shown: ${s.data.text} (null-move scope ${nullScope === scope ? `not built ${nullWhy}` : "built"})`);
+      }
     }
     return r;
   }
@@ -267,7 +298,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.deepEqual(done(r), { verified: true, counted: true, truncated: true, stopped: false });
     });
 
-    it("the client goes away: ABORTED with the verified sentences, not counted, tokens and cost recorded, nothing more written", async () => {
+    it("the client goes away: ABORTED with the verified sentences, counted (a chess claim was shown: round 9 item J), tokens and cost recorded, nothing more written", async () => {
       const { m, game } = await fresh("pl-abort");
       const ac = new AbortController();
       const r = await w.ask(m, g01Ask(game), {
@@ -287,12 +318,12 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal((row.sentences as { items: unknown[] }).items.length, 1);
       assert.ok((row.outputTokens ?? 0) > 0 && (row.costMicroUsd ?? 0) > 0);
       const usage = await w.usageDay(m, day());
-      assert.equal(usage.questions, 0);
+      assert.equal(usage.questions, 1, "stopped after a chess claim was shown: counted");
       assert.equal(usage.chatCostMicroUsd, row.costMicroUsd);
       assert.equal(lastEvent("coach_answer_completed")?.stopSource, "client");
     });
 
-    it("FIX-C round 6: the Stop beacon alone (no client disconnect, as on Vercel) after the first sentence → ABORTED within a poll, not counted; Try again re-asks at once", async () => {
+    it("FIX-C round 6: the Stop beacon alone (no client disconnect, as on Vercel) after the first sentence → ABORTED within a poll, counted (round 9: a chess claim was shown); Try again re-asks at once", async () => {
       const { m, game } = await fresh("pl-beacon");
       const { requestStop } = await import("./threads.server");
       let stoppedAt = 0;
@@ -313,11 +344,12 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       // (round 7), and the 600 ms poll stops it before the 5-sentence answer ends. Before round 6 the beacon was read
       // only at the 3rd sentence (and never in a shorter answer).
       assert.ok(shown >= 1 && shown <= 3, `stopped within a poll (${shown} sentences)`);
-      assert.deepEqual(done(r), { verified: true, counted: false, truncated: true, stopped: true });
+      // (Round 9 item J: stopped after a chess claim was shown, so it counts.)
+      assert.deepEqual(done(r), { verified: true, counted: true, truncated: true, stopped: true });
       assert.equal(frameOf(r.frames, "quota"), undefined);
       const row = await w.coachRow(metaOf(r).coachMessageRef);
       assert.equal(row.status, "ABORTED");
-      assert.equal((await w.usageDay(m, day())).questions, 0, "a stopped answer is not counted");
+      assert.equal((await w.usageDay(m, day())).questions, 1, "a stopped answer that showed a chess claim counts");
       assert.ok(Date.now() - stoppedAt < 5_000);
       // Try again: a new answer at once (no 409 already_completed).
       const again = await checked(await w.retry(m, metaOf(r).coachMessageRef), m, game);
@@ -348,7 +380,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       const again = await checked(await w.ask(m, body), m, game);
       assert.equal(metaOf(again).replay, true);
       assert.equal(metaOf(again).coachMessageRef, metaOf(first).coachMessageRef);
-      assert.deepEqual(framesOf(again.frames, "sentence").map((s) => s.data.text), framesOf(first.frames, "sentence").map((s) => s.data.text));
+      assert.deepEqual(framesOf(again.frames, "sentence").map((s) => s.data.text).filter((t) => !NEXT.test(t)), framesOf(first.frames, "sentence").map((s) => s.data.text));
       assert.equal(done(again)?.counted, false);
       assert.equal((await w.usageDay(m, day())).questions, 1);
       assert.equal(await w.db.coachMessage.count({ where: { userId: m.id } }), 2, "no new rows");
@@ -367,7 +399,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       const again = await checked(await w.ask(m, g01Ask(game, { ...body, question: "is my knight on d3 defended" }), { deps: { llm: async () => (llmCalls++, base.llm()) } }), m, game);
       assert.equal(llmCalls, 0);
       assert.equal(metaOf(again).replay, true);
-      assert.deepEqual(framesOf(again.frames, "sentence").map((s) => s.data.text), framesOf(first.frames, "sentence").map((s) => s.data.text));
+      assert.deepEqual(framesOf(again.frames, "sentence").map((s) => s.data.text).filter((t) => !NEXT.test(t)), framesOf(first.frames, "sentence").map((s) => s.data.text));
       assert.equal((await w.usageDay(m, day())).questions, 1);
       // A follow-up depends on the answer before it: never reused.
       await checked(await w.ask(m, g01Ask(game, { ...body, question: "and after that?" })), m, game);
@@ -388,7 +420,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       );
       assert.equal(llmCalls, 0);
       assert.equal(metaOf(r).replay, true);
-      assert.deepEqual(framesOf(r.frames, "sentence").map((s) => s.data.text), framesOf(first.frames, "sentence").map((s) => s.data.text));
+      assert.deepEqual(framesOf(r.frames, "sentence").map((s) => s.data.text).filter((t) => !NEXT.test(t)), framesOf(first.frames, "sentence").map((s) => s.data.text));
       const row = await w.coachRow(metaOf(r).coachMessageRef);
       assert.equal(row.model, "stored");
       assert.equal(row.status, "COMPLETE");
@@ -775,7 +807,8 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal(rec.aborted, true);
       assert.ok(rec.closedAt !== null && rec.closedAt - abortedAt <= 200, `closed ${rec.closedAt! - abortedAt} ms after the abort`);
       const usage = await w.usageDay(m, day());
-      assert.equal(usage.questions, 0);
+      // (Round 9 item J: counted only when a chess claim was already shown.)
+      assert.equal(usage.questions, (row.sentences as { items?: unknown[] } | null)?.items?.length ? 1 : 0);
       // OpenRouter sends no usage after a cancel and COACH_MODEL_PRICES is unset here: the estimated tokens are still
       // charged (the conservative price), so a stopped answer is never free in the cost cap or the breaker.
       assert.ok((row.costMicroUsd ?? 0) > 0, "a stopped stream is charged");

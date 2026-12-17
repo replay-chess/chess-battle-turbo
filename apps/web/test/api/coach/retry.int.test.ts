@@ -22,6 +22,10 @@ describe("CO-4 retry (Postgres, SSE)", { skip: url ? false : "TEST_DATABASE_URL 
   let game: string;
 
   before(async () => {
+
+    // Round 9: the model's paths (fallback, regenerate) on a question with a direct answer: the lead waits for the model.
+
+    (await import("@/lib/coach/ask.server")).setAskDepsForTests({ earlyLead: false });
     await w.setup();
     member = await w.member("retry");
     stranger = await w.member("retry-stranger");

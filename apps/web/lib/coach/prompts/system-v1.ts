@@ -20,7 +20,9 @@
 // stored assembly may carry `s` (short forms). 9 (Round 8): new and reworded game claims (threats by SEE, pressure,
 // relative pins, quiet-move notes, the position a named move is answered at, the engine's verdict beside a material
 // count, the what-if comparison).
-export const PROMPT_VERSION = 9;
+// 10: round 9 (new claim kinds: mobility, the null-move threat, notes with reasons, week best, the last finished game,
+//     net material change; the eval words' table).
+export const PROMPT_VERSION = 10;
 
 /** The build canary inside SYSTEM_V1 (never in the facts, never in an answer). */
 export const PROMPT_CANARY = "RC-CANARY-7c3e91a4";

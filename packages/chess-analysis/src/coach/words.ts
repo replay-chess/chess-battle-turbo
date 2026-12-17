@@ -36,19 +36,26 @@ export const EVAL_BAND_ORDER: readonly EvalBand[] = [
   "mating",
 ];
 
-/** Lower Win% bound of each centipawn band (the subject's view), §8.3. */
+/**
+ * Lower Win% bound of each centipawn band (the subject's view), §8.3. Round 9 item H (run 8: +4.0 and +4.1 were
+ * "clearly better" while +5.4 was "winning"): one table, in pawns for the subject, used by every coach, review and
+ * bank text and by the verifier (V9):
+ *   |eval| < 0.5 about equal · 0.5–1.5 slightly better/worse · 1.5–3.0 clearly better/worse · ≥ 3.0 winning/losing
+ * i.e. floors just under the Win% (winpct.ts, WIN_K) of +0.5, +1.5 and +3.0 (54.59, 63.47, 75.11): 54.5, 63.4, 75; below
+ * equal the mirror (45.5, 36.6, 25), so −0.5, −1.5 and −3.0 fall in the worse band.
+ */
 export const EVAL_BAND_FLOOR: Readonly<Record<Exclude<EvalBand, "mating" | "mated">, number>> = {
-  winning: 85,
-  clearly_better: 65,
-  slightly_better: 55,
-  equal: 45,
-  slightly_worse: 35,
-  clearly_worse: 15,
+  winning: 75,
+  clearly_better: 63.4,
+  slightly_better: 54.5,
+  equal: 45.5,
+  slightly_worse: 36.6,
+  clearly_worse: 25,
   losing: 0,
 };
 
 /** The thresholds between centipawn bands; V9 allows ±1 band within this distance of one (§8.4). */
-export const EVAL_BAND_THRESHOLDS: readonly number[] = [15, 35, 45, 55, 65, 85];
+export const EVAL_BAND_THRESHOLDS: readonly number[] = [25, 36.6, 45.5, 54.5, 63.4, 75];
 export const EVAL_BOUNDARY_SLACK = 2;
 
 /** The words of each band, first = the one the facts packet uses. */
@@ -99,6 +106,29 @@ export function acceptedBands(stored: number, subject: Color): EvalBand[] {
     }
   }
   return [...out];
+}
+
+/** The band boundaries in pawns for the subject (EVAL_BAND_FLOOR's +0.5, +1.5, +3.0; below equal their mirrors). */
+export const EVAL_BAND_PAWNS: readonly number[] = [0.5, 1.5, 3.0];
+/** Round 9 clean-up (item 6): no band word for an eval this close (in pawns) to a band boundary in a what-if comparison. */
+export const BAND_WORD_MARGIN_PAWNS = 0.3;
+
+/**
+ * Round 9 clean-up (item 6, #13: "+2.8 clearly better" where a deeper search said +4.0 "winning"): may a band word be
+ * said of a position whose evals (White POV; the stored analysis and the request's own search, when both exist) are
+ * these? Only when every centipawn eval is more than BAND_WORD_MARGIN_PAWNS from a band boundary and all of them (mates
+ * included) fall in one band for `subject`. Otherwise the number is said with a neutral phrase ("about +2.8 for White").
+ * The what-if comparison claim and the verifier (V9) read this one rule.
+ */
+export function bandWordSafe(evals: readonly number[], subject: Color): boolean {
+  if (evals.length === 0) return false;
+  const bands = new Set(evals.map((e) => evalBand(e, subject)));
+  if (bands.size !== 1) return false;
+  return evals.every((e) => {
+    if (isMateEval(e)) return true;
+    const pawns = Math.abs(e) / 100;
+    return EVAL_BAND_PAWNS.every((b) => Math.abs(pawns - b) > BAND_WORD_MARGIN_PAWNS + 1e-9);
+  });
 }
 
 /** The facts packet's eval word for a stored eval and subject ("clearly better", "forced mate", …). */

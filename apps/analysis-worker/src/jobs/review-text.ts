@@ -600,6 +600,13 @@ export function summaryKeys(cats: ReviewCatalogues): string[] {
     const bad = g.find((c) => c.kind === "moment" && /^moment\.\d+$/.test(c.key) && c.params.by === "you" && ["BLUNDER", "MISTAKE", "MISS"].includes(String(c.params.grade)));
     if (bad) out.push(bad.key);
   }
+  // Round 9 item K (run 8: the win's headline named "Missed Bd2 · move 9", the summary only 12…Qa4): the member's own
+  // worst moment (what the archive headline names) is said too when it is not the decisive move.
+  const SEVERITY = ["BLUNDER", "MISS", "MISTAKE"];
+  const own = g
+    .filter((c) => c.kind === "moment" && /^moment\.\d+$/.test(c.key) && c.params.by === "you" && SEVERITY.includes(String(c.params.grade)))
+    .sort((a, b) => SEVERITY.indexOf(String(a.params.grade)) - SEVERITY.indexOf(String(b.params.grade)));
+  if (own[0] && !out.includes(own[0].key) && (!decisive || decisive.params.ply !== own[0].params.ply)) out.push(own[0].key);
   if (has("game.positive")) out.push("game.positive");
   out.push(has("game.counts.both") ? "game.counts.both" : "game.counts.you");
   return out.filter(has);
@@ -658,16 +665,21 @@ export function withServer(model: ReviewRender | null, server: ReviewRender): Re
  * and the terminal failure store it with their own status, so no member payload keeps an unverified template line.
  * Falls back to the templates when the game cannot be read (no analysis input).
  */
-export function serverPlan(loaded: LoadedReviewText, color: "w" | "b", template: TemplateText, status: "TEMPLATE" | "FALLBACK"): PatchPlan {
+export function serverPlan(loaded: LoadedReviewText, color: "w" | "b", template: TemplateText, status: "TEMPLATE" | "FALLBACK" | "COMPOSED"): PatchPlan {
   try {
     const input = coachInputOf(loaded, color);
     const cats = reviewCataloguesOf(input, template);
     const render = withServer(null, serverReview(cats, template));
     withEndingClaim(render.summary, cats);
     const plan = patchOf(render, template);
-    return { ...plan, status, source: "template" };
+    // Round 9 item K (run 8: an import's composed text still read `textStatus` "template"): a job that asked for the
+    // server's text (llm:false) stores it READY when the summary was composed from verified claims.
+    // (COMPOSED only when every stored sentence is a verified claim; else the gates' TEMPLATE.)
+    const all = [...(plan.patch.summary ?? []), ...(plan.patch.coachLine ? [plan.patch.coachLine] : []), ...(plan.patch.moments ?? []).flatMap((m) => m.why ?? [])];
+    const composed = status === "COMPOSED" && render.summary.ok && all.length > 0 && all.every((x) => x.v);
+    return { ...plan, status: status === "COMPOSED" && !composed ? "TEMPLATE" : status, source: "template" };
   } catch {
-    return templatePatch(template, status);
+    return templatePatch(template, status === "COMPOSED" ? "TEMPLATE" : status);
   }
 }
 
@@ -1079,7 +1091,9 @@ async function announce(
     "review:text_ready",
     { v: 1, gameRef: loaded.gameRef, color: ctx.payload.color, status, promptVersion: REVIEW_PROMPT_VERSION },
     [loaded.userRef],
-    { dedupeKey: reviewTextReadyDedupeKey(loaded.gameId, ctx.payload.color, REVIEW_PROMPT_VERSION) },
+    // (Round 9 clean-up item 1: the server's interim text and the model's READY text are two frames: the socket keeps
+    // a dedupeKey for 60 s, so one key for both would swallow the READY frame that follows a COMPOSED one.)
+    { dedupeKey: `${reviewTextReadyDedupeKey(loaded.gameId, ctx.payload.color, REVIEW_PROMPT_VERSION)}${w.plan.status === "READY" ? "" : `:${w.plan.status.toLowerCase()}`}` },
   );
   deps.events?.capture("review_text_generated", loaded.userRef, {
     status,
@@ -1238,19 +1252,32 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
         const book = deps.book ? await deps.book.get().catch(() => null) : null;
         const template = templateText(loaded, color, book ? (epd) => book.book.has(epd) : undefined);
         const tripped = breakerTripped(loaded.spend, deps.budgetFloorMicroUsd);
-        const gateTemplate = async (reason: "breaker" | "disabled" | "not_entitled" | "member_cap"): Promise<JobOutcome> => {
+        const gateTemplate = async (reason: "breaker" | "disabled" | "not_entitled" | "member_cap" | "server"): Promise<JobOutcome> => {
           if (reason === "breaker") ctx.telemetry.metric("count", "coach.breaker_tripped", 1, { source: "review_text" });
           if (reason === "not_entitled" || reason === "member_cap") {
             ctx.telemetry.metric("count", "worker.review_text.skipped", 1, { source: "run", reason });
           }
-          const w: WriteInput = { plan: serverPlan(loaded, color, template, "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
-          logFallback({ status: "TEMPLATE", reasons: [GATE_REASON[reason]] }, "info");
-          await commit(ctx, loaded, w, { status: "TEMPLATE", reason, fallbackReasons: [GATE_REASON[reason]] });
+          // (Round 9 follow-up 3: the server's text asked for on purpose, llm:false, is COMPOSED when every sentence is a
+          // verified claim; READY stays the model's. Clean-up item 1: so is the text of a worker whose model text is
+          // switched off (REVIEW_LLM_TEXT off): the server's text by configuration, not a passing failure. The breaker,
+          // a lapsed membership and the member's cap keep the gates' TEMPLATE.)
+          const composed = reason === "server" || reason === "disabled";
+          const w: WriteInput = { plan: serverPlan(loaded, color, template, composed ? "COMPOSED" : "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
+          const gate = reason === "server" ? "disabled" : reason;
+          logFallback({ status: w.plan.status, reasons: [GATE_REASON[gate]] }, "info");
+          const row = await commit(ctx, loaded, w, { status: w.plan.status, reason: gate, fallbackReasons: [GATE_REASON[gate]] });
+          // (Round 9 clean-up item 1: the model's READY text of this prompt version stays; nothing new to announce.)
+          const outcome = row ? reviewTextOutcome(row, REVIEW_PROMPT_VERSION, w.plan.status) : null;
+          if (outcome && !outcome.written) {
+            ctx.log.info("review text not written", { reason: outcome.reason });
+            return "done";
+          }
           await announce(ctx, deps, loaded, w, { ms: ctx.clock.now() - started, regenerated: false });
           return "done";
         };
         if (tripped) return gateTemplate("breaker");
-        if (!deps.llmEnabled || !ctx.payload.llm || !deps.llm) return gateTemplate("disabled");
+        if (!ctx.payload.llm) return gateTemplate("server");
+        if (!deps.llmEnabled || !deps.llm) return gateTemplate("disabled");
         if (!loaded.entitled) return gateTemplate("not_entitled");
         throwIfAborted(ctx.signal);
         // The one test fault that applies here (dev/test only, a one-shot kick fault for this game): `pause_at:
@@ -1324,8 +1351,9 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
           });
           cost = 0; // charged by the commit
           if (row) {
-            const outcome = reviewTextOutcome(row, REVIEW_PROMPT_VERSION);
-            if (!outcome.written) ctx.log.warn("review text not written", { reason: outcome.reason });
+            const outcome = reviewTextOutcome(row, REVIEW_PROMPT_VERSION, plan.status);
+            if (!outcome.written && outcome.reason === "ready_kept") ctx.log.info("review text not written", { reason: outcome.reason });
+            else if (!outcome.written) ctx.log.warn("review text not written", { reason: outcome.reason });
           }
           await announce(ctx, deps, loaded, w, { ms: ctx.clock.now() - started, regenerated });
           return "done";

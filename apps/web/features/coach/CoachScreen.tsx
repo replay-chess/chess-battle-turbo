@@ -653,6 +653,9 @@ function CoachLoaded({
       data-starter={starterShown ? "" : undefined}
       data-sheet={sheetExpanded ? "expanded" : undefined}
       data-kbd={kbd ? "" : undefined}
+      /* Round 9 clean-up: set once React has hydrated the screen, so a test types only into a live composer (the
+         server render already carries a resting data-phase). */
+      data-hydrated={hydrated ? "" : undefined}
     >
       {backHref ? <ShellBackOverride target={{ key: "review", href: backHref, label: "Review" }} /> : null}
       <TopBarTitle>Ask the coach</TopBarTitle>

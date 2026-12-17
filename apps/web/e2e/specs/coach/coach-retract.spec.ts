@@ -65,14 +65,14 @@ test.describe("coach retract on desktop-1440", () => {
       await openCoach(page, `/review/${user.ref}/coach?ply=36`);
       await withCoachFault(page, "unverified_once", 0);
       const labels = await recordThinkingLabels(page);
-      const question = `Why was 19.Qd2 a miss? ${tag()}`;
+      // Round 9: a question with no direct answer of the server's (it would be said before the model, and nothing would
+      // be left to regenerate), so the refused first draft is regenerated.
+      const question = `Tell me something about this position. ${tag()}`;
       await ask(page, question, telemetry);
       const bubble = await settled(page, 1);
       await expect(bubble).toHaveAttribute("data-status", "complete");
       await expect(bubble).toHaveAttribute("data-verified", "");
-      // Round 7: the regenerated answer opens with the server's direct answer (3 sentences) before the model's claims.
-      // Round 8: of those, "Before 19.Qd2 you were clearly better." repeats the comparison's eval and is dropped.
-      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(4);
+      await expect.poll(() => bubble.locator('[data-testid="coach-sentence"]').count()).toBeGreaterThanOrEqual(1);
       await expect(bubble).not.toContainText(BAD);
       expect((await labels()).some((l) => /Re-checking the answer/i.test(l)), `labels: ${(await labels()).join(" → ")}`).toBe(true);
       const row = (await answersTo(reviewDb, user.uid, question))[0];

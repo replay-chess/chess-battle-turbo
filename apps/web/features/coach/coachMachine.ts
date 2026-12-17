@@ -106,13 +106,15 @@ export interface CoachTurn {
   fallback: CoachFallbackView | null;
   done: CoachStreamFrame<"done"> | null;
   error: { code: CoachStreamFailure; retryable: boolean } | null;
-  /** Sends of this clientId (the first + `in_flight` resends; at most 3). */
+  /** Sends of this clientId (the first + `in_flight` resends, for at most IN_FLIGHT_WAIT_MS). */
   attempts: number;
   /** The draft before the question was sent; restored when the server refuses the question (429, 402, 401). */
   draftBefore: string;
   startedAt: number;
   firstSentenceAt: number | null;
   endedAt: number | null;
+  /** Round 9 item J: the member pressed Stop on this turn (what was shown stays; the server's copy never replaces it). */
+  memberStopped?: boolean;
 }
 
 /** "Show the engine's best line" from the RenewSheet: a local message, no request (§4.2.3 paywall). */
@@ -124,6 +126,12 @@ export interface CoachEngineNote {
 }
 
 export type CoachEntry = CoachTurn | CoachEngineNote;
+
+/**
+ * How long a question answered `in_flight` (another tab's answer streams) keeps re-sending before it gives up: the
+ * server's whole-answer deadline (45 s) and the staleness sweep of a dead stream (90 s), with room for both.
+ */
+export const IN_FLIGHT_WAIT_MS = 100_000;
 
 export type CoachLimit =
   | { kind: "burst"; retryAfterSec: number; until: number }
@@ -471,11 +479,12 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
         if (index < 0) return s;
         const turn = s.entries[index] as CoachTurn;
         if (turn.status === "complete" || turn.status === "pending" || turn.status === "streaming") return s;
-        // With a coach message on the server, CO-4 re-answers it. Without one (the question never got a `meta`): a
-        // failed send is resent with the same clientId (the server dedupes it), but a Stop before `meta` is a new
-        // question with a fresh clientId: the same clientId would only replay the aborted answer (staging M4).
+        // With a coach message on the server, CO-4 re-answers it. Without one (the question never got a `meta`) the
+        // question is sent again with the SAME clientId (round 9 item J, run 8 #20: a stale Try again re-asked with a
+        // fresh clientId and was counted twice): the server re-answers an answer stopped before any text in place, and
+        // replays (not counted) one that was already answered.
         const ref = turn.coachMessageRef;
-        const clientId = ref || turn.status === "stopped" ? a.clientId : turn.clientId;
+        const clientId = ref ? a.clientId : turn.clientId;
         const entries = withTurn(s, index, {
           clientId,
           status: "pending",
@@ -489,6 +498,7 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
           startedAt: a.now,
           firstSentenceAt: null,
           endedAt: null,
+          memberStopped: false,
           ...(ref ? { retryOf: ref } : {}),
         });
         const request: CoachRequest = ref
@@ -656,7 +666,7 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
       if (!isBusy(s.phase) || s.active === null) return s;
       const index = activeTurnIndex(s, s.active);
       if (index < 0) return s;
-      const entries = withTurn(s, index, { status: "stopped", endedAt: a.now, statusLabel: null });
+      const entries = withTurn(s, index, { status: "stopped", endedAt: a.now, statusLabel: null, memberStopped: true });
       return afterIdle({ ...s, entries, active: null, request: null }, "stopped");
     }
 
@@ -668,7 +678,7 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
         if (index < 0) return { ...s, limit: null, phase: resting(s) };
         const turn = s.entries[index] as CoachTurn;
         if (!limit.resend) {
-          // Retried twice already: the other tab's answer reaches the thread through the cache; this bubble goes.
+          // Waited IN_FLIGHT_WAIT_MS already: the other tab's answer reaches the thread through the cache; this bubble goes.
           const dropped = dropTurn({ ...s, limit: null }, index);
           return afterIdle(dropped, resting(dropped));
         }
@@ -738,6 +748,9 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
       const turn = s.entries[index] as CoachTurn;
       if (turn.status === "pending" || turn.status === "streaming" || turn.status === "complete") return s;
       if (m.status === "streaming" || m.status === "failed") return s;
+      // Round 9 item J (run 8: Stop after the first sentence, then the bubble silently became the whole answer): a turn
+      // the member stopped keeps what it showed; Try again is the way to the rest.
+      if (turn.memberStopped && turn.status === "stopped") return s;
       const status: CoachTurn["status"] = m.status === "complete" ? "complete" : m.status === "fallback" ? "fallback" : "stopped";
       const sentences: CoachTurnSentence[] = m.sentences.filter((x) => x.v).map((x, i) => ({ i, text: x.t, verified: true as const, checks: x.c ?? [] }));
       const entries = withTurn(s, index, {
@@ -802,9 +815,12 @@ function httpError(s: CoachState, index: number, e: CoachHttpFailure, now: numbe
       return { ...next, phase: "paywall", limit: null, paywall: { reason, trigger: "http_402", sheetOpen: true } };
     }
     case "in_flight": {
-      // Another tab is answering: resend the SAME clientId after `retryAfterSec`, twice at most (§4.2.3).
+      // Another tab is answering: resend the SAME clientId after `retryAfterSec` (§4.2.3). Round 9 clean-up (item 3,
+      // two tabs: the second tab gave up after two resends while the first tab's answer was still streaming, and its
+      // question vanished): it keeps waiting, with the note, until that answer ends (the server ends every answer
+      // within 45 s; a dead one is swept after 90 s), and only gives up after IN_FLIGHT_WAIT_MS from its first send.
       const until = now + Math.max(1, e.retryAfterSec ?? 2) * 1000;
-      return { ...s, phase: "in_flight", limit: { kind: "in_flight", until, resend: turn.attempts < 3 } };
+      return { ...s, phase: "in_flight", limit: { kind: "in_flight", until, resend: until - turn.startedAt < IN_FLIGHT_WAIT_MS } };
     }
     case "conflict": {
       const reason = e.reason ?? (e.details?.reason as string | undefined);

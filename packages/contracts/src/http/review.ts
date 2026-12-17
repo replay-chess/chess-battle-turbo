@@ -97,7 +97,8 @@ export const PlanKey = z.enum(PLAN_KEYS);
 export type PlanKey = z.infer<typeof PlanKey>;
 
 /** `player_reviews."textStatus"` (P3-D16): P3 writes `template`; the VERIFIED tag shows only for `ready` (P7). */
-export const TEXT_STATUSES = ["pending", "template", "ready", "fallback"] as const;
+// (Round 9 follow-up 3: `composed`, the server's text from verified claims, no model; no VERIFIED tag, never "writing".)
+export const TEXT_STATUSES = ["pending", "template", "ready", "fallback", "composed"] as const;
 export const TextStatus = z.enum(TEXT_STATUSES);
 export type TextStatus = z.infer<typeof TextStatus>;
 

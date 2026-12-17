@@ -257,7 +257,7 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
   it("9.Bxa6 (staging Q1): the grade, both evals, the engine's choice, the bishop left hanging, the reply", () => {
     const cat = buildGameCatalogue(S.GAME_A_9, { ply: 1, question: typed("Why was my move 9.Bxa6 bad?") });
     assert.equal(text(cat, "move.0.grade"), "Your 9.Bxa6 was a blunder.");
-    assert.equal(text(cat, "move.0.before"), "Before 9.Bxa6 you were clearly better (+4.2 for White).");
+    assert.equal(text(cat, "move.0.before"), "Before 9.Bxa6 you were winning (+4.2 for White).");
     assert.equal(text(cat, "move.0.after"), "After 9.Bxa6 you were slightly worse (−0.8 for White).");
     assert.match(text(cat, "move.0.engine"), /9\.e5/);
     assert.equal(text(cat, "move.0.hang.a6"), "9.Bxa6 left your bishop on a6 hanging: it is attacked by the knight on b8, the rook on a7 and the pawn on b7 with no defenders.");
@@ -326,8 +326,8 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
   });
   it("a zwischenzug in a line: the count after the capture, and level again at the end", () => {
     const cat = buildGameCatalogue(ZWISCHENZUG, { ply: 0, question: typed("") });
-    assert.equal(text(cat, "line.best.0.mat.4"), "After 5.Re1 d5 6.Bxd5 Qxd5 you end a bishop down, though the engine rates it +0.3 for White.");
-    assert.equal(text(cat, "line.best.0.mat.7"), "Along 5.Re1 d5 6.Bxd5 Qxd5 7.Nc3 Qa5 8.Nxe4 material is level.");
+    assert.equal(text(cat, "line.best.0.mat.4"), "5.Re1 d5 6.Bxd5 Qxd5 gives up a bishop for a pawn, though the engine rates it +0.3 for White.");
+    assert.equal(text(cat, "line.best.0.mat.7"), "5.Re1 d5 6.Bxd5 Qxd5 7.Nc3 Qa5 8.Nxe4 wins a pawn and a knight for a bishop.");
     assert.equal(text(cat, "pos.material"), "You are a pawn down.");
   });
   it("stalemate and mate", () => {
@@ -383,7 +383,7 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
     const nxe4 = typedWhatIf("What if Nxe4?", S.stagingScope("a9-after-bxa6"));
     const withEngine = buildGameCatalogue(S.GAME_A_9, { ply: 1, question: typed("What if Nxe4?"), whatIf: catalogueWhatIf(nxe4, { replyPv: ["g5h6", "f8e8", "a6b5", "c7c6", "c3e4", "c6b5", "h6g7"], eval: 350 }) });
     assert.equal(text(withEngine, "whatif.reply"), "After 9…Nxe4 your best reply is 10.Bh6+, which gives check.");
-    assert.equal(text(withEngine, "whatif.eval"), "After 9…Nxe4 you would be clearly better (+3.5 for White).");
+    assert.equal(text(withEngine, "whatif.eval"), "After 9…Nxe4 you would be winning (+3.5 for White).");
     const down = buildGameCatalogue(S.GAME_A_9, { ply: 1, question: typed("What if Nxe4?"), whatIf: catalogueWhatIf(nxe4, null) });
     assert.equal(text(down, "whatif.no_engine"), "The engine is unavailable right now, so I can't give the line after 9…Nxe4.");
     assert.equal(text(down, "whatif.fx.capture"), "9…Nxe4 takes your pawn on e4.");

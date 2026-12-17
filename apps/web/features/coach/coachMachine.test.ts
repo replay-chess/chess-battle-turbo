@@ -20,6 +20,7 @@ import {
   limitView,
   liveRefs,
   needsRecovery,
+  IN_FLIGHT_WAIT_MS,
   sanitizeQuestion,
   questionOver,
   turnAnnotation,
@@ -404,18 +405,20 @@ describe("STOP", () => {
     assert.equal(s.phase, "answered");
   });
 
-  it("M4: Stop before meta → Try again re-asks with a fresh clientId (the old one would replay 'stopped')", () => {
+  it("M4 (round 9 item J): Stop before meta → Try again re-sends the stopped question's own clientId (never counted twice)", () => {
     let s = run(init(), ask("Why was 19.Qd2 a miss?"), { type: "STOP", now: T0 });
     assert.equal(turn(s).coachMessageRef, null);
+    const stoppedId = turn(s).clientId;
     s = run(s, { type: "RETRY", clientId: CID2, now: T0 + 1_000, target: { turnId: turn(s).id } });
     assert.equal(s.request?.type, "ask");
-    assert.equal(s.request?.clientId, CID2, "a fresh clientId: a new question, not the stopped one replayed");
-    assert.equal(s.request?.type === "ask" ? s.request.body.clientId : null, CID2);
+    assert.equal(s.request?.clientId, stoppedId, "the same clientId: the server answers it in place or replays it");
+    assert.equal(s.request?.type === "ask" ? s.request.body.clientId : null, stoppedId);
     assert.equal(s.request?.type === "ask" ? s.request.body.question : null, "Why was 19.Qd2 a miss?");
     assert.equal(s.entries.length, 1, "the same bubble is re-answered");
     assert.equal(turn(s).showQuestion, true);
-    // Frames of the fresh request reach the bubble.
-    s = play(s, { kind: "answer", key: "why_marked" }, CID2);
+    // Frames of the re-sent request reach the bubble.
+    assert.equal(s.active, stoppedId);
+    s = play(s, { kind: "answer", key: "why_marked" }, stoppedId);
     assert.equal(s.phase, "answered");
   });
 
@@ -486,22 +489,34 @@ describe("HTTP_ERROR (pre-stream JSON errors)", () => {
     assert.equal(unknown.paywall?.reason, "expired");
   });
 
-  it("409 in_flight → resent twice with the SAME clientId, then given up (the bubble goes, the draft returns)", () => {
+  it("409 in_flight → resent with the SAME clientId while the other tab's answer streams; given up only after IN_FLIGHT_WAIT_MS (round 9 clean-up item 3)", () => {
     let s = run(sent(), { type: "HTTP_ERROR", clientId: CID, now: T0, error: { status: 409, code: "in_flight", retryAfterSec: 2 } });
     assert.equal(s.phase, "in_flight");
     assert.equal(boardState(s.phase), "ratelimit");
     assert.deepEqual(limitView(s, T0), { kind: "in_flight", seconds: 2 });
     const firstSeq = s.request!.seq;
+    const started = turn(s).startedAt;
     s = run(s, { type: "TICK", now: T0 + 2_000 });
     assert.equal(s.phase, "sending");
     assert.equal(s.request?.seq, firstSeq + 1);
     assert.equal(s.request?.clientId, CID);
     assert.equal(turn(s).attempts, 2);
-    s = run(s, { type: "HTTP_ERROR", clientId: CID, now: T0 + 2_100, error: { status: 409, code: "in_flight", retryAfterSec: 2 } }, { type: "TICK", now: T0 + 4_100 });
-    assert.equal(turn(s).attempts, 3);
-    s = run(s, { type: "HTTP_ERROR", clientId: CID, now: T0 + 4_200, error: { status: 409, code: "in_flight", retryAfterSec: 2 } });
+    // (A 45 s answer in the other tab: about 22 resends, every one with the same clientId and the note on screen.)
+    let at = T0 + 2_000;
+    for (let k = 0; k < 22; k++) {
+      s = run(s, { type: "HTTP_ERROR", clientId: CID, now: at + 100, error: { status: 409, code: "in_flight", retryAfterSec: 2 } });
+      assert.equal(s.phase, "in_flight", `resend ${k}`);
+      assert.equal(s.limit?.kind === "in_flight" && s.limit.resend, true, `resend ${k}`);
+      at += 2_100;
+      s = run(s, { type: "TICK", now: at });
+      assert.equal(s.phase, "sending");
+      assert.equal(s.request?.clientId, CID);
+    }
+    assert.equal(turn(s).attempts, 24);
+    // Past IN_FLIGHT_WAIT_MS from the first send: given up (the bubble goes, the draft returns).
+    s = run(s, { type: "HTTP_ERROR", clientId: CID, now: started + IN_FLIGHT_WAIT_MS - 1_000, error: { status: 409, code: "in_flight", retryAfterSec: 2 } });
     assert.equal(s.phase, "in_flight");
-    s = run(s, { type: "TICK", now: T0 + 6_200 });
+    s = run(s, { type: "TICK", now: started + IN_FLIGHT_WAIT_MS + 1_100 });
     assert.equal(s.phase, "typing");
     assert.equal(s.entries.length, 0);
     assert.equal(s.draft, "Is Rxf5 safe?");

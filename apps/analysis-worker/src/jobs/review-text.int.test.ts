@@ -323,7 +323,9 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
       promptVersion: REVIEW_PROMPT_VERSION,
     });
     assert.deepEqual(sent[0]!.userRefs, [white.ref]);
-    assert.equal(sent[0]!.dedupeKey, `review_text_ready:${g01.id}:w:v${REVIEW_PROMPT_VERSION}`);
+    // (Round 9 clean-up item 1: READY keeps the contract's key; any other status gets its own, so a later READY frame
+    // is never swallowed by the socket's 60 s dedupe.)
+    assert.equal(sent[0]!.dedupeKey, `review_text_ready:${g01.id}:w:v${REVIEW_PROMPT_VERSION}${row.textStatus === "READY" ? "" : `:${row.textStatus.toLowerCase()}`}`);
     assert.equal(events.named("review_text_generated").length, 1);
     // FIX-3 S3: the model cost goes to the member's review-text budget (UTC day, one reserved attempt) and today's
     // breaker row; the member's chat meter (coach_usage_days, the $1.50 cost cap) is untouched.
@@ -468,7 +470,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.equal(row.model, null);
   });
 
-  it("breaker tripped, REVIEW_LLM_TEXT off, payload llm:false → TEMPLATE with no LLM call", async () => {
+  it("breaker tripped → TEMPLATE; REVIEW_LLM_TEXT off or payload llm:false → the server's COMPOSED text (round 9); no LLM call", async () => {
     const spy = new ScriptedLlm([(a) => a]);
     // the breaker: today's spend at the budget
     await q(`INSERT INTO ${env.schema}.coach_spend_days (day, "chatCostMicroUsd", "budgetMicroUsd") VALUES ((now() AT TIME ZONE 'UTC')::date, 9000000, 1000)
@@ -479,7 +481,8 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
       const emitter = new RecordingEmitter();
       assert.equal(await runner(textHandlers(deps).handlers, emitter).run(["REVIEW_TEXT"]), "done");
       const row = await review(g01.id, "w");
-      assert.equal(row.textStatus, "TEMPLATE");
+      // (The breaker is checked first: tripped → TEMPLATE; with the spend row gone, the switch off → COMPOSED.)
+      assert.equal(row.textStatus, "llmEnabled" in deps ? "COMPOSED" : "TEMPLATE");
       assert.equal(ReviewContentV1.parse(row.content).source, "template");
       assert.equal((emitter.sent[0]!.data as { status: string }).status, "fallback");
       if (!("llmEnabled" in deps)) await q(`DELETE FROM ${env.schema}.coach_spend_days`);
@@ -487,8 +490,104 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     await reset(g01.id);
     await requeue(g01.id, "w", { v: 1, gameId: g01.id, color: "w", promptVersion: 1, llm: false });
     assert.equal(await runner(textHandlers({ llm: spy }).handlers).run(["REVIEW_TEXT"]), "done");
-    assert.equal((await review(g01.id, "w")).textStatus, "TEMPLATE");
+    assert.equal((await review(g01.id, "w")).textStatus, "COMPOSED");
     assert.equal(spy.calls.length, 0, "no model call in any of the three");
+  });
+
+  it("round 9 clean-up item 1: the model's READY text always wins over the server's COMPOSED text, in either order and run at once", async () => {
+    /** One REVIEW_TEXT row for white of G-01: the model's (llm:true) or the server's (llm:false), under its own key. */
+    const textJob = (llm: boolean, key: string) =>
+      q(
+        `INSERT INTO ${env.schema}.jobs (kind, status, priority, "fairSeq", "runAt", payload, "dedupeKey", "gameId", "userId", "maxAttempts")
+         VALUES ('REVIEW_TEXT', 'QUEUED', $2, 0, (now() AT TIME ZONE 'UTC') - interval '1 second',
+                 jsonb_build_object('v', 1, 'gameId', $1::text, 'color', 'w', 'promptVersion', $3::int, 'llm', $4::boolean), $5, $1::bigint, $6::bigint, 4)`,
+        [g01.id, llm ? JOB_PRIORITY.USER_OPENED : JOB_PRIORITY.BACKLOG, REVIEW_PROMPT_VERSION, llm, `${key}:${Math.random().toString(36).slice(2, 8)}`, white.id],
+      );
+    // (Only this test's own rows: the side's real row stays for the tests after this one, which requeue it.)
+    const clear = () => q(`DELETE FROM ${env.schema}.jobs WHERE kind = 'REVIEW_TEXT' AND "gameId" = $1 AND "dedupeKey" LIKE 'it1-%'`, [g01.id]);
+    const status = async () => (await review(g01.id, "w")).textStatus;
+    await entitle(white);
+    await onlyThisGame(g01.id);
+    await clear();
+
+    // The model first, then the server's job (a backlog row, a lazy "server" enqueue under another path): READY stays.
+    await reset(g01.id);
+    await textJob(true, "it1-model");
+    const emitter = new RecordingEmitter();
+    assert.equal(await runner(textHandlers().handlers, emitter).run(["REVIEW_TEXT"]), "done");
+    assert.equal(await status(), "READY");
+    const readyContent = JSON.stringify((await review(g01.id, "w")).content);
+    await textJob(false, "it1-server");
+    assert.equal(await runner(textHandlers().handlers, emitter).run(["REVIEW_TEXT"]), "done");
+    assert.equal(await status(), "READY", "a COMPOSED write never replaces READY of the same prompt version");
+    assert.equal(JSON.stringify((await review(g01.id, "w")).content), readyContent, "the model's text itself is untouched");
+    assert.equal(emitter.sent.filter((s) => s.event === "review:text_ready").length, 1, "nothing is announced for a write that did not happen");
+    await clear();
+
+    // The server first (interim), then the model: READY.
+    await reset(g01.id);
+    await textJob(false, "it1-server");
+    assert.equal(await runner(textHandlers().handlers).run(["REVIEW_TEXT"]), "done");
+    assert.equal(await status(), "COMPOSED");
+    await textJob(true, "it1-model");
+    assert.equal(await runner(textHandlers().handlers).run(["REVIEW_TEXT"]), "done");
+    assert.equal(await status(), "READY");
+    await clear();
+
+    // Both queued and run at once (the server's job started 0–80 ms after the model's, so its commit lands before,
+    // during and after the model's): always READY.
+    for (const offset of [0, 5, 20, 40, 80, 0]) {
+      await reset(g01.id);
+      await textJob(true, "it1-model");
+      await textJob(false, "it1-server");
+      const outcomes = await Promise.all([
+        runner(textHandlers().handlers).run(["REVIEW_TEXT"]),
+        new Promise((r) => setTimeout(r, offset)).then(() => runner(textHandlers().handlers).run(["REVIEW_TEXT"])),
+      ]);
+      assert.deepEqual(outcomes, ["done", "done"], `offset ${offset}`);
+      assert.equal(await status(), "READY", `offset ${offset}`);
+      const left = await q<{ n: number }>(`SELECT count(*)::int AS n FROM ${env.schema}.jobs WHERE kind = 'REVIEW_TEXT' AND "gameId" = $1 AND status <> 'DONE'`, [g01.id]);
+      assert.equal(left[0]!.n, 0, "both jobs ran to DONE: neither cancelled the other");
+      await clear();
+    }
+
+    // A server enqueue on the side's own key while the model's job is still queued never replaces it (the final batch's
+    // server row is ON CONFLICT DO NOTHING; the web's `raise` keeps a live row's payload).
+    await reset(g01.id);
+    await requeue(g01.id, "w", { v: 1, gameId: g01.id, color: "w", promptVersion: REVIEW_PROMPT_VERSION, llm: true });
+    const { enqueueJobSql } = await import("@repo/db/jobs");
+    const { fromPrisma } = await import("../db/client");
+    await env.db.query(
+      fromPrisma(
+        enqueueJobSql({
+          kind: "REVIEW_TEXT",
+          priority: JOB_PRIORITY.BACKLOG,
+          dedupeKey: reviewTextDedupeKey(g01.id, "w", REVIEW_PROMPT_VERSION),
+          userId: BigInt(white.id),
+          gameId: BigInt(g01.id),
+          payload: { v: 1, gameId: g01.id, color: "w", promptVersion: REVIEW_PROMPT_VERSION, llm: false },
+          onConflict: "raise",
+        }),
+      ),
+    );
+    const own = (await textJobs(g01.id)).filter((j) => j.dedupeKey === reviewTextDedupeKey(g01.id, "w", REVIEW_PROMPT_VERSION));
+    assert.deepEqual(own.map((j) => [j.status, j.payload.llm]), [["QUEUED", true]], "the queued model job keeps llm:true");
+    await only(g01.id, "w");
+    assert.equal(await runner(textHandlers().handlers).run(["REVIEW_TEXT"]), "done");
+    assert.equal(await status(), "READY");
+    await clear();
+  });
+
+  it("round 9 clean-up item 1: with the model text disabled, the server's job ends COMPOSED (and READY is never claimed)", async () => {
+    await onlyThisGame(g01.id);
+    await reset(g01.id);
+    await requeue(g01.id, "w", { v: 1, gameId: g01.id, color: "w", promptVersion: REVIEW_PROMPT_VERSION, llm: false });
+    const spy = new ScriptedLlm([(a) => a]);
+    assert.equal(await runner(textHandlers({ llm: spy, llmEnabled: false }).handlers).run(["REVIEW_TEXT"]), "done");
+    const row = await review(g01.id, "w");
+    assert.equal(row.textStatus, "COMPOSED");
+    assert.equal(ReviewContentV1.parse(row.content).source, "template");
+    assert.equal(spy.calls.length, 0);
   });
 
   it("an LLM outage: the attempt is retried after 30 s; after the last attempt the templates are written as FALLBACK", async () => {

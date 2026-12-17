@@ -102,7 +102,8 @@ describe("FIX-C: code answers, stored text first, re-ask after a stop (Postgres,
     const chip = await w.ask(m, g01Ask(game));
     assert.equal(chip.status, 200, chip.text);
     assert.equal(frameOf(chip.frames, "meta")?.data.replay, true, "the typed answer, reused");
-    assert.deepEqual(framesOf(chip.frames, "sentence").map((s) => s.data.text), framesOf(typed.frames, "sentence").map((s) => s.data.text));
+    // (Round 9 follow-up 4e: the reuse ends with a next-step sentence.)
+    assert.deepEqual(framesOf(chip.frames, "sentence").map((s) => s.data.text).filter((t) => !/^Next, you can ask /.test(t)), framesOf(typed.frames, "sentence").map((s) => s.data.text));
     assert.equal(frameOf(chip.frames, "done")?.data.counted, false);
   });
 

@@ -401,8 +401,21 @@ export class AnswerRenderer {
     this.byKey = new Map(catalogue.claims.map((c) => [c.key, c]));
     // (A required claim the last two answers said is referenced by them, not said again, unless it is the direct answer.)
     const recent = new Set(opts.recent ?? []);
-    this.required = (opts.required ?? []).filter((k, i) => this.byKey.has(k) && (i === 0 || !recent.has(k)));
+    // Round 9 item H (run 8 #25, #34/#37, #38): what the last two answers asserted, by fact, not only by key: a claim
+    // that says only that again is not restated (unless it is the direct answer).
+    for (const k of recent) if (!k.startsWith("whatif.")) for (const f of this.byKey.get(k)?.facts ?? []) this.recentFacts.add(f);
+    const stale = (k: string) => {
+      const c = this.byKey.get(k);
+      const f = c?.facts ?? [];
+      // (A what-if's keys name a different move every time: "whatif.reply" of another what-if is not a repeat, and a
+      // piece's own claims answer each question about it.)
+      // (Round 9 follow-up: a piece's claims said in the last two answers are not repeated either; its way out is new.)
+      if (k.startsWith("whatif.")) return false;
+      return recent.has(k) || (f.length > 0 && f.every((x) => this.recentFacts.has(x)) && !k.startsWith("line."));
+    };
+    this.required = (opts.required ?? []).filter((k, i) => this.byKey.has(k) && (i === 0 || !stale(k)));
   }
+  private readonly recentFacts = new Set<string>();
 
   /** The number of sentences returned so far. */
   get sentences(): number {
@@ -524,7 +537,9 @@ export class AnswerRenderer {
       return [];
     }
     // Round 8: a claim the route says not to say, or one the last two answers said (cross-answer de-duplication).
-    if ((this.opts.avoid ?? []).includes(claim.key) || ((this.opts.recent ?? []).includes(claim.key) && claim.key !== this.required[0])) {
+    const fresh = claim.key.startsWith("whatif.");
+    const restated = !fresh && (claim.facts ?? []).length > 0 && (claim.facts ?? []).every((f) => this.recentFacts.has(f)) && !claim.key.startsWith("line.");
+    if ((this.opts.avoid ?? []).includes(claim.key) || (((!fresh && (this.opts.recent ?? []).includes(claim.key)) || restated) && claim.key !== this.required[0])) {
       this.problems.push({ index: i, kind: "repeat", detail: `avoid: ${claim.key}` });
       if (this.pending && this.pending.claims.length === 0) this.pending = null;
       if (this.pending) this.pending.joiner = null;

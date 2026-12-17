@@ -30,7 +30,7 @@ const ND5 = G01.answers.find((a) => a.key === "what_if")!.whatIf!;
  * (`stableStringify`), then update the digest (and bump `PROMPT_VERSION` in WEB/lib/coach/prompt.ts, which
  * snapshots the same bytes).
  */
-const G01_GAME_SHA = "7fc7e77f75ec4fb3f78820508d199174b2f62f3d7b0ba2eafd31217d37491a20";
+const G01_GAME_SHA = "337ed44c6011f8e0df97d863b96b4ffcc4a26ae2b4c4703711895e9679d9816d";
 // FIX-C: the turn block gained `labelled` (PROMPT_VERSION 2).
 const G01_TURN36_SHA = "319d8cb059d1421700320d6672b6ed0d28c99327769bec596d064f83cf90a062";
 
@@ -166,7 +166,7 @@ describe("turn facts", () => {
       san: "Nd5",
       legal: true,
       pvSan: ["Nd5", "Nxd5", "Qd2", "Bg6"],
-      evalWords: "you are clearly worse",
+      evalWords: "you are losing",
       evalNum: "−3.7",
       material: "−3",
     });

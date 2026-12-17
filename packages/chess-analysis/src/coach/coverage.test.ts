@@ -32,7 +32,8 @@ const NEEDS: Readonly<Record<string, Need>> = {
   NewB: { level: "full", keys: ["sq.now.g3", "threat.g3", "safe.g3.h4"] },
   // ---- browser run 4 --------------------------------------------------------------------------------------------
   "R4-Q1": { level: "full", keys: ["move.0.grade", "move.0.before", "move.0.after", "move.0.hang.g5", "move.0.engine", "line.reply.1.line", "line.reply.1.mat.3"] },
-  "R4-Q2": { level: "full", keys: ["move.0.engine", "move.0.best_eval", "line.best.0.line", "move.0.hang.g5"] },
+  // (Round 9 item B: the stored PV here is one move, which is no line; the live pipeline asks the engine for one.)
+  "R4-Q2": { level: "full", keys: ["move.0.engine", "move.0.best_eval", "move.0.hang.g5"] },
   "R4-Q3": { level: "full", keys: ["line.best.1.line", "line.best.1.mat.3", "line.best.1.mat.7"] },
   "R4-Q4": { level: "full", keys: ["sq.now.b7", "sq.now.b7.hanging"] },
   "R4-Q5": { level: "none", keys: ["meta.unknown", "meta.plan"], note: "the fixture game carries no opening (the real game does: game.opening)" },
@@ -80,7 +81,9 @@ describe("question corpus coverage (claim catalogue)", () => {
 
   it("a study question without a weakness profile has only the recent games and the can't-tell claim", () => {
     const cat = questionCatalogue("general", "typed", "What should I study this week?", false);
-    assert.ok(!cat.claims.some((c) => c.kind === "weakness" || c.kind === "study"));
+    // (Round 9 item D: only the one sentence that there is no profile yet.)
+    assert.ok(!cat.claims.some((c) => (c.kind === "weakness" && c.key !== "weakness.none") || c.kind === "study"));
+    assert.ok(cat.claims.some((c) => c.key === "weakness.none"));
     assert.ok(cat.claims.some((c) => c.key === "meta.unknown"));
   });
 });

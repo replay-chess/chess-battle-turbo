@@ -277,6 +277,7 @@ const TEXT_STATUS: Record<string, ReviewContentDTO["textStatus"]> = {
   TEMPLATE: "template",
   READY: "ready",
   FALLBACK: "fallback",
+  COMPOSED: "composed",
 };
 
 const RESULT_WIRE = { FOUND: "found", FOUND_RETRY: "found_retry", REVEALED: "revealed" } as const;

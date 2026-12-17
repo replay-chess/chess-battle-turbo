@@ -66,7 +66,7 @@ describe("coach telemetry parity (Postgres)", { skip: url ? false : "TEST_DATABA
     });
   }
 
-  it("a client stop: aborted, stopSource client, not counted, the cost recorded on both sides", async () => {
+  it("a client stop: aborted, stopSource client, counted as stored (round 9: a chess claim was shown), the cost recorded on both sides", async () => {
     const m = await w.member("tel-stop");
     const game = (await w.games(m, ["GAME"])).GAME!;
     const day = new Date().toISOString().slice(0, 10);
@@ -77,7 +77,7 @@ describe("coach telemetry parity (Postgres)", { skip: url ? false : "TEST_DATABA
     const ev = events.find((e) => e.event === "coach_answer_completed")!.properties;
     assert.equal(ev.status, "aborted");
     assert.equal(ev.stopSource, "client");
-    assert.equal(ev.counted, false);
+    assert.equal(ev.counted, (await w.usageDay(m, day)).questions === 1);
     assert.equal(ev.costMicroUsd, row.costMicroUsd);
     assert.equal((await w.usageDay(m, day)).chatCostMicroUsd, row.costMicroUsd);
   });

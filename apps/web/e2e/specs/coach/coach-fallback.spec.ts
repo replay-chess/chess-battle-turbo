@@ -62,9 +62,10 @@ for (const device of ["desktop-1440", "iphone"] as const satisfies readonly Coac
         await expect(bubble).toContainText("The engine couldn’t check Nb5 just now. Try again in a minute.");
         await off();
 
-        // 3. The provider is down → the coach-offline copy (not counted).
+        // 3. The provider is down → the coach-offline copy (not counted). (Round 9: a question with no direct answer of
+        // the server's, so the answer waits on the model and the outage shows.)
         off = await withCoachFault(page, "llm_down");
-        await ask(page, `Is my king safe? ${tag()}`, telemetry);
+        await ask(page, `Tell me something about this position. ${tag()}`, telemetry);
         bubble = await settled(page, 3);
         await expect(bubble).toHaveAttribute("data-status", "fallback");
         await expect(bubble).toContainText("The coach is offline right now, so this answer isn’t verified.");

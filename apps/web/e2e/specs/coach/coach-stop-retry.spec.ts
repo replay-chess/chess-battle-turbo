@@ -2,12 +2,13 @@
 //
 // Two ways a Stop can leave the answer:
 //   - before `meta` (the page has no coach message ref yet): the server has the question (its row is written), but the
-//     page saw no byte of the answer. Try again must be a NEW question (a fresh clientId): resending the stopped
-//     clientId only made the server replay what it had for it ("stopped", 12 s later, on staging). The route below
-//     lets the question reach the server while the page waits, so the server holds an answer for the first clientId.
+//     page saw no byte of the answer. Round 9 item J: Try again re-sends the SAME clientId: the server re-answers an
+//     answer stopped before any text in place (CO-4 on the same row) and replays one it had finished (not counted), so
+//     a stale Try again can never count the question twice. The route below lets the question reach the server while
+//     the page waits, so the server holds an answer for the first clientId.
 //   - after `meta`, before any text (the `slow` fault: one sentence a second): the page knows the coach message, so Try
 //     again is CO-4 `POST /api/coach/messages/<ref>/retry`, never CO-3 again.
-// Both end in a fresh, complete answer that is not marked "Earlier answer".
+// Both end in a complete answer.
 import type { Request } from "@playwright/test";
 import { answersTo, ask, coachDevice, coachStateTags, expect, openCoach, settled, tag, test, visibleTestId, withCoachFault } from "../../fixtures/coach";
 
@@ -57,7 +58,7 @@ test.describe("coach Stop then Try again on desktop-1440", () => {
   );
 
   test(
-    "Stop before meta → Try again re-asks with a fresh clientId (no replay of the stopped one) @p7 @local-only",
+    "Stop before meta → Try again re-sends the same clientId: answered afresh, or the finished answer replayed (never counted twice) @p7 @local-only",
     { tag: coachStateTags("desktop-1440", "streaming") },
     async ({ page, coach, reviewDb, telemetry }) => {
       test.setTimeout(240_000);
@@ -108,12 +109,13 @@ test.describe("coach Stop then Try again on desktop-1440", () => {
       await expect(bubble.getByTestId("coach-sentence").first()).toBeVisible();
 
       expect(clientIds, "two CO-3 posts").toHaveLength(2);
-      expect(clientIds[1], "Try again is a new question, not the stopped clientId").not.toBe(clientIds[0]);
+      // Round 9 item J (run 8 #20: a stale Try again with a fresh clientId was answered and counted again): Try again
+      // re-sends the stopped question's own clientId, so the server answers it in place or replays what it finished.
+      expect(clientIds[1], "Try again re-sends the stopped clientId").toBe(clientIds[0]);
       expect(retries, "no CO-4: there was no coach message to retry").toEqual([]);
-      // Two questions with this text on the server: the first (answered or stopped while the page waited) and the re-ask
-      // (a fresh answer, or the reuse of the first).
-      await expect.poll(async () => (await answersTo(reviewDb, user.uid, question)).length, { timeout: 15_000 }).toBe(2);
-      expect((await answersTo(reviewDb, user.uid, question))[0]?.status, "the re-ask is complete").toBe("COMPLETE");
+      // One question with this text on the server, answered.
+      await expect.poll(async () => (await answersTo(reviewDb, user.uid, question)).length, { timeout: 15_000 }).toBe(1);
+      expect((await answersTo(reviewDb, user.uid, question))[0]?.status, "the answer is complete").toBe("COMPLETE");
     },
   );
 

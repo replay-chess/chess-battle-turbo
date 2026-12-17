@@ -262,7 +262,10 @@ export function weaknessDedupeKey(userId: Id): string {
 // 5: Round 7: the summary is composed by the server (the ending, the decisive move and what it allowed, the member's
 //    finest move, the counts); a field the model's answer does not render is composed by the server too, and no
 //    template line is stored on the model path; the best decision is never a recapture or an only move.
-export const REVIEW_TEXT_PROMPT_VERSION = 5;
+// 6: Rounds 8-9: the decisive slot, the ending said once, the best decision fallback, phase lines; notes only with a
+//    reason the board proves (no "moves the king to g7", no lone "gives check"); the member's worst moment in the
+//    summary when it is not the decisive move; the eval words' table (words.ts); a server-composed job stores READY.
+export const REVIEW_TEXT_PROMPT_VERSION = 6;
 
 /**
  * `review_text:<gameId>:<color>:v<promptVersion>`: one REVIEW_TEXT row per game side and prompt version (phase-07

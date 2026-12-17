@@ -17,7 +17,11 @@
 //   * the row exists and already holds a document (P3's template is written by the analysis, never by this file);
 //   * prompt version: a stored "promptVersion" newer than the write's is never overwritten (an older worker build
 //     finishing late cannot replace text from a newer prompt); the same version may rewrite (retry, regenerate);
-//   * the patched document stays within the 8 KB column cap (plan 6.5).
+//   * the patched document stays within the 8 KB column cap (plan 6.5);
+//   * Round 9 clean-up (item 1): the model's READY text always wins. A write that is not READY (the server's COMPOSED
+//     text, a gate TEMPLATE, a terminal FALLBACK) never replaces READY text of the same prompt version: compare-and-set
+//     on the locked row's status and version, so a server-composed job finishing after (or racing) the model's job
+//     leaves READY in place (`ready_kept`). COMPOSED is an interim or fallback state only.
 // textStatus READY (the VERIFIED tag) requires source "llm" and every patched Sentence verified (`v:true`); FALLBACK
 // is any write where at least one field kept or got template text; TEMPLATE is a templates-only rewrite (the
 // breaker or REVIEW_LLM_TEXT=off). player_reviews.model is P3's VarChar(40) while OpenRouter ids can be longer
@@ -55,7 +59,9 @@ export const ReviewTextPatch = z
 export type ReviewTextPatch = z.infer<typeof ReviewTextPatch>;
 
 /** The statuses this writer sets (PENDING is the analysis's, before any document exists). */
-export const REVIEW_TEXT_WRITE_STATUSES = ["READY", "FALLBACK", "TEMPLATE"] as const;
+// Round 9 follow-up 3: COMPOSED is the server's text built from verified claims (no model): every sentence verified,
+// source template. READY stays the model's (the VERIFIED tag); the column is a varchar, no migration.
+export const REVIEW_TEXT_WRITE_STATUSES = ["READY", "FALLBACK", "TEMPLATE", "COMPOSED"] as const;
 export type ReviewTextWriteStatus = (typeof REVIEW_TEXT_WRITE_STATUSES)[number];
 
 export interface ReviewTextInput {
@@ -76,7 +82,7 @@ export type ReviewTextOutcome =
   | { written: true; bytes: number }
   | {
       written: false;
-      reason: "missing" | "no_content" | "newer_prompt" | "unknown_moment" | "too_large";
+      reason: "missing" | "no_content" | "newer_prompt" | "unknown_moment" | "too_large" | "ready_kept";
       /** the stored promptVersion (newer_prompt) */
       storedPromptVersion?: number | null;
       bytes?: number;
@@ -101,6 +107,10 @@ export function validateReviewTextInput(input: ReviewTextInput): ReviewTextInput
   if (input.textStatus === "READY") {
     if (input.source !== "llm") throw new RangeError("READY text must be model-written (source llm)");
     if (patchSentences(patch).some((s) => !s.v)) throw new RangeError("READY text must have every sentence verified");
+  }
+  if (input.textStatus === "COMPOSED") {
+    if (input.source !== "template") throw new RangeError("COMPOSED text is the server's (source template)");
+    if (patchSentences(patch).some((s) => !s.v)) throw new RangeError("COMPOSED text must have every sentence verified");
   }
   if (input.textStatus === "TEMPLATE" && input.source !== "template") {
     throw new RangeError("TEMPLATE text must have source template");
@@ -161,7 +171,7 @@ export function reviewTextSql(raw: ReviewTextInput): Prisma.Sql {
   const moments = JSON.stringify(momentPatches(input.patch));
   return Prisma.sql`
     WITH cur AS (
-      SELECT pr."gameId", pr.color, pr.content, pr."promptVersion"
+      SELECT pr."gameId", pr.color, pr.content, pr."promptVersion", pr."textStatus"
         FROM player_reviews pr
        WHERE pr."gameId" = ${input.gameId}::bigint AND pr.color = ${input.color}
          FOR UPDATE
@@ -185,6 +195,8 @@ export function reviewTextSql(raw: ReviewTextInput): Prisma.Sql {
         FROM nxt, cur
        WHERE pr."gameId" = nxt."gameId" AND pr.color = nxt.color
          AND (cur."promptVersion" IS NULL OR cur."promptVersion" <= ${input.promptVersion}::smallint)
+         AND NOT (${input.textStatus !== "READY"}::boolean AND cur."textStatus" = 'READY'
+                  AND cur."promptVersion" IS NOT NULL AND cur."promptVersion" >= ${input.promptVersion}::smallint)
          AND nxt."unknownPlies" = 0
          AND octet_length(nxt.content::text) <= ${REVIEW_CONTENT_MAX_BYTES}::int
       RETURNING 1
@@ -192,6 +204,7 @@ export function reviewTextSql(raw: ReviewTextInput): Prisma.Sql {
     SELECT (SELECT count(*) FROM cur)::int AS found,
            (SELECT count(*) FROM nxt)::int AS "hasContent",
            (SELECT "promptVersion" FROM cur)::int AS "storedPv",
+           (SELECT "textStatus" FROM cur)::text AS "storedStatus",
            COALESCE((SELECT "unknownPlies" FROM nxt), 0)::int AS "unknownPlies",
            COALESCE((SELECT octet_length(content::text) FROM nxt), 0)::int AS bytes,
            (SELECT count(*) FROM upd)::int AS written`;
@@ -202,6 +215,8 @@ export interface ReviewTextRow {
   found: unknown;
   hasContent: unknown;
   storedPv: unknown;
+  /** The stored "textStatus" before the write (absent in rows of an older statement). */
+  storedStatus?: unknown;
   unknownPlies: unknown;
   bytes: unknown;
   written: unknown;
@@ -210,13 +225,14 @@ export interface ReviewTextRow {
 const n = (v: unknown): number => (v === null || v === undefined ? 0 : Number(v));
 
 /** Maps the statement's row to an outcome (driver-neutral). */
-export function reviewTextOutcome(row: ReviewTextRow, promptVersion: number): ReviewTextOutcome {
+export function reviewTextOutcome(row: ReviewTextRow, promptVersion: number, textStatus?: ReviewTextWriteStatus): ReviewTextOutcome {
   const bytes = n(row.bytes);
   if (n(row.written) > 0) return { written: true, bytes };
   if (n(row.found) === 0) return { written: false, reason: "missing" };
   if (n(row.hasContent) === 0) return { written: false, reason: "no_content" };
   const stored = row.storedPv === null || row.storedPv === undefined ? null : Number(row.storedPv);
   if (stored !== null && stored > promptVersion) return { written: false, reason: "newer_prompt", storedPromptVersion: stored };
+  if (row.storedStatus === "READY" && stored !== null && stored >= promptVersion && textStatus !== "READY") return { written: false, reason: "ready_kept" };
   if (n(row.unknownPlies) > 0) return { written: false, reason: "unknown_moment" };
   return { written: false, reason: "too_large", bytes };
 }
@@ -224,5 +240,5 @@ export function reviewTextOutcome(row: ReviewTextRow, promptVersion: number): Re
 /** Writes review text for one member side (see the file header for the checks). */
 export async function writeReviewText(db: SqlClient, input: ReviewTextInput): Promise<ReviewTextOutcome> {
   const rows = await db.$queryRaw<ReviewTextRow[]>(reviewTextSql(input));
-  return reviewTextOutcome(rows[0]!, input.promptVersion);
+  return reviewTextOutcome(rows[0]!, input.promptVersion, input.textStatus);
 }

@@ -364,6 +364,8 @@ async function main(): Promise<void> {
     console.log("OPENROUTER_API_KEY is not set: nothing to do (this script only runs against the real models).");
     return;
   }
+  // Round 9: the judge's 38 questions on the real games through the real route handlers (scripts/coach/real-eval).
+  if (process.argv.includes("--real")) return (await import("./real-eval/run")).runRealEval(process.argv);
   if (process.argv.includes("--review-probe")) return reviewProbe();
   const reviewArg = process.argv.indexOf("--review");
   if (reviewArg > 0) return reviewLive(Number(process.argv[reviewArg + 1]) || 1);

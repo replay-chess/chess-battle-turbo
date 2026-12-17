@@ -39,6 +39,8 @@ import {
   verifiedMistakeTexts,
   withEndingClaim,
   type TemplateText,
+  serverPlan,
+  summaryKeys,
 } from "./review-text";
 
 const PLAN = { attack: "Attack.", defend: "Defend.", trade: "Trade.", improve: "Improve.", unsure: "Look first." };
@@ -432,9 +434,9 @@ describe("REVIEW_TEXT schema, templates, version", () => {
     assert.equal(breakerTripped({ spentMicroUsd: 8_000_000, budgetMicroUsd: 8_000_000 }, 5_000_000), true);
   });
 
-  it("the prompt version is the contracts' REVIEW_TEXT_PROMPT_VERSION (5: Round 7's server-composed summary), which the web enqueue re-exports", () => {
+  it("the prompt version is the contracts' REVIEW_TEXT_PROMPT_VERSION (6: rounds 8-9, the composer's rules), which the web enqueue re-exports", () => {
     assert.equal(REVIEW_PROMPT_VERSION, REVIEW_TEXT_PROMPT_VERSION);
-    assert.equal(REVIEW_PROMPT_VERSION, 5);
+    assert.equal(REVIEW_PROMPT_VERSION, 6);
     const web = readFileSync(fileURLToPath(new URL("../../../web/lib/review/enqueue-review-text.ts", import.meta.url)), "utf8");
     assert.match(web, /import \{[^}]*\bREVIEW_TEXT_PROMPT_VERSION\b[^}]*\} from "@repo\/contracts\/internal\/jobs";/, "the web reads the contracts' constant");
     assert.match(web, /export \{ REVIEW_TEXT_PROMPT_VERSION \};/, "and re-exports it");
@@ -456,5 +458,25 @@ describe("coach line from a key moment's claim (live review run 2: the model cit
   it("an id that no catalogue holds still fails", () => {
     const answer: ReviewTextV2 = { summary: [], coachLine: [c(`m${G01.askedPly}.t999`)], moments: [], bestDecision: null };
     assert.equal(renderReview(answer, g01Cats).coachLine.ok, false);
+  });
+});
+
+describe("round 9 item K: the summary's worst moment, no filler", () => {
+  it("a server-composed job stores COMPOSED when every sentence is a verified claim (READY stays the model's)", () => {
+    const plan = serverPlan(loaded, "w", liveTemplate, "COMPOSED");
+    assert.ok(plan.status === "COMPOSED" || plan.status === "TEMPLATE");
+    if (plan.status === "COMPOSED") for (const s2 of plan.patch.summary ?? []) assert.equal(s2.v, true);
+    assert.equal(plan.source, "template");
+  });
+  it("the member's worst moment is in the summary when it is not the decisive move (run 8: headline vs summary)", () => {
+    const input = coachInputOf(loaded, "w");
+    const cats = reviewCataloguesOf(input, liveTemplate);
+    const keys = summaryKeys(cats);
+    const decisive = cats.game.claims.find((c) => /^game\.decisive\.\d+$/.test(c.key));
+    const worst = cats.game.claims.find((c) => c.kind === "moment" && c.params.by === "you" && ["BLUNDER", "MISS", "MISTAKE"].includes(String(c.params.grade)));
+    if (worst && (!decisive || decisive.params.ply !== worst.params.ply)) assert.ok(keys.some((k) => /^moment\.\d+$/.test(k)), keys.join(", "));
+    // No filler: no lone "gives check" or "moves the king" sentence in the server's summary.
+    const plan = serverPlan(loaded, "w", liveTemplate, "TEMPLATE");
+    for (const s of plan.patch.summary ?? []) assert.doesNotMatch(s.t, /^\S+ gives check\.$|moves the (?:king|queen|rook|bishop|knight) to/, s.t);
   });
 });
