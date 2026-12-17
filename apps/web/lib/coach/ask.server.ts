@@ -495,7 +495,9 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
     if (!pre.answer || pre.answer.status === "STREAMING") throw new ApiError("in_flight", { retryAfterSec: IN_FLIGHT_RETRY_SEC });
     // FIX-C (staging run 1 M4): the same question again after a Stop (or a failure) before any verified text is a
     // new attempt at it, not a replay of "stopped": it runs as CO-4 on the same answer row.
-    if ((pre.answer.status === "ABORTED" || pre.answer.status === "FAILED") && !pre.answer.sentences.some((x) => x.v)) {
+    // (Round 9 item J: Try again re-sends a stopped question's own clientId, so an ABORTED answer is asked afresh even when
+    // the server's direct answer had already been shown; once that retry is COMPLETE a stale re-send replays it.)
+    if (pre.answer.status === "ABORTED" || (pre.answer.status === "FAILED" && !pre.answer.sentences.some((x) => x.v))) {
       return retryInner(ctx, pre.answer.ref, deps, endRequest);
     }
     endRequest({ status: "replay" });

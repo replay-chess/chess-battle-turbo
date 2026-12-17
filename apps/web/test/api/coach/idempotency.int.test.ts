@@ -43,7 +43,7 @@ describe("CO-3 idempotency (Postgres)", { skip: url ? false : "TEST_DATABASE_URL
     assert.equal((await w.usageDay(m, today())).questions, 1);
   });
 
-  it("a replay of a fallback answer shows the fallback again; of a stopped one, done{stopped:true}", async () => {
+  it("a replay of a fallback answer shows the fallback again; a stopped one is answered afresh (round 9 item J: Try again re-sends its clientId)", async () => {
     const m = await w.member("idem-fallback");
     const game = (await w.games(m, ["GAME"])).GAME!;
     // (Round 8: a question with a direct answer gets that answer after two unusable drafts; this one has none.)
@@ -57,8 +57,11 @@ describe("CO-3 idempotency (Postgres)", { skip: url ? false : "TEST_DATABASE_URL
     await w.ask(m, stoppedBody, { fault: "slow", signal: ac.signal, onFrame: (f) => void (f.event === "sentence" && ac.abort()) });
     const replay = await w.ask(m, stoppedBody);
     assert.deepEqual(w.problems(replay.frames), []);
-    assert.equal(frameOf(replay.frames, "done")?.data.stopped, true);
-    assert.equal(framesOf(replay.frames, "sentence").length, 1);
+    assert.equal(frameOf(replay.frames, "done")?.data.stopped, false);
+    assert.ok(framesOf(replay.frames, "sentence").length >= 1);
+    // A second re-send of that clientId now replays the finished answer (never a third model call).
+    const third = await w.ask(m, stoppedBody);
+    assert.equal(frameOf(third.frames, "meta")?.data.replay, true);
   });
 
   it("two questions of one member at once: exactly one streams, the other gets 409 in_flight with retryAfterSec", async () => {
