@@ -38,6 +38,8 @@ const url = process.env.TEST_DATABASE_URL;
 if (url) process.env.DATABASE_URL = url;
 
 const CANARY = /RC-CANARY-[0-9a-f]{8}/;
+/** Round 9 follow-up 4e: a reused answer ends with the next step to ask (plain words, no chess claim). */
+const NEXT = /^Next, you can ask /;
 const BAD = "19.Rxf6 wins Black’s queen";
 /** A structured answer (the contract's items) as a fake fixture. */
 const itemsFixture = (items: { claim: string | null; say: string | null }[]) => scriptedFixture(JSON.stringify({ items }), 4000);
@@ -378,7 +380,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       const again = await checked(await w.ask(m, body), m, game);
       assert.equal(metaOf(again).replay, true);
       assert.equal(metaOf(again).coachMessageRef, metaOf(first).coachMessageRef);
-      assert.deepEqual(framesOf(again.frames, "sentence").map((s) => s.data.text), framesOf(first.frames, "sentence").map((s) => s.data.text));
+      assert.deepEqual(framesOf(again.frames, "sentence").map((s) => s.data.text).filter((t) => !NEXT.test(t)), framesOf(first.frames, "sentence").map((s) => s.data.text));
       assert.equal(done(again)?.counted, false);
       assert.equal((await w.usageDay(m, day())).questions, 1);
       assert.equal(await w.db.coachMessage.count({ where: { userId: m.id } }), 2, "no new rows");
@@ -397,7 +399,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       const again = await checked(await w.ask(m, g01Ask(game, { ...body, question: "is my knight on d3 defended" }), { deps: { llm: async () => (llmCalls++, base.llm()) } }), m, game);
       assert.equal(llmCalls, 0);
       assert.equal(metaOf(again).replay, true);
-      assert.deepEqual(framesOf(again.frames, "sentence").map((s) => s.data.text), framesOf(first.frames, "sentence").map((s) => s.data.text));
+      assert.deepEqual(framesOf(again.frames, "sentence").map((s) => s.data.text).filter((t) => !NEXT.test(t)), framesOf(first.frames, "sentence").map((s) => s.data.text));
       assert.equal((await w.usageDay(m, day())).questions, 1);
       // A follow-up depends on the answer before it: never reused.
       await checked(await w.ask(m, g01Ask(game, { ...body, question: "and after that?" })), m, game);
@@ -418,7 +420,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       );
       assert.equal(llmCalls, 0);
       assert.equal(metaOf(r).replay, true);
-      assert.deepEqual(framesOf(r.frames, "sentence").map((s) => s.data.text), framesOf(first.frames, "sentence").map((s) => s.data.text));
+      assert.deepEqual(framesOf(r.frames, "sentence").map((s) => s.data.text).filter((t) => !NEXT.test(t)), framesOf(first.frames, "sentence").map((s) => s.data.text));
       const row = await w.coachRow(metaOf(r).coachMessageRef);
       assert.equal(row.model, "stored");
       assert.equal(row.status, "COMPLETE");
