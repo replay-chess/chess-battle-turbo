@@ -5,7 +5,9 @@
 // member A asks a general question (CO-3) from the page with `fetch`, reads the SSE stream until the first `sentence`
 // frame, then aborts the request (the browser closes the connection, as a member closing the tab does). The answer row
 // must be `aborted` within 2 s (read through CO-5, the member's own GET: no database access is needed on a deployment)
-// and the day's fair-use meter must not move (CO-1 `quota.remainingToday`). The `slow` fault (a test server's e2e token)
+// and the day's fair-use meter moves by exactly one (CO-1 `quota.remainingToday`): round 9 counts an answer stopped
+// after a chess sentence was shown, once. The question has no direct answer, so its first sentence is the model's
+// (paced by `slow`) and the abort lands mid-answer. The `slow` fault (a test server's e2e token)
 // paces the mock provider so the abort lands mid-answer; a deployment whose provider is a real model streams slower than
 // that anyway.
 import { coachDevice, expect, gotoOk, test } from "../../fixtures/coach";
@@ -15,7 +17,7 @@ test.describe.configure({ mode: "serial" });
 test.describe("coach abort (deployed)", () => {
   test.use(coachDevice("desktop-1440"));
 
-  test("a stream aborted after its first sentence is ABORTED within 2 s and not counted @p7 @deployed", async ({ page, member }) => {
+  test("a stream aborted after its first sentence is ABORTED within 2 s and counted once @p7 @deployed", async ({ page, member }) => {
     test.setTimeout(180_000);
     await member("A");
     await gotoOk(page, "/home");
@@ -51,7 +53,7 @@ test.describe("coach abort (deployed)", () => {
           }
         }
       },
-      { token, question: `What should I study this week? ${Math.random().toString(36).slice(2, 6)}` },
+      { token, question: `Tell me something about my games ${Math.random().toString(36).slice(2, 6)}` },
     );
     expect(out.status).toBe(200);
     expect(out.sawSentence, "the stream reached a sentence before the abort").toBe(true);
@@ -62,6 +64,7 @@ test.describe("coach abort (deployed)", () => {
         intervals: [100],
       })
       .toBe("aborted");
-    expect(await quota(), "an aborted answer is not counted").toBe(before);
+    // (A sentence the member saw: counted once, never more.)
+    await expect.poll(async () => quota(), { timeout: 5_000 }).toBe(before - 1);
   });
 });

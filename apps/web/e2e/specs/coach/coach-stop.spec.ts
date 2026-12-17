@@ -12,7 +12,7 @@ test.describe("coach stop on desktop-1440", () => {
   test.use(coachDevice("desktop-1440"));
 
   test(
-    "Stop after two sentences → Stopped, beacon, ABORTED within 2 s, not counted, cost recorded @p7 @local-only",
+    "Stop after two sentences → Stopped, beacon, ABORTED within 2 s, counted (chess sentences were shown: round 9), cost recorded @p7 @local-only",
     { tag: coachStateTags("desktop-1440", "streaming") },
     async ({ page, coach, reviewDb, telemetry }) => {
       test.setTimeout(240_000);
@@ -40,9 +40,11 @@ test.describe("coach stop on desktop-1440", () => {
         .poll(async () => (await answersTo(reviewDb, user.uid, question))[0]?.status ?? "none", { timeout: 2_000, intervals: [100] })
         .toBe("ABORTED");
       expect(Date.now() - stoppedAt, "ABORTED within 2 s of Stop").toBeLessThanOrEqual(2_500);
-      expect(await questionsUsed(reviewDb, user.uid), "a stopped answer is not counted").toBe(q0);
+      // Round 9 item J: an answer stopped after a chess sentence was shown counts once (a Stop while still thinking does not:
+      // lib/coach/round9.int.test.ts).
+      await expect.poll(() => questionsUsed(reviewDb, user.uid), { timeout: 10_000 }).toBe(q0 + 1);
       await expect.poll(() => chatCost(reviewDb, user.uid), { timeout: 10_000 }).toBeGreaterThan(cost0);
-      await telemetry.expect("coach_answer_completed", { status: "aborted", counted: false }, { source: "server" });
+      await telemetry.expect("coach_answer_completed", { status: "aborted", counted: true }, { source: "server" });
     },
   );
 
