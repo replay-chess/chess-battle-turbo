@@ -20,6 +20,8 @@ export interface ClockView {
   /** Not started, frozen, or the study phase: the digits read muted. */
   idle: boolean;
   low: boolean;
+  /** fix-r6: a bot game before the local controller resumed: the value is not known yet, the digits are hidden. */
+  pending?: boolean;
 }
 
 export interface ClockSource {
@@ -51,7 +53,8 @@ export function clockSourceFor(controller: GameController): ClockSource {
     const running = s.phase === "playing" && !s.frozen && s.clocks.run === side;
     const ms = running ? remaining(s.clocks, side, at) : Math.max(0, s.clocks[side]);
     const idle = !running && (s.frozen !== null || s.clocks.run === null || s.phase !== "playing");
-    return { text: formatClock(ms), ms, tone: clockTone(ms, running), running, idle, low: running && ms < LOW_TIME_MS };
+    const view: ClockView = { text: formatClock(ms), ms, tone: clockTone(ms, running), running, idle, low: running && ms < LOW_TIME_MS };
+    return store.getState().bot?.clocksPending ? { ...view, pending: true } : view;
   }
 
   function refresh(): boolean {
@@ -60,7 +63,7 @@ export function clockSourceFor(controller: GameController): ClockSource {
       const next = compute(side);
       const prev = views[side];
       anyRunning ||= next.running;
-      if (next.text !== prev.text || next.tone !== prev.tone || next.running !== prev.running || next.idle !== prev.idle) {
+      if (next.text !== prev.text || next.tone !== prev.tone || next.running !== prev.running || next.idle !== prev.idle || next.pending !== prev.pending) {
         views[side] = next;
         for (const l of listeners[side]) l();
       } else {

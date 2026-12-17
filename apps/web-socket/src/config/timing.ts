@@ -63,6 +63,8 @@ export function timingFor(env: Pick<ServerEnv, "timingProfile" | "overrides">): 
         graceMs: FAST.graceMs,
         graceFlappingMs: FAST.graceFlappingMs,
         rematchMs: FAST.rematchMs,
+        // fix-r6: offers are refused once the ended session would be evicted.
+        rematchWindowMs: FAST.postGameRetentionMs,
         resumeMaxWaitMs: FAST.resumeMaxWaitMs,
       },
       postGameRetentionMs: FAST.postGameRetentionMs,
@@ -83,6 +85,7 @@ export function timingFor(env: Pick<ServerEnv, "timingProfile" | "overrides">): 
       ...(o.graceMs !== undefined ? { graceMs: o.graceMs } : {}),
       ...(o.rematchMs !== undefined ? { rematchMs: o.rematchMs } : {}),
       ...(o.resumeMaxWaitMs !== undefined ? { resumeMaxWaitMs: o.resumeMaxWaitMs } : {}),
+      rematchWindowMs: POST_GAME_RETENTION_MS,
     },
     postGameRetentionMs: POST_GAME_RETENTION_MS,
     waitingRetentionMs: WAITING_RETENTION_MS,

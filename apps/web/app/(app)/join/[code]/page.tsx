@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ code: string }> };
 
 /** The unknown-code / bad-format title (the card reads "This Game Doesn't Exist"). */
-const UNAVAILABLE_TITLE = "This Game Doesn’t Exist · ReplayChess";
+const UNAVAILABLE_TITLE = "This Game Doesn’t Exist | ReplayChess";
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const target = joinTargetOf((await params).code);
@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const referrer = "no-referrer" as const;
   // Absolute titles (the root template would append "| ReplayChess" again: verify-1 UI #11); no exclamation mark (DS).
   if (target.kind === "none") return { title: { absolute: UNAVAILABLE_TITLE }, robots, referrer };
-  if (target.kind !== "challenge") return { title: { absolute: "You’ve Been Challenged · ReplayChess" }, robots, referrer };
+  if (target.kind !== "challenge") return { title: { absolute: "You’ve Been Challenged | ReplayChess" }, robots, referrer };
   const record = await getChallengeRecord(target.code);
   if (!record) return { title: { absolute: UNAVAILABLE_TITLE }, robots, referrer };
   const title = joinPageTitle(record.dto);

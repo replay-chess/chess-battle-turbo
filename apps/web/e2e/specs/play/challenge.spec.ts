@@ -113,7 +113,7 @@ test.describe("challenge @smoke @p9", () => {
       const bad = await g.goto("/join/nosuch12");
       expect(bad?.status()).toBe(404);
       await expect(g.getByTestId("challenge-unavailable")).toBeVisible();
-      await expect(g).toHaveTitle("This Game Doesn’t Exist · ReplayChess");
+      await expect(g).toHaveTitle("This Game Doesn’t Exist | ReplayChess");
       // The same screen and chrome as an unknown well-formed code: the guest header, and Find Another Game → `/`
       // (§4.6 guest variant; verify-2 UI #1).
       await expect(g.getByTestId("challenge-accept-page")).toHaveAttribute("data-state", "unavailable");

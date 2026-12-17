@@ -54,6 +54,7 @@ import {
   LIMIT_TRIAL_TEXT,
   LEGEND_PRACTICE_NOTE,
   LIVE_GAME_NOTE,
+  liveEngineNote,
   NOTES,
   PICK_POSITION_NOTE,
   OFFLINE_NOTE,
@@ -272,6 +273,8 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
   const legendHidden = sel.tab === "legend" && (!sel.position || !shown.some((p) => p.slug === sel.position!.slug));
   const ctaDisabled = !online || failure?.kind === "limit" || failure?.kind === "rate" || liveBlocksOnline || legendHidden;
   const disabledNote = !online ? OFFLINE_NOTE : liveBlocksOnline ? LIVE_GAME_NOTE : legendHidden && legendAvailable ? PICK_POSITION_NOTE : null;
+  // fix-r6 (staging M1): an engine game during a live human game is allowed (owner undecided) but never silent.
+  const liveNotice = liveGame !== null && (sel.tab === "bot" || sel.tab === "legend") ? liveEngineNote(liveGame.opponentName) : null;
   const friendEligible = friendRatedEligible(sel, ratedSlugs);
 
   const ctaProps = (): EventProps<"play_cta_clicked"> => {
@@ -501,6 +504,7 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
               busy={busy}
               disabled={ctaDisabled}
               disabledNote={disabledNote}
+              notice={liveNotice}
               onClick={onCta}
               pending={!hydrated && !demo}
               onIntent={sel.tab === "online" && !demo ? () => router.prefetch(onlineHref(sel)) : undefined}

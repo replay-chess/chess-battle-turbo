@@ -349,6 +349,38 @@ test("scheduler: ≥ 3 queued flush at once; fewer wait 4 s after the last enque
   s.dispose();
 });
 
+// fix-r6 (staging m4): a graded attempt is sent at once, and one enqueued during a flush goes right after it.
+test("scheduler: noteEnqueued({ now }) sends at once, and again after a flush already in flight", async () => {
+  const ft = fakeTimers();
+  const batches: number[] = [];
+  let release: (() => void) | null = null;
+  const s = createOutboxScheduler(USER, {
+    send: async (b) => {
+      batches.push(b.length);
+      if (batches.length === 1) await new Promise<void>((r) => (release = r));
+      return okResult(b);
+    },
+    storage,
+    locks: noLock,
+    timers: ft.timers,
+  });
+  const [a1, a2] = attempts(2, 40);
+  await enqueueAttempt(USER, a1!, { storage });
+  s.noteEnqueued(1, { now: true });
+  await settle();
+  assert.deepEqual(batches, [1], "sent without the 4 s debounce");
+  assert.deepEqual(ft.pending(), []);
+  await enqueueAttempt(USER, a2!, { storage });
+  s.noteEnqueued(1, { now: true });
+  await settle();
+  assert.deepEqual(batches, [1], "waits for the flush in flight");
+  release!();
+  await settle();
+  await settle();
+  assert.deepEqual(batches, [1, 1], "then sends the new one");
+  s.dispose();
+});
+
 test("scheduler: failures retry after 1 s, 4 s, 15 s, then wait for the next explicit flush", async () => {
   const ft = fakeTimers();
   let calls = 0;

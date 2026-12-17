@@ -16,6 +16,13 @@ test.describe("already ended", { tag: p2("@local-only") }, () => {
     // the legacy /analysis page, and names its source for review_opened.
     await expect(a.page.getByTestId("ended-review").filter({ visible: true })).toHaveAttribute("href", `/review/${g.ref}?from=game_over`);
 
+    // fix-r6 (coach run 8: after a reload "This game has already ended" had no way to play again): a friend game opened
+    // later offers a new challenge with the same settings, colours swapped (never a Rematch the server would refuse).
+    const again = a.page.getByTestId("ended-new-challenge").filter({ visible: true });
+    await expect(again).toBeVisible();
+    await expect(again).toHaveText(/New Challenge with .+/);
+    await expect(a.page.getByTestId("rematch-button")).toHaveCount(0);
+
     const pgn = await a.page.request.get(`/api/games/${g.ref}/pgn`);
     expect(pgn.status()).toBe(200);
     expect(pgn.headers()["cache-control"]).toContain("no-store");

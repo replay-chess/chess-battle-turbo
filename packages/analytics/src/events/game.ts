@@ -7,7 +7,8 @@
 import { z } from "zod";
 import { catalogSlug } from "../catalog-slug";
 
-export const GAME_OVER_CTAS = ["rematch", "new_game", "analyse", "watch_another", "back_to_tournament", "restart"] as const;
+// fix-r6: `new_challenge` = the card's "New Challenge with <name>" after the rematch window.
+export const GAME_OVER_CTAS = ["rematch", "new_game", "analyse", "watch_another", "back_to_tournament", "restart", "new_challenge"] as const;
 
 export const END_METHODS = [
   "checkmate",

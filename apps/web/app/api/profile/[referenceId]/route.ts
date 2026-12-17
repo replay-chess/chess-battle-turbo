@@ -15,6 +15,7 @@ import { accountV3For } from "@/lib/services/profile";
 import { prisma } from "../../../../lib/prisma";
 import { ValidationError } from "@/lib/errors/validation-error";
 import { logger } from "@/lib/logger";
+import { legacyReplayRatings } from "@/lib/profile/legacy-ratings";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 10;
@@ -61,6 +62,9 @@ async function legacyProfileGet(
       include: {
         stats: true,
         chessComProfile: true,
+        // fix-r6: the ReplayChess ratings by the sidebar's rule (the rows, else the seed from the links / onboarding).
+        ratings: { select: { pool: true, rating: true, rd: true, volatility: true, games: true, peak: true, seededFrom: true, updatedAt: true } },
+        linkedAccounts: { select: { provider: true, ratings: true } },
       },
     });
 
@@ -155,6 +159,12 @@ async function legacyProfileGet(
                 lastPlayedAt: user.stats.lastPlayedAt,
               }
             : null,
+          replayRatings: legacyReplayRatings({
+            gameRatings: user.ratings.map((r) => ({ ...r, pool: String(r.pool), updatedAt: r.updatedAt.toISOString() })),
+            linkedAccounts: user.linkedAccounts.map((l) => ({ provider: String(l.provider), ratings: l.ratings })),
+            initialRating: user.initialRating,
+            ratingBand: user.ratingBand,
+          }),
           chessComProfile: user.chessComProfile
             ? {
                 chessComHandle: user.chessComProfile.chessComHandle,

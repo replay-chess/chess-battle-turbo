@@ -20,7 +20,7 @@
   .g-root { display: contents; }
 
   /* ── player bar ── */
-  .g-pchip { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; height: 100%; box-sizing: border-box; border-color: transparent; border-style: solid; border-width: 0; }
+  .g-pchip { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; height: 100%; box-sizing: border-box; border-color: transparent; border-style: solid; border-width: 0; container: g-pchip / inline-size; }
   .g-pchip[data-pos="top"] { border-bottom-width: 2px; }
   .g-pchip[data-pos="bottom"] { border-top-width: 2px; }
   .g-pchip[data-active] { border-color: var(--cb-accent); }
@@ -31,7 +31,18 @@
   .g-nm > .g-nm__line { display: flex; align-items: baseline; min-width: 0; overflow: hidden; }
   .g-nm__name { flex: 0 1 auto; min-width: min(8ch, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .g-nm__rating { flex: none; white-space: nowrap; }
-  .g-nm__as { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-nm__as { flex: 0 100 auto; min-width: 0; overflow: hidden; white-space: nowrap; display: flex; flex-wrap: wrap; align-items: baseline; height: 1.25em; }
+  .g-nm__as-gap { flex: 0 0 0; width: 0; }
+  .g-nm__as-gap::before { content: "\200b"; }
+  .g-nm__as-t { flex: none; white-space: nowrap; }
+  /* fix-r6 (staging 6065f6db m2: at 700 × 440, Result sheet closed, a 209 px bar showed the rating as "27" behind the
+     LOST tag): on a bar too narrow for avatar, name, rating, tag and clock, the decorative avatar goes, the clock
+     narrows and the name gives way before the rating, which is never cut. */
+  @container g-pchip (width < 300px) {
+    .g-pchip > [data-variant]:first-child { display: none; }
+    .g-pchip .g-nm__name { min-width: 0; }
+    .g-pchip .g-clk { min-width: 64px; padding-inline: 6px; }
+  }
   .g-sub { font-size: 0.75rem; color: var(--cb-text-soft); }
   .g-sub[data-tone="warn"] { color: var(--cb-warn); }
   .g-tag { display: inline-flex; align-items: center; padding: 2px 6px; border: 1px solid currentColor; font: 500 0.625rem/1.4 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
@@ -41,6 +52,8 @@
 
   .g-clk { flex: none; font: 500 1.25rem/1.3 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; text-align: center; box-sizing: border-box; min-width: 84px; padding: 4px 10px; border: 1px solid var(--cb-border-strong); background: var(--cb-surface); color: var(--cb-text); transition: background-color 200ms, color 200ms; }
   .g-clk[data-idle] { color: var(--cb-text-soft); }
+  /* fix-r6 (staging m3): a bot clock before the device's journal resumed: its value is not known yet, so no digits. */
+  .g-clk[data-pending] { color: transparent !important; }
   .g-clk[data-tone="zero"] { color: var(--cb-bad); border-color: color-mix(in srgb, var(--cb-bad) 50%, transparent); }
   .g-clk[data-running] { background: var(--cb-accent); border-color: var(--cb-accent); color: var(--cb-accent-fg, #fff); }
   .g-clk[data-running][data-tone="amber"] { background: var(--cb-warn); border-color: var(--cb-warn); color: #fff; }
@@ -278,6 +291,18 @@
     /* fix-r4 (staging 2026-12-15, 500 × 463): the folded layout gives the card no room, so its copy in the aside is
        out of reach and its "More below" cue floated over the player chip (elementFromPoint hit .g-pchip). The card
        lives in the Result sheet here (GameActionBar opens it when the game ends); the aside keeps the strip. */
+    .rc-stage__aside .g-result { display: none; }
+  }
+  /* fix-r6 (staging 6065f6db m1: at 768 × 723 the stacked layout gave the card 320 px and the board fell from 497 to
+     241 px, the names to "TestPo…"): a stacked stage as wide as a tablet (≥ 600 px) but under 860 px tall cannot hold a
+     ≥ 400 px board and the card's 320 px, so it keeps the board (its 64 px strip) and the card lives in the Result
+     sheet, as on folded stages (below): the sheet opens by itself at the end (GameActionBar) and from the Result button.
+     iPad portrait (≈ 976 px tall stages) keeps the card under the board. */
+  @container rc-stage (orientation: portrait) and (width >= 600px) and (height > 460px) and (height < 860px) {
+    .rc-stage__in:has(> .rc-stage__aside .g-result) {
+      --rc-strip-min: max(0px, min(64px, 100cqh - var(--rc-bars) - var(--rc-foot) - 222px));
+    }
+    .g-foot__result { display: flex; }
     .rc-stage__aside .g-result { display: none; }
   }
   /* Panels that ask for an answer keep their row under the board in stack mode (fix-r4, staging 2026-12-15: at

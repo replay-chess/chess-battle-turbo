@@ -1,13 +1,15 @@
 // The hub's words and first-paint shaping (phase-09 plan §4.1 copy, §8.11, §5.3 `HubInitial`): names, lines, bars,
 // notes, and what crosses into the client (no spoilers, no balanced-only leaks).
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, test } from "node:test";
 import { legendPoolUsable, positionOfTheDay } from "@repo/game-core/matchmaking/position-of-day";
 import { SPOILER_KEYS } from "@/lib/play/legend-play";
 import {
   colourLabel,
   CTA_LABELS,
+  ctaLoadingLabel,
   initialsOf,
+  liveEngineNote,
   liveGameText,
   onlineNote,
   opponentBar,
@@ -144,4 +146,16 @@ describe("hub-data", () => {
     assert.equal(buildHubInitial(base({ params: { src: "home" } }), deps()).source, "home");
     assert.equal(buildHubInitial(base({ params: { tab: "bot" } }), deps({ tab: "bot" })).source, "deeplink");
   });
+});
+
+// fix-r6 (staging m6): the disabled-before-hydration CTA never carries "Creating game…".
+test("ctaLoadingLabel: Loading… before hydration, Creating game… after", () => {
+  assert.equal(ctaLoadingLabel(true), "Loading…");
+  assert.equal(ctaLoadingLabel(false), "Creating game…");
+});
+
+// fix-r6 (staging M1): Play the Bot / Play This Position during a live human game says what that game is doing.
+test("liveEngineNote names the opponent and the running clock", () => {
+  assert.equal(liveEngineNote("TestPool22 E2E"), "You’re still in a game against TestPool22 E2E: its clock keeps running.");
+  assert.equal(liveEngineNote(null), "You’re still in a live game: its clock keeps running.");
 });

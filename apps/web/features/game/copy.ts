@@ -39,6 +39,9 @@ export function copyCtx(state: GameState): CopyCtx {
 
 const oppName = (c: CopyCtx) => c.names[other(c.me)];
 
+/** fix-r6: the line under "New Challenge with <name>" when CHL-1 failed (sentence case: not a button). */
+export const NEW_CHALLENGE_FAILED = "Couldn’t create the challenge. Try again.";
+
 // ── buttons and labels (Title Case) ──
 
 export const BUTTONS = {
@@ -81,6 +84,9 @@ export const BUTTONS = {
   backToPlay: "Back to Play",
   rematch: "Rematch",
   rematchBot: (side: Side) => `Rematch · as ${colorName(side)}`,
+  /** fix-r6: after the rematch window (or once the opponent left the game) Rematch becomes a new friend challenge. */
+  newChallengeWith: (name: string) => `New Challenge with ${name}`,
+  creatingChallenge: "Creating Challenge…",
   restart: "Restart",
   /** A Rematch / Restart create in flight (fix-b, staging m13). */
   starting: "Starting…",
@@ -245,6 +251,9 @@ export function toastText(t: Toast, c: CopyCtx, state: GameState, absPly: number
     case "rematch_declined":
       return `${oppName(c)} declined the rematch.`;
     case "rematch_expired":
+      // fix-r6: an offer the server refused (late, or the opponent already gone) says so; it was never sent.
+      if (p.reason === "closed") return `The rematch window has closed. Start a new challenge with ${oppName(c)} instead.`;
+      if (p.reason === "unavailable") return `${oppName(c)} has left the game, so a rematch can’t be offered. Start a new challenge instead.`;
       return p.reason === "left" ? `Rematch offer expired: ${oppName(c)} left.` : "Rematch offer expired.";
     case "rematch_accepted":
       return `${oppName(c)} accepted. Colours swapped: you play ${colorName(c.me)}.`;

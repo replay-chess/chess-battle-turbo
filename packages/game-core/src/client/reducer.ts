@@ -101,6 +101,12 @@ export interface BotView {
   engineLoading?: { loaded: number; total: number } | null;
   /** A Rematch / Restart create is in flight (fix-b, staging m13: the buttons show a busy state until the new game opens). */
   creating?: "rematch" | "restart" | null;
+  /**
+   * fix-r6 (staging m3: after a reload the bot clock showed the server's checkpoint, seconds higher, for 80–300 ms):
+   * true from the first render until the local controller resumed from the device's journal; the clocks hide their
+   * digits meanwhile, so they never count up.
+   */
+  clocksPending?: boolean;
 }
 
 export interface ClientGame {
@@ -132,6 +138,11 @@ export interface ClientGame {
   rematchStarted: { newRef: string } | null;
   /** This viewer accepted the rematch that created this game (it, not the offerer, pressed Accept). */
   acceptedRematch: boolean;
+  /**
+   * fix-r6: the server refused a rematch offer for good (`expired`: the post-game window is over; `not_allowed`: the
+   * opponent left, offers used up): the card offers a new challenge instead of Rematch.
+   */
+  rematchClosed?: boolean;
   /** Rollback slots for optimistic commands. */
   optimistic: {
     draw?: { prev: GameState["drawOffer"] };
@@ -882,10 +893,16 @@ function cmdAck(g: ClientGame, cmd: Command, ack: Ack<Record<string, unknown>>, 
         });
       }
       return withToast({ ...g, optimistic: { ...o, drawAnswer: undefined } });
-    case "rematch:offer":
-      return withToast(
-        o.rematch ? { ...g, state: { ...s, rematch: o.rematch.prev }, optimistic: { ...o, rematch: undefined } } : g,
-      );
+    case "rematch:offer": {
+      const rolled = o.rematch ? { ...g, state: { ...s, rematch: o.rematch.prev }, optimistic: { ...o, rematch: undefined } } : g;
+      // fix-r6: a late offer is refused with a reason the card shows, never a silent "offered" that reached nobody.
+      if (err.code === "expired" || err.code === "not_allowed" || err.code === "not_found") {
+        const oppSide = me ? otherSide(me) : null;
+        const left = err.code === "not_allowed" && oppSide !== null && !s.players[oppSide].online;
+        return { ...rolled, rematchClosed: true, toast: toast("rematch_expired", now, { reason: left ? "unavailable" : "closed" }) };
+      }
+      return withToast(rolled);
+    }
     case "rematch:decline":
       if (o.rematchAnswer && err.code !== "no_offer" && err.code !== "expired") {
         return withToast({

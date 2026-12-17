@@ -3,7 +3,7 @@
 // The grade flow (phase-05 plan §5.4 steps 1–3, §8.3): build the `AttemptIn`, write it to the outbox (IndexedDB)
 // **before** the runner advances, then advance locally: the Again re-queue, the interval toast from the item's own
 // preview ("Back in 4 days"), the optimistic badge decrement for a bank card's first grade today, and
-// `train_item_graded`. The outbox scheduler flushes in batches (≥ 3 queued, 4 s idle, session end, hidden tab).
+// `train_item_graded`. A grade is sent at once (fix-r6); the scheduler still batches what queues up meanwhile.
 // The server's answer is authoritative and arrives through the outbox events (lib/offline/attempts-sync.ts).
 import type { AttemptIn, Badges } from "@repo/contracts/http/train";
 import type { MeData } from "@repo/contracts/http/me";
@@ -87,7 +87,10 @@ export function useGrade({ store, userRef, sessionRef, demo = false, onGraded }:
       markGradeStart();
       if (!demo) {
         const pending = await enqueueAttempt(userRef, attempt);
-        getAttemptsScheduler(userRef).noteEnqueued(pending);
+        // fix-r6 (staging m4: the Weakness Profile read the old puzzle rating for seconds after a grade, the bank counts
+        // flashed stale): a grade is sent at once, not after the 4 s batch debounce, so the server has it before the
+        // member can open the next page (whose first paint is the server's read).
+        getAttemptsScheduler(userRef).noteEnqueued(pending, { now: true });
       }
       const commit = store.getState().grade(g);
       if (!commit) return;

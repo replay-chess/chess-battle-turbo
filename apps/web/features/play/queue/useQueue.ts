@@ -201,7 +201,7 @@ export function useQueue({ params, enabled, rating, preview }: UseQueueOptions):
       rt.on<unknown>("queue:held", (frame) => {
         validate("queue:held", frame);
         if (!isObj(frame) || typeof frame.until !== "number") return;
-        dispatch({ type: "held", until: (frame as QueueHeldEvent).until });
+        dispatch({ type: "held", until: (frame as QueueHeldEvent).until, clientNow: Date.now() });
       }),
       rt.on<unknown>("queue:matched", (frame) => {
         validate("queue:matched", frame);

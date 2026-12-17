@@ -4,7 +4,7 @@
 // [Source], headers that do not match, an unconfirmed theme). An unchanged lesson diffs to nothing (contentVersion kept).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildLesson, defaultDurationSec, lessonDiff, publishGate, readLessonFiles, sanLegal, sanTokens } from "./build";
+import { buildLesson, countClaimIssues, defaultDurationSec, lessonDiff, publishGate, readLessonFiles, sanLegal, sanTokens } from "./build";
 
 const files = readLessonFiles();
 const opera = files.find((f) => f.file === "morphy-opera-game.json")!;
@@ -35,7 +35,7 @@ describe("the Opera Game", () => {
   it("checkpoints 25, 31, 33 = Rxd7, Qb8+, Rd8#, brilliant on 31, with the design's prompts", () => {
     const cps = b.steps.filter((s) => s.checkpoint);
     assert.deepEqual(cps.map((s) => [s.ply, s.san, s.badge]), [[25, "Rxd7", "best"], [31, "Qb8+", "brilliant"], [33, "Rd8#", "best"]]);
-    assert.equal(cps[0]!.prompt, "Your turn. Black has guarded d7 twice. What did Morphy play?");
+    assert.equal(cps[0]!.prompt, "Your turn. Black defends d7 four times. What did Morphy play?");
     assert.equal(cps.every((s) => s.narration === null), true);
     assert.equal(b.steps.filter((s) => !s.checkpoint).every((s) => s.narration !== null), true);
   });
@@ -114,6 +114,35 @@ describe("--publish gate", () => {
   it("any other host without --health-url is refused", () => {
     for (const host of ["ep-x.us-east-1.aws.neon.tech", "db.internal", "10.0.0.5", "127.0.0.2"]) {
       assert.throws(() => publishGate(undefined, host), /needs --health-url/);
+    }
+  });
+});
+
+// fix-r6 (staging 6065f6db m9: "Black has guarded d7 twice" where d7 is defended four times): counting claims in the
+// prose are checked against the position they describe, and every published lesson passes.
+describe("counting claims", () => {
+  // After 12…Rd8 of the Opera Game (ply 24): d7 is defended by Ke8, Qe7, Nf6 and Rd8, attacked by Bb5 and Rd1.
+  const AFTER_24 = "3rkb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 3 13";
+  it("flags a wrong count, passes the right one", () => {
+    assert.equal(countClaimIssues("Your turn. Black has guarded d7 twice. What did Morphy play?", AFTER_24).length, 1);
+    assert.match(countClaimIssues("Black has guarded d7 twice.", AFTER_24)[0]!, /4 time\(s\)/);
+    assert.deepEqual(countClaimIssues("Your turn. Black defends d7 four times. What did Morphy play?", AFTER_24), []);
+    assert.deepEqual(countClaimIssues("White attacks d7 twice.", AFTER_24), []);
+    assert.equal(countClaimIssues("d7 is attacked three times.", AFTER_24).length, 1);
+    assert.equal(countClaimIssues("Black guards d7 a second time.", AFTER_24).length, 1);
+    assert.deepEqual(countClaimIssues("Black guards d7 a fourth time.", AFTER_24), []);
+  });
+  it("'only the <piece>' and 'only one piece' name the one guard", () => {
+    // After 15…Nxd7 (ply 30): d8 is guarded by Black's king only (the knight on d7 does not reach it), by White's Bg5.
+    const AFTER_30 = "4k2r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16";
+    assert.equal(countClaimIssues("Now only the knight guards d8.", AFTER_30).length, 1);
+    assert.deepEqual(countClaimIssues("Only one black piece guards d8.", AFTER_30), []);
+    assert.deepEqual(countClaimIssues("Only the king guards d8.", AFTER_30), []);
+  });
+  it("every lesson file's prose agrees with its positions", () => {
+    for (const f of files) {
+      const built = buildLesson(f.raw, f.pgn);
+      assert.deepEqual(built.issues.filter((i) => /time\(s\)/.test(i)), [], f.file);
     }
   });
 });

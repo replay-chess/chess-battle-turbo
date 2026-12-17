@@ -90,10 +90,10 @@ export const challengesYou = (dto: Pick<Dto, "creator">): string => `${dto.creat
  * creator; an expired one says so (expiry is not private, §4.5); every other dead link reads like an unknown code.
  */
 export function joinPageTitle(dto: Pick<ChallengePublic, "creator" | "status">): string {
-  if (dto.status === "open") return `${challengesYou(dto)} · ReplayChess`;
-  if (dto.status === "expired") return "This Link Has Expired · ReplayChess";
-  if (dto.status === "accepted") return "Someone Else Joined First · ReplayChess";
-  return "This Game Doesn’t Exist · ReplayChess";
+  if (dto.status === "open") return `${challengesYou(dto)} | ReplayChess`;
+  if (dto.status === "expired") return "This Link Has Expired | ReplayChess";
+  if (dto.status === "accepted") return "Someone Else Joined First | ReplayChess";
+  return "This Game Doesn’t Exist | ReplayChess";
 }
 
 /** "1212", "1102?" (provisional) or "" (no rating yet). */

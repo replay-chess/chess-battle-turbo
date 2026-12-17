@@ -16,6 +16,12 @@ export const CTA_LABELS: Record<HubTab, string> = {
   online: "Find Opponent",
 };
 export const CREATING_LABEL = "Creating game…";
+/** fix-r6 (staging m6): the CTA's hidden busy label before hydration: nothing is being created yet. */
+export const LOADING_LABEL = "Loading…";
+/** The busy label the CTA carries: "Loading…" while the page is not hydrated, "Creating game…" once it can create. */
+export function ctaLoadingLabel(pending: boolean): string {
+  return pending ? LOADING_LABEL : CREATING_LABEL;
+}
 
 export const NOTES = {
   legend: "vs Engine at your level · you can also queue online from the Online tab.",
@@ -30,6 +36,13 @@ export const PICK_POSITION_NOTE = "Pick a position from the list to play it.";
 
 export const OFFLINE_NOTE = "Needs a connection";
 export const LIVE_GAME_NOTE = "Finish your current game first.";
+/**
+ * fix-r6 (staging 6065f6db M1: a bot or legend game could start during a live human game, with nothing said; the owner
+ * has not decided whether to block it): the Bot and Legend CTAs stay enabled and say what that game is doing.
+ */
+export function liveEngineNote(opponentName: string | null): string {
+  return opponentName ? `You’re still in a game against ${opponentName}: its clock keeps running.` : "You’re still in a live game: its clock keeps running.";
+}
 
 export const ERROR_TEXT = "Failed to create game. Check your connection and try again.";
 /**

@@ -21,6 +21,7 @@ import {
   type TrackEvent,
 } from "./state";
 import { nextTimer } from "./timers";
+import { REMATCH_WINDOW_MS } from "../constants";
 import {
   otherSide,
   type AbortedBy,
@@ -672,6 +673,10 @@ function rematchOffer(c: Ctx, side: Side, ent?: { w: number; b: number }) {
     return rematchAccept(c, side, ent ?? { w: Number.MAX_SAFE_INTEGER, b: Number.MAX_SAFE_INTEGER });
   }
   if (s.rematch?.creating) return c.fail("not_allowed");
+  // fix-r6: past the post-game window (the ended session would already be gone in the socket) a new offer is late.
+  // An open offer of the opponent is still accepted above until it expires.
+  const endedAt = s.result?.endedAt;
+  if (endedAt !== undefined && c.now - endedAt >= (c.config.rematchWindowMs ?? REMATCH_WINDOW_MS)) return c.fail("expired");
   if (s.rematchOffersUsed >= c.config.rematchMaxOffers) return c.fail("not_allowed");
   s.rematchOffersUsed++;
   s.rematch = { by: side, expiresAt: c.now + c.config.rematchMs, creating: false };

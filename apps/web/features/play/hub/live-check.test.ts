@@ -2,9 +2,10 @@
 // against the named game; only a snapshot that says the game is still open keeps it, a finished or missing game drops
 // it, and a failed read keeps it (the server still refuses the create).
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, test } from "node:test";
 import { ApiError } from "@/lib/api/errors";
-import { frameGameRef, LIVE_RECHECK_MS, liveGameState, startedGameBanner } from "./live-check";
+import { frameGameRef, LIVE_RECHECK_MS, liveGameState, matchedBanner, startedGameBanner } from "./live-check";
+import { liveGameText } from "./hub-copy";
 
 describe("liveGameState", () => {
   it("open while IN_PROGRESS or WAITING_FOR_OPPONENT; ended for every finished status", async () => {
@@ -59,4 +60,13 @@ describe("startedGameBanner", () => {
     assert.equal(await startedGameBanner(REF, snap({ you: { role: "spectator", color: null } })), null);
     assert.equal(await startedGameBanner(REF, async () => Promise.reject(new Error("network"))), null);
   });
+});
+
+// fix-r6 (staging A7): a queue match's banner names the opponent from the frame.
+test("matchedBanner: the queue:matched frame's opponent names the banner", () => {
+  const ref = "cmxpxxfiaq8692gsq0i007jss";
+  assert.deepEqual(matchedBanner({ gameRef: ref, opponent: { displayName: " TestPool22 E2E " } }), { ref, opponentName: "TestPool22 E2E" });
+  assert.deepEqual(matchedBanner({ gameRef: ref }), { ref, opponentName: null });
+  assert.equal(matchedBanner({ gameRef: "nope" }), null);
+  assert.equal(liveGameText("TestPool22 E2E"), "You have a game in progress vs TestPool22 E2E.");
 });

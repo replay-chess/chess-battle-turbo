@@ -12,6 +12,7 @@ import { Navbar } from "@/app/components/Navbar";
 import { chromeClass, useChrome } from "@/components/shell/chrome-context";
 import { ThemeToggle } from "@/app/components/ThemeToggle";
 import { ProfileHero } from "./ProfileHero";
+import type { LegacyReplayRatings } from "@/lib/profile/legacy-ratings";
 import { StatsOverview } from "./StatsOverview";
 import { GameHistory } from "./GameHistory";
 import { ChessComConnectModal } from "./ChessComConnectModal";
@@ -67,6 +68,8 @@ interface ProfileData {
   user: ProfileUser;
   stats: ProfileStats | null;
   chessComProfile: ProfileChessComProfile | null;
+  /** fix-r6: the ReplayChess ratings (lib/profile/legacy-ratings.ts). */
+  replayRatings?: LegacyReplayRatings | null;
   games: ProfileGame[];
 }
 
@@ -193,7 +196,7 @@ const ProfilePage = ({
           className="space-y-6 sm:space-y-8"
         >
           {/* Hero / Identity Card with integrated chess.com ratings */}
-          <ProfileHero user={data.user} chessComProfile={data.chessComProfile} />
+          <ProfileHero user={data.user} chessComProfile={data.chessComProfile} replayRatings={data.replayRatings} />
 
           {/* Theme toggle — own profile only */}
           {isOwnProfile && (

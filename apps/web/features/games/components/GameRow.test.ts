@@ -59,3 +59,21 @@ describe("archive row name", () => {
     }
   });
 });
+
+// fix-r6 (staging 6065f6db m8: "TestPool22 E2E (2056)" for a player who was "2056?"): the archive row keeps the "?".
+describe("archive row provisional opponent", () => {
+  it("shows the rating with ? when the opponent was provisional, without it otherwise", () => {
+    const row = rows.find((r) => r.opponent.rating != null)!;
+    assert.match(nameOf(render({ ...row, opponent: { ...row.opponent, kind: "member", provisional: true } })), new RegExp(`${row.opponent.name} \\(${row.opponent.rating}\\?\\)`));
+    assert.match(nameOf(render({ ...row, opponent: { ...row.opponent, kind: "member", provisional: false } })), new RegExp(`${row.opponent.name} \\(${row.opponent.rating}\\)`));
+  });
+
+  it("opponentProvisional: games then = games now − rated since the start; members only", async () => {
+    const { opponentProvisional } = await import("@/lib/services/analysis/archive");
+    assert.deepEqual(opponentProvisional({ opponentRating: 2056, oppPoolGames: 6, oppRatedSinceStart: 3 }, "member"), { provisional: true });
+    assert.deepEqual(opponentProvisional({ opponentRating: 2056, oppPoolGames: 9, oppRatedSinceStart: 1 }, "member"), { provisional: false });
+    assert.deepEqual(opponentProvisional({ opponentRating: 2056, oppPoolGames: null, oppRatedSinceStart: 0 }, "member"), { provisional: true }, "no row yet");
+    assert.deepEqual(opponentProvisional({ opponentRating: 1400, oppPoolGames: null, oppRatedSinceStart: null }, "bot"), {});
+    assert.deepEqual(opponentProvisional({ opponentRating: null, oppPoolGames: 3, oppRatedSinceStart: 0 }, "member"), {});
+  });
+});

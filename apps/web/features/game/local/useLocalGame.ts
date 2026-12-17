@@ -169,6 +169,12 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
   // attach() then resumes from the journal or rebases the clocks to the real time.
   let game: LocalGame = fromSnapshot(snapshot, snapshot.serverNow);
   const store: GameStore = createGameStore(game.state, { joined: true, conn: "live", bot: true, now: snapshot.serverNow });
+  // fix-r6 (staging m3): the snapshot's clocks are the server's last checkpoint, which can be several moves behind this
+  // device's journal; until resume() picked the newer line the clock digits stay hidden (server render included).
+  if (snapshot.you.role === "player" && snapshot.status === "IN_PROGRESS" && snapshot.phase !== "ended" && snapshot.tc) {
+    const s0 = store.getState();
+    store.setState({ ...s0, bot: { ...(s0.bot ?? { thinking: false, hint: null, engineError: false, otherTab: false }), clocksPending: true } }, true);
+  }
   const human: Side = game.human;
   const botSide: Side = otherSide(human);
 
@@ -703,6 +709,7 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
         lock = makeLock(ref, { onLost });
         lock.claim();
         resume();
+        if (store.getState().bot?.clocksPending) setBot({ clocksPending: false });
         if (dom) {
           unlisten = [
             dom.on("visibilitychange", () => setHidden(dom.hidden())),

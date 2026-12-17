@@ -25,18 +25,18 @@
     "21": "Check. The bishop will pin whatever blocks on d7.",
     "22": "Black blocks with the knight. It is pinned to the king.",
     "23": "Castling long brings the rook to the d-file in one move.",
-    "24": "Black guards d7 a second time.",
+    "24": "The rook joins the guard: Black now defends d7 four times.",
     "26": "Black takes back with the rook.",
     "27": "The second rook joins. The pinned rook on d7 can’t hold.",
     "28": "Black’s queen offers a trade to free the position.",
     "29": "Bishop takes with check, and the knight has to recapture.",
-    "30": "Now only the knight guards d8.",
+    "30": "Now only the knight on d7 stands between White’s rook and d8.",
     "32": "Forced. The knight takes the queen."
   },
   "checkpoints": [
     {
       "ply": 25,
-      "prompt": "Your turn. Black has guarded d7 twice. What did Morphy play?",
+      "prompt": "Your turn. Black defends d7 four times. What did Morphy play?",
       "hint": "Count the attackers and defenders of d7. Can you remove one?",
       "correctText": "Correct, because the rook removes a defender: Rxd7, rook takes knight.",
       "badge": "best"

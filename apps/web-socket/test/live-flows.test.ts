@@ -211,6 +211,27 @@ describe("rematch", () => {
     assert.equal((await left).reason, "left");
   });
 
+  // fix-r6 (run 8 "Rated play": Rematch pressed 3.5 min after the end showed "offered" and reached nobody).
+  test("a late offer is refused with `expired` (window over, or the ended session already evicted); the opponent hears nothing", async () => {
+    const own = await startServer({ timing: testTiming({ rematchWindowMs: 300 }) });
+    try {
+      const g = await startGame(own, user("w"), user("b"));
+      await opening(g.W, g.B, g.game.ref);
+      const ended = waitFor(g.W, "game:ended");
+      await cmd(g.B, "game:resign", { ref: g.game.ref });
+      await ended;
+      await delay(400);
+      const heard = recordEvents(g.B, ["rematch:offered"]);
+      assert.deepEqual(await cmd(g.W, "rematch:offer", { ref: g.game.ref }), { ok: false, code: "expired" });
+      own.handle.registry.evict(g.game.ref);
+      assert.deepEqual(await cmd(g.W, "rematch:offer", { ref: g.game.ref }), { ok: false, code: "expired" }, "no session");
+      await delay(100);
+      assert.equal(heard.length, 0);
+    } finally {
+      await own.close();
+    }
+  });
+
   test("no rematch after the restart notice (draining)", async () => {
     const own = await startServer();
     try {

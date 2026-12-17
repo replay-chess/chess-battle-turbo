@@ -443,8 +443,11 @@ export type Timers = {
 };
 
 export type OutboxScheduler = {
-  /** After an enqueue: flush now at ≥ 3 waiting, else 4 s after the last enqueue. */
-  noteEnqueued(pending: number): void;
+  /**
+   * After an enqueue: flush now at ≥ 3 waiting, else 4 s after the last enqueue. `now` (fix-r6: a graded puzzle or bank
+   * card) sends at once, after a flush already in flight, so the next page reads the new rating and counts.
+   */
+  noteEnqueued(pending: number, opts?: { now?: boolean }): void;
   /** Flush now (session end, hidden, online, mount). Single-flight: a second call joins the first. */
   flush(opts?: { keepalive?: boolean }): Promise<FlushOutcome>;
   /** Stops the timers (tests, user switch). */
@@ -511,8 +514,16 @@ export function createOutboxScheduler(
   };
 
   return {
-    noteEnqueued(pending) {
+    noteEnqueued(pending, opts) {
       if (disposed) return;
+      if (opts?.now) {
+        // A flush already in flight carries an older batch: this entry goes right after it (never left to the debounce).
+        clear(debounce);
+        debounce = null;
+        if (inflight) void inflight.finally(() => void run());
+        else void run();
+        return;
+      }
       if (pending >= FLUSH_AT_COUNT) {
         void run();
         return;

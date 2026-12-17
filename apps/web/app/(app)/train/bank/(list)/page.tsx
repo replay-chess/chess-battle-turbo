@@ -3,6 +3,7 @@
 // complete and every tab and filter runs on the client; a larger one also gets the URL's filter seeded into its own
 // key, so the first paint makes no /api request either way. URL state is parsed here so the server render and the
 // hydration agree on the tab, the filters and the selection.
+import type { Metadata } from "next";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { BankScreen } from "@/components/train/bank/BankScreen";
 import { BASE_BANK_FILTER, parseBankSearch, serverFilterOf } from "@/components/train/bank/model";
@@ -14,6 +15,9 @@ import { dehydrateFor, getServerQueryClient } from "@/lib/query/server";
 import { RealtimeBoot } from "@/lib/realtime/RealtimeBoot";
 import { listBankPage } from "@/lib/train/bank-page.server";
 import { trainGate, trainSocketToken } from "../../gate";
+
+// fix-r6 (staging A11: the tab read "Train | ReplayChess", the /train layout's title): its own name.
+export const metadata: Metadata = { title: "Mistake Bank", robots: { index: false, follow: false } };
 
 type SearchParams = Record<string, string | string[] | undefined>;
 

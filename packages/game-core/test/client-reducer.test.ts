@@ -306,6 +306,27 @@ test("optimistic rematch offer: local expiry replaced by the ack; cancel and dec
   assert.deepEqual(started.out, [{ type: "navigate", to: "/game/cnew", acceptedRematch: true }]);
 });
 
+// fix-r6 (run 8 "Rated play"): a late Rematch is refused by the server; the card must not keep "Rematch offered".
+test("a refused late rematch offer rolls back, says why and closes Rematch for this game", () => {
+  const g = playing();
+  g.command("b", { type: "confirmResign", now: g.now }, "game:resign", { type: "resign", side: "b" });
+  const w = g.store("w");
+  const r = run(w, { type: "rematchOffer", now: g.now, serverNow: g.now + 210_000 });
+  assert.equal(r.store.state.rematch?.by, "w", "optimistic until the ack");
+  const late = run(r.store, { type: "cmdAck", cmd: "rematch:offer", ack: { ok: false, code: "expired" }, now: g.now }).store;
+  assert.equal(late.state.rematch, null);
+  assert.equal(late.rematchClosed, true);
+  assert.equal(late.toast?.code, "rematch_expired");
+  assert.equal(late.toast?.params?.reason, "closed");
+  const gone = run(r.store, { type: "cmdAck", cmd: "rematch:offer", ack: { ok: false, code: "not_found" }, now: g.now }).store;
+  assert.equal(gone.rematchClosed, true);
+  assert.equal(gone.toast?.params?.reason, "closed");
+  const offline = { ...r.store, state: { ...r.store.state, players: { ...r.store.state.players, b: { ...r.store.state.players.b, online: false } } } };
+  const left = run(offline, { type: "cmdAck", cmd: "rematch:offer", ack: { ok: false, code: "not_allowed" }, now: g.now }).store;
+  assert.equal(left.rematchClosed, true);
+  assert.equal(left.toast?.params?.reason, "unavailable");
+});
+
 test("game:ended clears in-game state; rematch:started navigates", () => {
   const g = playing();
   g.advance(1_000).move("w", LEGEND_MOVES[2]!);
