@@ -271,16 +271,16 @@ export function BankView(props: BankViewProps) {
       </h1>
       {body === "list" ? (
         <>
-          <Tag tone={page.counts.due > 0 ? "ink" : "neutral"} data-testid="bank-tag-due">
+          <Tag tone={page.counts.due > 0 ? "ink" : "neutral"} data-testid="bank-tag-due" data-outbox-sensitive="">
             {tags.due}
           </Tag>
-          <Tag data-testid="bank-tag-total">{tags.total}</Tag>
+          <Tag data-testid="bank-tag-total" data-outbox-sensitive="">{tags.total}</Tag>
           {batch ? <Tag className="vh640:hidden">{batch}</Tag> : null}
         </>
       ) : body === "caughtup" ? (
         <>
-          <Tag data-testid="bank-tag-due">{`${page.counts.due} due`}</Tag>
-          <Tag data-testid="bank-tag-total">{tags.total}</Tag>
+          <Tag data-testid="bank-tag-due" data-outbox-sensitive="">{`${page.counts.due} due`}</Tag>
+          <Tag data-testid="bank-tag-total" data-outbox-sensitive="">{tags.total}</Tag>
           {page.nextBatch ? <Tag>{`Next batch ${nextDay ?? page.nextBatch.atLabel}`}</Tag> : null}
         </>
       ) : null}
@@ -336,7 +336,7 @@ export function BankView(props: BankViewProps) {
                 items={tabItems}
                 data-testid="bank-tabs"
               />
-              <span className="ml-auto font-mono text-xs whitespace-nowrap text-cb-text-soft" data-testid="bank-count">
+              <span className="ml-auto font-mono text-xs whitespace-nowrap text-cb-text-soft" data-testid="bank-count" data-outbox-sensitive="">
                 {listCountLabel(tab, tab === "due" ? dueCount : allCount, visible.length, Boolean(props.hasNext))}
               </span>
               <BankFilter

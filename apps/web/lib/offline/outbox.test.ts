@@ -541,3 +541,26 @@ test("a disposed scheduler sends nothing, and the next one is a fresh scheduler"
   assert.notEqual(second, first);
   disposeAttemptsScheduler(USER);
 });
+
+// fix-r7 (staging run 9: a grade, then at once a client navigation to the profile, left "puzzles at 1695" on screen):
+// the runner released its install on unmount before the grade's answer came back, so nobody applied the answer. The
+// last release now lingers until what was on its way is answered, then lets go.
+test("a released install still applies the answer to the attempts on their way, then lets go", async () => {
+  const qc = new QueryClient();
+  const keys: string[] = [];
+  const real = qc.invalidateQueries.bind(qc);
+  qc.invalidateQueries = ((o: { queryKey: unknown }) => {
+    keys.push(JSON.stringify(o.queryKey));
+    return real(o as never);
+  }) as typeof qc.invalidateQueries;
+  const sentry: OutboxSentry = { metric: () => undefined, breadcrumb: () => undefined, capture: () => undefined };
+  const uninstall = installAttemptsSync(USER, qc, { now: () => NOW, isOnline: () => true, sentry });
+  for (const a of attempts(1, 40)) await enqueueAttempt(USER, a, { storage });
+  uninstall(); // the runner unmounts: the attempt is still on its way
+  assert.equal((await flushAttempts(USER, { send: async (b) => okResult(b), storage, locks: noLock })).status, "sent");
+  assert.ok(keys.includes(JSON.stringify(["train", "weakness"])), "the answer was applied after the runner left");
+  keys.length = 0;
+  for (const a of attempts(1, 41)) await enqueueAttempt(USER, a, { storage });
+  await flushAttempts(USER, { send: async (b) => okResult(b), storage, locks: noLock });
+  assert.equal(keys.length, 0, "and once answered, the install let go");
+});

@@ -28,6 +28,7 @@ export function WeekPlanCard({ rows, onFollow, className }: { rows: readonly Wee
             onClick={(e) => onFollow(r, e)}
             className="flex min-h-[52px] items-center gap-3 border-b border-cb-border py-1.5 text-cb-text no-underline last:border-b-0 hover:bg-cb-fill"
             data-testid={`weakness-plan-${r.kind}`}
+            data-outbox-sensitive={r.kind === "puzzles" ? "" : undefined}
           >
             <Icon aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={1.75} />
             <span className="flex min-w-0 flex-auto flex-col">

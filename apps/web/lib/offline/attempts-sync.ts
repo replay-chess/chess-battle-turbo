@@ -25,14 +25,19 @@ import { qk } from "@/lib/api/keys";
 import type { BankListData, BankListPage } from "@/lib/api/queries/train";
 import { applyBankDue } from "@/lib/realtime/handlers/train";
 import { withSentry } from "@/lib/sentry/lazy";
-import { mayFlushFor } from "./active-user";
+import { mayFlushFor, outboxUser } from "./active-user";
 import { markStaleEverywhere } from "./crossTab";
-import { createOutboxScheduler, subscribeOutbox, type AttemptsSender, type OutboxEvent, type OutboxScheduler } from "./outbox";
+import { notePuzzleRating, withPuzzleRating } from "./training-echo";
+import { createOutboxScheduler, hintKey, subscribeOutbox, type AttemptsSender, type OutboxEvent, type OutboxScheduler } from "./outbox";
 
 /** W1. The schema check runs in dev and test builds only (lib/api/schema.ts). */
 export const sendAttempts: AttemptsSender = async (attempts, { keepalive }) => {
   const schema = process.env.NODE_ENV === "production" ? undefined : AttemptsResultSchema;
   const { data } = await api(endpoints.trainAttempts, { method: "POST", body: { attempts }, keepalive, schema });
+  // fix-r7: the rating is this tab's to know the moment the answer arrives (read-your-writes for a profile that mounts
+  // before the outbox finished its bookkeeping: lib/offline/training-echo.ts).
+  const rating = (data as AttemptsResult | undefined)?.rating;
+  if (rating) notePuzzleRating(outboxUser() ?? null, rating.value);
   return data as AttemptsResult;
 };
 
@@ -102,7 +107,8 @@ export const ATTEMPT_REFETCH_KEYS = [qk.train.weakness()];
 export function applyAttemptsToCache(qc: QueryClient, result: Pick<AttemptsResult, "bankDue" | "capRemaining" | "rating">): void {
   if (result.rating) {
     const rating = Math.round(result.rating.value);
-    qc.setQueryData<WeaknessPayload>(qk.train.weakness(), (d) => (d && d.rating !== rating ? { ...d, rating } : d));
+    // fix-r7: the week plan's "… puzzles at <rating>" moves with it (it is composed on the server from the rating).
+    qc.setQueryData<WeaknessPayload>(qk.train.weakness(), (d) => (d ? withPuzzleRating(d, rating) : d));
   }
   for (const q of qc.getQueryCache().findAll({ queryKey: ["train", "bank"] })) {
     if (q.getObserversCount() === 0) {
@@ -198,7 +204,12 @@ export function installAttemptsSync(
 ): () => void {
   const key = `${userRef}`;
   const existing = installed.get(key);
-  if (existing) {
+  // fix-r7: a lingering install (released, waiting for an answer) of another query client goes now; this one replaces it.
+  if (existing && existing.count === 0 && existing.qc !== qc) {
+    if (existing.linger) clearTimeout(existing.linger);
+    existing.dispose();
+    installed.delete(key);
+  } else if (existing) {
     existing.count++;
     return () => release(key);
   }
@@ -211,10 +222,21 @@ export function installAttemptsSync(
     offlineSince ??= now();
   };
   if (typeof window !== "undefined") window.addEventListener("offline", onOffline);
+  // fix-r7: how many attempts wait (the hint, then the queue's own "change" events), so a released install lingers
+  // until the answer to what is on its way was applied (see release()).
+  let pending = queuedHint(userRef);
   const off = subscribeOutbox(userRef, (e: OutboxEvent) => {
+    if (e.type === "change") pending = e.pending;
+    handle(e);
+    if ((e.type === "result" || e.type === "flushed") && pending === 0) installed.get(key)?.settled();
+  });
+  function handle(e: OutboxEvent) {
     if (e.type === "result") {
       failures = 0;
       sentry.metric("train.outbox.age_s", oldestAgeSeconds(e.attempts, now()), "second");
+      // fix-r7: this tab now knows the member's new puzzle rating (read-your-writes for a profile payload rendered
+      // before the grade landed: lib/offline/training-echo.ts). Noted before the cache patch.
+      if (e.result.rating) notePuzzleRating(userRef, e.result.rating.value);
       applyBankDue(qc, e.result.bankDue);
       applyAttemptsToCache(qc, e.result);
       markStaleEverywhere(qc, ATTEMPT_STALE_KEYS);
@@ -249,9 +271,12 @@ export function installAttemptsSync(
     } else if (e.type === "flushed" && (e.outcome.status === "sent" || e.outcome.status === "empty")) {
       failures = 0;
     }
-  });
+  }
   installed.set(key, {
     count: 1,
+    qc,
+    pending: () => pending,
+    settled: () => undefined,
     dispose: () => {
       off();
       if (typeof window !== "undefined") window.removeEventListener("offline", onOffline);
@@ -260,13 +285,42 @@ export function installAttemptsSync(
   return () => release(key);
 }
 
-const installed = new Map<string, { count: number; dispose: () => void }>();
+/** The localStorage hint of queued attempts (0 when storage is blocked). */
+function queuedHint(userRef: string): number {
+  try {
+    return typeof localStorage === "undefined" ? 0 : Number(localStorage.getItem(hintKey(userRef)) ?? "0") || 0;
+  } catch {
+    return 0;
+  }
+}
 
+/** A released install waits at most this long for the answer to the attempts on their way. */
+export const LINGER_MAX_MS = 30_000;
+
+type Installed = { count: number; qc: QueryClient; pending: () => number; settled: () => void; dispose: () => void; linger?: ReturnType<typeof setTimeout> };
+const installed = new Map<string, Installed>();
+
+/**
+ * fix-r7 (staging run 9: a grade, then at once a client navigation to the profile, left "puzzles at 1695" on screen):
+ * the runner's install was released when the runner unmounted, before the answer to the grade it had just sent came
+ * back, so nobody applied it (no cache patch, no profile refetch). The last release now lingers while attempts are on
+ * their way, and disposes once their answer was applied (or after LINGER_MAX_MS).
+ */
 function release(key: string): void {
   const entry = installed.get(key);
   if (!entry) return;
   entry.count--;
   if (entry.count > 0) return;
-  entry.dispose();
-  installed.delete(key);
+  const done = () => {
+    if (entry.linger) clearTimeout(entry.linger);
+    if (installed.get(key) !== entry || entry.count > 0) return;
+    entry.dispose();
+    installed.delete(key);
+  };
+  if (entry.pending() > 0) {
+    entry.settled = done;
+    entry.linger = setTimeout(done, LINGER_MAX_MS);
+    return;
+  }
+  done();
 }
