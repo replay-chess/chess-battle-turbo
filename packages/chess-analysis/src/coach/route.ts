@@ -250,7 +250,9 @@ export function routeQuestion(
       push(...first("whatif.illegal", "whatif.no_engine", "whatif.compare"));
       // Then what the move itself does, the reply and what the reply leaves under attack (the why), the line.
       // (Round 10, item 6: a piece lost within the line, or what the engine's choice wins instead, right after the reply.)
-      push(...keys(/^whatif\.fx\.(?:fork|hits|pin|discovered|capture)$/).slice(0, 1), ...first("whatif.reply", "whatif.loses_piece", "whatif.missed"), ...keys(/^whatif\.after\./).slice(0, 2), ...first("whatif.loses", "whatif.line", "whatif.point", "whatif.eval"));
+      // (Round 10, live run r10b #13: "15.Nxe6 takes the bishop" and never that it uncovers the queen on d6: a fork or a
+      // discovered attack first, then the capture, two at most.)
+      push(...["fork", "discovered", "hits", "pin", "capture"].filter((x) => has.has(`whatif.fx.${x}`)).slice(0, 2).map((x) => `whatif.fx.${x}`), ...first("whatif.reply", "whatif.loses_piece", "whatif.missed"), ...keys(/^whatif\.after\./).slice(0, 2), ...first("whatif.loses", "whatif.line", "whatif.point", "whatif.eval"));
       // (No provable tactic in the reply: why it is still worse.)
       if (!keys(/^whatif\.(?:after\.|loses|missed)/).length) push(...first("whatif.slower"));
       break;
@@ -325,6 +327,11 @@ export function routeQuestion(
       const lastRef = recent[0]?.split(".")[1];
       // (Round 9 item G: the newest FINISHED game; one not analysed yet says so and offers the analysis.)
       if (lastRef) push(`recent.${lastRef}.ending_eval`, `recent.${lastRef}.result`, `recent.${lastRef}.decisive`, `recent.${lastRef}.decisive.allowed`, `recent.${lastRef}.last_move`, `recent.${lastRef}.unanalysed`);
+      // Round 10 (live run r10b #28: "You lost your last game: you resigned." and nothing else): an analysed last game
+      // with no decisive move says its own worst moves (the member's graded moments, at most two).
+      if (lastRef && !has.has(`recent.${lastRef}.decisive`) && !has.has(`recent.${lastRef}.unanalysed`)) {
+        push(...claims.filter((c) => new RegExp(`^recent\\.${lastRef}\\.moment\\.\\d+$`).test(c.key) && ["BLUNDER", "MISTAKE", "MISS"].includes(String(c.params.grade)) && /^In [^,]+ you played /.test(c.text)).slice(0, 2).map((c) => c.key));
+      }
       // The last game not analysed yet: the nearest thing is the newest analysed game with that result (a loss for
       // "why did I lose"), named by its place.
       if (lastRef && has.has(`recent.${lastRef}.unanalysed`)) {
