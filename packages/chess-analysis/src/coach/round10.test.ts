@@ -174,6 +174,12 @@ describe("round 10 (run 9): what-ifs and threats", () => {
     const cat = buildGameCatalogue(input, { ply: 28, question: { kind: "whatif", text: "What if 15.Qd3?" }, whatIf: { kind: "legal", fen, uci: pv[0]!, anchor: null, replyPv: pv.slice(1), eval: -280, baseEval: 360, basePv: null } });
     assert.match(text(cat, "whatif.loses_piece") ?? "", /your queen on e3/);
     assert.equal(text(cat, "whatif.slower"), undefined);
+    // Live run r10b (14.Nh4 in the C54 game): a queen trade at the end of the line is no "wins your queen".
+    const c54 = game("cmx8dwallo", "w", { base: 40 });
+    const f26 = replayOf(c54).fens[26]!;
+    const nh4 = uciOf(f26, ["Nh4", "Qxg3", "Be3", "Qxh4", "Qb3", "Qh5", "Qxe6+", "Qf7", "Qxf7+", "Kxf7", "b4", "Bb6"]);
+    const l2 = pvLoss(f26, nh4, "w", "w");
+    assert.ok(!l2 || l2.piece !== "q", JSON.stringify(l2?.label));
   });
 
   it("6: a quiet what-if that throws away a win says what the engine's choice wins or does instead (run 9 #12)", () => {

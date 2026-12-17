@@ -2639,9 +2639,20 @@ export function pvLoss(fen: string, uci: readonly string[], user: Color, mover: 
   const steps = lineSteps(fen, sanLine(fen, uci.slice(0, 12)), user, absPlyOf(fen));
   const sign = mover === user ? 1 : -1;
   const start = sign * materialBalance(fen, user);
+  if (steps.length === 0 || sign * steps[steps.length - 1]!.balance > start - 2) return null;
+  // The pieces the mover is down at the end, even trades cancelled (live run r10b: "18…Kxf7 wins your queen" was the
+  // take-back of a queen trade).
+  const l = losses(steps, user);
+  const lost = [...(mover === user ? l.you : l.them)];
+  for (const t of mover === user ? l.them : l.you) {
+    const k = lost.indexOf(t);
+    if (k >= 0) lost.splice(k, 1);
+  }
   for (let i = 0; i < steps.length; i++) {
     const st = steps[i]!;
-    if (st.color === mover || !st.captured || st.captured === "p") continue;
+    if (st.color === mover || !st.captured || st.captured === "p" || !lost.includes(st.captured)) continue;
+    // (A take-back of the same kind of piece is a trade, not the loss.)
+    if (i > 0 && steps[i - 1]!.captured === st.captured && steps[i - 1]!.color === mover) continue;
     if (!steps.slice(i).every((x) => sign * x.balance <= start - 2)) continue;
     return { part: steps.slice(0, i + 1), piece: st.captured, square: st.to, label: st.label };
   }
