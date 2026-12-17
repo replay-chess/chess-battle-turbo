@@ -1494,11 +1494,11 @@ function moveNotes(t: TurnCtx, fen: string, steps: readonly LineStep[], key: str
       const plural = PLURAL[st.captured];
       let e2 = i + 2;
       while (e2 < steps.length && steps[e2 - 1]!.captured) e2++;
-      const full2 = `In ${quote(steps.slice(0, e2))}, ${st.label} ${nx.san} trades the ${plural}.`;
+      const full2 = `In ${quote(steps.slice(0, e2))}, ${st.label} ${nx.label} trades the ${plural}.`;
       if (!t.passes || t.passes(full2)) {
         const note = b.add("move_note", `${key}.note.${i}`, full2, { index: i, line: key }, steps.slice(0, e2).map((x) => x.san));
         const uci = `${m.from}${m.to}${m.promotion ?? ""}`;
-        if (note) Object.assign(note, { facts: [doesAtom(before, uci), doesAtom(before, uci, true)], short: `${i === 0 ? "" : "Then "}${st.label} ${nx.san} trades the ${plural}.`.replace(/^./, (x) => x.toUpperCase()), anchor: `seq:${key}:${i}`, ply: i });
+        if (note) Object.assign(note, { facts: [doesAtom(before, uci), doesAtom(before, uci, true)], short: `${i === 0 ? "" : "Then "}${st.label} ${nx.label} trades the ${plural}.`.replace(/^./, (x) => x.toUpperCase()), anchor: `seq:${key}:${i}`, ply: i });
         skip = i + 1;
         return;
       }
@@ -2623,7 +2623,7 @@ export function buildGeneralCatalogue(
       if (lastText && passes(lastText)) b.add("recent_game", `${keyBase}.last_move`, lastText, { ref: f.ref }, [fr.san[fr.san.length - 1] as string]);
     }
     const opening = cleanOpening(f.opening);
-    if (opening) b.add("recent_opening", `${keyBase}.opening`, `${name.charAt(0).toUpperCase()}${name.slice(1)} was a ${opening.name}${opening.eco ? ` (${opening.eco})` : ""}.`, { ref: f.ref, opening: opening.name });
+    if (opening) b.add("recent_opening", `${keyBase}.opening`, `${name.charAt(0).toUpperCase()}${name.slice(1)} was ${/^[AEIOU]/.test(opening.name) ? "an" : "a"} ${opening.name}${opening.eco ? ` (${opening.eco})` : ""}.`, { ref: f.ref, opening: opening.name });
     b.add("recent_game", `${keyBase}.unanalysed`, `${name.charAt(0).toUpperCase()}${name.slice(1)} has not been analysed yet, so I can't say which move decided it: open its review to have it analysed, then ask me again.`, { ref: f.ref });
   }
   games.forEach((g, i) => {
@@ -2649,7 +2649,7 @@ export function buildGeneralCatalogue(
       }
     }
     const opening = cleanOpening(g.opening);
-    if (opening) b.add("recent_opening", `${keyBase}.opening`, `${name.charAt(0).toUpperCase()}${name.slice(1)} was a ${opening.name}${opening.eco ? ` (${opening.eco})` : ""}.`, { ref: g.ref, opening: opening.name });
+    if (opening) b.add("recent_opening", `${keyBase}.opening`, `${name.charAt(0).toUpperCase()}${name.slice(1)} was ${/^[AEIOU]/.test(opening.name) ? "an" : "a"} ${opening.name}${opening.eco ? ` (${opening.eco})` : ""}.`, { ref: g.ref, opening: opening.name });
     if (g.accuracy !== null && Number.isFinite(g.accuracy)) b.add("recent_accuracy", `${keyBase}.accuracy`, `Your accuracy in ${name} was ${Math.round(g.accuracy)}%.`, { ref: g.ref, accuracy: Math.round(g.accuracy) });
     for (const m of g.moments) {
       if (m.ply < 0 || m.ply >= r.san.length) continue;
@@ -2718,7 +2718,8 @@ export function buildGeneralCatalogue(
       const p = positivePly(g);
       if (p === null) return;
       const jn = judgementName(g.judgements[p] ?? 0);
-      const rank = jn === "BRILLIANT" ? 3 : jn === "GREAT" ? 2 : jn === "BEST" ? 1 : 0;
+      // (Only a brilliant or great move is "the best move of the week": run L5 said "…, the best move" of a plain one.)
+      const rank = jn === "BRILLIANT" ? 3 : jn === "GREAT" ? 2 : 0;
       if (rank > 0) cands.push({ g, ply: p, rank, name });
     });
     cands.sort((a, b2) => b2.rank - a.rank);
