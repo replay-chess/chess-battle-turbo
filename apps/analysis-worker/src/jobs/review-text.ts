@@ -1091,7 +1091,9 @@ async function announce(
     "review:text_ready",
     { v: 1, gameRef: loaded.gameRef, color: ctx.payload.color, status, promptVersion: REVIEW_PROMPT_VERSION },
     [loaded.userRef],
-    { dedupeKey: reviewTextReadyDedupeKey(loaded.gameId, ctx.payload.color, REVIEW_PROMPT_VERSION) },
+    // (Round 9 clean-up item 1: the server's interim text and the model's READY text are two frames: the socket keeps
+    // a dedupeKey for 60 s, so one key for both would swallow the READY frame that follows a COMPOSED one.)
+    { dedupeKey: `${reviewTextReadyDedupeKey(loaded.gameId, ctx.payload.color, REVIEW_PROMPT_VERSION)}${w.plan.status === "READY" ? "" : `:${w.plan.status.toLowerCase()}`}` },
   );
   deps.events?.capture("review_text_generated", loaded.userRef, {
     status,
@@ -1256,11 +1258,20 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
             ctx.telemetry.metric("count", "worker.review_text.skipped", 1, { source: "run", reason });
           }
           // (Round 9 follow-up 3: the server's text asked for on purpose, llm:false, is COMPOSED when every sentence is a
-          // verified claim; READY stays the model's.)
-          const w: WriteInput = { plan: serverPlan(loaded, color, template, reason === "server" ? "COMPOSED" : "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
+          // verified claim; READY stays the model's. Clean-up item 1: so is the text of a worker whose model text is
+          // switched off (REVIEW_LLM_TEXT off): the server's text by configuration, not a passing failure. The breaker,
+          // a lapsed membership and the member's cap keep the gates' TEMPLATE.)
+          const composed = reason === "server" || reason === "disabled";
+          const w: WriteInput = { plan: serverPlan(loaded, color, template, composed ? "COMPOSED" : "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
           const gate = reason === "server" ? "disabled" : reason;
           logFallback({ status: w.plan.status, reasons: [GATE_REASON[gate]] }, "info");
-          await commit(ctx, loaded, w, { status: w.plan.status, reason: gate, fallbackReasons: [GATE_REASON[gate]] });
+          const row = await commit(ctx, loaded, w, { status: w.plan.status, reason: gate, fallbackReasons: [GATE_REASON[gate]] });
+          // (Round 9 clean-up item 1: the model's READY text of this prompt version stays; nothing new to announce.)
+          const outcome = row ? reviewTextOutcome(row, REVIEW_PROMPT_VERSION, w.plan.status) : null;
+          if (outcome && !outcome.written) {
+            ctx.log.info("review text not written", { reason: outcome.reason });
+            return "done";
+          }
           await announce(ctx, deps, loaded, w, { ms: ctx.clock.now() - started, regenerated: false });
           return "done";
         };
@@ -1340,8 +1351,9 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
           });
           cost = 0; // charged by the commit
           if (row) {
-            const outcome = reviewTextOutcome(row, REVIEW_PROMPT_VERSION);
-            if (!outcome.written) ctx.log.warn("review text not written", { reason: outcome.reason });
+            const outcome = reviewTextOutcome(row, REVIEW_PROMPT_VERSION, plan.status);
+            if (!outcome.written && outcome.reason === "ready_kept") ctx.log.info("review text not written", { reason: outcome.reason });
+            else if (!outcome.written) ctx.log.warn("review text not written", { reason: outcome.reason });
           }
           await announce(ctx, deps, loaded, w, { ms: ctx.clock.now() - started, regenerated });
           return "done";

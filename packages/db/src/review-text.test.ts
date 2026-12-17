@@ -130,5 +130,17 @@ describe("review-text: statement and outcome", () => {
     });
     assert.deepEqual(reviewTextOutcome({ ...row, written: 0, unknownPlies: 1 }, 1), { written: false, reason: "unknown_moment" });
     assert.deepEqual(reviewTextOutcome({ ...row, written: 0, bytes: 9000 }, 1), { written: false, reason: "too_large", bytes: 9000 });
+    // Round 9 clean-up item 1: the model's READY text of this version stays under any other write.
+    for (const status of ["COMPOSED", "TEMPLATE", "FALLBACK"] as const) {
+      assert.deepEqual(reviewTextOutcome({ ...row, written: 0, storedPv: 1, storedStatus: "READY" }, 1, status), { written: false, reason: "ready_kept" });
+    }
+  });
+
+  it("round 9 clean-up item 1: compare-and-set on the locked row: a write that is not READY never replaces READY of its version", () => {
+    const sql = reviewTextSql({ gameId: 1n, color: "w", promptVersion: 6, model: null, source: "template", textStatus: "COMPOSED", patch: { summary: [] } });
+    assert.match(sql.text, /NOT \(\$\d+::boolean AND cur\."textStatus" = 'READY'\s+AND cur\."promptVersion" IS NOT NULL AND cur\."promptVersion" >= \$\d+::smallint\)/);
+    assert.ok(sql.values.includes(true), "a COMPOSED write is guarded");
+    const ready = reviewTextSql({ gameId: 1n, color: "w", promptVersion: 6, model: "m", source: "llm", textStatus: "READY", patch: { summary: [] } });
+    assert.ok(!ready.values.includes(true), "a READY write is not");
   });
 });
