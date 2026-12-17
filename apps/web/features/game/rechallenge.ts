@@ -34,7 +34,7 @@ export type Rechallenge =
  * colour. Null for spectators, bot / tournament games and aborted games.
  */
 export function rechallengeOf(
-  state: Pick<GameState, "mode" | "you" | "tc" | "rated" | "startFen" | "position" | "result">,
+  state: Pick<GameState, "mode" | "you" | "tc" | "rated" | "startFen" | "position" | "result"> & { ref?: string },
   positionSlug: string | null,
 ): Rechallenge | null {
   if (state.mode !== "FRIEND" && state.mode !== "ONLINE") return null;
@@ -43,8 +43,10 @@ export function rechallengeOf(
   const color = state.you.color === "w" ? "black" : "white";
   const tc = state.tc ? presetOf({ initialSeconds: Math.round(state.tc.initialMs / 1000), incrementSeconds: Math.round(state.tc.incrementMs / 1000) }) : null;
   const standard = state.startFen === INITIAL_FEN && !state.position;
-  if (tc && standard) return { kind: "create", body: { startFrom: "start", tc, color, rated: state.rated } };
-  if (tc && positionSlug) return { kind: "create", body: { startFrom: "legend", positionSlug, tc, color, rated: state.rated } };
+  // fix-r7: `rematchOf` lets the server tell this game's opponent about the new link (`challenge:invited`).
+  const rematchOf = state.ref ? { rematchOf: state.ref } : {};
+  if (tc && standard) return { kind: "create", body: { startFrom: "start", tc, color, rated: state.rated, ...rematchOf } };
+  if (tc && positionSlug) return { kind: "create", body: { startFrom: "legend", positionSlug, tc, color, rated: state.rated, ...rematchOf } };
   const q = new URLSearchParams({ tab: "friend" });
   if (tc) q.set("tc", tc);
   q.set("color", color);

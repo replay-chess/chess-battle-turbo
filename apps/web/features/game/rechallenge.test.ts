@@ -67,3 +67,12 @@ test("rechallengeOf: nothing for spectators, bot, tournament and aborted games",
   assert.equal(rechallengeOf(state({ mode: "TOURNAMENT" }), null), null);
   assert.equal(rechallengeOf(state({ result: { winner: null, method: "aborted", ply: 0, endedAt: END } }), null), null);
 });
+
+// fix-r7 (staging run 9: the opponent was not told of the new challenge): the body names the finished game, so the
+// server can tell that game's opponent (`challenge:invited`).
+test("rechallengeOf: the body carries the finished game's ref as rematchOf", () => {
+  const ref = "cmxr3kac3xkazezoikrn0cvmq";
+  const r = rechallengeOf({ ...state(), ref } as GameState & { ref: string }, null);
+  assert.equal(r?.kind, "create");
+  assert.equal(r?.kind === "create" ? r.body.rematchOf : null, ref);
+});

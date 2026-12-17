@@ -92,6 +92,7 @@ The `queue:join` ack is a named size exception: ≤ 704 B (`QUEUE_JOIN_ACK_BUDGE
 | `review:text_ready` | `user` | no | 120 B | `web`, `wk` | `v`, `gameRef`, `color`, `status`, `promptVersion` |
 | `challenge:accepted` | `user` | no | 120 B | `web` | `v`, `code`, `gameRef`, `by` |
 | `challenge:declined` | `user` | no | 96 B | `web` | `v`, `code`, `by` |
+| `challenge:invited` | `user` | no | 112 B | `web` | `v`, `code`, `from`, `tc` |
 | `prefs:updated` | `user` | no | 32 B | `web` | `v`, `version` |
 | `profile:updated` | `user` | no | 120 B | `web` | `v`, `fields`, `private?` |
 | `blocks:changed` | `user` | no | 64 B | `web` | `v`, `username`, `blocked` |

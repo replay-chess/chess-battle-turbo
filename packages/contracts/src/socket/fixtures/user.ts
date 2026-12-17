@@ -88,6 +88,8 @@ export function userEventFixtures(): { [N in UserEventName]: UserEventPayload<N>
       by: { displayName: "martin_k" },
     },
     "challenge:declined": { v: 1, code: USER_FIXTURE_CHALLENGE_CODE, by: { displayName: "Priya Raman" } },
+    // fix-r7: after their finished game, Martin challenges again (3+2).
+    "challenge:invited": { v: 1, code: USER_FIXTURE_CHALLENGE_CODE, from: { displayName: "martin_k" }, tc: "3+2" },
     "prefs:updated": { v: 1, version: 13 },
     // P10 (phase-10 §5.4): a profile edit on another device, a block from the profile menu, the export the worker
     // built, and the first milestone of a new member.
@@ -188,6 +190,7 @@ export function worstUserEventFixtures(): { [N in UserEventName]: UserEventPaylo
       by: { displayName: clipDisplayName(USER_FIXTURE_LONG_NAME) },
     },
     "challenge:declined": { v: 1, code: USER_FIXTURE_CHALLENGE_CODE, by: { displayName: clipDisplayName(USER_FIXTURE_LONG_NAME) } },
+    "challenge:invited": { v: 1, code: USER_FIXTURE_CHALLENGE_CODE, from: { displayName: clipDisplayName(USER_FIXTURE_LONG_NAME) }, tc: "15+10" },
     "prefs:updated": { v: 1, version: 2_147_483_647 },
     // P10: every profile field; a 20-character username; a milestone at the schema limits (80 / 120 characters).
     "profile:updated": { v: 1, fields: ["displayName", "avatar", "bio", "country", "visibility", "username", "timeZone"] },

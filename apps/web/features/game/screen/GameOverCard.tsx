@@ -14,12 +14,13 @@ import { ReviewPrimaryLazy } from "@/features/review/game-over/lazy";
 import { trackGame } from "@/lib/analytics/game-events";
 import { useFlag } from "@/lib/flags/client";
 import { gamePgnHref } from "@/lib/api/queries/games";
-import { BUTTONS, copyCtx, newGameHref, ratingChangeLine, resultCopy } from "../copy";
+import { BUTTONS, copyCtx, newGameHref, ratingChangeLine, REMATCH_CLOSED, resultCopy } from "../copy";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useRatingResult } from "../live/ratingResults";
 import { useController, useGame, useView } from "./GameContext";
 import type { GameState } from "@repo/game-core/machine/types";
 import { rematchWindowEndsAt } from "../rechallenge";
+import { useSteadyFlag } from "./useSteadyFlag";
 import { IconArrow, IconDownload, IconLink, IconNext, IconReload, IconShare } from "./icons";
 
 // "Watch another game" opens for spectators of an ended game only: its dialog and the live-list query load on the
@@ -155,6 +156,7 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
       ro?.disconnect();
     };
   }, [inSheet, over]);
+  const steadyOppOnline = useSteadyFlag(state.players[mine === "w" ? "b" : "w"].online);
   const r = view.result;
   if (!r) return null;
 
@@ -164,13 +166,16 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   const aborted = r.method === "aborted";
   const bot = state.mode === "BOT";
   const tournament = state.mode === "TOURNAMENT";
-  const oppOnline = state.players[ctx.me === "w" ? "b" : "w"].online;
+  // fix-r7 (staging run 9: New Challenge → Rematch → New Challenge in the first seconds): the opponent's presence as
+  // the card shows it changes only after holding for STEADY_PRESENCE_MS (a flap at the end never flips the control).
+  const oppOnline = steadyOppOnline;
   const humanRematchable = player && !aborted && !bot && (state.mode === "FRIEND" || state.mode === "ONLINE") && !state.rematch;
   // fix-r6: Rematch only while the server would take it (inside the window, opponent still in the room, never refused);
   // otherwise a new challenge with the same settings, colours swapped. Never an "offered" that reaches nobody.
   const canRematch = humanRematchable && windowOpen && oppOnline && !rematchClosed;
   const canRechallenge = humanRematchable && !canRematch;
   const oppDisplayName = ctx.names[ctx.me === "w" ? "b" : "w"];
+  const closedReason = !canRechallenge ? null : !windowOpen ? REMATCH_CLOSED.window : REMATCH_CLOSED.left(oppDisplayName);
   const newHref = newGameHref(state, playHubV3);
 
   const copyLink = async () => {
@@ -185,7 +190,16 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   };
 
   return (
-    <div ref={zoneRef} className="g-zone" style={{ gap: 12 }} data-g-result-zone="" data-testid={inSheet ? "zone-result-sheet" : "zone-result"}>
+    <div
+      ref={zoneRef}
+      className="g-zone"
+      style={{ gap: 12 }}
+      data-g-result-zone=""
+      // fix-r7 (staging run 9, 700 × 440: the card showed twice, in the panel and in the Result sheet over the board):
+      // while this card's own sheet is open the panel's copy is not shown (game.css), so there is one card at a time.
+      data-sheet-shown={!inSheet && sheetOpen ? "" : undefined}
+      data-testid={inSheet ? "zone-result-sheet" : "zone-result"}
+    >
       <div className="g-result" data-kind={r.kind} role="region" aria-labelledby={headingId} data-testid={inSheet ? "game-result-sheet" : "game-result"}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span className="g-lbl">{text.kindLabel}</span>
@@ -264,6 +278,12 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
                 >
                   <NewChallengeButton name={oppDisplayName} />
                 </Suspense>
+              ) : null}
+              {canRechallenge && closedReason ? (
+                // fix-r7 (staging run 9: the button swapped with no word of why): the one-line reason under it.
+                <span className="g-soft" style={{ fontSize: "0.8125rem", flexBasis: "100%" }} data-testid="rematch-closed-reason">
+                  {closedReason}
+                </span>
               ) : null}
               {bot && player ? (
                 <>

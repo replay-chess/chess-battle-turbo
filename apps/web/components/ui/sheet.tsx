@@ -11,6 +11,8 @@ import { IconButton } from "./icon-button";
 export const Sheet = DialogPrimitive.Root;
 export const SheetTrigger = DialogPrimitive.Trigger;
 export const SheetClose = DialogPrimitive.Close;
+/** fix-r7: the dialog's title rendered by the body itself (with `titleInBody`), so it is not read twice. */
+export const SheetTitle = DialogPrimitive.Title;
 
 export type SheetContentProps = Omit<React.ComponentProps<typeof DialogPrimitive.Content>, "title"> & {
   /** The accessible name (DialogTitle). */
@@ -24,6 +26,11 @@ export type SheetContentProps = Omit<React.ComponentProps<typeof DialogPrimitive
   bodyClassName?: string;
   /** The close button's accessible name (default "Close"; e.g. "Close filters"). */
   closeLabel?: string;
+  /**
+   * fix-r7 (staging run 9: the phone resign sheet read "Resign this game?" twice, a hidden title and the body's own):
+   * the body renders the visible title as `<SheetTitle>`, so no hidden copy is added. Needs `hideTitle`.
+   */
+  titleInBody?: boolean;
 };
 
 export function SheetContent({
@@ -33,6 +40,7 @@ export function SheetContent({
   height = "auto",
   bodyClassName,
   closeLabel = "Close",
+  titleInBody = false,
   className,
   children,
   ...props
@@ -57,7 +65,7 @@ export function SheetContent({
         )}
       >
         <span aria-hidden="true" data-rc-grabber className="mx-auto mt-2 block h-1 w-9 shrink-0 rounded-full bg-cb-border-strong" />
-        {titleIsVisible ? null : (
+        {titleIsVisible || titleInBody ? null : (
           <VisuallyHidden.Root>
             <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
           </VisuallyHidden.Root>

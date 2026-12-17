@@ -60,3 +60,17 @@ describe("challenge handler", () => {
     assert.equal(declinedToast({ by: { displayName: "Maya" } }), "Maya declined. The link still works for someone else.");
   });
 });
+
+// fix-r7 (staging run 9): "New Challenge with <name>" reaches the opponent: the frame, the toast copy and the link.
+describe("challenge:invited", () => {
+  it("a valid frame becomes the toast's text and the join link; anything else is dropped", async () => {
+    const { invitedFrameOf, invitedHref, invitedToast } = await import("./challenge");
+    const ev = invitedFrameOf({ v: 1, code: P09_CHALLENGE_CODE, from: { displayName: "TestPool23 E2E" }, tc: "3+2" });
+    assert.ok(ev);
+    assert.equal(invitedToast(ev), "TestPool23 E2E challenges you to a new game (3+2)");
+    assert.equal(invitedHref(ev), `/join/${P09_CHALLENGE_CODE}`);
+    assert.equal(invitedFrameOf({ v: 1, code: "nope", from: { displayName: "x" }, tc: "3+2" }), null);
+    assert.equal(invitedFrameOf(null), null);
+    assert.equal(invitedToast(invitedFrameOf({ v: 1, code: P09_CHALLENGE_CODE, from: { displayName: " " }, tc: "<b>" })!), "Your opponent challenges you to a new game");
+  });
+});

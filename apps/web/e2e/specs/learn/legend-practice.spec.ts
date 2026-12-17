@@ -92,9 +92,11 @@ test(
     await expect(page.getByTestId("legend-game-header")).toContainText("Kasparov vs Topalov · Wijk aan Zee 1999");
     await expect(page.getByTestId("legend-game-header")).toContainText("5+3 · vs Engine · game 1");
     await expect(page.getByTestId("legend-practice-strip")).toContainText("Saved to your games. The coach reviews it when you finish.");
-    // Plan S3 PlayerBars: "Engine · 1400 · as Topalov" (the ≈ rating carries P2's calibration note) and "You · as Kasparov".
+    // Plan S3 PlayerBars: "You · as Kasparov"; fix-r7 (staging run 9: "Engine 220…" at 360): the engine's bar carries the
+    // name of the side it plays, "Topalov ≈1400" (the ≈ rating carries P2's calibration note), not "Engine · as Topalov".
     await expect(page.getByTestId("player-as-bottom")).toHaveText(/·\s*as Kasparov/);
-    await expect(page.getByTestId("player-as-top")).toHaveText(/·\s*as Topalov/);
+    await expect(page.getByTestId("player-bar-top").locator(".g-nm__name")).toHaveText("Topalov");
+    await expect(page.getByTestId("player-as-top")).toHaveCount(0);
     await expect(page.getByTestId("player-bar-top").locator('[title*="strength not yet calibrated"]')).toHaveCount(1);
     expect(await phase(page)).toMatch(/^study/);
     await shot(page, "kt-study-desktop");
@@ -126,7 +128,7 @@ test(
     await expect(page.getByTestId("legend-study-card")).toHaveCount(0);
     // The member now has Topalov's side (FIX-2: the chips follow the member's colour, not the hero's).
     await expect(page.getByTestId("player-as-bottom")).toHaveText(/·\s*as Topalov/);
-    await expect(page.getByTestId("player-as-top")).toHaveText(/·\s*as Kasparov/);
+    await expect(page.getByTestId("player-bar-top").locator(".g-nm__name")).toHaveText("Kasparov");
 
     // ── Mid-game Restart (two of the member's moves → the confirmation) ──
     for (let i = 0; i < 2; i++) {

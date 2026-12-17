@@ -5,6 +5,7 @@
 // new, so a new link is made (fix-r5 F1). Burst limit `challenge-create` 10 / 60 s (registry); the durable 50-a-day cap and the 6th-open-link
 // auto-cancel are counted from the rows inside the create statement (@repo/domain/play createChallenge). Flag
 // `play-hub-v3`: 404 while off for the creator (lib/data/challenges challengeCreateEnabledFor).
+// fix-r7: `rematchOf` (a finished FRIEND / ONLINE game of the creator) tells that game's opponent (`challenge:invited`).
 import { playEndpoints } from "@repo/contracts/http/registry";
 // The domain modules directly, not the `server-only` area entry (the tsx route walkers load this file too).
 import { createChallenge } from "@repo/domain/play/createChallenge";
@@ -12,7 +13,7 @@ import { IDEMPOTENCY_REPLAYED_HEADER, readIdempotencyKey, requestHash, withIdemp
 import { respondWith } from "@/lib/api/respond";
 import { route } from "@/lib/api/route";
 import { ApiError } from "@/lib/api/api-error";
-import { challengeCreateEnabledFor, challengeDeps, toApiError } from "@/lib/data/challenges";
+import { challengeCreateEnabledFor, challengeDeps, emitChallengeInvited, toApiError } from "@/lib/data/challenges";
 import { rawDb, rawTransaction } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
 import { appOrigin } from "@/lib/site-url";
@@ -44,6 +45,12 @@ export const POST = route(playEndpoints.challengeCreate, async (ctx) => {
         (await prisma.challenge.findUnique({ where: { code: body.code }, select: { status: true } }))?.status === "OPEN",
     },
   );
+  // fix-r7: a new challenge from a finished game's result card ("New Challenge with <name>") reaches that game's
+  // opponent: `challenge:invited` to their user room after the response (never on a replay; never between blocks).
+  const rematchOf = ctx.body.rematchOf;
+  if (rematchOf && !out.replayed) {
+    ctx.after(() => emitChallengeInvited({ creatorId: viewer.id, gameRef: rematchOf, code: out.body.code, fromName: viewer.user.name, tc: ctx.body.tc }));
+  }
   return respondWith(out.body, {
     status: 201,
     location: `/api/challenges/${out.body.code}`,

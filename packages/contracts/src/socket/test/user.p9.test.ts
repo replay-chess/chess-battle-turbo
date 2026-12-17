@@ -29,7 +29,7 @@ import {
 } from "../user";
 import { BLACK_REF, T0 } from "./fixtures";
 
-const P9_EVENTS = ["challenge:accepted", "challenge:declined", "prefs:updated"] as const;
+const P9_EVENTS = ["challenge:accepted", "challenge:declined", "challenge:invited", "prefs:updated"] as const;
 const bytes = (v: unknown) => Buffer.byteLength(JSON.stringify(v), "utf8");
 const utf8 = (s: string) => Buffer.byteLength(s, "utf8");
 
