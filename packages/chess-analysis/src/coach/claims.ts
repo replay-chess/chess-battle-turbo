@@ -2528,7 +2528,18 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
       // said to be slower than the engine's choice, which is named with what it kept.
       const forMe = (e: number) => (m.color === "w" ? e : -e);
       const bestHere = at >= 0 ? decodeMove(t.input.best[at] ?? 0) : null;
-      if (forMe(before) - forMe(w.eval) >= 100 && bestHere && bestHere !== w.uci) {
+      // (Only a quiet loss: the reply line takes nothing in its first two moves and the drop is under 3 pawns; run L6 called
+      // a −6 blunder "a slower move".)
+      const quiet = !(w.replyPv ?? []).slice(0, 2).some((u, i2) => {
+        try {
+          const cpos = new Chess(m.after);
+          for (const x of (w.replyPv ?? []).slice(0, i2)) cpos.move({ from: x.slice(0, 2), to: x.slice(2, 4), promotion: x[4] });
+          return !!cpos.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).captured;
+        } catch {
+          return true;
+        }
+      });
+      if (quiet && !m.captured && forMe(before) - forMe(w.eval) >= 100 && forMe(before) - forMe(w.eval) < 300 && bestHere && bestHere !== w.uci) {
         try {
           const bm = new Chess(w.fen).move({ from: bestHere.slice(0, 2), to: bestHere.slice(2, 4), promotion: bestHere[4] });
           const bl = `${Math.floor(abs / 2) + 1}${abs % 2 === 0 ? "." : "…"}${bm.san}`;
