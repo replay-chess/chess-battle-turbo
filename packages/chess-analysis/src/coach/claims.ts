@@ -2710,7 +2710,7 @@ export function buildGeneralCatalogue(
   // the member's finest move among this week's analysed games (BRILLIANT or GREAT, else the review's best decision).
   {
     const weekAgo = turn.now ? turn.now.getTime() - 7 * 86_400_000 : null;
-    let best: { g: RecentGameInput; ply: number; rank: number; name: string } | null = null;
+    const cands: { g: RecentGameInput; ply: number; rank: number; name: string }[] = [];
     games.forEach((g, i) => {
       const name = nameOf(g.ref, i);
       if (!name) return;
@@ -2719,29 +2719,37 @@ export function buildGeneralCatalogue(
       if (p === null) return;
       const jn = judgementName(g.judgements[p] ?? 0);
       const rank = jn === "BRILLIANT" ? 3 : jn === "GREAT" ? 2 : jn === "BEST" ? 1 : 0;
-      if (rank === 0) return;
-      if (!best || rank > best.rank) best = { g, ply: p, rank, name };
+      if (rank > 0) cands.push({ g, ply: p, rank, name });
     });
-    const found = best as { g: RecentGameInput; ply: number; rank: number; name: string } | null;
-    if (found) {
+    cands.sort((a, b2) => b2.rank - a.rank);
+    // (The first candidate whose sentence the backstop accepts: run L3 dropped a "the best move" it could not label.)
+    let found: (typeof cands)[number] | null = null;
+    let wc: Claim | null = null;
+    for (const cnd of cands) {
+      const r = replayOf(cnd.g);
+      const jn = judgementName(cnd.g.judgements[cnd.ply] ?? 0) as JudgementName;
+      const label = `${moveLabel(cnd.ply, cnd.g.startPly)}${r.san[cnd.ply]}`;
+      const words = [`Your best move this week was ${label} in ${cnd.name}, ${GRADE_WORD[jn]}.`, `Your best move this week was ${label} in ${cnd.name}.`];
+      const text = words.find((x) => passes(x));
+      if (!text) continue;
+      wc = b.add("moment", "week.best", text, { ref: cnd.g.ref, ply: cnd.ply, grade: jn }, [r.san[cnd.ply] as string]);
+      found = cnd;
+      break;
+    }
+    if (found && wc) {
       const r = replayOf(found.g);
-      const jn = judgementName(found.g.judgements[found.ply] ?? 0) as JudgementName;
       const label = `${moveLabel(found.ply, found.g.startPly)}${r.san[found.ply]}`;
-      const text = `Your best move this week was ${label} in ${found.name}, ${GRADE_WORD[jn]}.`;
-      const wc = passes(text) ? b.add("moment", "week.best", text, { ref: found.g.ref, ply: found.ply, grade: jn }, [r.san[found.ply] as string]) : null;
-      // Why it was good: what it does on the board.
-      if (wc) {
-        try {
-          const m = new Chess(r.fens[found.ply] as string).move({ from: r.uci[found.ply]!.slice(0, 2), to: r.uci[found.ply]!.slice(2, 4), promotion: r.uci[found.ply]![4] });
-          const cl = moveClauses(r.fens[found.ply] as string, m, found.g.userColor);
-          // (A bare "gives check" is no reason.)
-          if (cl.length > 0 && !(cl.length === 1 && cl[0] === "gives check")) {
-            const why = `${describeMove(label, cl, m, found.g.userColor)}.`;
-            if (passes(why)) b.add("moment", "week.best.why", why, { ref: found.g.ref, ply: found.ply }, [m.san]);
-          }
-        } catch {
-          // nothing more said
+      // Why it was good: what it does on the board (a bare "gives check" is no reason).
+      try {
+        const u = r.uci[found.ply] as string;
+        const m = new Chess(r.fens[found.ply] as string).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+        const cl = moveClauses(r.fens[found.ply] as string, m, found.g.userColor);
+        if (cl.length > 0 && !(cl.length === 1 && cl[0] === "gives check")) {
+          const why = `${describeMove(label, cl, m, found.g.userColor)}.`;
+          if (passes(why)) b.add("moment", "week.best.why", why, { ref: found.g.ref, ply: found.ply }, [m.san]);
         }
+      } catch {
+        // nothing more said
       }
     } else {
       b.add("meta", "week.best_none", games.length === 0 ? "You have no analysed games yet, so I can't pick a move of the week." : "None of your analysed games from this week has a standout move, so I can't pick one for this week.", {});

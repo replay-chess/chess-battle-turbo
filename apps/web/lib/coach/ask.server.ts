@@ -18,7 +18,7 @@
 //   model       what-if pre-run (engine) → prompt → stream → splitter → verifier → sentence frames; tools (≤ 3 rounds,
 //               ≤ 20 s); one regenerate after a failed check (retract + D14 system message); a second failure keeps
 //               ≥ 2 verified sentences + the engine-line sentence (truncated) or falls back to the engine line.
-// Only sentences that pass verifySentence() are ever written to the stream (R-VER-01). Deadlines: first sentence 20 s
+// Only sentences that pass verifySentence() are ever written to the stream (R-VER-01). Deadlines: first sentence 8 s
 // (else fallback{timeout}), whole answer 45 s (truncated, or fallback{timeout} with nothing verified). A stop (the
 // client went away with `supportsCancellation`, or the CO-9 beacon seen at a mid-stream update or before a tool
 // round) aborts the model at once, writes nothing more (a beacon still gets `done{stopped:true}`) and stores the
@@ -149,7 +149,9 @@ export type AskTimeouts = { firstSentenceMs: number; totalMs: number; toolBudget
  * stream (it was read only every MID_STREAM_EVERY sentences: a 2-sentence answer was never stopped).
  */
 export const STOP_POLL_MS = 600;
-export const ASK_TIMEOUTS: AskTimeouts = { firstSentenceMs: 20_000, totalMs: 45_000, toolBudgetMs: 20_000 };
+// Round 9 item I (run 8: answers at 9-19 s; L3: a regenerate reached 16.8 s): with the direct answer sent first, a
+// question still without a sentence after 8 s gets the fallback (the engine's line) instead of a longer wait.
+export const ASK_TIMEOUTS: AskTimeouts = { firstSentenceMs: 8_000, totalMs: 45_000, toolBudgetMs: 20_000 };
 export const MAX_TOOL_ROUNDS = 3;
 /** A mid-stream UPDATE … RETURNING "stopRequestedAt" every this many sentences (D19). */
 export const MID_STREAM_EVERY = 3;
@@ -160,7 +162,7 @@ export const IN_FLIGHT_RETRY_SEC = 2;
 /** Round 9 item B: a best line the answer may quote is at least this many plies when the engine has them. */
 export const LINE_MIN_PLIES = 6;
 /** Round 9 item I: no second model call once this much of the answer's time is gone (the server's answer instead). */
-export const REGENERATE_BEFORE_MS = 8_000;
+export const REGENERATE_BEFORE_MS = 5_000;
 /** Round 9 item H: what the model may add after a direct answer of two sentences or more. */
 export const MODEL_EXTRA_SENTENCES = 2;
 
@@ -1084,7 +1086,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     | { kind: "error"; code: "upstream_error" | "upstream_timeout" | "internal" }
     | { kind: "aborted" };
 
-  /** The model was cut off: by a stop (the member) or by a deadline (20 s to the first sentence, 45 s in all). */
+  /** The model was cut off: by a stop (the member) or by a deadline (8 s to the first sentence, 45 s in all). */
   const endFromStop = (): End => {
     if (stopSource) return { kind: "aborted" };
     return sentences.length > 0 ? { kind: "complete", truncated: true } : { kind: "fallback", reason: "timeout" };
