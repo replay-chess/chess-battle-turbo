@@ -1196,7 +1196,7 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
     const fromEvals = fromBefore ? [...resolved.flatMap((r) => (r ? evalsOf(c, r.move.fenBefore) : [])), ...evalsOf(c, scope.askedFen)] : [];
     // "instead of the −4.4 you got after 29.Qf1": the move the number is said to follow, right behind it.
     const afterNext = bindSpans.find((m) => m.start >= n.end && m.start - n.end <= 40 && /^[^,.;:]*\bafter\s+(?:\d{1,3}(?:\.\.\.|…|\.)\s?)?$/i.test(claims.text.slice(n.end, m.start)));
-    const cands = trade
+    const candsAll = trade
       ? trade.evals
       : afterNext
         ? evalsOf(c, afterNext.move.fenAfter)
@@ -1215,6 +1215,21 @@ export function checkClaims(claims: Claims, c: CompiledScope): { checks: Check[]
                 ? [lastGameMove.fenBefore]
                 : []),
             ]).flatMap((fen) => evalsOf(c, fen));
+    // Round 10 (item 5, run 9 #8: "15.Nxe6 Qxd1 … 20.Nxd5 Rxd8, about +4.0 for White", where +4.0 was the eval of the
+    // position (its best move 15.Ne4), not of that line): a number said right after a quoted line ("…, about +2.8") is
+    // the eval of THAT line: the line's own eval when the facts hold one, never the eval of the position it starts from.
+    const lineOnly = (() => {
+      if (!/,\s*(?:about|roughly|around)\s*$/i.test(claims.text.slice(Math.max(0, n.start - 14), n.start))) return null;
+      const q = quotedRunBefore(n.start);
+      if (!q) return null;
+      const evals = occurrencesOf(c, q.first)
+        .filter((o) => o.k === 0)
+        .map((o) => c.lines[o.line]!)
+        .filter((l) => l.source !== "game" && l.lineEval !== null && l.lineEval !== l.startEval)
+        .map((l) => l.lineEval as number);
+      return evals.length > 0 ? uniq(evals) : null;
+    })();
+    const cands = lineOnly ?? candsAll;
     let ok = false;
     if (n.kind === "pawns") {
       if (n.magnitude) {

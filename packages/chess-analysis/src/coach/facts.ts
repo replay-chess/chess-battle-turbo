@@ -46,6 +46,8 @@ export interface StoredLineInput {
   pv: string;
   alts: readonly string[];
   d: number;
+  /** Round 10 (item 5): the eval of this line when the coach searched it for the question (White's view, cp/mate). */
+  e?: number;
 }
 
 /** The `TimeClass` column values. */
@@ -948,7 +950,7 @@ function engineLines(input: CoachGameInput, plies: Iterable<number>): ScopeLine[
     const startPly = input.startPly + p;
     const stored = input.lines?.[String(p)];
     if (stored?.pv) {
-      out.push({ source: "engine", fen, uci: stored.pv.split(" ").filter(Boolean), startEval, lineEval: startEval, startPly, id: `pv:${p}` });
+      out.push({ source: "engine", fen, uci: stored.pv.split(" ").filter(Boolean), startEval, lineEval: stored.e ?? startEval, startPly, id: `pv:${p}` });
       for (const alt of stored.alts) out.push({ source: "engine", fen, uci: [alt], startEval, startPly, id: `alt:${p}` });
     } else {
       const b = decodeMove(input.best[p] ?? 0);
@@ -1059,6 +1061,9 @@ export interface RecentGameInput extends CoachGameInput {
   accuracy: number | null;
   /** Round 9 (D: "my best move this week"): when the game ended (ISO), when known. */
   endedAt?: string | null;
+  /** Round 10 (item 1): when its analysis finished (ISO), when known (a repeat on the general thread is reused only
+   *  when no game was finished or analysed since the earlier answer). */
+  analysedAt?: string | null;
 }
 
 /**
@@ -1075,6 +1080,10 @@ export interface FinishedGameInput {
   moves: readonly string[];
   userColor: Color;
   opening: { eco: string | null; name: string | null } | null;
+  /** Round 10 (item 8): the game was too short to analyse (the effective status SKIPPED): never "open its review". */
+  skipped?: boolean;
+  /** Round 10 (item 1): when it ended (ISO), when known. */
+  endedAt?: string | null;
 }
 
 /**
@@ -1089,8 +1098,21 @@ export interface WeaknessInput {
   naming: string;
   /** Preliminary rows (fewer than 20 analysed games): nothing is ranked yet. */
   preliminary: boolean;
-  top: readonly { theme: string; rateWords: string; gamesSeen: number | null; ofGames: number | null }[];
+  top: readonly {
+    theme: string;
+    rateWords: string;
+    gamesSeen: number | null;
+    ofGames: number | null;
+    /** Round 10 (item 2): the numbers /train/weakness shows (one decimal, per 100 moves), when known. */
+    you?: number;
+    /** Players at the member's rating band (only when the list compares with the band). */
+    band?: number | null;
+    /** The time-pressure row: per 100 moves made with under a minute left. */
+    under1min?: boolean;
+  }[];
   weekPlan: readonly { kind: string; label: string }[] | null;
+  /** Round 10 (item 2): P6's first strength sentence (its own computed, verified text), when the profile has one. */
+  strength?: string | null;
 }
 
 export interface GeneralInput {

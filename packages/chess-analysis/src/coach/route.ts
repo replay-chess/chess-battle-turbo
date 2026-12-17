@@ -249,9 +249,10 @@ export function routeQuestion(
       // Round 9 item F: the comparison with the position now first (on every what-if), then the reply and its line.
       push(...first("whatif.illegal", "whatif.no_engine", "whatif.compare"));
       // Then what the move itself does, the reply and what the reply leaves under attack (the why), the line.
-      push(...keys(/^whatif\.fx\.(?:fork|hits|pin|discovered|capture)$/).slice(0, 1), ...first("whatif.reply"), ...keys(/^whatif\.after\./).slice(0, 2), ...first("whatif.loses", "whatif.line", "whatif.point", "whatif.eval"));
+      // (Round 10, item 6: a piece lost within the line, or what the engine's choice wins instead, right after the reply.)
+      push(...keys(/^whatif\.fx\.(?:fork|hits|pin|discovered|capture)$/).slice(0, 1), ...first("whatif.reply", "whatif.loses_piece", "whatif.missed"), ...keys(/^whatif\.after\./).slice(0, 2), ...first("whatif.loses", "whatif.line", "whatif.point", "whatif.eval"));
       // (No provable tactic in the reply: why it is still worse.)
-      if (!keys(/^whatif\.(?:after\.|loses)/).length) push(...first("whatif.slower"));
+      if (!keys(/^whatif\.(?:after\.|loses|missed)/).length) push(...first("whatif.slower"));
       break;
     case "line_explain": {
       // The best line from here unless the member asked about the game's continuation or the last answer's line.
@@ -282,7 +283,10 @@ export function routeQuestion(
       break;
     }
     case "week_best":
+      // Round 10 (item 3, run 9 #32 and the C extra: an unrelated "last game not analysed" tail): the move, its game
+      // and why it was good, and nothing else.
       push("week.best", "week.best.why", "week.best_none");
+      noExtra = true;
       break;
     case "undefended": {
       // A piece the question names ("is my queen on e5 defended?") first; else the complete list.
@@ -296,7 +300,8 @@ export function routeQuestion(
       push(...keys(/^threat\.(?!none)/), "threat.none", "pos.check", ...keys(/^pressure\./));
       break;
     case "opening":
-      push("game.opening", "game.book", "game.left_book", "game.opening_notes", "game.opening_notes_end", "game.opening_no_notes");
+      // Round 10 (item 9): the opening's name and ECO first; past the opening phase, that it is over, then the notes.
+      push("game.opening", "game.opening_over", "game.book", "game.left_book", "game.opening_notes", "game.opening_notes_end", "game.opening_no_notes");
       break;
     case "defend":
       // How to meet the threat: the engine's move here and what it does, its line, then the threats (once).
@@ -336,7 +341,8 @@ export function routeQuestion(
       break;
     }
     case "why_move":
-      if (namesBest) push("pos.best", `line.best.${ply}.line`, `line.best.${ply}.note.0`, `line.best.${ply}.point`, `move.${ply}.compare`, `move.${ply}.engine_kept`);
+      // (Round 10, item 5: what the line has gained by its end, right after the line.)
+      if (namesBest) push("pos.best", `line.best.${ply}.line`, `line.best.${ply}.gain`, `line.best.${ply}.note.0`, `line.best.${ply}.point`, `move.${ply}.compare`, `move.${ply}.engine_kept`);
       else push(`move.${moveP}.grade`, `line.best.${moveP}.line`, `line.best.${moveP}.note.0`, ...keys(new RegExp(`^move\\.${moveP}\\.fx\\.`)), `line.best.${moveP}.point`, `move.${moveP}.compare`);
       if (!namesBest && moveP === ply) push("pos.best");
       break;
@@ -355,7 +361,10 @@ export function routeQuestion(
       if (/\b(?:usual|typical|normally|in general|opening)\b/i.test(q.text) || openingNamed(claims, q.text)) {
         // Round 9 follow-up 4d: the library's notes for the line played, else that it has none, then the structure the
         // board proves (files, the breaks the engine's line plays), and nothing else: no plan is invented.
-        push("game.opening_notes", "game.opening_notes_end", "game.opening_no_notes", "struct.files", ...keys(/^struct\.break\./));
+        // Round 10 (item 9, run 9 #9 and #27: no opening name at ply 10; file facts of a middlegame at ply 60): the
+        // opening's name and ECO always first; the files and breaks only while the game is within its first 12 moves
+        // (the catalogue builds them only there), else that the opening phase is over, the notes, and nothing more.
+        push("game.opening", "game.opening_over", "game.opening_notes", "game.opening_notes_end", "game.opening_no_notes", "struct.files", ...keys(/^struct\.break\./));
         noExtra = true;
         break;
       }
@@ -372,8 +381,10 @@ export function routeQuestion(
     case "weakness": {
       // The profile's themes with their rates and the drill; no profile → said so, then the nearest thing: the last
       // analysed game's own mistakes and the bank's main theme.
-      push("weakness.top", ...keys(/^weakness\.\d+$/), "study.week_plan", "weakness.none");
+      // Round 10 (item 2): the three themes with their rates against the band, a strength, the drill; nothing more.
+      push("weakness.top", ...keys(/^weakness\.\d+$/), "weakness.strength", "study.week_plan", "weakness.none");
       if (has.has("weakness.none")) push(...keys(/^recent\.[^.]+\.moment\.\d+$/).slice(0, 2), "bank.theme");
+      else noExtra = true;
       break;
     }
     case "study":

@@ -22,7 +22,10 @@
 // count, the what-if comparison).
 // 10: round 9 (new claim kinds: mobility, the null-move threat, notes with reasons, week best, the last finished game,
 //     net material change; the eval words' table).
-export const PROMPT_VERSION = 10;
+// 11: round 10 (the weakness profile's page numbers and strength, the week's best move by the review's selection, a
+//     skipped last game, the opening phase rule, what-if losses within the line, net threat wins, a line's own eval,
+//     no claim twice in an answer or from the last two answers).
+export const PROMPT_VERSION = 11;
 
 /** The build canary inside SYSTEM_V1 (never in the facts, never in an answer). */
 export const PROMPT_CANARY = "RC-CANARY-7c3e91a4";

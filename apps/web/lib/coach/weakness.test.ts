@@ -33,7 +33,8 @@ describe("coachWeaknessOf (P6 payload → general facts)", () => {
     const w = coachWeaknessOf(payload({ weekPlan: [{ kind: "drill", label: "Drill time pressure", sub: "10 positions", href: "/train/weakness/time-pressure" }] }))!;
     assert.equal(w.naming, "Your top weakness");
     assert.equal(w.preliminary, false);
-    assert.deepEqual(w.top, [{ theme: "Time pressure", rateWords: "10.8 per 100 moves under 1 min, players at your rating 7.5", gamesSeen: 9, ofGames: 20 }]);
+    // (Round 10, item 2: the page's own numbers travel too, so the coach says them as /train/weakness shows them.)
+    assert.deepEqual(w.top, [{ theme: "Time pressure", rateWords: "10.8 per 100 moves under 1 min, players at your rating 7.5", gamesSeen: 9, ofGames: 20, you: 10.78, band: 7.46, under1min: true }]);
     assert.deepEqual(w.weekPlan, [{ kind: "drill", label: "Drill time pressure" }]);
     const facts = JSON.stringify(buildGeneralFacts({ recentGames: [], weakness: w, bank: null }));
     assert.ok(!facts.includes("cmist") && !facts.includes("8/5pk1"), "no example position or mistake ref");

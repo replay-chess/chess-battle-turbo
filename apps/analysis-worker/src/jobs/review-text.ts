@@ -36,7 +36,8 @@ import { gradeAnalysis } from "@repo/chess-analysis/analysis";
 import { renderAnswer, type RenderedSentence } from "@repo/chess-analysis/coach/answer";
 import { buildGameCatalogue, buildGameClaims, positivePly, type Catalogue, type Claim, type ClaimKind } from "@repo/chess-analysis/coach/claims";
 import { buildGameScope, replayOf, sanLine, type CoachGameInput } from "@repo/chess-analysis/coach/facts";
-import { moveLabel } from "@repo/chess-analysis/codec";
+import { J, moveLabel, type JudgementCode } from "@repo/chess-analysis/codec";
+import { worstMoment } from "@repo/chess-analysis/moments";
 import { endingSentence } from "@repo/chess-analysis/text/ending";
 import { linesFromStored } from "@repo/chess-analysis/regrade";
 import { replayUci } from "@repo/chess-analysis/replay";
@@ -276,7 +277,10 @@ export interface TemplateText {
   summary: Sentence[];
   coachLine: Sentence | null;
   bestDecision: string | null;
-  moments: { ply: number; ask: string; why: Sentence[]; plan: Record<PlanKey, string> }[];
+  /** (Round 10, item 12: each moment's grade and Win% loss, so the summary names the archive headline's moment.) */
+  moments: { ply: number; ask: string; why: Sentence[]; plan: Record<PlanKey, string>; code?: number; loss?: number }[];
+  /** Round 10 (item 12): the phase line by today's rules (from the stored analysis), when it could be recomputed. */
+  phaseLine?: string;
 }
 
 function templateOf(c: Pick<ReviewContent | ReviewContentV1, "summary" | "coachLine" | "bestDecision" | "moments">): TemplateText {
@@ -284,12 +288,51 @@ function templateOf(c: Pick<ReviewContent | ReviewContentV1, "summary" | "coachL
     summary: c.summary.map((s) => ({ t: s.t, v: false })),
     coachLine: c.coachLine ? { t: c.coachLine.t, v: false } : null,
     bestDecision: c.bestDecision,
-    moments: c.moments.map((m) => ({ ply: m.ply, ask: m.ask, why: m.why.map((s) => ({ t: s.t, v: false })), plan: { ...m.plan } })),
+    moments: c.moments.map((m) => ({ ply: m.ply, ask: m.ask, why: m.why.map((s) => ({ t: s.t, v: false })), plan: { ...m.plan }, code: m.judgement, loss: m.winBefore - m.winAfter })),
   };
+}
+
+/**
+ * Round 10 (item 12, run 9: the win's headline "Missed Bd2 · move 9" while its summary named "At move 7 you played 7.b3,
+ * a miss"): the member's worst moment exactly as the archive headline picks it (moments.ts `worstMoment`: the largest
+ * Win% loss among the primary moments, ties MISS > BLUNDER > MISTAKE, then the earlier ply), from the review's moments.
+ */
+export function worstMomentPly(moments: TemplateText["moments"]): number | null {
+  const picks = moments
+    .filter((m) => typeof m.code === "number" && typeof m.loss === "number")
+    .map((m) => ({ ply: m.ply, code: m.code as JudgementCode, loss: m.loss as number, winBefore: 0, winAfter: 0, fill: m.code === J.INACCURACY }));
+  return worstMoment(picks)?.ply ?? null;
 }
 
 /** The template fields: stored when P3 wrote them, else rebuilt from the stored analysis (engine-free). */
 export function templateText(loaded: LoadedReviewText, color: "w" | "b", isBook?: (epd: string) => boolean): TemplateText {
+  const t = templateText0(loaded, color, isBook);
+  // Round 10 (item 12, run 9: "middlegame solid"/"opening gained ground" beside a summary that names the move the game
+  // turned on): the phase line is recomputed with the text, by today's rules, from the stored analysis.
+  const a = loaded.analysis;
+  if (a && analysisFreshness({ engine: a.engine, version: a.version }) !== "rerun") {
+    try {
+      const facts = loaded.legend ? parseComparisonFacts(loaded.legend.facts) : null;
+      const rebuilt = gradeAnalysis({
+        startFen: loaded.startFen,
+        startPly: loaded.startPly,
+        moves: loaded.moves,
+        evals: a.evals,
+        second: a.second,
+        best: a.best,
+        lines: linesFromStored(a.lines),
+        members: [{ side: color, result: loaded.result, legend: facts ? { facts, year: loaded.legend?.year ?? null } : null }],
+        ...(isBook ? { isBook } : {}),
+      }).reviews[color];
+      if (rebuilt?.phaseLine) return { ...t, phaseLine: rebuilt.phaseLine };
+    } catch {
+      // the stored phase line stands
+    }
+  }
+  return t;
+}
+
+function templateText0(loaded: LoadedReviewText, color: "w" | "b", isBook?: (epd: string) => boolean): TemplateText {
   const stored = loaded.content!;
   if (stored.source === "template") return templateOf(stored);
   const a = loaded.analysis;
@@ -381,6 +424,8 @@ export interface ReviewCatalogues {
   bestPly: number | null;
   /** The claim that says how the game ended ("game.ending" / "game.result"), or null. */
   ending: Claim | null;
+  /** Round 10 (item 12): the archive headline's moment (its ply), or null. */
+  worstPly?: number | null;
 }
 
 /** Kinds a review never needs (the coach's answers about itself, whose move it is). */
@@ -395,6 +440,9 @@ function turnClaimsOf(input: CoachGameInput, ply: number, prefix: string): { cla
 }
 
 /** The catalogues of one review (see the section header). */
+/** Round 10 (item 12): a move note with no reason in it ("10…Kg7 moves the king to g7"). */
+export const BARE_NOTE_RE = /^(?:(?:In|Then) [^,]+, )?(?:Then )?\d+(?:\.|…)\S+ (?:moves the \w+ to [a-h][1-8]|pushes the pawn to [a-h][1-8]|develops the \w+ to [a-h][1-8])\.$/;
+
 export function reviewCataloguesOf(input: CoachGameInput, template: TemplateText, scopes: Scopes = scopesOf(input)): ReviewCatalogues {
   const gameClaims = buildGameClaims(input).filter((c) => !REVIEW_SKIP_KINDS.has(c.kind));
   const moments = new Map<number, Catalogue>();
@@ -409,7 +457,9 @@ export function reviewCataloguesOf(input: CoachGameInput, template: TemplateText
   let best: Catalogue | null = null;
   if (bestPly !== null) {
     const own = turnClaimsOf(input, bestPly, "b.");
-    best = { scope: "game", claims: [...gameClaims, ...own.claims], verifyScope: own.scope };
+    // (Round 10, item 12: a note that only says where a piece went is not offered to the model either.)
+    const own2 = own.claims.filter((c) => !(c.kind === "move_note" && BARE_NOTE_RE.test(c.text)));
+    best = { scope: "game", claims: [...gameClaims, ...own2], verifyScope: own.scope };
   }
   return {
     game: { scope: "game", claims: gameClaims, verifyScope: scopes.game },
@@ -417,6 +467,7 @@ export function reviewCataloguesOf(input: CoachGameInput, template: TemplateText
     best,
     bestPly,
     ending: gameClaims.find((c) => c.key === "game.ending" || c.key === "game.result") ?? null,
+    worstPly: worstMomentPly(template.moments),
   };
 }
 
@@ -606,10 +657,17 @@ export function summaryKeys(cats: ReviewCatalogues): string[] {
   const own = g
     .filter((c) => c.kind === "moment" && /^moment\.\d+$/.test(c.key) && c.params.by === "you" && SEVERITY.includes(String(c.params.grade)))
     .sort((a, b) => SEVERITY.indexOf(String(a.params.grade)) - SEVERITY.indexOf(String(b.params.grade)));
-  if (own[0] && !out.includes(own[0].key) && (!decisive || decisive.params.ply !== own[0].params.ply)) out.push(own[0].key);
-  if (has("game.positive")) out.push("game.positive");
-  out.push(has("game.counts.both") ? "game.counts.both" : "game.counts.you");
-  return out.filter(has);
+  // (Round 10, item 12: the headline's own moment first, so the archive row and the summary name the same move.)
+  const headlineMoment = cats.worstPly !== null && cats.worstPly !== undefined ? own.find((c) => c.params.ply === cats.worstPly) : undefined;
+  const worst = headlineMoment ?? own[0];
+  // Round 10 (item 12, run 9: the counts were missing on the regenerated loss and import summaries: a fifth and sixth
+  // key were cut by the four-sentence limit): the grade counts always close the summary; the member's worst moment and
+  // finest move take the room that is left.
+  const counts = has("game.counts.both") ? "game.counts.both" : "game.counts.you";
+  const middle = [...(worst && !out.includes(worst.key) && (!decisive || decisive.params.ply !== worst.params.ply) ? [worst.key] : []), ...(has("game.positive") ? ["game.positive"] : [])];
+  const core = out.filter(has);
+  const room = Math.max(0, L.summarySentences - core.length - (has(counts) ? 1 : 0));
+  return [...core, ...middle.slice(0, room), ...(has(counts) ? [counts] : [])];
 }
 
 export function whyKeys(cat: Catalogue, ply: number): string[] {
@@ -640,7 +698,12 @@ export function serverReview(cats: ReviewCatalogues, template: TemplateText): Re
   let bestDecision: FieldRender | null = null;
   if (cats.best && cats.bestPly !== null) {
     const bp = cats.bestPly;
-    const keys = [`move.${bp}.grade`, `line.best.${bp}.note.0`].filter((k) => cats.best!.claims.some((c) => c.key === k));
+    // Round 10 (item 12, run 9: B's card "Your 10…Kg7 was the best move. 10…Kg7 moves the king to g7."): the move's
+    // own note only when it gives a reason (what it takes, attacks, defends, blocks …), never a bare "moves the king to
+    // g7"; else what it kept (the eval after it).
+    const note = cats.best.claims.find((c) => c.key === `line.best.${bp}.note.0`);
+    const reason = note && !BARE_NOTE_RE.test(note.text) ? note.key : `move.${bp}.after`;
+    const keys = [`move.${bp}.grade`, reason].filter((k) => cats.best!.claims.some((c) => c.key === k));
     bestDecision = renderField(cats.best, [], { maxSentences: L.bestDecisionSentences, sentenceChars: L.bestDecisionChars, totalChars: L.bestDecisionChars, required: keys });
     if (!bestDecision.ok && keys.length > 1) bestDecision = renderField(cats.best, [], { maxSentences: 1, sentenceChars: L.bestDecisionChars, totalChars: L.bestDecisionChars, required: keys.slice(0, 1) });
   }
@@ -783,7 +846,7 @@ export function patchOf(render: ReviewRender, template: TemplateText): PatchPlan
     return { ply: t.ply, ask: t.ask, ...(why.length ? { why } : {}), plan: t.plan };
   });
   return {
-    patch: { summary, coachLine, bestDecision, moments },
+    patch: { summary, coachLine, bestDecision, moments, ...(template.phaseLine ? { phaseLine: template.phaseLine } : {}) },
     status: kept === 0 ? "READY" : "FALLBACK",
     source: llm > 0 ? "llm" : "template",
     failedFields: kept,

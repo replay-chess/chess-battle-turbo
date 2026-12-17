@@ -434,9 +434,9 @@ describe("REVIEW_TEXT schema, templates, version", () => {
     assert.equal(breakerTripped({ spentMicroUsd: 8_000_000, budgetMicroUsd: 8_000_000 }, 5_000_000), true);
   });
 
-  it("the prompt version is the contracts' REVIEW_TEXT_PROMPT_VERSION (6: rounds 8-9, the composer's rules), which the web enqueue re-exports", () => {
+  it("the prompt version is the contracts' REVIEW_TEXT_PROMPT_VERSION (7: round 10, the summary and phase line agree with the headline), which the web enqueue re-exports", () => {
     assert.equal(REVIEW_PROMPT_VERSION, REVIEW_TEXT_PROMPT_VERSION);
-    assert.equal(REVIEW_PROMPT_VERSION, 6);
+    assert.equal(REVIEW_PROMPT_VERSION, 7);
     const web = readFileSync(fileURLToPath(new URL("../../../web/lib/review/enqueue-review-text.ts", import.meta.url)), "utf8");
     assert.match(web, /import \{[^}]*\bREVIEW_TEXT_PROMPT_VERSION\b[^}]*\} from "@repo\/contracts\/internal\/jobs";/, "the web reads the contracts' constant");
     assert.match(web, /export \{ REVIEW_TEXT_PROMPT_VERSION \};/, "and re-exports it");

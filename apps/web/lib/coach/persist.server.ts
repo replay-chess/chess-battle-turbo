@@ -29,6 +29,11 @@ import { chatChargeSql, type ChargeTokens } from "./quota.server";
 
 type Db = Pick<GamesDb, "$queryRaw">;
 
+/** Round 10 (item 10): the retry claim's marker of a Stop beacon still on its way for the attempt it replaced. */
+export const STOP_PENDING = "stop_pending";
+/** How long after a claim that marker swallows a late beacon (a Stop the member presses later is a real one). */
+export const STOP_PENDING_SEC = 5;
+
 /** A STREAMING row older than this is a crashed stream (the lazy sweep; the worker's housekeeping is the backstop). */
 export const STREAMING_STALE_SEC = 90;
 
@@ -63,7 +68,31 @@ export type AskInsert = {
   whatIfUci: string | null;
   question: string;
   promptVersion: number;
+  /** Round 10 (item 1): an earlier answer older than this is never reused (the general thread: the newest game finished
+   *  or analysed; absent: REUSE_WINDOW_SEC only). */
+  reuseSince?: Date | null;
 };
+
+/** Round 10 (item 1): how long an identical question is answered from the earlier answer (24 h). */
+export const REUSE_WINDOW_SEC = 24 * 3600;
+
+/** The question as the reuse compares it: lower case, letters and digits only (as the SQL's regexp_replace). */
+export function normalisedQuestion(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/** Whether a question may be answered from an earlier answer at all (a follow-up depends on the answer before it). */
+export function reusable(i: Pick<AskInsert, "kind" | "chipKey" | "question" | "whatIfUci">): boolean {
+  if (i.kind === "CHIP" && i.chipKey !== null) return true;
+  if (i.kind === "WHATIF") return i.whatIfUci !== null;
+  return i.kind === "TYPED" && !isFollowUp(i.question);
+}
+
+/** The oldest answer a reuse may take: 24 h back, or the thread's context moment when later. */
+function reuseFloor(i: Pick<AskInsert, "now" | "reuseSince">): Date {
+  const floor = i.now.getTime() - REUSE_WINDOW_SEC * 1000;
+  return new Date(Math.max(floor, i.reuseSince ? i.reuseSince.getTime() + 1 : floor));
+}
 
 const jsonOrNull = (v: unknown) => (v === null || v === undefined ? null : JSON.stringify(v));
 
@@ -128,22 +157,27 @@ export function askPrestreamSql(i: AskInsert): Prisma.Sql {
        ORDER BY c.id DESC
        LIMIT 1
     ), reuse AS (
-      -- A chip: the same chip at the same ply, or (FIX-C round 6, run 4 Q20) a typed question with the chip's own
-      -- words (case, spaces and punctuation aside), answered and verified under this prompt version.
+      -- Round 10 (item 1, run 9 #7: three identical "Why did I lose my last game?" on /coach were each regenerated and
+      -- counted: "c.ply = NULL" never matched the general thread's NULL ply). The same question in the same thread
+      -- context, answered COMPLETE and verified under this prompt version inside REUSE_WINDOW_SEC and after
+      -- "reuseSince" (the general thread: no game finished or analysed since), is reused, labelled and not counted:
+      --   a chip: the same chip; a typed question or a chip: the same words (case, spaces and punctuation aside) as
+      --   an earlier typed or chip question; a board what-if: the same move.
+      -- (Not a follow-up such as "and after that?": its answer depends on the answer before it.)
       SELECT c.sentences, c.annotations
         FROM coach_messages c JOIN coach_messages u ON u.id = c."questionId", thread
-       -- Round 8 (run 6 #6: the same typed question at the same ply was answered and counted again): a TYPED question
-       -- with the same words as an earlier one at this ply is reused too.
-       -- (Not a follow-up such as "and after that?": its answer depends on the answer before it.)
-       WHERE ${(i.kind === "CHIP" && i.chipKey !== null) || (i.kind === "TYPED" && !isFollowUp(i.question))}::boolean
+       WHERE ${reusable(i)}::boolean
          AND c."threadId" = thread.id AND c.role = 'COACH'::"CoachRole"
          AND (
            (${i.kind === "CHIP"}::boolean AND c.kind = 'CHIP'::"CoachMessageKind" AND c."chipKey" = ${i.chipKey})
-           OR (c.kind = 'TYPED'::"CoachMessageKind"
-               AND lower(regexp_replace(u.text, '[^[:alnum:]]+', '', 'g')) = lower(regexp_replace(${i.question}, '[^[:alnum:]]+', '', 'g')))
+           OR (${i.kind === "WHATIF"}::boolean AND c.kind = 'WHATIF'::"CoachMessageKind" AND c."whatIfUci" = ${i.whatIfUci})
+           OR (${i.kind !== "WHATIF"}::boolean AND c.kind IN ('TYPED'::"CoachMessageKind", 'CHIP'::"CoachMessageKind")
+               AND ${normalisedQuestion(i.question)} <> ''
+               AND lower(regexp_replace(u.text, '[^[:alnum:]]+', '', 'g')) = ${normalisedQuestion(i.question)})
          )
-         AND c.ply = ${i.ply}::smallint AND c."promptVersion" = ${i.promptVersion}::smallint
+         AND c.ply IS NOT DISTINCT FROM ${i.ply}::smallint AND c."promptVersion" = ${i.promptVersion}::smallint
          AND c.status = 'COMPLETE'::"CoachMessageStatus" AND c.verified
+         AND c."createdAt" >= ${at(reuseFloor(i))}
        ORDER BY c."createdAt" DESC
        LIMIT 1
     )
@@ -265,6 +299,33 @@ export function prestreamResultOf(row: PrestreamRow): PrestreamResult {
   return { kind: "busy" };
 }
 
+/** Round 10 (item 11): the same question sent again this soon (a second POST with a new clientId) is the same question. */
+export const TWIN_WINDOW_SEC = 10;
+
+/**
+ * Round 10 (item 11, run 9 finding 4: a second board what-if "What if h3?" with a new clientId 8 s after the first, both
+ * counted): the clientId of the member's same question (same thread subject, kind, ply, chip / move / normalised
+ * words) sent within TWIN_WINDOW_SEC whose answer is still STREAMING: the new POST waits for that answer and replays it
+ * (not counted). (A finished one is reused by the pre-stream CTE.)
+ */
+export function twinStreamingSql(i: Pick<AskInsert, "userId" | "now" | "thread" | "kind" | "chipKey" | "ply" | "whatIfUci" | "question">): Prisma.Sql {
+  return Prisma.sql`
+    SELECT u."clientId"::text AS "clientId"
+      FROM coach_messages u
+      JOIN coach_threads t ON t.id = u."threadId"
+      JOIN coach_messages c ON c."questionId" = u.id AND c.role = 'COACH'::"CoachRole"
+     WHERE u."userId" = ${i.userId} AND u.role = 'USER'::"CoachRole" AND u."clientId" IS NOT NULL
+       AND t.kind = ${i.thread.kind}::"CoachContextKind" AND t."subjectKey" = ${i.thread.subjectKey}
+       AND u.kind = ${i.kind}::"CoachMessageKind" AND u.ply IS NOT DISTINCT FROM ${i.ply}::smallint
+       AND u."createdAt" >= ${at(i.now)} - interval '${Prisma.raw(String(TWIN_WINDOW_SEC))} seconds'
+       AND c.status = 'STREAMING'::"CoachMessageStatus" AND c."stopRequestedAt" IS NULL
+       AND (CASE WHEN u.kind = 'WHATIF'::"CoachMessageKind" THEN u."whatIfUci" IS NOT DISTINCT FROM ${i.whatIfUci}
+                 WHEN u.kind = 'CHIP'::"CoachMessageKind" THEN u."chipKey" IS NOT DISTINCT FROM ${i.chipKey}
+                 ELSE lower(regexp_replace(u.text, '[^[:alnum:]]+', '', 'g')) = ${normalisedQuestion(i.question)} END)
+     ORDER BY u."createdAt" DESC
+     LIMIT 1`;
+}
+
 /**
  * A member's earlier question by `clientId` and its answer (read only; coach_messages_user_client_key, the thread PK).
  * CO-3 reads it when the member is at a fair-use cap: a resent POST of the question that reached the cap replays its
@@ -334,6 +395,21 @@ export function historyPairsOf(rows: readonly HistoryRow[], promptVersion: numbe
   return pairs.slice(-10);
 }
 
+/**
+ * Round 10 (item 4): the sentences of the thread's last two shown answers (COMPLETE or stopped with text, any prompt
+ * version), oldest first: what the member has just read, so the composer does not say it again.
+ */
+export function recentAnswerTexts(rows: readonly HistoryRow[], n = 2): string[] {
+  const out: string[][] = [];
+  for (const r of rows) {
+    if (out.length >= n) break;
+    if (r.role !== "COACH" || r.status !== "COMPLETE") continue;
+    const texts = (parseSentences(r.sentences)?.items ?? []).filter((x) => x.v).map((x) => x.t);
+    if (texts.length > 0) out.push(texts);
+  }
+  return out.reverse().flat();
+}
+
 // ── CO-4 retry ────────────────────────────────────────────────────────────────────────────────────────────────
 export type RetryTarget = {
   coachMessageId: bigint;
@@ -341,6 +417,11 @@ export type RetryTarget = {
   status: MessageStatusDb;
   /** When the answer row was (last) claimed: a STREAMING row older than STREAMING_STALE_SEC is a dead stream. */
   createdAt: Date;
+  /**
+   * Round 10 (item 10, run 9 #22: Stop after the first sentence, then Try again cost 2 questions): the attempt being
+   * retried was stopped (ABORTED) after it had shown a chess claim, so it was counted: its retry is not counted again.
+   */
+  counted: boolean;
   threadId: bigint;
   threadRef: string;
   threadKind: ThreadKindDb;
@@ -367,7 +448,7 @@ export function retryTargetSql(userId: bigint, ref: string): Prisma.Sql {
     SELECT c.id AS "coachMessageId", c."referenceId" AS "coachMessageRef",
            -- (Round 8: a stream the member stopped is over, whether or not its instance saw the beacon.)
            CASE WHEN c.status = 'STREAMING'::"CoachMessageStatus" AND c."stopRequestedAt" IS NOT NULL THEN 'ABORTED' ELSE c.status::text END AS status,
-           c."createdAt",
+           c."createdAt", c.status::text AS "rawStatus", c.sentences AS "prevSentences",
            t.id AS "threadId", t."referenceId" AS "threadRef", t.kind::text AS "threadKind", t."subjectKey",
            q.id AS "qId", q."referenceId" AS "qRef", q.kind::text AS "qKind", q."chipKey" AS "qChipKey", q.ply AS "qPly",
            q.text AS "qText", q."whatIfUci" AS "qWhatIfUci",
@@ -391,6 +472,8 @@ type RetryRow = {
   coachMessageRef: string;
   status: string;
   createdAt: Date | string;
+  rawStatus?: string;
+  prevSentences?: unknown;
   threadId: unknown;
   threadRef: string;
   threadKind: string;
@@ -405,6 +488,11 @@ type RetryRow = {
   history: unknown;
 };
 
+/** A stored answer that showed a chess claim (a key outside `meta.*`): what makes a stopped answer counted. */
+export function substantive(sentences: readonly Sentence[]): boolean {
+  return sentences.some((x) => x.v && ((x as Sentence & { a?: { k?: string[] } }).a?.k ?? []).some((k) => !k.startsWith("meta.")));
+}
+
 export async function loadRetryTarget(db: Db, userId: bigint, ref: string): Promise<RetryTarget | null> {
   const rows = await db.$queryRaw<RetryRow[]>(retryTargetSql(userId, ref));
   const r = rows[0];
@@ -414,6 +502,7 @@ export async function loadRetryTarget(db: Db, userId: bigint, ref: string): Prom
     coachMessageRef: r.coachMessageRef,
     status: (STATUSES.has(r.status) ? r.status : "FAILED") as MessageStatusDb,
     createdAt: r.createdAt instanceof Date ? r.createdAt : new Date(r.createdAt),
+    counted: r.rawStatus === "ABORTED" && substantive(parseSentences(r.prevSentences ?? null)?.items ?? []),
     threadId: BigInt(num(r.threadId)),
     threadRef: r.threadRef,
     threadKind: r.threadKind === "GENERAL" ? "GENERAL" : "GAME",
@@ -454,7 +543,12 @@ export function retryClaimSql(input: { userId: bigint; coachMessageId: bigint; q
     ), claim AS (
       UPDATE coach_messages
          SET status = 'STREAMING'::"CoachMessageStatus", "stopRequestedAt" = NULL, sentences = NULL, fallback = NULL,
-             annotations = NULL, verified = false, regenerated = false, "failedRules" = '{}', "firstSentenceMs" = NULL,
+             annotations = NULL, verified = false, regenerated = false, "firstSentenceMs" = NULL,
+             -- Round 10 (item 10, run 9 #13: Stop in the engine phase, Try again 0.03 s later → an empty "stopped"
+             -- answer): an attempt ABORTED by the page going away whose Stop beacon has not arrived yet; that beacon,
+             -- when it lands, belongs to the old attempt and must not stop this one (threads.server.ts requestStop).
+             "failedRules" = CASE WHEN status = 'ABORTED'::"CoachMessageStatus" AND "stopRequestedAt" IS NULL
+                                  THEN ARRAY['${Prisma.raw(STOP_PENDING)}']::text[] ELSE '{}'::text[] END,
              "promptVersion" = ${input.promptVersion}::smallint, "createdAt" = ${now}
        WHERE id = ${input.coachMessageId} AND "userId" = ${input.userId}
          AND (status IN ('FAILED'::"CoachMessageStatus", 'FALLBACK'::"CoachMessageStatus", 'ABORTED'::"CoachMessageStatus")
@@ -477,21 +571,31 @@ export function retryClaimSql(input: { userId: bigint; coachMessageId: bigint; q
 }
 
 // ── Mid-stream (D19) ──────────────────────────────────────────────────────────────────────────────────────────
-export function midStreamSql(coachMessageId: bigint, sentences: readonly Sentence[]): Prisma.Sql {
+export function midStreamSql(coachMessageId: bigint, sentences: readonly Sentence[], claimedAt?: Date): Prisma.Sql {
   return Prisma.sql`
     UPDATE coach_messages SET sentences = ${JSON.stringify(buildSentences(sentences))}::jsonb
-     WHERE id = ${coachMessageId} AND status = 'STREAMING'::"CoachMessageStatus"
-    RETURNING "stopRequestedAt"`;
+     WHERE id = ${coachMessageId} AND status = 'STREAMING'::"CoachMessageStatus"${claimedAt ? Prisma.sql` AND "createdAt" <= ${at(claimedAt)} + interval '1 millisecond'` : Prisma.empty}
+    RETURNING "stopRequestedAt", "createdAt"`;
 }
 
 export function stopProbeSql(coachMessageId: bigint): Prisma.Sql {
-  return Prisma.sql`SELECT "stopRequestedAt" FROM coach_messages WHERE id = ${coachMessageId}`;
+  return Prisma.sql`SELECT "stopRequestedAt", "createdAt" FROM coach_messages WHERE id = ${coachMessageId}`;
 }
 
-/** True when a Stop beacon has been recorded for the answer. */
-export async function stopRequested(db: Db, sql: Prisma.Sql): Promise<boolean> {
-  const rows = await db.$queryRaw<{ stopRequestedAt: unknown }[]>(sql);
-  return rows.some((r) => asDate(r.stopRequestedAt) !== null);
+/**
+ * True when a Stop beacon has been recorded for the answer, or (round 10, item 10) when the row has been claimed again
+ * by a Try again since this instance's own claim at claimedAt (a retry 0.03 s after a Stop): this attempt is over.
+ */
+export async function stopRequested(db: Db, sql: Prisma.Sql, claimedAt?: Date): Promise<boolean> {
+  const rows = await db.$queryRaw<{ stopRequestedAt: unknown; createdAt?: unknown }[]>(sql);
+  // (With a claim time, no row back means the row is no longer this attempt's STREAMING row.)
+  if (claimedAt && rows.length === 0) return true;
+  return rows.some((r) => asDate(r.stopRequestedAt) !== null || superseded(asDate(r.createdAt ?? null), claimedAt));
+}
+
+/** The row's claim time is later than this instance's own claim (CO-3 stores now + 1 ms): another attempt owns it. */
+export function superseded(rowCreatedAt: Date | null, claimedAt: Date | undefined): boolean {
+  return !!claimedAt && !!rowCreatedAt && rowCreatedAt.getTime() > claimedAt.getTime() + 1;
 }
 
 // ── The end-of-stream transaction ──────────────────────────────────────────────────────────────────────────────
@@ -518,6 +622,8 @@ export type FinalRecord = {
   /** The member's local day (coach_usage_days) and whether the question counts (D5). */
   day: string;
   counted: boolean;
+  /** Round 10 (item 10): when this attempt claimed the row (the request's now); absent: unconditional (tests). */
+  claimedAt?: Date;
 };
 
 const clampInt = (n: number) => Math.max(0, Math.min(2_147_483_647, Math.round(n)));
@@ -526,6 +632,9 @@ export function finalSql(r: FinalRecord): Prisma.Sql[] {
   const sentences: SentencesV1 | null = r.sentences.length > 0 ? buildSentences(r.sentences) : null;
   const fallback = r.fallback ? buildFallback(r.fallback) : null;
   const annotations = r.annotations ? buildAnnotations(r.annotations) : null;
+  // Round 10 (item 10): the row is still this attempt's (a Try again re-claims it with a later "createdAt"; CO-3 stores
+  // now + 1 ms): an older instance that finishes late never overwrites the retry's answer nor counts its question.
+  const current = r.claimedAt ? Prisma.sql`"createdAt" <= ${at(r.claimedAt)} + interval '1 millisecond'` : Prisma.sql`true`;
   return [
     Prisma.sql`
       UPDATE coach_messages
@@ -537,10 +646,11 @@ export function finalSql(r: FinalRecord): Prisma.Sql[] {
              "latencyMs" = ${clampInt(r.latencyMs)}::int, "firstSentenceMs" = ${r.firstSentenceMs === null ? null : clampInt(r.firstSentenceMs)}::int,
              "toolRounds" = ${clampInt(r.toolRounds)}::smallint, regenerated = ${r.regenerated},
              "failedRules" = ${[...new Set(r.failedRules)]}::text[], "promptVersion" = ${r.promptVersion}::smallint
-       WHERE id = ${r.coachMessageId} AND "userId" = ${r.userId}
+       WHERE id = ${r.coachMessageId} AND "userId" = ${r.userId} AND ${current}
       RETURNING id`,
     Prisma.sql`UPDATE coach_threads SET "lastMessageAt" = GREATEST("lastMessageAt", ${at(r.now)}) WHERE id = ${r.threadId} RETURNING id`,
-    ...chatChargeSql({ userId: r.userId, day: r.day, now: r.now, counted: r.counted, tokens: r.tokens, costMicroUsd: r.costMicroUsd }),
+    // (An attempt a Try again took over is charged its tokens and cost, never the question: the retry answers it.)
+    ...chatChargeSql({ userId: r.userId, day: r.day, now: r.now, counted: r.counted, tokens: r.tokens, costMicroUsd: r.costMicroUsd, countedIf: r.counted ? Prisma.sql`EXISTS (SELECT 1 FROM coach_messages WHERE id = ${r.coachMessageId} AND ${current})` : undefined }),
   ];
 }
 
