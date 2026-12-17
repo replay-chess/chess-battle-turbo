@@ -1,9 +1,10 @@
 // Stop (phase-07 plan §12.5 `coach-stop.spec.ts`, D19, AP-02; owner test T13). @p7
 //
 // The `slow` fault paces the mock's answer at one sentence a second (a real model's pace). Stop after two sentences →
-// "Stopped" → the CO-9 beacon (`POST /api/coach/messages/<ref>/stop`) is sent → the row is ABORTED within 2 s, the
-// question is not counted, yet the tokens the model produced are paid for (`chatCostMicroUsd` grows). The server's
-// `coach_answer_completed {status: "aborted", counted: false}` reaches the PostHog sink.
+// "Stopped" → the CO-9 beacon (`POST /api/coach/messages/<ref>/stop`) is sent → the row is ABORTED within 2 s; round 9
+// counts it once, since chess sentences were shown (a Stop while still thinking is not counted: round9.int.test.ts),
+// and the tokens are paid for (`chatCostMicroUsd` grows). The server's `coach_answer_completed {status: "aborted",
+// counted: true}` reaches the PostHog sink.
 import { answersTo, ask, chatCost, coachDevice, coachStateTags, expect, openCoach, questionsUsed, tag, test, visibleTestId, withCoachFault } from "../../fixtures/coach";
 
 test.describe.configure({ mode: "serial" });
@@ -69,7 +70,8 @@ test.describe("coach stop on desktop-1440", () => {
       // Before round 6 the beacon was read only at the 3rd sentence; now within one 600 ms poll. (Round 7: the first claim
       // brings the server's 3-sentence direct answer at once; the poll stops what the slow model adds after it.)
       expect(await bubble.getByTestId("coach-sentence").count()).toBeLessThanOrEqual(3);
-      expect(await questionsUsed(reviewDb, user.uid), "a stopped answer is not counted").toBe(q0);
+      // (Round 9 item J: a sentence was shown before the Stop: counted once.)
+      await expect.poll(() => questionsUsed(reviewDb, user.uid), { timeout: 10_000 }).toBe(q0 + 1);
 
       await expect(bubble.getByTestId("coach-try-again")).toBeVisible({ timeout: 10_000 });
       const started = Date.now();

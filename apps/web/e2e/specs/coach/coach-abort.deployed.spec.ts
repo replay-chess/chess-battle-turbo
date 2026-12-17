@@ -6,8 +6,8 @@
 // frame, then aborts the request (the browser closes the connection, as a member closing the tab does). The answer row
 // must be `aborted` within 2 s (read through CO-5, the member's own GET: no database access is needed on a deployment)
 // and the day's fair-use meter moves by exactly one (CO-1 `quota.remainingToday`): round 9 counts an answer stopped
-// after a chess sentence was shown, once. The question has no direct answer, so its first sentence is the model's
-// (paced by `slow`) and the abort lands mid-answer. The `slow` fault (a test server's e2e token)
+// after a chess sentence was shown, once. Under `slow` the server's direct answer waits for the model's first
+// claim, so the abort lands mid-answer. The `slow` fault (a test server's e2e token)
 // paces the mock provider so the abort lands mid-answer; a deployment whose provider is a real model streams slower than
 // that anyway.
 import { coachDevice, expect, gotoOk, test } from "../../fixtures/coach";
@@ -53,7 +53,7 @@ test.describe("coach abort (deployed)", () => {
           }
         }
       },
-      { token, question: `Tell me something about my games ${Math.random().toString(36).slice(2, 6)}` },
+      { token, question: `What should I study this week? ${Math.random().toString(36).slice(2, 6)}` },
     );
     expect(out.status).toBe(200);
     expect(out.sawSentence, "the stream reached a sentence before the abort").toBe(true);

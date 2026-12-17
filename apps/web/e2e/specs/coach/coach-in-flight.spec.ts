@@ -21,11 +21,11 @@ test.describe("coach in flight on desktop-1440", () => {
       await openCoach(second, `/review/${user.ref}/coach?ply=36`);
 
       await withCoachFault(page, "slow");
-      // (Round 9: a question with no direct answer of the server's, so page 1 is the slow model's alone, one item a
-      // second; the second tab asks once its first sentence is shown, while it is still writing.)
-      const q1 = `Tell me something about this position. ${tag()}`;
+      // (Round 9: under the `slow` fault the server's direct answer waits for the model's first claim, as in round 8; the
+      // second tab asks once three sentences are shown and the slow model is still writing.)
+      const q1 = `Why was 19.Qd2 a miss? ${tag()}`;
       await ask(page, q1, telemetry);
-      await expect(page.getByTestId("coach-bubble").first().getByTestId("coach-sentence").nth(0)).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("coach-bubble").first().getByTestId("coach-sentence").nth(2)).toBeVisible({ timeout: 30_000 });
       // (The slow mock writes one item a second; the second tab's two resends 2 s apart cover the last ~4 s of it.)
       await page.waitForTimeout(1_500);
       await expect(page.getByTestId("coach-root")).toHaveAttribute("data-phase", /streaming|thinking|sending/);

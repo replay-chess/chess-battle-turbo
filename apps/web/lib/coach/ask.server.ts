@@ -1200,7 +1200,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // follow it. An answer that then gets nothing usable from the model is complete with the direct answer.
     const pre = newRenderer();
     // (The test fault `unverified_twice` at 0 keeps its contract: both drafts fail → the fallback, no direct answer.)
-    const lead = deps.earlyLead === false || (p.faults.llm === "unverified_twice" && (p.faults.unverifiedAt ?? 0) === 0) ? [] : pre.start();
+    // (Test faults: `unverified_twice` at 0 keeps its contract, both drafts fail → the fallback; `slow` paces the MODEL's
+    // answer for the Stop, abort and two-tab tests, so the direct answer waits for the model's first claim, as before.)
+    const lead = deps.earlyLead === false || p.faults.llm === "slow" || (p.faults.llm === "unverified_twice" && (p.faults.unverifiedAt ?? 0) === 0) ? [] : pre.start();
     // (Round 9 item H: after a direct answer of two sentences or more the model adds at most MODEL_EXTRA_SENTENCES:
     // run 8's answers trailed into restated and unasked claims.)
     if (lead.length >= 2) sentenceCap = Math.min(COACH_SENTENCES_MAX, lead.length + MODEL_EXTRA_SENTENCES);
