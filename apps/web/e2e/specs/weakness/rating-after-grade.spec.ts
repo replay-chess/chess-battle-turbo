@@ -144,8 +144,12 @@ test.describe("training reads after a grade", { tag: ["@p6", "@local-only"] }, (
       await new Promise((r) => setTimeout(r, 1_500));
       await route.continue().catch(() => undefined);
     });
+    const clicked = Date.now();
     await grade(page, "good");
-    await page.waitForTimeout(400);
+    // The grade is on the device (the outbox's hint is written once IndexedDB committed it); the load starts 0.4 s after
+    // the click, or as soon as the grade is stored on a slower machine.
+    await page.waitForFunction(() => Object.keys(localStorage).some((k) => /^rc\.outbox\.[^.]+$/.test(k) && Number(localStorage.getItem(k)) > 0), undefined, { timeout: 10_000 });
+    await page.waitForTimeout(Math.max(0, 400 - (Date.now() - clicked)));
     await page.goto("/train/bank", { waitUntil: "domcontentloaded", timeout: 180_000 });
     await expect(due).toBeVisible({ timeout: 120_000 });
     await page.waitForTimeout(4_000);

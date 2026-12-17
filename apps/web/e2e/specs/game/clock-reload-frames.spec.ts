@@ -5,7 +5,8 @@
 //
 // This spec samples both clocks from the very first parse of the reloaded document: a MutationObserver (every text
 // change, synchronously) and every animation frame, for 1.5 s after reload(). No sample may read more than the value
-// shown just before the reload (equality and a normal decrease are fine; a placeholder without digits is not a value).
+// shown just before the reload (equality and a normal decrease are fine; a placeholder without digits is not a value),
+// from the document's first parse until 1.5 s after the first real value.
 // Bot (Engine 800, 5+0), legend (LEGEND_BOT from the Opera position, 5+0) and online (friend 5+0) games, three reloads
 // each for the bot game as the tester did.
 import { randomUUID } from "node:crypto";
@@ -27,7 +28,7 @@ const SAMPLER = `(() => {
     }
   };
   new MutationObserver(() => read("mutation")).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["data-pending", "data-running"] });
-  const frame = () => { read("frame"); if (performance.now() < 4000) requestAnimationFrame(frame); };
+  const frame = () => { read("frame"); if (performance.now() < 15000) requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
 })();`;
 
@@ -59,11 +60,21 @@ async function reloadAndSample(page: Page, label: string, waitBack: () => Promis
   const before = await readClocks(page);
   await page.reload({ timeout: 180_000, waitUntil: "commit" });
   await waitBack();
-  await page.waitForFunction(() => performance.now() > 1_600, undefined, { timeout: 30_000 });
+  // Every sample from the document's first parse until 1.5 s after the first clock value (a slow phone build hydrates
+  // later than 1.5 s after the navigation started).
+  const until = await page
+    .waitForFunction(
+      () => {
+        const s = (window as unknown as { __clkSamples?: Sample[] }).__clkSamples ?? [];
+        const first = s.find((x) => /\d/.test(x.text) && !x.pending);
+        return first && performance.now() > first.t + 1_500 ? first.t + 1_500 : false;
+      },
+      undefined,
+      { timeout: 30_000 },
+    )
+    .then((h) => h.jsonValue() as Promise<number>);
   const samples = (await page.evaluate(() => (window as unknown as { __clkSamples?: Sample[] }).__clkSamples ?? [])) as Sample[];
-  const early = samples.filter((s) => s.t <= 1_500);
-  const firstValue = early.find((s) => seconds(s.text) !== null);
-  expect(firstValue, `${label}: a clock value showed in the first 1.5 s`).toBeTruthy();
+  const early = samples.filter((s) => s.t <= until);
   const higher = early.filter((s) => {
     const v = seconds(s.text);
     // Whole seconds on screen: a value read as 4:32 before may still read 4:32 after (equality is fine).
