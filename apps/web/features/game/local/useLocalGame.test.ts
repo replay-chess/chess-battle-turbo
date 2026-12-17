@@ -552,8 +552,14 @@ test("regression: staging m3 — bot clocks stay pending (no digits) until the j
   const snap = snapshotOf({ ...snapshotRecord(), moves: "e2e4 e7e5", moveClocksMs: [600_000, 600_000], clockRunning: "w", meta: { rev: 2 } } as GameRecord, { role: "player", color: "w" }, T);
   const g = rig(snap, { journal, attach: false });
   assert.equal(view(g.ctl).bot?.clocksPending, true, "server render and hydration: the checkpoint's clocks are not shown");
-  const { clockSourceFor } = await import("../clock/clockStore");
+  const { CLOCK_PENDING_TEXT, clockSourceFor } = await import("../clock/clockStore");
   assert.equal(clockSourceFor(g.ctl).initial("w").pending, true);
+  // fix-r7 (staging run 9): the chip's TEXT holds no digits either (round 6 coloured the checkpoint's "10:00"
+  // transparent, and the text still read the higher value until resume()).
+  for (const side of ["w", "b"] as const) {
+    assert.equal(clockSourceFor(g.ctl).initial(side).text, CLOCK_PENDING_TEXT, `${side}: no checkpoint digits before resume()`);
+    assert.doesNotMatch(clockSourceFor(g.ctl).get(side).text, /\d/);
+  }
   const detach = g.ctl.attach();
   assert.equal(view(g.ctl).bot?.clocksPending, false, "resumed: the real clocks show");
   assert.equal(view(g.ctl).state.clocks.w, 590_000, "the journal's clock, lower than the checkpoint's 600 000");
