@@ -1195,6 +1195,9 @@ function lineClaims(
   const { b, user } = t;
   const sans = sanLine(fen, uciLine.slice(0, 12));
   if (sans.length === 0) return;
+  // Round 9 item B (run 8 #23, #37: "the engine's line is 15.Bc4"): a single move is no line; the best move's own
+  // claims say it.
+  if (sans.length < 2 && (opts.kind === "best" || opts.kind === "reply") && !new Chess(fen).move(sans[0] as string).san.endsWith("#")) return;
   let steps = lineSteps(fen, sans, user, absPlyOf(fen));
   // A game continuation that stops right after a capture (the segment or the game ends there) is quoted up to the
   // move before it: a quote never stops after a capture another known line answers (V14).
@@ -2554,7 +2557,8 @@ export function buildGeneralCatalogue(
     const lastLabel = fr.san.length > 0 ? `${moveLabel(fr.san.length - 1, f.startPly)}${fr.san[fr.san.length - 1]}` : null;
     if (resultWord) {
       const how = ending && endingKindOf(f.endMethod) ? `: ${ending.charAt(0).toLowerCase()}${ending.slice(1).replace(/\.$/, "")}` : "";
-      const withMove = lastLabel && how ? `You ${resultWord} ${name}${how} after ${lastLabel}.` : null;
+      const lastMine = fr.san.length > 0 && moverAt(fr.san.length - 1, fr.startMover) === f.userColor;
+      const withMove = lastLabel && how ? `You ${resultWord} ${name}${how} after ${lastMine ? "your" : "your opponent's"} ${lastLabel}.` : null;
       const text = withMove && passes(withMove) ? withMove : `You ${resultWord} ${name}${how}.`;
       const c = b.add("recent_game", `${keyBase}.result`, text, { ref: f.ref, result: f.result });
       if (c) c.end = true;
@@ -2671,7 +2675,8 @@ export function buildGeneralCatalogue(
         try {
           const m = new Chess(r.fens[found.ply] as string).move({ from: r.uci[found.ply]!.slice(0, 2), to: r.uci[found.ply]!.slice(2, 4), promotion: r.uci[found.ply]![4] });
           const cl = moveClauses(r.fens[found.ply] as string, m, found.g.userColor);
-          if (cl.length > 0) {
+          // (A bare "gives check" is no reason.)
+          if (cl.length > 0 && !(cl.length === 1 && cl[0] === "gives check")) {
             const why = `${describeMove(label, cl, m, found.g.userColor)}.`;
             if (passes(why)) b.add("moment", "week.best.why", why, { ref: found.g.ref, ply: found.ply }, [m.san]);
           }

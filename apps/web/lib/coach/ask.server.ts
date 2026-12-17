@@ -160,6 +160,8 @@ export const IN_FLIGHT_RETRY_SEC = 2;
 export const LINE_MIN_PLIES = 6;
 /** Round 9 item I: no second model call once this much of the answer's time is gone (the server's answer instead). */
 export const REGENERATE_BEFORE_MS = 8_000;
+/** Round 9 item H: what the model may add after a direct answer of two sentences or more. */
+export const MODEL_EXTRA_SENTENCES = 2;
 
 export type AskDeps = {
   db: Db;
@@ -786,6 +788,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       : p.question.ply;
   /** The catalogue of this turn (rebuilt when the what-if changes it). */
   let cat: Catalogue | null = null;
+  /** Round 9 item H: how many sentences this answer may have (fewer once the server's direct answer was said). */
+  let sentenceCap = COACH_SENTENCES_MAX;
   /** Round 9 item E: the null-move search's threat (the side not to move moves twice), when the engine found one. */
   let nullThreat: NullMoveThreat | null = null;
   const catalogue = (): Catalogue => {
@@ -813,7 +817,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     const type = classifyQuestion(p.question.text, { chipKey: p.question.chipKey });
     const r = replayOf(g);
     const plies = new Set<number>();
-    if (["line_explain", "best", "plan", "why_move", "alternative", "why_bad", "eval", "defend", "material_eval"].includes(type)) plies.add(aPly);
+    // (Every question about the position may quote its best line: only the game-level ones never do.)
+    if (!["opening", "summary", "decisive", "help", "offtopic", "injection", "weakness", "study", "week_best"].includes(type)) plies.add(aPly);
     if (["why_move", "alternative", "why_bad"].includes(type) && aPly > 0) plies.add(aPly - 1);
     const jobs: Promise<void>[] = [];
     const extended: Record<string, { pv: string; alts: readonly string[]; d: number }> = {};
@@ -836,7 +841,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         })(),
       );
     }
-    if (type === "threat" || type === "defend" || type === "plan") {
+    if (type === "threat" || type === "defend" || type === "plan" || type === "undefended") {
       const fen = r.fens[aPly];
       const flipped = fen ? nullMoveFen(fen) : null;
       if (flipped) {
@@ -945,12 +950,15 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     const attemptCtl = new AbortController();
     const signal = AbortSignal.any([stop.signal, attemptCtl.signal]);
     let limit = false;
+    let capped = false;
     let wrote = false;
     const verifyStarted = Date.now();
     const show = async (list: RenderedSentence[]): Promise<boolean> => {
       for (const s of list) {
-        if (sentences.length >= COACH_SENTENCES_MAX) {
-          limit = true;
+        if (sentences.length >= sentenceCap) {
+          // (The direct answer's cap is the answer being complete, not cut: the model is stopped, nothing is truncated.)
+          if (sentenceCap < COACH_SENTENCES_MAX) capped = true;
+          else limit = true;
           return false;
         }
         emitRendered(s);
@@ -986,7 +994,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
             const settled = renderer.push(raw);
             if (settled.length > 0) stages.modelSentenceAt ??= deps.perf() - p.startedAt;
             if (!(await show(settled))) {
-              attemptCtl.abort(limit ? "limit" : "stop");
+              attemptCtl.abort(limit ? "limit" : capped ? "cap" : "stop");
               break outer;
             }
           }
@@ -1038,6 +1046,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       o.requestedModel = final.requestedModel;
     }
     if (limit) return { kind: "limit" };
+    if (capped && !stop.signal.aborted) return { kind: "ok", problems: renderer.problems, message: null };
     if (stop.signal.aborted || final?.stop === "aborted" || !final) return { kind: "aborted" };
     if (final.stop === "refusal") return { kind: "refusal", category: final.refusalCategory };
     if (final.stop === "max_tokens") return { kind: "max_tokens", problems: renderer.problems };
@@ -1156,6 +1165,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // follow it. An answer that then gets nothing usable from the model is complete with the direct answer.
     const pre = newRenderer();
     const lead = pre.start();
+    // (Round 9 item H: after a direct answer of two sentences or more the model adds at most MODEL_EXTRA_SENTENCES:
+    // run 8's answers trailed into restated and unasked claims.)
+    if (lead.length >= 2) sentenceCap = Math.min(COACH_SENTENCES_MAX, lead.length + MODEL_EXTRA_SENTENCES);
     if (lead.length > 0) {
       writer.send("status", { phase: "writing" });
       for (const s of lead) {

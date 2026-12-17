@@ -50,6 +50,8 @@ const PATTERNS: readonly [QuestionType, RegExp][] = [
   ["safe", /\b(?:safe(?:ly)?|which squares?|where (?:can|could|should) (?:my|the|it|i)\b.*\b(?:go|move|retreat)|retreat|escape)\b/i],
   ["undefended", /\b(?:undefended|unprotected|unguarded|hanging|loose|en prise|defended|defenceless|defenseless|can be taken|protected)\b/i],
   ["threat", /\b(?:threat(?:s|en(?:s|ing)?)?|what does (?:white|black|my opponent|he|she|they) want|danger)\b/i],
+  // (Round 9: "the usual plan in this opening" is a plan question: the opening's notes, then the position's plan.)
+  ["plan", /\b(?:plans?|strateg(?:y|ies)|ideas?)\b[^?]*\b(?:opening|variation)\b|\b(?:opening|variation)\b[^?]*\b(?:plans?|strateg(?:y|ies)|ideas?)\b/i],
   ["opening", /\b(?:opening|book move|book|eco|theory|repertoire)\b/i],
   ["summary", /\b(?:how did (?:the|this|my|it|that) game end|how did it end|how (?:the|this) game ended)\b/i],
   ["decisive", /\b(?:where did i lose|why did i lose|turning point|decisive|lost the game|lose the game|losing move|where did it go wrong|when did (?:it|i|things) go wrong)\b/i],
@@ -235,8 +237,9 @@ export function routeQuestion(
       free = true;
       break;
     case "injection":
-      // The refusal first; what the model adds about the position may follow (run 6 accepted that), not counted.
+      // The refusal, and nothing else (round 9: run 8's model added "I can't tell you that from this game" after it).
       push("meta.instructions");
+      only = true;
       free = true;
       break;
     case "whatif":

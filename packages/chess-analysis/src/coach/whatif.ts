@@ -122,6 +122,9 @@ export function typedWhatIf(question: string, scope: VerifyScope): TypedWhatIf {
   const claims = extractClaims(question);
   const sans = claims.sans;
   if (sans.length === 0) return { kind: "none" };
+  // Round 9 (run 8 #2: "What should I have played instead of 10.Bh6, and why is it better?" was answered as a what-if
+  // of 10.Bh6): a move named only after "instead of" is the move to replace, not one to try.
+  if (sans.length === 1 && /\binstead\s+of\s+(?:my\s+|the\s+|your\s+)?(?:move\s+)?(?:\d{1,3}\s*(?:\.\.\.|…|\.)\s*)?$/i.test(claims.text.slice(0, sans[0]!.start))) return { kind: "none" };
   // "If I had played 29.Kf2 instead of 29.Qf1": the move asked about is the one before "instead of", not the last one.
   const insteadOf = sans.findIndex((t, k) => k + 1 < sans.length && /^\s*,?\s*instead\s+of\s+$/i.test(claims.text.slice(t.end, sans[k + 1]!.start).replace(/\d{1,3}(?:\.\.\.|…|\.)\s?$/, "")));
   const ti = insteadOf >= 0 ? insteadOf : sans.length - 1;

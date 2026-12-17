@@ -404,18 +404,20 @@ describe("STOP", () => {
     assert.equal(s.phase, "answered");
   });
 
-  it("M4: Stop before meta → Try again re-asks with a fresh clientId (the old one would replay 'stopped')", () => {
+  it("M4 (round 9 item J): Stop before meta → Try again re-sends the stopped question's own clientId (never counted twice)", () => {
     let s = run(init(), ask("Why was 19.Qd2 a miss?"), { type: "STOP", now: T0 });
     assert.equal(turn(s).coachMessageRef, null);
+    const stoppedId = turn(s).clientId;
     s = run(s, { type: "RETRY", clientId: CID2, now: T0 + 1_000, target: { turnId: turn(s).id } });
     assert.equal(s.request?.type, "ask");
-    assert.equal(s.request?.clientId, CID2, "a fresh clientId: a new question, not the stopped one replayed");
-    assert.equal(s.request?.type === "ask" ? s.request.body.clientId : null, CID2);
+    assert.equal(s.request?.clientId, stoppedId, "the same clientId: the server answers it in place or replays it");
+    assert.equal(s.request?.type === "ask" ? s.request.body.clientId : null, stoppedId);
     assert.equal(s.request?.type === "ask" ? s.request.body.question : null, "Why was 19.Qd2 a miss?");
     assert.equal(s.entries.length, 1, "the same bubble is re-answered");
     assert.equal(turn(s).showQuestion, true);
-    // Frames of the fresh request reach the bubble.
-    s = play(s, { kind: "answer", key: "why_marked" }, CID2);
+    // Frames of the re-sent request reach the bubble.
+    assert.equal(s.active, stoppedId);
+    s = play(s, { kind: "answer", key: "why_marked" }, stoppedId);
     assert.equal(s.phase, "answered");
   });
 
