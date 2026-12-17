@@ -1528,7 +1528,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       // (Round 10: a reuse of a reused answer does not carry its "Next, you can ask …" twice.)
       if (replay && ((s as StoredSentence).a?.k ?? []).every((k) => k === "meta.next") && (s as StoredSentence).a) continue;
       const i = sentences.length;
-      let text = s.t.slice(0, COACH_SENTENCE_MAX);
+      const text = s.t.slice(0, COACH_SENTENCE_MAX);
       const assembly = (s as StoredSentence).a ?? null;
       // Coach catalogue: a reused chip answer is rendered again from today's catalogue by its claim keys; a sentence
       // whose claims are gone keeps its stored text (same prompt version: it was built from verified claims).
