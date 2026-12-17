@@ -93,7 +93,7 @@ test(
     await expect(page.getByTestId("legend-game-header")).toContainText("5+3 · vs Engine · game 1");
     await expect(page.getByTestId("legend-practice-strip")).toContainText("Saved to your games. The coach reviews it when you finish.");
     // Plan S3 PlayerBars: "You · as Kasparov"; fix-r7 (staging run 9: "Engine 220…" at 360): the engine's bar carries the
-    // name of the side it plays, "Topalov ≈1400" (the ≈ rating carries P2's calibration note), not "Engine · as Topalov".
+    // name of the side it plays, "Topalov" (its ≈ strength and P2's calibration note in the line's title), not "Engine · as Topalov".
     await expect(page.getByTestId("player-as-bottom")).toHaveText(/·\s*as Kasparov/);
     await expect(page.getByTestId("player-bar-top").locator(".g-nm__name")).toHaveText("Topalov");
     await expect(page.getByTestId("player-as-top")).toHaveCount(0);

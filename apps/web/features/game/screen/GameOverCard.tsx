@@ -175,7 +175,8 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   const canRematch = humanRematchable && windowOpen && oppOnline && !rematchClosed;
   const canRechallenge = humanRematchable && !canRematch;
   const oppDisplayName = ctx.names[ctx.me === "w" ? "b" : "w"];
-  const closedReason = !canRechallenge ? null : !windowOpen ? REMATCH_CLOSED.window : REMATCH_CLOSED.left(oppDisplayName);
+  // (an abandonment's title already says the opponent left: no second line then)
+  const closedReason = !canRechallenge ? null : !windowOpen ? REMATCH_CLOSED.window : r.method === "abandoned" ? null : REMATCH_CLOSED.left(oppDisplayName);
   const newHref = newGameHref(state, playHubV3);
 
   const copyLink = async () => {

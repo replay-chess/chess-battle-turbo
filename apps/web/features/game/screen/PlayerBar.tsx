@@ -23,7 +23,8 @@ export function PlayerBar({ who, pos, playsAs }: { who: "me" | "opp"; pos: "top"
   const seat = useGame((g) => g.state.players[side]);
   // fix-r7 (staging run 9, 360 px: the legend game's opponent bar read "Engine 220…"): in a legend game the engine
   // plays a side of the real game, so its bar carries that player's name ("Duke Karl of Brunswick", "Kasparov"), not
-  // "Engine 2200 · as …"; the strength stays in the rating (≈2200) and the title.
+  // "Engine 2200 · as …"; the engine's strength (≈2200) stays in the line's title (a long real name would push it
+  // under the result tag).
   const engineAs = who === "opp" && seat.isBot && playsAs ? playsAs : null;
   const player = engineAs ? { ...seat, displayName: engineAs } : seat;
   const asName = engineAs ? undefined : playsAs;
@@ -77,7 +78,7 @@ export function PlayerBar({ who, pos, playsAs }: { who: "me" | "opp"; pos: "top"
             .join(" · ")}
         >
           <span className="g-nm__name">{player.displayName}</span>
-          {player.rating && !(player.isBot && player.displayName.includes(String(player.rating))) ? (
+          {player.rating && !engineAs && !(player.isBot && player.displayName.includes(String(player.rating))) ? (
             <span className="g-mono g-soft g-nm__rating" style={{ fontSize: "0.75rem" }} data-testid={`player-rating-${pos}`}>
               {"\u00a0"}
               {player.isBot ? `≈${player.rating}` : ratingValue(player.rating, player.provisional)}

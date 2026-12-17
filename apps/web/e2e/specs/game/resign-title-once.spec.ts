@@ -32,8 +32,11 @@ test.describe("resign confirmation", { tag: p2("@local-only") }, () => {
         const text = (await dialog.textContent()) ?? "";
         expect(text.split("Resign this game?").length - 1, `${label}: "${text}"`).toBe(1);
         if (vp.width < 600) await expect(page.getByRole("dialog", { name: "Resign this game?" })).toBeVisible();
+        // The next create must not find this game still open (a legend position resumes its unfinished game).
+        const completed = page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/games\/[^/]+\/complete$/.test(new URL(r.url()).pathname), { timeout: 60_000 });
         await page.locator('[data-testid="confirm-resign-button"]').click();
         await expect(page.getByTestId("game-result-title").filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
+        expect((await completed).status()).toBe(200);
       }
     }
   });
