@@ -245,6 +245,16 @@ function decide(owned: Owned, plan: PlanKey, now: Date) {
   if (owned.subscription.cancel_at_next_billing_date) {
     throw new ApiError("conflict", { message: "Resume your membership before changing plans.", details: { reason: "not_active" } });
   }
+  // fix-r10 item 3: an active plan whose period end has passed (the renewal is not confirmed yet). A prorated upgrade
+  // would credit nothing and charge the full new price beside the pending renewal; a switch at renewal would be dated
+  // in the past. Refused until the renewal lands and the period moves on (outside a trial, which ends on its own date).
+  const periodEnd = owned.subscription.next_billing_date ? new Date(owned.subscription.next_billing_date).getTime() : NaN;
+  if (!isSubscriptionInTrial(owned.subscription, now) && Number.isFinite(periodEnd) && periodEnd < now.getTime()) {
+    throw new ApiError("conflict", {
+      message: "Plan changes open again once your renewal is confirmed.",
+      details: { reason: "renewal_unconfirmed" },
+    });
+  }
   return decision;
 }
 

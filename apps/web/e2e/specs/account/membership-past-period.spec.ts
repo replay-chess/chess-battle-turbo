@@ -36,6 +36,8 @@ test("a past period end on an active plan is never shown as a renewal to come", 
     // fix-r9 item 5: one plain line, no stale date presented as a field.
     await expect(sub).toHaveText("We haven't been able to confirm your renewal yet. Your access continues.");
     await expect(sub).not.toContainText(PAST);
+    // fix-r10 item 3: no plan switch while the renewal is unconfirmed.
+    await expect(page.getByTestId("mb-plan").getByRole("button", { name: /switch to/i })).toHaveCount(0);
     return;
   }
   await signIn(page, me.email, "", { landing: "/home" });
@@ -54,4 +56,8 @@ test("a past period end on an active plan is never shown as a renewal to come", 
   await expect(cancel).not.toContainText(PAST);
   await expect(cancel).not.toContainText(/period/i);
   await expect(cancel).toContainText("Cancel membership");
+  // fix-r10 item 3 (staging e3085453: "Switch to yearly … Prorated today" was offered here): no plan switch until the
+  // renewal is confirmed.
+  await expect(page.locator('[data-testid^="switch-to-"]')).toHaveCount(0);
+  await expect(page.getByText(/Prorated today/)).toHaveCount(0);
 });

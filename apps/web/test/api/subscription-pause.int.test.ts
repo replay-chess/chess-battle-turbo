@@ -252,6 +252,24 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
     assert.equal(r402.res.status, 402);
   });
 
+  // fix-r10 item 3 (staging e3085453: "Switch to yearly … Prorated today" offered while the renewal was unconfirmed):
+  // an active plan whose period end has passed cannot switch until the renewal lands: nothing is asked of the provider.
+  it("change plan while the renewal is unconfirmed (period end passed): 409 renewal_unconfirmed, no charge", async () => {
+    const m = await w.member({ plan: "monthly", periodEndDays: -2 });
+    const paid = w.state.payments.length;
+    const product = w.state.subscriptions.get(m.subscriptionId)!.product_id;
+    for (const [h, path] of [[H.preview!, "/api/subscription/change-plan/preview"], [H.change!, "/api/subscription/change-plan"]] as const) {
+      for (const plan of ["yearly", "monthly"]) {
+        const r = await w.call(h, await w.viewerOf(m.id), { method: "POST", path, body: { plan }, headers: { "idempotency-key": uuid() } });
+        if (plan === "monthly" && r.res.status === 409 && (r.json as { error: { details: { reason: string } } }).error.details.reason !== "renewal_unconfirmed") continue; // already monthly
+        assert.equal(r.res.status, 409, `${path} ${plan}: ${JSON.stringify(r.json)}`);
+        assert.equal((r.json as { error: { details: { reason: string } } }).error.details.reason, "renewal_unconfirmed");
+      }
+    }
+    assert.equal(w.state.payments.length, paid, "nothing charged");
+    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.product_id, product, "plan unchanged");
+  });
+
   it("the preview gives up after 4 s with 502 {kind: timeout}", async () => {
     const m = await w.member({ plan: "monthly" });
     w.state.delays.push({ provider: "dodo", ms: 4_800, match: new RegExp(`${m.subscriptionId}/change-plan/preview`) });

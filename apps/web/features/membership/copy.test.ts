@@ -21,7 +21,7 @@ import { DEMO_NOW, DEMO_TZ, demoView } from "./fixtures";
 
 const ctx = { timeZone: DEMO_TZ, now: DEMO_NOW };
 const card = (state: string) => planCardCopy(demoView(state), ctx);
-const labels = (state: string) => planActions(demoView(state)).map((a) => a.label);
+const labels = (state: string) => planActions(demoView(state), ctx).map((a) => a.label);
 
 describe("plan card per state (§4.15 table)", () => {
   // fix-r7 / fix-r8 (staging: "Renews on Nov 22, 2026", then "Renewal due Nov 22, 2026", read on 17 Dec 2026): a period
@@ -119,5 +119,20 @@ describe("billing card, dialogs", () => {
     // verify-1 m18: the published Terms promise a MONEY_BACK_DAYS-day guarantee; the membership copy never says otherwise.
     assert.equal(/no refund/i.test(src), false);
     assert.match(REFUND_POLICY, /within 15 days/);
+  });
+});
+
+// fix-r10 item 3 (staging e3085453: "Switch to yearly … Prorated today" offered while the renewal was unconfirmed): no
+// plan switch while the period end has passed; manage billing and cancel stay; it returns with a new period.
+describe("plan switch while the renewal is unconfirmed", () => {
+  it("active, yearly and legacy plans offer no switch once the period end has passed", () => {
+    for (const state of ["active", "active_yearly", "legacy"]) {
+      const view = demoView(state);
+      const after = new Date(Date.parse(view.periodEnd!) + 60_000);
+      const keys = planActions(view, { ...ctx, now: after }).map((a) => a.key);
+      assert.ok(!keys.includes("switch_plan"), `${state}: no switch`);
+      assert.ok(keys.includes("cancel"), `${state}: cancel stays`);
+      assert.ok(planActions(view, ctx).some((a) => a.key === "switch_plan"), `${state}: offered before the end`);
+    }
   });
 });
