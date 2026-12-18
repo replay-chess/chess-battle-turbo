@@ -33119,6 +33119,18 @@
                               "maxLength": 24,
                               "type": "string"
                             },
+                            "gamesImported": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "gamesTotal": {
                               "anyOf": [
                                 {
@@ -35767,6 +35779,18 @@
                             "displayName": {
                               "maxLength": 24,
                               "type": "string"
+                            },
+                            "gamesImported": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "gamesTotal": {
                               "anyOf": [

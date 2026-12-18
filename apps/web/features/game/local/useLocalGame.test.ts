@@ -784,13 +784,13 @@ test("reconcile: a refused Restart takes the server's state, so the next press a
   g.ctl.move(mv("e2e4"));
   await advance(900);
   server = endedSnap();
-  g.ctl.restart();
+  g.ctl.restart!();
   assert.equal(g.created.length, 1);
   g.createFailed[0]!();
   await settle();
   assert.equal(view(g.ctl).state.phase, "ended", "the server's end is shown after the refusal");
   assert.equal(view(g.ctl).bot?.creating ?? null, null, "the button is free again");
-  g.ctl.restart();
+  g.ctl.restart!();
   assert.equal(g.created.length, 2, "the next press sends again");
   g.detach();
 });
