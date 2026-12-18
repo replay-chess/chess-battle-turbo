@@ -18,6 +18,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import type { LESSON_FROM } from "@repo/analytics";
 import type { LessonPayload } from "@repo/contracts/http/learn";
+import { recallLesson, rememberLesson } from "./lesson-memory";
 import { createAutoplay, createLessonReducer, lessonView, resumePoint, type LessonAction, type LessonSpeed } from "@repo/chess-training/lesson/machine";
 import { Board } from "@/components/board/Board";
 import type { BadgeKind, BoardBadge, BoardMove, Sq } from "@/components/board/types";
@@ -80,7 +81,11 @@ const NO_MOVE = (): void => undefined;
 
 export function LessonPlayer({ payload, progress, from, userRef, runId }: LessonPlayerProps) {
   const router = useRouter();
-  const [state, dispatch] = useReducer(createLessonReducer(payload), undefined, () => initialLessonState(payload, progress, runId, Date.now()));
+  // fix-r9 item 3: Back / Forward to this render continue where this tab left it (lesson-memory.ts), paused.
+  const [state, dispatch] = useReducer(createLessonReducer(payload), undefined, () => recallLesson(runId) ?? initialLessonState(payload, progress, runId, Date.now()));
+  useEffect(() => {
+    rememberLesson(runId, state);
+  }, [runId, state]);
   const [activeRun, setActiveRun] = useState<string | null>(null);
   const stateRef = useRef(state);
   const autoplay = useRef<ReturnType<typeof createAutoplay> | null>(null);
