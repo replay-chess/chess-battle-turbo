@@ -690,7 +690,8 @@ async function replayResponse(
     .filter((x) => x.r.ok);
   shown.forEach(({ s, r }, i) => writer.send("sentence", { i, text: (r.text ?? s.t).slice(0, COACH_SENTENCE_MAX), verified: true, checks: r.checks ?? s.c ?? [] }));
   if (answer.annotations && shown.length > 0 && (answer.annotations.arrows.length > 0 || answer.annotations.squares.length > 0 || answer.annotations.line)) {
-    writer.send("annotation", { i: shown.length - 1, arrows: answer.annotations.arrows, squares: answer.annotations.squares, line: answer.annotations.line });
+    const replayed = shown.map(({ s, r }) => ({ text: (r.text ?? s.t).slice(0, COACH_SENTENCE_MAX), checks: r.checks ?? s.c ?? [] }));
+    for (const f of annotationFrames(replayed, { arrows: answer.annotations.arrows, squares: answer.annotations.squares, line: answer.annotations.line })) writer.send("annotation", f);
   }
   if (answer.fallback) writer.send("fallback", { reason: answer.fallback.reason, text: answer.fallback.text, engineLine: answer.fallback.engineLine });
   if (answer.status === "FAILED" && shown.length === 0 && !answer.fallback) {
@@ -793,9 +794,15 @@ export function sentenceAnnotation(
   const arrows: CoachStreamFrame<"annotation">["arrows"] = [];
   const chess = new Chess(ctx.askedFen);
   const legal = new Map(chess.moves({ verbose: true }).map((m) => [m.san, m] as const));
+  const [, turn = "w", , , , full = "1"] = ctx.askedFen.trim().split(/\s+/);
   for (const c of checks) {
     const mv = legal.get(c.san);
     if (!mv || arrows.some((a) => a.from === mv.from && a.to === mv.to)) continue;
+    // fix-r8 (A7, staging 59201199: "…resigned after 1…e5" drew e6→e5, a move of ANOTHER position that happened to be
+    // legal here): a move the sentence numbers ("1…e5", "21.Bxc6") is drawn only when that number is the asked
+    // position's own next move; a bare SAN is read in the asked position as before.
+    const labels = moveLabelsOf(text, c.san);
+    if (labels.length > 0 && !labels.some((l) => l.n === Number(full) && l.black === (turn === "b"))) continue;
     const tone = c.san === ctx.bestSan ? "pv-1" : c.san === ctx.playedSan && ctx.playedBad ? "bad" : "neutral";
     arrows.push({ from: mv.from, to: mv.to, tone });
     if (arrows.length === 4) break;
@@ -805,6 +812,50 @@ export function sentenceAnnotation(
   const line = ctx.line && ctx.bestSan && checks.some((c) => c.san === ctx.bestSan) ? { fen: ctx.line.fen, san: ctx.line.san, uci: ctx.line.uci } : null;
   if (arrows.length === 0 && squares.length === 0 && !line) return null;
   return { arrows, squares, line };
+}
+
+/** The move numbers a sentence gives `san` ("1…e5" → {n: 1, black: true}); empty when it is named bare. */
+export function moveLabelsOf(text: string, san: string): { n: number; black: boolean }[] {
+  const bare = san.replace(/[+#]+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(\\d+)(\\.\\.\\.|…|\\.)\\s?${bare}(?![a-zA-Z0-9=])`, "g");
+  return [...text.matchAll(re)].map((m) => ({ n: Number(m[1]), black: m[2] !== "." }));
+}
+
+/** The square a SAN move goes to ("Nxd4" → "d4", "e8=Q+" → "e8"); castling → its file pair; null when unreadable. */
+function sanTargets(san: string): string[] {
+  const s = san.replace(/[+#!?]+$/, "");
+  if (/^O-O-O$/.test(s)) return ["c1", "c8"];
+  if (/^O-O$/.test(s)) return ["g1", "g8"];
+  const m = /([a-h][1-8])(?:=[QRBN])?$/.exec(s);
+  return m ? [m[1]!] : [];
+}
+
+/**
+ * fix-r8 (A7, staging 59201199: in a replayed answer the arrow of sentence 1 was drawn with sentence 4): a stored answer
+ * keeps one merged annotation; on replay it goes back to the sentences that named it. An arrow belongs to the first
+ * sentence one of whose checked moves lands on its square, a square to the first sentence that says "on <square>", the
+ * line to the sentence with the engine's (pv-1) arrow; whatever no sentence claims stays on the last one, as before.
+ */
+export function annotationFrames(
+  shown: readonly { text: string; checks: readonly { san: string }[] }[],
+  ann: Omit<CoachStreamFrame<"annotation">, "i">,
+): CoachStreamFrame<"annotation">[] {
+  if (shown.length === 0) return [];
+  const frames = shown.map(() => ({ arrows: [] as CoachStreamFrame<"annotation">["arrows"], squares: [] as string[], line: null as CoachStreamFrame<"annotation">["line"] }));
+  const last = shown.length - 1;
+  for (const a of ann.arrows) {
+    const j = shown.findIndex((x) => x.checks.some((c) => sanTargets(c.san).includes(a.to)));
+    frames[j < 0 ? last : j]!.arrows.push(a);
+  }
+  for (const sq of ann.squares) {
+    const j = shown.findIndex((x) => new RegExp(`\\bon ${sq}\\b`).test(x.text));
+    frames[j < 0 ? last : j]!.squares.push(sq);
+  }
+  if (ann.line) {
+    const j = frames.findIndex((f) => f.arrows.some((a) => a.tone === "pv-1"));
+    frames[j < 0 ? last : j]!.line = ann.line;
+  }
+  return frames.flatMap((f, i) => (f.arrows.length > 0 || f.squares.length > 0 || f.line ? [{ i, ...f }] : []));
 }
 
 function mergeAnnotations(acc: { arrows: CoachStreamFrame<"annotation">["arrows"]; squares: string[]; line: CoachStreamFrame<"annotation">["line"] }, a: Omit<CoachStreamFrame<"annotation">, "i">) {
@@ -1563,7 +1614,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       writer.send("sentence", { i, text, verified: true, checks });
     }
     if (ann && sentences.length > 0 && (ann.arrows.length > 0 || ann.squares.length > 0 || ann.line)) {
-      writer.send("annotation", { i: sentences.length - 1, ...ann });
+      for (const f of annotationFrames(sentences.map((x) => ({ text: x.t, checks: x.c ?? [] })), ann)) writer.send("annotation", f);
       mergeAnnotations(annotations, ann);
     }
     // Round 9 follow-up 4e (#7, #20: the same answer again and nothing more): a reused answer ends with the next step.
