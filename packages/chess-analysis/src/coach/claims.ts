@@ -2843,8 +2843,16 @@ function questionMoveClaims(t: TurnCtx): void {
  * stays at least a minor piece down to the end of the line), with the quote up to that capture; null when the line
  * loses no piece. Material from the member's side (`user`).
  */
+/** Round 11: a line cut where its last capture can still be taken back is unsettled: such trailing captures are dropped. */
+function settledSteps(fen: string, steps: LineStep[]): LineStep[] {
+  let out = steps;
+  while (out.length > 0 && out[out.length - 1]!.captured && endAttacked(fen, out)) out = out.slice(0, -1);
+  return out;
+}
+
 export function pvLoss(fen: string, uci: readonly string[], user: Color, mover: Color): { part: LineStep[]; piece: PieceType; square: string; label: string } | null {
-  const steps = lineSteps(fen, sanLine(fen, uci.slice(0, 12)), user, absPlyOf(fen));
+  // (Round 11, calibration: "18…Qxe3 wins your queen on e3" where the stored line stopped before 19.fxe3.)
+  const steps = settledSteps(fen, lineSteps(fen, sanLine(fen, uci.slice(0, 12)), user, absPlyOf(fen)));
   const sign = mover === user ? 1 : -1;
   const start = sign * materialBalance(fen, user);
   if (steps.length === 0 || sign * steps[steps.length - 1]!.balance > start - 2) return null;
@@ -2869,7 +2877,7 @@ export function pvLoss(fen: string, uci: readonly string[], user: Color, mover: 
 
 /** Round 10 (item 6): the first material a line wins for `mover` and keeps to its end (the quote through the trades). */
 export function pvGain(fen: string, uci: readonly string[], user: Color, mover: Color): { part: LineStep[]; words: string; victim: string; label: string } | null {
-  const steps = lineSteps(fen, sanLine(fen, uci.slice(0, 12)), user, absPlyOf(fen));
+  const steps = settledSteps(fen, lineSteps(fen, sanLine(fen, uci.slice(0, 12)), user, absPlyOf(fen)));
   const sign = mover === user ? 1 : -1;
   const start = sign * materialBalance(fen, user);
   for (let i = 0; i < steps.length; i++) {

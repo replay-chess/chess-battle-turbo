@@ -9,7 +9,7 @@ import { encodeMove, J } from "../codec";
 import { verifySentence } from "../verify/index";
 import * as S from "../../fixtures/coach/staging";
 import { renderAnswer, repetitionAtoms } from "./answer";
-import { buildGameCatalogue, buildGeneralCatalogue, catalogueWhatIf, nullMoveFen, type Catalogue } from "./claims";
+import { buildGameCatalogue, buildGeneralCatalogue, catalogueWhatIf, nullMoveFen, pvLoss, type Catalogue } from "./claims";
 import { replayOf, type CoachGameInput, type RecentGameInput } from "./facts";
 import { routeQuestion } from "./route";
 
@@ -134,5 +134,13 @@ describe("round 11 (judge run 10 on 59201199)", () => {
     const cat = buildGeneralCatalogue(input, { question: { kind: "chip", text: "What was my best move this week?" }, askedFen: INITIAL_FEN, userColor: "w", now });
     assert.match(text(cat, "week.best") ?? "", /^Your best move this week was 10…Kg7 in your game on 17 December \(you had Black\)/);
     assert.equal(text(cat, "week.best_none"), undefined);
+  });
+});
+
+describe("round 11 calibration findings", () => {
+  it("a line that stops on a capture the other side can take back loses nothing there (15.Qd3 … 18…Qxe3, 19.fxe3 next)", () => {
+    const fen = "r3k1nr/pp4bp/1npqbpp1/8/3N4/2N5/PPP1BPPP/R2QR1K1 w kq - 1 15";
+    const uci = ["d1d3", "e8c8", "d3e3", "e6d7", "a1d1", "d6e5", "d4c6", "e5e3"];
+    assert.equal(pvLoss(fen, uci, "w", "w"), null);
   });
 });
