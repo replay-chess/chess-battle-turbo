@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { conflictGameRef, useCreateChallenge } from "@/features/play/api/challenges";
 import { trackGame } from "@/lib/analytics/game-events";
+import { useFlag } from "@/lib/flags/client";
 import { BUTTONS, NEW_CHALLENGE_FAILED } from "../copy";
 import { rechallengeOf } from "../rechallenge";
 import { useGame } from "./GameContext";
@@ -19,8 +20,12 @@ export function NewChallengeButton({ name, testId = "new-challenge" }: { name: s
   const slug = usePositionSlug();
   const router = useRouter();
   const create = useCreateChallenge({ navigate: true });
-  const target = rechallengeOf(state, slug);
-  if (!target) return null;
+  // fix-r8 (A5): CHL-1 and the hub's Friend tab exist only with play-hub-v3 on (POST /api/challenges is a 404 while it
+  // is off, so a create could only fail). With it off, the legacy /play page, where a friend game starts.
+  const hubOn = useFlag("play-hub-v3");
+  const rechallenge = rechallengeOf(state, slug);
+  if (!rechallenge) return null;
+  const target = hubOn ? rechallenge : ({ kind: "hub", href: "/play" } as const);
   const label = BUTTONS.newChallengeWith(name);
   if (target.kind === "hub") {
     return (

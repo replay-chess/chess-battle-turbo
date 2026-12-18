@@ -29,7 +29,9 @@ async function seen(page: Page): Promise<{ t: number; v: string }[]> {
   return page.evaluate(() => (window as unknown as { __rmSeen: { t: number; v: string }[] }).__rmSeen);
 }
 
-test.describe("rematch controls after a game", { tag: p2("@local-only") }, () => {
+// @p9: "New Challenge with <name>" creates through CHL-1 (POST /api/challenges), which exists only with play-hub-v3 on; with
+// the flag off the button is the legacy /play link (fix-r8 A5, already-ended.spec.ts).
+test.describe("rematch controls after a game", { tag: p2("@local-only", "@p9") }, () => {
   test.beforeEach(async () => {
     await clearLiveGames(["M", "N"]);
   });

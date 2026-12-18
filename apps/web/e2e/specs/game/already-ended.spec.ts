@@ -22,6 +22,22 @@ test.describe("already ended", { tag: p2("@local-only") }, () => {
     await expect(again).toBeVisible();
     await expect(again).toHaveText(/New Challenge with .+/);
     await expect(a.page.getByTestId("rematch-button")).toHaveCount(0);
+    // fix-r8 A5: with play-hub-v3 off there is no challenge API (CHL-1 answers 404), so the button is the legacy /play
+    // link (its friend game), never a create that can only fail with "Couldn't create the challenge".
+    const hubOn = /(?:^|,)\s*play-hub-v3:on\b/.test(process.env.FLAGS_OVERRIDE ?? "") || process.env.E2E_PLAY_HUB_V3 === "on";
+    if (!hubOn) {
+      const creates: string[] = [];
+      a.page.on("request", (r) => {
+        if (r.method() === "POST" && new URL(r.url()).pathname === "/api/challenges") creates.push(r.url());
+      });
+      await expect(again).toHaveAttribute("href", "/play");
+      await again.click();
+      await expect(a.page).toHaveURL(/\/play(\?|$)/, { timeout: 60_000 });
+      await expect(a.page.getByTestId("ended-new-challenge-error")).toHaveCount(0);
+      expect(creates, "no challenge create with the hub off").toEqual([]);
+      await a.open(g.ref);
+      await a.waitPhase("already_ended");
+    }
 
     const pgn = await a.page.request.get(`/api/games/${g.ref}/pgn`);
     expect(pgn.status()).toBe(200);
