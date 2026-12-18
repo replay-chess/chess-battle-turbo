@@ -35,6 +35,8 @@ import { useFlag } from "@/lib/flags/client";
 import { useAnalysisEvents } from "@/lib/realtime/handlers/analysis";
 import { useEntitlementEvents } from "@/lib/realtime/handlers/entitlement";
 import { coachBoardView, coachDests, whatIfAsk } from "./boardOverlay";
+import { drawableAnnotation } from "@/lib/coach/drawable";
+import type { Annotation } from "@repo/contracts/http/coach";
 import { boardMover, boardState, canAsk, isBusy, liveRefs, type CoachInit } from "./coachMachine";
 import { bubbleOfMessage, bubbleOfTurn, type BubbleActions, type BubbleView } from "./CoachBubble";
 import { CoachPanel, contextLabel, GENERAL_LABEL, sheetLabel, type CoachBack } from "./CoachPanel";
@@ -501,6 +503,17 @@ function CoachLoaded({
 
   /** The answer is about a ply other than the board's (a stored message of this thread asked at another move). */
   const answerElsewhere = (view: BubbleView) => view.ply != null && ply !== null && view.ply !== ply;
+  /**
+   * fix-r9 item 2 (staging c2ef30cd: on /coach a saved answer about 1…e5 drew e6→e5 on the board of the last game, "After
+   * 10.Bxe7"): what an answer may draw on the board on screen. A stored answer with no position of its own (the account
+   * thread) draws nothing; any other is checked against this board when it is read (drawableAnnotation: a legal move
+   * here that its sentences name as this position's move), so answers stored before the server's rule are safe too.
+   */
+  const boardAnnotation = (view: BubbleView): Annotation | null => {
+    if (!view.annotation || !plyView) return null;
+    if (view.ply === null && scope === "general") return null;
+    return drawableAnnotation(view.annotation, plyView.position.fen, view.sentences);
+  };
   const goToPly = (p: number) => {
     if (runtime.demo || typeof window === "undefined") return;
     const url = new URL(window.location.href);
@@ -519,12 +532,13 @@ function CoachLoaded({
     // fix-r8 (A7, staging 59201199: the ply-48 answer's arrows e2→g4, f2→f4, d4→d5 drawn on the ply-16 board): an answer
     // about another position never draws here; its button opens that position.
     showElsewhere: answerElsewhere(view),
+    canShow: answerElsewhere(view) ? view.annotation !== null : boardAnnotation(view) !== null,
     onShow: () => {
       if (answerElsewhere(view)) {
         goToPly(view.ply!);
         return;
       }
-      dispatch({ type: "SHOW_ON_BOARD", key: view.key, annotation: view.annotation });
+      dispatch({ type: "SHOW_ON_BOARD", key: view.key, annotation: boardAnnotation(view) });
       if (state.shown?.key !== view.key) trackCoach("coach_show_on_board", { messageAgeSec: messageAgeSec(view.createdAt, now()) });
     },
     listening: voice && narrator ? listenKey === view.key && playing : null,
@@ -575,8 +589,9 @@ function CoachLoaded({
         }
         case "board": {
           const a = lastAnswer();
-          if (!a?.annotation || answerElsewhere(a)) return false;
-          dispatch({ type: "SHOW_ON_BOARD", key: a.key, annotation: a.annotation });
+          const drawn = a && !answerElsewhere(a) ? boardAnnotation(a) : null;
+          if (!a || !drawn) return false;
+          dispatch({ type: "SHOW_ON_BOARD", key: a.key, annotation: drawn });
           return true;
         }
         case "listen": {

@@ -91,6 +91,8 @@ export interface BubbleActions {
   onShow: () => void;
   /** fix-r8 (A7): the answer is about another position: its button goes there instead of drawing here. */
   showElsewhere?: boolean;
+  /** fix-r9 item 2: whether the answer has anything the board on screen may draw (unset: it has an annotation). */
+  canShow?: boolean;
   listening: boolean | null;
   onListen: () => void;
   onCopy: () => void;
@@ -152,7 +154,7 @@ export function CoachBubble({ view, engineLine, actions }: { view: BubbleView; e
             verified={view.status === "complete" && view.verified}
             stopped={view.status === "stopped"}
             shown={actions.shown}
-            canShow={view.annotation !== null && view.status === "complete"}
+            canShow={(actions.canShow ?? view.annotation !== null) && view.status === "complete"}
             listening={hasText ? actions.listening : null}
             onShow={actions.onShow}
             showElsewhere={actions.showElsewhere ?? false}

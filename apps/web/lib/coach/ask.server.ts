@@ -24,6 +24,7 @@
 // round) aborts the model at once, writes nothing more (a beacon still gets `done{stopped:true}`) and stores the
 // answer ABORTED: tokens and cost recorded, not counted (D5). The end is one transaction (message, thread, usage,
 // spend), then the quota frame read after the charge, then `done`. Telemetry runs in after() once the stream ends.
+import { drawableFromBoard } from "./drawable";
 import { Chess } from "chess.js";
 import type { CoachSentence as Sentence } from "@repo/contracts/http/coach";
 import type {
@@ -819,36 +820,6 @@ export function moveLabelsOf(text: string, san: string): { n: number; black: boo
   const bare = san.replace(/[+#]+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = new RegExp(`(\\d+)(\\.\\.\\.|…|\\.)\\s?${bare}(?![a-zA-Z0-9=])`, "g");
   return [...text.matchAll(re)].map((m) => ({ n: Number(m[1]), black: m[2] !== "." }));
-}
-
-const MOVE_TOKEN = /(?<![A-Za-z0-9….])(?:(\d+)(\.\.\.|…|\.)\s?)?(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?[!?]*(?![a-zA-Z0-9=])/g;
-
-/**
- * Whether the sentence's `san` may be drawn on the board of the asked position (`next`: its own next move's number and
- * colour). Moves written one after another ("19.Qd2 Rxf5 20.Bxf5", "Nxd4 Qxd4") form a line: only its first move is
- * played from the board's position. A numbered move counts only when the number is the board's next move. A move the
- * sentence does not spell out is judged as before (drawn when legal).
- */
-export function drawableFromBoard(text: string, san: string, next: { n: number; black: boolean }): boolean {
-  const want = san.replace(/[+#!?]+$/, "");
-  const tokens = [...text.matchAll(MOVE_TOKEN)].map((m) => ({
-    start: m.index!,
-    end: m.index! + m[0].length,
-    san: m[3]!,
-    label: m[1] ? { n: Number(m[1]), black: m[2] !== "." } : null,
-  }));
-  let found = false;
-  for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i]!;
-    if (t.san !== want) continue;
-    found = true;
-    const prev = tokens[i - 1];
-    const inLine = !!prev && /^\s*$/.test(text.slice(prev.end, t.start));
-    if (inLine) continue;
-    if (t.label && (t.label.n !== next.n || t.label.black !== next.black)) continue;
-    return true;
-  }
-  return !found;
 }
 
 /** The square a SAN move goes to ("Nxd4" → "d4", "e8=Q+" → "e8"); castling → its file pair; null when unreadable. */
