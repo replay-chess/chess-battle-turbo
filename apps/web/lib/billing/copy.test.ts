@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { COACH_LIMITS } from "./coach-limits";
 import {
+  periodEndPassed,
   renewalLabel,
   LEGACY_SALES_FAQS,
   MONEY_BACK_COPY,
@@ -146,12 +147,16 @@ describe("trialMembershipCopy", () => {
   });
 });
 
-// fix-r7 (staging run 9): the legacy profile and the billing card label a past period end "Renewal due".
+// fix-r7 / fix-r8 (staging run 9, staging 59201199): a past period end is labelled as past ("Period ended"), never as a
+// renewal to come ("Renews on", or fix-r7's "Renewal due", which read as an upcoming due date).
 describe("renewalLabel", () => {
   it("a future period end renews; a past one is due; none or a bad date renews", () => {
     const now = Date.parse("2026-12-17T10:00:00.000Z");
     assert.equal(renewalLabel("2027-01-22T00:00:00.000Z", now), "Renews on");
-    assert.equal(renewalLabel("2026-11-22T00:00:00.000Z", now), "Renewal due");
+    assert.equal(renewalLabel("2026-11-22T00:00:00.000Z", now), "Period ended");
+    assert.equal(periodEndPassed("2026-11-22T00:00:00.000Z", now), true);
+    assert.equal(periodEndPassed("2027-01-22T00:00:00.000Z", now), false);
+    assert.equal(periodEndPassed(null, now), false);
     assert.equal(renewalLabel(null, now), "Renews on");
     assert.equal(renewalLabel("not a date", now), "Renews on");
   });

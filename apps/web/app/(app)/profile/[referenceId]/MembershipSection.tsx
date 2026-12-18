@@ -38,7 +38,7 @@ import {
   type PlanChange,
   type PlanChangePreview,
 } from "@/lib/billing/subscription-action-rules";
-import { renewalLabel, trialMembershipCopy } from "@/lib/billing/copy";
+import { periodEndPassed, renewalLabel, trialMembershipCopy } from "@/lib/billing/copy";
 import { MembershipModal } from "./MembershipModal";
 import { chromeClass, useChrome } from "@/components/shell/chrome-context";
 
@@ -403,12 +403,15 @@ export function MembershipSection() {
         interval: view.interval,
         priceCents: view.priceCents,
       });
+  // fix-r8 (A8): an active plan whose period end has passed (renewal not confirmed yet; access continues) never shows
+  // that date as something still to come ("Cancels on", "Access continues until", "renewing on").
+  const endPassed = periodEndPassed(view.periodEnd);
   const badge = trialCopy
     ? { label: trialCopy.badge, tone: "active" as const }
     : terminal
     ? { label: "Ended", tone: "warning" as const }
     : cancelling
-      ? { label: `Cancels on ${formatMembershipDate(view.periodEnd)}`, tone: "warning" as const }
+      ? { label: endPassed ? "Cancelling" : `Cancels on ${formatMembershipDate(view.periodEnd)}`, tone: "warning" as const }
       : paymentIssue
         ? { label: "Payment issue", tone: "warning" as const }
         : { label: "Active", tone: "active" as const };
@@ -417,7 +420,9 @@ export function MembershipSection() {
     : terminal
       ? "Access"
       : cancelling
-        ? "Access until"
+        ? endPassed
+          ? "Period ended"
+          : "Access until"
         : renewalLabel(view.periodEnd);
   const priceLabel =
     view.priceCents !== null && view.interval
@@ -509,7 +514,9 @@ export function MembershipSection() {
         detail={
           inTrial
             ? `Keep coaching after your trial. First charge ${priceLabel ?? ""} on ${formatMembershipDate(view.trial?.endsAt ?? view.periodEnd)}.`.replace("  ", " ")
-            : `Keep your plan renewing on ${formatMembershipDate(view.periodEnd)}.`
+            : endPassed
+              ? "Keep your plan renewing."
+              : `Keep your plan renewing on ${formatMembershipDate(view.periodEnd)}.`
         }
         onClick={resume}
         disabled={busy}
@@ -526,7 +533,9 @@ export function MembershipSection() {
         detail={
           inTrial
             ? `You won't be charged. Access continues until ${formatMembershipDate(view.trial?.endsAt ?? view.periodEnd)}.`
-            : `Access continues until ${formatMembershipDate(view.periodEnd)}. Resume anytime before then.`
+            : endPassed
+              ? "Access ends when the current billing period closes. Resume anytime before then."
+              : `Access continues until ${formatMembershipDate(view.periodEnd)}. Resume anytime before then.`
         }
         onClick={() => {
           setModalError(null);

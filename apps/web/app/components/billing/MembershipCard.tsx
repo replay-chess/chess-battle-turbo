@@ -2,7 +2,7 @@
 
 import { ArrowRight, CreditCard, LifeBuoy } from "lucide-react";
 import { PLAN_NAME, describePlanPrice } from "@/lib/billing/plans";
-import { SUPPORT_EMAIL, formatBillingDate, renewalLabel, trialMembershipCopy } from "@/lib/billing/copy";
+import { SUPPORT_EMAIL, formatBillingDate, periodEndPassed, renewalLabel, trialMembershipCopy } from "@/lib/billing/copy";
 import type { StoreSubscription } from "@/lib/stores/useUserStore";
 
 type Badge = { label: string; tone: "active" | "warning" };
@@ -65,7 +65,9 @@ export function MembershipCard({
     : ended
       ? "Access"
       : baseBadge.label === "Cancelling"
-        ? "Access until"
+        ? periodEndPassed(periodEnd)
+          ? "Period ended"
+          : "Access until"
         : renewalLabel(periodEnd);
   const dateValue = trialCopy
     ? trialCopy.dateValue
