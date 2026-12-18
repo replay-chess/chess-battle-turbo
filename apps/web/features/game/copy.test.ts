@@ -17,6 +17,7 @@ import {
   statusText,
   subText,
   toastText,
+  withLegendNames,
   ZONE,
 } from "./copy";
 
@@ -128,6 +129,20 @@ test("every end method has a result title and method line, for players and spect
 test("already-ended line names the winner and the move", () => {
   const r: ResultView = { kind: "win", method: "checkmate", winner: "w", ply: 33, moveNo: 17, abortedBy: null, spectator: false };
   assert.equal(alreadyEndedLine(r, ctx), "knightowl_88 won by checkmate on move 17.");
+});
+
+// fix-r8 A6 (staging pass 59201199: "Engine 2200 won by resignation on move 12." on an ended legend game).
+test("a legend game names the engine's side by the legend's part, the member keeps their own name", () => {
+  const legend = { me: "w" as const, spectator: false, bot: true, names: { w: "TestPool24 E2E", b: "Engine 2200" } };
+  const named = withLegendNames(legend, { me: "Kasparov", opp: "Topalov" });
+  const lost: ResultView = { kind: "loss", method: "resignation", winner: "b", ply: 23, moveNo: 12, abortedBy: null, spectator: false };
+  assert.equal(alreadyEndedLine(lost, named), "Topalov won by resignation on move 12.");
+  assert.doesNotMatch(alreadyEndedLine(lost, named), /Engine/);
+  const won: ResultView = { ...lost, kind: "win", method: "checkmate", winner: "w" };
+  assert.equal(alreadyEndedLine(won, named), "TestPool24 E2E won by checkmate on move 12.");
+  // Not a legend game (no parts), or a spectator: unchanged.
+  assert.deepEqual(withLegendNames(legend, null), legend);
+  assert.deepEqual(withLegendNames({ ...legend, spectator: true }, { me: "Kasparov", opp: "Topalov" }).names, legend.names);
 });
 
 test("helpers: premove label, draw cooldown in own moves, spectator header", () => {
