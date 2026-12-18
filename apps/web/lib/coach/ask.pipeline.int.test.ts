@@ -140,10 +140,26 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
         nullScope = l && ev !== null ? buildGameCatalogue(game.input, { ply, question: { kind: "typed", text: opts.question ?? "" }, nullThreat: { fen: flipped, pv: l.pvUci, eval: ev } }).verifyScope : scope;
         return nullScope;
       };
+      // Round 11: a best line shorter than LINE_MIN_PLIES is extended by one search after its last move (ask.server.ts
+      // prepareEngine); its scope is the catalogue built with that line, as the pipeline built it.
+      let extScope: typeof scope | null = null;
+      const withExt = async () => {
+        if (extScope) return extScope;
+        const { decodeMove } = await import("@repo/chess-analysis/codec");
+        const k = String(ply);
+        const cur = (game.input.lines?.[k]?.pv ?? decodeMove(game.input.best[ply] ?? 0) ?? "").split(" ").filter(Boolean);
+        const fen = replayOf(game.input).fens[ply] as string;
+        const { analysePosition } = await import("./engine-client");
+        const res = cur.length > 0 ? await analysePosition({ v: 1, fen, moves: cur.slice(0, 11), multipv: 1, nodes: 100_000, reqId: `int-ext-${randomUUID().slice(0, 8)}` }, { env: { ...process.env, ANALYSIS_WORKER_URL: engine.url, INTERNAL_API_SECRET: engine.secret } }) : null;
+        const tail = res && res.ok ? (res.result.lines[0]?.pvUci ?? []) : [];
+        const input = tail.length > 0 ? { ...game.input, lines: { ...(game.input.lines ?? {}), [k]: { ...(game.input.lines?.[k] ?? { alts: [], d: 0 }), pv: [...cur, ...tail].slice(0, 12).join(" ") } } } : game.input;
+        extScope = buildGameCatalogue(input, { ply, question: { kind: "typed", text: opts.question ?? "" } }).verifyScope;
+        return extScope;
+      };
       // (The openings library's authored notes are quoted with their source and not re-verified: CAT-12.)
       for (const s of framesOf(r.frames, "sentence")) {
         if (s.data.text.startsWith("From the openings library's notes on ")) continue;
-        const ok = verifySentence(s.data.text, scope).ok || verifySentence(s.data.text, await withNull()).ok;
+        const ok = verifySentence(s.data.text, scope).ok || verifySentence(s.data.text, await withNull()).ok || verifySentence(s.data.text, await withExt()).ok;
         assert.ok(ok, `unverified sentence shown: ${s.data.text} (null-move scope ${nullScope === scope ? `not built ${nullWhy}` : "built"})`);
       }
     }

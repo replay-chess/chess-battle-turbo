@@ -1122,7 +1122,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         extended[k] = settled.lines[k]!;
       }
     }
-    if (["line_explain", "plan", "why_move", "best", "alternative", "why_bad"].includes(type) && !stop.signal.aborted) {
+    if (["line_explain", "plan", "why_move", "best"].includes(type) && !stop.signal.aborted) {
       const k = String(aPly);
       const cur = (extended[k]?.pv ?? g.lines?.[k]?.pv ?? (decodeMove(best[aPly] ?? 0) ?? "")).split(" ").filter(Boolean);
       const fen = r.fens[aPly];
