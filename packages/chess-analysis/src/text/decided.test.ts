@@ -87,7 +87,7 @@ describe("round 11 (judge 9): the headline names the move that decided the game"
     const moverOf = (p: number) => moverAt(p, "w");
     assert.deepEqual(decidingMoment(evals, "b", "loss", moverOf), { ply: 21, by: "member", turned: false });
     const r = review("b", "loss", evals, best);
-    assert.match(r.headline, /· move 11$/);
+    assert.match(r.headline ?? "", /· move 11$/);
     assert.ok(r.summary.some((s) => /The game turned on move 11\b/.test(s.t)), r.summary.map((s) => s.t).join(" | "));
     assert.equal(decisiveKey(coachInput("b", "loss", evals, best, Array(MOVES.length).fill(0))), "game.decisive.21");
   });

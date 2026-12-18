@@ -170,7 +170,7 @@ describe("review-text: statement and outcome", () => {
     assert.equal(keepShownSummary(countsOnly, { summary: shown.summary.map((x) => ({ ...x, v: false })) }), countsOnly, "unverified template text is replaced");
     assert.equal(keepShownSummary(countsOnly, { summary: [{ t: "You made 3 mistakes.", v: true }] }), countsOnly, "counts over counts");
     assert.equal(keepShownSummary(countsOnly, null), countsOnly);
-    assert.ok(namesMove([{ t: "34.e5 was a mistake.", v: true }]) && namesMove([{ t: "bxa4 wins the queen.", v: true }]) && !namesMove([{ t: "You resigned after 23…Kg8.", v: true }]));
+    assert.ok(namesMove([{ t: "34.e5 was a mistake." }]) && namesMove([{ t: "bxa4 wins the queen." }]) && !namesMove([{ t: "You resigned after 23…Kg8." }]));
   });
 
   it("round 11 (judge 9): a headline in the patch goes to the document and to game_players.headline, only when the text is written", () => {
