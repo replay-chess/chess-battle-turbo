@@ -422,6 +422,8 @@ export type RetryTarget = {
    * retried was stopped (ABORTED) after it had shown a chess claim, so it was counted: its retry is not counted again.
    */
   counted: boolean;
+  /** Round 11 (judge 13): the prompt version the answer was written under (null: unknown). */
+  promptVersion: number | null;
   threadId: bigint;
   threadRef: string;
   threadKind: ThreadKindDb;
@@ -448,7 +450,7 @@ export function retryTargetSql(userId: bigint, ref: string): Prisma.Sql {
     SELECT c.id AS "coachMessageId", c."referenceId" AS "coachMessageRef",
            -- (Round 8: a stream the member stopped is over, whether or not its instance saw the beacon.)
            CASE WHEN c.status = 'STREAMING'::"CoachMessageStatus" AND c."stopRequestedAt" IS NOT NULL THEN 'ABORTED' ELSE c.status::text END AS status,
-           c."createdAt", c.status::text AS "rawStatus", c.sentences AS "prevSentences",
+           c."createdAt", c.status::text AS "rawStatus", c.sentences AS "prevSentences", c."promptVersion",
            t.id AS "threadId", t."referenceId" AS "threadRef", t.kind::text AS "threadKind", t."subjectKey",
            q.id AS "qId", q."referenceId" AS "qRef", q.kind::text AS "qKind", q."chipKey" AS "qChipKey", q.ply AS "qPly",
            q.text AS "qText", q."whatIfUci" AS "qWhatIfUci",
@@ -474,6 +476,7 @@ type RetryRow = {
   createdAt: Date | string;
   rawStatus?: string;
   prevSentences?: unknown;
+  promptVersion?: unknown;
   threadId: unknown;
   threadRef: string;
   threadKind: string;
@@ -503,6 +506,7 @@ export async function loadRetryTarget(db: Db, userId: bigint, ref: string): Prom
     status: (STATUSES.has(r.status) ? r.status : "FAILED") as MessageStatusDb,
     createdAt: r.createdAt instanceof Date ? r.createdAt : new Date(r.createdAt),
     counted: r.rawStatus === "ABORTED" && substantive(parseSentences(r.prevSentences ?? null)?.items ?? []),
+    promptVersion: r.promptVersion === null || r.promptVersion === undefined ? null : num(r.promptVersion),
     threadId: BigInt(num(r.threadId)),
     threadRef: r.threadRef,
     threadKind: r.threadKind === "GENERAL" ? "GENERAL" : "GAME",

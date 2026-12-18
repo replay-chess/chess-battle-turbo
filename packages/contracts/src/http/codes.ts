@@ -119,6 +119,8 @@ export const CONFLICT_REASONS = [
   "subscription_disabled",
   "avatar_missing",
   "payment_declined",
+  // P7 coach round 11 (judge 13): CO-4 on an answer it cannot answer again (written under an older prompt version).
+  "not_retryable",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 

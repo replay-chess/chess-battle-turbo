@@ -591,10 +591,10 @@ function inFlightError(ctx: AskCtx): ApiError {
 // ── CO-4 ───────────────────────────────────────────────────────────────────────────────────────────────────────
 /** CO-4: the same pipeline on the original question, the same thread and the same coachMessageRef. */
 export function handleRetry(ctx: AskCtx, ref: string, deps: AskDeps): Promise<Response> {
-  return coachRequestSpan(ctx, { retry: true }, (endRequest) => retryInner(ctx, ref, deps, endRequest));
+  return coachRequestSpan(ctx, { retry: true }, (endRequest) => retryInner(ctx, ref, deps, endRequest, { endpoint: true }));
 }
 
-async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: SpanSetter): Promise<Response> {
+async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: SpanSetter, opts: { endpoint?: boolean } = {}): Promise<Response> {
   const startedAt = deps.perf();
   const viewer = ctx.viewer;
   const flags = await assertCoachEnabled(viewer);
@@ -606,6 +606,9 @@ async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: S
   if (target.status === "STREAMING" && !isStaleStream(target.createdAt, ctx.now)) throw inFlightError(ctx);
   // (Round 9 item J: an answer the member stopped is ABORTED here even when the server finished it first.)
   if (target.status === "COMPLETE") throw new ApiError("conflict", { details: { reason: "already_completed" } });
+  // Round 11 (judge 13): Try again is offered only for an answer of this prompt version (threads.server.ts isRetryable);
+  // the endpoint agrees with what the thread view says.
+  if (opts.endpoint && target.status !== "STREAMING" && target.promptVersion !== PROMPT_VERSION) throw new ApiError("conflict", { details: { reason: "not_retryable" } });
   if (quota.reached) {
     const reached = quota.reached;
     ctx.after(() => captureCoachServerEvent("coach_quota_reached", { scope: reached.scope, period: quota.period }, viewer.ref));

@@ -184,6 +184,24 @@ describe("CoachBubble", () => {
     assert.match(css, /\.co-coach__replay \{/);
   });
 
+  it("round 11 (judge 13): a stored fallback or stopped answer the server says it cannot answer again shows no Try again", () => {
+    const fallback = { ...answer, status: "fallback" as const, sentences: [], verified: false, fallback: fixtureFallback("upstream"), retryable: false };
+    const fb = html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfMessage(fallback), engineLine: G01_ENGINE_LINE, actions: NO_ACTIONS }));
+    assert.match(text(fb), /I’m not certain about this one\./);
+    assert.doesNotMatch(fb, /data-testid="coach-try-again"/);
+    const stopped = { ...answer, status: "aborted" as const, verified: false, sentences: answer.sentences.slice(0, 2), retryable: false };
+    const st = html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfMessage(stopped), engineLine: G01_ENGINE_LINE, actions: NO_ACTIONS }));
+    assert.match(st, /data-testid="coach-stopped">Stopped</);
+    assert.doesNotMatch(st, /data-testid="coach-try-again"/);
+    const failed = { ...answer, status: "failed" as const, verified: false, retryable: false };
+    assert.doesNotMatch(html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfMessage(failed), engineLine: G01_ENGINE_LINE, actions: NO_ACTIONS })), /data-testid="coach-try-again"/);
+    // The server says it can (or an older payload says nothing): the button is there.
+    for (const retryable of [true, undefined]) {
+      const m = { ...fallback, retryable };
+      assert.match(html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfMessage(m), engineLine: G01_ENGINE_LINE, actions: NO_ACTIONS })), /data-testid="coach-try-again"/);
+    }
+  });
+
   it("a stopped answer: the sentences shown, the Stopped caption instead of VERIFIED, Try again", () => {
     const stopped = { ...answer, status: "aborted" as const, verified: false, sentences: answer.sentences.slice(0, 2) };
     const out = html(createElement(bubble.CoachBubble, { view: bubble.bubbleOfMessage(stopped), engineLine: G01_ENGINE_LINE, actions: NO_ACTIONS }));
