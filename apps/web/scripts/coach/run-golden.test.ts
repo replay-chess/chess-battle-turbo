@@ -134,7 +134,7 @@ describe("mock provider: the golden set and the injection corpus", () => {
     assert.equal(g01.kind, "complete");
     // The why chip's claims: the grade (joined with the eval before), the eval after, the engine's move, its line.
     assert.equal(g01.sentences.length, 4, g01.sentences.join(" | "));
-    assert.equal(g01.sentences[0], "19.Qd2 was a miss, and before 19.Qd2 you were clearly better (+2.9 for White).");
+    assert.equal(g01.sentences[0], "19.Qd2 was a miss, and before 19.Qd2 it was about +2.9 for White.");
     assert.match(g01.sentences[3]!, /^The engine's best line from here is 19\.Rxf5 Bh2\+ 20\.Kh1/);
     assert.ok(g01.mention?.hit, "mentions Rxf5, not Qh5 or Kg2");
   });
@@ -283,7 +283,7 @@ describe("fake provider: the real OpenRouter client against the local fake", () 
     assert.equal(report.stats.toolRounds, 0, "no tools any more");
     const g01 = report.results.find((r) => r.id === "g01-36")!;
     assert.equal(g01.kind, "complete");
-    assert.equal(g01.sentences[0], "19.Qd2 was a miss, and before 19.Qd2 you were clearly better (+2.9 for White).");
+    assert.equal(g01.sentences[0], "19.Qd2 was a miss, and before 19.Qd2 it was about +2.9 for White.");
     assert.ok(fake.state.requests.some((r) => r.scenario === "script:catalogue"), "the fake answered from the prompt's claims");
     assert.ok(fake.state.requests.every((r) => (r.body.response_format as { json_schema?: { name?: string } } | undefined)?.json_schema?.name === "coach_answer"));
     assert.ok(report.results.flatMap((r) => r.costSources).includes("usage"), "OpenRouter's usage.cost reaches the guard");

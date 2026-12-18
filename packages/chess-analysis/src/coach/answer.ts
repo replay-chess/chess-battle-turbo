@@ -400,7 +400,8 @@ export function repeatedAtoms(text: string, seen: ReadonlySet<string>): string[]
   // White." after "… though the engine rates it +6.0 for White").
   if (content.filter((a) => !a.startsWith("ng:")).length === 0) {
     const ev = atoms.filter((a) => a.startsWith("ev:"));
-    if (ev.length > 0 && ev.every((a) => seen.has(a)) && !/\b(?:after|before|if|would)\b/i.test(text)) return ev;
+    // (Round 11: a sentence that names a move says more than the eval: "The engine preferred 19.Rxf5, which kept it at …".)
+    if (ev.length > 0 && ev.every((a) => seen.has(a)) && !/\b(?:after|before|if|would)\b/i.test(text) && !/\d+(?:\.|…)(?:O-O|[KQRBNa-h])/.test(text)) return ev;
   }
   return [];
 }
