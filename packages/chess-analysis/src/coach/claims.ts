@@ -26,6 +26,7 @@ import { Chess, type Move, type Square } from "chess.js";
 import { materialBalance, PIECE_VALUE, type PieceType } from "../board";
 import { decodeMove, encodeMove, isMateEval, J, mateMoves, moveLabel, moverAt, type Color } from "../codec";
 import { decisivePly } from "../text/why";
+import { decidingMoment } from "../text/decided";
 import { endingKindOf, endingSentence } from "../text/ending";
 import {
   attackersOf,
@@ -785,15 +786,12 @@ function gameClaims(input: CoachGameInput, b: Builder): void {
   }
 
   // The decisive move (P3's decisivePly, the same rule the review uses); none in a draw or a holdable loss on time.
-  const decided =
-    input.result === "loss"
-      ? decisivePly(input.evals, user, "loss", (q) => moverAt(q, r.startMover))
-      : input.result === "win"
-        ? decisivePly(input.evals, user === "w" ? "b" : "w", "loss", (q) => moverAt(q, r.startMover))
-        : null;
   // Round 8 (run 6: the summary's "decisive" slot named 7.Nc3, the headline 10.Bh6): when no move decided the game
   // (a loss resigned while winning, a draw), the move that turned it: the member's largest win-chance drop (≥ 20 points).
-  const turned = decided === null ? turningPly(input) : null;
+  // Round 11 (judge run 10, finding 9): literally the review headline's function (text/decided.ts `decidingMoment`).
+  const dm = decidingMoment(input.evals, user, input.result, (q) => moverAt(q, r.startMover));
+  const decided = dm && !dm.turned ? dm.ply : null;
+  const turned = dm && dm.turned ? dm.ply : null;
   const k = decided ?? turned;
   if (k !== null && k < n) {
     const t = plyText(k);
