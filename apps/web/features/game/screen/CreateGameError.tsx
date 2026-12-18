@@ -1,0 +1,52 @@
+"use client";
+
+// fix-r11 item 3 (staging 380c3cda: Restart did nothing visible when POST /api/games answered 429 rate_limited, bucket
+// create-game, after ~22 games in 6 minutes): the refusal of the game screen's last Rematch / Restart create, beside its
+// buttons. A 429 shows the standard rate-limit row with the wait (RetryCountdown, "Too many requests. Try again in
+// m:ss"); any other refusal one line with what to do. The buttons stay usable: a press after the wait sends again (a
+// press during it gets the server's answer again, and the row restarts from it).
+import { useEffect } from "react";
+import { formatMmSs } from "@/components/system/countdown";
+import { RetryCountdown } from "@/components/system/RetryCountdown";
+import { notify } from "@/components/ui/toast";
+import { ApiError } from "@/lib/api/errors";
+import { useGame } from "./GameContext";
+
+/** The line for a refusal that is not a 429 (exported for the unit test). */
+export function createErrorLine(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.code === "offline" || err.code === "network") return "You're offline. The new game didn't start; try again when you're back online.";
+    if (err.code === "timeout") return "Starting is taking longer than usual. Try again.";
+    if (err.code === "subscription_required") return "A new game needs a membership.";
+    if (err.status === 409 && err.details?.reason === "already_in_game") return "Finish your game in progress first.";
+  }
+  return "The new game didn't start. Try again.";
+}
+
+export function CreateGameError({ style }: { style?: React.CSSProperties }) {
+  const err = useGame((g) => g.bot?.createError ?? null);
+  if (!err) return null;
+  if (err instanceof ApiError && err.code === "rate_limited") {
+    return <RetryCountdown error={err} routeId="games.create" data-testid="create-game-429" className="g-create-err" />;
+  }
+  return (
+    <p role="alert" className="g-soft" style={{ margin: 0, fontSize: "0.8125rem", ...style }} data-testid="create-game-error">
+      {createErrorLine(err)}
+    </p>
+  );
+}
+
+/** The refusal as one sentence with the wait (a toast where there is no room for the row: the phone's action bar). */
+export function createErrorToast(err: unknown): string {
+  if (err instanceof ApiError && err.code === "rate_limited") return `Too many requests. Try again in ${formatMmSs(err.retryAfterSec ?? 60)}.`;
+  return createErrorLine(err);
+}
+
+/** The same refusal as a toast, once per refusal (the in-game action bar on phones). */
+export function useCreateGameErrorToast(enabled: boolean): void {
+  const err = useGame((g) => g.bot?.createError ?? null);
+  useEffect(() => {
+    if (!enabled || !err) return;
+    notify.error(createErrorToast(err), { id: "create-game-error" });
+  }, [enabled, err]);
+}

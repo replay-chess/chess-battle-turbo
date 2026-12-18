@@ -345,7 +345,12 @@ export function useQueue({ params, enabled, rating, preview }: UseQueueOptions):
     const body = target.body;
     mutateBot(body, {
       onSuccess: (game) => router.replace(`/game/${game.ref}`),
-      onError: (err) => dispatch({ type: "bot_failed", detail: err instanceof ApiError ? `${err.status}:${err.code}` : "client" }),
+      onError: (err) =>
+        dispatch({
+          type: "bot_failed",
+          detail: err instanceof ApiError ? `${err.status}:${err.code}` : "client",
+          ...(err instanceof ApiError && err.code === "rate_limited" ? { retryAt: Date.now() + (err.retryAfterSec ?? 60) * 1000 } : {}),
+        }),
     });
   }, [enabled, model.state, mutateBot, params, preview, rating, router]);
 

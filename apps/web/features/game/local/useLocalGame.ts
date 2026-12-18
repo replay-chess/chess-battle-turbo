@@ -54,8 +54,8 @@ import { useBotEngine, type BotEngine } from "./useBotEngine";
 
 export interface LocalControllerDeps {
   engine: BotEngine;
-  /** POST /api/games for a rematch / restart; navigates to the new game on success; `onError` when it failed. */
-  createGame(body: GameCreateInput, onError?: () => void): void;
+  /** POST /api/games for a rematch / restart; navigates to the new game on success; `onError` with the refusal. */
+  createGame(body: GameCreateInput, onError?: (err: unknown) => void): void;
   /** POST /api/games/<ref>/complete with the 1 s / 4 s / 15 s retries. */
   complete(body: CompleteBody): Promise<CompleteResponse>;
   now(): number;
@@ -849,9 +849,10 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
     // One create at a time; the buttons read `bot.creating` for their busy state until the new game's page replaces
     // this one (fix-b, staging m13: Restart took ~5 s with no feedback). A failure clears it (the error UI answers).
     if (store.getState().bot?.creating) return;
-    setBot({ creating: reason });
-    const failed = () => {
-      setBot({ creating: null });
+    setBot({ creating: reason, createError: null });
+    const failed = (err: unknown) => {
+      // fix-r11 item 3: the refusal is shown beside the buttons (a 429's wait, or the error line); they stay usable.
+      setBot({ creating: null, createError: err ?? new Error("create failed") });
       // fix-r10 (staging: the first Restart on a stuck page did nothing): a refused create means the server's game is
       // not what this page shows; take its state, so the next press works on the real game.
       void reconcile();
@@ -879,7 +880,7 @@ export function useLocalGame(snapshot: GameSnapshot): GameController {
     snapshot.you.role === "player"
       ? createLocalController(snapshot, {
           engine,
-          createGame: (body, onError) => create.mutate(body, { onError: () => onError?.() }),
+          createGame: (body, onError) => create.mutate(body, { onError: (err) => onError?.(err) }),
           complete: (body) =>
             complete.mutateAsync(body).then((r) => {
               // P8: the legend reveal for the result card's teaser (legend games only).

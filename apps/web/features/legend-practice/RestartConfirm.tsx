@@ -14,6 +14,7 @@ import { splitMoves } from "@repo/game-core/rules/chess";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/components/ui/use-media-query";
+import { CreateGameError, useCreateGameErrorToast } from "@/features/game/screen/CreateGameError";
 import { useController, useGame } from "@/features/game/screen/GameContext";
 import { IconHint, IconReload, IconUndo } from "@/features/game/screen/icons";
 import { BUTTONS } from "@/features/game/copy";
@@ -59,6 +60,8 @@ export function LegendInGameActions({ legend, variant }: { legend: LegendBlock; 
   const [confirm, setConfirm] = useState(false);
   const [assists, setAssistsState] = useState(() => controller.assistsOn?.() ?? false);
   const stack = useMediaQuery(STACK_QUERY);
+  // fix-r11 item 3: a refused Restart says why: the row beside the buttons in the side panel, a toast on the phone bar.
+  useCreateGameErrorToast(variant === "bar");
   const cls = variant === "row" ? "g-act g-grow2" : "g-foot__btn";
   const sfx = variant === "bar" ? "-bar" : "";
   const size = variant === "row" ? 16 : 18;
@@ -159,6 +162,7 @@ export function LegendInGameActions({ legend, variant }: { legend: LegendBlock; 
         <IconHint size={size} />
         {variant === "bar" ? "Assists" : null}
       </button>
+      {variant === "row" ? <CreateGameError style={{ flexBasis: "100%" }} /> : null}
     </>
   );
 }

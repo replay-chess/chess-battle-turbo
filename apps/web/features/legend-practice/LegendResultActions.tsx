@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import type { LegendBlock } from "@repo/contracts/http/games";
 import { gamePgnHref } from "@/lib/api/queries/games";
 import { BUTTONS, colorName } from "@/features/game/copy";
+import { CreateGameError } from "@/features/game/screen/CreateGameError";
 import { useController, useGame } from "@/features/game/screen/GameContext";
 import { IconDownload, IconLink, IconReload, IconShare } from "@/features/game/screen/icons";
 
@@ -99,6 +100,7 @@ export function LegendResultActions({ legend }: { legend: LegendBlock }) {
           {creating === "restart" ? BUTTONS.starting : BUTTONS.restart}
         </button>
       </div>
+      <CreateGameError />
       {aborted ? null : (
         <div className="g-cta__row">
           {next ? (

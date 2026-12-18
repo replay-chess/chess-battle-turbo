@@ -18,6 +18,7 @@ import { BUTTONS, copyCtx, newGameHref, ratingChangeLine, REMATCH_CLOSED, result
 import { usePlaysAs } from "./playsAsContext";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useRatingResult } from "../live/ratingResults";
+import { CreateGameError } from "./CreateGameError";
 import { useController, useGame, useView } from "./GameContext";
 import type { GameState } from "@repo/game-core/machine/types";
 import { rematchWindowEndsAt } from "../rechallenge";
@@ -312,6 +313,7 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
                       {creating === "restart" ? BUTTONS.starting : BUTTONS.restart}
                     </button>
                   ) : null}
+                  <CreateGameError style={{ flexBasis: "100%" }} />
                 </>
               ) : null}
               {tournament ? (

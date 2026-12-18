@@ -102,6 +102,11 @@ export interface BotView {
   /** A Rematch / Restart create is in flight (fix-b, staging m13: the buttons show a busy state until the new game opens). */
   creating?: "rematch" | "restart" | null;
   /**
+   * fix-r11 item 3 (staging 380c3cda: Restart did nothing visible when POST /api/games answered 429): the refusal of the
+   * last Rematch / Restart create (the api client's error), shown beside the buttons until the next press.
+   */
+  createError?: unknown;
+  /**
    * fix-r6 (staging m3: after a reload the bot clock showed the server's checkpoint, seconds higher, for 80–300 ms):
    * true from the first render until the local controller resumed from the device's journal; the clocks hide their
    * digits meanwhile, so they never count up.

@@ -171,7 +171,7 @@ export function QueueCard({ model, params, preview, onCancel, onRetry, onPlayBot
             <BackToPlay params={params} />
           </>
         );
-      } else if (err?.kind === "rate_limited" && err.retryAt !== undefined) {
+      } else if ((err?.kind === "rate_limited" || err?.kind === "bot_failed") && err.retryAt !== undefined) {
         detail = null;
         actions = <RateLimited retryAt={err.retryAt} onRetry={onRetry} frozenNow={frozenNow} />;
       } else if (err?.kind === "moved") {
