@@ -77,7 +77,7 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { withSentry } from "@/lib/sentry/lazy";
 import { coachBreaker, type Breaker, type BreakerState } from "./breaker.server";
-import { coachBurstRateLimit } from "./limits.server";
+import { coachBurstRateLimit, refundFreeAnswer } from "./limits.server";
 import { refundRateLimit } from "@/lib/rate-limit-db";
 import { fallbackText } from "./copy";
 import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalContextSince, generalPlyView, loadCoachGame, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
@@ -699,6 +699,8 @@ async function replayResponse(
     writer.send("quota", quota.quota);
     writer.send("done", { verified: answer.verified, counted: false, truncated: answer.status === "ABORTED" || answer.status === "FAILED", stopped: answer.status === "ABORTED" });
   }
+  // Round 11 (judge 14): a replay is free (no model call, not counted): its burst hit goes back.
+  ctx.after(() => refundFreeAnswer(ctx.viewer));
   ctx.after(() =>
     captureCoachServerEvent(
       "coach_answer_completed",
@@ -1593,6 +1595,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // Round 9 item J (run 8: Stop then Try again → 429 coach-burst): an attempt stopped before any text gives its burst
     // hit back.
     if (end.kind === "aborted" && sentences.length === 0) ctx.after(() => refundRateLimit(coachBurstRateLimit(), { clerkUserId: p.viewer.clerkUserId, ip: null }));
+    // Round 11 (judge 14): an answer that made no model call and was not counted (reused, help, off-topic, stored)
+    // gives its burst hit back, within the `coach-free` bucket.
+    else if (!counted && calls.length === 0 && end.kind !== "error") ctx.after(() => refundFreeAnswer(p.viewer));
     const reason = end.kind === "fallback" ? end.reason : null;
     // FIX-C (run 1 Q4, Q9): the engine line shown must answer the question (the typed what-if's own line), or the
     // copy says plainly that the coach could not answer it.
