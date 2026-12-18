@@ -49,4 +49,14 @@ test("a resigned legend game reloaded at once is finished; opened later it names
   await expect(zone).toBeVisible({ timeout: 60_000 });
   await expect(zone).toContainText(/Topalov won by resignation on move \d+\./);
   await expect(zone).not.toContainText("Engine");
+
+  // fix-r9 item 4: the same name wherever the game is shown: the review's player card and the games list.
+  const review = await page.request.get(`/api/review/${ref}`);
+  if (review.status() === 200) {
+    const body = (await review.json()) as { data: { players: { w: { name: string }; b: { name: string } }; you: "w" | "b" } };
+    const opp = body.data.you === "w" ? body.data.players.b : body.data.players.w;
+    expect(opp.name, "the review names the legend's side").toBe("Topalov");
+  }
+  const list = (await (await page.request.get("/api/me/games?limit=5")).json()) as { data: { ref: string; opponent: { name: string } }[] };
+  expect(list.data.find((r) => r.ref === ref)?.opponent.name, "the games list names the legend's side").toBe("Topalov");
 });

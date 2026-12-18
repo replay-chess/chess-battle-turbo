@@ -213,6 +213,43 @@ test.describe("install prompt @p11", () => {
     await expect(page.getByTestId("account-item-install")).toHaveCount(0);
   });
 
+  // fix-r9 item 6 (staging c2ef30cd: the prompt came back after "Not now", on Home and later on the profile, where it
+  // covered the membership card). Not now holds for 14 days (plan S22) across client navigations and full loads, and the
+  // automatic prompt is shown on Home only (the popover is drawn for V3Home, left 232 / top 72): never over another
+  // page's content. Explicit opens (account menu, Settings) still work anywhere.
+  test("Not now is remembered across navigations and loads; the automatic prompt shows on Home only (member A)", async ({ page }) => {
+    test.setTimeout(240_000);
+    await seedInstallState(page, { visits: 1 });
+    await signInMember(page, "A", "/settings");
+    await installRootReady(page);
+    await fireBeforeInstallPrompt(page, "accepted");
+    const prompt = page.getByTestId(PROMPT);
+    await page.waitForTimeout(1_500);
+    await expect(prompt, "not on Settings: the popover is drawn for Home").toHaveCount(0);
+
+    await page.goto("/home", { waitUntil: "domcontentloaded" });
+    await installRootReady(page);
+    await fireBeforeInstallPrompt(page, "accepted");
+    await expect(prompt).toBeVisible();
+    await prompt.getByRole("button", { name: "Not now" }).click();
+    await expect(prompt).toHaveCount(0);
+
+    // A client navigation (the sidebar) and back, then full loads of Home and the profile: never again.
+    for (const step of ["client", "home", "profile", "home"] as const) {
+      if (step === "client") {
+        await page.locator('a[href^="/train"]').filter({ visible: true }).first().click();
+        await page.waitForURL(/\/train/, { timeout: 60_000 });
+        await page.goBack();
+      } else {
+        await page.goto(step === "home" ? "/home" : "/profile", { waitUntil: "domcontentloaded" });
+        await installRootReady(page);
+        await fireBeforeInstallPrompt(page, "accepted");
+      }
+      await page.waitForTimeout(1_500);
+      await expect(prompt, `after Not now (${step})`).toHaveCount(0);
+    }
+  });
+
   test("first visit: no prompt until the first game is done; never on a board route", async ({ page, telemetry }) => {
     test.setTimeout(360_000);
     await seedInstallState(page, { visits: 0, firstGameDone: false });

@@ -42,6 +42,7 @@ import { getAttemptsScheduler, installAttemptsSync } from "@/lib/offline/attempt
 import { markStaleEverywhere } from "@/lib/offline/crossTab";
 import { pendingAttempts, subscribeOutbox } from "@/lib/offline/outbox";
 import { saveSessionSnapshot } from "@/lib/offline/snapshots";
+import { noteRunnerProgress, withRunnerProgress } from "@/features/train/runner-progress";
 import { registerPageShortcuts, TRAINER_SHORTCUTS } from "@/lib/shell/shortcuts";
 import { useStore } from "zustand";
 import { RunnerProvider, type ReportReason, type RunnerContextValue, type RunnerUi } from "./context";
@@ -102,7 +103,8 @@ export function TrainerRunner({ payload, userRef, source, created = false, initi
   const router = useRouter();
   const isDemo = demo !== undefined;
   const [store, setStore] = useState<RunnerStore>(() => {
-    const s = createRunnerStore({ payload });
+    // fix-r9 item 3: Back / Forward hand back the first load's payload; this tab's own progress in the session wins.
+    const s = createRunnerStore({ payload: demo ? payload : withRunnerProgress(payload) });
     if (demo) applyScript(s, demo.script);
     return s;
   });
@@ -142,9 +144,10 @@ export function TrainerRunner({ payload, userRef, source, created = false, initi
     let cancelled = false;
     void pendingAttempts(userRef).then((entries) => {
       if (cancelled) return;
-      const m = mergeOutbox(payload, entries);
-      if (m.resumeIndex > payload.resumeIndex || m.pendingAgain.length) {
-        setStore(createRunnerStore({ payload, resumeIndex: m.resumeIndex, pendingAgain: m.pendingAgain }));
+      const base = withRunnerProgress(payload);
+      const m = mergeOutbox(base, entries);
+      if (m.resumeIndex > base.resumeIndex || m.pendingAgain.length) {
+        setStore(createRunnerStore({ payload: base, resumeIndex: m.resumeIndex, pendingAgain: m.pendingAgain }));
       }
       setUi((u) => ({ ...u, pending: entries.filter((e) => e.attempt.sessionRef === payload.ref).length }));
     });
@@ -152,6 +155,16 @@ export function TrainerRunner({ payload, userRef, source, created = false, initi
       cancelled = true;
     };
   }, [isDemo, qc, payload, userRef]);
+
+  // ── fix-r9 item 3: where this tab got to (a later mount from the router's cache starts there) ──
+  useEffect(() => {
+    if (isDemo) return;
+    const note = (st: ReturnType<RunnerStore["getState"]>) =>
+      noteRunnerProgress(payload.ref, { items: st.items, index: st.index, solveStreak: st.solveStreak, rating: st.rating, capRemaining: st.capRemaining });
+    return store.subscribe((st, prev) => {
+      if (st.index !== prev.index || st.items !== prev.items || st.solveStreak !== prev.solveStreak || st.rating !== prev.rating || st.capRemaining !== prev.capRemaining) note(st);
+    });
+  }, [isDemo, store, payload.ref]);
 
   // ── the outbox: tab-wide reactions, this session's results (rating chip, cap, milestones), the pending count ──
   useEffect(() => {

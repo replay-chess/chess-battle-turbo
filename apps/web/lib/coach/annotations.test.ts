@@ -3,7 +3,8 @@
 // arrow of its first sentence with its fourth.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { annotationFrames, drawableFromBoard, moveLabelsOf, sentenceAnnotation } from "./ask.server";
+import { annotationFrames, moveLabelsOf, sentenceAnnotation } from "./ask.server";
+import { drawableAnnotation, drawableFromBoard } from "./drawable";
 
 // After 1.e4 e6 2.d4: Black to move on move 2, the pawn on e6 (so "e5" is legal here as e6-e5).
 const ASKED = "rnbqkbnr/pppp1ppp/4p3/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2";
@@ -80,5 +81,23 @@ describe("a replayed answer's annotation goes back to its sentences", () => {
       { i: 1, arrows: [ann.arrows[0]], squares: [], line: null },
     ]);
     assert.deepEqual(annotationFrames([], ann), []);
+  });
+});
+
+// fix-r9 item 2 (staging c2ef30cd: on /coach the board showed "After 10.Bxe7 · Black to move" and a saved answer about
+// "1…e5" drew e6→e5 there): a stored annotation is checked against the board it is shown on, when it is read.
+describe("a stored annotation on the board it is shown on", () => {
+  const AFTER_BXE7 = "r1bqk2r/pp2Bppp/2n1p3/3p4/3P4/2N2N2/PP3PPP/R2QKB1R b KQkq - 0 10";
+  const stored = { arrows: [{ from: "e6", to: "e5", tone: "neutral" as const }], squares: [] as string[], line: null };
+  it("a move of another position (numbered for another ply) is dropped, even when it is legal here", () => {
+    assert.equal(drawableAnnotation(stored, AFTER_BXE7, [{ text: "Your opponent resigned after 1…e5.", checks: [game("e5")] }]), null);
+  });
+  it("a move the sentences name for this position stays; one no sentence names goes", () => {
+    const ok = drawableAnnotation(stored, AFTER_BXE7, [{ text: "Here e5 frees the bishop.", checks: [game("e5")] }]);
+    assert.deepEqual(ok?.arrows, stored.arrows);
+    assert.equal(drawableAnnotation(stored, AFTER_BXE7, [{ text: "Here Qxe7 is forced.", checks: [game("Qxe7")] }]), null);
+  });
+  it("an illegal arrow on this board is dropped", () => {
+    assert.equal(drawableAnnotation({ ...stored, arrows: [{ from: "e2", to: "g4", tone: "neutral" as const }] }, AFTER_BXE7, [{ text: "Qg4 wins.", checks: [game("Qg4")] }]), null);
   });
 });

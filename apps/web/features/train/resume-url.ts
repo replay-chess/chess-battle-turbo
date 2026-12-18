@@ -5,8 +5,12 @@
 // refresh of the route (a theme switch's navigation, a dev Fast Refresh) rendered that URL again: create-or-resume made
 // a new session and abandoned the one the member was on (regression, P5 INTEGRATE-2 smoke T7: a Pins session abandoned
 // 315 ms after it started, the member sent to /train). With null, Next copies its internals and syncs the router.
-export type HistoryLike = Pick<History, "replaceState">;
+// fix-r9 item 3: written after Next's router has patched history (lib/navigation/replace-url.ts), or the entry lost
+// Next's marker on a full load and Back to the runner kept the page that was left.
+import { replaceUrlAfterRouter, type HistoryLike } from "@/lib/navigation/replace-url";
 
-export function setResumeUrl(url: string, history: HistoryLike = window.history): void {
-  history.replaceState(null, "", url);
+export type { HistoryLike };
+
+export function setResumeUrl(url: string, history?: HistoryLike, defer?: (fn: () => void) => void): void {
+  replaceUrlAfterRouter(url, history, defer);
 }

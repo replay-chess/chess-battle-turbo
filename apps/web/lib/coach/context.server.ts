@@ -23,6 +23,7 @@
 // Q-W1 (lib/coach/weakness.server.ts `hasCoachWeakness`, only with the `weakness` flag on): a READY profile with rows or
 // a preliminary one shows "What should I study this week?" (§4.3). The general facts read the profile in the ask
 // pipeline (ask.server.ts `loadContext`).
+import { gameOpponentName } from "@/lib/games/legend-opponent";
 import type { CoachContext, CoachMessageView, PlyView } from "@repo/contracts/http/coach";
 import { COACH_CONTEXT_MESSAGES_MAX } from "@repo/contracts/http/coach";
 import { COACH_QUESTION_MAX_CHARS } from "@repo/contracts/limits";
@@ -78,6 +79,8 @@ export async function assertCoachEnabled(viewer: Viewer, flags?: FlagValues): Pr
 type AnalysisStatusName = CoachContext["analysis"]["status"];
 
 export type CoachGameRow = {
+  positionTitle?: string | null;
+  botElo?: number | null;
   gameId: bigint;
   ref: string;
   analysisStatus: string;
@@ -117,7 +120,7 @@ export type CoachGameRow = {
 const GAME_COLUMNS = Prisma.sql`
   g.id AS "gameId", g."referenceId" AS ref, ${effectiveAnalysisStatusSql()} AS "analysisStatus",
   g."startingFen", g."startPly", g.moves, g."endMethod"::text AS "endMethod", g."timeClass"::text AS "timeClass",
-  g."ecoCode", g."openingName", g.mode::text AS mode,
+  g."ecoCode", g."openingName", g.mode::text AS mode, g.meta->'position'->>'name' AS "positionTitle", g."botElo",
   gp.color, gp.result::text AS result, gp."endedAt", gp."opponentName", gp."ratingBefore", gp."opponentRating", gp.accuracy,
   CASE WHEN g.source <> 'REPLAY' THEN NULLIF(CASE gp.color WHEN 'w' THEN g."whiteName" ELSE g."blackName" END, '') END AS "playerHandle",
   a."gradedPlies", a."totalPlies", a.evals, a.best, a.judgements, a.lines, a."middlegamePly", a."endgamePly",
@@ -268,7 +271,8 @@ export function coachGameOf(row: CoachGameRow): CoachGame {
     gameId: row.gameId,
     ref: row.ref,
     input,
-    opponentName: row.opponentName,
+    // fix-r9 item 4: a legend game names the legend's side (the thread title "Your game vs Topalov", the board bar).
+    opponentName: gameOpponentName({ mode: typeof row.mode === "string" ? row.mode : null, positionTitle: typeof row.positionTitle === "string" ? row.positionTitle : null, color: userColor, opponentName: row.opponentName ?? "", botElo: row.botElo ?? null }),
     userName: typeof row.playerHandle === "string" && row.playerHandle.trim() ? row.playerHandle.trim().slice(0, 120) : null,
     userRating: intOrNull(row.ratingBefore),
     opponentRating: intOrNull(row.opponentRating),

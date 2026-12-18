@@ -25,7 +25,7 @@ import { isValidTimeZone } from "@repo/chess-training/tz";
 import { ApiError } from "@/lib/api/api-error";
 import { fnv1a64 } from "@/lib/api/etag";
 import type { Viewer } from "@/lib/auth/viewer";
-import { legendOpponentName } from "@/lib/games/legend-opponent";
+import { gameOpponentName } from "@/lib/games/legend-opponent";
 import { isProvisional } from "@repo/game-core/rating/game";
 import type { GamesDb } from "@/lib/games/snapshot.server";
 import {
@@ -156,7 +156,8 @@ export function opponentProvisional(
 export function gameRowOf(row: ArchiveRow, nowMs: number, timeZone = "UTC"): GameRowDTO {
   const kind = opponentKindOf({ opponentUserId: row.opponentUserId, mode: row.mode, source: row.source, opponentIsLegend: false });
   // A legend game names the legend the engine played, not "Engine 2200" (fix-r5 F8).
-  const name = legendOpponentName({ ...row, opponentName: row.opponentName.trim() }).slice(0, 120) || (kind === "bot" ? "Engine" : "Opponent");
+  // fix-r9 item 4: the one naming rule (a plain bot game is "Engine <n>", never the bot account's "Chess Bot").
+  const name = gameOpponentName({ ...row, opponentName: row.opponentName.trim() }).slice(0, 120) || (kind === "bot" ? "Engine" : "Opponent");
   const tc = tcOf({ timeClass: row.timeClass, initialTimeSeconds: row.initialTimeSeconds, incrementSeconds: row.incrementSeconds });
   // The shared rule (opening-name.ts): a stored proper name as it is, else the book's line for the moves, else the
   // provider's name without its move tail (names stored from a Chess.com slug before the fix).

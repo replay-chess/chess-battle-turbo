@@ -62,6 +62,8 @@ export interface FlushDeps {
   store: KeyValueStore | null;
   complete(ref: string, body: CompleteBody): Promise<CompleteResponse>;
   now(): number;
+  /** The tab's current path (null outside a browser). */
+  path?: () => string | null;
 }
 
 export interface FlushResult {
@@ -76,6 +78,7 @@ const defaultDeps = (): FlushDeps => ({
   // One attempt per flush: the next load or `online` event is the retry.
   complete: (ref, body) => completeBotGameRequest(ref, body, []),
   now: () => Date.now(),
+  path: () => (typeof window === "undefined" ? null : window.location.pathname),
 });
 
 let running: Promise<FlushResult> | null = null;
@@ -96,7 +99,9 @@ export async function flushPendingBotCompletes(deps: FlushDeps = defaultDeps()):
       }
       continue;
     }
-    if (inFlight.has(ref) || owned.has(ref)) {
+    // fix-r9 item 1: the game page of this ref is the page being loaded, but its screen may mount after this flush (its
+    // chunk still on the way): the page owns the end it is about to show, so the flush never takes it away from it.
+    if (inFlight.has(ref) || owned.has(ref) || deps.path?.() === `/game/${ref}`) {
       result.kept.push(ref);
       continue;
     }

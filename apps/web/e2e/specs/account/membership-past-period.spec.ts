@@ -33,9 +33,9 @@ test("a past period end on an active plan is never shown as a renewal to come", 
     await page.goto("/settings/membership", { waitUntil: "domcontentloaded" });
     const sub = page.getByTestId("mb-plan-sub");
     await expect(sub).toBeVisible({ timeout: 60_000 });
-    await expect(sub).toContainText(PAST);
-    await expect(sub).not.toContainText(/Renews on|Renewal due/);
-    await expect(sub).toContainText(/ended/i);
+    // fix-r9 item 5: one plain line, no stale date presented as a field.
+    await expect(sub).toHaveText("We haven't been able to confirm your renewal yet. Your access continues.");
+    await expect(sub).not.toContainText(PAST);
     return;
   }
   await signIn(page, me.email, "", { landing: "/home" });
@@ -43,13 +43,15 @@ test("a past period end on an active plan is never shown as a renewal to come", 
   await page.goto(`/profile/${ref}`, { waitUntil: "domcontentloaded" });
   const end = page.getByTestId("membership-period-end");
   await expect(end).toBeVisible({ timeout: 60_000 });
-  // The label above the date says it has passed.
+  // fix-r9 item 5: the field says the renewal is being confirmed (never a stale date), and one plain line explains.
   const label = end.locator("xpath=preceding-sibling::p[1]");
-  await expect(label).not.toHaveText(/renews on|renewal due/i);
-  await expect(label).toHaveText(/ended/i);
-  await expect(end).toContainText(PAST);
+  await expect(label).toHaveText(/^renewal$/i);
+  await expect(end).toHaveText("Being confirmed");
+  await expect(page.getByTestId("membership-renewal-note")).toHaveText("We haven't been able to confirm your renewal yet. Your access continues.");
   // The cancel tile never promises access until a date already gone.
   const cancel = page.getByTestId("cancel-subscription");
   await expect(cancel).toBeVisible();
   await expect(cancel).not.toContainText(PAST);
+  await expect(cancel).not.toContainText(/period/i);
+  await expect(cancel).toContainText("Cancel membership");
 });

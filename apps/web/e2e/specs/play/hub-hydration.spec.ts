@@ -6,6 +6,8 @@
 import type { Page } from "@playwright/test";
 import { dbFixtureUnavailable, endStaleLiveGames } from "../../fixtures/db";
 import { expect, test } from "./_lib/challenge";
+import { signIn } from "../../fixtures/auth";
+import { poolEmail, poolSlot } from "../../fixtures/users";
 
 /**
  * Holds every Next chunk back until `release()` (fix-r8: a fixed 3 s hold raced the server's stream under load: the
@@ -29,9 +31,18 @@ async function holdScripts(page: Page): Promise<{ release: () => void; hold: () 
 }
 
 test.describe("the hub's primary action before hydration @p9", () => {
-  test("each tab's CTA is disabled and pending until the page is live; one click then creates the link", async ({ authedPage: page }) => {
+  // fix-r9: the held chunks are routed in the page; once the app's service worker controls the context it answers the
+  // chunks from its cache and the route never sees them, so the page hydrated at once on a later tab (the flake: a
+  // hydrated, disabled-for-another-reason CTA with no pending look). Seen the same way in legend-resign-reload.spec.
+  test.use({ serviceWorkers: "block" });
+  // fix-r9: this worker's own pool member, not member A. A is also the member of challenge.spec, which a second worker
+  // runs at the same time: its live game made this hub's CTA "finish your game first" (disabled for that reason, no
+  // pending look), so the server-markup check failed only when the two overlapped (reg fin-p9).
+  test("each tab's CTA is disabled and pending until the page is live; one click then creates the link", async ({ page }, testInfo) => {
     test.setTimeout(180_000);
-    if (!dbFixtureUnavailable()) await endStaleLiveGames([process.env.E2E_USER_A_EMAIL!]);
+    const email = poolEmail(poolSlot(testInfo.parallelIndex, 0));
+    await signIn(page, email, "");
+    if (!dbFixtureUnavailable()) await endStaleLiveGames([email]);
     const scripts = await holdScripts(page);
     for (const tab of ["online", "bot", "legend"] as const) {
       scripts.hold();

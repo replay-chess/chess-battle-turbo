@@ -2,7 +2,7 @@
 
 import { ArrowRight, CreditCard, LifeBuoy } from "lucide-react";
 import { PLAN_NAME, describePlanPrice } from "@/lib/billing/plans";
-import { SUPPORT_EMAIL, formatBillingDate, periodEndPassed, renewalLabel, trialMembershipCopy } from "@/lib/billing/copy";
+import { SUPPORT_EMAIL, formatBillingDate, periodEndPassed, renewalLabel, RENEWAL_BEING_CONFIRMED, trialMembershipCopy } from "@/lib/billing/copy";
 import type { StoreSubscription } from "@/lib/stores/useUserStore";
 
 type Badge = { label: string; tone: "active" | "warning" };
@@ -66,7 +66,7 @@ export function MembershipCard({
       ? "Access"
       : baseBadge.label === "Cancelling"
         ? periodEndPassed(periodEnd)
-          ? "Period ended"
+          ? "Access"
           : "Access until"
         : renewalLabel(periodEnd);
   const dateValue = trialCopy
@@ -74,7 +74,11 @@ export function MembershipCard({
     : ended
       ? "Ended"
       : periodEnd
-        ? formatBillingDate(periodEnd)
+        ? periodEndPassed(periodEnd)
+          ? baseBadge.label === "Cancelling"
+            ? "Ending now"
+            : RENEWAL_BEING_CONFIRMED
+          : formatBillingDate(periodEnd)
         : "—";
   // The portal route resolves the customer from the signed-in user itself.
   const portalHref = "/api/customer-portal";

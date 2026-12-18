@@ -67,8 +67,8 @@ export function ProfileHeader({ body, mode, viewer, presence, onCopyLink, onTogg
           {p.displayName}
         </h1>
         <p className="pf-meta text-label text-cb-text-soft" data-testid="profile-meta">
-          <span className="pf-meta-wide">{metaLine(body)}</span>
-          <span className="pf-meta-narrow">{compactMetaLine(body)}</span>
+          <span className="pf-meta-wide">{metaLine(body, mode)}</span>
+          <span className="pf-meta-narrow">{compactMetaLine(body, mode)}</span>
         </p>
         <div className="pf-chips mt-2 flex flex-wrap gap-2" data-testid="profile-linked">
           {p.linked.map((l) => (

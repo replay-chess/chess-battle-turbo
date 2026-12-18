@@ -13,6 +13,7 @@
 //   Online → /play/online?tc=&pos=&color= (prefetched on intent; no request here)
 // Every option change is remembered through WP-H's store (`useSetPlayPref`: debounced PATCH, sibling tabs) and written
 // to the URL with `history.replaceState`.
+import { replaceUrlAfterRouter } from "@/lib/navigation/replace-url";
 import { useGuardedPush } from "./useGuardedPush";
 import { useEffect, useState } from "react";
 import { useHydrated } from "@/lib/hooks/useHydrated";
@@ -216,7 +217,8 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
     if (demo) return;
     trackHub("play_hub_viewed", { tab: sel.tab, source: initial.source, has_live_game: initial.liveGame !== null });
     const search = hubSearch(initial.overrides, sel.tab);
-    if (window.location.search !== search) window.history.replaceState(null, "", `${window.location.pathname}${search}`);
+    // fix-r9: after Next's router patched history (a mount-time rewrite on a full load broke Back to this page).
+    if (window.location.search !== search) replaceUrlAfterRouter(`${window.location.pathname}${search}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per page view, with the first render's values
   }, []);
 

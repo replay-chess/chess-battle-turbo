@@ -17,7 +17,7 @@ import {
   yearlySavePercent,
 } from "@/lib/billing/format";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
-import { MONEY_BACK_DAYS, periodEndPassed, SUPPORT_EMAIL } from "@/lib/billing/copy";
+import { MONEY_BACK_DAYS, periodEndPassed, RENEWAL_UNCONFIRMED, SUPPORT_EMAIL } from "@/lib/billing/copy";
 
 /**
  * The refund sentence of the cancel flow (§4.17 "keep note"). It says what the published Terms and Help say (P11 Q6:
@@ -95,11 +95,11 @@ function planTitle(view: MembershipView): string {
 
 /**
  * "Renews on 12 Nov 2026", or for a period end already past (an active plan whose renewal is not confirmed yet; access
- * continues): "Renewal pending · the last period ended 22 Nov 2026" (fix-r8 A8).
+ * continues): the plain RENEWAL_UNCONFIRMED line, never a stale date (fix-r8 A8, fix-r9 item 5).
  */
 function renewalSub(end: string | null, ctx: DateCtx): string {
   return periodEndPassed(end, (ctx.now ?? new Date()).getTime())
-    ? `Renewal pending · the last period ended ${longDate(end, ctx)}`
+    ? RENEWAL_UNCONFIRMED
     : `Renews on ${longDate(end, ctx)}`;
 }
 
@@ -127,6 +127,8 @@ export function planCardCopy(view: MembershipView, ctx: DateCtx): PlanCardCopy {
     case "trial_cancelled":
       return { title, line: `Your trial ends on ${shortDate(view.trial.endsAt ?? end, ctx)}`, sub: "You won't be charged. Everything works until then." };
     case "cancelling":
+      // fix-r9 item 5: a cancelled plan whose period end has passed (the end not processed yet) shows no stale date.
+      if (periodEndPassed(end, (ctx.now ?? new Date()).getTime())) return { title, line: "Ending now", sub: "Nothing more is charged." };
       return {
         title,
         line: `Ends on ${longDate(end, ctx)}`,

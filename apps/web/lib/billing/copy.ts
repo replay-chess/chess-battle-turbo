@@ -237,15 +237,25 @@ export function periodEndPassed(periodEnd: string | null | undefined, now: numbe
 }
 
 /**
- * The label of an active plan's period end. fix-r7 (staging run 9: "Renews on Nov 22, 2026" on 17 Dec 2026) and fix-r8
- * (staging 59201199: "Renewal due Nov 22, 2026 · Active" still read as a renewal to come): a period end already past
- * while the plan is still `active` means the renewal has not been confirmed yet (a provider event still to arrive, a
- * charge being retried); access continues. The label states what is true of that date: the period ended then.
- * Provider-neutral: it reads only the stored period end.
+ * The label of an active plan's renewal field. fix-r7/fix-r8/fix-r9 (staging: a past "Renews on", then "Renewal due",
+ * then "PERIOD ENDED Nov 22 · STATUS Active", which read as a contradiction): a period end already past while the plan is
+ * still `active` means the renewal has not been confirmed yet (a provider event still to come, a charge being retried;
+ * access continues, isEntitled). The field then says so instead of showing a stale date: "Renewal · Being confirmed"
+ * (renewalValue), with the plain line RENEWAL_UNCONFIRMED under the card. Provider-neutral: the stored period end only.
  */
-export function renewalLabel(periodEnd: string | null | undefined, now: number = Date.now()): "Renews on" | "Period ended" {
-  return periodEndPassed(periodEnd, now) ? "Period ended" : "Renews on";
+export function renewalLabel(periodEnd: string | null | undefined, now: number = Date.now()): "Renews on" | "Renewal" {
+  return periodEndPassed(periodEnd, now) ? "Renewal" : "Renews on";
 }
+
+/** The renewal field's value: the date while it is ahead, else "Being confirmed" (never a past date as a field). */
+export function renewalValue(periodEnd: string | null | undefined, format: (iso: string) => string, now: number = Date.now()): string {
+  if (!periodEnd) return "—";
+  return periodEndPassed(periodEnd, now) ? RENEWAL_BEING_CONFIRMED : format(periodEnd);
+}
+
+export const RENEWAL_BEING_CONFIRMED = "Being confirmed";
+/** The one line an active plan with an unconfirmed renewal shows (fix-r9 item 5). */
+export const RENEWAL_UNCONFIRMED = "We haven't been able to confirm your renewal yet. Your access continues.";
 
 /** Formats an ISO timestamp as "Sep 10, 2026". Returns "—" for bad input. */
 export function formatBillingDate(iso: string): string {

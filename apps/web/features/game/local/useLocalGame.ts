@@ -45,6 +45,7 @@ import { HintCache, nextHint, tookBackText } from "./hints";
 import { createTabLock, type TabLock } from "./lock";
 import { isFinalCompleteError, markCompleteInFlight, ownPendingComplete } from "./pendingCompletes";
 import { afterHydration } from "./afterHydration";
+import { clearResumeGuard } from "./resume-guard";
 import { readJournal, removeJournal, sendCheckpoint, writeJournal } from "./persist";
 import { useBotEngine, type BotEngine } from "./useBotEngine";
 
@@ -709,6 +710,7 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
         lock = makeLock(ref, { onLost });
         lock.claim();
         resume();
+        clearResumeGuard();
         if (store.getState().bot?.clocksPending) setBot({ clocksPending: false });
         if (dom) {
           unlisten = [

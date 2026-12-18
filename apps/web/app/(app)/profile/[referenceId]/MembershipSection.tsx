@@ -38,7 +38,7 @@ import {
   type PlanChange,
   type PlanChangePreview,
 } from "@/lib/billing/subscription-action-rules";
-import { periodEndPassed, renewalLabel, trialMembershipCopy } from "@/lib/billing/copy";
+import { periodEndPassed, renewalLabel, RENEWAL_BEING_CONFIRMED, RENEWAL_UNCONFIRMED, trialMembershipCopy } from "@/lib/billing/copy";
 import { MembershipModal } from "./MembershipModal";
 import { chromeClass, useChrome } from "@/components/shell/chrome-context";
 
@@ -421,9 +421,12 @@ export function MembershipSection() {
       ? "Access"
       : cancelling
         ? endPassed
-          ? "Period ended"
+          ? "Access"
           : "Access until"
         : renewalLabel(view.periodEnd);
+  // fix-r9 item 5: an active plan whose renewal is not confirmed yet (its period end has passed): no stale date as a
+  // field, one plain line under the card, and no "current period" wording in the cancel tile.
+  const renewalUnconfirmed = !terminal && !trialCopy && !cancelling && endPassed;
   const priceLabel =
     view.priceCents !== null && view.interval
       ? describePlanPrice({ interval: view.interval, priceCents: view.priceCents })
@@ -529,12 +532,12 @@ export function MembershipSection() {
       <ActionTile
         key="cancel"
         icon={Ban}
-        title={inTrial ? "Cancel trial" : "Cancel at period end"}
+        title={inTrial ? "Cancel trial" : endPassed ? "Cancel membership" : "Cancel at period end"}
         detail={
           inTrial
             ? `You won't be charged. Access continues until ${formatMembershipDate(view.trial?.endsAt ?? view.periodEnd)}.`
             : endPassed
-              ? "Access ends when the current billing period closes. Resume anytime before then."
+              ? "Your membership won't renew. Nothing more is charged."
               : `Access continues until ${formatMembershipDate(view.periodEnd)}. Resume anytime before then.`
         }
         onClick={() => {
@@ -632,7 +635,15 @@ export function MembershipSection() {
               {dateLabel}
             </p>
             <p style={MONO} className="text-sm text-cb-text-secondary" data-testid="membership-period-end">
-              {terminal ? "Ended" : trialCopy ? trialCopy.dateValue : formatMembershipDate(view.periodEnd)}
+              {terminal
+                ? "Ended"
+                : trialCopy
+                  ? trialCopy.dateValue
+                  : endPassed
+                    ? cancelling
+                      ? "Ending now"
+                      : RENEWAL_BEING_CONFIRMED
+                    : formatMembershipDate(view.periodEnd)}
             </p>
           </div>
           <div className="bg-cb-bg p-5">
@@ -648,6 +659,11 @@ export function MembershipSection() {
             </p>
           </div>
         </div>
+        {renewalUnconfirmed ? (
+          <p style={SANS} className="border-t border-cb-border bg-cb-bg p-5 text-sm text-cb-text-secondary" data-testid="membership-renewal-note">
+            {RENEWAL_UNCONFIRMED}
+          </p>
+        ) : null}
       </div>
 
       {paymentIssue && (
@@ -781,11 +797,13 @@ export function MembershipSection() {
         onClose={closeModal}
         locked={busy}
         testId="cancel-modal"
-        title={inTrial ? "Cancel your free trial" : "Cancel at period end"}
+        title={inTrial ? "Cancel your free trial" : endPassed ? "Cancel membership" : "Cancel at period end"}
         description={
           inTrial
             ? `Your trial continues until ${formatMembershipDate(view.trial?.endsAt ?? view.periodEnd)} and your card will not be charged. You can resume anytime before then.`
-            : `You keep full access until ${formatMembershipDate(view.periodEnd)} and will not be billed again. You can resume anytime before then.`
+            : endPassed
+              ? "Your membership won't renew and you won't be billed again."
+              : `You keep full access until ${formatMembershipDate(view.periodEnd)} and will not be billed again. You can resume anytime before then.`
         }
       >
         <form

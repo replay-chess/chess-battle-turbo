@@ -100,7 +100,8 @@ test("the palette's game rows keep the opponent at 360", { tag: ["@p1", "@local-
   const titles = await rows.evaluateAll((els) =>
     els.map((e) => {
       const t = e.querySelector("[data-palette-title]") as HTMLElement;
-      return { text: t.textContent ?? "", width: t.clientWidth, cut: t.scrollWidth > t.clientWidth + 1 };
+      const h = e.querySelector("[data-palette-hint]") as HTMLElement | null;
+      return { text: t.textContent ?? "", width: t.clientWidth, cut: t.scrollWidth > t.clientWidth + 1, hint: h?.textContent ?? "", hintCut: !!h && h.scrollWidth > h.clientWidth + 1 };
     }),
   );
   expect(titles.length).toBeGreaterThan(0);
@@ -108,5 +109,8 @@ test("the palette's game rows keep the opponent at 360", { tag: ["@p1", "@local-
     // "vs Topalov, Wijk aan Zee 1999 (1800)": the opponent is readable (the row's own line, not a squeezed corner).
     expect(t.width, `${t.text}: the title's room`).toBeGreaterThanOrEqual(200);
     expect(t.text).toMatch(/^vs /);
+    // fix-r9 item 8: the detail line is whole (result, day, time and the move count), never cut mid-timestamp.
+    expect(t.hintCut, `${t.hint}: the detail line is cut`).toBe(false);
+    expect(t.hint).toMatch(/^Game · /);
   }
 });
