@@ -123,7 +123,10 @@ test.describe("never a blank main area @p11 @local-only", () => {
   });
 
   for (const route of ROUTES) {
-    test(`${route.split("?")[0]}: the main area shows a skeleton or content while the page's tail is held`, async ({
+    // /play/online is the P9 queue page (its layout 404s with play-hub-v3 off): it runs where the flag is on (@p9,
+    // playwright.config's grep-invert); the other routes render either way (/play is the legacy page with the flag off).
+    const tag = route.startsWith("/play/online") ? ["@p9"] : [];
+    test(`${route.split("?")[0]}: the main area shows a skeleton or content while the page's tail is held`, { tag }, async ({
       seat,
     }, testInfo) => {
       testInfo.setTimeout(150_000);

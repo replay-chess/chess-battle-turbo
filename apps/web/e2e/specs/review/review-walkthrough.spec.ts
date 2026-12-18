@@ -4,6 +4,21 @@
 // Show Line (three SAN in aria-live) → m3: pick Trade (feedback), then Ne2 (found) → Finish Review → complete `default` (3 cards). A
 // reload of `?m=2` restores moment 2. The spec owns GAME's walkthrough state and clears it first.
 import { blur, clickUntil, control, reviewStateTags, dragSquare, clickMove, expect, openReview, test, noDocumentScroll, visible, DEVICES } from "./_lib/review";
+import { Chess } from "chess.js";
+import { decisivePly } from "@repo/chess-analysis";
+import { gameAnalysisInput } from "@repo/chess-analysis/fixtures/review-inputs";
+
+/** "21.Bxc6": GAME's decisive move (the member is White) from the analysis the seed stores, by the product's rule. */
+function gameDecisiveLabel(): string {
+  const input = gameAnalysisInput();
+  const moves = (Array.isArray(input.moves) ? input.moves : String(input.moves).split(" ")) as string[];
+  const k = decisivePly(input.evals, "w", "loss", (ply) => (ply % 2 === 0 ? "w" : "b"));
+  if (k === null) throw new Error("GAME has no decisive move");
+  const board = new Chess();
+  let san = "";
+  for (let i = 0; i <= k; i++) san = board.move({ from: moves[i]!.slice(0, 2), to: moves[i]!.slice(2, 4), promotion: moves[i]![4] }).san;
+  return `${Math.floor(k / 2) + 1}${k % 2 === 0 ? "." : "…"}${san}`;
+}
 
 const TAGS = ["@p3", "@smoke", ...reviewStateTags("summary"), ...reviewStateTags("moment"), "@state:V3RvComplete.default", "@state:V3RvCompleteClean.default"];
 
@@ -20,18 +35,21 @@ async function walk(
   await telemetry.expect("review_opened", { status: "done" }, { source: "client" });
   await telemetry.expect("review_summary_viewed", { moments: 3, is_clean: false }, { source: "client" });
 
-  // The Coach tab: the narrated summary, three sentences.
+  // The Coach tab: the narrated summary. Since coach round 10 it agrees with the headline: the result, then the move that
+  // decided the game under the product's own rule (decisivePly: the member's last move after which the Win% never got
+  // back to 30). In GAME's stored analysis that is 21.Bxc6 (44.0% → 20.7%, never above 20.7 again), not 19.Qd2 (74.4% →
+  // 44.3%: the largest drop, but still holdable), which the old summary's "turned on move 19" named (fix-r8).
   const coach = page.getByTestId("coach-line");
   await expect(coach).toBeVisible();
-  // summary[] (plan §8.7, CA text/summary.ts): accuracy, the optional strongest phase (GAME's opening is 96 against
-  // 78), the turning point, the close.
-  // Each sentence span ends with the space that joins it to the next.
-  await expect(coach.locator(".rv-sent")).toHaveText([
-    /^You played at \d+ accuracy; your opponent at \d+\.\s*$/,
-    /^Your opening was the strongest part \(96\)\.\s*$/,
-    /^The game turned on move 19, when Qd2 missed Rxf5\.\s*$/,
-    /^3 moments are worth a second look\.\s*$/,
-  ]);
+  const sentences = coach.locator(".rv-sent");
+  await expect(sentences.first()).toHaveText(/resigned/);
+  const decided = gameDecisiveLabel();
+  const esc = decided.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await expect(coach).toContainText(new RegExp(`decided by ${esc}|${esc} decided the game`));
+  // No sentence calls any other move the decisive one.
+  for (const t of await sentences.allTextContents()) {
+    if (/decided/.test(t)) expect(t, "the decisive sentence names the decisive move").toContain(decided);
+  }
   await noDocumentScroll(page);
 
   await clickUntil(control(page, "start-review"), () => expect(page.getByTestId("moment-panel")).toBeVisible({ timeout: 2_000 }));

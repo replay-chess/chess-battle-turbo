@@ -83,5 +83,6 @@ export function authUrl(path: AuthPath, query: Record<string, string> = {}): str
   return q ? `${base}?${q}` : base;
 }
 
-/** The seeded Kasparov–Topalov legend position (content seed; P8 slug rules in the catalogue adapter). */
-export const KT_RETURN_PATH = "/play/legend/garry-kasparov-veselin-topalov-1999";
+/** The seeded Kasparov–Topalov legend position under its stored P8 slug (the derived "garry-kasparov-veselin-topalov-1999"
+ * never resolved on /play/legend and was never on production; 300f47d1 made the return-target adapter use stored slugs). */
+export const KT_RETURN_PATH = "/play/legend/kasparov-topalov-1999";

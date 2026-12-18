@@ -398,25 +398,41 @@ describe("M7 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
       });
       assert.deepEqual(older, { written: false, reason: "newer_prompt", storedPromptVersion: 3 });
       assert.equal((await reviewRow()).pv, 3);
-      const same = await writeReviewText(db, {
+      // c784a075 (Round 9 clean-up item 1): a write that is not READY never replaces READY text of the same version.
+      const kept = await writeReviewText(db, {
         gameId, color, promptVersion: 3, model: "vendor/m", source: "llm", textStatus: "FALLBACK",
         patch: { summary: [{ t: "Verified opening line.", v: true }, { t: "Template line.", v: false }] },
       });
+      assert.deepEqual(kept, { written: false, reason: "ready_kept" });
+      assert.equal((await reviewRow()).status, "READY");
+      // The same version READY again rewrites (a retry or a regenerate).
+      const same = await writeReviewText(db, {
+        gameId, color, promptVersion: 3, model: "vendor/m", source: "llm", textStatus: "READY",
+        patch: { summary: [{ t: "Verified opening line.", v: true }] },
+      });
       assert.equal(same.written, true);
+      assert.equal(parseReviewContent((await reviewRow()).content)!.summary[0]!.t, "Verified opening line.");
+      // A newer version writes whatever its status (FALLBACK over READY of an older prompt).
+      const newer = await writeReviewText(db, {
+        gameId, color, promptVersion: 4, model: "vendor/m", source: "llm", textStatus: "FALLBACK",
+        patch: { summary: [{ t: "Verified opening line.", v: true }, { t: "Template line.", v: false }] },
+      });
+      assert.equal(newer.written, true);
       const row = await reviewRow();
       assert.equal(row.status, "FALLBACK");
+      assert.equal(row.pv, 4);
       assert.equal(parseReviewContent(row.content)!.summary[1]!.v, false);
     });
 
     it("refuses an unknown moment ply and an oversized document, leaving the row unchanged", async () => {
       const beforeRow = await reviewRow();
       const unknown = await writeReviewText(db, {
-        gameId, color, promptVersion: 3, model: "vendor/m", source: "llm", textStatus: "FALLBACK", patch: { moments: [{ ply: 999, ask: "?" }] },
+        gameId, color, promptVersion: 4, model: "vendor/m", source: "llm", textStatus: "FALLBACK", patch: { moments: [{ ply: 999, ask: "?" }] },
       });
       assert.deepEqual(unknown, { written: false, reason: "unknown_moment" });
       const wide = (n: number) => "…".repeat(n);
       const huge = await writeReviewText(db, {
-        gameId, color, promptVersion: 3, model: "vendor/m", source: "llm", textStatus: "FALLBACK",
+        gameId, color, promptVersion: 4, model: "vendor/m", source: "llm", textStatus: "FALLBACK",
         patch: {
           summary: Array.from({ length: 4 }, () => ({ t: wide(400), v: true })),
           bestDecision: wide(200),
