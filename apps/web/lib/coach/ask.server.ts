@@ -97,6 +97,8 @@ import {
   reusable,
   profileDependent,
   profileReuseKey,
+  leaseRenewSql,
+  LEASE_RENEW_MS,
   twinStreamingSql,
   persistFinal,
   historyPairsOf,
@@ -147,7 +149,7 @@ export const SLOW_TOTAL_MS = 15_000;
 
 // ── Settings and dependencies ──────────────────────────────────────────────────────────────────────────────────
 /** §7.4 "Deadlines" and "Tool loop". */
-export type AskTimeouts = { firstSentenceMs: number; totalMs: number; toolBudgetMs: number; stopPollMs?: number };
+export type AskTimeouts = { firstSentenceMs: number; totalMs: number; toolBudgetMs: number; stopPollMs?: number; leaseRenewMs?: number };
 /**
  * FIX-C round 6 (run 4: Stop showed STOPPED but the server finished and counted the answer): on Vercel a client's
  * disconnect does not reach the function, so the Stop beacon (`stopRequestedAt`) is polled this often for the whole
@@ -464,6 +466,8 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
   };
   // §10.2: `coach.prestream` (children `coach.usage`, `coach.context`, `coach.insert`; the rate limit ran in route()).
   let profileKeyOut: string | null = null;
+  /** The request's clock now (ctx.now is its start): the waits below compare leases with it. */
+  const nowOf = () => new Date(ctx.now.getTime() + Math.max(0, deps.perf() - startedAt));
   const { quota, breaker, context, pre } = await coachSpan("coach.prestream", { scope, kind: question.kind, retry: false }, async () => {
     const [quota, breaker, context] = await Promise.all([
       coachSpan("coach.usage", {}, () => loadQuota(deps.db, viewer, ctx.now)),
@@ -546,12 +550,14 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
         )[0]?.clientId
       : undefined;
     if (!twin) throw inFlightError(ctx);
-    let answer = await answerByClientId(deps.db, viewer.id, twin);
+    let answer = await answerByClientId(deps.db, viewer.id, twin, nowOf());
     const until = deps.perf() + deps.timeouts.totalMs + 5_000;
-    while (answer?.status === "STREAMING" && deps.perf() < until) {
+    while (answer?.status === "STREAMING" && !answer.lapsed && deps.perf() < until) {
       await new Promise((r) => setTimeout(r, SAME_CLIENT_POLL_MS));
-      answer = await answerByClientId(deps.db, viewer.id, twin);
+      answer = await answerByClientId(deps.db, viewer.id, twin, nowOf());
     }
+    // Coach round 11 (judge 11): the answer it waited for died (its lease lapsed): this request answers it (CO-4).
+    if (answer?.status === "STREAMING" && answer.lapsed) return retryInner({ ...ctx, now: nowOf() }, answer.ref, deps, endRequest);
     if (!answer || answer.status !== "COMPLETE") throw inFlightError(ctx);
     endRequest({ status: "replay" });
     const threadRef = (await loadPriorByClientId(deps.db, viewer.id, twin))?.threadRef ?? "";
@@ -562,11 +568,15 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
     // question while its answer still streams waits for that answer and replays it (never a second model call).
     if (pre.answer?.status === "STREAMING") {
       const until = deps.perf() + deps.timeouts.totalMs + 5_000;
-      while (pre.answer?.status === "STREAMING" && deps.perf() < until) {
+      while (pre.answer?.status === "STREAMING" && !pre.answer.lapsed && deps.perf() < until) {
         await new Promise((r) => setTimeout(r, SAME_CLIENT_POLL_MS));
-        pre.answer = await answerByClientId(deps.db, viewer.id, body.clientId);
+        pre.answer = await answerByClientId(deps.db, viewer.id, body.clientId, nowOf());
       }
     }
+    // Coach round 11 (judge 11: "Failed to fetch", then three resends each 409 after 24-50 s, the question lost after
+    // ~2 min): the stream of this question died (its lease lapsed, no final write): the resend takes it over at once,
+    // on the same answer row (CO-4), counted once.
+    if (pre.answer?.status === "STREAMING" && pre.answer.lapsed) return retryInner({ ...ctx, now: nowOf() }, pre.answer.ref, deps, endRequest);
     if (!pre.answer || pre.answer.status === "STREAMING") throw inFlightError(ctx);
     // FIX-C (staging run 1 M4): the same question again after a Stop (or a failure) before any verified text is a
     // new attempt at it, not a replay of "stopped": it runs as CO-4 on the same answer row.
@@ -629,11 +639,12 @@ async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: S
   const viewer = ctx.viewer;
   const flags = await assertCoachEnabled(viewer);
   const [target, quota, breaker] = await coachSpan("coach.prestream", { retry: true }, () =>
-    Promise.all([loadRetryTarget(deps.db, viewer.id, ref), coachSpan("coach.usage", {}, () => loadQuota(deps.db, viewer, ctx.now)), deps.breaker.state(ctx.now)]),
+    Promise.all([loadRetryTarget(deps.db, viewer.id, ref, ctx.now), coachSpan("coach.usage", {}, () => loadQuota(deps.db, viewer, ctx.now)), deps.breaker.state(ctx.now)]),
   );
   if (!target || !target.question) throw new ApiError("not_found");
   // A live stream → 409; a dead one (STREAMING past the staleness window: the instance died) is retried (§7.4).
-  if (target.status === "STREAMING" && !isStaleStream(target.createdAt, ctx.now)) throw inFlightError(ctx);
+  // (Coach round 11, judge 11: or one whose lease lapsed: its instance stopped renewing it.)
+  if (target.status === "STREAMING" && !isStaleStream(target.createdAt, ctx.now) && !target.lapsed) throw inFlightError(ctx);
   // (Round 9 item J: an answer the member stopped is ABORTED here even when the server finished it first.)
   if (target.status === "COMPLETE") throw new ApiError("conflict", { details: { reason: "already_completed" } });
   // Round 11 (judge 13): Try again is offered only for an answer of this prompt version (threads.server.ts isRetryable);
@@ -1468,6 +1479,11 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         stop.abort("deadline");
       }
     }, deps.timeouts.totalMs);
+    // Coach round 11 (judge 11): the lease on this answer's row, renewed while this instance streams it.
+    const leaseTimer = setInterval(() => {
+      if (stop.signal.aborted) return;
+      Promise.resolve(deps.db.$queryRaw(leaseRenewSql(p.coachMessageId, ctx.now, deps.perf() - p.startedAt))).catch(() => undefined);
+    }, deps.timeouts.leaseRenewMs ?? LEASE_RENEW_MS);
     let polling = false;
     const stopPoll = setInterval(() => {
       if (stop.signal.aborted || polling) return;
@@ -1558,6 +1574,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       clearTimeout(firstTimer);
       clearTimeout(totalTimer);
       clearInterval(stopPoll);
+      clearInterval(leaseTimer);
       ctx.req.signal.removeEventListener("abort", onClientAbort);
     }
     if (stopSource && end.kind !== "aborted") end = { kind: "aborted" };

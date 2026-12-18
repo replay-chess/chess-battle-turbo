@@ -113,8 +113,9 @@ describe("CO-4 retry (Postgres, SSE)", { skip: url ? false : "TEST_DATABASE_URL 
     assert.equal(row.status, "COMPLETE");
     assert.equal(await w.db.coachMessage.count({ where: { userId: member.id, status: "STREAMING" } }), 0);
 
-    // 30 s old: still a live stream → 409 in_flight, row untouched.
-    await w.db.coachMessage.update({ where: { referenceId: ref }, data: { status: "STREAMING", createdAt: new Date(Date.now() - 30_000) } });
+    // 30 s old and its instance renewed the lease 1 s ago (coach round 11: "latencyMs" is the last sign of life): still
+    // a live stream → 409 in_flight, row untouched.
+    await w.db.coachMessage.update({ where: { referenceId: ref }, data: { status: "STREAMING", createdAt: new Date(Date.now() - 30_000), latencyMs: 29_000 } });
     const live = await w.retry(member, ref);
     assert.equal(live.status, 409);
     assert.equal(code(live).code, "in_flight");
