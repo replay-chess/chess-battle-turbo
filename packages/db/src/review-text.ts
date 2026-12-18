@@ -22,6 +22,14 @@
 //     text, a gate TEMPLATE, a terminal FALLBACK) never replaces READY text of the same prompt version: compare-and-set
 //     on the locked row's status and version, so a server-composed job finishing after (or racing) the model's job
 //     leaves READY in place (`ready_kept`). COMPOSED is an interim or fallback state only.
+//   * Coach round 11 (judge 10: a review's summary changed between two page loads): text shown once stays. Under the same
+//     prompt version a write never replaces text of a better status: TEMPLATE < COMPOSED < FALLBACK < READY
+//     (REVIEW_TEXT_STATUS_RANK; READY over READY is the model's own rewrite and stays allowed). A worse one is refused
+//     (`text_kept`, or `ready_kept` over READY). A newer prompt version still rewrites (the rules changed), and the
+//     worker never lets such a rewrite turn a verified summary that names a move into one that names none
+//     (`keepShownSummary`: the counts-only downgrade).
+//   * Coach round 11 (judge 9): a patch may carry the archive headline (by today's rule); it is written to the document
+//     and to game_players.headline (the archive row) in the same statement, only when the text is written.
 // textStatus READY (the VERIFIED tag) requires source "llm" and every patched Sentence verified (`v:true`); FALLBACK
 // is any write where at least one field kept or got template text; TEMPLATE is a templates-only rewrite (the
 // breaker or REVIEW_LLM_TEXT=off). player_reviews.model is P3's VarChar(40) while OpenRouter ids can be longer
@@ -52,6 +60,8 @@ export const ReviewTextPatch = z
     bestDecision: z.string().max(200).nullable().optional(),
     /** Round 10 (item 12): the phase line recomputed by today's rules with the text (no re-analysis needed). */
     phaseLine: z.string().max(120).optional(),
+    /** Coach round 11 (judge 9): the headline by today's rule (the game's deciding moment); also game_players.headline. */
+    headline: z.string().min(1).max(80).optional(),
     moments: z.array(ReviewTextMomentPatch).max(3).optional(),
   })
   .refine((p) => new Set((p.moments ?? []).map((m) => m.ply)).size === (p.moments ?? []).length, {
@@ -65,6 +75,34 @@ export type ReviewTextPatch = z.infer<typeof ReviewTextPatch>;
 // source template. READY stays the model's (the VERIFIED tag); the column is a varchar, no migration.
 export const REVIEW_TEXT_WRITE_STATUSES = ["READY", "FALLBACK", "TEMPLATE", "COMPOSED"] as const;
 export type ReviewTextWriteStatus = (typeof REVIEW_TEXT_WRITE_STATUSES)[number];
+
+/** Coach round 11 (judge 10): which stored text a write of the same prompt version may replace (higher = better). */
+export const REVIEW_TEXT_STATUS_RANK: Readonly<Record<ReviewTextWriteStatus, number>> = { TEMPLATE: 1, COMPOSED: 2, FALLBACK: 3, READY: 4 };
+
+/** The rank of a stored status (PENDING, null or unknown: 0, any write replaces it). */
+export function statusRank(status: unknown): number {
+  return typeof status === "string" && status in REVIEW_TEXT_STATUS_RANK ? REVIEW_TEXT_STATUS_RANK[status as ReviewTextWriteStatus] : 0;
+}
+
+/** A sentence that names a move ("34.Qf2", "Qa4", "bxa4", "O-O"), other than one that says how the game ended. */
+const MOVE_RE = /(?:^|[^A-Za-z0-9])(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8])(?![A-Za-z0-9])|\d+(?:\.|…)[a-h][1-8]/;
+const ENDING_RE = /\b(?:resign\w*|abandon\w*|left\s+the\s+game|ran\s+out\s+of\s+time|on\s+time|checkmat\w*|mated|stalemate|draw\w*|repetition|agreement|aborted)\b/i;
+export function namesMove(sentences: readonly { t: string }[]): boolean {
+  return sentences.some((x) => MOVE_RE.test(x.t) && !ENDING_RE.test(x.t));
+}
+
+/**
+ * Coach round 11 (judge 10: "34.Qf2 was a blunder: the engine's choice there was 34.Qh4" on one load, a counts-only
+ * summary on the next): the patch without its summary when that summary names no move while the stored one is verified
+ * text that does (the member keeps the summary already shown); else the patch unchanged.
+ */
+export function keepShownSummary(patch: ReviewTextPatch, stored: { summary?: readonly { t: string; v: boolean }[] } | null | undefined): ReviewTextPatch {
+  const shown = stored?.summary ?? [];
+  if (!patch.summary || namesMove(patch.summary) || shown.length === 0) return patch;
+  if (!shown.every((x) => x.v) || !namesMove(shown)) return patch;
+  const { summary: _dropped, ...rest } = patch;
+  return rest;
+}
 
 export interface ReviewTextInput {
   gameId: bigint;
@@ -84,7 +122,7 @@ export type ReviewTextOutcome =
   | { written: true; bytes: number }
   | {
       written: false;
-      reason: "missing" | "no_content" | "newer_prompt" | "unknown_moment" | "too_large" | "ready_kept";
+      reason: "missing" | "no_content" | "newer_prompt" | "unknown_moment" | "too_large" | "ready_kept" | "text_kept";
       /** the stored promptVersion (newer_prompt) */
       storedPromptVersion?: number | null;
       bytes?: number;
@@ -139,6 +177,7 @@ function rootPatch(source: "template" | "llm", patch: ReviewTextPatch): Record<s
   if (patch.coachLine !== undefined) p.coachLine = patch.coachLine;
   if (patch.bestDecision !== undefined) p.bestDecision = patch.bestDecision;
   if (patch.phaseLine !== undefined) p.phaseLine = patch.phaseLine;
+  if (patch.headline !== undefined) p.headline = patch.headline;
   return p;
 }
 
@@ -157,6 +196,9 @@ export function applyReviewTextPatch(
   const moments: ReviewMomentV1[] = content.moments.map((m) => ({ ...m, ...(byPly.get(m.ply) ?? {}) }) as ReviewMomentV1);
   return { ...content, ...rootPatch(source, patch), moments } as ReviewContentV1;
 }
+
+/** The stored status's rank in SQL (REVIEW_TEXT_STATUS_RANK; PENDING, NULL: 0). */
+const RANK_SQL = Prisma.sql`(CASE cur."textStatus" WHEN 'READY' THEN 4 WHEN 'FALLBACK' THEN 3 WHEN 'COMPOSED' THEN 2 WHEN 'TEMPLATE' THEN 1 ELSE 0 END)`;
 
 function atSql(at: Date | undefined): Prisma.Sql {
   if (!at) return Prisma.sql`(now() AT TIME ZONE 'UTC')`;
@@ -198,10 +240,15 @@ export function reviewTextSql(raw: ReviewTextInput): Prisma.Sql {
         FROM nxt, cur
        WHERE pr."gameId" = nxt."gameId" AND pr.color = nxt.color
          AND (cur."promptVersion" IS NULL OR cur."promptVersion" <= ${input.promptVersion}::smallint)
-         AND NOT (${input.textStatus !== "READY"}::boolean AND cur."textStatus" = 'READY'
-                  AND cur."promptVersion" IS NOT NULL AND cur."promptVersion" >= ${input.promptVersion}::smallint)
+         AND NOT (cur."promptVersion" IS NOT NULL AND cur."promptVersion" >= ${input.promptVersion}::smallint
+                  AND ${RANK_SQL} > ${REVIEW_TEXT_STATUS_RANK[input.textStatus]}::int)
          AND nxt."unknownPlies" = 0
          AND octet_length(nxt.content::text) <= ${REVIEW_CONTENT_MAX_BYTES}::int
+      RETURNING 1
+    ), hl AS (
+      UPDATE game_players gp SET headline = ${input.patch.headline ?? null}::text, "updatedAt" = ${atSql(input.at)}
+       WHERE gp."gameId" = ${input.gameId}::bigint AND gp.color = ${input.color}
+         AND ${input.patch.headline !== undefined}::boolean AND EXISTS (SELECT 1 FROM upd)
       RETURNING 1
     )
     SELECT (SELECT count(*) FROM cur)::int AS found,
@@ -210,7 +257,7 @@ export function reviewTextSql(raw: ReviewTextInput): Prisma.Sql {
            (SELECT "textStatus" FROM cur)::text AS "storedStatus",
            COALESCE((SELECT "unknownPlies" FROM nxt), 0)::int AS "unknownPlies",
            COALESCE((SELECT octet_length(content::text) FROM nxt), 0)::int AS bytes,
-           (SELECT count(*) FROM upd)::int AS written`;
+           (SELECT count(*) FROM upd)::int AS written, (SELECT count(*) FROM hl)::int AS "headlineWritten"`;
 }
 
 /** The row `reviewTextSql` returns (ints may come back as number, bigint or string depending on the driver). */
@@ -236,6 +283,8 @@ export function reviewTextOutcome(row: ReviewTextRow, promptVersion: number, tex
   const stored = row.storedPv === null || row.storedPv === undefined ? null : Number(row.storedPv);
   if (stored !== null && stored > promptVersion) return { written: false, reason: "newer_prompt", storedPromptVersion: stored };
   if (row.storedStatus === "READY" && stored !== null && stored >= promptVersion && textStatus !== "READY") return { written: false, reason: "ready_kept" };
+  // (Coach round 11, judge 10: a worse status never replaces text of the same prompt version.)
+  if (stored !== null && stored >= promptVersion && textStatus !== undefined && statusRank(row.storedStatus) > REVIEW_TEXT_STATUS_RANK[textStatus]) return { written: false, reason: "text_kept" };
   if (n(row.unknownPlies) > 0) return { written: false, reason: "unknown_moment" };
   return { written: false, reason: "too_large", bytes };
 }

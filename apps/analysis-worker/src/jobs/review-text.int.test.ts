@@ -590,6 +590,47 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.equal(spy.calls.length, 0);
   });
 
+  it("coach round 11 (judge 10): text shown once stays: a gate TEMPLATE of the same prompt version never replaces the server's COMPOSED text", async () => {
+    await onlyThisGame(g01.id);
+    await reset(g01.id);
+    await requeue(g01.id, "w", { v: 1, gameId: g01.id, color: "w", promptVersion: REVIEW_PROMPT_VERSION, llm: false });
+    assert.equal(await runner(textHandlers().handlers).run(["REVIEW_TEXT"]), "done");
+    assert.equal((await review(g01.id, "w")).textStatus, "COMPOSED");
+    const shown = JSON.stringify((await review(g01.id, "w")).content);
+    // A breaker day: the model's job (template_retry) stops at the gate, which writes TEMPLATE.
+    await q(`INSERT INTO ${env.schema}.coach_spend_days (day, "chatCostMicroUsd", "budgetMicroUsd") VALUES ((now() AT TIME ZONE 'UTC')::date, 9000000, 1000)
+             ON CONFLICT (day) DO UPDATE SET "chatCostMicroUsd" = 9000000, "budgetMicroUsd" = 1000`);
+    try {
+      await requeue(g01.id, "w", { v: 1, gameId: g01.id, color: "w", promptVersion: REVIEW_PROMPT_VERSION, llm: true });
+      const emitter = new RecordingEmitter();
+      assert.equal(await runner(textHandlers().handlers, emitter).run(["REVIEW_TEXT"]), "done");
+      assert.equal((await review(g01.id, "w")).textStatus, "COMPOSED", "the shown text keeps its status");
+      assert.equal(JSON.stringify((await review(g01.id, "w")).content), shown, "and its words");
+      assert.equal(emitter.sent.filter((x) => x.event === "review:text_ready").length, 0, "nothing new to announce");
+    } finally {
+      await q(`DELETE FROM ${env.schema}.coach_spend_days`);
+    }
+  });
+
+  it("coach round 11 (judge 9): the text job rewrites a stale archive headline (game_players and the review) by today's rule", async () => {
+    await onlyThisGame(g01.id);
+    const headline = async () =>
+      (await q<{ gp: string | null; doc: string | null }>(
+        `SELECT gp.headline AS gp, pr.content->>'headline' AS doc FROM game_players gp JOIN player_reviews pr ON pr."gameId" = gp."gameId" AND pr.color = gp.color
+          WHERE gp."gameId" = $1 AND gp.color = 'w'`,
+        [g01.id],
+      ))[0]!;
+    const today = await headline();
+    assert.ok(today.gp && today.gp === today.doc, JSON.stringify(today));
+    // An analysis of an earlier build named the member's worst moment instead of the move that decided the game.
+    await q(`UPDATE game_players SET headline = 'Missed Bd2 · move 9' WHERE "gameId" = $1 AND color = 'w'`, [g01.id]);
+    await q(`UPDATE player_reviews SET content = jsonb_set(content, '{headline}', '"Missed Bd2 · move 9"') WHERE "gameId" = $1 AND color = 'w'`, [g01.id]);
+    await reset(g01.id);
+    await requeue(g01.id, "w", { v: 1, gameId: g01.id, color: "w", promptVersion: REVIEW_PROMPT_VERSION, llm: false });
+    assert.equal(await runner(textHandlers().handlers).run(["REVIEW_TEXT"]), "done");
+    assert.deepEqual(await headline(), today);
+  });
+
   it("an LLM outage: the attempt is retried after 30 s; after the last attempt the templates are written as FALLBACK", async () => {
     await reset(g01.id);
     await requeue(g01.id, "w", { v: 1, gameId: g01.id, color: "w", promptVersion: 1, llm: true });
