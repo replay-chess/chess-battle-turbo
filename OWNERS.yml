@@ -612,6 +612,12 @@ phases:
       - apps/web/lib/milestones/**
       - apps/web/app/api/@(tournament|admin)/**
       - apps/web/lib/api/keys/@(tournament|admin).ts
+      - apps/web/e2e/specs/@(tournaments|admin)/**
+      - apps/web/e2e/devices/layout/@(tournaments|p12.visual).spec.ts
+      - apps/web/e2e/fixtures/tournament-helpers.ts
+      - perf/k6/src/scenarios/tournament*.ts
+      - perf/explain/phase-12.md
+      - docs/qa/phase-12-signoff.md
 
   p13:
     name: Production launch

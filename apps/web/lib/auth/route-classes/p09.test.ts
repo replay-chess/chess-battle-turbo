@@ -18,7 +18,8 @@ describe("P9 route classes", () => {
     ["/s/8KQ2XH4M", "public"],
     // Unchanged around them.
     ["/join", "member"],
-    ["/join-tournament/ABC123", "member"],
+    // P12 (p12.ts): the tournament invite page is public while tournaments-v3 may be on at the edge.
+    ["/join-tournament/ABC123", "public"],
     ["/joinx", "signed_in"],
     ["/s", "signed_in"],
     ["/settings", "signed_in"],

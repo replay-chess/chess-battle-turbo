@@ -77,6 +77,10 @@ const BUDGET_KB = 25;
 const isZod = (text) => text.includes("$ZodError") || (/ZodError(?![A-Za-z0-9_$])/.test(text) && text.includes("invalid_type"));
 const DEVTOOLS_MARKER = /ReactQueryDevtools|TanstackQueryDevtools/;
 const DEV_ONLY_ROUTE = /^\/dev(\/|$)/;
+// P12 (phase-12 plan §9.5, AP-12 "admin-only form schemas"): the admin console's form schemas may ship in chunks that only
+// /admin/** routes load (the console is not budgeted and is excluded from the SW precache); a chunk any member page shares
+// still fails.
+const ADMIN_ONLY_ROUTE = /^\/admin(\/|$)/;
 // Engine glue (features/engine): the shim path, the Stockfish build files, the hashed worker folder and the UCI
 // handshake. Only lazy chunks may hold it. Product copy that names the engine ("Stockfish 18 · depth 18", the review's
 // engine line) and the server analysis profile id ("sf18-v1") are not glue, so the patterns name the glue itself.
@@ -211,6 +215,32 @@ const P10_ROUTE_BUDGETS = [
   p10Row("settings/training", "/settings/training", 230),
   p10Row("settings/account", "/settings/account", 240),
   p10Row("settings/membership", "/settings/membership", 240),
+];
+/**
+ * Phase 12 rows (phase-12 plan §9.5: "First Load JS, gzip, from `next build`"). The v3 tournament pages exist in every
+ * build (`tournaments-v3` only decides at request time whether they answer or 404, and `/tournaments` loads its pre-P12
+ * page through `next/dynamic` while the flag is off), so the rows are hard. "Shared ≤ 200 kB + route ≤ N kB" in
+ * `next build`'s own terms: the route's First Load (its own cost, as every row measures it) ≤ 200 + N kB, and the
+ * route's `Size` column ≤ N kB (`maxUniqueKB`: the JS files of the route's entry that no other route loads, which is
+ * how `next build` computes that column; checked equal on the P12-E2 build). `/tournaments`, the join and the results
+ * pages: no chess.js; no page loads engine code (zod is refused everywhere by check 2). `@tanstack/react-virtual` is a
+ * `next/dynamic` chunk above 200 rows, so no row loads it on first paint.
+ */
+const P12_SHARED_KB = 200;
+const p12Row = (page, label, routeKB, refuse) => ({
+  route: `/(app)/${page}/page`,
+  label,
+  maxKB: P12_SHARED_KB + routeKB,
+  maxUniqueKB: routeKB,
+  noEngine: true,
+  ...(refuse && { refuse }),
+});
+const P12_ROUTE_BUDGETS = [
+  p12Row("tournaments", "/tournaments", 25, ["chess.js"]),
+  // The room page sits in the `(room)` route group so its loading.tsx wraps it alone (app/loading-boundaries.test.ts).
+  p12Row("t/[slug]/(room)", "/t/[slug]", 45),
+  p12Row("t/[slug]/join", "/t/[slug]/join", 20, ["chess.js"]),
+  p12Row("t/[slug]/results", "/t/[slug]/results", 20, ["chess.js"]),
 ];
 /**
  * Phase 11 rows (phase-11 plan §9.1; build plan WP0-SHELL, hard since WP-I). `p11: true` rows apply to
@@ -358,6 +388,8 @@ const ROUTE_BUDGETS = [
   ...P10_ROUTE_BUDGETS,
   // Phase 11 (phase-11 plan §9.1): the public site, auth and system pages (ON builds; pending until their pages exist).
   ...P11_ROUTE_BUDGETS,
+  // Phase 12 (phase-12 plan §9.5): the v3 tournament pages.
+  ...P12_ROUTE_BUDGETS,
 ];
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -447,7 +479,7 @@ for (const chunk of chunks) {
   if (lazyCssOne) lazyCssHits.push(lazyCssOne[1]);
   if (!isZod(text)) continue;
   const users = [...(routesOfFile.get(chunk) ?? [])];
-  if (users.length > 0 && users.every((r) => DEV_ONLY_ROUTE.test(r))) zodExempt.push({ chunk, routes: users });
+  if (users.length > 0 && users.every((r) => DEV_ONLY_ROUTE.test(r) || ADMIN_ONLY_ROUTE.test(r))) zodExempt.push({ chunk, routes: users });
   else zodHits.push({ chunk, routes: users });
 }
 
@@ -534,6 +566,8 @@ for (const row of ROUTE_BUDGETS) {
   const bytes = own.reduce((n, f) => n + gzipBytes(f), 0);
   // Page-specific: the route's own cost less the files every route loads (P5 rows, phase-05 plan §9.5).
   const pageBytes = own.filter((f) => !sharedSet.has(f)).reduce((n, f) => n + gzipBytes(f), 0);
+  // P12 rows: `next build`'s Size column, the files of the route's entry that no other route loads.
+  const uniqueBytes = files.filter((f) => routesOfFile.get(f)?.size === 1).reduce((n, f) => n + gzipBytes(f), 0);
   // Beyond a reference route (P7 rows): the modules of the route's own cost that neither the reference route nor the
   // files every route loads carry (module ids, so the shell is not charged twice when webpack groups it differently).
   const referenceFiles = b.beyond ? (appManifest.pages[b.beyond] ?? []).filter((f) => f.endsWith(".js")) : null;
@@ -554,10 +588,13 @@ for (const row of ROUTE_BUDGETS) {
   const forbidden = (b.forbid ?? []).flatMap((lib) =>
     files.filter((f) => P8_FORBIDDEN[lib](readFileSync(path.join(distDir, f), "utf8"))).map((f) => ({ lib, file: f })),
   );
-  routeRows.push({ ...b, gzipBytes: bytes, pageGzipBytes: pageBytes, ownGzipBytes: ownBytes, printedGzipBytes: printed, files: own.length, engine, fsrs, forbidden });
+  routeRows.push({ ...b, gzipBytes: bytes, pageGzipBytes: pageBytes, uniqueGzipBytes: uniqueBytes, ownGzipBytes: ownBytes, printedGzipBytes: printed, files: own.length, engine, fsrs, forbidden });
   if (bytes > b.maxKB * 1000) failures.push(`${b.label} First Load JS ${kB(bytes)} kB is over its budget ${b.maxKB} kB`);
   if (b.maxPageKB !== undefined && pageBytes > b.maxPageKB * 1000) {
     failures.push(`${b.label} page-specific JS ${kB(pageBytes)} kB is over its budget ${b.maxPageKB} kB`);
+  }
+  if (b.maxUniqueKB !== undefined && uniqueBytes > b.maxUniqueKB * 1000) {
+    failures.push(`${b.label} route JS (next build's Size: files no other route loads) ${kB(uniqueBytes)} kB is over its budget ${b.maxUniqueKB} kB`);
   }
   if (b.maxOwnKB !== undefined && ownBytes !== undefined && ownBytes > b.maxOwnKB * 1000) {
     failures.push(`${b.label} route-specific JS ${kB(ownBytes)} kB (beyond ${b.beyond}) is over its budget ${b.maxOwnKB} kB`);
@@ -590,12 +627,12 @@ const lines = [
   `| Baseline (${BASELINE.commit}) | ${kB(BASELINE.sharedGzipBytes)} kB |`,
   `| Delta | ${sign}${kB(Math.abs(deltaBytes))} kB (budget +${BUDGET_KB} kB) |`,
   `| Client chunks scanned | ${chunks.length} |`,
-  `| zod in client chunks | ${zodHits.length ? `**${zodHits.length}**` : "0"}${zodExempt.length ? ` (+${zodExempt.length} on /dev/** only, exempt)` : ""} |`,
+  `| zod in client chunks | ${zodHits.length ? `**${zodHits.length}**` : "0"}${zodExempt.length ? ` (+${zodExempt.length} on /dev/** or /admin/** only, exempt)` : ""} |`,
   `| Query devtools in client chunks | ${devtoolsHits.length} |`,
   `| OpenRouter client code in client chunks | ${openRouterHits.length} |`,
   ...routeRows.map(
     (r) =>
-      `| ${r.label} First Load JS | ${kB(r.gzipBytes)} kB (budget ${r.maxKB} kB${r.maxPageKB !== undefined ? `; page-specific ${kB(r.pageGzipBytes)} kB of ${r.maxPageKB} kB` : ""}${r.maxOwnKB !== undefined ? `; route-specific ${kB(r.ownGzipBytes ?? 0)} kB of ${r.maxOwnKB} kB` : ""}${r.printedGzipBytes !== undefined ? `; next build prints ${kB(r.printedGzipBytes)} kB` : ""}${r.kind ? `, ${r.kind}` : ""}${r.noEngine ? `, engine chunks ${r.engine.length}` : ""}${r.noEngineRun ? `, engine-run chunks ${r.engine.length}` : ""}${r.noFsrs ? `, ts-fsrs chunks ${r.fsrs.length}` : ""}${r.forbid ? `, ${r.forbid.join("/")} chunks ${r.forbidden.length}` : ""}) |`,
+      `| ${r.label} First Load JS | ${kB(r.gzipBytes)} kB (budget ${r.maxKB} kB${r.maxPageKB !== undefined ? `; page-specific ${kB(r.pageGzipBytes)} kB of ${r.maxPageKB} kB` : ""}${r.maxOwnKB !== undefined ? `; route-specific ${kB(r.ownGzipBytes ?? 0)} kB of ${r.maxOwnKB} kB` : ""}${r.maxUniqueKB !== undefined ? `; route ${kB(r.uniqueGzipBytes ?? 0)} kB of ${r.maxUniqueKB} kB` : ""}${r.printedGzipBytes !== undefined ? `; next build prints ${kB(r.printedGzipBytes)} kB` : ""}${r.kind ? `, ${r.kind}` : ""}${r.noEngine ? `, engine chunks ${r.engine.length}` : ""}${r.noEngineRun ? `, engine-run chunks ${r.engine.length}` : ""}${r.noFsrs ? `, ts-fsrs chunks ${r.fsrs.length}` : ""}${r.forbid ? `, ${r.forbid.join("/")} chunks ${r.forbidden.length}` : ""}) |`,
   ),
   ...pendingRows.map((r) => `| ${r.label} First Load JS | pending until ${r.pendingUntil}: ${r.why} (budget ${r.maxKB} kB) |`),
   `| Phase 11 switches (p11-switches.json) | ${p11Switches.publicV3 ? "NEXT_PUBLIC_PUBLIC_V3=on: P11 rows apply" : "off: P11 rows skipped"}${providerFiles.size ? `; provider frame ${providerFiles.size} files` : ""} |`,

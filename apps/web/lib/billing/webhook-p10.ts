@@ -103,6 +103,8 @@ export async function onP10WebhookEffects(event: DodoEvent, outcome: DodoOutcome
       const paymentId = str(data.payment_id);
       // A stale failure (older than the recorded one or than the last success) changed nothing: no notification.
       if (outcome.status === "applied" && outcome.changed && outcome.userId && paymentId) await d.notifyPaymentFailed(outcome.userId as bigint, paymentId, now);
+      // P12 (phase-12 plan §10.3, D-H): the admin feed's "Payment failed for {username} · retrying" (BILLING, no amounts).
+      if (outcome.status === "applied" && outcome.changed && outcome.userId) await d.audit(outcome.userId as bigint, "billing.payment_failed", paymentId);
       return;
     }
 

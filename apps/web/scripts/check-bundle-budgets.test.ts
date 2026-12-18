@@ -67,7 +67,8 @@ const ROUTES = [
   "/(app)/u/[username]/page",
   "/(marketing)/p/[username]/page",
   "/(app)/profile/edit/page",
-  ...["(all)", "board", "pieces", "appearance", "sounds", "notifications", "training", "account", "membership"].map((s) => `/(app)/settings/${s}/page`),
+  ...["(all)", "board", "pieces", "appearance", "sounds", "notifications", "training", "account", "membership"].map((s) => `/(app)/settings/${s}/page`),  // Phase 12 (§9.5)
+  ...["tournaments", "t/[slug]/(room)", "t/[slug]/join", "t/[slug]/results"].map((p) => `/(app)/${p}/page`),
 ];
 
 /** One webpack chunk file holding one module of about `kb` kB gzipped. */
@@ -202,6 +203,66 @@ describe("check-bundle-budgets", () => {
     const missing = run(dir);
     assert.equal(missing.status, 1, missing.stdout);
     assert.ok(missing.stdout.includes("route /settings/membership (/(app)/settings/membership/page) is not in app-build-manifest.json"), missing.stdout);
+  });
+
+  it("fails the build for a P12 route over its budget (§9.5: shared ≤ 200 kB + /tournaments ≤ 25, /t/[slug] ≤ 45, join and results ≤ 20)", () => {
+    const P12 = [
+      ["/(app)/tournaments/page", "/tournaments", 25],
+      ["/(app)/t/[slug]/(room)/page", "/t/[slug]", 45],
+      ["/(app)/t/[slug]/join/page", "/t/[slug]/join", 20],
+      ["/(app)/t/[slug]/results/page", "/t/[slug]/results", 20],
+    ] as const;
+    const esc = (s: string) => s.replace(/[[\]/]/g, "\\$&");
+    const under = run(dist({}));
+    assert.equal(under.status, 0, under.stdout);
+    for (const [, label, limit] of P12) {
+      assert.match(under.stdout, new RegExp(`\\| ${esc(label)} First Load JS \\| [\\d.]+ kB \\(budget ${200 + limit} kB; route [\\d.]+ kB of ${limit} kB`));
+    }
+    for (const [route, label, limit] of P12) {
+      // The route's own files (next build's Size column) over N kB fail even though the First Load is under 200 + N.
+      const own = run(dist({ [route]: limit + 5 }));
+      assert.equal(own.status, 1, `${label} route: ${own.stdout}`);
+      assert.ok(own.stdout.includes(`${label} route JS (next build's Size: files no other route loads)`) && own.stdout.includes(`over its budget ${limit} kB`), own.stdout);
+      // A chunk the route shares with another route does not count as its Size, but it does count in its First Load.
+      const dir = dist({});
+      writeFileSync(path.join(dir, "static", "chunks", "big.js"), webpackChunk(9000, 200));
+      const manifestFile = path.join(dir, "app-build-manifest.json");
+      const manifest = JSON.parse(require("node:fs").readFileSync(manifestFile, "utf8")) as { pages: Record<string, string[]> };
+      manifest.pages[route]!.push("static/chunks/big.js");
+      manifest.pages["/(app)/games/page"]!.push("static/chunks/big.js");
+      writeFileSync(manifestFile, JSON.stringify(manifest));
+      const first = run(dir);
+      assert.equal(first.status, 1, `${label} first load: ${first.stdout}`);
+      assert.ok(first.stdout.includes(`${label} First Load JS`) && first.stdout.includes(`is over its budget ${200 + limit} kB`), first.stdout);
+      assert.ok(!first.stdout.includes(`${label} route JS`), first.stdout);
+    }
+    // /tournaments, the join and the results pages refuse chess.js; the room may load it (P2's read-only board).
+    const chessJs = 'throw new Error("Invalid FEN: piece data is invalid; \'/\'-delimited rows")';
+    for (const [route, label, refused] of [
+      ["/(app)/tournaments/page", "/tournaments", true],
+      ["/(app)/t/[slug]/join/page", "/t/[slug]/join", true],
+      ["/(app)/t/[slug]/results/page", "/t/[slug]/results", true],
+      ["/(app)/t/[slug]/(room)/page", "/t/[slug]", false],
+    ] as const) {
+      const dir = dist({});
+      writeFileSync(path.join(dir, "static", "chunks", "lib.js"), chessJs);
+      const manifestFile = path.join(dir, "app-build-manifest.json");
+      const manifest = JSON.parse(require("node:fs").readFileSync(manifestFile, "utf8")) as { pages: Record<string, string[]> };
+      manifest.pages[route]!.push("static/chunks/lib.js");
+      writeFileSync(manifestFile, JSON.stringify(manifest));
+      const out = run(dir);
+      assert.equal(out.status, refused ? 1 : 0, `${label}: ${out.stdout}`);
+      if (refused) assert.ok(out.stdout.includes(`${label} loads chess.js in static/chunks/lib.js`), out.stdout);
+    }
+    // A missing P12 page fails (the pages exist in every build; tournaments-v3 decides at request time).
+    const dir = dist({});
+    const manifestFile = path.join(dir, "app-build-manifest.json");
+    const manifest = JSON.parse(require("node:fs").readFileSync(manifestFile, "utf8")) as { pages: Record<string, string[]> };
+    delete manifest.pages["/(app)/t/[slug]/results/page"];
+    writeFileSync(manifestFile, JSON.stringify(manifest));
+    const missing = run(dir);
+    assert.equal(missing.status, 1, missing.stdout);
+    assert.ok(missing.stdout.includes("route /t/[slug]/results (/(app)/t/[slug]/results/page) is not in app-build-manifest.json"), missing.stdout);
   });
 
   it("fails the build when Notifications loads web-push or the guest profile loads the shell, the socket client or chess.js", () => {
@@ -341,6 +402,30 @@ describe("check-bundle-budgets", () => {
     const ok = run(dir);
     assert.equal(ok.status, 0, ok.stdout);
     assert.match(ok.stdout, /\/review\/\[ref\]\/coach First Load JS \| [\d.]+ kB \(budget 300 kB; route-specific 2\d\.\d kB of 35 kB/);
+  });
+
+  it("zod is refused in every client chunk except one only /admin/** or /dev/** routes load (P12 §9.5, AP-12)", () => {
+    const ZOD = '(()=>{class $ZodError extends Error{};var c="invalid_type";})();';
+    const withZod = (users: string[]) => {
+      const dir = dist({});
+      writeFileSync(path.join(dir, "static", "chunks", "zod-1.js"), ZOD);
+      const file = path.join(dir, "app-build-manifest.json");
+      const m = JSON.parse(require("node:fs").readFileSync(file, "utf8")) as { pages: Record<string, string[]> };
+      const shared = m.pages["/(app)/games/page"]![0]!;
+      for (const r of ["/admin/tournaments/page", "/admin/tournaments/new/page", "/dev/ui/admin/page"]) m.pages[r] ??= [shared];
+      for (const r of users) m.pages[r]!.push("static/chunks/zod-1.js");
+      writeFileSync(file, JSON.stringify(m));
+      return run(dir);
+    };
+    const admin = withZod(["/admin/tournaments/page", "/admin/tournaments/new/page", "/dev/ui/admin/page"]);
+    assert.equal(admin.status, 0, admin.stdout + admin.stderr);
+    assert.match(admin.stdout, /\(\+1 on \/dev\/\*\* or \/admin\/\*\* only, exempt\)/);
+    const member = withZod(["/admin/tournaments/page", "/(app)/tournaments/page"]);
+    assert.equal(member.status, 1, member.stdout);
+    assert.match(member.stdout, /zod \(ZodError\) in client chunk static\/chunks\/zod-1\.js, loaded by 2 route\(s\)/);
+    const lazy = withZod([]);
+    assert.equal(lazy.status, 1, lazy.stdout);
+    assert.match(lazy.stdout, /zod \(ZodError\) in client chunk static\/chunks\/zod-1\.js, lazy chunk/);
   });
 
   it("fails the build when any client chunk carries OpenRouter client code (the coach's LLM layer is server-only)", () => {

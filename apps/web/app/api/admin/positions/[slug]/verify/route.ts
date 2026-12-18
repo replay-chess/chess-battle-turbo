@@ -1,7 +1,7 @@
 // ADM-5 `POST /api/admin/positions/{slug}/verify` (phase-08 plan §7.4, §8.4): runs verifyPosition() (GC/legend/verify,
 // pure) on the position's row — with the admin's trusted `sourcePgn` when given — and returns the issues and the
 // computed columns. With `apply` and no issue it writes the computed columns, `verifiedAt` / `verifiedById`, and one
-// `audit_logs` row (`ADMIN`, `position.verify`) in one transaction, then revalidates the position's tags in `after()`.
+// `audit_logs` row (`ADMIN`, `position.verify`) in one transaction, then revalidates the position's tags (in the handler; see below).
 // Admin only (route()'s `admin` mode: 401 signed out, 403 non-admin); `no-store`. P12 keeps it unchanged.
 import { catalogEndpoints } from "@repo/contracts/http/registry";
 import { Prisma } from "@repo/db";
@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api/api-error";
 import { getRouteDeps } from "@/lib/api/context";
 import { route } from "@/lib/api/route";
 import { audit } from "@/lib/audit";
+import { revalidateCatalogPaths } from "@/lib/admin/catalog-paths";
 import { revalidateCatalog } from "@/lib/catalog/revalidate";
 import { tagsFor } from "@/lib/catalog/tags";
 import { rawDb } from "@/lib/games/snapshot.server";
@@ -103,9 +104,11 @@ export const POST = route(catalogEndpoints.verifyPosition, async (ctx) => {
       });
     });
     applied = true;
-    ctx.after(() =>
-      revalidateCatalog(tagsFor({ kind: "position", slug: row.slug, whiteLegendSlug: row.whiteSlug, blackLegendSlug: row.blackSlug })),
-    );
+    // In the handler, not in route()'s after(): a revalidateTag from there is never flushed (P12 INTEGRATE-2, G1 R2).
+    const verifiedTags = tagsFor({ kind: "position", slug: row.slug, whiteLegendSlug: row.whiteSlug, blackLegendSlug: row.blackSlug });
+    revalidateCatalog(verifiedTags);
+    // And by path: a prerendered page may hold no volume tag (P12 INTEGRATE-FULL, lib/admin/catalog-paths.ts).
+    await revalidateCatalogPaths(verifiedTags);
   }
   if (!result.ok) {
     // plan §10.2: a failing verification is a warning with the slug and the issues (no PGN, no FEN).

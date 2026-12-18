@@ -1,227 +1,76 @@
-"use client";
+// `/tournaments` (phase-12 plan §4.1, §5.2; boards V4Tournaments, V4TournamentsEmpty and the iPhone, Android and iPad list
+// boards). A flag switch inside the existing page file (interface check D-A, P9's LegacyPlayLoader pattern):
+//   - `tournaments-v3` off: today's page, moved unchanged to features/tournaments/legacy/ and loaded on demand. The P12
+//     route classes make `/tournaments` public at the edge (P10's edge model, D-P12-11), so the member gate the
+//     middleware used to apply runs here first (`requireMemberPage`): a flag-off visitor gets exactly today's redirects.
+//   - on: public (D12-9). First paint from the server with no client fetch: page 1 of the tab (with the counts) from the
+//     cached TOU-1 DAL and, signed in, TOU-13 for "YOU'RE IN" (§5.2 step 1). The default tab is `live` when anything is
+//     live, else `upcoming`; `?t=<slug>` selects a row (row 0 otherwise). Time labels use the viewer's `User.timeZone`.
+import type { Metadata } from "next";
+import { MY_TOURNAMENT_STATUSES, MY_TOURNAMENTS_MAX, TOURNAMENT_LIST_PAGE_MAX } from "@repo/contracts/http/tournaments.plain";
+import { requestNow } from "@/lib/api/now";
+import { requireMemberPage } from "@/lib/auth/require-member-page";
+import { getViewer } from "@/lib/auth/viewer";
+import { listMyTournaments, listTournaments } from "@/lib/data/tournaments";
+import { createMetadata } from "@/lib/seo";
+import { LIST_TABS, type ListTab } from "@/features/tournaments/derive";
+import { LegacyTournamentsLoader } from "@/features/tournaments/legacy/LegacyTournamentsLoader";
+import { TournamentFrame, tournamentsV3For, tournamentViewerOf } from "@/features/tournaments/pages.server";
+import type { ListPage } from "@/features/tournaments/queries";
+import { TournamentsScreen } from "@/features/tournaments/screens/TournamentsScreen";
 
-import React, { useState, useEffect } from "react";
-import Link from "next/link";
-import { cn } from "@/lib/utils";
-import { logger } from "@/lib/logger";
-import { Navbar } from "@/app/components/Navbar";
-import { chromeClass, useChrome } from "@/components/shell/chrome-context";
-import { Trophy, Users, Clock, Gamepad2 } from "lucide-react";
-import { motion } from "motion/react";
+export const dynamic = "force-dynamic";
 
-const geistFont = { fontFamily: "'Geist', sans-serif" } as const;
-const serifFont = { fontFamily: "'Instrument Serif', serif" } as const;
-
-interface Tournament {
-  referenceId: string;
-  name: string;
-  mode: string;
-  status: string;
-  maxParticipants: number | null;
-  initialTimeSeconds: number;
-  incrementSeconds: number;
-  durationMinutes: number;
-  scheduledStartAt: string;
-  startedAt: string | null;
-  endsAt: string | null;
-  completedAt: string | null;
-  createdAt: string;
-  createdBy: { referenceId: string; name: string };
-  participantCount: number;
-  gameCount: number;
+/** Flag off: no metadata of its own, as the pre-P12 client page had none (the root layout's title stays). */
+export async function generateMetadata(): Promise<Metadata> {
+  if (!(await tournamentsV3For(await getViewer()))) return {};
+  return createMetadata({
+    title: "Tournaments",
+    description: "Arena chess tournaments on ReplayChess: join a live arena, play as many games as you can, climb the standings.",
+    path: "/tournaments",
+  });
 }
 
-const statusColors: Record<string, string> = {
-  LOBBY: "text-amber-400 bg-amber-400/10 border-amber-400/20",
-  ACTIVE: "text-emerald-400 bg-emerald-400/10 border-emerald-400/20",
-  COMPLETED: "text-cb-text-muted bg-cb-hover border-cb-border",
-  CANCELLED: "text-red-400 bg-red-400/10 border-red-400/20",
-};
+type SearchParams = Record<string, string | string[] | undefined>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+const isTab = (v: string | undefined): v is ListTab => (LIST_TABS as readonly string[]).includes(v ?? "");
+const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/;
 
-const filterTabs = [
-  { label: "Active", statuses: "LOBBY,ACTIVE" },
-  { label: "Completed", statuses: "COMPLETED" },
-  { label: "All", statuses: "" },
-] as const;
-
-function formatTimeControl(time: number, increment: number): string {
-  const minutes = Math.floor(time / 60);
-  if (increment > 0) return `${minutes}|${increment}`;
-  return `${minutes} min`;
+async function pageOf(tab: ListTab, now: Date): Promise<ListPage> {
+  const { data, nextCursor } = await listTournaments(tab, null, TOURNAMENT_LIST_PAGE_MAX, now);
+  return { ...data, nextCursor };
 }
 
-function CountdownTimer({ targetDate }: { targetDate: string }) {
-  const [remaining, setRemaining] = useState("");
+export default async function TournamentsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const viewer = await getViewer();
+  if (!(await tournamentsV3For(viewer))) {
+    await requireMemberPage({ returnTo: "/tournaments" });
+    return <LegacyTournamentsLoader />;
+  }
 
-  useEffect(() => {
-    function update() {
-      const diff = new Date(targetDate).getTime() - Date.now();
-      if (diff <= 0) {
-        setRemaining("Now");
-        return;
-      }
-      const hours = Math.floor(diff / 3600000);
-      const mins = Math.floor((diff % 3600000) / 60000);
-      const secs = Math.floor((diff % 60000) / 1000);
-      if (hours > 0) {
-        setRemaining(`${hours}h ${mins}m ${secs}s`);
-      } else {
-        setRemaining(`${mins}m ${secs}s`);
-      }
-    }
-    update();
-    const interval = setInterval(update, 1000);
-    return () => clearInterval(interval);
-  }, [targetDate]);
+  const params = await searchParams;
+  const now = await requestNow();
+  const asked = one(params.tab);
+  const t = one(params.t);
+  const [first, mine, tv] = await Promise.all([
+    pageOf(isTab(asked) ? asked : "live", now),
+    viewer ? listMyTournaments(viewer, MY_TOURNAMENT_STATUSES, MY_TOURNAMENTS_MAX, now) : Promise.resolve(null),
+    tournamentViewerOf(viewer),
+  ]);
+  // §4.0: the default tab is `live` when any tournament is live, else `upcoming` (the counts come with page 1).
+  const tab: ListTab = isTab(asked) ? asked : (first.counts?.live ?? first.items.length) > 0 ? "live" : "upcoming";
+  const page = tab === (isTab(asked) ? asked : "live") ? first : await pageOf(tab, now);
 
   return (
-    <span className="text-emerald-400 font-mono tabular-nums text-xs">{remaining}</span>
-  );
-}
-
-export default function TournamentsPage() {
-  const chrome = useChrome();
-  const [tournaments, setTournaments] = useState<Tournament[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState(0);
-
-  useEffect(() => {
-    setIsLoading(true);
-    const tab = filterTabs[activeFilter]!;
-    const query = tab.statuses ? `?statuses=${tab.statuses}` : "";
-    fetch(`/api/tournament${query}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          setTournaments(data.data.tournaments);
-        }
-      })
-      .catch((err) => logger.error("Failed to fetch tournaments", err))
-      .finally(() => setIsLoading(false));
-  }, [activeFilter]);
-
-  return (
-    <>
-      {chrome === "marketing" && <Navbar />}
-      <div className={`min-h-screen bg-cb-bg ${chromeClass(chrome, { marketing: "pt-20 md:pt-28", shell: "pt-6" })} relative`}>
-        <div
-          className="fixed inset-0 opacity-[0.015] pointer-events-none"
-          style={{
-            backgroundImage: `linear-gradient(90deg, var(--cb-grid-line) 1px, transparent 1px), linear-gradient(var(--cb-grid-line) 1px, transparent 1px)`,
-            backgroundSize: "60px 60px",
-          }}
-        />
-
-        <div className="relative max-w-3xl mx-auto px-4 py-8 z-10">
-          {/* Header */}
-          <div className="flex items-center gap-3 mb-6">
-            <Trophy className="w-6 h-6 text-cb-text-muted" strokeWidth={1.5} />
-            <div>
-              <h1 style={serifFont} className="text-3xl text-cb-text">
-                Tournaments
-              </h1>
-              <p style={geistFont} className="text-cb-text-muted text-sm">
-                Join or spectate live tournaments
-              </p>
-            </div>
-          </div>
-
-          {/* Filter tabs */}
-          <div className="flex gap-2 mb-6">
-            {filterTabs.map((tab, i) => (
-              <button
-                key={tab.label}
-                onClick={() => setActiveFilter(i)}
-                className={cn(
-                  "px-4 py-2 text-sm border transition-all duration-200",
-                  activeFilter === i
-                    ? "bg-cb-accent text-cb-accent-fg border-cb-accent"
-                    : "bg-cb-hover text-cb-text-secondary hover:bg-cb-surface-elevated hover:text-cb-text border-cb-border"
-                )}
-                style={geistFont}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* List */}
-          {isLoading ? (
-            <div className="space-y-3">
-              {[...Array(3)].map((_, i) => (
-                <div
-                  key={i}
-                  className="h-24 border border-cb-border bg-cb-hover animate-pulse"
-                  style={{ animationDelay: `${i * 150}ms` }}
-                />
-              ))}
-            </div>
-          ) : tournaments.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 border border-cb-border">
-              <Trophy className="w-10 h-10 text-cb-text-faint mb-4" strokeWidth={1} />
-              <p style={geistFont} className="text-cb-text-muted text-sm">
-                No tournaments found
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {tournaments.map((t) => (
-                <Link key={t.referenceId} href={`/tournament/${t.referenceId}`}>
-                  <motion.div
-                    className="border border-cb-border p-5 hover:border-cb-border-strong transition-all duration-300 cursor-pointer"
-                    whileHover={{ y: -2 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                  >
-                    <div className="flex items-start justify-between mb-2">
-                      <h3 style={serifFont} className="text-lg text-cb-text truncate">
-                        {t.name}
-                      </h3>
-                      <span
-                        style={geistFont}
-                        className={cn(
-                          "text-[10px] tracking-wider uppercase px-2 py-0.5 border shrink-0 ml-3",
-                          statusColors[t.status] || "text-cb-text-muted"
-                        )}
-                      >
-                        {t.status}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-4 text-cb-text-muted text-xs mb-2" style={geistFont}>
-                      <span className="flex items-center gap-1.5">
-                        <Gamepad2 className="w-3.5 h-3.5" />
-                        {t.mode}
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5" />
-                        {formatTimeControl(t.initialTimeSeconds, t.incrementSeconds)}
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5" />
-                        {t.participantCount}
-                        {t.maxParticipants ? `/${t.maxParticipants}` : ""} players
-                      </span>
-                      <span>{t.durationMinutes} min</span>
-                    </div>
-
-                    {/* Countdown for active tournaments */}
-                    {(t.status === "LOBBY" || t.status === "ACTIVE") && (
-                      <div className="flex items-center gap-2" style={geistFont}>
-                        <span className="text-cb-text-muted text-xs">
-                          {t.status === "LOBBY" ? "Starts in:" : "Ends in:"}
-                        </span>
-                        <CountdownTimer
-                          targetDate={t.status === "LOBBY" ? t.scheduledStartAt : (t.endsAt ?? t.scheduledStartAt)}
-                        />
-                      </div>
-                    )}
-                  </motion.div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </>
+    <TournamentFrame>
+      <TournamentsScreen
+        tab={tab}
+        selected={t && SLUG.test(t) ? t : null}
+        page={page}
+        mine={mine ? { items: mine } : null}
+        viewer={tv}
+        serverNow={now.getTime()}
+      />
+    </TournamentFrame>
   );
 }

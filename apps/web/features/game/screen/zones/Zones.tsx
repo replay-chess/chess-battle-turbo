@@ -20,6 +20,9 @@ import { IconReload } from "../icons";
 
 const noopSubscribe = () => () => {};
 
+// P12 (phase-12 plan §4.6): the arena strip, the zone of a tournament game while no other zone is active.
+export { TournamentStrip } from "./TournamentStrip";
+
 export function LoadingZone() {
   return (
     <div className="g-zone" aria-busy="true" data-testid="zone-loading">

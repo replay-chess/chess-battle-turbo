@@ -10,6 +10,8 @@
 //   beyond the viewer (P3-D27). The UTC year is in the hash because the date labels drop the year for this year.
 // - P4 (phase-04 plan §4.11): `?source=` picks one source tab; the counts carry `replay`/`chesscom`/`lichess` once
 //   the viewer has imported games (a Replay-only archive answers `{ all }`, so the tabs stay hidden for it).
+// - P12 (phase-12 plan §4.8, §13 WP-F): `?tournament=<slug>` keeps one arena's games (the results page's
+//   "Review My Games"); a malformed slug is ignored like any unknown filter value.
 import { decodeCursor, encodeCursor } from "@repo/contracts/http/cursor";
 import {
   gamesFilterOf,
@@ -60,10 +62,10 @@ export function encodeArchiveCursor(row: Pick<ArchiveRow, "endedAt" | "gameId">)
 }
 
 /** The parsed G1 query (the RSC builds the same from its searchParams with `gamesFilterOf`). */
-export function archiveRequestOf(query: GamesQuery): ArchiveRequest {
+export function archiveRequestOf(query: GamesQuery & { tournament?: string }): ArchiveRequest {
   const filter = withSource(gamesFilterOf({ q: query.q, result: query.result, tc: query.tc, moments: query.moments }), query.source);
   return {
-    filter: withProfileFilters(filter, query.src, query.legend === true),
+    filter: withTournament(withProfileFilters(filter, query.src, query.legend === true), query.tournament),
     cursor: decodeArchiveCursor(query.cursor),
     limit: query.limit,
   };
@@ -99,7 +101,16 @@ export function parseGamesFilter(sp: SearchParams): ArchiveFilter {
   const moments = (firstOf(sp.moments) ?? "").trim().toLowerCase();
   const filter = gamesFilterOf({ q: firstOf(sp.q), result: firstOf(sp.result), tc: firstOf(sp.tc), moments: TRUTHY.has(moments) });
   const legend = TRUTHY.has((firstOf(sp.legend) ?? "").trim().toLowerCase());
-  return withProfileFilters(withSource(filter, firstOf(sp.source)), firstOf(sp.src), legend);
+  return withTournament(withProfileFilters(withSource(filter, firstOf(sp.source)), firstOf(sp.src), legend), firstOf(sp.tournament));
+}
+
+/** A tournament slug as the URLs carry it (kebab case, ≤ 80 characters: `tournaments.slug`). */
+const TOURNAMENT_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** P12: `?tournament=<slug>` (trimmed, lower-cased); anything that is not a slug leaves the filter unchanged. */
+export function withTournament(filter: ArchiveFilter, raw: string | undefined | null): ArchiveFilter {
+  const slug = (raw ?? "").trim().toLowerCase();
+  return slug.length > 0 && slug.length <= 80 && TOURNAMENT_SLUG.test(slug) ? { ...filter, tournament: slug } : filter;
 }
 
 /** `g<gamesVersion>-<fnv1a64>` (quoted by route()). The source tab joins the hash only when one is picked. */
@@ -108,7 +119,7 @@ export function archiveEtag(gamesVersion: number, req: ArchiveRequest, nowMs: nu
   const year = new Date(nowMs).getUTCFullYear();
   const source = req.filter.source ? `#source=${req.filter.source}` : "";
   // P10: the profile filters join the hash only when set (an unchanged P3 request keeps its tag).
-  const profile = `${req.filter.srcs?.length ? `#src=${req.filter.srcs.join(",")}` : ""}${req.filter.legend ? "#legend" : ""}`;
+  const profile = `${req.filter.srcs?.length ? `#src=${req.filter.srcs.join(",")}` : ""}${req.filter.legend ? "#legend" : ""}${req.filter.tournament ? `#t=${req.filter.tournament}` : ""}`;
   // The row dates are in the viewer's zone (D9): a zone change changes the labels.
   const zone = timeZone === "UTC" ? "" : `#tz=${timeZone}`;
   return `g${gamesVersion}-${fnv1a64(`${gamesFilterToSearch(req.filter)}#${cursor}#${req.limit}#${year}${source}${profile}${zone}`)}`;

@@ -1,0 +1,16 @@
+[Event "Byrne vs Fischer position: Black abandons after ply 2 (a normal win: 2 points)"]
+[Site "Replay Chess fixture"]
+[Date "????.??.??"]
+[White "White"]
+[Black "Black"]
+[Result "1-0"]
+[SetUp "1"]
+[FEN "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17"]
+[Termination "Abandoned"]
+[RcEnd "abandoned"]
+[RcAbandoned "b"]
+[RcPlies "2"]
+[RcWhitePoints "2"]
+[RcBlackPoints "0"]
+
+17. ... Be6 18. Bxb6 1-0

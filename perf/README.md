@@ -267,6 +267,35 @@ cd ../.. && pnpm exec tsx perf/compare.ts --phase 10
 | 2026-12-02 | `p10-notify-burst-local-1a4308ca.json`: 1,000 MISTAKES_DUE rows over 50 perf members, planted with `setup/notify-burst.ts` (the worker's statements) and drained by the stack's worker (from source, real web-push encryption and VAPID) into `setup/push-mock.ts` on :5024 | 1,000 of 1,000 pushed, last push 0.5 s after the due instant, socket `loopLagMs` p99 2 ms (socket and worker on one machine). **Pass** (local; the dev-VM run with its 1 OCPU is stage B). The burst's rows and subscriptions were removed afterwards (`--cleanup`). |
 | — | `delete-heavy.js` | not run in stage A: it needs throwaway Clerk users that just passed step-up (no Clerk user is created in stage A). The same gate on the service runs in `apps/web/test/integration/account-deletion.int.test.ts` (the transaction on the 2,000-game member, p95 ≤ 1.5 s over 5 runs). |
 
+## Phase 12: tournaments and admin (phase-12 plan §9.6, §9.7, §12.6)
+
+Against the dev deployment and the dev OCI socket only (never prod), once per phase, after the Neon dev split; record
+the Vercel and Neon usage before and after and stop if a Hobby quota passes 60 %. Users: Clerk DEVELOPMENT sessions
+(`CLERK_SECRET_KEY` = `sk_test_…`) for `MEMBER_USER_EMAILS` (one active member per player) and `ADMIN_USER_EMAILS`
+(one account whose `users.role` is ADMIN on the dev database); never production keys.
+
+| Scenario | What | Gates |
+|---|---|---|
+| `src/scenarios/tournament.ts` (rewritten for protocol v2) | ADM-8b creates a cap-N arena (N = 64, or 256 with `PROFILE=256`); N players join through TOU-4a within 30 s; TOU-9a at 40 s; every player then loops `tournament:find_match` → `tournament:paired` → P2's commands (4 plies, Black resigns) until `endsAt`; one watcher per 8 players | `tournament_find_to_paired_ms` p50 < 1.2 s, p95 < 2 s (abortOnFail); `standings_delta_lag_ms` p95 < 800 ms; `http_reqs{phase:arena}` = 0 (no HTTP while searching or playing); `duplicate_pairings` = 0; `ws_errors` = 0; `http_req_failed` < 1 %; `socket_loop_lag` p99 < 50 ms with `HEALTH_URL` |
+| `src/scenarios/tournament-join-race.ts` | 50 members join one cap-32 arena at the same instant | exactly 32 × 201, 18 × 409 `tournament_full`, nothing else; TOU-2 `players` = 32 afterwards (the `joinOrder` 1…32 check runs on local Postgres in `apps/web/test/api/tournament-join-race.int.test.ts`) |
+
+```bash
+cd perf/k6 && node esbuild.config.mjs
+k6 run dist/tournament-join-race.js -e WEB_APP_URL=https://replay-chess-dev-replaychess007-1069.vercel.app \
+  -e MEMBER_USER_EMAILS=<50 members> -e ADMIN_USER_EMAILS=<admin> -e VERCEL_AUTOMATION_BYPASS_SECRET=… \
+  --summary-export ../results/p12-join-race-<sha>.json
+k6 run dist/tournament.js -e WEB_APP_URL=… -e WS_URL=wss://ws-dev.80-225-200-210.sslip.io -e HEALTH_URL=https://ws-dev.80-225-200-210.sslip.io/health \
+  -e MEMBER_USER_EMAILS=<64 members + 8 watchers> -e ADMIN_USER_EMAILS=<admin> --summary-export ../results/p12-tournament-<sha>.json
+# The 256-player run (O12-15): TOURNAMENT_MAX_PLAYERS=256 on the dev web and socket for the run only, then back to 64.
+k6 run dist/tournament.js -e PROFILE=256 … --summary-export ../results/p12-tournament-256-<sha>.json
+```
+
+Read outside k6: the socket's RSS growth over the run (≤ 150 MB on the 256 run), `/internal/metrics`
+(`findToPairedP50Ms`, the delta and top-board lags, timer drift), and the Neon `pg_stat_statements` delta ÷ games played
+(≤ 6 tournament statements per game beyond P2's checkpoint and finish). Query plans: `perf/explain/phase-12.md`
+(`apps/web/scripts/explain-hot-queries.ts --capture-p12`; the CI gate plans the same statements). Stage A wrote and
+compiled both scenarios but did not run them (the plan's runs are dev-only; no local twin).
+
 ## Infrastructure (legacy perf environment)
 
 | Component | URL / Address |

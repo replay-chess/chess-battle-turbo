@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { DESTINATIONS, backFor, enabledDestinations } from "../nav/destinations";
 import { SHORTCUT_SECTIONS } from "./shortcuts";
 import { PALETTE_GROUPS, buildPaletteRows } from "./palette";
+import { TOURNAMENT_BUTTONS } from "../../features/tournaments/copy";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const MINOR = new Set(["a", "an", "the", "to", "of", "for", "and", "or", "in", "on", "at"]);
@@ -104,6 +105,15 @@ test("account items, buttons, switches and dialog titles in components/shell are
     assert.ok(texts.includes(expected), `expected to find the label "${expected}"`);
   }
   for (const { file, text } of labels) assert.ok(isTitleCase(text), `${file}: "${text}"`);
+});
+
+// P12 (phase-12 plan §4.0 "Copy rules"): the tournament screens' button labels follow the same rule.
+test("tournament button labels (features/tournaments/copy.ts) are Title Case", () => {
+  const labels: string[] = Object.values(TOURNAMENT_BUTTONS);
+  for (const expected of ["Find Match", "Enter Arena", "Back to Arena", "Go to Game", "Join Tournament", "Open Lobby", "See Results", "Start Now"]) {
+    assert.ok(labels.includes(expected), `expected the label "${expected}"`);
+  }
+  for (const label of labels) assert.ok(isTitleCase(label), `features/tournaments/copy.ts: "${label}"`);
 });
 
 test("no pictographs in components/shell, lib/nav or lib/shell", () => {

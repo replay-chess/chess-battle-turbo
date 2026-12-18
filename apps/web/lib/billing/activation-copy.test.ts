@@ -37,6 +37,8 @@ describe("activation copy", () => {
     assert.equal(destinationLabel("/review/cabc"), "Your review");
     assert.equal(destinationLabel("/tournaments"), "Tournaments");
     assert.equal(destinationLabel("/tournament/x"), "Tournament");
+    assert.equal(destinationLabel("/t/friday-opera-arena-txc/join?c=V8MY9HCV&autojoin=1"), "Tournament", "the P12 invite");
+    assert.equal(destinationLabel("/tx"), "My games");
     assert.equal(destinationLabel("/playground"), "My games");
     assert.equal(destinationLabel(null), "My games");
   });

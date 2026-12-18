@@ -113,6 +113,12 @@ export type RouteSpec<E extends EndpointDef> = E & {
    * and validation, so a route that is off never reveals itself through a 400, 413 or 429.
    */
   gate?: (viewer: Viewer) => Promise<boolean>;
+  /**
+   * A feature gate on the deployment's environment, for every caller including signed-out ones (P12: `tournaments-v3`
+   * as FLAGS_OVERRIDE sets it, the flags-off project). false → 404 first, before auth, the body and the limiter. Public
+   * reads that never read the session can only be gated this way; session routes add the per-viewer `gate`.
+   */
+  envGate?: (env: Readonly<Record<string, string | undefined>>) => boolean;
   /** Rate-limit only when this returns true (health: deep=1 only). */
   rateLimitWhen?: (ctx: PreCtx) => boolean;
   /** Default for the ETag tiers: fnv1a64 of the serialised body. */
@@ -294,6 +300,9 @@ export function route<const E extends EndpointDef>(
         const dbq = `dbq;desc="${store.dbStatements}"`;
         response.headers.set("Server-Timing", own ? `${dbq}, ${own}` : dbq);
       }
+      // P12 (phase-12 plan §7.3): admin API responses are never indexed, in production too (the middleware sets the
+      // header only off production), whatever the status.
+      if (spec.auth === "admin") response.headers.set("X-Robots-Tag", "noindex");
       if (env.NEXT_PUBLIC_APP_ENV !== "production" && !sharedCacheable) {
         const timing = [...segments, { name: "db", dur: store.dbMs }, { name: "total", dur: total }];
         // A handler's own entry (respondWith headers, e.g. ACC-2's `cache;desc=hit`) is kept in front of the timings.
@@ -357,6 +366,8 @@ export function route<const E extends EndpointDef>(
             : undefined;
         return finish(apiErrorResponse(fault, requestId, { topLevel }), fault.code);
       }
+      // Step 2a: an environment feature gate answers 404 before anything else of the route is revealed.
+      if (spec.envGate && !spec.envGate(env)) throw new ApiError("not_found");
       // Step 2b: the maintenance gate (lib/api/maintenance.ts): MAINTENANCE_AFFECTS takes an area down with a 503.
       const down = maintenanceError(spec, env, deps.clock());
       if (down) return finish(apiErrorResponse(down, requestId), down.code);

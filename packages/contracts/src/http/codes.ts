@@ -37,6 +37,9 @@ export const ERROR_STATUS = {
   // P10 (phase-10 plan §5.6, §7.1 ME-15): `DELETE /api/me` without a fresh Clerk step-up (≤ 10 min); the client's
   // `useReverification()` shows Clerk's dialog and retries once. P12 reuses it.
   reverification_required: 403,
+  // P12 (phase-12 plan §7.1, §7.3; API §2.9): an admin update whose `If-Match: "<version>"` is not the row's current
+  // `updatedAt` (a stale editor); the client reloads the row and shows what changed.
+  precondition_failed: 412,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
@@ -119,6 +122,19 @@ export const CONFLICT_REASONS = [
   "subscription_disabled",
   "avatar_missing",
   "payment_declined",
+  // P12 (phase-12 plan §7.1): TOU-4a `tournament_full`, `registration_closed`; `already_joined` (the plan's name for a
+  // repeated join, which TOU-4a answers 200 with the existing state instead); TOU-9a `not_enough_players`; TOU-9b and ADM-8e
+  // `already_ended`; ADM-3b/4a `fen_taken` (+ `details: { ref, title }`); ADM-8b `slug_taken`; ADM-6b/7 `name_taken`;
+  // ADM-13 `already_resolved`. Reused: P2's `already_started`, `not_finished`; P10's `last_admin`.
+  "tournament_full",
+  "registration_closed",
+  "already_joined",
+  "not_enough_players",
+  "already_ended",
+  "fen_taken",
+  "slug_taken",
+  "name_taken",
+  "already_resolved",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
@@ -135,6 +151,13 @@ export const FORBIDDEN_REASONS = [
   "cooldown",
   // P10 (phase-10 plan §5.6, §8.7): PLY-2…5 for a PRIVATE target (the client shows the lock card).
   "profile_private",
+  // P12 (phase-12 plan §7.1): TOU-4a on an invite-only tournament without its code (`invite_required`); TOU-9a/b by
+  // someone who is neither the host nor an admin (`not_host`); a participant-only action (`not_participant`); ADM-14
+  // on the admin's own account (`self`).
+  "invite_required",
+  "not_host",
+  "not_participant",
+  "self",
 ] as const;
 export type ForbiddenReason = (typeof FORBIDDEN_REASONS)[number];
 

@@ -6,7 +6,8 @@
 // from the store's transitions (FIX-A: they were neither registered nor sent).
 import { z } from "zod";
 
-export const GAME_OVER_CTAS = ["rematch", "new_game", "analyse", "watch_another", "back_to_tournament", "restart"] as const;
+// P12 (phase-12 plan §4.7): the arena CTAs of a tournament game (find_match, back_to_arena, see_results).
+export const GAME_OVER_CTAS = ["rematch", "new_game", "analyse", "watch_another", "back_to_tournament", "restart", "find_match", "back_to_arena", "see_results"] as const;
 
 export const END_METHODS = [
   "checkmate",

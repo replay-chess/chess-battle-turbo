@@ -104,6 +104,11 @@ for (const p of listFor("public")) assert.equal(classify(p), "public", p);
 # Links opened by anyone (P9 lib/auth/route-classes/p09.ts: P1 had /join as a member page): challenge accept, shared position
 /join/x
 /s/x
+# Tournament pages (P12 lib/auth/route-classes/p12.ts, D12-9: public while tournaments-v3 may be on at the edge; P1 had
+# them as member pages, and their flag-off pages keep the member gate themselves)
+/tournaments
+/tournament/x
+/join-tournament/x
 ```
 
 <!-- route-classes:p01:public_static -->
@@ -137,10 +142,7 @@ for (const p of listFor("public")) assert.equal(classify(p), "public", p);
 /play
 /queue
 /challenge/new
-/join-tournament/x
 /position/x
-/tournaments
-/tournament/x
 /game/x
 /analysis/x
 ```
@@ -178,7 +180,7 @@ for (const p of listFor("public")) assert.equal(classify(p), "public", p);
 /vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php
 ```
 
-The test also keeps the boundary cases of plan §11 (route-classes row): `/playlist` is not `/play`; `/join-tournament/x` is member through its own pattern, not through `/join`.
+The test also keeps the boundary cases of plan §11 (route-classes row): `/playlist` is not `/play`; `/join-tournament/x` is classified by its own pattern (public since P12), never through `/join`.
 
 ## 4. Whole-app route table
 
@@ -257,10 +259,10 @@ One row per route (or family of routes that share boards and class). **Boards** 
 | `/maintenance` | V3Maintenance | P11 | — | public_static | signed_in (default) | `(system)` | middleware rewrite target (503); **P11 adds it** (`p11.ts`) |
 | (not-found, error boundaries) | V3Error404 (+iPhone, iPadP), V3Error500 (+iPhone, iPadP), V3ErrorGlobal | P11 | — | — | — | each group | `not-found.tsx`, `error.tsx`, `global-error.tsx` |
 | (global overlays) | V3CookieConsent (+iPhone, iPadP), V3PwaInstall (+3 devices), V3PwaUpdate | P11 | `consent` | — | — | root / `(app)` | no route |
-| `/tournaments` | V4Tournaments (+4 devices), V4TournamentsEmpty | P12 | `tournaments-v3` | public | member | `(app)` (dual chrome) | **P12 must move it to public** (P1: member); `/tournaments/:slug` → `/t/:slug` |
-| `/t/[slug]` | V4TournamentLobby, V4TournamentLive (+4 devices) | P12 | `tournaments-v3` | public | signed_in (default) | `(app)` (dual chrome) | `/tournament/:ref` → here |
-| `/t/[slug]/join` | V4TournamentJoin | P12 | `tournaments-v3` | public | signed_in (default) | `(app)` (dual chrome) | join needs membership; `/join-tournament/:code` → here |
-| `/t/[slug]/results` | V4TournamentResults | P12 | `tournaments-v3` | public | signed_in (default) | `(app)` (dual chrome) |  |
+| `/tournaments` | V4Tournaments (+4 devices), V4TournamentsEmpty | P12 | `tournaments-v3` | public | member | `(app)` (dual chrome) | **P12 must move it to public** (P1: member); `/tournaments/:slug` → `/t/:slug`. Built (P12-E2): flag switch in `(app)/tournaments/page.tsx`, the pre-P12 page loaded from `features/tournaments/legacy/` behind `requireMemberPage()` while off (D-A, D-P12-11) |
+| `/t/[slug]` | V4TournamentLobby, V4TournamentLive (+4 devices) | P12 | `tournaments-v3` | public | signed_in (default) | `(app)` (dual chrome) | `/tournament/:ref` → here. `t/[slug]/layout.tsx` gates (404 while the flag is off) and routes by phase before `loading.tsx` streams: finished → `/results`, cancelled → `/tournaments?cancelled=<slug>`; noindex |
+| `/t/[slug]/join` | V4TournamentJoin | P12 | `tournaments-v3` | public | signed_in (default) | `(app)` (dual chrome) | join needs membership; `/join-tournament/:code` → here; without `c` a public tournament uses its own code; noindex |
+| `/t/[slug]/results` | V4TournamentResults | P12 | `tournaments-v3` | public | signed_in (default) | `(app)` (dual chrome) | 307 to `/t/[slug]` while not finished; indexable once finished (O12-6) |
 | `/admin`, `/admin/{positions,legends,tournaments,tournaments/new,tournaments/[slug]/edit,reports}` | V4Admin, V4AdminPositions, V4AdminLegends, V4AdminTournaments, V4AdminTournamentCreate | P12 | `admin-v3` | admin | signed_in | `(admin)` | middleware: signed in; `requireAdmin()` in the layout |
 | (no route) | V3FlowMap | P1 | — | — | — | — | this document |
 
@@ -351,10 +353,10 @@ Static redirects live in `apps/web/config/redirects/pNN.mjs` (one file per phase
 | `/profile/[referenceId]` | `/@{username}` | P10 | legacy 308 |
 | `/membership` | `/settings/membership` | P10 | `config/redirects/p10.mjs`, 308 on every environment (the source never existed, so no browser holds an answer; P9's rule) |
 | `/tournaments/:slug` | `/t/:slug` | P12 | `config/redirects/p12.mjs` |
-| `/tournament/:ref` | `/t/<slug>` | P12 | `app/tournament/[ref]/route.ts` |
-| `/join-tournament/:code` | `/t/<slug>/join?c=…&i=…` | P12 | `app/join-tournament/[code]/route.ts` |
-| `/admin/chess-positions` | `/admin/positions` | P12 | `config/redirects/p12.mjs` |
-| `/admin/tournaments/create` | `/admin/tournaments/new` | P12 | `config/redirects/p12.mjs` |
+| `/tournament/:ref` | `/t/<slug>` | P12 | page-level `redirect()` in `(app)/tournament/[tournamentReferenceId]/page.tsx` while `tournaments-v3` is on (D-A: a `route.ts` would collide with the legacy page); unknown → `/tournaments`; a row without a slug keeps the legacy page |
+| `/join-tournament/:code` | `/t/<slug>/join?c=…&i=…` | P12 | page-level `redirect()` in `(app)/join-tournament/[tournamentReferenceId]/page.tsx` while `tournaments-v3` is on (invite code first, else the legacy `referenceId`; `i` kept) |
+| `/admin/chess-positions` | `/admin/positions` | P12 | page-level `redirect()` in `app/admin/chess-positions/page.tsx` while `admin-v3` is on (D-A: the legacy page stays at this URL) |
+| `/admin/tournaments/create` | `/admin/tournaments/new` | P12 | page-level `redirect()` in `app/admin/tournaments/create/page.tsx` while `admin-v3` is on (D-A) |
 | `/` (signed in) | `/home` | P5/P11 | middleware, Clerk check only |
 
 Off the app: `https://status.playchess.tech` (UptimeRobot status page, P13) and the prelaunch host `next.playchess.tech` (admins and the allowlist only, P13).

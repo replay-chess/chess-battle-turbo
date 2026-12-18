@@ -4,6 +4,7 @@ import { AppShellView } from "@/components/shell/AppShellView";
 import { ChromeProvider } from "@/components/shell/chrome-context";
 import { PendingBotCompletes } from "@/features/game/local/pendingCompletes";
 import { PlayUserEvents } from "@/features/play/challenge/PlayUserEvents";
+import { TournamentIslands } from "@/features/tournaments/TournamentIslands";
 import { serverBuildId } from "@/lib/api/context";
 import { OutboxSync } from "@/lib/offline/useOutboxSync";
 import { qk } from "@/lib/api/keys";
@@ -32,6 +33,8 @@ import { PrefsBootstrap } from "@/lib/prefs/PrefsBootstrap";
 //
 // With `play-hub-v3` on, signed-in viewers also mount <PlayUserEvents /> (phase-09 plan §5.5): the challenge accepted /
 // declined toasts and the other-tab "Match found" toast. It renders nothing.
+// With `tournaments-v3` on, signed-in viewers also mount <TournamentIslands /> (phase-12 plan §1.1, D12-10): the
+// "{name} starts in 5 minutes" toast on any page. It loads after hydration and renders nothing.
 //
 // Phase 11 (plan D2, §5.1; owner WP0-SHELL): <AppProviders> holds Clerk and TanStack Query once
 // NEXT_PUBLIC_PUBLIC_V3 moves them out of the root (off: children only, today's tree). The system notice banner
@@ -57,6 +60,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
           {viewer ? <PendingBotCompletes /> : null}
           {viewer ? <OutboxSync userRef={viewer.ref} /> : null}
           {viewer && flags["play-hub-v3"] ? <PlayUserEvents /> : null}
+          {viewer && flags["tournaments-v3"] ? <TournamentIslands /> : null}
           <SystemNoticeRoot />
           <AppPwaRoots userRef={viewer?.ref ?? null} />
           {consent?.kind === "stored" ? <ConsentSeed stored={consent.stored} /> : null}

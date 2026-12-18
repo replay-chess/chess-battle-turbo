@@ -20,7 +20,7 @@ export type ArchiveCursor = { endedAt: string; gameId: string };
  * G1's filter plus the P4 source tab (absent = All) and P10's profile Games-tab filters (phase-10 §7.1 G1): `srcs` (the
  * source chips, any of them; absent or empty = all sources) and `legend` (only games against a legend, LEGEND_BOT).
  */
-export type ArchiveFilter = GamesFilter & { source?: GameSourceWire; srcs?: GameSourceWire[]; legend?: boolean };
+export type ArchiveFilter = GamesFilter & { source?: GameSourceWire; srcs?: GameSourceWire[]; legend?: boolean; tournament?: string };
 
 const SOURCE_ENUM: Record<GameSourceWire, "REPLAY" | "CHESSCOM" | "LICHESS"> = {
   replay: "REPLAY",
@@ -64,6 +64,9 @@ export function filterConditions(filter: ArchiveFilter): Prisma.Sql[] {
     out.push(Prisma.sql`gp.source = ANY(${values}::"GameSource"[])`);
   }
   if (filter.legend) out.push(Prisma.sql`gp.mode = 'LEGEND_BOT'::"GameMode"`);
+  // P12 (phase-12 plan §4.8 "Review My Games"): one arena's games, by its slug (a player-row column: the counts
+  // statement needs no join; game_players_tournament_idx serves it). An unknown slug matches nothing.
+  if (filter.tournament) out.push(Prisma.sql`gp."tournamentId" = (SELECT t.id FROM tournaments t WHERE t.slug = ${filter.tournament})`);
   if (filter.result?.length) {
     const values = filter.result.map((r) => RESULT_ENUM[r]);
     out.push(Prisma.sql`gp.result = ANY(${values}::"PlayerResult"[])`);

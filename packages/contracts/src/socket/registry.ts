@@ -13,6 +13,13 @@ import { PRESENCE_EVENTS, PRESENCE_STATE_BUDGET, type PresenceEventName } from "
 import { QUEUE_EVENTS, type QueueEventName } from "./queue";
 import type { RoomKind } from "./rooms";
 import { SYSTEM_EVENT_BUDGETS, SYSTEM_EVENTS, type SystemEventName } from "./system";
+import {
+  TOURNAMENT_EMIT_EVENTS,
+  TOURNAMENT_EVENT_BUDGETS,
+  TOURNAMENT_EVENTS,
+  type TournamentEmitEventName,
+  type TournamentEventName,
+} from "./tournament";
 import { USER_EVENTS, USER_EVENT_BUDGETS, type UserEventName } from "./user";
 
 /**
@@ -78,6 +85,33 @@ export const PRESENCE_EVENT_SPECS = {
   "presence:state": { schema: PRESENCE_EVENTS["presence:state"], to: ["watchers"], seq: false, budget: PRESENCE_STATE_BUDGET },
 } as const satisfies Record<PresenceEventName, EventSpec>;
 
+// ── P12 arena tournaments (phase-12 plan §7.7; ./tournament.ts). Emitted by the socket server itself, never through
+// /internal/emit: the pairing and search events go to the players' user rooms, `cancelled` to the room and the
+// searchers' user rooms, everything else to the watchers of `tournament:{slug}`. Budgets: TOURNAMENT_EVENT_BUDGETS.
+function tournamentSpec<N extends TournamentEventName>(name: N, to: readonly EventRoute[]) {
+  return { schema: TOURNAMENT_EVENTS[name], to, seq: false, budget: TOURNAMENT_EVENT_BUDGETS[name] } as const;
+}
+
+export const TOURNAMENT_EVENT_SPECS = {
+  "tournament:paired": tournamentSpec("tournament:paired", ["user"]),
+  "tournament:search_ended": tournamentSpec("tournament:search_ended", ["user"]),
+  "tournament:starting_soon": tournamentSpec("tournament:starting_soon", ["user"]),
+  "tournament:started": tournamentSpec("tournament:started", ["tournament"]),
+  "tournament:updated": tournamentSpec("tournament:updated", ["tournament"]),
+  "tournament:game_started": tournamentSpec("tournament:game_started", ["tournament"]),
+  "tournament:game_ended": tournamentSpec("tournament:game_ended", ["tournament"]),
+  "tournament:standings_delta": tournamentSpec("tournament:standings_delta", ["tournament"]),
+  "tournament:top_board": tournamentSpec("tournament:top_board", ["tournament"]),
+  "tournament:ending_soon": tournamentSpec("tournament:ending_soon", ["tournament"]),
+  "tournament:ended": tournamentSpec("tournament:ended", ["tournament"]),
+  "tournament:cancelled": tournamentSpec("tournament:cancelled", ["tournament", "user"]),
+} as const satisfies Record<TournamentEventName, EventSpec>;
+
+/** P12: the two arena events the web emits through /internal/emit after a join or leave commits (TOU-4a/4b). */
+function tournamentEmitSpec<N extends TournamentEmitEventName>(name: N) {
+  return { schema: TOURNAMENT_EMIT_EVENTS[name], to: ["tournament"], seq: false, budget: TOURNAMENT_EVENT_BUDGETS[name] } as const;
+}
+
 // ── Emit events (fan-out through POST /internal/emit) ───────────────────────────────────────────────────────────
 /** Dev/test round-trip event for emit.int.test.ts and the post-deploy check. Refused when APP_ENV=production. */
 export const TestEchoEvent = z.object({ text: z.string().max(200), at: z.number().int().min(0).optional() });
@@ -135,6 +169,10 @@ export const EMIT_EVENTS = {
   "blocks:changed": userSpec("blocks:changed"),
   "export:ready": userSpec("export:ready"),
   "milestone:awarded": userSpec("milestone:awarded"),
+  // P12 (phase-12 plan §7.5 WS-3, §7.7): the web (kid `web`; INTERNAL_POLICY keeps `wk` out) after TOU-4a / TOU-4b
+  // commit; the socket's emit pipeline also hands them to the tournament runtime (the standings mirror, §8.5).
+  "tournament:player_joined": tournamentEmitSpec("tournament:player_joined"),
+  "tournament:player_left": tournamentEmitSpec("tournament:player_left"),
 } as const satisfies Record<string, EmitEventSpec>;
 
 export type EmitEventName = keyof typeof EMIT_EVENTS;
@@ -151,7 +189,7 @@ export const SYSTEM_EVENT_SPECS = {
 } as const satisfies Record<SystemEventName, EventSpec>;
 
 /** Every server → client event. */
-export const SERVER_EVENTS = { ...GAME_EVENT_SPECS, ...QUEUE_EVENT_SPECS, ...EMIT_EVENTS, ...SYSTEM_EVENT_SPECS, ...PRESENCE_EVENT_SPECS } as const;
+export const SERVER_EVENTS = { ...GAME_EVENT_SPECS, ...QUEUE_EVENT_SPECS, ...EMIT_EVENTS, ...SYSTEM_EVENT_SPECS, ...PRESENCE_EVENT_SPECS, ...TOURNAMENT_EVENT_SPECS } as const;
 export type ServerEventName = keyof typeof SERVER_EVENTS;
 export type ServerEventPayload<N extends ServerEventName> = z.output<(typeof SERVER_EVENTS)[N]["schema"]>;
 export const SERVER_EVENT_NAMES = Object.keys(SERVER_EVENTS) as ServerEventName[];

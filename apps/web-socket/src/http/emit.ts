@@ -11,6 +11,7 @@ import { ROOM, parseRoom, type RoomKind } from "@repo/contracts/socket/rooms";
 import { EmitBody, type EmitResponse } from "@repo/contracts/socket/internal";
 import { EMIT_EVENTS, emitEventFor } from "@repo/contracts/socket/registry";
 import { EMIT_DEDUPE_TTL_MS } from "@repo/contracts/socket/limits";
+import { TOURNAMENT_EMIT_EVENTS } from "@repo/contracts/socket/tournament";
 import type { Metrics } from "../ports";
 import { roomSize, type UserRooms } from "../server/rooms";
 import { internalRoute, jsonOf, kidMayEmit, sendError, type InternalAuthDeps } from "./allow";
@@ -30,6 +31,11 @@ export interface EmitDeps extends InternalAuthDeps {
    * payload is parsed even when no room has a socket.
    */
   hookAlways?(event: string): boolean;
+  /**
+   * P12 (phase-12 plan §8.5): `tournament:player_joined` / `player_left` are handed to the arena runtime (its standings
+   * mirror) after the parse, whether or not anyone watches the room.
+   */
+  onTournamentEmit?(event: string, data: Record<string, unknown>): void;
 }
 
 /** dedupeKey → expiry (insertion order = expiry order). */
@@ -82,7 +88,8 @@ export function mountEmit(app: Express, deps: EmitDeps): void {
       // AP-10: drop rooms nobody is in before any parse work (unless the event's hook must run for absent members).
       const live = rooms.filter((r) => roomSize(deps.io, r.name) > 0);
       const hookAll = deps.onUserEmit !== undefined && (deps.hookAlways?.(body.event) ?? false) && rooms.some((r) => r.kind === "user");
-      if (live.length === 0 && !hookAll) {
+      const hookTournament = deps.onTournamentEmit !== undefined && Object.hasOwn(TOURNAMENT_EMIT_EVENTS, body.event);
+      if (live.length === 0 && !hookAll && !hookTournament) {
         deps.metrics.count("ws.emit", { event: body.event, result: "empty" });
         if (key) dedupe.add(key, now);
         res.status(202).json({ delivered: 0 } satisfies EmitResponse);
@@ -104,6 +111,13 @@ export function mountEmit(app: Express, deps: EmitDeps): void {
           } catch {
             // A hook never fails a delivery that already went out.
           }
+        }
+      }
+      if (hookTournament) {
+        try {
+          deps.onTournamentEmit?.(body.event, payload);
+        } catch {
+          // The runtime never fails a delivery that already went out.
         }
       }
       if (key) dedupe.add(key, now);

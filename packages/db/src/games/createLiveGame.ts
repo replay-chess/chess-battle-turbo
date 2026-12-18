@@ -57,6 +57,8 @@ export interface CreateLiveGameInput {
   chessPositionId?: bigint | null;
   openingId?: bigint | null;
   tournamentId?: bigint | null;
+  /** P12 (phase-12 plan §8.3, D12-1): the arena position slot this game was paired on (0-based); null otherwise. */
+  tournamentPositionOrder?: number | null;
   rematchOfId?: bigint | null;
   /** GameMetaV1 input; validated here. Default: empty header and prefix. */
   meta?: GameMetaV1Input | null;
@@ -166,7 +168,7 @@ export function createLiveGameSql(input: CreateLiveGameInput): { sql: Prisma.Sql
                          "whitePlayerId", "blackPlayerId", "startingFen", "startPly", "studySeconds", fen,
                          "initialTimeSeconds", "incrementSeconds", "creatorTimeRemaining", "opponentTimeRemaining",
                          "whiteTimeMs", "blackTimeMs", phase, "chessPositionId", "openingId", "tournamentId",
-                         "rematchOfId", meta, "gameData", "whiteName", "blackName", "whiteRating", "blackRating",
+                         "rematchOfId", "tournamentPositionOrder", meta, "gameData", "whiteName", "blackName", "whiteRating", "blackRating",
                          "whiteTitle", "blackTitle", source, "startedAt", "lastMoveAt", "expiresAt", "createdAt", "updatedAt")
       VALUES (${r.ref}, ${input.creatorId}, ${r.opponentId}::bigint, ${r.status}::"GameStatus", ${input.mode}::"GameMode",
               ${input.rated ?? false}, ${r.timeClass}::"TimeClass", ${input.bot?.elo ?? null}::smallint,
@@ -175,7 +177,7 @@ export function createLiveGameSql(input: CreateLiveGameInput): { sql: Prisma.Sql
               ${input.initialTimeSeconds}, ${input.incrementSeconds}, ${input.initialTimeSeconds}, ${input.initialTimeSeconds},
               ${r.initialMs}::int, ${r.initialMs}::int, ${r.phase}::"LivePhase",
               ${input.chessPositionId ?? null}::bigint, ${input.openingId ?? null}::bigint, ${input.tournamentId ?? null}::bigint,
-              ${input.rematchOfId ?? null}::bigint, ${JSON.stringify(r.meta)}::jsonb, ${gameData}::jsonb,
+              ${input.rematchOfId ?? null}::bigint, ${input.tournamentPositionOrder ?? null}::smallint, ${JSON.stringify(r.meta)}::jsonb, ${gameData}::jsonb,
               ${r.whiteName}::varchar(40), ${r.blackName}::varchar(40), ${r.whiteRating}::smallint, ${r.blackRating}::smallint,
               ${r.whiteTitle}::varchar(4), ${r.blackTitle}::varchar(4), 'REPLAY',
               ${startedAt}::timestamp(3), ${startedAt}::timestamp(3), ${input.expiresAt}::timestamp(3),

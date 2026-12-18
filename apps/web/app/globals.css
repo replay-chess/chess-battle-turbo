@@ -19,6 +19,9 @@
 }
 @custom-variant tabbar { @media (max-width: 600px), (max-width: 900px) and (orientation: portrait) { @slot; } }
 @custom-variant tablet-portrait { @media (min-width: 601px) and (max-width: 900px) and (orientation: portrait) { @slot; } }
+/* P12 admin console: panels stack on phones only (iPad portrait keeps the narrow two-column layout). Declared after
+   `narrow` so it wins where both match. */
+@custom-variant admin-stack { @media (max-width: 600px) { @slot; } }
 
 *,
 *::before,

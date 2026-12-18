@@ -201,6 +201,8 @@ export function TrainingSection({ weaknessOn, forced }: TrainingSectionProps) {
               onChange={(e) => change({ bankDailyCap: Number(e.currentTarget.value) })}
               ticks={["5", "10", "15", "20", "25", "30"]}
               data-testid="training-cap"
+              // Set after mount (the zone effect above): a change before hydration reaches no handler (FIX-1).
+              data-hydrated={device !== null ? "" : undefined}
             />
           </SettingRow>
           <SettingRow id="st-new" layout="stacked" label="New positions per day" description="New mistakes join slowly so reviews don't pile up.">

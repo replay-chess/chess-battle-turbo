@@ -49,6 +49,9 @@ import { accountPurgeJobSql, kickAt, runJobSql } from "@/lib/notify/jobs.server"
 import { p10WebEnv } from "@/lib/p10/env.server";
 import { prisma } from "@/lib/prisma";
 import { purgePlayers } from "@/lib/services/profile";
+import { suspensionLockSql } from "@/lib/services/admin/users";
+import { purgeTournamentCdn, purgeTournamentPages } from "@/lib/data/tournaments";
+import { emitPlayerLeft } from "@/lib/realtime/tournament-emit";
 
 /** Subscription statuses with nothing left to cancel (the domain's TERMINAL set). */
 const TERMINAL_SUBSCRIPTION = new Set(["cancelled", "expired", "failed"]);
@@ -104,7 +107,8 @@ type FactsRow = {
 /**
  * Every fact the preview and the deletion read, in ONE statement (`lock`: the member's row FOR UPDATE, inside the
  * deletion transaction). A hosted tournament blocks while it is in the lobby or running (the plan's "upcoming";
- * an ACTIVE one cannot lose its host mid-round either).
+ * an ACTIVE one cannot lose its host mid-round either). P12: the host is `tournaments."hostUserId"` (ADM-8b `hostRef`);
+ * a tournament without one (legacy rows, arenas created without a featured host) is hosted by its creator.
  */
 export function deletionFactsSql(userId: bigint, lock = false): Prisma.Sql {
   return Prisma.sql`SELECT u.id, u."referenceId" AS ref, u.username, u."usernameKey", u.email, u."googleId", u.role::text AS role,
@@ -112,8 +116,9 @@ export function deletionFactsSql(userId: bigint, lock = false): Prisma.Sql {
       (SELECT count(*)::int FROM games g WHERE g.status = 'IN_PROGRESS'
          AND (g."whitePlayerId" = u.id OR g."blackPlayerId" = u.id)) AS "liveGames",
       (SELECT count(*)::int FROM users a WHERE a.role = 'ADMIN' AND a."isActive") AS "adminCount",
-      (SELECT count(*)::int FROM tournaments t WHERE t."createdByUserId" = u.id
-         AND t.status IN ('LOBBY', 'ACTIVE')) AS "hostedOpenTournaments",
+      (SELECT count(*)::int FROM tournaments t
+        WHERE (t."hostUserId" = u.id OR (t."hostUserId" IS NULL AND t."createdByUserId" = u.id))
+          AND t.status IN ('LOBBY', 'ACTIVE')) AS "hostedOpenTournaments",
       (SELECT count(*)::int FROM game_players gp WHERE gp."userId" = u.id) AS games,
       (SELECT count(*)::int FROM mistakes m WHERE m."userId" = u.id) AS mistakes,
       (SELECT count(*)::int FROM linked_accounts la WHERE la."userId" = u.id) AS "linkedAccounts",
@@ -189,11 +194,17 @@ export async function deleteAccount(input: DeleteAccountInput): Promise<DeleteAc
   const runner = input.db ?? (prisma as unknown as TxRunner);
   const pepperValue = pepper();
   const keys = p10WebEnv().accountDataKeys;
+  // P12: the tournaments whose participation was deleted (slug → participants after) or whose stored names changed.
+  const tournamentsLeft = new Map<string, number>();
+  const tournamentsChanged = new Set<string>();
   const committed = await runner.$transaction(
     async (client) => {
       const tx = rawDb(client as unknown as Parameters<typeof rawDb>[0]);
       const unsafe = client as unknown as { $executeRawUnsafe(q: string, ...v: unknown[]): Promise<number> };
       await unsafe.$executeRawUnsafe(DELETION_TRANSACTION[0]!.sql!);
+      // P12 (verify-2 correctness N1): the same transaction lock every admin suspension change takes first, so a
+      // deletion's `last_admin` count and a concurrent suspension never both pass on stale counts.
+      await tx.$queryRaw(suspensionLockSql());
       const f = (await tx.$queryRaw<FactsRow[]>(deletionFactsSql(input.userId, true)))[0];
       if (!f) return null;
       if (!confirmationMatches(input.source, input.confirm, f.username)) {
@@ -222,6 +233,7 @@ export async function deleteAccount(input: DeleteAccountInput): Promise<DeleteAc
       const emailEnc = keys.length > 0 ? sealText(f.email, keys) : null;
 
       for (const statement of DELETION_TRANSACTION.slice(1)) {
+        if (statementHook) await statementHook(statement.id);
         switch (statement.id) {
           case "trial_ledger":
             // A member who ever started a trial keeps the ledger row (P4 normally wrote it at the first trial).
@@ -253,6 +265,17 @@ export async function deleteAccount(input: DeleteAccountInput): Promise<DeleteAc
             break;
           default:
             if (statement.sql === null) throw new Error(`deletion plan statement ${statement.id} has no SQL and no handler`);
+            if (statement.returnsSlugs) {
+              const rows = await (client as unknown as {
+                $queryRawUnsafe<T>(q: string, ...v: unknown[]): Promise<T>;
+              }).$queryRawUnsafe<{ slug: string | null; participantCount?: number | null }[]>(statement.sql, input.userId);
+              for (const r of rows) {
+                if (!r.slug) continue;
+                if (statement.returnsSlugs === "left") tournamentsLeft.set(r.slug, Number(r.participantCount ?? 0));
+                else tournamentsChanged.add(r.slug);
+              }
+              break;
+            }
             await unsafe.$executeRawUnsafe(statement.sql, input.userId);
         }
       }
@@ -272,6 +295,7 @@ export async function deleteAccount(input: DeleteAccountInput): Promise<DeleteAc
 
   // The cached public profile, its OG image and the player API bodies go (the handle is free after 90 days).
   purgePlayers([committed.usernameKey], input.after);
+  afterTournamentDeletion(committed.ref, tournamentsLeft, tournamentsChanged, input.now, input.after);
   input.after(async () => {
     for (const step of ["billing_cancel", "clerk_delete"] as const) {
       try {
@@ -291,6 +315,29 @@ export async function deleteAccount(input: DeleteAccountInput): Promise<DeleteAc
     ),
   );
   return { deleted: true, emailMasked: committed.emailMasked, deletionId: committed.deletionId };
+}
+
+/**
+ * P12 (verify-2 correctness 1, security 1/3): after the commit, the arenas the member was in drop them from the
+ * socket's standings mirror (`tournament:player_left`, the event TOU-4b sends) and every changed tournament's cached
+ * reads (list, detail and results, standings) are purged. Best effort: the short TTLs cover a purge that failed.
+ */
+function afterTournamentDeletion(
+  ref: string,
+  left: ReadonlyMap<string, number>,
+  changed: ReadonlySet<string>,
+  now: Date,
+  after: (task: () => unknown) => void,
+): void {
+  if (left.size === 0 && changed.size === 0) return;
+  const tags = new Set<string>();
+  for (const slug of left.keys()) for (const t of purgeTournamentPages(slug, ["list", "detail", "standings"])) tags.add(t);
+  for (const slug of changed) for (const t of purgeTournamentPages(slug, ["detail", "standings"])) tags.add(t);
+  after(async () => {
+    const at = now.getTime();
+    for (const [slug, count] of left) await emitPlayerLeft(slug, { playerRef: ref, count, at }).catch(() => false);
+    await purgeTournamentCdn([...tags]);
+  });
 }
 
 export const BLOCKER_MESSAGE: Record<DeletionBlocker, string> = {
@@ -335,6 +382,22 @@ export async function requireRecentVerification(): Promise<void> {
       details: { reverification: "strict" },
     });
   }
+}
+
+// ── The statement seam (tests only) ──────────────────────────────────────────────────────────────────────────────
+export type DeletionStatementHook = (statementId: string) => Promise<void>;
+let statementHook: DeletionStatementHook | null = null;
+
+/**
+ * Test seam: runs before each statement of the deletion transaction (by its DELETION_TRANSACTION id), so an int test
+ * can interleave another connection's work at an exact point (verify-1 correctness 2). Returns a restore function.
+ */
+export function setDeletionStatementHook(next: DeletionStatementHook | null): () => void {
+  const previous = statementHook;
+  statementHook = next;
+  return () => {
+    statementHook = previous;
+  };
 }
 
 // ── The Clerk seam ───────────────────────────────────────────────────────────────────────────────────────────────

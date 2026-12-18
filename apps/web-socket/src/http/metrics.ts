@@ -1,5 +1,7 @@
 // GET /internal/metrics (kid `ops`, or `web` for the P12 admin tile; phase-02 plan 7.5): a point-in-time view
 // `{ sockets, games: { byPhase }, outbox: { depth, oldestMs }, loopLag: { p50, p99 }, rssMb, restored, bootId }`.
+// P12 (phase-12 plan §7.5 WS-6): `tournaments: { active, searching, watchers, pairTickP99Ms, findToPairedP50Ms }` while
+// TOURNAMENT_ENGINE is on (the deploy workflow's arena check reads `active`).
 // Blocked at Caddy from outside.
 import type { Express } from "express";
 import type { Server } from "socket.io";
@@ -16,6 +18,16 @@ export interface MetricsRouteDeps extends InternalAuthDeps {
   outbox(): OutboxStats;
   restored(): boolean;
   bootId: string;
+  /** P12: the arena runtime's counts (absent while TOURNAMENT_ENGINE is off). */
+  tournaments?(): TournamentMetrics | null;
+}
+
+export interface TournamentMetrics {
+  active: number;
+  searching: number;
+  watchers: number;
+  pairTickP99Ms: number;
+  findToPairedP50Ms: number;
 }
 
 export function gamesByPhase(registry: SessionRegistry): Record<string, number> {
@@ -27,8 +39,11 @@ export function gamesByPhase(registry: SessionRegistry): Record<string, number> 
   return byPhase;
 }
 
-export function metricsSnapshot(deps: Omit<MetricsRouteDeps, keyof InternalAuthDeps>): MetricsResponse {
+export function metricsSnapshot(
+  deps: Omit<MetricsRouteDeps, keyof InternalAuthDeps>,
+): MetricsResponse & { tournaments?: TournamentMetrics } {
   const o = deps.outbox();
+  const tournaments = deps.tournaments?.() ?? null;
   return {
     sockets: deps.io.engine?.clientsCount ?? 0,
     games: { byPhase: gamesByPhase(deps.registry) },
@@ -37,6 +52,7 @@ export function metricsSnapshot(deps: Omit<MetricsRouteDeps, keyof InternalAuthD
     rssMb: Math.round(process.memoryUsage().rss / 1048576),
     restored: deps.restored(),
     bootId: deps.bootId,
+    ...(tournaments ? { tournaments } : {}),
   };
 }
 

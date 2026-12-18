@@ -74,6 +74,13 @@ const P9_FLAGS_ON =
  */
 const P10_FLAGS_ON =
   !/(?:^|,)\s*account-v3:off\b/.test(process.env.FLAGS_OVERRIDE ?? "") && process.env.E2E_ACCOUNT_V3 !== "off";
+/**
+ * P12: tournaments-v3 and admin-v3 on for the server under test. withP4Flags() turns each on unless the env's
+ * FLAGS_OVERRIDE says `<flag>:off` (P12_FLAGS=off in the phase harness), or the remote site declares them off
+ * (E2E_TOURNAMENTS_V3=off).
+ */
+const P12_FLAGS_ON =
+  !/(?:^|,)\s*(?:tournaments-v3|admin-v3):off\b/.test(process.env.FLAGS_OVERRIDE ?? "") && process.env.E2E_TOURNAMENTS_V3 !== "off";
 const FLAGS_OFF_PORT = Number(process.env.FLAGS_OFF_PORT ?? 3110 + E2E_PORT_OFFSET);
 /**
  * A local run may serve flags-off from a production build made with every P11 switch off (FLAGS_OFF_DIST_DIR, e.g.
@@ -96,7 +103,14 @@ const FLAGS_OFF_OVERRIDE =
   "play-hub-v3:off,online-legend-pool:off," +
   // P10 (phase-10 plan §7.11; build plan §A rule 4): the account area is off with them, so middleware, nav, the profile
   // and membership UI are exactly today's (lib/auth/route-classes/p10.ts reads the same override at the edge).
-  "account-v3:off";
+  "account-v3:off," +
+  // P12 (phase-12 plan §7.10; interface check D-A, D-B): the v3 tournaments and the admin console are off with them, so
+  // the legacy tournament and admin pages, today's route classes (lib/auth/route-classes/p12.ts reads the same override
+  // at the edge) and the hidden notification rows are exactly today's.
+  "tournaments-v3:off,admin-v3:off";
+// P12: the legacy tournament lifecycle (`/tournament/<ref>`, `/api/tournament/*`): flags-off only, since with
+// `tournaments-v3` on the main projects serve the v3 pages (the main projects leave it out below).
+const LEGACY_TOURNAMENT_SPEC = "**/specs/tournament.spec.ts";
 // Phase 0 has no @smoke tags, so its specs are listed by file. tournament (≈ 10 min) stays in the main run; the
 // bot and friend games cover the game flow here. P2 plan 12.10: with live-protocol-v2 and game-v3 off, the legacy
 // play-with-friend and quick-match specs pass over protocol v1 until the parity gate.
@@ -110,6 +124,8 @@ const FLAGS_OFF_SPECS = [
   "**/play-with-friend.spec.ts",
   // P9: with play-hub-v3 off, /queue and /challenge/new still render the legacy pages (no 308).
   "**/play/legacy-redirects.spec.ts",
+  // P12 (FIX-2, interface check D-A): the legacy tournament lifecycle runs where the legacy pages are the site.
+  LEGACY_TOURNAMENT_SPEC,
 ];
 
 // ── review-lapsed-read on (phase-03 plan §12.3 review-lapsed.spec.ts, P3-Q1) ─────────────────────────────────────
@@ -260,6 +276,9 @@ const grepInvert = [
   // P10 (phase-10 plan §12.5): the @p10 specs need account-v3 on (every e2e server has it through withP4Flags unless the
   // env turns it off); a run with it off leaves them out instead of failing them. E2E_PHASES=10 selects them.
   ...(FLAGS_OFF || P10_FLAGS_ON ? [] : [/@p10\b/]),
+  // P12 (phase-12 plan §12.3): the @p12 specs need tournaments-v3 and admin-v3 on (every e2e server has them through
+  // withP4Flags unless the env turns them off); a run with them off leaves them out instead of failing them.
+  ...(FLAGS_OFF || P12_FLAGS_ON ? [] : [/@p12\b/]),
   // The legacy /play flows the Play hub replaces (phase-09 plan §3, §12.4; verify-1 plan M3): quick-match and
   // play-with-friend (replaced by queue-match.spec / challenge.spec), P2's friend-full (a friend game is a challenge
   // link now: challenge.spec plays one to its end) and shell 13 (the legacy friend modal). They need the legacy page, so
@@ -319,6 +338,10 @@ function withP4Flags(override: string | undefined): string {
   const entries = (override ?? "").split(",").map((e) => e.trim()).filter(Boolean);
   // P10 (phase-10 plan §7.11, build plan §A rule 4): `account-v3` on for every e2e member, off in the flags-off project.
   for (const flag of ["onboarding-v3", "import-v3", "train", "home", "bank-remove", "weakness", "learn-v3", "account-v3"]) {
+    if (!entries.some((e) => e.startsWith(`${flag}:`))) entries.push(`${flag}:on`);
+  }
+  // P12 (phase-12 plan §7.10): `tournaments-v3` and `admin-v3` on for every e2e server, off in the flags-off project.
+  for (const flag of ["tournaments-v3", "admin-v3"]) {
     if (!entries.some((e) => e.startsWith(`${flag}:`))) entries.push(`${flag}:on`);
   }
   // P7 (phase-07 plan §12.5): the coach flags are on for every e2e member (not `coach-voice`: Web Speech has no
@@ -680,7 +703,7 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
         ? [
             {
               name: "sw-on-smoke",
-              testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, ...SW_SPECS],
+              testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, LEGACY_TOURNAMENT_SPEC, ...SW_SPECS],
               grep: grepFor(["@smoke\\b"]),
               use: { ...devices["Desktop Chrome"], serviceWorkers: "allow" as const },
             },
@@ -708,7 +731,7 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
           {
             name: "chromium",
             // The P11 service-worker specs need the production build's worker: they run in `sw-on` only.
-            testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, ...SW_SPECS],
+            testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, LEGACY_TOURNAMENT_SPEC, ...SW_SPECS],
             use: { ...devices["Desktop Chrome"] },
           },
           {
@@ -723,7 +746,7 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
             ? [
                 {
                   name: "webkit-iphone",
-                  testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, ...SW_SPECS],
+                  testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, LEGACY_TOURNAMENT_SPEC, ...SW_SPECS],
                   grep: grepFor(["@smoke\\b"]),
                   grepInvert: grepInvert.length ? grepInvert : undefined,
                   use: { ...devices["iPhone 15"] },

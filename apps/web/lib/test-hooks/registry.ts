@@ -171,6 +171,9 @@ export const TEST_HOOKS: readonly TestHook[] = [
       "/dev/ui/account/notif-prompt",
       "/dev/ui/account/notify",
       "/dev/ui/account/board-sheet",
+      // Phase 12 (phase-12 plan §4.16, §12.3): the tournament and admin demo routes (`?state=`; P12-E1, P12-G1).
+      "/dev/ui/tournaments",
+      "/dev/ui/admin",
     ],
   },
   {
@@ -639,6 +642,26 @@ export const TEST_HOOKS: readonly TestHook[] = [
       "p10-profile, p10-rival, p10-username, p10-export, p10-notify, p10-trial, p10-paid-monthly, p10-pastdue, p10-paused, " +
       "p10-switching, p10-training, p10-delete",
     proof: { by: "unit", test: "scripts/dev/personas.test.ts" },
+  },
+  {
+    kind: "route",
+    id: "test-tournament-time",
+    phase: 12,
+    guard: "testHooksEnabled",
+    description:
+      "TH-1 POST /api/test/tournaments/{slug}/time {startsInSec?, endsInSec?, lateJoinInSec?}: shifts a tournament's start / end / late entry relative to now, moves its reminders, pushes WS-7. x-e2e-token only",
+    files: "app/api/test/tournaments/*/time/**",
+    paths: ["/api/test/tournaments/prod-guard/time"],
+  },
+  {
+    kind: "route",
+    id: "test-tournament-delete",
+    phase: 12,
+    guard: "testHooksEnabled",
+    description:
+      "TH-2 DELETE /api/test/tournaments/{slug}: deletes a tournament an E2E spec created (its games, reminders, positions, participants). x-e2e-token only, timing-safe",
+    files: "app/api/test/tournaments/**",
+    paths: ["/api/test/tournaments/prod-guard"],
   },
 ];
 

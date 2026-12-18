@@ -20,8 +20,8 @@ import {
 import type { GameResultFilter, GameTcFilter } from "@repo/contracts/http/games";
 import type { GameSourceWire } from "@repo/contracts/http/review";
 
-/** G1's filter plus the P4 source tab. */
-export type GamesFilter = BaseGamesFilter & { source?: GameSourceWire };
+/** G1's filter plus the P4 source tab and (P12) one arena's games, `?tournament=<slug>`. */
+export type GamesFilter = BaseGamesFilter & { source?: GameSourceWire; tournament?: string };
 export type { BaseGamesFilter, GameResultFilter, GameTcFilter, GameSourceWire };
 
 export const RESULT_FILTERS = GAME_RESULT_FILTERS;
@@ -51,11 +51,18 @@ export function sourceOf(raw: string | undefined | null): GameSourceWire | undef
 }
 
 /** The normalised filter of raw query values: the contract's `gamesFilterOf()` after reading `moments` as G1 does. */
-export function filterOf(raw: { q?: string; result?: string; tc?: string; moments?: string | boolean; source?: string }): GamesFilter {
+export function filterOf(raw: { q?: string; result?: string; tc?: string; moments?: string | boolean; source?: string; tournament?: string }): GamesFilter {
   const moments = typeof raw.moments === "boolean" ? raw.moments : TRUTHY.has((raw.moments ?? "").trim().toLowerCase());
   const base: GamesFilter = gamesFilterOf({ q: raw.q, result: raw.result, tc: raw.tc, moments });
   const source = sourceOf(raw.source);
-  return source ? { ...base, source } : base;
+  const tournament = tournamentOf(raw.tournament);
+  return { ...base, ...(source ? { source } : {}), ...(tournament ? { tournament } : {}) };
+}
+
+/** P12: a tournament slug (kebab case, ≤ 80 chars, as lib/services/analysis/archive.ts `withTournament` reads it). */
+export function tournamentOf(raw: string | undefined | null): string | undefined {
+  const slug = (raw ?? "").trim().toLowerCase();
+  return slug.length > 0 && slug.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? slug : undefined;
 }
 
 export type ArchiveUrlState = {
@@ -75,6 +82,7 @@ export function parseArchiveSearch(sp: SearchInput): ArchiveUrlState {
     tc: read(sp, "tc"),
     moments: read(sp, "moments"),
     source: read(sp, "source"),
+    tournament: read(sp, "tournament"),
   });
   const sel = read(sp, "sel");
   return { filter, text, sel: sel && /^[a-z0-9]{1,64}$/i.test(sel) ? sel : null };
@@ -84,6 +92,7 @@ export function parseArchiveSearch(sp: SearchInput): ArchiveUrlState {
 export function archiveSearch(filter: GamesFilter, sel?: string | null): string {
   const q = new URLSearchParams(gamesFilterToSearch(filter));
   if (filter.source) q.set("source", filter.source);
+  if (filter.tournament) q.set("tournament", filter.tournament);
   if (sel) q.set("sel", sel);
   return q.toString();
 }
@@ -100,8 +109,9 @@ export function g1Search(filter: GamesFilter, cursor: string | null, limit: numb
  * The query-key form of a filter for `qk.games.list(…)` / counts: scalar values only (the key factory's `norm()`
  * takes a flat record), lists as canonical csv. Two equal filters always give equal keys.
  */
-export function keyFilter(filter: GamesFilter): { q?: string; result?: string; tc?: string; moments?: boolean; source?: string } {
+export function keyFilter(filter: GamesFilter): { q?: string; result?: string; tc?: string; moments?: boolean; source?: string; tournament?: string } {
   return {
+    ...(filter.tournament ? { tournament: filter.tournament } : {}),
     q: filter.q,
     result: filter.result?.length ? filter.result.join(",") : undefined,
     tc: filter.tc?.length ? filter.tc.join(",") : undefined,
@@ -164,6 +174,11 @@ export function filterChips(filter: GamesFilter): FilterChip[] {
     const { moments: _drop, ...rest } = filter;
     void _drop;
     chips.push({ id: "moments", label: "With Moments", without: rest });
+  }
+  if (filter.tournament) {
+    const { tournament: _t, ...rest } = filter;
+    void _t;
+    chips.push({ id: "tournament", label: "This Tournament", without: rest });
   }
   return chips;
 }

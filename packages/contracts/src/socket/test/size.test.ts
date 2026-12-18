@@ -17,6 +17,20 @@ import { queueEventFixtures, queueJoinOkFixture } from "../fixtures/queue";
 import { QUEUE_JOIN_ACK_BUDGET } from "../limits";
 import { QUEUE_EVENT_SPECS, SERVER_EVENTS } from "../registry";
 import { CLOCKS, eventFixtures, gameStateFixture } from "./fixtures";
+import {
+  TOURNAMENT_LONG_SLUG,
+  TOURNAMENT_T0,
+  tournamentEventFixtures,
+  tournamentWatchAckFixture,
+} from "../fixtures/tournament";
+import {
+  ALL_TOURNAMENT_EVENTS,
+  type AnyTournamentEventName,
+  TOURNAMENT_EVENT_BUDGETS,
+  TOURNAMENT_EVENT_PLAN_BUDGETS,
+  TOURNAMENT_GAME_RESULT_BUDGET,
+  TOURNAMENT_WATCH_ACK_BUDGET,
+} from "../tournament";
 
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value), "utf8");
 
@@ -161,5 +175,87 @@ describe("P9 payload budgets", () => {
       .filter((n) => n.startsWith("queue:") || n.startsWith("challenge:") || n.startsWith("prefs:"));
     assert.deepEqual(above, ["queue:matched"]);
     assert.ok(QUEUE_JOIN_ACK_BUDGET > 400, "the ack is a named exception (a command ack, not an event)");
+  });
+});
+
+// P12 (phase-12 plan §7.7, §9.4): every arena event within its measured ceiling with the worst realistic fixtures and
+// ≥ 90 % used (fixtures/tournament.ts), the boards' typical payloads within the plan's numbers except the four named
+// exceptions, the watch ack, a scored tournament game:result and a GameState with its tournament strip.
+describe("P12 payload budgets", () => {
+  it("every tournament event ≤ its ceiling with the worst fixtures, and the ceiling is tight", () => {
+    const worst = tournamentEventFixtures({ worst: true }) as Record<string, unknown>;
+    const report: string[] = [];
+    for (const name of Object.keys(ALL_TOURNAMENT_EVENTS) as AnyTournamentEventName[]) {
+      assert.equal(ALL_TOURNAMENT_EVENTS[name].safeParse(worst[name]).success, true, name);
+      const size = bytes(worst[name]);
+      const budget = TOURNAMENT_EVENT_BUDGETS[name];
+      assert.equal((SERVER_EVENTS as Record<string, { budget: number }>)[name]?.budget, budget, `${name} registry budget`);
+      if (size > budget) report.push(`${name}: ${size} B > ${budget} B`);
+      if (size < budget * 0.9) report.push(`${name}: the ${budget} B ceiling is loose for ${size} B`);
+    }
+    assert.deepEqual(report, []);
+  });
+
+  it("the boards' typical payloads meet the plan's §7.7 budgets, except the four measured exceptions", () => {
+    const typical = tournamentEventFixtures() as Record<string, unknown>;
+    const over = (Object.keys(ALL_TOURNAMENT_EVENTS) as AnyTournamentEventName[])
+      .filter((name) => bytes(typical[name]) > TOURNAMENT_EVENT_PLAN_BUDGETS[name])
+      .sort();
+    assert.deepEqual(over, ["tournament:game_started", "tournament:paired", "tournament:standings_delta", "tournament:top_board"]);
+  });
+
+  it(`tournament:watch ack ≤ ${TOURNAMENT_WATCH_ACK_BUDGET} B with two avatar URLs on the top board`, () => {
+    const worst = tournamentWatchAckFixture({ worst: true });
+    assert.equal(COMMANDS["tournament:watch"].ack.safeParse(worst).success, true);
+    const size = bytes(worst);
+    assert.ok(size <= TOURNAMENT_WATCH_ACK_BUDGET, `watch ack is ${size} B`);
+    assert.ok(size >= TOURNAMENT_WATCH_ACK_BUDGET * 0.9, `the ${TOURNAMENT_WATCH_ACK_BUDGET} B ceiling is loose for ${size} B`);
+    // Without a live top game the plan's 600 B holds.
+    const idle = { ...tournamentWatchAckFixture(), topBoard: null };
+    assert.ok(bytes(idle) <= 600, `idle watch ack is ${bytes(idle)} B`);
+  });
+
+  it(`a scored, rated tournament game:result ≤ ${TOURNAMENT_GAME_RESULT_BUDGET} B; every other game keeps P2's budget`, () => {
+    const scored = {
+      ...eventFixtures()["game:result"],
+      ratings: {
+        w: { pool: "blitz" as const, before: 2_847, after: 2_803, delta: -44, provisional: true },
+        b: { pool: "blitz" as const, before: 2_312, after: 2_356, delta: 44, provisional: true },
+      },
+      tournament: {
+        sides: { w: { points: 4, fire: true, rank: 112 }, b: { points: 0, fire: false, rank: 107 } },
+        of: 256,
+        endsAt: TOURNAMENT_T0 + 3_600_000,
+        arenaClosed: false,
+      },
+      review: { status: "queued" as const, etaSec: 1_234 },
+    };
+    assert.equal(GAME_EVENTS["game:result"].safeParse(scored).success, true);
+    const size = bytes(scored);
+    assert.ok(size <= TOURNAMENT_GAME_RESULT_BUDGET, `tournament game:result is ${size} B`);
+    assert.ok(size >= TOURNAMENT_GAME_RESULT_BUDGET * 0.9, `the ${TOURNAMENT_GAME_RESULT_BUDGET} B ceiling is loose for ${size} B`);
+    assert.equal(eventBudget("game:result"), 288, "P2/P9's budget for every non-tournament game is unchanged");
+  });
+
+  it(`GameState with the tournament strip stays ≤ ${GAME_STATE_BUDGET} B (Opera start, 80 plies, rated)`, () => {
+    const state = gameStateFixture({ start: "opera" });
+    const arena = {
+      ...state,
+      mode: "TOURNAMENT" as const,
+      rated: true,
+      stakes: { win: 8, draw: -1, loss: -9 },
+      tournament: {
+        slug: TOURNAMENT_LONG_SLUG,
+        name: "Spring Legends Weekend Arena for Club Members and Guests",
+        endsAt: TOURNAMENT_T0 + 3_600_000,
+        arenaClosed: false,
+        place: 112,
+        of: 256,
+        points: 23,
+        fire: true,
+      },
+    };
+    assert.equal(GAME_EVENTS["game:snapshot"].safeParse(arena).success, true);
+    assert.ok(bytes(arena) <= GAME_STATE_BUDGET, `GameState is ${bytes(arena)} B`);
   });
 });

@@ -220,6 +220,8 @@ export const NO_INDEX_PAGE: ReadonlySet<string> = new Set([
   // Phase 10: /profile became a page (307 to /@{username}); /u/{username} and /p/{username} (the /@ rewrites) have none.
   "/u",
   "/p",
+  // Phase 12: /t/{slug} (the v3 tournament pages) has no /t page.
+  "/t",
 ]);
 
 /**

@@ -65,6 +65,8 @@ export interface P07ClearReport {
   messages: number;
   usageDays: number;
   reviewTextJobs: number;
+  /** coach_review_text_days rows (the background review-text budget, P7 FIX-3) */
+  reviewTextDays: number;
 }
 
 export interface P07PersonaReport {
@@ -442,12 +444,16 @@ async function clearInTx(tx: Tx, userId: bigint): Promise<P07ClearReport> {
            (SELECT count(*)::int FROM coach_messages WHERE "userId" = ${userId}) AS messages`);
   await tx.$executeRaw(Prisma.sql`DELETE FROM coach_threads WHERE "userId" = ${userId}`);
   const usageDays = await tx.$executeRaw(Prisma.sql`DELETE FROM coach_usage_days WHERE "userId" = ${userId}`);
+  // The background review-text budget (FIX-3's coach_review_text_days): a persona reset starts it at zero, so a spec
+  // that leases the persona again on the same UTC day is not capped by earlier runs (P12 FIX-2: review-llm-text.spec
+  // red in a full regression once the day's 15 texts were spent; no REVIEW_TEXT was queued).
+  const reviewTextDays = await tx.$executeRaw(Prisma.sql`DELETE FROM coach_review_text_days WHERE "userId" = ${userId}`);
   // Queued or finished REVIEW_TEXT rows of this user's sides (by the job's user, or a game the user plays).
   const reviewTextJobs = await tx.$executeRaw(Prisma.sql`
     DELETE FROM jobs j
      WHERE j.kind = 'REVIEW_TEXT'
        AND (j."userId" = ${userId} OR j."gameId" IN (SELECT gp."gameId" FROM game_players gp WHERE gp."userId" = ${userId}))`);
-  return { threads: counts?.threads ?? 0, messages: counts?.messages ?? 0, usageDays, reviewTextJobs };
+  return { threads: counts?.threads ?? 0, messages: counts?.messages ?? 0, usageDays, reviewTextJobs, reviewTextDays };
 }
 
 /** Removes every P7 row of the user (every reset of a non-P7 persona). Refuses the shared letters. */
@@ -455,7 +461,7 @@ export async function clearP07State(db: PrismaClient, email: string, opts: { log
   refuseShared(email);
   await checkTripwire(db, MAX_TARGET_USERS);
   const cleared = await db.$transaction(async (tx) => clearInTx(tx, (await lockUser(tx, email)).id), { timeout: TX_TIMEOUT_MS });
-  opts.log?.(`[personas] p7 cleared: ${cleared.threads} thread(s), ${cleared.usageDays} usage day(s), ${cleared.reviewTextJobs} REVIEW_TEXT job(s)`);
+  opts.log?.(`[personas] p7 cleared: ${cleared.threads} thread(s), ${cleared.usageDays} usage day(s), ${cleared.reviewTextJobs} REVIEW_TEXT job(s), ${cleared.reviewTextDays} review-text budget day(s)`);
   return cleared;
 }
 
@@ -538,6 +544,7 @@ export async function writeP07Persona(db: PrismaClient, email: string, personaNa
         messages: pre.messages + again.messages,
         usageDays: pre.usageDays + again.usageDays,
         reviewTextJobs: pre.reviewTextJobs + again.reviewTextJobs,
+        reviewTextDays: pre.reviewTextDays + again.reviewTextDays,
       };
       await tx.$executeRaw(Prisma.sql`UPDATE users SET "timeZone" = ${timeZone}, "updatedAt" = now() WHERE id = ${user.id}`);
       await insertUsage(tx, user.id, usage);

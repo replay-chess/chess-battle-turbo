@@ -50,7 +50,32 @@ export interface ServerEnv {
    * touching player_ratings and sends `game:result.ratings: null`; the recompute tool catches up later. Default on.
    */
   ratingsApply: boolean;
+  /**
+   * P12 (phase-12 plan §7.10; interface check D-E): the arena tournament engine. `engine` false (TOURNAMENT_ENGINE
+   * unset or off, the default) = the runtime, scheduler and pairer do not boot, WS-7 answers 202 `{ armed: 0 }` and the
+   * four `tournament:*` commands ack `not_found`. The tuning values are the plan's defaults unless set.
+   */
+  tournaments: TournamentEnv;
 }
+
+export interface TournamentEnv {
+  engine: boolean;
+  /** TOURNAMENT_PAIR_TICK_MS: the pairing tick of an arena with ≥ 2 searchers. */
+  pairTickMs: number;
+  /** TOURNAMENT_PAIR_BATCH: pairs per INT-10 call (1–8). */
+  pairBatch: number;
+  /** TOURNAMENT_RESYNC_MS: the schedule re-sync from INT-9 (the web's Data Cache). */
+  resyncMs: number;
+  /** TOURNAMENT_POOL_GRACE_MS: a search survives this long after the searcher's last socket left. */
+  poolGraceMs: number;
+}
+
+export const TOURNAMENT_ENV_DEFAULTS: Readonly<Omit<TournamentEnv, "engine">> = Object.freeze({
+  pairTickMs: 1_000,
+  pairBatch: 8,
+  resyncMs: 3_600_000,
+  poolGraceMs: 10_000,
+});
 
 export class EnvError extends Error {
   constructor(message: string) {
@@ -146,6 +171,12 @@ export function loadEnv(raw: RawEnv = process.env): ServerEnv {
     throw new EnvError("ANALYSIS_WORKER_URL must be an origin like http://analysis-worker:3003");
   }
 
+  const tournamentEngine = flag(raw, "TOURNAMENT_ENGINE", false);
+  const webAppUrl = str(raw, "WEB_APP_URL");
+  if (tournamentEngine && webAppUrl === null && (appEnv === "dev" || appEnv === "production")) {
+    throw new EnvError("WEB_APP_URL is required when TOURNAMENT_ENGINE is on (the scheduler and the pairer call the web)");
+  }
+
   const posthogKey = str(raw, "POSTHOG_PROJECT_KEY");
   const logLevelRaw = str(raw, "LOG_LEVEL") ?? (appEnv === "test" ? "warn" : "info");
   if (!["debug", "info", "warn", "error"].includes(logLevelRaw)) throw new EnvError("LOG_LEVEL must be debug, info, warn or error");
@@ -157,7 +188,7 @@ export function loadEnv(raw: RawEnv = process.env): ServerEnv {
     protocolV1: flag(raw, "PROTOCOL_V1", false),
     socketKeys,
     internalKeys,
-    webAppUrl: str(raw, "WEB_APP_URL"),
+    webAppUrl,
     analysisWorkerUrl,
     databaseUrl: str(raw, "DATABASE_URL"),
     journalDir: str(raw, "JOURNAL_DIR"),
@@ -175,6 +206,13 @@ export function loadEnv(raw: RawEnv = process.env): ServerEnv {
     logLevel: logLevelRaw as ServerEnv["logLevel"],
     trustProxy: flag(raw, "TRUST_PROXY", appEnv === "dev" || appEnv === "production"),
     ratingsApply: flag(raw, "RATINGS_APPLY", true),
+    tournaments: {
+      engine: tournamentEngine,
+      pairTickMs: int(raw, "TOURNAMENT_PAIR_TICK_MS", 100, 60_000) ?? TOURNAMENT_ENV_DEFAULTS.pairTickMs,
+      pairBatch: int(raw, "TOURNAMENT_PAIR_BATCH", 1, 8) ?? TOURNAMENT_ENV_DEFAULTS.pairBatch,
+      resyncMs: int(raw, "TOURNAMENT_RESYNC_MS", 1_000, 86_400_000) ?? TOURNAMENT_ENV_DEFAULTS.resyncMs,
+      poolGraceMs: int(raw, "TOURNAMENT_POOL_GRACE_MS", 0, 600_000) ?? TOURNAMENT_ENV_DEFAULTS.poolGraceMs,
+    },
   };
 }
 

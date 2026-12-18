@@ -67,19 +67,29 @@ function dropCoachText(bag: Dict | undefined): void {
   }
 }
 
+// ── Tournament invites (phase-12 D12-8; verify-1-cycle-2 security 1) ─────────────────────────────────────────────
+// The join page carries the invite code in `c` (`/t/<slug>/join?c=<code>`): on that URL `c` is dropped like a token,
+// also from a lone `query_string` whose event names the join page.
+const TOURNAMENT_JOIN_PATH = /^(?:(?:GET|POST|PUT|PATCH|DELETE)\s+)?(?:https?:\/\/[^/]+)?\/t\/[^/?#]+\/join(?:$|[/?#])/i;
+
+/** True for the tournament join page (absolute or a path, or a transaction name such as `GET /t/[slug]/join`). */
+export function isTournamentJoinUrl(url: string | undefined | null): boolean {
+  return typeof url === "string" && TOURNAMENT_JOIN_PATH.test(url);
+}
+
 /** A credential, or a personal value (a provider handle `u`, an email: plan §11.3, FIX-1). */
 const dropParam = (name: string) => SECRET_PARAM.test(name) || PII_PARAM_NAMES.has(name.toLowerCase());
 
-function scrubQuery(qs: string, coach = false): string {
+function scrubQuery(qs: string, coach = false, join = false): string {
   const params = new URLSearchParams(qs.startsWith("?") ? qs.slice(1) : qs);
-  for (const name of [...params.keys()]) if (dropParam(name) || (coach && name === "q")) params.set(name, REDACTED);
+  for (const name of [...params.keys()]) if (dropParam(name) || (coach && name === "q") || (join && name === "c")) params.set(name, REDACTED);
   return params.toString();
 }
 
-function scrubUrl(url: string, coach = isCoachUrl(url)): string {
+function scrubUrl(url: string, coach = isCoachUrl(url), join = isTournamentJoinUrl(url)): string {
   const q = url.indexOf("?");
   if (q < 0) return url;
-  return `${url.slice(0, q)}?${scrubQuery(url.slice(q + 1), coach)}`;
+  return `${url.slice(0, q)}?${scrubQuery(url.slice(q + 1), coach, join)}`;
 }
 
 /**
@@ -90,6 +100,7 @@ export function scrubEvent<E extends ScrubbableEvent>(event: E): E {
   redactShareDeep(event);
   const req = event.request;
   const coach = isCoachUrl(req?.url) || isCoachUrl(event.transaction);
+  const join = isTournamentJoinUrl(req?.url) || isTournamentJoinUrl(event.transaction);
   if (coach) {
     dropCoachText(event.extra);
     dropCoachText(event.contexts);
@@ -105,15 +116,15 @@ export function scrubEvent<E extends ScrubbableEvent>(event: E): E {
       }
       req.headers = kept;
     }
-    const drop = (k: string) => dropParam(k) || (coach && k === "q");
-    if (typeof req.query_string === "string") req.query_string = scrubQuery(req.query_string, coach);
+    const drop = (k: string) => dropParam(k) || (coach && k === "q") || (join && k === "c");
+    if (typeof req.query_string === "string") req.query_string = scrubQuery(req.query_string, coach, join);
     else if (req.query_string && typeof req.query_string === "object") {
       const q = req.query_string as Dict | [string, string][];
       req.query_string = Array.isArray(q)
         ? q.map(([k, v]) => [k, drop(k) ? REDACTED : v])
         : Object.fromEntries(Object.entries(q).map(([k, v]) => [k, drop(k) ? REDACTED : v]));
     }
-    if (typeof req.url === "string") req.url = scrubUrl(req.url, coach);
+    if (typeof req.url === "string") req.url = scrubUrl(req.url, coach, join || isTournamentJoinUrl(req.url));
   }
   if (event.user && typeof event.user === "object") {
     delete event.user.ip_address;

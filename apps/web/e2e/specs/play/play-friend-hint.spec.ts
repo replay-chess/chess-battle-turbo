@@ -16,7 +16,20 @@ test.describe("play hub opponent hint @p9", () => {
     await expect(hub).toHaveAttribute("data-tab", "friend");
     await expect(page.getByTestId("hub-opponent-bar")).toContainText("@martin_k");
     await expect(page.getByTestId("hub-opponent-bar")).toContainText("joins from your link");
-    await expect(page.getByTestId("hub-opponent-hint")).toHaveText("Send this link to @martin_k. Anyone with the link can accept.");
+    // P10 (D18): with `account-v3` on for the viewer the hint resolves the player and leads with "For @martin_k" and the
+    // rating; off, it is P9's text line alone. The line itself reads the same either way.
+    const hint = page.getByTestId("hub-opponent-hint");
+    const accountV3 = await page.evaluate(async () => {
+      const body = (await (await fetch("/api/me")).json()) as { data?: { flags?: Record<string, boolean> } };
+      return body.data?.flags?.["account-v3"] === true;
+    });
+    if (accountV3) {
+      await expect(hint).toHaveAttribute("data-resolved", "true", { timeout: 30_000 });
+      await expect(page.getByTestId("hub-opponent-for")).toContainText("For @martin_k");
+      await expect(hint).toContainText("Send this link to @martin_k. Anyone with the link can accept.");
+    } else {
+      await expect(hint).toHaveText("Send this link to @martin_k. Anyone with the link can accept.");
+    }
 
     const created = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/challenges");
     await page.getByTestId("hub-cta").click();

@@ -30,14 +30,20 @@ Every command is acked (`{ ok: true, … }` or `AckError`); every command may al
 | `queue:leave` | `{}` | — | shared bucket only |
 | `presence:watch` | `targets` | `not_member`, `watch_limit` | 5 / 10 s |
 | `presence:unwatch` | `userRefs` | — | shared bucket only |
+| `tournament:watch` | `slug` | `not_found` | 10 / 10 s |
+| `tournament:unwatch` | `slug` | — | shared bucket only |
+| `tournament:find_match` | `slug` | `not_member`, `not_participant`, `phase`, `already_in_game`, `maintenance`, `not_found` | 1 / 2 s |
+| `tournament:cancel_search` | `slug` | — | shared bucket only |
 
 The `queue:join` ack is a named size exception: ≤ 704 B (`QUEUE_JOIN_ACK_BUDGET`).
+
+P12 named exceptions: the `tournament:watch` ack ≤ 1152 B (`TOURNAMENT_WATCH_ACK_BUDGET`); `game:result` of a scored tournament game ≤ 448 B (`TOURNAMENT_GAME_RESULT_BUDGET`).
 
 ## Game events (socket server)
 
 | Event | To | seq | Budget | Fields |
 |---|---|---|---|---|
-| `game:snapshot` | `sender` | yes | 3072 B | `v`, `ref`, `seq`, `serverNow`, `mode`, `rated`, `timeClass`, `tc`, `header`, `position`, `startFen`, `startPly`, `prefix`, `moves`, `clocksMs`, `fen`, `turn`, `inCheck`, `phase`, `study`, `firstMove`, `clocks`, `frozen`, `players`, `you`, `drawOffer`, `canOfferAtPly`, `rematch`, `spectators`, `result`, `bot?`, `rematchOf?`, `stakes?` |
+| `game:snapshot` | `sender` | yes | 3072 B | `v`, `ref`, `seq`, `serverNow`, `mode`, `rated`, `timeClass`, `tc`, `header`, `position`, `startFen`, `startPly`, `prefix`, `moves`, `clocksMs`, `fen`, `turn`, `inCheck`, `phase`, `study`, `firstMove`, `clocks`, `frozen`, `players`, `you`, `drawOffer`, `canOfferAtPly`, `rematch`, `spectators`, `result`, `bot?`, `rematchOf?`, `stakes?`, `tournament?` |
 | `game:phase` | `game`, `spectate` | yes | 220 B | `seq`, `ref`, `phase`, `study?`, `firstMove?`, `clocks` |
 | `study:ready` | `game` | yes | 120 B | `seq`, `ref`, `side` |
 | `move:applied` | `game`, `spectate` | yes | 224 B | `seq`, `ref`, `ply`, `uci`, `san`, `by`, `clocks`, `check?`, `premove?`, `drawOfferCleared?` |
@@ -96,6 +102,8 @@ The `queue:join` ack is a named size exception: ≤ 704 B (`QUEUE_JOIN_ACK_BUDGE
 | `blocks:changed` | `user` | no | 64 B | `web` | `v`, `username`, `blocked` |
 | `export:ready` | `user` | no | 96 B | `web`, `wk` | `v`, `jobRef`, `expiresAt` |
 | `milestone:awarded` | `user` | no | 384 B | `web`, `wk` | `v`, `kind`, `key`, `title`, `detail` |
+| `tournament:player_joined` | `tournament` | no | 512 B | `web` | `slug`, `player`, `count`, `seed`, `joinOrder`, `at` |
+| `tournament:player_left` | `tournament` | no | 152 B | `web` | `slug`, `playerRef`, `count`, `at` |
 
 ## System events (socket server, signed ops broadcast, P11)
 
@@ -108,4 +116,21 @@ The `queue:join` ack is a named size exception: ≤ 704 B (`QUEUE_JOIN_ACK_BUDGE
 | Event | To | seq | Budget | Fields |
 |---|---|---|---|---|
 | `presence:state` | `watchers` | no | 192 B | `userRef`, `online`, `activity?` |
+
+## Tournament events (socket server, P12)
+
+| Event | To | seq | Budget | Fields |
+|---|---|---|---|---|
+| `tournament:paired` | `user` | no | 640 B | `slug`, `gameRef`, `color`, `opponent`, `positionLabel`, `studyStartsAt`, `at` |
+| `tournament:search_ended` | `user` | no | 120 B | `slug`, `reason`, `at` |
+| `tournament:starting_soon` | `user` | no | 192 B | `slug`, `name`, `startsAt`, `at` |
+| `tournament:started` | `tournament` | no | 176 B | `slug`, `startedAt`, `endsAt`, `lateJoinUntil`, `at` |
+| `tournament:updated` | `tournament` | no | 160 B | `slug`, `fields`, `startsAt?`, `delayed?`, `at` |
+| `tournament:game_started` | `tournament` | no | 240 B | `slug`, `gameRef`, `whiteRef`, `blackRef`, `liveCount`, `at` |
+| `tournament:game_ended` | `tournament` | no | 152 B | `slug`, `gameRef`, `liveCount`, `at` |
+| `tournament:standings_delta` | `tournament` | no | 1024 B | `slug`, `version`, `of`, `rows`, `at` |
+| `tournament:top_board` | `tournament` | no | 1152 B | `gameRef`, `moveNo`, `fen`, `lastMove`, `clocks`, `white`, `black`, `gamesPlayed`, `slug`, `liveCount`, `at` |
+| `tournament:ending_soon` | `tournament` | no | 120 B | `slug`, `endsAt`, `at` |
+| `tournament:ended` | `tournament` | no | 120 B | `slug`, `finalVersion`, `at` |
+| `tournament:cancelled` | `tournament`, `user` | no | 128 B | `slug`, `reason`, `at` |
 

@@ -243,12 +243,18 @@ describe("P7 persona writer (Postgres)", { skip: TEST_URL ? false : "TEST_DATABA
     await db.$executeRaw(Prisma.sql`
       INSERT INTO jobs (kind, "dedupeKey", priority, payload, "userId", "gameId")
       VALUES ('REVIEW_TEXT', ${`review_text:${gameId}:w:v1`}, 100, ${JSON.stringify({ v: 1, gameId: String(gameId), color: "w", promptVersion: 1, llm: true })}::jsonb, ${u.id}, ${gameId})`);
+    // A spent day of the background review-text budget (P12 FIX-2): the reset puts it back to zero.
+    await db.$executeRaw(Prisma.sql`
+      INSERT INTO coach_review_text_days ("userId", day, texts, "costMicroUsd") VALUES (${u.id}, (now() AT TIME ZONE 'UTC')::date, 15, 8000)
+      ON CONFLICT ("userId", day) DO UPDATE SET texts = 15`);
 
     await applyBilling(db, u.id, email, "coach-fresh");
     const fresh = await writeP07Persona(db, email, "coach-fresh", OPTS);
     assert.equal(fresh.cleared.threads, 1);
     assert.equal(fresh.cleared.messages, 4);
     assert.equal(fresh.cleared.reviewTextJobs, 1);
+    assert.equal(fresh.cleared.reviewTextDays, 1);
+    assert.equal((await q<{ n: number }>(db, Prisma.sql`SELECT count(*)::int AS n FROM coach_review_text_days WHERE "userId" = ${u.id}`))[0]!.n, 0);
     const left = await q<{ t: number; m: number; d: number; j: number; status: string }>(db, Prisma.sql`
       SELECT (SELECT count(*)::int FROM coach_threads WHERE "userId" = ${u.id}) AS t,
              (SELECT count(*)::int FROM coach_messages WHERE "userId" = ${u.id}) AS m,

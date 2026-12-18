@@ -28,6 +28,10 @@
  *
  * P11 (phase-11 plan §9.3): `p11HotQueries()` adds the contact limit count, the support sweeps and the member search.
  *
+ * P12 (phase-12 plan §9.2): `p12HotQueries()` plans the arena statements (TOU-1/2/3/6/7/11m, "mine", the join, INT-10's
+ * reads, P2's finish with the tournament clause, the socket mirror and the finalize), and the "# M12" indexes must
+ * exist. `--capture-p12 <file.md>` writes the ANALYZE capture (perf/explain/phase-12.md).
+ *
  * P10 (phase-10 plan §9.1, §6.5): every M10 index of protected-indexes.txt (the "# M10" block) exists, and
  * `p10HotQueries()` plans the profile reads (header by usernameKey, ratings, rated rows, links, milestones, strengths,
  * the viewer statement on game_players_h2h_idx, the search on users_username_prefix_idx, the Stats CTE), the prefs
@@ -105,6 +109,14 @@ import { patchPreferencesSql } from "@repo/domain/prefs/patchPreferences";
 import { claimStatement } from "../../analysis-worker/src/notify/dispatcher";
 import { reserveEmailStatement } from "../../analysis-worker/src/notify/budget";
 import { reminderCandidatesStatement, reminderMinutesStatement, trainedTodayStatement } from "../../analysis-worker/src/jobs/notify/reminders";
+// P12's own builders (phase-12 plan §9.2): the domain's arena statements (join, pairing, standings, finalize), the socket
+// mirror's load and P2's finish with the tournament clause; the web's list, snapshot and "mine" reads are loaded by
+// p12HotQueries() after the server-only stub.
+import { joinInsertSql, joinUpdateSql } from "@repo/domain/tournaments/join";
+import { freezeRanksSql } from "@repo/domain/tournaments/lifecycle";
+import { pairingChecksSql, pairingMembersSql, tournamentForPairingSql } from "@repo/domain/tournaments/pairing";
+import { finalRowsSql, myResultsSql, myStateSql, participantsPageSql, standingsPageSql } from "@repo/domain/tournaments/standings";
+import { loadParticipantsSql } from "@repo/db/tournaments";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(WEB, "../..");
@@ -153,6 +165,9 @@ const LIVE_GAMES_OF_MEMBER: string[][] = [
   ["games_open_idx"],
   ["games_status_idx"],
   ["games_white_player_idx", "games_black_player_idx"],
+  // P12 (M12 §6.2): `games_tournament_live_idx` is partial `WHERE status = 'IN_PROGRESS'`, so it holds exactly the live
+  // rows the status index would return; the planner picks it while few games are live (INTEGRATE-1, p12reg).
+  ["games_tournament_live_idx"],
 ];
 
 /** P3's review reads pick the member row with a LATERAL `ORDER BY … LIMIT 1` over the ≤ 2 rows of one game (P3's gate: noSort []). */
@@ -462,6 +477,55 @@ export function p10IndexNames(): string[] {
   return protectedBlock("# M10");
 }
 
+export const P12_TABLES = ["tournaments", "tournament_participants", "tournament_positions", "games"] as const;
+
+export type P12Binds = { slug: string; tournamentId: bigint; userId: bigint; userIds: [bigint, bigint]; refs: [string, string]; gameId: bigint };
+const P12_SAMPLE: P12Binds = { slug: "friday-opera-arena-txc", tournamentId: 1n, userId: 1n, userIds: [1n, 2n], refs: ["cxxxxxxxxxxxxxxxxxxxxxxx1", "cxxxxxxxxxxxxxxxxxxxxxxx2"], gameId: 1n };
+
+/**
+ * P12's hot paths (phase-12 plan §9.2 "Query plan checks"): TOU-1 (counts and every tab's page), TOU-2 (snapshot and the
+ * top-board hint), TOU-3, TOU-6 (the window over the standings), TOU-7, TOU-11m, ME "mine", the join transaction,
+ * INT-10's pairing reads, P2's finish with the tournament clause, the socket mirror's load and INT-11b's finalize. Built
+ * by their own builders with sample binds; none may Seq Scan a tournament table or `games`.
+ */
+export async function p12HotQueries(b: P12Binds = P12_SAMPLE): Promise<P5HotQuery[]> {
+  await import("../test/helpers/server-only-stub");
+  const { listCountsSql, listPageSql, mineSql, snapshotSql, topBoardHintSql } = await import("@/lib/data/tournaments");
+  const noSeq = [...P12_TABLES];
+  const now = NOW;
+  return [
+    { name: "P12 TOU-1 counts (page 1)", sql: listCountsSql(), noSeq },
+    { name: "P12 TOU-1 live page (tournaments_visibility_status_scheduledStartAt_idx)", sql: listPageSql("live", null, 20), noSeq },
+    { name: "P12 TOU-1 upcoming page", sql: listPageSql("upcoming", null, 20), noSeq },
+    { name: "P12 TOU-1 finished page (tournaments_finished_idx)", sql: listPageSql("finished", null, 20), noSeq },
+    { name: "P12 TOU-2 snapshot (slug key, positions, host)", sql: snapshotSql(b.slug), noSeq },
+    { name: "P12 TOU-2 top-board hint (games_tournament_live_idx, rank idx)", sql: topBoardHintSql(b.slug), noSeq },
+    { name: "P12 TOU-3 participants page (unique prefix)", sql: participantsPageSql(b.slug, 0, 50, null), noSeq },
+    { name: "P12 TOU-6 standings top 50 (tournament_participants_rank_idx)", sql: standingsPageSql(b.slug, 0, 50), noSeq, uses: ["tournament_participants_rank_idx"] },
+    { name: "P12 TOU-7 my state", sql: myStateSql(b.slug, b.userId), noSeq },
+    { name: "P12 TOU-11m my results (game_players_tournament_idx)", sql: myResultsSql(b.slug, b.userId), noSeq },
+    { name: "P12 ME mine (lobby, active, completed)", sql: mineSql(b.userId, ["lobby", "active", "completed"], 20), noSeq, uses: ["tournament_participants_userId_idx"] },
+    { name: "P12 TOU-4a join: claim the place (slug key)", sql: joinUpdateSql(b.slug, null, now), noSeq },
+    { name: "P12 TOU-4a join: the row and its seed (unique (tournamentId, userId))", sql: joinInsertSql({ userId: b.userId, name: "Explain", now }, 1500, b.tournamentId, 2, "cexplainjoin0000000000001"), noSeq },
+    { name: "P12 INT-10 tournament for pairing (slug key)", sql: tournamentForPairingSql(b.slug), noSeq },
+    { name: "P12 INT-10 members by ref", sql: pairingMembersSql(b.tournamentId, b.refs), noSeq },
+    { name: "P12 INT-10 checks: live games, membership (games_tournament_live_idx)", sql: pairingChecksSql(b.tournamentId, b.userIds, now), noSeq, uses: [LIVE_GAMES_OF_MEMBER] },
+    { name: "P12 socket mirror load (tournament_participants_rank_idx)", sql: loadParticipantsSql(b.tournamentId), noSeq },
+    { name: "P12 INT-11b final rows", sql: finalRowsSql(b.tournamentId), noSeq },
+    { name: "P12 INT-11b freeze ranks", sql: freezeRanksSql(b.tournamentId), noSeq },
+    {
+      name: "P12 P2 finish with the tournament clause (games_pkey, tournaments_pkey, unique (tournamentId, userId))",
+      sql: finishGameSql({ gameId: b.gameId, moves: "e2e4 e7e5", clocksMs: [180000, 180000], plyCount: 2, fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", whiteTimeMs: 180000, blackTimeMs: 180000, method: "resignation", winner: "w", pgn: null, endedAt: now }),
+      noSeq,
+    },
+  ];
+}
+
+/** The M12 index names (phase-12 plan 6.2): the "# M12" block of packages/db/prisma/protected-indexes.txt. */
+export function p12IndexNames(): string[] {
+  return protectedBlock("# M12");
+}
+
 /** The M9 index names (phase-09 plan 6.4): the "# M9" block of packages/db/prisma/protected-indexes.txt. */
 export function p9IndexNames(): string[] {
   return protectedBlock("# M9");
@@ -676,6 +740,75 @@ async function captureP10(db: ReturnType<typeof createPrismaClient>, out: string
   console.log(`P10 plans: ${out}`);
 }
 
+/**
+ * The ANALYZE capture of the P12 statements (`--capture-p12 <file.md>`, phase-12 plan §9.2 → perf/explain/phase-12.md):
+ * binds from the database's largest arena (by participants) and one of its games; reads executed, writes planned only.
+ * Acceptance: no Seq Scan on `tournament_participants` or `games`; the standings top 50 executes in < 1 ms.
+ */
+async function captureP12(db: ReturnType<typeof createPrismaClient>, out: string): Promise<void> {
+  const top = await db.$queryRawUnsafe<{ id: bigint; slug: string; n: number }[]>(
+    `SELECT t.id, t.slug, count(p.id)::int AS n FROM tournaments t JOIN tournament_participants p ON p."tournamentId" = t.id
+      WHERE t.slug IS NOT NULL GROUP BY t.id ORDER BY 3 DESC, t.id LIMIT 1`,
+  );
+  if (!top[0]) throw new Error("capture-p12 needs a tournament with participants");
+  const members = await db.$queryRawUnsafe<{ userId: bigint; ref: string }[]>(
+    `SELECT p."userId", u."referenceId" AS ref FROM tournament_participants p JOIN users u ON u.id = p."userId"
+      WHERE p."tournamentId" = $1::bigint AND p."userId" IS NOT NULL ORDER BY p.score DESC, p.id LIMIT 2`,
+    top[0].id,
+  );
+  const game = await db.$queryRawUnsafe<{ id: bigint }[]>(`SELECT id FROM games WHERE "tournamentId" IS NOT NULL ORDER BY id DESC LIMIT 1`);
+  if (members.length < 2 || !game[0]) throw new Error("capture-p12 needs two participants and one tournament game");
+  const counts = await db.$queryRawUnsafe<{ t: string; n: number }[]>(
+    `SELECT 'tournaments' AS t, count(*)::int AS n FROM tournaments UNION ALL SELECT 'tournament_participants', count(*)::int FROM tournament_participants
+     UNION ALL SELECT 'tournament_positions', count(*)::int FROM tournament_positions UNION ALL SELECT 'games', count(*)::int FROM games
+     UNION ALL SELECT 'games (tournament)', count(*)::int FROM games WHERE "tournamentId" IS NOT NULL
+     UNION ALL SELECT 'game_players', count(*)::int FROM game_players UNION ALL SELECT 'users', count(*)::int FROM users`,
+  );
+  const binds: P12Binds = {
+    slug: top[0].slug,
+    tournamentId: top[0].id,
+    userId: members[0]!.userId,
+    userIds: [members[0]!.userId, members[1]!.userId],
+    refs: [members[0]!.ref, members[1]!.ref],
+    gameId: game[0].id,
+  };
+  const lines = [
+    "# Phase 12 query plans (phase-12 plan §9.2 \"Query plan checks\")",
+    "",
+    "Generated by `apps/web/scripts/explain-hot-queries.ts --capture-p12` (the statements come from the product's own",
+    "builders, `p12HotQueries()`). `EXPLAIN (ANALYZE, BUFFERS)` for the reads; the writes (the join claim and insert, the",
+    "finish, the rank freeze) are planned only (`EXPLAIN`), never executed. Natural plans: no planner switch. The CI gate",
+    "(`ci.yml` \"P5 hot-query gate\", the same script without the flag) plans every statement with `enable_seqscan` and",
+    "`enable_sort` off and fails on a Seq Scan over a tournament table or `games`.",
+    "",
+    `Database: a local Docker Postgres 17 of the stage-A harness (never Neon). Arena: the one with the most participants (${top[0].n}).`,
+    "",
+    "| Table | Rows |",
+    "|---|---|",
+    ...counts.map((c) => `| ${c.t} | ${c.n} |`),
+    "",
+    "Stage B re-captures on the dev branch's perf data (`--scale 100` plus 200 arenas of 256 players, data-model §13.6)",
+    "and replaces this file.",
+    "",
+  ];
+  const seqOn: string[] = [];
+  for (const q of await p12HotQueries(binds)) {
+    const text = typeof q.sql === "string" ? q.sql : q.sql.text;
+    const values = typeof q.sql === "string" ? [] : [...q.sql.values];
+    const write = /\b(UPDATE|INSERT INTO|DELETE FROM)\b/.test(text);
+    const rows = await db.$transaction(async (tx) => {
+      const r = await tx.$queryRawUnsafe<{ "QUERY PLAN": string }[]>(`EXPLAIN ${write ? "" : "(ANALYZE, BUFFERS) "}${text}`, ...values);
+      return r.map((x) => x["QUERY PLAN"]);
+    });
+    for (const t of ["tournament_participants", "games"]) if (rows.some((l) => new RegExp(`Seq Scan on ${t}\\b`).test(l))) seqOn.push(`${q.name}: ${t}`);
+    lines.push(`## ${q.name}`, "", write ? "_Planned only (a write)._" : "_ANALYZE, BUFFERS._", "", "```", ...rows, "```", "");
+  }
+  lines.splice(lines.indexOf("Stage B re-captures on the dev branch's perf data (`--scale 100` plus 200 arenas of 256 players, data-model §13.6)"), 0,
+    `Seq Scan on tournament_participants or games in these natural plans: ${seqOn.length ? seqOn.join("; ") : "none"}.`, "");
+  writeFileSync(out, lines.join("\n"));
+  console.log(`P12 plans: ${out}${seqOn.length ? ` (Seq Scan: ${seqOn.join("; ")})` : ""}`);
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   let url: string;
   try {
@@ -687,6 +820,11 @@ async function main(argv: readonly string[]): Promise<number> {
   const db = createPrismaClient({ datasourceUrl: url });
   let failed = false;
   try {
+    const capture12 = argv.indexOf("--capture-p12");
+    if (capture12 >= 0) {
+      await captureP12(db, path.resolve(argv[capture12 + 1] ?? path.join(ROOT, "perf/explain/phase-12.md")));
+      return 0;
+    }
     const capture = argv.indexOf("--capture-p10");
     if (capture >= 0) {
       await captureP10(db, path.resolve(argv[capture + 1] ?? path.join(ROOT, "docs/perf/p10-plans.md")));
@@ -710,9 +848,14 @@ async function main(argv: readonly string[]): Promise<number> {
     for (const n of missingP10) console.error(`MISSING index ${n} (protected-indexes.txt, M10)`);
     if (missingP10.length || p10.length === 0) failed = true;
     else console.log(`P10 indexes: ${p10.length} listed, all present`);
+    const p12 = p12IndexNames();
+    const missingP12 = p12.filter((n) => !have.has(n));
+    for (const n of missingP12) console.error(`MISSING index ${n} (protected-indexes.txt, M12)`);
+    if (missingP12.length || p12.length === 0) failed = true;
+    else console.log(`P12 indexes: ${p12.length} listed, all present`);
     if (argv.includes("--check-indexes")) return failed ? 1 : 0;
 
-    for (const q of [...p5HotQueries(), ...p6HotQueries(), ...p9HotQueries(), ...(await p10HotQueries()), ...(await p11HotQueries())]) {
+    for (const q of [...p5HotQueries(), ...p6HotQueries(), ...p9HotQueries(), ...(await p10HotQueries()), ...(await p11HotQueries()), ...(await p12HotQueries())]) {
       const plan = await db.$transaction(async (tx) => {
         await tx.$executeRawUnsafe("SET LOCAL enable_seqscan = off");
         await tx.$executeRawUnsafe("SET LOCAL enable_sort = off");

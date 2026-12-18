@@ -362,6 +362,29 @@ export class Matchmaker {
     }
   }
 
+  /**
+   * P12 (phase-12 plan D12-16, §8.13): an arena search of the member took over: their queue search ends with
+   * `queue:moved` to the queue tab ("the newest search wins"). A search whose game is being created is kept (its
+   * `queue:matched` reaches every tab). True when an entry was removed.
+   */
+  moveOut(userRef: string): boolean {
+    const e = this.entryOf(userRef);
+    if (!e || e.pairing) return false;
+    this.removeEntry(userRef);
+    this.emitTo(e, "queue:moved", {});
+    sampleWait(this.deps.metrics, this.deps.now() - e.joinedAt, e.group, "cancelled");
+    return true;
+  }
+
+  /**
+   * P12 (plan §8.2, interface check §1.1): the member's block set (both directions) for the arena pairer: this
+   * matchmaker's P10 cache (BLOCK_CACHE_MS), read once when stale. A copy; empty without a store.
+   */
+  async blockedSet(userRef: string): Promise<ReadonlySet<string>> {
+    if (!this.blocksFresh(userRef, this.deps.now())) await this.loadBlocks(userRef);
+    return new Set(this.blocks.get(userRef)?.refs ?? []);
+  }
+
   noteUserGameStarted(userRef: string, gameRef: string): void {
     const e = this.entryOf(userRef);
     if (e && !e.pairing) this.dropForLiveGame(e, gameRef);

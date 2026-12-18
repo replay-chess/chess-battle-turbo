@@ -116,6 +116,20 @@ const NO_PREFETCH_SESSION_CREATE = [
   },
 ];
 
+// ── P12 (phase-12 plan §5.9): the removed countdown and Find Match pollers stay removed ──────────────────────────
+
+/** No setInterval in features/tournaments/**: one shared 1 s ticker (features/tournaments/useNow.ts) drives every clock. */
+const NO_SET_INTERVAL = [
+  {
+    selector: "CallExpression[callee.name='setInterval']",
+    message: "No setInterval in the tournament screens: use useNow() from features/tournaments/useNow (phase-12 plan §5.9).",
+  },
+  {
+    selector: "CallExpression[callee.property.name='setInterval']",
+    message: "No setInterval in the tournament screens: use useNow() from features/tournaments/useNow (phase-12 plan §5.9).",
+  },
+];
+
 /** @type {import("eslint").Linter.Config[]} */
 export default [
   ...nextJsConfig,
@@ -155,6 +169,12 @@ export default [
     files: ["features/**/*.tsx"],
     ignores: TESTS,
     rules: { "no-restricted-syntax": ["warn", ...NO_PREFETCH_SESSION_CREATE] },
+  },
+  // P12 (phase-12 plan §5.9): no interval timers in the tournament screens; countdowns share one ticker (useNow).
+  {
+    files: ["features/tournaments/**/*.{ts,tsx}"],
+    ignores: TESTS,
+    rules: { "no-restricted-syntax": ["warn", ...API_SCHEMA, ...NO_PREFETCH_SESSION_CREATE, ...NO_SET_INTERVAL] },
   },
   // P5 client paths: no legacy board, no browser engine, no ts-fsrs, no training barrel.
   {

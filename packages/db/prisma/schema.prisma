@@ -61,6 +61,8 @@ model User {
   matchmakingRequests  MatchmakingQueue[]
   tournamentsCreated          Tournament[]              @relation("TournamentCreator")
   tournamentParticipations    TournamentParticipant[]
+  /// M12 (P12): featured host of a tournament (tournaments."hostUserId", SET NULL on delete)
+  hostedTournaments           Tournament[]              @relation("TournamentHost")
   /// M2 (P2). Games by fixed colour (B2) and the per-user game index (B1).
   gamesAsWhite         Game[]             @relation("WhiteGames")
   gamesAsBlack         Game[]             @relation("BlackGames")
@@ -256,6 +258,8 @@ model Game {
   meta          Json?
   /// M8 (P8a). Rematch/restart series number; 1 for new/next (consistency 8.2)
   seriesNo      Int            @default(1) @db.SmallInt
+  /// M12 (P12): slot of the tournament position this game was paired on (TournamentPosition.order)
+  tournamentPositionOrder Int? @db.SmallInt
 
   whitePlayer   User?         @relation("WhiteGames", fields: [whitePlayerId], references: [id], onDelete: SetNull)
   blackPlayer   User?         @relation("BlackGames", fields: [blackPlayerId], references: [id], onDelete: SetNull)
@@ -450,12 +454,18 @@ model ChessPosition {
   explanationUrl      String?   @db.VarChar(300)
   lessons             Lesson[]
 
+  // ── M12 (P12, plan 6.1): the admin console's position lifecycle. Archive (= "Delete" in the admin UI) also sets
+  // isActive = false; every existing row reads as PUBLISHED.
+  status              PositionStatus       @default(PUBLISHED)
+  tournamentPositions TournamentPosition[]
+
   @@index([referenceId])
   @@index([sourceType])
   @@index([featured])
   @@index([isActive])
   @@index([whitePlayerId])
   @@index([blackPlayerId])
+  @@index([status])
   @@map("chess_positions")
 }
 
@@ -710,6 +720,11 @@ model GamePlayer {
   errorThemeN     Int[]          @default([]) @db.SmallInt
   /// 0 = the four arrays above are not computed for this row yet; 1 = STATS_V1 + ERROR_LOG_V1 + ordered errorThemes
   weaknessInputsV Int            @default(0) @db.SmallInt
+  // ── M12 (Phase 12, D12-1): the arena points of this side, written by the scoring clause of the finish statement.
+  /// arena points this side earned in this game; NULL = not scored (aborted, cancelled, after finalize, not a tournament game)
+  tournamentPoints Int?          @db.SmallInt
+  /// this side played the game on fire (its points were doubled)
+  tournamentFire   Boolean       @default(false)
 
   @@id([gameId, userId])
   @@unique([gameId, color])
@@ -1075,17 +1090,81 @@ model Tournament {
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
 
+  // ── M12 (Phase 12, phase-12 plan 6.1) arena engine (DM §5.9, plus joinSeq and startDelays). Every column is nullable
+  // or has a constant default, so legacy readers and writers keep working with the flags off.
+  /// "sunday-fischer-cup-7q2"; immutable; NULL for legacy rows until B7 (NOT NULL in contract C12)
+  slug                String?              @unique @db.VarChar(80)
+  /// 8-char Crockford base32 (D12-2); rotate to revoke every link. Never in a public response
+  inviteCode          String?              @unique @db.VarChar(24)
+  /// D12-8: who can join (INVITE = unlisted, not secret)
+  visibility          TournamentVisibility @default(PUBLIC)
+  /// featured host (O12-1); FK added NOT VALID in M12 and validated in m12v
+  hostUserId          BigInt?
+  /// scheduledStartAt − 60 min (Q29)
+  lobbyOpensAt        DateTime?
+  /// endsAt − 10 min
+  lateJoinUntil       DateTime?
+  /// incremented in the join transaction with the cap in the WHERE
+  participantCount    Int                  @default(0)
+  /// Per-tournament join counter; the join UPDATE returns it as the participant's joinOrder (D12-13)
+  joinSeq             Int                  @default(0)
+  /// +1 per scored game; socket deltas carry it
+  standingsVersion    Int                  @default(0)
+  /// ScoringV1 (packages/db/src/json/tournament.ts) {"v":1,"win":2,"draw":1,"fire":true,"earlyDrawPly":20}
+  scoring             Json                 @default("{\"v\":1,\"win\":2,\"draw\":1,\"fire\":true,\"earlyDrawPly\":20}")
+  /// FinalStandingsV1 (packages/db/src/json/tournament.ts), frozen at finalize (results need no recompute)
+  finalStandings      Json?
+  finalizedAt         DateTime?
+  cancelledReason     String?              @db.VarChar(200)
+  /// Number of automatic 10-minute start delays already used (Q29: at most 1)
+  startDelays         Int                  @default(0) @db.SmallInt
+
   createdBy       User?                   @relation("TournamentCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  host            User?                   @relation("TournamentHost", fields: [hostUserId], references: [id], onDelete: SetNull)
   opening         Opening?                @relation(fields: [openingId], references: [id], onDelete: SetNull)
   legend          Legend?                  @relation(fields: [legendId], references: [id], onDelete: SetNull)
   chessPosition   ChessPosition?          @relation(fields: [chessPositionId], references: [id], onDelete: SetNull)
   participants    TournamentParticipant[]
+  positions       TournamentPosition[]
   games           Game[]                  @relation("TournamentGames")
 
   @@index([referenceId])
   @@index([status])
   @@index([createdByUserId])
+  @@index([visibility, status, scheduledStartAt])
   @@map("tournaments")
+}
+
+/// M12 (P12). Who can join (D12-8: invite-only tournaments are unlisted, not secret).
+enum TournamentVisibility {
+  PUBLIC
+  INVITE
+}
+
+/// M12 (P12). Position lifecycle for the admin console (CS R-02). Archive = "Delete" in the admin UI.
+enum PositionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+/// M12 (P12). Position rotation: one position per time slice of the arena (Q26, DM §5.9).
+model TournamentPosition {
+  tournamentId    BigInt
+  /// 0-based
+  order           Int            @db.SmallInt
+  chessPositionId BigInt?
+  /// snapshot: later edits to the position do not change a running arena
+  fen             String
+  /// "Byrne vs Fischer, New York 1956"
+  label           String         @db.VarChar(80)
+  /// lobby blurb ("Black to move after 16.Bc5…")
+  note            String?        @db.VarChar(200)
+  tournament      Tournament     @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  chessPosition   ChessPosition? @relation(fields: [chessPositionId], references: [id], onDelete: SetNull)
+
+  @@id([tournamentId, order])
+  @@map("tournament_positions")
 }
 
 model TournamentParticipant {
@@ -1106,6 +1185,24 @@ model TournamentParticipant {
   /// M10 (P10 owns it; P12 uses ADD COLUMN IF NOT EXISTS if it merges first): name snapshot so finished standings
   /// survive account deletion (C3 makes userId nullable)
   displayName    String?   @db.VarChar(40)
+  // ── M12 (P12, plan 6.1) arena fields (DM §5.9, plus joinOrder). `points`, `isSearching`, `searchingSince` stay
+  // until the contract steps (C7, C12).
+  /// arena points (legacy rows: points × 2, B7)
+  score          Int       @default(0) @db.SmallInt
+  /// consecutive wins
+  streak         Int       @default(0) @db.SmallInt
+  /// streak >= 2: the next result is doubled
+  fire           Boolean   @default(false)
+  /// seed snapshot
+  ratingAtJoin   Int?      @db.SmallInt
+  whiteCount     Int       @default(0) @db.SmallInt
+  blackCount     Int       @default(0) @db.SmallInt
+  /// plain column, no FK (history)
+  lastOpponentId BigInt?
+  withdrawnAt    DateTime?
+  finalRank      Int?      @db.SmallInt
+  /// 1-based, unique per tournament, = commit order of the join (D12-13). NOT NULL in contract C12 after B7
+  joinOrder      Int?
 
   tournament    Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   user          User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -1113,6 +1210,7 @@ model TournamentParticipant {
   @@unique([tournamentId, userId])
   @@index([tournamentId, points(sort: Desc)])
   @@index([userId])
+  @@index([tournamentId, score(sort: Desc), gamesPlayed, joinOrder], map: "tournament_participants_rank_idx")
   @@map("tournament_participants")
 }
 

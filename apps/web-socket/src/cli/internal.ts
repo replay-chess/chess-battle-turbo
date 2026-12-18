@@ -1,7 +1,8 @@
 // The ops signing CLI (phase-02 plan 7.5, 7.11), run INSIDE the socket container so no key ever reaches a CI log:
 //
 //   docker compose exec -T websocket node dist/cli/internal.js broadcast --in 30
-//   docker compose exec -T websocket node dist/cli/internal.js drain
+//   docker compose exec -T websocket node dist/cli/internal.js drain [--force]
+//   docker compose exec -T websocket node dist/cli/internal.js arenas     (P12: exit 3 while an arena is live)
 //   docker compose exec -T websocket node dist/cli/internal.js metrics
 //   docker compose exec -T websocket node dist/cli/internal.js emit-echo --user <ref> [--text hi]   (dev/test only)
 //   docker compose exec -T websocket node dist/cli/internal.js notice --stdin < notice.json            (P11 maintenance)
@@ -11,13 +12,30 @@
 // what the ops-broadcast workflow and scripts/system/notice.ts pipe in, so no notice text ever lands in a command line)
 // or from `--json '<json>'`; `--clear` (or the JSON `null`) clears it. The body is validated here before it is signed.
 //
+// P12 (phase-12 plan §7.5 WS-5, §14.3): `drain` answers 409 while a tournament is live unless `--force`; `arenas` reads
+// /internal/metrics and exits 3 when `tournaments.active > 0` (the deploy workflow waits on it), 0 otherwise.
+//
 // It signs with the `ops` key of INTERNAL_API_SECRET (the container's env; `--kid web` for emit-echo) through
 // @repo/contracts/internal/auth and calls http://127.0.0.1:$PORT. Prints the status and the JSON answer (never a
 // key); exits 1 on anything but 2xx.
 import { parseKeyRing, signInternal } from "@repo/contracts/internal/auth";
 import { NoticeBroadcastBody } from "@repo/contracts/socket/internal";
 
-const USAGE = `usage: internal.js <broadcast --in <5..600> | notice (--stdin | --json <json> | --clear) | drain | metrics | emit-echo --user <ref> [--text <t>]> [--url <base>] [--kid <kid>]`;
+const USAGE = `usage: internal.js <broadcast --in <5..600> | notice (--stdin | --json <json> | --clear) | drain [--force] | metrics | arenas | emit-echo --user <ref> [--text <t>]> [--url <base>] [--kid <kid>]`;
+
+/** `arenas`: exit code when an arena is live (the deploy waits and retries; `force` skips the wait). */
+export const EXIT_ARENA_LIVE = 3;
+
+/** Live arenas in a /internal/metrics answer (0 when the block is absent: TOURNAMENT_ENGINE off, an older image). */
+export function liveArenasOf(text: string): number {
+  try {
+    const body = JSON.parse(text) as { tournaments?: { active?: unknown } } | null;
+    const n = body?.tournaments?.active;
+    return typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  } catch {
+    return 0;
+  }
+}
 
 /** The notice body for `notice`, or an error naming what is wrong (never echoing the input). */
 export function noticeBody(args: string[], stdin: string | undefined): string | { error: string } {
@@ -67,8 +85,14 @@ export function requestFor(args: string[], stdin?: string): CliRequest | { error
       return { method: "POST", path: "/internal/broadcast", body, kid: kid ?? "ops" };
     }
     case "drain":
-      return { method: "POST", path: "/internal/drain", body: JSON.stringify({ v: 1 }), kid: kid ?? "ops" };
+      return {
+        method: "POST",
+        path: "/internal/drain",
+        body: JSON.stringify(args.includes("--force") ? { v: 1, force: true } : { v: 1 }),
+        kid: kid ?? "ops",
+      };
     case "metrics":
+    case "arenas":
       return { method: "GET", path: "/internal/metrics", body: "", kid: kid ?? "ops" };
     case "emit-echo": {
       const userRef = arg(args, "user");
@@ -114,6 +138,15 @@ async function main(argv: string[]): Promise<number> {
     signal: AbortSignal.timeout(10_000),
   });
   const text = await res.text();
+  if (argv[0] === "arenas") {
+    if (!res.ok) {
+      console.log(`${res.status} ${text}`);
+      return 1;
+    }
+    const live = liveArenasOf(text);
+    console.log(`live arenas: ${live}`);
+    return live > 0 ? EXIT_ARENA_LIVE : 0;
+  }
   console.log(`${res.status} ${text}`);
   return res.ok ? 0 : 1;
 }

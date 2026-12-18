@@ -113,6 +113,18 @@ describe("Phase 5 return paths", () => {
   });
 });
 
+describe("Phase 12 return paths", () => {
+  it("accepts the invite and the list, with the invite's query; only at a segment boundary (regression: renew-invite-return)", () => {
+    const invite = "/t/friday-opera-arena-txc/join?c=V8MY9HCV&i=zugs8j.Y2QCHW&autojoin=1";
+    for (const ok of [invite, "/t/friday-opera-arena-txc", "/tournaments", "/tournaments?tab=upcoming"]) {
+      assert.equal(isAllowedReturnPath(ok), true, ok);
+      assert.equal(safeActivationPath(ok), ok, ok);
+    }
+    for (const bad of ["/tx", "/tournamentsx", "/t-shirt"]) assert.equal(safeActivationPath(bad), null, bad);
+    assert.equal(buildReturnUrl(invite, ORIGIN), `${ORIGIN}${invite}&checkout=success`);
+  });
+});
+
 // ── Phase 4 (plan 7.5.1 step 6, 12.1 "buildActivationReturnUrl per source; open-redirect cases") ────────────────
 describe("buildActivationReturnUrl", () => {
   const v3 = { onboardingV3: true, plan: "monthly" as const };

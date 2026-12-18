@@ -226,8 +226,17 @@ describe("internal auth: per-kid allow-lists", () => {
     }
   });
 
-  it("web reaches emit, the tournament alias, metrics and (P10 FIX-1) presence; ws and unknown kids reach nothing", () => {
-    assert.deepEqual([...INTERNAL_POLICY.web.paths].sort(), ["/internal/emit", "/internal/metrics", "/internal/presence", "/internal/tournament-event"]);
+  it("web reaches emit, the tournament alias, metrics, (P10 FIX-1) presence and (P12) the schedule push; ws and unknown kids reach nothing", () => {
+    assert.deepEqual([...INTERNAL_POLICY.web.paths].sort(), [
+      "/internal/emit", "/internal/metrics", "/internal/presence", "/internal/tournament-event", "/internal/tournaments/schedule",
+    ]);
+    // P12 (phase-12 plan §7.5 WS-7): only the web pushes the tournament schedule; the worker and ops never do.
+    assert.equal(kidMayCall("web", "/internal/tournaments/schedule"), true);
+    for (const kid of ["wk", "ops", "ws", "webwk", "opswk"]) assert.equal(kidMayCall(kid, "/internal/tournaments/schedule"), false, kid);
+    // The arena events the web emits after a join or leave; the worker's allow-list never admits them.
+    assert.equal(kidMayEmit("web", "tournament:player_joined"), true);
+    assert.equal(kidMayEmit("wk", "tournament:player_joined"), false);
+    assert.equal(kidMayEmit("wk", "tournament:player_left"), false);
     // P10 (plan §8.11): the presence query is the web's and the worker's only; ops never learns who is online.
     assert.equal(kidMayCall("wk", "/internal/presence"), true);
     assert.equal(kidMayCall("ops", "/internal/presence"), false);

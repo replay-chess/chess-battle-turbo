@@ -2,7 +2,8 @@ import { NextRequest } from "next/server";
 import { webhookEndpoints } from "@repo/contracts/http/registry";
 import { ApiError } from "@/lib/api/api-error";
 import { route } from "@/lib/api/route";
-import { recordAccountCreated } from "@/lib/auth/account-created";
+import { recordAccountCreated, signupSourceOf } from "@/lib/auth/account-created";
+import { audit } from "@/lib/audit";
 import { NEW_USER_CLAIMS, syncClerkClaims } from "@/lib/auth/claims";
 import { clerkEventTime, type ClerkEvent, type ClerkOutcome } from "@/lib/webhooks/clerk-events";
 import { processWebhook, safeLogError, WebhookHandlerError } from "@/lib/webhooks/record";
@@ -74,7 +75,9 @@ export const POST = route({ ...webhookEndpoints.clerk, rawBody: true }, async ({
             outcome.userId != null && outcome.userRef
               ? recordAccountCreated({ userId: outcome.userId, userRef: outcome.userRef, user: event.data })
               : undefined;
-          return Promise.all([writeNewUserClaims(outcome), created]);
+          // P12 (phase-12 plan §10.3): the admin feed's "New sign-up from {signupSource}" line (never an email).
+          const audited = outcome.userId != null ? audit(null, { category: "ACCOUNT", action: "account.created", actorKind: "WEBHOOK", actorUserId: outcome.userId as bigint, targetType: "user", targetId: outcome.userRef ?? null, meta: { signupSource: signupSourceOf(event.data) }, at: now }).catch(() => undefined) : undefined;
+          return Promise.all([writeNewUserClaims(outcome), created, audited]);
         }
         if (outcome.claims === "sync" && outcome.userId) return syncClerkClaims(outcome.userId);
         return undefined;

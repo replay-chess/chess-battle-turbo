@@ -5,13 +5,16 @@
 // The statement is built from NAMED fragments so later phases append without editing this file's core:
 //   - P3: `"analysisStatus"` in g's SET list + a `jobs` CTE (finish.fragments.p3.ts);
 //   - P9: a `ratings` CTE + extra SET items on gp (finish.fragments.p9.ts; inert unless `input.ratings` is given);
-//   - P12: arena scoring.
+//   - P12: arena scoring (finish.fragments.p12.ts: tt/side/sc before gp, two SET items on gp, the tpu CTE that replaced
+//     P2's legacy `tp`, and the tournament block of the SELECT; phase-12 plan §8.1).
 // A fragment is registered with `registerFinishFragment()` at module load of its owner's file. Input-driven fragments
-// (P9's) are applied to every statement, after the registered list, and emit nothing without their input.
+// (P9's) and P12's scoring fragment are applied to every statement, after the registered list (P9's emits nothing
+// without its input; P12's CTEs are empty for a game without a tournament).
 import { Prisma } from "#generated";
 import type { GameMetaV1 } from "../json/game-meta";
 import { P3_FINISH_FRAGMENTS } from "./finish.fragments.p3";
 import { P9_FINISH_FRAGMENTS, type FinishRatings } from "./finish.fragments.p9";
+import { P12_FINISH_FRAGMENTS } from "./finish.fragments.p12";
 import {
   END_METHOD_TO_DB,
   intMs,
@@ -53,10 +56,18 @@ export interface FinishGameInput {
   ratings?: FinishRatings | null;
 }
 
-/** A named piece of the finish statement. Every SQL piece may reference the CTEs `g` and `gp` and the params. */
+/**
+ * A named piece of the finish statement. Every SQL piece may reference the CTEs `g` and `gp` and the params (and the
+ * `preCtes` of any fragment, which come before `gp`).
+ */
 export interface FinishFragment {
   /** Unique name, e.g. "p3_jobs". Used as the CTE name when `cte` is set. */
   name: string;
+  /**
+   * P12: CTEs placed between `g` and `gp` (a non-recursive WITH item sees only earlier items, and gp's SET may read
+   * them). Each `name` must be a lower-case identifier, unique in the statement. They may reference only `g`.
+   */
+  preCtes?: (input: FinishGameInput) => { name: string; sql: Prisma.Sql }[];
   /** Extra `column = expr` items for g's `UPDATE games SET` list. */
   gameSet?: (input: FinishGameInput) => Prisma.Sql[];
   /** Extra `column = expr` items for gp's `UPDATE game_players p SET` list. */
@@ -94,7 +105,7 @@ function methodOf(method: FinishGameInput["method"]): GameEndMethod {
  */
 function withInputFragments(extra: readonly FinishFragment[]): readonly FinishFragment[] {
   const names = new Set(extra.map((f) => f.name));
-  return [...extra, ...P9_FINISH_FRAGMENTS.filter((f) => !names.has(f.name))];
+  return [...extra, ...[...P9_FINISH_FRAGMENTS, ...P12_FINISH_FRAGMENTS].filter((f) => !names.has(f.name))];
 }
 
 function applies(input: FinishGameInput): (f: FinishFragment) => boolean {
@@ -159,8 +170,12 @@ export function finishGameSql(input: FinishGameInput, registered: readonly Finis
     Prisma.sql`g AS (
       UPDATE games SET ${Prisma.join(gameSet, ", ")}
        WHERE id = ${input.gameId} AND status = 'IN_PROGRESS'
-      RETURNING id, "tournamentId"
+      RETURNING id, "tournamentId", "whitePlayerId", "blackPlayerId"
     )`,
+    // P12: the arena scoring CTEs gp's SET reads (finish.fragments.p12.ts).
+    ...extra.flatMap((f) =>
+      (f.preCtes?.(input) ?? []).map((c) => Prisma.sql`${Prisma.raw(quoteIdent(c.name))} AS (${c.sql})`),
+    ),
     Prisma.sql`gp AS (
       UPDATE game_players p SET ${Prisma.join(playerSet, ", ")}
         FROM g WHERE p."gameId" = g.id
@@ -181,16 +196,8 @@ export function finishGameSql(input: FinishGameInput, registered: readonly Finis
         FROM gp WHERE s."userId" = gp."userId"
       RETURNING s."userId"
     )`,
-    // Legacy arena standings until P12.
-    Prisma.sql`tp AS (
-      UPDATE tournament_participants t
-         SET points = t.points + CASE gp.result WHEN 'WIN' THEN 1 WHEN 'DRAW' THEN 0.5 ELSE 0 END,
-             wins = t.wins + (gp.result = 'WIN')::int, draws = t.draws + (gp.result = 'DRAW')::int,
-             losses = t.losses + (gp.result = 'LOSS')::int, "gamesPlayed" = t."gamesPlayed" + 1,
-             "updatedAt" = now()
-        FROM gp, g WHERE g."tournamentId" IS NOT NULL AND t."tournamentId" = g."tournamentId" AND t."userId" = gp."userId"
-      RETURNING t."userId"
-    )`,
+    // P2's legacy arena `tp` CTE is replaced by P12's `tpu` (finish.fragments.p12.ts), which still writes the legacy
+    // points/wins/draws/losses/gamesPlayed columns and reports `standings`.
     // Archive/Home ETag version (api-perf AP-19): once per member per finished game.
     Prisma.sql`uv AS (
       UPDATE users u SET "gamesVersion" = u."gamesVersion" + 1
@@ -203,7 +210,6 @@ export function finishGameSql(input: FinishGameInput, registered: readonly Finis
   const select: Prisma.Sql[] = [
     Prisma.sql`(SELECT count(*) FROM g)::int AS finished`,
     Prisma.sql`(SELECT count(*) FROM gp)::int AS players`,
-    Prisma.sql`(SELECT count(*) FROM tp)::int AS standings`,
     Prisma.sql`(SELECT count(*) FROM uv)::int AS versions`,
     ...extra.flatMap((f) => f.select?.(input) ?? []),
   ];
@@ -221,7 +227,7 @@ export interface FinishGameResult {
   finished: boolean;
   /** Members whose game_players row was written (0–2). */
   players: number;
-  /** Tournament standings rows updated (legacy arena). */
+  /** Tournament participant rows the scoring clause updated (0–2; P12's `tpu`, legacy arenas included). */
   standings: number;
   /** When `finished` is false: the stored end, for the caller's comparison. */
   stored?: { status: GameStatus; endMethod: GameEndMethod | null; outcome: GameWinner | null };
@@ -230,7 +236,7 @@ export interface FinishGameResult {
    * wins). A retry after a lost response has `conflict: false` and counts as success.
    */
   conflict: boolean;
-  /** Extra columns selected by fragments (e.g. P3's `queued`). */
+  /** Extra columns selected by fragments (e.g. P3's `queued`; P12's `t_meta`/`t_awards`/`t_rows`: `tournamentScoreOf`). */
   extra: Record<string, unknown>;
 }
 

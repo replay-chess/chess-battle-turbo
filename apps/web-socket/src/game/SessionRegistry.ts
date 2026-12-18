@@ -223,7 +223,10 @@ export function buildServerGame(
   const ids: SessionIds = {
     dbId: r.id,
     userIds,
-    tournament: r.tournament ? { ref: r.tournament.ref, name: r.tournament.name } : null,
+    // P12: `slug` marks an engine arena (the runtime's); a legacy arena has none.
+    tournament: r.tournament
+      ? { ref: r.tournament.ref, name: r.tournament.name, ...(r.tournament.slug ? { slug: r.tournament.slug } : {}) }
+      : null,
     rating,
   };
   const moves = splitMoves(r.moves);
@@ -329,6 +332,9 @@ export class SessionRegistry {
   private readonly deferred = new Map<string, (record: LiveGameRecord) => Promise<OpenResult | null>>();
 
   private readonly sessionDeps: SessionDeps;
+  /** P12 (phase-12 plan §3.4): per-game listeners (the arena's top board and live count subscribe by ref). */
+  private readonly moveListeners = new Map<string, Set<(session: LiveSession) => void>>();
+  private readonly endListeners = new Map<string, Set<(session: LiveSession) => void>>();
 
   constructor(private readonly deps: RegistryDeps) {
     this.sessionDeps = {
@@ -337,7 +343,54 @@ export class SessionRegistry {
         this.noteRematch(newRef, session.ref);
         deps.onRematchCreated?.(session, newRef);
       },
+      onMoved: (session) => {
+        deps.onMoved?.(session);
+        this.notify(this.moveListeners.get(session.ref), session);
+      },
+      onEnded: (session) => {
+        deps.onEnded?.(session);
+        const listeners = this.endListeners.get(session.ref);
+        this.endListeners.delete(session.ref);
+        this.moveListeners.delete(session.ref);
+        this.notify(listeners, session);
+      },
     };
+  }
+
+  private notify(listeners: Set<(session: LiveSession) => void> | undefined, session: LiveSession): void {
+    if (!listeners) return;
+    for (const fn of [...listeners]) {
+      try {
+        fn(session);
+      } catch (error) {
+        this.deps.log.error("game listener failed", { game: session.ref }, error);
+      }
+    }
+  }
+
+  private listen(map: Map<string, Set<(session: LiveSession) => void>>, ref: string, fn: (session: LiveSession) => void): () => void {
+    let set = map.get(ref);
+    if (!set) {
+      set = new Set();
+      map.set(ref, set);
+    }
+    set.add(fn);
+    return () => {
+      const current = map.get(ref);
+      if (!current) return;
+      current.delete(fn);
+      if (current.size === 0) map.delete(ref);
+    };
+  }
+
+  /** P12: `fn` after every applied ply of game `ref` (until it ends or leaves memory). Returns the unsubscribe. */
+  onGameMove(ref: string, fn: (session: LiveSession) => void): () => void {
+    return this.listen(this.moveListeners, ref, fn);
+  }
+
+  /** P12: `fn` once, when game `ref` reaches `ended` in memory. Returns the unsubscribe. */
+  onGameEnded(ref: string, fn: (session: LiveSession) => void): () => void {
+    return this.listen(this.endListeners, ref, fn);
   }
 
   get(ref: string): LiveSession | undefined {
@@ -489,6 +542,8 @@ export class SessionRegistry {
     if (!session) return;
     this.sessions.delete(ref);
     this.rematchParents.delete(ref);
+    this.moveListeners.delete(ref);
+    this.endListeners.delete(ref);
     session.destroy();
     this.deps.persistence.forget?.(ref);
     this.deps.onEvict?.(ref);

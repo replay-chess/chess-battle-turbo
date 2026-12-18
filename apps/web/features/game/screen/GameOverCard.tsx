@@ -7,6 +7,9 @@
 // P9 (phase-09 plan 4.9) lights up the rating line under the method ("Blitz 1184 → 1192 (+8)", from
 // `game:result.ratings`; mono 0.75rem in the title column as on the V3Game board) and, with `play-hub-v3` on, the
 // New Game target (newGameHref in copy.ts).
+// P12 (phase-12 plan §4.7, `tournaments-v3`): an arena game fills the `tournament` slot with GameOverTournamentLine and
+// swaps the CTA row's Back to Tournament for Find Match / Back to Arena / See Results (GameOverTournamentCtas). No
+// rematch in tournament games (canRematch already excludes them); the coach and bank slots are untouched.
 
 import { lazy, Suspense, useState } from "react";
 import Link from "next/link";
@@ -17,6 +20,8 @@ import { gamePgnHref } from "@/lib/api/queries/games";
 import { BUTTONS, copyCtx, newGameHref, ratingChangeLine, resultCopy } from "../copy";
 import { useRatingResult } from "../live/ratingResults";
 import { useController, useGame, useView } from "./GameContext";
+import { GameOverTournamentCtas, GameOverTournamentLine } from "./GameOverTournamentLine";
+import { useArenaInfo } from "./zones/TournamentStrip";
 import { IconArrow, IconDownload, IconLink, IconReload, IconShare } from "./icons";
 
 // "Watch another game" opens for spectators of an ended game only: its dialog and the live-list query load on the
@@ -44,6 +49,7 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   const playHubV3 = useFlag("play-hub-v3");
   const mine = state.you.role === "player" && state.you.color ? state.you.color : null;
   const rating = useRatingResult(state.ref, mine);
+  const arena = useArenaInfo() !== null; // P12: a v3 arena game, viewed by one of its players
   const r = view.result;
   if (!r) return null;
 
@@ -70,7 +76,7 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
 
   return (
     <div className="g-zone" style={{ gap: 12 }} data-testid={inSheet ? "zone-result-sheet" : "zone-result"}>
-      <div className="g-result" data-kind={r.kind} role="region" aria-labelledby={headingId} data-testid={inSheet ? "game-result-sheet" : "game-result"}>
+      <div className="g-result" data-kind={r.kind} data-arena={arena ? "" : undefined} role="region" aria-labelledby={headingId} data-testid={inSheet ? "game-result-sheet" : "game-result"}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span className="g-lbl">{text.kindLabel}</span>
           <h2 id={headingId} className="g-serif" data-testid="game-result-title">
@@ -85,7 +91,10 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
             </span>
           ) : null}
         </div>
-        {SLOT_ORDER.map((k) => (slots[k] ? <div key={k} data-slot={k}>{slots[k]}</div> : null))}
+        {SLOT_ORDER.map((k) => {
+          const slot = k === "tournament" && arena && !slots.tournament ? <GameOverTournamentLine /> : slots[k];
+          return slot ? <div key={k} data-slot={k}>{slot}</div> : null;
+        })}
         <div className="g-cta">
           {player && !aborted && reviewV3 ? <ReviewPrimaryLazy /> : null}
           {player && !aborted && !reviewV3 ? (
@@ -150,7 +159,9 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
                   ) : null}
                 </>
               ) : null}
-              {tournament ? (
+              {arena ? (
+                <GameOverTournamentCtas newHref={newHref} />
+              ) : tournament ? (
                 <Link className="g-act" href="/tournaments" onClick={() => trackGame("game_over_cta", { cta: "back_to_tournament" })}>
                   {BUTTONS.backToTournament}
                 </Link>

@@ -1,405 +1,278 @@
 /**
- * Tournament Test — Realistic concurrent join + continuous play.
+ * Tournament arena load (phase-12 plan §9.7, rewritten for protocol v2; replaces the find-match polling scenario, whose
+ * routes P12 removed). Against the dev deployment and the dev OCI socket only (never prod), once per phase.
  *
- * Simulates real-world tournament behavior:
- *   setup()    — admin creates tournament (1 request)
- *   default()  — Phase 1: all VUs join concurrently (thundering herd, like sharing a link)
- *                VU 1 waits for joins to settle, then starts the tournament
- *                Phase 2: all VUs loop: find-match → play → find-match → play...
- *                         until tournament clock expires
- *   teardown() — admin ends tournament, logs final standings
+ *   setup()   the admin (ADMIN_* Clerk session; a local ADMIN role on the target database) creates a public arena
+ *             through ADM-8b (cap = players, 5+3, ARENA_MINUTES long, starting in 11 minutes) and every member's session
+ *             JWT is minted (MEMBER_* sessions, one per player);
+ *   join      the players join through TOU-4a in a thundering herd: each at a random instant of the first 30 s;
+ *   start     one VU starts the arena through TOU-9a at 40 s;
+ *   arena     from 45 s every player fetches its socket token (GET /api/socket-token, the only HTTP of a player after the
+ *             join), connects (protocol v2), `tournament:watch`es, then loops `tournament:find_match` → `tournament:paired`
+ *             → P2's commands for a short scripted game (four plies, then Black resigns) → find_match again, until
+ *             `endsAt`; one extra VU per 8 players only watches (deltas and the top board);
+ *   teardown  ends the arena (TOU-9b) if it is still live and revokes the sessions.
  *
- * Each VU acts as ONE independent player. Uses `constant-vus` executor
- * so VUs loop continuously for the full tournament duration.
+ * Thresholds (= plan §9.6; the first two abortOnFail):
+ *   tournament_find_to_paired_ms  p50 < 1200, p95 < 2000   find_match ack → `tournament:paired` (an opponent searching)
+ *   standings_delta_lag_ms        p95 < 800                 `game:ended` received → the delta of that game received
+ *   http_reqs{phase:arena}        count == 0                no HTTP request from a player after its socket token
+ *                                                          (searching and playing are socket commands only)
+ *   duplicate_pairings            count == 0                a player paired while already in a live game
+ *   ws_errors                     count == 0                socket connect or command failures
+ *   http_req_failed               rate < 1 %
+ *   socket_loop_lag               p99 < 50 ms (HEALTH_URL)  the socket's event-loop lag during the run
+ * Read outside k6 (perf/README.md "Phase 12"): RSS growth of the socket process, `pg_stat_statements` delta ÷ games.
  *
- * VU count must be EVEN (each game needs 2 players).
- *
- * Usage:
- *   k6 run dist/tournament.js                                       # 100 players, 15 min
- *   k6 run dist/tournament.js -e T_VUS=1000 -e T_DURATION=15       # 1000 players, 15 min
- *   k6 run dist/tournament.js -e T_VUS=1000 -e T_JOIN_WINDOW=120   # 2 min join window
+ *   k6 run dist/tournament.js -e WEB_APP_URL=… -e WS_URL=wss://ws-dev… -e HEALTH_URL=https://ws-dev…/health \
+ *     -e MEMBER_USER_EMAILS=<64 members> -e ADMIN_USER_EMAILS=<admin> --summary-export ../results/p12-tournament-<sha>.json
+ *   PROFILE=256 (256 players; needs TOURNAMENT_MAX_PLAYERS=256 on the dev web and socket for the run, O12-15).
  */
-
-import { check, sleep } from 'k6';
+import { fail, sleep } from 'k6';
 import { Options } from 'k6/options';
+import exec from 'k6/execution';
 import http from 'k6/http';
-import { SharedArray } from 'k6/data';
+import { Counter, Rate, Trend } from 'k6/metrics';
+import { setTimeout } from 'k6/timers';
+import { Chess } from 'chess.js';
+import { bypassHeaders, closeSessions, mint, openSessions, type ClerkSetup } from '../lib/clerk-sessions';
+import { V2Socket, clientMoveId, type V2Ack } from '../lib/protocol-v2';
+import { createArena } from './tournament-join-race';
 
-import { CONFIG, apiUrl, perfHeaders } from '../lib/config';
-import { playSolo } from '../lib/solo-player';
-import {
-  httpErrorRate,
-  tournamentGamesPlayed,
-  tournamentJoinDuration,
-  tournamentFindMatchDuration,
-  tournamentMatchRate,
-  tournamentFindMatchPolls,
-  gameCompletionRate,
-  wsConnectionSuccess,
-  wsMoveDuration,
-} from '../lib/metrics';
-import { TestUser } from '../lib/user-pool';
+declare const __ENV: Record<string, string | undefined>;
 
-const users = new SharedArray('users', function () {
-  return JSON.parse(open('../setup/user-manifest.json')) as TestUser[];
-});
+const BASE_URL = (__ENV.WEB_APP_URL || 'https://replay-chess-dev-replaychess007-1069.vercel.app').replace(/\/$/, '');
+const WS_URL = (__ENV.WS_URL || 'wss://ws-dev.80-225-200-210.sslip.io').replace(/\/$/, '');
+const HEALTH_URL = __ENV.HEALTH_URL || '';
+const PLAYERS = Number(__ENV.PROFILE === '256' ? 256 : __ENV.ARENA_PLAYERS || 64);
+const WATCHERS = Math.max(1, Math.floor(PLAYERS / 8));
+const ARENA_MINUTES = Number(__ENV.ARENA_MINUTES || 10);
+const ARENA_START_S = 45;
+const RUN_S = ARENA_START_S + ARENA_MINUTES * 60 + 120;
 
-const vuCount = parseInt(__ENV.T_VUS || '100', 10);
-const tournamentDuration = parseInt(__ENV.T_DURATION || '15', 10);
-// Join window: how long VUs have to join before VU1 starts the tournament.
-// All VUs spread their join across this window (random delay 0..joinWindow).
-// Must be long enough for all concurrent joins to complete.
-const joinWindowSeconds = parseInt(__ENV.T_JOIN_WINDOW || '90', 10);
-// Stagger for find-match: spread initial match-finding over this many seconds
-// to avoid 1000 VUs all calling find-match at the exact same moment.
-const matchStaggerSeconds = parseInt(__ENV.T_MATCH_STAGGER || '30', 10);
-
-// Duration: join window + tournament + 3 min buffer for last games
-const scenarioDuration = `${Math.ceil(joinWindowSeconds / 60) + tournamentDuration + 3}m`;
-
-const jsonHeaders = { headers: perfHeaders({ 'Content-Type': 'application/json' }) };
+const findToPaired = new Trend('tournament_find_to_paired_ms', true);
+const deltaLag = new Trend('standings_delta_lag_ms', true);
+const topBoardEvents = new Counter('tournament_top_board_events');
+const deltas = new Counter('tournament_standings_deltas');
+const games = new Counter('tournament_games');
+const duplicates = new Counter('duplicate_pairings');
+const wsErrors = new Counter('ws_errors');
+const joinOk = new Rate('tournament_join_ok');
+const loopLag = new Trend('socket_loop_lag', true);
+const ABORT = { abortOnFail: true, delayAbortEval: '2m' };
 
 export const options: Options = {
   scenarios: {
-    tournament: {
-      executor: 'constant-vus',
-      vus: vuCount,
-      duration: scenarioDuration,
-    },
+    join: { executor: 'per-vu-iterations', vus: PLAYERS, iterations: 1, maxDuration: '60s', exec: 'join', tags: { phase: 'join' } },
+    start: { executor: 'per-vu-iterations', vus: 1, iterations: 1, startTime: '40s', maxDuration: '30s', exec: 'start', tags: { phase: 'start' } },
+    arena: { executor: 'per-vu-iterations', vus: PLAYERS, iterations: 1, startTime: `${ARENA_START_S}s`, maxDuration: `${RUN_S}s`, exec: 'arena', tags: { phase: 'arena' } },
+    watch: { executor: 'per-vu-iterations', vus: WATCHERS, iterations: 1, startTime: `${ARENA_START_S}s`, maxDuration: `${RUN_S}s`, exec: 'watch', tags: { phase: 'watch' } },
+    ...(HEALTH_URL ? { health: { executor: 'constant-arrival-rate', rate: 1, timeUnit: '1s', duration: `${RUN_S}s`, preAllocatedVUs: 2, exec: 'health' } } : {}),
   },
   thresholds: {
-    http_error_rate: ['rate<0.10'],
-    tournament_match_rate: ['rate>0.70'],
-    game_completion_rate: ['rate>0.70'],
-    ws_move_duration: ['p(95)<1000'],
-    ws_connection_success: ['rate>0.90'],
+    tournament_find_to_paired_ms: [{ threshold: 'p(50)<1200', ...ABORT }, { threshold: 'p(95)<2000', ...ABORT }],
+    standings_delta_lag_ms: ['p(95)<800'],
+    'http_reqs{phase:arena}': ['count==0'],
+    duplicate_pairings: ['count==0'],
+    ws_errors: ['count==0'],
+    http_req_failed: ['rate<0.01'],
+    tournament_join_ok: ['rate>0.99'],
+    ...(HEALTH_URL ? { socket_loop_lag: ['p(99)<50'] } : {}),
   },
+  summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
 };
 
-interface SetupData {
-  tournamentRefId: string;
-  adminRefId: string;
+type Data = { slug: string; admin: ClerkSetup; members: ClerkSetup };
+
+const headers = (jwt: string) => ({ ...bypassHeaders(), Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' });
+const jwtOf = (s: ClerkSetup, i: number) => (s.mode === 'tokens' ? s.tokens[i % s.tokens.length]! : mint(s.sessionIds[i % s.sessionIds.length]!));
+
+export function setup(): Data {
+  const admin = openSessions('ADMIN', 1);
+  const members = openSessions('MEMBER', PLAYERS + WATCHERS);
+  const n = members.mode === 'tokens' ? members.tokens.length : members.sessionIds.length;
+  if (n < PLAYERS) fail(`${PLAYERS} members are needed (one per player), got ${n}`);
+  const slug = createArena(jwtOf(admin, 0), PLAYERS, 11, ARENA_MINUTES, `k6 Arena ${Date.now().toString(36)}`);
+  return { slug, admin, members };
 }
 
-// Per-VU mutable state (each VU has its own JS runtime)
-let hasJoined = false;
-let tournamentStarted = false;
-let tournamentEnded = false;
-let tournamentStartTime = 0; // epoch ms when tournament became ACTIVE
-
-// If T_EXISTING_TOURNAMENT is set, skip create — join an existing tournament instead.
-const existingTournamentId = __ENV.T_EXISTING_TOURNAMENT || '';
-
-/**
- * setup() — admin creates the tournament (or uses an existing one).
- * Joining and starting happen concurrently in default().
- */
-export function setup(): SetupData {
-  const admin = users[0] as TestUser;
-
-  if (existingTournamentId) {
-    console.log(`[setup] Using existing tournament: ${existingTournamentId}`);
-    return { tournamentRefId: existingTournamentId, adminRefId: admin.referenceId };
-  }
-
-  console.log(`[setup] Creating ${tournamentDuration}min tournament for ${vuCount} players`);
-  console.log(`[setup] Join window: ${joinWindowSeconds}s, match stagger: ${matchStaggerSeconds}s`);
-
-  const createRes = http.post(
-    apiUrl('/api/tournament/create'),
-    JSON.stringify({
-      userReferenceId: admin.referenceId,
-      name: `PerfTest-${tournamentDuration}m-${vuCount}p-${Date.now()}`,
-      description: 'k6 performance test tournament',
-      mode: 'FREE',
-      durationMinutes: tournamentDuration,
-      initialTimeSeconds: CONFIG.INITIAL_TIME_SECONDS,
-      incrementSeconds: CONFIG.INCREMENT_SECONDS,
-      maxParticipants: null,
-      scheduledStartAt: new Date().toISOString(),
-    }),
-    { ...jsonHeaders, tags: { name: 'tournament-create' } },
-  );
-
-  if (!check(createRes, { 'create 201': (r) => r.status === 201 })) {
-    console.error(`[setup] CREATE FAILED — status=${createRes.status}, body=${createRes.body}`);
-    return { tournamentRefId: '', adminRefId: admin.referenceId };
-  }
-
-  const tournamentRefId = JSON.parse(createRes.body as string).data.referenceId;
-  console.log(`[setup] Tournament created: ${tournamentRefId} (LOBBY)`);
-
-  return { tournamentRefId, adminRefId: admin.referenceId };
+export function health(): void {
+  const res = http.get(HEALTH_URL, { tags: { name: 'socket_health' }, timeout: '5s' });
+  if (res.status !== 200) return;
+  const lag = (res.json() as { loopLagMs?: number }).loopLagMs;
+  if (typeof lag === 'number') loopLag.add(lag);
 }
 
-/**
- * default() — two phases per VU:
- *
- * Phase 1 (first iteration): Join the tournament concurrently with all other VUs.
- *   - Each VU waits a small random delay (0..joinWindow), then POSTs join.
- *   - VU 1 is the "admin": after waiting the full join window, it starts the tournament.
- *   - All other VUs poll until the tournament is ACTIVE.
- *
- * Phase 2 (all subsequent iterations): Find match → play → repeat.
- */
-export default function (data: SetupData) {
-  if (!data.tournamentRefId || tournamentEnded) {
-    sleep(5);
-    return;
-  }
+/** TOU-4a: a thundering herd within 30 s. */
+export function join(data: Data): void {
+  const i = exec.scenario.iterationInTest;
+  sleep(Math.random() * 30);
+  const res = http.post(`${BASE_URL}/api/tournaments/${data.slug}/participants`, '{}', { headers: headers(jwtOf(data.members, i)), tags: { name: 'join' } });
+  joinOk.add(res.status === 201 || res.status === 200);
+}
 
-  const userIndex = (__VU - 1) % users.length;
-  const user = users[userIndex] as TestUser;
-  const tag = `t-VU${__VU}-g${__ITER}`;
-  const isAdmin = __VU === 1;
+/** TOU-9a as the admin. */
+export function start(data: Data): void {
+  const res = http.post(`${BASE_URL}/api/tournaments/${data.slug}/start`, '{}', { headers: headers(jwtOf(data.admin, 0)), tags: { name: 'start' } });
+  if (res.status !== 200) fail(`TOU-9a answered ${res.status}`);
+}
 
-  // ═══════════════════════════════════════════
-  // Phase 1: Join (first iteration only)
-  // ═══════════════════════════════════════════
-  if (!hasJoined) {
-    // Spread joins across the join window (random delay simulates users clicking a link)
-    const joinDelay = Math.random() * joinWindowSeconds * 0.7; // Use 70% of window for joins
-    sleep(joinDelay);
+function socketToken(jwt: string): string {
+  const res = http.get(`${BASE_URL}/api/socket-token`, { headers: headers(jwt), tags: { name: 'socket_token', phase: 'connect' } });
+  if (res.status !== 200) fail(`socket token answered ${res.status}`);
+  return res.json('data.token') as string;
+}
 
-    // Retry join up to 3 times (Vercel may timeout under thundering herd)
-    let joined = false;
-    for (let attempt = 0; attempt < 3 && !joined; attempt++) {
-      if (attempt > 0) sleep(2 + Math.random() * 3);
+export function arena(data: Data): void {
+  const i = exec.scenario.iterationInTest;
+  const token = socketToken(jwtOf(data.members, i));
+  let endsAt = Date.now() + ARENA_MINUTES * 60_000;
+  let current: string | null = null;
+  let findAt = 0;
+  let closed = false;
+  const endedAt = new Map<string, number>();
 
-      const joinRes = http.post(
-        apiUrl('/api/tournament/join'),
-        JSON.stringify({
-          userReferenceId: user.referenceId,
-          tournamentReferenceId: data.tournamentRefId,
-        }),
-        { ...jsonHeaders, tags: { name: 'tournament-join' } },
-      );
-
-      tournamentJoinDuration.add(joinRes.timings.duration);
-
-      if (joinRes.status === 201 || joinRes.status === 200) {
-        joined = true;
-        httpErrorRate.add(0);
-      } else if (joinRes.status === 0) {
-        // Request timeout — Vercel overwhelmed, retry
-        console.log(`[${tag}] Join timeout (attempt ${attempt + 1}/3), retrying...`);
-        httpErrorRate.add(1);
-      } else if (joinRes.status === 400) {
-        // Tournament already ACTIVE — our timed-out request may have actually succeeded
-        // server-side. Proceed as if joined; find-match will tell us if we're not a participant.
-        const body = joinRes.body as string;
-        if (body.includes('already started') || body.includes('Registration is closed')) {
-          console.log(`[${tag}] Tournament already started, assuming join succeeded — proceeding to play`);
-          joined = true;
-        } else {
-          console.error(`[${tag}] JOIN FAILED: status=400, body=${body}`);
-          httpErrorRate.add(1);
+  const socket = new V2Socket(
+    WS_URL,
+    token,
+    (s) => {
+      const find = () => {
+        if (closed || Date.now() >= endsAt - 5_000) return finish();
+        findAt = Date.now();
+        s.emit('tournament:find_match', { slug: data.slug }, (ack: V2Ack) => {
+          if (!ack.ok) {
+            // The 1 / 2 s rate limit after a quick game, or already in a game the server knows about: try again.
+            if (ack.code !== 'rate_limited' && ack.code !== 'already_in_game') wsErrors.add(1, { cmd: 'find_match', code: String(ack.code) });
+            setTimeout(find, 2_000);
+          }
+        });
+      };
+      const finish = () => {
+        if (closed) return;
+        closed = true;
+        s.close();
+      };
+      s.on('tournament:paired', (e: { slug: string; gameRef: string; color: 'w' | 'b'; studyStartsAt: number; at: number }) => {
+        if (e.slug !== data.slug) return;
+        if (current) duplicates.add(1);
+        current = e.gameRef;
+        findToPaired.add(Date.now() - findAt);
+        play(s, e.gameRef, e.color, Math.max(0, e.studyStartsAt - e.at), () => {
+          endedAt.set(e.gameRef, Date.now());
+          current = null;
+          games.add(1);
+          setTimeout(find, 500);
+        });
+      });
+      s.on('tournament:standings_delta', (e: { slug: string; rows: { player: { ref: string } }[] }) => {
+        if (e.slug !== data.slug) return;
+        deltas.add(1);
+        const last = [...endedAt.values()].pop();
+        if (last && Date.now() - last < 10_000) deltaLag.add(Date.now() - last);
+      });
+      s.on('tournament:ending_soon', (e: { slug: string; endsAt: number }) => {
+        if (e.slug === data.slug) endsAt = e.endsAt;
+      });
+      s.on('tournament:ended', (e: { slug: string }) => e.slug === data.slug && finish());
+      s.on('tournament:search_ended', (e: { slug: string; reason: string }) => {
+        if (e.slug !== data.slug) return;
+        if (e.reason === 'ended' || e.reason === 'cancelled') finish();
+        else wsErrors.add(1, { cmd: 'search_ended', code: e.reason });
+      });
+      s.emit('tournament:watch', { slug: data.slug }, (ack: V2Ack) => {
+        if (!ack.ok) {
+          wsErrors.add(1, { cmd: 'watch', code: String(ack.code) });
+          return finish();
         }
-      } else {
-        console.error(`[${tag}] JOIN FAILED: status=${joinRes.status}`);
-        httpErrorRate.add(1);
-      }
-    }
+        find();
+      });
+    },
+    (reason) => {
+      wsErrors.add(1, { cmd: 'connect', code: reason });
+      closed = true;
+    },
+  );
+  void socket;
+}
 
-    if (!joined) {
-      console.error(`[${tag}] JOIN EXHAUSTED after 3 attempts — skipping this VU`);
-      sleep(5);
+/** Watchers: one per 8 players; count deltas and top-board events until the arena ends. */
+export function watch(data: Data): void {
+  const i = PLAYERS + exec.scenario.iterationInTest;
+  const token = socketToken(jwtOf(data.members, i));
+  const socket = new V2Socket(
+    WS_URL,
+    token,
+    (s) => {
+      s.on('tournament:top_board', (e: { slug: string }) => e.slug === data.slug && topBoardEvents.add(1));
+      s.on('tournament:standings_delta', (e: { slug: string }) => e.slug === data.slug && deltas.add(1, { who: 'watcher' }));
+      s.on('tournament:ended', (e: { slug: string }) => e.slug === data.slug && s.close());
+      s.emit('tournament:watch', { slug: data.slug }, (ack: V2Ack) => !ack.ok && wsErrors.add(1, { cmd: 'watch', code: String(ack.code) }));
+      setTimeout(() => s.close(), (RUN_S - 10) * 1000);
+    },
+    (reason) => wsErrors.add(1, { cmd: 'connect', code: reason }),
+  );
+  void socket;
+}
+
+/** A short game through P2's commands: four plies, then Black resigns (a decisive game: no abort, no early draw). */
+function play(s: V2Socket, ref: string, you: 'w' | 'b', startInMs: number, done: () => void): void {
+  const chess = new Chess();
+  let ply = 0;
+  let pending = false;
+  let over = false;
+  const finish = () => {
+    if (over) return;
+    over = true;
+    s.emit('game:leave', { ref }, () => undefined);
+    done();
+  };
+  const mine = (e: { ref?: string }) => !over && e.ref === ref;
+  const act = () => {
+    if (over || pending || chess.turn() !== you) return;
+    if (ply >= 4) {
+      if (you === 'b') s.emit('game:resign', { ref }, (r) => !r.ok && wsErrors.add(1, { cmd: 'resign', code: String(r.code) }));
       return;
     }
-    hasJoined = true;
-
-    // ─── Admin (VU 1): wait for join window to close, then start tournament ───
-    if (isAdmin) {
-      // Wait until the join window is fully over
-      const remainingWait = joinWindowSeconds - joinDelay;
-      if (remainingWait > 0) {
-        console.log(`[${tag}] Admin waiting ${remainingWait.toFixed(0)}s for join window to close`);
-        sleep(remainingWait);
+    const moves = chess.moves({ verbose: true }).filter((m) => !m.san.includes('#'));
+    const mv = moves[Math.floor(Math.random() * moves.length)]!;
+    pending = true;
+    s.emit('game:move', { ref, ply, uci: mv.from + mv.to + (mv.promotion ?? ''), clientMoveId: clientMoveId() }, (ack) => {
+      pending = false;
+      if (!ack.ok) setTimeout(act, 300);
+    });
+  };
+  s.on('move:applied', (e: { ref: string; uci: string; ply: number }) => {
+    if (!mine(e)) return;
+    if (e.ply > ply) {
+      chess.move({ from: e.uci.slice(0, 2), to: e.uci.slice(2, 4), promotion: e.uci[4] });
+      ply = e.ply;
+    }
+    act();
+  });
+  s.on('game:phase', (e: { ref: string }) => mine(e) && act());
+  s.on('game:ended', (e: { ref: string }) => mine(e) && finish());
+  s.emit(
+    'game:join',
+    { ref },
+    (ack) => {
+      if (!ack.ok) {
+        wsErrors.add(1, { cmd: 'game_join', code: String(ack.code) });
+        return finish();
       }
-
-      console.log(`[${tag}] Admin starting tournament...`);
-      const startRes = http.post(
-        apiUrl('/api/tournament/start'),
-        JSON.stringify({
-          userReferenceId: user.referenceId,
-          tournamentReferenceId: data.tournamentRefId,
-        }),
-        { ...jsonHeaders, tags: { name: 'tournament-start' } },
-      );
-
-      if (!check(startRes, { 'start 200': (r) => r.status === 200 })) {
-        console.error(`[${tag}] START FAILED — status=${startRes.status}, body=${startRes.body}`);
-        return;
+      const state = ack.state as { fen: string; moves: string[] } | undefined;
+      if (state) {
+        chess.load(state.fen);
+        ply = state.moves.length;
       }
-
-      const startData = JSON.parse(startRes.body as string).data;
-      console.log(`[${tag}] Tournament ACTIVE — ends at ${startData.endsAt}`);
-      tournamentStarted = true;
-      tournamentStartTime = Date.now();
-    } else {
-      // ─── Non-admin VUs: wait for tournament to start ───
-      // Instead of polling every 2s (which creates a thundering herd of 900+ VUs
-      // hammering Vercel), just sleep until the join window is over.
-      // VU1 starts the tournament after joinWindowSeconds, so we wait:
-      //   joinWindowSeconds - joinDelay + 15s buffer
-      // This eliminates ~450 req/s of status polling entirely.
-      const remainingWait = joinWindowSeconds - joinDelay + 15;
-      if (remainingWait > 0) {
-        sleep(remainingWait);
-      }
-      // VU1 always starts the tournament after the join window.
-      // Just assume it's started — find-match will tell us if it's not.
-      tournamentStarted = true;
-      tournamentStartTime = Date.now();
-      console.log(`[${tag}] Join window elapsed — proceeding to play`);
-    }
-
-    // Stagger initial find-match calls
-    const matchDelay = Math.random() * matchStaggerSeconds;
-    sleep(matchDelay);
-    return; // End this iteration — next iteration starts Phase 2
-  }
-
-  // ═══════════════════════════════════════════
-  // Phase 2: Find match → Play → Repeat
-  // ═══════════════════════════════════════════
-  if (!tournamentStarted || tournamentEnded) {
-    sleep(5);
-    return;
-  }
-
-  // Stop finding new matches if less than 90s remain — not enough time for a full game
-  const elapsedMs = Date.now() - tournamentStartTime;
-  const remainingMs = (tournamentDuration * 60 * 1000) - elapsedMs;
-  if (remainingMs < 90_000) {
-    if (!tournamentEnded) {
-      console.log(`[${tag}] <60s remaining, stopping — played ${__ITER - 1} games`);
-      tournamentEnded = true;
-    }
-    sleep(5);
-    return;
-  }
-
-  // ─── Find match ───
-  let gameRefId: string | null = null;
-  let pollCount = 0;
-  const maxPolls = 60;
-
-  for (let i = 0; i < maxPolls; i++) {
-    if (tournamentEnded) return;
-
-    const findRes = http.post(
-      apiUrl('/api/tournament/find-match'),
-      JSON.stringify({
-        userReferenceId: user.referenceId,
-        tournamentReferenceId: data.tournamentRefId,
-      }),
-      { ...jsonHeaders, tags: { name: 'tournament-find-match' } },
-    );
-
-    tournamentFindMatchDuration.add(findRes.timings.duration);
-    pollCount++;
-
-    if (findRes.status !== 200 && findRes.status !== 202) {
-      const body = findRes.body as string;
-
-      if (body.includes('not active') || body.includes('not a participant')) {
-        if (!tournamentEnded) {
-          console.log(`[${tag}] Tournament ended — played ${__ITER - 1} games`);
-          tournamentEnded = true;
-        }
-        tournamentFindMatchPolls.add(pollCount);
-        return;
-      }
-
-      httpErrorRate.add(1);
-      sleep(2);
-      continue;
-    }
-    httpErrorRate.add(0);
-
-    const resBody = JSON.parse(findRes.body as string);
-    const status = resBody.data?.status;
-
-    if (status === 'MATCHED') {
-      gameRefId = resBody.data.gameReferenceId;
-      break;
-    }
-
-    if (status === 'IN_GAME') {
-      gameRefId = resBody.data.gameReferenceId;
-      break;
-    }
-
-    if (status === 'SEARCHING') {
-      sleep(CONFIG.MATCH_POLL_INTERVAL_MS / 1000);
-      continue;
-    }
-
-    sleep(2);
-  }
-
-  tournamentFindMatchPolls.add(pollCount);
-
-  if (!gameRefId) {
-    tournamentMatchRate.add(false);
-    sleep(2);
-    return;
-  }
-
-  tournamentMatchRate.add(true);
-
-  // ─── Play ───
-  // 60s timeout per game (enough for WS connect + analysis phase + 10 moves), capped by remaining tournament time
-  const gameTimeout = Math.min(60_000, (tournamentDuration * 60 * 1000) - (Date.now() - tournamentStartTime));
-  playSolo(gameRefId, user.referenceId, tag, Math.max(gameTimeout, 15_000));
-  tournamentGamesPlayed.add(1);
-
-  // Brief cooldown before next match
-  sleep(1 + Math.random() * 2);
+      setTimeout(act, startInMs);
+    },
+    15_000,
+  );
 }
 
-/**
- * teardown() — ends tournament and logs final standings.
- */
-export function teardown(data: SetupData) {
-  if (!data.tournamentRefId) return;
-
-  const endRes = http.post(
-    apiUrl('/api/tournament/end'),
-    JSON.stringify({
-      userReferenceId: data.adminRefId,
-      tournamentReferenceId: data.tournamentRefId,
-    }),
-    { ...jsonHeaders, tags: { name: 'tournament-end' } },
-  );
-
-  if (endRes.status === 200) {
-    console.log(`[teardown] Tournament ended successfully`);
-  } else {
-    console.log(`[teardown] End status=${endRes.status} (may have auto-completed)`);
-  }
-
-  const detailRes = http.get(
-    apiUrl(`/api/tournament/${data.tournamentRefId}`),
-    { headers: perfHeaders(), tags: { name: 'tournament-detail' } },
-  );
-
-  if (detailRes.status === 200) {
-    const detail = JSON.parse(detailRes.body as string).data;
-    const participants = detail.participants || [];
-    console.log(`[teardown] Final standings (${participants.length} players):`);
-
-    const top = participants.slice(0, 10);
-    for (let i = 0; i < top.length; i++) {
-      const p = top[i];
-      console.log(`  #${i + 1} ${p.user?.name || 'Unknown'}: ${p.points}pts (W${p.wins}/L${p.losses}/D${p.draws}, ${p.gamesPlayed} games)`);
-    }
-    if (participants.length > 10) {
-      console.log(`  ... and ${participants.length - 10} more`);
-    }
-  }
+export function teardown(data: Data): void {
+  const jwt = jwtOf(data.admin, 0);
+  http.post(`${BASE_URL}/api/tournaments/${data.slug}/end`, '{}', { headers: headers(jwt), tags: { name: 'end' } });
+  closeSessions(data.admin);
+  closeSessions(data.members);
 }
-
-declare const __VU: number;
-declare const __ITER: number;

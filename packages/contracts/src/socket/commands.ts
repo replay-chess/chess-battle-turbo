@@ -20,6 +20,14 @@ import {
 import { LIVE_LIST_MAX, MAX_GAME_PLIES, SOCKET_TOKEN_MAX_CHARS } from "./limits";
 import { PRESENCE_WATCH_RATE, PresenceUnwatchCommand, PresenceUnwatchOk, PresenceWatchCommand, PresenceWatchOk } from "./presence";
 import { QUEUE_JOIN_MIN_INTERVAL_MS, QueueJoinCommand, QueueJoinOk, QueueLeaveCommand, QueueLeaveOk } from "./queue";
+import {
+  TOURNAMENT_FIND_MATCH_RATE,
+  TOURNAMENT_WATCH_RATE,
+  TournamentEmptyOk,
+  TournamentFindMatchOk,
+  TournamentSlugCommand,
+  TournamentWatchOk,
+} from "./tournament";
 
 const EpochMs = z.number().int().min(0);
 
@@ -60,6 +68,11 @@ export const AckError = z.object({
   canOfferAtPly: z.number().int().min(0).optional(),
   /** P9: with `already_in_game` (`queue:join`), the live game to go back to. */
   gameRef: Ref.optional(),
+  /**
+   * P12 (phase-12 plan §5.4): with `not_member` (`tournament:find_match`), the 402 reason from the token
+   * (`trial_available` | `trial_used` | `expired`), so the client reacts as to a 402.
+   */
+  reason: z.string().max(40).optional(),
 });
 export type AckError = z.infer<typeof AckError>;
 
@@ -175,6 +188,23 @@ export const COMMANDS = {
     rate: PRESENCE_WATCH_RATE,
   }),
   "presence:unwatch": command({ payload: PresenceUnwatchCommand, ok: PresenceUnwatchOk, errors: [], rate: null }),
+  // ── P12 arena tournaments (phase-12 plan §7.6; schemas in ./tournament.ts). Any signed-in socket may watch; only a
+  // participant with a valid membership (`ent`) may search, while the arena is live and before `endsAt`. While the
+  // socket's TOURNAMENT_ENGINE is off every command answers `not_found` (interface check D-E).
+  "tournament:watch": command({
+    payload: TournamentSlugCommand,
+    ok: TournamentWatchOk,
+    errors: ["not_found"],
+    rate: TOURNAMENT_WATCH_RATE,
+  }),
+  "tournament:unwatch": command({ payload: TournamentSlugCommand, ok: TournamentEmptyOk, errors: [], rate: null }),
+  "tournament:find_match": command({
+    payload: TournamentSlugCommand,
+    ok: TournamentFindMatchOk,
+    errors: ["not_member", "not_participant", "phase", "already_in_game", "maintenance", "not_found"],
+    rate: TOURNAMENT_FIND_MATCH_RATE,
+  }),
+  "tournament:cancel_search": command({ payload: TournamentSlugCommand, ok: TournamentEmptyOk, errors: [], rate: null }),
 } as const satisfies Record<string, CommandSpec & { ack: z.ZodType }>;
 
 /** Rematch offers per game (not per time window): REMATCH_MAX_OFFERS in limits.ts. Draw offers: by cooldown. */

@@ -18,12 +18,30 @@ const base: FinishGameInput = {
 };
 
 describe("finishGameSql (plan 6.6.4)", () => {
-  it("is one WITH statement with g, gp, us, tp and uv", () => {
+  it("is one WITH statement with g, P12's tt/side/sc, gp, us, uv and P12's tpu (P2's legacy tp is gone)", () => {
     const sql = finishGameSql(base, []).text;
     assert.match(sql, /^WITH g AS \(/);
-    for (const cte of ["gp AS (", "us AS (", "tp AS (", "uv AS ("]) assert.ok(sql.includes(cte), cte);
+    for (const cte of ["tt AS (", "side AS (", "sc AS (", "gp AS (", "us AS (", "uv AS (", "tpu AS ("]) assert.ok(sql.includes(cte), cte);
+    assert.ok(!/\btp AS \(/.test(sql), "the legacy tp CTE is replaced by tpu");
     assert.match(sql, /WHERE id = \$\d+ AND status = 'IN_PROGRESS'/);
+    assert.match(sql, /RETURNING id, "tournamentId", "whitePlayerId", "blackPlayerId"/);
     assert.equal(sql.split(";").length, 1);
+  });
+
+  it("P12: sc precedes gp (gp's SET reads it) and gp's SET gains the two tournament columns", () => {
+    const sql = finishGameSql(base, []).text;
+    const at = (needle: string) => sql.indexOf(needle);
+    assert.ok(at("tt AS (") < at("sc AS (") && at("sc AS (") < at("gp AS ("), "tt, side, sc come before gp");
+    assert.ok(at("gp AS (") < at("tpu AS ("), "tpu after gp");
+    const gp = sql.slice(at("gp AS ("), at("us AS ("));
+    assert.match(gp, /"tournamentPoints" = \(SELECT sc\.pts FROM sc WHERE sc\."userId" = p\."userId"\)/);
+    assert.match(gp, /"tournamentFire" = COALESCE\(\(SELECT sc\.on_fire FROM sc/);
+    for (const col of ["AS standings", "AS t_meta", "AS t_awards", "AS t_rows"]) assert.ok(sql.includes(col), col);
+    // The legacy leaderboard columns are still written by the clause (interface check D-A).
+    const tpu = sql.slice(at("tpu AS ("));
+    for (const col of ["points = p.points", "wins = p.wins", "draws = p.draws", "losses = p.losses", `"gamesPlayed" = p."gamesPlayed" + 1`]) {
+      assert.ok(tpu.includes(col), col);
+    }
   });
 
   it("appends named fragments (P3/P9 shape) to g's SET, gp's SET, the CTE list and the SELECT", () => {

@@ -117,6 +117,11 @@ export const COMMAND_FIXTURES: { [N in CommandName]: CommandPayload<N> } = {
   // P10 (phase-10 §7.4): a profile page watching one player with the ticket PLY-7 returned; leaving it.
   "presence:watch": { targets: [{ userRef: WHITE_REF, ticket: "eyJ0eXAiOiJwcmVzZW5jZSJ9.c2lnbmF0dXJlLW9mLXRoZS10aWNrZXQ" }] },
   "presence:unwatch": { userRefs: [WHITE_REF] },
+  // P12 (phase-12 §7.6): watching an arena, searching in it, stopping, leaving.
+  "tournament:watch": { slug: "sunday-fischer-cup-7q2" },
+  "tournament:unwatch": { slug: "sunday-fischer-cup-7q2" },
+  "tournament:find_match": { slug: "sunday-fischer-cup-7q2" },
+  "tournament:cancel_search": { slug: "sunday-fischer-cup-7q2" },
 };
 
 /** One valid, worst-case-length payload per game event (3-digit seq and ply, epoch-ms times). */

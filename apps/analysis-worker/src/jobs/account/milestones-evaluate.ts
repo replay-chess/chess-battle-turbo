@@ -1,6 +1,6 @@
 // MILESTONES_EVALUATE (phase-10 plan §7.8, §8.9): the v1 milestone catalogue for one member. One read batch (the
 // member's ref, reviewed games, ratings, training streak, fixed bank cards, legend mates and legend sets, podium
-// finishes through the P12 adapter, the stored rows) → @repo/domain/milestones/definitions `evaluateMilestones` and
+// finishes from P12's frozen `finalRank`, the stored rows) → @repo/domain/milestones/definitions `evaluateMilestones` and
 // `upsertDecision` → ONE guarded batch: the changed rows upserted (`ON CONFLICT ("userId", kind, key)`), `notifiedAt`
 // set for the new awards, the job DONE (or re-queued when a trigger arrived while it ran: `payload.rerun`). Then one
 // `milestone:awarded` per new award to the member's room through `/internal/emit` (kid `wk`), unless the run is silent
@@ -132,7 +132,7 @@ export function inputsOf(rows: Row[][]): { ref: string | null; inputs: Milestone
         lastFen: typeof s.lastFen === "string" ? s.lastFen : null,
         lastAt: dateOrNull(s.lastAtMs),
       })),
-      podiums: (podiums ?? []).map(podiumOf).map((p) => ({ tournamentKey: p.tournamentKey, tournamentName: p.tournamentName, rank: p.rank, at: p.at })),
+      podiums: (podiums ?? []).map(podiumOf).map((p) => ({ tournamentKey: p.tournamentKey, tournamentName: p.tournamentName, rank: p.rank, at: p.at, slug: p.slug, fen: p.fen })),
     },
     stored: (stored ?? []).map((s) => {
       const kind = String(s.kind) as MilestoneKind;

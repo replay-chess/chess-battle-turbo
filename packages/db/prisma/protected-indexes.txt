@@ -61,3 +61,10 @@ users_billing_reconcile_idx
 users_trial_ending_idx
 data_export_jobs_ready_idx
 reports_reported_user_idx
+
+# M12 (P12, phase-12 plan 6.2). tournaments_slug_key, tournaments_inviteCode_key,
+# tournaments_visibility_status_scheduledStartAt_idx, tournament_participants_rank_idx and chess_positions_status_idx are
+# Prisma @unique / @@index rows, so they are not listed.
+games_tournament_live_idx
+game_players_tournament_idx
+tournaments_finished_idx

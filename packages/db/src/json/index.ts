@@ -26,3 +26,5 @@ export * from "./lesson-checkpoints";
 // support_requests.context.
 export * from "./consent";
 export * from "./contact-context";
+// M12 (P12, phase-12 plan 6.8): tournaments.scoring and tournaments."finalStandings"; games.meta gains clientPairId.
+export * from "./tournament";

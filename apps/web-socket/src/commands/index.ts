@@ -17,6 +17,7 @@ import { rematchCommands } from "./rematch";
 import { sessionCommands } from "./session";
 import { spectateCommands } from "./spectate";
 import { studyCommands } from "./study";
+import { tournamentCommands } from "../tournaments/handlers";
 
 export const COMMAND_TABLE: CommandTable = {
   ...gameCommands,
@@ -29,6 +30,7 @@ export const COMMAND_TABLE: CommandTable = {
   ...sessionCommands,
   ...queueCommands,
   ...presenceCommands,
+  ...tournamentCommands,
 };
 
 type Reply = (response: unknown) => void;

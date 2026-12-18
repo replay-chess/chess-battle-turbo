@@ -704,6 +704,9 @@ importers:
       chess.js:
         specifier: 1.4.0
         version: 1.4.0
+      sqids:
+        specifier: 0.3.0
+        version: 0.3.0
       zod:
         specifier: 4.1.12
         version: 4.1.12

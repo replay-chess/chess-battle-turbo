@@ -40,6 +40,11 @@ export const RETURN_PATH_PREFIXES: readonly string[] = [
   "/learn",
   // Phase 9 (phase-09 plan §11.2): a shared position `/s/<code>` (the challenge link `/join/<code>` is covered above).
   "/s/",
+  // Phase 12 (phase-12 plan §4.2, §5.3): the tournament invite `/t/<slug>/join?…&autojoin=1` and the list send a lapsed
+  // or never-member viewer to /pricing; checkout returns there and the invite joins (INTEGRATE-FULL, regression:
+  // renew-invite-return).
+  "/t",
+  "/tournaments",
 ];
 
 export const DEFAULT_RETURN_PATH = "/pricing";
