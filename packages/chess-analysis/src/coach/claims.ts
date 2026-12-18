@@ -1009,7 +1009,9 @@ export function scoreOf(e: number): number {
  * analysis' eval of the position after it; the best move's is the line searched for this question, else the stored eval
  * of the position), the move played becomes the engine's choice at `ply`, with the engine's line after it.
  */
-export const BEST_MARGIN_CP = 30;
+// (0: the analysis' own eval after the move played being at least the best move's is enough: the played move was
+// searched one ply deeper there. Live load test: with the engine starved, 15.Ne4 at +4.08 against the stored 15.Nxe6 at +3.96.)
+export const BEST_MARGIN_CP = 0;
 export function settleBest(input: CoachGameInput, ply: number): CoachGameInput {
   const r = replayOf(input);
   if (ply < 0 || ply >= r.san.length) return input;
@@ -1024,7 +1026,7 @@ export function settleBest(input: CoachGameInput, ply: number): CoachGameInput {
   const playedEval = input.evals[ply + 1];
   if (bestEval === undefined || playedEval === undefined) return input;
   const sign = moverAt(ply, r.startMover) === "w" ? 1 : -1;
-  if (sign * (scoreOf(playedEval) - scoreOf(bestEval)) < BEST_MARGIN_CP) return input;
+  if (sign * (scoreOf(playedEval) - scoreOf(bestEval)) < BEST_MARGIN_CP || playedEval === bestEval) return input;
   const pv = [played, ...linePv(input, ply + 1)].slice(0, 12);
   const best = [...input.best];
   best[ply] = encodeMove(played);
@@ -2991,7 +2993,8 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
     if (at >= 0 && r0 && base !== null && t.input.evals[at + 1] !== undefined) {
       const playedU = r0.uci[at];
       const msign = m.color === "w" ? 1 : -1;
-      if (playedU && playedU !== w.uci && choicePv?.[0] !== playedU && msign * (scoreOf(t.input.evals[at + 1]!) - scoreOf(base)) >= BEST_MARGIN_CP) choicePv = [playedU, ...linePv(t.input, at + 1)].slice(0, 12);
+      const gradeAt = judgementName(t.input.judgements[at] ?? 0);
+      if (playedU && playedU !== w.uci && choicePv?.[0] !== playedU && !(gradeAt && BAD.has(gradeAt)) && msign * (scoreOf(t.input.evals[at + 1]!) - scoreOf(base)) >= BEST_MARGIN_CP) choicePv = [playedU, ...linePv(t.input, at + 1)].slice(0, 12);
     }
     // Round 9 item F (run 8 #10, #12, #13: no comparison for a good or quiet move): on every what-if, "still" when the
     // band does not change.
