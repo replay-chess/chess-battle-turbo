@@ -95,6 +95,16 @@ export function endStaleLiveGames(emails: readonly string[]): Promise<number> {
             OR g."blackPlayerId" IN (SELECT id FROM users WHERE lower(email) = ANY($1::text[])))`,
       emails.map((e) => e.toLowerCase()),
     );
+    // fix-r9 (one-live-game.spec red on c2ef30cd and after, alone and at low load: member N kept two FRIEND games
+    // WAITING_FOR_OPPONENT from earlier runs, which the busy rule counts until they expire, so N "had a game"): an
+    // unanswered friend link of these users is expired, as its own expiry would do (lib/play/live-game.ts liveGameSql).
+    await db.$executeRawUnsafe(
+      `UPDATE games SET "expiresAt" = now() - interval '1 minute'
+        WHERE status = 'WAITING_FOR_OPPONENT' AND mode IN ('ONLINE', 'FRIEND') AND "expiresAt" > now()
+          AND ("whitePlayerId" IN (SELECT id FROM users WHERE lower(email) = ANY($1::text[]))
+            OR "blackPlayerId" IN (SELECT id FROM users WHERE lower(email) = ANY($1::text[])))`,
+      emails.map((e) => e.toLowerCase()),
+    );
     if (rows.length === 0) return 0;
     const { abortGame } = await import("@repo/db/live");
     const sql = { $queryRaw: db.$queryRaw.bind(db), $executeRaw: db.$executeRaw.bind(db) };
