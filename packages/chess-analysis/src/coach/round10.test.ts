@@ -148,10 +148,13 @@ describe("round 10 (run 9): opening, repetition, evals", () => {
   });
 
   it("5: a line's eval is the eval of THAT line (V3): the position's eval after another line is refused", () => {
-    const input = game("cmxpp6v81", "w", { base: 400, best: { 28: "d4e6" }, lines: { 28: { pv: "d4e6 d6d1 a1d1 e8f7 e6d8 f7f8", e: 280 } } });
+    const input = game("cmxpp6v81", "w", { base: 400, best: { 28: "d4e6" }, lines: { 28: { pv: "d4e6 d6d1 a1d1 e8f7 e6d8 f7f8", e: 280 }, 29: { pv: "d6e7 d4e6 e8f7 e4d6" } } });
+    // (Round 11, finding 1: the move played here, 15.Ne4, is better by the analysis' own eval (+4.0 after it) than the
+    // stored best 15.Nxe6 searched at +2.8: 15.Ne4 is the engine's choice, and its line carries its own eval.)
     const cat = buildGameCatalogue(input, { ply: 28, question: { kind: "typed", text: "What is the plan here?" } });
-    assert.match(text(cat, "line.best.28.line") ?? "", /about \+2\.8 for White\.$/);
-    const bad = (text(cat, "line.best.28.line") ?? "").replace("+2.8", "+4.0");
+    assert.match(text(cat, "line.best.28.line") ?? "", /15\.Ne4 .*about \+4\.0 for White\.$/);
+    assert.ok(!cat.claims.some((c) => /engine's (?:line|choice|best)[^.]*15\.Nxe6|15\.Nxe6[^.]*engine's choice/.test(c.text)), "15.Nxe6 is never the engine's choice");
+    const bad = (text(cat, "line.best.28.line") ?? "").replace("+4.0", "+2.8");
     assert.equal(verifySentence(bad, cat.verifyScope).ok, false, bad);
     assert.equal(verifySentence(text(cat, "line.best.28.line")!, cat.verifyScope).ok, true);
   });

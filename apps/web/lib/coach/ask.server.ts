@@ -35,7 +35,7 @@ import type {
   PlyView,
 } from "@repo/contracts/http/coach";
 import { COACH_SENTENCE_MAX } from "@repo/contracts/http/coach";
-import { decodeMove, moveLabel, type Color } from "@repo/chess-analysis/codec";
+import { decodeMove, encodeMove, moveLabel, type Color } from "@repo/chess-analysis/codec";
 import { replayOf, type CoachGameInput, type GeneralInput } from "@repo/chess-analysis/coach/facts";
 import {
   buildGameCatalogue,
@@ -43,6 +43,7 @@ import {
   gameContext,
   turnContext,
   nullMoveFen,
+  scoreOf,
   type Catalogue,
   type CatalogueWhatIf,
   type NullMoveThreat,
@@ -64,7 +65,7 @@ import { answerPly, classifyQuestion, routeQuestion, type Route } from "@repo/ch
 import { judgementName } from "@repo/chess-analysis/coach/words";
 import { typedWhatIf, type TypedWhatIf } from "@repo/chess-analysis/coach/whatif";
 import { verifySentence, type Check, type VerifyScope } from "@repo/chess-analysis/verify/index";
-import { buildGeneralScope, buildVerifyScope } from "@repo/chess-analysis/coach/facts";
+import { buildGeneralScope, buildVerifyScope, WEEK_GAMES } from "@repo/chess-analysis/coach/facts";
 import type { AssistantMessage, ChatMessage, PriceTable, TokenUsage } from "@repo/contracts/internal/openrouter";
 import { parseSwitch, ZERO_USAGE } from "@repo/contracts/internal/openrouter";
 import { COACH_SENTENCES_MAX } from "@repo/db/json";
@@ -80,7 +81,7 @@ import { coachBreaker, type Breaker, type BreakerState } from "./breaker.server"
 import { coachBurstRateLimit } from "./limits.server";
 import { refundRateLimit } from "@/lib/rate-limit-db";
 import { fallbackText } from "./copy";
-import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalContextSince, generalPlyView, loadCoachGame, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
+import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalContextSince, generalPlyView, loadCoachGame, loadRecentGames, loadWeekGames, recentGameInput, type CoachGame } from "./context.server";
 import { loadCoachWeakness } from "./weakness.server";
 import { whatIfNodes, workerEngine, type EngineClient, type EngineResult } from "./engine-client";
 import { coachFaults, type CoachFaults } from "./faults";
@@ -370,11 +371,11 @@ async function loadContext(db: Db, viewer: Viewer, q: { scope: Scope; gameRef?: 
   }
   // P6 (merged): the member's Weakness Profile through P6's own reader (lib/coach/weakness.server.ts), null with the
   // `weakness` flag off or no profile; the board's chips get the study chip from the same answer.
-  const [recent, bank, weakness] = await Promise.all([loadRecentGames(db, viewer, now, 5), loadBankStats(db, viewer.id, now), loadCoachWeakness(db, viewer, now)]);
+  const [recent, bank, weakness, week] = await Promise.all([loadRecentGames(db, viewer, now, 5), loadBankStats(db, viewer.id, now), loadCoachWeakness(db, viewer, now), loadWeekGames(db, viewer, now, WEEK_GAMES)]);
   const finished = recent.finished;
   const latest = recent.games[0] ?? null;
   const plyView = generalPlyView(latest, recent.bestThisWeek, undefined, weakness !== null);
-  const input: GeneralInput = { recentGames: recent.games.map(recentGameInput), weakness, bank, finished };
+  const input: GeneralInput = { recentGames: recent.games.map(recentGameInput), weakness, bank, finished, weekGames: week, timeZone: viewer.user.timeZone ?? null };
   return {
     scope: "general",
     game: null,
@@ -964,6 +965,21 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       }
       tasks.push(forcedLine(ply, research));
     }
+    // Round 11 (judge run 10, finding 1: "From here the engine's line is 15.Nxe6 …" from a stale stored best move while
+    // the engine's own choice there was 15.Ne4): every question about the position also asks the engine for its own
+    // first choice here (unforced). When it disagrees with the stored best move, the fresher search is followed unless
+    // the stored move's own search at this budget rates it at least as well; the catalogue then never calls the other
+    // move the engine's choice (claims.ts `settleBest` adds the check against the move played).
+    let fresh: { pv: string[]; e: number; depth: number } | null = null;
+    if (plies.has(aPly) && type !== "plan" && r.fens[aPly] && aPly < r.san.length + 1) {
+      const fen = r.fens[aPly] as string;
+      tasks.push(async () => {
+        const res = await engine({ v: 1, fen, multipv: 1, nodes: whatIfNodes(), reqId: `fresh-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+        const l = res.ok ? res.result.lines[0] : undefined;
+        const ev = l ? storedEvalOf(l) : null;
+        if (res.ok && l && ev !== null) fresh = { pv: [...l.pvUci], e: ev, depth: res.result.depth };
+      });
+    }
     if (type === "threat" || type === "defend" || type === "plan" || type === "undefended") {
       const fen = r.fens[aPly];
       const flipped = fen ? nullMoveFen(fen) : null;
@@ -1009,7 +1025,29 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         }
       }),
     );
-    if (Object.keys(extended).length > 0) input = { ...g, lines: { ...(g.lines ?? {}), ...extended } };
+    let best = g.best;
+    const fr = fresh as { pv: string[]; e: number; depth: number } | null;
+    const storedBest = decodeMove(g.best[aPly] ?? 0);
+    if (fr && fr.pv.length > 0 && storedBest && fr.pv[0] !== storedBest) {
+      const forced = extended[String(aPly)];
+      const storedLine = g.lines?.[String(aPly)];
+      // The stored move's own eval at this budget (its forced search), else the stored analysis' when that searched deeper.
+      const theirs = forced?.pv.split(" ")[0] === storedBest ? (forced.e ?? g.evals[aPly] ?? null) : storedLine && storedLine.d > fr.depth ? (g.evals[aPly] ?? null) : null;
+      if (theirs === null || sign * (scoreOf(fr.e) - scoreOf(theirs)) > 0) {
+        const nb = [...g.best];
+        nb[aPly] = encodeMove(fr.pv[0] as string);
+        best = nb;
+        extended[String(aPly)] = { pv: fr.pv.slice(0, 12).join(" "), alts: [], d: fr.depth, e: fr.e };
+      }
+    } else if (fr && fr.pv.length >= LINE_MIN_PLIES && storedBest && fr.pv[0] === storedBest) {
+      const have = (extended[String(aPly)]?.pv ?? g.lines?.[String(aPly)]?.pv ?? "").split(" ").filter(Boolean).length;
+      if (fr.pv.length > have) {
+        const se = g.evals[aPly];
+        const own = !(se !== undefined && Math.abs(fr.e - se) <= 30);
+        extended[String(aPly)] = { pv: fr.pv.slice(0, 12).join(" "), alts: g.lines?.[String(aPly)]?.alts ?? [], d: fr.depth, ...(own ? { e: fr.e } : {}) };
+      }
+    }
+    if (Object.keys(extended).length > 0 || best !== g.best) input = { ...g, best, lines: { ...(g.lines ?? {}), ...extended } };
     cat = null;
   };
   /** The verifier scope stored text is re-checked in (the catalogue's: the same facts the claims were built from). */
@@ -1090,7 +1128,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
 
   /** One model call: the JSON items, rendered and shown sentence by sentence as each settles. */
   const recentText = recentAnswerTexts(p.history);
-  const newRenderer = () => new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX, required: route().required, avoid: route().avoid, recent: recentKeys(), recentText });
+  const newRenderer = () => new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX, required: route().required, core: route().core, avoid: route().avoid, recent: recentKeys(), recentText });
   const draft = async (llm: LlmProvider, attempt: 1 | 2, messages: ChatMessage[], pre: AnswerRenderer | null = null): Promise<AttemptOutcome> => {
     // The required claims only on the first attempt (a second one runs only when the first showed nothing).
     // (The second attempt runs only when the first showed nothing: the direct answer is still owed.)
@@ -1396,7 +1434,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     const forcedFallback = p.faults.llm === "unverified_twice" && (p.faults.unverifiedAt ?? 0) === 0;
     if ((last.kind === "ok" || last.kind === "max_tokens") && sentences.length === 0 && !stop.signal.aborted && !forcedFallback && route().required.length > 0) {
       const c2 = catalogue();
-      for (const x of renderAnswer(c2, [], { maxSentences: COACH_SENTENCES_MAX, required: route().required, avoid: route().avoid, recent: recentKeys(), recentText }).sentences) emitRendered(x);
+      for (const x of renderAnswer(c2, [], { maxSentences: COACH_SENTENCES_MAX, required: route().required, core: route().core, avoid: route().avoid, recent: recentKeys(), recentText }).sentences) emitRendered(x);
       if (sentences.length > 0) return { kind: "complete", truncated: false };
     }
     switch (last.kind) {

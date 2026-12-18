@@ -24,7 +24,7 @@
 
 import { Chess, type Move, type Square } from "chess.js";
 import { materialBalance, PIECE_VALUE, type PieceType } from "../board";
-import { decodeMove, isMateEval, J, mateMoves, moveLabel, moverAt, type Color } from "../codec";
+import { decodeMove, encodeMove, isMateEval, J, mateMoves, moveLabel, moverAt, type Color } from "../codec";
 import { decisivePly } from "../text/why";
 import { endingKindOf, endingSentence } from "../text/ending";
 import {
@@ -372,10 +372,18 @@ function evalParen(stored: number): string {
   return `(${evalNumber(stored)})`;
 }
 
-/** "you are clearly better" etc. in the past tense ("you were clearly better"). */
-function evalPast(stored: number, user: Color): string {
-  const p = evalPhrase(stored, user);
-  return p.replace(/^you are\b/, "you were").replace(/^the position is\b/, "the position was").replace(/^you have\b/, "you had");
+/**
+ * Round 11 (judge run 10: "−1.5" called "slightly worse" exactly on a band boundary): an eval with its band words, or,
+ * within BAND_WORD_MARGIN_PAWNS of a band boundary, the number alone after a neutral phrase. `you` and `pos` replace
+ * evalPhrase's "you are" and "the position is"; `neutral` leads the bare number ("it was" → "it was about +1.5 for
+ * White"). A mate keeps its words (mateWords says those).
+ */
+function bandSafe(stored: number): boolean {
+  return isMateEval(stored) || bandWordSafe([stored], "w");
+}
+function evalSay(stored: number, user: Color, you: string, pos: string, neutral: string): string {
+  if (!bandSafe(stored)) return `${neutral} about ${evalNumber(stored)}`;
+  return `${evalPhrase(stored, user).replace(/^you are\b/, you).replace(/^the position is\b/, pos).replace(/^you have\b/, you === "you were" ? "you had" : "you have")} ${evalParen(stored)}`;
 }
 
 /** The words of a mate eval from the member's view: "you had a forced mate in 2" / "your opponent had …". */
@@ -383,6 +391,7 @@ function mateWords(stored: number, user: Color, past: boolean): string | null {
   if (!isMateEval(stored)) return null;
   const band = evalBand(stored, user);
   const n = mateMoves(stored);
+  if (n === 0) return past ? "it was checkmate" : "it is checkmate";
   const verb = past ? "had" : "have";
   const verbOpp = past ? "had" : "has";
   return band === "mating" ? `you ${verb} a forced mate in ${n}` : `your opponent ${verbOpp} a forced mate in ${n}`;
@@ -546,12 +555,30 @@ function materialCuts(steps: readonly LineStep[], startBalance: number, max = 4)
     if (!changed) continue;
     // Never cut right before a capture (the verifier's V14: a quote stops at a quiet move, never before a take-back).
     const next = steps[i + 1];
-    if (next && next.captured) continue;
+    // (Round 11, judge run 10: "After 72.h8=Q you end eight pawns' worth up" with 72…c1=Q next: a count is never cut
+    // before the other side's promotion either.)
+    if (next && (next.captured || next.promotion)) continue;
     cuts.push(i + 1);
   }
   if (!cuts.includes(steps.length) && steps.length > 0) cuts.push(steps.length);
   // Keep the last cuts (they are the longer quotes) within the budget, the whole line included.
   return cuts.slice(-max);
+}
+
+/** The position after `part` from `fen`. */
+function endFenOf(fen: string, part: readonly LineStep[]): string {
+  const c = new Chess(fen);
+  for (const st of part) c.move(st.san);
+  return c.fen();
+}
+
+/** Round 11: the side to move has a legal promotion (a count there is not settled: the race is still on). */
+function canPromote(fen: string): boolean {
+  try {
+    return new Chess(fen).moves({ verbose: true }).some((m) => !!m.promotion);
+  } catch {
+    return false;
+  }
 }
 
 /** True when the piece that made the last capture of `part` can be taken back. */
@@ -597,6 +624,17 @@ function netWords(steps: readonly LineStep[], user: Color): string | null {
   const w = amount(got);
   if (!w || gave.length > 1) return null;
   return gave.length ? `wins ${w} for ${amount(gave)}` : `wins ${w}`;
+}
+
+/**
+ * Round 11 (judge run 10: "8…Ra7 9.Bxa6 bxa6 wins a bishop for a pawn" never said who wins it): the material change
+ * of a line with its subject, the line's first mover ("In 15…Bxb3 16.cxb3, you give up a bishop for a pawn.").
+ */
+function netSentence(q: string, nw: string, steps: readonly LineStep[], user: Color, tail = ""): string {
+  const who = steps[0]?.color === user ? "you" : "your opponent";
+  // ("<line> wins you …" / "<line> costs your opponent …": the verifier's V6 reads the line's change in that form.)
+  const words = nw.replace(/^wins\b/, `wins ${who}`).replace(/^gives up\b/, `costs ${who}`);
+  return `${q} ${words}${tail}.`;
 }
 
 /**
@@ -952,6 +990,44 @@ function moveNoOf(input: { startPly: number }, p: number): number {
   return Math.floor((input.startPly + p) / 2) + 1;
 }
 
+/** Round 11: an eval as a number that orders mates (sooner mate first) with centipawns, White's view. */
+export function scoreOf(e: number): number {
+  if (!isMateEval(e)) return e;
+  return (e > 0 ? 1 : -1) * (1_000_000 - (mateMoves(e) ?? 0));
+}
+
+/**
+ * Round 11 (judge run 10, finding 1: "Instead, the engine plays 15.Nxe6" / "From here the engine's line is 15.Nxe6 …"
+ * while the coach's own evals had the move played, 15.Ne4, better: +4.0 against +2.8): the catalogue never calls a move
+ * the engine's choice when its own evaluations show another move at that position to be better. Here: when the move
+ * played at `ply` is better for its mover than the stored best move by BEST_MARGIN_CP (the played move's eval is the
+ * analysis' eval of the position after it; the best move's is the line searched for this question, else the stored eval
+ * of the position), the move played becomes the engine's choice at `ply`, with the engine's line after it.
+ */
+export const BEST_MARGIN_CP = 30;
+export function settleBest(input: CoachGameInput, ply: number): CoachGameInput {
+  const r = replayOf(input);
+  if (ply < 0 || ply >= r.san.length) return input;
+  const bestU = decodeMove(input.best[ply] ?? 0);
+  const played = r.uci[ply];
+  const pv0 = input.lines?.[String(ply)]?.pv?.split(" ")[0];
+  if (!bestU || !played || (bestU === played && (!pv0 || pv0 === played))) return input;
+  // (A move the analysis graded bad is worse by its own account: noisy or inconsistent evals never promote it.)
+  const grade = judgementName(input.judgements[ply] ?? 0);
+  if (grade && BAD.has(grade)) return input;
+  const bestEval = input.lines?.[String(ply)]?.e ?? input.evals[ply];
+  const playedEval = input.evals[ply + 1];
+  if (bestEval === undefined || playedEval === undefined) return input;
+  const sign = moverAt(ply, r.startMover) === "w" ? 1 : -1;
+  if (sign * (scoreOf(playedEval) - scoreOf(bestEval)) < BEST_MARGIN_CP) return input;
+  const pv = [played, ...linePv(input, ply + 1)].slice(0, 12);
+  const best = [...input.best];
+  best[ply] = encodeMove(played);
+  const evals = [...input.evals];
+  evals[ply] = playedEval;
+  return { ...input, best, evals, lines: { ...(input.lines ?? {}), [String(ply)]: { pv: pv.join(" "), alts: [], d: input.lines?.[String(ply)]?.d ?? 0 } } };
+}
+
 function linePv(input: CoachGameInput, ply: number): string[] {
   const stored = input.lines?.[String(ply)];
   if (stored?.pv) return stored.pv.split(" ").filter(Boolean);
@@ -1011,12 +1087,12 @@ function moveClaims(t: TurnCtx, p: number, role: "last" | "next"): void {
   // The evals around it.
   if (before !== undefined) {
     const mate = mateWords(before, user, true);
-    const text = mate ? `Before ${label} ${mate}.` : `Before ${label} ${evalPast(before, user)} ${evalParen(before)}.`;
+    const text = mate ? `Before ${label} ${mate}.` : `Before ${label} ${evalSay(before, user, "you were", "the position was", "it was")}.`;
     b.add("eval_before", `${k}.before`, text, { ply: p, eval: formatEval(before), band: evalBand(before, user) }, [san]);
   }
   if (afterEval !== undefined) {
     const mate = mateWords(afterEval, user, true);
-    const text = mate ? `After ${label} ${mate}.` : `After ${label} ${evalPast(afterEval, user)} ${evalParen(afterEval)}.`;
+    const text = mate ? `After ${label} ${mate}.` : `After ${label} ${evalSay(afterEval, user, "you were", "the position was", "it was")}.`;
     b.add("eval_after", `${k}.after`, text, { ply: p, eval: formatEval(afterEval), band: evalBand(afterEval, user) }, [san]);
   }
   // The grade with the swing in one sentence (reads better than three).
@@ -1025,13 +1101,13 @@ function moveClaims(t: TurnCtx, p: number, role: "last" | "next"): void {
     const sw = b.add(
       "move_grade",
       `${k}.swing`,
-      `${whose} ${label} was ${GRADE_WORD[name]}: before it ${evalPast(before, user)} ${evalParen(before)}, and after it ${evalPast(afterEval, user)} ${evalParen(afterEval)}.`,
+      `${whose} ${label} was ${GRADE_WORD[name]}: before it ${evalSay(before, user, "you were", "the position was", "the eval was")}, and after it ${evalSay(afterEval, user, "you were", "the position was", "the eval was")}.`,
       { ply: p, grade: name, before: formatEval(before), after: formatEval(afterEval) },
       [san],
     );
     // Once the grade was said ("7.Bh6 was a blunder."), the swing without it (run 5 Q1 said the grade twice).
     // ("it" = the move the sentence just before named: only right after that move's grade.)
-    if (sw) Object.assign(sw, { short: `Before it ${evalPast(before, user)} ${evalParen(before)}, and after it ${evalPast(afterEval, user)} ${evalParen(afterEval)}.`, anchor: `last:move.${p}.grade|moment.${p}` });
+    if (sw) Object.assign(sw, { short: `Before it ${evalSay(before, user, "you were", "the position was", "the eval was")}, and after it ${evalSay(afterEval, user, "you were", "the position was", "the eval was")}.`, anchor: `last:move.${p}.grade|moment.${p}` });
   }
   // The engine's move instead, and what it kept.
   const pv = linePv(input, p);
@@ -1042,13 +1118,17 @@ function moveClaims(t: TurnCtx, p: number, role: "last" | "next"): void {
     b.add("engine_choice", `${k}.engine`, text, { ply: p, best: bestLabel, played: label }, [bestSan, san]);
     if (before !== undefined) {
       // A mate belongs to whichever side the eval says, not to the mover (a defender's best move can still be mated).
+      // (Round 11, judge run 10: "forced mate in 7" where it is mate in 6 from the position the sentence names: the
+      // stored count is of the position BEFORE the engine's move. A mating move starts the count, "With X …"; after a
+      // defender's move the count is unchanged.)
       const mate = mateWords(before, user, true);
+      const matingMove = isMateEval(before) && (before > 0 ? "w" : "b") === moverAt(p, r.startMover);
       const keep = mate
-        ? `After ${bestLabel} ${mate}.`
-        : `After ${bestLabel} ${evalPhrase(before, user).replace(/^you are\b/, "you would have been").replace(/^the position is\b/, "the position would have been")} ${evalParen(before)}.`;
+        ? `${matingMove ? "With" : "After"} ${bestLabel} ${mate}.`
+        : `After ${bestLabel} ${evalSay(before, user, "you would have been", "the position would have been", "it would have been")}.`;
       b.add("best_eval", `${k}.best_eval`, keep, { ply: p, best: bestLabel, eval: formatEval(before) }, [bestSan]);
       if (!isMateEval(before)) {
-        const kept = `${evalPhrase(before, user).replace(/^you are\b/, "you").replace(/^the position is\b/, "the position")} ${evalParen(before)}`;
+        const kept = evalSay(before, user, "you", "the position", "it at");
         const ek = b.add("engine_choice", `${k}.engine_kept`, `The engine preferred ${bestLabel}, which kept ${kept}.`, { ply: p, best: bestLabel, eval: formatEval(before) }, [bestSan]);
         // (Live r8f: "the engine preferred 30…b3 to 30…Rh1+, and the engine preferred 30…b3, which kept …": once the
         // engine's choice is said, only what it kept.)
@@ -1059,7 +1139,7 @@ function moveClaims(t: TurnCtx, p: number, role: "last" | "next"): void {
         b.add(
           "engine_choice",
           `${k}.compare`,
-          `${bestLabel} would have kept ${evalPhrase(before, user).replace(/^you are\b/, "you").replace(/^the position is\b/, "the position")} ${evalParen(before)}; after ${label} ${evalPast(afterEval, user)} ${evalParen(afterEval)}.`,
+          `${bestLabel} would have kept ${evalSay(before, user, "you", "the position", "it at")}; after ${label} ${evalSay(afterEval, user, "you were", "the position was", "it was")}.`,
           { ply: p, best: bestLabel, before: formatEval(before), after: formatEval(afterEval) },
           [bestSan, san],
         );
@@ -1341,6 +1421,14 @@ function lineClaims(
       // simply stop there): no material claim for it.
       if (end.captured && cut === steps.length && endAttacked(fen, part)) continue;
       const q = quote(part);
+      // (Round 11: a promotion race is seen: no count in one side's favour where the other side, to move, can promote at
+      // once; the material is said at the end of the line, after that reply.)
+      {
+        const ef = endFenOf(fen, part);
+        const toMove = ef.split(" ")[1] as Color;
+        const favoured: Color | null = end.balance > 0 ? user : end.balance < 0 ? (user === "w" ? "b" : "w") : null;
+        if (toMove !== favoured && canPromote(ef)) continue;
+      }
       const key = `${opts.key}.mat.${cut}`;
       // The balance at the end of the quote; when it disagrees with the engine's verdict on the line, the verdict too
       // ("three pawns' worth of material down, though the engine rates it +4.9 for White": run 5 Q8).
@@ -1365,8 +1453,18 @@ function lineClaims(
         const nw = netWords(part, user);
         // (The engine's verdict and its reason stay with the count: run 5 Q8, "though the engine rates it +5.0".)
         const vt = nw ? verdictTail(end.balance, ev, endFen, user) : "";
-        const alt = nw ? `${q} ${nw}${vt}.` : end.balance === start ? `Along ${q} material stays as it was.` : null;
-        if (!alt || (t.passes && !t.passes(alt))) continue;
+        // (Round 11, judge run 10: "material stays as it was" is a mechanical ending: an even line says nothing but its
+        // trades.)
+        const alt = nw ? netSentence(q, nw, part, user, vt) : null;
+        if (!alt || (t.passes && !t.passes(alt))) {
+          const traded0 = tradedTypes(part, user);
+          if (!alt && traded0.length > 0 && cut === steps.length) {
+            const words = listWords(traded0.map((x) => PLURAL[x]));
+            const tc = b.add("line_trade", `${opts.key}.trade`, `Along ${q} the ${words} are traded.`, { traded: traded0.map((x) => PIECE[x]) }, part.map((s) => s.san));
+            if (tc) Object.assign(tc, { short: `In that line the ${words} are traded.`, anchor: full });
+          }
+          continue;
+        }
         text = alt;
         change = true;
       }
@@ -1382,9 +1480,6 @@ function lineClaims(
         if (tc) Object.assign(tc, { short: `In that line the ${words} are traded.`, anchor: full });
       }
     }
-  } else if (steps.length >= 2) {
-    const c = b.add("line_material", `${opts.key}.mat.level`, `Along ${full} material stays as it was.`, { plies: steps.length, balance: start }, steps.map((s) => s.san));
-    if (c) Object.assign(c, { short: `In that line material stays as it was.`, anchor: full });
   }
 }
 
@@ -1794,9 +1889,9 @@ function positionClaims(t: TurnCtx): void {
   const lead = ply > 0 ? `After ${t.plyText(ply - 1)}, ` : "";
   if (!c.isGameOver()) b.add("side_to_move", "pos.turn", `${lead}it is ${stm === user ? "your" : "your opponent's"} move.`, { side: stm === user ? "you" : "your opponent" });
   const e = input.evals[ply];
-  if (e !== undefined) {
+  if (e !== undefined && !c.isCheckmate()) {
     const mate = mateWords(e, user, false);
-    b.add("position_eval", "pos.eval", mate ? `${lead}${mate}.` : `${lead}${evalPhrase(e, user)}: the engine rates it ${evalNumber(e)}.`, { eval: formatEval(e), band: evalBand(e, user) });
+    b.add("position_eval", "pos.eval", mate ? `${lead}${mate}.` : bandSafe(e) ? `${lead}${evalPhrase(e, user)}: the engine rates it ${evalNumber(e)}.` : `${lead}the engine rates it ${evalNumber(e)}.`, { eval: formatEval(e), band: evalBand(e, user) });
   }
   const bal = materialBalance(fen, user);
   {
@@ -1842,6 +1937,11 @@ function positionClaims(t: TurnCtx): void {
   if (loose.length > 0) {
     const listText = listWords(loose.slice(0, 8).map((sq) => pieceRef(fen, sq, user)));
     const uc = b.add("attack_defence", "pos.undefended", loose.length === 1 ? `${lead}your only piece with no defenders is ${listText.replace(/^your /, "your ")}.` : `${lead}your pieces with no defenders are ${listText}.`, { squares: loose });
+    if (uc) uc.facts = ["undefended:now"];
+  } else {
+    // Round 11 (judge run 10: "Which of my pieces are undefended right now?" got the previous answer's first sentence;
+    // the true answer was none): "none" is an answer too.
+    const uc = b.add("attack_defence", "pos.undefended", `${lead}you have no piece without a defender: every one of your pieces has at least one.`, { squares: [] });
     if (uc) uc.facts = ["undefended:now"];
   }
   if (c.isCheckmate()) b.add("position_end", "pos.mate", `${lead}it is checkmate.`, {});
@@ -2037,9 +2137,10 @@ function nullThreatClaims(t: TurnCtx, owner: Who, stm: Color): void {
   // What the move does (takes, checks, attacks, defends), else what it is ("castles queenside").
   const clauses = moveClauses(nt.fen, m, user);
   const does = clauses.length > 0 ? clauses : [quietClause(nt.fen, m)];
+  // (Round 11: the null-move search's mate counts the threat move itself: "with 15…Qh4", never "after 15…Qh4".)
   const mateText = mates ? mateWords(nt.eval, user, false) : null;
-  const nowWords = `${evalPhrase(now, user)} ${evalParen(now)}`;
-  const thenWords = mateText ?? `${evalPhrase(nt.eval, user).replace(/^you are\b/, "you would be").replace(/^the position is\b/, "the position would be")} ${evalParen(nt.eval)}`;
+  const nowWords = evalSay(now, user, "you are", "the position is", "it is");
+  const thenWords = mateText ?? evalSay(nt.eval, user, "you would be", "the position would be", "it would be");
   const head = (cl: readonly string[]) => `${whose} real threat is ${cl.length ? describeMove(first.label, cl, m, user, true) : first.label}`;
   const build = (cl: readonly string[]) => `${head(cl)}.`;
   void nowWords;
@@ -2059,7 +2160,7 @@ function nullThreatClaims(t: TurnCtx, owner: Who, stm: Color): void {
   const c = b.add("threat", "threat.engine", text, { by: owner, move: first.label, eval: formatEval(nt.eval) }, [first.san]);
   if (c) c.facts = ["threat.engine", doesAtom(nt.fen, `${m.from}${m.to}${m.promotion ?? ""}`)];
   // What it would do to the eval (the position now is the eval claim's to say).
-  const evalText = `If ${passer} made a move that changed nothing, after ${first.label} ${thenWords}.`;
+  const evalText = `If ${passer} made a move that changed nothing, ${mateText ? "with" : "after"} ${first.label} ${thenWords}.`;
   if (c && ok(evalText)) {
     const e = b.add("threat", "threat.engine.eval", evalText, { by: owner, eval: formatEval(nt.eval) }, [first.san]);
     if (e) e.facts = ["threat.engine.eval"];
@@ -2214,13 +2315,12 @@ export const OPENING_PHASE_MOVES = 12;
 function structureClaims(t: TurnCtx): void {
   const { b, user, fen, input, ply } = t;
   if (!/\b(?:opening|usual|typical|plan|structure)\b/i.test(t.question)) return;
-  // Round 10 (item 9, run 9 #27: the middlegame's files at ply 60 as "the usual plan in this opening"): past move 12 the
-  // opening phase is over, said once; no files or breaks are offered for it.
+  // Round 11 (judge run 10, finding 8: "the f-file is half-open for you" or "Opening phase is over; no notes" for "what is
+  // the plan in this Caro-Kann?"): there are no authored opening plans, so the plan is the one the position proves, at
+  // any move, said as such (plan.basis), from the features below; the engine's first move is its concrete start.
+  planFeatures(t);
   const moveNo = moveNoOf(input, ply);
-  if (moveNo > OPENING_PHASE_MOVES) {
-    b.add("opening", "game.opening_over", `This position is from move ${moveNo}, so the opening phase of this game is over.`, {});
-    return;
-  }
+  if (moveNo > OPENING_PHASE_MOVES) return;
   const c = new Chess(fen);
   const pawns = (col: Color) => c.findPiece({ type: "p", color: col }) as string[];
   const enemy: Color = user === "w" ? "b" : "w";
@@ -2266,6 +2366,109 @@ function structureClaims(t: TurnCtx): void {
     if (t.passes && !t.passes(text)) continue;
     if (b.add("plan", `struct.break.${i}`, text, {}, steps.slice(0, Math.max(e, 2)).map((x) => x.san))) k++;
   }
+}
+
+/** Round 11 (finding 8): the features a position-based plan is built from, each a board fact chess.js proves. */
+function planFeatures(t: TurnCtx): void {
+  const { b, user, fen } = t;
+  const c = new Chess(fen);
+  const enemy: Color = user === "w" ? "b" : "w";
+  const stm = c.turn() as Color;
+  const add = (key: string, text: string) => {
+    if (t.passes && !t.passes(text)) return null;
+    return b.add("plan", key, text, {});
+  };
+  b.add("plan", "plan.basis", "The openings library has no plan for this line, so this plan comes from the position on the board.", {});
+  // King safety and castling, both sides.
+  const kingOf = (col: Color) => (c.findPiece({ type: "k", color: col }) as string[])[0] ?? "";
+  const rights = (col: Color) => (fen.split(" ")[2] ?? "-").replace(col === "w" ? /[a-z-]/g : /[A-Z-]/g, "");
+  const centre = (sq: string) => /^[d-f]/.test(sq);
+  const myK = kingOf(user);
+  const theirK = kingOf(enemy);
+  if (centre(myK) && rights(user).length > 0) {
+    const side = rights(user).toLowerCase().includes("k") ? "kingside" : "queenside";
+    add("plan.king.you", `Your king is still in the centre on ${myK}; you can still castle ${side} to bring it to safety.`);
+  }
+  if (centre(theirK) && rights(enemy).length === 0) {
+    add("plan.king.them", `Your opponent's king on ${theirK} can no longer castle, so it is stuck in the centre: open lines towards it favour you.`);
+  } else if (centre(theirK) && rights(enemy).length > 0 && !centre(myK)) {
+    add("plan.king.them", `Your opponent's king is still in the centre on ${theirK}.`);
+  }
+  // Development: minor pieces still on their starting squares.
+  const home = (col: Color) => {
+    const r = col === "w" ? "1" : "8";
+    return ["b", "g"].map((f) => `${f}${r}`).filter((sq) => pieceAt(fen, sq)?.type === "n" && pieceAt(fen, sq)?.color === col)
+      .concat(["c", "f"].map((f) => `${f}${r}`).filter((sq) => pieceAt(fen, sq)?.type === "b" && pieceAt(fen, sq)?.color === col));
+  };
+  const mineHome = home(user);
+  const theirsHome = home(enemy);
+  if (mineHome.length > 0 && mineHome.length > theirsHome.length) {
+    add("plan.develop", `You still have ${mineHome.length === 1 ? "one minor piece" : `${numberWord(mineHome.length)} minor pieces`} on ${mineHome.length === 1 ? "its" : "their"} starting square${mineHome.length === 1 ? "" : "s"} (${listWords(mineHome.map((sq) => pieceRef(fen, sq, user)))}), and your opponent has ${theirsHome.length === 0 ? "none" : numberWord(theirsHome.length)}: developing ${mineHome.length === 1 ? "it" : "them"} comes first.`);
+  } else if (theirsHome.length > mineHome.length) {
+    add("plan.develop", `You are ahead in development: your opponent still has ${listWords(theirsHome.map((sq) => theRefEnemy(fen, sq, user)))} on ${theirsHome.length === 1 ? "its" : "their"} starting square${theirsHome.length === 1 ? "" : "s"}${mineHome.length === 0 ? ", and all your minor pieces are out" : ""}.`);
+  }
+  // Open and half-open files for the rooks.
+  const pawns = (col: Color) => c.findPiece({ type: "p", color: col }) as string[];
+  const hasP = (col: Color, f: string) => pawns(col).some((sq) => sq[0] === f);
+  const files = "abcdefgh".split("");
+  const open = files.filter((f) => !hasP(user, f) && !hasP(enemy, f));
+  const half = files.filter((f) => !hasP(user, f) && hasP(enemy, f));
+  const rooksOn = (fs: string[]) => (c.findPiece({ type: "r", color: user }) as string[]).filter((sq) => fs.includes(sq[0] as string));
+  if (open.length > 0 && rooksOn(open).length === 0 && (c.findPiece({ type: "r", color: user }) as string[]).length > 0) {
+    add("plan.files", `${open.length === 1 ? `The ${open[0]}-file is open` : `The ${listWords(open.map((f) => `${f}-`))}files are open`} and none of your rooks is on ${open.length === 1 ? "it" : "them"} yet.`);
+  } else if (half.length > 0 && rooksOn(half).length === 0 && (c.findPiece({ type: "r", color: user }) as string[]).length > 0) {
+    add("plan.files", `${half.length === 1 ? `The ${half[0]}-file is half-open for you` : `The ${listWords(half.map((f) => `${f}-`))}files are half-open for you`}: a rook there would press on your opponent's pawn${half.length === 1 ? "" : "s"}.`);
+  }
+  // A pawn lever the member can play now (a pawn move that attacks an enemy pawn and loses nothing on the spot).
+  if (stm === user) {
+    const lever = c.moves({ verbose: true }).find((m) => {
+      if (m.piece !== "p" || m.captured || m.promotion) return false;
+      const hit = enemyAttacked(m.after, m.to, enemy).filter((x) => pieceAt(m.after, x)?.type === "p");
+      if (hit.length === 0) return false;
+      const takers = attackersOf(m.after, m.to, enemy);
+      return takers.every((sq) => (exchangeGainFast(m.after, `${sq}${m.to}`) ?? 0) <= 0);
+    });
+    if (lever) {
+      const hit = enemyAttacked(lever.after, lever.to, enemy).filter((x) => pieceAt(lever.after, x)?.type === "p");
+      const label = `${moveLabel(t.ply, t.input.startPly)}${lever.san}`;
+      b.lines.push({ fen, uci: [`${lever.from}${lever.to}`] });
+      add("plan.lever", `A pawn break you can play now is ${label}, which attacks ${theRefEnemy(lever.after, hit[0]!, user)}.`);
+    }
+  }
+  // A bishop hemmed in by its own pawns (four or more on its colour).
+  for (const sq of c.findPiece({ type: "b", color: user }) as string[]) {
+    const dark = (x: string) => (x.charCodeAt(0) - 97 + Number(x[1])) % 2 === 1;
+    const same = pawns(user).filter((p) => dark(p) === dark(sq));
+    if (same.length >= 4) {
+      add(`plan.bishop.${sq}`, `Your bishop on ${sq} is hemmed in: ${numberWord(same.length)} of your pawns stand on squares of its colour.`);
+      break;
+    }
+  }
+  // An outpost: a square in the opponent's half no enemy pawn can ever attack, supported by one of the member's pawns.
+  {
+    const ranks = user === "w" ? [5, 6] : [4, 3];
+    const enemyPawns = pawns(enemy);
+    const outposts: { sq: string; by: string }[] = [];
+    for (const r of ranks) {
+      for (const f of files) {
+        const sq = `${f}${r}`;
+        const occ = pieceAt(fen, sq);
+        if (occ && (occ.color !== user || occ.type === "p")) continue;
+        const fi = f.charCodeAt(0);
+        const attackable = enemyPawns.some((e) => Math.abs(e.charCodeAt(0) - fi) === 1 && (user === "w" ? Number(e[1]) > r : Number(e[1]) < r));
+        if (attackable) continue;
+        const support = pawns(user).find((p) => Math.abs(p.charCodeAt(0) - fi) === 1 && Number(p[1]) === (user === "w" ? r - 1 : r + 1));
+        if (support) outposts.push({ sq, by: support });
+      }
+    }
+    const o = outposts.find((x) => /^[c-f]/.test(x.sq)) ?? outposts[0];
+    if (o) add("plan.outpost", `${o.sq} is an outpost for a knight: your pawn on ${o.by} supports it and no pawn of your opponent's can attack it.`);
+  }
+  // A passed pawn of either side.
+  const myPassed = passedPawns(fen, user);
+  const theirPassed = passedPawns(fen, enemy);
+  if (myPassed.length > 0) add("plan.passed.you", `Your pawn on ${myPassed[0]} is passed: no pawn of your opponent's can stop it, so pushing it is part of the plan.`);
+  if (theirPassed.length > 0) add("plan.passed.them", `Your opponent's pawn on ${theirPassed[0]} is passed: it needs watching.`);
 }
 
 /**
@@ -2365,7 +2568,7 @@ function defendClaims(t: TurnCtx): void {
         const steps = lineSteps(fen, sanLine(fen, uci), user, absPlyOf(fen));
         const capLabel = `${moveLabel(ply, input.startPly)}${cm.san}`;
         const mate = mateWords(dcap.eval, user, false);
-        const then = mate ?? `${evalPhrase(dcap.eval, user).replace(/^you are\b/, "you would be").replace(/^the position is\b/, "the position would be")} ${evalParen(dcap.eval)}`;
+        const then = mate ?? evalSay(dcap.eval, user, "you would be", "the position would be", "it would be");
         const lines = [{ fen, uci: [dcap.uci, ...dcap.pv], evalAfter: dcap.eval }, { fen, uci: [dcap.uci], evalAfter: dcap.eval }];
         const ok = (x: string) => (t.passesWith ? t.passesWith(x, lines) : !t.passes || t.passes(x));
         const text = [`${capLabel} is not the answer: after ${quote(steps)} ${then}.`, `After ${capLabel} ${then}.`].find(ok);
@@ -2492,7 +2695,7 @@ function mobilityClaims(t: TurnCtx): void {
       }
       const steps = lineSteps(mine, sanLine(mine, seq), user, absPlyOf(mine));
       const net = steps.length >= 2 ? netWords(steps, user) : null;
-      if (net) add(`mob.${sq}.unsafe.${x.m.to}`, `${quote(steps)} ${net}.`, steps.map((y) => y.san), [{ fen: mine, uci: seq }]);
+      if (net) add(`mob.${sq}.unsafe.${x.m.to}`, netSentence(quote(steps), net, steps, user), steps.map((y) => y.san), [{ fen: mine, uci: seq }]);
     }
   }
   // Round 9 follow-up 4e (#21: "no way out offered"): where the engine's line frees it, the first point at which it has
@@ -2767,7 +2970,7 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
   }
   if (w.eval !== null) {
     const mate = mateWords(w.eval, user, false);
-    b.add("whatif_eval", "whatif.eval", mate ? `After ${label} ${mate}.` : `After ${label} ${evalPhrase(w.eval, user).replace(/^you are\b/, "you would be").replace(/^the position is\b/, "the position would be")} ${evalParen(w.eval)}.`, { move: label, eval: formatEval(w.eval) }, [m.san]);
+    b.add("whatif_eval", "whatif.eval", mate ? `After ${label} ${mate}.` : `After ${label} ${evalSay(w.eval, user, "you would be", "the position would be", "it would be")}.`, { move: label, eval: formatEval(w.eval) }, [m.san]);
     // Round 8 (dev re-check: a what-if never said what it throws away, "+4.5 → +1.0"): the position before the move
     // against after it, when the move is played from a position of the game whose eval is stored.
     const r0 = t.input ? replayOf(t.input) : null;
@@ -2777,6 +2980,16 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
     // search said +4.0 "winning"): both sides of the comparison come from the request's own searches with the same node
     // budget (the position now, `baseEval`, and after the move, `eval`); without the first there is no comparison.
     const base = w.baseEval ?? null;
+    // Round 11 (finding 1, judge run 10 #12: "Instead, the engine plays 15.Nxe6" where the move played in the game, 15.Ne4,
+    // was better by the analysis' own eval): the engine's choice named here is the base search's first move unless the
+    // game's move from this position is better for the mover by BEST_MARGIN_CP; then that move, with the engine's line
+    // after it.
+    let choicePv: readonly string[] | null = w.basePv ?? null;
+    if (at >= 0 && r0 && base !== null && t.input.evals[at + 1] !== undefined) {
+      const playedU = r0.uci[at];
+      const msign = m.color === "w" ? 1 : -1;
+      if (playedU && playedU !== w.uci && choicePv?.[0] !== playedU && msign * (scoreOf(t.input.evals[at + 1]!) - scoreOf(base)) >= BEST_MARGIN_CP) choicePv = [playedU, ...linePv(t.input, at + 1)].slice(0, 12);
+    }
     // Round 9 item F (run 8 #10, #12, #13: no comparison for a good or quiet move): on every what-if, "still" when the
     // band does not change.
     if (base !== null && !mate && !isMateEval(base) && !isMateEval(w.eval)) {
@@ -2803,7 +3016,7 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
       // Round 9 follow-up 4b (#11, #12: "no why"): a move that costs a pawn or more of eval with no provable tactic is
       // said to be slower than the engine's choice, which is named with what it kept.
       const forMe = (e: number) => (m.color === "w" ? e : -e);
-      const bestHere = at >= 0 ? decodeMove(t.input.best[at] ?? 0) : null;
+      const bestHere = choicePv?.[0] ?? (at >= 0 ? decodeMove(t.input.best[at] ?? 0) : null);
       // (Only a quiet loss: the reply line takes nothing in its first two moves and the drop is under 3 pawns; run L6 called
       // a −6 blunder "a slower move".)
       const quiet = !(w.replyPv ?? []).slice(0, 2).some((u, i2) => {
@@ -2831,10 +3044,10 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
       }
       // Round 10 (item 6, run 9 #12: a quiet 15.h3 that threw away +4 never said why): what the engine's choice wins that
       // the move played does not: the first material its line wins for the mover and keeps to the end.
-      const gain = !lost && w.basePv && w.basePv.length >= 2 ? pvGain(w.fen, w.basePv, user, m.color as Color) : null;
+      const gain = !lost && choicePv && choicePv.length >= 2 ? pvGain(w.fen, choicePv, user, m.color as Color) : null;
       const gainHere = pvGain(w.fen, [w.uci, ...(w.replyPv ?? [])], user, m.color as Color);
-      if (gain && !gainHere && w.basePv && w.basePv[0] !== w.uci) {
-        const lines = [{ fen: w.fen, uci: [...w.basePv] }];
+      if (gain && !gainHere && choicePv && choicePv[0] !== w.uci) {
+        const lines = [{ fen: w.fen, uci: [...choicePv] }];
         const ok = (x: string) => (t.passesWith ? t.passesWith(x, lines) : !t.passes || t.passes(x));
         const subject = (m.color as Color) === user ? "you win" : "your opponent wins";
         const text = [`Instead, in the engine's line ${quote(gain.part)}, ${subject} ${gain.words}.`, `In the engine's line ${quote(gain.part)}, ${gain.label} wins ${gain.victim}.`].find(ok);
@@ -2844,13 +3057,13 @@ function whatIfClaims(t: TurnCtx, w: CatalogueWhatIf): void {
         }
       }
       // (No material the engine's line keeps: the first thing its own first move does that this one does not.)
-      if (!lost && !b.claims.some((x) => x.key === "whatif.missed") && w.basePv && w.basePv[0] && w.basePv[0] !== w.uci && forMe(base) - forMe(w.eval) >= 100) {
+      if (!lost && !b.claims.some((x) => x.key === "whatif.missed") && choicePv && choicePv[0] && choicePv[0] !== w.uci && forMe(base) - forMe(w.eval) >= 100) {
         try {
-          const bu0 = w.basePv[0];
+          const bu0 = choicePv[0];
           const bm0 = new Chess(w.fen).move({ from: bu0.slice(0, 2), to: bu0.slice(2, 4), promotion: bu0[4] });
           const bl0 = `${Math.floor(abs / 2) + 1}${abs % 2 === 0 ? "." : "…"}${bm0.san}`;
           const cl0 = moveClauses(w.fen, bm0, user).filter((x) => x !== "gives check");
-          const lines = [{ fen: w.fen, uci: [...w.basePv] }];
+          const lines = [{ fen: w.fen, uci: [...choicePv] }];
           const ok = (x: string) => (t.passesWith ? t.passesWith(x, lines) : !t.passes || t.passes(x));
           const text = cl0.length > 0 ? passingText({ ...t, passes: ok }, cl0, (cl) => `Instead, the engine plays ${cl.length ? describeMove(bl0, cl, bm0, user, true) : bl0}.`) : null;
           if (text && text !== `Instead, the engine plays ${bl0}.`) {
@@ -3019,10 +3232,12 @@ export function buildGameClaims(input: CoachGameInput): Claim[] {
 }
 
 /** The whole catalogue of one game turn. */
-export function buildGameCatalogue(input: CoachGameInput, turn: CatalogueTurn, opts: { canary?: string | null } = {}): Catalogue {
-  const r = replayOf(input);
+export function buildGameCatalogue(input0: CoachGameInput, turn: CatalogueTurn, opts: { canary?: string | null } = {}): Catalogue {
+  const r = replayOf(input0);
   const n = r.san.length;
   const ply = Math.max(0, Math.min(turn.ply, n));
+  // Round 11 (finding 1): the engine's choice here and at the move that led here agree with the catalogue's own evals.
+  const input = settleBest(settleBest(input0, ply), ply - 1);
   const fen = r.fens[ply] as string;
   const user = input.userColor;
   const game = buildGameClaims(input);
@@ -3281,8 +3496,22 @@ export function buildGeneralCatalogue(
   {
     const weekAgo = turn.now ? turn.now.getTime() - 7 * 86_400_000 : null;
     const cands: { g: RecentGameInput; ply: number; rank: number; name: string; i: number }[] = [];
-    games.forEach((g, i) => {
-      const name = nameOf(g.ref, i);
+    // Round 11 (finding 2): every analysed game of the week, not only the five newest analysed (on dev the game whose
+    // review named "Your finest move of the game was 10…Kg7" was older than five newer games); a game without a place
+    // among the five newest finished games is named by its date and the member's colour.
+    const pool: RecentGameInput[] = [...games];
+    for (const g of input.weekGames ?? []) if (!pool.some((x) => x.ref === g.ref)) pool.push(g);
+    const dated = (g: RecentGameInput): string | null => {
+      if (!g.endedAt) return null;
+      try {
+        const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: input.timeZone || "UTC" }).format(new Date(g.endedAt));
+        return `your game on ${day} (you had ${g.userColor === "w" ? "White" : "Black"})`;
+      } catch {
+        return null;
+      }
+    };
+    pool.forEach((g, i) => {
+      const name = (finished.length > 0 || i < games.length ? nameOf(g.ref, i) : null) ?? dated(g);
       if (!name) return;
       if (weekAgo !== null && g.endedAt && Date.parse(g.endedAt) < weekAgo) return;
       const p = positivePly(g);
@@ -3329,8 +3558,7 @@ export function buildGeneralCatalogue(
       }
       const after = found.g.evals[found.ply + 1];
       if (!why && after !== undefined) {
-        const kept = evalPhrase(after, found.g.userColor).replace(/^you are\b/, "you").replace(/^the position is\b/, "the position");
-        const x = `${label} kept ${kept} ${evalParen(after)}.`;
+        const x = `${label} kept ${evalSay(after, found.g.userColor, "you", "the position", "it at")}.`;
         if (passes(x)) why = x;
       }
       if (why) b.add("moment", "week.best.why", why, { ref: found.g.ref, ply: found.ply }, [r.san[found.ply] as string]);

@@ -54,7 +54,7 @@ describe("round 9: claims proven on the real games", () => {
     assert.equal(flipped.split(" ")[1], "b");
     const cat = buildGameCatalogue(input, { ply: 28, question: { kind: "typed", text: "What is my opponent threatening?" }, nullThreat: { fen: flipped, pv: ["e8c8", "d4e6", "d6e6", "e2g4", "d8d1", "g4e6", "d1d7", "a2a4"], eval: -148 } });
     assert.equal(text(cat, "threat.engine"), "Your opponent's real threat is 15…O-O-O, which castles queenside.");
-    assert.equal(text(cat, "threat.engine.eval"), "If you made a move that changed nothing, after 15…O-O-O you would be slightly worse (−1.5 for White).");
+    assert.equal(text(cat, "threat.engine.eval"), "If you made a move that changed nothing, after 15…O-O-O it would be about −1.5 for White."); // (round 11: on a band boundary, the number only)
     // Follow-up 4a: why it is a threat (the rook joins the queen against the knight on d4).
     assert.equal(text(cat, "threat.engine.why"), "After 15…O-O-O, your knight on d4 is attacked by the queen on d6, with the rook on d8 behind it, and defended only by your queen on d1.");
     const r = routeQuestion(cat.claims, { text: "What is my opponent threatening?", ply: 28 });
@@ -77,7 +77,7 @@ describe("round 9: claims proven on the real games", () => {
     const cat = buildGameCatalogue(input, { ply: 28, question: { kind: "typed", text: "Is my bishop on a2 in danger of being trapped?" } });
     assert.equal(text(cat, "mob.a2.squares"), "Your bishop on a2 has no safe square.");
     assert.equal(text(cat, "mob.a2.status"), "Your bishop on a2 is not attacked right now, so it is not lost yet.");
-    assert.equal(text(cat, "mob.a2.unsafe.b3"), "15…Bxb3 16.cxb3 gives up a bishop for a pawn.");
+    assert.equal(text(cat, "mob.a2.unsafe.b3"), "15…Bxb3 16.cxb3 costs you a bishop for a pawn.");
     assert.equal(text(cat, "mob.a2.unsafe.b1"), "The square b1 is covered by your opponent's king on c1.");
     assert.equal(text(cat, "mob.a2.king.b2"), "Your bishop on g7 covers b2, so your opponent's king cannot come to b2 next to it.");
     const r = routeQuestion(cat.claims, { text: "Is my bishop on a2 in danger of being trapped?", ply: 28 });
