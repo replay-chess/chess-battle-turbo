@@ -959,6 +959,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // once): the searches are tasks run at most ENGINE_PARALLEL at a time, the threat search first.
     const tasks: (() => Promise<void>)[] = [];
     const extended: Record<string, { pv: string; alts: readonly string[]; d: number; e?: number }> = {};
+    /** Round 11: the engine's fresh first choice for a plan, when it replaced the stored best move. */
+    let planBest: readonly number[] | null = null;
     // Round 10 (item 5, run 9 #8: "15.Nxe6 …, about +4.0", the eval of the analysis' shallower search, while a what-if
     // of 15.Nxe6 then said +2.8): a question whose answer is the position's line searches that line now (the stored best
     // move first), and the line carries the eval of THAT search; a plan asks the engine's own first choice instead.
@@ -1000,7 +1002,19 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
           const l = res.ok ? res.result.lines[0] : undefined;
           const ev = l ? storedEvalOf(l) : null;
           const se = g.evals[ply] ?? null;
-          // (Round 11, finding 1: the engine's own fresh choice is followed when it differs from the stored best move.)
+          // (Round 11, finding 1: the engine's own fresh choice is followed when it differs from the stored best move; a
+          // short principal variation (a cached search) is extended by a search after its first move.)
+          if (l && ev !== null && l.pvUci.length < LINE_MIN_PLIES && l.pvUci[0] && l.pvUci[0] !== best && !stop.signal.aborted) {
+            const res2 = await engine({ v: 1, fen, moves: [l.pvUci[0]], multipv: 1, nodes: whatIfNodes(), reqId: `first2-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+            const tail = res2.ok ? (res2.result.lines[0]?.pvUci ?? []) : [];
+            if (tail.length + 1 > l.pvUci.length) {
+              extended[String(ply)] = { pv: [l.pvUci[0], ...tail].slice(0, 12).join(" "), alts: [], d: res2.ok ? res2.result.depth : 0, e: ev };
+              const nb = [...g.best];
+              nb[ply] = encodeMove(l.pvUci[0]);
+              planBest = nb;
+              return;
+            }
+          }
           if (l && ev !== null && l.pvUci.length >= LINE_MIN_PLIES) {
             const own = !(se !== null && Math.abs(ev - se) <= 30) || l.pvUci[0] !== best;
             extended[String(ply)] = { pv: l.pvUci.join(" "), alts: stored?.alts ?? [], d: stored?.d ?? 0, ...(own ? { e: ev } : {}) };
@@ -1072,7 +1086,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         }
       }),
     );
-    let best = g.best;
+    let best = (planBest as readonly number[] | null) ?? g.best;
     const fr = fresh as { pv: string[]; e: number; depth: number } | null;
     const storedBest = decodeMove(g.best[aPly] ?? 0);
     if (fr && fr.pv.length > 0 && storedBest && fr.pv[0] !== storedBest) {
