@@ -237,6 +237,8 @@
   .g-dock { display: contents; }
   /* ── layout switches: side vs stack follow BoardStage's container queries ── */
   [data-g-stack] { display: none !important; }
+  /* fix-r9 item 1: the device's journal is newer than the server render; hidden until the controller resumed from it. */
+  html[data-rc-bot-resuming] [data-rc-game] { visibility: hidden; }
   /* fix-r8 (A9, staging 59201199: "VS ENGINE 800 · UNRATED" twice at 600 px): where the shell's top bar carries the
      game's line (its tab-bar widths, components/shell TopBar) while the stage is still in side mode (landscape, 590-600
      px), the side panel's copy of that line goes; the panel keeps its left label. */

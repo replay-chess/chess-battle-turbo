@@ -234,6 +234,28 @@ test("flush: a ref owned by its open game page is kept until every claim is rele
   assert.deepEqual(sent, ["open"]);
 });
 
+// fix-r9 item 1: the layout's flush runs before a game page whose screen mounts late has claimed its ref; the page being
+// loaded is that game's page, so the flush leaves its end to it (else the page resumed from the server's older render).
+test("the flush leaves the game of the page being loaded alone", async () => {
+  const store = new MemoryStore();
+  writeJournal("loading", { ...J, pendingComplete: body }, store);
+  writeJournal("other", { ...J, pendingComplete: body }, store);
+  const sent: string[] = [];
+  const deps = {
+    store,
+    now: () => 0,
+    path: () => "/game/loading",
+    complete: async (ref: string) => {
+      sent.push(ref);
+      return { status: "COMPLETED" as const, outcome: "BLACK" as const, method: "checkmate" as const, analysis: { status: "none" as const, etaSec: null }, comparison: null };
+    },
+  };
+  const out = await flushPendingBotCompletes(deps);
+  assert.deepEqual(out.kept, ["loading"]);
+  assert.deepEqual(sent, ["other"]);
+  assert.ok(readJournal("loading", store)?.pendingComplete, "the page's journal keeps its end");
+});
+
 test("final complete errors: 403/404/409/422 only", () => {
   for (const status of [403, 404, 409, 422]) assert.ok(isFinalCompleteError(new ApiError({ status, code: "conflict" })));
   for (const status of [0, 402, 429, 500, 503]) assert.ok(!isFinalCompleteError(new ApiError({ status, code: "internal" })));

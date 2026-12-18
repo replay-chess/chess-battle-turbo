@@ -15,6 +15,7 @@ import { gamePairCapped } from "@/lib/play/pair-cap.server";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { readFinishedRatings } from "@/lib/play/finished-ratings";
 import { prisma } from "@/lib/prisma";
+import { resumeGuardScript } from "@/features/game/local/resume-guard";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Game", robots: { index: false, follow: false } };
@@ -51,8 +52,12 @@ export default async function GamePage({ params }: { params: Promise<{ ref: stri
     snapshot.you.role === "player"
       ? await gamePairCapped(ref)
       : false;
+  // fix-r9 item 1: a bot (and legend) game this device is ahead on (a resign or moves the server has not got yet) is
+  // hidden until the device's journal is read, so the server's older position never paints (resume-guard.ts).
+  const guard = snapshot.mode === "BOT" && snapshot.you.role === "player" && snapshot.status === "IN_PROGRESS";
   return (
     <>
+      {guard ? <script dangerouslySetInnerHTML={{ __html: resumeGuardScript(ref, snapshot.rev) }} /> : null}
       {ratings ? <SeedRatingResult gameRef={ref} ratings={ratings} /> : null}
       <GameScreen
         snapshot={flags["play-hub-v3"] ? withOwnProvisional(snapshot, viewer.ratings) : snapshot}
