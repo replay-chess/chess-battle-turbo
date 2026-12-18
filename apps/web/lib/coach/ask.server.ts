@@ -1108,6 +1108,19 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         extended[String(aPly)] = { pv: fr.pv.slice(0, 12).join(" "), alts: g.lines?.[String(aPly)]?.alts ?? [], d: fr.depth, ...(own ? { e: fr.e } : {}) };
       }
     }
+    // Round 11 (scorer r11a #23: "move by move" got a two-ply line; a cached search can return a short principal
+    // variation): a line still shorter than LINE_MIN_PLIES for a line, plan or why question is extended by one more
+    // search after its last move.
+    if (["line_explain", "plan", "why_move", "best"].includes(type) && !stop.signal.aborted) {
+      const k = String(aPly);
+      const cur = (extended[k]?.pv ?? g.lines?.[k]?.pv ?? (decodeMove(best[aPly] ?? 0) ?? "")).split(" ").filter(Boolean);
+      const fen = r.fens[aPly];
+      if (fen && cur.length >= 1 && cur.length < LINE_MIN_PLIES) {
+        const res = await engine({ v: 1, fen, moves: cur.slice(0, 11), multipv: 1, nodes: whatIfNodes(), reqId: `ext-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+        const tail = res.ok ? (res.result.lines[0]?.pvUci ?? []) : [];
+        if (tail.length > 0) extended[k] = { ...(extended[k] ?? { alts: g.lines?.[k]?.alts ?? [], d: g.lines?.[k]?.d ?? 0, ...(g.lines?.[k]?.e !== undefined ? { e: g.lines[k]!.e } : {}) }), pv: [...cur, ...tail].slice(0, 12).join(" ") };
+      }
+    }
     if (Object.keys(extended).length > 0 || best !== g.best) input = { ...g, best, lines: { ...(g.lines ?? {}), ...extended } };
     cat = null;
   };

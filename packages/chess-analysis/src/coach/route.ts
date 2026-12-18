@@ -389,10 +389,13 @@ export function routeQuestion(
         // any), then a plan from the position: that it is position-based, up to three features the board proves (king
         // safety, development, a pawn break, files, an outpost, a hemmed-in bishop, a passed pawn) and the engine's first
         // move here as its concrete start.
-        push("game.opening", "game.opening_notes", "game.opening_notes_end", "plan.basis");
+        // (Scorer r11a: answers that opened with the library's move notes did not answer "what is the plan": the plan
+        // first, the notes after it, and only while the game is still in its opening.)
+        push("game.opening", "plan.basis");
         const features = ["plan.king.them", "plan.develop", "plan.king.you", "plan.lever", "plan.passed.you", "plan.passed.them", "plan.outpost", "plan.files", ...keys(/^plan\.bishop\./)].filter((k) => has.has(k));
         push(...features.slice(0, 3));
         push(has.has("pos.best") ? "pos.best" : "plan.position");
+        if (ply <= 24) push("game.opening_notes", "game.opening_notes_end");
         if (features.length === 0) push("struct.files", ...keys(/^struct\.break\./).slice(0, 1));
         noExtra = true;
         break;

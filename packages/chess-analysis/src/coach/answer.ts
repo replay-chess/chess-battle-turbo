@@ -382,6 +382,8 @@ export function repetitionAtoms(text: string): string[] {
   for (const m of t.matchAll(/\bpins? (?:your|the|your opponent's) \w+ on ([a-h][1-8])/g)) out.add(`pin:${m[1]}`);
   for (const m of t.matchAll(/\bon ([a-h][1-8]),? (?:is|was|would be) (?:still )?pinned/g)) out.add(`pin:${m[1]}`);
   for (const m of t.matchAll(/(\d+(?:\.|…)[KQRBNa-h][^\s,]*),? (?:which )?takes\b/g)) out.add(`take:${m[1]!.replace(/[+#]$/, "")}`);
+  // (Round 11, scorer r11a: "… which ends in checkmate" and "52…Qa1# is checkmate" in one answer.)
+  if (/\b(?:ends in checkmate|is checkmate)\b/.test(t)) out.add("mate:line");
   for (const m of t.matchAll(/\bon ([a-h][1-8]) (?:is|are|was|were|would be) (?:still )?attacked by (?:(?:your|the|your opponent's) )?\w+ on ([a-h][1-8])/g)) out.add(`rel:${m[2]}>${m[1]}`);
   for (const m of t.matchAll(/\bon ([a-h][1-8])\b[^.;]*?\bdefended (?:only )?by (?:(?:your|the|your opponent's) )?\w+ on ([a-h][1-8])/g)) out.add(`def:${m[2]}>${m[1]}`);
   const NOTATION = /(?:^|\s)(?:[a-h][1-8]|\d+(?:\.|…)\S+|[KQRBN][a-h1-8x]\S*|O-O)/;

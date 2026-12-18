@@ -945,6 +945,14 @@ export function positivePly(input: CoachGameInput): number | null {
     const to = (r.uci[p] as string).slice(2, 4);
     const prev = p > 0 ? r.uci[p - 1] : undefined;
     if (prev && prev.slice(2, 4) === to && /x/.test(r.san[p - 1] as string) && /x/.test(r.san[p] as string)) return false;
+    // (Round 11, scorer r11a: "5…dxc3, a great move" only won back the piece 5.exf6 had just taken: a capture of a piece
+    // of the value the opponent's previous move captured is winning material back, not a standout move.)
+    if (p > 0 && /x/.test(r.san[p - 1] as string) && /x/.test(r.san[p] as string)) {
+      const took = new Chess(r.fens[p - 1] as string).move({ from: (prev as string).slice(0, 2), to: (prev as string).slice(2, 4), promotion: (prev as string)[4] }).captured;
+      const u = r.uci[p] as string;
+      const takes = new Chess(r.fens[p] as string).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).captured;
+      if (took && takes && PIECE_VALUE[took as PieceType] === PIECE_VALUE[takes as PieceType]) return false;
+    }
     return true;
   };
   for (const want of ["BRILLIANT", "GREAT"] as const) {
@@ -2510,6 +2518,9 @@ function defendClaims(t: TurnCtx): void {
     const piece = pieceAt(after, sq);
     let text: string;
     if (sq === bm.from) {
+      // (Round 11, scorer r11a: "16…a4 moves your pawn on a5 out of the attack" walked into the b3 pawn: only when the
+      // piece is not attacked again where it lands.)
+      if (attackersOf(after, bm.to, enemy).length > 0) continue;
       text = `${label} moves ${pieceRef(fen, sq, user)} out of the attack.`;
     } else if (!piece || piece.color !== user) {
       continue;
@@ -2869,7 +2880,11 @@ export function pvLoss(fen: string, uci: readonly string[], user: Color, mover: 
     // (A take-back of the same kind of piece is a trade, not the loss.)
     if (i > 0 && steps[i - 1]!.captured === st.captured && steps[i - 1]!.color === mover) continue;
     if (!steps.slice(i).every((x) => sign * x.balance <= start - 2)) continue;
-    return { part: steps.slice(0, i + 1), piece: st.captured, square: st.to, label: st.label };
+    // (Round 11, scorer r11a: "In … 18…Qxe3, 18…Qxe3 wins your queen" read as a queen trade: the quote runs on while the
+    // next moves take, so the reader sees why it is not taken back.)
+    let e = i + 1;
+    while (e < steps.length && steps[e]!.captured) e++;
+    return { part: steps.slice(0, e), piece: st.captured, square: st.to, label: st.label };
   }
   return null;
 }

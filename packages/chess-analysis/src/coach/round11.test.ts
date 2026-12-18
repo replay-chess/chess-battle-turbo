@@ -9,7 +9,7 @@ import { encodeMove, J } from "../codec";
 import { verifySentence } from "../verify/index";
 import * as S from "../../fixtures/coach/staging";
 import { renderAnswer, repetitionAtoms } from "./answer";
-import { buildGameCatalogue, buildGeneralCatalogue, catalogueWhatIf, nullMoveFen, pvLoss, type Catalogue } from "./claims";
+import { buildGameCatalogue, buildGeneralCatalogue, catalogueWhatIf, nullMoveFen, positivePly, pvLoss, type Catalogue } from "./claims";
 import { replayOf, type CoachGameInput, type RecentGameInput } from "./facts";
 import { routeQuestion } from "./route";
 
@@ -142,5 +142,16 @@ describe("round 11 calibration findings", () => {
     const fen = "r3k1nr/pp4bp/1npqbpp1/8/3N4/2N5/PPP1BPPP/R2QR1K1 w kq - 1 15";
     const uci = ["d1d3", "e8c8", "d3e3", "e6d7", "a1d1", "d6e5", "d4c6", "e5e3"];
     assert.equal(pvLoss(fen, uci, "w", "w"), null);
+  });
+});
+
+describe("round 11 scorer r11a findings", () => {
+  it("a line's mate is one fact however it is worded", () => {
+    assert.ok(repetitionAtoms("From here the engine's line is 52.Ka3 Qa1#, which ends in checkmate.").includes("mate:line"));
+    assert.ok(repetitionAtoms("52…Qa1# is checkmate.").includes("mate:line"));
+  });
+  it("winning back a piece just taken is not the week's standout move (5…dxc3 after 5.exf6)", () => {
+    const g = game("cmwks24r7kjuz8", "b", { judgements: { 9: J.GREAT }, upTo: 20 });
+    assert.notEqual(positivePly(g), 9);
   });
 });
