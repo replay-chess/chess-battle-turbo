@@ -69,6 +69,16 @@ test("a resigned legend game reloaded at once is finished; opened later it names
     expect(row?.opponent?.name, "the legacy profile names the legend's side").toBe("Topalov");
     expect(row?.opponent?.code ?? null, "no link to the bot account").toBeNull();
     expect(legacy.data.games.map((g) => g.opponent?.name), "no row names the bot account").not.toContain("Chess Bot");
+    // The page itself (RECENT GAMES), at 1280 and 360.
+    for (const vp of [{ width: 1280, height: 900 }, { width: 360, height: 740 }]) {
+      await page.setViewportSize(vp);
+      await page.goto(`/profile/${me}`, { waitUntil: "domcontentloaded" });
+      const row = page.locator(`a[href="/analysis/${ref}"]`);
+      await expect(row).toBeVisible({ timeout: 60_000 });
+      await expect(row).toContainText("Topalov");
+      await expect(page.getByText("Chess Bot")).toHaveCount(0);
+      await page.screenshot({ path: testInfo.outputPath(`legacy-profile-${vp.width}.png`), fullPage: false });
+    }
   }
 });
 
@@ -96,4 +106,22 @@ test("palette search: 'engine' never lists a legend game; the legend's name does
   expect((await search("engine")).map((r) => r.ref), "an engine search lists no legend game").not.toContain(ref);
   const hit = (await search("topalov")).find((r) => r.ref === ref);
   expect(hit?.title, "the legend's name finds it").toMatch(/^vs Topalov/);
+
+  // The palette itself at 360: "engine" lists no legend row; every row of one opponent shows its move count.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/play", { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await expect(page.getByTestId("app-shell")).toBeVisible({ timeout: 30_000 });
+  const palette = page.getByTestId("command-palette");
+  await expect(async () => {
+    if (!(await palette.isVisible())) await page.keyboard.press("ControlOrMeta+K");
+    await expect(palette).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000, intervals: [500, 1_000, 2_000] });
+  const input = page.getByTestId("command-palette-input");
+  await input.fill("engine");
+  await page.waitForTimeout(1_500);
+  await expect(palette.getByText(/vs Topalov|vs Kasparov/)).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("palette-engine-360.png") });
+  await input.fill("topalov");
+  await expect(palette.getByText(/vs Topalov/).first()).toBeVisible({ timeout: 15_000 });
+  await page.screenshot({ path: testInfo.outputPath("palette-topalov-360.png") });
 });

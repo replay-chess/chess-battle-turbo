@@ -6,7 +6,7 @@
 // and the reload comes 0–100 ms after the result card. Each round must end on the finished game with its legend
 // actions, the server must get the result, and no in-progress board may stay on screen. E2E_REPRO_ROUNDS (default 3)
 // sets the number of rounds (the fix-r9 reproduction ran 30).
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Request } from "@playwright/test";
 import { refreshSessionClaims, signIn, test } from "../../fixtures/auth";
 import { ChessBoardHelper } from "../../fixtures/chess-board";
 import { dbFixtureUnavailable, withE2eDb } from "../../fixtures/db";
@@ -19,6 +19,8 @@ test.describe.configure({ mode: "serial" });
 const SW_ON = process.env.E2E_REPRO_SW === "on";
 test.use({ serviceWorkers: SW_ON ? "allow" : "block" });
 const ROUNDS = Number(process.env.E2E_REPRO_ROUNDS ?? 3);
+/** The game page's document: the browser's navigation, or (service worker on) the worker's fetch of it. */
+const isDocument = (r: Request) => r.resourceType() === "document" || (SW_ON && r.method() === "GET" && (r.headers()["accept"] ?? "").includes("text/html") && !r.headers()["rsc"]);
 const gameRef = (page: Page) => new URL(page.url()).pathname.split("/")[2]!;
 const status = (ref: string) => withE2eDb(async (db) => (await db.$queryRaw<{ s: string }[]>`SELECT status::text AS s FROM games WHERE "referenceId" = ${ref}`)[0]?.s);
 
@@ -33,7 +35,7 @@ test("a legend game resigned and reloaded at once, with writes ~1 s late, always
   // leaves the server's row behind); the reloaded page's own writes (its complete, the layout's pending-complete
   // flush) go through at once, as the server answers once the first commit is done.
   let held = true;
-  await page.route(/\/api\/games\/[^/]+\/(complete|checkpoint)$/, async (route) => {
+  await (SW_ON ? page.context() : page).route(/\/api\/games\/[^/]+\/(complete|checkpoint)$/, async (route) => {
     if (held) await new Promise((r) => setTimeout(r, 1_000));
     await route.continue().catch(() => undefined);
   });
@@ -41,10 +43,12 @@ test("a legend game resigned and reloaded at once, with writes ~1 s late, always
   // new document arrives, so that page's own `complete` can be answered in between: the server read the game for the new
   // document BEFORE the end landed (route.fetch now), the new document arrives 1.2 s later.
   let slowDocument = false;
-  await page.route(/\/game\/[^/?]+$/, async (route) => {
-    if (route.request().resourceType() !== "document" || !slowDocument) return route.continue().catch(() => undefined);
+  // With the service worker on, the worker answers the navigation; its own network request is routed on the context
+  // (PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1), not on the page.
+  await (SW_ON ? page.context() : page).route(/\/game\/[^/?]+$/, async (route) => {
+    if (!isDocument(route.request()) || !slowDocument) return route.continue().catch(() => undefined);
     slowDocument = false;
-    console.log("DOC held");
+    console.log(`DOC held (${route.request().resourceType()})`);
     const res = await route.fetch().catch(() => null);
     if (!res) return;
     const body = await res.body();
@@ -170,8 +174,9 @@ test("an empty journal and a stale render of a game the server has ended: the en
     };
     requestAnimationFrame(frame);
   });
-  await page.route(`**/game/${ref}`, async (route) => {
-    if (route.request().resourceType() !== "document") return route.continue();
+  await (SW_ON ? page.context() : page).route(`**/game/${ref}`, async (route) => {
+    if (!isDocument(route.request())) return route.continue();
+    console.log(`FORCED stale document served (${route.request().resourceType()})`);
     await route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: staleHtml });
   });
   const t0 = Date.now();
@@ -185,7 +190,7 @@ test("an empty journal and a stale render of a game the server has ended: the en
   console.log(`FORCED reconciled-after-ms=${ms} resume=${await page.evaluate(() => document.documentElement.getAttribute("data-rc-resume"))} painted: ${painted.join(" > ")}`);
   // fix-r10: the screen stays hidden until the page has checked the server: the playable board is never painted.
   expect(painted.filter((p) => p !== "none" && p !== "hidden" && p !== "ended"), "painted as playable").toEqual([]);
-  await page.unroute(`**/game/${ref}`);
+  await (SW_ON ? page.context() : page).unroute(`**/game/${ref}`);
   // Restart on the first press: a new game.
   const created = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/games", { timeout: 60_000 });
   await restart.click();
