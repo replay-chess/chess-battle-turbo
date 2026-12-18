@@ -94,9 +94,15 @@ export type IneligibleReason =
   | "immersive"
   | "other_prompt"
   | "snoozed"
-  | "too_early";
+  | "too_early"
+  | "not_home";
 
 export type Eligibility = { eligible: true } | { eligible: false; reason: IneligibleReason };
+
+/** Home, where the automatic prompt is designed to appear. */
+export function isHomePath(pathname: string): boolean {
+  return pathname === "/home" || pathname === "/home/";
+}
 
 export function installEligibility(i: EligibilityInput): Eligibility {
   if (i.standalone) return { eligible: false, reason: "standalone" };
@@ -105,6 +111,9 @@ export function installEligibility(i: EligibilityInput): Eligibility {
   if (isImmersivePath(i.pathname)) return { eligible: false, reason: "immersive" };
   if (i.otherPromptOpen) return { eligible: false, reason: "other_prompt" };
   if (i.explicit) return { eligible: true };
+  // fix-r9 item 6 (staging c2ef30cd: the automatic popover covered the profile's membership card): it is drawn for Home
+  // (board V3PwaInstall: beside the navigation, over V3Home), so it asks there only; explicit opens work anywhere.
+  if (!isHomePath(i.pathname)) return { eligible: false, reason: "not_home" };
   if (i.snoozeUntil != null && i.now < i.snoozeUntil) return { eligible: false, reason: "snoozed" };
   if (i.visits < MIN_VISITS && !i.firstGameDone) return { eligible: false, reason: "too_early" };
   return { eligible: true };

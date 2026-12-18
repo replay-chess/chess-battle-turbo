@@ -170,13 +170,16 @@ describe("eligibility", () => {
     assert.deepEqual(installEligibility(input({ snoozeUntil: until, now: until })), { eligible: true });
   });
 
-  it("board routes never show it (§8.6 immersive list), other (app) routes do", () => {
+  it("board routes never show it (§8.6 immersive list); the automatic prompt asks on Home only, explicit opens anywhere", () => {
     for (const p of ["/game/abc", "/review/g1", "/train/bank/session", "/train/puzzles", "/learn/lessons/x", "/practice", "/queue", "/play/online"]) {
       assert.deepEqual(installEligibility(input({ pathname: p })), { eligible: false, reason: "immersive" }, p);
       assert.deepEqual(installEligibility(input({ pathname: p, explicit: true })), { eligible: false, reason: "immersive" }, p);
     }
-    for (const p of ["/home", "/play", "/train", "/train/bank", "/profile", "/settings"]) {
-      assert.deepEqual(installEligibility(input({ pathname: p })), { eligible: true }, p);
+    // fix-r9 item 6: the popover is drawn for Home; elsewhere it covered page content (the profile's membership card).
+    assert.deepEqual(installEligibility(input({ pathname: "/home" })), { eligible: true });
+    for (const p of ["/play", "/train", "/train/bank", "/profile", "/settings"]) {
+      assert.deepEqual(installEligibility(input({ pathname: p })), { eligible: false, reason: "not_home" }, p);
+      assert.deepEqual(installEligibility(input({ pathname: p, explicit: true })), { eligible: true }, p);
     }
   });
 
