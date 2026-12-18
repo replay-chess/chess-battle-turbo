@@ -51,6 +51,23 @@ for (const device of ["desktop-1280", "android"] as const satisfies readonly Coa
         await expect(page.getByTestId("coach-root")).toBeVisible({ timeout: 60_000 });
         await expect(visibleTestId(page, "coach-user-bubble")).toContainText("What’s the plan here?", { timeout: 30_000 });
         await expect(page.getByTestId("coach-bubble").last()).toHaveAttribute("data-verified", "");
+
+        // fix-r8 (A7, staging 59201199: a ply-48 answer's arrows drawn on the ply-16 board): the stored answer draws on its
+        // own position only; at another ply its button opens that position and nothing is drawn there.
+        await page.goto(`/review/${user.ref}/coach?ply=20`, { waitUntil: "domcontentloaded" });
+        await expect(page.getByTestId("coach-root")).toBeVisible({ timeout: 60_000 });
+        await openSheet(page);
+        const elsewhere = page.getByTestId("coach-bubble").last().getByTestId("coach-show-on-board");
+        await expect(elsewhere).toHaveText("Go to This Position", { timeout: 30_000 });
+        await expect(elsewhere).toHaveAttribute("data-elsewhere", "");
+        await expect(page.locator('[data-testid="coach-board"] [data-arrow]')).toHaveCount(0);
+        await elsewhere.click();
+        await expect(page).toHaveURL(/[?&]ply=36\b/, { timeout: 30_000 });
+        await openSheet(page);
+        const here = page.getByTestId("coach-bubble").last().getByTestId("coach-show-on-board");
+        await expect(here).toHaveText("Show on board", { timeout: 30_000 });
+        await here.click();
+        await expect(page.locator('[data-testid="coach-board"] [data-arrow]').first()).toBeAttached({ timeout: 10_000 });
       },
     );
   });

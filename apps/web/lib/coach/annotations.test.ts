@@ -3,7 +3,7 @@
 // arrow of its first sentence with its fourth.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { annotationFrames, moveLabelsOf, sentenceAnnotation } from "./ask.server";
+import { annotationFrames, drawableFromBoard, moveLabelsOf, sentenceAnnotation } from "./ask.server";
 
 // After 1.e4 e6 2.d4: Black to move on move 2, the pawn on e6 (so "e5" is legal here as e6-e5).
 const ASKED = "rnbqkbnr/pppp1ppp/4p3/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2";
@@ -25,6 +25,31 @@ describe("sentence arrows", () => {
     assert.deepEqual(moveLabelsOf("after 1…e5", "e5+"), [{ n: 1, black: true }]);
     assert.deepEqual(moveLabelsOf("e5 is the move", "e5"), []);
     assert.deepEqual(moveLabelsOf("1.e4 e5", "e4"), [{ n: 1, black: false }]);
+  });
+});
+
+// Orchestrator's dev check (59201199): 11…d5 drawn d4→d5, 27…Bg5 e3→g5, 26…f4 f2→f4, 62.Kf5 from the king's square
+// before the line. On a static board only the first move of a line, played from the board's position, is drawn.
+describe("lines of three and more plies, both colours", () => {
+  const arrowsOf = (fen: string, text: string, sans: string[]) =>
+    sentenceAnnotation(text, sans.map(game), { ...ctx, askedFen: fen })?.arrows.map((a) => `${a.from}${a.to}`) ?? [];
+  it("Black to move: only the line's first move; Nf6, legal here but played later in the line, is not drawn", () => {
+    assert.deepEqual(arrowsOf(ASKED, "The line goes 2…d5 3.Nc3 Nf6 4.Bg5.", ["d5", "Nc3", "Nf6", "Bg5"]), ["d7d5"]);
+    assert.deepEqual(arrowsOf(ASKED, "Best is d5 Nc3 Nf6.", ["d5", "Nc3", "Nf6"]), ["d7d5"]);
+  });
+  it("White to move: the same, and a numbered move of another ply draws nothing", () => {
+    const afterE5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
+    assert.deepEqual(arrowsOf(afterE5, "2.Nf3 Nc6 3.Bb5 a6 is the Ruy Lopez.", ["Nf3", "Nc6", "Bb5", "a6"]), ["g1f3"]);
+    assert.deepEqual(arrowsOf(afterE5, "Later 5.Bb5 pinned the knight.", ["Bb5"]), []);
+    assert.deepEqual(arrowsOf(afterE5, "If Nf3, then Nc6 Bb5 follows.", ["Nf3", "Nc6", "Bb5"]), ["g1f3"]);
+  });
+  it("drawableFromBoard: first of a line, the board's own number, or a bare move", () => {
+    const next = { n: 2, black: true };
+    assert.equal(drawableFromBoard("2…d5 3.Nc3", "d5", next), true);
+    assert.equal(drawableFromBoard("2…d5 3.Nc3", "Nc3", next), false);
+    assert.equal(drawableFromBoard("after 11…d5", "d5", next), false);
+    assert.equal(drawableFromBoard("Nf6 and d5 are both fine", "d5", next), true);
+    assert.equal(drawableFromBoard("the pawn on d4 is weak", "Nf6", next), true, "a move the sentence does not spell is judged as before");
   });
 });
 

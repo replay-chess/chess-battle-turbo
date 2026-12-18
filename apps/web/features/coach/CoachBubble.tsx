@@ -39,6 +39,11 @@ export interface BubbleView {
   retryable: boolean;
   /** A stored answer streamed again (`meta.replay`), not a fresh one. */
   replay?: boolean;
+  /**
+   * fix-r8 (A7): the ply the answer is about (a stored message's `ply`; a turn of this screen is about the board's ply,
+   * undefined). Its arrows are drawn from that position, so they are shown only on it.
+   */
+  ply?: number | null;
 }
 
 export function bubbleOfTurn(turn: CoachTurn): BubbleView {
@@ -68,6 +73,7 @@ export function bubbleOfMessage(m: CoachMessageView): BubbleView {
     fallback: m.fallback,
     annotation: m.annotations,
     createdAt: Date.parse(m.createdAt),
+    ply: m.ply,
     retryable: true,
   };
 }
@@ -83,6 +89,8 @@ export interface BubbleActions {
   onRetry: () => void;
   shown: boolean;
   onShow: () => void;
+  /** fix-r8 (A7): the answer is about another position: its button goes there instead of drawing here. */
+  showElsewhere?: boolean;
   listening: boolean | null;
   onListen: () => void;
   onCopy: () => void;
@@ -147,6 +155,7 @@ export function CoachBubble({ view, engineLine, actions }: { view: BubbleView; e
             canShow={view.annotation !== null && view.status === "complete"}
             listening={hasText ? actions.listening : null}
             onShow={actions.onShow}
+            showElsewhere={actions.showElsewhere ?? false}
             onListen={actions.onListen}
             onCopy={actions.onCopy}
             onReport={view.status === "complete" && view.ref ? actions.onReport : null}

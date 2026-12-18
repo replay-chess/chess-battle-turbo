@@ -28,6 +28,7 @@ export function CoachAnswerActions({
   canShow,
   listening,
   onShow,
+  showElsewhere = false,
   onListen,
   onCopy,
   onReport,
@@ -41,6 +42,8 @@ export function CoachAnswerActions({
   /** Listen is offered (flag on, speech available) and whether this answer is being read. */
   listening: boolean | null;
   onShow: () => void;
+  /** fix-r8 (A7): the answer is about another position; the button opens it (its arrows belong there only). */
+  showElsewhere?: boolean;
   onListen: () => void;
   onCopy: () => void;
   /** Null hides the ⋯ menu (flag `coach-feedback` off, or nothing stored to report). */
@@ -62,8 +65,8 @@ export function CoachAnswerActions({
         </span>
       ) : null}
       {canShow ? (
-        <Button variant="secondary" size="sm" className="co-act" pressed={shown} onClick={onShow} data-testid="coach-show-on-board">
-          {shown ? "Hide arrows" : "Show on board"}
+        <Button variant="secondary" size="sm" className="co-act" pressed={shown && !showElsewhere} onClick={onShow} data-testid="coach-show-on-board" data-elsewhere={showElsewhere ? "" : undefined}>
+          {showElsewhere ? "Go to This Position" : shown ? "Hide arrows" : "Show on board"}
         </Button>
       ) : null}
       {listening !== null && voiceOn ? (

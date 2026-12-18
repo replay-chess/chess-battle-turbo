@@ -798,11 +798,11 @@ export function sentenceAnnotation(
   for (const c of checks) {
     const mv = legal.get(c.san);
     if (!mv || arrows.some((a) => a.from === mv.from && a.to === mv.to)) continue;
-    // fix-r8 (A7, staging 59201199: "…resigned after 1…e5" drew e6→e5, a move of ANOTHER position that happened to be
-    // legal here): a move the sentence numbers ("1…e5", "21.Bxc6") is drawn only when that number is the asked
-    // position's own next move; a bare SAN is read in the asked position as before.
-    const labels = moveLabelsOf(text, c.san);
-    if (labels.length > 0 && !labels.some((l) => l.n === Number(full) && l.black === (turn === "b"))) continue;
+    // fix-r8 (A7, staging 59201199: "…resigned after 1…e5" drew e6→e5; 11…d5 drawn d4→d5, 27…Bg5 e3→g5, 62.Kf5 from
+    // the king's square before the line): the board is static, so only a move playable from the position on it is
+    // drawn: the first move of a line (never a later one, whose piece is not on its from-square yet), and, when the
+    // sentence numbers it, only when that number is the asked position's own next move.
+    if (!drawableFromBoard(text, c.san, { n: Number(full), black: turn === "b" })) continue;
     const tone = c.san === ctx.bestSan ? "pv-1" : c.san === ctx.playedSan && ctx.playedBad ? "bad" : "neutral";
     arrows.push({ from: mv.from, to: mv.to, tone });
     if (arrows.length === 4) break;
@@ -819,6 +819,36 @@ export function moveLabelsOf(text: string, san: string): { n: number; black: boo
   const bare = san.replace(/[+#]+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = new RegExp(`(\\d+)(\\.\\.\\.|…|\\.)\\s?${bare}(?![a-zA-Z0-9=])`, "g");
   return [...text.matchAll(re)].map((m) => ({ n: Number(m[1]), black: m[2] !== "." }));
+}
+
+const MOVE_TOKEN = /(?<![A-Za-z0-9….])(?:(\d+)(\.\.\.|…|\.)\s?)?(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?[!?]*(?![a-zA-Z0-9=])/g;
+
+/**
+ * Whether the sentence's `san` may be drawn on the board of the asked position (`next`: its own next move's number and
+ * colour). Moves written one after another ("19.Qd2 Rxf5 20.Bxf5", "Nxd4 Qxd4") form a line: only its first move is
+ * played from the board's position. A numbered move counts only when the number is the board's next move. A move the
+ * sentence does not spell out is judged as before (drawn when legal).
+ */
+export function drawableFromBoard(text: string, san: string, next: { n: number; black: boolean }): boolean {
+  const want = san.replace(/[+#!?]+$/, "");
+  const tokens = [...text.matchAll(MOVE_TOKEN)].map((m) => ({
+    start: m.index!,
+    end: m.index! + m[0].length,
+    san: m[3]!,
+    label: m[1] ? { n: Number(m[1]), black: m[2] !== "." } : null,
+  }));
+  let found = false;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i]!;
+    if (t.san !== want) continue;
+    found = true;
+    const prev = tokens[i - 1];
+    const inLine = !!prev && /^\s*$/.test(text.slice(prev.end, t.start));
+    if (inLine) continue;
+    if (t.label && (t.label.n !== next.n || t.label.black !== next.black)) continue;
+    return true;
+  }
+  return !found;
 }
 
 /** The square a SAN move goes to ("Nxd4" → "d4", "e8=Q+" → "e8"); castling → its file pair; null when unreadable. */
