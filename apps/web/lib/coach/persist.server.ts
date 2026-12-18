@@ -17,7 +17,8 @@
 // test/integration/coach-query-budget.int.test.ts): the partial uniques coach_messages_streaming_key and
 // coach_messages_user_client_key, coach_messages_threadId_createdAt_idx, the PKs and the referenceId uniques.
 // Refs are generated here (Prisma's cuid() default runs in the client, not in SQL), in the wire `Ref` shape.
-import { isFollowUp } from "@repo/chess-analysis/coach/route";
+import { createHash } from "node:crypto";
+import { classifyQuestion, isFollowUp } from "@repo/chess-analysis/coach/route";
 import { newGameRef } from "@repo/db/games";
 import { Prisma } from "@repo/db";
 import { buildAnnotations, buildFallback, buildSentences, parseAnnotations, parseFallback, parseSentences } from "@repo/db/json";
@@ -71,7 +72,31 @@ export type AskInsert = {
   /** Round 10 (item 1): an earlier answer older than this is never reused (the general thread: the newest game finished
    *  or analysed; absent: REUSE_WINDOW_SEC only). */
   reuseSince?: Date | null;
+  /** Coach round 11 (judge 12): a profile-dependent general question is reused only from an answer with this key. */
+  profileKey?: string | null;
 };
+
+/** Question types whose general answer reads the member's profile (weakness, plan, week). */
+const PROFILE_TYPES: ReadonlySet<string> = new Set(["weakness", "study", "week_best"]);
+const PROFILE_WORDS_RE = /\b(?:this week|today|last game)\b/i;
+
+/**
+ * Coach round 11 (judge 12: a reused answer was a day old): a general-thread question whose answer depends on the
+ * member's profile (types weakness, study, week_best, or words "this week", "today", "last game").
+ */
+export function profileDependent(q: { question: string; chipKey: string | null }): boolean {
+  return PROFILE_TYPES.has(classifyQuestion(q.question, { chipKey: q.chipKey })) || PROFILE_WORDS_RE.test(q.question);
+}
+
+/**
+ * The key of the facts a profile-dependent answer was built from: the member's local calendar day and the general
+ * input's profile parts (weakness profile and week plan, Mistake Bank due / mastered counts and theme, the finished and
+ * analysed games). Stored on the answer (`failedRules` "ctx:…", no schema change); a reuse needs the same key, so a new
+ * day, a new game, a changed profile or bank makes it a new question.
+ */
+export function profileReuseKey(day: string, facts: unknown): string {
+  return `ctx:${createHash("sha256").update(JSON.stringify({ day, facts })).digest("hex").slice(0, 16)}`;
+}
 
 /** Round 10 (item 1): how long an identical question is answered from the earlier answer (24 h). */
 export const REUSE_WINDOW_SEC = 24 * 3600;
@@ -178,6 +203,8 @@ export function askPrestreamSql(i: AskInsert): Prisma.Sql {
          AND c.ply IS NOT DISTINCT FROM ${i.ply}::smallint AND c."promptVersion" = ${i.promptVersion}::smallint
          AND c.status = 'COMPLETE'::"CoachMessageStatus" AND c.verified
          AND c."createdAt" >= ${at(reuseFloor(i))}
+         -- Coach round 11 (judge 12): a profile-dependent general answer only with the same day and profile facts.
+         AND (${i.profileKey ?? null}::text IS NULL OR ${i.profileKey ?? null}::text = ANY(c."failedRules"))
        ORDER BY c."createdAt" DESC
        LIMIT 1
     )

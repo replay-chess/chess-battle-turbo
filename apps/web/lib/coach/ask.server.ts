@@ -95,6 +95,8 @@ import {
   answerByClientId,
   newRef,
   reusable,
+  profileDependent,
+  profileReuseKey,
   twinStreamingSql,
   persistFinal,
   historyPairsOf,
@@ -111,7 +113,7 @@ import {
 } from "./persist.server";
 import { answerCost, chargeTokens, modelPrices } from "./pricing";
 import { assemblePrompt, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage, type CacheTtl } from "./prompt";
-import { chatChargeSql, fairUseError, loadQuota, type QuotaResult } from "./quota.server";
+import { chatChargeSql, fairUseError, loadQuota, localDay, zoneOf, type QuotaResult } from "./quota.server";
 import { captureCoachServerEvent, coachCount, coachDistribution, coachRequestSpan, coachSpan, coachSpanDone, reportBreakerTripped, reportCostUnknown, reportZeroCacheRead, type SpanSetter } from "./telemetry.server";
 import { storedEvalOf, type ToolName, type ToolOutcome } from "./tools";
 import { createSseWriter, type SseWriter } from "./sse-writer";
@@ -269,6 +271,8 @@ type Prepared = {
   history: HistoryRow[];
   /** CO-3 chip reuse. */
   reuse: { sentences: Sentence[]; annotations: StoredAnnotations | null } | null;
+  /** Coach round 11 (judge 12): the profile key a profile-dependent general answer is stored with (persist.server.ts). */
+  profileKey?: string | null;
   retry: boolean;
   /** Round 10 (item 10): the attempt being retried was stopped after it showed a chess claim (counted): not again. */
   retryOfCounted?: boolean;
@@ -420,12 +424,21 @@ function rerenderWith(context: Context, question: Question): Recheck {
   };
 }
 
-/** Round 9 follow-up 4e: the next question worth asking after a reused answer (plain words, no chess claim). */
-export function nextStepText(type: string): string {
-  if (type === "threat") return "Next, you can ask how to stop it.";
-  if (type === "trap") return "Next, you can ask where it can go safely.";
-  if (type === "line_explain") return "Next, you can ask for the plan here.";
-  return "Next, you can ask for the engine's line from here, move by move.";
+/**
+ * Round 9 follow-up 4e: the next question worth asking after a reused answer (plain words, no chess claim). Coach round
+ * 11 (judge 12: "Next, you can ask how to stop it." after the thread had asked it): null when the thread already asked
+ * a question of the type it suggests (`asked`: the thread's earlier questions).
+ */
+export function nextStepText(type: string, asked: readonly string[] = []): string | null {
+  const [suggests, text] =
+    type === "threat"
+      ? ["defend", "Next, you can ask how to stop it."]
+      : type === "trap"
+        ? ["safe", "Next, you can ask where it can go safely."]
+        : type === "line_explain"
+          ? ["plan", "Next, you can ask for the plan here."]
+          : ["line_explain", "Next, you can ask for the engine's line from here, move by move."];
+  return asked.some((q) => classifyQuestion(q) === suggests) ? null : text;
 }
 
 // ── CO-3 ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -450,6 +463,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
     whatIfUci: body.whatIfUci ?? null,
   };
   // §10.2: `coach.prestream` (children `coach.usage`, `coach.context`, `coach.insert`; the rate limit ran in route()).
+  let profileKeyOut: string | null = null;
   const { quota, breaker, context, pre } = await coachSpan("coach.prestream", { scope, kind: question.kind, retry: false }, async () => {
     const [quota, breaker, context] = await Promise.all([
       coachSpan("coach.usage", {}, () => loadQuota(deps.db, viewer, ctx.now)),
@@ -470,6 +484,20 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
       throw new ApiError("illegal_moves", { details: { at: 0 }, fields: { whatIfUci: "Not a legal move in this position" } });
     }
     const game = context.game;
+    // Coach round 11 (judge 12): a profile-dependent general question is reused only on the same local day with the
+    // same profile facts (weakness, plan, bank, games).
+    const gi = context.general?.input;
+    const profileKey =
+      gi && profileDependent({ question: question.text, chipKey: question.chipKey })
+        ? profileReuseKey(localDay(ctx.now, zoneOf(viewer.user.timeZone)), {
+            weakness: gi.weakness,
+            bank: gi.bank,
+            finished: (gi.finished ?? []).map((f) => [f.ref, f.analysed, f.endedAt ?? null]),
+            games: gi.recentGames.map((g) => [g.ref, g.endedAt ?? null, g.accuracy ?? null]),
+            since: context.general?.since?.toISOString() ?? null,
+          })
+        : null;
+    profileKeyOut = profileKey;
     try {
       const pre = await coachSpan("coach.insert", {}, () =>
         runPrestream(deps.db, {
@@ -489,6 +517,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
           question: question.text,
           promptVersion: PROMPT_VERSION,
           reuseSince: context.general?.since ?? null,
+          profileKey,
         }),
       );
       return { quota, breaker, context, pre };
@@ -568,6 +597,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
       reuse: pre.reuse
         ? { sentences: pre.reuse.sentences, annotations: pre.reuse.annotations ? { arrows: pre.reuse.annotations.arrows, squares: pre.reuse.annotations.squares, line: pre.reuse.annotations.line } : null }
         : null,
+      profileKey: profileKeyOut,
       retry: false,
       startedAt,
       endRequest,
@@ -1574,8 +1604,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // Round 9 follow-up 4e (#7, #20: the same answer again and nothing more): a reused answer ends with the next step.
     // (Round 10: not on the general thread, where "the engine's line from here" points at no position.)
     if (replay && sentences.length > 0 && sentences.length < COACH_SENTENCES_MAX && p.question.scope === "game") {
-      const next = nextStepText(classifyQuestion(p.question.text, { chipKey: p.question.chipKey }));
-      if (verifySentence(next, storedScope()).ok) {
+      const asked = p.history.filter((h) => h.role === "USER" && typeof h.text === "string").map((h) => h.text as string);
+      const next = nextStepText(classifyQuestion(p.question.text, { chipKey: p.question.chipKey }), asked);
+      if (next && verifySentence(next, storedScope()).ok) {
         const i = sentences.length;
         sentences.push({ t: next, v: true, c: [], a: { k: ["meta.next"] } });
         writer.send("sentence", { i, text: next, verified: true, checks: [] });
@@ -1669,7 +1700,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         firstSentenceMs: o.firstSentenceMs,
         toolRounds: o.toolRounds,
         regenerated: o.regenerated,
-        failedRules: o.failedRules,
+        failedRules: p.profileKey ? [...o.failedRules, p.profileKey] : o.failedRules,
         promptVersion: PROMPT_VERSION,
         day: p.quota.today,
         counted,
