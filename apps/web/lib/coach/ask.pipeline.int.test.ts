@@ -186,9 +186,9 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       // Round 7: the server's direct answer to "why was it a miss" (route why_bad: the grade, what the engine's move kept
       // against what the move left, what it allowed) comes first, with the model's first usable claim; the model's own
       // claims follow, a claim whose facts were said is dropped and the "and" that joined it goes with it.
-      assert.deepEqual(stored.map((x) => x.a?.k), [["move.36.grade"], ["move.36.compare"], ["move.36.allowed"], ["line.best.36.line"]]);
+      assert.deepEqual(stored.map((x) => x.a?.k), [["move.36.grade"], ["move.36.compare"], ["move.36.allowed"], ["move.36.bestfx.hits"], ["line.best.36.line"]]);
       // (Round 8: "Before 19.Qd2 you were clearly better." is not said after the comparison, which says that eval.)
-      assert.deepEqual(stored.map((x) => [x.a?.l ?? null, x.a?.j ?? null]), [[null, null], [null, null], [null, null], [null, null]]);
+      assert.deepEqual(stored.map((x) => [x.a?.l ?? null, x.a?.j ?? null]), [[null, null], [null, null], [null, null], [null, null], [null, null]]);
       assert.deepEqual(stored.map((x) => x.t), framesOf(r.frames, "sentence").map((f) => f.data.text));
       assert.ok(framesOf(r.frames, "sentence").every((f) => f.data.checks.length > 0), "every sentence carries the moves it checked (the chips)");
       // The follow-up's prompt: the first exchange comes back as its question and the KEYS shown, never the sentences.
@@ -202,7 +202,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       assert.equal(metaOf(follow).threadRef, metaOf(r).threadRef, "one thread per game");
       assert.equal((await w.usageDay(m, day())).questions, 2);
       const history = seen[0]!.filter((x) => x.role === "assistant");
-      assert.deepEqual(history.map((x) => JSON.parse(String(x.content))), [{ shown: ["move.36.grade", "move.36.compare", "move.36.allowed", "line.best.36.line"] }]);
+      assert.deepEqual(history.map((x) => JSON.parse(String(x.content))), [{ shown: ["move.36.grade", "move.36.compare", "move.36.allowed", "move.36.bestfx.hits", "line.best.36.line"] }]);
       // (The claims themselves are in the prompt as the catalogue; the coach's own past turn holds keys only.)
       for (const t of stored.map((x) => x.t)) assert.ok(!JSON.stringify(history).includes(t), `the shown sentence came back as prose: ${t}`);
     });
@@ -249,7 +249,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       // move kept, what the move allowed); the model's claims those repeat are not said again.
       assert.deepEqual(s.slice(0, 3), [
         "19.Qd2 was a miss.",
-        "19.Rxf5 would have kept you clearly better (+2.9 for White); after 19.Qd2 you were slightly worse (−0.6 for White).",
+        "19.Rxf5 would have kept it at about +2.9 for White; after 19.Qd2 it was about −0.6 for White.", // (round 11: band boundary)
         "After 19.Qd2 your opponent's best reply is 19…Bh7.",
       ], r.text);
       assert.equal(framesOf(r.frames, "retract").length, 0, "nothing shown was taken back");
@@ -274,8 +274,11 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       // The mock's first claim brings the server's direct answer (round 7); the claim cut by max_tokens is never parsed.
       assert.deepEqual(framesOf(r.frames, "sentence").map((f) => f.data.text), [
         "19.Qd2 was a miss.",
-        "19.Rxf5 would have kept you clearly better (+2.9 for White); after 19.Qd2 you were slightly worse (−0.6 for White).",
+        "19.Rxf5 would have kept it at about +2.9 for White; after 19.Qd2 it was about −0.6 for White.", // (round 11: band boundary)
         "After 19.Qd2 your opponent's best reply is 19…Bh7.",
+        // (Round 11: what the better move does, and its line, are part of the direct answer.)
+        "After 19.Rxf5 your rook on f5 attacks the knight on f6.",
+        "The engine's best line from here is 19.Rxf5 Bh2+ 20.Kh1.",
       ]);
       assert.deepEqual(done(r), { verified: true, counted: true, truncated: true, stopped: false });
     });
@@ -294,7 +297,8 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       const { m, game } = await fresh("pl-total");
       const r = await checked(await w.ask(m, g01Ask(game), { fault: "slow", deps: { timeouts: { firstSentenceMs: 5_000, totalMs: 2_600, toolBudgetMs: 20_000 } } }), m, game);
       const n = framesOf(r.frames, "sentence").length;
-      assert.ok(n >= 1 && n < 4, `${n} sentences`);
+      // (Round 11: the direct answer is 5 sentences: the better move's effect and its line were added.)
+      assert.ok(n >= 1 && n < 6, `${n} sentences`);
       assert.deepEqual(done(r), { verified: true, counted: true, truncated: true, stopped: false });
     });
 
@@ -343,7 +347,8 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       // The slow mock sends one item a second; its first claim brings the server's 3-sentence direct answer at once
       // (round 7), and the 600 ms poll stops it before the 5-sentence answer ends. Before round 6 the beacon was read
       // only at the 3rd sentence (and never in a shorter answer).
-      assert.ok(shown >= 1 && shown <= 3, `stopped within a poll (${shown} sentences)`);
+      // (Round 11: the direct answer is 5 sentences now: the better move's effect and its line added.)
+      assert.ok(shown >= 1 && shown <= 5, `stopped within a poll (${shown} sentences)`);
       // (Round 9 item J: stopped after a chess claim was shown, so it counts.)
       assert.deepEqual(done(r), { verified: true, counted: true, truncated: true, stopped: true });
       assert.equal(frameOf(r.frames, "quota"), undefined);
@@ -681,7 +686,7 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
       // Each valid claim its own sentence (the refused connective takes nothing with it), the last led by "In short,".
       // (Round 7: the server's direct answer comes first; the engine's choice, said by "compare", is not said again.)
       const shown = storedSentences(await w.coachRow(metaOf(r).coachMessageRef));
-      assert.deepEqual(shown.map((x) => x.a), [{ k: ["move.36.grade"] }, { k: ["move.36.compare"] }, { k: ["move.36.allowed"] }, { k: ["line.best.36.line"], l: "In short," }]);
+      assert.deepEqual(shown.map((x) => x.a), [{ k: ["move.36.grade"] }, { k: ["move.36.compare"] }, { k: ["move.36.allowed"] }, { k: ["move.36.bestfx.hits"] }, { k: ["line.best.36.line"] }]);
       assert.ok(framesOf(r.frames, "sentence").every((f) => !/rook wins|t999/.test(f.data.text)));
       assert.deepEqual(done(r), { verified: true, counted: true, truncated: false, stopped: false });
       assert.equal((await ctl.state()).requests.length - before, 1, "no regenerate after something was shown");
