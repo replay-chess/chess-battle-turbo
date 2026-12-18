@@ -41,14 +41,18 @@ async function walk(
   // 44.3%: the largest drop, but still holdable), which the old summary's "turned on move 19" named (fix-r8).
   const coach = page.getByTestId("coach-line");
   await expect(coach).toBeVisible();
+  // (Merge of fix-r8 and coach round 11: whichever text is stored (the model's, the server-composed one or the template),
+  // the sentence about the turning point names the decisive move and its move number; no other move is called decisive.)
   const sentences = coach.locator(".rv-sent");
-  await expect(sentences.first()).toHaveText(/resigned/);
   const decided = gameDecisiveLabel();
-  const esc = decided.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  await expect(coach).toContainText(new RegExp(`decided by ${esc}|${esc} decided the game`));
-  // No sentence calls any other move the decisive one.
-  for (const t of await sentences.allTextContents()) {
-    if (/decided/.test(t)) expect(t, "the decisive sentence names the decisive move").toContain(decided);
+  const m = /^(\d+)[.…]+\s*(.+)$/.exec(decided);
+  expect(m, `decisive label ${decided}`).not.toBeNull();
+  const [, moveNo, san] = m!;
+  const turning = (await sentences.allTextContents()).filter((t) => /decided|turned on/.test(t));
+  expect(turning.length, "one sentence names the turning point").toBeGreaterThan(0);
+  for (const t of turning) {
+    expect(t, "the turning-point sentence names the decisive move").toContain(san!);
+    expect(t, "the turning-point sentence names its move number").toContain(moveNo!);
   }
   await noDocumentScroll(page);
 

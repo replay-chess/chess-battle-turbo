@@ -7,6 +7,10 @@ import {
   applyReviewTextPatch,
   reviewTextOutcome,
   reviewTextSql,
+  keepShownSummary,
+  namesMove,
+  REVIEW_TEXT_STATUS_RANK,
+  statusRank,
   validateReviewTextInput,
   type ReviewTextInput,
 } from "./review-text";
@@ -63,7 +67,10 @@ describe("review-text: input rules", () => {
     assert.throws(() => v({ moments: [{ ply: 32, why: [] }] }));
     assert.throws(() => v({ moments: [{ ply: 32, plan: { attack: "a", defend: "d" } }] }));
     assert.throws(() => v({ moments: [{ ply: 32 }, { ply: 32 }] }), /twice/);
-    assert.throws(() => v({ headline: "not a text field this writer may touch" }));
+    // (Coach round 11, judge 9: the headline is rewritten with the text by today's rule, ≤ 80 like P3's; isClean is not.)
+    v({ headline: "Opponent’s Qa4 decided it · move 12" });
+    assert.throws(() => v({ headline: "x".repeat(81) }));
+    assert.throws(() => v({ isClean: true }));
     assert.throws(() => v({ moments: [{ ply: 32, judgement: 1 }] }));
     assert.throws(() => v({ bestDecision: "x".repeat(201) }));
   });
@@ -136,11 +143,42 @@ describe("review-text: statement and outcome", () => {
     }
   });
 
-  it("round 9 clean-up item 1: compare-and-set on the locked row: a write that is not READY never replaces READY of its version", () => {
+  it("round 9 clean-up item 1 / round 11 (judge 10): compare-and-set on the locked row by status rank within a prompt version", () => {
     const sql = reviewTextSql({ gameId: 1n, color: "w", promptVersion: 6, model: null, source: "template", textStatus: "COMPOSED", patch: { summary: [] } });
-    assert.match(sql.text, /NOT \(\$\d+::boolean AND cur\."textStatus" = 'READY'\s+AND cur\."promptVersion" IS NOT NULL AND cur\."promptVersion" >= \$\d+::smallint\)/);
-    assert.ok(sql.values.includes(true), "a COMPOSED write is guarded");
+    assert.match(sql.text, /NOT \(cur\."promptVersion" IS NOT NULL AND cur\."promptVersion" >= \$\d+::smallint\s+AND \(CASE cur\."textStatus" WHEN 'READY' THEN 4 WHEN 'FALLBACK' THEN 3 WHEN 'COMPOSED' THEN 2 WHEN 'TEMPLATE' THEN 1 ELSE 0 END\) > \$\d+::int\)/);
+    assert.ok(sql.values.includes(REVIEW_TEXT_STATUS_RANK.COMPOSED));
     const ready = reviewTextSql({ gameId: 1n, color: "w", promptVersion: 6, model: "m", source: "llm", textStatus: "READY", patch: { summary: [] } });
-    assert.ok(!ready.values.includes(true), "a READY write is not");
+    assert.ok(ready.values.includes(4), "a READY write is never outranked");
+  });
+
+  it("round 11 (judge 10): a worse status never replaces text of the same prompt version (text_kept); a better one and a newer version do", () => {
+    const row = { found: 1, hasContent: 1, storedPv: 7, unknownPlies: 0, bytes: 2100, written: 0 };
+    assert.deepEqual(reviewTextOutcome({ ...row, storedStatus: "FALLBACK" }, 7, "COMPOSED"), { written: false, reason: "text_kept" });
+    assert.deepEqual(reviewTextOutcome({ ...row, storedStatus: "COMPOSED" }, 7, "TEMPLATE"), { written: false, reason: "text_kept" });
+    assert.deepEqual(reviewTextOutcome({ ...row, storedStatus: "READY" }, 7, "FALLBACK"), { written: false, reason: "ready_kept" });
+    assert.deepEqual(REVIEW_TEXT_STATUS_RANK, { TEMPLATE: 1, COMPOSED: 2, FALLBACK: 3, READY: 4 });
+    assert.equal(statusRank("PENDING"), 0);
+    assert.equal(statusRank(null), 0);
+  });
+
+  it("round 11 (judge 10): a rewrite never turns a shown verified summary that names a move into a counts-only one", () => {
+    const shown = { summary: [{ t: "You resigned after 40.Kg1.", v: true }, { t: "34.Qf2 was a blunder: the engine's choice there was 34.Qh4.", v: true }, { t: "You made 1 blunder and 2 mistakes.", v: true }] };
+    const countsOnly = { summary: [{ t: "You resigned after 40.Kg1.", v: true }, { t: "You made 1 blunder and 2 mistakes.", v: true }], coachLine: { t: "x", v: true } };
+    assert.deepEqual(keepShownSummary(countsOnly, shown), { coachLine: { t: "x", v: true } }, "the shown summary stays; the rest is written");
+    const named = { summary: [{ t: "12…Qa4 decided the game.", v: true }, { t: "You made 1 blunder.", v: true }] };
+    assert.equal(keepShownSummary(named, shown), named, "a summary that names a move replaces it");
+    assert.equal(keepShownSummary(countsOnly, { summary: shown.summary.map((x) => ({ ...x, v: false })) }), countsOnly, "unverified template text is replaced");
+    assert.equal(keepShownSummary(countsOnly, { summary: [{ t: "You made 3 mistakes.", v: true }] }), countsOnly, "counts over counts");
+    assert.equal(keepShownSummary(countsOnly, null), countsOnly);
+    assert.ok(namesMove([{ t: "34.e5 was a mistake." }]) && namesMove([{ t: "bxa4 wins the queen." }]) && !namesMove([{ t: "You resigned after 23…Kg8." }]));
+  });
+
+  it("round 11 (judge 9): a headline in the patch goes to the document and to game_players.headline, only when the text is written", () => {
+    const sql = reviewTextSql({ gameId: 1n, color: "w", promptVersion: 6, model: null, source: "template", textStatus: "COMPOSED", patch: { headline: "Opponent’s Qa4 decided it · move 12" } });
+    assert.match(sql.text, /UPDATE game_players gp SET headline = \$\d+::text/);
+    assert.match(sql.text, /EXISTS \(SELECT 1 FROM upd\)/);
+    assert.ok(sql.values.includes("Opponent’s Qa4 decided it · move 12"));
+    assert.equal(applyReviewTextPatch(content, { headline: "Opponent’s Qa4 decided it · move 12" }, "template")!.headline, "Opponent’s Qa4 decided it · move 12");
+    assert.throws(() => reviewTextSql({ gameId: 1n, color: "w", promptVersion: 6, model: null, source: "template", textStatus: "COMPOSED", patch: { headline: "x".repeat(81) } }));
   });
 });

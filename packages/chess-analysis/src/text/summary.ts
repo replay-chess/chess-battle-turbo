@@ -22,7 +22,7 @@
 import type { GradeRule } from "../classify";
 import { evalFor, isMateEval, J, moveNo, type Color, type JudgementCode } from "../codec";
 import { cleanLossLine, type CleanLossEnd } from "./clean";
-import { COLOR_NAME, hangingPiece, other, play, replyLoss, sentence, tradePhrase, type Sentence } from "./facts";
+import { APOS, COLOR_NAME, hangingPiece, other, play, replyLoss, sentence, tradePhrase, type Sentence } from "./facts";
 import { PHASE_NAMES } from "./phase";
 
 /** A phase must be this many points above the game accuracy to be called the strongest part. */
@@ -88,6 +88,14 @@ export function turningPointSentence(t: TurningPointInput): string {
   const played = play(t.fenBefore, t.playedUci);
   if (!played) throw new RangeError(`illegal move ${t.playedUci} in ${t.fenBefore}`);
   return `The game turned on move ${moveNo(t.ply, t.startPly)}, when ${played.move.san} ${turningPointFact(t)}.`;
+}
+
+/**
+ * Coach round 11 (judge 9): a won game decided by the opponent's move (text/decided.ts): "The game was decided on move
+ * 12 by your opponent’s Qa4." (the archive headline names the same move).
+ */
+export function opponentDecidedSentence(ply: number, startPly: number, san: string): string {
+  return `The game was decided on move ${moveNo(ply, startPly)} by your opponent${APOS}s ${san}.`;
 }
 
 export interface SummaryInput {

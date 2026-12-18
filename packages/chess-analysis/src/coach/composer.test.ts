@@ -311,7 +311,7 @@ describe("negative fixtures from run 5 (doubtful statements the renderer must ne
     const cat = questionCatalogue("run5-22", "typed", "x");
     const m = cat.claims.find((c) => c.key === "line.best.0.mat.3")!;
     // (Round 9 item F: from an unequal start, the change the line causes, with the verdict and its reason.)
-    assert.match(m.text, /gives up a queen for a knight, though the engine rates it \+5\.0 for White(?:: your pawn on d7 is one step from promoting)?\.$/);
+    assert.match(m.text, /costs you a queen for a knight, though the engine rates it \+5\.0 for White(?:: your pawn on d7 is one step from promoting)?\.$/);
   });
   it("a defended piece is never \"hanging\"; a what-if piece that is simply taken never \"forks\"", () => {
     const cat = questionCatalogue("run5-22", "typed", "What if 22.Qxe6?");

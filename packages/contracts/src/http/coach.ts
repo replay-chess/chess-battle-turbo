@@ -139,6 +139,11 @@ export const CoachMessageView = z.object({
   annotations: Annotation.nullable(),
   rating: CoachRating.nullable(),
   createdAt: IsoDateTime,
+  /**
+   * Round 11 (judge 13): CO-4 can answer this message again (a fallback, failed or stopped answer of the current prompt
+   * version, with its question). Absent (an older server) reads as true; the page shows Try again only when true.
+   */
+  retryable: z.boolean().optional(),
 });
 export type CoachMessageView = z.infer<typeof CoachMessageView>;
 

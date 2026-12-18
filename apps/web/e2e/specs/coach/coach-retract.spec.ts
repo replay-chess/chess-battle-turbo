@@ -42,8 +42,9 @@ test.describe("coach retract on desktop-1440", () => {
       await expect(bubble).toHaveAttribute("data-verified", "");
       // Round 7: the first valid claim brings the server's direct answer (the grade, what the engine's move kept, what
       // the move allowed). Round 8: the second valid claim ("Before 19.Qd2 you were clearly better.") repeats the eval
-      // the comparison said, so it is dropped: three sentences.
-      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(3);
+      // the comparison said, so it is dropped. Round 11: the direct answer also says what the better move does and its
+      // line: five sentences.
+      await expect(bubble.locator('[data-testid="coach-sentence"]')).toHaveCount(5);
       await expect(bubble).not.toContainText(BAD);
       const counts = await page.evaluate(() => (window as unknown as { __counts: number[] }).__counts);
       const shown = counts.filter((c) => c > 0);

@@ -18,6 +18,7 @@ import { after, before, describe, it } from "node:test";
 import { ErrorEnvelope } from "@repo/contracts/http/envelope";
 import { FAKE_CHAT_MODEL, openrouterFakeAt } from "../../../e2e/mocks/openrouter-client";
 import { createOpenRouterFake } from "../../../e2e/mocks/openrouter-server";
+import { PROMPT_VERSION } from "@/lib/coach/prompts/system-v1";
 import { askWorld, engineWorker, frameOf, framesOf, g01Ask, type Member } from "./ask-world";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -73,7 +74,7 @@ describe("CO-3 ask (Postgres, SSE)", { skip: url ? false : "TEST_DATABASE_URL no
     assert.equal(row.status, "COMPLETE");
     assert.equal(row.verified, true);
     assert.equal(row.model, "mock");
-    assert.equal(row.promptVersion, 11, "coach round 10: PROMPT_VERSION 11");
+    assert.equal(row.promptVersion, PROMPT_VERSION, "the row carries today's PROMPT_VERSION");
     assert.ok((row.firstSentenceMs ?? -1) >= 0);
     assert.ok((row.costMicroUsd ?? 0) > 0);
     assert.deepEqual(

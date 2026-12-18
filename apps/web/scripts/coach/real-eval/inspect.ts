@@ -10,7 +10,7 @@ import { poolEmail } from "../../../e2e/fixtures/users";
 
 const [key, member, filter, plyArg] = process.argv.slice(2);
 const url = process.env.DATABASE_URL ?? "";
-if (!/@(127\.0\.0\.1|localhost):56700\//.test(url)) throw new Error("refusing: local rc-coachcat-dev-pg only");
+if (!new RegExp(`@(127\\.0\\.0\\.1|localhost):${process.env.EVAL_PG_PORT ?? "56700"}/`).test(url)) throw new Error("refusing: local rc-coachcat-dev-pg only");
 const world = JSON.parse(readFileSync(process.env.R9_EVAL_WORLD ?? "", "utf8")) as { keys: Record<string, string> };
 const db = new PrismaClient({ datasourceUrl: url });
 void (async () => {

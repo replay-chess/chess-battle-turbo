@@ -5,7 +5,7 @@
 // and a READY weakness profile, through scripts/dev/personas.ts) so the general-thread questions have data.
 //
 //   EVAL A (pool user 23): the Pirc import (won, Black), cmxpp6v81 (lost, White), cmxpxj6it (won, White), and the most
-//                          recent game cmxqq86sq (lost by resignation, White) left UNANALYSED (item G: "last game").
+//                          recent game cmxqq86sq (lost by resignation, White), analysed since round 11 (as on dev).
 //   EVAL B (pool user 22): the persona games, the C54 Giuoco Pianissimo (White, draw) and cmxqq86sq as its opponent.
 //
 // Local throwaway Postgres only (the guard refuses any other host). Run from apps/web with the stack env loaded:
@@ -29,7 +29,7 @@ const GAMES = JSON.parse(readFileSync(path.resolve(here, "../../../../../package
 };
 
 const url = process.env.DIRECT_URL || process.env.DATABASE_URL || "";
-if (!/@(127\.0\.0\.1|localhost):56700\//.test(url) || /neon\.tech/.test(url)) throw new Error("refusing: not the local rc-coachcat-dev-pg database");
+if (!new RegExp(`@(127\\.0\\.0\\.1|localhost):${process.env.EVAL_PG_PORT ?? "56700"}/`).test(url) || /neon\.tech/.test(url)) throw new Error("refusing: not the local rc-coachcat-dev-pg database");
 const db = new PrismaClient({ datasourceUrl: url });
 
 const emailA = poolEmail(23);
@@ -80,7 +80,9 @@ async function main(): Promise<void> {
     // The most recent game of both: A (White) resigned against B; NOT analysed (item G).
     {
       f: buildFixture({ key: "r9-rated-last", scope: A.ref, member: A, memberColor: "w", opponent: { kind: "member", member: { ...B, rating: 1700 } }, mode: "ONLINE", startFen: INITIAL_FEN, moves: movesOf("cmxqq86sq"), tc: blitz, outcome: "BLACK", method: "RESIGNATION", completedAt: ago(30), analysis: { kind: "none" }, tag: "r9-eval" }),
-      analyse: false,
+      // Round 11: analysed, as on dev (the judge's run 10: B's review of this game names "Your finest move of the game
+      // was 10…Kg7"; A's last game is the analysed 9.Nxg5 game, as in round 10's world).
+      analyse: true,
     },
   ];
   await writeFixtures(db, fixtures.map((x) => x.f));

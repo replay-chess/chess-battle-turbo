@@ -35,7 +35,7 @@ export interface BubbleView {
   fallback: CoachFallbackView | null;
   annotation: Annotation | null;
   createdAt: number;
-  /** A failed stream that may be tried again. */
+  /** A failed stream, fallback or stopped answer that may be tried again (CO-4 can answer it). */
   retryable: boolean;
   /** A stored answer streamed again (`meta.replay`), not a fresh one. */
   replay?: boolean;
@@ -74,7 +74,8 @@ export function bubbleOfMessage(m: CoachMessageView): BubbleView {
     annotation: m.annotations,
     createdAt: Date.parse(m.createdAt),
     ply: m.ply,
-    retryable: true,
+    // Round 11 (judge 13): Try again only for an answer the server can answer again (an older payload: as before).
+    retryable: m.retryable ?? true,
   };
 }
 
@@ -133,7 +134,7 @@ export function CoachBubble({ view, engineLine, actions }: { view: BubbleView; e
             text={fallbackLines(view.fallback.text)[0]}
             reasonLine={fallbackLines(view.fallback.text)[1]}
             engineLine={view.fallback.engineLine}
-            onRetry={actions.onRetry}
+            onRetry={view.retryable ? actions.onRetry : undefined}
             retryDisabled={!actions.canRetry}
             testId="coach-fallback"
           />
@@ -161,7 +162,7 @@ export function CoachBubble({ view, engineLine, actions }: { view: BubbleView; e
             onReport={view.status === "complete" && view.ref ? actions.onReport : null}
           />
         ) : null}
-        {view.status === "stopped" ? (
+        {view.status === "stopped" && view.retryable ? (
           <Button
             variant="secondary"
             size="sm"

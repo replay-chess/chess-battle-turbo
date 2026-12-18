@@ -121,7 +121,10 @@ describe("round 10 (run 9): opening, repetition, evals", () => {
     const late = buildGameCatalogue(game("cmxpp6v81", "w", { base: 360 }), { ply: 28, question: { kind: "typed", text: "What is the usual plan for White in this opening?" } });
     const r = routeQuestion(late.claims, { text: "What is the usual plan for White in this opening?", ply: 28 });
     assert.equal(r.required[0], "game.opening");
-    assert.equal(text(late, "game.opening_over"), "This position is from move 15, so the opening phase of this game is over.");
+    // (Round 11, judge run 10 finding 8: "the opening phase is over" is no answer; past move 12 the plan comes from the
+    // position, said as such, and still no middlegame file list.)
+    assert.equal(text(late, "game.opening_over"), undefined);
+    assert.ok(r.required.includes("plan.basis"), r.required.join(","));
     assert.ok(!late.claims.some((c) => c.key === "struct.files" || c.key.startsWith("struct.break.")));
     assert.ok(r.noExtra);
     const early = buildGameCatalogue(game("cmxpp6v81", "w", { base: 30 }), { ply: 10, question: { kind: "typed", text: "What is the usual plan in this opening?" } });
@@ -148,10 +151,13 @@ describe("round 10 (run 9): opening, repetition, evals", () => {
   });
 
   it("5: a line's eval is the eval of THAT line (V3): the position's eval after another line is refused", () => {
-    const input = game("cmxpp6v81", "w", { base: 400, best: { 28: "d4e6" }, lines: { 28: { pv: "d4e6 d6d1 a1d1 e8f7 e6d8 f7f8", e: 280 } } });
+    const input = game("cmxpp6v81", "w", { base: 400, best: { 28: "d4e6" }, lines: { 28: { pv: "d4e6 d6d1 a1d1 e8f7 e6d8 f7f8", e: 280 }, 29: { pv: "d6e7 d4e6 e8f7 e4d6" } } });
+    // (Round 11, finding 1: the move played here, 15.Ne4, is better by the analysis' own eval (+4.0 after it) than the
+    // stored best 15.Nxe6 searched at +2.8: 15.Ne4 is the engine's choice, and its line carries its own eval.)
     const cat = buildGameCatalogue(input, { ply: 28, question: { kind: "typed", text: "What is the plan here?" } });
-    assert.match(text(cat, "line.best.28.line") ?? "", /about \+2\.8 for White\.$/);
-    const bad = (text(cat, "line.best.28.line") ?? "").replace("+2.8", "+4.0");
+    assert.match(text(cat, "line.best.28.line") ?? "", /15\.Ne4 .*about \+4\.0 for White\.$/);
+    assert.ok(!cat.claims.some((c) => /engine's (?:line|choice|best)[^.]*15\.Nxe6|15\.Nxe6[^.]*engine's choice/.test(c.text)), "15.Nxe6 is never the engine's choice");
+    const bad = (text(cat, "line.best.28.line") ?? "").replace("+4.0", "+2.8");
     assert.equal(verifySentence(bad, cat.verifyScope).ok, false, bad);
     assert.equal(verifySentence(text(cat, "line.best.28.line")!, cat.verifyScope).ok, true);
   });
@@ -169,10 +175,13 @@ describe("round 10 (run 9): what-ifs and threats", () => {
 
   it("6: a what-if that loses a piece within its line says so, and is never 'a slower move' (run 9 #11)", () => {
     const pv = uciOf(fen, ["Qd3", "O-O-O", "Qe3", "Bd7", "Rad1", "Qe5", "Nxc6", "Qxe3", "Nb5", "bxc6", "Nxa7+", "Kb7"]);
+    // (Round 11, scorers r11a/r11b: "18…Qxe3 wins your queen" was false: 19.fxe3 takes back, and the line's own eval,
+    // −2.8, is no queen down. A capture that can be taken straight back is no lost piece unless the line shows the
+    // take-back refused.)
     const lost = pvLoss(fen, pv, "w", "w");
-    assert.ok(lost && lost.piece === "q", JSON.stringify(lost));
+    assert.ok(!lost || lost.piece !== "q", JSON.stringify(lost?.label));
     const cat = buildGameCatalogue(input, { ply: 28, question: { kind: "whatif", text: "What if 15.Qd3?" }, whatIf: { kind: "legal", fen, uci: pv[0]!, anchor: null, replyPv: pv.slice(1), eval: -280, baseEval: 360, basePv: null } });
-    assert.match(text(cat, "whatif.loses_piece") ?? "", /your queen on e3/);
+    assert.ok(!/wins your queen/.test(text(cat, "whatif.loses_piece") ?? ""), text(cat, "whatif.loses_piece"));
     assert.equal(text(cat, "whatif.slower"), undefined);
     // Live run r10b (14.Nh4 in the C54 game): a queen trade at the end of the line is no "wins your queen".
     const c54 = game("cmx8dwallo", "w", { base: 40 });

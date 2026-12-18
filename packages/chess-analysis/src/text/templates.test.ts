@@ -28,12 +28,14 @@ const GAME_SNAPSHOT: ReviewContent = {
   summary: [
     s("You played at 78 accuracy; your opponent at 85."),
     s("Your opening was the strongest part (96)."),
-    s("The game turned on move 19, when Qd2 missed Rxf5."),
+    // (Coach round 11, judge 9: the turning point and the headline name the move that decided the game, 21.Bxc6, as
+    // the coach's "decisive" claim does; 19.Qd2's miss is still a key moment.)
+    s("The game turned on move 21, when Bxc6 lost a bishop for a pawn."),
     s("3 moments are worth a second look."),
   ],
-  coachLine: s("The game turned on move 19, when Qd2 missed Rxf5."),
+  coachLine: s("The game turned on move 21, when Bxc6 lost a bishop for a pawn."),
   phaseLine: "Opening solid · middlegame lost the thread · endgame not reached",
-  headline: "Missed Rxf5 · move 19",
+  headline: "Dropped a bishop · move 21",
   isClean: false,
   bestPly: 34,
   bestDecision: "Your best decision: 18.fxe3.",

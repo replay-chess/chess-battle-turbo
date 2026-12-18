@@ -164,6 +164,24 @@ export function recentGamesSql(viewerId: bigint, now: Date, limit: number): Pris
      LIMIT ${limit}::int`;
 }
 
+/**
+ * Round 11 (judge run 10, finding 2: "None of your analysed games from this week has a standout move" while the review of
+ * a game of that week named its finest move): every analysed game the viewer finished in the last 7 days, newest first,
+ * for "my best move this week" (the five newest analysed games are not the week when more were played since).
+ */
+export function weekGamesSql(viewerId: bigint, now: Date, limit: number): Prisma.Sql {
+  return Prisma.sql`
+    SELECT ${GAME_COLUMNS}, NULL::text AS "legendName"
+      FROM game_players gp
+      JOIN games g ON g.id = gp."gameId"
+      JOIN game_analyses a ON a."gameId" = gp."gameId"
+      LEFT JOIN player_reviews pr ON pr."gameId" = gp."gameId" AND pr.color = gp.color
+     WHERE gp."userId" = ${viewerId} AND gp."endedAt" IS NOT NULL AND gp."endedAt" >= ${at(now)} - interval '7 days'
+       AND g."analysisStatus" = 'DONE'::"AnalysisStatus"
+     ORDER BY gp."endedAt" DESC, gp."gameId" DESC
+     LIMIT ${limit}::int`;
+}
+
 const RESULTS: Readonly<Record<string, "win" | "loss" | "draw">> = { WIN: "win", LOSS: "loss", DRAW: "draw" };
 
 function analysisStatusOf(status: string, hasAnalysis: boolean): AnalysisStatusName {
@@ -329,6 +347,12 @@ export async function loadRecentGames(
     finished: (Array.isArray(list) ? list : []).map(finishedOf),
     analysedAt: rows.map((r) => asDate(r.analysedAt ?? null)),
   };
+}
+
+/** Round 11 (finding 2): the viewer's analysed games of the last 7 days (general scope), newest first. */
+export async function loadWeekGames(db: Db, viewer: Pick<Viewer, "id">, now: Date, limit: number): Promise<RecentGameInput[]> {
+  const rows = await db.$queryRaw<CoachGameRow[]>(weekGamesSql(viewer.id, now, limit));
+  return rows.map(coachGameOf).map(recentGameInput);
 }
 
 /**

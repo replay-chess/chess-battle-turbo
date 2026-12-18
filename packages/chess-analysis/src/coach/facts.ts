@@ -1124,7 +1124,19 @@ export interface GeneralInput {
   bank: { due: number; mastered: number; topTheme: string | null } | null;
   /** Opening names an `opening_lookup` tool returned. */
   openingLookups?: readonly string[];
+  /**
+   * Round 11 (judge run 10, finding 2: "None of your analysed games from this week has a standout move" while the
+   * member's review of a game of that week named "Your finest move of the game was 10…Kg7"): every analysed game of the
+   * last 7 days, newest first (≤ WEEK_GAMES), not only the five newest analysed ones; the week's best move is chosen
+   * among them with the review's own rule (`positivePly`).
+   */
+  weekGames?: readonly RecentGameInput[];
+  /** Round 11: the member's IANA time zone (a game of the week outside the five newest is named by its date). */
+  timeZone?: string | null;
 }
+
+/** Round 11: the most games of the week the general thread reads. */
+export const WEEK_GAMES = 30;
 
 export interface GeneralFacts {
   v: 1;
@@ -1230,6 +1242,12 @@ export function buildGeneralScope(input: GeneralInput, askedFen: string, userCol
     for (const o of allowedOpeningsOf(cleanOpening(g.opening)?.name)) if (!openings.includes(o)) openings.push(o);
   }
   for (const o of input.openingLookups ?? []) for (const a of allowedOpeningsOf(o)) if (!openings.includes(a)) openings.push(a);
+  // Round 11: the week's other analysed games (the week's best move may come from one of them).
+  for (const g of (input.weekGames ?? []).slice(0, WEEK_GAMES)) {
+    if (input.recentGames.slice(0, GENERAL_GAMES).some((x) => x.ref === g.ref)) continue;
+    const r = replayOf(g);
+    lines.push({ source: "game", fen: g.startFen, uci: r.uci, startEval: g.evals[0] ?? null, evalsAfter: r.uci.map((_, k) => g.evals[k + 1] ?? null), judgements: r.uci.map((_, k) => g.judgements[k] ?? 0), startPly: g.startPly, id: `game/${g.ref}` });
+  }
   // Round 9 item G: a finished game that is not analysed yet is still a game the member played (its moves, no evals).
   for (const f of (input.finished ?? []).slice(0, GENERAL_GAMES)) {
     if (f.analysed || input.recentGames.some((g) => g.ref === f.ref)) continue;

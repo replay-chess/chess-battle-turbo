@@ -258,7 +258,8 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
     const cat = buildGameCatalogue(S.GAME_A_9, { ply: 1, question: typed("Why was my move 9.Bxa6 bad?") });
     assert.equal(text(cat, "move.0.grade"), "Your 9.Bxa6 was a blunder.");
     assert.equal(text(cat, "move.0.before"), "Before 9.Bxa6 you were winning (+4.2 for White).");
-    assert.equal(text(cat, "move.0.after"), "After 9.Bxa6 you were slightly worse (−0.8 for White).");
+    // (Round 11: −0.8 is within 0.3 of the 0.5 boundary: the number only.)
+    assert.equal(text(cat, "move.0.after"), "After 9.Bxa6 it was about −0.8 for White.");
     assert.match(text(cat, "move.0.engine"), /9\.e5/);
     assert.equal(text(cat, "move.0.hang.a6"), "9.Bxa6 left your bishop on a6 hanging: it is attacked by the knight on b8, the rook on a7 and the pawn on b7 with no defenders.");
     assert.equal(text(cat, "move.1.fx.capture"), "9…bxa6 takes your bishop on a6.");
@@ -271,7 +272,8 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
     assert.match(text(f3, "line.best.0.mat.8"), /26\.Qe7\+ Kh6 you (?:end|come out) three pawns' worth of material up(?:, though the engine rates it \+5\.2 for White: your pawn on b7 is one step from promoting)?\.$/);
     assert.ok(!keys(f3).has("line.best.0.trade"), "a rook for a queen is not a queen trade");
     const f4 = buildGameCatalogue(S.RUN4_30, { ply: 0, question: typed("") });
-    assert.match(text(f4, "line.best.0.mat.8"), /34\.e6 material is level\.$/);
+    // (Round 11: after 34.e6 Black, to move, queens with 34…a1=Q: no "material is level" there.)
+    assert.ok(!keys(f4).has("line.best.0.mat.8"), "no count while the other side promotes next");
     for (const cat of [f2, f3, f4]) {
       for (const c of cat.claims.filter((x) => x.kind === "line_material")) {
         // The quote's next move in its line is never a capture.
@@ -326,8 +328,9 @@ describe("claim catalogue: what the renderings say is what chess.js says", () =>
   });
   it("a zwischenzug in a line: the count after the capture, and level again at the end", () => {
     const cat = buildGameCatalogue(ZWISCHENZUG, { ply: 0, question: typed("") });
-    assert.equal(text(cat, "line.best.0.mat.4"), "5.Re1 d5 6.Bxd5 Qxd5 gives up a bishop for a pawn, though the engine rates it +0.3 for White.");
-    assert.equal(text(cat, "line.best.0.mat.7"), "5.Re1 d5 6.Bxd5 Qxd5 7.Nc3 Qa5 8.Nxe4 wins a pawn and a knight for a bishop.");
+    // (Round 11: who wins or gives up the material is said.)
+    assert.equal(text(cat, "line.best.0.mat.4"), "5.Re1 d5 6.Bxd5 Qxd5 costs you a bishop for a pawn, though the engine rates it +0.3 for White.");
+    assert.equal(text(cat, "line.best.0.mat.7"), "5.Re1 d5 6.Bxd5 Qxd5 7.Nc3 Qa5 8.Nxe4 wins you a pawn and a knight for a bishop.");
     assert.equal(text(cat, "pos.material"), "You are a pawn down.");
   });
   it("stalemate and mate", () => {

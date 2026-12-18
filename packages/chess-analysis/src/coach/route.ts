@@ -159,6 +159,12 @@ export interface Route {
   free?: boolean;
   /** Round 9 follow-up 4d: the required claims are the whole answer (the model adds nothing after them). */
   noExtra?: boolean;
+  /**
+   * Round 11 (judge run 10: a threat answer lost its explanation because an earlier answer of the thread had said it):
+   * the required claims that are the direct answer. The no-repeat rules never remove these; the rest of `required`
+   * (pressure on defended pieces, the threats under an "undefended", "plan" or "defend" answer) are side remarks.
+   */
+  core: string[];
 }
 
 /**
@@ -224,6 +230,9 @@ export function routeQuestion(
   const bestHere = byKey.get("pos.best");
   const namesBest = !!bestHere && bestHere.moves.some((m) => m && new RegExp(`(?<![\\w])${m.replace(/[+#]/g, "\\$&")}(?![\\w])`).test(q.text)) && !named;
   const line = (base: string) => [`${base}.line`, ...keys(new RegExp(`^${base.replace(/\./g, "\\.")}\\.note\\.\\d+$`)), `${base}.point`];
+  // Round 11: what the engine's move at a ply does on the board (a fork, a discovered attack, what it hits or takes), two at most.
+  const bestFx = (p: number) => ["fork", "discovered", "pin", "hits", "capture", "check"].map((x) => `move.${p}.bestfx.${x}`).filter((k) => has.has(k)).slice(0, 2);
+  const hasKey = (k: string) => has.has(k);
   let only = false;
   let free = false;
   let noExtra = false;
@@ -354,10 +363,15 @@ export function routeQuestion(
       if (!namesBest && moveP === ply) push("pos.best");
       break;
     case "alternative":
-      push(`move.${moveP}.compare`, `move.${moveP}.engine_kept`, `line.best.${moveP}.line`, `line.best.${moveP}.note.0`, `line.best.${moveP}.point`, `move.${moveP}.allowed`);
+      // (Round 11, judge run 10: "why is it better" got only "attacks the knight": what the better move does, then what its
+      // line achieves by its end, then what the move played allowed.)
+      push(`move.${moveP}.compare`, `move.${moveP}.engine_kept`, ...bestFx(moveP), `line.best.${moveP}.line`, `line.best.${moveP}.point`, `line.best.${moveP}.gain`, `line.best.${moveP}.note.0`, `move.${moveP}.allowed`);
       break;
     case "why_bad":
-      push(`move.${moveP}.grade`, `move.${moveP}.compare`, `move.${moveP}.engine_kept`, `move.${moveP}.allowed`, `line.best.${moveP}.point`, `line.reply.${moveP + 1}.point`);
+      // Round 11 (judge run 10 #15: "Why was 60.Kg5 a mistake?" gave the grade and a 0.0 line, never 60.Kg3): what the move
+      // allowed, the better move, what the better move does and what its line achieves; then what the reply's line wins.
+      push(`move.${moveP}.grade`, `move.${moveP}.compare`, `move.${moveP}.engine_kept`, `move.${moveP}.allowed`, ...bestFx(moveP), `line.best.${moveP}.point`, `line.best.${moveP}.gain`, `line.reply.${moveP + 1}.point`);
+      if (!hasKey(`line.best.${moveP}.point`) && !hasKey(`line.best.${moveP}.gain`)) push(`line.best.${moveP}.line`);
       break;
     case "best":
       push("pos.best", `line.best.${ply}.line`, `line.best.${ply}.point`);
@@ -371,7 +385,18 @@ export function routeQuestion(
         // Round 10 (item 9, run 9 #9 and #27: no opening name at ply 10; file facts of a middlegame at ply 60): the
         // opening's name and ECO always first; the files and breaks only while the game is within its first 12 moves
         // (the catalogue builds them only there), else that the opening phase is over, the notes, and nothing more.
-        push("game.opening", "game.opening_over", "game.opening_notes", "game.opening_notes_end", "game.opening_no_notes", "struct.files", ...keys(/^struct\.break\./));
+        // Round 11 (judge run 10, finding 8): the opening's name, the library's notes for the moves played (when it has
+        // any), then a plan from the position: that it is position-based, up to three features the board proves (king
+        // safety, development, a pawn break, files, an outpost, a hemmed-in bishop, a passed pawn) and the engine's first
+        // move here as its concrete start.
+        // (Scorer r11a: answers that opened with the library's move notes did not answer "what is the plan": the plan
+        // first, the notes after it, and only while the game is still in its opening.)
+        push("game.opening", "plan.basis");
+        const features = ["plan.king.them", "plan.develop", "plan.king.you", "plan.lever", "plan.passed.you", "plan.passed.them", "plan.outpost", "plan.files", ...keys(/^plan\.bishop\./)].filter((k) => has.has(k));
+        push(...features.slice(0, 3));
+        push(has.has("pos.best") ? "pos.best" : "plan.position");
+        if (ply <= 24) push("game.opening_notes", "game.opening_notes_end");
+        if (features.length === 0) push("struct.files", ...keys(/^struct\.break\./).slice(0, 1));
         noExtra = true;
         break;
       }
@@ -408,5 +433,10 @@ export function routeQuestion(
     : claims.filter((c) => /^move\.\d+\.(?:grade|swing|played)$/.test(c.key) && !mine(Number(c.key.split(".")[1]))).map((c) => c.key);
   if (has.has("pos.which") && !required.includes("pos.which")) required.unshift("pos.which");
   if (notEnglish(q.text)) required.unshift(...first("meta.english").filter((k) => !required.includes(k)));
-  return { type, required, avoid: [...avoid, ...planAvoid].filter((k) => !required.includes(k)), ...(only ? { only } : {}), ...(free ? { free } : {}), ...(noExtra ? { noExtra } : {}) };
+  const side = (k: string): boolean =>
+    /^pressure\./.test(k) ||
+    (["undefended", "plan", "defend"].includes(type) && /^threat\./.test(k) && !(type === "defend" && k === "threat.engine")) ||
+    (type === "undefended" && /^sq\.now\.[a-h][1-8]\.hanging$/.test(k) && !namedSquares(claims, q.text).some((sq) => k === `sq.now.${sq}.hanging`));
+  const core = required.filter((k) => !side(k));
+  return { type, required, core, avoid: [...avoid, ...planAvoid].filter((k) => !required.includes(k)), ...(only ? { only } : {}), ...(free ? { free } : {}), ...(noExtra ? { noExtra } : {}) };
 }

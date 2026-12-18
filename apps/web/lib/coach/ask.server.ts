@@ -35,7 +35,7 @@ import type {
   PlyView,
 } from "@repo/contracts/http/coach";
 import { COACH_SENTENCE_MAX } from "@repo/contracts/http/coach";
-import { decodeMove, moveLabel, type Color } from "@repo/chess-analysis/codec";
+import { decodeMove, encodeMove, moveLabel, type Color } from "@repo/chess-analysis/codec";
 import { replayOf, type CoachGameInput, type GeneralInput } from "@repo/chess-analysis/coach/facts";
 import {
   buildGameCatalogue,
@@ -43,6 +43,8 @@ import {
   gameContext,
   turnContext,
   nullMoveFen,
+  scoreOf,
+  settleBest,
   type Catalogue,
   type CatalogueWhatIf,
   type NullMoveThreat,
@@ -64,7 +66,7 @@ import { answerPly, classifyQuestion, routeQuestion, type Route } from "@repo/ch
 import { judgementName } from "@repo/chess-analysis/coach/words";
 import { typedWhatIf, type TypedWhatIf } from "@repo/chess-analysis/coach/whatif";
 import { verifySentence, type Check, type VerifyScope } from "@repo/chess-analysis/verify/index";
-import { buildGeneralScope, buildVerifyScope } from "@repo/chess-analysis/coach/facts";
+import { buildGeneralScope, buildVerifyScope, WEEK_GAMES } from "@repo/chess-analysis/coach/facts";
 import type { AssistantMessage, ChatMessage, PriceTable, TokenUsage } from "@repo/contracts/internal/openrouter";
 import { parseSwitch, ZERO_USAGE } from "@repo/contracts/internal/openrouter";
 import { COACH_SENTENCES_MAX } from "@repo/db/json";
@@ -77,10 +79,10 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { withSentry } from "@/lib/sentry/lazy";
 import { coachBreaker, type Breaker, type BreakerState } from "./breaker.server";
-import { coachBurstRateLimit } from "./limits.server";
+import { coachBurstRateLimit, refundFreeAnswer } from "./limits.server";
 import { refundRateLimit } from "@/lib/rate-limit-db";
 import { fallbackText } from "./copy";
-import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalContextSince, generalPlyView, loadCoachGame, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
+import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalContextSince, generalPlyView, loadCoachGame, loadRecentGames, loadWeekGames, recentGameInput, type CoachGame } from "./context.server";
 import { loadCoachWeakness } from "./weakness.server";
 import { whatIfNodes, workerEngine, type EngineClient, type EngineResult } from "./engine-client";
 import { coachFaults, type CoachFaults } from "./faults";
@@ -95,6 +97,10 @@ import {
   answerByClientId,
   newRef,
   reusable,
+  profileDependent,
+  profileReuseKey,
+  leaseRenewSql,
+  LEASE_RENEW_MS,
   twinStreamingSql,
   persistFinal,
   historyPairsOf,
@@ -111,7 +117,7 @@ import {
 } from "./persist.server";
 import { answerCost, chargeTokens, modelPrices } from "./pricing";
 import { assemblePrompt, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage, type CacheTtl } from "./prompt";
-import { chatChargeSql, fairUseError, loadQuota, type QuotaResult } from "./quota.server";
+import { chatChargeSql, fairUseError, loadQuota, localDay, zoneOf, type QuotaResult } from "./quota.server";
 import { captureCoachServerEvent, coachCount, coachDistribution, coachRequestSpan, coachSpan, coachSpanDone, reportBreakerTripped, reportCostUnknown, reportZeroCacheRead, type SpanSetter } from "./telemetry.server";
 import { storedEvalOf, type ToolName, type ToolOutcome } from "./tools";
 import { createSseWriter, type SseWriter } from "./sse-writer";
@@ -145,7 +151,7 @@ export const SLOW_TOTAL_MS = 15_000;
 
 // ── Settings and dependencies ──────────────────────────────────────────────────────────────────────────────────
 /** §7.4 "Deadlines" and "Tool loop". */
-export type AskTimeouts = { firstSentenceMs: number; totalMs: number; toolBudgetMs: number; stopPollMs?: number };
+export type AskTimeouts = { firstSentenceMs: number; totalMs: number; toolBudgetMs: number; stopPollMs?: number; leaseRenewMs?: number };
 /**
  * FIX-C round 6 (run 4: Stop showed STOPPED but the server finished and counted the answer): on Vercel a client's
  * disconnect does not reach the function, so the Stop beacon (`stopRequestedAt`) is polled this often for the whole
@@ -269,6 +275,8 @@ type Prepared = {
   history: HistoryRow[];
   /** CO-3 chip reuse. */
   reuse: { sentences: Sentence[]; annotations: StoredAnnotations | null } | null;
+  /** Coach round 11 (judge 12): the profile key a profile-dependent general answer is stored with (persist.server.ts). */
+  profileKey?: string | null;
   retry: boolean;
   /** Round 10 (item 10): the attempt being retried was stopped after it showed a chess claim (counted): not again. */
   retryOfCounted?: boolean;
@@ -370,11 +378,11 @@ async function loadContext(db: Db, viewer: Viewer, q: { scope: Scope; gameRef?: 
   }
   // P6 (merged): the member's Weakness Profile through P6's own reader (lib/coach/weakness.server.ts), null with the
   // `weakness` flag off or no profile; the board's chips get the study chip from the same answer.
-  const [recent, bank, weakness] = await Promise.all([loadRecentGames(db, viewer, now, 5), loadBankStats(db, viewer.id, now), loadCoachWeakness(db, viewer, now)]);
+  const [recent, bank, weakness, week] = await Promise.all([loadRecentGames(db, viewer, now, 5), loadBankStats(db, viewer.id, now), loadCoachWeakness(db, viewer, now), loadWeekGames(db, viewer, now, WEEK_GAMES)]);
   const finished = recent.finished;
   const latest = recent.games[0] ?? null;
   const plyView = generalPlyView(latest, recent.bestThisWeek, undefined, weakness !== null);
-  const input: GeneralInput = { recentGames: recent.games.map(recentGameInput), weakness, bank, finished };
+  const input: GeneralInput = { recentGames: recent.games.map(recentGameInput), weakness, bank, finished, weekGames: week, timeZone: viewer.user.timeZone ?? null };
   return {
     scope: "general",
     game: null,
@@ -420,12 +428,21 @@ function rerenderWith(context: Context, question: Question): Recheck {
   };
 }
 
-/** Round 9 follow-up 4e: the next question worth asking after a reused answer (plain words, no chess claim). */
-export function nextStepText(type: string): string {
-  if (type === "threat") return "Next, you can ask how to stop it.";
-  if (type === "trap") return "Next, you can ask where it can go safely.";
-  if (type === "line_explain") return "Next, you can ask for the plan here.";
-  return "Next, you can ask for the engine's line from here, move by move.";
+/**
+ * Round 9 follow-up 4e: the next question worth asking after a reused answer (plain words, no chess claim). Coach round
+ * 11 (judge 12: "Next, you can ask how to stop it." after the thread had asked it): null when the thread already asked
+ * a question of the type it suggests (`asked`: the thread's earlier questions).
+ */
+export function nextStepText(type: string, asked: readonly string[] = []): string | null {
+  const [suggests, text] =
+    type === "threat"
+      ? ["defend", "Next, you can ask how to stop it."]
+      : type === "trap"
+        ? ["safe", "Next, you can ask where it can go safely."]
+        : type === "line_explain"
+          ? ["plan", "Next, you can ask for the plan here."]
+          : ["line_explain", "Next, you can ask for the engine's line from here, move by move."];
+  return asked.some((q) => classifyQuestion(q) === suggests) ? null : text;
 }
 
 // ── CO-3 ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -450,6 +467,9 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
     whatIfUci: body.whatIfUci ?? null,
   };
   // §10.2: `coach.prestream` (children `coach.usage`, `coach.context`, `coach.insert`; the rate limit ran in route()).
+  let profileKeyOut: string | null = null;
+  /** The request's clock now (ctx.now is its start): the waits below compare leases with it. */
+  const nowOf = () => new Date(ctx.now.getTime() + Math.max(0, deps.perf() - startedAt));
   const { quota, breaker, context, pre } = await coachSpan("coach.prestream", { scope, kind: question.kind, retry: false }, async () => {
     const [quota, breaker, context] = await Promise.all([
       coachSpan("coach.usage", {}, () => loadQuota(deps.db, viewer, ctx.now)),
@@ -470,6 +490,20 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
       throw new ApiError("illegal_moves", { details: { at: 0 }, fields: { whatIfUci: "Not a legal move in this position" } });
     }
     const game = context.game;
+    // Coach round 11 (judge 12): a profile-dependent general question is reused only on the same local day with the
+    // same profile facts (weakness, plan, bank, games).
+    const gi = context.general?.input;
+    const profileKey =
+      gi && profileDependent({ question: question.text, chipKey: question.chipKey })
+        ? profileReuseKey(localDay(ctx.now, zoneOf(viewer.user.timeZone)), {
+            weakness: gi.weakness,
+            bank: gi.bank,
+            finished: (gi.finished ?? []).map((f) => [f.ref, f.analysed, f.endedAt ?? null]),
+            games: gi.recentGames.map((g) => [g.ref, g.endedAt ?? null, g.accuracy ?? null]),
+            since: context.general?.since?.toISOString() ?? null,
+          })
+        : null;
+    profileKeyOut = profileKey;
     try {
       const pre = await coachSpan("coach.insert", {}, () =>
         runPrestream(deps.db, {
@@ -489,6 +523,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
           question: question.text,
           promptVersion: PROMPT_VERSION,
           reuseSince: context.general?.since ?? null,
+          profileKey,
         }),
       );
       return { quota, breaker, context, pre };
@@ -517,12 +552,14 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
         )[0]?.clientId
       : undefined;
     if (!twin) throw inFlightError(ctx);
-    let answer = await answerByClientId(deps.db, viewer.id, twin);
+    let answer = await answerByClientId(deps.db, viewer.id, twin, nowOf());
     const until = deps.perf() + deps.timeouts.totalMs + 5_000;
-    while (answer?.status === "STREAMING" && deps.perf() < until) {
+    while (answer?.status === "STREAMING" && !answer.lapsed && deps.perf() < until) {
       await new Promise((r) => setTimeout(r, SAME_CLIENT_POLL_MS));
-      answer = await answerByClientId(deps.db, viewer.id, twin);
+      answer = await answerByClientId(deps.db, viewer.id, twin, nowOf());
     }
+    // Coach round 11 (judge 11): the answer it waited for died (its lease lapsed): this request answers it (CO-4).
+    if (answer?.status === "STREAMING" && answer.lapsed) return retryInner({ ...ctx, now: nowOf() }, answer.ref, deps, endRequest);
     if (!answer || answer.status !== "COMPLETE") throw inFlightError(ctx);
     endRequest({ status: "replay" });
     const threadRef = (await loadPriorByClientId(deps.db, viewer.id, twin))?.threadRef ?? "";
@@ -533,11 +570,15 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
     // question while its answer still streams waits for that answer and replays it (never a second model call).
     if (pre.answer?.status === "STREAMING") {
       const until = deps.perf() + deps.timeouts.totalMs + 5_000;
-      while (pre.answer?.status === "STREAMING" && deps.perf() < until) {
+      while (pre.answer?.status === "STREAMING" && !pre.answer.lapsed && deps.perf() < until) {
         await new Promise((r) => setTimeout(r, SAME_CLIENT_POLL_MS));
-        pre.answer = await answerByClientId(deps.db, viewer.id, body.clientId);
+        pre.answer = await answerByClientId(deps.db, viewer.id, body.clientId, nowOf());
       }
     }
+    // Coach round 11 (judge 11: "Failed to fetch", then three resends each 409 after 24-50 s, the question lost after
+    // ~2 min): the stream of this question died (its lease lapsed, no final write): the resend takes it over at once,
+    // on the same answer row (CO-4), counted once.
+    if (pre.answer?.status === "STREAMING" && pre.answer.lapsed) return retryInner({ ...ctx, now: nowOf() }, pre.answer.ref, deps, endRequest);
     if (!pre.answer || pre.answer.status === "STREAMING") throw inFlightError(ctx);
     // FIX-C (staging run 1 M4): the same question again after a Stop (or a failure) before any verified text is a
     // new attempt at it, not a replay of "stopped": it runs as CO-4 on the same answer row.
@@ -568,6 +609,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
       reuse: pre.reuse
         ? { sentences: pre.reuse.sentences, annotations: pre.reuse.annotations ? { arrows: pre.reuse.annotations.arrows, squares: pre.reuse.annotations.squares, line: pre.reuse.annotations.line } : null }
         : null,
+      profileKey: profileKeyOut,
       retry: false,
       startedAt,
       endRequest,
@@ -591,21 +633,25 @@ function inFlightError(ctx: AskCtx): ApiError {
 // ── CO-4 ───────────────────────────────────────────────────────────────────────────────────────────────────────
 /** CO-4: the same pipeline on the original question, the same thread and the same coachMessageRef. */
 export function handleRetry(ctx: AskCtx, ref: string, deps: AskDeps): Promise<Response> {
-  return coachRequestSpan(ctx, { retry: true }, (endRequest) => retryInner(ctx, ref, deps, endRequest));
+  return coachRequestSpan(ctx, { retry: true }, (endRequest) => retryInner(ctx, ref, deps, endRequest, { endpoint: true }));
 }
 
-async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: SpanSetter): Promise<Response> {
+async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: SpanSetter, opts: { endpoint?: boolean } = {}): Promise<Response> {
   const startedAt = deps.perf();
   const viewer = ctx.viewer;
   const flags = await assertCoachEnabled(viewer);
   const [target, quota, breaker] = await coachSpan("coach.prestream", { retry: true }, () =>
-    Promise.all([loadRetryTarget(deps.db, viewer.id, ref), coachSpan("coach.usage", {}, () => loadQuota(deps.db, viewer, ctx.now)), deps.breaker.state(ctx.now)]),
+    Promise.all([loadRetryTarget(deps.db, viewer.id, ref, ctx.now), coachSpan("coach.usage", {}, () => loadQuota(deps.db, viewer, ctx.now)), deps.breaker.state(ctx.now)]),
   );
   if (!target || !target.question) throw new ApiError("not_found");
   // A live stream → 409; a dead one (STREAMING past the staleness window: the instance died) is retried (§7.4).
-  if (target.status === "STREAMING" && !isStaleStream(target.createdAt, ctx.now)) throw inFlightError(ctx);
+  // (Coach round 11, judge 11: or one whose lease lapsed: its instance stopped renewing it.)
+  if (target.status === "STREAMING" && !isStaleStream(target.createdAt, ctx.now) && !target.lapsed) throw inFlightError(ctx);
   // (Round 9 item J: an answer the member stopped is ABORTED here even when the server finished it first.)
   if (target.status === "COMPLETE") throw new ApiError("conflict", { details: { reason: "already_completed" } });
+  // Round 11 (judge 13): Try again is offered only for an answer of this prompt version (threads.server.ts isRetryable);
+  // the endpoint agrees with what the thread view says.
+  if (opts.endpoint && target.status !== "STREAMING" && target.promptVersion !== PROMPT_VERSION) throw new ApiError("conflict", { details: { reason: "not_retryable" } });
   if (quota.reached) {
     const reached = quota.reached;
     ctx.after(() => captureCoachServerEvent("coach_quota_reached", { scope: reached.scope, period: quota.period }, viewer.ref));
@@ -700,6 +746,8 @@ async function replayResponse(
     writer.send("quota", quota.quota);
     writer.send("done", { verified: answer.verified, counted: false, truncated: answer.status === "ABORTED" || answer.status === "FAILED", stopped: answer.status === "ABORTED" });
   }
+  // Round 11 (judge 14): a replay is free (no model call, not counted): its burst hit goes back.
+  ctx.after(() => refundFreeAnswer(ctx.viewer));
   ctx.after(() =>
     captureCoachServerEvent(
       "coach_answer_completed",
@@ -993,6 +1041,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // once): the searches are tasks run at most ENGINE_PARALLEL at a time, the threat search first.
     const tasks: (() => Promise<void>)[] = [];
     const extended: Record<string, { pv: string; alts: readonly string[]; d: number; e?: number }> = {};
+    /** Round 11: the engine's fresh first choice for a plan, when it replaced the stored best move. */
+    let planBest: readonly number[] | null = null;
     // Round 10 (item 5, run 9 #8: "15.Nxe6 …, about +4.0", the eval of the analysis' shallower search, while a what-if
     // of 15.Nxe6 then said +2.8): a question whose answer is the position's line searches that line now (the stored best
     // move first), and the line carries the eval of THAT search; a plan asks the engine's own first choice instead.
@@ -1034,7 +1084,20 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
           const l = res.ok ? res.result.lines[0] : undefined;
           const ev = l ? storedEvalOf(l) : null;
           const se = g.evals[ply] ?? null;
-          if (l && ev !== null && l.pvUci.length >= LINE_MIN_PLIES && (l.pvUci[0] === best || (se !== null && sign * (ev - se) >= 30))) {
+          // (Round 11, finding 1: the engine's own fresh choice is followed when it differs from the stored best move; a
+          // short principal variation (a cached search) is extended by a search after its first move.)
+          if (l && ev !== null && l.pvUci.length < LINE_MIN_PLIES && l.pvUci[0] && l.pvUci[0] !== best && !stop.signal.aborted) {
+            const res2 = await engine({ v: 1, fen, moves: [l.pvUci[0]], multipv: 1, nodes: whatIfNodes(), reqId: `first2-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+            const tail = res2.ok ? (res2.result.lines[0]?.pvUci ?? []) : [];
+            if (tail.length + 1 > l.pvUci.length) {
+              extended[String(ply)] = { pv: [l.pvUci[0], ...tail].slice(0, 12).join(" "), alts: [], d: res2.ok ? res2.result.depth : 0, e: ev };
+              const nb = [...g.best];
+              nb[ply] = encodeMove(l.pvUci[0]);
+              planBest = nb;
+              return;
+            }
+          }
+          if (l && ev !== null && l.pvUci.length >= LINE_MIN_PLIES) {
             const own = !(se !== null && Math.abs(ev - se) <= 30) || l.pvUci[0] !== best;
             extended[String(ply)] = { pv: l.pvUci.join(" "), alts: stored?.alts ?? [], d: stored?.d ?? 0, ...(own ? { e: ev } : {}) };
             return;
@@ -1044,6 +1107,21 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         continue;
       }
       tasks.push(forcedLine(ply, research));
+    }
+    // Round 11 (judge run 10, finding 1: "From here the engine's line is 15.Nxe6 …" from a stale stored best move while
+    // the engine's own choice there was 15.Ne4): every question about the position also asks the engine for its own
+    // first choice here (unforced). When it disagrees with the stored best move, the fresher search is followed unless
+    // the stored move's own search at this budget rates it at least as well; the catalogue then never calls the other
+    // move the engine's choice (claims.ts `settleBest` adds the check against the move played).
+    let fresh: { pv: string[]; e: number; depth: number } | null = null;
+    if (plies.has(aPly) && type !== "plan" && r.fens[aPly] && aPly < r.san.length + 1) {
+      const fen = r.fens[aPly] as string;
+      tasks.push(async () => {
+        const res = await engine({ v: 1, fen, multipv: 1, nodes: whatIfNodes(), reqId: `fresh-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+        const l = res.ok ? res.result.lines[0] : undefined;
+        const ev = l ? storedEvalOf(l) : null;
+        if (res.ok && l && ev !== null) fresh = { pv: [...l.pvUci], e: ev, depth: res.result.depth };
+      });
     }
     if (type === "threat" || type === "defend" || type === "plan" || type === "undefended") {
       const fen = r.fens[aPly];
@@ -1090,7 +1168,52 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         }
       }),
     );
-    if (Object.keys(extended).length > 0) input = { ...g, lines: { ...(g.lines ?? {}), ...extended } };
+    let best = (planBest as readonly number[] | null) ?? g.best;
+    const fr = fresh as { pv: string[]; e: number; depth: number } | null;
+    const storedBest = decodeMove(g.best[aPly] ?? 0);
+    if (fr && fr.pv.length > 0 && storedBest && fr.pv[0] !== storedBest) {
+      const forced = extended[String(aPly)];
+      const storedLine = g.lines?.[String(aPly)];
+      // The stored move's own eval at this budget (its forced search), else the stored analysis' when that searched deeper.
+      const theirs = forced?.pv.split(" ")[0] === storedBest ? (forced.e ?? g.evals[aPly] ?? null) : storedLine && storedLine.d > fr.depth ? (g.evals[aPly] ?? null) : null;
+      if (theirs === null || sign * (scoreOf(fr.e) - scoreOf(theirs)) > 0) {
+        const nb = [...g.best];
+        nb[aPly] = encodeMove(fr.pv[0] as string);
+        best = nb;
+        extended[String(aPly)] = { pv: fr.pv.slice(0, 12).join(" "), alts: [], d: fr.depth, e: fr.e };
+      }
+    } else if (fr && fr.pv.length >= LINE_MIN_PLIES && storedBest && fr.pv[0] === storedBest) {
+      const have = (extended[String(aPly)]?.pv ?? g.lines?.[String(aPly)]?.pv ?? "").split(" ").filter(Boolean).length;
+      if (fr.pv.length > have) {
+        const se = g.evals[aPly];
+        const own = !(se !== undefined && Math.abs(fr.e - se) <= 30);
+        extended[String(aPly)] = { pv: fr.pv.slice(0, 12).join(" "), alts: g.lines?.[String(aPly)]?.alts ?? [], d: fr.depth, ...(own ? { e: fr.e } : {}) };
+      }
+    }
+    // Round 11 (scorer r11a #23: "move by move" got a two-ply line; a cached search can return a short principal
+    // variation): a line still shorter than LINE_MIN_PLIES for a line, plan or why question is extended by one more
+    // search after its last move.
+    // (The catalogue's own check against the move played (claims.ts `settleBest`) is applied here first, so the line it
+    // settles on is the one extended: run r11b's "15.Ne4 Qb8" was the move played plus one stored reply.)
+    {
+      const k = String(aPly);
+      const settled = settleBest({ ...g, best, lines: { ...(g.lines ?? {}), ...extended } }, aPly);
+      if (settled.best[aPly] !== best[aPly] && settled.lines?.[k]) {
+        best = settled.best;
+        extended[k] = settled.lines[k]!;
+      }
+    }
+    if (["line_explain", "plan", "why_move", "best"].includes(type) && !stop.signal.aborted) {
+      const k = String(aPly);
+      const cur = (extended[k]?.pv ?? g.lines?.[k]?.pv ?? (decodeMove(best[aPly] ?? 0) ?? "")).split(" ").filter(Boolean);
+      const fen = r.fens[aPly];
+      if (fen && cur.length >= 1 && cur.length < LINE_MIN_PLIES) {
+        const res = await engine({ v: 1, fen, moves: cur.slice(0, 11), multipv: 1, nodes: whatIfNodes(), reqId: `ext-${ctx.requestId}`.slice(0, 64) }, { signal: stop.signal });
+        const tail = res.ok ? (res.result.lines[0]?.pvUci ?? []) : [];
+        if (tail.length > 0) extended[k] = { ...(extended[k] ?? { alts: g.lines?.[k]?.alts ?? [], d: g.lines?.[k]?.d ?? 0, ...(g.lines?.[k]?.e !== undefined ? { e: g.lines[k]!.e } : {}) }), pv: [...cur, ...tail].slice(0, 12).join(" ") };
+      }
+    }
+    if (Object.keys(extended).length > 0 || best !== g.best) input = { ...g, best, lines: { ...(g.lines ?? {}), ...extended } };
     cat = null;
   };
   /** The verifier scope stored text is re-checked in (the catalogue's: the same facts the claims were built from). */
@@ -1171,7 +1294,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
 
   /** One model call: the JSON items, rendered and shown sentence by sentence as each settles. */
   const recentText = recentAnswerTexts(p.history);
-  const newRenderer = () => new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX, required: route().required, avoid: route().avoid, recent: recentKeys(), recentText });
+  const newRenderer = () => new AnswerRenderer(catalogue(), { maxSentences: COACH_SENTENCES_MAX, required: route().required, core: route().core, avoid: route().avoid, recent: recentKeys(), recentText });
   const draft = async (llm: LlmProvider, attempt: 1 | 2, messages: ChatMessage[], pre: AnswerRenderer | null = null): Promise<AttemptOutcome> => {
     // The required claims only on the first attempt (a second one runs only when the first showed nothing).
     // (The second attempt runs only when the first showed nothing: the direct answer is still owed.)
@@ -1477,7 +1600,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     const forcedFallback = p.faults.llm === "unverified_twice" && (p.faults.unverifiedAt ?? 0) === 0;
     if ((last.kind === "ok" || last.kind === "max_tokens") && sentences.length === 0 && !stop.signal.aborted && !forcedFallback && route().required.length > 0) {
       const c2 = catalogue();
-      for (const x of renderAnswer(c2, [], { maxSentences: COACH_SENTENCES_MAX, required: route().required, avoid: route().avoid, recent: recentKeys(), recentText }).sentences) emitRendered(x);
+      for (const x of renderAnswer(c2, [], { maxSentences: COACH_SENTENCES_MAX, required: route().required, core: route().core, avoid: route().avoid, recent: recentKeys(), recentText }).sentences) emitRendered(x);
       if (sentences.length > 0) return { kind: "complete", truncated: false };
     }
     switch (last.kind) {
@@ -1514,6 +1637,11 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         stop.abort("deadline");
       }
     }, deps.timeouts.totalMs);
+    // Coach round 11 (judge 11): the lease on this answer's row, renewed while this instance streams it.
+    const leaseTimer = setInterval(() => {
+      if (stop.signal.aborted) return;
+      Promise.resolve(deps.db.$queryRaw(leaseRenewSql(p.coachMessageId, ctx.now, deps.perf() - p.startedAt))).catch(() => undefined);
+    }, deps.timeouts.leaseRenewMs ?? LEASE_RENEW_MS);
     let polling = false;
     const stopPoll = setInterval(() => {
       if (stop.signal.aborted || polling) return;
@@ -1604,6 +1732,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       clearTimeout(firstTimer);
       clearTimeout(totalTimer);
       clearInterval(stopPoll);
+      clearInterval(leaseTimer);
       ctx.req.signal.removeEventListener("abort", onClientAbort);
     }
     if (stopSource && end.kind !== "aborted") end = { kind: "aborted" };
@@ -1650,8 +1779,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // Round 9 follow-up 4e (#7, #20: the same answer again and nothing more): a reused answer ends with the next step.
     // (Round 10: not on the general thread, where "the engine's line from here" points at no position.)
     if (replay && sentences.length > 0 && sentences.length < COACH_SENTENCES_MAX && p.question.scope === "game") {
-      const next = nextStepText(classifyQuestion(p.question.text, { chipKey: p.question.chipKey }));
-      if (verifySentence(next, storedScope()).ok) {
+      const asked = p.history.filter((h) => h.role === "USER" && typeof h.text === "string").map((h) => h.text as string);
+      const next = nextStepText(classifyQuestion(p.question.text, { chipKey: p.question.chipKey }), asked);
+      if (next && verifySentence(next, storedScope()).ok) {
         const i = sentences.length;
         sentences.push({ t: next, v: true, c: [], a: { k: ["meta.next"] } });
         writer.send("sentence", { i, text: next, verified: true, checks: [] });
@@ -1674,6 +1804,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // Round 9 item J (run 8: Stop then Try again → 429 coach-burst): an attempt stopped before any text gives its burst
     // hit back.
     if (end.kind === "aborted" && sentences.length === 0) ctx.after(() => refundRateLimit(coachBurstRateLimit(), { clerkUserId: p.viewer.clerkUserId, ip: null }));
+    // Round 11 (judge 14): an answer that made no model call and was not counted (reused, help, off-topic, stored)
+    // gives its burst hit back, within the `coach-free` bucket.
+    else if (!counted && calls.length === 0 && end.kind !== "error") ctx.after(() => refundFreeAnswer(p.viewer));
     const reason = end.kind === "fallback" ? end.reason : null;
     // FIX-C (run 1 Q4, Q9): the engine line shown must answer the question (the typed what-if's own line), or the
     // copy says plainly that the coach could not answer it.
@@ -1742,7 +1875,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         firstSentenceMs: o.firstSentenceMs,
         toolRounds: o.toolRounds,
         regenerated: o.regenerated,
-        failedRules: o.failedRules,
+        failedRules: p.profileKey ? [...o.failedRules, p.profileKey] : o.failedRules,
         promptVersion: PROMPT_VERSION,
         day: p.quota.today,
         counted,

@@ -268,7 +268,9 @@ export function weaknessDedupeKey(userId: Id): string {
 // 7: Round 10: the summary's worst moment is the archive headline's, the counts always close it, the decisive move's
 //    one-move reply says what it allowed, no bare "moves the king to g7" note in the best decision, the phase that holds
 //    a member drop of 25 Win% is never "solid" nor "gained ground"; an outdated text is rewritten by the server first.
-export const REVIEW_TEXT_PROMPT_VERSION = 7;
+// 8: Coach round 11: the archive headline names the game's deciding moment (the summary's decisive move) and is
+//    rewritten with the text; a rewrite never replaces a shown verified summary that names a move with a counts-only one.
+export const REVIEW_TEXT_PROMPT_VERSION = 8;
 
 /**
  * `review_text:<gameId>:<color>:v<promptVersion>`: one REVIEW_TEXT row per game side and prompt version (phase-07

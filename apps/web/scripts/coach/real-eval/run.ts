@@ -84,7 +84,7 @@ function position(q: EvalQuestion): { fen: string; sideToMove: string; memberCol
 
 export async function runRealEval(argv: readonly string[]): Promise<void> {
   const url = process.env.DATABASE_URL ?? "";
-  if (!/@(127\.0\.0\.1|localhost):56700\//.test(url) || /neon\.tech/.test(url)) throw new Error("refusing: the eval runs only on the local rc-coachcat-dev-pg database");
+  if (!new RegExp(`@(127\\.0\\.0\\.1|localhost):${process.env.EVAL_PG_PORT ?? "56700"}/`).test(url) || /neon\.tech/.test(url)) throw new Error("refusing: the eval runs only on the local rc-coachcat-dev-pg database");
   const worldFile = process.env.R9_EVAL_WORLD;
   if (!worldFile) throw new Error("R9_EVAL_WORLD is not set (bin/r9-live.sh sets it)");
   const world = JSON.parse(readFileSync(worldFile, "utf8")) as { keys: Record<string, string> };
@@ -105,6 +105,31 @@ export async function runRealEval(argv: readonly string[]): Promise<void> {
   await db.$executeRaw(Prisma.sql`DELETE FROM coach_messages WHERE "threadId" IN (SELECT id FROM coach_threads WHERE "userId" IN (${Prisma.join(ids)}))`);
   await db.$executeRaw(Prisma.sql`DELETE FROM coach_threads WHERE "userId" IN (${Prisma.join(ids)})`);
   await db.$executeRaw(Prisma.sql`DELETE FROM coach_usage_days WHERE "userId" IN (${Prisma.join(ids)})`);
+  // Round 11 (scoring): what the judge could see elsewhere in the app for a general-thread question (the member's games
+  // of the last 7 days with their moves and their reviews' summary), so a blind scorer can check "your last game" and
+  // "your best move this week" claims instead of taking them on trust.
+  const memberGames = async (m: Member) => {
+    const rows = await db.$queryRaw<{ ended: Date; color: string; result: string | null; method: string | null; moves: string | null; status: string; summary: unknown }[]>(Prisma.sql`
+      SELECT gp."endedAt" AS ended, gp.color, gp.result::text AS result, g."endMethod"::text AS method, g.moves, g."analysisStatus"::text AS status, pr.content -> 'summary' AS summary
+        FROM game_players gp JOIN games g ON g.id = gp."gameId" LEFT JOIN player_reviews pr ON pr."gameId" = gp."gameId" AND pr.color = gp.color
+       WHERE gp."userId" = ${m.id} AND gp."endedAt" IS NOT NULL AND gp."endedAt" >= now() - interval '7 days'
+       ORDER BY gp."endedAt" DESC LIMIT 12`);
+    return rows.map((r) => {
+      const c = new Chess();
+      const san: string[] = [];
+      for (const [i, u] of (r.moves ?? "").split(" ").filter(Boolean).entries()) {
+        try {
+          const mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+          san.push(i % 2 === 0 ? `${i / 2 + 1}.${mv.san}` : mv.san);
+        } catch {
+          break;
+        }
+      }
+      const summary = Array.isArray(r.summary) ? (r.summary as { t?: string }[]).map((x) => x.t ?? "").join(" ") : null;
+      return { ended: r.ended.toISOString(), memberColor: r.color === "b" ? "Black" : "White", result: r.result, endMethod: r.method, analysis: r.status, moves: san.join(" "), reviewSummary: summary };
+    });
+  };
+  const facts = { A: await memberGames(members.A), B: await memberGames(members.B) };
   await db.$disconnect();
 
   const w = askWorld(url);
@@ -174,7 +199,7 @@ export async function runRealEval(argv: readonly string[]): Promise<void> {
     row.repeats = row.replay ? [] : repetitionOf(row.sentences, (threadSentences.get(thread) ?? []).slice(-2).flat());
     threadSentences.set(thread, [...(threadSentences.get(thread) ?? []), row.sentences]);
     const answer = [...row.sentences, ...(row.fallback ? [row.fallback] : [])].join(" ");
-    packet.push({ id: q.id, scored: q.scored, question: q.text, how: `${q.kind === "whatif" ? "played on the board as a what-if" : q.kind === "chip" ? "a suggested question chip" : "typed"}${row.replay ? "; the same question was asked before at this position, so the coach showed its earlier answer again under the caption \"Same answer as before\" (not counted)" : ""}`, context: q.game ? position(q) : { thread: "the member's general coach thread (recent games, weakness profile, training)" }, previousAnswersInThisThread: prev.slice(-2), answer });
+    packet.push({ id: q.id, scored: q.scored, question: q.text, how: `${q.kind === "whatif" ? "played on the board as a what-if" : q.kind === "chip" ? "a suggested question chip" : "typed"}${row.replay ? "; the same question was asked before at this position, so the coach showed its earlier answer again under the caption \"Same answer as before\" (not counted)" : ""}`, context: q.game ? position(q) : { thread: "the member's general coach thread (recent games, weakness profile, training)", memberGamesThisWeek: facts[q.account], now: new Date().toISOString() }, previousAnswersInThisThread: prev.slice(-2), answer });
     threadAnswers.set(thread, [...prev, answer]);
     console.log(`#${q.id.padEnd(3)} ${String(row.status).padEnd(4)} first ${String(row.firstSentenceMs ?? "-").padStart(6)} ms total ${String(row.totalMs).padStart(6)} ms counted ${row.counted} ${row.replay ? "replay " : ""}${row.model ?? ""}`);
     console.log(`     ? ${q.text}`);

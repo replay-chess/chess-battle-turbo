@@ -17,7 +17,8 @@
 // test/integration/coach-query-budget.int.test.ts): the partial uniques coach_messages_streaming_key and
 // coach_messages_user_client_key, coach_messages_threadId_createdAt_idx, the PKs and the referenceId uniques.
 // Refs are generated here (Prisma's cuid() default runs in the client, not in SQL), in the wire `Ref` shape.
-import { isFollowUp } from "@repo/chess-analysis/coach/route";
+import { createHash } from "node:crypto";
+import { classifyQuestion, isFollowUp } from "@repo/chess-analysis/coach/route";
 import { newGameRef } from "@repo/db/games";
 import { Prisma } from "@repo/db";
 import { buildAnnotations, buildFallback, buildSentences, parseAnnotations, parseFallback, parseSentences } from "@repo/db/json";
@@ -36,6 +37,32 @@ export const STOP_PENDING_SEC = 5;
 
 /** A STREAMING row older than this is a crashed stream (the lazy sweep; the worker's housekeeping is the backstop). */
 export const STREAMING_STALE_SEC = 90;
+
+/**
+ * Coach round 11 (judge 11: a first request that failed in the browser left its answer STREAMING; three resends of its
+ * clientId each waited and got 409 in_flight for about 2 minutes): the streaming instance renews a lease on its row every
+ * LEASE_RENEW_MS ("latencyMs" = ms since the row was claimed, the stream's last sign of life; the final write overwrites
+ * it with the answer's latency). A STREAMING row whose lease lapsed STREAM_LEASE_SEC ago is a dead stream: the resend of
+ * its question takes it over (CO-4 on the same row), it never blocks a new question (swept to FAILED), CO-4 may claim it.
+ */
+export const STREAM_LEASE_SEC = 15;
+export const LEASE_RENEW_MS = 3_000;
+
+/** The lapsed-lease test on a coach_messages row alias at `now` (SQL; a stopped row is the Stop path's, not this one's). */
+export function leaseLapsedSql(alias: string, now: Prisma.Sql): Prisma.Sql {
+  const a = Prisma.raw(alias);
+  return Prisma.sql`(${a}.status = 'STREAMING'::"CoachMessageStatus" AND ${a}."stopRequestedAt" IS NULL
+    AND ${a}."createdAt" + COALESCE(${a}."latencyMs", 0) * interval '1 millisecond' < ${now} - interval '${Prisma.raw(String(STREAM_LEASE_SEC))} seconds')`;
+}
+
+/** The lease renewal of the instance streaming answer `coachMessageId` (claimed at `claimedAt`), `beatMs` after it. */
+export function leaseRenewSql(coachMessageId: bigint, claimedAt: Date, beatMs: number): Prisma.Sql {
+  return Prisma.sql`
+    UPDATE coach_messages SET "latencyMs" = ${Math.max(1, Math.round(beatMs))}::int
+     WHERE id = ${coachMessageId} AND status = 'STREAMING'::"CoachMessageStatus"
+       AND "createdAt" <= ${at(claimedAt)} + interval '1 millisecond'
+    RETURNING 1 AS ok`;
+}
 
 /** A STREAMING answer older than STREAMING_STALE_SEC is a dead stream (its instance died): CO-4 may claim it. */
 export function isStaleStream(createdAt: Date, now: Date): boolean {
@@ -71,7 +98,31 @@ export type AskInsert = {
   /** Round 10 (item 1): an earlier answer older than this is never reused (the general thread: the newest game finished
    *  or analysed; absent: REUSE_WINDOW_SEC only). */
   reuseSince?: Date | null;
+  /** Coach round 11 (judge 12): a profile-dependent general question is reused only from an answer with this key. */
+  profileKey?: string | null;
 };
+
+/** Question types whose general answer reads the member's profile (weakness, plan, week). */
+const PROFILE_TYPES: ReadonlySet<string> = new Set(["weakness", "study", "week_best"]);
+const PROFILE_WORDS_RE = /\b(?:this week|today|last game)\b/i;
+
+/**
+ * Coach round 11 (judge 12: a reused answer was a day old): a general-thread question whose answer depends on the
+ * member's profile (types weakness, study, week_best, or words "this week", "today", "last game").
+ */
+export function profileDependent(q: { question: string; chipKey: string | null }): boolean {
+  return PROFILE_TYPES.has(classifyQuestion(q.question, { chipKey: q.chipKey })) || PROFILE_WORDS_RE.test(q.question);
+}
+
+/**
+ * The key of the facts a profile-dependent answer was built from: the member's local calendar day and the general
+ * input's profile parts (weakness profile and week plan, Mistake Bank due / mastered counts and theme, the finished and
+ * analysed games). Stored on the answer (`failedRules` "ctx:…", no schema change); a reuse needs the same key, so a new
+ * day, a new game, a changed profile or bank makes it a new question.
+ */
+export function profileReuseKey(day: string, facts: unknown): string {
+  return `ctx:${createHash("sha256").update(JSON.stringify({ day, facts })).digest("hex").slice(0, 16)}`;
+}
 
 /** Round 10 (item 1): how long an identical question is answered from the earlier answer (24 h). */
 export const REUSE_WINDOW_SEC = 24 * 3600;
@@ -100,9 +151,9 @@ export function askPrestreamSql(i: AskInsert): Prisma.Sql {
   const now = at(i.now);
   return Prisma.sql`
     WITH sweep AS (
-      UPDATE coach_messages SET status = 'FAILED'::"CoachMessageStatus"
-       WHERE "userId" = ${i.userId} AND status = 'STREAMING'::"CoachMessageStatus"
-         AND "createdAt" < ${now} - interval '${Prisma.raw(String(STREAMING_STALE_SEC))} seconds'
+      UPDATE coach_messages m SET status = 'FAILED'::"CoachMessageStatus"
+       WHERE m."userId" = ${i.userId} AND m.status = 'STREAMING'::"CoachMessageStatus"
+         AND (m."createdAt" < ${now} - interval '${Prisma.raw(String(STREAMING_STALE_SEC))} seconds' OR ${leaseLapsedSql("m", now)})
       RETURNING id
     ), stopped AS (
       -- Round 8: an answer the member stopped is over for the one-answer-at-a-time rule, whether or not its instance
@@ -112,10 +163,11 @@ export function askPrestreamSql(i: AskInsert): Prisma.Sql {
        WHERE "userId" = ${i.userId} AND status = 'STREAMING'::"CoachMessageStatus" AND "stopRequestedAt" IS NOT NULL
       RETURNING id
     ), busy AS (
-      SELECT id FROM coach_messages
-       WHERE "userId" = ${i.userId} AND status = 'STREAMING'::"CoachMessageStatus" AND "stopRequestedAt" IS NULL
-         AND "createdAt" >= ${now} - interval '${Prisma.raw(String(STREAMING_STALE_SEC))} seconds'
-         AND id NOT IN (SELECT id FROM stopped)
+      SELECT b.id FROM coach_messages b
+       WHERE b."userId" = ${i.userId} AND b.status = 'STREAMING'::"CoachMessageStatus" AND b."stopRequestedAt" IS NULL
+         AND b."createdAt" >= ${now} - interval '${Prisma.raw(String(STREAMING_STALE_SEC))} seconds'
+         AND NOT ${leaseLapsedSql("b", now)}
+         AND b.id NOT IN (SELECT id FROM stopped)
        LIMIT 1
     ), prior AS (
       SELECT id, "referenceId", "threadId" FROM coach_messages
@@ -152,7 +204,7 @@ export function askPrestreamSql(i: AskInsert): Prisma.Sql {
        LIMIT ${HISTORY_ROWS}::int
     ), prior_answer AS (
       SELECT c."referenceId" AS ref, c.status::text AS status, c.sentences, c.fallback, c.annotations, c.verified, p."referenceId" AS "userRef",
-             c."promptVersion"
+             c."promptVersion", ${leaseLapsedSql("c", now)} AS lapsed
         FROM prior p JOIN coach_messages c ON c."threadId" = p."threadId" AND c."questionId" = p.id
        ORDER BY c.id DESC
        LIMIT 1
@@ -178,6 +230,8 @@ export function askPrestreamSql(i: AskInsert): Prisma.Sql {
          AND c.ply IS NOT DISTINCT FROM ${i.ply}::smallint AND c."promptVersion" = ${i.promptVersion}::smallint
          AND c.status = 'COMPLETE'::"CoachMessageStatus" AND c.verified
          AND c."createdAt" >= ${at(reuseFloor(i))}
+         -- Coach round 11 (judge 12): a profile-dependent general answer only with the same day and profile facts.
+         AND (${i.profileKey ?? null}::text IS NULL OR ${i.profileKey ?? null}::text = ANY(c."failedRules"))
        ORDER BY c."createdAt" DESC
        LIMIT 1
     )
@@ -202,6 +256,8 @@ export type StoredAnswer = {
   userRef: string;
   /** FIX-C: the prompt (and verifier) version the answer was verified under (0 when unknown). */
   promptVersion: number;
+  /** Coach round 11 (judge 11): a STREAMING answer whose lease lapsed (its instance died): the resend takes it over. */
+  lapsed?: boolean;
 };
 
 export type HistoryRow = {
@@ -261,6 +317,7 @@ function storedAnswerOf(raw: unknown): StoredAnswer | null {
     verified: r.verified === true,
     userRef: typeof r.userRef === "string" ? r.userRef : "",
     promptVersion: Number(r.promptVersion ?? 0) || 0,
+    lapsed: r.lapsed === true,
   };
 }
 
@@ -268,11 +325,11 @@ function storedAnswerOf(raw: unknown): StoredAnswer | null {
  * FIX-C round 6 (the client's hedged retry, same clientId): the answer row of a question sent before, as the
  * pre-stream CTE reads it, polled while it is still STREAMING.
  */
-export async function answerByClientId(db: Db, userId: bigint, clientId: string): Promise<StoredAnswer | null> {
+export async function answerByClientId(db: Db, userId: bigint, clientId: string, now: Date = new Date()): Promise<StoredAnswer | null> {
   const rows = await db.$queryRaw<{ prior: unknown }[]>(Prisma.sql`
     SELECT row_to_json(x) AS prior FROM (
       SELECT c."referenceId" AS ref, c.status::text AS status, c.sentences, c.fallback, c.annotations, c.verified,
-             p."referenceId" AS "userRef", c."promptVersion"
+             p."referenceId" AS "userRef", c."promptVersion", ${leaseLapsedSql("c", at(now))} AS lapsed
         FROM coach_messages p JOIN coach_messages c ON c."questionId" = p.id
        WHERE p."userId" = ${userId} AND p."clientId" = ${clientId}::uuid
        ORDER BY c.id DESC LIMIT 1) x`);
@@ -319,6 +376,7 @@ export function twinStreamingSql(i: Pick<AskInsert, "userId" | "now" | "thread" 
        AND u.kind = ${i.kind}::"CoachMessageKind" AND u.ply IS NOT DISTINCT FROM ${i.ply}::smallint
        AND u."createdAt" >= ${at(i.now)} - interval '${Prisma.raw(String(TWIN_WINDOW_SEC))} seconds'
        AND c.status = 'STREAMING'::"CoachMessageStatus" AND c."stopRequestedAt" IS NULL
+       AND NOT ${leaseLapsedSql("c", at(i.now))}
        AND (CASE WHEN u.kind = 'WHATIF'::"CoachMessageKind" THEN u."whatIfUci" IS NOT DISTINCT FROM ${i.whatIfUci}
                  WHEN u.kind = 'CHIP'::"CoachMessageKind" THEN u."chipKey" IS NOT DISTINCT FROM ${i.chipKey}
                  ELSE lower(regexp_replace(u.text, '[^[:alnum:]]+', '', 'g')) = ${normalisedQuestion(i.question)} END)
@@ -417,11 +475,15 @@ export type RetryTarget = {
   status: MessageStatusDb;
   /** When the answer row was (last) claimed: a STREAMING row older than STREAMING_STALE_SEC is a dead stream. */
   createdAt: Date;
+  /** Coach round 11 (judge 11): a STREAMING answer whose lease lapsed (a dead stream: CO-4 may claim it). */
+  lapsed: boolean;
   /**
    * Round 10 (item 10, run 9 #22: Stop after the first sentence, then Try again cost 2 questions): the attempt being
    * retried was stopped (ABORTED) after it had shown a chess claim, so it was counted: its retry is not counted again.
    */
   counted: boolean;
+  /** Round 11 (judge 13): the prompt version the answer was written under (null: unknown). */
+  promptVersion: number | null;
   threadId: bigint;
   threadRef: string;
   threadKind: ThreadKindDb;
@@ -443,12 +505,13 @@ export type RetryTarget = {
  * The viewer's coach row by ref with its thread, its question and the thread's prompt history without the retried
  * exchange (one statement; referenceId unique, PKs, coach_messages_threadId_createdAt_idx).
  */
-export function retryTargetSql(userId: bigint, ref: string): Prisma.Sql {
+export function retryTargetSql(userId: bigint, ref: string, now: Date = new Date()): Prisma.Sql {
   return Prisma.sql`
     SELECT c.id AS "coachMessageId", c."referenceId" AS "coachMessageRef",
            -- (Round 8: a stream the member stopped is over, whether or not its instance saw the beacon.)
            CASE WHEN c.status = 'STREAMING'::"CoachMessageStatus" AND c."stopRequestedAt" IS NOT NULL THEN 'ABORTED' ELSE c.status::text END AS status,
-           c."createdAt", c.status::text AS "rawStatus", c.sentences AS "prevSentences",
+           c."createdAt", c.status::text AS "rawStatus", c.sentences AS "prevSentences", c."promptVersion",
+           ${leaseLapsedSql("c", at(now))} AS lapsed,
            t.id AS "threadId", t."referenceId" AS "threadRef", t.kind::text AS "threadKind", t."subjectKey",
            q.id AS "qId", q."referenceId" AS "qRef", q.kind::text AS "qKind", q."chipKey" AS "qChipKey", q.ply AS "qPly",
            q.text AS "qText", q."whatIfUci" AS "qWhatIfUci",
@@ -474,6 +537,8 @@ type RetryRow = {
   createdAt: Date | string;
   rawStatus?: string;
   prevSentences?: unknown;
+  promptVersion?: unknown;
+  lapsed?: unknown;
   threadId: unknown;
   threadRef: string;
   threadKind: string;
@@ -493,8 +558,8 @@ export function substantive(sentences: readonly Sentence[]): boolean {
   return sentences.some((x) => x.v && ((x as Sentence & { a?: { k?: string[] } }).a?.k ?? []).some((k) => !k.startsWith("meta.")));
 }
 
-export async function loadRetryTarget(db: Db, userId: bigint, ref: string): Promise<RetryTarget | null> {
-  const rows = await db.$queryRaw<RetryRow[]>(retryTargetSql(userId, ref));
+export async function loadRetryTarget(db: Db, userId: bigint, ref: string, now: Date = new Date()): Promise<RetryTarget | null> {
+  const rows = await db.$queryRaw<RetryRow[]>(retryTargetSql(userId, ref, now));
   const r = rows[0];
   if (!r) return null;
   return {
@@ -502,7 +567,9 @@ export async function loadRetryTarget(db: Db, userId: bigint, ref: string): Prom
     coachMessageRef: r.coachMessageRef,
     status: (STATUSES.has(r.status) ? r.status : "FAILED") as MessageStatusDb,
     createdAt: r.createdAt instanceof Date ? r.createdAt : new Date(r.createdAt),
+    lapsed: r.lapsed === true,
     counted: r.rawStatus === "ABORTED" && substantive(parseSentences(r.prevSentences ?? null)?.items ?? []),
+    promptVersion: r.promptVersion === null || r.promptVersion === undefined ? null : num(r.promptVersion),
     threadId: BigInt(num(r.threadId)),
     threadRef: r.threadRef,
     threadKind: r.threadKind === "GENERAL" ? "GENERAL" : "GAME",
@@ -536,14 +603,14 @@ export function retryClaimSql(input: { userId: bigint; coachMessageId: bigint; q
   const now = at(input.now);
   return Prisma.sql`
     WITH sweep AS (
-      UPDATE coach_messages SET status = 'FAILED'::"CoachMessageStatus"
-       WHERE "userId" = ${input.userId} AND status = 'STREAMING'::"CoachMessageStatus" AND id <> ${input.coachMessageId}
-         AND "createdAt" < ${now} - interval '${Prisma.raw(String(STREAMING_STALE_SEC))} seconds'
+      UPDATE coach_messages m SET status = 'FAILED'::"CoachMessageStatus"
+       WHERE m."userId" = ${input.userId} AND m.status = 'STREAMING'::"CoachMessageStatus" AND m.id <> ${input.coachMessageId}
+         AND (m."createdAt" < ${now} - interval '${Prisma.raw(String(STREAMING_STALE_SEC))} seconds' OR ${leaseLapsedSql("m", now)})
       RETURNING id
     ), claim AS (
       UPDATE coach_messages
          SET status = 'STREAMING'::"CoachMessageStatus", "stopRequestedAt" = NULL, sentences = NULL, fallback = NULL,
-             annotations = NULL, verified = false, regenerated = false, "firstSentenceMs" = NULL,
+             annotations = NULL, verified = false, regenerated = false, "firstSentenceMs" = NULL, "latencyMs" = NULL,
              -- Round 10 (item 10, run 9 #13: Stop in the engine phase, Try again 0.03 s later → an empty "stopped"
              -- answer): an attempt ABORTED by the page going away whose Stop beacon has not arrived yet; that beacon,
              -- when it lands, belongs to the old attempt and must not stop this one (threads.server.ts requestStop).
@@ -554,7 +621,8 @@ export function retryClaimSql(input: { userId: bigint; coachMessageId: bigint; q
          AND (status IN ('FAILED'::"CoachMessageStatus", 'FALLBACK'::"CoachMessageStatus", 'ABORTED'::"CoachMessageStatus")
               OR (status = 'STREAMING'::"CoachMessageStatus" AND "stopRequestedAt" IS NOT NULL)
               OR (status = 'STREAMING'::"CoachMessageStatus"
-                  AND "createdAt" < ${now} - interval '${Prisma.raw(String(STREAMING_STALE_SEC))} seconds'))
+                  AND "createdAt" < ${now} - interval '${Prisma.raw(String(STREAMING_STALE_SEC))} seconds')
+              OR ${leaseLapsedSql("coach_messages", now)})
          AND (SELECT count(*) FROM sweep) >= 0
       RETURNING id, "threadId"
     ), question AS (

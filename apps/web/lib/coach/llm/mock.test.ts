@@ -232,7 +232,7 @@ describe("mock provider: structured answers from the catalogue (coach catalogue)
     assert.deepEqual(keys, ["move.36.grade", "move.36.before", "move.36.after", "move.36.engine", "line.best.36.line"]);
     const r = render(final.text);
     assert.deepEqual(r.problems, []);
-    assert.equal(r.sentences[0]?.text, "19.Qd2 was a miss, and before 19.Qd2 you were clearly better (+2.9 for White).");
+    assert.equal(r.sentences[0]?.text, "19.Qd2 was a miss, and before 19.Qd2 it was about +2.9 for White.");
   });
 
   it("chooses by the question: off-topic, injection, opening, the board, nothing fits", async () => {

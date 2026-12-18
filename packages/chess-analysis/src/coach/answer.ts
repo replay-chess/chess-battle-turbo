@@ -367,7 +367,23 @@ export function repetitionAtoms(text: string): string[] {
   const out = new Set<string>();
   for (const r of sanRuns(text)) out.add(`run:${r}`);
   const t = text.replace(/[’]/g, "'");
-  for (const m of t.matchAll(/\bon ([a-h][1-8])(?:,[^,.;]*?,)? attacks? (?:(?:your|the|your opponent's) )?(?:\w+ )?(?:\w+ )?on ([a-h][1-8])/g)) out.add(`rel:${m[1]}>${m[2]}`);
+  for (const m of t.matchAll(/\bon ([a-h][1-8])(?:,[^,.;]*?,)? (?:now )?attacks? (?:(?:your|the|your opponent's) )?(?:\w+ )?(?:\w+ )?on ([a-h][1-8])/g)) out.add(`rel:${m[1]}>${m[2]}`);
+  // Round 11 (judge run 10 #4: "14.Nh4 attacks the queen on g6" said twice, once as "your knight on h4 attacks …"): the
+  // same relation named through the move ("<move> attacks/forks …"), every target of the clause; a trade, a pin and a
+  // capture by its move, whatever the wording ("trades the bishops" / "the bishops are traded"; "pins your pawn on f2" /
+  // "your pawn on f2, is pinned"; "14…Qxg3, which takes" / "Then 14…Qxg3 takes").
+  const targetsOf = (seg: string) => [...seg.split(/,? and (?:is )?defended|, which|; | but |: /)[0]!.matchAll(/\bon ([a-h][1-8])/g)].map((x) => x[1] as string);
+  for (const m of t.matchAll(/\d+(?:\.|…)(?:O-O|(?:[KQRBN][a-h]?[1-8]?x?|[a-h]x)?([a-h][1-8])(?:=[QRBN])?[+#]?),? (?:which |now )?(?:attacks|forks|hits) ([^.;]*)/g)) {
+    if (m[1]) for (const to of targetsOf(m[2] as string)) out.add(`rel:${m[1]}>${to}`);
+  }
+  for (const m of t.matchAll(/\bon ([a-h][1-8])(?:,[^,.;]*?,)? (?:now )?attacks? ([^.;]*)/g)) for (const to of targetsOf(m[2] as string)) out.add(`rel:${m[1]}>${to}`);
+  for (const m of t.matchAll(/\btrades? (?:off )?the (queens|rooks|bishops|knights)(?: and the (queens|rooks|bishops|knights))?/g)) for (const x of [m[1], m[2]]) if (x) out.add(`trade:${x}`);
+  for (const m of t.matchAll(/\bthe (queens|rooks|bishops|knights)(?: and (?:the )?(queens|rooks|bishops|knights))? are traded/g)) for (const x of [m[1], m[2]]) if (x) out.add(`trade:${x}`);
+  for (const m of t.matchAll(/\bpins? (?:your|the|your opponent's) \w+ on ([a-h][1-8])/g)) out.add(`pin:${m[1]}`);
+  for (const m of t.matchAll(/\bon ([a-h][1-8]),? (?:is|was|would be) (?:still )?pinned/g)) out.add(`pin:${m[1]}`);
+  for (const m of t.matchAll(/(\d+(?:\.|…)[KQRBNa-h][^\s,]*),? (?:which )?takes\b/g)) out.add(`take:${m[1]!.replace(/[+#]$/, "")}`);
+  // (Round 11, scorer r11a: "… which ends in checkmate" and "52…Qa1# is checkmate" in one answer.)
+  if (/\b(?:ends in checkmate|is checkmate)\b/.test(t)) out.add("mate:line");
   for (const m of t.matchAll(/\bon ([a-h][1-8]) (?:is|are|was|were|would be) (?:still )?attacked by (?:(?:your|the|your opponent's) )?\w+ on ([a-h][1-8])/g)) out.add(`rel:${m[2]}>${m[1]}`);
   for (const m of t.matchAll(/\bon ([a-h][1-8])\b[^.;]*?\bdefended (?:only )?by (?:(?:your|the|your opponent's) )?\w+ on ([a-h][1-8])/g)) out.add(`def:${m[2]}>${m[1]}`);
   const NOTATION = /(?:^|\s)(?:[a-h][1-8]|\d+(?:\.|…)\S+|[KQRBN][a-h1-8x]\S*|O-O)/;
@@ -386,7 +402,8 @@ export function repeatedAtoms(text: string, seen: ReadonlySet<string>): string[]
   // White." after "… though the engine rates it +6.0 for White").
   if (content.filter((a) => !a.startsWith("ng:")).length === 0) {
     const ev = atoms.filter((a) => a.startsWith("ev:"));
-    if (ev.length > 0 && ev.every((a) => seen.has(a)) && !/\b(?:after|before|if|would)\b/i.test(text)) return ev;
+    // (Round 11: a sentence that names a move says more than the eval: "The engine preferred 19.Rxf5, which kept it at …".)
+    if (ev.length > 0 && ev.every((a) => seen.has(a)) && !/\b(?:after|before|if|would)\b/i.test(text) && !/\d+(?:\.|…)(?:O-O|[KQRBNa-h])/.test(text)) return ev;
   }
   return [];
 }
@@ -439,6 +456,12 @@ export class AnswerRenderer {
       recent?: readonly string[];
       /** Round 10 (item 4): the sentences of the thread's last two answers (their atoms are not said again). */
       recentText?: readonly string[];
+      /**
+       * Round 11 (judge run 10, threat question 5 → 2: the explanation was dropped because an earlier answer of the
+       * thread had said it): the required claims that ARE the direct answer (`Route.core`). The no-repeat rules never
+       * remove them; only side remarks are shortened. Default: the first required claim only (round 10).
+       */
+      core?: readonly string[];
     } = {},
   ) {
     for (const x of opts.recentText ?? []) for (const a of repetitionAtoms(x)) this.recentAtoms.add(a);
@@ -462,8 +485,12 @@ export class AnswerRenderer {
     // lost its first theme, and the second one, no longer first in the list, was then dropped as said before.)
     const lead = (opts.required ?? []).find((k) => this.byKey.has(k) && !FRAME_KEYS.has(k));
     this.leadKey = lead ?? null;
-    this.required = (opts.required ?? []).filter((k) => this.byKey.has(k) && (k === lead || FRAME_KEYS.has(k) || !stale(k)));
+    for (const k of opts.core ?? []) this.core.add(k);
+    if (lead) this.core.add(lead);
+    this.required = (opts.required ?? []).filter((k) => this.byKey.has(k) && (this.core.has(k) || FRAME_KEYS.has(k) || !stale(k)));
   }
+  /** Round 11: the direct answer's claims (exempt from the cross-answer no-repeat rules). */
+  private readonly core = new Set<string>();
   private readonly recentFacts = new Set<string>();
   /** Round 10 (item 4): the atoms of the last two answers, and of this answer's sentences so far. */
   private readonly recentAtoms = new Set<string>();
@@ -594,7 +621,7 @@ export class AnswerRenderer {
     // Round 8: a claim the route says not to say, or one the last two answers said (cross-answer de-duplication).
     const fresh = claim.key.startsWith("whatif.");
     const restated = !fresh && (claim.facts ?? []).length > 0 && (claim.facts ?? []).every((f) => this.recentFacts.has(f)) && !claim.key.startsWith("line.");
-    if ((this.opts.avoid ?? []).includes(claim.key) || (((!fresh && (this.opts.recent ?? []).includes(claim.key)) || restated) && claim.key !== this.leadKey)) {
+    if ((this.opts.avoid ?? []).includes(claim.key) || (((!fresh && (this.opts.recent ?? []).includes(claim.key)) || restated) && !this.core.has(claim.key))) {
       this.problems.push({ index: i, kind: "repeat", detail: `avoid: ${claim.key}` });
       if (this.pending && this.pending.claims.length === 0) this.pending = null;
       if (this.pending) this.pending.joiner = null;
@@ -724,7 +751,11 @@ export class AnswerRenderer {
 
   private verify(text: string, claims: readonly Claim[]): Check[] | null {
     if (claims.some((c) => c.quoted)) return [];
-    const r = verifySentence(text, this.opts.scope ?? this.catalogue.verifyScope);
+    const base = this.opts.scope ?? this.catalogue.verifyScope;
+    // (Round 11: a claim about a game where the member had the other colour is read with that colour.)
+    const uc = claims.find((c) => c.userColor)?.userColor;
+    if (uc && claims.some((c) => c.userColor !== uc)) return null;
+    const r = verifySentence(text, uc ? { ...base, userColor: uc } : base);
     return r.ok ? r.checks : null;
   }
 
@@ -802,7 +833,7 @@ export class AnswerRenderer {
     // repeats only an evaluation is said without it when it has a form that does.
     for (const s0 of fresh) {
       let s1: RenderedSentence = s0;
-      const isLead = !this.leadSaid && this.leadKey !== null && s0.keys.includes(this.leadKey);
+      const isLead = (!this.leadSaid && this.leadKey !== null && s0.keys.includes(this.leadKey)) || s0.keys.some((k) => this.core.has(k));
       // (Claims that answer this question about a move or piece — a what-if, whether the recommended move meets each
       // threat, a piece's own squares — are new even where they name an attack the last answer named.)
       const own = s0.keys.every((k) => /^(?:whatif|defend|mob|safe)\./.test(k));
@@ -815,7 +846,8 @@ export class AnswerRenderer {
       const evs = repetitionAtoms(s0.text).filter((a) => a.startsWith("ev:"));
       if (evs.some((a) => this.ownAtoms.has(a)) && s0.keys.every((k) => !this.byKey.get(k)?.quoted)) {
         const stripped = s0.text
-          .replace(/,? (?:about|roughly) [+−-]?\d+\.\d for (?:White|Black)(?=[.;,])/g, "")
+          // (Round 11: only a line's trailing ", about X"; "it would be about +2.8" or "kept it at about +0.4" keep theirs.)
+          .replace(/, (?:about|roughly) [+−-]?\d+\.\d for (?:White|Black)(?=[.;,])/g, "")
           .replace(/ \([+−-]?\d+\.\d for (?:White|Black)\)/g, "")
           .replace(/,? though the engine rates it [+−-]?\d+\.\d for (?:White|Black)(?=[.:;])/g, "");
         if (stripped !== s0.text) {
@@ -851,7 +883,7 @@ export class AnswerRenderer {
 export function renderAnswer(
   catalogue: Catalogue,
   raw: readonly unknown[],
-  opts: { scope?: VerifyScope; maxSentences?: number; required?: readonly string[]; eager?: boolean; avoid?: readonly string[]; recent?: readonly string[]; recentText?: readonly string[] } = {},
+  opts: { scope?: VerifyScope; maxSentences?: number; required?: readonly string[]; eager?: boolean; avoid?: readonly string[]; recent?: readonly string[]; recentText?: readonly string[]; core?: readonly string[] } = {},
 ): { sentences: RenderedSentence[]; problems: ItemProblem[] } {
   // (Whole lists: the required claims are said even with no model item: code answers, the review's server text.)
   const r = new AnswerRenderer(catalogue, { eager: true, ...opts });

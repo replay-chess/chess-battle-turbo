@@ -68,7 +68,7 @@ describe("the review seed (plan 6.9)", () => {
   it("GAME and CLEAN carry the design data", () => {
     const g = byKey.get("GAME")!;
     assert.equal(g.game.mode, "ONLINE");
-    assert.equal(memberSide("GAME").headline, "Missed Rxf5 · move 19");
+    assert.equal(memberSide("GAME").headline, "Dropped a bishop · move 21"); // (coach round 11, judge 9: the move that decided it)
     assert.equal(g.game.completedAt.toISOString(), "2026-11-09T18:42:10.000Z");
     const c = byKey.get("CLEAN")!;
     const cw = c.reviews[0]!.content;

@@ -69,7 +69,8 @@ test.describe("coach stop on desktop-1440", () => {
       await expect.poll(async () => (await answersTo(reviewDb, user.uid, question))[0]?.status ?? "none", { timeout: 5_000, intervals: [100] }).toBe("ABORTED");
       // Before round 6 the beacon was read only at the 3rd sentence; now within one 600 ms poll. (Round 7: the first claim
       // brings the server's 3-sentence direct answer at once; the poll stops what the slow model adds after it.)
-      expect(await bubble.getByTestId("coach-sentence").count()).toBeLessThanOrEqual(3);
+      // (Round 11: the direct answer is 5 sentences: the better move's effect and its line were added.)
+      expect(await bubble.getByTestId("coach-sentence").count()).toBeLessThanOrEqual(5);
       // (Round 9 item J: a sentence was shown before the Stop: counted once.)
       await expect.poll(() => questionsUsed(reviewDb, user.uid), { timeout: 10_000 }).toBe(q0 + 1);
 

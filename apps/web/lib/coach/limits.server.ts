@@ -19,6 +19,7 @@
 import { COACH_LIMITS, reviewTextLimitsFromEnv, type CoachLimits, type ReviewTextLimits } from "@repo/contracts/limits";
 import { COACH_BURST_LIMIT } from "@repo/contracts/http/registry/coach";
 import { logger } from "@/lib/logger";
+import { checkRateLimit, defineRateLimit, refundRateLimit, type RateLimitDecision, type RateLimitSpec, type RateLimitSubject } from "@/lib/rate-limit-db";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -88,6 +89,32 @@ export function effectiveReviewTextLimits(env: Env = process.env): ReviewTextLim
 export function coachBurstRateLimit(env: Env = process.env): typeof COACH_BURST_LIMIT | (Omit<typeof COACH_BURST_LIMIT, "limit"> & { limit: number }) {
   const limit = overrideOf(env, COACH_LIMIT_ENV.burst, COACH_BURST_LIMIT.limit);
   return limit === COACH_BURST_LIMIT.limit ? COACH_BURST_LIMIT : { ...COACH_BURST_LIMIT, limit };
+}
+
+/**
+ * Round 11 (judge finding 14: 429 `coach-burst` after about 5 quick sends, repeats, help and off-topic among them): an
+ * answer that cost no model call and was not counted (a reused or replayed answer, help, an off-topic decline, a stored
+ * explanation) gives its `coach-burst` hit back, so the 5-a-minute bucket only meters questions that make the model work.
+ * Abuse protection stays: the hit moves to this bucket (30 a minute), and once it is spent the burst hit is kept.
+ */
+export const COACH_FREE_LIMIT = defineRateLimit({ bucket: "coach-free", limit: 30, windowSec: 60, by: "user" });
+
+type FreeAnswerDeps = {
+  check: (spec: RateLimitSpec, subject: RateLimitSubject) => Promise<Pick<RateLimitDecision, "allowed" | "retryAfterSec">>;
+  refund: (spec: RateLimitSpec, subject: RateLimitSubject) => Promise<void>;
+};
+
+/** One free answer: a `coach-free` hit, and the `coach-burst` hit back while that bucket allows it (true). Never throws. */
+export async function refundFreeAnswer(viewer: { clerkUserId: string | null }, deps: FreeAnswerDeps = { check: checkRateLimit, refund: refundRateLimit }): Promise<boolean> {
+  const subject = { clerkUserId: viewer.clerkUserId, ip: null };
+  try {
+    const free = await deps.check(COACH_FREE_LIMIT, subject);
+    if (!free.allowed) return false;
+    await deps.refund(coachBurstRateLimit(), subject);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Tests only: report invalid overrides again. */
