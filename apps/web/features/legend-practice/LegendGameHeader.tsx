@@ -82,11 +82,15 @@ export function legendTopBarLines(
   name: string | null,
   legend: Pick<LegendBlock, "heroName" | "opponentName" | "seriesNo">,
   tcLabel: string | null,
+  backLabel: string | null = null,
 ): { title: string; sub: string; full: string } {
   const whole = name ?? `${legend.heroName} vs ${legend.opponentName}`;
   const right = legendHeaderRight(tcLabel, legend.seriesNo, "bar");
   const full = `${whole} · ${right}`;
   if (whole.length <= TOPBAR_NAME_MAX) return { title: whole, sub: right, full };
+  // fix-r8 (A9, staging 59201199: "Morphy" twice at 360, in the back link and the title): when the back link already
+  // names the legend (entered from the legend's page), the title is the opponent, so the bar reads "‹ Morphy | vs …".
+  if (backLabel === legend.heroName) return { title: `vs ${legend.opponentName}`, sub: right, full };
   return { title: legend.heroName, sub: [`vs ${legend.opponentName}`, tcLabel ?? "Untimed", `game ${legend.seriesNo}`].join(" · "), full };
 }
 
@@ -94,7 +98,7 @@ export function legendTopBarLines(
 export function LegendTopBarTitle({ legend }: { legend: LegendBlock }) {
   const tc = useGame((g) => g.state.tc?.label ?? null);
   const name = useGame((g) => g.state.position?.name ?? null);
-  const lines = legendTopBarLines(name, legend, tc);
+  const lines = legendTopBarLines(name, legend, tc, legendBack(legend).label);
   const one = { overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", minWidth: 0 } as const;
   return (
     <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.15, minWidth: 0 }} title={lines.full} data-testid="legend-topbar-title">
