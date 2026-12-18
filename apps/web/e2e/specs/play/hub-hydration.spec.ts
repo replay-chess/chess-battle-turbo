@@ -31,6 +31,10 @@ async function holdScripts(page: Page): Promise<{ release: () => void; hold: () 
 }
 
 test.describe("the hub's primary action before hydration @p9", () => {
+  // fix-r9: the held chunks are routed in the page; once the app's service worker controls the context it answers the
+  // chunks from its cache and the route never sees them, so the page hydrated at once on a later tab (the flake: a
+  // hydrated, disabled-for-another-reason CTA with no pending look). Seen the same way in legend-resign-reload.spec.
+  test.use({ serviceWorkers: "block" });
   // fix-r9: this worker's own pool member, not member A. A is also the member of challenge.spec, which a second worker
   // runs at the same time: its live game made this hub's CTA "finish your game first" (disabled for that reason, no
   // pending look), so the server-markup check failed only when the two overlapped (reg fin-p9).
