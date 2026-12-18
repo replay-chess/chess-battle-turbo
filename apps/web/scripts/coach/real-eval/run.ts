@@ -84,7 +84,7 @@ function position(q: EvalQuestion): { fen: string; sideToMove: string; memberCol
 
 export async function runRealEval(argv: readonly string[]): Promise<void> {
   const url = process.env.DATABASE_URL ?? "";
-  if (!/@(127\.0\.0\.1|localhost):56700\//.test(url) || /neon\.tech/.test(url)) throw new Error("refusing: the eval runs only on the local rc-coachcat-dev-pg database");
+  if (!new RegExp(`@(127\\.0\\.0\\.1|localhost):${process.env.EVAL_PG_PORT ?? "56700"}/`).test(url) || /neon\.tech/.test(url)) throw new Error("refusing: the eval runs only on the local rc-coachcat-dev-pg database");
   const worldFile = process.env.R9_EVAL_WORLD;
   if (!worldFile) throw new Error("R9_EVAL_WORLD is not set (bin/r9-live.sh sets it)");
   const world = JSON.parse(readFileSync(worldFile, "utf8")) as { keys: Record<string, string> };

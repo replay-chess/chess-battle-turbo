@@ -64,4 +64,9 @@ export const R8_QUESTIONS: readonly EvalQuestion[] = [
   { id: "43", account: "A", game: "italianLoss", ply: 28, kind: "whatif", whatIfUci: "d4f5", text: "What if 15.Nf5?", scored: true, note: "run 9 #11: a what-if that may lose a piece within its line" },
   { id: "44", account: "A", game: "italianLoss", ply: 10, kind: "typed", text: "What is the usual plan for White in this opening?", scored: true, note: "run 9 #9: an opening question early in the game" },
   { id: "45", account: "A", game: "italianLoss", ply: 28, kind: "typed", text: "How should I deal with that threat?", scored: true, note: "run 9 #25: whether the move meets the two-move threat 15…O-O-O, and why not the obvious capture" },
+  // Round 11: the judge's run 10 additions (build 59201199).
+  { id: "46", account: "A", game: "pirc", ply: 102, kind: "typed", text: "What is my opponent threatening here?", scored: true, note: "run 10: the threat question before the undefended one" },
+  { id: "47", account: "A", game: "pirc", ply: 102, kind: "typed", text: "Which of my pieces are undefended right now?", scored: true, note: "run 10 (C, ply 60): the true answer is none; it got the previous answer's first sentence" },
+  { id: "48", account: "B", game: "c54", ply: 26, kind: "typed", text: "How should I deal with that threat?", scored: true, note: "run 10: the follow-up, asked before the repeat below" },
+  { id: "49", account: "B", game: "c54", ply: 26, kind: "typed", text: "What is my opponent threatening?", scored: false, note: "run 10: an exact repeat of #33 in a thread that already asked how to stop it (reuse; no 'Next, you can ask how to stop it.')" },
 ];

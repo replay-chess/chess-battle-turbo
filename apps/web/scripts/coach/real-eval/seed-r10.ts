@@ -9,7 +9,7 @@ import { ensureSeedUser, writeFixtures } from "@repo/db/seed/writer";
 import { poolEmail } from "../../../e2e/fixtures/users";
 
 const url = process.env.DIRECT_URL || process.env.DATABASE_URL || "";
-if (!/@(127\.0\.0\.1|localhost):56700\//.test(url) || /neon\.tech/.test(url)) throw new Error("refusing: not the local rc-coachcat-dev-pg database");
+if (!new RegExp(`@(127\\.0\\.0\\.1|localhost):${process.env.EVAL_PG_PORT ?? "56700"}/`).test(url) || /neon\.tech/.test(url)) throw new Error("refusing: not the local rc-coachcat-dev-pg database");
 const db = new PrismaClient({ datasourceUrl: url });
 
 void (async () => {
