@@ -205,10 +205,20 @@ export type ActionKey =
   | "history";
 export type PlanAction = { key: ActionKey; label: string; tone: "primary" | "secondary" | "text"; href?: string; to?: "monthly" | "yearly" };
 
-export function planActions(view: MembershipView): PlanAction[] {
+export function planActions(view: MembershipView, ctx: DateCtx = {}): PlanAction[] {
   const a = view.actions;
   const out: PlanAction[] = [];
+  // fix-r10 item 3: no plan switch while the renewal is unconfirmed (the period end has passed, access continues). The
+  // billing module would bill an upgrade "prorated today" against a period that has already ended (no credit, the
+  // full new price, next to the unconfirmed renewal), and date a switch "at renewal" in the past. It opens again once
+  // the renewal lands (a new period end); the server refuses it meanwhile (plan_change_renewal_unconfirmed).
+  const unconfirmed = periodEndPassed(view.periodEnd, (ctx.now ?? new Date()).getTime());
   const manage: PlanAction | null = a.portal ? { key: "manage", label: PAGE.manageBilling, tone: "secondary" } : null;
+  if (unconfirmed && (view.state === "active" || view.state === "active_yearly" || view.state === "legacy")) {
+    if (manage) out.push(manage);
+    out.push({ key: "cancel", label: "Cancel membership", tone: "text" });
+    return out;
+  }
   switch (view.state) {
     case "active":
       out.push({ key: "switch_plan", label: `Switch to yearly · save ${SAVE_PERCENT}%`, tone: "primary", to: "yearly" });

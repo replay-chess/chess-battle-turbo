@@ -393,6 +393,7 @@ export function assembleProfile(facts: ProfileFacts, now: Date, mode: { own: boo
       visibility: header.visibility === "PRIVATE" ? "private" : "public",
       ratings,
       gamesTotal,
+      gamesImported: mode.own && facts.counts ? num(facts.counts.chesscom ?? 0) + num(facts.counts.lichess ?? 0) : 0,
       linked: linked.map(({ provider, username, rating }) => ({ provider, username, rating })),
       ref: header.ref,
     },

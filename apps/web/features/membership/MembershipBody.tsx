@@ -78,7 +78,7 @@ function PlanCard({ view, ctx, busy, onAction, onSwitchIntent }: { view: Members
   const pill = membershipPill(view, { locale: ctx.locale, timeZone: ctx.timeZone, now: ctx.now });
   const strip = trialStrip(view, ctx);
   const pastDue = pastDueBanner(view, ctx);
-  const actions = planActions(view);
+  const actions = planActions(view, ctx);
   return (
     <section className="mb-card" aria-labelledby="mb-plan-h" data-testid="mb-plan" data-state={view.state}>
       <div className="mb-head">

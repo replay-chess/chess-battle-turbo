@@ -176,11 +176,17 @@ export function movesLabel(plies: number): string {
 export function gameResults(q: string, games: readonly GameHit[], timeZone = "UTC"): Ranked[] {
   const rows = games.map((g) => ({ g, title: cut(gameTitle(g), 120), subtitle: gameSubtitle(g, timeZone), seconds: false }));
   const key = (r: (typeof rows)[number]) => `${r.title}|${r.subtitle}`;
-  /** Applies `step` to every row that still reads like another one. */
-  const refine = (step: (r: (typeof rows)[number]) => void) => {
+  /**
+   * Applies `step` to every row that still reads like another one; with `wholeTitle`, to every row of such a title.
+   * fix-r10 item 3 (staging e3085453: eight "vs Brunswick & Isouard (2200)" rows, the newest without the move count the
+   * others had): the time and the move count go on all rows of one opponent, so they show the same details; the last
+   * resorts (seconds, colour, ref) stay on the rows that need them.
+   */
+  const refine = (step: (r: (typeof rows)[number]) => void, wholeTitle = false) => {
     const n = new Map<string, number>();
     for (const r of rows) n.set(key(r), (n.get(key(r)) ?? 0) + 1);
-    for (const r of rows) if ((n.get(key(r)) ?? 0) >= 2) step(r);
+    const titles = new Set(rows.filter((r) => (n.get(key(r)) ?? 0) >= 2).map((r) => r.title));
+    for (const r of rows) if ((n.get(key(r)) ?? 0) >= 2 || (wholeTitle && titles.has(r.title))) step(r);
   };
   const word = (g: GameHit) => (g.result === "WIN" ? "Won" : g.result === "LOSS" ? "Lost" : "Drawn");
   const compose = (r: (typeof rows)[number], extra: string[]) => `${word(r.g)} · ${dayAndTime(r.g.endedAt, timeZone, r.seconds)}${extra.map((e) => ` · ${e}`).join("")}`;
@@ -191,8 +197,8 @@ export function gameResults(q: string, games: readonly GameHit[], timeZone = "UT
     extras.set(r, list);
     r.subtitle = compose(r, list);
   };
-  refine((r) => add(r, null)); // the time
-  refine((r) => add(r, r.g.plies ? movesLabel(r.g.plies) : null)); // the move count
+  refine((r) => add(r, null), true); // the time
+  refine((r) => add(r, r.g.plies ? movesLabel(r.g.plies) : null), true); // the move count
   refine((r) => {
     r.seconds = true; // the seconds
     add(r, null);
@@ -290,9 +296,11 @@ export async function myGamesSql(userId: bigint, q: string, limit: number) {
      WHERE gp."userId" = ${userId}
        AND gp."endedAt" IS NOT NULL
        AND ${FINISHED}
-       -- fix-r6: a legend game is found by the legend's name too (its row is named by the legend)
-       AND (gp."opponentName" ILIKE ${likePattern(q)} ESCAPE '\\'
-            OR (gp.mode = 'LEGEND_BOT' AND g.meta->'position'->>'name' ILIKE ${likePattern(q)} ESCAPE '\\'))
+       -- fix-r6: a legend game is found by the legend's name (its row is named by the legend). fix-r10 item 3
+       -- (staging e3085453: "engine" listed the Brunswick & Isouard games): only by it, not by the stored engine name
+       -- the row does not show; a legend game without a position title keeps the stored name.
+       AND ((gp.mode <> 'LEGEND_BOT' AND gp."opponentName" ILIKE ${likePattern(q)} ESCAPE '\\')
+            OR (gp.mode = 'LEGEND_BOT' AND COALESCE(NULLIF(g.meta->'position'->>'name', ''), gp."opponentName") ILIKE ${likePattern(q)} ESCAPE '\\'))
      ORDER BY gp."endedAt" DESC, gp."gameId" DESC
      LIMIT ${limit}`;
 }

@@ -33,6 +33,12 @@ export interface BotJournal {
   running?: { side: "w" | "b"; ply: number; ms: number };
   /** Set when `complete` failed after its retries; flushed by the pending-completes queue. */
   pendingComplete?: CompleteBody;
+  /**
+   * fix-r10: the server answered the `complete` (the end is stored there). The journal is kept, not removed, until a
+   * page renders the server's ended game: the browser keeps a page alive until the next document arrives, so a reload
+   * started before that answer gets a server render from BEFORE the end, and the journal is then the only copy of it.
+   */
+  completeAcked?: true;
 }
 
 export function journalKey(ref: string): string {
@@ -77,6 +83,7 @@ export function parseJournal(raw: string | null | undefined): BotJournal | null 
     out.running = { side: run.side, ply: run.ply as number, ms: run.ms as number };
   if (j.pendingComplete && typeof j.pendingComplete === "object")
     out.pendingComplete = j.pendingComplete as CompleteBody;
+  if (j.completeAcked === true) out.completeAcked = true;
   return out;
 }
 

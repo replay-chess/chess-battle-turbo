@@ -56,6 +56,13 @@ describe("profile labels and links", () => {
     // fix-r9 item 7: the own count includes imported games (every source); with a linked account it says so.
     assert.equal(metaLine(body, "own"), "JOINED AUG 2024 · 412 GAMES INCL. IMPORTED · BLITZ 1184");
     assert.equal(compactMetaLine(body, "own"), "BLITZ 1184 · 412 GAMES INCL. IMPORTED · CHESS.COM");
+    // fix-r10 item 2: the imported count decides it, not the link: linked with nothing imported is Replay games only;
+    // imported games kept after an unlink still say so; another player's count never does.
+    const linkedNone = { ...body, player: { ...body.player, gamesImported: 0 } };
+    assert.equal(metaLine(linkedNone, "own"), "JOINED AUG 2024 · 412 GAMES · BLITZ 1184");
+    const unlinkedKept = { ...body, player: { ...body.player, linked: [], gamesImported: 30 } };
+    assert.equal(metaLine(unlinkedKept, "own"), "JOINED AUG 2024 · 412 GAMES INCL. IMPORTED · BLITZ 1184");
+    assert.equal(metaLine({ ...body, player: { ...body.player, gamesImported: 30 } }, "other"), "JOINED AUG 2024 · 412 GAMES · BLITZ 1184");
     const fresh = demoPublic({ own: true, newUser: true });
     assert.equal(metaLine(fresh), "JOINED AUG 2024 · 0 GAMES");
     const limited = demoPublic({ privateAccess: true });

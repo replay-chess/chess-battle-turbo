@@ -440,7 +440,11 @@ export function MembershipSection() {
           ? "Billed monthly"
           : null;
   const inTrial = !!view.trial?.active;
-  const changes = availablePlanChanges(view.planKey, { inTrial });
+  // fix-r10 item 3 (staging e3085453: "Switch to yearly … Prorated today" while the renewal was unconfirmed): no plan
+  // switch until the renewal lands. The upgrade would be billed against a period that has already ended (no credit,
+  // the full yearly price, beside the pending renewal) and a switch "at renewal" would be dated in the past; the server
+  // refuses both meanwhile (plan_change_renewal_unconfirmed).
+  const changes = renewalUnconfirmed ? [] : availablePlanChanges(view.planKey, { inTrial });
   const tiles: React.ReactNode[] = [];
 
   for (const change of changes) {

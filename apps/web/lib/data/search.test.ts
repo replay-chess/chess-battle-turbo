@@ -250,9 +250,22 @@ describe("fix-r6 palette rows", () => {
     const out = gameResults("engine", [g("a", "2026-12-16T09:14:10Z", 20), g("b", "2026-12-16T09:20:00Z", 30), g("c", "2026-12-16T09:20:30Z", 41), g("d", "2026-12-15T10:00:00Z", 8)]);
     assert.deepEqual(
       out.map((r) => r.subtitle),
-      ["Lost · 16 Dec 2026, 09:14", "Lost · 16 Dec 2026, 09:20 · 15 moves", "Lost · 16 Dec 2026, 09:20 · 21 moves", "Lost · 15 Dec 2026"],
+      // fix-r10 item 3: every row of the opponent carries the time and the move count once two of them read alike.
+      ["Lost · 16 Dec 2026, 09:14 · 10 moves", "Lost · 16 Dec 2026, 09:20 · 15 moves", "Lost · 16 Dec 2026, 09:20 · 21 moves", "Lost · 15 Dec 2026, 10:00 · 4 moves"],
     );
     assert.equal(new Set(out.map((r) => `${r.title}|${r.subtitle}`)).size, out.length);
+  });
+
+  it("fix-r10: the newest of an opponent's rows shows the move count too; another opponent's single row stays short", async () => {
+    const { gameResults } = await import("./search");
+    const g = (ref: string, iso: string, plies: number, name = "Engine 400"): GameHit => ({ ref, opponentName: name, result: "LOSS", endedAt: at(iso), mode: "BOT", color: "w", plies });
+    const out = gameResults("e", [g("n", "2026-12-18T19:28:00Z", 2), g("a", "2026-12-18T19:25:38Z", 2), g("b", "2026-12-18T19:25:28Z", 2), g("x", "2026-12-18T19:00:00Z", 9, "Eve")]);
+    assert.deepEqual(out.map((r) => r.subtitle), [
+      "Lost · 18 Dec 2026, 19:28 · 1 move",
+      "Lost · 18 Dec 2026, 19:25:38 · 1 move",
+      "Lost · 18 Dec 2026, 19:25:28 · 1 move",
+      "Lost · 18 Dec 2026",
+    ]);
   });
 
   // fix-r7 (staging run 9: "16 Dec 2026, 14:36 · 2 moves" twice, "14:35 · 1 moves" twice): the seconds, then the

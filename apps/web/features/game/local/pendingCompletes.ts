@@ -92,6 +92,16 @@ export async function flushPendingBotCompletes(deps: FlushDeps = defaultDeps()):
       result.pruned.push(ref);
       continue;
     }
+    // fix-r10: an end the server already answered: removed here (not resent), except on the page of that game, which
+    // keeps it until it renders the server's ended game (useLocalGame resume).
+    if (journal.completeAcked) {
+      if (owned.has(ref) || deps.path?.() === `/game/${ref}`) result.kept.push(ref);
+      else {
+        removeJournal(ref, deps.store);
+        result.pruned.push(ref);
+      }
+      continue;
+    }
     if (!journal.pendingComplete) {
       if (journal.updatedAt < staleBefore) {
         removeJournal(ref, deps.store);
