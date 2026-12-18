@@ -954,7 +954,8 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
           const l = res.ok ? res.result.lines[0] : undefined;
           const ev = l ? storedEvalOf(l) : null;
           const se = g.evals[ply] ?? null;
-          if (l && ev !== null && l.pvUci.length >= LINE_MIN_PLIES && (l.pvUci[0] === best || (se !== null && sign * (ev - se) >= 30))) {
+          // (Round 11, finding 1: the engine's own fresh choice is followed when it differs from the stored best move.)
+          if (l && ev !== null && l.pvUci.length >= LINE_MIN_PLIES) {
             const own = !(se !== null && Math.abs(ev - se) <= 30) || l.pvUci[0] !== best;
             extended[String(ply)] = { pv: l.pvUci.join(" "), alts: stored?.alts ?? [], d: stored?.d ?? 0, ...(own ? { e: ev } : {}) };
             return;

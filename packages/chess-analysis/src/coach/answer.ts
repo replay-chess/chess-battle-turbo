@@ -843,7 +843,8 @@ export class AnswerRenderer {
       const evs = repetitionAtoms(s0.text).filter((a) => a.startsWith("ev:"));
       if (evs.some((a) => this.ownAtoms.has(a)) && s0.keys.every((k) => !this.byKey.get(k)?.quoted)) {
         const stripped = s0.text
-          .replace(/,? (?:about|roughly) [+−-]?\d+\.\d for (?:White|Black)(?=[.;,])/g, "")
+          // (Round 11: only a line's trailing ", about X"; "it would be about +2.8" or "kept it at about +0.4" keep theirs.)
+          .replace(/, (?:about|roughly) [+−-]?\d+\.\d for (?:White|Black)(?=[.;,])/g, "")
           .replace(/ \([+−-]?\d+\.\d for (?:White|Black)\)/g, "")
           .replace(/,? though the engine rates it [+−-]?\d+\.\d for (?:White|Black)(?=[.:;])/g, "");
         if (stripped !== s0.text) {

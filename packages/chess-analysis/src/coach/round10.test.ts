@@ -121,7 +121,10 @@ describe("round 10 (run 9): opening, repetition, evals", () => {
     const late = buildGameCatalogue(game("cmxpp6v81", "w", { base: 360 }), { ply: 28, question: { kind: "typed", text: "What is the usual plan for White in this opening?" } });
     const r = routeQuestion(late.claims, { text: "What is the usual plan for White in this opening?", ply: 28 });
     assert.equal(r.required[0], "game.opening");
-    assert.equal(text(late, "game.opening_over"), "This position is from move 15, so the opening phase of this game is over.");
+    // (Round 11, judge run 10 finding 8: "the opening phase is over" is no answer; past move 12 the plan comes from the
+    // position, said as such, and still no middlegame file list.)
+    assert.equal(text(late, "game.opening_over"), undefined);
+    assert.ok(r.required.includes("plan.basis"), r.required.join(","));
     assert.ok(!late.claims.some((c) => c.key === "struct.files" || c.key.startsWith("struct.break.")));
     assert.ok(r.noExtra);
     const early = buildGameCatalogue(game("cmxpp6v81", "w", { base: 30 }), { ply: 10, question: { kind: "typed", text: "What is the usual plan in this opening?" } });

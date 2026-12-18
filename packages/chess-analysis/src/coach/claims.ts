@@ -1028,9 +1028,8 @@ export function settleBest(input: CoachGameInput, ply: number): CoachGameInput {
   const pv = [played, ...linePv(input, ply + 1)].slice(0, 12);
   const best = [...input.best];
   best[ply] = encodeMove(played);
-  const evals = [...input.evals];
-  evals[ply] = playedEval;
-  return { ...input, best, evals, lines: { ...(input.lines ?? {}), [String(ply)]: { pv: pv.join(" "), alts: [], d: input.lines?.[String(ply)]?.d ?? 0 } } };
+  // (The position's stored eval stays; the line carries the played move's own.)
+  return { ...input, best, lines: { ...(input.lines ?? {}), [String(ply)]: { pv: pv.join(" "), alts: [], d: input.lines?.[String(ply)]?.d ?? 0, e: playedEval } } };
 }
 
 function linePv(input: CoachGameInput, ply: number): string[] {
