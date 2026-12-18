@@ -2631,7 +2631,6 @@ function mobilityClaims(t: TurnCtx): void {
   void myAbs;
   const subject = pieceRef(fen, sq, user);
   const Cap = `${subject.charAt(0).toUpperCase()}${subject.slice(1)}`;
-  const value = PIECE_VALUE[piece.type as PieceType];
   type Sq = { m: Move; safe: boolean; covers: string[]; loss: number };
   const squaresOf = (pos: string, from: string): Sq[] => {
     const out: Sq[] = [];
