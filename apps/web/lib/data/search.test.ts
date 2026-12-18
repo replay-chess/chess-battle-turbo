@@ -241,7 +241,11 @@ describe("fix-r6 palette rows", () => {
     const base = { result: "LOSS" as const, endedAt: at("2026-12-16T09:14:00Z"), mode: "LEGEND_BOT", positionTitle: "Kasparov vs Topalov", opponentName: "Engine 2200", opponentRating: 2200 };
     assert.equal(gameResults("topalov", [{ ...base, ref: "g1", color: "w" }])[0]!.title, "vs Topalov (2200)");
     assert.equal(gameResults("kasparov", [{ ...base, ref: "g2", color: "b" }])[0]!.title, "vs Kasparov (2200)");
-    assert.equal(gameResults("engine", [{ ...base, ref: "g3", mode: "BOT", color: "w", positionTitle: null, opponentName: "Engine 400" }])[0]!.title, "vs Engine 400");
+    assert.equal(gameResults("engine", [{ ...base, ref: "g3", mode: "BOT", color: "w", positionTitle: null, opponentName: "Engine 400", opponentRating: 400 }])[0]!.title, "vs Engine 400");
+    // fix-r11 item 4: one rule for every row: the rating in brackets unless the name already says it.
+    assert.equal(gameResults("knight", [{ ...base, ref: "g4", mode: "ONLINE", color: "w", positionTitle: null, opponentName: "knightowl_88", opponentRating: 1184 }])[0]!.title, "vs knightowl_88 (1184)");
+    assert.equal(gameResults("knight", [{ ...base, ref: "g5", mode: "FRIEND", color: "w", positionTitle: null, opponentName: "knightowl_88", opponentRating: null }])[0]!.title, "vs knightowl_88");
+    assert.equal(gameResults("engine", [{ ...base, ref: "g6", mode: "BOT", color: "w", positionTitle: null, opponentName: "Engine 1400", opponentRating: 400 }])[0]!.title, "vs Engine 1400 (400)", "a number inside another is not the rating");
   });
 
   it("rows that would read alike carry the time, then the move count", async () => {

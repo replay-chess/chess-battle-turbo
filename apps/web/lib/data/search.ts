@@ -149,9 +149,11 @@ export function openingResults(q: string, openings: readonly OpeningHit[], href:
  * (2200)", as the archive and Home do: fix-r6, staging 6065f6db m7, member B saw "vs Engine 2200").
  */
 export function gameTitle(g: GameHit): string {
-  if (g.mode !== "LEGEND_BOT") return `vs ${g.opponentName}`;
-  const legend = legendOpponentName({ mode: g.mode, positionTitle: g.positionTitle ?? null, color: g.color ?? null, opponentName: g.opponentName });
-  return g.opponentRating ? `vs ${legend} (${g.opponentRating})` : `vs ${legend}`;
+  const name = g.mode === "LEGEND_BOT" ? legendOpponentName({ mode: g.mode, positionTitle: g.positionTitle ?? null, color: g.color ?? null, opponentName: g.opponentName }) : g.opponentName;
+  // fix-r11 item 4 (staging 380c3cda: legend rows read "(2200)", engine rows no rating): one rule for every row, the
+  // opponent's rating in brackets unless the name already says it ("vs Engine 800", not "vs Engine 800 (800)").
+  const rating = g.opponentRating ?? null;
+  return rating && !new RegExp(`\\b${rating}\\b`).test(name) ? `vs ${name} (${rating})` : `vs ${name}`;
 }
 
 /** "16 Dec 2026, 09:14" (or "…, 09:14:05" with `seconds`) in the member's zone: what tells two games of one day apart. */
