@@ -266,7 +266,8 @@ export function CommandPalette({
             title; wider, it stays on the right but may give way (truncated) before the title does. */}
         <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
           <span className="min-w-0 truncate sm:flex-1" data-palette-title="">{row.title}</span>
-          {row.hint ? <span className="min-w-0 truncate font-mono text-xs text-cb-text-soft sm:max-w-[60%] sm:shrink-0">{row.hint}</span> : null}
+          {/* fix-r9 item 8 (360 px: "…14:28:27…" cut, the move count lost): under the title it wraps whole; beside it, it truncates. */}
+          {row.hint ? <span className="min-w-0 font-mono text-xs text-cb-text-soft [overflow-wrap:anywhere] sm:max-w-[60%] sm:shrink-0 sm:truncate" data-palette-hint="">{row.hint}</span> : null}
         </span>
       </Command.Item>
     );

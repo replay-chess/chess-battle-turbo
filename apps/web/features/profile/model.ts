@@ -86,13 +86,24 @@ export function ratingText(rating: number, provisional: boolean): string {
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
 /** "JOINED AUG 2024 · 412 GAMES · BLITZ 1184" (upper case comes from the CSS label rule; the text is already upper). */
-export function metaLine(body: PlayerPublic): string {
+export function metaLine(body: PlayerPublic, mode: ProfileMode = "other"): string {
   const joined = new Date(body.player.joinedAt);
   const parts = [`JOINED ${MONTHS[joined.getUTCMonth()]} ${joined.getUTCFullYear()}`];
-  if (body.player.gamesTotal !== null) parts.push(`${body.player.gamesTotal.toLocaleString("en-US")} ${body.player.gamesTotal === 1 ? "GAME" : "GAMES"}`);
+  if (body.player.gamesTotal !== null) parts.push(gamesPart(body, mode));
   const h = headlinePart(body);
   if (h) parts.push(h);
   return parts.join(" · ");
+}
+
+/**
+ * "412 GAMES". fix-r9 item 7 (staging c2ef30cd: C's own profile said 69 games while My games said "Replay Chess 61"):
+ * the own profile counts every source (imported Chess.com and Lichess games too), another player's profile only the
+ * Replay games, and My games splits the sources. With linked accounts the own count says it includes imports.
+ */
+function gamesPart(body: PlayerPublic, mode: ProfileMode): string {
+  const n = body.player.gamesTotal ?? 0;
+  const word = n === 1 ? "GAME" : "GAMES";
+  return mode === "own" && body.player.linked.length > 0 ? `${n.toLocaleString("en-US")} ${word} INCL. IMPORTED` : `${n.toLocaleString("en-US")} ${word}`;
 }
 
 /** "BLITZ 1184?" with the provisional mark when the pool's rating is provisional (both header lines use it). */
@@ -105,11 +116,11 @@ function headlinePart(body: PlayerPublic): string | null {
 }
 
 /** The phone header's line: "BLITZ 1184 · 412 GAMES · CHESS.COM" (provisional mark as on desktop: verify-1 UI 13). */
-export function compactMetaLine(body: PlayerPublic): string {
+export function compactMetaLine(body: PlayerPublic, mode: ProfileMode = "other"): string {
   const parts: string[] = [];
   const h = headlinePart(body);
   if (h) parts.push(h);
-  if (body.player.gamesTotal !== null) parts.push(`${body.player.gamesTotal} GAMES`);
+  if (body.player.gamesTotal !== null) parts.push(gamesPart(body, mode));
   if (body.player.linked[0]) parts.push(body.player.linked[0].provider === "chesscom" ? "CHESS.COM" : "LICHESS");
   return parts.join(" · ");
 }

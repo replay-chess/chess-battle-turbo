@@ -53,6 +53,9 @@ describe("profile labels and links", () => {
     const body = demoPublic({ own: true });
     assert.equal(metaLine(body), "JOINED AUG 2024 · 412 GAMES · BLITZ 1184");
     assert.equal(compactMetaLine(body), "BLITZ 1184 · 412 GAMES · CHESS.COM");
+    // fix-r9 item 7: the own count includes imported games (every source); with a linked account it says so.
+    assert.equal(metaLine(body, "own"), "JOINED AUG 2024 · 412 GAMES INCL. IMPORTED · BLITZ 1184");
+    assert.equal(compactMetaLine(body, "own"), "BLITZ 1184 · 412 GAMES INCL. IMPORTED · CHESS.COM");
     const fresh = demoPublic({ own: true, newUser: true });
     assert.equal(metaLine(fresh), "JOINED AUG 2024 · 0 GAMES");
     const limited = demoPublic({ privateAccess: true });
