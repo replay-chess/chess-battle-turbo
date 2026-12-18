@@ -40,3 +40,46 @@ export function watchdogAction(currentHref: string, target: string, navigationTy
     return null;
   }
 }
+
+export type NavWatchdogDeps = {
+  set(fn: () => void, ms: number): number;
+  clear(id: number): void;
+  /** The route the page shows now (`pathname?search`). */
+  route(): string;
+  act(action: NonNullable<WatchdogAction>): void;
+};
+
+/**
+ * The watchdog of one pending in-app navigation. fix-r11 item 1 (staging 380c3cda: from a puzzle session, the sidebar's
+ * Weakness Profile, Back, Forward, Back: the browser stayed on /train/weakness): the timer outlived the navigation it
+ * guarded. The profile committed, the member went Back to the session within the 8 s, and the timer, finding the
+ * session's route again, took it for a navigation that never committed and loaded the profile over the session's history
+ * entry (location.assign). Now any route change after the start ends the watch: the navigation committed, or another one
+ * (Back/Forward, a later click) superseded it. Only a route that never moved still gets the full load.
+ */
+export function createNavWatchdog(deps: NavWatchdogDeps) {
+  let pending: { from: string; id: number } | null = null;
+  const cancel = () => {
+    if (pending) deps.clear(pending.id);
+    pending = null;
+  };
+  return {
+    start(from: string, startedAt: string, url: string, navigationType: string | undefined): void {
+      cancel();
+      const id = deps.set(() => {
+        pending = null;
+        if (deps.route() !== from) return;
+        const action = watchdogAction(startedAt, url, navigationType);
+        if (action) deps.act(action);
+      }, NAV_WATCHDOG_MS);
+      pending = { from, id };
+    },
+    routeChanged(route: string): void {
+      if (pending && route !== pending.from) cancel();
+    },
+    cancel,
+    get pending(): boolean {
+      return pending !== null;
+    },
+  };
+}

@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { HAIRLINE_DELAY_MS, NAV_WATCHDOG_MS, shouldStartHairline, watchdogAction } from "@/lib/shell/hairline";
+import { createNavWatchdog, HAIRLINE_DELAY_MS, shouldStartHairline } from "@/lib/shell/hairline";
 
 /**
  * Route hairline (V3Skeletons). Shows 200ms after `rc:navigation-start` for a
@@ -19,39 +19,43 @@ function Hairline() {
   // The route the hairline was started for; it shows only while that route is still current.
   const [startedFor, setStartedFor] = useState<string | null>(null);
   const routeRef = useRef(routeKey);
+  const [watchdog] = useState(() =>
+    createNavWatchdog({
+      set: (fn, ms) => window.setTimeout(fn, ms),
+      clear: (id) => window.clearTimeout(id),
+      route: () => routeRef.current,
+      act: (action) => {
+        if (action.kind === "reload") window.location.reload();
+        else if (action.kind === "replace") window.location.replace(action.href);
+        else window.location.assign(action.href);
+      },
+    }),
+  );
 
   useEffect(() => {
     routeRef.current = routeKey;
-  }, [routeKey]);
+    // fix-r11 item 1: a route change ends the watch (the navigation committed, or Back/Forward superseded it).
+    watchdog.routeChanged(routeKey);
+  }, [routeKey, watchdog]);
 
   useEffect(() => {
     let delay = 0;
-    let watchdog = 0;
     const onStart = (e: Event) => {
       const detail = (e as CustomEvent<{ url?: string; navigationType?: string }>).detail;
       const url = detail?.url;
       if (!url || !shouldStartHairline(window.location.href, url)) return;
       const from = routeRef.current;
-      const startedAt = window.location.href;
       window.clearTimeout(delay);
-      window.clearTimeout(watchdog);
       delay = window.setTimeout(() => setStartedFor(from), HAIRLINE_DELAY_MS);
-      watchdog = window.setTimeout(() => {
-        if (routeRef.current !== from) return; // committed (or went elsewhere) meanwhile
-        const action = watchdogAction(startedAt, url, detail?.navigationType);
-        if (!action) return;
-        if (action.kind === "reload") window.location.reload();
-        else if (action.kind === "replace") window.location.replace(action.href);
-        else window.location.assign(action.href);
-      }, NAV_WATCHDOG_MS);
+      watchdog.start(from, window.location.href, url, detail?.navigationType);
     };
     window.addEventListener("rc:navigation-start", onStart);
     return () => {
       window.removeEventListener("rc:navigation-start", onStart);
       window.clearTimeout(delay);
-      window.clearTimeout(watchdog);
+      watchdog.cancel();
     };
-  }, []);
+  }, [watchdog]);
 
   if (startedFor === null || startedFor !== routeKey) return null;
   return (
