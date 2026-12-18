@@ -242,15 +242,23 @@ test("a live legend game reloaded right after the engine's reply never paints an
     await expect.poll(async () => Number(await container.getAttribute("data-ply")), { timeout: 60_000 }).toBeGreaterThanOrEqual(before + 2);
     const ply = Number(await container.getAttribute("data-ply"));
     await page.waitForTimeout((round * 11) % 151);
+    const ref = gameRef(page);
     await page.reload({ waitUntil: "commit" });
-    await expect.poll(async () => Number(await container.getAttribute("data-ply").catch(() => "0")), { timeout: 30_000 }).toBe(ply);
+    try {
+      await expect.poll(async () => Number(await container.getAttribute("data-ply").catch(() => "0")), { timeout: 30_000 }).toBe(ply);
+    } catch (err) {
+      // What the page resumed from, this device's journal and the server's row, for the failure's report.
+      const local = await page.evaluate((r) => ({ resume: document.documentElement.getAttribute("data-rc-resume"), journal: localStorage.getItem(`rc:bot:${r}`), url: location.pathname }), ref);
+      const server = await withE2eDb(async (db) => (await db.$queryRaw<unknown[]>`SELECT status::text AS status, "plyCount", meta->'rev' AS rev FROM games WHERE "referenceId" = ${ref}`)[0]);
+      console.log(`LIVE FAIL round ${round + 1} ref=${ref} local=${JSON.stringify(local).slice(0, 400)} server=${JSON.stringify(server)}`);
+      throw err;
+    }
     await page.waitForTimeout(500);
     const plies = await page.evaluate(() => (window as unknown as { __plies?: string[] }).__plies ?? []);
     const older = plies.filter((p) => p !== "hidden" && p !== "?" && Number(p) < ply);
     if (older.length) behind++;
     console.log(`LIVE ROUND ${round + 1} ply=${ply} painted: ${plies.join(" > ")}`);
     // End this game (and let the end land), so the next round starts a new one.
-    const ref = gameRef(page);
     await board.resign();
     await expect(board.gameResult().first()).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => status(ref), { timeout: 30_000 }).toBe("COMPLETED");
