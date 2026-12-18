@@ -56,10 +56,19 @@ test("a legend game resigned and reloaded at once, with writes ~1 s late, always
     const read = () => {
       const ended = document.querySelector('[data-testid="game-result"], [data-testid="legend-restart-over"]');
       const board = document.querySelector("[data-phase]");
-      const v = ended ? "ended" : (board?.getAttribute("data-phase") ?? "none");
+      // Only what is painted: a hidden board (the resume guard) is not on screen.
+      const shown = board && getComputedStyle(board).visibility !== "hidden";
+      const v = ended ? "ended" : board ? (shown ? (board.getAttribute("data-phase") ?? "none") : "hidden") : "none";
       if (seen.at(-1) !== v) seen.push(v);
     };
     new MutationObserver(read).observe(document, { subtree: true, childList: true, attributes: true });
+    // The guard flips a class on <html> only: also sample each frame for a second.
+    const t0 = performance.now();
+    const frame = () => {
+      read();
+      if (performance.now() - t0 < 3_000) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
     document.addEventListener("DOMContentLoaded", read);
   });
 
@@ -95,7 +104,7 @@ test("a legend game resigned and reloaded at once, with writes ~1 s late, always
   }
   const stuck = outcomes.filter((o) => !o.ok).length;
   // Any board state but the finished game painted after the reload (the study phase, the member's or the engine's move).
-  const flashed = outcomes.filter((o) => o.phases.some((p) => p !== "ended" && p !== "none" && !p.startsWith("over") && p !== "already_ended")).length;
+  const flashed = outcomes.filter((o) => o.phases.some((p) => p !== "ended" && p !== "none" && p !== "hidden" && !p.startsWith("over") && p !== "already_ended")).length;
   console.log(`LEGEND-RESIGN-RELOAD rounds=${ROUNDS} stuck_in_progress=${stuck} painted_in_progress=${flashed}`);
   expect(stuck, "rounds whose reload stayed in progress").toBe(0);
   expect(flashed, "rounds whose reload painted the in-progress board at all").toBe(0);
