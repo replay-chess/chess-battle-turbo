@@ -57,6 +57,21 @@ describe("messageViewOf", () => {
     assert.deepEqual(v.annotations, { arrows: [{ from: "f1", to: "f5", tone: "pv-1" }], squares: ["f5"], line: null });
   });
 
+  it("round 11 (judge 13): retryable only for a fallback, failed or stopped answer of this prompt version with its question", async () => {
+    const { PROMPT_VERSION } = await import("./prompts/system-v1");
+    const coach = (over: Partial<MessageRow>) => CoachMessageView.parse(messageViewOf(row(2, { status: "FALLBACK", verified: false, promptVersion: PROMPT_VERSION, questionId: 1, ...over })));
+    assert.equal(coach({}).retryable, true);
+    assert.equal(coach({ status: "FAILED" }).retryable, true);
+    assert.equal(coach({ status: "ABORTED" }).retryable, true);
+    // An answer of an earlier build (older prompt version) is not offered again; nor one without its question.
+    assert.equal(coach({ promptVersion: PROMPT_VERSION - 1 }).retryable, false);
+    assert.equal(coach({ promptVersion: null }).retryable, false);
+    assert.equal(coach({ questionId: null }).retryable, false);
+    // A complete answer and a question have nothing to retry.
+    assert.equal(coach({ status: "COMPLETE", verified: true }).retryable, false);
+    assert.equal(CoachMessageView.parse(messageViewOf(row(1))).retryable, false);
+  });
+
   it("tolerates bad stored JSON (reads as none) and a string timestamp", () => {
     const v = messageViewOf(row(2, { sentences: { v: 9 }, fallback: "nope", annotations: 3, createdAt: "2026-11-18 12:00:02.5", ply: null }));
     assert.deepEqual([v.sentences, v.fallback, v.annotations, v.ply, v.createdAt], [[], null, null, null, "2026-11-18T12:00:02.500Z"]);

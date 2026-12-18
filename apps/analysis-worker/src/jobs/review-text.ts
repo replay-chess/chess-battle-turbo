@@ -51,7 +51,7 @@ import { REVIEW_TEXT_LIMITS, type ReviewTextLimits } from "@repo/contracts/limit
 import { entitledSqlText } from "@repo/db/billing/entitled-sql";
 import { reviewTextReadyDedupeKey } from "@repo/contracts/socket/user";
 import { MistakeTextV1, parseComparisonFacts, parseReviewContent, type ReviewContentV1 } from "@repo/db/json";
-import { reviewTextOutcome, reviewTextSql, type ReviewTextPatch, type ReviewTextRow, type ReviewTextWriteStatus } from "@repo/db/review-text";
+import { keepShownSummary, reviewTextOutcome, reviewTextSql, type ReviewTextPatch, type ReviewTextRow, type ReviewTextWriteStatus } from "@repo/db/review-text";
 import { fromPrisma, num, numOrNull, stmt, wasRetried, type Row, type Statement } from "../db/client";
 import { LlmError, type JsonResult, type WorkerLlm, type WorkerMockFault } from "../llm";
 import type { ProductEvents } from "../obs/posthog";
@@ -281,6 +281,11 @@ export interface TemplateText {
   moments: { ply: number; ask: string; why: Sentence[]; plan: Record<PlanKey, string>; code?: number; loss?: number }[];
   /** Round 10 (item 12): the phase line by today's rules (from the stored analysis), when it could be recomputed. */
   phaseLine?: string;
+  /**
+   * Coach round 11 (judge 9): the archive headline by today's rule (the game's deciding moment, the move the summary's
+   * decisive claim names), when it could be recomputed; written to the review and game_players.headline with the text.
+   */
+  headline?: string;
 }
 
 function templateOf(c: Pick<ReviewContent | ReviewContentV1, "summary" | "coachLine" | "bestDecision" | "moments">): TemplateText {
@@ -324,7 +329,7 @@ export function templateText(loaded: LoadedReviewText, color: "w" | "b", isBook?
         members: [{ side: color, result: loaded.result, legend: facts ? { facts, year: loaded.legend?.year ?? null } : null }],
         ...(isBook ? { isBook } : {}),
       }).reviews[color];
-      if (rebuilt?.phaseLine) return { ...t, phaseLine: rebuilt.phaseLine };
+      if (rebuilt) return { ...t, ...(rebuilt.phaseLine ? { phaseLine: rebuilt.phaseLine } : {}), ...(rebuilt.headline ? { headline: rebuilt.headline } : {}) };
     } catch {
       // the stored phase line stands
     }
@@ -808,6 +813,7 @@ export function templatePatch(template: TemplateText, status: "TEMPLATE" | "FALL
       coachLine: template.coachLine,
       bestDecision: template.bestDecision,
       moments: template.moments.map((m) => ({ ply: m.ply, ask: m.ask, why: m.why.length ? m.why : undefined, plan: m.plan })),
+      ...(template.headline ? { headline: template.headline } : {}),
     },
     status,
     source: "template",
@@ -846,7 +852,7 @@ export function patchOf(render: ReviewRender, template: TemplateText): PatchPlan
     return { ply: t.ply, ask: t.ask, ...(why.length ? { why } : {}), plan: t.plan };
   });
   return {
-    patch: { summary, coachLine, bestDecision, moments, ...(template.phaseLine ? { phaseLine: template.phaseLine } : {}) },
+    patch: { summary, coachLine, bestDecision, moments, ...(template.phaseLine ? { phaseLine: template.phaseLine } : {}), ...(template.headline ? { headline: template.headline } : {}) },
     status: kept === 0 ? "READY" : "FALLBACK",
     source: llm > 0 ? "llm" : "template",
     failedFields: kept,
@@ -1096,7 +1102,8 @@ function writeStatements(ctx: Ctx, loaded: LoadedReviewText, w: WriteInput): Sta
       model: w.plan.source === "llm" ? w.model : null,
       source: w.plan.source,
       textStatus: w.plan.status,
-      patch: w.plan.patch,
+      // Coach round 11 (judge 10): a rewrite never turns the verified summary already shown into a counts-only one.
+      patch: keepShownSummary(w.plan.patch, loaded.content),
       at: new Date(ctx.clock.now()),
     }),
   );
@@ -1415,7 +1422,7 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
           cost = 0; // charged by the commit
           if (row) {
             const outcome = reviewTextOutcome(row, REVIEW_PROMPT_VERSION, plan.status);
-            if (!outcome.written && outcome.reason === "ready_kept") ctx.log.info("review text not written", { reason: outcome.reason });
+            if (!outcome.written && (outcome.reason === "ready_kept" || outcome.reason === "text_kept")) ctx.log.info("review text not written", { reason: outcome.reason });
             else if (!outcome.written) ctx.log.warn("review text not written", { reason: outcome.reason });
           }
           await announce(ctx, deps, loaded, w, { ms: ctx.clock.now() - started, regenerated });

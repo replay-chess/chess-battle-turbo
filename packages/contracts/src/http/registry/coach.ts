@@ -94,7 +94,8 @@ export const coachEndpoints = {
   }),
   /**
    * CO-4. Regenerates a FAILED, FALLBACK or ABORTED answer in place (same coachMessageRef); counted only on `done`. A
-   * complete answer → 409 `conflict {reason: "already_completed"}`; a stream still running → 409 `in_flight`.
+   * complete answer → 409 `conflict {reason: "already_completed"}`; a stream still running → 409 `in_flight`; an answer of
+   * an older prompt version (the thread view says `retryable: false`) → 409 `conflict {reason: "not_retryable"}`.
    */
   retry: defineEndpoint({
     id: "coach.messages.retry",

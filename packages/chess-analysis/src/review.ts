@@ -23,7 +23,8 @@ import { coachLineText } from "./text/coachline";
 import { playLine, sentence, type Sentence } from "./text/facts";
 import { headlineText } from "./text/headline";
 import { phaseLine } from "./text/phase";
-import { summarySentences, turningPointSentence, type MemberResult } from "./text/summary";
+import { decidingMoment } from "./text/decided";
+import { opponentDecidedSentence, summarySentences, turningPointSentence, type MemberResult } from "./text/summary";
 import { decisivePly, whySentences } from "./text/why";
 
 /** Pass-2 facts of one ply (the position before it): the best line and the moves within 2 Win% of the best. */
@@ -172,8 +173,20 @@ export function buildReviewContent(input: ReviewBuildInput): ReviewContent {
   const decisive = decisivePly(input.evals, side, input.result, (ply) => moverAt(ply, startMover));
   const moments = picks.map((p) => buildMoment(input, p, gradeAt(p.ply), p.ply === decisive));
 
-  const worst = worstMoment(picks);
-  const turningPoint = worst
+  // Coach round 11 (judge 9: the headline "Missed Bd2 · move 9" beside the summary's "12…Qa4 decided the game"): the
+  // headline and the turning point name the game's deciding moment (text/decided.ts, the coach's "decisive" claim's
+  // rule): the member's move that decided or turned it, else the opponent's move that decided a win; only a game with
+  // no such moment names the member's worst moment.
+  const deciding = decidingMoment(input.evals, side, input.result, (ply) => moverAt(ply, startMover));
+  const memberKey: MomentPick | null =
+    deciding && deciding.by === "member"
+      ? (picks.find((p) => p.ply === deciding.ply) ?? { ply: deciding.ply, code: gradeAt(deciding.ply).code, loss: gradeAt(deciding.ply).winBefore - gradeAt(deciding.ply).winAfter, winBefore: gradeAt(deciding.ply).winBefore, winAfter: gradeAt(deciding.ply).winAfter, fill: false })
+      : null;
+  const opponentKey = deciding && deciding.by === "opponent" ? deciding.ply : null;
+  const worst = memberKey ?? (opponentKey === null ? worstMoment(picks) : null);
+  const turningPoint = opponentKey !== null
+    ? opponentDecidedSentence(opponentKey, input.startPly, replay.san[opponentKey] as string)
+    : worst
     ? turningPointSentence({
         ply: worst.ply,
         startPly: input.startPly,
@@ -253,6 +266,7 @@ export function buildReviewContent(input: ReviewBuildInput): ReviewContent {
         }
       : null,
     fillCount: fills,
+    decidedBy: opponentKey !== null ? { ply: opponentKey, san: replay.san[opponentKey] as string } : null,
     // Round 8 (run 6: "Clean game" beside "you made three inaccuracies"): the member's inaccuracies in a clean game.
     inaccuracies: input.grades.filter((g, i) => g && g.code === J.INACCURACY && ((i % 2 === 0) === (startMover === side))).length,
     legend: facts

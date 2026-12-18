@@ -48,3 +48,26 @@ describe("coachBurstRateLimit", () => {
     assert.deepEqual(coachBurstRateLimit({ COACH_LIMIT_BURST: "9" }), { ...COACH_BURST_LIMIT, limit: 9 });
   });
 });
+
+describe("round 11 (judge 14): a free answer gives its coach-burst hit back, within the coach-free bucket", () => {
+  it("refunds coach-burst while the coach-free bucket allows it; never once that bucket is spent", async () => {
+    const { COACH_FREE_LIMIT, refundFreeAnswer } = await import("./limits.server");
+    assert.equal(COACH_FREE_LIMIT.bucket, "coach-free");
+    assert.ok(COACH_FREE_LIMIT.limit > COACH_BURST_LIMIT.limit * 4, "free answers fit normal use");
+    let hits = 0;
+    const refunds: string[] = [];
+    const deps = {
+      check: async (spec: { bucket: string; limit: number }) => {
+        hits++;
+        return { allowed: hits <= spec.limit, retryAfterSec: hits <= spec.limit ? 0 : 30 };
+      },
+      refund: async (spec: { bucket: string }) => {
+        refunds.push(spec.bucket);
+      },
+    };
+    for (let i = 0; i < COACH_FREE_LIMIT.limit; i++) assert.equal(await refundFreeAnswer({ clerkUserId: "user_x" }, deps), true);
+    assert.equal(await refundFreeAnswer({ clerkUserId: "user_x" }, deps), false, "abuse: the free bucket is spent, the burst hit stays");
+    assert.deepEqual(new Set(refunds), new Set(["coach-burst"]));
+    assert.equal(refunds.length, COACH_FREE_LIMIT.limit);
+  });
+});

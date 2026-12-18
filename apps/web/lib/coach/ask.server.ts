@@ -78,7 +78,7 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { withSentry } from "@/lib/sentry/lazy";
 import { coachBreaker, type Breaker, type BreakerState } from "./breaker.server";
-import { coachBurstRateLimit } from "./limits.server";
+import { coachBurstRateLimit, refundFreeAnswer } from "./limits.server";
 import { refundRateLimit } from "@/lib/rate-limit-db";
 import { fallbackText } from "./copy";
 import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalContextSince, generalPlyView, loadCoachGame, loadRecentGames, loadWeekGames, recentGameInput, type CoachGame } from "./context.server";
@@ -96,6 +96,10 @@ import {
   answerByClientId,
   newRef,
   reusable,
+  profileDependent,
+  profileReuseKey,
+  leaseRenewSql,
+  LEASE_RENEW_MS,
   twinStreamingSql,
   persistFinal,
   historyPairsOf,
@@ -112,7 +116,7 @@ import {
 } from "./persist.server";
 import { answerCost, chargeTokens, modelPrices } from "./pricing";
 import { assemblePrompt, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage, type CacheTtl } from "./prompt";
-import { chatChargeSql, fairUseError, loadQuota, type QuotaResult } from "./quota.server";
+import { chatChargeSql, fairUseError, loadQuota, localDay, zoneOf, type QuotaResult } from "./quota.server";
 import { captureCoachServerEvent, coachCount, coachDistribution, coachRequestSpan, coachSpan, coachSpanDone, reportBreakerTripped, reportCostUnknown, reportZeroCacheRead, type SpanSetter } from "./telemetry.server";
 import { storedEvalOf, type ToolName, type ToolOutcome } from "./tools";
 import { createSseWriter, type SseWriter } from "./sse-writer";
@@ -146,7 +150,7 @@ export const SLOW_TOTAL_MS = 15_000;
 
 // ── Settings and dependencies ──────────────────────────────────────────────────────────────────────────────────
 /** §7.4 "Deadlines" and "Tool loop". */
-export type AskTimeouts = { firstSentenceMs: number; totalMs: number; toolBudgetMs: number; stopPollMs?: number };
+export type AskTimeouts = { firstSentenceMs: number; totalMs: number; toolBudgetMs: number; stopPollMs?: number; leaseRenewMs?: number };
 /**
  * FIX-C round 6 (run 4: Stop showed STOPPED but the server finished and counted the answer): on Vercel a client's
  * disconnect does not reach the function, so the Stop beacon (`stopRequestedAt`) is polled this often for the whole
@@ -270,6 +274,8 @@ type Prepared = {
   history: HistoryRow[];
   /** CO-3 chip reuse. */
   reuse: { sentences: Sentence[]; annotations: StoredAnnotations | null } | null;
+  /** Coach round 11 (judge 12): the profile key a profile-dependent general answer is stored with (persist.server.ts). */
+  profileKey?: string | null;
   retry: boolean;
   /** Round 10 (item 10): the attempt being retried was stopped after it showed a chess claim (counted): not again. */
   retryOfCounted?: boolean;
@@ -421,12 +427,21 @@ function rerenderWith(context: Context, question: Question): Recheck {
   };
 }
 
-/** Round 9 follow-up 4e: the next question worth asking after a reused answer (plain words, no chess claim). */
-export function nextStepText(type: string): string {
-  if (type === "threat") return "Next, you can ask how to stop it.";
-  if (type === "trap") return "Next, you can ask where it can go safely.";
-  if (type === "line_explain") return "Next, you can ask for the plan here.";
-  return "Next, you can ask for the engine's line from here, move by move.";
+/**
+ * Round 9 follow-up 4e: the next question worth asking after a reused answer (plain words, no chess claim). Coach round
+ * 11 (judge 12: "Next, you can ask how to stop it." after the thread had asked it): null when the thread already asked
+ * a question of the type it suggests (`asked`: the thread's earlier questions).
+ */
+export function nextStepText(type: string, asked: readonly string[] = []): string | null {
+  const [suggests, text] =
+    type === "threat"
+      ? ["defend", "Next, you can ask how to stop it."]
+      : type === "trap"
+        ? ["safe", "Next, you can ask where it can go safely."]
+        : type === "line_explain"
+          ? ["plan", "Next, you can ask for the plan here."]
+          : ["line_explain", "Next, you can ask for the engine's line from here, move by move."];
+  return asked.some((q) => classifyQuestion(q) === suggests) ? null : text;
 }
 
 // ── CO-3 ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -451,6 +466,9 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
     whatIfUci: body.whatIfUci ?? null,
   };
   // §10.2: `coach.prestream` (children `coach.usage`, `coach.context`, `coach.insert`; the rate limit ran in route()).
+  let profileKeyOut: string | null = null;
+  /** The request's clock now (ctx.now is its start): the waits below compare leases with it. */
+  const nowOf = () => new Date(ctx.now.getTime() + Math.max(0, deps.perf() - startedAt));
   const { quota, breaker, context, pre } = await coachSpan("coach.prestream", { scope, kind: question.kind, retry: false }, async () => {
     const [quota, breaker, context] = await Promise.all([
       coachSpan("coach.usage", {}, () => loadQuota(deps.db, viewer, ctx.now)),
@@ -471,6 +489,20 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
       throw new ApiError("illegal_moves", { details: { at: 0 }, fields: { whatIfUci: "Not a legal move in this position" } });
     }
     const game = context.game;
+    // Coach round 11 (judge 12): a profile-dependent general question is reused only on the same local day with the
+    // same profile facts (weakness, plan, bank, games).
+    const gi = context.general?.input;
+    const profileKey =
+      gi && profileDependent({ question: question.text, chipKey: question.chipKey })
+        ? profileReuseKey(localDay(ctx.now, zoneOf(viewer.user.timeZone)), {
+            weakness: gi.weakness,
+            bank: gi.bank,
+            finished: (gi.finished ?? []).map((f) => [f.ref, f.analysed, f.endedAt ?? null]),
+            games: gi.recentGames.map((g) => [g.ref, g.endedAt ?? null, g.accuracy ?? null]),
+            since: context.general?.since?.toISOString() ?? null,
+          })
+        : null;
+    profileKeyOut = profileKey;
     try {
       const pre = await coachSpan("coach.insert", {}, () =>
         runPrestream(deps.db, {
@@ -490,6 +522,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
           question: question.text,
           promptVersion: PROMPT_VERSION,
           reuseSince: context.general?.since ?? null,
+          profileKey,
         }),
       );
       return { quota, breaker, context, pre };
@@ -518,12 +551,14 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
         )[0]?.clientId
       : undefined;
     if (!twin) throw inFlightError(ctx);
-    let answer = await answerByClientId(deps.db, viewer.id, twin);
+    let answer = await answerByClientId(deps.db, viewer.id, twin, nowOf());
     const until = deps.perf() + deps.timeouts.totalMs + 5_000;
-    while (answer?.status === "STREAMING" && deps.perf() < until) {
+    while (answer?.status === "STREAMING" && !answer.lapsed && deps.perf() < until) {
       await new Promise((r) => setTimeout(r, SAME_CLIENT_POLL_MS));
-      answer = await answerByClientId(deps.db, viewer.id, twin);
+      answer = await answerByClientId(deps.db, viewer.id, twin, nowOf());
     }
+    // Coach round 11 (judge 11): the answer it waited for died (its lease lapsed): this request answers it (CO-4).
+    if (answer?.status === "STREAMING" && answer.lapsed) return retryInner({ ...ctx, now: nowOf() }, answer.ref, deps, endRequest);
     if (!answer || answer.status !== "COMPLETE") throw inFlightError(ctx);
     endRequest({ status: "replay" });
     const threadRef = (await loadPriorByClientId(deps.db, viewer.id, twin))?.threadRef ?? "";
@@ -534,11 +569,15 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
     // question while its answer still streams waits for that answer and replays it (never a second model call).
     if (pre.answer?.status === "STREAMING") {
       const until = deps.perf() + deps.timeouts.totalMs + 5_000;
-      while (pre.answer?.status === "STREAMING" && deps.perf() < until) {
+      while (pre.answer?.status === "STREAMING" && !pre.answer.lapsed && deps.perf() < until) {
         await new Promise((r) => setTimeout(r, SAME_CLIENT_POLL_MS));
-        pre.answer = await answerByClientId(deps.db, viewer.id, body.clientId);
+        pre.answer = await answerByClientId(deps.db, viewer.id, body.clientId, nowOf());
       }
     }
+    // Coach round 11 (judge 11: "Failed to fetch", then three resends each 409 after 24-50 s, the question lost after
+    // ~2 min): the stream of this question died (its lease lapsed, no final write): the resend takes it over at once,
+    // on the same answer row (CO-4), counted once.
+    if (pre.answer?.status === "STREAMING" && pre.answer.lapsed) return retryInner({ ...ctx, now: nowOf() }, pre.answer.ref, deps, endRequest);
     if (!pre.answer || pre.answer.status === "STREAMING") throw inFlightError(ctx);
     // FIX-C (staging run 1 M4): the same question again after a Stop (or a failure) before any verified text is a
     // new attempt at it, not a replay of "stopped": it runs as CO-4 on the same answer row.
@@ -569,6 +608,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
       reuse: pre.reuse
         ? { sentences: pre.reuse.sentences, annotations: pre.reuse.annotations ? { arrows: pre.reuse.annotations.arrows, squares: pre.reuse.annotations.squares, line: pre.reuse.annotations.line } : null }
         : null,
+      profileKey: profileKeyOut,
       retry: false,
       startedAt,
       endRequest,
@@ -592,21 +632,25 @@ function inFlightError(ctx: AskCtx): ApiError {
 // ── CO-4 ───────────────────────────────────────────────────────────────────────────────────────────────────────
 /** CO-4: the same pipeline on the original question, the same thread and the same coachMessageRef. */
 export function handleRetry(ctx: AskCtx, ref: string, deps: AskDeps): Promise<Response> {
-  return coachRequestSpan(ctx, { retry: true }, (endRequest) => retryInner(ctx, ref, deps, endRequest));
+  return coachRequestSpan(ctx, { retry: true }, (endRequest) => retryInner(ctx, ref, deps, endRequest, { endpoint: true }));
 }
 
-async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: SpanSetter): Promise<Response> {
+async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: SpanSetter, opts: { endpoint?: boolean } = {}): Promise<Response> {
   const startedAt = deps.perf();
   const viewer = ctx.viewer;
   const flags = await assertCoachEnabled(viewer);
   const [target, quota, breaker] = await coachSpan("coach.prestream", { retry: true }, () =>
-    Promise.all([loadRetryTarget(deps.db, viewer.id, ref), coachSpan("coach.usage", {}, () => loadQuota(deps.db, viewer, ctx.now)), deps.breaker.state(ctx.now)]),
+    Promise.all([loadRetryTarget(deps.db, viewer.id, ref, ctx.now), coachSpan("coach.usage", {}, () => loadQuota(deps.db, viewer, ctx.now)), deps.breaker.state(ctx.now)]),
   );
   if (!target || !target.question) throw new ApiError("not_found");
   // A live stream → 409; a dead one (STREAMING past the staleness window: the instance died) is retried (§7.4).
-  if (target.status === "STREAMING" && !isStaleStream(target.createdAt, ctx.now)) throw inFlightError(ctx);
+  // (Coach round 11, judge 11: or one whose lease lapsed: its instance stopped renewing it.)
+  if (target.status === "STREAMING" && !isStaleStream(target.createdAt, ctx.now) && !target.lapsed) throw inFlightError(ctx);
   // (Round 9 item J: an answer the member stopped is ABORTED here even when the server finished it first.)
   if (target.status === "COMPLETE") throw new ApiError("conflict", { details: { reason: "already_completed" } });
+  // Round 11 (judge 13): Try again is offered only for an answer of this prompt version (threads.server.ts isRetryable);
+  // the endpoint agrees with what the thread view says.
+  if (opts.endpoint && target.status !== "STREAMING" && target.promptVersion !== PROMPT_VERSION) throw new ApiError("conflict", { details: { reason: "not_retryable" } });
   if (quota.reached) {
     const reached = quota.reached;
     ctx.after(() => captureCoachServerEvent("coach_quota_reached", { scope: reached.scope, period: quota.period }, viewer.ref));
@@ -700,6 +744,8 @@ async function replayResponse(
     writer.send("quota", quota.quota);
     writer.send("done", { verified: answer.verified, counted: false, truncated: answer.status === "ABORTED" || answer.status === "FAILED", stopped: answer.status === "ABORTED" });
   }
+  // Round 11 (judge 14): a replay is free (no model call, not counted): its burst hit goes back.
+  ctx.after(() => refundFreeAnswer(ctx.viewer));
   ctx.after(() =>
     captureCoachServerEvent(
       "coach_answer_completed",
@@ -1472,6 +1518,11 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         stop.abort("deadline");
       }
     }, deps.timeouts.totalMs);
+    // Coach round 11 (judge 11): the lease on this answer's row, renewed while this instance streams it.
+    const leaseTimer = setInterval(() => {
+      if (stop.signal.aborted) return;
+      Promise.resolve(deps.db.$queryRaw(leaseRenewSql(p.coachMessageId, ctx.now, deps.perf() - p.startedAt))).catch(() => undefined);
+    }, deps.timeouts.leaseRenewMs ?? LEASE_RENEW_MS);
     let polling = false;
     const stopPoll = setInterval(() => {
       if (stop.signal.aborted || polling) return;
@@ -1562,6 +1613,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       clearTimeout(firstTimer);
       clearTimeout(totalTimer);
       clearInterval(stopPoll);
+      clearInterval(leaseTimer);
       ctx.req.signal.removeEventListener("abort", onClientAbort);
     }
     if (stopSource && end.kind !== "aborted") end = { kind: "aborted" };
@@ -1608,8 +1660,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // Round 9 follow-up 4e (#7, #20: the same answer again and nothing more): a reused answer ends with the next step.
     // (Round 10: not on the general thread, where "the engine's line from here" points at no position.)
     if (replay && sentences.length > 0 && sentences.length < COACH_SENTENCES_MAX && p.question.scope === "game") {
-      const next = nextStepText(classifyQuestion(p.question.text, { chipKey: p.question.chipKey }));
-      if (verifySentence(next, storedScope()).ok) {
+      const asked = p.history.filter((h) => h.role === "USER" && typeof h.text === "string").map((h) => h.text as string);
+      const next = nextStepText(classifyQuestion(p.question.text, { chipKey: p.question.chipKey }), asked);
+      if (next && verifySentence(next, storedScope()).ok) {
         const i = sentences.length;
         sentences.push({ t: next, v: true, c: [], a: { k: ["meta.next"] } });
         writer.send("sentence", { i, text: next, verified: true, checks: [] });
@@ -1632,6 +1685,9 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // Round 9 item J (run 8: Stop then Try again → 429 coach-burst): an attempt stopped before any text gives its burst
     // hit back.
     if (end.kind === "aborted" && sentences.length === 0) ctx.after(() => refundRateLimit(coachBurstRateLimit(), { clerkUserId: p.viewer.clerkUserId, ip: null }));
+    // Round 11 (judge 14): an answer that made no model call and was not counted (reused, help, off-topic, stored)
+    // gives its burst hit back, within the `coach-free` bucket.
+    else if (!counted && calls.length === 0 && end.kind !== "error") ctx.after(() => refundFreeAnswer(p.viewer));
     const reason = end.kind === "fallback" ? end.reason : null;
     // FIX-C (run 1 Q4, Q9): the engine line shown must answer the question (the typed what-if's own line), or the
     // copy says plainly that the coach could not answer it.
@@ -1700,7 +1756,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
         firstSentenceMs: o.firstSentenceMs,
         toolRounds: o.toolRounds,
         regenerated: o.regenerated,
-        failedRules: o.failedRules,
+        failedRules: p.profileKey ? [...o.failedRules, p.profileKey] : o.failedRules,
         promptVersion: PROMPT_VERSION,
         day: p.quota.today,
         counted,

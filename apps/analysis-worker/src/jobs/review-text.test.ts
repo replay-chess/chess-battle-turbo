@@ -434,9 +434,9 @@ describe("REVIEW_TEXT schema, templates, version", () => {
     assert.equal(breakerTripped({ spentMicroUsd: 8_000_000, budgetMicroUsd: 8_000_000 }, 5_000_000), true);
   });
 
-  it("the prompt version is the contracts' REVIEW_TEXT_PROMPT_VERSION (7: round 10, the summary and phase line agree with the headline), which the web enqueue re-exports", () => {
+  it("the prompt version is the contracts' REVIEW_TEXT_PROMPT_VERSION (8: round 11, the headline names the deciding moment and is rewritten with the text), which the web enqueue re-exports", () => {
     assert.equal(REVIEW_PROMPT_VERSION, REVIEW_TEXT_PROMPT_VERSION);
-    assert.equal(REVIEW_PROMPT_VERSION, 7);
+    assert.equal(REVIEW_PROMPT_VERSION, 8);
     const web = readFileSync(fileURLToPath(new URL("../../../web/lib/review/enqueue-review-text.ts", import.meta.url)), "utf8");
     assert.match(web, /import \{[^}]*\bREVIEW_TEXT_PROMPT_VERSION\b[^}]*\} from "@repo\/contracts\/internal\/jobs";/, "the web reads the contracts' constant");
     assert.match(web, /export \{ REVIEW_TEXT_PROMPT_VERSION \};/, "and re-exports it");
@@ -478,5 +478,21 @@ describe("round 9 item K: the summary's worst moment, no filler", () => {
     // No filler: no lone "gives check" or "moves the king" sentence in the server's summary.
     const plan = serverPlan(loaded, "w", liveTemplate, "TEMPLATE");
     for (const s of plan.patch.summary ?? []) assert.doesNotMatch(s.t, /^\S+ gives check\.$|moves the (?:king|queen|rook|bishop|knight) to/, s.t);
+  });
+});
+
+describe("coach round 11 (judge 9): the archive headline is rewritten with the text and names the summary's decisive move", () => {
+  it("the template carries today's headline; the server's, the model's and the templates' patches write it", () => {
+    const t = templateText(loaded, "w");
+    assert.ok(t.headline, "rebuilt from the stored analysis");
+    assert.equal(serverPlan(loaded, "w", t, "COMPOSED").patch.headline, t.headline);
+    assert.equal(templatePatch(t, "TEMPLATE").patch.headline, t.headline);
+    assert.equal(patchOf(withServer(null, serverReview(liveCats, t)), t).patch.headline, t.headline);
+    // The move the summary's decisive claim names is the headline's (or the game had none).
+    const decisive = liveCats.game.claims.find((x) => /^game\.decisive\.\d+$/.test(x.key));
+    if (decisive && !decisive.params.turned) {
+      const ply = Number(decisive.params.ply);
+      assert.match(t.headline!, new RegExp(`· move ${Math.floor((liveInput.startPly + ply) / 2) + 1}$`), `${decisive.text} vs ${t.headline}`);
+    }
   });
 });

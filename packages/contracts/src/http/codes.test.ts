@@ -157,11 +157,13 @@ describe("codes", () => {
     // A bare 403 stays `forbidden`; the step-up code is never inferred from a status.
     assert.equal(codeForStatus(403), "forbidden");
     assert.deepEqual([...SUBSCRIPTION_REASONS].slice(4), ["paused"]);
-    assert.deepEqual([...CONFLICT_REASONS].slice(21), [
+    assert.deepEqual([...CONFLICT_REASONS].slice(21, 37), [
       "username_taken", "in_game", "last_admin", "hosting_tournament", "already_paused", "paused_recently",
       "trial_active", "not_active", "same_plan", "already_cancelling", "nothing_to_resume", "ended",
       "no_scheduled_change", "subscription_disabled", "avatar_missing", "payment_declined",
     ]);
+    // (Coach round 11, judge 13: CO-4's `not_retryable` is appended after P10's.)
+    assert.deepEqual([...CONFLICT_REASONS].slice(37), ["not_retryable"]);
     assert.deepEqual([...FORBIDDEN_REASONS].slice(1), ["profile_private"]);
     assert.deepEqual([...VALIDATION_REASONS].slice(4), ["reserved", "invalid", "self", "confirm_mismatch"]);
     assert.deepEqual([...RATE_LIMIT_REASONS].slice(5), ["export_daily_limit"]);

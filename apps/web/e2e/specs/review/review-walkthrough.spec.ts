@@ -29,7 +29,8 @@ async function walk(
   await expect(coach.locator(".rv-sent")).toHaveText([
     /^You played at \d+ accuracy; your opponent at \d+\.\s*$/,
     /^Your opening was the strongest part \(96\)\.\s*$/,
-    /^The game turned on move 19, when Qd2 missed Rxf5\.\s*$/,
+    // (Coach round 11, judge 9: the turning point is the move that decided the game, as the headline and the coach say.)
+    /^The game turned on move 21, when Bxc6 lost a bishop for a pawn\.\s*$/,
     /^3 moments are worth a second look\.\s*$/,
   ]);
   await noDocumentScroll(page);

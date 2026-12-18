@@ -11,6 +11,9 @@
 //   worst BLUNDER                                          "Blunder · move {n}"
 //   worst MISTAKE                                          "Mistake · move {n}"
 //   only fill inaccuracies                                 "{k} inaccuracies" ("1 inaccuracy")
+// Coach round 11 (judge 9): the moment is the game's deciding moment (text/decided.ts), as the summary's: the member's
+// move that decided or turned the game (by its grade as above), or, in a win the opponent's move decided,
+// "Opponent’s {san} decided it · move {n}"; the member's worst moment only when the game has no deciding moment.
 // The plan lists "Left {legend}’s path" last; it is checked before "Clean game" because a legend game without moments
 // is always clean, so in last place it could never apply. "Dropped" names the piece the opponent's best reply wins
 // (facts.ts replyLoss), and is not used when the move allowed a forced mate (the reply that "wins a pawn" may be the
@@ -43,6 +46,11 @@ export interface HeadlineInput {
   } | null;
   /** Number of fill moments when every moment is a fill. */
   fillCount: number;
+  /**
+   * Coach round 11 (judge 9): the opponent's move that decided a won game (text/decided.ts), named instead of the
+   * member's worst moment so the headline and the summary name the same move; null / omitted: none.
+   */
+  decidedBy?: { ply: number; san: string } | null;
   /** The member's inaccuracies (a clean game has no blunder, mistake or miss, but may have these). */
   inaccuracies?: number;
   /** A legend game: its short name, whether the member followed it, and where the member left it. */
@@ -62,7 +70,9 @@ export function headlineText(h: HeadlineInput): string {
   }
   const w = h.worst;
   // (A clean game is one with no blunder, mistake or miss: with inaccuracies it says so, never just "Clean game".)
-  if (h.isClean || !w) return (h.inaccuracies ?? 0) > 0 ? "No blunders or mistakes" : "Clean game";
+  if (h.isClean) return (h.inaccuracies ?? 0) > 0 ? "No blunders or mistakes" : "Clean game";
+  if (h.decidedBy) return cap(`Opponent${APOS}s ${h.decidedBy.san} decided it · move ${moveNo(h.decidedBy.ply, h.startPly)}`);
+  if (!w) return (h.inaccuracies ?? 0) > 0 ? "No blunders or mistakes" : "Clean game";
   const n = moveNo(w.ply, h.startPly);
   if (w.fill) return h.fillCount === 1 ? "1 inaccuracy" : `${h.fillCount} inaccuracies`;
   const bestSan = w.bestUci ? (play(w.fenBefore, w.bestUci)?.move.san ?? null) : null;
@@ -90,5 +100,7 @@ export function headlineText(h: HeadlineInput): string {
     return `Blunder · move ${n}`;
   }
   if (w.code === J.MISTAKE) return `Mistake · move ${n}`;
-  return `Inaccuracy · move ${n}`;
+  if (w.code === J.INACCURACY) return `Inaccuracy · move ${n}`;
+  // (Round 11: the member's move that decided the game graded no worse than good: where it turned, without a grade.)
+  return `Turning point · move ${n}`;
 }

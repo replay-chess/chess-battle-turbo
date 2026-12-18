@@ -15,13 +15,14 @@ import type { Viewer } from "@/lib/auth/viewer";
 import type { GamesDb } from "@/lib/games/snapshot.server";
 import { asDate, at, num } from "@/lib/train/db.server";
 import { STOP_PENDING, STOP_PENDING_SEC } from "./persist.server";
+import { PROMPT_VERSION } from "./prompts/system-v1";
 
 type Db = Pick<GamesDb, "$queryRaw">;
 
 /** The message columns every view read selects (aliased `m`). */
 export const MESSAGE_COLUMNS = Prisma.sql`
   m."referenceId" AS ref, m.role::text AS role, m.kind::text AS kind, m.status::text AS status, m.ply, m.text,
-  m.sentences, m.verified, m.fallback, m.annotations, m.rating, m."createdAt"`;
+  m.sentences, m.verified, m.fallback, m.annotations, m.rating, m."createdAt", m."promptVersion", m."questionId"`;
 
 export type MessageRow = {
   ref: string;
@@ -36,7 +37,23 @@ export type MessageRow = {
   annotations: unknown;
   rating: unknown;
   createdAt: unknown;
+  /** Round 11 (judge 13): the prompt version the answer was written under and the question it answers. */
+  promptVersion?: unknown;
+  questionId?: unknown;
 };
+
+const RETRYABLE_STATUSES = new Set(["FALLBACK", "FAILED", "ABORTED"]);
+
+/**
+ * Round 11 (judge finding 13: an old fallback's "Try again" from an earlier build was still offered): CO-4 answers a
+ * fallback, failed or stopped answer again only when it was written under this PROMPT_VERSION and still has its
+ * question. Anything else is not offered (the view says `retryable: false`) and CO-4 refuses it (409 not_retryable).
+ */
+export function isRetryable(row: Pick<MessageRow, "role" | "status" | "promptVersion" | "questionId">): boolean {
+  if (row.role !== "COACH" || !RETRYABLE_STATUSES.has(row.status)) return false;
+  if (row.questionId === null || row.questionId === undefined) return false;
+  return row.promptVersion !== null && row.promptVersion !== undefined && num(row.promptVersion) === PROMPT_VERSION;
+}
 
 const KINDS = new Set(["chip", "typed", "whatif", "explain"]);
 const STATUSES = new Set(["streaming", "complete", "fallback", "failed", "aborted"]);
@@ -61,6 +78,7 @@ export function messageViewOf(row: MessageRow): CoachMessageView {
     annotations: annotations ? { arrows: annotations.arrows, squares: annotations.squares, line: annotations.line } : null,
     rating: rating === 1 ? "up" : rating === -1 ? "down" : null,
     createdAt: (asDate(row.createdAt) ?? new Date(0)).toISOString(),
+    retryable: isRetryable(row),
   };
 }
 
