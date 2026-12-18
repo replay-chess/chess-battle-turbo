@@ -22,7 +22,9 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function ReviewSharePage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<SearchParams> }) {
   const [{ ref }, sp] = await Promise.all([params, searchParams]);
-  const { viewer, flags } = await reviewGate(ref, "/share");
+  // A write page (fix-r8 A1): a lapsed member reading with review-lapsed-read goes to pricing, not to a Create Link
+  // that can only answer 402.
+  const { viewer, flags } = await reviewGate(ref, "/share", { write: true });
   if (!flags["review-share"]) notFound();
 
   const qc = getServerQueryClient();

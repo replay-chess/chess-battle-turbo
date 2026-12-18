@@ -9,12 +9,15 @@ import { pageGateRedirect } from "@/lib/auth/guards";
 import { getViewer, type Viewer } from "@/lib/auth/viewer";
 import { getFlags, type FlagValues } from "@/lib/flags";
 
-export async function reviewGate(ref: string, path = ""): Promise<{ viewer: Viewer; flags: FlagValues }> {
+export async function reviewGate(ref: string, path = "", options: { write?: boolean } = {}): Promise<{ viewer: Viewer; flags: FlagValues }> {
   const returnTo = `/review/${encodeURIComponent(ref)}${path}`;
   const viewer = await getViewer();
   if (!viewer) redirect(`/sign-in?redirect_url=${encodeURIComponent(returnTo)}`);
   const flags = await getFlags(viewer);
-  const target = pageGateRedirect(viewer, { returnTo, allowLapsedRead: flags["review-lapsed-read"] });
+  // fix-r8 (A1): a page that exists to WRITE (Share: Create Link is A10, 402 for a lapsed member) never takes the
+  // lapsed-read pass; the lapsed member goes to pricing like any other paid write (B26 reads only).
+  const allowLapsedRead = !options.write && flags["review-lapsed-read"];
+  const target = pageGateRedirect(viewer, { returnTo, allowLapsedRead });
   if (target) redirect(target);
   if (!flags["review-v3"]) redirect(`/analysis/${encodeURIComponent(ref)}`);
   return { viewer, flags };
