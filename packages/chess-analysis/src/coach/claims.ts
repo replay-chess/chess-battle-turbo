@@ -2880,6 +2880,9 @@ export function pvLoss(fen: string, uci: readonly string[], user: Color, mover: 
     // (A take-back of the same kind of piece is a trade, not the loss.)
     if (i > 0 && steps[i - 1]!.captured === st.captured && steps[i - 1]!.color === mover) continue;
     if (!steps.slice(i).every((x) => sign * x.balance <= start - 2)) continue;
+    // (Round 11, scorer r11b: a capture the mover can take straight back is no lost piece when the line does not show
+    // the take-back refused: "18…Qxe3 wins your queen" with 19.fxe3 on the board.)
+    if (endAttacked(fen, steps.slice(0, i + 1)) && !(steps[i + 1] && steps[i + 1]!.color === mover && steps[i + 1]!.to === st.to)) continue;
     // (Round 11, scorer r11a: "In … 18…Qxe3, 18…Qxe3 wins your queen" read as a queen trade: the quote runs on while the
     // next moves take, so the reader sees why it is not taken back.)
     let e = i + 1;

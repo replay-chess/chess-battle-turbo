@@ -175,10 +175,13 @@ describe("round 10 (run 9): what-ifs and threats", () => {
 
   it("6: a what-if that loses a piece within its line says so, and is never 'a slower move' (run 9 #11)", () => {
     const pv = uciOf(fen, ["Qd3", "O-O-O", "Qe3", "Bd7", "Rad1", "Qe5", "Nxc6", "Qxe3", "Nb5", "bxc6", "Nxa7+", "Kb7"]);
+    // (Round 11, scorers r11a/r11b: "18…Qxe3 wins your queen" was false: 19.fxe3 takes back, and the line's own eval,
+    // −2.8, is no queen down. A capture that can be taken straight back is no lost piece unless the line shows the
+    // take-back refused.)
     const lost = pvLoss(fen, pv, "w", "w");
-    assert.ok(lost && lost.piece === "q", JSON.stringify(lost));
+    assert.ok(!lost || lost.piece !== "q", JSON.stringify(lost?.label));
     const cat = buildGameCatalogue(input, { ply: 28, question: { kind: "whatif", text: "What if 15.Qd3?" }, whatIf: { kind: "legal", fen, uci: pv[0]!, anchor: null, replyPv: pv.slice(1), eval: -280, baseEval: 360, basePv: null } });
-    assert.match(text(cat, "whatif.loses_piece") ?? "", /your queen on e3/);
+    assert.ok(!/wins your queen/.test(text(cat, "whatif.loses_piece") ?? ""), text(cat, "whatif.loses_piece"));
     assert.equal(text(cat, "whatif.slower"), undefined);
     // Live run r10b (14.Nh4 in the C54 game): a queen trade at the end of the line is no "wins your queen".
     const c54 = game("cmx8dwallo", "w", { base: 40 });

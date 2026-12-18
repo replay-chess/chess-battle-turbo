@@ -44,6 +44,7 @@ import {
   turnContext,
   nullMoveFen,
   scoreOf,
+  settleBest,
   type Catalogue,
   type CatalogueWhatIf,
   type NullMoveThreat,
@@ -1111,7 +1112,17 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // Round 11 (scorer r11a #23: "move by move" got a two-ply line; a cached search can return a short principal
     // variation): a line still shorter than LINE_MIN_PLIES for a line, plan or why question is extended by one more
     // search after its last move.
-    if (["line_explain", "plan", "why_move", "best"].includes(type) && !stop.signal.aborted) {
+    // (The catalogue's own check against the move played (claims.ts `settleBest`) is applied here first, so the line it
+    // settles on is the one extended: run r11b's "15.Ne4 Qb8" was the move played plus one stored reply.)
+    {
+      const k = String(aPly);
+      const settled = settleBest({ ...g, best, lines: { ...(g.lines ?? {}), ...extended } }, aPly);
+      if (settled.best[aPly] !== best[aPly] && settled.lines?.[k]) {
+        best = settled.best;
+        extended[k] = settled.lines[k]!;
+      }
+    }
+    if (["line_explain", "plan", "why_move", "best", "alternative", "why_bad"].includes(type) && !stop.signal.aborted) {
       const k = String(aPly);
       const cur = (extended[k]?.pv ?? g.lines?.[k]?.pv ?? (decodeMove(best[aPly] ?? 0) ?? "")).split(" ").filter(Boolean);
       const fen = r.fens[aPly];
