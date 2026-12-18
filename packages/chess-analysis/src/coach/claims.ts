@@ -1711,7 +1711,8 @@ function moveNotes(t: TurnCtx, fen: string, steps: readonly LineStep[], key: str
     // board proves gets no note (a note with no reason is noise); castling and developing a piece are reasons.
     if (clauses.length === 0) {
       const q = quietClause(before, m);
-      if (!/^(?:castles|develops)\b/.test(q)) return;
+      // (Round 11, calibration and judge run 10: "develops the knight to e7" is a mechanical note: only castling stays.)
+      if (!/^castles\b/.test(q)) return;
       clauses = [q];
     }
     // (A check and nothing else is no reason either: run 8's review "32…Rh1+ gives check".)
@@ -3407,6 +3408,10 @@ export function buildGeneralCatalogue(
       const lastMine = fr.san.length > 0 && moverAt(fr.san.length - 1, fr.startMover) === f.userColor;
       const how2 = f.endMethod === "RESIGNATION" ? (f.result === "loss" ? "you resigned" : f.result === "win" ? "your opponent resigned" : null) : null;
       const lastText = lastLabel ? (how2 ? `In ${name} ${how2} after ${lastLabel}.` : `${name.charAt(0).toUpperCase()}${name.slice(1)} ended after ${lastLabel}.`) : null;
+      // (Round 11, calibration: "Your last game was a loss: you resigned. In your last game you resigned after 1…d5." said
+      // the resignation twice: with the last move said, the result is said without it.)
+      const lastOk = !!lastText && passes(lastText);
+      if (lastOk && how2 && c) c.text = sentence(`${name.charAt(0).toUpperCase()}${name.slice(1)} was ${noun}`);
       void lastMine;
       if (lastText && passes(lastText)) b.add("recent_game", `${keyBase}.last_move`, lastText, { ref: f.ref }, [fr.san[fr.san.length - 1] as string]);
     }

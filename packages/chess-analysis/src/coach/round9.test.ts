@@ -138,7 +138,8 @@ describe("round 9: claims proven on the real games", () => {
       { ref: "casual", analysed: true, result: "win" as const, endMethod: "RESIGNATION", startFen: INITIAL_FEN, startPly: 0, moves: casual.moves, userColor: "w" as const, opening: null },
     ];
     const cat = buildGeneralCatalogue({ recentGames: [casual], weakness: null, bank: null, finished }, { question: { kind: "typed", text: "Why did I lose my last game?" }, askedFen: INITIAL_FEN, userColor: "w", now });
-    assert.equal(text(cat, "recent.last.result"), "Your last game was a loss: you resigned.");
+    // (Round 11: the resignation is said once, with the last move.)
+    assert.equal(text(cat, "recent.last.result"), "Your last game was a loss.");
     assert.equal(text(cat, "recent.last.last_move"), "In your last game you resigned after 10…Kg7.");
     assert.match(text(cat, "recent.last.unanalysed")!, /^Your last game has not been analysed yet/);
     assert.match(text(cat, "recent.casual.opening") ?? "The game before that", /^The game before that/);
