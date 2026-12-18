@@ -17,7 +17,7 @@ import {
   yearlySavePercent,
 } from "@/lib/billing/format";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
-import { MONEY_BACK_DAYS, renewalLabel, SUPPORT_EMAIL } from "@/lib/billing/copy";
+import { MONEY_BACK_DAYS, periodEndPassed, SUPPORT_EMAIL } from "@/lib/billing/copy";
 
 /**
  * The refund sentence of the cancel flow (§4.17 "keep note"). It says what the published Terms and Help say (P11 Q6:
@@ -93,6 +93,16 @@ function planTitle(view: MembershipView): string {
   return view.plan.interval === "year" ? `${PLAN_NAME} · yearly` : PLAN_NAME;
 }
 
+/**
+ * "Renews on 12 Nov 2026", or for a period end already past (an active plan whose renewal is not confirmed yet; access
+ * continues): "Renewal pending · the last period ended 22 Nov 2026" (fix-r8 A8).
+ */
+function renewalSub(end: string | null, ctx: DateCtx): string {
+  return periodEndPassed(end, (ctx.now ?? new Date()).getTime())
+    ? `Renewal pending · the last period ended ${longDate(end, ctx)}`
+    : `Renews on ${longDate(end, ctx)}`;
+}
+
 /** The plan card's three lines per state (§4.15 table). */
 export function planCardCopy(view: MembershipView, ctx: DateCtx): PlanCardCopy {
   const title = planTitle(view);
@@ -100,10 +110,10 @@ export function planCardCopy(view: MembershipView, ctx: DateCtx): PlanCardCopy {
   switch (view.state) {
     case "active":
     case "active_yearly":
-      // fix-r7: a period end already past reads "Renewal due" (lib/billing/copy.ts renewalLabel).
-      return { title, line: priceLine(view), sub: `${renewalLabel(end, (ctx.now ?? new Date()).getTime())} ${longDate(end, ctx)}` };
+      // fix-r7/fix-r8: a period end already past is not a renewal to come (lib/billing/copy.ts renewalLabel).
+      return { title, line: priceLine(view), sub: renewalSub(end, ctx) };
     case "legacy":
-      return { title, line: priceLine(view), sub: `${renewalLabel(end, (ctx.now ?? new Date()).getTime())} ${longDate(end, ctx)} · grandfathered, no change unless you ask` };
+      return { title, line: priceLine(view), sub: `${renewalSub(end, ctx)} · grandfathered, no change unless you ask` };
     case "trial": {
       const first = view.plan.interval === "year" ? YEARLY_PRICE : MONTHLY_PRICE;
       const days = view.trial.daysLeft;

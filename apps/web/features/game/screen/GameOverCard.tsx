@@ -14,7 +14,8 @@ import { ReviewPrimaryLazy } from "@/features/review/game-over/lazy";
 import { trackGame } from "@/lib/analytics/game-events";
 import { useFlag } from "@/lib/flags/client";
 import { gamePgnHref } from "@/lib/api/queries/games";
-import { BUTTONS, copyCtx, newGameHref, ratingChangeLine, REMATCH_CLOSED, resultCopy } from "../copy";
+import { BUTTONS, copyCtx, newGameHref, ratingChangeLine, REMATCH_CLOSED, resultCopy, withLegendNames } from "../copy";
+import { usePlaysAs } from "./playsAsContext";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useRatingResult } from "../live/ratingResults";
 import { useController, useGame, useView } from "./GameContext";
@@ -157,10 +158,11 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
     };
   }, [inSheet, over]);
   const steadyOppOnline = useSteadyFlag(state.players[mine === "w" ? "b" : "w"].online);
+  const playsAs = usePlaysAs();
   const r = view.result;
   if (!r) return null;
 
-  const ctx = copyCtx(state);
+  const ctx = withLegendNames(copyCtx(state), playsAs);
   const text = resultCopy(r, ctx, state);
   const player = !ctx.spectator;
   const aborted = r.method === "aborted";

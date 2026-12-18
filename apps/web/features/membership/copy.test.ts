@@ -24,12 +24,12 @@ const card = (state: string) => planCardCopy(demoView(state), ctx);
 const labels = (state: string) => planActions(demoView(state)).map((a) => a.label);
 
 describe("plan card per state (§4.15 table)", () => {
-  // fix-r7 (staging run 9: "Renews on Nov 22, 2026" read on 17 Dec 2026): a period end already past is not a renewal
-  // to come; the card says the renewal is due on that date.
-  it("an active plan whose period end has passed reads \"Renewal due\", not \"Renews on\"", () => {
+  // fix-r7 / fix-r8 (staging: "Renews on Nov 22, 2026", then "Renewal due Nov 22, 2026", read on 17 Dec 2026): a period
+  // end already past is not a renewal to come; the card says the renewal is pending and that the period ended then.
+  it("an active plan whose period end has passed says the renewal is pending, never a date to come", () => {
     const late = { timeZone: DEMO_TZ, now: new Date("2026-12-17T10:00:00.000Z") };
-    assert.equal(planCardCopy(demoView("active"), late).sub, "Renewal due 12 Nov 2026");
-    assert.match(planCardCopy(demoView("legacy"), late).sub, /^Renewal due 12 Nov 2026 · grandfathered/);
+    assert.equal(planCardCopy(demoView("active"), late).sub, "Renewal pending · the last period ended 12 Nov 2026");
+    assert.match(planCardCopy(demoView("legacy"), late).sub, /^Renewal pending · the last period ended 12 Nov 2026 · grandfathered/);
     assert.equal(planCardCopy(demoView("active_yearly"), late).sub, "Renews on 30 Oct 2027");
   });
   it("active / active_yearly / legacy", () => {

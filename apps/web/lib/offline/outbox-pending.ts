@@ -17,7 +17,24 @@ export function outboxPendingScript(userRef: string): string {
   return `(function(){try{if(Number(localStorage.getItem(${key})||"0")>0){var d=document.documentElement;d.setAttribute("${OUTBOX_PENDING_ATTR}","");setTimeout(function(){d.removeAttribute("${OUTBOX_PENDING_ATTR}")},${OUTBOX_PENDING_MAX_MS})}}catch(e){}})();`;
 }
 
+let fallback: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * fix-r8 (A4, staging 59201199: a link click to the Weakness Profile right after a grade painted the old puzzle rating
+ * for ~330 ms): the same mark from the tab itself, the moment a graded attempt is queued, so a CLIENT navigation that
+ * overtakes the grade's answer hides the grade-sensitive numbers too (the inline script covers full loads only).
+ * Cleared like the script's mark: once the answer was applied and the training reads settled, or after the cap.
+ */
+export function markOutboxPending(): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.setAttribute(OUTBOX_PENDING_ATTR, "");
+  if (fallback) clearTimeout(fallback);
+  fallback = setTimeout(clearOutboxPendingMark, OUTBOX_PENDING_MAX_MS);
+}
+
 export function clearOutboxPendingMark(): void {
+  if (fallback) clearTimeout(fallback);
+  fallback = null;
   if (typeof document !== "undefined") document.documentElement.removeAttribute(OUTBOX_PENDING_ATTR);
 }
 

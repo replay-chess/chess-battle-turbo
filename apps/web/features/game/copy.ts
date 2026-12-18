@@ -39,6 +39,15 @@ export function copyCtx(state: GameState): CopyCtx {
 
 const oppName = (c: CopyCtx) => c.names[other(c.me)];
 
+/**
+ * fix-r8 (A6): in a legend game the opponent is named by the part the engine plays ("Topalov"), not by the engine's
+ * account ("Engine 2200"); the member keeps their own name. A spectator's view and other games are unchanged.
+ */
+export function withLegendNames(c: CopyCtx, playsAs: { me: string; opp: string } | null): CopyCtx {
+  if (!playsAs || c.spectator || !playsAs.opp) return c;
+  return { ...c, names: { ...c.names, [other(c.me)]: playsAs.opp } as CopyCtx["names"] };
+}
+
 /** fix-r6: the line under "New Challenge with <name>" when CHL-1 failed (sentence case: not a button). */
 export const NEW_CHALLENGE_FAILED = "Couldn’t create the challenge. Try again.";
 

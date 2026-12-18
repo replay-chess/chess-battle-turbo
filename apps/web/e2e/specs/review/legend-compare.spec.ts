@@ -135,8 +135,10 @@ test.describe("compare with the legend", { tag: ["@p3"] }, () => {
       const jobs = await reviewDb.$queryRaw<{ kind: string; status: string }[]>`
         SELECT j.kind::text AS kind, j.status::text AS status
           FROM jobs j JOIN games g ON g.id = j."gameId"
-         WHERE g."referenceId" = ${seeded.LEGEND_KT} AND COALESCE(j."finishedAt", j."createdAt") >= ${since}`;
-      // One LEGEND_COMPARE run (a new row, or the game's earlier compute row requeued by its dedupe key).
+         WHERE g."referenceId" = ${seeded.LEGEND_KT} AND j.kind = 'LEGEND_COMPARE' AND COALESCE(j."finishedAt", j."createdAt") >= ${since}`;
+      // One LEGEND_COMPARE run (a new row, or the game's earlier compute row requeued by its dedupe key). Other kinds of the
+      // same game are not this test's business: the analysis it waited for queues REVIEW_TEXT, which may finish in the
+      // window (fix-r8; reg-5920 saw it).
       expect(jobs).toEqual([{ kind: "LEGEND_COMPARE", status: "DONE" }]);
       const row = (
         await reviewDb.$queryRaw<{ status: string; evals: unknown }[]>`

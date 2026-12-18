@@ -58,11 +58,15 @@ test.describe("lapsed member", { tag: ["@p3"] }, () => {
       expect(share.body.error.details?.reason).toBe("expired");
       expect((await page.request.post(`/api/review/${ref}/analyse`, { data: {} })).status()).toBe(402);
 
-      // The menu's Share item goes to pricing.
+      // The menu's Share item goes to pricing (the lapse reason), never to a Create Link that can only answer 402
+      // (fix-r8 A1); opening the share page directly does the same.
       await openReview(page, ref);
       await page.locator('[data-testid="review-menu"]:visible, [data-testid="review-menu-bar"]:visible').first().click();
       await page.getByTestId("menu-share").click();
-      await expect(page).toHaveURL(/\/pricing/, { timeout: 60_000 });
+      await expect(page).toHaveURL(/\/pricing\?reason=ended/, { timeout: 60_000 });
+      await page.goto(`/review/${ref}/share`);
+      await expect(page).toHaveURL(/\/pricing\?reason=ended/, { timeout: 60_000 });
+      await expect(page.getByRole("button", { name: /create link/i })).toHaveCount(0);
     },
   );
 });

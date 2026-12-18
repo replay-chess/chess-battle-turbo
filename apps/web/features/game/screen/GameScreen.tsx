@@ -18,7 +18,7 @@ import { useLiveGame } from "../live/useLiveGame";
 import type { JoinFailure } from "../live/useGameSocket";
 import { BotGameScreen } from "./BotGameScreen";
 import { GameView } from "./GameView";
-import { PositionSlugContext } from "./rechallengeContext";
+import { ChallengesEnabledContext, PositionSlugContext } from "./rechallengeContext";
 
 const LegacyGame = dynamic(() => import("../legacy/GamePageContent").then((m) => m.GamePageContent), {
   ssr: false,
@@ -43,9 +43,11 @@ export type GameScreenProps = {
   viewerRef: string;
   /** fix-r6: the started-from practice position (the card's "New Challenge with <name>" repeats it). */
   positionSlug?: string | null;
+  /** fix-r8 (A5): `play-hub-v3` for the viewer (the server's read): CHL-1 exists, so "New Challenge" creates one. */
+  challengesEnabled?: boolean;
 };
 
-export function GameScreen({ snapshot, flags, viewerRef, pairCapped = false, positionSlug = null }: GameScreenProps) {
+export function GameScreen({ snapshot, flags, viewerRef, pairCapped = false, positionSlug = null, challengesEnabled }: GameScreenProps) {
   if (snapshot.mode === "BOT") {
     return (
       <V3Stage>
@@ -59,7 +61,9 @@ export function GameScreen({ snapshot, flags, viewerRef, pairCapped = false, pos
   return (
     <V3Stage>
       <PositionSlugContext.Provider value={positionSlug}>
-        <LiveGameScreen snapshot={snapshot} pairCapped={pairCapped} />
+        <ChallengesEnabledContext.Provider value={challengesEnabled ?? null}>
+          <LiveGameScreen snapshot={snapshot} pairCapped={pairCapped} />
+        </ChallengesEnabledContext.Provider>
       </PositionSlugContext.Provider>
     </V3Stage>
   );

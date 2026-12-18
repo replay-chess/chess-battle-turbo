@@ -60,6 +60,7 @@ export default async function GamePage({ params }: { params: Promise<{ ref: stri
         viewerRef={viewer.ref}
         pairCapped={pairCapped}
         positionSlug={read.row.positionSlug ?? null}
+        challengesEnabled={flags["play-hub-v3"]}
       />
     </>
   );

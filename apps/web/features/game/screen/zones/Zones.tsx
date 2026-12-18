@@ -15,7 +15,8 @@ import { COARSE_MQ } from "@/lib/layout/media-queries";
 import { reviewHref } from "@/lib/routes";
 import { ReviewEndedLazy } from "@/features/review/game-over/lazy";
 import { useCountdown } from "../../clock/useCountdown";
-import { alreadyEndedLine, BUTTONS, copyCtx, ZONE } from "../../copy";
+import { alreadyEndedLine, BUTTONS, copyCtx, withLegendNames, ZONE } from "../../copy";
+import { usePlaysAs } from "../playsAsContext";
 import { reloadVisible } from "../../live/outbox";
 import { useController, useGame, useView } from "../GameContext";
 import { Ring } from "../Ring";
@@ -309,7 +310,7 @@ export function ServerErrorZone() {
 export function EndedZone() {
   const view = useView();
   const state = useGame((g) => g.state);
-  const ctx = copyCtx(state);
+  const ctx = withLegendNames(copyCtx(state), usePlaysAs());
   const player = !ctx.spectator;
   // P3 (P3-D29): the game's review replaces the legacy /analysis page with review-v3 on.
   const reviewV3 = useFlag("review-v3");

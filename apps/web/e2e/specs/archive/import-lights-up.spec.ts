@@ -20,6 +20,7 @@ import {
   waitHydrated,
 } from "../onboarding/_lib/p04";
 import { ACCOUNT_V3_ON } from "../../fixtures/account-v3";
+import { withE2eDb } from "../../fixtures/db";
 
 test.describe.configure({ mode: "serial" });
 test.use(DEVICES["desktop-1440"]);
@@ -63,9 +64,13 @@ test(
     const before = await page.request.get("/api/me/games?limit=0");
     expect(before.status()).toBe(200);
     const own = Number(((await before.json()) as { meta?: { counts?: { all?: number } } }).meta?.counts?.all ?? 0);
-    // With account-v3 (P10 §3.2, §7.1 ALIAS) /api/profile/{ref} answers PLY-1's public body, not the legacy games list.
+    // With account-v3 (P10 §3.2, §7.1 ALIAS) /api/profile/{ref} answers PLY-1's public body, not the legacy games list;
+    // a member with no username has no public body, so the alias answers 404 (fix-r8: the pool users differ: pool 01 got
+    // a username from another spec, 02-04 have none, so the outcome depended on the lease).
+    const hasUsername = (await withE2eDb((db) => db.$queryRaw<{ k: string | null }[]>`SELECT "usernameKey" AS k FROM users WHERE "referenceId" = ${me.ref}`))[0]?.k != null;
+    const aliasStatus = ACCOUNT_V3_ON && !hasUsername ? 404 : 200;
     const legacyBefore = await page.request.get(`/api/profile/${me.ref}`);
-    expect(legacyBefore.status()).toBe(200);
+    expect(legacyBefore.status()).toBe(aliasStatus);
     const legacyOwn = ACCOUNT_V3_ON ? 0 : ((await legacyBefore.json()) as { data: { games: unknown[] } }).data.games.length;
 
     await gotoOk(page, "/settings/connected");
@@ -122,14 +127,14 @@ test(
 
     // The legacy profile API: the imported games are COMPLETED with this member as creator, but are not "played".
     const res = await page.request.get(`/api/profile/${me.ref}`);
-    expect(res.status()).toBe(200);
-    if (ACCOUNT_V3_ON) {
+    expect(res.status()).toBe(aliasStatus);
+    if (ACCOUNT_V3_ON && hasUsername) {
       // P10's alias: the member's public player body (PLY-1) under the deprecation headers, never the legacy list.
       expect(res.headers()["deprecation"]).toBe("true");
       const body = (await res.json()) as { data: { player: { username: string } } };
       expect(body.data.player.username).toBeTruthy();
       expect(res.headers()["link"] ?? "").toContain(`/api/players/${body.data.player.username}`);
-    } else {
+    } else if (!ACCOUNT_V3_ON) {
       const body = (await res.json()) as { data: { games: unknown[] } };
       expect(body.data.games, "the pool user's own Replay games only, none of the imported ones").toHaveLength(legacyOwn);
     }

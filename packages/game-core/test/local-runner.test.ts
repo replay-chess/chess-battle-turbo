@@ -211,6 +211,14 @@ test("journal (de)serialisation, rev on undo, resume order", () => {
   const { running: _r, ...noRun } = back!;
   assert.equal(chooseResume(noRun, back!.rev), "snapshot");
   assert.equal(chooseResume(back, back!.rev + 1), "snapshot");
+  // fix-r8 A2 (a legend game resigned, then reloaded at once): the end does not bump rev, and an ended game journals
+  // no running clock; the journal holding the end (pendingComplete) still wins at the same rev, never at an older one.
+  const resigned = ok(local.resign(g, T + 4_000));
+  assert.equal(resigned.rev, g.rev, "an end does not bump rev");
+  const ended = { ...local.toJournal(resigned, T + 4_000), pendingComplete: local.completeBody(resigned, T + 4_000)! };
+  assert.equal(ended.running, undefined);
+  assert.equal(chooseResume(parseJournal(serializeJournal(ended)), resigned.rev), "journal");
+  assert.equal(chooseResume(parseJournal(serializeJournal(ended)), resigned.rev + 1), "snapshot");
   const resumed = local.resumeFromJournal(snapshot(), j, T + 10_000);
   assert.ok(resumed);
   assert.equal(resumed.state.moves, "e2e4 e7e5");

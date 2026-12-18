@@ -45,6 +45,7 @@ import { saveSessionSnapshot } from "@/lib/offline/snapshots";
 import { registerPageShortcuts, TRAINER_SHORTCUTS } from "@/lib/shell/shortcuts";
 import { useStore } from "zustand";
 import { RunnerProvider, type ReportReason, type RunnerContextValue, type RunnerUi } from "./context";
+import { reportUnhydratedDrillClick } from "@/features/review/complete/drill-funnel";
 import { EmptySession } from "./EmptySession";
 import { TrainerBoard } from "./TrainerBoard";
 import { PhoneControls } from "./TrainerControls";
@@ -219,6 +220,10 @@ export function TrainerRunner({ payload, userRef, source, created = false, initi
     const s = store.getState();
     // A session this tab just created (hub, bank, theme picker) opens with `?s=`: report its creating surface, not a resume.
     const local = createdSessionSource(payload.ref);
+    // fix-r8: a Drill These {n} Mistakes click made before Review complete hydrated sent no funnel event; a new session
+    // from it reports that step here (features/review/complete/drill-funnel.ts).
+    const resumed = payload.resumeIndex > 0 || !(created || local !== null);
+    if ((local ?? source) === "review_complete" && !resumed) reportUnhydratedDrillClick(payload.items.length);
     trackTrain("train_session_started", {
       kind: s.kind,
       source: local ?? source,
@@ -226,7 +231,7 @@ export function TrainerRunner({ payload, userRef, source, created = false, initi
       size: Math.min(40, payload.targetCount ?? payload.items.length),
       items: Math.min(40, payload.items.length),
       counts_toward_cap: payload.countsTowardCap,
-      resumed: payload.resumeIndex > 0 || !(created || local !== null),
+      resumed,
       widened: payload.widened !== null,
     });
   }, [store, source, payload, created]);

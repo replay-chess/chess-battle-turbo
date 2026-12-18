@@ -230,14 +230,21 @@ export const SUBSCRIBER_FAQS: FaqItem[] = [
   },
 ];
 
-/**
- * fix-r7 (staging run 9: "Renews on Nov 22, 2026" on 17 Dec 2026): the label of an active plan's period end. A date
- * already past is not a renewal to come: the record has not heard of the renewal yet (a webhook still to arrive, or a
- * payment being retried), so it reads "Renewal due" with that date instead of promising a future renewal.
- */
-export function renewalLabel(periodEnd: string | null | undefined, now: number = Date.now()): "Renews on" | "Renewal due" {
+/** True when a period end is a valid date already past (`now`, ms). */
+export function periodEndPassed(periodEnd: string | null | undefined, now: number = Date.now()): boolean {
   const at = periodEnd ? Date.parse(periodEnd) : NaN;
-  return Number.isFinite(at) && at < now ? "Renewal due" : "Renews on";
+  return Number.isFinite(at) && at < now;
+}
+
+/**
+ * The label of an active plan's period end. fix-r7 (staging run 9: "Renews on Nov 22, 2026" on 17 Dec 2026) and fix-r8
+ * (staging 59201199: "Renewal due Nov 22, 2026 · Active" still read as a renewal to come): a period end already past
+ * while the plan is still `active` means the renewal has not been confirmed yet (a provider event still to arrive, a
+ * charge being retried); access continues. The label states what is true of that date: the period ended then.
+ * Provider-neutral: it reads only the stored period end.
+ */
+export function renewalLabel(periodEnd: string | null | undefined, now: number = Date.now()): "Renews on" | "Period ended" {
+  return periodEndPassed(periodEnd, now) ? "Period ended" : "Renews on";
 }
 
 /** Formats an ISO timestamp as "Sep 10, 2026". Returns "—" for bad input. */

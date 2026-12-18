@@ -261,8 +261,13 @@ export function CommandPalette({
         className={ITEM}
       >
         <Icon aria-hidden="true" size={16} strokeWidth={2} className="shrink-0 text-cb-text-soft" />
-        <span className="min-w-0 flex-1 truncate">{row.title}</span>
-        {row.hint ? <span className="font-mono text-xs text-cb-text-soft">{row.hint}</span> : null}
+        {/* fix-r8 (A9, staging 59201199 at 360: a game row's hint "Game · Lost · 17 Dec 2026, 15:13:48 · 1 move" took the
+            whole row and the title, the opponent, shrank to "v…" or nothing): below 640 px the hint goes under the
+            title; wider, it stays on the right but may give way (truncated) before the title does. */}
+        <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+          <span className="min-w-0 truncate sm:flex-1" data-palette-title="">{row.title}</span>
+          {row.hint ? <span className="min-w-0 truncate font-mono text-xs text-cb-text-soft sm:max-w-[60%] sm:shrink-0">{row.hint}</span> : null}
+        </span>
       </Command.Item>
     );
   };

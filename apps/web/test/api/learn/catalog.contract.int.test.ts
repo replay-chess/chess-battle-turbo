@@ -137,7 +137,18 @@ describe("P8 catalogue, admin and internal routes (Postgres)", { skip: url ? fal
       assert.equal(cold.res.status, 200, await cold.res.clone().text());
       const cards = ok(LegendsData).parse(await cold.res.json()).data;
       assert.ok(cards.length >= 6, `the seeded legends with verified positions (${cards.length})`);
-      assert.ok(cards.every((c) => c.positionsCount >= 1 || c.lessonsCount >= 1));
+      // D8-15: a legend is listed by its verified positions on EITHER side (or a lesson), so an opponent-only legend
+      // (Topalov in Kasparov–Topalov) is listed; the card's count is what its page lets the member play (300f47d1,
+      // staging 8-9-11 m5), so such a card says 0 and offers no Play.
+      for (const c of cards) {
+        assert.equal(c.positionsCount === 0, c.playSlug === null, `${c.slug}: a play slug exactly when a position is playable`);
+      }
+      const eitherSide = await db.$queryRaw<{ slug: string; n: number }[]>(Prisma.sql`
+        SELECT l.slug, (SELECT count(*) FROM chess_positions p WHERE p."isActive" AND p."verifiedAt" IS NOT NULL
+                          AND (p."whitePlayerId" = l.id OR p."blackPlayerId" = l.id))::int AS n
+          FROM legends l WHERE l.slug = ANY(${cards.map((c) => c.slug)}::text[])`);
+      const visibleBy = new Map(eitherSide.map((r) => [r.slug, r.n]));
+      assert.ok(cards.every((c) => (visibleBy.get(c.slug) ?? 0) >= 1 || c.lessonsCount >= 1), "every listed legend passes D8-15");
       assert.equal(cold.res.headers.get("cache-control"), "public, max-age=0, must-revalidate");
       assert.equal(cold.res.headers.get("vercel-cdn-cache-control"), "public, s-maxage=3600, stale-while-revalidate=86400");
       assert.equal(cold.res.headers.get("vercel-cache-tag"), "legends");

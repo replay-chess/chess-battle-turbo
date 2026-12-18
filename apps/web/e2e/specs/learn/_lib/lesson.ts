@@ -6,6 +6,8 @@
 // The lesson is the Opera Game (J7 build of content/lessons/morphy-opera-game.json, published on the local database
 // with `--reviewed-by=stage-a-local`): plies 19–33, checkpoints 25 (13.Rxd7, best), 31 (16.Qb8+, brilliant),
 // 33 (17.Rd8#, best). The design copy below is that file's.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect as pwExpect, mergeTests, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { refreshSessionClaims, signIn, test as authTest } from "../../../fixtures/auth";
 import { ChessBoardHelper } from "../../../fixtures/chess-board";
@@ -32,8 +34,20 @@ export { expect } from "@playwright/test";
 export const SLUG = "morphy-opera-game";
 export const LESSON = `/learn/lessons/${SLUG}`;
 export const START_PLY = 18;
-export const PROMPT_25 = "Your turn. Black defends d7 four times. What did Morphy play?";
-export const HINT_25 = "Count the attackers and defenders of d7. Can you remove one?";
+// The first checkpoint's prompt and hint, read from the lesson source the J7 build publishes (fix-r8: a hard-coded copy
+// went stale when e15c0f89 rewrote the hint; the specs check that the player shows the published text, not a wording).
+export const OPERA_SOURCE = JSON.parse(readFileSync(path.join(process.cwd(), "content/lessons/morphy-opera-game.json"), "utf8")) as {
+  intro: string;
+  outro: string;
+  narration: Record<string, string>;
+  checkpoints: { ply: number; prompt: string; hint: string; correctText: string }[];
+};
+const CHECKPOINT_25 = OPERA_SOURCE.checkpoints.find((c) => c.ply === 25)!;
+export const PROMPT_25 = CHECKPOINT_25.prompt;
+export const HINT_25 = CHECKPOINT_25.hint;
+export const CORRECT_25 = CHECKPOINT_25.correctText;
+/** The intro's first sentence (what the player opens on). */
+export const INTRO_FIRST = `${OPERA_SOURCE.intro.split(". ")[0]!}.`;
 /** Autoplay step at 1× (TRN `AUTOPLAY_BASE_MS`). */
 export const STEP_MS = 2_000;
 

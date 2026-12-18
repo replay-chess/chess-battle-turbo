@@ -499,6 +499,16 @@ function CoachLoaded({
     runtime.transport.feedback(ref, f).catch(() => undefined);
   };
 
+  /** The answer is about a ply other than the board's (a stored message of this thread asked at another move). */
+  const answerElsewhere = (view: BubbleView) => view.ply != null && ply !== null && view.ply !== ply;
+  const goToPly = (p: number) => {
+    if (runtime.demo || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("ply", String(p));
+    for (const k of ["explain", "q"]) url.searchParams.delete(k);
+    router.push(`${url.pathname}${url.search}`, { scroll: false });
+  };
+
   const actionsFor = (view: BubbleView, retry: { turnId: string } | { message: CoachMessageView; question: string }): BubbleActions => ({
     canRetry: asker,
     onRetry: () => {
@@ -506,7 +516,14 @@ function CoachLoaded({
       else stream.retryMessage(retry.message, retry.question);
     },
     shown: state.shown?.key === view.key,
+    // fix-r8 (A7, staging 59201199: the ply-48 answer's arrows e2→g4, f2→f4, d4→d5 drawn on the ply-16 board): an answer
+    // about another position never draws here; its button opens that position.
+    showElsewhere: answerElsewhere(view),
     onShow: () => {
+      if (answerElsewhere(view)) {
+        goToPly(view.ply!);
+        return;
+      }
       dispatch({ type: "SHOW_ON_BOARD", key: view.key, annotation: view.annotation });
       if (state.shown?.key !== view.key) trackCoach("coach_show_on_board", { messageAgeSec: messageAgeSec(view.createdAt, now()) });
     },
@@ -558,7 +575,7 @@ function CoachLoaded({
         }
         case "board": {
           const a = lastAnswer();
-          if (!a?.annotation) return false;
+          if (!a?.annotation || answerElsewhere(a)) return false;
           dispatch({ type: "SHOW_ON_BOARD", key: a.key, annotation: a.annotation });
           return true;
         }

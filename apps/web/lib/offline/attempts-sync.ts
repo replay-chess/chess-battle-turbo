@@ -27,6 +27,7 @@ import { applyBankDue } from "@/lib/realtime/handlers/train";
 import { withSentry } from "@/lib/sentry/lazy";
 import { mayFlushFor, outboxUser } from "./active-user";
 import { markStaleEverywhere } from "./crossTab";
+import { clearOutboxPendingMark, markOutboxPending, outboxPendingMarked, trainingReadsSettled } from "./outbox-pending";
 import { notePuzzleRating, withPuzzleRating } from "./training-echo";
 import { createOutboxScheduler, hintKey, subscribeOutbox, type AttemptsSender, type OutboxEvent, type OutboxScheduler } from "./outbox";
 
@@ -226,9 +227,18 @@ export function installAttemptsSync(
   // until the answer to what is on its way was applied (see release()).
   let pending = queuedHint(userRef);
   const off = subscribeOutbox(userRef, (e: OutboxEvent) => {
-    if (e.type === "change") pending = e.pending;
+    if (e.type === "change") {
+      // fix-r8 (A4): a grade on its way hides the numbers it moves on any page this tab shows next (outbox-pending.ts).
+      if (e.pending > pending) markOutboxPending();
+      pending = e.pending;
+    }
     handle(e);
-    if ((e.type === "result" || e.type === "flushed") && pending === 0) installed.get(key)?.settled();
+    if ((e.type === "result" || e.type === "flushed") && pending === 0) {
+      installed.get(key)?.settled();
+      if (outboxPendingMarked()) void trainingReadsSettled(qc).then(() => {
+        if (pending === 0) clearOutboxPendingMark();
+      });
+    }
   });
   function handle(e: OutboxEvent) {
     if (e.type === "result") {

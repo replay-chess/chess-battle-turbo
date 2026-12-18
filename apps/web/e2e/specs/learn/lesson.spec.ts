@@ -1,12 +1,12 @@
 // The legend lesson, end to end (phase-08 plan §12.3 `lesson.spec.ts`, S7, S8; owner test "Opera lesson"). Persona
 // `learn-fresh` (no lesson progress), the Opera Game with Playwright's clock:
-//   leave at ply 22 → reopen → the player resumes at ply 22 (the position reached the server);
+//   leave at ply 22 → reopen → the player resumes at challenge 1's prompt (ply 24; fix-r3 resumePlyOf; ply 22 reached the server);
 //   Play → the lesson stops before 13.Rxd7 → d1d7 → the `best` badge → Hint at 16.Qb8+ (a ring on b3) → b3b8 →
 //   d1d8 → Finish → 2 stars + the design sentence; the legend page island reads "Lessons with Morphy · 1 of 1";
 //   Replay for 3 Stars → 3 stars; a 1-star replay → "Best: 3 stars" kept.
 // Telemetry: `learn_lesson_completed {stars: 2}` exactly once (server sink), `learn_lesson_complete_viewed` (client);
 // no event carries a move. Data: rows written by LRN-2 itself on rc-p8-dev-pg; the lesson built and published by J7.
-import { expect, installPausedClock, legendIslandPill, LESSON, LessonPage, lease, PROMPT_25, START_PLY, test, viewerRef } from "./_lib/lesson";
+import { CORRECT_25, expect, installPausedClock, INTRO_FIRST, legendIslandPill, LESSON, LessonPage, lease, OPERA_SOURCE, PROMPT_25, START_PLY, test, viewerRef } from "./_lib/lesson";
 
 test.describe.configure({ mode: "serial" });
 
@@ -38,38 +38,44 @@ test(
       await lesson.open();
       await expect(lesson.player).toHaveAttribute("data-phase", "watch");
       expect(await lesson.ply()).toBe(START_PLY);
-      await expect(lesson.text()).toContainText("Morphy, playing White, has just seen Black push b5.");
+      await expect(lesson.text()).toContainText(INTRO_FIRST);
       await expect(lesson.primary()).toHaveText("Play Lesson");
       await expect(page.getByTestId("lesson-challenge")).toHaveAttribute("aria-label", "Challenge 1 of 3");
       await expect(page.getByRole("grid", { name: "Lesson board. Start position" })).toBeVisible();
       expect(posts).toHaveLength(0);
       await lesson.primary().click();
       await lesson.playUntilPly(22);
-      await expect(lesson.text()).toContainText("Black blocks with the knight. It is pinned to the king.");
+      await expect(lesson.text()).toContainText(OPERA_SOURCE.narration["22"]!);
       await expect(page.getByRole("grid", { name: "Lesson board. After 11…Nbd7" })).toBeVisible();
     });
 
-    await test.step("leave at ply 22: the idle flush saves the resume point; reopening resumes there", async () => {
+    await test.step("leave at ply 22: the idle flush saves ply 22; reopening resumes at the current challenge's prompt", async () => {
       await lesson.primary().click(); // Pause
       await expect(lesson.player).not.toHaveAttribute("data-playing", "");
       const saved = page.waitForResponse((r) => r.url().includes("/api/learn/lessons/morphy-opera-game/progress") && r.status() === 200);
       await lesson.fresh();
       await page.clock.runFor(30_000);
-      await saved;
+      const res = await saved;
+      // The saved resume point is the paused ply (22), never a queued autoplay ply.
+      const sent = res.request().postDataJSON() as { events?: { type: string; ply?: number }[] };
+      expect((sent.events ?? []).filter((e) => e.type === "position").map((e) => e.ply).at(-1)).toBe(22);
       await lesson.open();
-      expect(await lesson.ply()).toBe(22);
-      await expect(lesson.primary()).toHaveText("Resume");
+      // fix-r3 (staging 2026-12-04, resumePlyOf): a resume starts at the prompt of the challenge being worked toward:
+      // the first checkpoint after ply 22 is 13.Rxd7 (ply 25), so the player opens at ply 24 waiting for the guess,
+      // under "Challenge 1 / 3" (fix-r8: this step expected the raw saved ply, which predates fix-r3).
+      expect(await lesson.ply()).toBe(24);
+      await expect(lesson.player).toHaveAttribute("data-phase", "guess");
+      await expect(lesson.text()).toHaveText(PROMPT_25);
     });
 
     await test.step("guess 13.Rxd7 first try: the best badge", async () => {
-      await lesson.primary().click();
       await lesson.playUntilGuess();
       expect(await lesson.ply()).toBe(24);
       await expect(lesson.text()).toHaveText(PROMPT_25);
       await expect(page.getByTestId("lesson-guess-cta")).toHaveText("Play Morphy's Move on the Board");
       await lesson.move("d1", "d7");
       await expect(page.locator('[data-badge="best"][data-square-badge="d7"]')).toBeVisible();
-      await expect(lesson.text()).toContainText("Correct, because the rook removes a defender");
+      await expect(lesson.text()).toContainText(CORRECT_25);
     });
 
     await test.step("16.Qb8+ after a hint (a ring on b3), then 17.Rd8#", async () => {
@@ -86,7 +92,7 @@ test(
       await lesson.move("d1", "d8");
       await expect(lesson.player).toHaveAttribute("data-phase", "done");
       await expect(page.getByTestId("lesson-done-line")).toHaveText("Lesson finished · 2 of 3 stars");
-      await expect(lesson.text()).toHaveText("Rd8 is mate. Development beat material: Morphy was down a queen and a knight.");
+      await expect(lesson.text()).toHaveText(OPERA_SOURCE.outro);
     });
 
     await test.step("Finish → 2 stars and the design sentence; the milestone", async () => {

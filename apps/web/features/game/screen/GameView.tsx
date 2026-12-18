@@ -12,6 +12,7 @@ import { GameProvider, usePrefs } from "./GameContext";
 import type { ResultSlots } from "./GameOverCard";
 import { GamePanel } from "./GamePanel";
 import { GameExtensions } from "./extensions";
+import { PlaysAsContext } from "./playsAsContext";
 import { PlayerBar } from "./PlayerBar";
 import { useFocusRestore } from "./useFocusRestore";
 import "./game.css";
@@ -56,6 +57,7 @@ function GameLayout({ resultSlots, extras }: { resultSlots?: ResultSlots; extras
     // display:contents keeps BoardStage the grid item of the locked page (it needs the definite track size);
     // data-rc-game lets game.css hide the phone tab bar for the whole screen.
     // data-rc-legend (P8): a legend practice game (game.css greys the legend's prefix moves, plan S3).
+    <PlaysAsContext.Provider value={extras?.playsAs ?? null}>
     <div data-rc-game="" data-rc-legend={extras?.playsAs ? "" : undefined} style={{ display: "contents" }}>
       <BoardStage
         label="Board"
@@ -67,5 +69,6 @@ function GameLayout({ resultSlots, extras }: { resultSlots?: ResultSlots; extras
         footer={<GameActionBar resultSlots={resultSlots} botActions={extras?.botActions} />}
       />
     </div>
+    </PlaysAsContext.Provider>
   );
 }

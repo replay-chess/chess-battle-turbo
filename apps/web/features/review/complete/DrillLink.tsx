@@ -4,12 +4,9 @@
 // `drill_from_review_clicked` (then `train_session_started{source: review_complete}` on the runner). A client island
 // in the server-rendered page: a plain link otherwise (never prefetched: it creates a session).
 import Link from "next/link";
-import { trackReview } from "../telemetry";
+import { trackDrillClicked } from "./drill-funnel";
 
-/** The funnel event, from the click and from CompleteKeys' Enter (FIX-2: the keyboard path counts too). */
-export function trackDrillClicked(mistakes: number): void {
-  trackReview("drill_from_review_clicked", { mistakes: Math.min(10, Math.max(1, mistakes)) });
-}
+export { trackDrillClicked };
 
 export function DrillLink({ href, mistakes, className, children }: { href: string; mistakes: number; className: string; children: React.ReactNode }) {
   return (

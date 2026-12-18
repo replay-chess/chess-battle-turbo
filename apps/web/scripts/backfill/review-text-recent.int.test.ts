@@ -2,7 +2,7 @@
  * The REVIEW_TEXT recent-games backfill (phase-07 plan 7.8 (c), 13 B2) on a real Postgres after `prisma migrate deploy`,
  * on rows the product's writers produce: P3's review seed writers (`writePersonaFixtures`: the analysed design GAME and
  * CLEAN games, an unanalysed game and a terminally failed one) and the P7 persona writer (coach-member, whose G-01 text
- * is already READY at prompt v1).
+ * is READY; this file moves it to the current prompt version, REVIEW_TEXT_PROMPT_VERSION, with the product's writer).
  *   - the dry run writes nothing and counts the entitled members' analysed sides without text of this prompt version;
  *   - the apply inserts one REVIEW_TEXT job per side (the contract's dedupe key, ReviewTextPayloadV1 with the id as a
  *     decimal string, priority BACKLOG, JOB_MAX_ATTEMPTS.REVIEW_TEXT, fairSeq per member, userId and gameId);
@@ -25,8 +25,14 @@ import { JOB_MAX_ATTEMPTS, JOB_PRIORITY, ReviewTextPayloadV1, reviewTextDedupeKe
 import { KICK_PATH, KickBodyV1 } from "@repo/contracts/internal/kick";
 import { writeP07Persona } from "@repo/db/seed/p07-personas";
 import { writePersonaFixtures } from "@repo/db/seed/review";
+import { writeReviewText } from "@repo/db/review-text";
 import type { BackfillDb } from "./p04-common";
-import { countCandidates, kickReviewText, recordReviewTextBackfill, runEnqueueReviewText, scopeOf, splitValuedArgs } from "./review-text-recent";
+import { countCandidates, kickReviewText, recordReviewTextBackfill, REVIEW_TEXT_PROMPT_VERSION_DEFAULT, runEnqueueReviewText, scopeOf, splitValuedArgs } from "./review-text-recent";
+
+// The backfill's default prompt version (the web's REVIEW_TEXT_PROMPT_VERSION) and the next one: the fixture follows the
+// constant, so a prompt bump does not break this file (fix-r8: it assumed version 1 when the constant was 7).
+const V = REVIEW_TEXT_PROMPT_VERSION_DEFAULT;
+const NEXT = V + 1;
 
 const url = process.env.TEST_DATABASE_URL;
 const LOCAL = new Set(["localhost", "127.0.0.1", "::1", "postgres"]);
@@ -73,13 +79,23 @@ describe("review-text-recent backfill (Postgres)", { skip: url && LOCAL.has(new 
     refs = await writePersonaFixtures(prisma, member.email, ["GAME", "CLEAN", "UNANALYSED", "TERMINAL"]);
     await writePersonaFixtures(prisma, lapsed.email, ["GAME"]);
     await writeP07Persona(prisma, ready.email, "coach-member", { now: NOW });
+    // The persona's READY text is written at its own fixed version; bring it to the current one with the product's
+    // writer (a READY write of a newer version), so "the READY side" is up to date at V whatever V is.
+    const sides = await q<{ gameId: bigint; color: "w" | "b" }>(Prisma.sql`
+      SELECT r."gameId", r.color FROM player_reviews r JOIN game_players gp ON gp."gameId" = r."gameId" AND gp.color = r.color
+       WHERE gp."userId" = ${ready.id} AND r."textStatus" = 'READY'`);
+    assert.ok(sides.length > 0, "the coach-member persona has a READY side");
+    for (const s of sides) {
+      const out = await writeReviewText(prisma, { gameId: s.gameId, color: s.color, promptVersion: V, model: "vendor/m", source: "llm", textStatus: "READY", patch: {} });
+      assert.equal(out.written, true);
+    }
   });
   after(async () => {
     await prisma.$executeRaw(Prisma.sql`DELETE FROM jobs WHERE kind = 'REVIEW_TEXT' AND "userId" = ANY(${[member.id, lapsed.id, ready.id].map(String)}::bigint[])`);
     await prisma.$disconnect();
   });
 
-  it("dry run counts the entitled members' analysed sides without v1 text; apply enqueues exactly those; a second apply adds nothing", async () => {
+  it("dry run counts the entitled members' analysed sides without current text; apply enqueues exactly those; a second apply adds nothing", async () => {
     const ids = [member.id, lapsed.id, ready.id];
     const scope = scopeOf({ at: NOW, days: 14, userIds: ids });
     const before = await countCandidates(db(), scope);
@@ -93,8 +109,8 @@ describe("review-text-recent backfill (Postgres)", { skip: url && LOCAL.has(new 
     const games = await q<{ id: bigint; ref: string }>(Prisma.sql`SELECT id, "referenceId" AS ref FROM games WHERE "referenceId" = ANY(${[refs.GAME!, refs.CLEAN!]}::text[]) ORDER BY id`);
     assert.deepEqual(jobs.map((j) => j.gameId), games.map((g) => g.id));
     for (const j of jobs) {
-      assert.equal(j.dedupeKey, reviewTextDedupeKey(j.gameId, "w", 1));
-      assert.deepEqual(ReviewTextPayloadV1.parse(j.payload), { v: 1, gameId: String(j.gameId), color: "w", promptVersion: 1, llm: true });
+      assert.equal(j.dedupeKey, reviewTextDedupeKey(j.gameId, "w", V));
+      assert.deepEqual(ReviewTextPayloadV1.parse(j.payload), { v: 1, gameId: String(j.gameId), color: "w", promptVersion: V, llm: true });
       assert.equal(j.priority, JOB_PRIORITY.BACKLOG);
       assert.equal(j.maxAttempts, JOB_MAX_ATTEMPTS.REVIEW_TEXT);
       assert.equal(j.userId, member.id);
@@ -112,17 +128,17 @@ describe("review-text-recent backfill (Postgres)", { skip: url && LOCAL.has(new 
     const ids = [member.id, lapsed.id, ready.id];
     // GAME ended 2026-11-09 18:42 UTC: a one-day window ending NOW holds no side of these members.
     assert.deepEqual(await countCandidates(db(), scopeOf({ at: NOW, days: 1, userIds: ids })), { sides: 0, members: 0 });
-    // Prompt v2: the READY v1 side is behind again, and the member's v1 jobs do not block v2 ones.
-    const v2 = scopeOf({ at: NOW, days: 14, userIds: ids, promptVersion: 2 });
+    // The next prompt version: the READY side is behind again, and the member's jobs of V do not block NEXT ones.
+    const v2 = scopeOf({ at: NOW, days: 14, userIds: ids, promptVersion: NEXT });
     assert.deepEqual(await countCandidates(db(), v2), { sides: 3, members: 2 });
     const r = await runEnqueueReviewText(db(), v2);
     assert.equal(r.inserted, 3);
     assert.equal((await runEnqueueReviewText(db(), v2)).inserted, 0);
     const keys = (await jobsOf([ready.id])).map((j) => j.dedupeKey);
-    assert.ok(keys.length === 1 && keys[0]!.endsWith(":w:v2"));
+    assert.ok(keys.length === 1 && keys[0]!.endsWith(`:w:v${NEXT}`));
 
     const before = await q<{ n: number }>(Prisma.sql`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'backfill.review_text_recent'`);
-    await recordReviewTextBackfill(db(), { sides: r.seen, inserted: r.inserted, batches: r.batches, promptVersion: 2, days: 14 });
+    await recordReviewTextBackfill(db(), { sides: r.seen, inserted: r.inserted, batches: r.batches, promptVersion: NEXT, days: 14 });
     const afterRows = await q<{ n: number }>(Prisma.sql`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'backfill.review_text_recent'`);
     assert.equal(afterRows[0]!.n, before[0]!.n + 1);
   });
