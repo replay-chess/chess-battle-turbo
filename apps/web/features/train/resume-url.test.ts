@@ -5,7 +5,11 @@ import { setResumeUrl } from "./resume-url";
 test("the resume URL is written with null state, so Next.js syncs its router to ?s=<ref>", () => {
   const calls: unknown[][] = [];
   const history = { replaceState: (...args: unknown[]) => void calls.push(args) };
-  setResumeUrl("/train/puzzles?s=cmwfgph9y0di8u4dz0jvbwzfp", history);
+  const later: (() => void)[] = [];
+  setResumeUrl("/train/puzzles?s=cmwfgph9y0di8u4dz0jvbwzfp", history, (fn) => later.push(fn));
+  // fix-r9: not in the mount effect itself (Next has not patched history yet on a full load), a task later.
+  assert.deepEqual(calls, []);
+  later.forEach((fn) => fn());
   assert.deepEqual(calls, [[null, "", "/train/puzzles?s=cmwfgph9y0di8u4dz0jvbwzfp"]]);
 });
 

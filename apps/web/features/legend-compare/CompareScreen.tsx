@@ -12,6 +12,7 @@
 // line's position while stepping (←/→ along it, ↑/↓ to its ends, a table move jumps there); the narration's board
 // while the Explanation tab plays its authored cues. URL: `?tab=` and `?ply=` (the position index on the tab's line),
 // mirrored with replaceState. Data: useCompareData (A9 seeded, the one A9b, compare:ready, the A2 fallback).
+import { replaceUrlAfterRouter } from "@/lib/navigation/replace-url";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -159,7 +160,8 @@ export function CompareScreen({ refId, initial, from = null, flags, demo }: Comp
       const url = new URL(window.location.href);
       url.searchParams.set("tab", view.tab);
       url.searchParams.set("ply", String(view.pos));
-      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+      // fix-r9: after Next's router patched history (lib/navigation/replace-url.ts).
+      replaceUrlAfterRouter(`${url.pathname}${url.search}`);
     } catch {
       // A sandboxed history (rare) keeps the URL as it was.
     }
