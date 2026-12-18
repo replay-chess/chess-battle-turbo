@@ -165,6 +165,11 @@ export interface Claim {
   ply?: number;
   /** Authored text quoted verbatim with its source (opening notes): not re-verified, never joined. */
   quoted?: boolean;
+  /**
+   * Round 11: the member's colour in the game this claim is about, when it differs from the thread's (a general-thread
+   * claim about a game where the member had the other colour): the backstop reads "your" moves with it.
+   */
+  userColor?: Color;
   /** About how the game ended: never joined to a claim about an earlier move. */
   end?: boolean;
 }
@@ -3533,14 +3538,19 @@ export function buildGeneralCatalogue(
         `Your best move this week was ${label} in ${cnd.name}, ${GRADE_WORD[jn]}.`,
         `Your best move this week was ${label} in ${cnd.name}.`,
       ];
-      const text = words.find((x) => passes(x));
+      // (Round 11: read with the member's colour in THAT game: a week's game may be one where they had the other colour.)
+      const own = cnd.g.userColor !== turn.userColor ? buildGeneralScope(input, turn.askedFen, cnd.g.userColor, { canary: opts.canary ?? null }) : earlyScope;
+      const text = words.find((x) => verifySentence(x, own).ok);
       if (!text) continue;
       wc = b.add("moment", "week.best", text, { ref: cnd.g.ref, ply: cnd.ply, grade: jn }, [r.san[cnd.ply] as string]);
+      if (wc && cnd.g.userColor !== turn.userColor) wc.userColor = cnd.g.userColor;
       found = cnd;
       break;
     }
     if (found && wc) {
       const r = replayOf(found.g);
+      const ownScope = found.g.userColor !== turn.userColor ? buildGeneralScope(input, turn.askedFen, found.g.userColor, { canary: opts.canary ?? null }) : earlyScope;
+      const passesOwn = (x: string) => verifySentence(x, ownScope).ok;
       const label = `${moveLabel(found.ply, found.g.startPly)}${r.san[found.ply]}`;
       // Why it was good: what it does on the board (a bare "gives check" is no reason), else what it kept (the eval
       // after it, from the member's side), never "moves the king to g7".
@@ -3551,7 +3561,7 @@ export function buildGeneralCatalogue(
         const cl = moveClauses(r.fens[found.ply] as string, m, found.g.userColor);
         if (cl.length > 0 && !(cl.length === 1 && cl[0] === "gives check")) {
           const x = `${describeMove(label, cl, m, found.g.userColor)}.`;
-          if (passes(x)) why = x;
+          if (passesOwn(x)) why = x;
         }
       } catch {
         // nothing from the board
@@ -3559,11 +3569,12 @@ export function buildGeneralCatalogue(
       const after = found.g.evals[found.ply + 1];
       if (!why && after !== undefined) {
         const x = `${label} kept ${evalSay(after, found.g.userColor, "you", "the position", "it at")}.`;
-        if (passes(x)) why = x;
+        if (passesOwn(x)) why = x;
       }
-      if (why) b.add("moment", "week.best.why", why, { ref: found.g.ref, ply: found.ply }, [r.san[found.ply] as string]);
+      const wy = why ? b.add("moment", "week.best.why", why, { ref: found.g.ref, ply: found.ply }, [r.san[found.ply] as string]) : null;
+      if (wy && found.g.userColor !== turn.userColor) wy.userColor = found.g.userColor;
     } else {
-      b.add("meta", "week.best_none", games.length === 0 ? "You have no analysed games yet, so I can't pick a move of the week." : "None of your analysed games from this week has a standout move, so I can't pick one for this week.", {});
+      b.add("meta", "week.best_none", pool.length === 0 ? "You have no analysed games yet, so I can't pick a move of the week." : "None of your analysed games from this week has a standout move, so I can't pick one for this week.", {});
     }
   }
   const w = input.weakness;

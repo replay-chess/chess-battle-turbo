@@ -748,7 +748,11 @@ export class AnswerRenderer {
 
   private verify(text: string, claims: readonly Claim[]): Check[] | null {
     if (claims.some((c) => c.quoted)) return [];
-    const r = verifySentence(text, this.opts.scope ?? this.catalogue.verifyScope);
+    const base = this.opts.scope ?? this.catalogue.verifyScope;
+    // (Round 11: a claim about a game where the member had the other colour is read with that colour.)
+    const uc = claims.find((c) => c.userColor)?.userColor;
+    if (uc && claims.some((c) => c.userColor !== uc)) return null;
+    const r = verifySentence(text, uc ? { ...base, userColor: uc } : base);
     return r.ok ? r.checks : null;
   }
 
