@@ -11,7 +11,7 @@ interface ProfileGame {
   opponent: {
     name: string;
     profilePictureUrl: string | null;
-    code: string;
+    code: string | null;
   } | null;
   outcome: "win" | "loss" | "draw";
   result: string;

@@ -59,4 +59,41 @@ test("a resigned legend game reloaded at once is finished; opened later it names
   }
   const list = (await (await page.request.get("/api/me/games?limit=5")).json()) as { data: { ref: string; opponent: { name: string } }[] };
   expect(list.data.find((r) => r.ref === ref)?.opponent.name, "the games list names the legend's side").toBe("Topalov");
+
+  // fix-r10 item 2 (dev, account-v3 off: the legacy profile's RECENT GAMES said "Chess Bot" for bot and legend games):
+  // the legacy profile API, when it serves (account-v3 off), names the legend's side too and never the bot account.
+  const me = await withE2eDb(async (db) => (await db.$queryRaw<{ r: string }[]>`SELECT u."referenceId" AS r FROM games g JOIN users u ON u.id = g."creatorId" WHERE g."referenceId" = ${ref}`)[0]?.r);
+  const legacy = (await (await page.request.get(`/api/profile/${me}`)).json()) as { data?: { games?: { referenceId: string; opponent: { name: string; code: string | null } | null }[] } };
+  if (legacy.data?.games) {
+    const row = legacy.data.games.find((g) => g.referenceId === ref);
+    expect(row?.opponent?.name, "the legacy profile names the legend's side").toBe("Topalov");
+    expect(row?.opponent?.code ?? null, "no link to the bot account").toBeNull();
+    expect(legacy.data.games.map((g) => g.opponent?.name), "no row names the bot account").not.toContain("Chess Bot");
+  }
+});
+
+// fix-r10 item 3 (staging e3085453: a palette search for "engine" listed the Brunswick & Isouard legend games): the
+// member's game search finds a legend game by the legend's name, never by the engine's stored name it does not show.
+test("palette search: 'engine' never lists a legend game; the legend's name does", { tag: ["@p8", "@local-only"] }, async ({ page }, testInfo) => {
+  test.skip(!!dbFixtureUnavailable(), "needs the local database");
+  test.setTimeout(180_000);
+  await signIn(page, poolEmail(poolSlot(testInfo.parallelIndex, 0)), "");
+  await leasePersona("learn-fresh", testInfo);
+  await refreshSessionClaims(page);
+  await page.goto("/play/legend/kasparov-topalov-1999?entry=catalogue");
+  await page.waitForURL(/\/game\/[^/?]+$/, { timeout: 120_000, waitUntil: "commit" });
+  const ref = gameRef(page);
+  await page.getByTestId("study-ready").click({ timeout: 60_000 });
+  const board = new ChessBoardHelper(page);
+  await board.waitForBoard();
+  await board.resign();
+  await expect(board.gameResult()).toBeVisible({ timeout: 30_000 });
+  await expect
+    .poll(() => withE2eDb(async (db) => (await db.$queryRaw<{ s: string }[]>`SELECT status::text AS s FROM games WHERE "referenceId" = ${ref}`)[0]?.s), { timeout: 30_000 })
+    .toBe("COMPLETED");
+  const search = async (q: string) =>
+    ((await (await page.request.get(`/api/me/search?q=${encodeURIComponent(q)}&types=game`)).json()) as { data: { results: { type: string; ref?: string; title: string }[] } }).data.results.filter((r) => r.type === "game");
+  expect((await search("engine")).map((r) => r.ref), "an engine search lists no legend game").not.toContain(ref);
+  const hit = (await search("topalov")).find((r) => r.ref === ref);
+  expect(hit?.title, "the legend's name finds it").toMatch(/^vs Topalov/);
 });

@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api/api-error";
 import { respondWith } from "@/lib/api/respond";
 import { route } from "@/lib/api/route";
 import { getPublicPlayer } from "@/lib/data/players";
+import { gameOpponentName } from "@/lib/games/legend-opponent";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { accountV3For } from "@/lib/services/profile";
 import { prisma } from "../../../../lib/prisma";
@@ -96,6 +97,12 @@ async function legacyProfileGet(
         winnerId: true,
         creator: { select: GAME_PLAYER_SELECT },
         opponent: { select: GAME_PLAYER_SELECT },
+        // fix-r10 item 2: the one opponent-name rule (gameOpponentName): a legend game names the legend's opponent, an
+        // engine game "Engine <elo>", not the bot account's own name ("Chess Bot").
+        mode: true,
+        botElo: true,
+        meta: true,
+        players: { where: { userId: user.id }, select: { color: true, opponentName: true } },
       },
     });
 
@@ -119,15 +126,29 @@ async function legacyProfileGet(
         outcome = "loss";
       }
 
+      const engine = game.mode === "BOT" || game.mode === "LEGEND_BOT";
+      const me = game.players[0];
+      const position = (game.meta as { position?: { name?: unknown } } | null)?.position;
+      const name = gameOpponentName({
+        mode: game.mode,
+        positionTitle: typeof position?.name === "string" ? position.name : null,
+        color: me?.color === "b" ? "b" : me?.color === "w" ? "w" : null,
+        opponentName: opponent?.name ?? me?.opponentName ?? "",
+        botElo: game.botElo,
+      });
+
       return {
         referenceId: game.referenceId,
-        opponent: opponent
-          ? {
-              name: opponent.name,
-              profilePictureUrl: opponent.profilePictureUrl,
-              code: opponent.code,
-            }
-          : null,
+        // An engine or legend game's opponent is not the bot account: its name by the rule, no picture, no profile link.
+        opponent: engine
+          ? { name, profilePictureUrl: null, code: null }
+          : opponent
+            ? {
+                name: opponent.name,
+                profilePictureUrl: opponent.profilePictureUrl,
+                code: opponent.code,
+              }
+            : null,
         outcome,
         result: game.result,
         timeControl: `${Math.floor(game.initialTimeSeconds / 60)}+${game.incrementSeconds}`,

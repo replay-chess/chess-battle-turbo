@@ -88,6 +88,11 @@ export const PlayerPublic = z.strictObject({
     ),
     /** null when access = limited. */
     gamesTotal: z.number().int().nullable(),
+    /**
+     * fix-r10 item 2: how many of `gamesTotal` are imported (Chess.com, Lichess). Own profile only (another player's
+     * total counts Replay games only); the header says "INCL. IMPORTED" only when this is above 0.
+     */
+    gamesImported: z.number().int().nonnegative().nullable().optional(),
     linked: z
       .array(z.strictObject({ provider: z.enum(LINKED_PROVIDERS), username: z.string().max(40), rating: z.number().int().nullable() }))
       .max(2),

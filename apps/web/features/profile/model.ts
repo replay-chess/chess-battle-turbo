@@ -103,7 +103,11 @@ export function metaLine(body: PlayerPublic, mode: ProfileMode = "other"): strin
 function gamesPart(body: PlayerPublic, mode: ProfileMode): string {
   const n = body.player.gamesTotal ?? 0;
   const word = n === 1 ? "GAME" : "GAMES";
-  return mode === "own" && body.player.linked.length > 0 ? `${n.toLocaleString("en-US")} ${word} INCL. IMPORTED` : `${n.toLocaleString("en-US")} ${word}`;
+  // fix-r10 item 2: "INCL. IMPORTED" only when imported games are in the count (a linked account with nothing imported
+  // yet, or an unlinked account whose games stayed, decided it before). A body without the field keeps the linked rule.
+  const imported = body.player.gamesImported;
+  const incl = mode === "own" && (imported === undefined ? body.player.linked.length > 0 : (imported ?? 0) > 0);
+  return incl ? `${n.toLocaleString("en-US")} ${word} INCL. IMPORTED` : `${n.toLocaleString("en-US")} ${word}`;
 }
 
 /** "BLITZ 1184?" with the provisional mark when the pool's rating is provisional (both header lines use it). */

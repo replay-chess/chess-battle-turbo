@@ -58,7 +58,7 @@ export function applyAccess(body: PlayerPublic, access: ProfileAccess): PlayerPu
   return {
     ...body,
     access,
-    player: { ...body.player, bio: null, gamesTotal: null },
+    player: { ...body.player, bio: null, gamesTotal: null, gamesImported: null },
     overview: null,
   };
 }
