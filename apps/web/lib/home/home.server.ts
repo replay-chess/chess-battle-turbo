@@ -36,7 +36,7 @@ import { lastMoveOf } from "@/lib/train/dto.server";
 import { learnSlotsOn } from "@/lib/train/slots/slot-common.server";
 import { duePreviewOf, duePreviewSql, topWeaknessFor, type LightsUpOptions, type PreviewRow, type TopWeakness } from "@/lib/train/today.server";
 import { FINISHED } from "@/lib/services/analysis/archive-sql";
-import { legendOpponentName } from "@/lib/games/legend-opponent";
+import { gameOpponentName } from "@/lib/games/legend-opponent";
 import { replayMoves } from "@/lib/services/analysis/review-dto";
 import { homeRatingLabel, type WeekGameRow } from "./rating-line";
 
@@ -51,6 +51,7 @@ import { homeRatingLabel, type WeekGameRow } from "./rating-line";
  */
 export function continueGamesSql(userId: bigint): Prisma.Sql {
   return Prisma.sql`SELECT g."referenceId" AS ref, gp.color, gp.result::text AS result, gp."endedAt", gp."opponentName",
+      gp.mode::text AS mode, g.meta->'position'->>'name' AS "positionTitle", g."botElo",
       gp."opponentRating", gp."momentsCount", gp.accuracy, g."analysisStatus"::text AS "analysisStatus", g."plyCount",
       g."openingName", g."startingFen", g."startPly", g.moves, ga."gradedPlies", ga."totalPlies",
       (pr.content #>> '{moments,0,ply}')::int AS "kPly"
@@ -65,7 +66,7 @@ export function continueGamesSql(userId: bigint): Prisma.Sql {
 /** h4: Recent games (≤ 8). */
 export function recentGamesSql(userId: bigint): Prisma.Sql {
   return Prisma.sql`SELECT g."referenceId" AS ref, gp.result::text AS result, gp."opponentName", gp."opponentRating", gp.headline,
-      gp."endedAt", gp.mode::text AS mode, gp.color, g.meta->'position'->>'name' AS "positionTitle"
+      gp."endedAt", gp.mode::text AS mode, gp.color, g.meta->'position'->>'name' AS "positionTitle", g."botElo"
     FROM game_players gp JOIN games g ON g.id = gp."gameId"
     WHERE gp."userId" = ${userId} AND gp."endedAt" IS NOT NULL AND ${FINISHED}
     ORDER BY gp."endedAt" DESC, gp."gameId" DESC LIMIT ${HOME_RECENT_MAX}`;
@@ -107,6 +108,9 @@ export function startHereSql(): Prisma.Sql {
 
 type ContinueRow = {
   ref: string;
+  mode?: string | null;
+  positionTitle?: string | null;
+  botElo?: number | null;
   color: string;
   result: string | null;
   endedAt: Date;
@@ -136,6 +140,7 @@ type RecentRow = {
   mode?: string | null;
   color?: "w" | "b" | null;
   positionTitle?: string | null;
+  botElo?: number | null;
 };
 
 export type StartRow = {
@@ -182,7 +187,8 @@ export function continueOf(rows: readonly ContinueRow[], now: Date, timeZone: st
     fen,
     orient: pick.color === "b" ? "b" : "w",
     lastMove: k > 0 ? lastMoveOf(replay.uci[k - 1]) : null,
-    opponent: (pick.opponentName ?? "").slice(0, 40),
+    // fix-r9 item 4: a legend game names the legend's side, as the recent rows do (lib/games/legend-opponent.ts).
+    opponent: gameOpponentName({ mode: pick.mode ?? null, positionTitle: pick.positionTitle ?? null, color: pick.color === "b" ? "b" : "w", opponentName: pick.opponentName ?? "", botElo: pick.botElo ?? null }).slice(0, 40),
     opponentRating: pick.opponentRating === null ? null : num(pick.opponentRating),
     result: resultOf(pick.result),
     endMove: endMoveOf(num(pick.startPly), num(pick.plyCount)),
@@ -327,7 +333,7 @@ export async function getHomeData(viewer: Viewer, now: Date, deps: TrainDeps = t
     recent: recentRows.map((r) => ({
       gameRef: r.ref,
       result: resultOf(r.result),
-      opponent: legendOpponentName({ mode: r.mode ?? null, positionTitle: r.positionTitle ?? null, color: r.color ?? null, opponentName: r.opponentName ?? "" }).slice(0, 40),
+      opponent: gameOpponentName({ mode: r.mode ?? null, positionTitle: r.positionTitle ?? null, color: r.color ?? null, opponentName: r.opponentName ?? "", botElo: r.botElo ?? null }).slice(0, 40),
       opponentRating: r.opponentRating === null ? null : num(r.opponentRating),
       chip: r.headline ? r.headline.slice(0, 80) : null,
       dateLabel: playedAtLabel(asDate(r.endedAt)!, now, tz),

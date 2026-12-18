@@ -15,3 +15,15 @@ export function legendOpponentName(row: { mode: string | null; positionTitle: st
   if (sides.length !== 2 || !sides[0]!.trim() || !sides[1]!.trim() || !row.color) return title.slice(0, MAX);
   return (row.color === "w" ? sides[1]! : sides[0]!).trim().slice(0, MAX);
 }
+
+/**
+ * fix-r9 item 4 (staging c2ef30cd: "Your game vs Engine 2200" on Home, "Review · vs Engine 2200", the coach's "YOUR GAME
+ * VS ENGINE 2200", and every bot or legend game as "Chess Bot" in a profile's game list): the ONE name of a game's
+ * opponent wherever a game is listed or titled. A legend game: the legend's side (legendOpponentName); a plain bot game:
+ * "Engine <strength>" (never the bot account's name); anyone else: the stored name.
+ */
+export function gameOpponentName(row: { mode: string | null; positionTitle: string | null; color: "w" | "b" | null; opponentName: string; botElo?: number | null }): string {
+  if (row.mode === "LEGEND_BOT") return legendOpponentName(row);
+  if (row.mode === "BOT" && row.botElo != null && Number.isFinite(Number(row.botElo))) return `Engine ${Number(row.botElo)}`;
+  return row.opponentName;
+}

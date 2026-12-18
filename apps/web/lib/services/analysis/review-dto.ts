@@ -4,6 +4,7 @@
 //
 // SAN is not stored: it is derived from `games.moves` with chess.js and memoised per game ref and ply count in a
 // module-scope LRU (500 entries, OPT §4.5). The memo holds move text and positions of a game only, keyed by its ref.
+import { gameOpponentName } from "@/lib/games/legend-opponent";
 import { realName } from "@/lib/onboarding/display-name";
 import { openingOfGame } from "@repo/chess-import/opening-name";
 import { encodeBestTokens, encodeJudgements, judgementKey, moveLabel, moverAt } from "@repo/chess-analysis/codec";
@@ -198,7 +199,11 @@ export function playerCardsOf(
   // D5: Clerk's placeholder name is never shown; "You" instead.
   const you = card(realName(row.youName), "You", row.ratingBefore, "member", row.isPlayer);
   const kind = opponentKindOf({ opponentUserId: row.opponentUserId, mode: row.mode, source: row.source, opponentIsLegend });
-  const opp = card(row.opponentName, kind === "bot" ? "Engine" : "Opponent", row.opponentRating, kind, false);
+  // fix-r9 item 4: a legend game's engine side is named by the legend's part ("Topalov"), as everywhere else.
+  const meta = (row as unknown as { metaPosition?: { name?: unknown } | null }).metaPosition;
+  const positionTitle = meta && typeof meta.name === "string" ? meta.name : null;
+  const oppName = gameOpponentName({ mode: row.mode ?? null, positionTitle, color: row.color === "b" ? "b" : "w", opponentName: row.opponentName, botElo: (row as unknown as { botElo?: number | null }).botElo ?? null });
+  const opp = card(oppName, kind === "bot" ? "Engine" : "Opponent", row.opponentRating, kind, false);
   return row.color === "w" ? { w: you, b: opp } : { w: opp, b: you };
 }
 

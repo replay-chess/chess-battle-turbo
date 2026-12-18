@@ -104,7 +104,7 @@ export function archivePageSql(userId: bigint, filter: ArchiveFilter, cursor: Ar
     : Prisma.empty;
   return Prisma.sql`
 SELECT gp."gameId", g."referenceId" AS ref, gp.color, gp.result::text AS result, gp."timeClass"::text AS "timeClass",
-       gp.mode::text AS mode, gp."endedAt", gp."opponentName", gp."opponentRating", gp."opponentUserId",
+       gp.mode::text AS mode, gp."endedAt", gp."opponentName", gp."opponentRating", gp."opponentUserId", g."botElo",
        gp."ratingDelta", gp.accuracy, gp.headline, gp."momentsCount", COALESCE(gp."ecoCode", g."ecoCode") AS "ecoCode",
        g.source::text AS source, ${effectiveAnalysisStatusSql()} AS "analysisStatus", COALESCE(g.fen, g."startingFen") AS fen,
        g."openingName", g."initialTimeSeconds", g."incrementSeconds", g.meta->'position'->>'name' AS "positionTitle",
@@ -170,6 +170,8 @@ export type ArchiveRow = {
   mode: "LEGEND_BOT" | "BOT" | "FRIEND" | "ONLINE" | "TOURNAMENT" | "IMPORTED";
   endedAt: Date;
   opponentName: string;
+  /** fix-r9 item 4: a plain bot game is named "Engine <botElo>". */
+  botElo?: number | null;
   opponentRating: number | null;
   opponentUserId: bigint | null;
   /** fix-r6: the member opponent's pool games now (null: no row, or not a member opponent). */
