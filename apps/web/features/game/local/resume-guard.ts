@@ -15,7 +15,9 @@ export const RESUME_GUARD_MAX_MS = 3_000;
 export function resumeGuardScript(ref: string, rev: number): string {
   const key = JSON.stringify(journalKey(ref)).replace(/</g, "\\u003c");
   const r = Number.isFinite(rev) ? Math.trunc(rev) : 0;
-  return `(function(){try{var j=JSON.parse(localStorage.getItem(${key})||"null");if(j&&(j.pendingComplete||Number(j.rev)>${r})){var d=document.documentElement;d.setAttribute("${RESUME_GUARD_ATTR}","");setTimeout(function(){d.removeAttribute("${RESUME_GUARD_ATTR}")},${RESUME_GUARD_MAX_MS})}}catch(e){}})();`;
+  // fix-r10: also on a reload or a Back/Forward load, until the page has checked the server's state (useLocalGame
+  // reconcile): the render can be older than the server, and this device's journal may be gone (staging e3085453).
+  return `(function(){try{var n=null;try{n=performance.getEntriesByType("navigation")[0].type}catch(e){}var j=JSON.parse(localStorage.getItem(${key})||"null");if((j&&(j.pendingComplete||Number(j.rev)>${r}))||n==="reload"||n==="back_forward"){var d=document.documentElement;d.setAttribute("${RESUME_GUARD_ATTR}","");setTimeout(function(){d.removeAttribute("${RESUME_GUARD_ATTR}")},${RESUME_GUARD_MAX_MS})}}catch(e){}})();`;
 }
 
 export function clearResumeGuard(): void {

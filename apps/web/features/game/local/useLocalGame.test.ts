@@ -116,6 +116,8 @@ function rig(
     evalCp?: number | null;
     complete?: (b: CompleteBody) => Promise<CompleteResponse>;
     attach?: boolean;
+    fetchSnapshot?: (ref: string) => Promise<GameSnapshot | null>;
+    navigationType?: string | null;
   } = {},
 ): Rig {
   const journal = opts.journal ?? new Map<string, BotJournal>();
@@ -181,6 +183,8 @@ function rig(
     dom: null,
     track: (name, props) => r.tracked.push({ name, props }),
     defer: (fn) => fn(),
+    fetchSnapshot: opts.fetchSnapshot,
+    navigationType: () => opts.navigationType ?? "navigate",
   });
   const detach = opts.attach === false ? () => {} : ctl.attach();
   return { ...r, ctl, detach };
@@ -307,7 +311,10 @@ test("Resign ends the game and completes once; success removes the journal", asy
   assert.equal(g.completes.length, 1);
   assert.deepEqual(g.completes[0]!.moves, ["e2e4", "e7e5"]);
   assert.equal(g.completes[0]!.result, "b");
-  assert.equal(g.journal.has(REF), false);
+  // fix-r10: kept, marked answered (a reload already waiting for its document may get a render from before the end;
+  // this journal is then its only copy of it). The layout's flush or the next render of the ended game removes it.
+  assert.equal(g.journal.get(REF)?.completeAcked, true);
+  assert.equal(g.journal.get(REF)?.pendingComplete?.method, "resignation");
   g.ctl.resign();
   g.ctl.move(mv("d2d4"));
   await settle();
@@ -608,7 +615,7 @@ test("resume: a journal with a pending complete shows the result and re-sends it
   assert.equal(view(g.ctl).state.result?.method, "resignation");
   await settle();
   assert.equal(g.completes.length, 1);
-  assert.equal(journal.has(REF), false);
+  assert.equal(journal.get(REF)?.completeAcked, true, "answered: kept, marked");
   g.detach();
 
   const ended = snapshot({ status: "COMPLETED", phase: "ENDED", endMethod: "RESIGNATION", outcome: "BLACK", completedAt: T, moves: "e2e4" } as Partial<GameRecord>);
@@ -725,4 +732,65 @@ test("engine download progress shows as loading, never as the engine error; deta
   assert.equal(g.ctl.store.getState().bot?.engineLoading ?? null, null);
   g.detach();
   assert.equal(g.loading.length, 0);
+});
+
+// ── fix-r10: the reconcile step (staging e3085453: 2 of 17 resign-then-reload tries stayed "in progress") ──
+
+const endedSnap = () =>
+  snapshot({ status: "COMPLETED", phase: "ENDED", endMethod: "RESIGNATION", outcome: "BLACK", completedAt: T, moves: "e2e4" } as Partial<GameRecord>);
+
+test("reconcile: a reload rendered from before the end, with no journal, shows the server's ended game", async () => {
+  let asked = 0;
+  const g = rig(snapshot(), {
+    navigationType: "reload",
+    fetchSnapshot: async () => {
+      asked++;
+      return endedSnap();
+    },
+  });
+  await settle();
+  assert.equal(asked, 1, "asked once on mount");
+  assert.equal(view(g.ctl).state.phase, "ended");
+  assert.equal(view(g.ctl).state.result?.method, "resignation");
+  assert.equal(g.journal.has(REF), false);
+  await advance(3_000);
+  assert.equal(g.engineCalls.reply, 0, "the engine never plays on an ended game");
+  g.detach();
+});
+
+test("reconcile: a reload shows the server's newer position; an ordinary navigation does not ask", async () => {
+  const newer = snapshot({ moves: "e2e4 e7e5", meta: { rev: 7 } } as Partial<GameRecord>);
+  const g = rig(snapshot(), { navigationType: "reload", fetchSnapshot: async () => newer });
+  await settle();
+  assert.equal(moves(g.ctl), "e2e4 e7e5");
+  g.detach();
+
+  let asked = 0;
+  const h = rig(snapshot(), {
+    fetchSnapshot: async () => {
+      asked++;
+      return endedSnap();
+    },
+  });
+  await settle();
+  assert.equal(asked, 0);
+  assert.notEqual(view(h.ctl).state.phase, "ended");
+  h.detach();
+});
+
+test("reconcile: a refused Restart takes the server's state, so the next press acts on the real game", async () => {
+  let server = snapshot();
+  const g = rig(snapshot(), { fetchSnapshot: async () => server });
+  g.ctl.move(mv("e2e4"));
+  await advance(900);
+  server = endedSnap();
+  g.ctl.restart();
+  assert.equal(g.created.length, 1);
+  g.createFailed[0]!();
+  await settle();
+  assert.equal(view(g.ctl).state.phase, "ended", "the server's end is shown after the refusal");
+  assert.equal(view(g.ctl).bot?.creating ?? null, null, "the button is free again");
+  g.ctl.restart();
+  assert.equal(g.created.length, 2, "the next press sends again");
+  g.detach();
 });

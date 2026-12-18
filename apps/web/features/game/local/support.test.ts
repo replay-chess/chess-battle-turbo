@@ -256,6 +256,29 @@ test("the flush leaves the game of the page being loaded alone", async () => {
   assert.ok(readJournal("loading", store)?.pendingComplete, "the page's journal keeps its end");
 });
 
+// fix-r10: an end the server answered stays in the journal (marked) for the page of that game; elsewhere the flush
+// removes it without sending it again.
+test("the flush removes an answered end without re-sending it, except on that game's page", async () => {
+  const store = new MemoryStore();
+  writeJournal("here", { ...J, pendingComplete: body, completeAcked: true }, store);
+  writeJournal("done", { ...J, pendingComplete: body, completeAcked: true }, store);
+  const sent: string[] = [];
+  const out = await flushPendingBotCompletes({
+    store,
+    now: () => 0,
+    path: () => "/game/here",
+    complete: async (ref: string) => {
+      sent.push(ref);
+      return { status: "COMPLETED" as const, outcome: "BLACK" as const, method: "checkmate" as const, analysis: { status: "none" as const, etaSec: null }, comparison: null };
+    },
+  });
+  assert.deepEqual(sent, []);
+  assert.deepEqual(out.kept, ["here"]);
+  assert.deepEqual(out.pruned, ["done"]);
+  assert.equal(readJournal("here", store)?.completeAcked, true);
+  assert.equal(readJournal("done", store), null);
+});
+
 test("final complete errors: 403/404/409/422 only", () => {
   for (const status of [403, 404, 409, 422]) assert.ok(isFinalCompleteError(new ApiError({ status, code: "conflict" })));
   for (const status of [0, 402, 429, 500, 503]) assert.ok(!isFinalCompleteError(new ApiError({ status, code: "internal" })));

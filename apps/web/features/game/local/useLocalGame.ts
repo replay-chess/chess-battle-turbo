@@ -21,6 +21,9 @@
 // "I'm Ready" or the timeout starts play), Hint/Takeback as opt-in assists (`setAssists`), Rematch/Restart as
 // `LEGEND_BOT` creates, and the PLAY-4 reveal handed to the legend teaser (features/legend-practice/legend-slots).
 
+import { api } from "@/lib/api/client";
+import { endpoints } from "@/lib/api/endpoints";
+import { gamePath } from "@/lib/api/queries/games";
 import { useEffect, useState } from "react";
 import type { CompleteBody, CompleteResponse, GameCreateInput } from "@repo/contracts/http/games";
 import { remainingRaw } from "@repo/game-core/clock/clock";
@@ -75,6 +78,14 @@ export interface LocalControllerDeps {
    * that gets no frames must still resume). Tests pass `(fn) => fn()`.
    */
   defer?(fn: () => void): void;
+  /**
+   * fix-r10: the server's current snapshot of this game (GET /api/games/<ref>), for the reconcile step: after a reload or
+   * a Back/Forward the page's own render can be older than the server (a write that landed after the render was read),
+   * and a rejected write means the server knows something this page does not. Null: unknown (no reconcile).
+   */
+  fetchSnapshot?(ref: string): Promise<GameSnapshot | null>;
+  /** The document's navigation type ("navigate" | "reload" | "back_forward"); the browser's by default. */
+  navigationType?(): string | null;
 }
 
 export interface LocalDom {
@@ -104,6 +115,21 @@ const browserDom: LocalDom = {
 };
 
 const plyCount = (g: LocalGame) => splitMoves(g.state.moves).length;
+
+/** fix-r10: the resume breadcrumb on <html data-rc-resume> (not on production builds). */
+function noteResume(value: string): void {
+  if (typeof document === "undefined" || process.env.NEXT_PUBLIC_APP_ENV === "production") return;
+  document.documentElement.setAttribute("data-rc-resume", value);
+}
+
+function browserNavigationType(): string | null {
+  try {
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    return nav?.type ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** Rebuilds an ended game from a journal's pending complete (the other tab or a crash ended it). */
 function endedFromComplete(g: LocalGame, body: NonNullable<BotJournal["pendingComplete"]>, now: number): LocalGame {
@@ -350,13 +376,60 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
     const unmark = markCompleteInFlight(ref);
     try {
       await deps.complete(body);
-      journal.remove(ref);
+      // fix-r10 (staging e3085453, 2 of 17 reloads stuck "in progress"): kept, marked as answered, not removed. A reload
+      // started before this answer is still waiting for its document, which the server read BEFORE the end landed, and
+      // this page stays alive (and runs this line) until that document arrives: removing the journal here left the new
+      // page with neither the end nor the moves. A later page that renders the server's ended game removes it (resume).
+      journal.write(ref, { ...runner.toJournal(game, deps.now()), pendingComplete: body, completeAcked: true });
     } catch (err) {
       // Network errors and 5xx after the retries stay in the journal for the pending queue; final refusals go.
-      if (isFinalCompleteError(err)) journal.remove(ref);
+      if (isFinalCompleteError(err)) {
+        journal.remove(ref);
+        // The server refused the end (an end it already has, or a game it no longer counts): take its state.
+        void reconcile();
+      }
     } finally {
       unmark();
       completing = false;
+    }
+  }
+
+  // ── fix-r10: reconcile with the server ──
+  // After a reload or Back/Forward, or when the server refused a write, the server's current state is read once and
+  // the newer of the two is shown: a game the server says has ended is never left on screen as playable, whatever this
+  // page resumed from (its render, the journal, or neither).
+  let reconciling = false;
+  async function reconcile(): Promise<void> {
+    if (reconciling || !attached || lost || !deps.fetchSnapshot) return;
+    reconciling = true;
+    try {
+      const fresh = await deps.fetchSnapshot(ref);
+      if (!fresh || !attached || lost) return;
+      const serverEnded = fresh.phase === "ended" || (fresh.status !== "IN_PROGRESS" && fresh.status !== "WAITING_FOR_OPPONENT");
+      if (serverEnded) {
+        if (game.ended) return;
+        cancelBot();
+        clearFlagTimer();
+        clearStudyTimer();
+        journal.remove(ref);
+        game = fromSnapshot(fresh, deps.now());
+        publish({ reason: "snapshot" });
+        noteResume("reconciled:ended");
+        return;
+      }
+      if (!game.ended && fresh.rev > game.rev) {
+        cancelBot();
+        game = fromSnapshot(fresh, deps.now());
+        publish({ reason: "snapshot" });
+        persist();
+        noteResume("reconciled:newer");
+        scheduleFlag();
+        void runBot();
+      }
+    } catch {
+      // Unknown: the page keeps what it shows; the next write or reload tries again.
+    } finally {
+      reconciling = false;
     }
   }
 
@@ -446,6 +519,9 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
     game = next ?? fromSnapshot(snapshot, t);
     if (legend && (game.assists.hints > 0 || game.assists.undos > 0)) assists = true;
     publish({ reason: "snapshot" });
+    // fix-r10: which source the page resumed from (a breadcrumb for the e2e and for a support look at the page). Set
+    // after the state, so nothing reading the page on this mutation sees the breadcrumb before the screen it names.
+    noteResume(`${next ? "journal" : "render"};j=${j ? `${j.rev}${j.pendingComplete ? "+end" : ""}${j.completeAcked ? "+acked" : ""}` : "none"};s=${snapshot.rev}`);
     if (!next && j) persist(); // an older journal (another device moved on) is replaced by the snapshot's line
     if (game.ended) void finish();
     else if (game.rev > lastCheckpointRev) sendCheckpointNow("fetch"); // the server is behind this device
@@ -710,7 +786,11 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
         lock = makeLock(ref, { onLost });
         lock.claim();
         resume();
-        clearResumeGuard();
+        // fix-r10: a reload or Back/Forward of a game still shown as playable checks the server once; the screen stays
+        // hidden (the inline guard, capped) until it has, so it never shows a playable game the server has ended.
+        const nav = deps.navigationType ? deps.navigationType() : browserNavigationType();
+        if (!game.ended && deps.fetchSnapshot && (nav === "reload" || nav === "back_forward")) void reconcile().finally(clearResumeGuard);
+        else clearResumeGuard();
         if (store.getState().bot?.clocksPending) setBot({ clocksPending: false });
         if (dom) {
           unlisten = [
@@ -770,7 +850,12 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
     // this one (fix-b, staging m13: Restart took ~5 s with no feedback). A failure clears it (the error UI answers).
     if (store.getState().bot?.creating) return;
     setBot({ creating: reason });
-    const failed = () => setBot({ creating: null });
+    const failed = () => {
+      setBot({ creating: null });
+      // fix-r10 (staging: the first Restart on a stuck page did nothing): a refused create means the server's game is
+      // not what this page shows; take its state, so the next press works on the real game.
+      void reconcile();
+    };
     const tc = snapshot.tc
       ? { initialSeconds: Math.round(snapshot.tc.initialMs / 1000), incrementSeconds: Math.round(snapshot.tc.incrementMs / 1000) }
       : null;
@@ -803,6 +888,11 @@ export function useLocalGame(snapshot: GameSnapshot): GameController {
             }),
           now: () => Date.now(),
           random: () => Math.random(),
+          // fix-r10: the reconcile read (GET /api/games/<ref>, no-store while the game is live).
+          fetchSnapshot: async (r) => {
+            const { data } = await api(gamePath(endpoints.gameDetail, r));
+            return ((data as { snapshot?: GameSnapshot } | undefined)?.snapshot ?? null) as GameSnapshot | null;
+          },
         })
       : createInertController(snapshot, { bot: true, now: snapshot.serverNow }),
   );
