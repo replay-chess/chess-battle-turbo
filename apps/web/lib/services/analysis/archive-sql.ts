@@ -101,10 +101,18 @@ const and = (parts: Prisma.Sql[]) => (parts.length ? Prisma.sql`AND ${Prisma.joi
 const OPENING_MOVES_CHARS = 220;
 
 /** One archive page: `limit + 1` rows (the extra row only says whether there is a next page). */
-export function archivePageSql(userId: bigint, filter: ArchiveFilter, cursor: ArchiveCursor | null, limit: number): Prisma.Sql {
+export function archivePageSql(
+  userId: bigint,
+  filter: ArchiveFilter | null,
+  cursor: ArchiveCursor | null,
+  limit: number,
+  /** fix-r13 item 1: one game by ref (a `sel` deep link), the viewer's own finished game only. */
+  ref?: string,
+): Prisma.Sql {
   const keyset = cursor
     ? Prisma.sql`AND (gp."endedAt", gp."gameId") < (${cursor.endedAt}::timestamptz AT TIME ZONE 'UTC', ${cursor.gameId}::bigint)`
     : Prisma.empty;
+  const byRef = ref ? Prisma.sql`AND g."referenceId" = ${ref}` : Prisma.empty;
   return Prisma.sql`
 SELECT gp."gameId", g."referenceId" AS ref, gp.color, gp.result::text AS result, gp."timeClass"::text AS "timeClass",
        gp.mode::text AS mode, gp."endedAt", gp."opponentName", gp."opponentRating", gp."opponentUserId", g."botElo",
@@ -131,7 +139,8 @@ SELECT gp."gameId", g."referenceId" AS ref, gp.color, gp.result::text AS result,
   LEFT JOIN legend_comparisons lc ON lc."gameId" = gp."gameId" AND lc."userId" = gp."userId"
  WHERE gp."userId" = ${userId} AND ${FINISHED}
    ${keyset}
-   ${and(filterConditions(filter))}
+   ${byRef}
+   ${filter ? and(filterConditions(filter)) : Prisma.empty}
  ORDER BY gp."endedAt" DESC, gp."gameId" DESC
  LIMIT ${limit + 1}`;
 }

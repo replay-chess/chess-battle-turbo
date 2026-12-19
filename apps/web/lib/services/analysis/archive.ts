@@ -41,7 +41,7 @@ import {
 import { opponentKindOf, playedAtLabelOf, tcOf } from "./review-dto";
 
 export type { ArchiveFilter };
-export type ArchiveRequest = { filter: ArchiveFilter; cursor: ArchiveCursor | null; limit: number };
+export type ArchiveRequest = { filter: ArchiveFilter; cursor: ArchiveCursor | null; limit: number; sel?: string | null };
 
 const ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const BIGINT_ID = /^[1-9]\d{0,18}$/;
@@ -70,6 +70,7 @@ export function archiveRequestOf(query: GamesQuery & { tournament?: string }): A
     filter: withTournament(withProfileFilters(filter, query.src, query.legend === true), query.tournament),
     cursor: decodeArchiveCursor(query.cursor),
     limit: query.limit,
+    sel: query.sel ?? null,
   };
 }
 
@@ -124,7 +125,8 @@ export function archiveEtag(gamesVersion: number, req: ArchiveRequest, nowMs: nu
   const profile = `${req.filter.srcs?.length ? `#src=${req.filter.srcs.join(",")}` : ""}${req.filter.legend ? "#legend" : ""}${req.filter.tournament ? `#t=${req.filter.tournament}` : ""}`;
   // The row dates are in the viewer's zone (D9): a zone change changes the labels.
   const zone = timeZone === "UTC" ? "" : `#tz=${timeZone}`;
-  return `g${gamesVersion}-${fnv1a64(`${gamesFilterToSearch(req.filter)}#${cursor}#${req.limit}#${year}${source}${profile}${zone}`)}`;
+  const sel = req.sel ? `#sel=${req.sel}` : "";
+  return `g${gamesVersion}-${fnv1a64(`${gamesFilterToSearch(req.filter)}#${cursor}#${req.limit}#${year}${source}${profile}${zone}${sel}`)}`;
 }
 
 /** The zone the archive dates are printed in: the member's (Home's rule, `timeZoneOf`), else UTC. */
@@ -230,12 +232,14 @@ export async function listMyGames(
   req: ArchiveRequest,
   nowMs: number,
 ): Promise<ArchivePage> {
-  const withCounts = countsWanted(req);
-  const [rows, counts] = await Promise.all([
+  // fix-r13 item 1: a `sel` read with limit=0 is the selected game only (no counts).
+  const withCounts = countsWanted(req) && !(req.sel && req.limit === 0);
+  const [rows, counts, selected] = await Promise.all([
     req.limit > 0
       ? db.$queryRaw<ArchiveRow[]>(archivePageSql(viewer.id, req.filter, req.cursor, req.limit))
       : Promise.resolve([] as ArchiveRow[]),
     withCounts ? db.$queryRaw<ArchiveCountsRow[]>(archiveCountsSql(viewer.id, req.filter)) : Promise.resolve(null),
+    req.sel ? readSelected(db, viewer.id, req.filter, req.sel) : Promise.resolve(undefined),
   ]);
   const page = rows.slice(0, req.limit);
   const nextCursor = req.limit > 0 && rows.length > req.limit ? encodeArchiveCursor(page[page.length - 1]!) : null;
@@ -246,5 +250,20 @@ export async function listMyGames(
     meta.counts = countsOf(c);
   }
   const tz = archiveTimeZone(viewer);
+  if (selected !== undefined) meta.selected = selected ? { row: gameRowOf(selected.row, nowMs, tz), inFilter: selected.inFilter } : null;
   return { rows: page.map((r) => gameRowOf(r, nowMs, tz)), meta };
+}
+
+/**
+ * fix-r13 item 1 (staging 6707e9a3: `/games?sel=<ref>` for the member's 45th or 268th game selected nothing and
+ * previewed the newest): the selected game by ref, whatever page it is on, and whether the current filter shows it.
+ * Scoped to the viewer's own finished games (game_players.userId), so another member's ref reads as null.
+ */
+async function readSelected(db: GamesDb, userId: bigint, filter: ArchiveFilter, ref: string): Promise<{ row: ArchiveRow; inFilter: boolean } | null> {
+  const [inFilter, any] = await Promise.all([
+    db.$queryRaw<ArchiveRow[]>(archivePageSql(userId, filter, null, 1, ref)),
+    db.$queryRaw<ArchiveRow[]>(archivePageSql(userId, null, null, 1, ref)),
+  ]);
+  const row = inFilter[0] ?? any[0];
+  return row ? { row, inFilter: inFilter.length > 0 } : null;
 }

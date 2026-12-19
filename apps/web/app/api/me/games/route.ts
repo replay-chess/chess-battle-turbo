@@ -28,8 +28,10 @@ export const GET = route(
     const req = archiveRequestOf(ctx.query);
     const nowMs = ctx.now.getTime();
     const page = await listMyGames(rawDb(prisma), viewer, req, nowMs);
-    const extra =
-      page.meta.filteredTotal !== undefined ? { filteredTotal: page.meta.filteredTotal, counts: page.meta.counts } : undefined;
+    const extra = {
+      ...(page.meta.filteredTotal !== undefined ? { filteredTotal: page.meta.filteredTotal, counts: page.meta.counts } : {}),
+      ...(page.meta.selected !== undefined ? { selected: page.meta.selected } : {}),
+    };
     return respondWith(paged(page.rows, page.meta.nextCursor, undefined, extra), {
       etag: archiveEtag(viewer.gamesVersion, req, nowMs, archiveTimeZone(viewer)),
     });

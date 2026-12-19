@@ -59,6 +59,11 @@ export type GamesArchiveViewProps = {
   draftCounting: boolean;
   onDraftChange: (draft: GamesFilter | null) => void;
   selectedRef: string | null;
+  /**
+   * fix-r13 item 1: the `?sel=` game read by ref when it is not among the loaded rows (`inFilter`: the current filter
+   * shows it further down; false: outside it). Null/absent: none (or not the viewer's game).
+   */
+  selectedExtra?: { row: GameRowDTO; inFilter: boolean } | null;
   onSelect: (ref: string) => void;
   /** Keyboard (Enter, C), double-click or a phone tap: navigate to the review or Compare. */
   onOpen: (row: GameRowDTO, target: "review" | "compare") => void;
@@ -144,8 +149,11 @@ export function GamesArchiveView(props: GamesArchiveViewProps) {
   }, []);
 
   const selectedIndex = selectedRef ? rows.findIndex((r) => r.ref === selectedRef) : -1;
-  const selectedRow = selectedIndex >= 0 ? rows[selectedIndex]! : (rows[0] ?? null);
-  const listIndex = selectedIndex >= 0 ? selectedIndex : rows.length ? 0 : -1;
+  const extra = selectedIndex < 0 && selectedRef && props.selectedExtra?.row.ref === selectedRef ? props.selectedExtra : null;
+  const selectedRow = selectedIndex >= 0 ? rows[selectedIndex]! : extra ? extra.row : (rows[0] ?? null);
+  // The linked game further down (or outside the filter): no list row is marked as the previewed one.
+  const listIndex = selectedIndex >= 0 ? selectedIndex : extra ? -1 : rows.length ? 0 : -1;
+  const asideNote = extra ? (extra.inFilter ? "Further down your list." : "Not in the current filter.") : null;
 
   const filtered = isFiltered(filter);
   const noGamesAtAll = phase === "ready" && rows.length === 0 && !filtered && (props.totalAll ?? 0) === 0;
@@ -324,6 +332,7 @@ export function GamesArchiveView(props: GamesArchiveViewProps) {
         ) : (
           <GameAside
             row={phase === "ready" ? selectedRow : null}
+            where={asideNote}
             reviewHref={props.reviewHref}
             compareHref={props.compareHref}
             onFollow={props.onFollow}

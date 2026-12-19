@@ -38,6 +38,12 @@ export function archiveCountsKey(filter: GamesFilter) {
 export function readPageMeta(meta: unknown): GamesPageMeta {
   const m = (meta ?? {}) as Record<string, unknown>;
   const out: GamesPageMeta = { nextCursor: typeof m.nextCursor === "string" ? m.nextCursor : null };
+  // fix-r13: the `sel` read's game (null: not one of the viewer's finished games).
+  if (m.selected === null) out.selected = null;
+  else if (m.selected && typeof m.selected === "object") {
+    const sel = m.selected as { row?: unknown; inFilter?: unknown };
+    if (sel.row && typeof sel.row === "object") out.selected = { row: sel.row as GameRowDTO, inFilter: sel.inFilter === true };
+  }
   if (typeof m.filteredTotal === "number") out.filteredTotal = m.filteredTotal;
   const counts = m.counts as { all?: unknown; replay?: unknown; chesscom?: unknown; lichess?: unknown } | undefined;
   if (counts && typeof counts.all === "number") {
@@ -126,4 +132,27 @@ export function patchArchivePages(data: ArchiveData | undefined, ref: string, pa
     return { ...page, rows };
   });
   return changed ? { ...data, pages } : data;
+}
+
+/**
+ * fix-r13 item 1 (staging 6707e9a3: `/games?sel=<ref>` for an older game selected nothing and previewed the newest):
+ * the selected game by ref (G1 with `sel` and limit=0), for a `sel` that is not among the loaded rows. Null when the
+ * ref is not one of the viewer's finished games (another member's game is never read).
+ */
+export function archiveSelectedKey(filter: GamesFilter, sel: string) {
+  // Not under ["games", "list"]: the live patches walk those keys as infinite pages.
+  return [...qk.games.all(), "selected", norm(keyFilter(filter)), sel] as const;
+}
+
+export function archiveSelectedQuery(filter: GamesFilter, sel: string, enabled: boolean) {
+  return queryOptions({
+    queryKey: archiveSelectedKey(filter, sel),
+    queryFn: async ({ signal }) => {
+      const { meta } = await api(`${endpoints.meGames}?${g1Search(filter, null, 0)}&sel=${encodeURIComponent(sel)}`, { signal });
+      return readPageMeta(meta).selected ?? null;
+    },
+    enabled,
+    staleTime: ARCHIVE_STALE_MS,
+    meta: { object: "the selected game" },
+  });
 }

@@ -6744,6 +6744,28 @@
                 "type": "null"
               }
             ]
+          },
+          "selected": {
+            "anyOf": [
+              {
+                "properties": {
+                  "inFilter": {
+                    "type": "boolean"
+                  },
+                  "row": {
+                    "$ref": "#/components/schemas/GameRowDTO"
+                  }
+                },
+                "required": [
+                  "row",
+                  "inFilter"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6776,6 +6798,10 @@
           },
           "result": {
             "maxLength": 40,
+            "type": "string"
+          },
+          "sel": {
+            "pattern": "^[a-z0-9]{1,64}$",
             "type": "string"
           },
           "source": {
@@ -35853,6 +35879,15 @@
             "schema": {
               "maxLength": 80,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sel",
+            "required": false,
+            "schema": {
+              "pattern": "^[a-z0-9]{1,64}$",
               "type": "string"
             }
           }
