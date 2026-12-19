@@ -429,7 +429,7 @@ function lastSan(state: GameState): string {
 }
 
 export function resultCopy(r: ResultView, c: CopyCtx, state: GameState): ResultCopy {
-  const move = `move ${r.moveNo}`;
+  const move = r.beforeFirstMove ? "before the first move" : `move ${r.moveNo}`;
   const opp = oppName(c);
   if (r.spectator) {
     const vs = `${c.names.w} vs ${c.names.b}`;
@@ -513,7 +513,7 @@ function spectatorTitle(r: ResultView, c: CopyCtx): string {
 /** The `already_ended` zone line: "knightowl_88 won by checkmate on move 17." */
 export function alreadyEndedLine(r: ResultView | null, c: CopyCtx): string {
   if (!r) return "";
-  const on = `on move ${r.moveNo}`;
+  const on = r.beforeFirstMove ? "before the first move" : `on move ${r.moveNo}`;
   if (r.method === "aborted") return "The game was aborted before both sides moved.";
   if (!r.winner) {
     const how: Record<string, string> = {

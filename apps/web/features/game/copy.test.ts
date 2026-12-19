@@ -107,27 +107,27 @@ test("player-bar sub lines carry the material when ahead", () => {
 test("every end method has a result title and method line, for players and spectators", () => {
   for (const method of END_METHODS) {
     for (const kind of ["win", "loss", "draw", "neutral"] as const) {
-      const r: ResultView = { kind, method, winner: kind === "draw" ? null : "w", ply: 33, moveNo: 17, abortedBy: null, spectator: false };
+      const r: ResultView = { kind, method, winner: kind === "draw" ? null : "w", ply: 33, moveNo: 17, beforeFirstMove: false, abortedBy: null, spectator: false };
       const c = resultCopy(r, ctx, state);
       assert.ok(c.title && c.method && c.kindLabel, `${method}/${kind}`);
       const s = resultCopy({ ...r, spectator: true }, ctx, state);
       assert.ok(s.title && s.method, `spectator ${method}`);
     }
   }
-  const win = resultCopy({ kind: "win", method: "checkmate", winner: "w", ply: 33, moveNo: 17, abortedBy: null, spectator: false }, ctx, state);
+  const win = resultCopy({ kind: "win", method: "checkmate", winner: "w", ply: 33, moveNo: 17, beforeFirstMove: false, abortedBy: null, spectator: false }, ctx, state);
   assert.deepEqual(win, { kindLabel: "Victory", title: "You won by checkmate", method: "Checkmate · move 17" });
-  const aborted = resultCopy({ kind: "neutral", method: "aborted", winner: null, ply: 0, moveNo: 1, abortedBy: "opponent", spectator: false }, ctx, state);
+  const aborted = resultCopy({ kind: "neutral", method: "aborted", winner: null, ply: 0, moveNo: 1, beforeFirstMove: true, abortedBy: "opponent", spectator: false }, ctx, state);
   assert.equal(aborted.method, "Aborted by martin_k · not rated");
   // regression: p09-no-show-copy (verify-1 plan M1): a queued game the opponent never joined does not blame the player
   // who did ("Aborted by {name}"); it reads as plan §4.3 has it.
-  const noShow = resultCopy({ kind: "neutral", method: "aborted", winner: null, ply: 0, moveNo: 1, abortedBy: "no_show", spectator: false }, ctx, state);
+  const noShow = resultCopy({ kind: "neutral", method: "aborted", winner: null, ply: 0, moveNo: 1, beforeFirstMove: true, abortedBy: "no_show", spectator: false }, ctx, state);
   assert.equal(noShow.method, "Opponent didn't join · not rated");
   assert.equal(noShow.title, "Game aborted");
   assert.equal(BUTTONS.findAnotherOpponent, "Find Another Opponent");
 });
 
 test("already-ended line names the winner and the move", () => {
-  const r: ResultView = { kind: "win", method: "checkmate", winner: "w", ply: 33, moveNo: 17, abortedBy: null, spectator: false };
+  const r: ResultView = { kind: "win", method: "checkmate", winner: "w", ply: 33, moveNo: 17, beforeFirstMove: false, abortedBy: null, spectator: false };
   assert.equal(alreadyEndedLine(r, ctx), "knightowl_88 won by checkmate on move 17.");
 });
 
@@ -135,7 +135,7 @@ test("already-ended line names the winner and the move", () => {
 test("a legend game names the engine's side by the legend's part, the member keeps their own name", () => {
   const legend = { me: "w" as const, spectator: false, bot: true, names: { w: "TestPool24 E2E", b: "Engine 2200" } };
   const named = withLegendNames(legend, { me: "Kasparov", opp: "Topalov" });
-  const lost: ResultView = { kind: "loss", method: "resignation", winner: "b", ply: 23, moveNo: 12, abortedBy: null, spectator: false };
+  const lost: ResultView = { kind: "loss", method: "resignation", winner: "b", ply: 23, moveNo: 12, beforeFirstMove: false, abortedBy: null, spectator: false };
   assert.equal(alreadyEndedLine(lost, named), "Topalov won by resignation on move 12.");
   assert.doesNotMatch(alreadyEndedLine(lost, named), /Engine/);
   const won: ResultView = { ...lost, kind: "win", method: "checkmate", winner: "w" };
@@ -172,4 +172,14 @@ test("touch wording: the premove toast and the study lines name what a finger ca
   assert.doesNotMatch(ZONE.studyBodyTouch, /right-drag/i);
   assert.doesNotMatch(ZONE.legendStudyPlan(true), /right-drag/i);
   assert.match(ZONE.legendStudyPlan(false), /right-drag/);
+});
+
+// fix-r12 item D (staging 7428ca70: "Resignation · move 1" for a bot game resigned with no move made; "move 9" for a
+// legend game from a position at move 10 resigned before the member's first move): no move in this game, no number.
+test("a game ended before any move of its own says so, not the move before the game", () => {
+  const lost: ResultView = { kind: "loss", method: "resignation", winner: "b", ply: 18, moveNo: 9, beforeFirstMove: true, abortedBy: null, spectator: false };
+  assert.equal(resultCopy(lost, ctx, state).method, "Resignation · before the first move");
+  assert.match(alreadyEndedLine(lost, ctx), /before the first move\.$/);
+  const played: ResultView = { ...lost, ply: 19, moveNo: 10, beforeFirstMove: false };
+  assert.equal(resultCopy(played, ctx, state).method, "Resignation · move 10");
 });
