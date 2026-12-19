@@ -106,6 +106,8 @@ export interface BotView {
    * last Rematch / Restart create (the api client's error), shown beside the buttons until the next press.
    */
   createError?: unknown;
+  /** fix-r12: when that refusal arrived (ms, the page's clock): a 429's wait counts from then, wherever it is shown. */
+  createErrorAt?: number | null;
   /**
    * fix-r6 (staging m3: after a reload the bot clock showed the server's checkpoint, seconds higher, for 80–300 ms):
    * true from the first render until the local controller resumed from the device's journal; the clocks hide their

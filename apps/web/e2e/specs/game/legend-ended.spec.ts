@@ -47,7 +47,8 @@ test("a resigned legend game reloaded at once is finished; opened later it names
   await page.goto(`/game/${ref}`);
   const zone = page.getByTestId("zone-ended").filter({ visible: true });
   await expect(zone).toBeVisible({ timeout: 60_000 });
-  await expect(zone).toContainText(/Topalov won by resignation on move \d+\./);
+  // fix-r12 item D: resigned before the member's first move (the position starts at move 10): no move number.
+  await expect(zone).toContainText("Topalov won by resignation before the first move.");
   await expect(zone).not.toContainText("Engine");
 
   // fix-r9 item 4: the same name wherever the game is shown: the review's player card and the games list.

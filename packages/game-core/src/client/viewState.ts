@@ -165,6 +165,12 @@ export interface ResultView {
   ply: number;
   /** Fullmove number of the last ply (method lines read "move 17"). */
   moveNo: number;
+  /**
+   * fix-r12 item D (staging 7428ca70: "Resignation · move 1" for a bot game resigned with no move made, "move 9" for a
+   * legend game resigned before the member's first move from a position at move 10): no move was played in this game,
+   * so the lines say "before the first move" instead of a move number (the number was the move before the game).
+   */
+  beforeFirstMove: boolean;
   /** `no_show`: a queued game a player did not join in time (P9 plan §4.3: "Opponent didn't join · not rated"). */
   abortedBy: "you" | "opponent" | "timeout" | "no_show" | null;
   spectator: boolean;
@@ -425,6 +431,7 @@ export function deriveViewState(g: ClientGame, serverNow: number): ViewState {
       winner: w,
       ply: s.result.ply,
       moveNo: moveNoOfPly(s.result.ply),
+      beforeFirstMove: s.result.ply <= s.startPly,
       abortedBy:
         s.result.method !== "aborted" || !s.result.abortedBy
           ? null

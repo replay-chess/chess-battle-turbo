@@ -92,6 +92,11 @@ test("a legend game resigned and reloaded at once, with writes ~1 s late, always
     document.addEventListener("DOMContentLoaded", read);
   });
 
+  // Page errors and console errors, for a round that stays in progress (the controller never resumed).
+  page.on("pageerror", (e) => console.log(`PAGEERROR ${e.message.slice(0, 300)}`));
+  page.on("console", (m) => {
+    if (m.type() === "error") console.log(`CONSOLE ${m.text().slice(0, 300)}`);
+  });
   const outcomes: { ref: string; phases: string[]; ok: boolean }[] = [];
   for (let round = 0; round < ROUNDS; round++) {
     held = true;
