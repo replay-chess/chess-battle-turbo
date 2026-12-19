@@ -71,6 +71,8 @@ const DESTINATIONS: readonly [prefix: string, label: string][] = [
   ["/tournaments", "Tournaments"],
   ["/tournament", "Tournament"],
   ["/join-tournament", "Tournament"],
+  // Phase 12: the v3 tournament pages and the invite (`/t/<slug>/join?…&autojoin=1`).
+  ["/t", "Tournament"],
   ["/challenge", "Your challenge"],
   ["/join", "Your challenge"],
   ["/profile", "Profile"],

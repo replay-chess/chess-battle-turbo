@@ -163,6 +163,10 @@ export function socketServerEnv(
     LOG_LEVEL: process.env.E2E_SOCKET_LOG_LEVEL ?? "warn",
     // P3: the socket kicks the e2e analysis worker after a live finish (phase-03 plan §7.6).
     ANALYSIS_WORKER_URL: WORKER_URL,
+    // P12 (interface check D-E): the arena engine runs on every e2e socket (INT-9 lists only engine arenas, slug set,
+    // so the legacy specs are unaffected); `E2E_TOURNAMENT_ENGINE=off` turns it off. The fast server's arena timers
+    // (ending_soon, the match card, the pool grace) come from TIMING_PROFILE=fast below.
+    TOURNAMENT_ENGINE: process.env.E2E_TOURNAMENT_ENGINE?.trim() === "off" ? "off" : "on",
   };
   if (kind !== "main") env.TIMING_PROFILE = "fast";
   // The v1 path (main server, PROTOCOL_V1=on) sends `x-internal-token` to the web's legacy chess routes, which compare

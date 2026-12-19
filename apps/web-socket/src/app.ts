@@ -5,6 +5,8 @@
 //   socket.io       ── handshake (server/handshake.ts) ─┬─ proto 2 → commands/* over game/LiveSession (+ user room,
 //                                                       │             session:hello, RTT watch, lobby events)
 //                                                       └─ no proto, PROTOCOL_V1=on → src/v1 handlers (+ lobby events)
+//   P12 arenas      ── TOURNAMENT_ENGINE=on → src/tournaments/TournamentRuntime (scheduler, pairer, mirror, top board)
+//                      behind the `tournament:*` commands and WS-7; off (the default) → both inert (interface check D-E)
 import { GamesChangedEvent } from "@repo/contracts/socket/analysis";
 import { memberRefs } from "./analysis/afterEnd";
 import type { LegendPoolEntry } from "@repo/game-core/matchmaking/types";
@@ -26,6 +28,8 @@ import { EntitlementStore, type CommandContext } from "./commands/context";
 import { detachFrom } from "./commands/game";
 import { SocketIndex, watchRtt } from "./game/presence";
 import { SessionRegistry } from "./game/SessionRegistry";
+import type { LiveSession } from "./game/LiveSession";
+import type { Viewer } from "@repo/game-core";
 import { RatingCache } from "./game/ratingCache";
 import { mountHttp } from "./http";
 import { TournamentManager } from "./legacy/TournamentManager";
@@ -48,6 +52,9 @@ import { createHandshake, releaseHandshake, type SocketData } from "./server/han
 import { DEFAULT_HANDSHAKE_LIMITS, HandshakeLimiter } from "./server/rateLimit";
 import { UserRooms, newBootId } from "./server/rooms";
 import { createV1Runtime, registerV1TournamentEventRoute, type V1Runtime, type V1RuntimeOptions } from "./v1/runtime";
+import { createTournamentWeb, type TournamentWeb } from "./tournaments/internalClient";
+import { TournamentRuntime, type TournamentStore } from "./tournaments/TournamentRuntime";
+import { clockOf, type Clock } from "./tournaments/TournamentScheduler";
 
 export interface SocketServerOptions {
   env: ServerEnv;
@@ -86,6 +93,12 @@ export interface SocketServerOptions {
   lastStatementAt?: () => number | null;
   /** P9: the legend pool (default LEGEND_POOL, the generated file). Tests inject a pool built from real rows. */
   legendPool?: readonly LegendPoolEntry[];
+  /** P12: the arena runtime's participant reads (boot.ts: `@repo/db/tournaments`); null → no participant passes. */
+  tournamentStore?: TournamentStore | null;
+  /** P12: INT-9/10/11 (default: signed calls to WEB_APP_URL with kid `ws`). Tests inject a stub. */
+  tournamentWeb?: TournamentWeb;
+  /** P12: the arena timers' clock (default: `now` with real timers). */
+  tournamentClock?: Clock;
 }
 
 export interface SocketServerHandle {
@@ -108,6 +121,8 @@ export interface SocketServerHandle {
   ratings: RatingCache;
   /** P10: profile presence (phase-10 plan §7.4; in memory, no DB). */
   presence: PresenceRegistry;
+  /** P12: the arena runtime; null while TOURNAMENT_ENGINE is off. */
+  arena: TournamentRuntime | null;
   /** Null when PROTOCOL_V1 is off. */
   v1: V1Runtime | null;
   /** Event-loop lag (health, metrics push). */
@@ -177,6 +192,8 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
   const presence = new PresenceRegistry({ now, send: (socketId, state) => io.to(socketId).emit("presence:state", state) });
   // The registry's end hooks reach the matchmaker, which needs the registry: created right after it.
   let queue: Matchmaker | null = null;
+  // P12: the arena runtime needs the registry and the matchmaker; the registry's hooks reach it through this binding.
+  let arena: TournamentRuntime | null = null;
   const registry = new SessionRegistry({
     emit: (room, event, payload) => io.to(room).emit(event, payload),
     now,
@@ -191,7 +208,8 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     onFinished: (session, result) => {
       // Legacy arena lobby refresh, in-process (replaces chess/game-over's web → socket notify; plan 6.6.4).
       const t = session.ids.tournament;
-      if (t) tournaments.emitGameEnded(t.ref, { gameReferenceId: session.ref, result: result.method });
+      // Engine arenas (P12: a slug) report through the runtime instead.
+      if (t && !t.slug) tournaments.emitGameEnded(t.ref, { gameReferenceId: session.ref, result: result.method });
       queue?.noteGameEnded(session); // P9: recent opponents (plan 8.2.1 RECENT_OPPONENT_MS)
       presence.gameEnded(session.ref); // P10: the players' "playing Blitz 5+3" activity ends
     },
@@ -210,8 +228,11 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
       if (!changed.success) return;
       for (const ref of memberRefs(session)) userRooms.emitToUser(ref, "games:changed", changed.data);
     },
+    // P12 (plan §7.7): GameState.tournament of tournament games while the engine runs.
+    ...(env.tournaments.engine ? { tournamentInfo: (session: LiveSession, viewer: Viewer) => arena?.tournamentInfo(session, viewer) } : {}),
     onAdopted: (session) => {
       queue?.noteGameStarted(session.ref);
+      arena?.sessionAdopted(session); // P12: a tournament game of a running arena (pairing, first join, restore)
       // P10: a live game is its players' presence activity (spectatable for quick and tournament games, §8.8).
       if (session.phase !== "ended") {
         const { w, b } = session.state.seats;
@@ -240,6 +261,25 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     },
   });
   const matchmaker = queue;
+  if (env.tournaments.engine) {
+    arena = new TournamentRuntime({
+      io,
+      registry,
+      userRooms,
+      ents,
+      ratings,
+      queue: matchmaker,
+      web:
+        options.tournamentWeb ??
+        createTournamentWeb({ baseUrl: env.webAppUrl, keys: env.internalKeys, now: Date.now, log, metrics }),
+      store: options.tournamentStore ?? null,
+      timing,
+      clock: options.tournamentClock ?? clockOf(now),
+      metrics,
+      log,
+    });
+  }
+  const arenaRuntime = arena;
   registry.start();
   // Idle per-user/per-IP rate windows are dropped every sweep (memory only).
   const limiterPrune = setInterval(() => limiter.prune(now()), timing.evictEveryMs);
@@ -247,7 +287,22 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
 
   const v1 = env.protocolV1 ? createV1Runtime(options.v1) : null;
 
-  const ctx: CommandContext = { io, env, timing, registry, index, userRooms, ents, now, log, metrics, queue: matchmaker, ratings, presence };
+  const ctx: CommandContext = {
+    io,
+    env,
+    timing,
+    registry,
+    index,
+    userRooms,
+    ents,
+    now,
+    log,
+    metrics,
+    queue: matchmaker,
+    ratings,
+    presence,
+    tournaments: arenaRuntime,
+  };
 
   io.on("connection", (socket) => {
     const data = socket.data as SocketData;
@@ -256,6 +311,7 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     if (data.proto === 2 || data.ent > ctx.ents.get(data.userRef)) ents.set(data.userRef, data.ent);
     if (data.ratings) ratings.fromToken(data.userRef, data.ratings, (data.iat ?? 0) * 1000);
     tournaments.attach(socket);
+    arenaRuntime?.socketConnected(socket);
 
     if (data.proto === 1 && v1) {
       v1.attach(socket);
@@ -274,6 +330,7 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
       releaseHandshake(limiter, data);
       metrics.count("ws.disconnect", { reason, proto: data.proto });
       matchmaker.disconnected(socket);
+      arenaRuntime?.socketDisconnected(socket);
       presence.disconnected(data.userRef, socket.id);
       for (const ref of index.refsOf(socket.id)) detachFrom(ctx, socket, ref);
     });
@@ -303,6 +360,7 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     closing = (async () => {
       clearInterval(limiterPrune);
       presence.stop();
+      arenaRuntime?.stop();
       // A drain nobody announced (a bare SIGTERM: a manual container restart, a host reboot) still tells every game
       // it is a server restart before the sockets close, so players see "Server restarting" and the restart zone,
       // not a plain disconnect (D11). The deploy workflow's notice (`broadcast --in 30`) already did this.
@@ -363,6 +421,8 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     },
     // verify-2 N1: the presence revocations above run even when the member has no socket open at that moment.
     hookAlways: (event) => event === "blocks:changed" || event === "profile:updated",
+    // P12: WS-7, the drain's live-arena check, the metrics block and the emit hand-off (inert while the engine is off).
+    tournamentRuntime: () => arenaRuntime,
   });
   if (v1) {
     // The static-token route lives only while v1 does (plan 7.5.1 "Never the static token"), after the signed one.
@@ -396,6 +456,7 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     queue: matchmaker,
     ratings,
     presence,
+    arena: arenaRuntime,
     v1,
     loopLag,
     get restored() {

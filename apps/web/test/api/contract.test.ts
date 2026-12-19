@@ -20,6 +20,7 @@ import { route } from "@/lib/api/route";
 import { p11SwitchOf } from "@/lib/p11/api-gate";
 import { setBillingProvider } from "@/lib/billing/refresh";
 import { WORKER_SIGNED_ROUTE_IDS } from "@/lib/auth/internal-worker";
+import { SOCKET_SIGNED_ROUTE_IDS } from "@/lib/auth/internal-socket";
 import { parseKeyRing, signInternal } from "@repo/contracts/internal/auth";
 import { installTestDeps, jsonOf, noParams, request, viewerFixture } from "../helpers/route-harness";
 import { listRouteFiles, loadRouteHandlers, toRegistryPath } from "../helpers/route-modules";
@@ -39,13 +40,15 @@ const OPENINGS = [
 };
 // P10: a key ring (the socket's internal token compares the whole string, as before) that also holds the worker's `wk`
 // key, so the worker-signed P10 internal routes (lib/auth/internal-worker.ts) pass their header stage here.
-process.env.INTERNAL_API_SECRET ||= `web:${randomBytes(32).toString("base64")},wk:${randomBytes(32).toString("base64")}`;
+// P12: and the socket's `ws` key, for the socket-signed INT-9/10/11 routes (lib/auth/internal-socket.ts).
+process.env.INTERNAL_API_SECRET ||= `web:${randomBytes(32).toString("base64")},wk:${randomBytes(32).toString("base64")},ws:${randomBytes(32).toString("base64")}`;
 // P7: the coach routes' flag gate (route() `gate`, P7-R36) answers 404 before the body and the limiter; the walk opens
 // it (the test-hook flag override) so their 400 / 413 / 429 stages are checked like every other route's.
 process.env.NEXT_PUBLIC_APP_ENV ||= "test";
 process.env.ALLOW_TEST_HOOKS = "1";
 // P10: the account-v3 gate of the P10 routes is opened the same way.
-process.env.FLAGS_OVERRIDE = "coach:on,account-v3:on";
+// P12: the tournaments-v3 / admin-v3 gates of the P12 routes (where a route has one) are opened the same way.
+process.env.FLAGS_OVERRIDE = "coach:on,account-v3:on,tournaments-v3:on,admin-v3:on";
 // POST /api/billing/refresh (1B·F4a) reads Dodo through this seam: a reachable provider with no subscriptions.
 setBillingProvider({ findCustomerIdByEmail: async () => null, listSubscriptions: async () => [] });
 
@@ -238,6 +241,46 @@ const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
   "feedback.create": "test/api/feedback.contract.int.test.ts",
   // P11 WP-B: the contact form writes support_requests and idempotency_keys (Postgres).
   "contact.create": "test/api/contact.contract.int.test.ts",
+  // P12 (build plan P12-C2, P12-G1): every tournament and admin route reads or writes Postgres rows (tournaments,
+  // participants, positions, games, audit_logs, reports); their success contracts run on the rc-p12 database in these
+  // files. The INT routes need the socket's `ws` signature as well (lib/auth/internal-socket.ts).
+  "tournaments.list": "test/api/tournaments.contract.int.test.ts",
+  "tournaments.get": "test/api/tournaments.contract.int.test.ts",
+  "tournaments.participants": "test/api/tournaments.contract.int.test.ts",
+  "tournaments.join": "test/api/tournaments.contract.int.test.ts",
+  "tournaments.leave": "test/api/tournaments.contract.int.test.ts",
+  "tournaments.standings": "test/api/tournaments.contract.int.test.ts",
+  "tournaments.me": "test/api/tournaments.contract.int.test.ts",
+  "tournaments.start": "test/api/tournaments.contract.int.test.ts",
+  "tournaments.end": "test/api/tournaments.contract.int.test.ts",
+  "tournaments.results": "test/api/tournaments.contract.int.test.ts",
+  "tournaments.results.me": "test/api/tournaments.contract.int.test.ts",
+  "tournaments.invite": "test/api/tournaments.contract.int.test.ts",
+  "me.tournaments": "test/api/tournaments.contract.int.test.ts",
+  "internal.tournaments.schedule": "test/api/internal-tournaments.int.test.ts",
+  "internal.tournaments.pairings": "test/api/internal-tournaments.int.test.ts",
+  "internal.tournaments.start": "test/api/internal-tournaments.int.test.ts",
+  "internal.tournaments.finalize": "test/api/internal-tournaments.int.test.ts",
+  "admin.tournaments.list": "test/api/admin-tournaments.int.test.ts",
+  "admin.tournaments.create": "test/api/admin-tournaments.int.test.ts",
+  "admin.tournaments.get": "test/api/admin-tournaments.int.test.ts",
+  "admin.tournaments.update": "test/api/admin-tournaments.int.test.ts",
+  "admin.tournaments.cancel": "test/api/admin-tournaments.int.test.ts",
+  "admin.tournaments.duplicate": "test/api/admin-tournaments.int.test.ts",
+  "admin.metrics": "test/api/admin.contract.int.test.ts",
+  "admin.health": "test/api/admin.contract.int.test.ts",
+  "admin.activity": "test/api/admin.contract.int.test.ts",
+  "admin.positions.list": "test/api/admin.contract.int.test.ts",
+  "admin.positions.create": "test/api/admin.contract.int.test.ts",
+  "admin.positions.update": "test/api/admin.contract.int.test.ts",
+  "admin.positions.archive": "test/api/admin.contract.int.test.ts",
+  "admin.legends.create": "test/api/admin.contract.int.test.ts",
+  "admin.legends.update": "test/api/admin.contract.int.test.ts",
+  "admin.uploads.create": "test/api/admin.contract.int.test.ts",
+  "admin.reports.list": "test/api/admin.contract.int.test.ts",
+  "admin.reports.resolve": "test/api/admin.contract.int.test.ts",
+  "admin.users.suspend": "test/api/admin.contract.int.test.ts",
+  "admin.users.rename": "test/api/admin.contract.int.test.ts",
 };
 
 /**
@@ -247,7 +290,12 @@ const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
 const RATE_LIMIT_AS_REDIRECT: ReadonlySet<string> = new Set(["accounts.lichess.start"]);
 
 /** Requests that make a route's rate limit apply (rateLimitWhen). */
-const RATE_LIMIT_PROBE: Record<string, string> = { "health.get": "?deep=1" };
+const RATE_LIMIT_PROBE: Record<string, string> = {
+  "health.get": "?deep=1",
+  // P12: the participant search (TOU-3) and the admin position search (ADM-3a) limit only when `q` is set.
+  "tournaments.participants": "?q=ve",
+  "admin.positions.list": "?q=fischer",
+};
 
 /** Sample path params per registry path. */
 function samplePath(path: string): { url: string; params: Record<string, string> } {
@@ -332,6 +380,10 @@ function authHeaders(def: EndpointDef): Record<string, string> {
   // P10: the worker-signed internal routes take the worker's HMAC headers (kid `wk`); the handler checks the body.
   if (def.auth === "internal" && WORKER_SIGNED_ROUTE_IDS.has(def.id)) {
     return signInternal({ keys: parseKeyRing(ENV.INTERNAL_API_SECRET!), kid: "wk", method: def.method, path: def.path, body: "", nowMs: Date.now() });
+  }
+  // P12: the socket-signed tournament routes take the socket's HMAC headers (kid `ws`); the handler checks the body.
+  if (def.auth === "internal" && SOCKET_SIGNED_ROUTE_IDS.has(def.id)) {
+    return signInternal({ keys: parseKeyRing(ENV.INTERNAL_API_SECRET!), kid: "ws", method: def.method, path: def.path, body: "", nowMs: Date.now() });
   }
   if (def.auth === "internal") return { "x-internal-token": ENV.INTERNAL_API_SECRET! };
   return {};

@@ -13,9 +13,12 @@ import * as p08 from "./p08.mjs";
 import * as p09 from "./p09.mjs";
 import * as p10 from "./p10.mjs";
 import * as p11 from "./p11.mjs";
+import * as p12 from "./p12.mjs";
 
 /** Oldest first; one line per phase file. */
-const PHASES = [p00, p03, p06, p08, p09, p10, p11];
+// P12 sits before P11 (merge order, as P10 did): P11's switch-on rule only ever appends at the end
+// (test/qa/p11-marketing-routing.test.ts), and no P12 source overlaps an earlier or a P11 rule.
+const PHASES = [p00, p03, p06, p08, p09, p10, p12, p11];
 
 /**
  * @param {Record<string, string | undefined>} env

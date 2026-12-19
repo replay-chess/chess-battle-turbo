@@ -8,6 +8,7 @@
 // ("the server sink holds only consentExempt events"). A new server registry is added here; the test beside this file
 // fails when a registry of EVENTS is neither listed here nor a client registry.
 import { accountServerEvents } from "./events/account";
+import { adminServerEvents } from "./events/admin";
 import { accountsServerEvents } from "./events/accounts";
 import { authServerEvents } from "./events/auth";
 import { billingServerEvents } from "./events/billing";
@@ -20,6 +21,7 @@ import { playServerEvents } from "./events/play";
 import { reviewServerEvents } from "./events/review";
 import { systemServerEvents } from "./events/system";
 import { trainServerEvents } from "./events/train";
+import { tournamentsServerEvents } from "./events/tournaments";
 import { weaknessServerEvents } from "./events/weakness";
 
 /** The server-side registries (posthog-node in the web app, the socket server and the worker). */
@@ -41,6 +43,9 @@ export const CONSENT_EXEMPT_REGISTRIES = {
   play: playServerEvents,
   // Phase 10 (phase-10 plan §10.1 "S" events).
   account: accountServerEvents,
+  // Phase 12 (phase-12 plan §10.1 "(server)" events).
+  tournaments: tournamentsServerEvents,
+  admin: adminServerEvents,
 } as const;
 
 /** Every event name with `consentExempt: true`. */

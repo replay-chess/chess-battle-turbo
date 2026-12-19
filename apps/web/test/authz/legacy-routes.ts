@@ -90,6 +90,9 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
   { file: "app/api/dev/push-sink/[token]/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP3A (test hook)" },
   { file: "app/api/dev/push-sink/[token]/route.ts", method: "POST", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP3A (test hook)" },
   { file: "app/api/dev/notifications/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP3A (test hook)" },
+  // P12 test hooks TH-1, TH-2 (phase-12 plan §7.12): 404 without testHooksEnabled() and x-e2e-token, always in production.
+  { file: "app/api/test/tournaments/[slug]/time/route.ts", method: "POST", anonymous: 404, signedInNonAdmin: 404, owner: "P12-C2 (test hook)" },
+  { file: "app/api/test/tournaments/[slug]/route.ts", method: "DELETE", anonymous: 404, signedInNonAdmin: 404, owner: "P12-C2 (test hook)" },
   { file: "app/api/dev/billing/simulate/route.ts", method: "POST", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP4 (test hook)" },
   // P10-WP5 test hooks (DEV-2, DEV-5, DEV-6): testHooksEnabled() + x-e2e-token, 404 otherwise (as /api/dev/notifications).
   { file: "app/api/dev/jobs/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP5 (test hook)" },

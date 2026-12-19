@@ -114,7 +114,18 @@ test.describe("Openings catalogue @p8 @public", () => {
     await expect(more).toBeVisible();
     const pageTwo = page.waitForResponse((r) => r.url().includes("/api/openings?") && r.url().includes("cursor="));
     await more.click();
-    const res = await pageTwo;
+    let res = await pageTwo;
+    if (res.status() === 400) {
+      // The catalogue changed after the static page was built (e.g. P12's admin specs edit positions on the shared
+      // database): its cursor names the old catalogue version, CAT-3 answers `cursor_stale` and the island restarts at
+      // page 1 from the API, by design (OpeningsSearch.tsx). The next Load More then pages normally.
+      expect(JSON.stringify(await res.json())).toContain("cursor_stale");
+      await expect(cards(page)).toHaveCount(48);
+      const again = page.waitForResponse((r) => r.url().includes("/api/openings?") && r.url().includes("cursor="));
+      await expect(more).toBeVisible();
+      await more.click();
+      res = await again;
+    }
     expect(res.status()).toBe(200);
     expect(res.headers()["set-cookie"], "a public catalogue read never sets a cookie").toBeUndefined();
     await expect(cards(page)).toHaveCount(96);

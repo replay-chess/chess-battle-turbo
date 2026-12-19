@@ -6,7 +6,9 @@ import { validateScraperApiKey } from "@/lib/auth/api-key";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { after } from "next/server";
 import { revalidateCatalog } from "@/lib/catalog/revalidate";
-import { tagsFor } from "@/lib/catalog/tags";
+import { ApiError } from "@/lib/api/api-error";
+import { rawDb } from "@/lib/games/snapshot.server";
+import { upsertPosition } from "@/lib/services/admin/positions";
 import { logger } from "@/lib/logger";
 
 // Schema for player/legend data embedded in the request
@@ -112,6 +114,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const validatedData = importPositionSchema.parse(body);
+    const now = new Date();
 
     // Step 2: Use transaction for atomicity
     const result = await prisma.$transaction(async (tx) => {
@@ -154,44 +157,43 @@ export async function POST(request: NextRequest) {
         };
       }
 
-      // Step 5: Create the chess position
-      const position = await tx.chessPosition.create({
-        data: {
-          fen: validatedData.fen,
-          sideToMove: validatedData.sideToMove,
-          pgn: validatedData.pgn || null,
-          moveNumber: validatedData.moveNumber || null,
-
-          whitePlayerName: validatedData.whitePlayer?.name || null,
-          blackPlayerName: validatedData.blackPlayer?.name || null,
-          whitePlayerMetadata: Prisma.JsonNull,
-          blackPlayerMetadata: Prisma.JsonNull,
-          whitePlayerId,
-          blackPlayerId,
-
-          tournamentName: validatedData.tournamentName || null,
-          eventDate: validatedData.eventDate
-            ? new Date(validatedData.eventDate)
-            : null,
-          gameMetadata: validatedData.gameMetadata
-            ? validatedData.gameMetadata
-            : Prisma.JsonNull,
-
-          positionType: validatedData.positionType || null,
-          positionContext: validatedData.positionContext
-            ? validatedData.positionContext
-            : Prisma.JsonNull,
-
-          sourceType: validatedData.sourceType,
-          sourceMetadata: validatedData.sourceMetadata
-            ? validatedData.sourceMetadata
-            : Prisma.JsonNull,
-
-          featured: validatedData.featured,
-          isActive: validatedData.isActive,
-          timesPlayed: 0,
+      // Step 5: Create the chess position through the shared writer (phase-12 plan §7.3 ADM-10): the strict FEN check
+      // (§8.10), the side to move derived from the FEN, status and isActive together (isActive → PUBLISHED, else DRAFT)
+      // and a public slug when published.
+      const write = await upsertPosition(
+        rawDb(tx),
+        {
+          mode: "create",
+          body: { fen: validatedData.fen, status: validatedData.isActive ? "published" : "draft" },
+          extras: {
+            pgn: validatedData.pgn || null,
+            moveNumber: validatedData.moveNumber || null,
+            whitePlayerName: validatedData.whitePlayer?.name || null,
+            blackPlayerName: validatedData.blackPlayer?.name || null,
+            whitePlayerId,
+            blackPlayerId,
+            tournamentName: validatedData.tournamentName || null,
+            eventDate: validatedData.eventDate ? new Date(validatedData.eventDate) : null,
+            gameMetadata: validatedData.gameMetadata ?? null,
+            positionType: validatedData.positionType || null,
+            positionContext: validatedData.positionContext ?? null,
+            sourceType: validatedData.sourceType,
+            sourceMetadata: validatedData.sourceMetadata ?? null,
+            featured: validatedData.featured,
+          },
         },
-      });
+        now,
+      );
+      const position = {
+        id: write.id,
+        referenceId: write.row.ref,
+        fen: write.row.fen,
+        sideToMove: write.row.sideToMove === "w" ? "white" : "black",
+        sourceType: validatedData.sourceType,
+        createdAt: now,
+        slug: write.row.slug,
+        tags: write.tags,
+      };
 
       return {
         position,
@@ -203,7 +205,7 @@ export async function POST(request: NextRequest) {
       timeout: 15000,  // Max 15 seconds to complete transaction
     });
 
-    after(() => revalidateCatalog(tagsFor({ kind: "position", slug: result.position.slug }))); // P8 (phase-08 §7.4)
+    after(() => revalidateCatalog(result.position.tags)); // P8 (phase-08 §7.4): the position's and its legends' tags
     return NextResponse.json(
       {
         success: true,
@@ -226,6 +228,16 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     );
   } catch (error) {
+    // The shared writer's answers, in this route's legacy shapes.
+    if (error instanceof ApiError && error.code === "illegal_position") {
+      return NextResponse.json({ error: "Validation failed", details: [{ field: "fen", message: error.message }] }, { status: 400 });
+    }
+    if (error instanceof ApiError && error.code === "conflict") {
+      return NextResponse.json(
+        { error: "Position already exists", details: "A position with this FEN already exists in the database" },
+        { status: 409 },
+      );
+    }
     // Handle Zod validation errors
     if (error instanceof z.ZodError) {
       return NextResponse.json(

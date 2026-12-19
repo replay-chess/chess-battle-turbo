@@ -7,6 +7,9 @@
 // P9 (phase-09 plan 4.9) lights up the rating line under the method ("Blitz 1184 → 1192 (+8)", from
 // `game:result.ratings`; mono 0.75rem in the title column as on the V3Game board) and, with `play-hub-v3` on, the
 // New Game target (newGameHref in copy.ts).
+// P12 (phase-12 plan §4.7, `tournaments-v3`): an arena game fills the `tournament` slot with GameOverTournamentLine and
+// swaps the CTA row's Back to Tournament for Find Match / Back to Arena / See Results (GameOverTournamentCtas). No
+// rematch in tournament games (canRematch already excludes them); the coach and bank slots are untouched.
 
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -20,6 +23,8 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useRatingResult } from "../live/ratingResults";
 import { CreateGameError } from "./CreateGameError";
 import { useController, useGame, useView } from "./GameContext";
+import { GameOverTournamentCtas, GameOverTournamentLine } from "./GameOverTournamentLine";
+import { useArenaInfo } from "./zones/TournamentStrip";
 import type { GameState } from "@repo/game-core/machine/types";
 import { rematchWindowEndsAt } from "../rechallenge";
 import { useSteadyFlag } from "./useSteadyFlag";
@@ -160,6 +165,7 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   }, [inSheet, over]);
   const steadyOppOnline = useSteadyFlag(state.players[mine === "w" ? "b" : "w"].online);
   const playsAs = usePlaysAs();
+  const arena = useArenaInfo() !== null; // P12: a v3 arena game, viewed by one of its players
   const r = view.result;
   if (!r) return null;
 
@@ -204,7 +210,7 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
       data-sheet-shown={!inSheet && sheetOpen ? "" : undefined}
       data-testid={inSheet ? "zone-result-sheet" : "zone-result"}
     >
-      <div className="g-result" data-kind={r.kind} role="region" aria-labelledby={headingId} data-testid={inSheet ? "game-result-sheet" : "game-result"}>
+      <div className="g-result" data-kind={r.kind} data-arena={arena ? "" : undefined} role="region" aria-labelledby={headingId} data-testid={inSheet ? "game-result-sheet" : "game-result"}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span className="g-lbl">{text.kindLabel}</span>
           <h2 id={headingId} className="g-serif" data-testid="game-result-title">
@@ -219,7 +225,10 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
             </span>
           ) : null}
         </div>
-        {SLOT_ORDER.map((k) => (slots[k] ? <div key={k} data-slot={k}>{slots[k]}</div> : null))}
+        {SLOT_ORDER.map((k) => {
+          const slot = k === "tournament" && arena && !slots.tournament ? <GameOverTournamentLine /> : slots[k];
+          return slot ? <div key={k} data-slot={k}>{slot}</div> : null;
+        })}
         <div className="g-cta">
           {moreBelow ? (
             // A real button (fix-r3, staging 2026-12-04 F4/m: on phones the cue was an overlay that assistive technology
@@ -316,7 +325,9 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
                   <CreateGameError style={{ flexBasis: "100%" }} />
                 </>
               ) : null}
-              {tournament ? (
+              {arena ? (
+                <GameOverTournamentCtas newHref={newHref} />
+              ) : tournament ? (
                 <Link className="g-act" href="/tournaments" onClick={() => trackGame("game_over_cta", { cta: "back_to_tournament" })}>
                   {BUTTONS.backToTournament}
                 </Link>

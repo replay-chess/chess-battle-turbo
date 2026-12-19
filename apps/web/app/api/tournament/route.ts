@@ -10,11 +10,12 @@ export async function GET(request: NextRequest) {
     const statuses = searchParams.get("statuses");
     const countOnly = searchParams.get("count") === "true";
 
-    let where: Record<string, unknown> = {};
+    // P12 (verify-1 S1): invite-only arenas are unlisted; the legacy list shows public rows only (as TOU-1 does).
+    let where: Record<string, unknown> = { visibility: "PUBLIC" };
     if (status) {
-      where = { status };
+      where = { ...where, status };
     } else if (statuses) {
-      where = { status: { in: statuses.split(",") } };
+      where = { ...where, status: { in: statuses.split(",") } };
     }
 
     if (countOnly) {
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
       where,
       include: {
         createdBy: {
-          select: { referenceId: true, name: true, profilePictureUrl: true },
+          select: { referenceId: true, name: true, displayName: true, profilePictureUrl: true },
         },
         _count: { select: { participants: true, games: true } },
       },

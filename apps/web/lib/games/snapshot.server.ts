@@ -5,10 +5,15 @@
 //
 // Used by the RSC page (`getGameSnapshot`, React cache()), GET /api/games/[ref], and the bot routes (checkpoint,
 // complete, PGN read the same row through `readGameRow`).
+//
+// P12 (phase-12 plan §5.5, D12-11): a game of a v3 arena (`games."tournamentId"` set, the tournament has a slug) gets
+// `GameState.tournament` from ONE more indexed read, on tournament games only (`arenaBlockSql`).
 import { cache } from "react";
 import { Prisma } from "@repo/db";
 import { buildPgn } from "@repo/game-core/pgn";
 import { pgnSiteOrigin } from "./site-origin";
+import type { GameTournamentInfo } from "@repo/contracts/socket/game";
+import { rankOrderSql } from "@repo/domain/tournaments/ranking";
 import { endMethodFromDb, snapshotOf, winnerFromOutcome, type GameRecord, type GameSnapshot } from "@repo/game-core/snapshot";
 import { ApiError } from "@/lib/api/api-error";
 import { prisma } from "@/lib/prisma";
@@ -105,6 +110,8 @@ export type GameRow = {
   seriesNo?: number;
   /** P8: the started-from position's slug (legend practice games; null otherwise). */
   positionSlug?: string | null;
+  /** P12: the arena of a tournament game (null otherwise). */
+  tournamentId?: bigint | null;
 };
 
 /** The snapshot read: one statement by the unique ref. */
@@ -120,7 +127,7 @@ export function gameRowSql(ref: string): Prisma.Sql {
            r."referenceId" AS "rematchOfRef",
            wu."referenceId" AS "wRef", wu.name AS "wName", wu."profilePictureUrl" AS "wAvatar",
            bu."referenceId" AS "bRef", bu.name AS "bName", bu."profilePictureUrl" AS "bAvatar",
-           g."seriesNo", cp.slug AS "positionSlug"
+           g."seriesNo", cp.slug AS "positionSlug", g."tournamentId"
       FROM games g
       LEFT JOIN users wu ON wu.id = g."whitePlayerId"
       LEFT JOIN users bu ON bu.id = g."blackPlayerId"
@@ -220,7 +227,99 @@ export async function loadGameSnapshot(
   );
   // P8 (phase-08 §7.3, IC §0.13/§0.17): a legend practice game carries `legend` and, fresh, the D8-8 study phase.
   if (row.mode === "LEGEND_BOT") return { row, role, snapshot: await (await import("./legend.server")).legendSnapshotPatch(row, snapshot, nowMs) };
+  // P12: the arena strip / result line of a tournament game.
+  if (row.mode === "TOURNAMENT" && row.tournamentId != null) {
+    const viewer = role.role === "player" && viewerId != null ? viewerId : null;
+    const tournament = await readArenaBlock(db, row.tournamentId, row.id, viewer, snapshot.phase === "ended", nowMs);
+    if (tournament !== undefined) return { row, role, snapshot: withArenaBlock(snapshot, tournament) };
+  }
   return { row, role, snapshot };
+}
+
+// ── P12: the arena block (phase-12 plan §5.5) ──────────────────────────────────────────────────────────────────────
+
+/** The rank window of TOU-6/TOU-7 and the socket mirror (D12-13: score desc, fewer games, earlier join). */
+const RANK_ORDER = Prisma.raw(`ROW_NUMBER() OVER (ORDER BY ${rankOrderSql("p")})`);
+
+export type ArenaGameSnapshot = GameSnapshot & { tournament?: GameTournamentInfo | null };
+
+function withArenaBlock(snapshot: GameSnapshot, tournament: GameTournamentInfo | null): ArenaGameSnapshot {
+  return { ...snapshot, tournament };
+}
+
+/**
+ * One statement: the tournament (v3 arenas only: `slug IS NOT NULL`), its active participants ranked by the rank index
+ * order (the same window as TOU-6/TOU-7 and the socket mirror), the viewer's participant row and the viewer's
+ * `game_players` row of this game. Spectators pass `viewerId = null` (no place, no points, like the socket's block).
+ */
+export function arenaBlockSql(tournamentId: bigint, gameId: bigint, viewerId: bigint | null): Prisma.Sql {
+  return Prisma.sql`
+    WITH t AS (SELECT id, slug, name, "endsAt" FROM tournaments WHERE id = ${tournamentId}::bigint AND slug IS NOT NULL),
+    r AS (
+      SELECT p."userId", p.score, p.fire, p."gamesPlayed", p."finalRank", ${RANK_ORDER} AS rank
+        FROM tournament_participants p JOIN t ON p."tournamentId" = t.id
+       WHERE p."withdrawnAt" IS NULL)
+    SELECT t.slug, t.name, t."endsAt", (SELECT count(*) FROM r)::int AS "of",
+           me.rank::int AS rank, me."finalRank"::int AS "finalRank", me.score::int AS score, me.fire,
+           me."gamesPlayed"::int AS "gamesPlayed",
+           gp."tournamentPoints"::int AS "gamePoints", gp."tournamentFire" AS "gameFire"
+      FROM t
+      LEFT JOIN r me ON me."userId" = ${viewerId}::bigint
+      LEFT JOIN game_players gp ON gp."gameId" = ${gameId}::bigint AND gp."userId" = ${viewerId}::bigint`;
+}
+
+type ArenaBlockRow = {
+  slug: string;
+  name: string;
+  endsAt: Date | string | null;
+  of: number;
+  rank: number | null;
+  finalRank: number | null;
+  score: number | null;
+  fire: boolean | null;
+  gamesPlayed: number | null;
+  gamePoints: number | null;
+  gameFire: boolean | null;
+};
+
+/**
+ * `GameState.tournament` from the arena row (pure; arenaBlockSql's row). undefined = no block at all (a legacy arena
+ * without a slug: the field is left out, as the socket does); null = an arena that has not started (no `endsAt`).
+ *
+ * While the game runs, `place`/`points`/`fire` are the viewer's arena place and totals: every participant is ranked
+ * (the standings window, 0 points before a first scored game: plan §4.6 "YOU'RE 3RD · 14 PTS", verify-1 UI finding 4);
+ * null only for a viewer who is not a participant. For
+ * a game that has ended, the card's values: `points`/`fire` are this game's `game_players."tournamentPoints"` /
+ * `"tournamentFire"` (null points: the game was not scored, e.g. aborted or after the finalize) and `place` is the
+ * final rank once frozen, else the live rank (§5.5 "On a reload after the end").
+ */
+export function arenaBlockOf(row: ArenaBlockRow | undefined, ended: boolean, nowMs: number): GameTournamentInfo | null | undefined {
+  if (!row || typeof row.slug !== "string") return undefined;
+  const endsAt = ms(row.endsAt);
+  if (endsAt === null) return null;
+  const rank = row.finalRank !== null ? Number(row.finalRank) : row.rank !== null ? Number(row.rank) : null;
+  return {
+    slug: row.slug,
+    name: row.name.slice(0, 100),
+    endsAt,
+    arenaClosed: nowMs >= endsAt,
+    place: rank,
+    of: Number(row.of),
+    points: ended ? (row.gamePoints === null ? null : Number(row.gamePoints)) : row.score === null ? null : Number(row.score),
+    fire: ended ? row.gameFire === true : row.fire === true,
+  };
+}
+
+async function readArenaBlock(
+  db: GamesDb,
+  tournamentId: bigint,
+  gameId: bigint,
+  viewerId: bigint | null,
+  ended: boolean,
+  nowMs: number,
+): Promise<GameTournamentInfo | null | undefined> {
+  const rows = await db.$queryRaw<ArenaBlockRow[]>(arenaBlockSql(tournamentId, gameId, viewerId));
+  return arenaBlockOf(rows[0], ended, nowMs);
 }
 
 /**

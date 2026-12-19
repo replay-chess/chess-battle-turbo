@@ -9,7 +9,7 @@ import { initialPromptState } from "./NotifPromptDialog";
 import { keepTimeZone, markPushOffHere, NOTIF_DISMISS_MS, notifPromptAllowed, readNotifDismissals, showTimeZoneMismatch, snoozeNotifPrompt, DISMISSED_KEY } from "./dismissals";
 import { grantedToastText, localHhMm, nextReminderLabel, reminderInstantLabel } from "./reminder";
 import { endpointHashOf, platformOf, PushSetupError, subscribeDevice, subscriptionBody, urlBase64ToUint8Array } from "./subscribe";
-import { tournamentRowsVisible, visibleChannelKeys } from "./tournament-rows";
+import { HIDDEN_TOURNAMENT_CHANNELS, tournamentRowsVisible, visibleChannelKeys } from "./tournament-rows";
 import { withDevice, withoutDevice } from "./usePushState";
 
 class MemoryKV {
@@ -115,9 +115,13 @@ describe("dismissals (rc:dismissed:v1)", () => {
   });
 });
 
-describe("tournament rows adapter (P12 tournaments-v3)", () => {
+describe("tournament rows (P12 tournaments-v3, D12-19)", () => {
   it("false while the key is not registered, whatever the payload says", () => {
-    assert.equal(tournamentRowsVisible({ flags: { "tournaments-v3": true } }, "test"), false);
+    assert.equal(tournamentRowsVisible({ flags: { "tournaments-v3": true } }, "test", () => false), false);
+  });
+  it("P12 registered the key (lib/flags/registry/p12.ts): the real registry follows the viewer payload", () => {
+    assert.equal(tournamentRowsVisible({ flags: { "tournaments-v3": true } }, "test"), true);
+    assert.equal(tournamentRowsVisible({ flags: { "tournaments-v3": false } }, "test"), false);
   });
   it("follows the viewer payload once the key is registered", () => {
     const registered = () => true;
@@ -126,7 +130,16 @@ describe("tournament rows adapter (P12 tournaments-v3)", () => {
   });
   it("the channel rows without and with the tournament rows, in the board's order", () => {
     assert.deepEqual(visibleChannelKeys(false), ["challenge", "review_ready", "mistakes_due", "weekly_progress", "product_news"]);
-    assert.deepEqual(visibleChannelKeys(true), [...CHANNEL_KEYS]);
+    assert.deepEqual(visibleChannelKeys(true), CHANNEL_KEYS.filter((k) => k !== "tournament_new"));
+  });
+  it("flag on: `tournament_start` is shown in its board position; `tournament_new` stays hidden (D12-19 / O12-14)", () => {
+    const on = visibleChannelKeys(true);
+    assert.ok(on.includes("tournament_start"));
+    assert.equal(on.includes("tournament_new"), false);
+    assert.equal(visibleChannelKeys(false).includes("tournament_start"), false);
+    assert.deepEqual(HIDDEN_TOURNAMENT_CHANNELS, ["tournament_new"]);
+    // The board's order is kept: tournament_start sits where CHANNEL_KEYS puts it.
+    assert.deepEqual(on, CHANNEL_KEYS.filter((k) => on.includes(k)));
   });
 });
 

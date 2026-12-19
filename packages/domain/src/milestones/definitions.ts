@@ -62,11 +62,12 @@ export interface MilestoneInputs {
   legendSets: readonly { legendSlug: string; legendName: string; played: number; total: number; lastFen: string | null; lastAt: Date | null }[];
   /**
    * Podium finishes (rank ≤ 3) in finished tournaments, or null while the data source does not exist (the evaluator
-   * skips the kind; P12 freezes `finalRank`, the P10 adapter `WEB/lib/milestones/tournament-standings.ts` derives it from
-   * points until then). `tournamentKey` is the tournament's `referenceId` (the plan's "tournament slug": tournaments
-   * have no slug; the page is `/tournament/{referenceId}`).
+   * skips the kind). Since P12 the source is the frozen `finalRank` of finalized tournaments
+   * (`DOM/milestones/tournament-standings.ts` `PODIUM_FINISHES_SQL`). `tournamentKey` stays the tournament's
+   * `referenceId` (P12 tournaments have a slug too, but re-keying would re-award existing rows; the legacy
+   * `/tournament/{referenceId}` page is switched to `/t/<slug>` by P12-E2 when tournaments-v3 is on).
    */
-  podiums: readonly { tournamentKey: string; tournamentName: string; rank: number; at: Date }[] | null;
+  podiums: readonly { tournamentKey: string; tournamentName: string; rank: number; at: Date; slug?: string | null; fen?: string | null }[] | null;
 }
 
 /** What the evaluator wants stored for one `(kind, key)`. */
@@ -224,8 +225,9 @@ export function evaluateMilestones(inputs: MilestoneInputs, stored: readonly Sto
         key: p.tournamentKey,
         title: `Top 3 in ${p.tournamentName}`,
         detail: null,
-        fen: DECORATIVE_FEN.TOURNAMENT_PODIUM,
-        href: `/tournament/${p.tournamentKey}`,
+        // Phase-12 plan §8.7: the results page and position 0 as the mini board (the key stays the referenceId).
+        fen: p.fen ?? DECORATIVE_FEN.TOURNAMENT_PODIUM,
+        href: p.slug ? `/t/${p.slug}/results` : `/tournament/${p.tournamentKey}`,
         progress: 1,
         target: 1,
         achievedAt: p.at,

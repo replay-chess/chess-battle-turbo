@@ -16,7 +16,7 @@ function batch(over: { reviewed?: number; peak?: number; games?: number; stored?
     [{ n: 0 }],
     [],
     [],
-    [{ userId: "1", tournamentKey: "ctour", tournamentName: "Friday Blitz", rank: 2, atMs: Date.parse("2026-11-28T10:00:00Z") }],
+    [{ userId: "1", tournamentKey: "ctour", tournamentName: "Friday Blitz", rank: 2, atMs: Date.parse("2026-11-28T10:00:00Z"), slug: "friday-blitz-x7k", fen: "8/8/8/8/8/8/8/K6k w - - 0 1" }],
     over.stored ?? [],
   ];
 }
@@ -26,7 +26,10 @@ describe("milestones evaluate", () => {
     const { ref, inputs } = inputsOf(batch());
     assert.equal(ref, "cuser000000000000000001");
     assert.equal(inputs.reviewedGames, 1);
-    assert.deepEqual(inputs.podiums, [{ tournamentKey: "ctour", tournamentName: "Friday Blitz", rank: 2, at: new Date("2026-11-28T10:00:00Z") }]);
+    // P12 (phase-12 plan §8.7): the results link and position 0's board ride along.
+    assert.deepEqual(inputs.podiums, [
+      { tournamentKey: "ctour", tournamentName: "Friday Blitz", rank: 2, at: new Date("2026-11-28T10:00:00Z"), slug: "friday-blitz-x7k", fen: "8/8/8/8/8/8/8/K6k w - - 0 1" },
+    ]);
   });
 
   it("RATING_PEAK keeps its peak and games in detail, and reads them back (older rows without games count as 0)", () => {

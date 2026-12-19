@@ -57,6 +57,11 @@ test("hidden destinations carry no chord that the shell registers", () => {
 test("matching follows path segments exactly", () => {
   assert.deepEqual(keys(currentDestinations("/tournament/abc", me)), ["play", "tournaments"]);
   assert.deepEqual(keys(currentDestinations("/join-tournament/x", me)), ["play", "tournaments"]);
+  // P12: the v3 tournament pages (`/t/<slug>`, its join and results) are Tournaments; `/t` alone and `/tx` are not.
+  assert.deepEqual(keys(currentDestinations("/t/sunday-fischer-cup-4yp", me)), ["play", "tournaments"]);
+  assert.deepEqual(keys(currentDestinations("/t/sunday-fischer-cup-4yp/results", me)), ["play", "tournaments"]);
+  assert.deepEqual(keys(currentDestinations("/t", me)), []);
+  assert.deepEqual(keys(currentDestinations("/tx/abc", me)), []);
   assert.deepEqual(keys(currentDestinations("/join/x", me)), ["play"]);
   assert.deepEqual(keys(currentDestinations("/profile/other", me)), []);
   assert.deepEqual(keys(currentDestinations("/profile/ref", me)), ["profile"]);
@@ -106,6 +111,8 @@ test("backTarget for every detail pattern", () => {
   const back = (p: string) => backTarget(p, me);
   assert.deepEqual(back("/tournament/abc"), { key: "tournaments", href: "/tournaments", label: "Tournaments" });
   assert.deepEqual(back("/join-tournament/abc"), { key: "tournaments", href: "/tournaments", label: "Tournaments" });
+  assert.deepEqual(back("/t/sunday-fischer-cup-4yp"), { key: "tournaments", href: "/tournaments", label: "Tournaments" });
+  assert.deepEqual(back("/t/sunday-fischer-cup-4yp/join"), { key: "tournaments", href: "/tournaments", label: "Tournaments" });
   assert.deepEqual(back("/legends/morphy"), { key: "legends", href: "/legends", label: "Legends" });
   assert.deepEqual(back("/openings/sicilian"), { key: "openings", href: "/openings", label: "Openings" });
   for (const p of ["/queue", "/challenge/new", "/join/abc", "/position/abc", "/profile/other", "/game/abc"]) {

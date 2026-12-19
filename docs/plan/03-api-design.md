@@ -1084,6 +1084,8 @@ Public reads by `username`; old handles resolve through `UsernameHistory` (90 da
 
 ### 4.12 Tournaments
 
+> Phase 12 binds this section: the routes, ids (TOU-*) and contracts are `docs/plan/phase-12-tournaments-and-admin.md` §7. INT-6's `TournamentPairing`, INT-11c, INT-12 and the "every 60 s" schedule poll are dropped there.
+
 Tournament reads are public (lists, lobbies, results render read-only for signed-out visitors, IA Q3); joining and pairing need membership. Pairing and timers live in the socket server (`TournamentPairer`, `TournamentScheduler`, IA §5.0); HTTP serves snapshots and a fallback. **No GET writes**: `autoCompleteTournamentIfExpired` (`tournament.service.ts:75-98`) moves into the scheduler.
 
 | ID | Method · path | Auth | Request → response `data` | Errors | Cache | RL | Screens | Status · Ph |
@@ -1105,6 +1107,8 @@ Aliases: the old `/api/tournament/*` paths stay one release as thin aliases beca
 
 ### 4.13 Admin
 
+> Phase 12 binds this section: the routes, ids (ADM-*) and contracts are `docs/plan/phase-12-tournaments-and-admin.md` §7. INT-6's `TournamentPairing`, INT-11c, INT-12 and the "every 60 s" schedule poll are dropped there.
+
 All admin routes: `A`, desktop-only screens (`V4Admin*`), `If-Match` on updates, soft delete only, every write logged to `AuditLog { actorId, action, entity, entityRef, diff, at }` (AA F-01), and `invalidateByTag`/`revalidateTag` for the public catalogue in `after()`. Lists use cursor pagination with `limit ≤ 100` and explicit `select`s (no `explanation` JSON in lists, ADB DB-14).
 
 | ID | Method · path | Request → response `data` | Tags purged | Screens | Status · Ph |
@@ -1123,6 +1127,8 @@ All admin routes: `A`, desktop-only screens (`V4Admin*`), `If-Match` on updates,
 **P0 note.** Before any redesign work, the six unauthenticated mutations get `requireAdmin()` as their first line and an e2e spec asserting 401/403 (AA §8 step 1, IA §9.1). The `/api/admin/*` move is the Phase 8 rework.
 
 ### 4.14 Internal web routes (called by OCI)
+
+> Phase 12 binds this section: the routes, ids (INT-9…INT-11b) and contracts are `docs/plan/phase-12-tournaments-and-admin.md` §7. INT-6's `TournamentPairing`, INT-11c, INT-12 and the "every 60 s" schedule poll are dropped there.
 
 Auth `I` (HMAC with per-kid allow-lists, §2.11.6) on all. `maxDuration = 10`. Every one is idempotent and safe to retry. Bodies carry `v: 1`.
 

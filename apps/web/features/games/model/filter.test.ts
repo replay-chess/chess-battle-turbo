@@ -121,6 +121,22 @@ describe("archive URL state", () => {
     assert.equal(parseArchiveSearch(new URLSearchParams("sel=")).sel, null);
   });
 
+  it("P12: carries ?tournament=<slug> through the URL, G1's query (GamesQuery), the query key and a chip", () => {
+    const st = parseArchiveSearch(new URLSearchParams("tournament=Sunday-Fischer-Cup-4yp&result=win"));
+    assert.deepEqual(st.filter, { result: ["win"], tournament: "sunday-fischer-cup-4yp" });
+    assert.equal(archiveSearch(st.filter), "result=win&tournament=sunday-fischer-cup-4yp");
+    const g1 = GamesQuery.parse(Object.fromEntries(new URLSearchParams(g1Search(st.filter, null))));
+    assert.equal(g1.tournament, "sunday-fischer-cup-4yp");
+    assert.deepEqual(qk.games.list(keyFilter(st.filter)), qk.games.list(keyFilter({ tournament: "sunday-fischer-cup-4yp", result: ["win"] })));
+    assert.notDeepEqual(qk.games.list(keyFilter(st.filter)), qk.games.list(keyFilter({ result: ["win"] })));
+    const chip = filterChips(st.filter).find((c) => c.id === "tournament");
+    assert.equal(chip?.label, "This Tournament");
+    assert.deepEqual(chip?.without, { result: ["win"] });
+    for (const bad of ["../x", "a b", "-x", "x".repeat(81), ""]) {
+      assert.equal(parseArchiveSearch(new URLSearchParams({ tournament: bad })).filter.tournament, undefined, bad);
+    }
+  });
+
   it("keeps a 1-character search as text but not as a filter", () => {
     const st = parseArchiveSearch(new URLSearchParams("q=t"));
     assert.equal(st.text, "t");

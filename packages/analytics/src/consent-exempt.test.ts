@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { CONSENT_EXEMPT, EVENTS, isConsentExempt } from "./index";
 import { accountClientEvents } from "./events/account";
+import { adminClientEvents } from "./events/admin";
 import { accountsClientEvents } from "./events/accounts";
 import { authClientEvents } from "./events/auth";
 import { billingClientEvents } from "./events/billing";
@@ -25,6 +26,7 @@ import { reviewClientEvents } from "./events/review";
 import { shellEvents } from "./events/shell";
 import { systemClientEvents } from "./events/system";
 import { trainClientEvents } from "./events/train";
+import { tournamentsClientEvents } from "./events/tournaments";
 import { weaknessClientEvents } from "./events/weakness";
 
 const CLIENT = new Set(
@@ -52,6 +54,8 @@ const CLIENT = new Set(
     learnClientEvents,
     playClientEvents,
     accountClientEvents,
+    tournamentsClientEvents,
+    adminClientEvents,
   ].flatMap((r) => Object.keys(r)),
 );
 

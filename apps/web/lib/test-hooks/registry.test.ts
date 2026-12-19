@@ -132,6 +132,22 @@ describe("test-hook registry", () => {
     for (const hook of TEST_HOOKS) if (hook.kind === "env") assert.ok(env[hook.env], hook.env);
   });
 
+  it("P12 (plan §7.12, §12.1): TH-1 and TH-2 are registered routes; TH-3 is P10's r2-endpoint hook, inert in production", () => {
+    // Interface check §1.2: the plan's TH-3 (`R2_PRESIGN_MODE=fake` + an upload route) became P10's `R2_ENDPOINT` hook and
+    // S3 fake; ADM-9's legend uploads read their storage through the same guarded reader (lib/services/admin/uploads.ts
+    // → p10WebEnv), whose production refusal is proven in lib/p10/env.server.test.ts.
+    const byId = new Map(TEST_HOOKS.map((h) => [h.id, h]));
+    for (const id of ["test-tournament-time", "test-tournament-delete"]) {
+      const hook = byId.get(id);
+      assert.equal(hook?.kind, "route", id);
+      assert.equal(hook?.phase, 12, id);
+    }
+    const r2 = byId.get("r2-endpoint");
+    assert.equal(r2?.kind, "env");
+    assert.equal(r2?.kind === "env" ? r2.env : null, "R2_ENDPOINT");
+    assert.match(readFileSync(path.join(WEB, "lib/services/admin/uploads.ts"), "utf8"), /p10WebEnv/, "legend uploads use the guarded reader");
+  });
+
   it("keeps kill switches out of the hook list", () => {
     const envHooks = new Set(TEST_HOOKS.flatMap((h) => (h.kind === "env" ? [h.env] : [])));
     for (const k of KILL_SWITCHES) assert.ok(!envHooks.has(k.env), k.env);

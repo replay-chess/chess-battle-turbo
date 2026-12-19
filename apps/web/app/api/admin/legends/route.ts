@@ -1,14 +1,20 @@
 // ADM-6 (GET half) `GET /api/admin/legends?cursor&limit` (phase-08 plan §7.4): every legend — hidden ones included —
 // with the columns today's admin pages read, so CAT-1 could go slim. Keyset by name then id. Admin only, `no-store`.
 // P12 adds POST/PATCH/DELETE.
+// P12 (phase-12 plan §7.3 ADM-6a/6b): the GET rows also carry `portraitSource`, `portraitLicence` and `version`
+// (`updatedAt` epoch ms, the If-Match value); ADM-6b `POST` creates a legend (v3 console, `admin-v3` gate).
 import { decodeCursor, encodeCursor } from "@repo/contracts/http/cursor";
-import { catalogEndpoints } from "@repo/contracts/http/registry";
+import { adminEndpoints, catalogEndpoints } from "@repo/contracts/http/registry";
 import { Prisma } from "@repo/db";
 import { ApiError } from "@/lib/api/api-error";
 import { paged } from "@/lib/api/paged";
 import { route } from "@/lib/api/route";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
+import { afterAdminWrite } from "@/lib/admin/admin-action.server";
+import { audit } from "@/lib/audit";
+import { adminV3Gate } from "@/lib/auth/require-admin-page";
+import { createLegend, revalidateLegendPages } from "@/lib/services/admin/legends";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 10;
@@ -33,6 +39,8 @@ type Row = {
   isVisible: boolean;
   createdAt: Date;
   updatedAt: Date;
+  portraitSource: string | null;
+  portraitLicence: string | null;
 };
 
 const ERA_KEYS: ReadonlySet<string> = new Set(["romantic", "classical", "soviet", "modern"]);
@@ -49,7 +57,8 @@ export const GET = route(catalogEndpoints.adminLegends, async (ctx) => {
   }
   const rows = await rawDb(prisma).$queryRaw<Row[]>(Prisma.sql`
     SELECT id, "referenceId", slug, name, era, "eraKey", "profilePhotoUrl", "peakRating", nationality, "shortDescription",
-           "playingStyle", "birthYear", "deathYear", achievements, "famousGames", "isActive", "isVisible", "createdAt", "updatedAt"
+           "playingStyle", "birthYear", "deathYear", achievements, "famousGames", "isActive", "isVisible", "createdAt", "updatedAt",
+           "portraitSource", "portraitLicence"
       FROM legends ${after} ORDER BY name, id LIMIT ${limit + 1}`);
   const page = rows.slice(0, limit);
   const last = page[page.length - 1];
@@ -75,7 +84,35 @@ export const GET = route(catalogEndpoints.adminLegends, async (ctx) => {
       isVisible: r.isVisible,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
+      portraitSource: r.portraitSource,
+      portraitLicence: r.portraitLicence,
+      version: r.updatedAt.getTime(),
     })),
     nextCursor,
   );
+});
+
+/** ADM-6b `POST /api/admin/legends` (phase-12 plan §7.3): 201 with the v3 editor row; 409 `name_taken`. */
+export const POST = route({ ...adminEndpoints.legendsCreate, gate: adminV3Gate }, async (ctx) => {
+  const viewer = ctx.viewer!;
+  const result = await prisma.$transaction(async (tx) => {
+    const t = rawDb(tx);
+    const write = await createLegend(t, ctx.body, ctx.now);
+    await audit(t, {
+      category: "CONTENT",
+      action: "admin.legend_created",
+      actorKind: "ADMIN",
+      actorUserId: viewer.id,
+      targetType: "legend",
+      targetId: write.row.ref,
+      requestId: ctx.requestId,
+      meta: { name: write.row.name, fields: write.fields },
+      at: ctx.now,
+    });
+    return write;
+  });
+  afterAdminWrite(ctx, { action: "admin.legend_created", entity: "legend", fields: result.fields, tags: result.tags });
+  // In the handler (not after()): Next flushes a route handler's path revalidations with its response.
+  await revalidateLegendPages(result.slug);
+  return result.row;
 });

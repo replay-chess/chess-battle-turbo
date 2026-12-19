@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { GameResultReview } from "./analysis";
 import { SocketErrorCode } from "./codes";
-import { AbortedBy, Clocks, EndMethod, GameState, LiveTimeClass, MoveApplied, Phase, ReadyPair, Ref, Side } from "./game";
+import { AbortedBy, Clocks, EndMethod, GameResultTournament, GameState, LiveTimeClass, MoveApplied, Phase, ReadyPair, Ref, Side } from "./game";
 
 const EpochMs = z.number().int().min(0);
 const Seq = z.number().int().min(0);
@@ -105,7 +105,8 @@ export const GameResultEvent = z.object({
   seq: Seq,
   ref: Ref,
   ratings: RatingPair.nullable(),
-  tournament: z.null(),
+  /** P12: the arena block of a scored tournament game (./game.ts `GameResultTournament`); null otherwise. */
+  tournament: GameResultTournament.nullable(),
   review: GameResultReview,
 });
 export type GameResultEvent = z.infer<typeof GameResultEvent>;

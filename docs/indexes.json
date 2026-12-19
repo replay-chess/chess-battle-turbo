@@ -686,6 +686,70 @@
       "phase": "P7",
       "query": "the breaker read (day = today UTC), the chat and background cost upserts, tomorrow's budget row",
       "explain": "Index Scan using coach_spend_days_pkey"
+    },
+    {
+      "name": "tournaments_slug_key",
+      "table": "tournaments",
+      "columns": ["slug"],
+      "phase": "P12",
+      "query": "WHERE slug = $1 (TOU-2, TOU-4, TOU-6, TOU-7, TOU-11, INT-10/11, every tournament page)",
+      "explain": "Index Scan using tournaments_slug_key, 1 row"
+    },
+    {
+      "name": "tournaments_inviteCode_key",
+      "table": "tournaments",
+      "columns": ["inviteCode"],
+      "phase": "P12",
+      "query": "WHERE \"inviteCode\" = $1 (TOU-12, join with a code, /join-tournament/:code)",
+      "explain": "Index Scan using tournaments_inviteCode_key"
+    },
+    {
+      "name": "tournaments_visibility_status_scheduledStartAt_idx",
+      "table": "tournaments",
+      "columns": ["visibility", "status", "scheduledStartAt"],
+      "phase": "P12",
+      "query": "TOU-1 live and upcoming tabs: WHERE visibility = 'PUBLIC' AND status = ANY($s) ORDER BY \"scheduledStartAt\" ASC, id ASC LIMIT 21",
+      "explain": "Index Scan using tournaments_visibility_status_scheduledStartAt_idx (a seq scan below ~1k rows is equally fine)"
+    },
+    {
+      "name": "tournaments_finished_idx",
+      "table": "tournaments",
+      "columns": ["completedAt", "id"],
+      "phase": "P12",
+      "query": "TOU-1 finished tab keyset: WHERE status = 'COMPLETED' AND visibility = 'PUBLIC' AND (\"completedAt\", id) < ($c, $id) ORDER BY \"completedAt\" DESC, id DESC LIMIT 21 (raw, partial WHERE status = 'COMPLETED')",
+      "explain": "Index Scan using tournaments_finished_idx + filter"
+    },
+    {
+      "name": "tournament_participants_rank_idx",
+      "table": "tournament_participants",
+      "columns": ["tournamentId", "score", "gamesPlayed", "joinOrder"],
+      "phase": "P12",
+      "query": "standings page and rank window: WHERE \"tournamentId\" = $t AND \"withdrawnAt\" IS NULL ORDER BY score DESC, \"gamesPlayed\" ASC, \"joinOrder\" ASC LIMIT 51 (TOU-6, TOU-7 rank, finalize)",
+      "explain": "Index Scan using tournament_participants_rank_idx, <= 256 rows"
+    },
+    {
+      "name": "games_tournament_live_idx",
+      "table": "games",
+      "columns": ["tournamentId"],
+      "phase": "P12",
+      "query": "an arena's live games: WHERE \"tournamentId\" = $t AND status = 'IN_PROGRESS' (snapshot liveGames, top board, TOU-7 in_game, INT-10 double booking; raw, partial)",
+      "explain": "Index Scan using games_tournament_live_idx over the live set (<= 128 rows)"
+    },
+    {
+      "name": "game_players_tournament_idx",
+      "table": "game_players",
+      "columns": ["tournamentId", "userId"],
+      "phase": "P12",
+      "query": "a member's games in one arena: WHERE \"tournamentId\" = $t AND \"userId\" = $u ORDER BY \"endedAt\" (TOU-11m, P3 archive ?tournament=; raw, partial)",
+      "explain": "Index Scan using game_players_tournament_idx"
+    },
+    {
+      "name": "chess_positions_status_idx",
+      "table": "chess_positions",
+      "columns": ["status"],
+      "phase": "P12",
+      "query": "admin drafts count count(*) FILTER (WHERE status = 'DRAFT') and the admin list WHERE status = $s (ADM-1, ADM-3a)",
+      "explain": "Index or Bitmap Index Scan using chess_positions_status_idx"
     }
   ]
 }

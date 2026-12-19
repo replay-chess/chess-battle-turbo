@@ -31,6 +31,10 @@ export const SOCKET_ERROR_CODES = [
   "maintenance",
   // P10 (phase-10 plan §7.4): `presence:watch` past the per-socket cap of watched refs (PRESENCE_WATCH_MAX_PER_SOCKET).
   "watch_limit",
+  // P12 (phase-12 plan §7.1, §7.6): `tournament:find_match` from a socket whose user is not in the arena (the client
+  // refetches its tournament state and offers the late entry). `phase`, `maintenance`, `not_found`, `not_member`
+  // (+ `reason`), `already_in_game` (+ `gameRef`) and `rate_limited` are reused; `already_queued` is never used (D12-16).
+  "not_participant",
 ] as const;
 
 export const SocketErrorCode = z.enum(SOCKET_ERROR_CODES);

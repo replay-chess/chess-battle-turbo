@@ -106,6 +106,23 @@ describe("labels", () => {
     assert.equal(portraitOf({ ...ok, profilePhotoUrl: "http://media.playchess.tech/legends/x/portrait-1-256.webp" }, MEDIA), null);
     assert.equal(portraitOf(ok, undefined), null);
   });
+  it("P12: an admin-uploaded portrait (one 512 px file under legends/<ref>/) serves both sizes", () => {
+    const url = `${MEDIA}/legends/c4cde72db6ddcdd0686c7aa9e/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg`;
+    const row = { profilePhotoUrl: url, portraitLicence: "public_domain", portraitCredit: "Public domain · commons.wikimedia.org" };
+    assert.deepEqual(portraitOf(row, MEDIA), { url96: url, url256: url, credit: row.portraitCredit });
+    assert.equal(portraitOf({ ...row, profilePhotoUrl: `${MEDIA}/legends/c4cde72db6ddcdd0686c7aa9e/not-a-uuid.jpg` }, MEDIA), null);
+    assert.equal(portraitOf({ ...row, profilePhotoUrl: `${MEDIA}/avatars/c4cde72db6ddcdd0686c7aa9e/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg` }, MEDIA), null);
+    assert.equal(portraitOf({ ...row, portraitLicence: null }, MEDIA), null);
+  });
+  it("P12: plain http only on the same origin as an http loopback media base (the local S3 fake)", () => {
+    const local = "http://127.0.0.1:5223/_media";
+    const url = `${local}/legends/c4cde72db6ddcdd0686c7aa9e/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg`;
+    const row = { profilePhotoUrl: url, portraitLicence: "public_domain", portraitCredit: "Public domain · commons.wikimedia.org" };
+    assert.deepEqual(portraitOf(row, local), { url96: url, url256: url, credit: row.portraitCredit });
+    assert.equal(portraitOf({ ...row, profilePhotoUrl: url.replace("5223", "5224") }, local), null, "another port");
+    assert.equal(portraitOf({ ...row, profilePhotoUrl: url.replace("http://127.0.0.1:5223/_media", "http://media.playchess.tech") }, "http://media.playchess.tech"), null, "http off loopback");
+    assert.equal(portraitOf({ ...row, profilePhotoUrl: url.replace("_media/", "_media/../avatars/") }, local), null);
+  });
 });
 
 describe("legendCards (CAT-1, S5)", () => {

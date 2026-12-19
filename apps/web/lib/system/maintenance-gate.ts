@@ -50,6 +50,8 @@ export const GATED_PAGE_PREFIXES: readonly string[] = [
   "/review",
   "/s",
   "/settings",
+  // Phase 12: the v3 tournament pages (/t/<slug>, its join and results).
+  "/t",
   "/tournament",
   "/tournaments",
   "/train",

@@ -155,6 +155,14 @@ describe("transaction plan (§8.12 step 2)", () => {
     assert.ok(pos("user") < pos("purge_job") && pos("purge_job") < pos("audit_log"));
   });
 
+  it("P12: the kept tournament rows are anonymised after the open participations are deleted (verify-1 correctness 2)", () => {
+    const pos = (id: string) => ids.indexOf(id);
+    for (const id of ["finished_participants_name", "final_standings_rows"]) {
+      assert.ok(pos(id) > pos("open_participations_count") && pos(id) > pos("open_participations"), id);
+    }
+    assert.ok(pos("open_participations_count") < pos("open_participations"), "the counter UPDATE locks each arena first");
+  });
+
   it("every fixed statement is keyed by $1 = users.id and names the deleted player", () => {
     for (const s of DELETION_TRANSACTION) {
       if (!s.sql || s.id === "statement_timeout") continue;

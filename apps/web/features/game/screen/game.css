@@ -351,6 +351,34 @@
     .g-short-hide { display: none !important; }
   }
   @media (max-height: 760px) { .g-tall { display: none !important; } }
+  /* P12 (§4.6): the arena strip's line collapses on phones only (stack mode under 600 px), not on iPad portrait. */
+  .g-tstrip__phone { display: none; }
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (width < 600px) {
+    .g-tstrip__full { display: none; }
+    .g-tstrip__phone { display: revert; }
+  }
+  /* P12 (phase-12 plan §4.4 "Find Match is always reachable", §4.7; verify-1-cycle-2 UI 1): a finished arena game on a
+     stacked stage keeps the points line and Find Match / Back to Arena in view. BoardStage leaves the result card the
+     strip under the board (86 px on iPhone Safari 393×659, the card's CTAs 640 px down a scrolled aside): the strip
+     grows to 176 px while the card shows (the board gives up what it needs; a taller phone's board is unchanged), and
+     the card puts the tournament line and its CTAs right under the title, before the analysis slots. A stage so short
+     that it folds (≤ 460 px) keeps its Result sheet. */
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (height > 460px) {
+    .rc-stage__in[data-aside]:has(.g-result[data-arena]) { --rc-strip-min: 176px; }
+    .g-result[data-arena] > [data-slot="tournament"] { order: 1; }
+    /* p12-merge: dev's pinned CTA block (sticky bottom, F4) with its "More below" row is taller than what is left of
+       the 176 px strip under the title, so it slid up over the points line (iPad portrait 820 × 1180). Here the CTAs sit
+       right under the line in the flow instead, which keeps both in view; the "More below" row goes under the buttons
+       (iPhone Safari 393 × 659: above them it pushed Find Match under the control bar). */
+    .g-result[data-arena] > .g-cta { order: 2; position: static; }
+    .g-result[data-arena] .g-morecue { order: 1; }
+    .g-result[data-arena] > [data-slot]:not([data-slot="tournament"]) { order: 3; }
+  }
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (height > 460px) and (height <= 700px) {
+    .g-result[data-arena] { gap: 6px; }
+    .g-result[data-arena] h2 { font-size: 1.375rem; }
+    .g-result[data-arena] [data-testid="game-result-method"] { font-size: 0.8125rem !important; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .g-morecue > button { transition: none; }

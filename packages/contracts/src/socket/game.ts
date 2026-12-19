@@ -139,6 +139,40 @@ export const UciList = z
 export const Stakes = z.object({ win: int(), draw: int(), loss: int() });
 export type Stakes = z.infer<typeof Stakes>;
 
+/**
+ * P12 (phase-12 plan §5.5, §7.7): the arena strip of a tournament game. Filled from the socket's standings mirror on
+ * `game:join` and from the participant row in the RSC snapshot; `place`/`points` are null before the viewer's first
+ * scored game. `arenaClosed` = now ≥ `endsAt` (no new pairings; this game still counts). `endsAt` is epoch ms.
+ */
+export const GameTournamentInfo = z.object({
+  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100),
+  name: z.string().max(100),
+  endsAt: EpochMs,
+  arenaClosed: z.boolean(),
+  place: z.number().int().min(1).nullable(),
+  of: nonNeg(),
+  points: nonNeg().nullable(),
+  fire: z.boolean(),
+});
+export type GameTournamentInfo = z.infer<typeof GameTournamentInfo>;
+
+/** One side of a scored tournament game: the points it earned, the fire bonus, the rank after the delta. */
+export const TournamentSideResult = z.object({ points: nonNeg(), fire: z.boolean(), rank: z.number().int().min(1).nullable() });
+export type TournamentSideResult = z.infer<typeof TournamentSideResult>;
+
+/**
+ * P12 (phase-12 plan §5.5, §7.7): `game:result.tournament`, built by the socket from the finish statement's tournament
+ * block and its mirror, so the game-over card needs no fetch. null for unscored games (aborted, cancelled arena, after
+ * finalize) and for every non-tournament game.
+ */
+export const GameResultTournament = z.object({
+  sides: z.object({ w: TournamentSideResult, b: TournamentSideResult }),
+  of: nonNeg(),
+  endsAt: EpochMs,
+  arenaClosed: z.boolean(),
+});
+export type GameResultTournament = z.infer<typeof GameResultTournament>;
+
 /** The full, role-aware game snapshot (`game:join` / `spectate:join` / `game:sync` acks, `game:snapshot`, the RSC). */
 export const GameState = z.object({
   v: z.literal(2),
@@ -186,6 +220,8 @@ export const GameState = z.object({
   rematchOf: Ref.optional(),
   /** P9: the viewer's stakes on a rated game (players only); absent or null on casual games and from P2 servers. */
   stakes: Stakes.nullable().optional(),
+  /** P12: tournament games only (absent or null elsewhere and from servers before P12). */
+  tournament: GameTournamentInfo.nullable().optional(),
 });
 export type GameState = z.infer<typeof GameState>;
 

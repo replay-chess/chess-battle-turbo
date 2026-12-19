@@ -117,6 +117,18 @@ describe("endpoint registry", () => {
       "subscription.cancel", "subscription.changePlan", "subscription.changePlan.cancel", "subscription.changePlan.preview",
       "subscription.pause", "subscription.paymentMethod", "subscription.resume",
       "usernames.availability",
+      // P12 (phase-12 §7.2-§7.4); appended.
+      "admin.activity", "admin.health", "admin.legends.create", "admin.legends.update", "admin.metrics",
+      "admin.positions.archive", "admin.positions.create", "admin.positions.list", "admin.positions.update",
+      "admin.reports.list", "admin.reports.resolve", "admin.tournaments.cancel", "admin.tournaments.create",
+      "admin.tournaments.duplicate", "admin.tournaments.get", "admin.tournaments.list", "admin.tournaments.update",
+      "admin.uploads.create", "admin.users.rename", "admin.users.suspend",
+      "internal.tournaments.finalize", "internal.tournaments.pairings", "internal.tournaments.schedule",
+      "internal.tournaments.start",
+      "me.tournaments",
+      "tournaments.end", "tournaments.get", "tournaments.invite", "tournaments.join", "tournaments.leave",
+      "tournaments.list", "tournaments.me", "tournaments.participants", "tournaments.results", "tournaments.results.me",
+      "tournaments.standings", "tournaments.start",
     ].sort());
     const me = getEndpoint("me.get");
     assert.equal(me.path, "/api/me");

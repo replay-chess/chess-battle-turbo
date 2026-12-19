@@ -30,6 +30,8 @@ describe("commands", () => {
       "queue:join", "queue:leave",
       // P10 (phase-10 §7.4)
       "presence:watch", "presence:unwatch",
+      // P12 (phase-12 §7.6)
+      "tournament:watch", "tournament:unwatch", "tournament:find_match", "tournament:cancel_search",
     ].sort());
     assert.equal(isCommandName("game:move"), true);
     assert.equal(isCommandName("make_move"), false);
@@ -212,6 +214,9 @@ describe("registry", () => {
       "blocks:changed",
       "export:ready",
       "milestone:awarded",
+      // P12 (phase-12 §7.5 WS-3)
+      "tournament:player_joined",
+      "tournament:player_left",
     ]);
     const dev = emitEventFor("test:echo", "dev");
     assert.ok(dev.ok);

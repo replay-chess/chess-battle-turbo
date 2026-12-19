@@ -24,6 +24,7 @@ import { ROOM } from "@repo/contracts/socket/rooms";
 import { ANALYSIS_MIN_PLIES } from "@repo/contracts/internal/jobs";
 import type { FinishAnalysis } from "@repo/db/live";
 import type { RatingPair } from "@repo/contracts/socket/events";
+import type { GameResultTournament, GameTournamentInfo } from "@repo/contracts/socket/game";
 import type { Timing } from "../config/timing";
 import type { FinishOutcome, LivePersistence, Logger, Metrics, Telemetry } from "../ports";
 import type { SessionRating } from "./ratedGame";
@@ -36,8 +37,11 @@ export interface SessionIds {
   dbId: bigint | null;
   /** users.id of each seat (null = nobody joined yet). */
   userIds: { w: bigint | null; b: bigint | null };
-  /** Legacy arena: `tournament_game_ended` after the finish commits (plan 6.6.4). */
-  tournament: { ref: string; name: string } | null;
+  /**
+   * The game's arena. Legacy arena: `tournament_game_ended` after the finish commits (plan 6.6.4). P12: `slug` is set
+   * for an engine arena (the tournament runtime's: GameState.tournament, game:result.tournament).
+   */
+  tournament: { ref: string; name: string; slug?: string } | null;
   /**
    * P9 (phase-09 plan 8.6, 8.8): a rated game's pre-game ratings (both members, the pool, the position handicap), from
    * which the stakes were computed and the finish computes the new values. Absent or null for casual games.
@@ -64,7 +68,19 @@ export interface SessionDeps {
    * (`no_show`); the matchmaker's abort limiter counts them (phase-09 plan 8.2.1 ABORT_LIMIT, 8.2.6).
    */
   onAborted?(session: LiveSession, abortedBy: AbortedBy, absent: readonly Side[]): void;
+  /** P12 (phase-12 plan §3.4, §8.12): a ply was applied (the top board follows its game). Must not throw. */
+  onMoved?(session: LiveSession): void;
+  /** P12: the game reached `ended` in memory (before the finish statement settles; the arena's live count). */
+  onEnded?(session: LiveSession): void;
+  /**
+   * P12 (plan §7.7): `GameState.tournament` of this viewer, from the arena runtime and its standings mirror.
+   * `undefined` = not a tournament game (the field is left out); null = a tournament game the runtime does not run.
+   */
+  tournamentInfo?(session: LiveSession, viewer: Viewer): GameTournamentInfo | null | undefined;
 }
+
+/** P12: the wire GameState plus the arena strip (CT/socket/game.ts `GameState.tournament`). */
+export type SessionGameState = GameState & { tournament?: GameTournamentInfo | null };
 
 type AckAny = Ack<Record<string, unknown>>;
 
@@ -135,9 +151,18 @@ export class LiveSession {
     return this.online("w") || this.online("b");
   }
 
-  /** The join/sync/spectate ack state for one viewer. */
-  project(viewer: Viewer): GameState {
-    return projectState(this._state, viewer, this.deps.now());
+  /** The join/sync/spectate ack state for one viewer (P12: with the arena strip on tournament games). */
+  project(viewer: Viewer): SessionGameState {
+    const state = projectState(this._state, viewer, this.deps.now());
+    if (!this.ids.tournament || !this.deps.tournamentInfo) return state;
+    let tournament: GameTournamentInfo | null | undefined;
+    try {
+      tournament = this.deps.tournamentInfo(this, viewer);
+    } catch (error) {
+      this.deps.log.error("tournament strip failed", { game: this.ref }, error);
+      tournament = null;
+    }
+    return tournament === undefined ? state : { ...state, tournament };
   }
 
   /** A friend joined through the web after this session was loaded: adopt the seats of the fresh DB row. */
@@ -150,6 +175,7 @@ export class LiveSession {
   dispatch(input: MachineInput): ReduceResult {
     const now = this.deps.now();
     const wasEnded = this._state.phase === "ended";
+    const pliesBefore = this._state.moves.length;
     const r = reduce(this._state, input, now, this.deps.timing.machine);
     this._state = r.state;
     this.lastActivityAt = now;
@@ -159,7 +185,18 @@ export class LiveSession {
     }
     for (const effect of r.effects) this.runEffect(effect);
     if (!this.destroyed) this.timer.sync(this._state.timer);
+    // P12 hooks (the arena's top board and live count); never fail the dispatch.
+    if (this._state.moves.length > pliesBefore && this.deps.onMoved) this.hook(() => this.deps.onMoved?.(this));
+    if (!wasEnded && this._state.phase === "ended" && this.deps.onEnded) this.hook(() => this.deps.onEnded?.(this));
     return r;
+  }
+
+  private hook(fn: () => void): void {
+    try {
+      fn();
+    } catch (error) {
+      this.deps.log.error("session hook failed", { game: this.ref }, error);
+    }
   }
 
   /**
@@ -211,7 +248,9 @@ export class LiveSession {
         if (effect.result.method === "abandoned") metrics.count("ws.abandon");
         this.trackEnding(persistence.finish(this, effect.result).then(
           (outcome) => {
-            if (outcome.committed && !this.destroyed) this.emitResult(outcome.analysis?.review, outcome.ratings ?? null);
+            if (outcome.committed && !this.destroyed) {
+              this.emitResult(outcome.analysis?.review, outcome.ratings ?? null, outcome.tournament ?? null);
+            }
             if (outcome.committed) this.deps.onFinished?.(this, effect.result);
             return outcome;
           },
@@ -308,7 +347,11 @@ export class LiveSession {
    * finish statement's jobs fragment did; a persistence without a database (in-memory tests) reports nothing, and the
    * same eligibility rule stands in for it (with no ETA: there is no queue to estimate from).
    */
-  private emitResult(review?: FinishAnalysis["review"], ratings: RatingPair | null = null): void {
+  private emitResult(
+    review?: FinishAnalysis["review"],
+    ratings: RatingPair | null = null,
+    tournament: GameResultTournament | null = null,
+  ): void {
     const seq = this._state.seq + 1;
     this._state = { ...this._state, seq };
     const plies = this._state.moves.length;
@@ -316,7 +359,7 @@ export class LiveSession {
       seq,
       ref: this.ref,
       ratings,
-      tournament: null,
+      tournament,
       review:
         review ??
         (plies >= ANALYSIS_MIN_PLIES ? { status: "queued", etaSec: null } : { status: "skipped", etaSec: null }),

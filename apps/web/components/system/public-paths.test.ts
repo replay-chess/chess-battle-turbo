@@ -11,8 +11,14 @@ describe("isPublicByRouteClass", () => {
   });
 
   it("member, signed-in, unlisted and dev routes are watched", () => {
-    for (const p of ["/play", "/game/abc", "/tournaments", "/onboarding", "/admin", "/dev", "/dev/ui/data", "/legendsx", "/queue", "/checkout", "/some-typo"]) {
+    for (const p of ["/play", "/game/abc", "/onboarding", "/admin", "/dev", "/dev/ui/data", "/legendsx", "/queue", "/checkout", "/some-typo"]) {
       assert.equal(isPublicByRouteClass(p), false, p);
+    }
+  });
+
+  it("P12: the tournament pages are public while tournaments-v3 may be on at the edge (lib/auth/route-classes/p12.ts)", () => {
+    for (const p of ["/tournaments", "/t/sunday-fischer-cup-7q2", "/t/sunday-fischer-cup-7q2/join", "/join-tournament/7Q2KX9MD"]) {
+      assert.equal(isPublicByRouteClass(p), true, p);
     }
   });
 

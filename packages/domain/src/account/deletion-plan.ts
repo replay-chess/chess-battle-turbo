@@ -151,15 +151,25 @@ export function isPurgeComplete(steps: PurgeSteps): boolean {
 // ── The transaction plan (§8.12 step 2) ──────────────────────────────────────────────────────────────────────────
 export interface PlannedStatement {
   id: string;
-  /** a: ledger, b: outbox row, c: anonymise shared rows, d: delete own rows, e: delete the user, f: job, g: audit. */
+  /**
+   * a: ledger, b: outbox row, c: anonymise shared rows, d: delete own rows (and, after the open participations, the
+   * P12 tournament rows the deletion keeps), e: delete the user, f: job, g: audit.
+   */
   phase: "a" | "b" | "c" | "d" | "e" | "f" | "g";
   /** SQL with `$1` = users.id; null where the service builds the statement from its own values (a, b, f, g). */
   sql: string | null;
   /** Statements that need a table that may not exist in an older schema; the service skips them then. */
   optionalTable?: string;
+  /**
+   * P12: the statement RETURNs the `slug` of every tournament it changed; the service collects them and, after the
+   * commit, tells the socket (`tournament:player_left`) and purges those tournaments' cached reads.
+   */
+  returnsSlugs?: "left" | "changed";
 }
 
 export const DELETED_PLAYER_NAME = "Deleted player";
+/** `initialsOf(DELETED_PLAYER_NAME)` (P12 dto), written into the frozen standings row of a deleted member. */
+export const DELETED_PLAYER_INITIALS = "DP";
 
 /**
  * The ordered statements of the deletion transaction (`SET LOCAL statement_timeout = '25s'` first). Phases c-e are
@@ -189,13 +199,6 @@ export const DELETION_TRANSACTION: readonly PlannedStatement[] = [
       `WHERE "gameId" IN (SELECT "gameId" FROM game_players WHERE "userId" = $1) AND "userId" <> $1`,
   },
   {
-    id: "finished_participants_name",
-    phase: "c",
-    sql:
-      `UPDATE tournament_participants tp SET "displayName" = '${DELETED_PLAYER_NAME}' FROM tournaments t ` +
-      `WHERE tp."tournamentId" = t.id AND tp."userId" = $1 AND t.status = 'COMPLETED'`,
-  },
-  {
     id: "reports_unlink_resolved",
     phase: "c",
     sql: `UPDATE reports SET "reportedUserId" = NULL WHERE "reportedUserId" = $1 AND status <> 'OPEN'`,
@@ -217,12 +220,57 @@ export const DELETION_TRANSACTION: readonly PlannedStatement[] = [
   },
   { id: "shares", phase: "d", sql: `DELETE FROM shares WHERE "ownerId" = $1` },
   {
+    id: "open_participations_count",
+    phase: "d",
+    sql:
+      // P12 (verify-2 correctness 1): the participations deleted next leave their arenas' counter (the cap, the start
+      // minimum and every list read it). An UPDATE locks each tournament row before its participant row is deleted,
+      // the same order as join and leave (join.ts), so a concurrent join waits instead of deadlocking.
+      `UPDATE tournaments t SET "participantCount" = GREATEST(0, t."participantCount" - 1), "updatedAt" = (now() AT TIME ZONE 'UTC') ` +
+      `FROM tournament_participants tp WHERE tp."tournamentId" = t.id AND tp."userId" = $1 ` +
+      `AND t.status IN ('LOBBY', 'ACTIVE') RETURNING t.slug, t."participantCount"`,
+    returnsSlugs: "left",
+  },
+  {
     id: "open_participations",
     phase: "d",
     sql:
       `DELETE FROM tournament_participants tp USING tournaments t WHERE tp."tournamentId" = t.id AND tp."userId" = $1 ` +
       // TournamentStatus has LOBBY | ACTIVE | COMPLETED | CANCELLED (the plan's 'IN_PROGRESS' is not a value).
       `AND t.status IN ('LOBBY', 'ACTIVE')`,
+  },
+  // P12 (verify-1 correctness 2): the two statements below run AFTER the open participations are deleted. Between
+  // phase c and phase d the deletion held no lock a finalize (INT-11b) waits for, so an arena finalized in that gap
+  // was handled by neither (its frozen row and name snapshot kept the member). Now: an arena finalized before
+  // `open_participations_count` is COMPLETED when these run, so they anonymise it; one whose finalize waits for that
+  // UPDATE's row lock (or re-checks the row after it) freezes after this commit, without the deleted participation.
+  // Same lock order as before (games, then tournaments), so no new cycle with P2's finish clause.
+  {
+    id: "finished_participants_name",
+    phase: "d",
+    sql:
+      // P12 (verify-2 security 3): every participation the deletion keeps (COMPLETED and CANCELLED; LOBBY and ACTIVE are
+      // deleted below) loses its name snapshot, so a cancelled arena never shows the account's name afterwards.
+      `UPDATE tournament_participants tp SET "displayName" = '${DELETED_PLAYER_NAME}' FROM tournaments t ` +
+      `WHERE tp."tournamentId" = t.id AND tp."userId" = $1 AND t.status NOT IN ('LOBBY', 'ACTIVE') RETURNING t.slug`,
+    returnsSlugs: "changed",
+  },
+  {
+    id: "final_standings_rows",
+    phase: "d",
+    sql:
+      // P12 (verify-2 security 1): the frozen results document (FinalStandingsV1) of every finalized arena the member
+      // played keeps rank, score and counts, but their row becomes the deleted person (no ref, no handle, no rating).
+      // Driven by the member's own participations (tournament_participants_userId_idx), never a scan of tournaments.
+      `UPDATE tournaments t SET "finalStandings" = jsonb_set(t."finalStandings", '{rows}', (` +
+      `SELECT jsonb_agg(CASE WHEN e.r->>'userRef' = u."referenceId" THEN e.r || jsonb_build_object('userRef', NULL, ` +
+      `'username', NULL, 'displayName', '${DELETED_PLAYER_NAME}', 'initials', '${DELETED_PLAYER_INITIALS}', 'rating', NULL) ` +
+      `ELSE e.r END ORDER BY e.ord) FROM jsonb_array_elements(t."finalStandings"->'rows') WITH ORDINALITY AS e(r, ord))) ` +
+      `FROM users u WHERE u.id = $1 AND t."finalStandings" IS NOT NULL ` +
+      `AND t.id IN (SELECT tp."tournamentId" FROM tournament_participants tp WHERE tp."userId" = $1) ` +
+      `AND jsonb_typeof(t."finalStandings"->'rows') = 'array' ` +
+      `AND t."finalStandings"->'rows' @> jsonb_build_array(jsonb_build_object('userRef', u."referenceId")) RETURNING t.slug`,
+    returnsSlugs: "changed",
   },
   {
     id: "queued_jobs",

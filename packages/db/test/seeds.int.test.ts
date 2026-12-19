@@ -21,7 +21,7 @@ import { runOpeningEpd } from "../scripts/backfill/opening-epd";
 import { a1Sql, p3Queries, perfParams, runExplain } from "../scripts/explain-hot";
 import { seededRef } from "../seed/builders";
 import { runPerfSeed } from "../seed/perf-archive";
-import { runReviewSeed, writePersonaFixtures } from "../seed/review";
+import { gameFixture, runReviewSeed, writePersonaFixtures } from "../seed/review";
 import { runSmokeSeed, SMOKE_GAME_REF } from "../seed/smoke";
 import { checkTripwire } from "../seed/target";
 import { clearMemberGames } from "../seed/writer";
@@ -144,7 +144,12 @@ describe("Phase 3 seeds and backfills (Postgres)", { skip: TEST_URL ? false : "T
     assert.ok(parseLines(g.lines));
     assert.equal(g.evals.length, 55);
     assert.equal(g.judgements.length, 54);
-    assert.equal(g.headline, "Missed Rxf5 · move 19");
+    // The headline is the review's (the worker's grading code, which the seed runs): derived from the seed's own builder
+    // rather than a literal, so a grading change (coach round 11 made it "Dropped a bishop · move 21") moves both.
+    const seedMember = (id: bigint, name: string) => ({ id, ref: `cmember${String(id).padStart(18, "0")}`, name, rating: 1200 });
+    const designSide = gameFixture({ member: seedMember(8n, "member"), talFan: seedMember(100n, "tal_fan_77") }).players.find((p) => p.userId === 8n)!;
+    assert.ok(designSide.headline, "the design game has a headline");
+    assert.equal(g.headline, designSide.headline);
     assert.ok(Math.abs(g.accuracy - 78.16) < 0.01);
 
     const legend = await db.$queryRaw<{ status: string; facts: unknown }[]>(Prisma.sql`

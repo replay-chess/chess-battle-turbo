@@ -133,7 +133,7 @@ With two parallel streams after P3 (coaching stream P4→P7; play and learn stre
 
 ### 1.6 Feature flags (PostHog, server-evaluated by `lib/flags.ts` from P1)
 
-`shell-v3` (P1), `live-protocol-v2` + `game-v3` (P2), `review-v3` (P3), `import-v3` + `onboarding-v3` (P4), `train` + `home` (P5), `weakness` (P6), `coach` (P7), `learn-v3` (P8), `play-hub-v3` (P9), `account-v3` (P10), `public-v3` + `auth-v3` + `consent` (P11), `tournaments-v3` (P12). After launch each flag is removed one release after it reaches 100 %.
+`shell-v3` (P1), `live-protocol-v2` + `game-v3` (P2), `review-v3` (P3), `import-v3` + `onboarding-v3` (P4), `train` + `home` (P5), `weakness` (P6), `coach` (P7), `learn-v3` (P8), `play-hub-v3` (P9), `account-v3` (P10), `public-v3` + `auth-v3` + `consent` (P11), `tournaments-v3` + `admin-v3` (P12). After launch each flag is removed one release after it reaches 100 %.
 
 ---
 
@@ -146,7 +146,7 @@ The inventories were written in parallel and sometimes name the same thing diffe
 | B1 | Per-user game index | `UserGame` (play-b, sys), `GamePlayer` (play-a, audit-db §11.2), `PlayerGame` (acct) | **`GamePlayer`** (`game_players`, PK `(gameId, userId)`), carrying play-b's list fields: `color, result, endedAt, opponentName, opponentRating, timeClass, source, ratingBefore/After/Delta, accuracy, momentsCount, headline, analysisStatus, hasComparison`. Index `(userId, endedAt DESC, gameId DESC)` | P2 creates; P3, P4 and P9 fill |
 | B2 | Colours | `whitePlayerId` (play-a) vs `whiteUserId` (audit-db) | `Game.whitePlayerId` / `blackPlayerId` (null side = bot), fixed at creation | P2 (stopgap `gameData.creatorColor` in P1 H6) |
 | B3 | Move storage | All agree | `Game.moves` (space-separated UCI), `moveClocksMs Int[]`, `plyCount` as the optimistic guard. No per-ply rows. `pgn` (with `%clk`) is written once at game end | P2 |
-| B4 | Who persists live games | audit-db §5.3: keep the socket DB-free and call the web API at checkpoints. audit-api §7.3 and socket §18: the socket writes directly | The socket server writes **directly to Neon (pooled) through `packages/db`, at checkpoints only**: every 10 plies or 15 s, plus one end-of-game transaction. An append-only journal on the OCI volume covers restarts. That is ≤ ~10 writes per 80-ply game against ~80 HTTP calls and full-history rewrites today (DB-03), and no Vercel invocation per move. | P2 |
+| B4 | Who persists live games | audit-db §5.3: keep the socket DB-free and call the web API at checkpoints. audit-api §7.3 and socket §18: the socket writes directly | The socket server writes **directly to Neon (pooled) through `packages/db`, at checkpoints only**: every 10 plies or 15 s, plus one end-of-game transaction. An append-only journal on the OCI volume covers restarts. That is ≤ ~10 writes per 80-ply game against ~80 HTTP calls and full-history rewrites today (DB-03), and no Vercel invocation per move. Exception (P12 D12-4): tournament pairing, start, delay, cancel and finalize go through `/api/internal/tournaments/*`; scoring is a clause of the direct finish. | P2 |
 | B5 | Job queue | `AnalysisJob` (rct-a), `ImportRun` as a queue (pub), generic `Job` (audit-db §11.4) | **One `Job` table** (`kind`, `priority`, `dedupeKey @unique`, `runAt`, `attempts`, `lockedBy/At`, `lastError`, `payload`), claimed with `FOR UPDATE SKIP LOCKED`. Partial index `jobs_ready_idx (priority DESC, runAt) WHERE status='QUEUED'`. `ImportRun` stays as the user-visible progress row. | P3 |
 | B6 | Analysis storage | Per-ply `MoveEval` (old plan), packed (audit-db, rct-a) | `GameAnalysis` (packed per-ply arrays + `gradingVersion` + `gradedPlies` for resume), `PlayerReview` (per player), `KeyMoment` (≤ 3 per player). The worker checkpoints every 10 plies, so a failure can resume. | P3 |
 | B7 | Eval cache | `PositionEval` table in Neon (rct-a) vs SQLite on the worker's disk (audit-db §11.5) | **SQLite on the worker's disk**, seeded from Lichess CC0 evals near the book. It costs no Neon storage, and the coach's engine tool calls the worker anyway. | P3 |
@@ -1792,11 +1792,12 @@ Every row is an expand migration unless marked "contract". The owner confirms ev
 | M9 | P9 | `Challenge`, `SharedPosition`, `PlayerRating`, `RatingEvent`, `UserSettings` (botStrength first) |
 | M10 | P10 | Profile columns, `UsernameHistory`, `PlayerStats`, `UserMilestone`, `UserBlock`, `UserReport`, `PushSubscription`, `Notification`, `DataExportJob`, `AccountDeletion` |
 | M11 | P11 | `ConsentRecord` |
-| M12 | P12 | `TournamentInvite`, `TournamentPairing`, `TournamentPosition`, tournament columns, `AdminActivity`, tournament indexes |
+| M12 | P12 | The phase-12 plan §6.5 list: `TournamentPosition`, the tournament columns (slug, invite code, visibility, host, lobby/late-entry times, `participantCount`, `joinSeq`, `standingsVersion`, scoring, `finalStandings`), `joinOrder` and the arena columns of `TournamentParticipant`, the per-game tournament columns of `Game`/`GamePlayer`, `ChessPosition.status`, the tournament indexes (no `TournamentInvite`, `TournamentPairing` or `AdminActivity`) |
 | C1 | after M2 is stable (P13 + 30 d) | Drop the duplicate indexes (audit-db §13.1); strip `gameData.moveHistory` (contract) |
 | C2 | P9 + 1 release | Drop `matchmaking_queue` (contract) |
 | C3 | P10 | Nullable `SET NULL` FKs for anonymise-on-delete (contract) |
 | C4 | P13 + 1 release | Drop `user_stats` and `chess_com_profiles` (contract) |
+| C12 | P13 + 1 release | `tournaments.slug` and `tournament_participants."joinOrder"` SET NOT NULL; drop `tournament_participants."isSearching"`, `"searchingSince"` (contract; phase-12 plan §6.7) |
 
 ### 5.2 Realtime events (socket server, `domain:event`, B20)
 
@@ -1814,6 +1815,7 @@ Every row is an expand migration unless marked "contract". The owner confirms ev
 | `prefs:updated`, `profile:updated`, `membership:updated`, `export:ready`, `milestone:awarded`, `presence:update` | `user:{ref}` | PATCH routes, worker | P10 | other tabs and devices, toasts |
 | `notice` | broadcast | `/internal/broadcast` | P11 | maintenance banner |
 | `tournament:*` | `tournament:{ref}` / `user:{ref}` | scheduler, pairer, game end | P12 | lobby, arena, game strip, results |
+| `tournament:search_ended`, `tournament:updated` (P12 additions; the room is `tournament:{slug}`, phase-12 plan §7.7) | `user:{ref}` / `tournament:{slug}` | pairer, lifecycle pushes | P12 | arena, lobby |
 
 Every consumer also has a fallback for clients without a socket: an ETag-guarded status GET that polls only while a job is running and the tab is visible.
 

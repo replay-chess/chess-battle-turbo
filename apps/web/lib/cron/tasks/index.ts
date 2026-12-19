@@ -22,6 +22,7 @@ import { supportPrune, supportRetry } from "./support";
 import { webhookRetention } from "./webhook-retention";
 import { workerAlive } from "./worker-alive";
 import { trialReminderBackstop } from "./trial-reminder-backstop";
+import { tournamentsBackstop } from "./tournaments";
 
 export type CronContext = {
   /** Start time of the run. */
@@ -81,6 +82,7 @@ export const CRON_TASKS: readonly CronTask[] = [
   supportPrune, // P11: contact messages older than 180 days
   consentPrune, // P11 (WP-G): consent proof rows older than 24 months
   trialReminderBackstop, // P10 (phase-10 §7.7, §8.17): missing TRIAL_ENDING rows for trials ending in 24–72 h
+  tournamentsBackstop, // P12 (phase-12 §7.8): finalize overdue arenas, cancel stale lobbies (engine tournaments only)
 ];
 
 /** Route budget: `maxDuration = 60`; long tasks stop taking new work after this many ms. */

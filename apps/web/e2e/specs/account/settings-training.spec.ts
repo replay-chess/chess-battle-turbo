@@ -19,7 +19,10 @@ test.describe("settings training", { tag: [P10, "@state:V4Settings.default"] }, 
     await openSettings(page, "/settings/training");
     await expect(page.getByTestId("settings-section-training")).toBeVisible();
 
-    const patch = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/train/prefs" && r.request().method() === "PATCH");
+    // The section hydrates after the prefs root; a change before that reaches no handler and nothing is sent (the
+    // round-1 red: the PATCH never came and the unbounded wait ran out the test).
+    await expect(page.getByTestId("training-cap")).toHaveAttribute("data-hydrated", "", { timeout: 60_000 });
+    const patch = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/train/prefs" && r.request().method() === "PATCH", { timeout: 30_000 });
     await page.getByTestId("training-cap").fill("15");
     const res = await patch;
     expect(res.status()).toBe(200);

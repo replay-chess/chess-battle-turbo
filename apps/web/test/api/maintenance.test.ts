@@ -56,4 +56,21 @@ describe("maintenance gate (FIX-1)", () => {
     assert.deepEqual(e.details, { affects: ["import"], retryAt: "2026-11-13T10:20:00.000Z" });
     assert.equal(maintenanceError({ path: "/api/import/status", auth: "user" }, {}, now), null);
   });
+
+  it("P12: tournament join and start are in the online area by route id; the reads on the same paths are not", () => {
+    const byId = new Map(HTTP_ENDPOINTS.map((e) => [e.id, e]));
+    const join = byId.get("tournaments.join")!;
+    const start = byId.get("tournaments.start")!;
+    assert.equal(maintenanceAreaOf(join), "online");
+    assert.equal(maintenanceAreaOf(start), "online");
+    const participants = HTTP_ENDPOINTS.find((e) => e.path === join.path && e.id !== join.id)!;
+    assert.ok(participants, "TOU-3 shares TOU-4a's path");
+    assert.notEqual(maintenanceAreaOf(participants), "online");
+    assert.notEqual(maintenanceAreaOf(byId.get("tournaments.get")!), "online");
+    const now = Date.parse("2026-12-03T10:00:00.000Z");
+    const e = maintenanceError(join, { MAINTENANCE_AFFECTS: "online" }, now)!;
+    assert.equal(e.status, 503);
+    assert.deepEqual(e.details?.affects, ["online"]);
+    assert.equal(maintenanceError(participants, { MAINTENANCE_AFFECTS: "online" }, now), null);
+  });
 });

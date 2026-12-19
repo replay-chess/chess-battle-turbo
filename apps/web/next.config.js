@@ -6,6 +6,7 @@ import { withSentryConfig } from "@sentry/nextjs";
 import { withBotId } from "botid/next/config";
 import remarkGfm from "remark-gfm";
 import { p11Headers, p11Webpack } from "./config/build/p11.mjs";
+import { sharedChunksWebpack } from "./config/build/shared-chunks.mjs";
 import { appRouteManifestExclude } from "./config/build/sentry-route-manifest.mjs";
 import { pwaHeaders, pwaOptions } from "./config/pwa/p11.mjs";
 import { allRedirects, mediaUrlOf } from "./config/redirects/index.mjs";
@@ -80,6 +81,8 @@ const nextConfig = {
     if (isServer) config.plugins.push(new prismaWorkaround.PrismaPlugin());
     // Phase 11 variant points (config/build/p11.mjs; interface check R0.3): NEXT_PUBLIC_PUBLIC_V3=on compiles every
     // `*.p11-on.tsx` in place of its `*.p11-off.tsx` sibling. Off: nothing changes.
+    // One enforced client chunk for the marketing auth hint: config/build/shared-chunks.mjs (D-P12-35).
+    sharedChunksWebpack(config, { isServer });
     return p11Webpack(config, { webpack, isServer, nextRuntime }, process.env);
   },
   // Only use standalone output for Docker builds
@@ -207,6 +210,10 @@ const nextConfig = {
         ],
       },
       { source: "/play/friend/:code", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // P12 (verify-1-cycle-2 security 1): a tournament invite code admits anyone to an invite-only arena. The short link
+      // and the join page (`?c=<code>`) never pass it on in a Referer header.
+      { source: "/join-tournament/:code", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/t/:slug/join", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       // P10 (verify-1 security F3): the one-click unsubscribe page carries its bearer token in `?t=`; nothing it links to
       // or loads may learn it.
       {

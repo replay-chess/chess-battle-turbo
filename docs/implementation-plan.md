@@ -210,6 +210,7 @@ The binding spec is [`docs/plan/phase-06-weakness-profile.md`](plan/phase-06-wea
 - Lessons: lesson player, guess-the-move, and lesson complete.
 - Legend compare inside Review, with narrated comparison.
 - Admin: the positions, legends and tournaments screens (V4Admin*).
+- Tournaments (arena, invites, lobby, results) and the admin console are specified in `docs/plan/phase-12-tournaments-and-admin.md` (build Phase 12).
 
 ### Phase 9: Profile, settings and system screens (≈1.5 weeks)
 

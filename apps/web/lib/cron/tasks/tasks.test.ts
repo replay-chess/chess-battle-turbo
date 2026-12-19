@@ -60,6 +60,7 @@ describe("runCronTasks", () => {
         "support-prune",
         "consent-prune",
         "trial-reminder-backstop",
+        "tournaments-backstop",
       ],
     );
   });

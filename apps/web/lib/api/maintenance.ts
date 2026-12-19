@@ -23,6 +23,7 @@
 // The legacy pairing handlers (not route() yet) call `legacyMaintenanceResponse(req, path)` first thing.
 import type { EndpointDef } from "@repo/contracts/http/endpoint";
 import type { SystemNoticeV1 } from "@repo/contracts/http/system";
+import { TOURNAMENT_ONLINE_ROUTE_IDS } from "@repo/contracts/http/tournaments.plain";
 import { MAINTENANCE_COPY, noticeAffects, retryAfterSecFor, retryAtFor } from "@/lib/system/notice";
 import { getActiveNotice } from "@/lib/system/notice.server";
 import { ApiError } from "./api-error";
@@ -81,9 +82,17 @@ export function isMaintenanceExempt(spec: Pick<EndpointDef, "id" | "auth">): boo
   return EXEMPT_EXACT.has(spec.id) || EXEMPT_PREFIXES.some((p) => spec.id.startsWith(p));
 }
 
-/** The area a route belongs to (by path), or null; webhook, cron and internal routes have none. */
-export function maintenanceAreaOf(spec: Pick<EndpointDef, "path" | "auth">): MaintenanceArea | null {
+/**
+ * P12 (phase-12 plan §7 "Maintenance area"): route ids in an area whose PATH also serves reads, so a path prefix cannot
+ * decide them: TOU-4a (join) shares TOU-3's participants path, TOU-9a (start) sits beside the public tournament reads.
+ */
+const AREA_BY_ID: ReadonlyMap<string, MaintenanceArea> = new Map<string, MaintenanceArea>(TOURNAMENT_ONLINE_ROUTE_IDS.map((id) => [id, "online"]));
+
+/** The area a route belongs to (by id for the P12 rows above, else by path), or null; webhook, cron and internal routes have none. */
+export function maintenanceAreaOf(spec: Pick<EndpointDef, "path" | "auth"> & { id?: string }): MaintenanceArea | null {
   if (spec.auth === "webhook" || spec.auth === "cron" || spec.auth === "internal") return null;
+  const byId = spec.id === undefined ? undefined : AREA_BY_ID.get(spec.id);
+  if (byId) return byId;
   for (const [area, prefixes] of Object.entries(MAINTENANCE_AREAS) as [MaintenanceArea, readonly string[]][]) {
     if (prefixes.some((p) => spec.path === p || spec.path.startsWith(`${p}/`))) return area;
   }
@@ -117,7 +126,7 @@ export function envNoticeOwnsAffects(env: Env): boolean {
  * P4's env gate: the 503 for this route when MAINTENANCE_AFFECTS takes its area down, else null. Not while
  * MAINTENANCE_MODE is set (see envNoticeOwnsAffects).
  */
-export function maintenanceError(spec: Pick<EndpointDef, "path" | "auth">, env: Env, nowMs: number): ApiError | null {
+export function maintenanceError(spec: Pick<EndpointDef, "path" | "auth"> & { id?: string }, env: Env, nowMs: number): ApiError | null {
   if (envNoticeOwnsAffects(env)) return null;
   const area = maintenanceAreaOf(spec);
   if (!area || !affectedAreas(env).has(area)) return null;

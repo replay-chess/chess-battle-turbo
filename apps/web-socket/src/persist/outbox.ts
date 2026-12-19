@@ -26,10 +26,12 @@ import {
   ratedRowsOf,
   staleSweep,
   withTransientRetry,
+  type FinishGameResult,
   type LiveGameRecord,
   type SqlClient,
   type StaleSweepResult,
 } from "@repo/db/live";
+import type { GameResultTournament } from "@repo/contracts/socket/game";
 import { buildPgn, type AbortedBy, type GameResult, type Side } from "@repo/game-core";
 import type { RatingPair } from "@repo/contracts/socket/events";
 import type { EndCommitted } from "../analysis/afterEnd";
@@ -136,6 +138,11 @@ export interface OutboxDeps {
   ratingsApply?: boolean;
   /** P9: a rated finish applied (or repaired) both members' ratings. Must not throw. */
   onRatingsApplied?(session: LiveSession, applied: RatingsApplied): void;
+  /**
+   * P12 (phase-12 plan §8.5): a committed finish of a tournament game (session.ids.tournament set): the arena runtime
+   * applies the statement's tournament block to its standings mirror and answers `game:result.tournament`.
+   */
+  onTournamentFinish?(session: LiveSession, out: FinishGameResult): Promise<GameResultTournament | null>;
 }
 
 export interface OutboxPersistence extends LivePersistence {
@@ -530,8 +537,16 @@ export function createOutboxPersistence(deps: OutboxDeps): OutboxPersistence {
       const committed = out.finished || !out.conflict;
       const analysis = finishAnalysisOf(out, s.moves.length);
       const ratings = committed && rating && plan ? await settleRatings(session, rating, plan, out, result) : null;
+      let tournament: GameResultTournament | null = null;
+      if (committed && session.ids.tournament && deps.onTournamentFinish) {
+        try {
+          tournament = await deps.onTournamentFinish(session, out);
+        } catch (error) {
+          log.error("tournament finish hand-off failed", { game: session.ref }, error);
+        }
+      }
       if (committed) endCommitted(session, { kind: "finish", analysis });
-      return { committed, analysis, ratings };
+      return { committed, analysis, ratings, tournament };
     },
 
     async abort(session, result: GameResult, abortedBy: AbortedBy) {

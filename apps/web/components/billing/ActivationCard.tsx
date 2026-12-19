@@ -261,7 +261,10 @@ export function ActivationCard(props: ActivationCardProps) {
       data-testid="activation-card"
       data-state={phase}
       data-kind={kind}
-      onFocusCapture={countdownActive ? props.onCountdownPause : undefined}
+      // The card's own focus move to the h1 (on the phase change to success) is not the member's: it must not pause the
+      // countdown, or a checkout never leaves this page by itself (P12 INTEGRATE-FULL, regression: activation-countdown-
+      // paused-by-heading-focus). Focus on the actions (Tab, a click) still pauses it.
+      onFocusCapture={countdownActive ? (e) => (e.target === heading.current ? undefined : props.onCountdownPause?.()) : undefined}
       onBlurCapture={countdownActive ? props.onCountdownResume : undefined}
       onPointerEnter={countdownActive ? props.onCountdownPause : undefined}
       onPointerLeave={countdownActive ? props.onCountdownResume : undefined}

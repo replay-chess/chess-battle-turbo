@@ -40,7 +40,19 @@ test.describe("notification prompt", { tag: [P10, "@state:V3NotifPrompt.ask", "@
     await expect(body).toContainText("One reminder a day at most, plus the things you pick.");
     await expect(page.getByTestId("prompt-daily")).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("prompt-challenge")).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByTestId("prompt-tournament")).toHaveCount(0);
+    // P12 (D12-19; verify-1 tests-quality finding 5): the "Tournament starts" toggle follows the viewer's server-evaluated
+    // `tournaments-v3` (tournament-rows.ts); when shown it starts from the stored channel and its change is stored below.
+    const tournamentsOn = await page.evaluate(async () => {
+      const res = (await (await fetch("/api/me")).json()) as { data?: { flags?: Record<string, boolean> } };
+      return res.data?.flags?.["tournaments-v3"] === true;
+    });
+    await expect(page.getByTestId("prompt-tournament")).toHaveCount(tournamentsOn ? 1 : 0);
+    if (tournamentsOn) {
+      // It starts from the member's stored channel (on by default) and its value is stored: turned off here.
+      await expect(page.getByTestId("prompt-tournament")).toHaveAttribute("aria-checked", "true");
+      await page.getByTestId("prompt-tournament").click();
+      await expect(page.getByTestId("prompt-tournament")).toHaveAttribute("aria-checked", "false");
+    }
     await page.getByTestId("prompt-challenge").click();
 
     await page.getByTestId("prompt-turn-on").click();
@@ -56,22 +68,43 @@ test.describe("notification prompt", { tag: [P10, "@state:V3NotifPrompt.ask", "@
     await expect(page.getByTestId("channel-challenge-push")).toHaveAttribute("aria-checked", "false");
     await expect(page.getByTestId("settings-save-pill")).toHaveAttribute("data-state", "saved", { timeout: 15_000 });
     const stored = await withE2eDb(async (db) => {
-      const rows = await db.$queryRaw<{ c: { push: boolean } | null }[]>`
-        SELECT s.prefs->'notifications'->'channels'->'challenge' AS c FROM user_settings s JOIN users u ON u.id = s."userId" WHERE u.email = ${me.email}`;
-      return rows[0]?.c ?? null;
+      const rows = await db.$queryRaw<{ c: { push: boolean } | null; t: { push: boolean } | null }[]>`
+        SELECT s.prefs->'notifications'->'channels'->'challenge' AS c, s.prefs->'notifications'->'channels'->'tournament_start' AS t
+          FROM user_settings s JOIN users u ON u.id = s."userId" WHERE u.email = ${me.email}`;
+      return rows[0] ?? null;
     });
-    expect(stored).toMatchObject({ push: false });
+    expect(stored?.c).toMatchObject({ push: false });
+    if (tournamentsOn) expect(stored?.t).toMatchObject({ push: false });
   });
 
   test("Not now closes it and snoozes the prompt for 30 days; Back closes it", { tag: ["@state:V3NotifPrompt.ask"] }, async ({ page, context, leasePersona, baseURL }) => {
     test.setTimeout(180_000);
     const me = await leasePersona("p10-notify");
+    // P12 (verify-2 tests-quality 6): the stored "Tournament starts" push is OFF before the prompt opens, so the toggle
+    // must start off; a toggle that always starts on (the mirror of the bug FIX-1 found) fails here.
+    const stored = await withE2eDb((db) =>
+      db.$executeRawUnsafe(
+        `UPDATE user_settings s SET prefs = jsonb_set(
+            jsonb_set(jsonb_set(COALESCE(s.prefs, '{}'::jsonb), '{notifications}', COALESCE(s.prefs->'notifications', '{}'::jsonb)),
+                      '{notifications,channels}', COALESCE(s.prefs->'notifications'->'channels', '{}'::jsonb)),
+            '{notifications,channels,tournament_start}',
+            COALESCE(s.prefs->'notifications'->'channels'->'tournament_start', '{}'::jsonb) || '{"push": false}'::jsonb)
+          FROM users u WHERE u.id = s."userId" AND lower(u.email) = lower($1)`,
+        me.email,
+      ),
+    );
+    expect(stored, "the persona has its settings row").toBe(1);
     // The member has not answered the browser yet (permission "default"; never asked in this test).
     await grantNotifications(context, baseURL);
     await signIn(page, me.email, "", { landing: "/settings/notifications" });
     await openNotifications(page);
     await page.getByTestId("push-enable").click();
     await expect(page.getByTestId("notif-prompt-body")).toHaveAttribute("data-state", "ask");
+    const tournamentsOn = await page.evaluate(async () => {
+      const res = (await (await fetch("/api/me")).json()) as { data?: { flags?: Record<string, boolean> } };
+      return res.data?.flags?.["tournaments-v3"] === true;
+    });
+    if (tournamentsOn) await expect(page.getByTestId("prompt-tournament")).toHaveAttribute("aria-checked", "false");
     await page.goBack();
     await expect(page.getByTestId("notif-prompt")).toHaveCount(0);
     await expect(page).toHaveURL(/\/settings\/notifications$/);
