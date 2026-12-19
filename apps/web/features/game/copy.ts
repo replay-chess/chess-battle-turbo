@@ -317,6 +317,10 @@ export function graceSecondsOf(graceEndsAt: number | null | undefined, serverNow
 export const ZONE = {
   loading: "Loading game",
   waitingLabel: "Waiting for opponent",
+  /** fix-r13 item 3: the friend joined through the link but has not connected (the challenge can't be cancelled now). */
+  friendJoined: (name: string | null) =>
+    `${name ?? "Your friend"} has joined. The game starts when they connect. If they never do, it is cancelled automatically (after 30 minutes at the earliest).`,
+  cancelFailed: "Couldn't cancel the challenge. Try again.",
   waitingBody: (study: boolean) =>
     study
       ? "Send this link. The game starts with a 30 s study phase when they join."

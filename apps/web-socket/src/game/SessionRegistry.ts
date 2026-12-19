@@ -52,6 +52,9 @@ function seatOf(p: LiveGameRecord["white"], snapshotName: string | null, snapsho
   return { ref: p.ref, name: p.name, avatarUrl: p.avatarUrl, rating: p.rating };
 }
 
+
+/** fix-r13 item 3: a seated creator's join re-reads an empty seat at most this often per game. */
+export const SEAT_REFRESH_MS = 5_000;
 export function seatsOf(r: LiveGameRecord): { seats: ServerGame["seats"]; userIds: SessionIds["userIds"] } {
   return {
     seats: { w: seatOf(r.white, r.whiteName, r.whiteRating), b: seatOf(r.black, r.blackName, r.blackRating) },
@@ -336,6 +339,9 @@ export class SessionRegistry {
   private readonly moveListeners = new Map<string, Set<(session: LiveSession) => void>>();
   private readonly endListeners = new Map<string, Set<(session: LiveSession) => void>>();
 
+  /** fix-r13: when each game's row was last read (load or seat refresh). */
+  private readonly seatReadAt = new Map<string, number>();
+
   constructor(private readonly deps: RegistryDeps) {
     this.sessionDeps = {
       ...deps,
@@ -442,6 +448,7 @@ export class SessionRegistry {
 
   private async load(ref: string): Promise<OpenResult> {
     const record = await this.deps.persistence.load(ref);
+    this.seatReadAt.set(ref, this.deps.now());
     const again = this.sessions.get(ref);
     if (again) return { ok: true, session: again };
     if (!record) {
@@ -532,12 +539,32 @@ export class SessionRegistry {
     return session.sideOf(userRef);
   }
 
+  /**
+   * fix-r13 item 3 (staging 6707e9a3: the friend joined through the web while the creator's page was open, never
+   * connected, and the creator kept seeing "Not joined yet" and a Cancel Challenge the server refused): a seated player
+   * joining a `waiting` game with an empty seat re-reads the row (one query) and adopts the seats, so their screen
+   * names the friend who joined.
+   */
+  async refreshEmptySeat(session: LiveSession): Promise<void> {
+    const s = session.state;
+    if (s.phase !== "waiting" || (s.seats.w.ref && s.seats.b.ref)) return;
+    // At most one re-read per SEAT_REFRESH_MS per game (a rejoin storm, or a join right after the load, reads nothing).
+    const now = this.deps.now();
+    if (now - (this.seatReadAt.get(session.ref) ?? 0) < SEAT_REFRESH_MS) return;
+    this.seatReadAt.set(session.ref, now);
+    const record = await this.deps.persistence.load(session.ref);
+    if (!record || session.isDestroyed) return;
+    const { seats, userIds } = seatsOf(record);
+    if (session.state.phase === "waiting") session.updateSeats(seats, userIds);
+  }
+
   /** Remembers the parent of a rematch created by this process. */
   noteRematch(childRef: string, parentRef: string): void {
     this.rematchParents.set(childRef, parentRef);
   }
 
   evict(ref: string): void {
+    this.seatReadAt.delete(ref);
     const session = this.sessions.get(ref);
     if (!session) return;
     this.sessions.delete(ref);

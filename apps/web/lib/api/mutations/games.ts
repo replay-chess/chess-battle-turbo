@@ -150,7 +150,14 @@ export function useCancelLegacyChallenge() {
     mutationFn: async (gameReferenceId: string) => {
       await api("/api/chess/cancel-game", { method: "POST", body: { gameReferenceId } });
     },
-    onSettled: () => router.push("/play"),
+    // fix-r13 item 3 (staging 6707e9a3: a 409 already_started still went to /play, leaving the game in progress with the
+    // creator nowhere near it): only a cancelled challenge leaves; a refusal stays on the game (the zone says why).
+    onSuccess: () => router.push("/play"),
     meta: { object: "the challenge", errorUi: "inline" },
   });
+}
+
+/** The cancel was refused because the friend already joined (409 `already_started`). */
+export function friendAlreadyJoined(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 409;
 }

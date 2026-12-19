@@ -48,6 +48,30 @@ describe("game:join", () => {
     void b;
   });
 
+  // fix-r13 item 3 (staging 6707e9a3): the friend joined through the web (POST /api/chess/join) after the creator's
+  // session was loaded and never connected; the creator kept seeing an empty seat and a Cancel Challenge the server
+  // refused. The creator's next join (at most once per SEAT_REFRESH_MS) re-reads the row and names the friend.
+  test("a seated creator's join re-reads an empty seat the friend filled on the web (at most once per 5 s)", async () => {
+    const [a, b] = [user("crea"), user("frnd")];
+    const game = server.persistence.add(record({ white: a, black: null }));
+    const A = await connect(server.url, a);
+    const first = await cmd(A.socket, "game:join", { ref: game.ref });
+    assert.equal(first.ok, true);
+    server.persistence.add({ ...record({ ref: game.ref, white: a, black: b }), id: game.id });
+    const loads = server.persistence.loads;
+    const A2 = await connect(server.url, a);
+    const soon = await cmd(A2.socket, "game:join", { ref: game.ref });
+    assert.equal(soon.ok, true);
+    assert.equal(server.persistence.loads, loads, "right after the load: no re-read");
+    await delay(5_100);
+    const A3 = await connect(server.url, a);
+    const later = await cmd(A3.socket, "game:join", { ref: game.ref });
+    assert.equal(later.ok, true);
+    assert.equal(server.persistence.loads, loads + 1, "one re-read");
+    assert.equal(later.state.players.b.ref, b.ref, "the friend's seat is filled");
+    assert.equal(later.state.phase, "waiting", "still waiting for the friend to connect");
+  });
+
   test("concurrent first joins share one load", async () => {
     const [a, b] = [user("a"), user("b")];
     const game = server.persistence.add(record({ white: a, black: b }));

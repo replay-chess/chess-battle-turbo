@@ -76,6 +76,9 @@ export const gameCommands: CommandTable = {
       const side = await ctx.registry.refreshSeats(session, userRef);
       if (!side) return fail("forbidden");
       seatFilled = true;
+    } else {
+      // fix-r13 item 3: the seated creator learns of a friend who joined through the web (one re-read, waiting only).
+      await ctx.registry.refreshEmptySeat(session);
     }
     if (!socket.connected) return fail("internal");
     const ack = attachPlayer(ctx, socket, session);
