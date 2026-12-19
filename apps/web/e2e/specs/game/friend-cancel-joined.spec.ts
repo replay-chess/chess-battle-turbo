@@ -5,6 +5,7 @@
 // after the friend joined is told so instead of being offered a cancel the server refuses.
 // Data: seats A and B; the legacy friend create and join (`POST /api/chess/create-game`, `/api/chess/join`) as the
 // tester's clients made them; B never opens a socket.
+import { dbFixtureUnavailable, endStaleLiveGames } from "../../fixtures/db";
 import { createFriendGame, expect, test } from "../../fixtures/games";
 import { p2 } from "./tags";
 
@@ -13,7 +14,10 @@ test.describe("friend game: cancel after the friend joined", { tag: p2("@local-o
     test.setTimeout(240_000);
     const a = await seat("A");
     const b = await seat("B");
+    // The game this test leaves in progress (B never connects) is ended here before and after.
+    if (!dbFixtureUnavailable()) await endStaleLiveGames([process.env.E2E_USER_A_EMAIL!, process.env.E2E_USER_B_EMAIL!]);
     const ref = await createFriendGame(a, { incrementSeconds: 0 });
+    test.info().attach("ref", { body: ref });
     await a.open(ref);
     await a.waitPhase("waiting", 120_000);
     await expect(a.byTestId("cancel-challenge")).toBeVisible();
@@ -40,5 +44,6 @@ test.describe("friend game: cancel after the friend joined", { tag: p2("@local-o
     await a.waitPhase("waiting", 60_000);
     await expect(a.page.getByTestId("waiting-joined").filter({ visible: true })).toContainText("has joined", { timeout: 30_000 });
     await expect(a.byTestId("cancel-challenge")).toHaveCount(0);
+    if (!dbFixtureUnavailable()) await endStaleLiveGames([process.env.E2E_USER_A_EMAIL!, process.env.E2E_USER_B_EMAIL!]);
   });
 });
