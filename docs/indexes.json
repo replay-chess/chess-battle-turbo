@@ -143,6 +143,15 @@
       "explain": "Index Scan using idempotency_keys_createdAt_idx"
     },
     {
+      "name": "audit_logs_category_at_idx",
+      "table": "audit_logs",
+      "columns": ["category", "at DESC"],
+      "protected": true,
+      "phase": "P13",
+      "query": "opsFreshness (daily cron): SELECT at, meta… FROM audit_logs WHERE category = 'SYSTEM' AND action = 'backup.completed' ORDER BY at DESC LIMIT 2",
+      "explain": "Index Scan using audit_logs_category_at_idx (scripts/explain-hot-queries.ts P13 row)"
+    },
+    {
       "name": "jobs_ready_idx",
       "table": "jobs",
       "columns": [

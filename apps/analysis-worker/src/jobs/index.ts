@@ -23,6 +23,9 @@ import { r2SweepHandler } from "./account/r2-sweep";
 import { notifyDispatchHandler } from "./notify/dispatch";
 import { notifyRemindersHandler } from "./notify/reminders";
 import { notifyWeeklyHandler } from "./notify/weekly";
+// P13 (phase-13 plan §7.6): the nightly BACKUP (I/O lane), registered when its settings are complete.
+import { backupHandler, type BackupDeps } from "./backup";
+import { backupConfigured } from "../config/env";
 
 export interface HandlerDeps extends AnalyzeDeps {
   store: AnalyzeDeps["store"] & LegendCompareStore;
@@ -40,6 +43,8 @@ export interface HandlerDeps extends AnalyzeDeps {
    * on, so with the flag off there is nothing of these kinds to claim; without the deps the rows wait.
    */
   account?: AccountDeps;
+  /** P13: BACKUP's settings (config/env.ts parseBackupSettings); without a complete set the rows wait. */
+  backup?: BackupDeps;
 }
 
 export function defaultHandlers(deps: HandlerDeps): HandlerMap {
@@ -96,6 +101,7 @@ export function defaultHandlers(deps: HandlerDeps): HandlerMap {
           DODO_CUSTOMER_SYNC: accountSyncHandler(deps.account),
         }
       : {}),
+    ...(deps.backup && backupConfigured(deps.backup.settings) ? { BACKUP: backupHandler(deps.backup) } : {}),
   };
 }
 

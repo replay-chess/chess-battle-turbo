@@ -1,0 +1,89 @@
+{
+  "$comment": "Launch variant Launch A (P1-P5, P7, a thin P10 and a thin P11), phase-13 plan section 2.4 / D20 and feasibility section 8. Reconstructed on this tree (f2ac48ad + P13) by applying the folders in order to a scratch Postgres 17 after the 17 baseline folders (P13-D1, 2026-12-15): rows 1-7, 9, 12 (P10, whole folders: the thin P10 would ship the same files unless they are split), 13 (C3/C3v), 14 (P11) and 16, PLUS row 11 20261118090000_m9_play_challenges_ratings, because it creates user_settings, which 20261202100100_m10_account_area alters (without it that folder fails with relation user_settings does not exist). Rows 8 (P6), 10 (P8) and 15 (P12) are absent. Catalogue URLs stay 200 on the same path (class ok; a 308 is accepted too); legacy pages are smoke-checked for 200 only. If Launch A is chosen at T-21 d (OD-21), re-derive this list on the Launch A SHA.",
+  "id": "launch-a",
+  "migrations": [
+    "20261103000000_m1_rate_limits_webhook_events",
+    "20261106000000_m2a_game_status_aborted",
+    "20261106000100_m2_play_model",
+    "20261106000200_m2i_idempotency_keys",
+    "20261111000000_m3_analysis_review",
+    "20261112000000_m4a_game_enum_safety",
+    "20261112000100_m4_import_onboarding",
+    "20261112000200_m4v_validate_linked_account_fk",
+    "20261113000100_m4p_purge_survivors",
+    "20261113000200_m4q_purge_resets",
+    "20261113000300_m4r_pending_checkout_url",
+    "20261113000400_m4s_purge_by_link",
+    "20261113000500_m4t_purge_lock_order",
+    "20261114000000_m5a_jobkind_extract_mistakes",
+    "20261114000100_m5_training",
+    "20261114000200_m5b_training_day_zone",
+    "20261114000300_m5c_purge_mistake_bank",
+    "20261118070000_m7_coach",
+    "20261118090000_m9_play_challenges_ratings",
+    "20261119110000_m11_consent_support",
+    "20261201000000_m7b_coach_review_text_budget",
+    "20261202100000_m10a_job_kinds",
+    "20261202100100_m10_account_area",
+    "20261202100200_c3_user_fk_set_null",
+    "20261202100300_c3v_validate_user_fks",
+    "20261202100400_m10_export_coach_threads",
+    "20261202100500_m10_billing_order",
+    "20261216100000_m13a_jobkind_backup",
+    "20261216100100_m13b_schema_head_fn"
+  ],
+  "backfills": [
+    "system-users",
+    "play-columns",
+    "onboarding",
+    "trial-ledger",
+    "linked-accounts",
+    "opening-epd",
+    "account-backfills",
+    "clerk-claims",
+    "reconcile-billing",
+    "bank-weakness",
+    "legacy-analysis",
+    "first-imports",
+    "posthog-alias"
+  ],
+  "flags": [
+    "shell-v3",
+    "live-protocol-v2",
+    "game-v3",
+    "review-v3",
+    "analysis-redirect",
+    "import-v3",
+    "onboarding-v3",
+    "train",
+    "home",
+    "coach",
+    "account-v3"
+  ],
+  "smokeTags": [
+    "@prod-smoke",
+    "@smoke-public",
+    "@smoke-auth",
+    "@smoke-system",
+    "@smoke-member",
+    "@smoke-legacy"
+  ],
+  "urlClasses": {
+    "sitemap-static": ["ok"],
+    "sitemap-legends": ["ok", "moved"],
+    "sitemap-openings": ["ok", "moved"],
+    "legacy-analysis": ["moved", "gated"],
+    "legacy-profile": ["ok", "moved"],
+    "legacy-position": ["ok", "moved"],
+    "legacy-try": ["ok", "moved"],
+    "legacy-game": ["gated"],
+    "legacy-join": ["ok", "gated"],
+    "legacy-tournament": ["ok", "gated"]
+  },
+  "lockTimeoutWaivers": [
+    "20261202100500_m10_billing_order"
+  ],
+  "reasons": {
+    "20261202100500_m10_billing_order": "P10 file without SET lock_timeout (two nullable ADD COLUMNs and one index on users, about 104 rows on production). Existing migrations are never edited; it runs inside the window while the maintenance gate holds all traffic, so nothing else waits on the lock. Owner confirms at T-21 d (preflight rule 4)."
+  }
+}

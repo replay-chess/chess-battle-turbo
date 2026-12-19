@@ -17,6 +17,8 @@ import { p10Housekeeping } from "./p10-housekeeping";
 import { p10Milestones } from "./p10-milestones";
 import { p10Reminders } from "./p10-reminders";
 import { p10Weekly } from "./p10-weekly";
+// P13 (phase-13 plan §7.6): the nightly BACKUP rows (only with BACKUP_ENABLED).
+import { backupSlice } from "./backup";
 import type { RecurringSlice } from "./types";
 
 export const RECURRING_SLICES: readonly RecurringSlice[] = [
@@ -35,6 +37,7 @@ export const RECURRING_SLICES: readonly RecurringSlice[] = [
   p10Reminders,
   p10Weekly,
   p10Milestones,
+  backupSlice(),
   housekeepingPlan,
 ];
 

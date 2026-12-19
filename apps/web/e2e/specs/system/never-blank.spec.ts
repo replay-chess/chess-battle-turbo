@@ -13,8 +13,10 @@ import { startSlowDocumentProxy } from "../../fixtures/slow-document";
 import { WEB_PORT } from "../../fixtures/socket-server";
 import { expect, test } from "../../fixtures/games";
 
+const HUB_ROUTE = "/play/online?tc=5%2B3&pos=start&color=random";
+
 const ROUTES = [
-  "/play/online?tc=5%2B3&pos=start&color=random",
+  HUB_ROUTE,
   "/home",
   "/play?tab=friend",
   "/train",

@@ -112,6 +112,12 @@ jobs:
           pnpm --filter analysis-worker test
           pnpm --filter @repo/domain test
 
+      - name: Root ops and db unit tests (phase-13 launch tooling; DB-backed files skip without TEST_DATABASE_URL)
+        run: pnpm test:ops
+
+      - name: Env manifest against the code, turbo.json and the OCI env examples (names only; phase-13 check-env)
+        run: pnpm --filter web exec tsx scripts/launch/check-env.ts --scan scripts/ops --scan scripts/db
+
       - name: Lint the P3, P4 and P5 packages (--max-warnings 0)
         run: |
           pnpm --filter @repo/chess-analysis lint
@@ -173,7 +179,7 @@ jobs:
       - name: Bundle budget (blocking; +25 kB shared, no zod or Query devtools in client chunks)
         run: node apps/web/scripts/check-bundle-budgets.mjs --json bundle-report.json
 
-      - name: Caddy routes per compose profile (worker routes only on the worker box)
+      - name: Caddy routes per worker upstream (worker routes only where WORKER_UPSTREAM is set)
         run: deploy/oci/check-caddy-routes.sh
 
       - name: OWNERS report (report-only until P4)
@@ -290,6 +296,15 @@ jobs:
           pnpm --filter @repo/db exec tsx scripts/check-p4-preconditions.ts --url "$DATABASE_URL" --expect-m4
           echo "TEST_APP_DATABASE_URL=postgresql://replay_app:$APP_PW@localhost:5432/replay" >> "$GITHUB_ENV"
           echo "TEST_WORKER_DATABASE_URL=postgresql://replay_worker:$WK_PW@localhost:5432/replay" >> "$GITHUB_ENV"
+      - name: Phase 13 roles (replay_backup.sql, replay_app.p13.sql)
+        # replay_backup: the backup worker's read-only role (pg_dump); replay_app.p13: EXECUTE on schema_head() for the
+        # deep health check (apps/web/test/api/health-schema.int.test.ts).
+        run: |
+          BK_PW=$(openssl rand -hex 16)
+          echo "::add-mask::$BK_PW"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v bk_password="$BK_PW" -f packages/db/scripts/roles/replay_backup.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_app.p13.sql
+          echo "TEST_BACKUP_DATABASE_URL=postgresql://replay_backup:$BK_PW@localhost:5432/replay" >> "$GITHUB_ENV"
       - name: Hot-query gate (index existence + EXPLAIN, phase-02 plan 9.2)
         # docs/indexes.json names must exist; the P2 hot queries must not Seq Scan games/game_players or Sort
         # game_players (planned with seqscan/sort off, so a tiny CI database still proves the index path).
@@ -301,6 +316,15 @@ jobs:
         run: pnpm --filter web exec tsx scripts/explain-hot-queries.ts
       - name: Integration tests (every *.int.test.ts in every package)
         run: pnpm -r test:int
+      - name: Root ops and db integration tests (phase-13 launch tooling, one file at a time)
+        # scripts/{ops,db}/*.int.test.ts live outside the packages (pnpm -r does not see them). psql is on PATH (above);
+        # the Caddy test uses a local caddy binary or an already-present caddy:2-alpine image and says so when neither.
+        run: |
+          shopt -s nullglob
+          for f in scripts/ops/*.int.test.ts scripts/db/*.int.test.ts; do
+            echo "── $f"
+            pnpm exec tsx --test "$f"
+          done
       - name: Postgres part of the webhook claim test
         run: pnpm --filter web exec tsx --test lib/webhooks/record.test.ts
       - name: P3 perf seed (the 2,000-row member) and the P3 EXPLAIN gate (phase-03 plan §12.7 "Query plans")
@@ -736,6 +760,49 @@ jobs:
           E2E_PHASES: "12"
           FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,play-hub-v3:on,online-legend-pool:on
         run: pnpm --filter web exec playwright test --project=chromium --project=webkit-iphone --workers=2
+      - name: Keep the P12 step's report and results (the P13 launch-edge steps write the same folders)
+        if: success() || failure()
+        working-directory: apps/web
+        run: |
+          if [ -d playwright-report ]; then mv playwright-report playwright-report-p12; fi
+          if [ -d test-results ]; then mv test-results test-results-p12; fi
+      - name: P13 launch-edge build (NEXT_PUBLIC_LAUNCH_EDGE=on, its own dist dir)
+        # phase-13 plan §12.2, §12.3 (QA package): the middleware rules, the legacy worker eviction and the welcome toast
+        # exist only in a build with the launch switch on; the main e2e build above keeps it off (the site as today).
+        if: success() || failure()
+        env:
+          NEXT_DIST_DIR: .next-edge
+          NEXT_PUBLIC_LAUNCH_EDGE: "on"
+        run: pnpm --filter web build
+      - name: P13 launch-edge authorisation rows and the ECO purge check over HTTP (signed out, against next start of the edge build)
+        if: success() || failure()
+        working-directory: apps/web
+        env:
+          NEXT_DIST_DIR: .next-edge
+        run: |
+          mkdir -p "$E2E_LOG_DIR"
+          pnpm start > "$E2E_LOG_DIR/next-start-launch-edge.log" 2>&1 &
+          echo $! > ../../next-start-edge.pid
+          for _ in $(seq 1 60); do curl -fsS http://localhost:3000/api/health > /dev/null && break; sleep 1; done
+          rc=0
+          AUTHZ_BASE_URL=http://localhost:3000 AUTHZ_LAUNCH_EDGE=1 pnpm exec tsx --test test/authz/launch-edge.authz.test.ts || rc=$?
+          # P13-K D-K4 (verify-1 tests F4): the ECO family pages must survive a catalogue tag purge (INTERNAL_API_SECRET
+          # is this job's random one, set above; the test skips without both variables).
+          ECO_REVALIDATE_BASE=http://localhost:3000 pnpm exec tsx --test test/integration/eco-revalidate.int.test.ts || rc=$?
+          kill "$(cat ../../next-start-edge.pid)" 2>/dev/null || true
+          pkill -f "next-server" 2>/dev/null || true
+          pkill -f "next start" 2>/dev/null || true
+          for _ in $(seq 1 20); do curl -fsS -o /dev/null http://localhost:3000 2>/dev/null || break; sleep 1; done
+          exit "$rc"
+      - name: P13 launch-edge e2e (the next. lane, tombstones, signed-in authz rows, welcome toast on devices, legacy SW)
+        # Member B's Clerk id becomes PRELAUNCH_ALLOWLIST (e2e/scripts/launch-edge-server.ts); member C is the member
+        # who is not on the list. Nothing creates or changes a Clerk user.
+        if: success() || failure()
+        env:
+          NEXT_DIST_DIR: .next-edge
+        run: >-
+          pnpm --filter web exec playwright test --project=launch-edge --project=launch-edge-desktop@125
+          --project=launch-edge-ipad-portrait --project=launch-edge-iphone --project=launch-edge-android --project=launch-edge-sw
       - name: Redact the server logs (the report below takes the authz walker's next start log)
         if: always()
         run: bash scripts/ci/diagnostics.sh redact
@@ -753,6 +820,8 @@ jobs:
             apps/web/playwright-report-p6/
             apps/web/playwright-report-p11/
             apps/web/playwright-report-p9/
+            apps/web/playwright-report-p11-sw/
+            apps/web/playwright-report-p12/
             apps/web/test-results/results.json
             apps/web/test-results-smoke/results.json
             apps/web/test-results-p5/results.json
@@ -762,6 +831,8 @@ jobs:
             apps/web/test-results-p6/results.json
             apps/web/test-results-p11/results.json
             apps/web/test-results-p9/results.json
+            apps/web/test-results-p11-sw/results.json
+            apps/web/test-results-p12/results.json
             ci-logs/next-start-authz.log
           retention-days: 14
           if-no-files-found: ignore

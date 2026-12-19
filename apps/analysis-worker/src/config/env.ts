@@ -27,6 +27,12 @@
 //   with APP_ENV=test; only some of the three VAPID_* names; a short UNSUBSCRIBE_SECRET / PUSH_CLICK_SECRET /
 //   HASH_PEPPER; a malformed ACCOUNT_DATA_KEYS ring; R2_ENDPOINT (the local S3 fake) with APP_ENV=production; only some
 //   of the R2 credentials; WEB_APP_URL not https in production; REMINDER_MAX_RUNS_PER_DAY outside 1..1440.
+// - P13 (phase-13 plan §7.6, §8.6; parseBackupSettings): BACKUP_ENABLED without the whole backup set
+//   (BACKUP_DATABASE_URL, BACKUP_AGE_RECIPIENT, R2_BACKUP_BUCKET/_ACCESS_KEY_ID/_SECRET_ACCESS_KEY/_ENDPOINT); only some
+//   of the R2_BACKUP_* names; BACKUP_DATABASE_URL as the owner role, on a Neon pooler host, or against the environment's
+//   database rules (as WORKER_DATABASE_URL); an age recipient that is not age1…; BACKUP_PREFIX neon/production outside
+//   production or anything else in production; R2_BACKUP_ENDPOINT that is not https://<account>.r2.cloudflarestorage.com
+//   in production.
 import {
   parseKeyRing,
   restrictKeyRing,
@@ -107,6 +113,151 @@ export interface WorkerEnv {
   coach: CoachSettings;
   /** P10 (phase-10 plan §7.8-7.10): the account and notification jobs' settings (deps.account). */
   account: AccountSettings;
+  /** P13 (phase-13 plan §7.6): the nightly BACKUP job (deps.backup). */
+  backup: BackupSettings;
+}
+
+/**
+ * P13 BACKUP settings (phase-13 plan §7.6, §8.6, D9; interface check N30, §7). Values are never logged;
+ * `describeBackup` prints names and states only.
+ */
+export interface BackupSettings {
+  /** BACKUP_ENABLED (default off): the `backup` slice plans the daily 21:00 UTC row only when on (prod worker only). */
+  enabled: boolean;
+  /** BACKUP_PREFIX: `neon/production` in production (the only value allowed there), `neon/dev` elsewhere by default. */
+  prefix: string;
+  /** BACKUP_DATABASE_URL: the direct (non-pooler) endpoint, role replay_backup; null = the job is not configured. */
+  databaseUrl: string | null;
+  /** BACKUP_AGE_RECIPIENT: the age public key (age1…); the private key stays offline with the owner. */
+  ageRecipient: string | null;
+  /** BACKUP_PG_DUMP_CMD (default `pg_dump`) as argv; locally a `docker exec … rc-p13-dev-pg pg_dump` wrapper. */
+  pgDumpCmd: string[];
+  /** BACKUP_PG_RESTORE_CMD (default `pg_restore`): used only for `--list` (the TOC check). */
+  pgRestoreCmd: string[];
+  /**
+   * R2_BACKUP_* (an Object R/W token scoped to the backup bucket); the shape of the worker's R2 client settings
+   * (r2/client.ts), so `r2Client()` caches one client for it. null = not configured.
+   */
+  r2: {
+    accountId: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    bucket: string;
+    privateBucket: null;
+    endpoint: string;
+  } | null;
+}
+
+/** The prefix production backups live under (D9: `replay-backups/neon/production/…`). */
+export const BACKUP_PREFIX_PRODUCTION = "neon/production";
+/** The default prefix outside production (a manual run on dev writes here, D9). */
+export const BACKUP_PREFIX_DEV = "neon/dev";
+
+/** Splits a command setting into argv (whitespace-separated; no shell, so no quoting or expansion). */
+export function commandArgv(raw: string | null, fallback: string, name: string): string[] {
+  const argv = (raw ?? fallback).split(/\s+/).filter(Boolean);
+  if (argv.length === 0) throw new EnvError(`${name} is empty`);
+  if (argv.some((a) => /[;&|`$<>\\]/.test(a))) throw new EnvError(`${name} must be a plain command and arguments (no shell syntax)`);
+  return argv;
+}
+
+/** Whether every value the BACKUP job needs is set (the handler is registered only then). */
+export function backupConfigured(b: BackupSettings): b is BackupSettings & {
+  databaseUrl: string;
+  ageRecipient: string;
+  r2: NonNullable<BackupSettings["r2"]>;
+} {
+  return b.databaseUrl !== null && b.ageRecipient !== null && b.r2 !== null;
+}
+
+/** BACKUP_ENABLED alone (the recurring slice reads only this; boot already parsed the whole set). */
+export function backupEnabled(raw: RawEnv): boolean {
+  return flag(raw, "BACKUP_ENABLED", false);
+}
+
+/** P13's backup settings (phase-13 plan §7.6). Exported for the tests and the recurring slice; loadEnv calls it. */
+export function parseBackupSettings(raw: RawEnv, appEnv: AppEnvName): BackupSettings {
+  const enabled = backupEnabled(raw);
+  const prefix = (str(raw, "BACKUP_PREFIX") ?? (appEnv === "production" ? BACKUP_PREFIX_PRODUCTION : BACKUP_PREFIX_DEV)).replace(/\/+$/, "");
+  if (!/^[a-z0-9][a-z0-9-]*(\/[a-z0-9][a-z0-9-]*)*$/.test(prefix)) throw new EnvError("BACKUP_PREFIX must be lower-case path segments like neon/dev");
+  if (appEnv === "production" && prefix !== BACKUP_PREFIX_PRODUCTION) {
+    throw new EnvError(`BACKUP_PREFIX must be ${BACKUP_PREFIX_PRODUCTION} with APP_ENV=production`);
+  }
+  if (appEnv !== "production" && prefix === BACKUP_PREFIX_PRODUCTION) {
+    throw new EnvError(`BACKUP_PREFIX ${BACKUP_PREFIX_PRODUCTION} is refused with APP_ENV=${appEnv} (its retention would delete production copies)`);
+  }
+
+  const databaseUrl = str(raw, "BACKUP_DATABASE_URL");
+  if (databaseUrl !== null) {
+    let parsed: URL;
+    try {
+      parsed = new URL(databaseUrl);
+    } catch {
+      throw new EnvError("BACKUP_DATABASE_URL does not parse");
+    }
+    if (parsed.protocol !== "postgres:" && parsed.protocol !== "postgresql:") throw new EnvError("BACKUP_DATABASE_URL must be a postgres:// URL");
+    if (parsed.searchParams.has("host") || parsed.searchParams.has("hostaddr")) throw new EnvError("BACKUP_DATABASE_URL must not override the host in its parameters");
+    const host = parsed.hostname.toLowerCase();
+    const role = decodeURIComponent(parsed.username);
+    const local = LOCAL_HOSTS.has(host);
+    if (appEnv !== "test" && OWNER_ROLES.has(role)) {
+      throw new EnvError(`BACKUP_DATABASE_URL uses the owner role ${role}: the dump runs as replay_backup`);
+    }
+    // pg_dump needs a session (SET, snapshot): a transaction-pooling endpoint breaks it.
+    if (host.includes("-pooler.")) throw new EnvError("BACKUP_DATABASE_URL must be the direct endpoint, not the pooler");
+    if ((appEnv === "dev" || appEnv === "local") && !local && !isDevHost(host)) {
+      throw new EnvError(`BACKUP_DATABASE_URL host ${host} is not a local Postgres or the dev endpoint (APP_ENV=${appEnv})`);
+    }
+    if (appEnv === "production" && isDevHost(host)) throw new EnvError("BACKUP_DATABASE_URL points a production backup at the dev endpoint");
+    if (appEnv === "test" && !local) throw new EnvError(`BACKUP_DATABASE_URL host ${host} is not local (APP_ENV=test)`);
+  }
+
+  const ageRecipient = str(raw, "BACKUP_AGE_RECIPIENT");
+  if (ageRecipient !== null && !/^age1(pq1)?[02-9ac-hj-np-z]{50,4000}$/.test(ageRecipient)) {
+    throw new EnvError("BACKUP_AGE_RECIPIENT must be an age public key (age1…)");
+  }
+
+  const r2Names = ["R2_BACKUP_BUCKET", "R2_BACKUP_ACCESS_KEY_ID", "R2_BACKUP_SECRET_ACCESS_KEY", "R2_BACKUP_ENDPOINT"] as const;
+  const r2Values = r2Names.map((n) => str(raw, n));
+  const r2Set = r2Values.filter((v) => v !== null).length;
+  if (r2Set !== 0 && r2Set !== r2Names.length) throw new EnvError(`${r2Names.join(", ")} go together`);
+  const [bucket, accessKeyId, secretAccessKey] = r2Values;
+  const endpoint = httpUrl(raw, "R2_BACKUP_ENDPOINT");
+  if (endpoint !== null) {
+    const url = new URL(endpoint);
+    const r2Host = url.protocol === "https:" && url.hostname.toLowerCase().endsWith(".r2.cloudflarestorage.com");
+    if (appEnv === "production" && !r2Host) throw new EnvError("R2_BACKUP_ENDPOINT must be https://<account>.r2.cloudflarestorage.com with APP_ENV=production");
+    if (!r2Host && !LOCAL_HOSTS.has(url.hostname.toLowerCase())) throw new EnvError("R2_BACKUP_ENDPOINT must be R2 or a local S3 fake");
+  }
+  if (bucket && !/^[a-z0-9][a-z0-9-]{2,62}$/.test(bucket)) throw new EnvError("R2_BACKUP_BUCKET is not a bucket name");
+
+  const settings: BackupSettings = {
+    enabled,
+    prefix,
+    databaseUrl,
+    ageRecipient,
+    pgDumpCmd: commandArgv(str(raw, "BACKUP_PG_DUMP_CMD"), "pg_dump", "BACKUP_PG_DUMP_CMD"),
+    pgRestoreCmd: commandArgv(str(raw, "BACKUP_PG_RESTORE_CMD"), "pg_restore", "BACKUP_PG_RESTORE_CMD"),
+    r2:
+      bucket && accessKeyId && secretAccessKey && endpoint
+        ? { accountId: "backup", accessKeyId, secretAccessKey, bucket, privateBucket: null, endpoint }
+        : null,
+  };
+  if (enabled && !backupConfigured(settings)) {
+    throw new EnvError("BACKUP_ENABLED needs BACKUP_DATABASE_URL, BACKUP_AGE_RECIPIENT and the R2_BACKUP_* names");
+  }
+  return settings;
+}
+
+/** What boot logs about the backup settings: names and states only, never a value. */
+export function describeBackup(b: BackupSettings): Record<string, string | boolean> {
+  return {
+    enabled: b.enabled,
+    configured: backupConfigured(b),
+    prefix: b.prefix,
+    r2: b.r2 === null ? "off" : b.r2.endpoint.includes(".r2.cloudflarestorage.com") ? "r2" : "override",
+    pgDump: b.pgDumpCmd[0] ?? "",
+  };
 }
 
 /**
@@ -561,6 +712,7 @@ export function loadEnv(raw: RawEnv = process.env): WorkerEnv {
     weakness: parseWeaknessSettings(raw, appEnv),
     coach: parseCoachSettings(raw, appEnv),
     account: parseAccountSettings(raw, appEnv),
+    backup: parseBackupSettings(raw, appEnv),
   };
 }
 

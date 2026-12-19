@@ -101,16 +101,21 @@ pnpm --filter analysis-worker test:int      # claim / reaper / outcome / plan / 
 Each integration file gets private copies of `jobs`, `game_analyses`, `shares` and the two limiter tables
 (`src/testing/pg.ts`), so the claim, the reaper, the prunes and the regrade sweep never touch another suite's rows.
 
-## Deploy (dev box only; task C7)
+## Deploy (task C7; production: phase-13 plan §7.7)
 
-`.github/workflows/deploy-oci.yml` builds `ghcr.io/<owner>/replay-chess-analysis-worker:<sha>` on pushes to `dev`
-only (Blacksmith arm runner) and writes `COMPOSE_PROFILES=worker`, `WORKER_IMAGE` and `.env.worker` (secret
-`WORKER_DEV_ENV_FILE`) into the dev bundle; the prod bundle gets none of them, so `main` never starts a worker.
+`.github/workflows/deploy-oci.yml` builds `ghcr.io/<owner>/replay-chess-analysis-worker:<sha>` (Blacksmith arm runner).
+On a push to `dev` it writes `COMPOSE_PROFILES=worker`, `WORKER_IMAGE` and `.env.worker` (secret `WORKER_DEV_ENV_FILE`)
+into the dev bundle, so the dev box runs the worker co-located. Production runs the worker on its own VM
+(`replay-chess-worker`, 10.42.0.30): `release-prod.yml` / `workflow_dispatch` with `environment: production` copies
+`deploy/oci/worker/docker-compose.yml` and `.env.worker` (secret `WORKER_ENV_FILE`) there; the production socket bundle
+never holds `COMPOSE_PROFILES` or `WORKER_IMAGE` (the deploy refuses them).
 `deploy/oci/docker-compose.yml` runs it in profile `worker` with `cgroup_parent: worker-idle.slice` (created by
 `deploy/oci/setup-server.sh --worker-slice`), `cpus: "0.75"`, 1 GB, the `worker_evalcache` volume, the `/ready`
 healthcheck and `stop_grace_period: 30s`. Caddy answers 401 to unsigned `/internal/analysis/*` and `/internal/metrics`
-and proxies the signed ones to `analysis-worker:3003`, only where the stack runs the `worker` profile (one Caddyfile
-for both boxes; elsewhere both paths answer 404: `deploy/oci/check-caddy-routes.sh`, run in CI). The image must stay
+and proxies the signed ones to `{$WORKER_UPSTREAM}` (`analysis-worker:3003` on the dev box, `10.42.0.30:3003` on
+production, where the worker is its own VM: `deploy/oci/worker/docker-compose.yml`); unset or empty, they answer 404
+(one Caddyfile for both boxes; `deploy/oci/check-caddy-routes.sh`, `scripts/ops/caddyfile.int.test.ts`). `GET /worker/ready` (unsigned) reaches the worker's
+`/ready` for the uptime monitor. The image must stay
 private (`NOTICE`): the workflow fails the deploy unless GHCR reports the package private. After `up -d` the workflow waits for the healthcheck (≤ 120 s),
 checks `cpu.idle = 1`, then runs `docker compose exec -T analysis-worker node dist/smoke.cjs`.
 

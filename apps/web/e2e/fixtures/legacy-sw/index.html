@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- SYNTHETIC FIXTURE (phase-13 interface check R5): a stand-in for a page of the pre-launch site. It does what every
+     page of the old bundle did for this test's purpose: register /sw.js and keep its localStorage keys. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Replay Chess (pre-launch, synthetic)</title>
+  </head>
+  <body>
+    <main data-testid="legacy-page">Replay Chess (pre-launch site, synthetic fixture)</main>
+    <script>
+      localStorage.setItem("chess-user-store", JSON.stringify({ state: { user: null, subscription: null }, version: 0 }));
+      localStorage.setItem("chess-data-store", JSON.stringify({ state: { legends: [], openings: [] }, version: 0 }));
+      localStorage.setItem("games_completed", "7");
+      localStorage.setItem("twitter_share_prompted", "true");
+      localStorage.setItem("twitter_share_snoozed_at", "5");
+      navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    </script>
+  </body>
+</html>

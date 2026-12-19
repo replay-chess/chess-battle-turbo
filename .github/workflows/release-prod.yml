@@ -1,0 +1,467 @@
+name: Release (production)
+
+# The production release pipeline (phase-13 plan §7.11, D22, §12.5): gate → db-migrate → deploy-oci → deploy-web →
+# smoke → finalize. Deploy-order rule: migrations and the post-migrate role set (order.json) run BEFORE any code is
+# deployed; the code of a release may read columns its own migrations add (the Phase 12 merge onto dev found the merged
+# clients failing on a database without M12), and every migration is expand-only, so the old code runs on the new schema. Production is deployed ONLY by this workflow (apps/web/vercel.json disables Git deployments of
+# `main`; deploy-oci.yml has no push-to-main trigger).
+#
+# Triggers: push to main (mode release) and workflow_dispatch { mode: release | launch, image_tag }. Mode `launch` is
+# the window run (docs/runbooks/launch.md): the window runner migrates the database itself, so db-migrate is skipped;
+# the OCI stacks are deployed stopped (start: false) and the web deployment is built and deployed without a domain
+# (the window attaches www.playchess.tech to it), so the smoke runs against the deployment URL.
+#
+# The gate repeats what the Vercel build skips (owner decision 2026-12: the Vercel build container skips lint, type
+# check and unused Sentry source maps for memory; functions are pinned to iad1 in apps/web/vercel.json): lint, type
+# check and the verify build with the BLOCKING bundle budgets run here, before anything is promoted. It also checks
+# ci.yml and the latest nightly.yml on dev at the same tree, the quarantine list, the contract-migration label, the
+# enum two-release rule (D22, apps/web/scripts/launch/check-enum-staging.ts) and journal compatibility
+# (apps/web-socket/test/journal-compat.int.test.ts against the previous production image tag's journals).
+#
+# Payments: no step here talks to the payment provider (the provider-neutral billing module is exercised by the smoke
+# through the app only).
+#
+# Secrets and variables (names only; environment `production` holds the production ones, with a required reviewer and
+# branch main only):
+#   gate           GITHUB_TOKEN (checks, actions: read)
+#   db-migrate     PROD_DIRECT_URL (Neon production branch, owner role, direct host), NEON_API_KEY; vars
+#                  NEON_PROD_PROJECT_ID, NEON_PROD_BRANCH_ID
+#   deploy-oci     deploy-oci.yml's own (OCI_HOST, OCI_WORKER_HOST, OCI_SSH_KEY, WS_ENV_FILE, WORKER_ENV_FILE)
+#   deploy-web     VERCEL_TOKEN; vars VERCEL_ORG_ID, VERCEL_PROJECT_ID (project `replay-chess`)
+#   smoke          VERCEL_AUTOMATION_BYPASS_SECRET (launch mode: the domain-less deployment is protected),
+#                  PROD_SMOKE_STORAGE_STATE (optional: the read-only smoke account's storageState, base64; the
+#                  signed-in probes skip without it); vars PROD_SMOKE_BASE_URL (default https://www.playchess.tech),
+#                  PROD_WS_ORIGIN (default https://ws-chess.playchess.tech)
+#   finalize       SENTRY_RELEASE_TOKEN, POSTHOG_PERSONAL_API_KEY; vars SENTRY_ORG, SENTRY_PROJECT_WEB,
+#                  POSTHOG_PROJECT_ID, POSTHOG_API_HOST
+# Nothing secret or personal lands in a log or an artifact (the repository is public): URLs with credentials are
+# never echoed, host names are masked, the smoke uploads its JSON results only (no traces, screenshots or videos).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "release (normal) or launch (the window run: no db-migrate, OCI stopped, web without a domain)"
+        type: choice
+        options: [release, launch]
+        default: release
+      image_tag:
+        description: "OCI image tag to deploy (empty: build this commit)"
+        type: string
+        default: ""
+
+concurrency:
+  group: release-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 24
+  NEXT_TELEMETRY_DISABLED: "1"
+  MODE: ${{ inputs.mode || 'release' }}
+
+jobs:
+  gate:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+      pull-requests: read
+    outputs:
+      prev_tag: ${{ steps.ctx.outputs.prev_tag }}
+      labels: ${{ steps.ctx.outputs.labels }}
+      schema_head: ${{ steps.ctx.outputs.schema_head }}
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+
+      - name: Release context (previous production tag, PR labels, schema head)
+        id: ctx
+        run: |
+          set -euo pipefail
+          prev=$(git tag --list 'prod-*' --merged HEAD --sort=-creatordate | head -n1 || true)
+          echo "prev_tag=$prev" >> "$GITHUB_OUTPUT"
+          labels=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq '[.[].labels[].name] | unique | join(",")' 2>/dev/null || true)
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
+          head=$(find packages/db/prisma/migrations -mindepth 1 -maxdepth 1 -type d -name '[0-9]*_*' -printf '%f\n' | sort | tail -n1)
+          echo "schema_head=$head" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE previous production tag=${prev:-none} labels=${labels:-none} schema head=$head"
+
+      - name: ci.yml green on this tree (dev), and the latest nightly.yml on dev at the same tree
+        run: |
+          set -euo pipefail
+          tree=$(git rev-parse 'HEAD^{tree}')
+          green_at_tree() { # green_at_tree <workflow file> <max runs to look at>
+            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/$1/runs?branch=dev&status=completed&per_page=$2" \
+              --jq '.workflow_runs[] | "\(.head_sha) \(.conclusion)"' | while read -r sha conclusion; do
+                t=$(git rev-parse "${sha}^{tree}" 2>/dev/null || true)
+                if [ "$t" = "$tree" ]; then echo "$conclusion"; break; fi
+              done
+          }
+          ci=$(green_at_tree ci.yml 100)
+          [ "$ci" = success ] || { echo "::error::no green ci.yml run on dev at this tree (found: ${ci:-none})"; exit 1; }
+          nightly=$(green_at_tree nightly.yml 30)
+          [ "$nightly" = success ] || { echo "::error::the latest nightly.yml on dev at this tree is not green (found: ${nightly:-none})"; exit 1; }
+          echo "ci.yml: success; nightly.yml: success (tree $tree)"
+
+      - name: Quarantine list has no expired entry (testing X14)
+        run: |
+          # shellcheck disable=SC2016 # the single-quoted program is JavaScript (template literals)
+          node -e '
+            const q = require("./apps/web/e2e/quarantine.json").entries ?? [];
+            const today = new Date().toISOString().slice(0, 10);
+            const expired = q.filter((e) => !e.expires || e.expires < today);
+            for (const e of expired) console.log(`::error::quarantine entry expired: ${e.testId} (${e.expires ?? "no date"})`);
+            console.log(`quarantine: ${q.length} entries, ${expired.length} expired`);
+            process.exit(expired.length ? 1 : 0);'
+
+      - name: No contract migration without the db-contract label
+        env:
+          PREV_TAG: ${{ steps.ctx.outputs.prev_tag }}
+          PR_LABELS: ${{ steps.ctx.outputs.labels }}
+        run: |
+          set -euo pipefail
+          base=${PREV_TAG:-$(git rev-list --max-parents=0 HEAD | tail -n1)}
+          contract=""
+          for f in $(git diff --name-only --diff-filter=A "$base" HEAD -- 'packages/db/prisma/migrations/*/migration.sql'); do
+            dir=$(basename "$(dirname "$f")")
+            if grep -qE '^--[[:space:]]*kind:[[:space:]]*contract' "$f" || [[ "$dir" =~ _c[0-9]+v?_ ]]; then contract="$contract $dir"; fi
+          done
+          if [ -n "$contract" ] && [[ ",$PR_LABELS," != *",db-contract,"* ]]; then
+            # The launch release (no prod-* tag yet) diffs from the root commit, so C3/C3v count here: launch.md T-3 d
+            # opens its PR with the label.
+            echo "::error::contract migration(s)$contract need the db-contract label on the PR (the launch release too: docs/runbooks/launch.md T-3 d)"; exit 1
+          fi
+          echo "contract migrations in this release:${contract:- none}"
+
+      - name: Enum two-release rule (D22)
+        if: steps.ctx.outputs.prev_tag != ''
+        env:
+          PREV_TAG: ${{ steps.ctx.outputs.prev_tag }}
+          PR_LABELS: ${{ steps.ctx.outputs.labels }}
+        run: pnpm --filter web exec tsx scripts/launch/check-enum-staging.ts --since "$PREV_TAG" --labels "$PR_LABELS"
+      - name: Enum two-release rule (first production release)
+        if: steps.ctx.outputs.prev_tag == ''
+        run: echo "No production tag yet (the launch) - every enum value ships with the launch SHA and no older production image exists (D22)."
+
+      - run: pnpm --filter @repo/db generate
+
+      - name: Type check (web, socket, worker and the packages)
+        run: |
+          pnpm --filter web check-types
+          pnpm --filter web-socket check-types
+          pnpm --filter analysis-worker check-types
+          pnpm --filter @repo/contracts check-types
+          pnpm --filter @repo/analytics check-types
+          pnpm --filter @repo/db check-types
+          pnpm --filter @repo/game-core check-types
+          pnpm --filter @repo/chess-fixtures check-types
+          pnpm --filter @repo/chess-analysis check-types
+          pnpm --filter @repo/chess-import check-types
+          pnpm --filter @repo/chess-training check-types
+          pnpm --filter @repo/domain check-types
+
+      - name: Lint (package lints --max-warnings 0, web lint delta)
+        run: |
+          pnpm --filter web-socket lint
+          pnpm --filter @repo/chess-analysis lint
+          pnpm --filter @repo/chess-import lint
+          pnpm --filter @repo/chess-training lint
+          pnpm --filter analysis-worker lint
+          pnpm --filter @repo/domain lint
+          node apps/web/scripts/lint-delta.mjs --all
+
+      - name: Verify build (production app env, launch switches on, dummy keys, no test hooks)
+        # The Vercel build skips these checks; this build is the one the budgets judge. Dummy keys only: nothing here
+        # may need a real Clerk instance, payment account or database.
+        env:
+          NEXT_PUBLIC_APP_ENV: production
+          NEXT_PUBLIC_LAUNCH_EDGE: "on"
+          NEXT_PUBLIC_PUBLIC_V3: "on"
+          NEXT_PUBLIC_CONSENT_BAR: "on"
+          NEXT_PUBLIC_PWA_V3: "on"
+          # P8's public catalogue switch (the slug 308s the URL parity requires) and a report endpoint, so the build the
+          # budgets judge carries the P8 pages and the report-only CSP header production has (verify-1 re-run N1, N5).
+          LEARN_PUBLIC_V3: "on"
+          CSP_REPORT_URI: https://csp-report.invalid/verify-build
+          NEXT_PUBLIC_POSTHOG_KEY: ""
+          NEXT_PUBLIC_SENTRY_DSN: ""
+          SENTRY_DSN: ""
+          NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
+          CLERK_SECRET_KEY: sk_test_ci_dummy_not_a_real_key
+          NEXT_PUBLIC_WEBSOCKET_URL: wss://ws-chess.playchess.tech
+          DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
+          DODO_PAYMENTS_ENVIRONMENT: test_mode
+        run: |
+          set -o pipefail
+          pnpm --filter web build 2>&1 | tee next-build.log
+      - name: Service worker routes and precache
+        run: |
+          node apps/web/scripts/check-sw-routes.mjs
+          node apps/web/scripts/check-sw-precache.mjs
+      - name: Bundle budget (blocking)
+        run: node apps/web/scripts/check-bundle-budgets.mjs --json bundle-report.json
+
+      - name: Journal compatibility (previous production image's journals restore on this build)
+        env:
+          PREV_TAG: ${{ steps.ctx.outputs.prev_tag }}
+        run: |
+          set -euo pipefail
+          command -v psql >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          pnpm --filter @repo/db migrate:deploy
+          RT_PW=$(openssl rand -hex 16)
+          echo "::add-mask::$RT_PW"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v rt_password="$RT_PW" -f packages/db/sql/roles.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p3.sql
+          for f in packages/db/scripts/roles/socket.p[0-9]*.sql; do [ "$f" = packages/db/scripts/roles/socket.p3.sql ] || psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"; done
+          export TEST_REALTIME_DATABASE_URL="postgresql://replay_realtime:$RT_PW@localhost:5432/replay"
+          # Release mode: the previous production image's journals must be in the fixture set (captured from that
+          # image before this release; docs/runbooks/launch.md "Journal fixtures"). Launch: every captured set.
+          if [ -n "$PREV_TAG" ]; then
+            prev_image=$(git rev-parse "${PREV_TAG}^{commit}")
+            export JOURNAL_COMPAT_REQUIRE="$prev_image"
+          fi
+          pnpm --filter web-socket exec tsx --test test/journal-compat.int.test.ts
+
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-gate-reports
+          path: |
+            next-build.log
+            bundle-report.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+  db-migrate:
+    needs: gate
+    if: (inputs.mode || 'release') != 'launch'
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 30
+    environment: production
+    env:
+      PROD_DIRECT_URL: ${{ secrets.PROD_DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @repo/db generate
+      - name: Allow-list the production direct host (masked)
+        run: |
+          set -euo pipefail
+          [ -n "$PROD_DIRECT_URL" ] || { echo "::error::PROD_DIRECT_URL is not set in the production environment"; exit 1; }
+          host=$(node -e 'console.log(new URL(process.env.PROD_DIRECT_URL).hostname)')
+          echo "::add-mask::$host"
+          echo "LAUNCH_ALLOWED_HOSTS=$host" >> "$GITHUB_ENV"
+      - name: Neon snapshot of the production branch before migrating
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROD_PROJECT_ID: ${{ vars.NEON_PROD_PROJECT_ID }}
+          NEON_PROD_BRANCH_ID: ${{ vars.NEON_PROD_BRANCH_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROD_PROJECT_ID" ] || [ -z "$NEON_PROD_BRANCH_ID" ]; then
+            echo "::error::NEON_API_KEY, NEON_PROD_PROJECT_ID and NEON_PROD_BRANCH_ID are required"; exit 1
+          fi
+          name="pre-release-${GITHUB_SHA::12}"
+          code=$(curl -sS -o snapshot.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $NEON_API_KEY" -H "Accept: application/json" \
+            "https://console.neon.tech/api/v2/projects/${NEON_PROD_PROJECT_ID}/branches/${NEON_PROD_BRANCH_ID}/snapshot?name=${name}")
+          case "$code" in 2*) echo "snapshot ${name} requested (HTTP $code)";; *) echo "::error::Neon snapshot failed (HTTP $code)"; exit 1;; esac
+          rm -f snapshot.json
+      - name: prisma migrate status (before)
+        run: |
+          DATABASE_URL="$PROD_DIRECT_URL" DIRECT_URL="$PROD_DIRECT_URL" pnpm --filter @repo/db exec prisma migrate status || true
+      - name: prisma migrate deploy (never migrate dev, never db push)
+        run: DATABASE_URL="$PROD_DIRECT_URL" DIRECT_URL="$PROD_DIRECT_URL" pnpm --filter @repo/db exec prisma migrate deploy
+      - name: Roles and grants after the migration (packages/db/sql/production/order.json, stage post-migrate)
+        run: pnpm tsx scripts/db/apply-roles.ts --url-env PROD_DIRECT_URL --stage post-migrate --apply --i-am-in-the-window
+      - name: Grants match the matrix
+        run: pnpm tsx scripts/db/check-grants.ts --url-env PROD_DIRECT_URL --i-am-in-the-window
+      - name: prisma migrate status (must be up to date)
+        run: |
+          set -o pipefail
+          DATABASE_URL="$PROD_DIRECT_URL" DIRECT_URL="$PROD_DIRECT_URL" pnpm --filter @repo/db exec prisma migrate status | tee status.txt
+          grep -q "Database schema is up to date" status.txt
+          rm -f status.txt
+
+  deploy-oci:
+    needs: [gate, db-migrate]
+    if: always() && needs.gate.result == 'success' && (needs.db-migrate.result == 'success' || needs.db-migrate.result == 'skipped')
+    # No `environment:` on a job that calls a reusable workflow: deploy-oci.yml's production jobs declare it.
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/deploy-oci.yml
+    secrets: inherit
+    with:
+      environment: production
+      image_tag: ${{ inputs.image_tag || '' }}
+      targets: socket,worker
+      start: ${{ (inputs.mode || 'release') != 'launch' }}
+      force: false
+
+  deploy-web:
+    needs: [gate, deploy-oci]
+    if: always() && needs.gate.result == 'success' && needs.deploy-oci.result == 'success'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 45
+    environment: production
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: vercel pull, build and deploy (prebuilt)
+        id: deploy
+        run: |
+          set -euo pipefail
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::error::VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID are required"; exit 1
+          fi
+          npx --yes vercel@65.7.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@65.7.0 build --prod --token="$VERCEL_TOKEN"
+          url=$(npx --yes vercel@65.7.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "deployed: $url (mode $MODE; in launch mode the project has no domain yet)"
+
+  smoke:
+    needs: [gate, deploy-web]
+    if: always() && needs.deploy-web.result == 'success'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    env:
+      PROD_SMOKE_EXPECT_SHA: ${{ github.sha }}
+      PROD_SMOKE_SCHEMA_HEAD: ${{ needs.gate.outputs.schema_head }}
+      PROD_WS_ORIGIN: ${{ vars.PROD_WS_ORIGIN || 'https://ws-chess.playchess.tech' }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      PROD_SMOKE_STORAGE_STATE_B64: ${{ secrets.PROD_SMOKE_STORAGE_STATE }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Target (www, or the deployment URL in launch mode)
+        env:
+          DEPLOY_URL: ${{ needs.deploy-web.outputs.url }}
+          BASE_URL_VAR: ${{ vars.PROD_SMOKE_BASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ "$MODE" = launch ]; then base="$DEPLOY_URL"; else base="${BASE_URL_VAR:-https://www.playchess.tech}"; fi
+          echo "PROD_SMOKE_BASE_URL=$base" >> "$GITHUB_ENV"
+          if [ -n "$PROD_SMOKE_STORAGE_STATE_B64" ]; then
+            mkdir -p "$RUNNER_TEMP/smoke" && printf '%s' "$PROD_SMOKE_STORAGE_STATE_B64" | base64 -d > "$RUNNER_TEMP/smoke/state.json"
+            # Mask every cookie value of the decoded session (GitHub masks only the registered base64 secret).
+            # shellcheck disable=SC2016 # the single-quoted program is JavaScript (a template literal)
+            node -e 'for (const c of require(process.argv[1]).cookies ?? []) if ((c.value ?? "").length >= 8) console.log(`::add-mask::${c.value}`)' "$RUNNER_TEMP/smoke/state.json"
+            echo "PROD_SMOKE_STORAGE_STATE=$RUNNER_TEMP/smoke/state.json" >> "$GITHUB_ENV"
+          fi
+      - name: Health (deep) and the schema head
+        run: |
+          set -euo pipefail
+          hdr=(); [ -n "$VERCEL_AUTOMATION_BYPASS_SECRET" ] && hdr=(-H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET")
+          curl -fsS "${hdr[@]}" "$PROD_SMOKE_BASE_URL/api/health?deep=1" -o health.json
+          # shellcheck disable=SC2016 # the single-quoted program is JavaScript (template literals)
+          node -e '
+            const h = require("./health.json").data ?? {};
+            const fail = (m) => { console.log(`::error::${m}`); process.exit(1); };
+            if (h.env !== "production") fail(`health env is ${h.env}`);
+            if (h.buildId !== process.env.PROD_SMOKE_EXPECT_SHA) fail(`buildId ${h.buildId} != ${process.env.PROD_SMOKE_EXPECT_SHA}`);
+            if (!h.db?.ok) fail("deep health: db not ok");
+            if (h.schema?.head !== process.env.PROD_SMOKE_SCHEMA_HEAD) fail(`schema.head ${h.schema?.head ?? "absent"} != ${process.env.PROD_SMOKE_SCHEMA_HEAD}`);
+            console.log(`health ok: env production, build ${h.buildId}, schema ${h.schema.head} (${h.schema.applied})`);'
+          rm -f health.json
+      - name: Socket and worker readiness
+        if: env.MODE != 'launch'
+        run: |
+          curl -fsS -o /dev/null "$PROD_WS_ORIGIN/ready"
+          curl -fsS -o /dev/null "$PROD_WS_ORIGIN/worker/ready"
+          echo "socket /ready and /worker/ready: 200"
+      - run: pnpm --filter web exec playwright install --with-deps chromium webkit
+      - name: Playwright @prod-smoke (prod-guard, telemetry-prod, public, redirects, authz probes)
+        run: pnpm --filter web exec playwright test -c playwright.prod.config.ts --grep @prod-smoke --retries=1
+      - if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: prod-smoke-results
+          # The redacted JSON results only (e2e/prod/lib/safe-reporter.ts: no call logs, headers, cookies or the bypass
+          # secret); no traces, screenshots or videos of production pages (public repository).
+          path: apps/web/test-results/prod-results.json
+          retention-days: 7
+          if-no-files-found: ignore
+
+  finalize:
+    needs: smoke
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_RELEASE_TOKEN }}
+      SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT_WEB }}
+      POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+      POSTHOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
+      POSTHOG_API_HOST: ${{ vars.POSTHOG_API_HOST || 'https://us.posthog.com' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - name: Sentry release finalize and deploy
+        run: |
+          set -euo pipefail
+          if [ -z "$SENTRY_AUTH_TOKEN" ] || [ -z "$SENTRY_ORG" ] || [ -z "$SENTRY_PROJECT" ]; then echo "::warning::Sentry release secrets not set: skipped"; exit 0; fi
+          npx --yes @sentry/cli@2.58.4 releases new "web@${GITHUB_SHA}" --project "$SENTRY_PROJECT"
+          npx --yes @sentry/cli@2.58.4 releases set-commits "web@${GITHUB_SHA}" --auto --ignore-missing
+          npx --yes @sentry/cli@2.58.4 releases finalize "web@${GITHUB_SHA}"
+          npx --yes @sentry/cli@2.58.4 releases deploys "web@${GITHUB_SHA}" new -e production
+      - name: PostHog annotation "Release <sha>"
+        run: |
+          set -euo pipefail
+          if [ -z "$POSTHOG_PERSONAL_API_KEY" ] || [ -z "$POSTHOG_PROJECT_ID" ]; then echo "::warning::PostHog annotation secrets not set: skipped"; exit 0; fi
+          # shellcheck disable=SC2016 # the single-quoted program is JavaScript (template literals)
+          body=$(node -e 'console.log(JSON.stringify({ content: `Release ${process.env.GITHUB_SHA.slice(0, 12)}${process.env.MODE === "launch" ? " (launch)" : ""}`, date_marker: new Date().toISOString(), scope: "project" }))')
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $POSTHOG_PERSONAL_API_KEY" -H "Content-Type: application/json" \
+            -d "$body" "$POSTHOG_API_HOST/api/projects/$POSTHOG_PROJECT_ID/annotations/")
+          case "$code" in 2*) echo "annotation written";; *) echo "::warning::PostHog annotation failed (HTTP $code)";; esac
+      - name: Production tag (the next release's enum and journal gates read it)
+        run: |
+          set -euo pipefail
+          tag="prod-$(date -u +%Y%m%d-%H%M%S)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "Production release ${GITHUB_SHA} (mode ${MODE}, run ${GITHUB_RUN_ID})" "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"
+          echo "tagged $tag"

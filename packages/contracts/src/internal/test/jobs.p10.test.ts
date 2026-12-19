@@ -29,7 +29,8 @@ import {
 
 describe("P10 job kinds and priorities", () => {
   it("m10a appends the six kinds after P5's EXTRACT_MISTAKES, in the migration's order", () => {
-    assert.deepEqual(JOB_KINDS.slice(-6), [
+    // P13's m13a appends BACKUP after them (jobs.test.ts).
+    assert.deepEqual(JOB_KINDS.slice(11, 17), [
       "MILESTONES_EVALUATE",
       "NOTIFY_DISPATCH",
       "NOTIFY_REMINDERS",
@@ -41,7 +42,8 @@ describe("P10 job kinds and priorities", () => {
 
   it("the worker runs the nine P10 kinds after every earlier phase's", () => {
     assert.equal(P10_JOB_KINDS.length, 9);
-    assert.deepEqual(RUN_JOB_KINDS.slice(-9), [...P10_JOB_KINDS]);
+    // P13's BACKUP follows them (jobs.p13.test.ts).
+    assert.deepEqual(RUN_JOB_KINDS.slice(-10, -1), [...P10_JOB_KINDS]);
     for (const k of P10_JOB_KINDS) {
       assert.ok((JOB_KINDS as readonly string[]).includes(k), k);
       assert.equal(PAYLOAD_V_MAX_OF[k], 1, k);

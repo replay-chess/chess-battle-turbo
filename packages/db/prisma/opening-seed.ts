@@ -3,11 +3,15 @@ import { Chess } from "chess.js";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
+import { resolveWriteTarget } from "../seed/target";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const prisma = new PrismaClient();
+// Launch guard (phase-13 plan §3.1 "verify the guard"; P13-D1 request): the Neon dev endpoint or a local Postgres only,
+// before the client exists; the client writes to exactly the checked URL.
+const target = resolveWriteTarget();
+const prisma = new PrismaClient({ datasourceUrl: target.url });
 
 interface ParsedOpening {
   eco: string;

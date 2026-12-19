@@ -9,12 +9,12 @@
 import { randomBytes } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import { JOB_PRIORITY, P3_JOB_KINDS, P4_JOB_KINDS, P5_JOB_KINDS, P6_JOB_KINDS, P7_JOB_KINDS, P10_JOB_KINDS, PAYLOAD_V_MAX, type JobKind } from "@repo/contracts/internal/jobs";
+import { JOB_PRIORITY, P3_JOB_KINDS, P4_JOB_KINDS, P5_JOB_KINDS, P6_JOB_KINDS, P7_JOB_KINDS, P10_JOB_KINDS, P13_JOB_KINDS, PAYLOAD_V_MAX, type JobKind } from "@repo/contracts/internal/jobs";
 import type { WorkerReadyResponse } from "@repo/contracts/internal/kick";
 import { ENGINE_PROFILE } from "@repo/chess-analysis/version";
 import { EvalCache } from "./cache/evalcache";
 import { ensureSeed } from "./cache/seed";
-import { describeAccount, type WorkerEnv } from "./config/env";
+import { describeAccount, describeBackup, type WorkerEnv } from "./config/env";
 import { createDb, type Db } from "./db/client";
 import { engineFactory, EnginePool, type Engine } from "./engine";
 import { createHttpServer } from "./http/server";
@@ -249,6 +249,8 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
   configureReviewTextEnqueue(coach.reviewLlmText, coach.reviewTextLimits);
   // P10 (phase-10 plan §7.8-7.10): the account and notification kinds; names and states only, never a secret.
   log.info("account jobs", describeAccount(env.account));
+  // P13 (phase-13 plan §7.6): the nightly BACKUP; names and states only.
+  log.info("backup job", describeBackup(env.backup));
   if (env.appEnv === "production" && env.account.email.transport === "dry-run") {
     log.warn("EMAIL_TRANSPORT is dry-run in production: emails are recorded, not sent (set RESEND_API_KEY and EMAIL_FROM)");
   }
@@ -279,6 +281,7 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
         // FIX-1 (plan §8.11): REVIEW_READY skips a member with a live socket (the socket's /internal/presence).
         ...(env.wsInternalUrl ? { online: socketPresence({ baseUrl: env.wsInternalUrl, keys: env.internalKeys, nowMs: () => clock.now(), fetchImpl: o.fetchImpl }) } : {}),
       },
+      backup: { settings: env.backup },
     });
   // The engine lane: the analysis kinds and P5's EXTRACT_MISTAKES (its line searches use the engine).
   const kinds: JobKind[] = [...P3_JOB_KINDS, ...P5_JOB_KINDS].filter((k) => handlers[k] !== undefined);
@@ -290,6 +293,7 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
     ...P6_JOB_KINDS.filter((k) => handlers[k] !== undefined),
     ...P7_JOB_KINDS.filter((k) => handlers[k] !== undefined),
     ...P10_JOB_KINDS.filter((k) => handlers[k] !== undefined),
+    ...P13_JOB_KINDS.filter((k) => handlers[k] !== undefined),
   ];
   const evalCacheMaxBytes = env.evalCache.maxGb * 1024 ** 3;
 

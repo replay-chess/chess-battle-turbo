@@ -158,7 +158,17 @@ export function challengeHref(username: string): string {
 }
 
 /** A rating series as SVG points in a w × h box (y grows downward), with the peak's index. */
-export function chartPoints(points: readonly [number, number][], w: number, h: number, pad = 8): { d: string; peak: { x: number; y: number } | null; xs: number[]; ys: number[] } {
+/**
+ * Points at the same instant (a rating's starting value and the first game's, written together) are one point: the
+ * later value. Two of them drew a vertical drop at the chart's left edge and gave the table two rows with one key
+ * (verify-1 P13 UI F8). The series is chronological.
+ */
+export function distinctInstants(points: readonly [number, number][]): [number, number][] {
+  return points.filter((p, i) => i === points.length - 1 || points[i + 1]![0] !== p[0]);
+}
+
+export function chartPoints(input: readonly [number, number][], w: number, h: number, pad = 8): { d: string; peak: { x: number; y: number } | null; xs: number[]; ys: number[] } {
+  const points = distinctInstants(input);
   if (points.length === 0) return { d: "", peak: null, xs: [], ys: [] };
   const ts = points.map((p) => p[0]);
   const rs = points.map((p) => p[1]);

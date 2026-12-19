@@ -61,7 +61,11 @@ test.describe("lapsed member", { tag: ["@p3"] }, () => {
       // The menu's Share item goes to pricing (the lapse reason), never to a Create Link that can only answer 402
       // (fix-r8 A1); opening the share page directly does the same.
       await openReview(page, ref);
-      await page.locator('[data-testid="review-menu"]:visible, [data-testid="review-menu-bar"]:visible').first().click();
+      // A click before hydration opens nothing: open the menu until its Share item shows.
+      await expect(async () => {
+        await page.locator('[data-testid="review-menu"]:visible, [data-testid="review-menu-bar"]:visible').first().click();
+        await expect(page.getByTestId("menu-share")).toBeVisible({ timeout: 5_000 });
+      }).toPass({ timeout: 90_000 });
       await page.getByTestId("menu-share").click();
       await expect(page).toHaveURL(/\/pricing\?reason=ended/, { timeout: 60_000 });
       await page.goto(`/review/${ref}/share`);

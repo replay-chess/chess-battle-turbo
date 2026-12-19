@@ -120,6 +120,8 @@ export interface SubscriptionSnapshot {
   scheduled_change?: { product_id: string; effective_at: string | Date } | null;
   /** P10 (D6 fallback): the provider's own paused-at, when its pause is used. */
   paused_at?: string | Date | null;
+  /** The provider's last charge (start of the current period): a charge before `trialEndsAt` ends the trial (P13-D28). */
+  previous_billing_date?: string | Date | null;
   customer: { customer_id: string; email: string; name?: string };
 }
 

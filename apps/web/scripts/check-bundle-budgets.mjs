@@ -352,6 +352,24 @@ const P8_ROUTE_BUDGETS = [
   { route: "/(app)/learn/lessons/[slug]/page", label: "/learn/lessons/[slug]", maxKB: P8_LESSON_KB, noEngine: true, noFsrs: true },
   { route: "/(app)/play/legend/[slug]/page", label: "/play/legend/[slug]", maxKB: P8_LEGEND_GAME_KB, noEngineRun: true },
 ];
+/**
+ * Phase 13 row (phase-13 plan §9.4 "Middleware: + ≈ 1.5 KB … The CI bundle report must show ≤ 2 KB of total change on
+ * the launch SHA"; OPT §4 middleware ≤ 150 kB with the Clerk floor ≈ 140 kB; QA package): the edge middleware module
+ * `server/middleware.js` (gzip -9), as server/middleware-manifest.json names it. Baseline recorded from the verify build of
+ * the Phase 13 tree before the launch (waves 1-4; P13's own growth over f2ac48ad measured +0.7 kB gzip on the e2e build);
+ * the launch SHA may add at most MAX_DELTA_KB over it and never pass MAX_KB. The other edge files the manifest lists
+ * (Sentry's edge instrumentation, the webpack runtime) are reported, not budgeted. Raise the baseline only with the
+ * owner's OK. A dist without the manifest (unit fixtures) skips the row.
+ */
+const P13_MIDDLEWARE = {
+  file: "server/middleware.js",
+  // The base WITHOUT Phase 13 (plan §9.4: P13's own growth counts against the +2 kB; verify-1 re-run N11): f2ac48ad
+  // built from `git archive` with the verify build's env, `server/middleware.js` gzip -9 as measured below.
+  baseline: { commit: "f2ac48ad (the base, before P13)", gzipBytes: 115_849 },
+  maxDeltaKB: 2,
+  maxKB: 150,
+};
+
 /** Per-route First Load budgets (app-build-manifest page entries). regression: REGRESSION-2 (the P2 row was missing). */
 const ROUTE_BUDGETS = [
   { route: "/(app)/game/[ref]/page", label: "/game/[ref]", maxKB: 600, noEngine: true },
@@ -616,6 +634,25 @@ for (const row of ROUTE_BUDGETS) {
   }
 }
 
+// 6. Phase 13: the edge middleware (P13_MIDDLEWARE above).
+let middlewareRow = null;
+if (existsSync(path.join(distDir, "server", "middleware-manifest.json"))) {
+  const mw = readJson("server/middleware-manifest.json");
+  const edgeFiles = mw.middleware?.["/"]?.files ?? [];
+  if (!edgeFiles.includes(P13_MIDDLEWARE.file) || !existsSync(path.join(distDir, P13_MIDDLEWARE.file))) {
+    failures.push(`the middleware manifest does not list ${P13_MIDDLEWARE.file} (or the file is missing): the P13 middleware row cannot be measured`);
+  } else {
+    const bytes = gzipBytes(P13_MIDDLEWARE.file);
+    const delta = bytes - P13_MIDDLEWARE.baseline.gzipBytes;
+    const edgeBytes = edgeFiles.filter((f) => existsSync(path.join(distDir, f))).reduce((n, f) => n + gzipBytes(f), 0);
+    middlewareRow = { file: P13_MIDDLEWARE.file, gzipBytes: bytes, deltaBytes: delta, edgeFiles: edgeFiles.length, edgeGzipBytes: edgeBytes };
+    if (bytes > P13_MIDDLEWARE.maxKB * 1000) failures.push(`middleware ${kB(bytes)} kB is over its budget ${P13_MIDDLEWARE.maxKB} kB (OPT §4)`);
+    if (delta > P13_MIDDLEWARE.maxDeltaKB * 1000) {
+      failures.push(`middleware grew ${kB(delta)} kB over its baseline ${kB(P13_MIDDLEWARE.baseline.gzipBytes)} kB @ ${P13_MIDDLEWARE.baseline.commit} (budget +${P13_MIDDLEWARE.maxDeltaKB} kB, phase-13 plan §9.4)`);
+    }
+  }
+}
+
 // Report
 const sign = deltaBytes >= 0 ? "+" : "−";
 const lines = [
@@ -635,6 +672,9 @@ const lines = [
       `| ${r.label} First Load JS | ${kB(r.gzipBytes)} kB (budget ${r.maxKB} kB${r.maxPageKB !== undefined ? `; page-specific ${kB(r.pageGzipBytes)} kB of ${r.maxPageKB} kB` : ""}${r.maxOwnKB !== undefined ? `; route-specific ${kB(r.ownGzipBytes ?? 0)} kB of ${r.maxOwnKB} kB` : ""}${r.maxUniqueKB !== undefined ? `; route ${kB(r.uniqueGzipBytes ?? 0)} kB of ${r.maxUniqueKB} kB` : ""}${r.printedGzipBytes !== undefined ? `; next build prints ${kB(r.printedGzipBytes)} kB` : ""}${r.kind ? `, ${r.kind}` : ""}${r.noEngine ? `, engine chunks ${r.engine.length}` : ""}${r.noEngineRun ? `, engine-run chunks ${r.engine.length}` : ""}${r.noFsrs ? `, ts-fsrs chunks ${r.fsrs.length}` : ""}${r.forbid ? `, ${r.forbid.join("/")} chunks ${r.forbidden.length}` : ""}) |`,
   ),
   ...pendingRows.map((r) => `| ${r.label} First Load JS | pending until ${r.pendingUntil}: ${r.why} (budget ${r.maxKB} kB) |`),
+  ...(middlewareRow
+    ? [`| Middleware (${middlewareRow.file}) | ${kB(middlewareRow.gzipBytes)} kB (budget ${P13_MIDDLEWARE.maxKB} kB; ${middlewareRow.deltaBytes >= 0 ? "+" : "−"}${kB(Math.abs(middlewareRow.deltaBytes))} kB over ${P13_MIDDLEWARE.baseline.commit}, budget +${P13_MIDDLEWARE.maxDeltaKB} kB; whole edge bundle ${kB(middlewareRow.edgeGzipBytes)} kB in ${middlewareRow.edgeFiles} files) |`]
+    : []),
   `| Phase 11 switches (p11-switches.json) | ${p11Switches.publicV3 ? "NEXT_PUBLIC_PUBLIC_V3=on: P11 rows apply" : "off: P11 rows skipped"}${providerFiles.size ? `; provider frame ${providerFiles.size} files` : ""} |`,
   "",
   "<details><summary>Shared files</summary>",
@@ -671,6 +711,7 @@ if (jsonOut) {
         openRouter: openRouterHits,
         routes: routeRows,
         pending: pendingRows.map((r) => ({ route: r.route, label: r.label, pendingUntil: r.pendingUntil, why: r.why })),
+        middleware: middlewareRow,
         p11Switches,
         ok: failures.length === 0,
       },

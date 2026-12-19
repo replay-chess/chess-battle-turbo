@@ -369,6 +369,32 @@ describe("check-bundle-budgets", () => {
     }
   });
 
+  it("Phase 13 middleware row: server/middleware.js ≤ +2 kB over its baseline and ≤ 150 kB; a manifest without the file fails", () => {
+    const withMiddleware = (kb: number, files = ["server/edge-runtime-webpack.js", "server/middleware.js"]) => {
+      const dir = dist({});
+      // Raw random bytes: gzip leaves them at their size (+ a few bytes of framing).
+      writeFileSync(path.join(dir, "server", "edge-runtime-webpack.js"), randomBytes(1000));
+      writeFileSync(path.join(dir, "server", "middleware.js"), randomBytes(kb * 1000 - 100));
+      writeFileSync(path.join(dir, "server", "middleware-manifest.json"), JSON.stringify({ version: 3, middleware: { "/": { files } } }));
+      return dir;
+    };
+    const ok = run(withMiddleware(117));
+    assert.equal(ok.status, 0, ok.stdout);
+    assert.match(ok.stdout, /\| Middleware \(server\/middleware\.js\) \| 11\d\.\d kB \(budget 150 kB; \+\d\.\d kB over .*budget \+2 kB; whole edge bundle/);
+    const grown = run(withMiddleware(120));
+    assert.equal(grown.status, 1, grown.stdout);
+    // The baseline is the base before P13 (115.8 kB, verify-1 re-run N11), not a tree with P13 in it.
+    assert.match(grown.stdout, /- middleware grew \d\.\d kB over its baseline 115\.8 kB @ f2ac48ad \(the base, before P13\)/);
+    const huge = run(withMiddleware(151));
+    assert.equal(huge.status, 1, huge.stdout);
+    assert.match(huge.stdout, /- middleware 15\d\.\d kB is over its budget 150 kB/);
+    const unlisted = run(withMiddleware(117, ["server/edge-runtime-webpack.js"]));
+    assert.equal(unlisted.status, 1, unlisted.stdout);
+    assert.match(unlisted.stdout, /the middleware manifest does not list server\/middleware\.js/);
+    // Unit fixtures without the manifest (every other case here) skip the row.
+    assert.doesNotMatch(run(dist({})).stdout, /\| Middleware/);
+  });
+
   it("/r/[code] as a route handler has no client JS; missing altogether it fails", () => {
     const ok = run(dist({}, ["/r/[code]/page"]));
     assert.equal(ok.status, 0, ok.stdout);

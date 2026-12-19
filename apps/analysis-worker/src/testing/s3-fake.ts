@@ -8,16 +8,31 @@
 // fake's access key (a wrong key → 403), which is what proves the worker used the configured credentials; the
 // signature itself is not recomputed (apps/web/test/helpers/s3-fake.ts does that for the web's presigned URLs).
 // Tests can make the next calls of one operation fail (`failNext`) and backdate objects (`setLastModified`).
+// P13 (phase-13 plan §8.6, interface check N29; additive): CopyObject (`x-amz-copy-source`, metadata directive COPY or
+// REPLACE), `x-amz-meta-*` user metadata kept on PutObject / CreateMultipartUpload / CopyObject and answered by
+// HeadObject / GetObject, the multipart uploads still open (`openUploads`), and fixed credentials (`startS3Fake(port,
+// { accessKeyId, secretAccessKey })`) so a separately started worker can be pointed at a long-lived fake.
+// Fix round 1 (verify-1 tests F2, correctness F2): `clearFailures()` (an armed fault the SDK did not consume must not
+// leak into the next test) and `lockFor(prefix, ms)`, R2's bucket lock as plan D9 sets it: a DeleteObject of an object
+// under `prefix` younger than `ms` (counted from its lastModified, i.e. its creation) answers 403 AccessDenied.
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-export type S3Op = "put" | "create" | "part" | "complete" | "abort" | "get" | "head" | "list" | "delete" | "deleteMany";
+export type S3Op = "put" | "create" | "part" | "complete" | "abort" | "get" | "head" | "list" | "delete" | "deleteMany" | "copy";
 
 export interface FakeObject {
   body: Buffer;
   contentType: string;
   lastModified: Date;
+  /** P13: user metadata (`x-amz-meta-<name>` → name, lower-cased). */
+  metadata?: Record<string, string>;
+}
+
+export interface S3FakeOptions {
+  /** Fixed credentials (default: random per fake). */
+  accessKeyId?: string;
+  secretAccessKey?: string;
 }
 
 export interface S3Fake {
@@ -30,8 +45,14 @@ export interface S3Fake {
   log: string[];
   /** UploadPart calls answered (0 when every upload was a single PutObject). */
   partsUploaded: number;
+  /** P13: multipart uploads created and neither completed nor aborted. */
+  openUploads: number;
   /** The next `count` calls of `op` answer `status` (default 503). */
   failNext(op: S3Op, count?: number, status?: number): void;
+  /** Drops every armed `failNext` fault. */
+  clearFailures(): void;
+  /** Object lock: deletes under `prefix` of objects younger than `ms` are refused (403). */
+  lockFor(prefix: string, ms: number): void;
   setLastModified(bucket: string, key: string, at: Date): void;
   keys(bucket: string, prefix?: string): string[];
   close(): Promise<void>;
@@ -63,12 +84,26 @@ export function decodeAwsChunked(raw: Buffer): Buffer {
 
 const xmlEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export async function startS3Fake(port = 0): Promise<S3Fake> {
-  const accessKeyId = `AKFAKE${randomBytes(6).toString("hex").toUpperCase()}`;
-  const secretAccessKey = randomBytes(24).toString("base64");
+/** `x-amz-meta-*` request headers → metadata (names lower-cased, prefix dropped). */
+function metadataOf(req: IncomingMessage): Record<string, string> | undefined {
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (name.startsWith("x-amz-meta-") && typeof value === "string") out[name.slice("x-amz-meta-".length)] = value;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function metadataHeaders(o: FakeObject): Record<string, string> {
+  return Object.fromEntries(Object.entries(o.metadata ?? {}).map(([k, v]) => [`x-amz-meta-${k}`, v]));
+}
+
+export async function startS3Fake(port = 0, options: S3FakeOptions = {}): Promise<S3Fake> {
+  const accessKeyId = options.accessKeyId ?? `AKFAKE${randomBytes(6).toString("hex").toUpperCase()}`;
+  const secretAccessKey = options.secretAccessKey ?? randomBytes(24).toString("base64");
   const objects = new Map<string, FakeObject>();
-  const uploads = new Map<string, { key: string; contentType: string; parts: Map<number, Buffer> }>();
+  const uploads = new Map<string, { key: string; contentType: string; metadata?: Record<string, string>; parts: Map<number, Buffer> }>();
   const failures = new Map<S3Op, { count: number; status: number }>();
+  const locks: { prefix: string; ms: number }[] = [];
   const log: string[] = [];
   let partsUploaded = 0;
 
@@ -82,7 +117,9 @@ export async function startS3Fake(port = 0): Promise<S3Fake> {
       method === "PUT"
         ? q.has("partNumber")
           ? "part"
-          : "put"
+          : req.headers["x-amz-copy-source"]
+            ? "copy"
+            : "put"
         : method === "POST"
           ? q.has("uploads")
             ? "create"
@@ -122,12 +159,43 @@ export async function startS3Fake(port = 0): Promise<S3Fake> {
     };
     switch (op) {
       case "put": {
-        objects.set(id, { body: await body(), contentType: String(req.headers["content-type"] ?? "application/octet-stream"), lastModified: new Date() });
+        const metadata = metadataOf(req);
+        objects.set(id, {
+          body: await body(),
+          contentType: String(req.headers["content-type"] ?? "application/octet-stream"),
+          lastModified: new Date(),
+          ...(metadata ? { metadata } : {}),
+        });
         return send(200, "", { etag: `"${randomBytes(8).toString("hex")}"` });
+      }
+      case "copy": {
+        await readBody(req);
+        const source = decodeURIComponent(String(req.headers["x-amz-copy-source"]).replace(/^\//, "").split("?")[0]!);
+        const from = objects.get(source);
+        if (!from) return send(404, "<Error><Code>NoSuchKey</Code></Error>");
+        const replace = String(req.headers["x-amz-metadata-directive"] ?? "COPY").toUpperCase() === "REPLACE";
+        const metadata = replace ? metadataOf(req) : from.metadata;
+        const copied: FakeObject = {
+          body: Buffer.from(from.body),
+          contentType: replace ? String(req.headers["content-type"] ?? from.contentType) : from.contentType,
+          lastModified: new Date(),
+          ...(metadata ? { metadata: { ...metadata } } : {}),
+        };
+        objects.set(id, copied);
+        return send(
+          200,
+          `<?xml version="1.0" encoding="UTF-8"?><CopyObjectResult><LastModified>${copied.lastModified.toISOString()}</LastModified><ETag>"${randomBytes(8).toString("hex")}"</ETag></CopyObjectResult>`,
+        );
       }
       case "create": {
         const uploadId = randomBytes(12).toString("hex");
-        uploads.set(uploadId, { key: id, contentType: String(req.headers["content-type"] ?? "application/octet-stream"), parts: new Map() });
+        const metadata = metadataOf(req);
+        uploads.set(uploadId, {
+          key: id,
+          contentType: String(req.headers["content-type"] ?? "application/octet-stream"),
+          ...(metadata ? { metadata } : {}),
+          parts: new Map(),
+        });
         return send(
           200,
           `<?xml version="1.0" encoding="UTF-8"?><InitiateMultipartUploadResult><Bucket>${xmlEscape(bucket)}</Bucket><Key>${xmlEscape(key)}</Key><UploadId>${uploadId}</UploadId></InitiateMultipartUploadResult>`,
@@ -146,7 +214,12 @@ export async function startS3Fake(port = 0): Promise<S3Fake> {
         const u = uploads.get(uploadId);
         if (!u) return send(404, "<Error><Code>NoSuchUpload</Code></Error>");
         const ordered = [...u.parts.entries()].sort((a, b) => a[0] - b[0]).map(([, b]) => b);
-        objects.set(u.key, { body: Buffer.concat(ordered), contentType: u.contentType, lastModified: new Date() });
+        objects.set(u.key, {
+          body: Buffer.concat(ordered),
+          contentType: u.contentType,
+          lastModified: new Date(),
+          ...(u.metadata ? { metadata: u.metadata } : {}),
+        });
         uploads.delete(uploadId);
         return send(
           200,
@@ -161,14 +234,24 @@ export async function startS3Fake(port = 0): Promise<S3Fake> {
         const o = objects.get(id);
         if (!o) return send(404, "<Error><Code>NoSuchKey</Code></Error>");
         log.push(`get ${id} → 200`);
-        res.writeHead(200, { "content-type": o.contentType, "content-length": String(o.body.length), "last-modified": o.lastModified.toUTCString() });
+        res.writeHead(200, {
+          "content-type": o.contentType,
+          "content-length": String(o.body.length),
+          "last-modified": o.lastModified.toUTCString(),
+          ...metadataHeaders(o),
+        });
         return res.end(o.body);
       }
       case "head": {
         const o = objects.get(id);
         if (!o) return send(404);
         log.push(`head ${id} → 200`);
-        res.writeHead(200, { "content-type": o.contentType, "content-length": String(o.body.length), "last-modified": o.lastModified.toUTCString() });
+        res.writeHead(200, {
+          "content-type": o.contentType,
+          "content-length": String(o.body.length),
+          "last-modified": o.lastModified.toUTCString(),
+          ...metadataHeaders(o),
+        });
         return res.end();
       }
       case "list": {
@@ -192,6 +275,10 @@ export async function startS3Fake(port = 0): Promise<S3Fake> {
         );
       }
       case "delete": {
+        const o = objects.get(id);
+        if (o && locks.some((l) => key.startsWith(l.prefix) && Date.now() - o.lastModified.getTime() < l.ms)) {
+          return send(403, `<Error><Code>AccessDenied</Code><Message>object is locked</Message></Error>`);
+        }
         objects.delete(id);
         return send(204);
       }
@@ -224,8 +311,17 @@ export async function startS3Fake(port = 0): Promise<S3Fake> {
     get partsUploaded() {
       return partsUploaded;
     },
+    get openUploads() {
+      return uploads.size;
+    },
     failNext(op, count = 1, status = 503) {
       failures.set(op, { count, status });
+    },
+    clearFailures() {
+      failures.clear();
+    },
+    lockFor(prefix, ms) {
+      locks.push({ prefix, ms });
     },
     setLastModified(bucket, key, at) {
       const o = objects.get(`${bucket}/${key}`);

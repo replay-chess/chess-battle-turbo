@@ -1,6 +1,23 @@
-# Perf Environment
+# Performance tests (k6 and the phase results)
 
-Dedicated performance testing environment for Chess Battle Turbo.
+k6 scenarios, their committed results and the regression comparison. There is no dedicated perf environment any more:
+the old EC2 box, its scripts and the separate perf Vercel project and Neon database were retired in Phase 13 (plan §3.3,
+OPT §9.6). k6 runs against:
+
+| Target | When | How |
+|---|---|---|
+| a local build or the local stack | every phase, stage A | the scenario sections below (`SMOKE=1` variants, loopback URLs) |
+| the dev deployment and the dev OCI box | once per phase, stage B (owner) | `perf-tests.yml` (dispatch) or a laptop run; `VERCEL_AUTOMATION_BYPASS_SECRET` for the Vercel Security Checkpoint |
+| the production OCI boxes on the **rehearsal** branch, before they go live | Phase 13 R#2 only (§"Phase 13") | the rehearsal lane `next.playchess.tech` / `ws-next.playchess.tech`, never live production |
+
+k6 never runs against live production, `PERF_AUTH_BYPASS` never on a production build (production refuses it at module
+load), and no run touches a database with real member data other than the rehearsal branch. Every run's JSON summary is committed as
+`perf/results/p<NN>-<scenario>-<sha>.json`; tokens and manifests (`perf/k6/setup/*-manifest.json`) are gitignored and never
+printed.
+
+```sh
+cd perf/k6 && pnpm run build      # esbuild → perf/k6/dist/<scenario>.js
+```
 
 ## Phase results and `compare.ts` (phase-01 plan §12.8, §12.9; CT X18)
 
@@ -296,60 +313,29 @@ Read outside k6: the socket's RSS growth over the run (≤ 150 MB on the 256 run
 (`apps/web/scripts/explain-hot-queries.ts --capture-p12`; the CI gate plans the same statements). Stage A wrote and
 compiled both scenarios but did not run them (the plan's runs are dev-only; no local twin).
 
-## Infrastructure (legacy perf environment)
+## Phase 13: pre-launch capacity runs (phase-13 plan §9.5, §12.7)
 
-| Component | URL / Address |
-|-----------|---------------|
-| **Web App** | https://chess-battle-perf.vercel.app |
-| **WebSocket** | wss://ws-perf.playchess.tech |
-| **EC2** | 3.94.8.101 (t3.medium, Ubuntu 24.04) |
-| **Neon DB** | chess_battle_perf (project: royal-math-49660639) |
+The plan asks for four runs against the production OCI boxes while they still serve the rehearsal branch `rehearsal-2`
+(window rehearsal R#2), with the smoke accounts' sessions of the production Clerk instance (never `PERF_AUTH_BYPASS`).
+Summaries go to `perf/results/p13-<scenario>-<sha>.json`; `pnpm exec tsx perf/compare.ts --phase 13` flags a regression
+above 15 % against the newest earlier phase for the shared scenarios; the rehearsal report links them.
 
-## Scripts
+| Run | Target | Load | Pass | Tooling today |
+|---|---|---|---|---|
+| `ws-ramp.js` (protocol v2) | `wss://ws-next.playchess.tech` | 250 → 2,000 sockets, one move per 5 s per game, 15 min | server `ws.move_latency_ms` p95 < 50 ms; `ws.loop_lag_ms` p99 < 20 ms; RSS < 1 GB; 0 lost plies; checkpoint writes p95 < 500 ms | the scenario (Phase 2 section) with a rehearsal manifest: `cd perf/k6 && DIRECT_URL=<rehearsal-2 direct URL> LAUNCH_ALLOWED_HOSTS=<its host> SOCKET_TOKEN_SECRET=<the production socket key ring> npx tsx setup/v2-manifest.ts --env production --rehearsal --i-am-in-the-window --games 1000 --ws wss://ws-next.playchess.tech --users <smoke account e-mails> --out setup/v2-manifest.json`, then `k6 run dist/ws-ramp.js -e MANIFEST=../setup/v2-manifest.json --summary-export ../results/p13-ws-ramp-<sha>.json`. The manifest writer's guards (`apps/web/scripts/launch/lib/rehearsal-target.ts`) refuse any database that has opened (`launch.opened`), any host not listed, and any socket but `ws-next.` (never `ws-chess.`). The server-side gates are read from Sentry (`ws.move_latency_ms`, `ws.loop_lag_ms`) and the box (`docker stats`) during the run |
+| worker throughput (`analysis-throughput`) | the worker VM serving `rehearsal-2` | 200 bench games at `BACKLOG` + 5 just-finished games at `GAME_ENDED` | ≥ 150 games/hour; GAME_ENDED complete (`readyMs`, `worker.review_ready_ms`) ≤ 22 s p95 and queue pickup ≤ 3 s p95 under the backlog; no failed game | `REHEARSAL_DIRECT_URL=<rehearsal-2 direct URL> LAUNCH_ALLOWED_HOSTS=<its host> ANALYSIS_WORKER_URL=<the lane's worker URL> INTERNAL_API_SECRET=<a ring with opswk or webwk> pnpm exec tsx perf/analysis/enqueue.ts --apply --rehearsal --i-am-in-the-window` (report `perf/results/p13-analysis-throughput-<sha>.json`, exit 1 on a gate). It seeds the bench member's games (`packages/db/seed/bench.ts`), enqueues, kicks the worker (its loop has no polling) and reads the jobs and `game_analyses."readyMs"`; the same guards as the manifest writer. Stage A: run on the local stack (fake engine, rc-p13 `replay`): 20 + 3 games, all gates green with the socket up (12,743 games/h, readyMs p95 1.0 s, pickup p95 0.8 s); with the socket down the GAME_ENDED jobs' emit retries pushed readyMs p95 to 120 s (the gate caught it). First-badge times are the Sentry metric during the run |
+| `boot-cold` | `https://next.playchess.tech` after 10 idle minutes | 50 VUs × 1 | first request p99 ≤ 2.5 s | `perf/k6/src/scenarios/boot-cold.ts` (QA package): 50 VUs × one request, `first_request_duration` p(99) < 2500 ms; refuses www/apex; on the lane it needs `BOOT_TOKENS` (fresh session JWTs of the allow-listed smoke account, production instance, minted right before the run); no warm-up request. Dev: `perf-tests.yml` suite `boot-cold` (public documents, dispatch after 10 idle minutes). Built and type-checked locally, never run here (k6 is not installed on the build machine) |
+| Lighthouse CI (mobile) | `next.` `/`, `/pricing`, `/openings/<slug>`, `/legends`; production at T+60 min | — | Performance ≥ 90, LCP ≤ 2.5 s, CLS ≤ 0.05, TBT ≤ 200 ms | `apps/web/lighthouserc*.cjs` / `lighthouserc.p11.json` with the target URL |
 
-| Script | Description |
-|--------|-------------|
-| `setup-ec2.sh` | Full EC2 setup from scratch (Node, pnpm, Nginx, SSL, systemd) |
-| `deploy-ec2.sh` | Pull latest code, rebuild, restart WS service |
-| `seed-perf-db.sh` | Run migrations + seed reference data from prod |
-| `cleanup-perf-db.sh` | Reset transient data between test runs |
-| `status.sh` | Check health of all perf components |
-| `ssh-ec2.sh` | Quick SSH into EC2 |
-| `logs-ec2.sh` | Tail WS server logs (pass line count as arg) |
+After launch, production performance is watched, not load-tested: Speed Insights p75 (T+24 h, T+7 d), Sentry
+`api.duration_ms{class}` and `worker.review_ready_ms` p95, `pg_stat_statements` (`docs/runbooks/neon-quota.md`), and the
+weekly `ops-weekly.yml` report.
 
-## Quick Start
+## Retired (Phase 13)
 
-```bash
-cd perf
-
-# 1. Copy and fill in environment
-cp .env.example .env
-
-# 2. First-time setup (skip if already done)
-bash setup-ec2.sh       # EC2 + Nginx + SSL
-bash seed-perf-db.sh    # DB migrations + reference data
-
-# 3. Check everything is healthy
-bash status.sh
-
-# 4. After code changes
-bash deploy-ec2.sh
-
-# 5. Between test runs
-bash cleanup-perf-db.sh
-
-# 6. Debugging
-bash logs-ec2.sh 100
-bash ssh-ec2.sh
-```
-
-## Vercel Perf App
-
-Deployed as a separate Vercel project pointing to the perf DB and WS server.
-Environment variables set in Vercel dashboard:
-
-- `DATABASE_URL` -> perf Neon pooler URL
-- `DIRECT_URL` -> perf Neon direct URL
-- `NEXT_PUBLIC_WEBSOCKET_URL` -> `wss://ws-perf.playchess.tech`
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` -> same dev Clerk instance
-- `CLERK_SECRET_KEY` -> same dev Clerk instance
+The legacy perf environment (an EC2 socket box, a separate Vercel project and a perf Neon database seeded from
+production with `prisma db push`) and its scripts `setup-ec2.sh`, `deploy-ec2.sh`, `seed-perf-db.sh`,
+`cleanup-perf-db.sh`, `status.sh`, `ssh-ec2.sh` and `logs-ec2.sh` were removed: the socket servers now run on OCI
+(`deploy/oci/`, `docs/runbooks/socket-restart.md`), production data never enters a test database, and every schema change
+is a migration applied with `prisma migrate deploy` (never `db push`). `perf/.env.example` (the old EC2 names) and
+`scripts/seed-perf-db.ts` (it upserted production rows into a perf database, with no host guard) were deleted too.
