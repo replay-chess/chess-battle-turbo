@@ -45,3 +45,48 @@ test.describe("already ended", { tag: p2("@local-only") }, () => {
     expect(await pgn.text()).toContain("%clk");
   });
 });
+
+// fix-r13 item 2 (staging 6707e9a3: at 600×440 "Back to Play" overflowed its button and the button row ran into the move
+// list; fine at 1280, 820 and 360): at each size every button of the view shows its whole label, and the view's rows
+// never overlap the move list.
+test.describe("already ended · layout", { tag: p2("@local-only") }, () => {
+  for (const vp of [
+    { width: 1280, height: 800 },
+    { width: 820, height: 1180 },
+    { width: 600, height: 440 },
+    { width: 360, height: 780 },
+  ]) {
+    test(`the ended view fits at ${vp.width}×${vp.height}`, async ({ seat, seedGame }, testInfo) => {
+      const a = await seat("F");
+      const b = await seat("G");
+      const g = await seedGame("G-ENDED", a, b, { endedMinutesAgo: 10 });
+      await a.page.setViewportSize(vp);
+      await a.open(g.ref);
+      await a.waitPhase("already_ended");
+      const zone = a.page.getByTestId("zone-ended").filter({ visible: true }).first();
+      await expect(zone).toBeVisible();
+      await expect(a.page.getByTestId("ended-review").filter({ visible: true })).toBeVisible();
+      const problems = await zone.evaluate((z) => {
+        const out: string[] = [];
+        for (const el of z.querySelectorAll<HTMLElement>("a, button")) {
+          if (el.offsetParent === null) continue;
+          if (el.scrollWidth > el.clientWidth + 1) out.push(`label cut: ${el.textContent?.trim()}`);
+          const r = el.getBoundingClientRect();
+          const zr = z.getBoundingClientRect();
+          if (r.right > zr.right + 1 || r.left < zr.left - 1) out.push(`outside the view: ${el.textContent?.trim()}`);
+        }
+        const list = document.querySelector<HTMLElement>('[data-testid="move-list"]');
+        if (list && list.offsetParent !== null) {
+          const lr = list.getBoundingClientRect();
+          for (const el of z.querySelectorAll<HTMLElement>("a, button, span")) {
+            const r = el.getBoundingClientRect();
+            if (r.width && r.height && r.bottom > lr.top + 1 && r.top < lr.bottom - 1 && r.right > lr.left && r.left < lr.right) out.push(`over the move list: ${el.textContent?.trim()}`);
+          }
+        }
+        return out;
+      });
+      await a.page.screenshot({ path: testInfo.outputPath(`ended-${vp.width}x${vp.height}.png`) });
+      expect(problems).toEqual([]);
+    });
+  }
+});
