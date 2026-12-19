@@ -18,7 +18,8 @@
     "test:train-session": "node esbuild.config.mjs && k6 run dist/train-session.js",
     "test:api-read-mix": "node esbuild.config.mjs && k6 run dist/api-read-mix.js",
     "test:weakness": "node esbuild.config.mjs && k6 run dist/weakness.js",
-    "test:p11": "node esbuild.config.mjs && k6 run dist/p11.js"
+    "test:p11": "node esbuild.config.mjs && k6 run dist/p11.js",
+    "test:boot-cold": "node esbuild.config.mjs && k6 run dist/boot-cold.js"
   },
   "devDependencies": {
     "@types/k6": "2.3.1",

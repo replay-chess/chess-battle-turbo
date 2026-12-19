@@ -49,6 +49,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { PrismaClient } from "@repo/db";
+import { hostOf, isDevHost, isLocalHost } from "@repo/db/seed-guards";
 import { computeClaims, type ClaimsRecord, type RcPublicMetadata } from "../../lib/auth/claims";
 import {
   POOL_SIZE,
@@ -71,6 +72,35 @@ function generatePassword(): string {
 /** Mirrors the 6-character code /api/user/sync assigns to new users. */
 function generateUserCode(): string {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
+}
+
+/**
+ * Launch guard (phase-13 plan §12.1; P13-D1): this script creates Clerk users and writes `users` rows, so it must never
+ * reach the production Clerk instance or a production database. Checked first in `main()`, before any Clerk or
+ * database call: the Clerk key must be a development key (`sk_test_`; `sk_live_` and anything else are refused), and
+ * DATABASE_URL, when set, must point at the Neon dev endpoint or a local Postgres. Messages name the host, never the
+ * key or the URL. Returns the database host (null when DATABASE_URL is unset).
+ */
+export function assertProvisionTarget(env: Record<string, string | undefined> = process.env): { dbHost: string | null } {
+  const key = env.CLERK_SECRET_KEY?.trim() ?? "";
+  if (key.startsWith("sk_live_")) {
+    throw new Error("refusing: CLERK_SECRET_KEY is a production (sk_live_) key; test users exist only on the development instance");
+  }
+  if (key !== "" && !key.startsWith("sk_test_")) {
+    throw new Error("refusing: CLERK_SECRET_KEY is not a development (sk_test_) key");
+  }
+  const url = env.DATABASE_URL;
+  if (!url) return { dbHost: null };
+  let host: string;
+  try {
+    host = hostOf(url);
+  } catch {
+    throw new Error("refusing: DATABASE_URL does not parse (value not printed)");
+  }
+  if (!isDevHost(host) && !isLocalHost(host)) {
+    throw new Error(`refusing: DATABASE_URL host ${host} is neither the Neon dev endpoint nor a local Postgres`);
+  }
+  return { dbHost: host };
 }
 
 function clerkSecret(): string {
@@ -376,6 +406,12 @@ async function main() {
   const ENTITLE = args.has("--entitle") || process.env.E2E_ENTITLE_USERS?.toLowerCase() === "true";
   const POOL = args.has("--pool");
   const RESTORE_QR = args.has("--restore-qr");
+  try {
+    assertProvisionTarget();
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
   clerkSecret();
   if ((ENTITLE || POOL || RESTORE_QR) && !process.env.DATABASE_URL) {
     console.error("DATABASE_URL must be set to write users rows. Source .env.test first.");

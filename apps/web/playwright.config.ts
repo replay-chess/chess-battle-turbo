@@ -23,6 +23,7 @@ import { OPENROUTER_FAKE_PORT, openrouterFakeEnv } from "./e2e/mocks/openrouter-
 import { loggedCommand } from "./e2e/fixtures/server-logs";
 import { assertLocalE2eDatabases } from "./e2e/fixtures/remote-db-guard";
 import { CLERK_SIGNUP_TAG, clerkSignupAllowed } from "./e2e/fixtures/clerk-signup";
+import { baseDevice, zoomed } from "./e2e/devices/matrix";
 
 const WEB_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -187,6 +188,33 @@ const SW_SPECS = [
 ];
 const AUTH_PREBUILT_SPECS = ["**/auth/sign-in.spec.ts", "**/auth/sign-up.spec.ts"];
 
+// ── launch edge (phase-13 plan §4 S3/S5, §12.2, §12.3; QA package) ───────────────────────────────────────────────────
+// `--project=launch-edge…` (or E2E_LAUNCH_EDGE=1): the main servers, with the web server `next start` of a
+// NEXT_PUBLIC_LAUNCH_EDGE=on build (NEXT_DIST_DIR=<edge dist>) through e2e/scripts/launch-edge-server.ts, which sets
+// PRELAUNCH_ALLOWLIST to member B's Clerk user id from the run's database. Projects: `launch-edge` (desktop 1440, every
+// test), four device projects (`@launch-device` tests: the lane's 404 page and the welcome toast at desktop 125 %, iPad
+// portrait, iPhone, Android) and `launch-edge-sw` (the legacy service worker spec, workers allowed). The other projects
+// never run these specs: their builds have the switch off.
+const LAUNCH_EDGE_MODE =
+  process.env.E2E_LAUNCH_EDGE === "1" ||
+  argv.some((a, i) => a.startsWith("--project=launch-edge") || (a === "--project" && (argv[i + 1] ?? "").startsWith("launch-edge")));
+if (LAUNCH_EDGE_MODE) process.env.E2E_LAUNCH_EDGE = "1";
+const LAUNCH_EDGE_SPECS = ["**/launch/launch-edge.spec.ts"];
+const LEGACY_SW_SPECS = ["**/legacy-sw.spec.ts"];
+const LAUNCH_DEVICE_TAG = /@launch-device\b/;
+const launchDevice = (name: string, id: string, zoom: number) => {
+  const d = zoomed(baseDevice(id), zoom);
+  return { name, testMatch: LAUNCH_EDGE_SPECS, grep: LAUNCH_DEVICE_TAG, metadata: d.metadata, use: { ...d.use, serviceWorkers: "block" as const } };
+};
+const LAUNCH_EDGE_PROJECTS = [
+  { name: "launch-edge", testMatch: LAUNCH_EDGE_SPECS, use: { ...zoomed(baseDevice("desktop-1440"), 1).use, serviceWorkers: "block" as const } },
+  launchDevice("launch-edge-desktop@125", "desktop-1440", 1.25),
+  launchDevice("launch-edge-ipad-portrait", "ipad-portrait", 1),
+  launchDevice("launch-edge-iphone", "iphone", 1),
+  launchDevice("launch-edge-android", "android", 1),
+  { name: "launch-edge-sw", testMatch: LEGACY_SW_SPECS, use: { ...devices["Desktop Chrome"], serviceWorkers: "allow" as const } },
+];
+
 // ── Quarantine (CT X14) ─────────────────────────────────────────────────────
 // PR CI skips quarantined tests; nightly sets E2E_INCLUDE_QUARANTINED=1 and
 // reports them. An expired entry fails the run in CI.
@@ -241,7 +269,7 @@ const grepFor = (extra: string[] = []) => {
 // `@prod-build` specs need what only a production build serves (the service worker /sw.js: next-pwa is off under
 // `next dev`). They run in CI (`pnpm start` on the build), against E2E_BASE_URL and with PROD_GUARD; a local run
 // serves `next dev` unless E2E_WEB_BUILD=1 (after `pnpm build`: the config then starts `pnpm start`).
-const WEB_BUILD = Boolean(process.env.CI) || process.env.E2E_WEB_BUILD === "1" || SW_ON;
+const WEB_BUILD = Boolean(process.env.CI) || process.env.E2E_WEB_BUILD === "1" || SW_ON || LAUNCH_EDGE_MODE;
 const DEV_SERVER = !BASE_URL && !PROD_GUARD && !WEB_BUILD;
 const grepInvert = [
   // Specs that create a Clerk user on the shared development instance (fixtures/clerk-signup.ts) run only with
@@ -500,7 +528,9 @@ const localServers = (): NonNullable<PlaywrightTestConfig["webServer"]> => [
   {
     command: loggedCommand(
       "web",
-      WEB_BUILD
+      LAUNCH_EDGE_MODE
+        ? `npx tsx e2e/scripts/launch-edge-server.ts --port ${WEB_PORT}`
+        : WEB_BUILD
         ? `pnpm start${WEB_PORT === 3000 ? "" : ` --port ${WEB_PORT}`}`
         : WEB_PORT === 3000
           ? "pnpm dev"
@@ -678,11 +708,13 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
     ? [{ name: "prod-guard", testMatch: PROD_GUARD_SPEC, use: { ...devices["Desktop Chrome"] } }]
     : FLAGS_OFF
       ? [{ name: "flags-off", testMatch: FLAGS_OFF_SPECS, use: { ...devices["Desktop Chrome"] } }]
+      : LAUNCH_EDGE_MODE
+        ? LAUNCH_EDGE_PROJECTS
       : SW_ON
         ? [
             {
               name: "sw-on-smoke",
-              testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, ...SW_SPECS],
+              testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, ...SW_SPECS, ...LAUNCH_EDGE_SPECS, ...LEGACY_SW_SPECS],
               grep: grepFor(["@smoke\\b"]),
               use: { ...devices["Desktop Chrome"], serviceWorkers: "allow" as const },
             },
@@ -710,7 +742,7 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
           {
             name: "chromium",
             // The P11 service-worker specs need the production build's worker: they run in `sw-on` only.
-            testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, ...SW_SPECS],
+            testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, ...SW_SPECS, ...LAUNCH_EDGE_SPECS, ...LEGACY_SW_SPECS],
             use: { ...devices["Desktop Chrome"] },
           },
           {
@@ -725,7 +757,7 @@ export default defineConfig<ConsoleGuardOptions & TelemetryOptions>({
             ? [
                 {
                   name: "webkit-iphone",
-                  testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, ...SW_SPECS],
+                  testIgnore: [...QUEUE_SPECS, ...SERIAL_GAME_SPECS, PROD_GUARD_SPEC, FLAGS_OFF_SPEC, ...SW_SPECS, ...LAUNCH_EDGE_SPECS, ...LEGACY_SW_SPECS],
                   grep: grepFor(["@smoke\\b"]),
                   grepInvert: grepInvert.length ? grepInvert : undefined,
                   use: { ...devices["iPhone 15"] },

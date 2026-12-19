@@ -1,0 +1,19 @@
+Subject: The new ReplayChess is live
+
+Hi {{name}},
+
+The new ReplayChess is live at {{siteUrl}}. Sign in as before: your games and your membership are where you left them.
+
+What's new:
+- Every game gets a review that shows the moments that decided it and explains them in plain words.
+- Your mistakes turn into training. The Mistake Bank brings them back as short daily sessions.
+- Learn from the legends: play through their positions and find the moves they found.
+
+Bring in your games from Chess.com and Lichess:
+1. Sign in and open {{connectUrl}}
+2. Connect your Chess.com username or your Lichess account.
+3. Your recent games come in and get reviewed. New games keep arriving every day.
+
+Questions or something not working? Reply to this email and we'll help.
+
+ReplayChess

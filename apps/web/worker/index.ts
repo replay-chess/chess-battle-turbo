@@ -12,3 +12,4 @@ import "./update";
 import "./purge";
 import "./sync";
 import "./push";
+import "./legacy-evict";

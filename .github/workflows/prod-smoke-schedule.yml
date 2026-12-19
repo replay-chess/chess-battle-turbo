@@ -1,0 +1,85 @@
+name: Production smoke (scheduled)
+
+# The @prod-smoke tag against www every 6 hours for the 14 days after the launch (phase-13 plan §7.11, §7.4, §12.5;
+# testing §2 P13). GitHub schedules are best effort: a missed run is not an alert (UptimeRobot and Sentry are).
+#
+# On/off without editing this file: the schedule runs only while the repository variable PROD_SMOKE_SCHEDULE is "on"
+# (the owner sets it at T+60 min and removes it at T+14 d, docs/runbooks/launch.md); workflow_dispatch always runs.
+# A failure opens (or comments on) one issue labelled `prod-smoke`.
+#
+# Secrets (names only): PROD_SMOKE_STORAGE_STATE (optional; the read-only smoke account's storageState, base64, saved
+# by scripts/launch/save-session.ts; its signed-in probe skips without it). Variables: PROD_SMOKE_SCHEDULE,
+# PROD_SMOKE_BASE_URL (default https://www.playchess.tech), PROD_WS_ORIGIN (default https://ws-chess.playchess.tech).
+# Public repository: only the JSON results are uploaded (no traces, screenshots or videos).
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: prod-smoke-schedule
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.event_name == 'workflow_dispatch' || vars.PROD_SMOKE_SCHEDULE == 'on'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      PROD_SMOKE_BASE_URL: ${{ vars.PROD_SMOKE_BASE_URL || 'https://www.playchess.tech' }}
+      PROD_WS_ORIGIN: ${{ vars.PROD_WS_ORIGIN || 'https://ws-chess.playchess.tech' }}
+      PROD_SMOKE_STORAGE_STATE_B64: ${{ secrets.PROD_SMOKE_STORAGE_STATE }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Smoke account session (optional)
+        run: |
+          if [ -n "$PROD_SMOKE_STORAGE_STATE_B64" ]; then
+            mkdir -p "$RUNNER_TEMP/smoke" && printf '%s' "$PROD_SMOKE_STORAGE_STATE_B64" | base64 -d > "$RUNNER_TEMP/smoke/state.json"
+            # Mask every cookie value of the decoded session (GitHub masks only the registered base64 secret).
+            # shellcheck disable=SC2016 # the single-quoted program is JavaScript (a template literal)
+            node -e 'for (const c of require(process.argv[1]).cookies ?? []) if ((c.value ?? "").length >= 8) console.log(`::add-mask::${c.value}`)' "$RUNNER_TEMP/smoke/state.json"
+            echo "PROD_SMOKE_STORAGE_STATE=$RUNNER_TEMP/smoke/state.json" >> "$GITHUB_ENV"
+          fi
+      - run: pnpm --filter web exec playwright install --with-deps chromium webkit
+      - name: Playwright @prod-smoke against production
+        id: smoke
+        run: pnpm --filter web exec playwright test -c playwright.prod.config.ts --grep @prod-smoke --retries=1
+      - if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: prod-smoke-scheduled-results
+          # The redacted results only (e2e/prod/lib/safe-reporter.ts): no call logs, headers, cookies or screenshots.
+          path: apps/web/test-results/prod-results.json
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Open or update the prod-smoke issue
+        if: failure()
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require("fs");
+            let failed = [];
+            try {
+              // The redacted results of e2e/prod/lib/safe-reporter.ts: titles only go into the issue.
+              const r = JSON.parse(fs.readFileSync("apps/web/test-results/prod-results.json", "utf8"));
+              for (const t of r.tests ?? []) if (t.outcome === "unexpected") failed.push(`${t.project} › ${t.file} › ${t.title}`);
+            } catch { failed = ["(no results file: the run failed before the tests)"]; }
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [`Scheduled production smoke failed: ${run}`, "", ...failed.slice(0, 40).map((f) => `- ${f}`)].join("\n");
+            const title = "prod-smoke: scheduled run failed";
+            const { data: open } = await github.rest.issues.listForRepo({ ...context.repo, state: "open", labels: "prod-smoke", per_page: 50 });
+            const existing = open.find((i) => i.title === title);
+            if (existing) await github.rest.issues.createComment({ ...context.repo, issue_number: existing.number, body });
+            else await github.rest.issues.create({ ...context.repo, title, body, labels: ["prod-smoke"] });

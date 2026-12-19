@@ -12,11 +12,12 @@ import { P08_FLAGS } from "./p08";
 import { P09_FLAGS } from "./p09";
 import { P10_FLAGS } from "./p10";
 import { P11_FLAGS } from "./p11";
+import { launchVariantOf, P13_FLAGS, p13ProductionRollout } from "./p13";
 
 /** Every phase file, in phase order. `flags.test.ts` asserts no key appears in two of them. */
-export const FLAG_REGISTRIES = { p01: P01_FLAGS, p02: P02_FLAGS, p03: P03_FLAGS, p04: P04_FLAGS, p05: P05_FLAGS, p06: P06_FLAGS, p07: P07_FLAGS, p08: P08_FLAGS, p09: P09_FLAGS, p11: P11_FLAGS, p10: P10_FLAGS } as const;
+export const FLAG_REGISTRIES = { p01: P01_FLAGS, p02: P02_FLAGS, p03: P03_FLAGS, p04: P04_FLAGS, p05: P05_FLAGS, p06: P06_FLAGS, p07: P07_FLAGS, p08: P08_FLAGS, p09: P09_FLAGS, p11: P11_FLAGS, p10: P10_FLAGS, p13: P13_FLAGS } as const;
 
-export const FLAGS = { ...P01_FLAGS, ...P02_FLAGS, ...P03_FLAGS, ...P04_FLAGS, ...P05_FLAGS, ...P06_FLAGS, ...P07_FLAGS, ...P08_FLAGS, ...P09_FLAGS, ...P11_FLAGS, ...P10_FLAGS } as const;
+export const FLAGS = { ...P01_FLAGS, ...P02_FLAGS, ...P03_FLAGS, ...P04_FLAGS, ...P05_FLAGS, ...P06_FLAGS, ...P07_FLAGS, ...P08_FLAGS, ...P09_FLAGS, ...P11_FLAGS, ...P10_FLAGS, ...P13_FLAGS } as const;
 
 export type FlagKey = keyof typeof FLAGS;
 export type FlagEnv = "dev" | "test" | "production" | "local";
@@ -42,7 +43,14 @@ export function flagEnv(
   return "production";
 }
 
+/**
+ * P13 (phase-13 plan §7.10, D10; ./p13.ts): with NEXT_PUBLIC_LAUNCH_EDGE=on the selected launch variant's rollout flags
+ * default to on in the `production` column only; dev, test and local never change. Read once, as a literal (inlined).
+ */
+const P13_PRODUCTION_ON = p13ProductionRollout(process.env.NEXT_PUBLIC_LAUNCH_EDGE, launchVariantOf(process.env.RC_LAUNCH_VARIANT));
+
 export function defaultFlag(key: FlagKey, env: FlagEnv): boolean {
+  if (env === "production" && P13_PRODUCTION_ON.has(key)) return true;
   return FLAGS[key].default[env];
 }
 

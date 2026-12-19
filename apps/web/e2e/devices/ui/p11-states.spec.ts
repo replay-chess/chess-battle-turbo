@@ -19,6 +19,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { existsSync } from "node:fs";
 import type { Page, TestInfo } from "@playwright/test";
+import { INSTALL_COPY } from "../../../components/pwa/install-copy";
 import { expect, test, waitForStable } from "../helpers";
 
 type Device = "desktop" | "iphone" | "android" | "ipad-portrait";
@@ -50,6 +51,7 @@ const PRICING_DEVICE = ["logged_out", "logged_in", "required", "checkout_failed"
 const ERROR_500 = ["default", "retrying", "failed_again", "report_form", "reported"] as const;
 const OFFLINE = ["offline", "checking", "back_online"] as const;
 const COOKIE = ["bar", "preferences", "saved", "gone"] as const;
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const INSTALL = ["prompt", "installing", "installed", "snoozed", "gone"] as const;
 const IOS_INSTALL = ["steps", "dismissed", "gone"] as const;
 
@@ -60,9 +62,18 @@ const pricing = (states: readonly string[]) => [
   { tag: "plan=yearly", url: "/dev/ui/p11/pricing?state=logged_out&plan=yearly" },
 ];
 
+// `installed` and `snoozed` differ only by their toast (the app's own sonner, ~4 s; the demo moves on to `gone` after
+// 5 s): read their trees while the toast is up. After waitForStable under load both had already lost it and drew the
+// same empty frame ("state snoozed draws exactly what installed draws", FIX-1 regression round 1; P12 round 1 too).
 const install = (platform: "chromium" | "android") =>
   each("pwa-install", INSTALL, (s) => `platform=${platform}&state=${s}`).map((st) =>
-    st.tag === "installing" ? { ...st, quick: /Waiting for your browser/ } : st,
+    st.tag === "installing"
+      ? { ...st, quick: /Waiting for your browser/ }
+      : st.tag === "installed"
+        ? { ...st, quick: new RegExp(escapeRe(INSTALL_COPY.installed)) }
+        : st.tag === "snoozed"
+          ? { ...st, quick: new RegExp(escapeRe(INSTALL_COPY.snoozed)) }
+          : st,
   );
 
 export const P11_BOARDS: Board[] = [

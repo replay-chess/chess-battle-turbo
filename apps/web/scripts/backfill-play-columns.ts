@@ -1,5 +1,6 @@
 /**
- * Backfill of the M2 play columns for legacy games (phase-02 plan 6.8; data-model B1 + B2). DEV ONLY.
+ * Backfill of the M2 play columns for legacy games (phase-02 plan 6.8; data-model B1 + B2). Dev, and production in the
+ * P13 launch window (phase-13 plan §6.5 step 2, run by scripts/launch/backfill-all.ts).
  *
  *   cd apps/web
  *   npx tsx scripts/backfill-play-columns.ts              # dry run (default): counts and samples, writes nothing
@@ -9,9 +10,13 @@
  * Guards, all before any query:
  * - The URL comes from the shell (DIRECT_URL, else DATABASE_URL) or from .env.development.local, never .env.local
  *   (old prod). Only the host is printed.
- * - BACKFILL_ALLOWED_HOSTS: the Neon dev endpoint (packages/db/prisma/seed-guards.ts DEV_HOST_ALLOWLIST) or a local
- *   Docker Postgres. Anything else is refused; there is no override flag.
- * - The user-count tripwire (≤ 60 users).
+ * - The host: the Neon dev endpoint (packages/db/prisma/seed-guards.ts DEV_HOST_ALLOWLIST), a local Docker Postgres,
+ *   or (P13, the launch window only) a host listed exactly in BACKFILL_ALLOWED_HOSTS, the production direct host the
+ *   launch shell sets for the window; the listing is the consent (as in scripts/backfill/p04-common.ts). Anything
+ *   else is refused; there is no override flag.
+ * - The user-count tripwire (≤ 60 users) on local and dev hosts; the integration suites' and the synthetic launch
+ *   rehearsal's users (`…@test.invalid`, a reserved TLD) are not counted, as in @repo/db/seed/target checkTripwire.
+ *   A listed host skips it (production has more users by design).
  *
  * Batches of 500 `WHERE mode IS NULL AND id > $cursor ORDER BY id`; each game is one transaction. Idempotent: a row
  * is touched only while `mode IS NULL`, and game_players inserts use ON CONFLICT DO NOTHING. P1 did not create
@@ -48,11 +53,26 @@ export type Outcome = "WHITE" | "BLACK" | "DRAW";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
-/** BACKFILL_ALLOWED_HOSTS: the Neon dev endpoint or a local Docker Postgres. */
-export function assertBackfillTarget(url: string | undefined | null): string {
+/** Exact, lower-cased host names of BACKFILL_ALLOWED_HOSTS (blank entries ignored; no wildcards). */
+export function listedBackfillHosts(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(",")
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** Why a host is allowed: local Docker, the Neon dev endpoint, or listed for the launch window. */
+export function backfillTargetKind(host: string, env: Record<string, string | undefined> = process.env): "local" | "neon-dev" | "listed" | null {
+  if (LOCAL_HOSTS.has(host)) return "local";
+  if (isDevHost(host)) return "neon-dev";
+  return listedBackfillHosts(env.BACKFILL_ALLOWED_HOSTS).includes(host) ? "listed" : null;
+}
+
+/** BACKFILL_ALLOWED_HOSTS: the Neon dev endpoint, a local Docker Postgres, or a listed host (P13 launch window). */
+export function assertBackfillTarget(url: string | undefined | null, env: Record<string, string | undefined> = process.env): string {
   const host = hostOf(url);
-  if (LOCAL_HOSTS.has(host) || isDevHost(host)) return host;
-  throw new SeedGuardError(`refusing: ${host} is not in BACKFILL_ALLOWED_HOSTS (the Neon dev endpoint or localhost)`);
+  if (backfillTargetKind(host, env) !== null) return host;
+  throw new SeedGuardError(`refusing: ${host} is not in BACKFILL_ALLOWED_HOSTS (the Neon dev endpoint, localhost, or a listed host)`);
 }
 
 export interface LegacyGame {
@@ -444,8 +464,12 @@ export async function runBackfill(opts: { apply: boolean; verifyOnly?: boolean; 
   const { PrismaClient, Prisma } = await import("@repo/db");
   const db = new PrismaClient({ datasourceUrl: url });
   try {
-    const [users] = await db.$queryRaw<{ count: bigint }[]>(Prisma.sql`SELECT count(*)::bigint AS count FROM users`);
-    assertUserTripwire(users?.count ?? -1);
+    if (backfillTargetKind(host) !== "listed") {
+      const [users] = await db.$queryRaw<{ count: bigint }[]>(
+        Prisma.sql`SELECT count(*)::bigint AS count FROM users WHERE COALESCE(email, '') NOT LIKE '%@test.invalid'`,
+      );
+      assertUserTripwire(users?.count ?? -1);
+    }
     if (!opts.verifyOnly) {
       const bots = await db.$queryRaw<{ id: bigint }[]>(
         Prisma.sql`SELECT id FROM users WHERE code LIKE 'CHESS_BOT%' OR email LIKE 'bot@%'`,

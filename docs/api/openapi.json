@@ -3812,6 +3812,13 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
+          "data": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "detail": {
             "additionalProperties": {
               "type": "number"
@@ -6662,6 +6669,24 @@
           "ok": {
             "const": true,
             "type": "boolean"
+          },
+          "schema": {
+            "properties": {
+              "applied": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "head": {
+                "maxLength": 200,
+                "type": "string"
+              }
+            },
+            "required": [
+              "head",
+              "applied"
+            ],
+            "type": "object"
           },
           "time": {
             "format": "date-time",

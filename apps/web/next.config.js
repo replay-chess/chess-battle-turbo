@@ -7,6 +7,8 @@ import { withBotId } from "botid/next/config";
 import remarkGfm from "remark-gfm";
 import { p11Headers, p11Webpack } from "./config/build/p11.mjs";
 import { appRouteManifestExclude } from "./config/build/sentry-route-manifest.mjs";
+import { cspHeaders } from "./config/build/csp.mjs";
+import { launchVariantOfBuild } from "./config/build/launch-variant.mjs";
 import { pwaHeaders, pwaOptions } from "./config/pwa/p11.mjs";
 import { allRedirects, mediaUrlOf } from "./config/redirects/index.mjs";
 import { allRewrites } from "./config/rewrites/index.mjs";
@@ -50,6 +52,15 @@ const MEDIA_HOST = (() => {
   }
 })();
 
+// Remote image hosts for next/image. The launch CSP's img-src allows exactly these (config/build/csp.mjs), so removing a
+// host here removes it there too (P13 verify-1 re-run N3: preflight P19 reads this list for images.chesscomfiles.com).
+const REMOTE_IMAGE_PATTERNS = [
+  { protocol: "https", hostname: "img.clerk.com" },
+  { protocol: "https", hostname: "images.clerk.dev" },
+  { protocol: "https", hostname: "images.chesscomfiles.com" },
+  ...(MEDIA_HOST ? [{ protocol: "https", hostname: MEDIA_HOST }] : []),
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   pageExtensions: ["js", "jsx", "md", "mdx", "ts", "tsx"],
@@ -82,9 +93,6 @@ const nextConfig = {
     // `*.p11-on.tsx` in place of its `*.p11-off.tsx` sibling. Off: nothing changes.
     return p11Webpack(config, { webpack, isServer, nextRuntime }, process.env);
   },
-  // Only use standalone output for Docker builds
-  // Amplify uses standard Next.js output
-  ...(process.env.USE_STANDALONE === "true" && { output: "standalone" }),
   experimental: {
     reactCompiler: true,
     // The Vercel build container (8 GB) ran out of memory in the compile step after the round-2 fixes (deployment of
@@ -95,6 +103,9 @@ const nextConfig = {
   // PostHog is proxied through /ingest so ad blockers don't drop events
   // (https://posthog.com/docs/advanced/proxy/nextjs)
   skipTrailingSlashRedirect: true,
+  // P13: the launch variant of this build (launch/variant.json, or RC_LAUNCH_VARIANT), inlined for the production
+  // rollout and the variant's legacy tombstones (config/build/launch-variant.mjs).
+  env: { RC_LAUNCH_VARIANT: launchVariantOfBuild(process.env) },
   // One file per phase in config/rewrites/ (the PostHog proxy, unchanged, and P8's LEARN_PUBLIC_V3 switch).
   async rewrites() {
     return allRewrites(process.env);
@@ -103,12 +114,7 @@ const nextConfig = {
   // proxy against the image quota. Avatars and legend portraits come from
   // hosts we don't control, so those call sites render `unoptimized`.
   images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "img.clerk.com" },
-      { protocol: "https", hostname: "images.clerk.dev" },
-      { protocol: "https", hostname: "images.chesscomfiles.com" },
-      ...(MEDIA_HOST ? [{ protocol: "https", hostname: MEDIA_HOST }] : []),
-    ],
+    remotePatterns: REMOTE_IMAGE_PATTERNS,
   },
   // One file per phase in config/redirects/ (registries as directories, plan 13.3 1B·J).
   async redirects() {
@@ -226,6 +232,8 @@ const nextConfig = {
         : []),
       // Phase 11 (§7.4 step 8): auth and system pages are noindex in every environment (NEXT_PUBLIC_PUBLIC_V3 only).
       ...p11Headers(process.env),
+      // Phase 13 (plan §7.10, decision P13-D31): the CSP, report-only until CSP_ENFORCE=on; launch-edge builds only.
+      ...cspHeaders(process.env, { imageHosts: REMOTE_IMAGE_PATTERNS.map((p) => p.hostname) }),
     ];
   },
 };

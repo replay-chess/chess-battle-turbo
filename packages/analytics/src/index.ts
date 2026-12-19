@@ -36,6 +36,8 @@ import { pricingClientEvents, pricingEvents } from "./events/pricing";
 import { pwaClientEvents, pwaEvents } from "./events/pwa";
 // Phase 10 (phase-10 plan §10.1): profile, settings, notifications, account and membership.
 import { accountClientEvents, accountEvents, accountServerEvents } from "./events/account";
+// Phase 13 (phase-13 plan §10.1): the launch cutover.
+import { launchClientEvents, launchEvents } from "./events/launch";
 
 export { shellEvents, DESTINATION_KEYS, NAV_SURFACES, ACCOUNT_ACTIONS } from "./events/shell";
 export { systemEvents, systemClientEvents, systemServerEvents } from "./events/system";
@@ -160,6 +162,7 @@ export {
   CANCEL_STEPS,
   SOUND_TESTS,
 } from "./events/account";
+export { launchEvents, launchClientEvents, LEGACY_CACHE_COUNT_MAX, LEGACY_KEY_COUNT_MAX } from "./events/launch";
 export { FORBIDDEN_PROPERTY_NAMES, PII_PATTERNS, findPii, type PiiFinding } from "./pii";
 export { CATALOG_SLUG, catalogSlug, catalogSlugKeys, slugOf } from "./catalog-slug";
 export { CONSENT_EXEMPT, CONSENT_EXEMPT_REGISTRIES, isConsentExempt } from "./consent-exempt";
@@ -189,6 +192,7 @@ export const EVENTS = {
   ...consentEvents,
   ...pwaEvents,
   ...accountEvents,
+  ...launchEvents,
 } as const;
 
 export type Events = typeof EVENTS;
@@ -231,6 +235,7 @@ export type ConsentClientEventName = keyof typeof consentClientEvents;
 export type PwaClientEventName = keyof typeof pwaClientEvents;
 export type AccountClientEventName = keyof typeof accountClientEvents;
 export type AccountServerEventName = keyof typeof accountServerEvents;
+export type LaunchClientEventName = keyof typeof launchClientEvents;
 /** Every P11 client event (the consent-gated `track()` of lib/analytics/track.ts, WP-G). */
 export type P11ClientEventName =
   | LandingClientEventName
@@ -241,7 +246,8 @@ export type P11ClientEventName =
   | OfflineClientEventName
   | MaintenanceClientEventName
   | ConsentClientEventName
-  | PwaClientEventName;
+  | PwaClientEventName
+  | LaunchClientEventName;
 
 /** Super properties PostHog adds to every event (set from NEXT_PUBLIC_APP_ENV). */
 export const COMMON_PROPERTIES = z

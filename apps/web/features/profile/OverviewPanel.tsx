@@ -16,7 +16,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import { COPY } from "./copy";
 import { ratingHistoryQuery } from "./data";
-import { chartPoints, gameHref, h2hLine, POOL_LABEL, RESULT_WORD, SEGMENT_POOLS, signed, type ProfileMode } from "./model";
+import { chartPoints, distinctInstants, gameHref, h2hLine, POOL_LABEL, RESULT_WORD, SEGMENT_POOLS, signed, type ProfileMode } from "./model";
 import { trackProfile } from "./telemetry";
 
 export type OverviewPanelProps = {
@@ -125,7 +125,7 @@ function RatingModule(props: { body: PlayerPublic; pool: Pool; onPool: (p: Pool)
                 </tr>
               </thead>
               <tbody>
-                {series!.points.map(([t, r]) => (
+                {distinctInstants(series!.points).map(([t, r]) => (
                   <tr key={t}>
                     <td>{new Date(t * 1000).toISOString().slice(0, 10)}</td>
                     <td>{r}</td>

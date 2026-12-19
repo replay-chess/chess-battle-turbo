@@ -13,8 +13,12 @@ import { startSlowDocumentProxy } from "../../fixtures/slow-document";
 import { WEB_PORT } from "../../fixtures/socket-server";
 import { expect, test } from "../../fixtures/games";
 
+/** `/play/online` exists only with play-hub-v3 on (its layout answers 404 while off, phase-09 plan §4.2). */
+const HUB_ON = /(?:^|,)\s*play-hub-v3:on\b/.test(process.env.FLAGS_OVERRIDE ?? "") || process.env.E2E_PLAY_HUB_V3 === "on";
+const HUB_ROUTE = "/play/online?tc=5%2B3&pos=start&color=random";
+
 const ROUTES = [
-  "/play/online?tc=5%2B3&pos=start&color=random",
+  HUB_ROUTE,
   "/home",
   "/play?tab=friend",
   "/train",
@@ -123,9 +127,13 @@ test.describe("never a blank main area @p11 @local-only", () => {
   });
 
   for (const route of ROUTES) {
-    test(`${route.split("?")[0]}: the main area shows a skeleton or content while the page's tail is held`, async ({
+    // The hub route also carries @p9, so the P9 step (FLAGS_OVERRIDE with play-hub-v3:on) runs it; under the default
+    // e2e flags (hub off) it is a 404 by design and has no main area to test (FIX-1: it was red in every P13 run).
+    const tag = route === HUB_ROUTE ? " @p9" : "";
+    test(`${route.split("?")[0]}: the main area shows a skeleton or content while the page's tail is held${tag}`, async ({
       seat,
     }, testInfo) => {
+      test.skip(route === HUB_ROUTE && !HUB_ON, "/play/online exists only with play-hub-v3 on (404 by design while off): the @p9 step runs it");
       testInfo.setTimeout(150_000);
       const proxy = await startSlowDocumentProxy({
         target: WEB_PORT,

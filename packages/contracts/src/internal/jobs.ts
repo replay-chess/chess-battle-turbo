@@ -70,6 +70,8 @@ export const JOB_KINDS = [
   "NOTIFY_WEEKLY",
   "MEMBERSHIP_PAUSE_EDGE",
   "R2_SWEEP",
+  // P13 (phase-13 plan §6.1 m13a): the nightly backup, its own migration file (20261216100000_m13a_jobkind_backup).
+  "BACKUP",
 ] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 export const JobKindSchema = z.enum(JOB_KINDS);
@@ -127,10 +129,18 @@ export const P10_JOB_KINDS = [
 export type P10JobKind = (typeof P10_JOB_KINDS)[number];
 
 /**
+ * The kind P13 runs (phase-13 plan §6.1, §7.6): BACKUP, the nightly `pg_dump` → age → R2 copy, on the I/O lane at
+ * JOB_PRIORITY.HOUSEKEEPING. Planned by the worker's `backup` recurring slice only with BACKUP_ENABLED (off on dev);
+ * a manual row (`backup:manual:<ts>`, WEB/scripts/launch/seed-recurring.ts --backup-now) runs either way.
+ */
+export const P13_JOB_KINDS = ["BACKUP"] as const satisfies readonly JobKind[];
+export type P13JobKind = (typeof P13_JOB_KINDS)[number];
+
+/**
  * Every kind a worker of this build runs (the engine lane's P3 and P5 kinds plus the I/O lane's P4, P6, P7 and P10 kinds).
  */
-export const RUN_JOB_KINDS = [...P3_JOB_KINDS, ...P4_JOB_KINDS, ...P5_JOB_KINDS, ...P6_JOB_KINDS, ...P7_JOB_KINDS, ...P10_JOB_KINDS] as const;
-export type RunJobKind = P3JobKind | P4JobKind | P5JobKind | P6JobKind | P7JobKind | P10JobKind;
+export const RUN_JOB_KINDS = [...P3_JOB_KINDS, ...P4_JOB_KINDS, ...P5_JOB_KINDS, ...P6_JOB_KINDS, ...P7_JOB_KINDS, ...P10_JOB_KINDS, ...P13_JOB_KINDS] as const;
+export type RunJobKind = P3JobKind | P4JobKind | P5JobKind | P6JobKind | P7JobKind | P10JobKind | P13JobKind;
 
 export const JOB_STATUSES = ["QUEUED", "RUNNING", "DONE", "FAILED", "CANCELLED"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
@@ -162,6 +172,8 @@ export const JOB_MAX_ATTEMPTS = {
   EXPORT_BUILD: 3,
   ACCOUNT_PURGE: 10,
   DODO_CUSTOMER_SYNC: 5,
+  // P13 (phase-13 plan §7.6): the first try and 3 retries at BACKUP_RETRY_SEC ("retry 2 of 3" in the admin feed).
+  BACKUP: 4,
 } as const satisfies Record<RunJobKind, number>;
 
 /**
@@ -175,6 +187,9 @@ export const IMPORT_BACKOFF_SEC = {
 
 /** P7 back-off per REVIEW_TEXT attempt (phase-07 §7.8), seconds: retried at 30 s and 2 min. */
 export const REVIEW_TEXT_BACKOFF_SEC = [30, 120] as const;
+
+/** P13 BACKUP retry delay (phase-13 plan §7.6: "3 at 15 min"); the handler writes its own failure with it. */
+export const BACKUP_RETRY_SEC = 900;
 
 /** Games under this many plies (and aborted games) are SKIPPED and get no job (§7.6); zod-free in http/plain.ts. */
 export { ANALYSIS_MIN_PLIES } from "../http/plain";
@@ -276,6 +291,18 @@ export function housekeepingDedupeKey(day: string): string {
   return `housekeeping:${day}`;
 }
 
+/** P13 `backup:<yyyy-mm-dd>`: one scheduled BACKUP row per UTC day (P3's housekeeping format, phase-13 plan §7.6). */
+export function backupDedupeKey(day: string): string {
+  if (!IsoDay.safeParse(day).success) throw new Error(`backupDedupeKey: "${day}" is not yyyy-mm-dd`);
+  return `backup:${day}`;
+}
+
+/** P13 `backup:manual:<yyyymmddThhmmssZ>`: a manual run (seed-recurring.ts --backup-now, interface check N9). */
+export function manualBackupDedupeKey(at: Date): string {
+  if (Number.isNaN(at.getTime())) throw new Error("manualBackupDedupeKey: invalid Date");
+  return `backup:manual:${at.toISOString().slice(0, 19).replace(/[-:]/g, "")}Z`;
+}
+
 // ── Payloads (`jobs.payload`, versioned: an older worker releases a job whose `v` it cannot read) ──────────────
 /**
  * The highest payload version this build reads, per kind. P6 FIX-3 (docs/decisions.md D-P6-FIX3-2): ANALYZE_GAME's
@@ -301,6 +328,7 @@ export const PAYLOAD_V_MAX_OF = {
   EXPORT_BUILD: 1,
   ACCOUNT_PURGE: 1,
   DODO_CUSTOMER_SYNC: 1,
+  BACKUP: 1,
 } as const satisfies Record<RunJobKind, number>;
 /**
  * The highest payload version this build reads of any kind (the claim's filter). A claimed row whose `v` is above its
@@ -602,6 +630,13 @@ export type AccountPurgePayloadV1 = z.infer<typeof AccountPurgePayloadV1>;
 export const AccountSyncPayloadV1 = z.object({ v: z.literal(1), userId: BigIntString });
 export type AccountSyncPayloadV1 = z.infer<typeof AccountSyncPayloadV1>;
 
+/**
+ * P13 BACKUP: the UTC day the copy is for (its daily key), and `manual` for a run seed-recurring.ts --backup-now asked
+ * for (it runs even with BACKUP_ENABLED off, checks in with no Sentry monitor and plans no next row).
+ */
+export const BackupPayloadV1 = z.object({ v: z.literal(1), day: IsoDay, manual: z.literal(true).optional() });
+export type BackupPayloadV1 = z.infer<typeof BackupPayloadV1>;
+
 /** The payload schema of each kind a worker of this build runs (P3/P5 engine lane, P4/P6/P7/P10 I/O lane). */
 export const JOB_PAYLOADS = {
   ANALYZE_GAME: z.union([AnalyzeGamePayloadV1, AnalyzeGamePayloadV2]),
@@ -621,6 +656,7 @@ export const JOB_PAYLOADS = {
   EXPORT_BUILD: ExportBuildPayloadV1,
   ACCOUNT_PURGE: AccountPurgePayloadV1,
   DODO_CUSTOMER_SYNC: AccountSyncPayloadV1,
+  BACKUP: BackupPayloadV1,
 } as const satisfies Record<RunJobKind, z.ZodType>;
 export type JobPayload<K extends RunJobKind> = z.infer<(typeof JOB_PAYLOADS)[K]>;
 

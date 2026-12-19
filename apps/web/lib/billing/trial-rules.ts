@@ -98,6 +98,8 @@ export interface TrialSnapshot {
   next_billing_date: string | Date;
   /** The Dodo status; a subscription that never started (`failed`, `pending`) never records a trial. */
   status?: string;
+  /** The provider's last charge (the start of the current period); absent on snapshots that do not carry it. */
+  previous_billing_date?: string | Date | null;
 }
 
 /**
@@ -132,4 +134,31 @@ export function trialFieldsFromSnapshot(
   // Dodo's first billing date is the end of the trial; fall back to start + days.
   const end = toDate(snapshot.next_billing_date) ?? new Date(start.getTime() + days * DAY_MS);
   return { trialStartedAt: start, trialEndsAt: end };
+}
+
+/**
+ * A period start this close to the trial start is the trial's own start (the provider stamps both at creation, the same
+ * instant or a few milliseconds apart); a later one is a real charge (the launch test bills within a minute or two).
+ */
+export const EARLY_CHARGE_MIN_MS = 5_000;
+
+/**
+ * The trial ended early (phase-13 decision P13-D28): the provider charged the subscription the trial belongs to before
+ * the stored `trialEndsAt` (the owner moved the first billing date to now, as the launch test does). A snapshot of that
+ * same subscription whose last charge (`previous_billing_date`) is after the trial start and before the stored end ends
+ * the trial at that charge. It only ever shortens the recorded trial; it never extends, restarts or records one
+ * (`trialFieldsFromSnapshot` stays the only writer of a new trial), so "one trial per person" holds.
+ */
+export function earlyTrialEndFromSnapshot(
+  current: Pick<TrialRecord, "trialStartedAt" | "trialEndsAt"> & { subscriptionId?: string | null },
+  snapshot: TrialSnapshot & { subscription_id: string },
+): { trialEndsAt: Date } | null {
+  if (!current.trialStartedAt || !current.trialEndsAt) return null;
+  if (!current.subscriptionId || current.subscriptionId !== snapshot.subscription_id) return null;
+  if (snapshot.status !== undefined && NEVER_STARTED_STATUSES.has(snapshot.status)) return null;
+  const charged = toDate(snapshot.previous_billing_date ?? null);
+  if (!charged) return null;
+  if (charged.getTime() < current.trialStartedAt.getTime() + EARLY_CHARGE_MIN_MS) return null;
+  if (charged.getTime() >= current.trialEndsAt.getTime()) return null;
+  return { trialEndsAt: charged };
 }

@@ -58,10 +58,18 @@ test.describe("lapsed member", { tag: ["@p3"] }, () => {
       expect(share.body.error.details?.reason).toBe("expired");
       expect((await page.request.post(`/api/review/${ref}/analyse`, { data: {} })).status()).toBe(402);
 
-      // The menu's Share item goes to pricing.
+      // The menu's Share item opens the share screen, which publishes nothing on its own (ShareScreen: "never on mount",
+      // a staging fix round); creating the link is the write, and it goes to pricing (FIX-1: the spec still expected
+      // the old create-on-mount).
       await openReview(page, ref);
-      await page.locator('[data-testid="review-menu"]:visible, [data-testid="review-menu-bar"]:visible').first().click();
+      // A click before hydration opens nothing: open the menu until its Share item shows.
+      await expect(async () => {
+        await page.locator('[data-testid="review-menu"]:visible, [data-testid="review-menu-bar"]:visible').first().click();
+        await expect(page.getByTestId("menu-share")).toBeVisible({ timeout: 5_000 });
+      }).toPass({ timeout: 90_000 });
       await page.getByTestId("menu-share").click();
+      await expect(page).toHaveURL(new RegExp(`/review/${ref}/share`), { timeout: 60_000 });
+      await page.locator('[data-testid="share-create"]:visible, [data-testid="share-create-bar"]:visible').first().click();
       await expect(page).toHaveURL(/\/pricing/, { timeout: 60_000 });
     },
   );

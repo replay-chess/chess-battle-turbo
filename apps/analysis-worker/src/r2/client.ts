@@ -122,6 +122,35 @@ export async function deleteObjects(client: S3Client, bucket: string, keys: read
 }
 
 /**
+ * Deletes each of `keys` independently (R2_DELETE_CONCURRENCY in flight): a refused delete (e.g. a bucket lock that has
+ * not expired) does not stop the others. Returns the deleted count and the refused keys; an abort still throws.
+ */
+export async function deleteEach(
+  client: S3Client,
+  bucket: string,
+  keys: readonly string[],
+  signal?: AbortSignal,
+): Promise<{ deleted: number; refused: { key: string; status: number | null }[] }> {
+  let next = 0;
+  let deleted = 0;
+  const refused: { key: string; status: number | null }[] = [];
+  const lane = async () => {
+    while (next < keys.length) {
+      const key = keys[next++]!;
+      try {
+        await deleteObject(client, bucket, key, signal);
+        deleted++;
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        refused.push({ key, status: error instanceof R2Error ? error.status : null });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(R2_DELETE_CONCURRENCY, keys.length) }, lane));
+  return { deleted, refused: refused.sort((a, b) => a.key.localeCompare(b.key)) };
+}
+
+/**
  * Deletes everything under `prefix` (list a page, delete it, list again until the listing is empty: the purge's
  * "done when the listing is empty"). Returns how many objects went.
  */

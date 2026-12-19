@@ -3,8 +3,9 @@
 # config. The web app (www.playchess.tech) is served by Vercel.
 
 # WS_HOST comes from the stack's .env: ws-chess.playchess.tech on prod, the
-# dev hostname on the dev server.
-{$WS_HOST} {
+# dev hostname on the dev server. WS_ALT_HOST (P13, phase-13 plan §7.7) is a second name for the same site:
+# ws-next.playchess.tech on prod until T+30 d (the pre-launch lane), empty on dev (an empty value adds nothing).
+{$WS_HOST} {$WS_ALT_HOST} {
 	# Internal bodies are small (phase-02 plan 7.5.1); refuse anything larger before Node reads it.
 	@internal path /internal/*
 	request_body @internal {
@@ -37,41 +38,57 @@
 		}
 		respond @unsigned 401
 
-		# The analysis worker (compose profile `worker`, dev box only): the signed kick from Vercel and the socket, and
-		# the signed in-memory metrics the web's daily cron backstop reads (worker-alive; the worker accepts only the
-		# kids ws, webwk and opswk). The socket's own /internal/metrics stays docker-only (dist/cli/internal.js). The
-		# worker's /health and /ready are not proxied.
-		# This one file serves both boxes: the worker routes exist only where the stack runs the `worker` profile
-		# (COMPOSE_PROFILES, substituted when Caddy loads this file). Elsewhere (production, no worker) they answer 404,
-		# never a 502 from an upstream that is not there (FIX-2).
+		# The analysis worker: the signed kick from Vercel and the socket, and the signed in-memory metrics the web's
+		# daily cron backstop reads (worker-alive; the worker accepts only the kids ws, webwk and opswk). The socket's
+		# own /internal/metrics stays docker-only (dist/cli/internal.js). The worker's /health is not proxied; its
+		# /ready is, as /worker/ready (below).
+		# This one file serves every box. WORKER_UPSTREAM (P13, phase-13 plan §7.7) names where the worker runs:
+		# `analysis-worker:3003` on the dev box (compose profile `worker`, same docker network), `10.42.0.30:3003` on
+		# the production socket box (the worker VM, over the VCN). Unset (a box without a worker), the worker routes
+		# answer 404, never a 502 from an upstream that is not there (FIX-2). Unset and empty are the same: compose
+		# passes `WORKER_UPSTREAM=` (empty) when .env has no value, and Caddy's `:none` default applies only to an unset
+		# variable, hence both tests. The worker receives the path unchanged: the HMAC covers it.
 		#
 		# P4 (phase-04 plan §7.7.3): the web's signed Chess.com lookup fallback (/internal/provider/*) goes to the worker
-		# wherever the worker runs (the dev box now; production once P13 gives it a worker, with no edit here). The
-		# provider fault table (/internal/dev/*, a test hook) is proxied only on the dev box (APP_ENV=dev in the stack's
-		# .env): anywhere else it is a 404 at the edge, and the worker itself refuses to boot with the fault switch in
-		# production.
+		# wherever the worker runs. The provider fault table (/internal/dev/*, a test hook) is proxied only on the dev
+		# box (APP_ENV=dev in the stack's .env): anywhere else it is a 404 at the edge, and the worker itself refuses
+		# to boot with the fault switch in production.
 		@toWorker {
 			path /internal/analysis/* /internal/metrics /internal/provider/*
-			expression `'{$COMPOSE_PROFILES:none}' == 'worker'`
+			expression `'{$WORKER_UPSTREAM:none}' != 'none' && '{$WORKER_UPSTREAM}' != ''`
 		}
-		reverse_proxy @toWorker analysis-worker:3003
+		reverse_proxy @toWorker {$WORKER_UPSTREAM}
 		@toWorkerDev {
 			path /internal/dev/*
-			expression `'{$COMPOSE_PROFILES:none}' == 'worker' && '{$APP_ENV:none}' == 'dev'`
+			expression `'{$WORKER_UPSTREAM:none}' != 'none' && '{$WORKER_UPSTREAM}' != '' && '{$APP_ENV:none}' == 'dev'`
 		}
-		reverse_proxy @toWorkerDev analysis-worker:3003
+		reverse_proxy @toWorkerDev {$WORKER_UPSTREAM}
 		# P7 (phase-07 plan §7.7): the coach's signed engine API (POST /engine/analyse, the interactive Stockfish lane) from
 		# Vercel, wherever the worker runs; the worker verifies the signature (kid webwk), the allow-list and its rate limit.
 		@toEngine {
 			path /engine/*
-			expression `'{$COMPOSE_PROFILES:none}' == 'worker'`
+			expression `'{$WORKER_UPSTREAM:none}' != 'none' && '{$WORKER_UPSTREAM}' != ''`
 		}
-		reverse_proxy @toEngine analysis-worker:3003
+		reverse_proxy @toEngine {$WORKER_UPSTREAM}
 		respond /internal/analysis/* 404
 		respond /internal/metrics 404
 		respond /internal/provider/* 404
 		respond /internal/dev/* 404
 		respond /engine/* 404
+
+		# P13 (phase-13 plan §7.2, §7.7): the worker's readiness, for the uptime monitor "Coaching engine" and the
+		# launch window's step 12. Unsigned on purpose: the worker's /ready answers { ready, … } and makes no DB call.
+		# Only this exact path is rewritten; every other /worker/* path falls through to the socket like any unknown
+		# path (there is no /worker/metrics alias: the signed /internal/metrics above already reaches the worker).
+		@workerReady {
+			path /worker/ready
+			expression `'{$WORKER_UPSTREAM:none}' != 'none' && '{$WORKER_UPSTREAM}' != ''`
+		}
+		route @workerReady {
+			rewrite * /ready
+			reverse_proxy {$WORKER_UPSTREAM}
+		}
+		respond /worker/ready 404
 
 		reverse_proxy websocket:3002
 	}

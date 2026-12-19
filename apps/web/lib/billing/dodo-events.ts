@@ -26,6 +26,8 @@ export const subscriptionSnapshotSchema = z.object({
   // P10 §7.5: the scheduled plan change and the provider's paused-at (absent keys leave the stored columns alone).
   scheduled_change: z.object({ product_id: z.string().min(1), effective_at: z.union([z.string(), z.date()]) }).nullable().optional(),
   paused_at: z.union([z.string(), z.date()]).nullable().optional(),
+  // P13-D28: the last charge; a charge before the recorded trial end ends the trial there (trial-rules.ts).
+  previous_billing_date: z.union([z.string(), z.date()]).nullable().optional(),
   customer: z.object({
     customer_id: z.string().min(1),
     email: z.string(),

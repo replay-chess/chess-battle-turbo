@@ -615,8 +615,27 @@ phases:
 
   p13:
     name: Production launch
-    status: planned
+    status: active
     weeks: 37-38
     globs:
       - apps/web/lib/launch/**
       - apps/web/lib/storage/**
+      - apps/web/scripts/launch/**
+      - apps/web/e2e/prod/**
+      - apps/web/playwright.prod.config.ts
+      - apps/web/worker/legacy-evict*
+      - apps/web/components/launch/**
+      - apps/web/e2e/specs/legacy-sw.spec.ts
+      - apps/web/e2e/fixtures/legacy-sw/**
+      - apps/web/e2e/fixtures/legacy-bundle/**
+      - packages/analytics/src/events/launch*
+      - apps/analysis-worker/src/backup/**
+      - scripts/ops/**
+      - launch/**
+      - ops/**
+      - deploy/oci/worker/**
+      - packages/chess-fixtures/pgn/legacy-shapes/**
+      - apps/web/e2e/specs/launch/**
+      - apps/web/e2e/scripts/launch-edge-server.ts
+      - apps/web/test/authz/launch-edge*
+      - perf/k6/src/scenarios/boot-cold.ts

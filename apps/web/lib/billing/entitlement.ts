@@ -17,7 +17,7 @@ import {
   type SubscriptionSnapshot,
 } from "./entitlement-rules";
 import { getProductCatalog } from "./products";
-import { trialFieldsFromSnapshot } from "./trial-rules";
+import { earlyTrialEndFromSnapshot, trialFieldsFromSnapshot } from "./trial-rules";
 
 export type { EntitlementRecord, EntitlementSummary, SubscriptionSnapshot };
 export { isEntitled } from "./entitlement-rules";
@@ -345,7 +345,8 @@ export async function applySubscriptionSnapshot(
 
     const fields = fieldsFromSnapshot(snapshot, getProductCatalog());
     // Record the first (and only) free trial. Never moves once set.
-    const trial = trialFieldsFromSnapshot(user, snapshot);
+    // …except that a charge before the recorded end ends it there (P13-D28: never extends, never restarts).
+    const trial = trialFieldsFromSnapshot(user, snapshot) ?? earlyTrialEndFromSnapshot(user, snapshot);
     const customerId = keys.customerId;
     // P10 §7.5: the scheduled plan change, the provider's paused-at, and the pause window cleared after a renewal.
     const p10 = p10FieldsFromSnapshot(snapshot, getProductCatalog(), user);

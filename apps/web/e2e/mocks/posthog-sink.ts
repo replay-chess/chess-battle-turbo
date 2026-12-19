@@ -125,6 +125,17 @@ export function createPosthogSink() {
       if (p === "/decide" || p === "/flags") {
         return json(res, 200, { featureFlags: {}, featureFlagPayloads: {}, flags: {}, errorsWhileComputingFlags: false });
       }
+      // P13 (scripts/launch/posthog-alias.ts): the HogQL persons lookup of the private API. A person exists for every
+      // distinct id the sink has received an event for (as PostHog creates one on ingestion). Needs a Bearer key.
+      if (/^\/api\/projects\/[^/]+\/query$/.test(p) && req.method === "POST") {
+        if (!/^Bearer \S+/.test(String(req.headers.authorization ?? ""))) return json(res, 401, { error: "unauthorized" });
+        const body = JSON.parse((await readBody(req)).toString("utf8") || "{}") as { query?: { query?: string } };
+        const q = body.query?.query ?? "";
+        if (!/FROM person_distinct_ids/i.test(q)) return json(res, 400, { error: "unsupported query" });
+        const asked = [...q.matchAll(/'((?:[^'\\]|\\.)*)'/g)].map((m) => m[1]!.replace(/\\(.)/g, "$1"));
+        const seen = new Set(events.map((e) => String(e.distinct_id)));
+        return json(res, 200, { results: asked.filter((id) => seen.has(id)).map((id) => [id]) });
+      }
       if (p === "/api/feature_flag/local_evaluation") {
         return json(res, 200, { flags: [], group_type_mapping: {}, cohorts: {} });
       }
