@@ -63,3 +63,18 @@ describe("legendFactsFor", () => {
     assert.doesNotMatch(sql.text, /INSERT INTO jobs/);
   });
 });
+
+// fix-r13 item 6 (staging 6707e9a3: a 500 on GET /api/review/<ref>/status when the game was deleted during the poll).
+describe("a game deleted before the lazy facts insert", () => {
+  it("reads as gone (null), and only that foreign key", async () => {
+    const { insertLegendFacts, isGameGoneOnInsert } = await import("./legend-facts");
+    const fk = Object.assign(new Error('Raw query failed. Code: `23503`. Message: `insert or update on table "legend_comparisons" violates foreign key constraint "legend_comparisons_gameId_fkey"`'), { code: "P2010", meta: { code: "23503", message: 'violates foreign key constraint "legend_comparisons_gameId_fkey"' } });
+    assert.equal(isGameGoneOnInsert(fk), true);
+    assert.equal(isGameGoneOnInsert(Object.assign(new Error("other"), { code: "P2010", meta: { code: "23505", message: "duplicate key value" } })), false);
+    const db = { $queryRaw: async () => { throw fk; } } as unknown as Parameters<typeof insertLegendFacts>[0];
+    const input = { gameId: 1n, userId: 2n, chessPositionId: 3n, facts: {} as never };
+    assert.equal(await insertLegendFacts(db, input), null);
+    const boom = { $queryRaw: async () => { throw new Error("connection lost"); } } as unknown as Parameters<typeof insertLegendFacts>[0];
+    await assert.rejects(insertLegendFacts(boom, input), /connection lost/);
+  });
+});

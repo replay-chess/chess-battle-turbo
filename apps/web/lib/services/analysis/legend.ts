@@ -27,7 +27,7 @@ import type { Viewer } from "@/lib/auth/viewer";
 import { getPositionExplanation } from "@/lib/data/catalog/explanation";
 import { DataError } from "@/lib/data/errors";
 import type { GamesDb } from "@/lib/games/snapshot.server";
-import { historicalFullName, historicalShortName, insertLegendFactsSql, legendFactsFor, type FactsRowState } from "./legend-facts";
+import { historicalFullName, historicalShortName, insertLegendFacts, legendFactsFor, type FactsRowState } from "./legend-facts";
 import { kickWorker } from "./kick";
 import { isAdmin } from "./reader";
 import { playerCardsOf, replayMoves } from "./review-dto";
@@ -80,9 +80,8 @@ export async function ensureLegendFacts(db: GamesDb, row: LegendRow): Promise<Le
   if (row.gameStatus !== "COMPLETED") throw new DataError("not_found");
   const facts = legendFactsFor({ ...row, startFen: row.startingFen, member: row.color });
   if (!facts) throw new DataError("not_found");
-  const inserted = await db.$queryRaw<FactsRowState[]>(
-    insertLegendFactsSql({ gameId: row.gameId, userId: row.memberId, chessPositionId: row.chessPositionId, facts }),
-  );
+  const inserted = await insertLegendFacts(db, { gameId: row.gameId, userId: row.memberId, chessPositionId: row.chessPositionId, facts });
+  if (!inserted) throw new DataError("not_found"); // fix-r13 item 6: the game was deleted meanwhile
   const state = inserted[0];
   return {
     row,
