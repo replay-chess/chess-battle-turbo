@@ -70,7 +70,7 @@ export function archiveRequestOf(query: GamesQuery & { tournament?: string }): A
     filter: withTournament(withProfileFilters(filter, query.src, query.legend === true), query.tournament),
     cursor: decodeArchiveCursor(query.cursor),
     limit: query.limit,
-    sel: query.sel ?? null,
+    ...(query.sel ? { sel: query.sel } : {}),
   };
 }
 
