@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
 import { DEFAULT_TIMEOUT_MS } from "@/lib/api/client";
-import { FINISH_WAIT_MS, runFinish } from "./useMomentWalkthrough";
+import { FINISH_WAIT_MS, isFinishing, runFinish, subscribeFinishing } from "./useMomentWalkthrough";
 
 const tick = () => new Promise<void>((r) => setImmediate(r));
 
@@ -76,5 +76,25 @@ describe("runFinish", () => {
     assert.equal(await first, true);
     assert.equal(complete, 1);
     assert.equal(await runFinish("r-twice", { ...steps, settle: async () => undefined }), true, "free again afterwards");
+  });
+});
+
+// fix-r13 item 4b: the wait is visible (the button reads "Finishing…" and is busy from the press to the complete page).
+describe("finishing state", () => {
+  it("is on from the press until the complete page opens, and listeners hear both changes", async () => {
+    let release!: () => void;
+    const settled = new Promise<void>((r) => (release = r));
+    let heard = 0;
+    const off = subscribeFinishing(() => heard++);
+    let navigated = false;
+    const run = runFinish("rv-busy", { flush: () => {}, settle: () => settled, complete: async () => undefined, navigate: () => (navigated = true), waitMs: 5_000 });
+    assert.equal(isFinishing("rv-busy"), true);
+    assert.equal(await runFinish("rv-busy", { flush: () => {}, settle: async () => {}, complete: async () => undefined, navigate: () => {} }), false, "a second press waits for the first");
+    release();
+    assert.equal(await run, true);
+    assert.equal(navigated, true);
+    assert.equal(isFinishing("rv-busy"), false);
+    assert.equal(heard, 2);
+    off();
   });
 });

@@ -8,19 +8,20 @@
 // Answer while answering, then Next Moment, or Finish Review on the last one. Previous Moment on the first moment
 // returns to the summary (labelled so), so the walkthrough is never a dead end.
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { BUTTONS } from "../copy";
 import { useReview, useView } from "../context";
 import { progressOf } from "../model";
 import { isAsking, MOMENT_COPY } from "../moments";
 import { reviewCompletePath } from "../paths";
-import { useMomentWalkthrough } from "../useMomentWalkthrough";
+import { isFinishing, subscribeFinishing, useMomentWalkthrough } from "../useMomentWalkthrough";
 // Eager, not next/dynamic: it renders on the server, and a lazy one was a streamed Suspense segment whose hidden server
 // copy could outlive React's own render of it (duplicate test ids; features/game/screen/GameScreen.tsx).
 import ReviewMenu from "./ReviewMenu";
 
 export type ReviewPrimary =
-  | { kind: "button"; label: string; run: () => void; disabled?: boolean; testId: string }
+  | { kind: "button"; label: string; run: () => void; disabled?: boolean; busy?: boolean; testId: string }
   | { kind: "link"; label: string; href: string; testId: string };
 
 export function useReviewPrimary(): ReviewPrimary {
@@ -31,11 +32,12 @@ export function useReviewPrimary(): ReviewPrimary {
   const momentPhase = useView((v) => v.phase);
   const leaveMoments = useView((v) => v.leaveMoments);
   const complete = demo ? "#complete" : reviewCompletePath(refId);
+  const finishingNow = useSyncExternalStore(subscribeFinishing, () => isFinishing(refId), () => false);
   const moments = dto.review?.moments.length ?? 0;
   if (mode === "moment" && moments > 0) {
     if (isAsking(momentPhase)) return { kind: "button", label: MOMENT_COPY.reveal, run: walk.reveal, testId: "reveal-answer" };
     return momentIndex >= moments - 1
-      ? { kind: "button", label: MOMENT_COPY.finish, run: () => void walk.finish(), testId: "finish-review" }
+      ? { kind: "button", label: finishingNow ? MOMENT_COPY.finishing : MOMENT_COPY.finish, run: () => void walk.finish(), disabled: finishingNow, busy: finishingNow, testId: "finish-review" }
       : { kind: "button", label: MOMENT_COPY.nextMoment, run: walk.next, testId: "next-moment" };
   }
   if (mode === "moment") return { kind: "button", label: BUTTONS.done, run: leaveMoments, testId: "review-done" };
@@ -69,7 +71,7 @@ function PrimaryButton({ p, className = "rv-btn-p" }: { p: ReviewPrimary; classN
     );
   }
   return (
-    <button type="button" className={className} onClick={p.run} disabled={p.disabled} data-testid={`bar-${p.testId}`}>
+    <button type="button" className={className} onClick={p.run} disabled={p.disabled} aria-busy={p.busy || undefined} data-testid={`bar-${p.testId}`}>
       {p.label}
     </button>
   );

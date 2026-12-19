@@ -63,12 +63,12 @@ export function GradeBar({
           >
             {/* Named by its text (WCAG 2.5.3 label in name): "Good, next review in 4 days, suggested". */}
             <span>{GRADE_LABELS[g]}</span>
-            {preview ? (
+            {preview && hasInterval(preview[g]?.label) ? (
               <>
                 <span className="tr-vh">, next review in </span>
                 <span className="tr-grade__when tr-mono">{preview[g].label}</span>
               </>
-            ) : (
+            ) : preview ? null : (
               <span className="tr-vh">, practice: no schedule change</span>
             )}
             {g === suggested ? <span className="tr-vh">, suggested</span> : null}
@@ -78,4 +78,12 @@ export function GradeBar({
       <p className="tr-grade__note">{note}</p>
     </div>
   );
+}
+
+/**
+ * fix-r13 item 4c (staging 6707e9a3: the grade buttons briefly read "next review in days"): an interval is shown only
+ * with its number ("< 10 min", "5 days", "3 weeks"); a label without one is not shown at all.
+ */
+export function hasInterval(label: string | null | undefined): label is string {
+  return typeof label === "string" && /\d/.test(label);
 }

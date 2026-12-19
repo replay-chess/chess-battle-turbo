@@ -6,7 +6,7 @@
 //   graded    the grade bar is in the panel; the phone bar says "Grade it above to get the next puzzle"
 // `PanelControls` sits at the panel's foot (desktop, iPad); `PhoneControls` is BoardStage's footer (phones).
 import { useRunnerContext } from "./context";
-import { GRADE_LABELS, GRADE_ORDER } from "./GradeBar";
+import { GRADE_LABELS, GRADE_ORDER, hasInterval } from "./GradeBar";
 import { HintButton } from "./HintButton";
 import { seeInGameHref } from "./TrainerLabelBar";
 import { TrainerMenu } from "./TrainerMenu";
@@ -43,7 +43,7 @@ function CompactGrades() {
           data-grade={g}
         >
           <span>{GRADE_LABELS[g]}</span>
-          {preview ? <span className="tr-vh">, next review in {preview[g].label}</span> : null}
+          {preview && hasInterval(preview[g]?.label) ? <span className="tr-vh">{`, next review in ${preview[g].label}`}</span> : null}
           {g === v.suggested ? <span className="tr-vh">, suggested</span> : null}
         </button>
       ))}

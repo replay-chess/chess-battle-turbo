@@ -268,6 +268,7 @@ export const MOMENT_COPY = {
   replayLine: "Replay Line",
   nextMoment: "Next Moment",
   finish: "Finish Review",
+  finishing: "Finishing…",
   previousMoment: "Previous Moment",
   lineLabel: "Best line",
 } as const;

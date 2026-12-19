@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { HomeStartHere } from "@repo/contracts/http/home";
-import { continueGamesSql, continueOf, OPERA_FEN, startHereOf, weekAria } from "./home.server";
+import { continueGamesSql, continueOf, OPERA_FEN, startHereOf, WEEK_GAMES_LIMIT, weekAria, weekCountNeedsRead, weekGamesCountSql } from "./home.server";
 
 const NOW = new Date("2026-11-12T19:00:00.000Z");
 
@@ -58,5 +58,17 @@ describe("Home", () => {
     assert.equal(continueOf(rows.slice(0, 2), NOW, "UTC")!.kind, "analysing");
     assert.equal(continueOf(rows.slice(0, 1), NOW, "UTC")!.kind, "clean");
     assert.equal(continueOf(rows.slice(0, 1), NOW, "UTC")!.orient, "b");
+  });
+});
+
+// fix-r13 item 4a (staging 6707e9a3: "50 games this week" for a member with 100+): a full h3 read is counted for real.
+describe("games this week past the read limit", () => {
+  it("counts again only when the read came back full with every row in this week", () => {
+    assert.equal(weekCountNeedsRead(WEEK_GAMES_LIMIT, WEEK_GAMES_LIMIT), true);
+    assert.equal(weekCountNeedsRead(12, 12), false, "below the limit the rows are the count");
+    assert.equal(weekCountNeedsRead(WEEK_GAMES_LIMIT, 40), false, "a full read reaching back before Monday is complete");
+    const sql = weekGamesCountSql(5n, new Date("2026-12-14T00:00:00Z"));
+    assert.match(sql.text, /count\(\*\)/);
+    assert.doesNotMatch(sql.text, /LIMIT/);
   });
 });

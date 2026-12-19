@@ -77,10 +77,22 @@ export function recentGamesSql(userId: bigint): Prisma.Sql {
  * OUR rated game (source REPLAY): an imported Chess.com / Lichess row is rated on its own site and carries that site's
  * rating in "ratingBefore", which is not a Replay Chess rating.
  */
+export const WEEK_GAMES_LIMIT = 50;
+
 export function weekGamesSql(userId: bigint, from: Date): Prisma.Sql {
   return Prisma.sql`SELECT gp."endedAt", (gp.rated AND gp.source = 'REPLAY') AS rated, gp."timeClass"::text AS "timeClass", gp."ratingBefore"
     FROM game_players gp
-    WHERE gp."userId" = ${userId} AND gp."endedAt" >= ${at(from)} AND ${FINISHED} ORDER BY gp."endedAt" DESC LIMIT 50`;
+    WHERE gp."userId" = ${userId} AND gp."endedAt" >= ${at(from)} AND ${FINISHED} ORDER BY gp."endedAt" DESC LIMIT ${WEEK_GAMES_LIMIT}`;
+}
+
+/** fix-r13 item 4a: h3 came back full and every row is in this week: the real count needs one more read. */
+export function weekCountNeedsRead(rows: number, inWeek: number): boolean {
+  return rows >= WEEK_GAMES_LIMIT && inWeek === rows;
+}
+
+/** fix-r13 item 4a: this week's finished games when h3 hit its limit (the same index prefix, a count only). */
+export function weekGamesCountSql(userId: bigint, from: Date): Prisma.Sql {
+  return Prisma.sql`SELECT count(*)::int AS n FROM game_players gp WHERE gp."userId" = ${userId} AND gp."endedAt" >= ${at(from)} AND ${FINISHED}`;
 }
 
 /** h3: this week's graded puzzles. */
@@ -304,7 +316,13 @@ export async function getHomeData(viewer: Viewer, now: Date, deps: TrainDeps = t
   const gameDays = new Set(weekGames.map((g) => dayKey(asDate(g.endedAt)!, tz, profile.dayStartHour)));
   const trained = new Set(state.week.filter(isTrainedDay).map((r) => r.day));
   const days = weekKeys(clock.today).map((k) => k <= clock.today && (gameDays.has(k) || trained.has(k)));
-  const gamesThisWeek = weekGames.filter((g) => asDate(g.endedAt)!.getTime() >= clock.mondayStartUtc.getTime()).length;
+  // fix-r13 item 4a (staging 6707e9a3: "50 games this week" for a member who had played 100+): h3 reads at most
+  // WEEK_GAMES_LIMIT rows (what the dots and the rating line need); a full read means there may be more, and then one
+  // count gives the real number (no extra statement below the cap).
+  const inWeek = weekGames.filter((g) => asDate(g.endedAt)!.getTime() >= clock.mondayStartUtc.getTime()).length;
+  const gamesThisWeek = weekCountNeedsRead(weekGames.length, inWeek)
+      ? num((await db.$queryRaw<{ n: number }[]>(weekGamesCountSql(viewer.id, clock.mondayStartUtc)))[0]?.n)
+      : inWeek;
   const etaOf = (r: (typeof importStatus.data.runs)[number]): number | null => {
     if (r.total === null || r.imported <= 0 || !r.startedAt) return null;
     const elapsed = (now.getTime() - Date.parse(r.startedAt)) / 1000;

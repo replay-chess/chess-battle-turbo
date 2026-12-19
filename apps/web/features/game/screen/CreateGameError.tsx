@@ -67,12 +67,26 @@ export function createErrorToast(err: unknown, at?: number | null, now: number =
   return createErrorLine(err);
 }
 
-/** The same refusal as a toast, once per refusal (the in-game action bar on phones). */
+/**
+ * fix-r13 item 4d (staging 6707e9a3: the in-game toast and the result card's countdown differed by ~8 s for the same
+ * refusal): the toast's wait ticks, from the same instant as the card's (the refusal's arrival + Retry-After), instead
+ * of the number it was shown with for its whole 8 s.
+ */
+function LiveRefusal({ err, at }: { err: unknown; at: number | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(id);
+  }, []);
+  return <span data-testid="create-game-toast-text">{createErrorToast(err, at, now)}</span>;
+}
+
+/** The same refusal as a toast, once per refusal (a legend game in progress). */
 export function useCreateGameErrorToast(enabled: boolean): void {
   const err = useGame((g) => g.bot?.createError ?? null);
   const at = useGame((g) => g.bot?.createErrorAt ?? null);
   useEffect(() => {
     if (!enabled || !err) return;
-    notify.error(createErrorToast(err, at), { id: "create-game-error" });
+    notify.error(<LiveRefusal err={err} at={at} />, { id: "create-game-error" });
   }, [enabled, err, at]);
 }
