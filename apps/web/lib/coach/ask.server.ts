@@ -83,7 +83,7 @@ import { coachBreaker, type Breaker, type BreakerState } from "./breaker.server"
 import { coachBurstRateLimit, refundFreeAnswer } from "./limits.server";
 import { refundRateLimit } from "@/lib/rate-limit-db";
 import { fallbackText } from "./copy";
-import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalContextSince, generalPlyView, loadCoachGame, loadRecentGames, loadWeekGames, recentGameInput, type CoachGame } from "./context.server";
+import { assertCoachEnabled, gamePlyView, GENERAL_SUBJECT, generalContextSince, generalPlyView, loadCoachGame, loadRecentGames, recentGameInput, type CoachGame } from "./context.server";
 import { loadCoachWeakness } from "./weakness.server";
 import { whatIfNodes, workerEngine, type EngineClient, type EngineResult } from "./engine-client";
 import { coachFaults, type CoachFaults } from "./faults";
@@ -379,7 +379,9 @@ async function loadContext(db: Db, viewer: Viewer, q: { scope: Scope; gameRef?: 
   }
   // P6 (merged): the member's Weakness Profile through P6's own reader (lib/coach/weakness.server.ts), null with the
   // `weakness` flag off or no profile; the board's chips get the study chip from the same answer.
-  const [recent, bank, weakness, week] = await Promise.all([loadRecentGames(db, viewer, now, 5), loadBankStats(db, viewer.id, now), loadCoachWeakness(db, viewer, now), loadWeekGames(db, viewer, now, WEEK_GAMES)]);
+  // fix-r13 item 5: the week games come with the recent games (one statement, the §9.2 budget).
+  const [recent, bank, weakness] = await Promise.all([loadRecentGames(db, viewer, now, 5, WEEK_GAMES), loadBankStats(db, viewer.id, now), loadCoachWeakness(db, viewer, now)]);
+  const week = recent.week;
   const finished = recent.finished;
   const latest = recent.games[0] ?? null;
   const plyView = generalPlyView(latest, recent.bestThisWeek, undefined, weakness !== null);

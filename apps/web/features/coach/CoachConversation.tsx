@@ -162,6 +162,41 @@ export function CoachConversation(p: ConversationProps) {
     return () => ro.disconnect();
   }, []);
 
+  // fix-r13 item 5 (coach-explain.spec:18 on desktop: the explain card opened 15 % below the fold; coach-sheet.spec:40 on
+  // phones: the log opened 50 px above the newest message): the log is pinned on mount, but its messages finish laying
+  // out after that (their action rows, the card's body), so the bottom moved away from a log that was following it.
+  // Content that grows under a following log keeps it at the bottom; an explain card taller than the log stays read
+  // from its first line (verify-2 UI-8).
+  useEffect(() => {
+    const el = log.current;
+    if (!el || typeof ResizeObserver === "undefined" || typeof MutationObserver === "undefined") return;
+    let last = el.scrollHeight;
+    const repin = () => {
+      const h = el.scrollHeight;
+      if (h === last) return;
+      const grew = h > last;
+      last = h;
+      if (!grew || !mounted.current || !following.current || !hasMessages.current) return;
+      const card = el.querySelector<HTMLElement>('[data-testid="coach-explain-card"]');
+      if (card && card.offsetHeight > el.clientHeight) return;
+      pin(el);
+    };
+    const ro = new ResizeObserver(repin);
+    const watch = () => {
+      for (const c of Array.from(el.children)) ro.observe(c);
+    };
+    watch();
+    const mo = new MutationObserver(() => {
+      watch();
+      repin();
+    });
+    mo.observe(el, { childList: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, []);
+
   // Older pages are prepended: keep the first visible message in place.
   const firstRef = p.history[0]?.ref ?? null;
   const beforeLoad = useRef<{ height: number; top: number } | null>(null);

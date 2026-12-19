@@ -273,6 +273,11 @@ export const GamesQuery = z.object({
   legend: z.stringbool().optional(),
   /** P12 (phase-12 plan §4.8): one arena's games by its slug (the results page's "Review My Games"). */
   tournament: z.string().trim().toLowerCase().max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
+  /**
+   * fix-r13 item 1: a `/games?sel=<ref>` deep link's game, read by ref whatever page it is on (`meta.selected`). Only
+   * the viewer's own finished games; any other ref answers `selected: null` (never another member's game).
+   */
+  sel: z.string().regex(/^[a-z0-9]{1,64}$/i).optional(),
 });
 export type GamesQuery = z.infer<typeof GamesQuery>;
 
@@ -310,6 +315,10 @@ export type GameRowDTO = z.infer<typeof GameRowDTO>;
 export const GamesListResponse = z.array(GameRowDTO).max(GAMES_PAGE_LIMIT);
 export type GamesListResponse = z.infer<typeof GamesListResponse>;
 
+/** fix-r13 item 1: `meta.selected` when the request named `sel` (the row, and whether the current filter shows it). */
+export const GamesSelected = z.object({ row: GameRowDTO, inFilter: z.boolean() }).nullable();
+export type GamesSelected = z.infer<typeof GamesSelected>;
+
 /**
  * G1 `meta`. Page 1 (no cursor) and `limit=0` carry `filteredTotal` and `counts`; later pages only `nextCursor`
  * (AP-38). The cursor is opaque base64url `[1, endedAt ISO, gameId]` (cursor.ts).
@@ -326,5 +335,7 @@ export const GamesPageMeta = z.object({
       lichess: z.number().int().min(0).optional(),
     })
     .optional(),
+  /** fix-r13: present when the request named `sel`. */
+  selected: GamesSelected.optional(),
 });
 export type GamesPageMeta = z.infer<typeof GamesPageMeta>;

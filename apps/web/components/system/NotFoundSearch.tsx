@@ -81,6 +81,12 @@ export type NotFoundSearchState = {
   rows: NotFoundRow[];
   /** Typing (≥ 1 character): "Search results"; else "Popular pages". */
   searching: boolean;
+  /**
+   * fix-r13 item 5 (errors.spec:36, red for three rounds): Enter or a click on a result while the query's server search
+   * had not settled yet (the static rows answer at once; the server search waits 150 ms + the request) left the page
+   * before `error_404_search` was sent. Opening a result now reports its query first (once per query, as before).
+   */
+  reportSearch?: () => void;
 };
 
 /**
@@ -94,13 +100,16 @@ export function useNotFoundSearchState({ signedIn, server, settled, demo }: { si
   const rows = searching ? mergeRows(qn, results) : popularPages(signedIn).map(fromStatic);
 
   const reported = useRef<string | null>(null);
-  useEffect(() => {
-    if (!settled || qn.length < SEARCH_MIN_CHARS || reported.current === qn) return;
+  const report = () => {
+    if (qn.length < SEARCH_MIN_CHARS || reported.current === qn) return;
     reported.current = qn;
     track("error_404_search", { q_len: Math.min(qn.length, 64), results: Math.min(rows.length, 30) }, { demo });
-  }, [settled, qn, rows.length, demo]);
+  };
+  useEffect(() => {
+    if (settled) report();
+  });
 
-  return { q, rows, searching };
+  return { q, rows, searching, reportSearch: report };
 }
 
 function visible(el: HTMLElement | null): el is HTMLElement {
@@ -150,6 +159,7 @@ export function NotFoundSearchView({
   }, [hotkeys]);
 
   const open = (row: NotFoundRow, rank: number) => {
+    state.reportSearch?.();
     track("error_404_result_clicked", { type: row.type, rank }, { demo });
   };
 

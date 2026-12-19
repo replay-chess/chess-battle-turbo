@@ -1,8 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { createNavWatchdog, HAIRLINE_DELAY_MS, shouldStartHairline } from "@/lib/shell/hairline";
+import { HAIRLINE_DELAY_MS } from "@/lib/shell/hairline";
+import { navWatch } from "@/lib/shell/nav-watch";
 
 /**
  * Route hairline (V3Skeletons). Shows 200ms after `rc:navigation-start` for a
@@ -18,44 +19,30 @@ function Hairline() {
   const routeKey = `${pathname}?${search?.toString() ?? ""}`;
   // The route the hairline was started for; it shows only while that route is still current.
   const [startedFor, setStartedFor] = useState<string | null>(null);
-  const routeRef = useRef(routeKey);
-  const [watchdog] = useState(() =>
-    createNavWatchdog({
-      set: (fn, ms) => window.setTimeout(fn, ms),
-      clear: (id) => window.clearTimeout(id),
-      route: () => routeRef.current,
-      act: (action) => {
-        if (action.kind === "reload") window.location.reload();
-        else if (action.kind === "replace") window.location.replace(action.href);
-        else window.location.assign(action.href);
-      },
-    }),
-  );
 
+  // fix-r13: the navigation and its watchdog are watched from the first moment of the page (lib/shell/nav-watch.ts,
+  // installed by instrumentation-client.ts); this component only draws. A navigation started before it hydrated (the
+  // first click after a load) is picked up on mount.
   useEffect(() => {
-    routeRef.current = routeKey;
-    // fix-r11 item 1: a route change ends the watch (the navigation committed, or Back/Forward superseded it).
-    watchdog.routeChanged(routeKey);
-  }, [routeKey, watchdog]);
-
-  useEffect(() => {
+    const w = navWatch();
+    if (!w) return;
     let delay = 0;
-    const onStart = (e: Event) => {
-      const detail = (e as CustomEvent<{ url?: string; navigationType?: string }>).detail;
-      const url = detail?.url;
-      if (!url || !shouldStartHairline(window.location.href, url)) return;
-      const from = routeRef.current;
+    const sync = () => {
       window.clearTimeout(delay);
-      delay = window.setTimeout(() => setStartedFor(from), HAIRLINE_DELAY_MS);
-      watchdog.start(from, window.location.href, url, detail?.navigationType);
+      const p = w.pending();
+      if (!p) {
+        setStartedFor(null);
+        return;
+      }
+      delay = window.setTimeout(() => setStartedFor(p.from), Math.max(0, p.at + HAIRLINE_DELAY_MS - Date.now()));
     };
-    window.addEventListener("rc:navigation-start", onStart);
+    sync();
+    const off = w.subscribe(sync);
     return () => {
-      window.removeEventListener("rc:navigation-start", onStart);
+      off();
       window.clearTimeout(delay);
-      watchdog.cancel();
     };
-  }, [watchdog]);
+  }, []);
 
   if (startedFor === null || startedFor !== routeKey) return null;
   return (

@@ -2,6 +2,7 @@
 // pure rule in @repo/chess-analysis/legend/facts (`legendFactsOf`: which legend, the surname, the skip reasons) and
 // inserts with `ON CONFLICT DO NOTHING` (bot `complete`, the A2/A9 lazy insert, the worker, the DB backfill). This
 // file is the web's entry: the column-shaped input of the review SQL, the zod validation and the insert statement.
+import type { GamesDb } from "@/lib/games/snapshot.server";
 import {
   historicalFullName,
   historicalShortName,
@@ -66,6 +67,29 @@ SELECT status, facts, attempts, "updatedAt" FROM ins
 UNION ALL
 SELECT lc.status::text, lc.facts, lc.attempts, lc."updatedAt" FROM legend_comparisons lc
  WHERE lc."gameId" = ${input.gameId} AND lc."userId" = ${input.userId} AND NOT EXISTS (SELECT 1 FROM ins)`;
+}
+
+/**
+ * fix-r13 item 6 (staging 6707e9a3: a console-guard 500 on GET /api/review/<ref>/status, `legend_comparisons_gameId_fkey`):
+ * the game was deleted between the read and the lazy facts insert. That is a game that no longer exists (404), never a
+ * server error. Postgres 23503 on the facts row's game key, as Prisma reports a raw statement's error.
+ */
+export function isGameGoneOnInsert(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: unknown; meta?: { code?: unknown; message?: unknown }; message?: unknown };
+  const text = `${typeof e.message === "string" ? e.message : ""} ${typeof e.meta?.message === "string" ? e.meta.message : ""}`;
+  const fk = e.code === "P2003" || e.meta?.code === "23503" || /\b23503\b|foreign key constraint/.test(text);
+  return fk && (text.includes("legend_comparisons_gameId_fkey") || e.code === "P2003");
+}
+
+/** The lazy facts insert; a game deleted meanwhile reads as not found. */
+export async function insertLegendFacts(db: GamesDb, input: Parameters<typeof insertLegendFactsSql>[0]): Promise<FactsRowState[] | null> {
+  try {
+    return await db.$queryRaw<FactsRowState[]>(insertLegendFactsSql(input));
+  } catch (err) {
+    if (isGameGoneOnInsert(err)) return null;
+    throw err;
+  }
 }
 
 export type FactsRowState = {

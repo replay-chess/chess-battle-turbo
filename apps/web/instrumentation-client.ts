@@ -8,6 +8,8 @@ import { replayShareRedaction, sentryShareRedaction } from "./lib/analytics/shar
 import { loadSentry, loadedSentry, sentryEnabled } from "./lib/sentry/lazy";
 import type { NavigationType } from "./lib/shell/nav-history";
 import "./lib/shell/nav-history";
+// fix-r13: the navigation watch (hairline state + lost-navigation watchdog) from the first moment of the page.
+import "./lib/shell/nav-watch";
 import { installChunkRetry } from "./lib/pwa/chunk-retry";
 import { currentSlowDocument } from "./lib/analytics/slow-document";
 import { installStylesheetRejectionGuard } from "./lib/shell/stylesheet-rejections";

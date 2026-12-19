@@ -7,7 +7,7 @@ import type { GamesDb } from "@/lib/games/snapshot.server";
 import { DataError } from "@/lib/data/errors";
 import { siteOrigin } from "@/lib/routes";
 import type { Viewer } from "@/lib/auth/viewer";
-import { insertLegendFactsSql, legendFactsFor, type FactsRowState } from "./legend-facts";
+import { insertLegendFacts, legendFactsFor, type FactsRowState } from "./legend-facts";
 import { isAdmin } from "./reader";
 import { bankContextOf, bankFieldsEnabled } from "@/lib/train/reviewBank.server";
 import { reviewReadSql, type ProbeRow, type ReviewRow, type StatusRow } from "./review-sql";
@@ -77,9 +77,8 @@ export async function getReviewStatus(db: GamesDb, viewer: ViewerRef, ref: strin
       legendMoveNumber: row.legendMoveNumber,
     });
     if (facts) {
-      const inserted = await db.$queryRaw<FactsRowState[]>(
-        insertLegendFactsSql({ gameId: row.gameId, userId: row.memberId, chessPositionId: row.chessPositionId, facts }),
-      );
+      const inserted = await insertLegendFacts(db, { gameId: row.gameId, userId: row.memberId, chessPositionId: row.chessPositionId, facts });
+      if (!inserted) throw new DataError("not_found"); // fix-r13 item 6: the game was deleted meanwhile
       const state = inserted[0];
       comparison = { status: state?.status ?? "FACTS_READY", facts: state?.facts ?? facts };
       probe = { ...row, comparisonStatus: state?.status ?? "FACTS_READY", comparisonUpdatedAt: state?.updatedAt ?? null };

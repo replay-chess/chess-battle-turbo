@@ -9,7 +9,7 @@ import { restartStage } from "@repo/game-core/client/viewState";
 import { FIRST_MOVE_MS, GRACE_MS, STUDY_SECONDS_NON_INITIAL } from "@repo/game-core/constants";
 import { isInitialFen } from "@repo/game-core/rules/chess";
 import { useMediaQuery } from "@/components/ui/use-media-query";
-import { useCancelLegacyChallenge } from "@/lib/api/mutations/games";
+import { friendAlreadyJoined, useCancelLegacyChallenge } from "@/lib/api/mutations/games";
 import { useFlag } from "@/lib/flags/client";
 import { COARSE_MQ } from "@/lib/layout/media-queries";
 import { reviewHref } from "@/lib/routes";
@@ -42,6 +42,14 @@ export function LoadingZone() {
 export function WaitingZone() {
   const ref = useGame((g) => g.state.ref);
   const startFen = useGame((g) => g.state.startFen);
+  // fix-r13 item 3: the friend's seat is filled (they joined through the link) but they have not connected: the
+  // challenge can no longer be cancelled (the server answers 409), so the zone says so instead of offering it.
+  const opponent = useGame((g) => {
+    const me = g.state.you.color;
+    if (!me) return null;
+    const p = g.state.players[me === "w" ? "b" : "w"];
+    return p.ref ? p.displayName : null;
+  });
   const [copied, setCopied] = useState(false);
   const cancelChallenge = useCancelLegacyChallenge();
   const origin = useSyncExternalStore(
@@ -75,9 +83,22 @@ export function WaitingZone() {
           {copied ? BUTTONS.copied : BUTTONS.copy}
         </button>
       </div>
-      <button type="button" className="g-btn-t" onClick={cancel} disabled={cancelChallenge.isPending} data-testid="cancel-challenge">
-        {BUTTONS.cancelChallenge}
-      </button>
+      {opponent || friendAlreadyJoined(cancelChallenge.error) ? (
+        <p className="g-body" role="status" data-testid="waiting-joined">
+          {ZONE.friendJoined(opponent)}
+        </p>
+      ) : (
+        <>
+          <button type="button" className="g-btn-t" onClick={cancel} disabled={cancelChallenge.isPending} data-testid="cancel-challenge">
+            {BUTTONS.cancelChallenge}
+          </button>
+          {cancelChallenge.isError ? (
+            <p className="g-body" role="alert" style={{ color: "var(--cb-bad)" }} data-testid="cancel-challenge-error">
+              {ZONE.cancelFailed}
+            </p>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
@@ -321,7 +342,9 @@ export function EndedZone() {
     <div className="g-zone" data-testid="zone-ended">
       <span style={{ fontWeight: 500 }}>{ZONE.endedTitle}</span>
       <span className="g-body">{alreadyEndedLine(view.result, ctx)}</span>
-      <div style={{ display: "flex", gap: 6 }}>
+      {/* fix-r13 item 2 (staging 6707e9a3, 600×440: "Back to Play" overflowed its button and the row ran into the move
+          list): the row wraps, and Back to Play keeps its label's width. */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }} data-testid="zone-ended-actions">
         {/* fix-r3 (staging 2026-12-04 minor 6): with review-v3 the link is labelled by the review that exists (analysed,
             analysing, too short, open), not "Analyse Game" for a game the coach already reviewed. */}
         {player && state.result?.method !== "aborted" && reviewV3 ? <ReviewEndedLazy /> : null}
@@ -330,7 +353,7 @@ export function EndedZone() {
             {BUTTONS.analyse}
           </Link>
         ) : null}
-        <Link className="g-act" href="/play">
+        <Link className="g-act" href="/play" style={{ flex: "0 0 auto" }} data-testid="ended-back-to-play">
           {BUTTONS.backToPlay}
         </Link>
       </div>

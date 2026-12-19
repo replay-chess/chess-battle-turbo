@@ -11,6 +11,7 @@
 // - P4 (phase-04 plan §4.11), while `import-v3` is on: the source tabs (`?source=`, counts from page 1's
 //   `meta.counts`, providers from `qk.me().accounts`) and the `import_running` banner (`qk.imports()`, kept live by the
 //   `import:*` events; the list itself follows `games:changed`).
+import { isApiError, reactToApiError } from "@/lib/api/errors";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,7 +24,7 @@ import { useFlag } from "@/lib/flags/client";
 import { useImportEvents } from "@/lib/realtime/handlers/import";
 import { COARSE_POINTER_MQ } from "@/lib/layout/media-queries";
 import { GamesArchiveView, type ArchivePhase } from "./components/GamesArchiveView";
-import { archiveCountsQuery, archiveListQuery, rowsOf, sourceCountsOf, totalsOf } from "./data/archive";
+import { archiveCountsQuery, archiveListQuery, archiveSelectedQuery, rowsOf, sourceCountsOf, totalsOf } from "./data/archive";
 import { useArchiveLive } from "./data/useArchiveLive";
 import { archiveSearch, parseArchiveSearch, sameFilter, withSearch, withSource, withoutSource, type GamesFilter } from "./model/filter";
 import { compareHrefOf, PLAY_HREF, reviewHrefOf } from "./model/hrefs";
@@ -90,6 +91,9 @@ export function GamesArchiveScreen() {
 
   const list = useInfiniteQuery(archiveListQuery(filter));
   const rows = rowsOf(list.data);
+  // fix-r13 item 1: a `?sel=` game that is not among the loaded rows is read by ref for the preview.
+  const selMissing = Boolean(url.sel) && Boolean(list.data) && !rows.some((r) => r.ref === url.sel);
+  const selected = useQuery(archiveSelectedQuery(filter, url.sel ?? "", selMissing));
   const totals = totalsOf(list.data);
   const phase: ArchivePhase = list.data ? "ready" : list.isError ? "error" : "loading";
   const refreshing = list.isPlaceholderData;
@@ -135,7 +139,13 @@ export function GamesArchiveScreen() {
       setPicked(new Set());
       setSelecting(false);
       void qc.invalidateQueries({ queryKey: archiveListQuery(filter).queryKey });
-    } catch {
+    } catch (err) {
+      // fix-r13 item 5: a lapsed member (reading /games with review-lapsed-read) got "Try again." for a 402 that no
+      // retry can fix: a membership refusal takes the standard route (the paywall, or the payment update) instead.
+      if (isApiError(err) && (err.code === "subscription_required" || err.code === "payment_update_required")) {
+        reactToApiError(err, { kind: "mutation", meta: { object: "the review", errorUi: "inline" } });
+        return;
+      }
       notify.error("Couldn't send the games for review. Try again.");
     } finally {
       setSendingReview(false);
@@ -240,6 +250,7 @@ export function GamesArchiveScreen() {
       draftCounting={draft != null && !draftIsApplied && (counts.isFetching || countedDraft !== draft)}
       onDraftChange={setDraft}
       selectedRef={url.sel}
+      selectedExtra={selMissing ? (selected.data ?? null) : null}
       onSelect={(ref) => {
         writeUrl(filter, ref);
         const row = rows.find((r) => r.ref === ref);

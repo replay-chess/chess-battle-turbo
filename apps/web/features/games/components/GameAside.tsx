@@ -18,9 +18,11 @@ export type GameAsideProps = {
   onFollow: (row: GameRowDTO, target: "review" | "compare") => void;
   /** Hover/focus intent on Open Review (router prefetch). */
   onIntent?: (row: GameRowDTO) => void;
+  /** fix-r13: where a `?sel=` game is when it is not a loaded row ("Further down your list.", "Not in the current filter."). */
+  where?: string | null;
 };
 
-export function GameAside({ row, reviewHref, compareHref, onFollow, onIntent }: GameAsideProps) {
+export function GameAside({ row, reviewHref, compareHref, onFollow, onIntent, where }: GameAsideProps) {
   if (!row) {
     return (
       <aside aria-label="Selected game" className={cn(CARD, ASIDE)} data-testid="games-aside" data-empty="">
@@ -46,6 +48,11 @@ export function GameAside({ row, reviewHref, compareHref, onFollow, onIntent }: 
             {asideHeading(row)}
           </p>
           <p className="text-body text-cb-text-soft">{asideNote(row)}</p>
+          {where ? (
+            <p className="text-ui text-cb-text-soft" data-testid="games-aside-where">
+              {where}
+            </p>
+          ) : null}
         </div>
         <div className="flex gap-1.5">
           <Link

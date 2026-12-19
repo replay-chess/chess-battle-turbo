@@ -37,6 +37,21 @@ export const FINISH_WAIT_MS = 2 * DEFAULT_TIMEOUT_MS + 1_000;
 
 /** Reviews whose Finish Review is running: a second press (both bars, Enter) does not send A7 or telemetry twice. */
 const finishing = new Set<string>();
+const finishingListeners = new Set<() => void>();
+const changed = () => finishingListeners.forEach((l) => l());
+
+/**
+ * fix-r13 item 4b (staging 6707e9a3: Finish Review "needed a second press"): the first press waits for the last A5
+ * results and A7 (up to FINISH_WAIT_MS) before the complete page opens, with nothing on screen, and a second press
+ * meanwhile did nothing at all. The button now reads "Finishing…" and is busy for that wait.
+ */
+export function isFinishing(ref: string): boolean {
+  return finishing.has(ref);
+}
+export function subscribeFinishing(listener: () => void): () => void {
+  finishingListeners.add(listener);
+  return () => finishingListeners.delete(listener);
+}
 
 export type FinishSteps = {
   /** Hands every queued A5 event to the network (keepalive). */
@@ -58,6 +73,7 @@ export type FinishSteps = {
 export async function runFinish(ref: string, steps: FinishSteps): Promise<boolean> {
   if (finishing.has(ref)) return false;
   finishing.add(ref);
+  changed();
   try {
     steps.flush();
     const written = steps
@@ -74,6 +90,7 @@ export async function runFinish(ref: string, steps: FinishSteps): Promise<boolea
     return true;
   } finally {
     finishing.delete(ref);
+    changed();
   }
 }
 

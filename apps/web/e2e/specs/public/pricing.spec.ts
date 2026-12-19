@@ -311,12 +311,22 @@ test.describe("pricing v3 leased personas @p11", () => {
     await expect(banner.getByTestId("pricing-portal-link")).toHaveAttribute("href", "/api/customer-portal");
   });
 
-  test("lapsed: a member API's 402 on an app page lands on /pricing?reason=ended (D18 fallback); Start Coaching", async ({ page }, testInfo) => {
+  test("lapsed: a member page lands on /pricing?reason=ended (D18); Start Coaching", async ({ page }, testInfo) => {
     test.skip(!poolReady, "E2E pool users are not provisioned (E2E_POOL_01_EMAIL)");
     const user = await leasePersona("lapsed", testInfo, 1);
     await signIn(page, user.email);
-    await page.goto("/games");
-    await expect(page).toHaveURL(/\/pricing\?reason=ended&redirect_url=%2Fgames/, { timeout: 30_000 });
+    // fix-r13 item 5: with `review-lapsed-read` on (the dev flag set) a lapsed member reads /games by design (P3-Q1,
+    // B26): it stays, read-only. The member page they cannot open is then /train.
+    const lapsedRead = /(?:^|,)\s*review-lapsed-read:on\b/.test(process.env.FLAGS_OVERRIDE ?? "");
+    let target = "/games";
+    if (lapsedRead) {
+      await page.goto("/games");
+      await expect(page.getByRole("heading", { level: 1, name: "My games" })).toBeVisible({ timeout: 30_000 });
+      await expect(page).toHaveURL(/\/games$/);
+      target = "/train";
+    }
+    await page.goto(target);
+    await expect(page).toHaveURL(new RegExp(`/pricing\\?reason=ended&redirect_url=${encodeURIComponent(target)}`), { timeout: 30_000 });
     const banner = visible(page, "pricing-banner-ended");
     await expect(banner).toContainText(/^Your membership ended on \d{1,2} [A-Z][a-z]{2}\. Renew to pick up where you left off\.$/);
     await expect(visible(page, "pricing-cta")).toHaveText(/Start Coaching/);

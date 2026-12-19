@@ -268,3 +268,20 @@ describe("browser pass D9: the archive's dates are in the member's zone, as Home
     assert.equal(out.rows[0]!.playedAtLabel, "Nov 15");
   });
 });
+
+// fix-r13 item 1: a `sel` read joins the request (and its ETag), the page query reads one game by ref.
+describe("sel (a /games?sel= deep link)", () => {
+  it("is part of the request and the ETag; the by-ref page query names the ref and no keyset", async () => {
+    const { archiveRequestOf, archiveEtag } = await import("@/lib/services/analysis/archive");
+    const { archivePageSql } = await import("@/lib/services/analysis/archive-sql");
+    const plain = archiveRequestOf({ limit: 0 } as never);
+    const sel = archiveRequestOf({ limit: 0, sel: "cmabc123" } as never);
+    assert.equal(sel.sel, "cmabc123");
+    assert.equal("sel" in plain, false);
+    assert.notEqual(archiveEtag(3, plain, 0), archiveEtag(3, sel, 0));
+    const sql = archivePageSql(5n, null, null, 1, "cmabc123");
+    assert.match(sql.text, /"referenceId" = \$\d+/);
+    assert.ok(sql.values.includes("cmabc123"));
+    assert.ok(sql.values.includes(5n), "scoped to the viewer's own rows");
+  });
+});

@@ -147,4 +147,30 @@ test.describe("lost requests @p9 @p11", () => {
     expect(lost()).toBe(1);
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
+
+  // fix-r13 (dev 6707e9a3: after the Phase 12 merge the shell hydrated after its nav links were clickable, and the
+  // hairline + watchdog only listened once it had: a navigation clicked right after a load had neither). A SLOW (not lost)
+  // move clicked at the first moment the link exists shows the hairline and lands by the router, with no full reload.
+  test("a slow in-app move clicked right after load shows progress and lands without a reload", async ({ playerK }, testInfo) => {
+    testInfo.setTimeout(120_000);
+    const page = playerK.page;
+    await page.route(/\/train(\?|$)/, async (route) => {
+      if (route.request().headers()["rsc"] === "1") await new Promise((r) => setTimeout(r, 2_500));
+      await route.continue().catch(() => undefined);
+    });
+    let documents = 0;
+    page.on("request", (r) => {
+      if (r.resourceType() === "document") documents++;
+    });
+    await page.goto("/home", { waitUntil: "domcontentloaded" });
+    const link = page.locator('[data-testid="nav-item-train"]:visible').first();
+    await link.waitFor({ timeout: 60_000 });
+    const before = documents;
+    await link.click();
+    await expect(page.getByTestId("route-hairline")).toBeVisible({ timeout: 1_500 });
+    await page.waitForURL((u) => u.pathname === "/train", { timeout: 20_000 });
+    await expect(page.getByTestId("route-hairline")).toHaveCount(0, { timeout: 5_000 });
+    expect(documents - before, "the router landed it: no full page load").toBe(0);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
 });
