@@ -230,6 +230,11 @@ describe("queueReducer", () => {
     assert.equal(errorTitle(failed.error), "Couldn’t Start the Bot Game");
     assert.equal(queueReducer(failed, { type: "retry" }).state, "creating");
     assert.equal(queueReducer(searching(), { type: "bot_start" }).state, "searching", "no bot before the timeout");
+    // fix-r11 item 3: a 429 on the bot's create keeps its wait (the card counts it down; Try Again after it).
+    const limited = queueReducer(creating, { type: "bot_failed", detail: "429:rate_limited", retryAt: 123_000 });
+    assert.equal(limited.error?.code, "rate_limited");
+    assert.equal(limited.error?.retryAt, 123_000);
+    assert.equal(queueReducer(limited, { type: "retry" }).state, "creating");
   });
 
   it("timeout copy drops the preset after a merged search", () => {

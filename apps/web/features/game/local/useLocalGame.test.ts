@@ -86,7 +86,7 @@ interface Rig {
   completes: CompleteBody[];
   created: GameCreateInput[];
   /** The `onError` of each create (fails it, as a rejected POST /api/games would). */
-  createFailed: (() => void)[];
+  createFailed: ((err?: unknown) => void)[];
   tracked: { name: string; props: Record<string, unknown> }[];
   engineCalls: { reply: number; best: number; evaluate: number };
   bus: Bus;
@@ -792,5 +792,25 @@ test("reconcile: a refused Restart takes the server's state, so the next press a
   assert.equal(view(g.ctl).bot?.creating ?? null, null, "the button is free again");
   g.ctl.restart!();
   assert.equal(g.created.length, 2, "the next press sends again");
+  g.detach();
+});
+
+// fix-r11 item 3 (staging 380c3cda: Restart did nothing visible on a 429): the refusal is kept for the screen (the
+// rate-limit row or the error line), the buttons are free again, and the next press clears it and sends again.
+test("a refused Restart keeps the refusal for the screen; the next press clears it and sends again", async () => {
+  const g = rig(snapshot());
+  g.ctl.move(mv("e2e4"));
+  await advance(900);
+  g.ctl.resign();
+  await settle();
+  g.ctl.restart!();
+  const refusal = new ApiError({ status: 429, code: "rate_limited", retryAfterSec: 200 });
+  g.createFailed[0]!(refusal);
+  await settle();
+  assert.equal(view(g.ctl).bot?.creating ?? null, null, "the buttons are free");
+  assert.equal(view(g.ctl).bot?.createError, refusal, "the screen shows the wait");
+  g.ctl.restart!();
+  assert.equal(g.created.length, 2, "the next press sends again");
+  assert.equal(view(g.ctl).bot?.createError ?? null, null, "and clears the refusal");
   g.detach();
 });

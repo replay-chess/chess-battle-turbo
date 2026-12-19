@@ -226,7 +226,7 @@ export type QueueEvent =
   | { type: "online" }
   | { type: "retry" }
   | { type: "bot_start" }
-  | { type: "bot_failed"; detail?: string };
+  | { type: "bot_failed"; detail?: string; retryAt?: number };
 
 const errorOf = (code: string, retryAfterMs: number | undefined, gameRef: string | undefined, clientNow: number): QueueError => {
   switch (code) {
@@ -349,7 +349,12 @@ export function queueReducer(m: QueueModel, e: QueueEvent): QueueModel {
       return { ...m, state: "creating", error: null };
     case "bot_failed":
       if (m.state !== "creating") return m;
-      return { ...m, state: "error", error: { kind: "bot_failed", code: "internal", ...(e.detail ? { detail: e.detail } : {}) } };
+      // fix-r11 item 3: a 429 on the bot's create carries its wait (the card counts it down, as for the queue's own).
+      return {
+        ...m,
+        state: "error",
+        error: { kind: "bot_failed", code: e.retryAt !== undefined ? "rate_limited" : "internal", ...(e.detail ? { detail: e.detail } : {}), ...(e.retryAt !== undefined ? { retryAt: e.retryAt } : {}) },
+      };
   }
 }
 
