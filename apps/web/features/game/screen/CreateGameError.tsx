@@ -5,7 +5,7 @@
 // buttons. A 429 shows the standard rate-limit row with the wait (RetryCountdown, "Too many requests. Try again in
 // m:ss"); any other refusal one line with what to do. The buttons stay usable: a press after the wait sends again (a
 // press during it gets the server's answer again, and the row restarts from it).
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { formatMmSs } from "@/components/system/countdown";
 import { RetryCountdown } from "@/components/system/RetryCountdown";
 import { notify } from "@/components/ui/toast";
@@ -23,11 +23,33 @@ export function createErrorLine(err: unknown): string {
   return "The new game didn't start. Try again.";
 }
 
+/**
+ * The 429 with the wait LEFT since it arrived (fix-r12: a refusal from the game, shown again on the result card after
+ * a resign, restarted its full wait there). Null once the wait is over.
+ */
+export function remainingLimit(err: ApiError, at: number | null | undefined, now: number): ApiError | null {
+  const total = err.retryAfterSec ?? 60;
+  const left = at == null ? total : total - (now - at) / 1000;
+  if (left <= 0) return null;
+  if (left === total) return err;
+  return new ApiError({ status: err.status, code: err.code, message: err.message, details: err.details, retryAfterSec: Math.ceil(left), requestId: err.requestId, path: err.path });
+}
+
 export function CreateGameError({ style }: { style?: React.CSSProperties }) {
   const err = useGame((g) => g.bot?.createError ?? null);
+  const at = useGame((g) => g.bot?.createErrorAt ?? null);
+  // The wait left, computed once per refusal and mount (the row counts down from it).
+  const limitOf = () => (err instanceof ApiError && err.code === "rate_limited" ? remainingLimit(err, at, Date.now()) : null);
+  const [shownFor, setShownFor] = useState<unknown>(err);
+  const [current, setCurrent] = useState<ApiError | null>(limitOf);
+  if (shownFor !== err) {
+    setShownFor(err);
+    setCurrent(limitOf());
+  }
   if (!err) return null;
   if (err instanceof ApiError && err.code === "rate_limited") {
-    return <RetryCountdown error={err} routeId="games.create" data-testid="create-game-429" className="g-create-err" />;
+    if (!current) return null;
+    return <RetryCountdown error={current} routeId="games.create" data-testid="create-game-429" className="g-create-err" />;
   }
   return (
     <p role="alert" className="g-soft" style={{ margin: 0, fontSize: "0.8125rem", ...style }} data-testid="create-game-error">
@@ -37,16 +59,20 @@ export function CreateGameError({ style }: { style?: React.CSSProperties }) {
 }
 
 /** The refusal as one sentence with the wait (a toast where there is no room for the row: the phone's action bar). */
-export function createErrorToast(err: unknown): string {
-  if (err instanceof ApiError && err.code === "rate_limited") return `Too many requests. Try again in ${formatMmSs(err.retryAfterSec ?? 60)}.`;
+export function createErrorToast(err: unknown, at?: number | null, now: number = Date.now()): string {
+  if (err instanceof ApiError && err.code === "rate_limited") {
+    const left = remainingLimit(err, at, now);
+    return left ? `Too many requests. Try again in ${formatMmSs(left.retryAfterSec ?? 60)}.` : "You can start a new game again.";
+  }
   return createErrorLine(err);
 }
 
 /** The same refusal as a toast, once per refusal (the in-game action bar on phones). */
 export function useCreateGameErrorToast(enabled: boolean): void {
   const err = useGame((g) => g.bot?.createError ?? null);
+  const at = useGame((g) => g.bot?.createErrorAt ?? null);
   useEffect(() => {
     if (!enabled || !err) return;
-    notify.error(createErrorToast(err), { id: "create-game-error" });
-  }, [enabled, err]);
+    notify.error(createErrorToast(err, at), { id: "create-game-error" });
+  }, [enabled, err, at]);
 }

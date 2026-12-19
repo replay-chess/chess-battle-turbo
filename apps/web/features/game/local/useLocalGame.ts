@@ -116,6 +116,9 @@ const browserDom: LocalDom = {
 
 const plyCount = (g: LocalGame) => splitMoves(g.state.moves).length;
 
+/** How long a Rematch / Restart create may stay unanswered before a press sends again (the API's own budget is 15 s). */
+const CREATE_STALE_MS = 20_000;
+
 /** fix-r10: the resume breadcrumb on <html data-rc-resume> (not on production builds). */
 function noteResume(value: string): void {
   if (typeof document === "undefined" || process.env.NEXT_PUBLIC_APP_ENV === "production") return;
@@ -844,15 +847,24 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
     assistsOn: () => assists,
   };
 
+  let createPress = 0;
   function newGame(reason: "rematch" | "restart") {
     if (snapshot.you.role !== "player") return;
     // One create at a time; the buttons read `bot.creating` for their busy state until the new game's page replaces
     // this one (fix-b, staging m13: Restart took ~5 s with no feedback). A failure clears it (the error UI answers).
+    // fix-r12 item A (staging 7428ca70: after a 429's countdown, Restart on the legend card sent nothing; not reproduced
+    // locally): a create that never settled (no answer, no error: a request the browser dropped) no longer leaves the
+    // buttons busy for good; after CREATE_STALE_MS they are free again and the next press sends again.
     if (store.getState().bot?.creating) return;
-    setBot({ creating: reason, createError: null });
+    const press = ++createPress;
+    setBot({ creating: reason, createError: null, createErrorAt: null });
+    setTimeout(() => {
+      if (press === createPress && attached && store.getState().bot?.creating) setBot({ creating: null });
+    }, CREATE_STALE_MS);
     const failed = (err: unknown) => {
+      if (press !== createPress) return;
       // fix-r11 item 3: the refusal is shown beside the buttons (a 429's wait, or the error line); they stay usable.
-      setBot({ creating: null, createError: err ?? new Error("create failed") });
+      setBot({ creating: null, createError: err ?? new Error("create failed"), createErrorAt: Date.now() });
       // fix-r10 (staging: the first Restart on a stuck page did nothing): a refused create means the server's game is
       // not what this page shows; take its state, so the next press works on the real game.
       void reconcile();
