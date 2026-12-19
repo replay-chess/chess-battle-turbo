@@ -8,6 +8,10 @@
 // playwright.config.ts), and the stage-A block runs on the main server where the flag is off.
 import { DEVICES, expect, gotoOk, test } from "./_lib/review";
 
+// fix-r13 item 5: the stage-A legacy-route cases hold only while `analysis-redirect` is off. A server run with it on
+// (the dev flag set) redirects /analysis/<ref>, which the `@analysis-redirect-on` block below covers.
+const ANALYSIS_REDIRECT_ON = /(?:^|,)\s*analysis-redirect:on\b/.test(process.env.FLAGS_OVERRIDE ?? "");
+
 test.describe("review routing (stage A)", { tag: ["@p3"] }, () => {
   test.use(DEVICES["desktop-1440"]);
 
@@ -22,6 +26,7 @@ test.describe("review routing (stage A)", { tag: ["@p3"] }, () => {
   });
 
   test("the legacy /analysis/<ref> still serves its player until H3", async ({ member, page, seeded }) => {
+    test.skip(ANALYSIS_REDIRECT_ON, "analysis-redirect is on: /analysis/<ref> redirects (the @analysis-redirect-on block)");
     test.setTimeout(180_000);
     await member("A");
     const res = await page.goto(`/analysis/${seeded.GAME}`, { timeout: 180_000 });
@@ -32,6 +37,7 @@ test.describe("review routing (stage A)", { tag: ["@p3"] }, () => {
   // The audio narration was removed from game analysis (owner decision 2026-12-02, docs/decisions.md): the legacy page's
   // Explanation tab steps through the written segments only, and its payload carries no audio URL.
   test("the legacy /analysis/<ref> explanation has no audio narration", async ({ member, page, seeded }) => {
+    test.skip(ANALYSIS_REDIRECT_ON, "analysis-redirect is on: /analysis/<ref> redirects (the @analysis-redirect-on block)");
     test.setTimeout(180_000);
     await member("A");
     const api = await page.request.get(`/api/analysis/${seeded.LEGEND}`);

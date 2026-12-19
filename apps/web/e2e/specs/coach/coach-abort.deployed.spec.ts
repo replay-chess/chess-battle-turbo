@@ -47,20 +47,20 @@ test.describe("coach abort (deployed)", () => {
         let ref = "";
         for (;;) {
           const { value, done } = await reader.read();
-          if (done) return { status: res.status, ref, abortedAt: 0, sawSentence: false };
+          if (done) return { status: res.status, ref, abortedAt: 0, sawSentence: false, events: [...buf.matchAll(/event: (\w+)/g)].map((m) => m[1]).join(","), tail: buf.slice(-600) };
           buf += dec.decode(value, { stream: true });
           const meta = /event: meta\ndata: (\{.*\})/.exec(buf);
           if (meta && !ref) ref = (JSON.parse(meta[1]!) as { coachMessageRef: string }).coachMessageRef;
           if (/event: sentence\n/.test(buf)) {
             ctrl.abort();
-            return { status: res.status, ref, abortedAt: Date.now(), sawSentence: true };
+            return { status: res.status, ref, abortedAt: Date.now(), sawSentence: true, events: "", tail: "" };
           }
         }
       },
       { token, question: `What should I study this week? ${Math.random().toString(36).slice(2, 6)}` },
     );
     expect(out.status).toBe(200);
-    expect(out.sawSentence, "the stream reached a sentence before the abort").toBe(true);
+    expect(out.sawSentence, `the stream reached a sentence before the abort (events: ${out.events}; tail: ${out.tail})`).toBe(true);
     expect(out.ref).toMatch(/\S+/);
     await expect
       .poll(async () => ((await (await page.request.get(`/api/coach/messages/${out.ref}`)).json()) as { data: { status: string } }).data.status, {

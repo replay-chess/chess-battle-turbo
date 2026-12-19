@@ -150,9 +150,15 @@ export function coachGameSql(viewerId: bigint, ref: string): Prisma.Sql {
 }
 
 /** The newest analysed games (general scope) and whether the member played a BRILLIANT or GREAT move this week. */
-export function recentGamesSql(viewerId: bigint, now: Date, limit: number): Prisma.Sql {
+export function recentGamesSql(viewerId: bigint, now: Date, limit: number, weekLimit = 0): Prisma.Sql {
+  // fix-r13 item 5: round 11's week games (`weekGamesSql`) ride in this statement as a JSON column, so the general
+  // pre-stream stays within its §9.2 budget of 6 statements (a seventh statement had pushed it to 7).
+  const week =
+    weekLimit > 0
+      ? Prisma.sql`(SELECT COALESCE(json_agg(row_to_json(wk)), '[]'::json) FROM (${weekGamesSql(viewerId, now, weekLimit)}) wk) AS "week",`
+      : Prisma.empty;
   return Prisma.sql`
-    SELECT ${GAME_COLUMNS}, NULL::text AS "legendName", COALESCE(a."completedAt", a."updatedAt") AS "analysedAt",
+    SELECT ${GAME_COLUMNS}, NULL::text AS "legendName", COALESCE(a."completedAt", a."updatedAt") AS "analysedAt", ${week}
            EXISTS (SELECT 1 FROM game_players w
                     WHERE w."userId" = ${viewerId} AND w."endedAt" >= ${at(now)} - interval '7 days'
                       AND (w.counts[2] > 0 OR w.counts[3] > 0)) AS "bestThisWeek",
@@ -341,15 +347,20 @@ export async function loadRecentGames(
   viewer: Pick<Viewer, "id">,
   now: Date,
   limit = 5,
-): Promise<{ games: CoachGame[]; bestThisWeek: boolean; finished: FinishedGameInput[]; analysedAt: (Date | null)[] }> {
-  const rows = await db.$queryRaw<(CoachGameRow & { bestThisWeek: boolean; finished: unknown; analysedAt?: unknown })[]>(recentGamesSql(viewer.id, now, limit));
+  weekLimit = 0,
+): Promise<{ games: CoachGame[]; bestThisWeek: boolean; finished: FinishedGameInput[]; analysedAt: (Date | null)[]; week: RecentGameInput[] }> {
+  const rows = await db.$queryRaw<(CoachGameRow & { bestThisWeek: boolean; finished: unknown; analysedAt?: unknown; week?: unknown })[]>(recentGamesSql(viewer.id, now, limit, weekLimit));
   const raw = rows[0]?.finished;
   const list = (typeof raw === "string" ? JSON.parse(raw) : raw) as FinishedRow[] | null | undefined;
+  const rawWeek = rows[0]?.week;
+  const weekRows = (typeof rawWeek === "string" ? JSON.parse(rawWeek) : rawWeek) as CoachGameRow[] | null | undefined;
   return {
     games: rows.map(coachGameOf),
     bestThisWeek: rows.some((r) => r.bestThisWeek === true),
     finished: (Array.isArray(list) ? list : []).map(finishedOf),
     analysedAt: rows.map((r) => asDate(r.analysedAt ?? null)),
+    // JSON rows: the ids arrive as numbers (a week game's id is only carried, never compared).
+    week: (Array.isArray(weekRows) ? weekRows : []).map((r) => recentGameInput(coachGameOf({ ...r, gameId: BigInt(String(r.gameId)) }))),
   };
 }
 
