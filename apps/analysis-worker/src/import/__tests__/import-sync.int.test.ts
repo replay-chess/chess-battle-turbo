@@ -316,6 +316,53 @@ describe("IMPORT_SYNC (Postgres, mock upstream)", { skip: skipInt }, () => {
     assert.equal((cur!.archives as { months: Record<string, { done: boolean }> }).months["2026/11"]!.done, false, "the current month is never done");
   });
 
+  // P12 (phase-12 plan §12.4 "an imported Chess.com/Lichess game never counts toward a tournament"; verify-2
+  // plan-completeness N6): a member in a live engine arena imports 45 real Chess.com games; none of them is a tournament
+  // game, none carries tournament points, and the arena's row and the member's standing are exactly as before.
+  it("P12: imported games never count toward a tournament the member is playing", async () => {
+    const w = world();
+    w.upstream.addChessComFixture();
+    const u = await w.member("paying", "p12");
+    const slug = `imp-arena-${tag()}`;
+    const [t] = await w.q<{ id: string }>(
+      `INSERT INTO tournaments ("referenceId", name, mode, status, "initialTimeSeconds", "incrementSeconds", "durationMinutes",
+                                "scheduledStartAt", "startedAt", "endsAt", slug, "participantCount", "joinSeq", "updatedAt")
+       VALUES ($2, 'Import Arena', 'FREE', 'ACTIVE', 180, 2, 60, now() - interval '10 minutes', now() - interval '10 minutes',
+               now() + interval '50 minutes', $1, 1, 1, now())
+       RETURNING id::text AS id`,
+      [slug, `cimpt${tag()}`.padEnd(25, "0")],
+    );
+    await w.q(
+      `INSERT INTO tournament_participants ("referenceId", "tournamentId", "userId", "joinOrder", "displayName", "joinedAt", "updatedAt")
+       VALUES ($3, $1::bigint, $2::bigint, 1, 'Import Member', now(), now())`,
+      [t!.id, u.id, `cimpp${tag()}`.padEnd(25, "0")],
+    );
+    const standing = async () =>
+      (await w.q(
+        `SELECT p.score, p."gamesPlayed", p.points::text AS points, t."standingsVersion" AS version, t."participantCount" AS players
+           FROM tournament_participants p JOIN tournaments t ON t.id = p."tournamentId" WHERE t.id = $1::bigint`,
+        [t!.id],
+      ))[0];
+    const before = await standing();
+    try {
+      const la = await w.link(u, "CHESSCOM", "KnightOwl_88");
+      const run = await w.run(u, la, "CHESSCOM", "INITIAL");
+      await w.job(la, run.id, "INITIAL");
+      assert.equal(await w.runNext(ME), "done");
+      const games = await w.q<{ n: number; inTournament: number; scored: number }>(
+        `SELECT count(*)::int AS n, count(g."tournamentId")::int AS "inTournament", count(gp."tournamentPoints")::int AS scored
+           FROM game_players gp JOIN games g ON g.id = gp."gameId" WHERE gp."userId" = $1::bigint AND g.source <> 'REPLAY'`,
+        [u.id],
+      );
+      assert.equal(games[0]!.n, 45, "the fixture's games were imported");
+      assert.equal(games[0]!.inTournament, 0, "no imported game belongs to a tournament");
+      assert.equal(games[0]!.scored, 0, "no imported game carries tournament points");
+      assert.deepEqual(await standing(), before, "the arena and the member's standing did not move");
+    } finally {
+      await w.q(`DELETE FROM tournaments WHERE id = $1::bigint`, [t!.id]);
+    }
+  });
+
   // P10 (§7.8 MILESTONES_EVALUATE "import finished"; FIX-1 verify-1 m15): a run that added games re-arms the
   // enrolled member's milestone evaluation in its finish batch (debounced 60 s, trigger "import"); a member with no P10
   // state gets none.

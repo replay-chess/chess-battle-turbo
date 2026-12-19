@@ -18,6 +18,8 @@
 //   P8 catalogue reads (CAT-*: /api/legends, /api/openings*,
 //   /api/positions*, /api/legacy/pickers)                  0.01, 1.0 when NEXT_PUBLIC_APP_ENV=dev (phase-08 §10.2)
 //   /api/learn/* (LRN-*) and POST /api/games (PLAY-1)      0.2, 1.0 when NEXT_PUBLIC_APP_ENV=dev (phase-08 §10.2)
+//   /api/internal/tournaments/{slug}/{pairings,start,
+//   finalize} (INT-10, INT-11a/b)                          1.0 (phase-12 plan §10.2: joined to the socket's spans)
 //   other /api/*                                           0.1
 //   pages                                                  1.0 when NEXT_PUBLIC_APP_ENV=dev, else 0.1
 //
@@ -36,6 +38,8 @@ const COACH_PAGE = /^\/(?:coach|review\/[^/]+\/coach)$/;
 export const CATALOG_TRACE_RATE = 0.01;
 /** P8 member writes and reads: LRN-* and PLAY-1 (phase-08 plan §10.2 "LRN-* and PLAY-1 0.2"). */
 export const LEARN_TRACE_RATE = 0.2;
+/** P12 INT-10 pairings, INT-11a start, INT-11b finalize: every one traced (phase-12 plan §10.2). */
+const TOURNAMENT_INTERNAL = /^\/api\/internal\/tournaments\/[^/]+\/(?:pairings|start|finalize)$/;
 /** Polled routes whose 304 answers are never kept (phase-04 plan §10.2: "0 for import.status 304s"). */
 const NOT_MODIFIED_DROPPED = ["/api/import/status", "/api/train/weakness"] as const;
 /** Conditional GETs of these paths are polls (phase-06 plan §10.2 "0 for the polling fallback"): never sampled. */
@@ -114,6 +118,7 @@ export function sampleRateForPath(path: string | null, appEnv: string | undefine
   if (under(path, "/api/me")) return DEFAULT_TRACE_RATE;
   if (path === "/api/train/attempts") return TRAIN_ATTEMPTS_TRACE_RATE;
   if (under(path, "/api/coach") || COACH_PAGE.test(path)) return appEnv === "dev" ? 1 : COACH_TRACE_RATE;
+  if (TOURNAMENT_INTERNAL.test(path)) return 1;
   if (under(path, "/api")) return DEFAULT_TRACE_RATE;
   return appEnv === "dev" ? 1 : DEFAULT_TRACE_RATE;
 }

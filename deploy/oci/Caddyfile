@@ -37,6 +37,22 @@
 		}
 		respond @unsigned 401
 
+		# P12 (phase-12 plan §7.5, §11.3). WS-7 `/internal/tournaments/schedule` (the web's schedule push, kid `web`) is
+		# POST only; it reaches the socket through the final reverse_proxy below. WS-6 `GET /internal/metrics` signed
+		# with kid `web` (the admin console's health tile, ADM-11) goes to the socket; the same path with the worker's
+		# kids (webwk, opswk, ws) keeps going to the worker below. Both servers still verify the full signature.
+		@scheduleNotPost {
+			path /internal/tournaments/schedule
+			not method POST
+		}
+		respond @scheduleNotPost 405
+		@socketMetrics {
+			method GET
+			path /internal/metrics
+			header X-Rc-Kid web
+		}
+		reverse_proxy @socketMetrics websocket:3002
+
 		# The analysis worker (compose profile `worker`, dev box only): the signed kick from Vercel and the socket, and
 		# the signed in-memory metrics the web's daily cron backstop reads (worker-alive; the worker accepts only the
 		# kids ws, webwk and opswk). The socket's own /internal/metrics stays docker-only (dist/cli/internal.js). The

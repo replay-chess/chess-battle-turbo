@@ -28,6 +28,13 @@
  * with scripts/dev/personas.ts. Pool users sign in with a Clerk ticket, so no
  * password is stored. Run it once per Clerk instance.
  *
+ * Admin login (phase-12 plan §12 "Users", WP-H):
+ *   npx tsx e2e/scripts/provision-test-users.ts --admin
+ * creates the dedicated admin E2E_ADMIN_EMAIL in Clerk (ticket sign-in, no password), entitles its `users` row and
+ * sets that row's LOCAL `role = ADMIN` on DATABASE_URL (every admin check reads the database role; the Clerk claim is
+ * never trusted). Refuses APP_ENV=production. Until the owner runs it (stage B), the specs lease `p12-admin`
+ * (e2e/personas/p12.ts), a pool user given the local role by the persona writer.
+ *
  * Read-only fixtures:
  *   npx tsx e2e/scripts/provision-test-users.ts --restore-qr
  * gives Q a used trial and clears every billing column of R (the states
@@ -51,6 +58,7 @@ import { pathToFileURL } from "node:url";
 import type { PrismaClient } from "@repo/db";
 import { computeClaims, type ClaimsRecord, type RcPublicMetadata } from "../../lib/auth/claims";
 import {
+  adminEmail,
   POOL_SIZE,
   SHARED_MEMBER_LETTERS,
   displayNameFor,
@@ -198,6 +206,24 @@ export async function entitleUser(
   });
   await markOnboarded(db, email, now);
   return user.referenceId;
+}
+
+/**
+ * `--admin`: the admin login's row, entitled like a shared member, with the LOCAL role ADMIN. Returns its referenceId.
+ * Never on a production app env (the caller checks APP_ENV; this refuses an empty email).
+ */
+export async function provisionAdmin(db: UserDb, email: string, clerkUserId: string | null, now: Date = new Date()): Promise<string> {
+  if (!email.trim()) throw new Error("E2E_ADMIN_EMAIL is not set");
+  const ref = await entitleUser(db, "ADMIN", email, clerkUserId, now);
+  await db.user.update({ where: { email }, data: { role: "ADMIN" } });
+  return ref;
+}
+
+/** Refuses the --admin step on a production app env (the role grant is for dev and test databases only). */
+export function assertAdminProvisionAllowed(env: Record<string, string | undefined> = process.env): void {
+  const appEnv = (env.APP_ENV ?? env.NEXT_PUBLIC_APP_ENV ?? "").trim().toLowerCase();
+  if (appEnv === "production") throw new Error("--admin refuses APP_ENV=production: grant the owner's role by a reviewed UPDATE instead");
+  if (!adminEmail(env)) throw new Error("--admin needs E2E_ADMIN_EMAIL");
 }
 
 /**
@@ -376,8 +402,10 @@ async function main() {
   const ENTITLE = args.has("--entitle") || process.env.E2E_ENTITLE_USERS?.toLowerCase() === "true";
   const POOL = args.has("--pool");
   const RESTORE_QR = args.has("--restore-qr");
+  const ADMIN = args.has("--admin");
   clerkSecret();
-  if ((ENTITLE || POOL || RESTORE_QR) && !process.env.DATABASE_URL) {
+  if (ADMIN) assertAdminProvisionAllowed();
+  if ((ENTITLE || POOL || RESTORE_QR || ADMIN) && !process.env.DATABASE_URL) {
     console.error("DATABASE_URL must be set to write users rows. Source .env.test first.");
     process.exit(1);
   }
@@ -393,7 +421,14 @@ async function main() {
   };
 
   try {
-    if (POOL) {
+    if (ADMIN) {
+      const email = adminEmail()!;
+      console.log("Provisioning the admin login (E2E_ADMIN_EMAIL)...\n");
+      const { id } = await createClerkUser(email, "Admin", null);
+      const clerkUserId = id === "existing" ? await findClerkUserId(email) : id;
+      const ref = await provisionAdmin(await getDb(), email, clerkUserId);
+      console.log(`  Ready: the admin login (${ref}), local role ADMIN`);
+    } else if (POOL) {
       const numbers = parsePoolRange(argv);
       console.log(`Provisioning persona pool users ${numbers.map(poolId).join(", ")} and S...\n`);
       const targets = [

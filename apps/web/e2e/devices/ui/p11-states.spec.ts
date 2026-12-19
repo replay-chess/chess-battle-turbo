@@ -60,10 +60,17 @@ const pricing = (states: readonly string[]) => [
   { tag: "plan=yearly", url: "/dev/ui/p11/pricing?state=logged_out&plan=yearly" },
 ];
 
-const install = (platform: "chromium" | "android") =>
-  each("pwa-install", INSTALL, (s) => `platform=${platform}&state=${s}`).map((st) =>
-    st.tag === "installing" ? { ...st, quick: /Waiting for your browser/ } : st,
-  );
+// `installed`, `snoozed` and iOS `dismissed` show their toast and move on to `gone` after 5 s (InstallDemo.tsx): read
+// at their toast, or a page that took longer than 5 s to settle (a loaded machine) draws `gone` for both and the twin
+// check fails (FIX-1, round-1 regression A.8: "snoozed draws exactly what installed draws").
+const MOVES_ON: Record<string, RegExp> = {
+  installing: /Waiting for your browser/,
+  installed: /ReplayChess is installed\. Open it from your apps\./,
+  snoozed: /We’ll ask again in 14 days\./,
+  dismissed: /You can install any time from Settings · Notifications\./,
+};
+const quickFor = <T extends { tag: string }>(st: T) => (MOVES_ON[st.tag] ? { ...st, quick: MOVES_ON[st.tag] } : st);
+const install = (platform: "chromium" | "android") => each("pwa-install", INSTALL, (s) => `platform=${platform}&state=${s}`).map(quickFor);
 
 export const P11_BOARDS: Board[] = [
   // ── Public site ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -131,8 +138,8 @@ export const P11_BOARDS: Board[] = [
   { board: "V3iPadPCookie", device: "ipad-portrait", states: each("consent", COOKIE, (s) => `state=${s}`) },
   { board: "V3PwaInstall", device: "desktop", states: install("chromium") },
   { board: "V3AndroidPwaInstall", device: "android", states: install("android") },
-  { board: "V3iPhonePwaInstall", device: "iphone", states: each("pwa-install", IOS_INSTALL, (s) => `platform=ios&state=${s}&auto=0`) },
-  { board: "V3iPadPPwaInstall", device: "ipad-portrait", states: each("pwa-install", IOS_INSTALL, (s) => `platform=ipad&state=${s}&auto=0`) },
+  { board: "V3iPhonePwaInstall", device: "iphone", states: each("pwa-install", IOS_INSTALL, (s) => `platform=ios&state=${s}&auto=0`).map(quickFor) },
+  { board: "V3iPadPPwaInstall", device: "ipad-portrait", states: each("pwa-install", IOS_INSTALL, (s) => `platform=ipad&state=${s}&auto=0`).map(quickFor) },
   { board: "V3PwaUpdate", device: "desktop", states: each("pwa-update", ["ready", "refreshing", "later", "in_game"], (s) => `state=${s}`) },
 ];
 

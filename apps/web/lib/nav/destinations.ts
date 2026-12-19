@@ -78,7 +78,7 @@ function detailOf(pathname: string, base: string): boolean {
 }
 
 function matchesTournaments(pathname: string): boolean {
-  return under(pathname, "/tournaments") || under(pathname, "/tournament") || under(pathname, "/join-tournament");
+  return under(pathname, "/tournaments") || under(pathname, "/tournament") || under(pathname, "/join-tournament") || detailOf(pathname, "/t");
 }
 
 function isOwnProfile(pathname: string, me: Me): boolean {
@@ -367,7 +367,7 @@ export function backFor(key: DestinationKey, me: Me): BackTarget {
 /** Phone detail routes show Back instead of the brand (C H5). */
 export function backTarget(pathname: string, me: Me): BackTarget | null {
   const p = normalizePath(pathname);
-  if (detailOf(p, "/tournament") || detailOf(p, "/join-tournament")) return backFor("tournaments", me);
+  if (detailOf(p, "/tournament") || detailOf(p, "/join-tournament") || detailOf(p, "/t")) return backFor("tournaments", me);
   if (detailOf(p, "/legends") || under(p, "/learn/lessons")) return backFor("legends", me);
   if (detailOf(p, "/openings")) return backFor("openings", me);
   if (

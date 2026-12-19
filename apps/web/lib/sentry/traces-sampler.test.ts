@@ -153,3 +153,12 @@ test("P10 (plan §10.2; verify-1 M10): DELETE /api/me at 1.0, the push click and
     assert.equal(sampleRateForPath(p, "dev", "GET"), 0, p);
   }
 });
+
+test("P12 (plan §10.2): INT-10 pairings, INT-11a start and INT-11b finalize are always traced; the schedule read is not", () => {
+  for (const kind of ["pairings", "start", "finalize"]) {
+    assert.equal(sampleRateForPath(`/api/internal/tournaments/friday-opera-arena-txc/${kind}`, "production", "POST"), 1, kind);
+    assert.equal(tracesSampler({ name: `POST /api/internal/tournaments/friday-opera-arena-txc/${kind}` }, "production"), 1, kind);
+  }
+  assert.equal(sampleRateForPath("/api/internal/tournaments/schedule", "production", "POST"), DEFAULT_TRACE_RATE);
+  assert.equal(sampleRateForPath("/api/internal/tournaments/a/b/pairings", "production", "POST"), DEFAULT_TRACE_RATE);
+});

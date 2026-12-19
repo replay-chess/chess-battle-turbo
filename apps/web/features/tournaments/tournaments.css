@@ -1,0 +1,412 @@
+/*
+ * The tournament screens (phase-12 plan §4.0 "Shared layout rules", §4.1-4.5, §4.8; boards V4Tournaments,
+ * V4TournamentsEmpty, V4TournamentJoin, V4TournamentLobby, V4TournamentLive, V4TournamentResults and the iPhone,
+ * Android and iPad list and live boards). Every screen is a lock-mode page (`data-rc-lock`): the document never scrolls;
+ * long lists scroll inside a ScrollRegion. Geometry is decided by container queries on `.tn-page` (`tn`), so the
+ * shell's sidebar, rail or tab bar is already subtracted:
+ *   wide   (≥ 1000 px)          header + grid `minmax(0,1fr) minmax(320px,400px)` (the boards' .tgrid)
+ *   medium (700-999 px, landscape) the same grid with a 340 px right column (iPad landscape beside the 64 px rail)
+ *   stack  (< 700 px or portrait)   one column; phones and iPad portrait; the pinned parts never scroll
+ *   short  (≤ 620 px high: 150 % zoom on a laptop) descriptions, rules and eyebrows hide, paddings shrink.
+ * Tokens only (DS tokens.json via the --cb-* variables); no literal colours except the boards' board-square pair.
+ */
+@layer components {
+  .tn-page {
+    container: tn / size;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .tn-wrap {
+    height: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    padding: 28px 32px 24px;
+    display: grid;
+    grid-template-rows: auto minmax(0, max-content);
+    align-content: center;
+    gap: 20px;
+    min-height: 0;
+  }
+  .tn-wrap > * { min-width: 0; }
+  .tn-wrap[data-fill] { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
+
+  /* ── type ───────────────────────────────────────────────────────────────────────────────────────────────────── */
+  .tn-lbl { font: 500 0.6875rem/1.3 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); margin: 0; }
+  .tn-mono { font-family: var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .tn-soft { color: var(--cb-text-soft); }
+  .tn-h1 { margin: 0; font-family: var(--font-instrument-serif, "Instrument Serif"), Georgia, serif; font-weight: 400; letter-spacing: -0.01em; font-size: 2.75rem; line-height: 1.02; overflow-wrap: anywhere; }
+  .tn-h2 { margin: 0; font-family: var(--font-instrument-serif, "Instrument Serif"), Georgia, serif; font-weight: 400; letter-spacing: -0.01em; font-size: 1.75rem; line-height: 1.1; overflow-wrap: anywhere; }
+  .tn-clamp { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .tn-p { margin: 0; }
+  .tn-small { font-size: 0.875rem; }
+
+  /* ── header ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+  .tn-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: nowrap; }
+  .tn-head > * { flex: none; }
+  .tn-head__tt { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0; }
+  .tn-head__end { display: flex; align-items: center; gap: 14px; }
+  .tn-phone { display: none !important; }
+
+  /* ── cards and the two-column grid ──────────────────────────────────────────────────────────────────────────── */
+  .tn-card { background: var(--cb-surface); border: 1px solid var(--cb-border); box-sizing: border-box; min-height: 0; min-width: 0; }
+  .tn-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); grid-template-rows: minmax(0, 1fr); gap: 20px; min-height: 0; }
+  .tn-blk { max-height: 100%; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+  .tn-col { display: grid; gap: 16px; min-height: 0; min-width: 0; }
+  .tn-sechead { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--cb-border); }
+  .tn-live { font: 500 0.6875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.08em; color: var(--cb-good); display: inline-flex; align-items: center; gap: 6px; }
+  .tn-ldot { width: 8px; height: 8px; border-radius: 9999px; background: var(--cb-good); flex: none; animation: tn-glow 1.6s ease-in-out infinite; }
+  /* Reconnecting (verify-1 UI finding 11): the arena's live marks go quiet while the page says "Reconnecting". */
+  .tn-page[data-socket="offline"] .tn-ldot { background: var(--cb-text-soft); animation: none; }
+  .tn-page[data-socket="offline"] .tn-live, .tn-page[data-socket="offline"] .tn-pill[data-phase="live"] { color: var(--cb-text-soft); }
+  @keyframes tn-glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cb-good) 0%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--cb-good) 25%, transparent); } }
+  .tn-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .tn-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tn-kpi { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--cb-border); background: var(--cb-surface); min-width: 0; }
+  .tn-kpi b { font: 500 1.25rem/1.15 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .tn-kpi > span:last-child { overflow-wrap: anywhere; }
+  .tn-stack { display: flex; }
+  .tn-stack > * { margin-left: -8px; box-shadow: 0 0 0 2px var(--cb-surface); }
+  .tn-stack > :first-child { margin-left: 0; }
+  .tn-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .tn-row-gap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+  /* the status pill (TournamentPill) */
+  .tn-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; font: 500 0.6875rem/1.5 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; border: 1px solid var(--cb-border-strong); color: var(--cb-text-secondary); white-space: nowrap; }
+  .tn-pill[data-tone="good"] { color: var(--cb-good); border-color: color-mix(in srgb, var(--cb-good) 50%, transparent); }
+  .tn-pill[data-tone="warn"] { color: var(--cb-warn); border-color: color-mix(in srgb, var(--cb-warn) 50%, transparent); }
+  .tn-pill[data-tone="bad"] { color: var(--cb-bad); border-color: color-mix(in srgb, var(--cb-bad) 50%, transparent); }
+  .tn-fire { display: inline-flex; align-items: center; padding: 0 5px; font: 500 0.6875rem/1.5 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.06em; color: var(--cb-warn); border: 1px solid color-mix(in srgb, var(--cb-warn) 50%, transparent); white-space: nowrap; }
+
+  /* mini boards (the boards' .mb: the article board squares) */
+  .tn-mb { display: block; flex: none; width: var(--tn-mb, 56px); max-width: 100%; aspect-ratio: 1; height: auto; box-shadow: 0 0 0 1px var(--cb-border-strong); }
+  .tn-mb svg, svg.tn-mb { display: block; width: 100%; height: 100%; }
+
+  /* ── list (§4.1) ────────────────────────────────────────────────────────────────────────────────────────────── */
+  .tn-list { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; max-height: 100%; align-self: start; }
+  .tn-listbox { min-height: 0; overflow-y: auto; overscroll-behavior: contain; outline-offset: -2px; }
+  .tn-trow { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 72px; padding: 8px 16px; border-bottom: 1px solid var(--cb-border-subtle); width: 100%; box-sizing: border-box; cursor: pointer; color: var(--cb-text); text-align: left; }
+  .tn-trow:hover { background: var(--cb-fill); }
+  .tn-trow[aria-selected="true"] { background: var(--cb-fill); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cb-accent) 35%, transparent); }
+  .tn-listbox:focus-visible .tn-trow[aria-selected="true"] { box-shadow: inset 0 0 0 2px var(--cb-text); }
+  .tn-trow__txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+  .tn-trow__end { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .tn-in { font: 500 0.6875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.08em; color: var(--cb-good); display: inline-flex; align-items: center; gap: 4px; }
+  .tn-meta { font: 0.6875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.08em; color: var(--cb-text-soft); }
+  .tn-tabs { max-width: 520px; }
+  .tn-aside { padding: 18px; display: flex; flex-direction: column; gap: 14px; align-self: start; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  .tn-aside__top { display: flex; gap: 14px; align-items: flex-start; }
+  .tn-aside__board { width: min(120px, 30cqw); }
+  .tn-rules { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; font-size: 0.875rem; color: var(--cb-text-secondary); }
+  .tn-ghostboard { width: 120px; aspect-ratio: 1; border: 1px dashed var(--cb-border-dashed); }
+  .tn-placesbar { display: block; position: relative; height: 6px; background: var(--cb-border); }
+  .tn-placesbar > span { position: absolute; inset: 0 auto 0 0; background: var(--cb-accent); }
+  .tn-sk { display: grid; grid-template-columns: 56px minmax(0, 1fr) 60px; gap: 14px; align-items: center; min-height: 72px; padding: 8px 16px; }
+
+  /* ── join (§4.2) ────────────────────────────────────────────────────────────────────────────────────────────── */
+  .tn-join { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 28px; padding: 28px; max-width: 920px; width: 100%; justify-self: center; align-items: center; }
+  .tn-join__board { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .tn-join__body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .tn-join__cta { min-width: 200px; }
+  .tn-nf { padding: 44px 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; max-width: 560px; justify-self: center; width: 100%; }
+
+  /* ── lobby (§4.3) ───────────────────────────────────────────────────────────────────────────────────────────── */
+  .tn-lobby { align-self: start; max-height: 100%; padding: 24px; display: flex; flex-direction: column; gap: 18px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .tn-cd { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .tn-big { font: 500 4rem/1 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .tn-big[data-small] { font-size: 2.25rem; }
+  .tn-bar { height: 4px; background: var(--cb-border); position: relative; overflow: hidden; }
+  .tn-bar > span { position: absolute; inset: 0 auto 0 0; background: var(--cb-accent); transition: width 900ms linear; }
+  .tn-poscard { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .tn-poscard__txt { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .tn-invite { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tn-invite code { padding: 10px 12px; background: var(--cb-fill); font: 0.8125rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tn-players { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; max-height: 100%; align-self: stretch; }
+  .tn-prow { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 52px; padding: 0 14px; border-bottom: 1px solid var(--cb-border-subtle); box-sizing: border-box; }
+  .tn-prow[data-me] { background: var(--cb-fill); font-weight: 500; }
+  .tn-prow[data-new] { animation: tn-new 1.2s ease-out; }
+  @keyframes tn-new { from { background: color-mix(in srgb, var(--cb-good) 18%, transparent); } to { background: transparent; } }
+  .tn-tag { font: 500 0.6875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.08em; color: var(--cb-text-soft); white-space: nowrap; }
+  .tn-tag[data-kind="new"] { color: var(--cb-good); }
+  .tn-tag[data-kind="you"] { color: var(--cb-accent); }
+  .tn-foot { padding: 10px 14px; border-top: 1px solid var(--cb-border); display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; }
+
+  /* ── live arena (§4.4) ──────────────────────────────────────────────────────────────────────────────────────── */
+  .tn-ends { display: flex; flex-direction: column; align-items: flex-end; }
+  .tn-ends__t { font: 2rem/1 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .tn-ends[data-warn] .tn-ends__t { color: var(--cb-warn); }
+  .tn-arena-left { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 16px; min-height: 0; }
+  .tn-pair { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .tn-pair__row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .tn-pair__find { min-width: 200px; }
+  .tn-pair__note { font-size: 0.875rem; color: var(--cb-text-soft); flex: 1 1 200px; }
+  .tn-spin { display: inline-block; width: 18px; height: 18px; flex: none; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 9999px; animation: tn-spin 0.8s linear infinite; }
+  @keyframes tn-spin { to { transform: rotate(360deg); } }
+  .tn-top { padding: 14px 16px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; min-height: 0; }
+  .tn-top__body { container: tn-top / size; min-height: 0; display: flex; align-items: center; gap: 16px; }
+  /* BoardStage sizing (§4.0): --board = clamp(220px, min(colW − 32px, regionH − 2×barH − headerH), 880px); the
+     details column keeps ≥ 180 px beside it on desktop. */
+  .tn-top__board { flex: none; display: flex; flex-direction: column; gap: 6px; width: clamp(160px, min(100cqh - 84px, 100cqw - 196px), 560px); }
+  .tn-top__boardsq { width: 100%; aspect-ratio: 1; }
+  .tn-pbar { display: flex; align-items: center; gap: 10px; height: 36px; min-width: 0; }
+  .tn-clk { padding: 3px 10px; border: 1px solid var(--cb-border-strong); font-family: var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .tn-clk[data-run] { background: var(--cb-accent); color: var(--cb-accent-fg); border-color: var(--cb-accent); }
+  .tn-det { flex: 1 1 180px; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; padding: 6px 0 0 16px; border-left: 1px solid var(--cb-border); }
+  .tn-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 0.875rem; padding: 6px 0; border-bottom: 1px solid var(--cb-border-subtle); }
+  /* A side's "name · 10th · 5 pts" wraps onto a second line instead of losing its rank and points to an ellipsis in the
+     narrow details column (1440 px with the shell, 125-150 % zoom; round-1 UI finding 9). */
+  .tn-kv__v { min-width: 0; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+  .tn-kv__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tn-kv__sub { font-size: 0.8125rem; color: var(--cb-text-soft); white-space: nowrap; }
+  .tn-kv > .tn-soft { flex: none; }
+  .tn-standings { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; max-height: 100%; align-self: stretch; }
+  .tn-srow { display: grid; grid-template-columns: 28px 28px minmax(0, 1fr) 44px 40px; gap: 10px; align-items: center; min-height: 52px; padding: 0 14px; border-bottom: 1px solid var(--cb-border-subtle); box-sizing: border-box; }
+  .tn-srow[data-me] { background: var(--cb-fill); font-weight: 500; }
+  .tn-srow[data-head] { min-height: 34px; font: 500 0.6875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.1em; color: var(--cb-text-soft); }
+  .tn-srow[data-pinned] { border-bottom: 1px solid var(--cb-border-strong); }
+  .tn-srow > .tn-r { text-align: right; }
+  .tn-num { font-family: var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .tn-seg { display: none; }
+  .tn-pane { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; min-width: 0; }
+  .tn-chip-row { display: flex; align-items: center; gap: 8px; color: var(--cb-warn); }
+
+  /* ── results (§4.8) ─────────────────────────────────────────────────────────────────────────────────────────── */
+  .tn-res-left { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 16px; min-height: 0; }
+  .tn-pod { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
+  .tn-pod > li { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-width: 0; }
+  .tn-pod > li[data-place="1"] { order: 2; }
+  .tn-pod > li[data-place="2"] { order: 1; }
+  .tn-pod > li[data-place="3"] { order: 3; }
+  .tn-pod__st { width: 100%; background: var(--cb-fill); border: 1px solid var(--cb-border); display: flex; align-items: flex-start; justify-content: center; padding-top: 8px; font: 500 1.25rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; box-sizing: border-box; }
+  .tn-pod > li[data-place="1"] .tn-pod__st { height: 96px; }
+  .tn-pod > li[data-place="2"] .tn-pod__st { height: 64px; }
+  .tn-pod > li[data-place="3"] .tn-pod__st { height: 44px; }
+  /* The place in words shows only where the steps are hidden (below). */
+  .tn-pod__place { display: none; }
+  .tn-grow { display: grid; grid-template-columns: 58px minmax(0, 1fr) 56px; gap: 12px; align-items: center; min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--cb-border-subtle); text-decoration: none; color: var(--cb-text); }
+  .tn-grow:hover { background: var(--cb-fill); }
+  .tn-res { justify-self: start; font: 500 0.6875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; padding: 2px 6px; border: 1px solid var(--cb-border-strong); color: var(--cb-text-soft); }
+  .tn-res[data-r="win"] { color: var(--cb-good); border-color: color-mix(in srgb, var(--cb-good) 50%, transparent); }
+  .tn-res[data-r="loss"] { color: var(--cb-bad); border-color: color-mix(in srgb, var(--cb-bad) 50%, transparent); }
+  .tn-section { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+
+  /* ── medium: iPad landscape beside the rail ─────────────────────────────────────────────────────────────────── */
+  @container tn (width < 1000px) {
+    .tn-wrap { padding-left: 24px; padding-right: 24px; }
+    .tn-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+    .tn-wide { display: none !important; }
+  }
+
+  /* ── short: 150 % zoom on a laptop (§4.0) ───────────────────────────────────────────────────────────────────── */
+  @container tn (height <= 760px) { .tn-tall { display: none !important; } }
+  @container tn (height <= 700px) {
+    .tn-wrap { padding: 16px 24px 14px; gap: 12px; }
+    .tn-big { font-size: 3rem; }
+    .tn-trow { min-height: 60px; }
+    .tn-pod > li .tn-pod__st { max-height: 60px; }
+  }
+  /* Results on a laptop and at 125-150 % zoom (verify-1 UI finding 1; measured: 1280×800 left 91 px, 150 % 9 px): the
+     compact podium of the stacked layout, and "Your games" keeps at least two rows; if the column still cannot hold
+     it, the column scrolls inside itself, never the page. */
+  @container tn (height <= 820px) {
+    .tn-res-left { grid-template-rows: auto auto minmax(128px, 1fr); overflow-y: auto; overscroll-behavior: contain; }
+    .tn-res-left > .tn-section { padding: 12px 16px; gap: 8px; }
+    .tn-pod > li { gap: 4px; }
+    .tn-pod .tn-pod__av { width: 40px !important; height: 40px !important; font-size: 1rem !important; }
+    .tn-pod > li[data-place] .tn-pod__st { height: 24px; max-height: 24px; padding-top: 0; align-items: center; font-size: 0.875rem; }
+  }
+  @container tn (height <= 620px) {
+    .tn-pod .tn-pod__av { width: 32px !important; height: 32px !important; }
+    .tn-pod > li[data-place] .tn-pod__st { display: none; }
+    .tn-pod__place { display: inline; }
+  }
+  /* A short landscape arena (a laptop at 150 % zoom, 960 × 600; verify-1-cycle-2 UI 8): the top board takes the whole
+     left column and the pairing card moves above the standings, so the board keeps its 220 px floor (§4.0) instead of
+     sharing the column's height with the card; the details are hidden here, so the board no longer leaves their room. */
+  @container tn (height <= 620px) and (width >= 700px) and (orientation: landscape) {
+    .tn-grid[data-arena] { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "top pair" "top stand"; gap: 12px; }
+    .tn-grid[data-arena] > .tn-arena-left { display: contents; }
+    .tn-grid[data-arena] .tn-pair { grid-area: pair; padding: 12px 14px; }
+    .tn-grid[data-arena] .tn-pane[data-pane="board"] { grid-area: top; }
+    .tn-grid[data-arena] .tn-pane[data-pane="standings"] { grid-area: stand; }
+    .tn-grid[data-arena] .tn-top__body { justify-content: center; }
+    .tn-grid[data-arena] .tn-top__board { width: clamp(220px, min(100cqh - var(--tn-bars, 68px), 100cqw), 560px); }
+  }
+  @container tn (height <= 620px) {
+    .tn-short-hide { display: none !important; }
+    .tn-pbar { height: 28px; }
+    .tn-top__board { --tn-bars: 68px; }
+    .tn-aside, .tn-lobby, .tn-section { padding: 12px; }
+    .tn-pair { padding: 12px; gap: 8px; }
+    .tn-h1 { font-size: 2rem; }
+  }
+
+  /* ── stack: phones and iPad portrait ────────────────────────────────────────────────────────────────────────── */
+  @container tn (width < 700px) or (orientation: portrait) {
+    .tn-wrap { padding: 8px 16px 12px; gap: 10px; align-content: stretch; grid-template-rows: auto minmax(0, 1fr); }
+    .tn-h1 { font-size: 2.25rem; line-height: 1.05; }
+    .tn-head__tt > .tn-lbl { display: none; }
+    .tn-desk { display: none !important; }
+    .tn-phone { display: revert !important; }
+    .tn-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; display: flex; flex-direction: column; gap: 10px; }
+    .tn-grid > * { min-height: 0; }
+    .tn-blk > .tn-grid { flex: 1 1 auto; } /* the Tabs root is a flex column: the grid takes the height left under the tabs */
+    .tn-flex1 { flex: 1 1 auto; }
+    /* The listbox keeps a floor of rows; on a short phone (150 % zoom) the aside gives way and scrolls inside itself. */
+    .tn-list { flex: 1 1 0; align-self: stretch; max-height: none; min-height: min(216px, 38cqh); }
+    .tn-trow { grid-template-columns: 48px minmax(0, 1fr) auto; padding: 8px 10px 8px 6px; min-height: 68px; gap: 12px; }
+    .tn-trow .tn-meta { display: none; }
+    .tn-aside { flex: 0 1 auto; min-height: 0; padding: 14px; gap: 12px; align-self: stretch; overflow-y: auto; max-height: none; }
+    .tn-aside > * { flex: none; }
+    .tn-aside__board { width: 96px; }
+    /* The card scrolls inside itself when a state's status lines outgrow a short phone; the page never does. */
+    .tn-join { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 14px; align-self: start; max-height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    .tn-join__board { width: min(200px, 100%, 26cqh); justify-self: center; align-items: center; }
+    .tn-join__cta { flex: 1 1 auto; min-width: 0; }
+    .tn-kpis { gap: 6px; }
+    .tn-kpi { padding: 8px 10px; }
+    .tn-kpi b { font-size: 1rem; }
+    /* The countdown card shrinks (and scrolls inside itself) before the players panel drops under its floor, so a host on
+       a phone still sees the first players (§4.3 "the players panel taking the remaining height"). */
+    .tn-lobby { flex: 0 1 auto; padding: 14px; gap: 12px; overflow-y: auto; max-height: none; align-self: stretch; }
+    .tn-lobby > * { flex: none; }
+    .tn-big { font-size: 2.5rem; }
+    .tn-poscard { grid-template-columns: 120px minmax(0, 1fr); gap: 12px; }
+    .tn-poscard__board { width: 120px; }
+    .tn-players { flex: 1 1 0; max-height: none; min-height: min(232px, 36cqh); }
+    .tn-arena-left { display: contents; }
+    .tn-seg { display: flex; flex: none; order: 0; }
+    .tn-pane { order: 1; flex: 1 1 auto; }
+    .tn-pane[data-hidden] { display: none; }
+    .tn-pair { order: 9; flex: none; padding: 12px 14px; }
+    .tn-pair__note { display: none; }
+    .tn-pair__find { flex: 1 1 auto; min-width: 0; }
+    .tn-top { flex: 1 1 auto; padding: 8px 0 0; border: 0; background: transparent; }
+    .tn-top__body { flex-direction: column; justify-content: center; }
+    /* The two player bars and their gaps are 2 × 36 + 2 × 6 = 84 px (2 × 28 + 12 = 68 on a short stage), not the 76 the
+       first pass subtracted (verify-2 UI finding 3: the bottom bar slid under the pairing card). */
+    .tn-top__board { width: clamp(220px, min(100cqw, 100cqh - var(--tn-bars, 84px)), 560px); }
+    .tn-det { display: none; }
+    .tn-standings { flex: 1 1 auto; max-height: none; }
+    .tn-srow { min-height: 46px; padding: 0 10px; }
+    .tn-res-left { display: contents; }
+    .tn-section { padding: 14px; }
+    .tn-pod > li .tn-pod__st { max-height: 44px; }
+    /* Compact podium and result (§4.8 "podium (compact), your result, then Segmented … over one scroll panel"): the two
+       cards keep their height (never squashed under their content) and leave the rest to the panel. */
+    .tn-res-left > .tn-section { flex: none; }
+    .tn-pod > li { gap: 4px; }
+    .tn-pod .tn-pod__av { width: 36px !important; height: 36px !important; font-size: 1rem !important; }
+    .tn-pod > li[data-place] .tn-pod__st { height: 24px; max-height: 24px; padding-top: 0; align-items: center; font-size: 0.875rem; }
+    /* The coach sentence wraps whole (verify-1 UI finding 10: a 2-line clamp cut it mid-sentence on phones). */
+  }
+  /* Very narrow (a phone at 150 % zoom, ~260 px): the standings drop the avatar column so the name keeps its room. */
+  @container tn (width < 320px) {
+    .tn-srow { grid-template-columns: 24px minmax(0, 1fr) 30px 32px; gap: 8px; }
+    .tn-srow > :nth-child(2) { display: none !important; } /* the Avatar sets its display with a utility */
+  }
+  /* Phones: the podium's heading is read, not shown (the three medals say it), so "Your games | Standings" keeps room. */
+  @container tn (width < 500px) {
+    .tn-pod__h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    /* Lobby (verify-1 UI finding 2): the countdown card holds the timer, the position, one line of facts and the invite
+       field with Copy in one row, so it fits above the players panel instead of hiding Copy in its own scroll. */
+    /* One compact header row (verify-1 UI finding 8; plan §4.4 "‹ Back · name · ENDS IN 18:42" in about 44 px): the
+       title in one line at a phone size and the timer inline beside its label, under the shell's own bar. */
+    .tn-head { align-items: center; min-height: 44px; gap: 10px; }
+    .tn-head .tn-h1 { font-size: 1.375rem; line-height: 1.2; }
+    .tn-ends { flex-direction: row; align-items: baseline; gap: 6px; }
+    .tn-ends__t { font-size: 1.125rem; }
+    .tn-lobby { gap: 10px; }
+    .tn-lobby .tn-kpis { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+    .tn-lobby .tn-kpi { flex-direction: row; align-items: baseline; gap: 6px; padding: 0; border: 0; background: none; }
+    .tn-lobby .tn-poscard { grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
+    .tn-lobby .tn-poscard__board { width: 72px; }
+    .tn-invite > .tn-lbl { flex: 1 0 100%; }
+    .tn-invite code { flex: 1 1 0; padding: 8px 10px; }
+    /* Measured after the first pass (iPhone 393×852: Copy 6 px under the card's edge; 393×659: 107 px): the invite
+       field comes right after the countdown, the position and the facts after it, so Copy is in view on any phone and
+       only the secondary lines need the card's own scroll. */
+    .tn-lobby > .tn-invite { order: 1; }
+    .tn-lobby > .tn-poscard, .tn-lobby > .tn-kpis, .tn-lobby > .tn-p { order: 2; }
+    /* Results (verify-2 UI finding 2: no game row visible on iPhone Safari): the two CTAs share one row, the panel's
+       "Your games" heading is read, not shown (the segmented control above names it), and the place line is smaller,
+       so the games list keeps its rows. */
+    .tn-res-actions { flex-wrap: nowrap; }
+    .tn-res-actions > * { flex: 1 1 auto; min-width: 0; padding-inline: 10px !important; white-space: nowrap; }
+    .tn-yg-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0 !important; border: 0 !important; }
+    [data-testid="my-games"] { grid-template-rows: minmax(0, 1fr) !important; position: relative; }
+    [data-testid="result-summary"] .tn-h2 { font-size: 1.75rem !important; }
+  }
+  /* A short phone's Top Board view (iPhone Safari with its toolbars, 393 × 659; verify-2 UI finding 3: the bottom
+     player bar slid under the pinned pairing card). The board keeps its 220 px floor and both bars; the room comes from
+     the chrome around it: the pairing card becomes one row (its status and its action; the "Pairing · you: 3rd" line
+     is in the standings), the board's heading row draws the Watch link at 28 px (its ::after keeps the 44 px hit
+     area), and the gaps tighten. The Standings view keeps the full card. */
+  @container tn (width < 500px) and (height <= 620px) {
+    .tn-grid:has(.tn-pane[data-pane="standings"][data-hidden]) { gap: 6px; }
+    .tn-grid:has(.tn-pane[data-pane="standings"][data-hidden]) .tn-pair { padding: 8px 12px; gap: 6px; }
+    .tn-grid:has(.tn-pane[data-pane="standings"][data-hidden]) .tn-pair > .tn-row-gap:first-child { display: none; }
+    .tn-grid:has(.tn-pane[data-pane="standings"][data-hidden]) .tn-pair__row { flex-wrap: nowrap; gap: 10px; }
+    .tn-grid:has(.tn-pane[data-pane="standings"][data-hidden]) .tn-pair__row > :not(a, button, .tn-spin) { flex: 1 1 auto !important; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tn-grid:has(.tn-pane[data-pane="standings"][data-hidden]) .tn-pair__row .tn-small { display: none !important; }
+    .tn-grid:has(.tn-pane[data-pane="standings"][data-hidden]) .tn-pair__row .size-11 { display: none !important; }
+    /* Its notices (last games, maintenance, closed, a search that ended) keep one line; the full text is in the
+       Standings view's card and in the header's amber timer. */
+    .tn-grid:has(.tn-pane[data-pane="standings"][data-hidden]) .tn-pair > [data-testid^="pairing-"]:not(.tn-pair__row) { padding-block: 6px !important; }
+    .tn-grid:has(.tn-pane[data-pane="standings"][data-hidden]) .tn-pair > [data-testid^="pairing-"]:not(.tn-pair__row) > .grow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tn-grid:has(.tn-pane[data-pane="standings"][data-hidden]) .tn-pair > [data-testid^="pairing-"]:not(.tn-pair__row) > .grow > * { display: inline; }
+    .tn-top { padding-top: 4px; gap: 4px; }
+    .tn-top > .tn-row-gap { min-height: 28px; }
+    .tn-top > .tn-row-gap a { min-height: 28px !important; } /* beats the kit's pointer-coarse min-h-11 utility */
+    .tn-top__board { gap: 4px; --tn-bars: 64px; }
+  }
+  /* A short phone's lobby (verify-2 UI finding 6: the top card sliced "White to move…" mid-line inside its own scroll):
+     the position keeps its label and a two-line note without the eyebrow, the countdown is smaller, and the players
+     panel's floor gives the card the rest, so the card's content fits without a hidden nested scroll. */
+  /* Phones with room (iPhone 852 and Android: a 540-600 px tall arena region): the streak line under Find Match in the
+     Standings view, as V4iPhoneTournamentLive shows it (verify-1-cycle-2 UI 10). A short phone (iPhone Safari, ~350 px)
+     and the Top Board view keep the one-row card (the board's bars need that height). */
+  @container tn (width < 700px) and (height > 480px) {
+    .tn-pair__row > .tn-pair__note { display: block; flex: 1 1 100%; font-size: 0.8125rem; }
+    .tn-grid:has(.tn-pane[data-pane="standings"][data-hidden]) .tn-pair__row > .tn-pair__note { display: none; }
+  }
+  @container tn (width < 500px) and (height <= 620px) {
+    .tn-lobby { gap: 8px; padding: 12px; }
+    .tn-lobby .tn-big { font-size: 2rem; }
+    .tn-lobby .tn-poscard__txt > .tn-lbl { display: none; }
+    .tn-lobby .tn-poscard__txt > .tn-small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    .tn-players { min-height: min(180px, 30cqh); }
+  }
+  /* A short phone (iPhone Safari with its toolbars, 393 × 659): the podium keeps its three names and points only. */
+  @container tn (width < 500px) and (height <= 560px) {
+    .tn-pod .tn-pod__av { width: 28px !important; height: 28px !important; font-size: 0.75rem !important; }
+    .tn-pod > li[data-place] .tn-pod__st { display: none; }
+    .tn-pod__place { display: inline; }
+    [data-testid="podium"], [data-testid="result-summary"] { padding: 10px 12px; gap: 6px; }
+  }
+  /* iPad portrait (§4.4): the pairing card across, then the top board (420 px) beside the standings; no segments. */
+  @container tn (orientation: portrait) and (width >= 700px) {
+    .tn-wrap { padding: 12px 24px 16px; }
+    .tn-grid[data-arena] { display: grid; grid-template-columns: 420px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "pair pair" "top stand"; gap: 16px; }
+    .tn-grid[data-arena] .tn-pair { grid-area: pair; }
+    .tn-grid[data-arena] .tn-pane[data-pane="board"] { grid-area: top; }
+    .tn-grid[data-arena] .tn-pane[data-pane="standings"] { grid-area: stand; }
+    .tn-grid[data-arena] .tn-seg { display: none; }
+    .tn-grid[data-arena] .tn-pane[data-hidden] { display: grid; }
+    .tn-grid[data-arena] .tn-top { border: 1px solid var(--cb-border); background: var(--cb-surface); padding: 12px; }
+    .tn-grid[data-arena] .tn-top__body { justify-content: flex-start; } /* V4iPadPTournamentLive: the board sits under its header */
+  }
+  /* iPad portrait's tall top-board card (round-1 UI finding 9: a large empty area under the board): the pairing details
+     come back under the board when the card has the height for both. Phones (body < 380 px wide) never match. */
+  /* Only when board (its width + 84 px of bars) and details (≈ 260 px) both fit: never at the cost of a scroll. */
+  @container tn-top (height >= 780px) and (width >= 380px) and (width < 560px) {
+    .tn-det { display: flex; flex: none; align-self: stretch; padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--cb-border); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tn-ldot, .tn-spin, .tn-prow[data-new] { animation: none; }
+    .tn-bar > span { transition: none; }
+  }
+}

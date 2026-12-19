@@ -1,8 +1,9 @@
-// The P12 adapter for TOURNAMENT_PODIUM (phase-10 plan §8.9; interface check §2.1): podium finishes from today's
-// tables until P12 freezes `tournament_participants."finalRank"`. The statement lives in
-// `@repo/domain/milestones/tournament-standings` because the worker (MILESTONES_EVALUATE and the p10-milestones
-// backstop) runs the same one and cannot import apps/web; this module runs it through Prisma for web callers (scripts,
-// the B14 backfill's verification, tests). Swap when P12 merges: change PODIUM_FINISHES_SQL to read `finalRank`.
+// TOURNAMENT_PODIUM's source on the web (phase-10 plan §8.9, phase-12 plan §8.7): podium finishes read from the rank
+// P12's finalize freezes (`tournament_participants."finalRank"` ≤ 3 in a tournament with `finalizedAt` set). The
+// statement lives in `@repo/domain/milestones/tournament-standings` because the worker (MILESTONES_EVALUATE and the
+// p10-milestones backstop) runs the same one and cannot import apps/web; this module runs it through Prisma for web
+// callers (scripts, the B14 backfill's verification, tests). Finalize (INT-11b) enqueues MILESTONES_EVALUATE for the
+// podium members, so the award follows within a minute.
 
 import { PODIUM_FINISHES_SQL, podiumOf, podiumWindowParam, type PodiumFinish } from "@repo/domain/milestones/tournament-standings";
 

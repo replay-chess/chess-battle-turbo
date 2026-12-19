@@ -75,6 +75,20 @@ export function initialsOf(name: string): string {
   return (first + last).toUpperCase().slice(0, 3);
 }
 
+/** P12's admin-uploaded portrait key (lib/services/admin/uploads.ts `portraitKeyFor`), relative to the media base. */
+const ADMIN_PORTRAIT_PATH = /^\/legends\/c[a-z0-9]{20,31}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/;
+
+/**
+ * A portrait is served over https. The one exception is a media base that is itself plain http on a loopback host
+ * (the local S3 fake of the e2e stack, P12 INTEGRATE-FULL): a portrait on that same origin is accepted, so the admin
+ * console's portrait upload can be walked to the public legend page locally. No deployed media URL is loopback.
+ */
+function mediaProtocolOk(photo: URL, media: URL): boolean {
+  if (photo.protocol === "https:") return true;
+  const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(media.hostname);
+  return loopback && media.protocol === "http:" && photo.protocol === "http:";
+}
+
 /**
  * D8-18: a portrait only when it is on the media host AND has a licence and a credit (B12 writes the 256 px URL;
  * the 96 px file sits next to it). Anything else renders initials.
@@ -93,9 +107,16 @@ export function portraitOf(
   } catch {
     return null;
   }
-  if (photo.protocol !== "https:" || photo.host !== media.host) return null;
+  if (photo.host !== media.host || !mediaProtocolOk(photo, media)) return null;
   const m = /^(.*)-256\.webp$/.exec(photo.pathname);
-  if (!m) return null;
+  if (!m) {
+    // P12 (phase-12 plan §4.12, ADM-9/ADM-7): a portrait replaced in the admin console is ONE 512 px image under
+    // `legends/<legendRef>/<uuid>.<jpg|png|webp>` on the media host; both sizes show that file (`unoptimized`).
+    const base = media.pathname.replace(/\/+$/, "");
+    const rest = photo.pathname.startsWith(`${base}/`) ? photo.pathname.slice(base.length) : null;
+    if (!rest || !ADMIN_PORTRAIT_PATH.test(rest)) return null;
+    return { url96: photo.toString(), url256: photo.toString(), credit: row.portraitCredit.trim().slice(0, 160) };
+  }
   const url96 = new URL(photo.toString());
   url96.pathname = `${m[1]}-96.webp`;
   return { url96: url96.toString(), url256: photo.toString(), credit: row.portraitCredit.trim().slice(0, 160) };

@@ -207,6 +207,10 @@ const nextConfig = {
         ],
       },
       { source: "/play/friend/:code", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // P12 (verify-1-cycle-2 security 1): a tournament invite code admits anyone to an invite-only arena. The short link
+      // and the join page (`?c=<code>`) never pass it on in a Referer header.
+      { source: "/join-tournament/:code", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/t/:slug/join", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       // P10 (verify-1 security F3): the one-click unsubscribe page carries its bearer token in `?t=`; nothing it links to
       // or loads may learn it.
       {

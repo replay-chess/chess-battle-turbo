@@ -290,6 +290,19 @@ describe("route(): auth (step 3)", () => {
     open = true;
     assert.equal((await POST(request("/api/test", { method: "POST", body: '{"b":"not valid"}' }), noParams())).status, 429);
   });
+  it("envGate: false → 404 for every caller (signed out too) before auth and the limiter; true → the usual answer", async () => {
+    let open = false;
+    const GET = route({ ...base, id: "test.envgate", envGate: () => open }, async () => ({ ok: true }));
+    const POST = route({ ...base, id: "test.envgate.user", method: "POST", auth: "user", envGate: () => open }, async () => ({ ok: true }));
+    setup();
+    const off = await GET(request("/api/test"), noParams());
+    assert.equal(off.status, 404);
+    assert.equal((await errorOf(off)).code, "not_found");
+    assert.equal((await POST(request("/api/test", { method: "POST", body: "{}" }), noParams())).status, 404, "404, not 401");
+    open = true;
+    assert.equal((await GET(request("/api/test"), noParams())).status, 200);
+    assert.equal((await POST(request("/api/test", { method: "POST", body: "{}" }), noParams())).status, 401);
+  });
   it("admin: signed out 401, user 403, admin 200", async () => {
     const GET = route({ ...base, auth: "admin" }, async () => ({ ok: true }));
     setup();
@@ -302,6 +315,21 @@ describe("route(): auth (step 3)", () => {
     restore?.();
     setup({ userId: "u", viewer: viewerFixture({ role: "admin" }) });
     assert.equal((await GET(request("/api/test"), noParams())).status, 200);
+  });
+  it("P12 §7.3: admin responses carry X-Robots-Tag noindex (success and refusal, production too); other modes do not", async () => {
+    const GET = route({ ...base, auth: "admin" }, async () => ({ ok: true }));
+    const PUBLIC = route(base, async () => ({ ok: true }));
+    setup({ env: { NEXT_PUBLIC_APP_ENV: "production" } });
+    assert.equal((await GET(request("/api/test"), noParams())).headers.get("X-Robots-Tag"), "noindex");
+    assert.equal((await PUBLIC(request("/api/test"), noParams())).headers.get("X-Robots-Tag"), null);
+    restore?.();
+    setup({ userId: "u", viewer: member, env: { NEXT_PUBLIC_APP_ENV: "production" } });
+    assert.equal((await GET(request("/api/test"), noParams())).headers.get("X-Robots-Tag"), "noindex");
+    restore?.();
+    setup({ userId: "u", viewer: viewerFixture({ role: "admin" }), env: { NEXT_PUBLIC_APP_ENV: "production" } });
+    const ok = await GET(request("/api/test"), noParams());
+    assert.equal(ok.status, 200);
+    assert.equal(ok.headers.get("X-Robots-Tag"), "noindex");
   });
   it("internal: token on an id in INTERNAL_ROUTE_IDS → 200; wrong token or other id → 401", async () => {
     const env = { INTERNAL_API_SECRET: "internal-secret-1" };

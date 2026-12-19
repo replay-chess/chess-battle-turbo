@@ -90,7 +90,9 @@ export function NotifPromptDialog({ entry, vapidPublicKey, tournaments, onClose,
   const [state, setState] = useState<PromptState>(forced ?? "ask");
   const [daily, setDaily] = useState(prefs.channels.mistakes_due?.push ?? true);
   const [challenge, setChallenge] = useState(prefs.channels.challenge?.push ?? true);
-  const [tour, setTour] = useState(false);
+  // From the member's stored channel like the two above (default on): a fixed `false` here turned the "Tournament
+  // starting" push off for everyone who accepted the prompt without touching it (FIX-1, found by notif-prompt.spec).
+  const [tour, setTour] = useState(prefs.channels.tournament_start?.push ?? true);
   const [stillBlocked, setStillBlocked] = useState(false);
   const [failed, setFailed] = useState(false);
 

@@ -59,6 +59,7 @@ import { P07_PERSONAS, isP07Persona } from "../../e2e/personas/p07";
 import { P08_PERSONAS, isP08Persona } from "../../e2e/personas/p08";
 import { P09_PERSONAS, isP09Persona } from "../../e2e/personas/p09";
 import { P10_PERSONAS, isP10Persona, p10Slots } from "../../e2e/personas/p10";
+import { P12_PERSONAS, isP12Persona, p12Slot } from "../../e2e/personas/p12";
 import { PERSONA_LETTER, letterEmail, poolEmail, POOL_SIZE, roleOfEmail } from "../../e2e/fixtures/users";
 import { computeClaims, type ClaimsRecord } from "../../lib/auth/claims";
 import {
@@ -81,6 +82,7 @@ export const PERSONAS: Record<string, Persona> = {
   ...P08_PERSONAS,
   ...P09_PERSONAS,
   ...P10_PERSONAS,
+  ...P12_PERSONAS,
 };
 
 /** Plan §4 personas row: the user-count tripwire comes from prisma/seed-guards.ts (SPEC 11.2 guard 5, <= 60). */
@@ -306,7 +308,14 @@ export async function resetPersona(target: string, personaName: string, opts: Re
     } else {
       await (await import("@repo/db/seed/p10-personas")).clearP10State(db, email, { log, keepPaymentFailure: p04Name !== undefined });
     }
+    // Phase 12 (e2e/personas/p12.ts, phase-12 plan 6.9, interface check D-C): every reset puts users.role back to USER
+    // before the claim sync (@repo/db/seed/p12-personas `clearP12State`), so Clerk always holds `role: USER` for a pool user.
+    const p12Writer = await import("@repo/db/seed/p12-personas");
+    await p12Writer.clearP12State(db, email, { log });
     await syncPersonaClaims(db, email, env.clerkKey, now, log);
+    // p12-admin's LOCAL ADMIN role is written after the claim sync (it never reaches Clerk); the writer refuses any target
+    // but pool users 01-04 on a loopback Postgres.
+    if (isP12Persona(persona)) await p12Writer.writeP12Persona(db, email, persona.p12, { slot: p12Slot(email), targetHost: host, log });
     log(`[personas] applied ${persona.name} to ${email}`);
     return { email, persona: persona.name, row, applied: true, refs };
   } finally {

@@ -13,6 +13,7 @@ import * as p08 from "./p08";
 import * as p09 from "./p09";
 import * as p10 from "./p10";
 import * as p11 from "./p11";
+import * as p12 from "./p12";
 
 export type RouteClass = "scanner" | "public" | "public_static" | "member" | "signed_in" | "api" | "api_no_clerk";
 
@@ -29,7 +30,7 @@ export interface RouteClassSet {
 }
 
 /** Oldest first; add one line per phase file. */
-const PHASES: readonly RouteClassSet[] = [p01, p03, p05, p08, p09, p10, p11];
+const PHASES: readonly RouteClassSet[] = [p01, p03, p05, p08, p09, p10, p11, p12];
 
 /**
  * Probe paths no real route uses (CA AP-33): answered 404 before Clerk. No route ends in .php/.env/.git/.asp(x)/.bak/

@@ -9,6 +9,7 @@ import {
   redactCoachQuestion,
   redactShareDeep,
   redactSharePath,
+  redactTournamentInvite,
   redactUnsubscribeToken,
   replayShareRedaction,
   sentryShareRedaction,
@@ -224,5 +225,41 @@ describe("share code redaction", () => {
     assert.ok(!JSON.stringify(ph).includes(TOKEN), JSON.stringify(ph));
     const se = scrubEvent({ request: { url: `https://replaychess.example/api/email/unsubscribe?t=${TOKEN}`, query_string: `t=${TOKEN}` } } as never) as unknown;
     assert.ok(!JSON.stringify(se).includes(TOKEN), JSON.stringify(se));
+  });
+
+  it("regression: p12-invite-codes-in-telemetry (verify-1-cycle-2 security 1): a tournament invite code never reaches PostHog or Sentry", () => {
+    const CODE = "7Q2KX9MD";
+    const TAG = "k3m9x2.TQ4HZM";
+    const join = `https://playchess.example/t/sunday-fischer-cup-7q2/join?c=${CODE}&i=${TAG}`;
+    const link = `https://playchess.example/join-tournament/${CODE}?i=${TAG}`;
+    const preview = `https://playchess.example/api/tournament-invites/${CODE}?i=${TAG}`;
+    const signIn = `https://playchess.example/sign-in?redirect_url=%2Ft%2Fsunday-fischer-cup-7q2%2Fjoin%3Fc%3D${CODE}%26i%3D${encodeURIComponent(TAG)}%26autojoin%3D1`;
+    const twice = `/sign-in?redirect_url=%252Ft%252Fsunday-fischer-cup-7q2%252Fjoin%253Fautojoin%253D1%2526c%253D${CODE}`;
+    assert.equal(redactTournamentInvite(join), `https://playchess.example/t/sunday-fischer-cup-7q2/join?c=[redacted]&i=${TAG}`, "the tag is kept");
+    assert.equal(redactTournamentInvite(`/t/a-b-1x2/join?autojoin=1&c=${CODE}#x`), "/t/a-b-1x2/join?autojoin=1&c=[redacted]#x");
+    assert.equal(redactSharePath(link), `https://playchess.example/join-tournament/:code?i=${TAG}`);
+    assert.equal(redactSharePath(preview), `https://playchess.example/api/tournament-invites/:code?i=${TAG}`);
+    assert.equal(redactSharePath(`/sign-in?redirect_url=%2Fjoin-tournament%2F${CODE}`), "/sign-in?redirect_url=%2Fjoin-tournament%2F%3Acode");
+    // Other routes keep their text: a `c` elsewhere, a page named like the prefix.
+    assert.equal(redactTournamentInvite("/learn/openings?c=keep"), "/learn/openings?c=keep");
+    assert.equal(redactTournamentInvite("/t/sunday-fischer-cup-7q2?c=keep"), "/t/sunday-fischer-cup-7q2?c=keep");
+    assert.equal(redactSharePath("/join-tournaments"), "/join-tournaments");
+
+    const ph = posthogRedactShareCodes({
+      event: "$pageview",
+      properties: { $current_url: join, $referrer: link, $pathname: "/t/sunday-fischer-cup-7q2/join" },
+      $set: { $current_url: join },
+      $set_once: { $initial_current_url: signIn, $initial_referrer: twice },
+    })!;
+    assert.ok(!JSON.stringify(ph).includes(CODE), JSON.stringify(ph));
+    const crumb = sentryShareRedaction.beforeBreadcrumb({ category: "fetch", data: { url: preview } });
+    assert.ok(!JSON.stringify(crumb).includes(CODE), JSON.stringify(crumb));
+    const replay = replayShareRedaction.beforeAddRecordingEvent({ data: { payload: { href: join } } });
+    assert.ok(!JSON.stringify(replay).includes(CODE));
+    // Server and edge: the URL, and a lone query string of the join page's transaction.
+    const se = scrubEvent({ transaction: "GET /t/[slug]/join", request: { url: join, query_string: `c=${CODE}&i=${TAG}` } } as never) as unknown;
+    assert.ok(!JSON.stringify(se).includes(CODE), JSON.stringify(se));
+    const lone = scrubEvent({ transaction: "GET /t/[slug]/join", request: { query_string: [["c", CODE]] } } as never) as unknown;
+    assert.ok(!JSON.stringify(lone).includes(CODE), JSON.stringify(lone));
   });
 });

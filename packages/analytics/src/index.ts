@@ -36,6 +36,9 @@ import { pricingClientEvents, pricingEvents } from "./events/pricing";
 import { pwaClientEvents, pwaEvents } from "./events/pwa";
 // Phase 10 (phase-10 plan §10.1): profile, settings, notifications, account and membership.
 import { accountClientEvents, accountEvents, accountServerEvents } from "./events/account";
+// Phase 12 (phase-12 plan §10.1): tournaments and the arena, the admin console.
+import { adminClientEvents, adminEvents, adminServerEvents } from "./events/admin";
+import { tournamentsClientEvents, tournamentsEvents, tournamentsServerEvents } from "./events/tournaments";
 
 export { shellEvents, DESTINATION_KEYS, NAV_SURFACES, ACCOUNT_ACTIONS } from "./events/shell";
 export { systemEvents, systemClientEvents, systemServerEvents } from "./events/system";
@@ -160,6 +163,21 @@ export {
   CANCEL_STEPS,
   SOUND_TESTS,
 } from "./events/account";
+export {
+  tournamentsEvents,
+  tournamentsClientEvents,
+  tournamentsServerEvents,
+  TOURNAMENT_EVENT_PHASES,
+  TOURNAMENT_EVENT_TABS,
+  TOURNAMENT_EVENT_JOIN_STATES,
+  ARENA_SEARCH_ENDED_REASONS,
+  TOURNAMENT_EVENT_CANCEL_REASONS,
+  TOURNAMENT_CTAS,
+  TOURNAMENT_JOIN_FROM,
+  TOURNAMENT_JOIN_FAILURES,
+  TOURNAMENT_STARTED_BY,
+} from "./events/tournaments";
+export { adminEvents, adminClientEvents, adminServerEvents, ADMIN_ACTIONS, ADMIN_ENTITIES, ADMIN_QUICK_ACTIONS, ADMIN_FEN_RULES } from "./events/admin";
 export { FORBIDDEN_PROPERTY_NAMES, PII_PATTERNS, findPii, type PiiFinding } from "./pii";
 export { CATALOG_SLUG, catalogSlug, catalogSlugKeys, slugOf } from "./catalog-slug";
 export { CONSENT_EXEMPT, CONSENT_EXEMPT_REGISTRIES, isConsentExempt } from "./consent-exempt";
@@ -189,6 +207,8 @@ export const EVENTS = {
   ...consentEvents,
   ...pwaEvents,
   ...accountEvents,
+  ...tournamentsEvents,
+  ...adminEvents,
 } as const;
 
 export type Events = typeof EVENTS;
@@ -231,6 +251,10 @@ export type ConsentClientEventName = keyof typeof consentClientEvents;
 export type PwaClientEventName = keyof typeof pwaClientEvents;
 export type AccountClientEventName = keyof typeof accountClientEvents;
 export type AccountServerEventName = keyof typeof accountServerEvents;
+export type TournamentsClientEventName = keyof typeof tournamentsClientEvents;
+export type TournamentsServerEventName = keyof typeof tournamentsServerEvents;
+export type AdminClientEventName = keyof typeof adminClientEvents;
+export type AdminServerEventName = keyof typeof adminServerEvents;
 /** Every P11 client event (the consent-gated `track()` of lib/analytics/track.ts, WP-G). */
 export type P11ClientEventName =
   | LandingClientEventName

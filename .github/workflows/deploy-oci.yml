@@ -43,6 +43,13 @@ on:
       - "deploy/oci/**"
       - ".github/workflows/deploy-oci.yml"
   workflow_dispatch:
+    inputs:
+      # P12 (phase-12 plan §7.5 WS-5, §14.3): the restart waits while a tournament arena is live (up to 30 min,
+      # checking every 2 min) and fails rather than drop the arena's in-memory pools. `force` restarts at once.
+      force:
+        description: "Restart even while a tournament arena is live (its searchers lose their place)"
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-oci-${{ github.ref_name }}
@@ -176,11 +183,14 @@ jobs:
         env:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_DRAIN: ${{ inputs.force == true && 'true' || 'false' }}
         with:
           host: ${{ github.ref_name == 'main' && secrets.OCI_HOST || secrets.OCI_DEV_HOST }}
           username: deploy
           key: ${{ secrets.OCI_SSH_KEY }}
-          envs: GHCR_USER,GHCR_TOKEN
+          envs: GHCR_USER,GHCR_TOKEN,FORCE_DRAIN
+          # P12: the live-arena wait (≤ 30 min) plus the restart; the action's default is 10 min.
+          command_timeout: 45m
           script_stop: true
           script: |
             cd /opt/replay-chess
@@ -190,6 +200,26 @@ jobs:
             docker compose pull
             N="$(sed -n 's/^DRAIN_NOTICE_SECONDS=//p' .env | tail -n 1)"
             N="${N:-30}"
+            # P12 (phase-12 plan §7.5 WS-5, §14.3): no restart while a tournament arena is live unless forced. The CLI
+            # `arenas` exits 3 while one is live (0 with TOURNAMENT_ENGINE off; an older image without the command
+            # exits otherwise and is not waited on). Wait up to 30 min, checking every 2 min, then fail the deploy.
+            if [ "$FORCE_DRAIN" != "true" ] && docker compose ps --status running websocket | grep -q websocket; then
+              LIVE=1
+              for i in $(seq 1 16); do
+                set +e
+                docker compose exec -T websocket node dist/cli/internal.js arenas
+                rc=$?
+                set -e
+                if [ "$rc" != 3 ]; then LIVE=0; break; fi
+                if [ "$i" -lt 16 ]; then echo "a tournament arena is live; checking again in 2 min"; sleep 120; fi
+              done
+              if [ "$LIVE" = 1 ]; then
+                docker logout ghcr.io
+                echo "a tournament arena is still live after 30 min: not restarting (re-run with force, or cancel the arena)"
+                exit 1
+              fi
+            fi
+            if [ "$FORCE_DRAIN" = "true" ]; then echo "force: restarting even if a tournament arena is live"; fi
             if docker compose ps --status running websocket | grep -q websocket; then
               # The CLI signs with the container's own `ops` key (plan 7.5.1): no secret
               # ever expands in this log. An old image without the CLI just skips the notice.

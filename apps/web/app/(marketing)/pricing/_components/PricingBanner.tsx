@@ -44,6 +44,14 @@ export type PricingBannerProps = {
 const ACTION_LINK = buttonVariants({ variant: "secondary", size: "sm" });
 const TEXT_LINK = buttonVariants({ variant: "text", size: "sm" });
 
+/**
+ * The required banner's lead: the tournament pages ask for a membership to join, so a visitor sent from one reads
+ * "Tournaments need a membership." rather than the coaching line (P12, verify-1 UI finding 15).
+ */
+export function requiredLead(destination: string | null): string {
+  return destination === "Tournament" || destination === "Tournaments" ? "Tournaments need a membership." : "Coaching needs a membership.";
+}
+
 export function PricingBanner(props: PricingBannerProps) {
   const { kind } = props;
   if (!kind) return null;
@@ -64,7 +72,7 @@ export function PricingBanner(props: PricingBannerProps) {
         }
       >
         <span className="max-[56.25rem]:hidden">
-          <strong className="font-medium">Coaching needs a membership.</strong> {props.startPhrase}
+          <strong className="font-medium">{requiredLead(props.destination)}</strong> {props.startPhrase}
           {props.destination ? (
             <>
               {" "}and you&apos;ll come back to <span className="font-mono" data-testid="pricing-destination">{props.destination}</span> after.
@@ -73,7 +81,9 @@ export function PricingBanner(props: PricingBannerProps) {
             " to keep going."
           )}
         </span>
-        <span className="min-[56.25rem]:hidden">Coaching needs a membership. {props.startPhrase} to keep going.</span>
+        <span className="min-[56.25rem]:hidden">
+          {requiredLead(props.destination)} {props.startPhrase} to keep going.
+        </span>
       </Banner>
     );
   }

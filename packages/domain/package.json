@@ -9,6 +9,7 @@
     "./ratings": "./src/ratings/index.ts",
     "./shares": "./src/shares/index.ts",
     "./prefs": "./src/prefs/index.ts",
+    "./tournaments": "./src/tournaments/index.ts",
     "./*": "./src/*.ts"
   },
   "scripts": {
@@ -22,6 +23,7 @@
     "@repo/db": "workspace:*",
     "@repo/game-core": "workspace:*",
     "chess.js": "1.4.0",
+    "sqids": "0.3.0",
     "zod": "4.1.12"
   },
   "devDependencies": {

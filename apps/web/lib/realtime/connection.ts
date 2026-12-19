@@ -13,10 +13,19 @@ import type { CommandAck, CommandName, CommandPayload } from "@repo/contracts/so
 import { shouldResync, type HelloState } from "./resync";
 
 export type ConnState = "idle" | "connecting" | "live" | "reconnecting" | "offline" | "unauthorized" | "upgrade_required";
-export type Hold = "user" | "game" | "queue" | "lobby" | "activation" | "review";
+export type Hold = "user" | "game" | "queue" | "lobby" | "activation" | "review" | "arena_search";
 
-/** Holds that keep the socket up while the tab is hidden (a live game must not drop for a hidden tab). */
-const CRITICAL: ReadonlySet<Hold> = new Set<Hold>(["game", "queue", "activation"]);
+/**
+ * Holds that keep the socket up while the tab is hidden (a live game must not drop for a hidden tab). P12
+ * (phase-12 plan §5.4): `arena_search` while a tournament Find Match search runs, so a hidden tab keeps its place in
+ * the arena pool and still hears `tournament:paired`.
+ */
+const CRITICAL: ReadonlySet<Hold> = new Set<Hold>(["game", "queue", "activation", "arena_search"]);
+
+/** Whether a hold keeps the socket up in a hidden tab. */
+export function isCriticalHold(hold: Hold): boolean {
+  return CRITICAL.has(hold);
+}
 export const HIDDEN_DISCONNECT_MS = 5 * 60_000;
 export const TOKEN_REFRESH_BEFORE_S = 120;
 export const AUTH_RETRY_EVERY_MS = 3_000;

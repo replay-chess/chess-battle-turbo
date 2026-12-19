@@ -26,6 +26,9 @@ const noopSubscribe = () => () => {};
 // fix-r6: an ended FRIEND / ONLINE game opened later offers a new challenge with the same settings (colours swapped).
 const NewChallengeButton = lazy(() => import("../NewChallengeButton").then((m) => ({ default: m.NewChallengeButton })));
 
+// P12 (phase-12 plan §4.6): the arena strip, the zone of a tournament game while no other zone is active.
+export { TournamentStrip } from "./TournamentStrip";
+
 export function LoadingZone() {
   return (
     <div className="g-zone" aria-busy="true" data-testid="zone-loading">

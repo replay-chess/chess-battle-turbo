@@ -284,6 +284,8 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_app.p9.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p10.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p10.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p12.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p12.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_app.p10.sql
           pnpm --filter @repo/db exec tsx scripts/check-p4-preconditions.ts --url "$DATABASE_URL" --expect-m4
           echo "TEST_APP_DATABASE_URL=postgresql://replay_app:$APP_PW@localhost:5432/replay" >> "$GITHUB_ENV"
@@ -503,6 +505,10 @@ jobs:
           echo "NEXT_PUBLIC_VAPID_PUBLIC_KEY=$vapid_pub" >> "$GITHUB_ENV"
           echo "VAPID_PUBLIC_KEY=$vapid_pub" >> "$GITHUB_ENV"
           echo "VAPID_PRIVATE_KEY=$vapid_priv" >> "$GITHUB_ENV"
+          # P12: the invite tag key (TOURNAMENT_INVITE_SECRET, ≥ 32 characters), random per run.
+          invite="$(openssl rand -base64 32)"
+          echo "::add-mask::$invite"
+          echo "TOURNAMENT_INVITE_SECRET=$invite" >> "$GITHUB_ENV"
       - name: Random socket keys for this run (web ↔ socket token and HMAC rings)
         # One ring with the web's, the socket's and the worker's keys, plus the web's worker-only key `webwk`; each
         # process signs with its own kid (the web with the first, the socket and the worker reorder it; the worker gets
@@ -531,6 +537,9 @@ jobs:
           pnpm --filter web exec tsx scripts/openings/enrich.ts --apply
           pnpm --filter web exec tsx scripts/openings/popularity.ts --apply
           pnpm --filter web exec tsx scripts/lessons/build.ts --apply --reviewed-by=ci-fixture --publish
+          # P12 (phase-12 plan §6.9, §12.3): the dev seed's arenas (live, lobby, finished, invite-only, cancelled), their
+          # players and games, written by the product's own code, after the catalogue (its PUBLISHED positions).
+          pnpm --filter @repo/db exec tsx seed/p12-dev.ts --apply
       - name: Socket and worker roles (roles.sql, socket.p3.sql, replay_worker.sql), as on OCI
         run: |
           command -v psql >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
@@ -549,6 +558,8 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p9.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p10.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p10.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p12.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p12.sql
           echo "E2E_SOCKET_DATABASE_URL=postgresql://replay_realtime:$RT_PW@localhost:5432/replay" >> "$GITHUB_ENV"
           echo "E2E_WORKER_DATABASE_URL=postgresql://replay_worker:$WK_PW@localhost:5432/replay" >> "$GITHUB_ENV"
       - name: Build (test app env, hooks on, sinks on)
@@ -707,6 +718,24 @@ jobs:
         # The whole sw-on project (every phase's @smoke under the worker first) runs nightly; here only the SW specs.
         if: success() || failure()
         run: pnpm --filter web exec playwright test --project=sw-on --no-deps
+      - name: Keep the P11 service-worker step's report and results (the P12 step writes the same folders)
+        if: success() || failure()
+        working-directory: apps/web
+        run: |
+          if [ -d playwright-report ]; then mv playwright-report playwright-report-p11-sw; fi
+          if [ -d test-results ]; then mv test-results test-results-p11-sw; fi
+      - name: P12 tournaments and admin (@p12 on chromium, @p12 @smoke on webkit-iphone)
+        # phase-12 plan §12.3: e2e/specs/{tournaments,admin}/** on the same build and servers with tournaments-v3 and
+        # admin-v3 on (playwright.config.ts withP4Flags; the flags-off project serves them off) and the e2e socket's
+        # TOURNAMENT_ENGINE=on (e2e/fixtures/socket-server.ts). Real rows only: arenas through ADM-8b as the leased
+        # `p12-admin` (a pool user with a LOCAL ADMIN role, e2e/personas/p12.ts), joins through TOU-4a, pairing on the socket,
+        # scoring in P2's finish; TH-1 moves time, TH-2 removes each arena. At most 2 workers (pool users 01-04).
+        # The P9 flags too (as the P9 step): the exclusivity spec searches P9's queue, and P12 ships on top of P9.
+        if: success() || failure()
+        env:
+          E2E_PHASES: "12"
+          FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,play-hub-v3:on,online-legend-pool:on
+        run: pnpm --filter web exec playwright test --project=chromium --project=webkit-iphone --workers=2
       - name: Redact the server logs (the report below takes the authz walker's next start log)
         if: always()
         run: bash scripts/ci/diagnostics.sh redact
@@ -1460,6 +1489,134 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: devices-p10-diagnostics
+          path: |
+            ci-logs/
+            apps/web/playwright-report-devices/
+            apps/web/test-results-devices/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  devices-p12:
+    # phase-12 plan §12.3 "Device × zoom": the tournament screens (list, join, lobby, live arena, results) on the real
+    # routes the P12 dev seed writes (signed out on every project, member A on the real-route projects), every
+    # /dev/ui/tournaments demo state, the 230-player stress arena at 150 %, axe in both themes; the admin pages on the
+    # desktop projects. PR tier here (nightly devices-full runs all 40 projects). Not run in stage A (no CI); its local
+    # twin is build/phase12/bin/regress.sh devices (DEVICES_ONLY=p12).
+    needs: verify
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 45
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      E2E_LOG_DIR: ${{ github.workspace }}/ci-logs
+      CI: "1"
+      DEVICES_TIER: pr
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
+      E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
+      NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
+      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
+      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      BILLING_PAYWALL: "on"
+      ALLOW_TEST_HOOKS: "1"
+      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,play-hub-v3:on,online-legend-pool:on,account-v3:on,tournaments-v3:on,admin-v3:on
+      # Phase 10 (phase-10 plan §7.10-§7.11, §12.11): no real send ever leaves CI. The worker records email in its dry-run
+      # transport and creates notification rows without sending (NOTIFY_SENDING=off; the notification spec's local push
+      # sink is the one exception, test hook dev-push-sink). Exports go to R2_PRIVATE_BUCKET only through the specs' fake.
+      EMAIL_TRANSPORT: dry-run
+      NOTIFY_SENDING: "off"
+      PAUSE_MODE: defer
+      R2_PRIVATE_BUCKET: replay-chess-private-ci
+      VAPID_SUBJECT: mailto:hello@playchess.tech
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Environment (versions, commit, env names, ports)
+        run: bash scripts/ci/diagnostics.sh env "devices web :3100 (next build + start), Postgres :5432"
+      - run: pnpm --filter web exec playwright install --with-deps chromium webkit
+      - name: Random keys for this run (signed cookies, ledger pepper, socket tokens, internal calls, P10 and P12 keys)
+        run: |
+          cookie="$(openssl rand -base64 32)"
+          pepper="$(openssl rand -hex 32)"
+          tok="$(openssl rand -hex 32)"
+          # A key ring (the e2e analysis worker the P10 personas need signs with `wk`/`webwk`; FIX-2 verify-2 M8).
+          int="web:$(openssl rand -base64 32),ws:$(openssl rand -base64 32),wk:$(openssl rand -base64 32),webwk:$(openssl rand -base64 32)"
+          echo "::add-mask::$cookie"
+          echo "::add-mask::$pepper"
+          echo "::add-mask::$tok"
+          echo "::add-mask::$int"
+          echo "SIGNED_COOKIE_SECRET=$cookie" >> "$GITHUB_ENV"
+          echo "HASH_PEPPER=$pepper" >> "$GITHUB_ENV"
+          echo "SOCKET_TOKEN_SECRET=$tok" >> "$GITHUB_ENV"
+          echo "INTERNAL_API_SECRET=$int" >> "$GITHUB_ENV"
+          # P10: the unsubscribe and push-click HMAC keys, the AccountDeletion sealing ring and one VAPID pair, random per
+          # run (web and worker read the same values; nothing secret is committed). The VAPID pair is a P-256 key as
+          # `web-push generate-vapid-keys` prints it (public = 0x04‖x‖y, private = d, both base64url).
+          unsub="$(openssl rand -hex 32)"
+          click="$(openssl rand -hex 32)"
+          ring="ci:$(openssl rand -base64 32)"
+          read -r vapid_pub vapid_priv < <(node -e 'const { generateKeyPairSync } = require("node:crypto"); const j = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }); console.log(Buffer.concat([Buffer.from([4]), Buffer.from(j.x, "base64url"), Buffer.from(j.y, "base64url")]).toString("base64url"), j.d)')
+          echo "::add-mask::$unsub"
+          echo "::add-mask::$click"
+          echo "::add-mask::$ring"
+          echo "::add-mask::$vapid_priv"
+          echo "UNSUBSCRIBE_SECRET=$unsub" >> "$GITHUB_ENV"
+          echo "PUSH_CLICK_SECRET=$click" >> "$GITHUB_ENV"
+          echo "ACCOUNT_DATA_KEYS=$ring" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_VAPID_PUBLIC_KEY=$vapid_pub" >> "$GITHUB_ENV"
+          echo "VAPID_PUBLIC_KEY=$vapid_pub" >> "$GITHUB_ENV"
+          echo "VAPID_PRIVATE_KEY=$vapid_priv" >> "$GITHUB_ENV"
+          invite="$(openssl rand -base64 32)"
+          echo "::add-mask::$invite"
+          echo "TOURNAMENT_INVITE_SECRET=$invite" >> "$GITHUB_ENV"
+      - name: Migrate and seed the Docker database (+ the P12 dev seed's arenas, through the product's writers)
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+          pnpm --filter @repo/db seed:openings
+          pnpm --filter @repo/db seed:content -- --apply
+          pnpm --filter @repo/db exec tsx seed/p12-dev.ts --apply
+      - name: Member A on the Docker database only (the e2e global setup's row; no Clerk call)
+        working-directory: apps/web
+        run: >-
+          pnpm exec tsx -e '(async () => { const { PrismaClient } = await import("@repo/db");
+          const { entitleUser } = await import("./e2e/scripts/provision-test-users.ts");
+          const { letterEmail } = await import("./e2e/fixtures/users.ts");
+          const db = new PrismaClient(); await entitleUser(db, "A", letterEmail("A"), null); await db.$disconnect(); })()'
+      - name: Tournament screens one viewport, demo states, stress, axe, admin pages (builds .next-devices, serves :3100)
+        run: pnpm --filter web exec playwright test -c playwright.devices.config.ts layout/tournaments.spec.ts
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: devices-p12-report
+          path: apps/web/playwright-report-devices/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Diagnostics on failure (containers, ports, the last 200 lines of each server log; redacted)
+        if: failure()
+        run: bash scripts/ci/diagnostics.sh failure
+      - name: Upload the diagnostics (server logs, Playwright report, traces, screenshots, results JSON)
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: devices-p12-diagnostics
           path: |
             ci-logs/
             apps/web/playwright-report-devices/

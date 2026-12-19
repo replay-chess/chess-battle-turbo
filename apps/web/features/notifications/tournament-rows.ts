@@ -1,10 +1,13 @@
 "use client";
-// Cross-phase adapter (interface check §2.2): the two tournament rows of the channel table ("Tournament starting", "New
-// tournaments") and the prompt's "Tournament starts" toggle render only under P12's `tournaments-v3` flag (phase-10
-// plan §4.10, coverage C-24). P12 is not built, so the key is not in the flag registry: the lookup is guarded and
-// answers false while it is missing. Swap: none. When P12 registers `tournaments-v3` (lib/flags/registry/p12.ts),
-// `isFlagKey` turns true and the rows follow the server-evaluated flag in the viewer payload (`qk.me().flags`) like
-// any `useFlag` read. tournament-rows.test.ts.
+// The tournament rows of the notifications settings (phase-10 plan §4.10, coverage C-24; phase-12 plan D12-19 / owner
+// O12-14). Phase 10 built this as a cross-phase adapter that hid both rows while P12's `tournaments-v3` was not in the
+// flag registry; P12 registered the flag (lib/flags/registry/p12.ts) and swapped it (P12-E2, interface check §3):
+//   - "Tournament starting" (`tournament_start`) and the prompt's "Tournament starts" toggle follow the server-evaluated
+//     `tournaments-v3` in the viewer payload (`qk.me().flags`), like any `useFlag` read: P12 sends the T−5 reminder.
+//   - "New tournaments" (`tournament_new`) stays hidden whatever the flag says: P12 builds no new-tournament alert
+//     (D12-19; the boards' "Tell me when one opens" is not built either). Its preference keys stay in the contract.
+// The `registered` guard stays: a branch without the P12 registry file answers false instead of throwing. Tests:
+// notifications.test.ts "tournament rows".
 import { useContext, useSyncExternalStore } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { CHANNEL_KEYS, TOURNAMENT_CHANNEL_KEYS, type ChannelKey } from "@repo/contracts/http/notifications.plain";
@@ -16,18 +19,21 @@ export const TOURNAMENTS_FLAG = "tournaments-v3";
 
 type MeFlags = { flags?: Record<string, boolean> | null } | null | undefined;
 
-/**
- * The flag's value for a viewer payload, false while the key is not registered. `registered` is injectable for the
- * unit test (the real registry has no P12 file yet).
- */
+/** The flag's value for a viewer payload, false while the key is not registered (`registered` is injectable for tests). */
 export function tournamentRowsVisible(me: MeFlags, env: FlagEnv, registered: (key: string) => boolean = isFlagKey): boolean {
   if (!registered(TOURNAMENTS_FLAG)) return false;
   return flagFromMe(me, TOURNAMENTS_FLAG as Parameters<typeof flagFromMe>[1], env);
 }
 
-/** The channel rows to render, in the board's order, without the tournament rows unless they are visible. */
+/** The tournament channel P12 never sends (D12-19 / O12-14): hidden even with `tournaments-v3` on. */
+export const HIDDEN_TOURNAMENT_CHANNELS: readonly ChannelKey[] = ["tournament_new"];
+
+/**
+ * The channel rows to render, in the board's order: `tournament_start` only while the tournament rows are visible,
+ * `tournament_new` never.
+ */
 export function visibleChannelKeys(tournaments: boolean): ChannelKey[] {
-  return CHANNEL_KEYS.filter((k) => tournaments || !TOURNAMENT_CHANNEL_KEYS.includes(k));
+  return CHANNEL_KEYS.filter((k) => !HIDDEN_TOURNAMENT_CHANNELS.includes(k) && (tournaments || !TOURNAMENT_CHANNEL_KEYS.includes(k)));
 }
 
 const noop = () => {};

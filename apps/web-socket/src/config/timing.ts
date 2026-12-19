@@ -12,7 +12,7 @@ import {
   SPECTATORS_UPDATE_MIN_MS,
   WAITING_RETENTION_MS,
 } from "@repo/contracts/socket/limits";
-import type { ServerEnv } from "./env";
+import { TOURNAMENT_ENV_DEFAULTS, type ServerEnv } from "./env";
 
 export interface Timing {
   profile: "real" | "fast";
@@ -35,6 +35,50 @@ export interface Timing {
    * 1 s and gives a 3 s join window (testing X5). There are no separate QUEUE_* env overrides.
    */
   queue: Readonly<QueueConfig>;
+  /** P12 arena timers (phase-12 plan §7.8, §8.2, §8.5, §8.12; `fast`: testing X5, plan §7.12 TIMING_PROFILE row). */
+  tournament: TournamentTiming;
+}
+
+export interface TournamentTiming {
+  /** The pairing tick (TOURNAMENT_PAIR_TICK_MS). */
+  pairTickMs: number;
+  /** Pairs per INT-10 call (TOURNAMENT_PAIR_BATCH). */
+  pairBatch: number;
+  /** A search survives the searcher's last socket this long (TOURNAMENT_POOL_GRACE_MS; fast: 2 s). */
+  poolGraceMs: number;
+  /** The schedule re-sync (TOURNAMENT_RESYNC_MS). */
+  resyncMs: number;
+  /** The participants' toast before the start (plan D12-10: T−5 min; fast: 5 s). */
+  startingSoonBeforeMs: number;
+  /** `tournament:ending_soon` before `endsAt` (plan §7.7: 120 s; fast: 2 s). */
+  endingSoonBeforeMs: number;
+  /** The match card's countdown before the client opens the game (`studyStartsAt`; 5 s; fast: 1 s). */
+  matchedNavMs: number;
+  /** A finish block that skips a version waits this long for the missing one, then the mirror reloads (§8.5). */
+  gapWaitMs: number;
+  /** The top board emits at most once per this interval per arena (§8.12). */
+  topBoardMinMs: number;
+  /** INT-9/10/11 retries: 1, 2, 4 … `retryMaxMs` (plan §7.4). */
+  retryBaseMs: number;
+  retryMaxMs: number;
+}
+
+/** The plan's arena timings (`real`), with the env's tuning values. */
+function tournamentTiming(env: Partial<Pick<ServerEnv, "tournaments">>, fast: boolean): TournamentTiming {
+  const t = env.tournaments ?? { engine: false, ...TOURNAMENT_ENV_DEFAULTS };
+  return {
+    pairTickMs: t.pairTickMs,
+    pairBatch: t.pairBatch,
+    poolGraceMs: fast ? 2_000 : t.poolGraceMs,
+    resyncMs: t.resyncMs,
+    startingSoonBeforeMs: fast ? 5_000 : 5 * 60_000,
+    endingSoonBeforeMs: fast ? 2_000 : 120_000,
+    matchedNavMs: fast ? 1_000 : 5_000,
+    gapWaitMs: 300,
+    topBoardMinMs: 1_000,
+    retryBaseMs: fast ? 250 : 1_000,
+    retryMaxMs: fast ? 4_000 : 60_000,
+  };
 }
 
 /** The fast profile: every timer the plan names in 7.9, scaled to a few seconds. */
@@ -51,7 +95,7 @@ const FAST = {
   evictEveryMs: 1_000,
 } as const;
 
-export function timingFor(env: Pick<ServerEnv, "timingProfile" | "overrides">): Timing {
+export function timingFor(env: Pick<ServerEnv, "timingProfile" | "overrides"> & Partial<Pick<ServerEnv, "tournaments">>): Timing {
   const o = env.overrides;
   if (env.timingProfile === "fast") {
     return {
@@ -75,6 +119,7 @@ export function timingFor(env: Pick<ServerEnv, "timingProfile" | "overrides">): 
       checkpointPlies: o.checkpointPlies ?? CHECKPOINT_PLIES,
       checkpointMaxAgeMs: o.checkpointMaxAgeMs ?? 2_000,
       queue: queueConfigFor("fast"),
+      tournament: tournamentTiming(env, true),
     };
   }
   return {
@@ -95,5 +140,6 @@ export function timingFor(env: Pick<ServerEnv, "timingProfile" | "overrides">): 
     checkpointPlies: o.checkpointPlies ?? CHECKPOINT_PLIES,
     checkpointMaxAgeMs: o.checkpointMaxAgeMs ?? CHECKPOINT_MAX_AGE_MS,
     queue: queueConfigFor("real"),
+    tournament: tournamentTiming(env, false),
   };
 }

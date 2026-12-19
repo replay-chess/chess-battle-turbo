@@ -9,6 +9,8 @@
 // (epoch ms: a quick-match game may not leave `waiting` before it; restore reads it from the row, so a socket restart
 // during the countdown keeps the same start), and the abort reason `no_show` (an online player never attached before
 // `phaseEndsAt`). Old readers strip nothing they need: every key is optional.
+// P12 (phase-12 plan 6.8), additive: `clientPairId` (≤ 40 chars), the socket pairer's id of the pairing that INT-10
+// turned into this game (support and debugging; the INT-10 retry of the same pairing finds the same game).
 import { z } from "zod";
 
 const Side = z.enum(["w", "b"]);
@@ -51,6 +53,8 @@ export const GameMetaV1 = z.object({
   notBefore: z.number().int().optional(),
   /** fix-r3: a rated friend challenge the pair cap (3 rated games in 24 h) made casual; the game screens say why. */
   pairCap: z.literal(true).optional(),
+  /** P12: the arena pairing id INT-10 created this tournament game from (absent for every other game). */
+  clientPairId: z.string().min(1).max(40).optional(),
 });
 /** Parsed shape (defaults applied). */
 export type GameMetaV1 = z.output<typeof GameMetaV1>;

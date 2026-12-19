@@ -7,7 +7,9 @@
 // list and stale sweep, and the opportunistic sweep after a finish. With no live games the server sends no query
 // at all (plan 7.7), so the Neon compute can scale to zero.
 import type { LegendPoolEntry } from "@repo/game-core/matchmaking/types";
-import type { SqlClient } from "@repo/db/live";
+import { withTransientRetry, type SqlClient } from "@repo/db/live";
+import { loadParticipant, loadParticipants } from "@repo/db/tournaments";
+import type { TournamentWeb } from "./tournaments/internalClient";
 import type { TransactionRunner } from "./game/repairRatings";
 import { createAnalysisHook } from "./analysis/afterEnd";
 import { createWorkerKicker, type WorkerKicker } from "./analysis/kick";
@@ -60,6 +62,8 @@ export interface BootOptions {
   kickFetch?: typeof fetch;
   /** P9: the legend pool (default LEGEND_POOL). Tests inject a pool built from real rows. */
   legendPool?: readonly LegendPoolEntry[];
+  /** P12: INT-9/10/11 (tests point it at a stub web). Default: signed calls to WEB_APP_URL. */
+  tournamentWeb?: TournamentWeb;
 }
 
 export interface BootedServer {
@@ -142,7 +146,15 @@ export async function bootServer(options: BootOptions): Promise<BootedServer> {
     onSweepFinished: () => void kicker.kick({ v: 1, reason: "live_end" }),
     ratingsApply: env.ratingsApply,
     onRatingsApplied,
+    // P12: the arena runtime's standings mirror and game:result.tournament (null while the engine is off).
+    onTournamentFinish: (session, out) => handle?.arena?.tournamentResult(session, out) ?? Promise.resolve(null),
   });
+  // P12 (plan §8.5): the participant reads of the arena runtime, one statement each, with P2's one retry after a
+  // transient error (a Neon suspend) on the same connection rules as every socket statement.
+  const tournamentStore = {
+    loadParticipants: (id: bigint) => withTransientRetry(() => loadParticipants(db, id)),
+    loadParticipant: (id: bigint, userRef: string) => withTransientRetry(() => loadParticipant(db, id, userRef)),
+  };
 
   handle = createSocketServer({
     env,
@@ -161,6 +173,8 @@ export async function bootServer(options: BootOptions): Promise<BootedServer> {
     ...(options.onDrainRequested ? { onDrainRequested: options.onDrainRequested } : {}),
     ...(options.onEmitParse ? { onEmitParse: options.onEmitParse } : {}),
     ...(options.legendPool ? { legendPool: options.legendPool } : {}),
+    tournamentStore,
+    ...(options.tournamentWeb ? { tournamentWeb: options.tournamentWeb } : {}),
   });
   const h = handle;
   journal?.startCleanup(() => new Set([...liveRefs(), ...(handle ? handle.registry.deferredRefs() : [])]));
@@ -204,6 +218,8 @@ export async function bootServer(options: BootOptions): Promise<BootedServer> {
     h.registry.setGate(restored);
     restoring = restored.then(async (report) => {
       h.markRestored();
+      // P12: the arena schedule (INT-9, retried until the web answers) once the restored games are in memory.
+      void h.arena?.start().catch((error: unknown) => log.error("tournament runtime start failed", {}, error));
       await persistence.staleSweep(true);
       return report;
     });

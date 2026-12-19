@@ -21,8 +21,14 @@ const DEFAULT_FEN =
  */
 export const DELETED_PLAYER_NAME = "Deleted player";
 type PublicUser = { referenceId: string; name: string; profilePictureUrl: string | null };
-export function userOrDeleted(user: PublicUser | null, displayName: string | null = null): PublicUser {
-  return user ?? { referenceId: "", name: displayName ?? DELETED_PLAYER_NAME, profilePictureUrl: null };
+/**
+ * P12 (verify-2 security 2): the legacy routes show a member as the v3 pages do: P10's display name when set, else
+ * the account name; the account name behind a display name is never sent (`displayName` is read, then dropped).
+ */
+type StoredUser = PublicUser & { displayName?: string | null };
+export function userOrDeleted(user: StoredUser | null, displayName: string | null = null): PublicUser {
+  if (!user) return { referenceId: "", name: displayName ?? DELETED_PLAYER_NAME, profilePictureUrl: null };
+  return { referenceId: user.referenceId, name: user.displayName?.trim() || user.name, profilePictureUrl: user.profilePictureUrl };
 }
 
 /**
@@ -36,6 +42,7 @@ export async function getTournamentByRef(referenceId: string) {
         select: {
           referenceId: true,
           name: true,
+          displayName: true,
           profilePictureUrl: true,
         },
       },
@@ -70,6 +77,7 @@ export async function getTournamentByRef(referenceId: string) {
             select: {
               referenceId: true,
               name: true,
+              displayName: true,
               profilePictureUrl: true,
             },
           },
@@ -81,23 +89,28 @@ export async function getTournamentByRef(referenceId: string) {
 }
 
 /**
- * Auto-complete tournament if endsAt has passed
+ * Auto-complete a legacy tournament if endsAt has passed. Never a v3 arena (slug set): its engine finalizes it (INT-11b,
+ * the daily backstop), and a bare COMPLETED without finalizedAt / finalRank / finalStandings could never be finalized
+ * again (verify-1 security finding 1d). The condition is in the write itself, so a row B7 gives a slug meanwhile is
+ * safe too.
  */
 export async function autoCompleteTournamentIfExpired(
-  tournament: { id: bigint; status: string; endsAt: Date | null }
+  tournament: { id: bigint; status: string; endsAt: Date | null; slug: string | null }
 ) {
   if (
+    tournament.slug === null &&
     tournament.status === "ACTIVE" &&
     tournament.endsAt &&
     tournament.endsAt < new Date()
   ) {
-    await prisma.tournament.update({
-      where: { id: tournament.id },
+    const done = await prisma.tournament.updateMany({
+      where: { id: tournament.id, status: "ACTIVE", slug: null },
       data: {
         status: "COMPLETED",
         completedAt: new Date(),
       },
     });
+    if (done.count === 0) return false;
     // Also clear any searching participants
     await prisma.tournamentParticipant.updateMany({
       where: { tournamentId: tournament.id, isSearching: true },
@@ -346,7 +359,7 @@ export async function getCurrentUserParticipant(
     where: { tournamentId_userId: { tournamentId, userId } },
     include: {
       user: {
-        select: { referenceId: true, name: true, profilePictureUrl: true },
+        select: { referenceId: true, name: true, displayName: true, profilePictureUrl: true },
       },
     },
   });
@@ -392,8 +405,14 @@ export async function getCurrentUserParticipant(
   };
 }
 
+/** `%`, `_` and `\` taken literally in an ILIKE pattern (ESCAPE '\'). */
+export function escapeLike(q: string): string {
+  return q.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
 /**
- * Search tournament participants by name with computed ranks
+ * Search tournament participants by name with computed ranks. P12 (verify-2 security 2): the shown name (display
+ * name, else account name) and the handle only, the pattern escaped; never the account name behind a display name.
  */
 export async function searchTournamentParticipants(
   tournamentId: bigint,
@@ -417,14 +436,17 @@ export async function searchTournamentParticipants(
       SELECT tp."referenceId", tp.points, tp.wins, tp.losses, tp.draws,
              tp."gamesPlayed", tp."isSearching", tp."joinedAt",
              u."referenceId" AS "userReferenceId",
-             COALESCE(u.name, tp."displayName", ${DELETED_PLAYER_NAME}) AS name, u."profilePictureUrl",
+             COALESCE(NULLIF(btrim(u."displayName"), ''), u.name, tp."displayName", ${DELETED_PLAYER_NAME}) AS name,
+             u.username, u."profilePictureUrl",
              ROW_NUMBER() OVER (ORDER BY tp.points DESC, tp.wins DESC, tp."gamesPlayed" ASC) AS rank
       FROM tournament_participants tp
       -- C3 (P10): a deleted member's finished row keeps its place in the ranking (userId NULL)
       LEFT JOIN users u ON u.id = tp."userId"
       WHERE tp."tournamentId" = ${tournamentId}
     )
-    SELECT * FROM ranked WHERE name ILIKE ${'%' + query + '%'} LIMIT 20
+    SELECT * FROM ranked
+     WHERE name ILIKE ${'%' + escapeLike(query) + '%'} ESCAPE '\\' OR username ILIKE ${'%' + escapeLike(query) + '%'} ESCAPE '\\'
+     LIMIT 20
   `;
 
   return results.map((r) => ({

@@ -36,6 +36,8 @@ export const DEFAULT_ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   fair_use_limit: "You've reached the fair-use limit for now. It resets soon.",
   // Phase 10 ledger row (@repo/contracts/http/codes): DELETE /api/me without a fresh Clerk step-up.
   reverification_required: "Confirm it's you to continue.",
+  // Phase 12 ledger row (@repo/contracts/http/codes): an admin edit's If-Match version is stale.
+  precondition_failed: "Someone else changed this since you opened it. Reload and try again.",
 };
 
 export type ApiErrorInit = {

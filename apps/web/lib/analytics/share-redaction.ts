@@ -20,6 +20,10 @@
 // Phase 10 (verify-1 security F3): the one-click unsubscribe token (`/email/unsubscribe?t=…`, `/api/email/unsubscribe?t=…`)
 // is a one-year bearer capability over the member's email settings; its `t` value becomes `[redacted]` the same way
 // (plain or percent-encoded inside another URL).
+// Phase 12 (verify-1-cycle-2 security 1): a tournament invite code admits anyone to an invite-only arena (D12-8), so it
+// is a bearer capability too: `/join-tournament/<code>` and `/api/tournament-invites/<code>` become `…/:code` (also
+// URL-encoded), and the `c` of the join page (`/t/<slug>/join?c=<code>`, plain or percent-encoded inside a sign-in
+// `redirect_url`) becomes `[redacted]`. The inviter tag `i` is opaque, not secret (D12-2), and is kept.
 // Pure and dependency-free (besides that pure module): it ships in the browser's instrumentation chunk.
 import { redactDeep, redactUsernames } from "@repo/chess-import/redact";
 
@@ -35,13 +39,13 @@ const SHARE_PATH = /\/r\/[A-Za-z0-9_-]{1,40}(?=$|[/?#&"'\s)\]<>,])/g;
  * og/position. Literal patterns (no runtime construction): this module ships in every page's instrumentation chunk.
  */
 const BEARER_PATH =
-  /(^|\/\/[^/\s?#"']+|[\s"'(=[,])\/(join|s|play\/friend|api\/challenges|api\/shared-positions|og\/challenge|og\/position)\/[\w-]{1,40}(?=$|[/?#&"'\s)\]<>,])/g;
+  /(^|\/\/[^/\s?#"']+|[\s"'(=[,])\/(join|join-tournament|s|play\/friend|api\/challenges|api\/shared-positions|api\/tournament-invites|og\/challenge|og\/position)\/[\w-]{1,40}(?=$|[/?#&"'\s)\]<>,])/g;
 /**
  * The URL-encoded forms (`redirect_url=%2Fjoin%2FXTX4FXM1`), for the same prefixes and `/r/`, also encoded again
  * (`%252F…`: a sign-in redirect whose own `redirect_url` held one; verify-2 R2-3). The placeholder keeps the layer.
  */
 const ENCODED_PATH =
-  /(%(?:25)*)2F(r|join|s|play%(?:25)*2Ffriend|api%(?:25)*2F(?:challenges|shared-positions)|og%(?:25)*2F(?:challenge|position))%(?:25)*2F[\w-]{1,40}(?=$|[%&#"'\s)\]<>,])/gi;
+  /(%(?:25)*)2F(r|join|join-tournament|s|play%(?:25)*2Ffriend|api%(?:25)*2F(?:challenges|shared-positions|tournament-invites)|og%(?:25)*2F(?:challenge|position))%(?:25)*2F[\w-]{1,40}(?=$|[%&#"'\s)\]<>,])/gi;
 
 /** `https://x/r/7kd0cbpz/og?v=2` → `https://x/r/:code/og?v=2`, `/join/XTX4FXM1` → `/join/:code`; others unchanged. */
 export function redactSharePath(value: string): string {
@@ -77,9 +81,24 @@ export function redactUnsubscribeToken(value: string): string {
   return /unsubscribe/i.test(value) ? value.replace(UNSUBSCRIBE_T, `$1${COACH_QUESTION_PLACEHOLDER}`) : value;
 }
 
-/** Share codes, the coach's question, unsubscribe tokens, then provider usernames and personal query values (`?u=`, `email=`). */
+/**
+ * `c` of a tournament join URL (`/t/<slug>/join?…c=<code>`; plain, percent-encoded or encoded again): group 1 is
+ * everything up to `c=`; the value is the invite code (Crockford characters), up to the next delimiter.
+ */
+const TOURNAMENT_JOIN_C =
+  /((?:\/|%(?:25)*2f)t(?:\/|%(?:25)*2f)[\w-]{1,80}(?:\/|%(?:25)*2f)join(?:\?|%(?:25)*3f)(?:[^#\s"'<>]*?(?:&|%(?:25)*26))?c(?:=|%(?:25)*3d))[\w.~-]*/gi;
+
+/** `/t/<slug>/join?c=7Q2KX9MD&i=k3m9x2.TQ4HZM` → `/t/<slug>/join?c=[redacted]&i=k3m9x2.TQ4HZM`; any other string unchanged. */
+export function redactTournamentInvite(value: string): string {
+  return /join/i.test(value) ? value.replace(TOURNAMENT_JOIN_C, `$1${COACH_QUESTION_PLACEHOLDER}`) : value;
+}
+
+/**
+ * Share codes, the coach's question, unsubscribe tokens, tournament invite codes, then provider usernames and personal
+ * query values (`?u=`, `email=`).
+ */
 export function redactTelemetryString(value: string): string {
-  return redactUsernames(redactUnsubscribeToken(redactCoachQuestion(redactSharePath(value))));
+  return redactUsernames(redactTournamentInvite(redactUnsubscribeToken(redactCoachQuestion(redactSharePath(value)))));
 }
 
 /**

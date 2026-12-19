@@ -131,6 +131,12 @@ describe("evaluators over fixture inputs", () => {
     const p = rows.filter((r) => r.kind === "TOURNAMENT_PODIUM");
     assert.equal(p.length, 1);
     assert.deepEqual([p[0]!.key, p[0]!.title, p[0]!.href, p[0]!.meta], ["t_abc", "Top 3 in Sunday Blitz", "/tournament/t_abc", { rank: 2 }]);
+    // P12 (phase-12 plan §8.7): with the slug, the results page; with position 0, its board (the key stays the reference).
+    const fen = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
+    const v3 = evaluateMilestones({ ...base, podiums: [{ tournamentKey: "t_ghi", tournamentName: "Friday Arena", rank: 1, at: now, slug: "friday-arena-x1y", fen }] }, [], now).find(
+      (r) => r.kind === "TOURNAMENT_PODIUM",
+    )!;
+    assert.deepEqual([v3.key, v3.href, v3.fen], ["t_ghi", "/t/friday-arena-x1y/results", fen]);
   });
 });
 

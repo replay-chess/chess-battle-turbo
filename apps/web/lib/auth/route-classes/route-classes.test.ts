@@ -46,13 +46,14 @@ describe("classify() boundaries (plan §12.1)", () => {
     ["/playlist", "signed_in"],
     ["/play/", "member"],
     ["/play/bots/x", "member"],
-    // P9 (p09.ts): the challenge accept page became public; `/join` itself and `/join-tournament/x` did not.
+    // P9 (p09.ts): the challenge accept page became public; `/join` itself did not. P12 (p12.ts, D12-9): the tournament
+    // pages are public while `tournaments-v3` may be on at the edge (no override here); the flag-off pages gate themselves.
     ["/join/abc", "public"],
     ["/join", "member"],
-    ["/join-tournament/x", "member"],
+    ["/join-tournament/x", "public"],
     ["/joinx", "signed_in"],
-    ["/tournaments", "member"],
-    ["/tournament/x", "member"],
+    ["/tournaments", "public"],
+    ["/tournament/x", "public"],
     ["/game/x", "member"],
     ["/onboarding", "signed_in"],
     ["/admin", "signed_in"],

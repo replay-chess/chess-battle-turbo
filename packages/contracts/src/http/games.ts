@@ -271,6 +271,8 @@ export const GamesQuery = z.object({
     .optional(),
   /** P10: `1`/`true` = only games against a legend (`mode = LEGEND_BOT`). */
   legend: z.stringbool().optional(),
+  /** P12 (phase-12 plan §4.8): one arena's games by its slug (the results page's "Review My Games"). */
+  tournament: z.string().trim().toLowerCase().max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
 });
 export type GamesQuery = z.infer<typeof GamesQuery>;
 

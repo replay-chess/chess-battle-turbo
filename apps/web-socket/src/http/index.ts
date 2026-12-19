@@ -19,6 +19,8 @@ import type { PresenceRegistry } from "../presence/PresenceRegistry";
 import { mountMetrics } from "./metrics";
 import { mountReady } from "./ready";
 import { mountTournamentEvent } from "./tournamentEvent";
+import { mountTournamentRoutes } from "../tournaments/internalRoutes";
+import type { TournamentRuntime } from "../tournaments/TournamentRuntime";
 
 export interface HttpDeps {
   app: Express;
@@ -50,6 +52,8 @@ export interface HttpDeps {
   hookAlways?(event: string): boolean;
   /** P10 (FIX-1): `/internal/presence` answers from it; absent → the route is not mounted. */
   presence?: Pick<PresenceRegistry, "isOnline">;
+  /** P12: the arena runtime (null while TOURNAMENT_ENGINE is off: WS-7 answers 202 { armed: 0 }). */
+  tournamentRuntime?: () => TournamentRuntime | null;
 }
 
 const LIVE_PHASES = new Set(["study", "first_move", "playing"]);
@@ -79,10 +83,18 @@ export function mountHttp(deps: HttpDeps): void {
     ...(deps.onEmitParse ? { onParse: deps.onEmitParse } : {}),
     ...(deps.onUserEmit ? { onUserEmit: deps.onUserEmit } : {}),
     ...(deps.hookAlways ? { hookAlways: deps.hookAlways } : {}),
+    ...(deps.tournamentRuntime
+      ? { onTournamentEmit: (event: string, data: Record<string, unknown>) => deps.tournamentRuntime?.()?.onEmit(event, data) }
+      : {}),
   });
   mountTournamentEvent(app, { ...auth, tournaments: deps.tournaments, legacyFallback: deps.legacyTournamentFallback });
   mountBroadcast(app, { ...auth, announceRestart: deps.announceRestart, io: deps.io });
-  mountDrain(app, { ...auth, requestDrain: deps.requestDrain });
+  mountDrain(app, {
+    ...auth,
+    requestDrain: deps.requestDrain,
+    activeTournaments: () => deps.tournamentRuntime?.()?.activeCount() ?? 0,
+  });
+  mountTournamentRoutes(app, { ...auth, runtime: () => deps.tournamentRuntime?.() ?? null });
   mountLoad(app, { ...auth, io: deps.io, loopLag: deps.loadLag, liveGames, draining: deps.draining });
   if (deps.presence) mountPresence(app, { ...auth, presence: deps.presence });
   mountMetrics(app, {
@@ -93,5 +105,6 @@ export function mountHttp(deps: HttpDeps): void {
     outbox: deps.outbox,
     restored: deps.restored,
     bootId: deps.bootId,
+    tournaments: () => deps.tournamentRuntime?.()?.metricsSnapshot() ?? null,
   });
 }

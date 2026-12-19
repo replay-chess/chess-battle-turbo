@@ -2,6 +2,10 @@
 
 Status: plan, revision 2 (after the five critiques), 2026-11-02. Branch `dev` at `0848b76`. Size: 18.25 dev-days measured (allocation §0 says 17), plus a 20 % buffer line of 3.75 days (§13). 21 boards. Feature flags: `tournaments-v3` (allocation §1.6) and `admin-v3` (new; registered in `WEB/lib/flags/registry/p12.ts` and added to allocation §1.6, critique-consistency R-14).
 
+**Owner answers (stage A, 2026-12-17).** O12-1 … O12-14: the recommended defaults below were built (orchestrator ruling
+"the plan's recommended defaults stand"). O12-15 (cap 256) and O12-16 (portrait licences) remain open for the owner.
+The build's deviations from this plan are rows D-P12-1 … D-P12-29 of `docs/decisions.md`.
+
 **Goal in one line.** Tournament scheduling, pairing and standings move onto the socket server, where they are pushed instead of polled. The v3 tournament screens and the admin console ship on authenticated, typed APIs.
 
 **Path shorthands** (as in `allocation.md`; one table for the whole plan set, critique-feasibility §10.6)
@@ -961,7 +965,7 @@ Idempotent TypeScript, `--dry-run` by default, `--apply` to write, batches of 50
 | `participantCount`, `joinSeq` | `UPDATE tournaments t SET "participantCount" = c.n, "joinSeq" = c.n FROM (SELECT "tournamentId", count(*) n FROM tournament_participants GROUP BY 1) c WHERE c."tournamentId" = t.id` |
 | `joinOrder` | `UPDATE tournament_participants p SET "joinOrder" = r.n FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY "tournamentId" ORDER BY "joinedAt", id) n FROM tournament_participants) r WHERE r.id = p.id AND p."joinOrder" IS NULL` |
 | `score` | `UPDATE tournament_participants SET score = round(points * 2)` (win 1 → 2, draw 0.5 → 1 maps exactly) |
-| `displayName` | from `users.name` (only if the column exists and is NULL) |
+| `displayName` | the shown name: P10's `users."displayName"`, else `users.name` (only where the snapshot is NULL; corrected in stage A, verify-1-cycle-2 security 2: the account name must never be frozen into public results for a member who chose a display name) |
 | `TournamentPosition(order 0)` | from the legacy `chessPositionId` (FEN + "White vs Black"), else `openingId` (opening FEN + name), else `legendId` (one published position of that legend), else the start position "Standard start" |
 | `lobbyOpensAt`, `lateJoinUntil` | for LOBBY / ACTIVE rows: `scheduledStartAt − 60 min`; `coalesce(endsAt, scheduledStartAt + duration) − 10 min` |
 | `finalStandings`, `finalRank`, `finalizedAt` | for COMPLETED rows: freeze the ranks by the D12-13 order; `finalizedAt = completedAt` |

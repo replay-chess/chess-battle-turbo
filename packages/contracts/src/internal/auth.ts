@@ -229,6 +229,8 @@ export const INTERNAL_PATHS = [
   "/internal/load",
   // P10 (FIX-1, plan §8.11): who of these members has a live socket (CHALLENGE / REVIEW_READY skip online members).
   "/internal/presence",
+  // P12 (phase-12 plan §7.5 WS-7): the web pushes tournament schedule changes (./tournaments.ts ScheduleUpsertBody).
+  "/internal/tournaments/schedule",
 ] as const;
 export type InternalPath = (typeof INTERNAL_PATHS)[number];
 
@@ -248,7 +250,8 @@ export type KidPolicy = {
  * needs the web key.
  */
 export const INTERNAL_POLICY: Readonly<Record<InternalKid, KidPolicy>> = {
-  web: { paths: ["/internal/emit", "/internal/tournament-event", "/internal/metrics", "/internal/presence"], events: "all" },
+  // P12: `/internal/tournaments/schedule` (WS-7); the legacy `/internal/tournament-event` stays until the deletion PR (D-J).
+  web: { paths: ["/internal/emit", "/internal/tournament-event", "/internal/metrics", "/internal/presence", "/internal/tournaments/schedule"], events: "all" },
   wk: {
     paths: ["/internal/emit", "/internal/load", "/internal/presence"],
     // P5 (phase-05 §7.4, §11): `mistakes:*` for the EXTRACT_MISTAKES backfill's coalesced `mistakes:added`.

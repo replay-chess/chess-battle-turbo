@@ -10,6 +10,7 @@ import type { SessionRegistry } from "../game/SessionRegistry";
 import type { RatingCache } from "../game/ratingCache";
 import type { Matchmaker } from "../queue/Matchmaker";
 import type { PresenceRegistry } from "../presence/PresenceRegistry";
+import type { TournamentRuntime } from "../tournaments/TournamentRuntime";
 import type { Logger, Metrics } from "../ports";
 import type { SocketData } from "../server/handshake";
 import type { UserRooms } from "../server/rooms";
@@ -45,6 +46,8 @@ export interface CommandContext {
   ratings?: RatingCache;
   /** P10: profile presence (`presence:watch` / `presence:unwatch`, plan §7.4). */
   presence?: PresenceRegistry;
+  /** P12: the arena runtime (null/absent while TOURNAMENT_ENGINE is off: the tournament commands ack `not_found`). */
+  tournaments?: TournamentRuntime | null;
 }
 
 export type CommandHandler<N extends CommandName> = (

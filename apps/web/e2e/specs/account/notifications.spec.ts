@@ -2,7 +2,7 @@
 // browser — permission granted (Enable push → prompt → ME-9b row → enabled; "Send a test" → ME-10b → the worker's
 // web-push → the local push sink), denied (Check again), iOS Safari outside the Home Screen app (`ios_install`, Show
 // me how → P11's iOS steps), a browser without push (`unsupported`); channel switches and quiet hours write the synced
-// preferences; the tournament rows stay hidden while P12's `tournaments-v3` is not registered; the Install app row
+// preferences; "Tournament starting" follows P12's `tournaments-v3` and "New tournaments" stays hidden; the Install app row
 // follows P11's eligibility; the service worker shows a delivered push (Chromium's DevTools push delivery).
 // Data: pool user leased to `p10-notify` (Asia/Kolkata, default channels, no device, no notification); rows read
 // through the product's hooks (DEV-3/DEV-4) and the e2e DB fixture. The browser's push service is the only fake
@@ -56,9 +56,14 @@ test.describe("settings notifications", { tag: [P10, "@smoke"] }, () => {
         await expect(page.getByTestId("push-banner")).toHaveAttribute("data-state", "push_off");
         await expect(page.getByTestId("channel-mistakes_due-push")).toHaveAttribute("aria-disabled", "true");
         await expect(page.getByTestId("reminder-zone")).toContainText("In Asia/Kolkata");
-        // P12's flag is not registered: both tournament rows stay hidden (tournament-rows.ts adapter).
+        // P12 (D12-19): "Tournament starting" follows the viewer's server-evaluated `tournaments-v3`; "New tournaments" is
+        // never shown (tournament-rows.ts).
+        const tournamentsOn = await page.evaluate(async () => {
+          const body = (await (await fetch("/api/me")).json()) as { data?: { flags?: Record<string, boolean> } };
+          return body.data?.flags?.["tournaments-v3"] === true;
+        });
         await expect(page.getByTestId("channel-row-tournament_new")).toHaveCount(0);
-        await expect(page.getByTestId("channel-row-tournament_start")).toHaveCount(0);
+        await expect(page.getByTestId("channel-row-tournament_start")).toHaveCount(tournamentsOn ? 1 : 0);
 
         await page.getByTestId("push-enable").click();
         await expect(page).toHaveURL(/[?&]modal=notif-prompt/);

@@ -82,6 +82,8 @@ async function main(): Promise<void> {
     timing: timing.profile,
     bootId: server.handle.bootId,
     journal: server.journal ? "on" : "off",
+    // P12 (interface check D-E): the arena engine boots only with TOURNAMENT_ENGINE=on.
+    tournamentEngine: env.tournaments.engine ? "on" : "off",
   });
   // P11 (phase-11 plan §7.5): the maintenance notice a restart during a window must keep (CDN-cached GET, no secret).
   void restoreNotice(server.handle.io, { webAppUrl: env.webAppUrl, log });

@@ -10,6 +10,8 @@ import { INTERNAL_KIDS, kidMayEmit } from "../src/internal/auth";
 import { COMMAND_NAMES, COMMANDS } from "../src/socket/commands";
 import { DEFAULT_EVENT_BUDGET, QUEUE_JOIN_ACK_BUDGET } from "../src/socket/limits";
 import { EMIT_EVENTS, type EmitEventSpec, type EventSpec, GAME_EVENT_SPECS, PRESENCE_EVENT_SPECS, QUEUE_EVENT_SPECS, SYSTEM_EVENT_SPECS } from "../src/socket/registry";
+import { TOURNAMENT_EVENT_SPECS } from "../src/socket/registry";
+import { TOURNAMENT_GAME_RESULT_BUDGET, TOURNAMENT_WATCH_ACK_BUDGET } from "../src/socket/tournament";
 
 /** Top-level fields of an object schema: `name` or `name?` (optional), in declaration order. */
 function fieldsOf(schema: z.ZodType): string {
@@ -66,6 +68,10 @@ export function renderSocketEvents(): string {
   lines.push("");
   lines.push(`The \`queue:join\` ack is a named size exception: ≤ ${QUEUE_JOIN_ACK_BUDGET} B (\`QUEUE_JOIN_ACK_BUDGET\`).`);
   lines.push("");
+  lines.push(
+    `P12 named exceptions: the \`tournament:watch\` ack ≤ ${TOURNAMENT_WATCH_ACK_BUDGET} B (\`TOURNAMENT_WATCH_ACK_BUDGET\`); \`game:result\` of a scored tournament game ≤ ${TOURNAMENT_GAME_RESULT_BUDGET} B (\`TOURNAMENT_GAME_RESULT_BUDGET\`).`,
+  );
+  lines.push("");
 
   const table = (title: string, specs: Record<string, EventSpec | EmitEventSpec>, withEmitters: boolean) => {
     lines.push(`## ${title}`);
@@ -86,6 +92,7 @@ export function renderSocketEvents(): string {
   table("User-room events (`POST /internal/emit`)", EMIT_EVENTS, true);
   table("System events (socket server, signed ops broadcast, P11)", SYSTEM_EVENT_SPECS, false);
   table("Presence events (socket server, to ticket-holding watchers, P10)", PRESENCE_EVENT_SPECS, false);
+  table("Tournament events (socket server, P12)", TOURNAMENT_EVENT_SPECS, false);
   return `${lines.join("\n")}`;
 }
 

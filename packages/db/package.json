@@ -15,6 +15,7 @@
     "./audit": "./src/audit.ts",
     "./review-text": "./src/review-text.ts",
     "./billing/entitled-sql": "./src/billing/entitled-sql.ts",
+    "./tournaments": "./src/tournaments/index.ts",
     "./seed-guards": "./prisma/seed-guards.ts",
     "./seed/*": "./seed/*.ts",
     "./runtime/library": {

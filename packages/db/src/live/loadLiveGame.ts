@@ -2,7 +2,8 @@
 // in-memory session. A reconnect to an existing session makes no query (socket F-19).
 //
 // Reads only the columns the `replay_realtime` role may read (sql/roles.sql): the game row, the two players' public
-// user columns (ref, name, avatar) and the tournament's ref and name. No email, billing, gameData or pgn.
+// user columns (ref, name, avatar) and the tournament's ref, name and (P12) slug, plus games."tournamentPositionOrder"
+// (scripts/roles/socket.p12.sql grants both). No email, billing, gameData or pgn.
 //
 // P9 (phase-09 plan 6.4, 12.3 item 15): a RATED game also brings both players' player_ratings rows of its pool in the
 // same statement (one more LEFT JOIN LATERAL on player_ratings_pkey, ≤ 2 rows; scripts/roles/socket.p9.sql grants the
@@ -99,7 +100,12 @@ export interface LiveGameRecord {
   rematchOfRef: string | null;
   chessPositionId: bigint | null;
   openingId: bigint | null;
-  tournament: { id: bigint; ref: string; name: string } | null;
+  /**
+   * The game's arena. P12: `slug` (null for a legacy arena until backfill B7; absent in records built without a read,
+   * e.g. INT-10's wire) tells the socket an engine arena from a legacy one; `positionOrder` is
+   * games."tournamentPositionOrder" (the slot the pairing used, plan §8.6; null for legacy games).
+   */
+  tournament: { id: bigint; ref: string; name: string; slug?: string | null; positionOrder?: number | null } | null;
   /** Parsed `games.meta`; null for legacy or malformed values. */
   meta: GameMetaV1 | null;
   /** null = the bot side, or a friend who has not joined yet. */
@@ -167,6 +173,8 @@ interface Row {
   tournamentId: bigint | null;
   tournamentRef: string | null;
   tournamentName: string | null;
+  tournamentSlug: string | null;
+  tournamentPositionOrder: number | null;
   poolRatings: unknown;
 }
 
@@ -183,7 +191,8 @@ const LIVE_GAME_SELECT = Prisma.sql`
            wu."referenceId" AS "whiteRef", wu.name AS "whiteUserName", wu."profilePictureUrl" AS "whiteAvatar",
            g."blackPlayerId", g."blackName", g."blackRating", g."blackTitle",
            bu."referenceId" AS "blackRef", bu.name AS "blackUserName", bu."profilePictureUrl" AS "blackAvatar",
-           g."tournamentId", t."referenceId" AS "tournamentRef", t.name AS "tournamentName",
+           g."tournamentId", t."referenceId" AS "tournamentRef", t.name AS "tournamentName", t.slug AS "tournamentSlug",
+           g."tournamentPositionOrder",
            pg."referenceId" AS "rematchOfRef", pr.ratings AS "poolRatings"
       FROM games g
       LEFT JOIN users wu ON wu.id = g."whitePlayerId"
@@ -358,7 +367,13 @@ function toRecord(r: Row): LiveGameRecord {
     openingId: r.openingId,
     tournament:
       r.tournamentId != null && r.tournamentRef != null
-        ? { id: r.tournamentId, ref: r.tournamentRef, name: r.tournamentName ?? "" }
+        ? {
+            id: r.tournamentId,
+            ref: r.tournamentRef,
+            name: r.tournamentName ?? "",
+            slug: r.tournamentSlug ?? null,
+            positionOrder: r.tournamentPositionOrder ?? null,
+          }
         : null,
     meta: parseGameMeta(r.meta),
     white: player(r.whitePlayerId, r.whiteRef, r.whiteName, r.whiteUserName, r.whiteRating, r.whiteTitle, r.whiteAvatar),
