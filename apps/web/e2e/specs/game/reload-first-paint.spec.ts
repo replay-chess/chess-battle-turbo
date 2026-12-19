@@ -83,7 +83,8 @@ test("an ordinary reload of a game in progress never paints an older position, f
   const bad: string[] = [];
   for (let round = 0; round < ROUNDS; round++) {
     for (const kind of ["legend", "bot"] as const) {
-      if (ROUNDS > 5) await withE2eDb((db) => db.$executeRaw`DELETE FROM rate_limit_windows WHERE key LIKE 'rl:create-game:%'`);
+      // Two games a round: this member's create-game window (20 / 10 min, shared with the specs before) starts again.
+      await withE2eDb((db) => db.$executeRaw`DELETE FROM rate_limit_windows WHERE key LIKE 'rl:create-game:%'`);
       const ref = await startGame(page, kind);
       await page.goto(`/game/${ref}`);
       const board = new ChessBoardHelper(page);
