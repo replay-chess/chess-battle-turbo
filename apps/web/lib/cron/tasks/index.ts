@@ -23,6 +23,7 @@ import { webhookRetention } from "./webhook-retention";
 import { workerAlive } from "./worker-alive";
 import { trialReminderBackstop } from "./trial-reminder-backstop";
 import { tournamentsBackstop } from "./tournaments";
+import { opsFreshness } from "./ops-freshness";
 
 export type CronContext = {
   /** Start time of the run. */
@@ -46,6 +47,8 @@ export type CronTaskResult = {
   count: number;
   /** Optional per-task breakdown, e.g. `{ buckets: 3, windows: 1 }`. */
   detail?: Record<string, number>;
+  /** P13 (interface check N6): a task's structured answer (opsFreshness: the `OpsFreshness` object). */
+  data?: Record<string, unknown>;
 };
 
 export type CronTask = {
@@ -60,6 +63,8 @@ export type CronTaskReport = {
   ms: number;
   count?: number;
   detail?: Record<string, number>;
+  /** P13: the task's structured answer, when it has one (CronTaskResult.data). */
+  data?: Record<string, unknown>;
 };
 
 export type CronRunReport = {
@@ -83,6 +88,7 @@ export const CRON_TASKS: readonly CronTask[] = [
   consentPrune, // P11 (WP-G): consent proof rows older than 24 months
   trialReminderBackstop, // P10 (phase-10 §7.7, §8.17): missing TRIAL_ENDING rows for trials ending in 24–72 h
   tournamentsBackstop, // P12 (phase-12 §7.8): finalize overdue arenas, cancel stale lobbies (engine tournaments only)
+  opsFreshness, // P13 (phase-13 §7.5): backup freshness, DB size, queue age, scheduler rows (OPS_FRESHNESS=on only)
 ];
 
 /** Route budget: `maxDuration = 60`; long tasks stop taking new work after this many ms. */
@@ -118,6 +124,7 @@ export async function runCronTasks(
         ms: ctx.clock() - t0,
         count: result.count,
         ...(result.detail ? { detail: result.detail } : {}),
+        ...(result.data ? { data: result.data } : {}),
       };
     } catch (err) {
       if (task.monitor) ctx.checkIn?.(task.monitor, "error", checkInId);

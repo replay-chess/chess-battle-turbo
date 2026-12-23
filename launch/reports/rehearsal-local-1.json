@@ -1,0 +1,787 @@
+{
+  "rehearsal": "R0-local",
+  "label": "rehearsal-local-1",
+  "at": "2026-12-19T10:00:01Z",
+  "mode": "run",
+  "data": "synthetic",
+  "result": "pass",
+  "ok": true,
+  "durationMs": 272446,
+  "variant": "early",
+  "window": {
+    "steps2to11Ms": 57801,
+    "wall2to11Ms": 57264,
+    "budgetMs": 1800000,
+    "withinBudget": true
+  },
+  "steps": [
+    {
+      "id": "reset",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:28Z",
+      "durationMs": 1440,
+      "rc": null,
+      "detail": "4 databases recreated, snapshots dropped"
+    },
+    {
+      "id": "old-build",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:30Z",
+      "durationMs": 4153,
+      "rc": 0,
+      "detail": "built 17 migrations + rows in 3696 ms shapes system_users=2 admins=3 email_case_duplicates=1 same_display_name=1 subscription_active=16 legacy_player_subscriptions=6 trials=3 subscription_cancelled=1"
+    },
+    {
+      "id": "old-fingerprint",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:34Z",
+      "durationMs": 90,
+      "rc": null,
+      "detail": "11 tables fingerprinted",
+      "counts": {
+        "tables": 11
+      }
+    },
+    {
+      "id": "old-probe",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:34Z",
+      "durationMs": 609,
+      "rc": 0,
+      "detail": "probe ok: written to work/old-db-probe.txt"
+    },
+    {
+      "id": "drift-old",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:34Z",
+      "durationMs": 1613,
+      "rc": 1,
+      "detail": "drift found: the window takes the transit path ( 8.4)"
+    },
+    {
+      "id": "target-at-17",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:36Z",
+      "durationMs": 1060,
+      "rc": 0,
+      "detail": "migrate: done (643 ms)"
+    },
+    {
+      "id": "roles-t3d",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:37Z",
+      "durationMs": 562,
+      "rc": 0,
+      "detail": "t-3d set applied"
+    },
+    {
+      "id": "w2-dump-full",
+      "window": 2,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:38Z",
+      "durationMs": 1025,
+      "rc": null,
+      "detail": "archive 413988 bytes, 157 TOC entries, 11 TABLE DATA pg-tools list ok",
+      "counts": {
+        "bytes": 413988,
+        "tocEntries": 157,
+        "tableData": 11,
+        "knownDefectDK2": 0
+      }
+    },
+    {
+      "id": "w2-archive",
+      "window": 2,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:39Z",
+      "durationMs": 494,
+      "rc": 0,
+      "detail": "archive 414284 bytes encrypted decrypt rc 0 plaintext sha256 equal",
+      "counts": {
+        "cipherBytes": 414284
+      }
+    },
+    {
+      "id": "w2-transit-restore",
+      "window": 2,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:39Z",
+      "durationMs": 601,
+      "rc": 0,
+      "detail": "restore-full: done (196 ms)"
+    },
+    {
+      "id": "w2-transit-fixups",
+      "window": 2,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:40Z",
+      "durationMs": 482,
+      "rc": 0,
+      "detail": "transit_matches_17 t"
+    },
+    {
+      "id": "w2-transit-drift",
+      "window": 2,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:40Z",
+      "durationMs": 1335,
+      "rc": 0,
+      "detail": "drift: none"
+    },
+    {
+      "id": "w2-dump-data",
+      "window": 2,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:42Z",
+      "durationMs": 1019,
+      "rc": null,
+      "detail": "data-only 359766 bytes, 9 TABLE DATA, 10 SEQUENCE SET pg-tools list ok",
+      "counts": {
+        "bytes": 359766,
+        "tableData": 9,
+        "sequenceSets": 10,
+        "knownDefectDK2": 0
+      }
+    },
+    {
+      "id": "w3-target-check",
+      "window": 3,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:43Z",
+      "durationMs": 443,
+      "rc": 0,
+      "detail": "target check: ok"
+    },
+    {
+      "id": "w3-snapshot-prelaunch",
+      "window": 3,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:43Z",
+      "durationMs": 168,
+      "rc": null,
+      "detail": "snapshot prelaunch taken in 137 ms",
+      "counts": {
+        "copyMs": 137
+      }
+    },
+    {
+      "id": "w4-restore",
+      "window": 4,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:43Z",
+      "durationMs": 549,
+      "rc": 0,
+      "detail": "restore-data: done (128 ms)"
+    },
+    {
+      "id": "w5-verify-restored",
+      "window": 5,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:44Z",
+      "durationMs": 611,
+      "rc": 0,
+      "detail": "PASS 0 failure(s) (182 ms report (a path outside the repository)"
+    },
+    {
+      "id": "w6-confirm-c3",
+      "window": 6,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:44Z",
+      "durationMs": 1,
+      "rc": null,
+      "detail": "contract pair confirmed (2 folders scripted yes on loopback)",
+      "counts": {
+        "folders": 2
+      }
+    },
+    {
+      "id": "w7-migrate",
+      "window": 7,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:44Z",
+      "durationMs": 1306,
+      "rc": null,
+      "detail": "applied 49/49, missing 0, extra or unfinished 0, schema_head = last folder",
+      "counts": {
+        "migrations": 49,
+        "applied": 49,
+        "missing": 0,
+        "extra": 0
+      }
+    },
+    {
+      "id": "w8-roles",
+      "window": 8,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:46Z",
+      "durationMs": 1342,
+      "rc": 0,
+      "detail": "role set applied next: pnpm tsx scripts/db/check-grants.ts against the same URL"
+    },
+    {
+      "id": "w8-check-grants",
+      "window": 8,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:47Z",
+      "durationMs": 442,
+      "rc": 0,
+      "detail": "check-grants: ok (no missing, no extra privilege no runtime role owns an object or has CREATE)"
+    },
+    {
+      "id": "w9-backfills",
+      "window": 9,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:55:47Z",
+      "durationMs": 46966,
+      "rc": 0,
+      "detail": "DONE ok 13, dry-run 0, skipped 2, needs an option 0, failed 0, not reached 0 (46.5 s report (a path outside the repository)"
+    },
+    {
+      "id": "w10-verify-upgraded",
+      "window": 10,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:56:34Z",
+      "durationMs": 703,
+      "rc": 0,
+      "detail": "PASS 0 failure(s) (239 ms report (a path outside the repository)"
+    },
+    {
+      "id": "w10-old-untouched",
+      "window": 10,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:56:35Z",
+      "durationMs": 50,
+      "rc": null,
+      "detail": "11 tables unchanged",
+      "counts": {
+        "tables": 11,
+        "changed": 0
+      }
+    },
+    {
+      "id": "w11-snapshot-postlaunch",
+      "window": 11,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:56:35Z",
+      "durationMs": 264,
+      "rc": null,
+      "detail": "snapshot postlaunch taken in 246 ms",
+      "counts": {
+        "copyMs": 246
+      }
+    },
+    {
+      "id": "w12-deploy-worker",
+      "window": 12,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:56:35Z",
+      "durationMs": 4149,
+      "rc": null,
+      "detail": "worker ready after 3351 ms socket ready after 1 ms",
+      "counts": {
+        "workerReadyMs": 3351,
+        "socketReadyMs": 1
+      }
+    },
+    {
+      "id": "w12-seed-recurring",
+      "window": 12,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:56:40Z",
+      "durationMs": 569,
+      "rc": null,
+      "detail": "future QUEUED rows: HOUSEKEEPING 1, BACKUP 1",
+      "counts": {
+        "housekeeping": 1,
+        "backup": 1
+      }
+    },
+    {
+      "id": "w16-reconcile",
+      "window": 16,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:56:40Z",
+      "durationMs": 14304,
+      "rc": 0,
+      "detail": "reconcile re-run: 0 differences"
+    },
+    {
+      "id": "a16-19-backfills",
+      "window": 16,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:56:54Z",
+      "durationMs": 5868,
+      "rc": 0,
+      "detail": "DONE ok 4, dry-run 0, skipped 0, needs an option 0, failed 0, not reached 0 (5.4 s report (a path outside the repository)"
+    },
+    {
+      "id": "a17-real-engine",
+      "window": 17,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:57:00Z",
+      "durationMs": 55942,
+      "rc": null,
+      "detail": "5 games analysed by the real engine in 45231 ms 5/5 meet plan 12.4 fake worker back true",
+      "counts": {
+        "games": 5,
+        "meetRules": 5,
+        "total": 5,
+        "passMs": 45231
+      }
+    },
+    {
+      "id": "a17-drain",
+      "window": 17,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T09:57:56Z",
+      "durationMs": 124284,
+      "rc": null,
+      "detail": "drained in 124222 ms due 0, retrying 0, failed 0 (analysis 0), reaped by a worker swap 0, queue_stale oldest 0 s",
+      "counts": {
+        "drainMs": 124222,
+        "due": 0,
+        "retrying": 0,
+        "failed": 0,
+        "analyseFailed": 0,
+        "reapedBySwap": 0,
+        "oldestSec": 0
+      }
+    },
+    {
+      "id": "a19-warm-parity",
+      "window": 19,
+      "status": "skipped",
+      "ok": true,
+      "startedAt": null,
+      "durationMs": 0,
+      "rc": null,
+      "detail": "no --web-base"
+    }
+  ],
+  "counts": {
+    "old": {
+      "users": 104,
+      "games": 378,
+      "openings": 3641,
+      "legends": 51,
+      "tournaments": 18,
+      "tournament_participants": 149,
+      "chess_positions": 120,
+      "chess_com_profiles": 31,
+      "user_stats": 102,
+      "matchmaking_queue": 6
+    },
+    "new": {
+      "users": 104,
+      "games": 378,
+      "openings": 3641,
+      "legends": 51,
+      "tournaments": 18,
+      "tournament_participants": 149,
+      "chess_positions": 127,
+      "chess_com_profiles": 31,
+      "user_stats": 102,
+      "matchmaking_queue": 0,
+      "game_players": 513,
+      "linked_accounts": 30,
+      "trial_ledger": 3,
+      "player_ratings": 49,
+      "import_runs": 0,
+      "game_analyses": 0,
+      "audit_logs": 19,
+      "jobs": 0,
+      "lessons": 1
+    },
+    "fullDump": {
+      "bytes": 413988,
+      "tocEntries": 157,
+      "tableData": 11,
+      "knownDefectDK2": 0
+    },
+    "dataDump": {
+      "bytes": 359766,
+      "tableData": 9,
+      "sequenceSets": 10,
+      "knownDefectDK2": 0
+    },
+    "afterDrain": {
+      "users": 104,
+      "games": 558,
+      "game_players": 693,
+      "game_analyses": 278,
+      "import_runs": 30,
+      "linked_accounts": 30,
+      "audit_logs": 22,
+      "jobs": 391
+    },
+    "jobsAfterDrain": {
+      "ANALYZE_GAME": {
+        "DONE": 278
+      },
+      "BACKUP": {
+        "QUEUED": 1
+      },
+      "HOUSEKEEPING": {
+        "QUEUED": 1
+      },
+      "IMPORT_SYNC": {
+        "QUEUED": 4
+      },
+      "MILESTONES_EVALUATE": {
+        "DONE": 49,
+        "QUEUED": 53
+      },
+      "RECOMPUTE_WEAKNESS": {
+        "QUEUED": 4
+      },
+      "REVIEW_TEXT": {
+        "DONE": 1
+      }
+    },
+    "analyses": {
+      "fakeEngine": 273,
+      "realEngine": 5
+    }
+  },
+  "drift": true,
+  "knownDefectLabels": [],
+  "legacyShapes": {
+    "rows": 378,
+    "players": 513,
+    "truncated": 4,
+    "mateFixed": 4,
+    "colorUnknown": 15,
+    "byMode": {
+      "BOT": 112,
+      "FRIEND": 145,
+      "ONLINE": 81,
+      "TOURNAMENT": 40
+    }
+  },
+  "verify": {
+    "restored": {
+      "ok": true,
+      "tables": 9,
+      "failures": 0,
+      "sequencesOk": true,
+      "orphans": 0,
+      "billingDiffs": 0
+    },
+    "upgraded": {
+      "ok": true,
+      "tables": 9,
+      "failures": 0,
+      "sequencesOk": true,
+      "orphans": 0,
+      "billingDiffs": 0
+    }
+  },
+  "backfills": {
+    "window": {
+      "ok": true,
+      "durationMs": 46504,
+      "steps": {
+        "system-users": {
+          "status": "ok",
+          "count": {
+            "rows": 2
+          },
+          "verify": {
+            "present": 2,
+            "notPrefixed": 0,
+            "activeDemo": 0
+          },
+          "ms": 839
+        },
+        "play-columns": {
+          "status": "ok",
+          "count": {
+            "gamesWithoutMode": 378
+          },
+          "verify": {
+            "expectedPlayers": 513,
+            "gamePlayers": 513,
+            "modeNull": 0,
+            "colorUnknown": 15,
+            "truncated": 4
+          },
+          "ms": 7227
+        },
+        "onboarding": {
+          "status": "ok",
+          "count": {
+            "users": 85
+          },
+          "verify": {
+            "left": 0
+          },
+          "ms": 867
+        },
+        "trial-ledger": {
+          "status": "ok",
+          "count": {
+            "trialUsers": 3,
+            "addresses": 3,
+            "missing": 3
+          },
+          "verify": {
+            "trialUsers": 3,
+            "addresses": 3,
+            "missing": 0
+          },
+          "ms": 864
+        },
+        "linked-accounts": {
+          "status": "ok",
+          "count": {
+            "profiles": 31,
+            "toLink": 30,
+            "invalidHandles": 1
+          },
+          "verify": {
+            "profiles": 31,
+            "links": 30,
+            "invalidHandles": 1,
+            "unlinkedValid": 0
+          },
+          "ms": 1124
+        },
+        "opening-epd": {
+          "status": "ok",
+          "count": {
+            "epdNull": 3641
+          },
+          "verify": {
+            "epdNull": 0,
+            "unmappable": 0
+          },
+          "ms": 3440
+        },
+        "catalog-keys": {
+          "status": "ok",
+          "count": {
+            "legendsWithoutSlug": 50,
+            "positionsWithoutSlug": 114,
+            "openingsWithoutSlug": 3641,
+            "mainlines": 3641,
+            "distinctNames": 3149
+          },
+          "verify": {
+            "legendsWithoutSlug": 0,
+            "positionsWithoutSlug": 0,
+            "openingsWithoutSlug": 0,
+            "mainlines": 3149,
+            "distinctNames": 3149
+          },
+          "ms": 1421
+        },
+        "explanations-to-r2": {
+          "status": "ok",
+          "count": {
+            "toMove": 120,
+            "hasExplanation": 0,
+            "withExplanation": 120
+          },
+          "verify": {
+            "toMove": 0,
+            "hasExplanation": 120,
+            "withExplanation": 120
+          },
+          "ms": 1373
+        },
+        "learn-content": {
+          "status": "ok",
+          "count": {
+            "lessonFiles": 1,
+            "lessons": 0,
+            "practicePositions": 7,
+            "practiceUnsettled": 7
+          },
+          "verify": {
+            "lessonFiles": 1,
+            "lessons": 1,
+            "practicePositions": 7,
+            "practiceUnsettled": 0
+          },
+          "ms": 4133
+        },
+        "player-ratings": {
+          "status": "ok",
+          "count": {
+            "maxPerUser": 0,
+            "outOfRange": 0,
+            "rows": 0,
+            "usersWithout": 102
+          },
+          "verify": {
+            "maxPerUser": 2,
+            "outOfRange": 0,
+            "rows": 49,
+            "usersWithout": 75
+          },
+          "ms": 1069
+        },
+        "account-backfills": {
+          "status": "ok",
+          "count": {
+            "withoutUsername": 102,
+            "badUsername": 0,
+            "participantsWithoutName": 149
+          },
+          "verify": {
+            "withoutUsername": 0,
+            "badUsername": 0,
+            "participantsWithoutName": 0
+          },
+          "ms": 2839
+        },
+        "tournaments": {
+          "status": "not-in-variant"
+        },
+        "clerk-claims": {
+          "status": "outside-party"
+        },
+        "reconcile-billing": {
+          "status": "ok",
+          "count": {
+            "subscriptions": 21
+          },
+          "verify": {
+            "checked": 21,
+            "differences": 0,
+            "failedReads": 0,
+            "legacy": 6
+          },
+          "ms": 18160
+        },
+        "bank-weakness": {
+          "status": "ok",
+          "count": {
+            "analyses": 0
+          },
+          "verify": {
+            "analyses": 0
+          },
+          "ms": 2990
+        }
+      }
+    },
+    "reconcileRerun": {
+      "ok": true,
+      "durationMs": 13871,
+      "steps": {
+        "reconcile-billing": {
+          "status": "ok",
+          "count": {
+            "subscriptions": 21
+          },
+          "verify": {
+            "checked": 21,
+            "differences": 0,
+            "failedReads": 0,
+            "legacy": 6
+          },
+          "ms": 13801
+        }
+      }
+    },
+    "afterOpen": {
+      "ok": true,
+      "durationMs": 5403,
+      "steps": {
+        "milestones": {
+          "status": "ok",
+          "count": {
+            "members": 102
+          },
+          "verify": {
+            "left": 0,
+            "jobs": 102
+          },
+          "ms": 1468
+        },
+        "legacy-analysis": {
+          "status": "ok",
+          "count": {
+            "members": 18,
+            "games": 85,
+            "memberCap": 50,
+            "trialCap": 20
+          },
+          "verify": {
+            "members": 0,
+            "games": 0,
+            "memberCap": 50,
+            "trialCap": 20,
+            "backlogJobs": 85
+          },
+          "ms": 1073
+        },
+        "first-imports": {
+          "status": "ok",
+          "count": {
+            "linksWithoutRun": 30
+          },
+          "verify": {
+            "linksWithoutRun": 0,
+            "runs": 30
+          },
+          "ms": 1729
+        },
+        "posthog-alias": {
+          "status": "ok",
+          "count": {
+            "users": 102
+          },
+          "verify": {
+            "users": 102,
+            "aliased": 102
+          },
+          "ms": 942
+        }
+      }
+    }
+  },
+  "drills": [],
+  "k6": null,
+  "urlParity": null,
+  "catalogPurge": null
+}

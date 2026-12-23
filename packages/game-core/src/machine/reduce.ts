@@ -747,6 +747,10 @@ function timer(c: Ctx, kind?: TimerKind) {
     if (absent.length > 0) endGame(c, null, "aborted", "no_show", absent);
     else if (s.notBefore === undefined || c.now >= s.notBefore) startGame(c);
   }
+  if (due("stale") && s.phase === "waiting" && s.staleAt !== undefined && c.now >= s.staleAt) {
+    // fix-r14 item 2: the friend joined through the web and never connected; the stale sweep's abort, held in memory.
+    endGame(c, null, "aborted", "stale");
+  }
   if (due("study_end") && s.phase === "study" && s.study && c.now >= s.study.endsAt) {
     toFirstMove(c, sideToMove(s.startFen)); // T3
   }

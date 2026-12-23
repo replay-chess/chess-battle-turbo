@@ -116,3 +116,33 @@ condition = "AND"
 paths = ['''^apps/web/lib/notify/tokens\.test\.ts$''']
 regexTarget = "secret"
 regexes = ['''^unsubscribe-test-key-0123456789abcdef$''', '''^another-test-key-fedcba9876543210$''']
+
+[[allowlists]]
+# Phase 13 (INTEGRATE-1): the made-up keys and password of the P13 launch-guard tests (the Clerk provision guard refuses
+# `sk_live_`/`rk_live_` keys; the seed guard's refusal must not echo a credential). Path AND exact value must both
+# match, so a real secret pasted into these files is still reported.
+description = "Fixed test-only keys and password in the P13 launch-guard tests"
+condition = "AND"
+paths = ['''^apps/web/scripts/launch/provision-guard\.test\.ts$''', '''^packages/db/prisma/seed-guards\.p13\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^sk_live_0123456789abcdefZQXV9$''', '''^sk_test_0123456789abcdefZQXV9$''', '''^rk_live_ZQXV9$''', '''^Zq9pw$''']
+
+[[allowlists]]
+# Phase 13 (INTEGRATE-2; preflight P20 finding): made-up fixture values already in the history, in the three commits that
+# added them (an idempotency-key UUID that the generic rule reads as a key; fake Postgres URLs of the pool-bounds and
+# remote-DB-guard tests, "no real credentials" per the files). Commit AND path must both match, so a later change to
+# these files is still scanned.
+description = "Historical test-fixture values (P6 client hedge test, P1 db client test, e2e remote-DB guard test)"
+condition = "AND"
+commits = ["b5f9cfc722d122837af1bf44e5150512a49343ed", "c9a5839adf928c64ab9e6415f302a526d54e95b3", "65c448b7354a5f1267a9cbec3a84edf4d497e7fb"]
+paths = ['''^apps/web/lib/api/client\.hedge\.test\.ts$''', '''^packages/db/src/client\.test\.ts$''', '''^apps/web/e2e/fixtures/remote-db-guard\.test\.ts$''']
+
+[[allowlists]]
+# Phase 13 (INTEGRATE-2): wave-2 test fixtures. The legacy bundle's synthetic socket token label, a test title that the
+# generic rule reads as a key, and fake Postgres URLs on the reserved `.test` TLD in the launch-library tests. Path AND
+# match must both hold, so a real credential in these files is still reported.
+description = "P13 wave-2 synthetic fixture values (legacy bundle, preflight and launch-library tests)"
+condition = "AND"
+paths = ['''^apps/web/e2e/fixtures/legacy-bundle/app\.js$''', '''^apps/web/scripts/launch/lib/preflight/checks\.test\.ts$''', '''^apps/web/scripts/launch/lib/launch-libs\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''^token: "legacy\.v1\.synthetic"$''', '''^key_moments, m10_billing_order ''', '''^postgresql://[^:@/]+:[^@/]+@(db|ep)\.example\.test$''']

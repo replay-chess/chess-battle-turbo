@@ -103,6 +103,24 @@ describe("formatActivity (§4.10 activity rows)", () => {
       { category: "SYSTEM", action: "system.queue", meta: { message: "Analysis queue back to normal (median 8 s)" } },
       { kind: "system", message: "Analysis queue back to normal (median 8 s)", href: null },
     ],
+    // P13 adapter AD-1: the launch and backup rows (the feed draws the time and the kind itself).
+    [
+      { category: "SYSTEM", action: "launch.data_migrated", meta: { users: 104, games: 378, openings: 3641 } },
+      { kind: "system", message: "Production data migrated · 104 users · 378 games · 3,641 openings", href: null },
+    ],
+    [{ category: "SYSTEM", action: "launch.opened" }, { kind: "system", message: "New app opened to everyone", href: null }],
+    [
+      { category: "SYSTEM", action: "backup.completed", meta: { plainBytes: 18_200_000, durationMs: 41_200, manual: false } },
+      { kind: "system", message: "Nightly backup OK · 18.2 MB · 41 s", href: null },
+    ],
+    [
+      { category: "SYSTEM", action: "backup.failed", meta: { attempt: 2, retriesLeft: 2 } },
+      { kind: "system", message: "Nightly backup failed · retry 2 of 3", href: null },
+    ],
+    [
+      { category: "SYSTEM", action: "backup.restore_drill", meta: { ok: true, tables: 52 } },
+      { kind: "system", message: "Restore drill passed · 52 tables match", href: null },
+    ],
     // Unknown actions: "{Category} · {action}".
     [{ category: "ACCOUNT", action: "account.linked" }, { kind: "users", message: "Account · account.linked", href: null }],
     [{ category: "BILLING", action: "billing.something_new" }, { kind: "billing", message: "Billing · billing.something_new", href: null }],

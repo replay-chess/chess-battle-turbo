@@ -89,7 +89,7 @@ test.describe("positions catalogue (S1) @p8", () => {
     await open(page, "/legends/positions");
     await hydrated(page);
     await expect(page.locator("h1")).toHaveText("Legend Positions");
-    await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", /index, follow/);
+    await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", process.env.E2E_EXPECT_INDEXABLE === "1" ? /^index, follow/ : /^noindex, nofollow/); // fix-r14b item 6
     const rows = page.locator('[data-testid="position-row"]:not([hidden])');
     await expect(rows).toHaveCount(set.length);
     expect(await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-slug")))).toEqual(set.map((p) => p.slug));

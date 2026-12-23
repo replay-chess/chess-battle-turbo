@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   assertBackfillTarget,
   creatorColorOf,
@@ -121,3 +124,72 @@ describe("backfill rules (plan 6.8)", () => {
     assert.equal(p.meta.colorUnknown, true);
   });
 });
+
+// Phase 13 (plan 12.4; P13 adds cases only): one SYNTHETIC reproduction per legacy anomaly class the launch rehearsal
+// reports (lost mate DB-03, draw_agreement that is really threefold / fifty-move, unknown colour, truncated history,
+// mixed notation), in packages/chess-fixtures/pgn/legacy-shapes/*.json. No real game is copied.
+const LEGACY_SHAPES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../packages/chess-fixtures/pgn/legacy-shapes");
+
+interface LegacyShape {
+  synthetic: true;
+  name: string;
+  class: string;
+  game: { status: string; result: string | null; tournament: boolean; opponentIsBot: boolean; startingFen: string; initialTimeSeconds: number; incrementSeconds: number; gameData: unknown };
+  expected: {
+    mode: string;
+    creatorColor: "w" | "b" | null;
+    moves: string;
+    plyCount: number;
+    endMethod: string | null;
+    outcome: string | null;
+    gamePlayers: number;
+    flags: { truncated: boolean; mateFixed: boolean; colorUnknown: boolean };
+  };
+}
+
+describe("legacy shapes (phase-13 plan 12.4)", () => {
+  const files = readdirSync(LEGACY_SHAPES).filter((f) => f.endsWith(".json")).sort();
+
+  it("covers every anomaly class the rehearsal reports", () => {
+    const classes = new Set(files.map((f) => (JSON.parse(readFileSync(path.join(LEGACY_SHAPES, f), "utf8")) as LegacyShape).class));
+    for (const c of ["lost-mate", "draw-agreement-relabelled", "unknown-colour", "truncated-history", "mixed-notation"]) assert.ok(classes.has(c), c);
+  });
+
+  for (const file of files) {
+    const shape = JSON.parse(readFileSync(path.join(LEGACY_SHAPES, file), "utf8")) as LegacyShape;
+    it(`${shape.name}: ${shape.class}`, () => {
+      assert.equal(shape.synthetic, true);
+      const g = shape.game;
+      const p = planBackfill(
+        legacy({
+          status: g.status,
+          result: g.result,
+          tournamentId: g.tournament ? 7n : null,
+          opponentId: g.opponentIsBot ? BOT : 2n,
+          startingFen: g.startingFen,
+          initialTimeSeconds: g.initialTimeSeconds,
+          incrementSeconds: g.incrementSeconds,
+          gameData: g.gameData,
+        }),
+        new Set([BOT]),
+      );
+      const e = shape.expected;
+      assert.equal(p.mode, e.mode);
+      const creatorColor = p.whitePlayerId === 1n ? "w" : p.blackPlayerId === 1n ? "b" : null;
+      assert.equal(creatorColor, e.creatorColor);
+      assert.equal(p.moves, e.moves);
+      assert.equal(p.plyCount, e.plyCount);
+      assert.equal(p.endMethod, e.endMethod);
+      assert.equal(p.outcome, e.outcome);
+      assert.equal(p.players.length, e.gamePlayers);
+      assert.deepEqual(p.flags, e.flags);
+      assert.equal(p.meta.backfillTruncated === true, e.flags.truncated);
+      assert.equal(p.meta.backfillMateFixed === true, e.flags.mateFixed);
+      assert.equal(p.meta.colorUnknown === true, e.flags.colorUnknown);
+      // The stored line replays to the stored position.
+      const r = replayHistory(g.startingFen, { moveHistory: e.moves ? e.moves.split(" ") : [] });
+      assert.equal(r.fen, p.fen);
+    });
+  }
+});
+

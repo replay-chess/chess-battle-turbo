@@ -28,6 +28,7 @@ import { systemClientEvents } from "./events/system";
 import { trainClientEvents } from "./events/train";
 import { tournamentsClientEvents } from "./events/tournaments";
 import { weaknessClientEvents } from "./events/weakness";
+import { launchClientEvents } from "./events/launch";
 
 const CLIENT = new Set(
   [
@@ -56,6 +57,7 @@ const CLIENT = new Set(
     accountClientEvents,
     tournamentsClientEvents,
     adminClientEvents,
+    launchClientEvents,
   ].flatMap((r) => Object.keys(r)),
 );
 

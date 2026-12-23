@@ -8,7 +8,7 @@
 //   graded      "The coach has graded every move of this game."
 // Before `complete` answers (about 300 ms) a one-line skeleton; while the result waits in P2's offline queue,
 // "Saved offline · the coach will review it when you're back online" (`saved_offline`). A reload of a finished game
-// has no reveal in the page (the snapshot never carries the legend move): it shows the `graded` line. No move of the
+// reads the reveal from the snapshot (`legend.reveal`, finished games only; fix-r14b item 10). No move of the
 // member's, or a game too short to review: teaser-copy.ts (2026-12-04 staging, minor 4).
 // The spoiler rule (§11): nothing here exists before the game ended; the reveal comes only from PLAY-4.
 
@@ -43,7 +43,8 @@ export function LegendTeaser({ legend }: { legend: LegendBlock }) {
     return splitMoves(g.state.moves).filter((_, i) => (i % 2 === 0) === (first === me)).length;
   });
   const plies = useGame((g) => splitMoves(g.state.moves).length);
-  const reveal = useLegendReveal(ref);
+  // fix-r14b item 10: `complete`'s answer in this page, else the finished game's own reveal from the snapshot (a reload).
+  const reveal = useLegendReveal(ref) ?? legend.reveal ?? null;
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   if (!result || result.method === "aborted") return null;
 

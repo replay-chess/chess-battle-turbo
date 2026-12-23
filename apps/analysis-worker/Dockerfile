@@ -97,6 +97,30 @@ RUN pnpm build
 # ── Stage 4: runtime ────────────────────────────────────────────────────────────────────────────────────────────
 FROM ${NODE_IMAGE} AS runner
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+# P13 (phase-13 plan §7.6, §8.6; interface check N30, R11): pg_dump / pg_restore 17 for the nightly BACKUP job, from the
+# PostgreSQL project's apt repository (PGDG; Debian ships 15 in bookworm, and pg_dump must be at least the server's 17).
+# The repository key is checked against its published fingerprint before apt trusts it. The client is the newest 17.x
+# PGDG ships (major pinned, minor floating: PGDG keeps only the newest minor in its main repository, so a minor pin
+# would break the build the week a minor ships, near the launch window; verify-1 plan-completeness F15); the version
+# assertion after the install fails the build on anything but 17. PG_CLIENT_VERSION pins one minor for a rebuild of
+# an exact image (`17.11-1.pgdg12*` matches the pgdg120+N / pgdg12+N build tags) when it is still in the repository.
+# No `age` binary: the worker encrypts with the npm `age-encryption` (package.json).
+# `nice` (coreutils) and `ionice` (util-linux) are in the base image; the job runs pg_dump under both.
+ARG PG_CLIENT_VERSION=
+ARG PGDG_KEY_FINGERPRINT=B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends curl gnupg; \
+    install -d -m 0755 /usr/share/keyrings; \
+    curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/keyrings/pgdg.gpg; \
+    test "$(gpg --show-keys --with-colons /usr/share/keyrings/pgdg.gpg | awk -F: '$1 == "fpr" { print $10; exit }')" = "${PGDG_KEY_FINGERPRINT}"; \
+    echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends "postgresql-client-17${PG_CLIENT_VERSION:+=${PG_CLIENT_VERSION}}"; \
+    apt-get purge -y --auto-remove curl gnupg; \
+    rm -rf /var/lib/apt/lists/*; \
+    pg_dump --version | grep -q 'PostgreSQL) 17\.'; \
+    pg_restore --version | grep -q 'PostgreSQL) 17\.'
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=stockfish /out/stockfish /out/stockfish.build-id /usr/local/bin/

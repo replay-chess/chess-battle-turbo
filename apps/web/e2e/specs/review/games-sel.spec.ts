@@ -37,7 +37,8 @@ test.describe("games archive · sel deep link", { tag: ["@p3"] }, () => {
     expect(api.status()).toBe(200);
     expect(((await api.json()) as { meta: { selected: unknown } }).meta.selected).toBeNull();
     await gotoOk(page, `/games?sel=${seeded.LEGEND}`);
-    await expect(page.getByTestId("games-archive")).toBeVisible({ timeout: 60_000 });
+    // The loading.tsx skeleton carries the same test id while the page streams in (two for a moment): the loaded one.
+    await expect(page.locator('[data-testid="games-archive"]:not([data-state="loading"])')).toBeVisible({ timeout: 60_000 });
     await page.waitForTimeout(1_500);
     await expect(page.locator(`[data-testid="games-aside"][data-ref="${seeded.LEGEND}"]`)).toHaveCount(0);
     await expect(page.getByTestId("games-aside-where")).toHaveCount(0);

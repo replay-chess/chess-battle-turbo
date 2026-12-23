@@ -196,6 +196,28 @@ describe("middleware.ts matcher (compiled by Next)", () => {
     }
   });
 
+  // verify-1 re-run security finding 3 (P13): a dotted last segment under a page is a page path, not a static file.
+  // Skipping the middleware there made the page's auth() throw (500 on every host) and left it ungated on the lane.
+  it("runs for dotted page paths outside public/'s asset folders", () => {
+    for (const p of [
+      "/review/x.js",
+      "/game/x.js",
+      "/train/weakness/fork.json",
+      "/learn/lessons/morphy-opera-game.json",
+      "/play/legend/paul-morphy.js",
+      "/join/SEEDAAA1.png",
+      "/s/kbhcn179.png",
+      "/u/p10a_01.json",
+      "/legends/paul-morphy.js",
+      "/openings/x.json",
+      "/sign-up/x.js",
+      "/images.js/x",
+    ]) {
+      assert.equal(runs(p), true, p);
+    }
+    for (const p of ["/openings/a.tsv", "/images/blog/a.webp", "/fonts/a.woff2", "/x.json"]) assert.equal(runs(p), false, p);
+  });
+
   it("skips no-Clerk APIs, internals and static files (OPT §4.2)", () => {
     for (const p of [
       "/api/openings",

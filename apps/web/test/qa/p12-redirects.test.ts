@@ -41,25 +41,16 @@ function redirectOf(env: Record<string, string | undefined>, url: string): { sta
 }
 
 describe("P12 redirects (config/redirects/p12.mjs)", () => {
-  it("/tournaments/:slug → /t/:slug: 307 on dev, test and local, 308 in production; the query is kept", () => {
-    for (const APP_ENV of ["dev", "test", undefined, "preview"]) {
-      assert.deepEqual(redirectOf({ APP_ENV }, "/tournaments/sunday-fischer-cup-7q2"), { status: 307, location: "/t/sunday-fischer-cup-7q2" }, String(APP_ENV));
+  // fix-r14b item 5 (staging ba5b27d0): the static `/tournaments/:slug` → `/t/:slug` sent flag-off viewers to a 404 (and
+  // would have been a 308 in production). It is page-level now (app/(app)/tournaments/[slug]/page.tsx).
+  it("has no static rule: /tournaments/<id> is decided per viewer by its page", () => {
+    for (const APP_ENV of ["dev", "test", undefined, "preview", "production"]) {
+      assert.deepEqual(p12({ APP_ENV }), [], String(APP_ENV));
+      assert.equal(redirectOf({ APP_ENV }, "/tournaments/sunday-fischer-cup-7q2"), null, String(APP_ENV));
     }
-    assert.deepEqual(redirectOf({ APP_ENV: "production" }, "/tournaments/sunday-fischer-cup-7q2?view=board"), {
-      status: 308,
-      location: "/t/sunday-fischer-cup-7q2?view=board",
-    });
     assert.equal(tournamentRedirectsPermanent({ APP_ENV: "production" }), true);
     assert.equal(tournamentRedirectsPermanent({ APP_ENV: "Production" }), false, "exactly 'production'");
-  });
-
-  it("is the only P12 rule; it runs after P0-P10's rules and before P11's switch-on rule", () => {
-    assert.deepEqual(p12({ APP_ENV: "dev" }), [{ source: "/tournaments/:slug", destination: "/t/:slug", permanent: false }]);
-    const off = allRedirects({ APP_ENV: "dev" }) as Redirect[];
-    assert.equal(off.at(-1)?.source, "/tournaments/:slug", "the last rule while P11's switch is off");
-    assert.equal(off.filter((r) => r.destination.startsWith("/t/")).length, 1);
-    const on = allRedirects({ APP_ENV: "dev", NEXT_PUBLIC_PUBLIC_V3: "on" }) as Redirect[];
-    assert.deepEqual(on.slice(-2).map((r) => r.source), ["/tournaments/:slug", "/docs/api"]);
+    assert.equal((allRedirects({ APP_ENV: "dev" }) as Redirect[]).filter((r) => r.destination.startsWith("/t/")).length, 0);
   });
 
   it("never touches the legacy pages, the new pages or the admin URLs (their redirects are page-level, behind the flags)", () => {

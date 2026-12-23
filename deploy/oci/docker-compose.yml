@@ -3,9 +3,15 @@
 # the same workflow writes .env next to this file (secrets + WS_IMAGE tag).
 #
 # The analysis worker (phase-03 plan §3.2, P3-D8) is in compose profile `worker`:
-# only the dev bundle's .env sets COMPOSE_PROFILES=worker, WORKER_IMAGE and ships
-# .env.worker (secret WORKER_DEV_ENV_FILE). The prod bundle has none of them, so
-# a push to main never starts a worker on prod (the prod worker is P13's VM).
+# only the dev bundle's .env sets COMPOSE_PROFILES=worker, WORKER_IMAGE,
+# WORKER_UPSTREAM=analysis-worker:3003 and ships .env.worker (secret
+# WORKER_DEV_ENV_FILE). The production socket box never runs this profile: its
+# worker is the separate VM (deploy/oci/worker/docker-compose.yml, phase-13 plan
+# §7.7), reached by Caddy at WORKER_UPSTREAM=10.42.0.30:3003 over the VCN.
+#
+# Names this file reads from the bundle's .env (deploy/oci/.env.socket.example):
+# WS_IMAGE, WS_HOST, WS_ALT_HOST, WS_PRIVATE_BIND, WORKER_UPSTREAM, APP_ENV and,
+# on dev only, COMPOSE_PROFILES and WORKER_IMAGE.
 
 services:
   websocket:
@@ -18,6 +24,13 @@ services:
       - JOURNAL_DIR=/data/journal
     # APP_ENV, DATABASE_URL, SOCKET_TOKEN_SECRET, INTERNAL_API_SECRET, ALLOWED_ORIGINS, PROTOCOL_V1 and
     # DRAIN_NOTICE_SECONDS come from .env (WS_ENV_FILE / WS_DEV_ENV_FILE).
+    # P13 (phase-13 plan §3.2): the production worker VM reaches /internal/emit and /internal/load over the VCN, so
+    # production publishes 3002 on the socket box's PRIVATE IP (WS_PRIVATE_BIND, read with `oci compute instance
+    # list-vnics`). Elsewhere it defaults to loopback, which no other machine can reach. The public IP is NATed onto
+    # that private IP by OCI, so the security list (3002 from 10.42.0.0/24 only) and setup-server.sh's DOCKER-USER
+    # rule are what keep it off the internet; Caddy (80/443) stays the only public entry.
+    ports:
+      - "${WS_PRIVATE_BIND:-127.0.0.1}:3002:3002"
     restart: unless-stopped
     # On SIGTERM the server freezes every clock, fsyncs the journal and flushes every game to the database
     # (at most 20 s), then closes. Give it that time before Docker sends SIGKILL (plan 7.6 "Drain").
@@ -112,8 +125,11 @@ services:
       - caddy_config:/config
     environment:
       - WS_HOST=${WS_HOST:-ws-chess.playchess.tech}
-      # `worker` on the dev box only (the deploy writes it into .env): the Caddyfile proxies the worker routes then.
-      - COMPOSE_PROFILES=${COMPOSE_PROFILES:-}
+      # P13: the second site name (ws-next.playchess.tech on prod until T+30 d; empty on dev).
+      - WS_ALT_HOST=${WS_ALT_HOST:-}
+      # Where the worker routes go (the deploy writes it into .env): analysis-worker:3003 on the dev box,
+      # 10.42.0.30:3003 on the production socket box. Unset: the worker routes answer 404 (Caddyfile).
+      - WORKER_UPSTREAM=${WORKER_UPSTREAM:-}
       # APP_ENV from the stack's .env (dev / production): the worker's /internal/dev/* is proxied only with `dev`.
       - APP_ENV=${APP_ENV:-}
     depends_on:

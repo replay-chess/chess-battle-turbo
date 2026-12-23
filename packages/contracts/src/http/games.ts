@@ -115,6 +115,20 @@ export function legendCreateProblems(body: Pick<GameCreateBody, "mode" | "start"
 export const GameStatusWire = z.enum(["WAITING_FOR_OPPONENT", "IN_PROGRESS", "COMPLETED", "ABORTED", "CANCELLED", "EXPIRED"]);
 export type GameStatusWire = z.infer<typeof GameStatusWire>;
 
+/** P8 (phase-08 §7.3 PLAY-4): the reveal after a legend practice game ends. */
+export const LegendCompleteExtra = z.object({
+  /** null when the member played the non-hero side or the engine moved first. */
+  foundLegendMove: z.boolean().nullable(),
+  /** Revealed now: "24.Rxd4". */
+  legendMoveSan: z.string().max(16).nullable(),
+  /** "24.Qc1". */
+  userFirstSan: z.string().max(16).nullable(),
+  legendMateMove: z.number().int().nullable(),
+  teaserKey: z.enum(["found", "different", "other_side", "graded"]),
+  next: z.object({ slug: Slug, title: z.string().max(80) }).nullable(),
+});
+export type LegendCompleteExtra = z.infer<typeof LegendCompleteExtra>;
+
 /**
  * P8 (phase-08 §7.3): `GameSnapshot.legend`, present iff the game's DB mode is `LEGEND_BOT` (the wire mode stays
  * `"BOT"`, IC §0.13). No spoiler: the legend's move from the position is revealed only by `complete`.
@@ -131,6 +145,11 @@ export const LegendBlock = z.object({
   seriesNo: z.number().int().min(1),
   entry: LegendEntry,
   next: z.object({ slug: Slug, title: z.string().max(80) }).nullable(),
+  /**
+   * fix-r14b item 10: a FINISHED game's PLAY-4 reveal, as `complete` answered it, so the result card keeps "You didn't
+   * play a move. Morphy played 10.Nxb5 here." after a reload. Absent while the game is in progress (the spoiler rule).
+   */
+  reveal: LegendCompleteExtra.optional(),
 });
 export type LegendBlock = z.infer<typeof LegendBlock>;
 
@@ -209,19 +228,6 @@ export const CompleteAnalysis = z.object({
 });
 export type CompleteAnalysis = z.infer<typeof CompleteAnalysis>;
 
-/** P8 (phase-08 §7.3 PLAY-4): the reveal after a legend practice game ends. */
-export const LegendCompleteExtra = z.object({
-  /** null when the member played the non-hero side or the engine moved first. */
-  foundLegendMove: z.boolean().nullable(),
-  /** Revealed now: "24.Rxd4". */
-  legendMoveSan: z.string().max(16).nullable(),
-  /** "24.Qc1". */
-  userFirstSan: z.string().max(16).nullable(),
-  legendMateMove: z.number().int().nullable(),
-  teaserKey: z.enum(["found", "different", "other_side", "graded"]),
-  next: z.object({ slug: Slug, title: z.string().max(80) }).nullable(),
-});
-export type LegendCompleteExtra = z.infer<typeof LegendCompleteExtra>;
 
 /** 200. An already finished game answers its stored result with `Idempotent-Replayed: true`. */
 export const CompleteResponse = z.object({

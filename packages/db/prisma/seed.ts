@@ -2,10 +2,14 @@ import { createPrismaClient } from '../src/client';
 import { DEFAULT_MEMBER_EMAIL, runReviewSeed } from '../seed/review';
 import { checkTripwire, resolveWriteTarget, SeedGuardError } from '../seed/target';
 
-const prisma = createPrismaClient();
+// Launch guard (phase-13 plan §3.1 "verify the guard"; P13-D1 request): the Neon dev endpoint or a local Postgres only,
+// checked before the client exists, and the client writes to exactly the URL that was checked (never the ambient
+// DATABASE_URL). A refused target throws SeedGuardError here, before any write.
+const target = resolveWriteTarget();
+const prisma = createPrismaClient({ datasourceUrl: target.url });
 
 async function main() {
-  console.log('🌱 Starting database seed...');
+  console.log(`🌱 Starting database seed on ${target.host} (${target.kind}, URL from ${target.origin})...`);
 
   // Create bot user for AI games
   const botUser = await prisma.user.upsert({

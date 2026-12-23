@@ -1,0 +1,53 @@
+// What the service worker and the page share about the legacy (pre-launch) service worker (phase-13 plan §4 S5, D13;
+// facts table "The live site's sw.js has skipWaiting + clientsClaim and 18 Workbox caches"). Pure constants and a
+// parser: imported by worker/legacy-evict.ts and by the page-side welcome (components/launch/), so neither imports the
+// other.
+
+/** The 18 runtime caches of the live site's Workbox service worker (next-pwa's default runtimeCaching). */
+export const LEGACY_CACHE_NAMES = [
+  "apis",
+  "pages",
+  "pages-rsc",
+  "pages-rsc-prefetch",
+  "start-url",
+  "next-data",
+  "next-image",
+  "next-static-js-assets",
+  "static-js-assets",
+  "static-style-assets",
+  "static-font-assets",
+  "static-image-assets",
+  "static-audio-assets",
+  "static-video-assets",
+  "static-data-assets",
+  "cross-origin",
+  "google-fonts-stylesheets",
+  "google-fonts-webfonts",
+] as const;
+
+/**
+ * Legacy names the new worker also uses for its own runtime routes (config/pwa/p11.mjs; legacy-evict.test.ts checks the
+ * two agree). Their presence proves nothing about a legacy worker, so only the other names mark a legacy browser.
+ */
+export const SHARED_CACHE_NAMES: readonly string[] = ["next-image", "static-image-assets", "google-fonts-webfonts"];
+
+/** Names only the legacy worker ever created: one of them in Cache Storage means a legacy service worker ran here. */
+export const LEGACY_MARKER_NAMES: readonly string[] = LEGACY_CACHE_NAMES.filter((n) => !SHARED_CACHE_NAMES.includes(n));
+
+/** The message the new worker posts to every window after the eviction. */
+export const LEGACY_EVICTED = "LEGACY_EVICTED";
+
+/**
+ * The worker also leaves a note in Cache Storage (a page may not be listening yet when the message is posted, e.g. while
+ * it hydrates); the page reads it, acts once and deletes the cache. Not a legacy name and never routed.
+ */
+export const LEGACY_NOTE_CACHE = "rc-legacy-evicted";
+export const LEGACY_NOTE_URL = "/__rc/legacy-evicted";
+
+export type LegacyEvictedNote = { type: typeof LEGACY_EVICTED; deleted: number };
+
+export function isLegacyEvictedNote(data: unknown): data is LegacyEvictedNote {
+  if (!data || typeof data !== "object") return false;
+  const m = data as { type?: unknown; deleted?: unknown };
+  return m.type === LEGACY_EVICTED && typeof m.deleted === "number" && Number.isInteger(m.deleted) && m.deleted >= 0 && m.deleted <= LEGACY_CACHE_NAMES.length;
+}

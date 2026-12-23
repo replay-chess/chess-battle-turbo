@@ -12,6 +12,10 @@
 //      session (→ sign-in); API calls always pass (handlers 401/402);
 //      (P10, account-v3) before that: `/@{username}` rewrite and the paused member's redirect (route-classes/p10.ts);
 //   6. (MIDDLEWARE_MEMBER_GATE=on) member pages: claim md.entitled === false → /pricing?reason=required|ended.
+// (P13, NEXT_PUBLIC_LAUNCH_EDGE=on only) right after step 1: legacy API tombstones → 410 `gone`; on the pre-launch host
+//   every request that is not an open path goes through the Clerk handler, whose first step is the gate (404 unless
+//   admin or allow-listed; then the tombstones and step 4's cross-site refusal for an allowed viewer; the gate comes
+//   before any tombstone there, lib/launch/edge-steps.ts); finish() adds noindex on non-canonical hosts in production.
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { MW_START_HEADER, REQUEST_ID_HEADER, requestIdFrom } from "@/lib/api/request-id";
@@ -41,6 +45,11 @@ import { isLandingPath, landingTarget } from "@/lib/home/landing";
 import { cookieSecureFor } from "@/lib/onboarding/claim-cookie";
 import { isDocumentNavigation, onboardingGate } from "@/lib/onboarding/guard";
 import { maintenanceGate } from "@/lib/system/maintenance-gate";
+import { requestHostOf, requestHostsOf, nonCanonicalNoindex } from "@/lib/launch/canonical-host";
+import { activeTombstones, isLegacyTombstone, legacyGoneResponse } from "@/lib/launch/legacy-tombstones";
+import { prelaunchDenied, prelaunchStep, prelaunchViewerAllowed, allowListOf } from "@/lib/launch/prelaunch-gate";
+import { LAUNCH_EDGE } from "@/lib/launch/switch";
+import { launchEdgeEntry } from "@/lib/launch/edge-steps";
 
 type Prepared = { cls: RouteClass; requestId: string; forward: Headers; startedAt: number };
 
@@ -66,8 +75,33 @@ function prepare(req: NextRequest): Prepared {
 
 const pass = (p: Prepared) => NextResponse.next({ request: { headers: p.forward } });
 
+// P13: this deployment's tombstones (lib/launch/legacy-tombstones.ts): the base list, plus in production the kept legacy
+// prefixes its launch variant's rollout retires. Literal reads, so Next inlines them (RC_LAUNCH_VARIANT comes from
+// next.config.js `env`).
+const TOMBSTONES = activeTombstones({
+  NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV,
+  NEXT_PUBLIC_LAUNCH_EDGE: process.env.NEXT_PUBLIC_LAUNCH_EDGE,
+  RC_LAUNCH_VARIANT: process.env.RC_LAUNCH_VARIANT,
+  LEARN_PUBLIC_V3: process.env.LEARN_PUBLIC_V3,
+});
+
 const withClerk = clerkMiddleware(async (auth, req) => {
   const p = prepared.get(req) ?? prepare(req);
+
+  // ── P13 pre-launch gate (phase-13 plan §7.1 R3; lib/launch/prelaunch-gate.ts). On the pre-launch host only (the P13
+  // block below routes every non-open request here, even the classes that skip Clerk elsewhere): admins and
+  // PRELAUNCH_ALLOWLIST user ids pass, everyone else gets a 404. An allowed request then continues as on any host.
+  if (LAUNCH_EDGE && prelaunchStep(requestHostsOf(req.headers), req.nextUrl.pathname, process.env) === "check") {
+    const { userId, sessionClaims } = await auth();
+    if (!prelaunchViewerAllowed(userId, sessionClaims, allowListOf(process.env))) return prelaunchDenied(req, p.requestId);
+    // QA (lib/launch/edge-steps.ts): an allowed viewer still meets the tombstones and P1's cross-site refusal (step 4),
+    // which the lane enters this handler ahead of.
+    if (isLegacyTombstone(req.nextUrl.pathname, TOMBSTONES, req.headers)) return legacyGoneResponse(p.requestId);
+    const refused = crossSiteRefusal(req, p);
+    if (refused) return refused;
+    if (p.cls === "api_no_clerk" || p.cls === "public_static") return pass(p);
+  }
+  // ── end P13 pre-launch gate ──
 
   // ── P5 landing rule (phase-05 plan §4.8; owner WP-H). The only P5 block in this file: a signed-in member who opens
   // `/` lands on /home. Claims only (the session cookie, read locally): no database, no flags (/home enforces `home`
@@ -148,6 +182,29 @@ const withClerk = clerkMiddleware(async (auth, req) => {
   return pass(p);
 });
 
+/** Step 4's answer for a cookie-authenticated API mutation from another site (403 envelope), else null. */
+function crossSiteRefusal(req: NextRequest, p: Prepared): Response | null {
+  if (
+    p.cls !== "api" ||
+    !crossSiteBlocked({
+      method: req.method,
+      hasSessionCookie: hasClerkSessionCookie(req.cookies.getAll().map((c) => c.name)),
+      secFetchSite: req.headers.get("sec-fetch-site"),
+      origin: req.headers.get("origin"),
+      requestOrigin: req.nextUrl.origin,
+      siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+      anonymousWrites: isAnonymousWriteApi(req.nextUrl.pathname),
+    })
+  ) {
+    return null;
+  }
+  const body = { error: { code: "forbidden", message: CROSS_SITE_MESSAGE, requestId: p.requestId } };
+  return NextResponse.json(body, {
+    status: 403,
+    headers: { [REQUEST_ID_HEADER]: p.requestId, "Cache-Control": "private, no-store" },
+  });
+}
+
 /** Response headers every non-scanner response carries. */
 function finish(res: Response, p: Prepared): Response {
   // API handlers set x-request-id themselves (the same id, forwarded above); only pages get it from here.
@@ -155,6 +212,8 @@ function finish(res: Response, p: Prepared): Response {
     res.headers.set(REQUEST_ID_HEADER, p.requestId);
   }
   if (noindexFor(process.env)) res.headers.set(ROBOTS_HEADER, ROBOTS_VALUE);
+  // P13 (phase-13 plan §7.1 R5): in production, hosts other than www/apex (next., *.vercel.app) say noindex too.
+  if (LAUNCH_EDGE && nonCanonicalNoindex(requestHostOf(p.forward), process.env)) res.headers.set(ROBOTS_HEADER, ROBOTS_VALUE);
   // fix-r2 (staging 2026-12-04 F2/M3): the middleware's own time (Clerk's session check, the maintenance gate's Edge
   // Config read) as a Server-Timing entry outside production, next to route()'s auth/app/db/total entries on API
   // responses, so a slow page or call can be told apart: edge (mw), function start (route()'s mwlag) or the handler.
@@ -174,6 +233,21 @@ export default async function middleware(req: NextRequest, ev: NextFetchEvent): 
       headers: noindexFor(process.env) ? { [ROBOTS_HEADER]: ROBOTS_VALUE } : undefined,
     });
   }
+
+  // ── P13 launch edge rules (phase-13 plan §5.5, §7.1 R3–R4; interface check N3; bodies in lib/launch/*). Inert unless
+  // the build set NEXT_PUBLIC_LAUNCH_EDGE=on. Tombstones: the old bundle's API calls answer 410 `gone` before Clerk and
+  // before any handler. Pre-launch host: every request that is not an open path goes through the Clerk handler, where
+  // the gate runs first (above, in withClerk).
+  // QA: the gate before the tombstones on the lane (plan §7.1 order, lib/launch/edge-steps.ts).
+  if (LAUNCH_EDGE) {
+    const entry = launchEdgeEntry(requestHostsOf(req.headers), req.nextUrl.pathname, process.env, TOMBSTONES, req.headers);
+    if (entry === "tombstone") return finish(legacyGoneResponse(p.requestId), p);
+    if (entry === "gate") {
+      prepared.set(req, p);
+      return finish((await withClerk(req, ev)) ?? pass(p), p);
+    }
+  }
+  // ── end P13 launch edge rules ──
 
   // Step 7: optional best-effort document limiter on the public catalogue.
   if (
@@ -199,27 +273,8 @@ export default async function middleware(req: NextRequest, ev: NextFetchEvent): 
   if (p.cls === "api_no_clerk" || p.cls === "public_static") return finish(pass(p), p);
 
   // Step 4: a cookie-authenticated mutation must come from this site.
-  if (
-    p.cls === "api" &&
-    crossSiteBlocked({
-      method: req.method,
-      hasSessionCookie: hasClerkSessionCookie(req.cookies.getAll().map((c) => c.name)),
-      secFetchSite: req.headers.get("sec-fetch-site"),
-      origin: req.headers.get("origin"),
-      requestOrigin: req.nextUrl.origin,
-      siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
-      anonymousWrites: isAnonymousWriteApi(req.nextUrl.pathname),
-    })
-  ) {
-    const body = { error: { code: "forbidden", message: CROSS_SITE_MESSAGE, requestId: p.requestId } };
-    return finish(
-      NextResponse.json(body, {
-        status: 403,
-        headers: { [REQUEST_ID_HEADER]: p.requestId, "Cache-Control": "private, no-store" },
-      }),
-      p,
-    );
-  }
+  const refused = crossSiteRefusal(req, p);
+  if (refused) return finish(refused, p);
 
   // Steps 5 and 6.
   prepared.set(req, p);
@@ -235,7 +290,11 @@ export const config = {
     // session would redirect it to the Clerk sign-in page, cross-origin (CORS error, no sound). route-classes.test.ts walks
     // public/ against this list. The extension must end the path, so a dotted slug (/profile/a.jsmith) still meets
     // auth. Scanner paths (.php, .env, …) stay inside so step 1 answers them.
-    '/((?!_next|ingest|monitoring|og(?:/|$)|workers|sw\\.js|workbox-|api/health|api/webhook|api/cron|api/openings$|[^?]*\\.(?:html?|css|js|json|map|jpe?g|webp|avif|png|gif|svg|ico|ttf|otf|woff2?|webm|mp4|mp3|m4a|ogg|wav|wasm|txt|tsv|csv|docx?|xlsx?|zip|webmanifest)$).*)',
+    // P13 (verify-1 re-run security finding 3): an extension skips the middleware only for a root-level file or under
+    // the asset folders of public/ (and the opening TSVs). A dotted last segment under a page (/review/x.js, /u/a.json)
+    // meets the middleware like any page: before, it skipped Clerk, the auth() of the page threw and it answered 500 on
+    // every host (and rendered ungated on the pre-launch lane).
+    '/((?!_next|ingest|monitoring|og(?:/|$)|workers|sw\\.js|workbox-|api/health|api/webhook|api/cron|api/openings$|openings/[^/?]*\\.tsv$|(?:[^/?]*|(?:board_icons|chess-icons|fonts|icons|images|screenshots|sounds|engine|data)/[^?]*)\\.(?:html?|css|js|json|map|jpe?g|webp|avif|png|gif|svg|ico|ttf|otf|woff2?|webm|mp4|mp3|m4a|ogg|wav|wasm|txt|tsv|csv|docx?|xlsx?|zip|webmanifest)$).*)',
     // API routes always run (static-looking API paths too), except the self-verifying / CDN-cached ones above.
     '/(api(?!/health|/webhook|/cron|/openings$)|trpc)(.*)',
   ],

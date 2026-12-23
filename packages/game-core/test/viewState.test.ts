@@ -253,3 +253,13 @@ test("fix-r5 F6 (staging 2026-12-16 m11) — a capped rematch: the offerer's 'ac
   const cappedAfter = reduceClient(after.store, { type: "toast", code: "pair_cap", now: moved.t0 + moved.serverNow }).store;
   assert.equal(deriveViewState(cappedAfter, moved.t0 + moved.serverNow).toast?.code, "pair_cap", "after the first move the cap note shows");
 });
+
+test("fix-r14: a friend who joined through the link but has not connected reads 'joined', not 'not joined'", () => {
+  const waiting = replayTranscript(buildTranscript("waiting"));
+  const state = waiting.store.state;
+  assert.ok(state.players.b.ref || state.players.w.ref);
+  const withStale = { ...waiting.store, state: { ...state, staleAt: state.serverNow + 60_000 } };
+  const view = deriveViewState(withStale, state.serverNow);
+  assert.equal(view.bars.opp.sub, "joined_not_connected");
+  assert.equal(view.bars.opp.state, "waiting");
+});

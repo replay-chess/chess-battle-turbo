@@ -25,6 +25,8 @@ import {
   prewarm,
   ratedRowsOf,
   staleSweep,
+  nextStaleDue,
+  STALE_ABORT_MS,
   withTransientRetry,
   type FinishGameResult,
   type LiveGameRecord,
@@ -63,6 +65,13 @@ export const SWEEP_BUDGET_MS = 60_000;
 export const BACKOFF_MAX_MS = 60_000;
 /** The opportunistic stale sweep runs at most this often (plan 6.6.8). */
 export const STALE_SWEEP_EVERY_MS = 10 * 60 * 1000;
+/**
+ * fix-r14 item 2, the stale clock: one one-shot timer at the moment the earliest open game the socket does not hold
+ * becomes stale (`nextStaleDue`, read after every sweep), never sooner than this after it was armed (a game that could
+ * not be swept is not retried in a loop), plus this slack past the due time (the row's clock and ours).
+ */
+export const STALE_CLOCK_MIN_GAP_MS = 60_000;
+export const STALE_CLOCK_SLACK_MS = 5_000;
 /** Checkpoints in parallel during a drain flush (plan 7.6 "Drain"). */
 export const DRAIN_FLUSH_CONCURRENCY = 8;
 /**
@@ -121,6 +130,9 @@ export interface OutboxDeps {
   /** First backoff step (tests shorten it). */
   backoffBaseMs?: number;
   staleSweepEveryMs?: number;
+  /** fix-r14: STALE_CLOCK_MIN_GAP_MS / STALE_CLOCK_SLACK_MS (tests shorten them). */
+  staleClockMinGapMs?: number;
+  staleClockSlackMs?: number;
   /** First-join loads in flight at once (default LOAD_CONCURRENCY, the pool size). */
   loadConcurrency?: number;
   /**
@@ -157,6 +169,8 @@ export interface OutboxPersistence extends LivePersistence {
   restoreCandidates(journalRefs: readonly string[], windowMs: number): Promise<LiveGameRecord[]>;
   /** The stale sweep (boot, and after a finish ≤ 1 per 10 min). Null when skipped by the cadence. */
   staleSweep(force?: boolean): Promise<StaleSweepResult | null>;
+  /** fix-r14: when the stale clock fires next (epoch ms), null when it is not armed (tests, metrics). */
+  staleClockAt(): number | null;
   /** Stops retry loops and timers (shutdown). */
   stop(): void;
 }
@@ -178,6 +192,8 @@ export function createOutboxPersistence(deps: OutboxDeps): OutboxPersistence {
   const backoffMax = deps.backoffMaxMs ?? BACKOFF_MAX_MS;
   const backoffBase = deps.backoffBaseMs ?? 1_000;
   const sweepEvery = deps.staleSweepEveryMs ?? STALE_SWEEP_EVERY_MS;
+  const staleGap = deps.staleClockMinGapMs ?? STALE_CLOCK_MIN_GAP_MS;
+  const staleSlack = deps.staleClockSlackMs ?? STALE_CLOCK_SLACK_MS;
   const reset = createPoolReset(db);
   const loadSlot = createLimiter(Math.max(1, deps.loadConcurrency ?? LOAD_CONCURRENCY));
   const outboxes = new Map<string, Outbox>();
@@ -187,6 +203,9 @@ export function createOutboxPersistence(deps: OutboxDeps): OutboxPersistence {
   let lastSweepAt = Number.NEGATIVE_INFINITY;
   let sweeping: Promise<StaleSweepResult | null> | null = null;
   let stopped = false;
+  // fix-r14 item 2: the stale clock (see STALE_CLOCK_MIN_GAP_MS).
+  let staleTimer: ReturnType<typeof setTimeout> | null = null;
+  let staleTimerAt: number | null = null;
 
   const backoff = (failures: number) => jitter(Math.min(backoffMax, backoffBase * 2 ** Math.max(0, failures - 1)));
   const sleep = (ms: number) =>
@@ -364,6 +383,34 @@ export function createOutboxPersistence(deps: OutboxDeps): OutboxPersistence {
     });
   }
 
+  /** Arms the stale clock for `at` unless it already fires sooner (memory only: no query). */
+  function armStaleClock(at: number): void {
+    if (stopped) return;
+    const when = Math.max(at, now() + staleGap);
+    if (staleTimer && staleTimerAt !== null && staleTimerAt <= when) return;
+    if (staleTimer) clearTimeout(staleTimer);
+    staleTimerAt = when;
+    staleTimer = setTimeout(() => {
+      staleTimer = null;
+      staleTimerAt = null;
+      void sweep(true);
+    }, when - now());
+    staleTimer.unref?.();
+  }
+
+  /** After a sweep: the next due time of a game this process does not hold (one row), or no timer at all. */
+  async function rearmStaleClock(): Promise<void> {
+    if (stopped) return;
+    try {
+      const due = await run("stale-due", () => nextStaleDue(db, { liveRefs: deps.liveRefs() }));
+      wrote();
+      if (due) armStaleClock(due.getTime() + staleSlack);
+    } catch (error) {
+      log.warn("stale clock read failed", { err: String(error) });
+      armStaleClock(now() + sweepEvery);
+    }
+  }
+
   async function sweep(force = false): Promise<StaleSweepResult | null> {
     if (stopped) return null;
     if (sweeping) return sweeping;
@@ -371,7 +418,8 @@ export function createOutboxPersistence(deps: OutboxDeps): OutboxPersistence {
     lastSweepAt = now();
     sweeping = run("sweep", () => staleSweep(db, { liveRefs: deps.liveRefs() }), SWEEP_BUDGET_MS)
       .then(
-        (r) => {
+        async (r) => {
+          await rearmStaleClock();
           wrote();
           if (r.aborted.length || r.abandoned.length) {
             metrics.count("ws.sweep.aborted", {}, r.aborted.length);
@@ -383,6 +431,7 @@ export function createOutboxPersistence(deps: OutboxDeps): OutboxPersistence {
         },
         (error: unknown) => {
           log.warn("stale sweep failed", { err: String(error) });
+          armStaleClock(now() + sweepEvery);
           return null;
         },
       )
@@ -656,8 +705,19 @@ export function createOutboxPersistence(deps: OutboxDeps): OutboxPersistence {
 
     staleSweep: (force = false) => sweep(force),
 
+    // fix-r14 item 2: a game left memory before it ended (it is the sweep's again), or a friend game started on the
+    // web (challenge accepted, legacy join): make sure the clock looks by `at` (its own query follows the sweep then).
+    staleWatch(at?: number) {
+      armStaleClock(at ?? now() + STALE_ABORT_MS + staleSlack);
+    },
+
+    staleClockAt: () => staleTimerAt,
+
     stop() {
       stopped = true;
+      if (staleTimer) clearTimeout(staleTimer);
+      staleTimer = null;
+      staleTimerAt = null;
       for (const o of outboxes.values()) {
         if (o.timer) clearTimeout(o.timer);
         o.timer = null;

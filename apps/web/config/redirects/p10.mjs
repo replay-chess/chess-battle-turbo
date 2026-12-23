@@ -13,5 +13,7 @@
  * @returns {import("next/dist/lib/load-custom-routes").Redirect[]}
  */
 export function redirects() {
-  return [{ source: "/membership", destination: "/settings/membership", permanent: true }];
+  // fix-r14b item 5 (staging ba5b27d0): `/membership` → `/settings/membership` for everyone was a 404 while `account-v3`
+  // is off. It is page-level now, per viewer (app/(app)/membership/page.tsx, lib/routing/legacy-targets.ts).
+  return [];
 }

@@ -11,6 +11,7 @@
 // lib/p11/variants.check.ts keeps the two files' exports identical.
 import type { Metadata, Viewport } from "next";
 import { BASE_URL, safeJsonLd } from "@/lib/seo";
+import { robotsMetadata } from "@/lib/seo/site-metadata";
 import { CHUNK_SCRIPT_GUARD } from "@/lib/pwa/chunk-retry";
 import { UserSync } from "@/app/components/UserSync";
 import { PostHogIdentify } from "@/app/components/PostHogIdentify";
@@ -74,10 +75,8 @@ export const metadata: Metadata = {
   alternates: {
     canonical: BASE_URL,
   },
-  robots: {
-    index: true,
-    follow: true,
-  },
+  // fix-r14b item 6: the header's rule (production builds only).
+  robots: robotsMetadata({ NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV, VERCEL_ENV: process.env.VERCEL_ENV }),
   // NEXT_PUBLIC_PWA_V3 builds link the v3 manifest (/app.webmanifest) and the opaque 180 px touch icon (WP-H).
   manifest: PWA_HEAD_METADATA.manifest,
   appleWebApp: {

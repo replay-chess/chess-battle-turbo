@@ -134,7 +134,7 @@ export function subText(bar: BarView, c: CopyCtx): string {
     case "thinking":
       return "Thinking";
     case "waiting":
-      return "Not joined yet";
+      return bar.sub === "joined_not_connected" ? SUB_TEXT.joined_not_connected(c, bar.side) : "Not joined yet";
     case "disconnected":
       return "Disconnected";
     case "reconnecting":
@@ -163,6 +163,7 @@ const SUB_TEXT: Record<SubCode, (c: CopyCtx, side: Side) => string> = {
   promote: () => "Promote",
   low_time: () => "Low time",
   not_joined: () => "Not joined yet",
+  joined_not_connected: () => "Joined · not connected yet",
   disconnected: () => "Disconnected",
   ready: () => "Ready",
   thinking: () => "Thinking",
@@ -317,9 +318,16 @@ export function graceSecondsOf(graceEndsAt: number | null | undefined, serverNow
 export const ZONE = {
   loading: "Loading game",
   waitingLabel: "Waiting for opponent",
-  /** fix-r13 item 3: the friend joined through the link but has not connected (the challenge can't be cancelled now). */
-  friendJoined: (name: string | null) =>
-    `${name ?? "Your friend"} has joined. The game starts when they connect. If they never do, it is cancelled automatically (after 30 minutes at the earliest).`,
+  /**
+   * fix-r13 item 3 / fix-r14 item 2b: the friend joined through the link but has not connected (the challenge can't be
+   * cancelled now). `cancelAt` is the server's automatic cancel time as the viewer's clock shows it ("14:52"); null
+   * until the page has the friend's seat.
+   */
+  friendJoinedLabel: (name: string | null) => `Waiting for ${name ?? "your friend"} to connect`,
+  friendJoined: (name: string | null, cancelAt: string | null) =>
+    `${name ?? "Your friend"} has joined. The game starts when they connect. ${
+      cancelAt ? `If they haven't connected by ${cancelAt}, it is cancelled automatically.` : "If they never do, it is cancelled automatically 30 minutes after they joined."
+    }`,
   cancelFailed: "Couldn't cancel the challenge. Try again.",
   waitingBody: (study: boolean) =>
     study

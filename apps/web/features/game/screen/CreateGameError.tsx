@@ -6,7 +6,7 @@
 // m:ss"); any other refusal one line with what to do. The buttons stay usable: a press after the wait sends again (a
 // press during it gets the server's answer again, and the row restarts from it).
 import { useEffect, useState } from "react";
-import { formatMmSs } from "@/components/system/countdown";
+import { COUNTDOWN_TICK_MS, formatMmSs } from "@/components/system/countdown";
 import { RetryCountdown } from "@/components/system/RetryCountdown";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api/errors";
@@ -31,8 +31,9 @@ export function remainingLimit(err: ApiError, at: number | null | undefined, now
   const total = err.retryAfterSec ?? 60;
   const left = at == null ? total : total - (now - at) / 1000;
   if (left <= 0) return null;
-  if (left === total) return err;
-  return new ApiError({ status: err.status, code: err.code, message: err.message, details: err.details, retryAfterSec: Math.ceil(left), requestId: err.requestId, path: err.path });
+  if (left === total || at == null) return err;
+  // fix-r14 item 3: the card counts to the refusal's own deadline, as the toast does (same seconds, same rounding).
+  return new ApiError({ status: err.status, code: err.code, message: err.message, details: err.details, retryAfterSec: Math.ceil(left), retryAt: at + total * 1000, requestId: err.requestId, path: err.path });
 }
 
 export function CreateGameError({ style }: { style?: React.CSSProperties }) {
@@ -75,7 +76,8 @@ export function createErrorToast(err: unknown, at?: number | null, now: number =
 function LiveRefusal({ err, at }: { err: unknown; at: number | null }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1_000);
+    // fix-r14 item 3: the card's tick (COUNTDOWN_TICK_MS), so both change within the same quarter second.
+    const id = setInterval(() => setNow(Date.now()), COUNTDOWN_TICK_MS);
     return () => clearInterval(id);
   }, []);
   return <span data-testid="create-game-toast-text">{createErrorToast(err, at, now)}</span>;

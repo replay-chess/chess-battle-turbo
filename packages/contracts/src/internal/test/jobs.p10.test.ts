@@ -30,8 +30,8 @@ import {
 
 describe("P10 job kinds and priorities", () => {
   it("m10a appends the six kinds after P5's EXTRACT_MISTAKES, in the migration's order", () => {
-    // The billing provider move appends BILLING_CUSTOMER_SYNC after them (20261223100100_billing_job_kind).
-    assert.deepEqual(JOB_KINDS.slice(-7, -1), [
+    // P13's m13a appends BACKUP after them (jobs.test.ts), the billing provider move BILLING_CUSTOMER_SYNC after that.
+    assert.deepEqual(JOB_KINDS.slice(11, 17), [
       "MILESTONES_EVALUATE",
       "NOTIFY_DISPATCH",
       "NOTIFY_REMINDERS",
@@ -46,14 +46,15 @@ describe("P10 job kinds and priorities", () => {
     assert.equal(JOB_KINDS[8], "RETIRED_CUSTOMER_SYNC");
     assert.deepEqual([...RETIRED_JOB_KINDS], ["RETIRED_CUSTOMER_SYNC"]);
     assert.equal((P10_JOB_KINDS as readonly string[]).includes("RETIRED_CUSTOMER_SYNC"), false, "never produced");
-    assert.equal(RUN_JOB_KINDS.at(-1), "RETIRED_CUSTOMER_SYNC");
+    assert.equal(RUN_JOB_KINDS.at(-2), "RETIRED_CUSTOMER_SYNC");
     assert.equal(JOB_MAX_ATTEMPTS.RETIRED_CUSTOMER_SYNC, JOB_MAX_ATTEMPTS.BILLING_CUSTOMER_SYNC);
     assert.equal(JOB_PAYLOADS.RETIRED_CUSTOMER_SYNC, JOB_PAYLOADS.BILLING_CUSTOMER_SYNC);
   });
 
   it("the worker runs the nine P10 kinds after every earlier phase's", () => {
     assert.equal(P10_JOB_KINDS.length, 9);
-    assert.deepEqual(RUN_JOB_KINDS.slice(-10, -1), [...P10_JOB_KINDS]);
+    // P13's BACKUP and the retired provider sync kind follow them (jobs.p13.test.ts).
+    assert.deepEqual(RUN_JOB_KINDS.slice(-11, -2), [...P10_JOB_KINDS]);
     for (const k of P10_JOB_KINDS) {
       assert.ok((JOB_KINDS as readonly string[]).includes(k), k);
       assert.equal(PAYLOAD_V_MAX_OF[k], 1, k);

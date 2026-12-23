@@ -1,0 +1,42 @@
+{
+  "synthetic": true,
+  "name": "draw-agreement-fifty-move",
+  "class": "draw-agreement-relabelled",
+  "ref": "socket F-12",
+  "description": "A rook ending set up at halfmove 99; one quiet rook move reaches halfmove 100 and the draw was stored as draw_agreement: the end method is FIFTY_MOVE.",
+  "game": {
+    "status": "COMPLETED",
+    "result": "DRAW",
+    "tournament": false,
+    "opponentIsBot": false,
+    "startingFen": "8/8/4k3/8/8/4K3/8/R6r w - - 99 120",
+    "initialTimeSeconds": 300,
+    "incrementSeconds": 3,
+    "gameData": {
+      "gameMode": "friend",
+      "creatorColor": "white",
+      "moveHistory": [
+        {
+          "from": "a1",
+          "to": "a7",
+          "san": "Ra7"
+        }
+      ],
+      "method": "draw_agreement"
+    }
+  },
+  "expected": {
+    "mode": "FRIEND",
+    "creatorColor": "w",
+    "moves": "a1a7",
+    "plyCount": 1,
+    "endMethod": "FIFTY_MOVE",
+    "outcome": "DRAW",
+    "gamePlayers": 2,
+    "flags": {
+      "truncated": false,
+      "mateFixed": false,
+      "colorUnknown": false
+    }
+  }
+}

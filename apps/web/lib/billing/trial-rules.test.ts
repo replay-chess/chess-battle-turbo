@@ -8,6 +8,8 @@ import {
   trialFieldsFromSnapshot,
   trialDayNumber,
   decideTrial,
+  earlyTrialEndFromSnapshot,
+  EARLY_CHARGE_MIN_MS,
   isSubscriptionInTrial,
   NEVER_STARTED_STATUSES,
 } from "./trial-rules";
@@ -147,4 +149,25 @@ test("trialDayNumber and trialDaysLeft ignore a DST change inside the trial (Ame
   const exactlyFour = new Date(start.getTime() + 4 * day); // 18:00 EST: one wall-clock hour earlier than the start time
   assert.equal(trialDayNumber(start, exactlyFour), 5);
   assert.equal(trialDaysLeft(end, exactlyFour), 3);
+});
+
+test("P13-D28: a charge before the recorded trial end ends the trial at the charge; never extends or restarts", () => {
+  const started = new Date("2026-12-16T10:00:00Z");
+  const ends = new Date(started.getTime() + 7 * day);
+  const row = { trialStartedAt: started, trialEndsAt: ends, subscriptionId: "sub_1" };
+  const charged = new Date(started.getTime() + 30_000);
+  const snap = { subscriptionId: "sub_1", status: "active", trial: null, currentPeriodStart: charged as Date | null };
+  assert.deepEqual(earlyTrialEndFromSnapshot(row, snap), { trialEndsAt: charged });
+  // The trial's own start (the provider stamps the period start at creation): no change.
+  assert.equal(earlyTrialEndFromSnapshot(row, { ...snap, currentPeriodStart: new Date(started.getTime() + EARLY_CHARGE_MIN_MS - 1) }), null);
+  // The regular first charge at (or after) the trial end: nothing to shorten.
+  assert.equal(earlyTrialEndFromSnapshot(row, { ...snap, currentPeriodStart: ends }), null);
+  // Another subscription (a duplicate, a later re-subscription), a never-started one, or no charge date: untouched.
+  assert.equal(earlyTrialEndFromSnapshot(row, { ...snap, subscriptionId: "sub_2" }), null);
+  assert.equal(earlyTrialEndFromSnapshot(row, { ...snap, status: "failed" }), null);
+  assert.equal(earlyTrialEndFromSnapshot(row, { ...snap, currentPeriodStart: null }), null);
+  // No recorded trial: this rule never records one.
+  assert.equal(earlyTrialEndFromSnapshot({ trialStartedAt: null, trialEndsAt: null, subscriptionId: "sub_1" }, snap), null);
+  // Already shortened: a redelivery of the same charge changes nothing (charged is not before the stored end).
+  assert.equal(earlyTrialEndFromSnapshot({ ...row, trialEndsAt: charged }, snap), null);
 });

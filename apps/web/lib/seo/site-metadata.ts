@@ -11,6 +11,17 @@ import { BASE_URL } from "@/lib/seo";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 import { PWA_V3 } from "@/lib/p11/switches";
 import { PWA_HEAD_METADATA } from "@/lib/pwa/manifest";
+import { noindexFor } from "@/lib/auth/route-classes/rules";
+
+/**
+ * fix-r14b item 6 (staging ba5b27d0: `<meta name="robots" content="index, follow">` on dev while the `X-Robots-Tag`
+ * header and robots.txt said noindex / disallow): the meta tag follows the header's rule (lib/auth/route-classes/rules.ts
+ * noindexFor): indexable only on a production build; every other build says noindex, nofollow. (On a production build
+ * the non-canonical hosts and the pre-launch lane add the header, which is the stricter signal and wins.)
+ */
+export function robotsMetadata(env: Record<string, string | undefined> = process.env): NonNullable<Metadata["robots"]> {
+  return noindexFor(env) ? { index: false, follow: false } : { index: true, follow: true };
+}
 
 const TITLE = "ReplayChess · Chess coaching built from your own games";
 const DESCRIPTION = `ReplayChess analyses your Chess.com games, finds the mistakes you keep making, explains them in plain words and turns them into daily puzzles. ${TRIAL_DAYS}-day free trial.`;
@@ -29,7 +40,8 @@ export const SITE_METADATA: Metadata = {
   },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/og-image.jpg"] },
   alternates: { canonical: BASE_URL },
-  robots: { index: true, follow: true },
+  // NEXT_PUBLIC_APP_ENV is inlined at build time, so this is the build's rule.
+  robots: robotsMetadata({ NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV, VERCEL_ENV: process.env.VERCEL_ENV }),
   // NEXT_PUBLIC_PWA_V3 builds link the v3 manifest (/app.webmanifest) and the opaque 180 px touch icon (WP-H).
   manifest: PWA_HEAD_METADATA.manifest,
   appleWebApp: { capable: true, statusBarStyle: "default", title: "ReplayChess" },

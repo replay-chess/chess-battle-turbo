@@ -6,6 +6,8 @@
 // never an email: anything containing "@" is replaced (the audit writer already refuses emails; this is the second
 // guard). Unknown actions render "{Category} · {action}". Every message is at most 160 characters.
 
+import { launchActivityBody } from "@/lib/launch/p12/activity";
+
 export type ActivityKind = "tournament" | "billing" | "positions" | "users" | "legends" | "system" | "moderation";
 
 export type AuditCategoryDb = "ACCOUNT" | "BILLING" | "ADMIN" | "CONTENT" | "TOURNAMENT" | "MODERATION" | "SYSTEM";
@@ -219,6 +221,11 @@ function line(row: ActivitySource): { kind: ActivityKind; message: string; href:
   }
   // ── System (free-form operator lines carry their own message) ──────────────────────────────────────────────────
   if (row.category === "SYSTEM") {
+    // P13 adapter AD-1 (phase-13 plan §4 S4): the launch and backup rows (launch.data_migrated, launch.opened,
+    // backup.completed / failed / restore_drill, …) have their own wording; the feed draws the time and kind itself,
+    // so the line is the adapter's body ("Nightly backup OK · 18.2 MB · 41 s").
+    const launch = launchActivityBody({ category: row.category, action: row.action, at: row.at, meta });
+    if (launch) return { kind: "system", message: launch, href: null };
     const message = text(meta.message, ACTIVITY_MESSAGE_MAX);
     if (message) return { kind: "system", message, href: null };
     // A data backfill's run row (scripts/backfill/*: counts only): "Backfill usernames applied · 12 changed"

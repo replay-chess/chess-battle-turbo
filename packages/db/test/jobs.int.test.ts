@@ -58,6 +58,10 @@ describe("jobs enqueue (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_UR
 
   after(async () => {
     await db.$executeRaw(Prisma.sql`DELETE FROM jobs WHERE "dedupeKey" LIKE ${`%${run}%`}`);
+    // The analysis jobs are keyed `analyze:<game id>` (no run id in the key): remove them by their test games, or they
+    // stay QUEUED in the shared int database and the next real worker boot there claims them (P13 verify-1 re-run
+    // tests N5: ten leftovers crashed the ask-pipeline worker).
+    await db.$executeRaw(Prisma.sql`DELETE FROM jobs WHERE "gameId" IN (SELECT id FROM games WHERE "referenceId" LIKE ${`cj${run}%`})`);
     await db.$disconnect();
     await app.$disconnect();
   });
@@ -67,7 +71,8 @@ describe("jobs enqueue (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_UR
     opts: { status?: string; plyCount?: number; analysisStatus?: string; members?: TestUser[] } = {},
   ): Promise<{ id: bigint; ref: string }> {
     seq++;
-    const ref = `cj${run}${String(seq).padStart(4, "0")}`;
+    // 21 characters after the `c`, like a real cuid: the worker's payload schema refuses a shorter gameRef.
+    const ref = `cj${run}${String(seq).padStart(5, "0")}`;
     const status = opts.status ?? "COMPLETED";
     const rows = await db.$queryRaw<{ id: bigint }[]>(Prisma.sql`
       INSERT INTO games ("referenceId", "creatorId", "opponentId", status, "startingFen", "initialTimeSeconds",

@@ -261,6 +261,13 @@ export function OfflineFrame({ user, children }: { user: OfflineFrameUser; child
 const EMPTY_ROWS: OfflineRowsData = { bank: null, bot: false, lessons: 0, review: null };
 
 /**
+ * fix-r14 item 1: served by the worker for another page (the address bar keeps that page's URL), the offline page
+ * reloads it by itself this long after the server answers healthy ("Back online" stays readable meanwhile; "Reload this
+ * page" does it at once). Not on /offline itself, and not when the server answered with an error (the visitor decides).
+ */
+export const AUTO_RELOAD_MS = 4_000;
+
+/**
  * The live page: snapshots from IndexedDB, the connection from the probe. The page starts `offline` whatever
  * navigator.onLine says (the worker served it because a document could not be fetched); only a good probe while it is
  * open turns it to `back_online`. Retry and the 15 s timer probe; "Checking…" shows at least 1.4 s.
@@ -269,6 +276,8 @@ export function OfflineView() {
   const online = useOnlineState();
   const [summary, setSummary] = useState<OfflineSummary | null>(null);
   const [recovered, setRecovered] = useState(false);
+  // fix-r14: the server answered healthy (not only "reachable with an error"): the automatic reload may run.
+  const [healthy, setHealthy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [nextRetryAt, setNextRetryAt] = useState(() => Date.now() + RETRY_EVERY_MS);
@@ -289,6 +298,7 @@ export function OfflineView() {
       if (!live) return;
       setChecking(false);
       if (reach !== "unreachable") setRecovered(true);
+      if (reach === "healthy") setHealthy(true);
       else setNextRetryAt(Date.now() + RETRY_EVERY_MS);
     });
     return () => {
@@ -324,8 +334,16 @@ export function OfflineView() {
 
   // The browser's own `online` event, confirmed by the store's probe.
   useEffect(() => {
-    if (online.status === "back_online") setRecovered(true);
+    if (online.status === "back_online") {
+      setRecovered(true);
+      setHealthy(true); // the store's probe answered ok
+    }
   }, [online.status]);
+  useEffect(() => {
+    if (!recovered || !healthy || window.location.pathname === "/offline") return;
+    const id = window.setTimeout(() => window.location.reload(), AUTO_RELOAD_MS);
+    return () => window.clearTimeout(id);
+  }, [recovered, healthy]);
   useEffect(() => {
     if (recovered) trackOffline("offline_back_online", { offline_ms_bucket: offlineBucket(Date.now() - openedAt) });
   }, [recovered, openedAt]);

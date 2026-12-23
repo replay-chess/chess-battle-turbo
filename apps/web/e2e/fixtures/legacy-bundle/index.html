@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- SYNTHETIC FIXTURE (phase-13 interface check R5): a stand-in for the pre-launch `main` web bundle, NOT a capture.
+     The real bundle and its sw.js are saved from https://www.playchess.tech at T-10 d (owner action) and replace this
+     page and ../legacy-sw/sw.js. It does what the old client did that matters to the launch: register /sw.js, keep its
+     localStorage keys, sync the user through the old API (POST /api/user/sync) and open a protocol-v1 socket.io
+     connection (no `proto` in the handshake) with its own reconnect UI. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Replay Chess (pre-launch bundle, synthetic)</title>
+  </head>
+  <body>
+    <main id="legacy-app" data-testid="legacy-app">
+      <h1>Replay Chess</h1>
+      <section data-testid="legacy-game">
+        <p data-testid="legacy-socket" data-state="connecting">Connecting to the game server…</p>
+        <div data-testid="legacy-reconnect" hidden>
+          <p>Connection lost.</p>
+          <button type="button" data-testid="legacy-reconnect-button">Reconnect</button>
+        </div>
+      </section>
+      <p data-testid="legacy-sync" data-status="" data-code="">Syncing your account…</p>
+    </main>
+    <script src="/__legacy/socket.io.min.js"></script>
+    <script src="/__legacy/app.js"></script>
+  </body>
+</html>

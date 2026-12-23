@@ -790,6 +790,8 @@ enum JobKind {
   NOTIFY_WEEKLY
   MEMBERSHIP_PAUSE_EDGE
   R2_SWEEP
+  /// M13a (P13, own file 20261216100000_m13a_jobkind_backup; phase-13 plan 6.1): nightly pg_dump -> age -> R2. Planned only with BACKUP_ENABLED=true.
+  BACKUP
   /// 20261223100100_billing_job_kind: the member-email sync to the payment provider's customer (provider-neutral)
   BILLING_CUSTOMER_SYNC
 }

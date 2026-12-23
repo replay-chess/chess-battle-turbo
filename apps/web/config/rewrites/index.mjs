@@ -5,6 +5,7 @@
 // edits another's file. The PostHog proxy rules that next.config.js always had are the P0 entry, kept first in
 // `afterFiles` exactly as before.
 import * as p08 from "./p08.mjs";
+import * as p13 from "./p13.mjs";
 
 /** P0: PostHog is proxied through /ingest so ad blockers don't drop events (https://posthog.com/docs/advanced/proxy/nextjs). */
 const p00 = {
@@ -19,7 +20,7 @@ const p00 = {
 };
 
 /** Oldest first; one line per phase file. */
-const PHASES = [p00, p08];
+const PHASES = [p00, p08, p13];
 
 /**
  * @param {Record<string, string | undefined>} env

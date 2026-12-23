@@ -7,6 +7,7 @@ import {
   activeFilters,
   challengeHref,
   chartPoints,
+  distinctInstants,
   compactMetaLine,
   gameHref,
   gamesFilterOf,
@@ -131,4 +132,13 @@ describe("presence frames", () => {
   it("the client's ticket refresh equals the contract's (a value import would put zod in the page)", () => {
     assert.equal(TICKET_REFRESH_MS, PRESENCE_TICKET_REFRESH_MS);
   });
+});
+
+it("chartPoints: two points at one instant are one (no vertical drop at the left edge; verify-1 P13 UI F8)", () => {
+  const same: [number, number][] = [[100, 1200], [100, 1215], [200, 1230], [300, 1210]];
+  assert.deepEqual(distinctInstants(same), [[100, 1215], [200, 1230], [300, 1210]]);
+  const p = chartPoints(same, 600, 150);
+  assert.equal(p.xs.length, 3);
+  assert.equal(new Set(p.xs.map((x) => x.toFixed(1))).size, 3, "every x distinct");
+  assert.deepEqual(chartPoints([[5, 1000], [5, 1010]], 600, 150).xs, [300], "a single instant is one centred point");
 });

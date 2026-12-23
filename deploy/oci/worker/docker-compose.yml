@@ -1,0 +1,70 @@
+# The production analysis worker VM (phase-13 plan §7.7): `replay-chess-worker`, A1.Flex 2 OCPU / 12 GB / 50 GB,
+# private IP 10.42.0.30, egress-only public IP. Run from /opt/replay-chess on that VM. The image is built by
+# .github/workflows/deploy-oci.yml; the same workflow writes, next to this file:
+#   .env         WORKER_IMAGE (the tag being deployed), read by compose for interpolation only
+#   .env.worker  the worker's own environment, from the GitHub secret WORKER_ENV_FILE (environment `production`);
+#                every name is described in deploy/oci/.env.worker.example
+#
+# Network: the container uses the VM's network (`network_mode: host`), so the worker listens on 0.0.0.0:3003 of the VM
+# itself (APP_ENV=production binds 0.0.0.0) and the host firewall applies to it: setup-server.sh (ROLE=worker) opens
+# 3003 to 10.42.0.0/24 only, on top of the VCN security list (3003 from 10.42.0.0/24). A port published by Docker
+# would bypass the INPUT chain; host networking keeps "security list AND iptables" true. Nothing listens on 80/443.
+# The socket box's Caddy reaches it at 10.42.0.30:3003 (signed /internal/analysis/*, /internal/metrics,
+# /internal/provider/*, /engine/*, and the unsigned GET /worker/ready rewritten to /ready); the socket server's
+# finish kick reaches it over the VCN as well. The worker reaches the socket at WS_INTERNAL_URL
+# (http://<socket private IP>:3002: /internal/emit and the /internal/load probe), the database at WORKER_DATABASE_URL
+# (role replay_worker) and, for the nightly backup, BACKUP_DATABASE_URL (role replay_backup).
+#
+# Differences from the dev box's co-located worker (deploy/oci/docker-compose.yml, profile `worker`): no
+# `worker-idle.slice` cgroup parent (that rule protects the socket on a shared 1-OCPU box, feasibility F-OCI-2; this
+# VM runs nothing else), 1.9 CPUs and 8 GB instead of 0.75 and 1 GB, a `tmp` volume, and no lag pause in practice
+# (LAG_PAUSE_MS below).
+#
+# Engine sizing: the plan's "ENGINE_POOL=2, ENGINE_THREADS=1, ENGINE_HASH_MB=256" maps onto the code as it is: the
+# worker runs exactly two Stockfish processes (the batch pool's engine and the coach's interactive lane, P7), one per
+# OCPU; ENGINE_THREADS and ENGINE_HASH_MB are pinned by the frozen engine profile `sf18-v1` (1 thread, 64 MB; the
+# worker refuses to boot with any other value, because analyses must stay deterministic), so neither is set here, and
+# there is no ENGINE_POOL variable.
+
+services:
+  analysis-worker:
+    image: ${WORKER_IMAGE:?WORKER_IMAGE is written by deploy-oci.yml}
+    env_file: .env.worker
+    environment:
+      - NODE_ENV=production
+      - PORT=3003
+      - ENGINE_PATH=/usr/local/bin/stockfish
+      - EVAL_CACHE_PATH=/data/evalcache/evals.sqlite
+      - WORKER_ID=prod-worker
+      # The lag pause waits while the SOCKET's event-loop lag p99 is above this many ms. On its own VM the worker
+      # cannot slow the socket, so the plan turns the pause off ("LAG_PAUSE_MS=0"); the worker accepts 1..10000 and
+      # 10000 ms is never reached by a live socket, which is the same thing.
+      - LAG_PAUSE_MS=10000
+    network_mode: host
+    cpus: "1.9"
+    mem_limit: 8g
+    restart: unless-stopped
+    # Docker's init (tini) is PID 1 and node its child: it forwards SIGTERM (the drain below) and reaps zombies.
+    init: true
+    # SIGTERM: stop claiming, checkpoint the running analysis, release it without counting the attempt, exit.
+    stop_grace_period: 30s
+    volumes:
+      - worker_evalcache:/data/evalcache
+      # Scratch space (the backup job's temporary files, the engine's), kept off the container's writable layer.
+      - worker_tmp:/tmp
+    # /ready: 200 once the engine answered readyok and the eval cache is open (no DB call).
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  worker_evalcache:
+  worker_tmp:

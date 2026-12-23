@@ -33,6 +33,7 @@ export function deadlines(s: ServerGame, config: MachineConfig = DEFAULT_MACHINE
     const both = s.presence.w.sockets.length > 0 && s.presence.b.sockets.length > 0;
     if (s.notBefore !== undefined && both) out.push({ at: s.notBefore, kind: "start" });
     if (s.joinDeadline !== undefined) out.push({ at: s.joinDeadline, kind: "no_show" });
+    if (s.staleAt !== undefined) out.push({ at: s.staleAt, kind: "stale" });
   }
   if (s.phase === "study" && s.study) out.push({ at: s.study.endsAt, kind: "study_end" });
   if (s.phase === "first_move" && s.firstMove) out.push({ at: s.firstMove.deadlineAt, kind: "first_move_deadline" });

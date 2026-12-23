@@ -16,6 +16,11 @@ export const dynamic = "force-dynamic";
 
 const DAY = 86_400_000;
 
+/** Never a valid method: a GET answers 404 like a missing route (P1 prod-guard probes GET; a 405 would show the path). */
+export async function GET(): Promise<NextResponse> {
+  return errorResponse("not_found", "Not found.");
+}
+
 export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!testHooksEnabled(process.env) || !tokenMatchesSecret(req.headers.get("x-e2e-token"), process.env.E2E_TEST_TOKEN)) {
     return errorResponse("not_found", "Not found.");

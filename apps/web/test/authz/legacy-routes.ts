@@ -94,8 +94,10 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
   { file: "app/api/test/tournaments/[slug]/time/route.ts", method: "POST", anonymous: 404, signedInNonAdmin: 404, owner: "P12-C2 (test hook)" },
   { file: "app/api/test/tournaments/[slug]/route.ts", method: "DELETE", anonymous: 404, signedInNonAdmin: 404, owner: "P12-C2 (test hook)" },
   { file: "app/api/dev/billing/simulate/route.ts", method: "POST", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP4 (test hook)" },
+  { file: "app/api/dev/billing/simulate/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP4 (test hook; P13 INTEGRATE-2: GET always 404)" },
   // P10-WP5 test hooks (DEV-2, DEV-5, DEV-6): testHooksEnabled() + x-e2e-token, 404 otherwise (as /api/dev/notifications).
   { file: "app/api/dev/jobs/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP5 (test hook)" },
   { file: "app/api/dev/account-deletions/latest/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP5 (test hook)" },
   { file: "app/api/dev/fixtures/game/route.ts", method: "POST", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP5 (test hook)" },
+  { file: "app/api/dev/fixtures/game/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP5 (test hook; P13 INTEGRATE-2: GET always 404)" },
 ];
