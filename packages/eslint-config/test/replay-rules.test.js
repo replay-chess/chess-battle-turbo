@@ -48,3 +48,23 @@ tester.run("replay/no-internal-auth-in-client", replayPlugin.rules["no-internal-
     { code: 'import { signInternal } from "@repo/contracts/internal/auth";', options: [{ always: true }], errors: [{ messageId: "client" }] },
   ],
 });
+
+tester.run("replay/no-billing-provider-import", replayPlugin.rules["no-billing-provider-import"], {
+  valid: [
+    'import { billingProvider } from "@/lib/billing/providers";',
+    'import { BillingProviderError } from "@/lib/billing/providers/types";',
+    'import { BILLING_PROVIDER_INFO } from "../providers/info";',
+    'import { createMemoryProvider } from "./providers/memory";',
+    'import { x } from "./standard-webhooks";',
+    'const m = await import("@/lib/billing/providers");',
+  ],
+  invalid: [
+    { code: 'import { createPolarProvider } from "@/lib/billing/providers/polar";', errors: [{ messageId: "adapter" }] },
+    { code: 'import { POLAR_INFO } from "../../lib/billing/providers/polar/info";', errors: [{ messageId: "adapter" }] },
+    { code: 'import { x } from "./providers/polar";', errors: [{ messageId: "adapter" }] },
+    { code: 'const m = await import("@/lib/billing/providers/polar/env");', errors: [{ messageId: "adapter" }] },
+    { code: 'export { x } from "@/lib/billing/providers/polar";', errors: [{ messageId: "adapter" }] },
+    { code: 'import { createPolar } from "@polar-sh/sdk/2027-01";', errors: [{ messageId: "sdk" }] },
+    { code: 'import DodoPayments from "dodopayments";', errors: [{ messageId: "sdk" }] },
+  ],
+});
