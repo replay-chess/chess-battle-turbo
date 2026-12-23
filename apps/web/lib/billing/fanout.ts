@@ -69,7 +69,11 @@ export interface FanoutDeps {
   releaseBacklog(userId: bigint): Promise<{ queued: number; slices: number }>;
   setMembershipEnded(userId: bigint, at: Date): Promise<void>;
   clearPendingCheckout(userId: bigint): Promise<void>;
-  capture(event: "trial_started" | "subscription_activated", props: { plan_interval: "month" | "year"; source: EventSource }, distinctId: string): Promise<void>;
+  capture(
+    event: "trial_started" | "subscription_activated",
+    props: { plan_interval?: "month" | "year"; plan?: "monthly" | "yearly" | "lifetime"; source: EventSource },
+    distinctId: string,
+  ): Promise<void>;
   /** The wire Entitlement for the emit (membership.ts entitlementOf with the env's paywall switch). */
   toWire(after: EntitlementSummary, user: FanoutUser, now: Date): EntitlementChangedEvent["entitlement"];
   log(level: "info" | "warn", message: string, context: Record<string, string | number>): void;
@@ -131,6 +135,12 @@ function eventSource(raw: string | null): EventSource {
 
 function intervalOf(s: EntitlementSummary): "month" | "year" {
   return s.interval === "year" ? "year" : "month";
+}
+
+/** The event's plan props: a lifetime purchase has a plan but no interval. */
+function planProps(s: EntitlementSummary): { plan_interval?: "month" | "year"; plan?: "monthly" | "yearly" | "lifetime" } {
+  if (s.planKey === "lifetime") return { plan: "lifetime" };
+  return { plan_interval: intervalOf(s), ...(s.planKey === "monthly" || s.planKey === "yearly" ? { plan: s.planKey } : {}) };
 }
 
 /** The fan-out. Never throws; returns the steps that ran (and failed) for logs and tests. */
@@ -197,7 +207,7 @@ export async function onEntitlementApplied(
       d.log("info", "[billing] import backlog released", { user: String(input.userId), games: released.queued, slices: released.slices });
     });
     await step("subscription_activated", () =>
-      d.capture("subscription_activated", { plan_interval: intervalOf(input.after), source: eventSource(u.lastCheckoutSource) }, input.userRef),
+      d.capture("subscription_activated", { ...planProps(input.after), source: eventSource(u.lastCheckoutSource) }, input.userRef),
     );
   }
 
