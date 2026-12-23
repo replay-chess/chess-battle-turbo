@@ -91,7 +91,7 @@ test.describe("legends catalogue (S5) @p8", () => {
     await open(page, "/legends");
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.locator("h1")).toHaveText("Play through the games that shaped chess");
-    await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", /index, follow/);
+    await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", process.env.E2E_EXPECT_INDEXABLE === "1" ? /^index, follow/ : /^noindex, nofollow/); // fix-r14b item 6
     expect(await jsonLdTypes(page)).toEqual(expect.arrayContaining(["CollectionPage", "BreadcrumbList"]));
     await expect(page.getByTestId("legend-card")).toHaveCount(cards.length);
     await expect(page.getByTestId("legends-count")).toHaveText(`${cards.length} ${cards.length === 1 ? "legend" : "legends"}`);

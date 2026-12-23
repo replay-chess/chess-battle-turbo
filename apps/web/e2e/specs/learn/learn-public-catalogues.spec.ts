@@ -3,14 +3,18 @@
 // catalogue rows the P8 pipelines wrote (seed-content, B11, B3, the openings seed, J8, J7).
 //
 // For the 11 public URLs (§1.2's nine, the on-demand King's Gambit page and the Italian drill page): 200; exactly one
-// h1, in the served HTML as well as in the DOM; a <title> and a meta description; `<meta name="robots" content="index,
-// follow">` (the dev deployment adds a global X-Robots-Tag, so the page meta is what is asserted, §11); the expected
+// h1, in the served HTML as well as in the DOM; a <title> and a meta description; the robots meta of the build's rule
+// (fix-r14b item 6: "index, follow" only on production, E2E_EXPECT_INDEXABLE=1; "noindex, nofollow" elsewhere, as the
+// X-Robots-Tag header); the expected
 // JSON-LD @types; no Set-Cookie. A second request is a cache HIT: `x-nextjs-cache: HIT` on a local production server
 // (`next start`, @prod-build), `x-vercel-cache: HIT` against the dev URL (E2E_BASE_URL, @remote). Every CAT-* read the
 // pages and islands use answers without Set-Cookie and without `Vary: Cookie`, with its Vercel-Cache-Tag.
 import { expect, test } from "../../fixtures/telemetry";
 
 type PageCase = { path: string; types: string[]; title: RegExp };
+
+/** fix-r14b item 6: only a production build is indexable (lib/seo/site-metadata.ts robotsMetadata). */
+const INDEXABLE = process.env.E2E_EXPECT_INDEXABLE === "1";
 
 const PAGES: PageCase[] = [
   { path: "/legends", types: ["CollectionPage", "BreadcrumbList"], title: /Chess Legends/ },
@@ -53,7 +57,8 @@ test.describe("public Learn catalogues @p8 @smoke @public", () => {
       expect(res.headers()["set-cookie"], `${p.path}: a public page sets no cookie`).toBeUndefined();
       const html = await res.text();
       expect(html.match(/<h1[\s>]/g)?.length ?? 0, `${p.path}: one h1 in the served HTML`).toBe(1);
-      expect(html, `${p.path}: robots meta`).toMatch(/<meta name="robots" content="index, follow"/);
+      // fix-r14b item 6: the page meta follows the X-Robots-Tag rule (indexable only on a production build).
+      expect(html, `${p.path}: robots meta`).toMatch(INDEXABLE ? /<meta name="robots" content="index, follow"/ : /<meta name="robots" content="noindex, nofollow"/);
       const types = jsonLdTypes(html);
       for (const t of p.types) expect(types, `${p.path}: JSON-LD @type ${t}`).toContain(t);
       expect(types, `${p.path}: the site's Organization`).toContain("Organization");

@@ -13,12 +13,19 @@
 
 export type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
+/**
+ * A router fetch that fails while the browser still says online (a dropped connection is often noticed seconds later,
+ * and the Next fallback would then load the page into the outage) is tried again after these waits, held instead as
+ * soon as the browser reports offline; only when every try failed online does the router's own fallback run.
+ */
+export const RSC_RETRY_DELAYS_MS: readonly number[] = [500, 1_500, 3_000];
+
 export interface HoldEnv {
   online(): boolean;
   /** Resolves at the next `online` event (at once if online). */
   whenOnline(): Promise<void>;
-  /** The pause after a failed fetch before `online()` is trusted (the offline event can trail the failure). */
-  settle(): Promise<void>;
+  /** A pause (the offline event can trail the failure; the retries wait with it). */
+  settle(ms: number): Promise<void>;
 }
 
 function headerOf(headers: HeadersInit | undefined, name: string): string | null {
@@ -75,10 +82,18 @@ export function holdingFetch(orig: FetchLike, env: HoldEnv): FetchLike {
     const signal = init?.signal ?? (typeof Request !== "undefined" && input instanceof Request ? input.signal : undefined);
     const afterOnline = () => abortable(env.whenOnline(), signal).then(() => orig(input, init));
     if (!env.online()) return afterOnline();
-    return orig(input, init).catch(async (error: unknown) => {
-      if (isAbort(error) || signal?.aborted) throw error;
-      await env.settle();
-      if (!env.online()) return afterOnline();
+    return orig(input, init).catch(async (first: unknown) => {
+      let error = first;
+      for (const ms of RSC_RETRY_DELAYS_MS) {
+        if (isAbort(error) || signal?.aborted) throw error;
+        await env.settle(ms);
+        if (!env.online()) return afterOnline();
+        try {
+          return await orig(input, init);
+        } catch (e) {
+          error = e;
+        }
+      }
       throw error;
     });
   };
@@ -97,7 +112,7 @@ export function installRscOfflineHold(): void {
       navigator.onLine !== false
         ? Promise.resolve()
         : new Promise<void>((resolve) => window.addEventListener("online", () => resolve(), { once: true })),
-    settle: () => new Promise<void>((resolve) => window.setTimeout(resolve, 300)),
+    settle: (ms) => new Promise<void>((resolve) => window.setTimeout(resolve, ms)),
   }) as typeof window.fetch;
 }
 

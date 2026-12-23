@@ -86,7 +86,7 @@ test("the connection lost while in flight: sent again when back online", async (
 test("a failure while online, a prefetch and an aborted navigation are never held", async () => {
   const n = net();
   n.setFail(true);
-  await assert.rejects(n.fetch("/x?_rsc=1", RSC), TypeError, "online failure: the router's own fallback");
+  await assert.rejects(n.fetch("/x?_rsc=1", RSC), TypeError, "online failure after every retry: the router's own fallback");
   n.setFail(false);
   n.goOffline();
   await assert.rejects(n.fetch("/x?_rsc=1", PREFETCH), TypeError, "a prefetch fails as before");
@@ -95,3 +95,30 @@ test("a failure while online, a prefetch and an aborted navigation are never hel
   ac.abort();
   await assert.rejects(held, (e: Error) => e.name === "AbortError");
 });
+
+test("a failure while the browser still says online is retried; offline meanwhile, it is held instead", async () => {
+  let online = true;
+  let tries = 0;
+  let wake: () => void = () => undefined;
+  const pauses: number[] = [];
+  const f = holdingFetch(
+    async () => {
+      tries++;
+      if (tries === 1) throw new TypeError("Failed to fetch"); // dropped while online
+      if (tries === 2) {
+        online = false; // the browser noticed the outage
+        throw new TypeError("Failed to fetch");
+      }
+      return new Response("landed");
+    },
+    { online: () => online, whenOnline: () => (online ? Promise.resolve() : new Promise<void>((r) => (wake = r))), settle: async (ms) => void pauses.push(ms) },
+  );
+  const p = f("/x?_rsc=1", RSC);
+  await tick();
+  assert.equal(tries, 2);
+  online = true;
+  wake();
+  assert.equal(await (await p).text(), "landed");
+  assert.deepEqual(pauses, [500, 1500]);
+});
+

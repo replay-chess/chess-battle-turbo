@@ -57,6 +57,12 @@ test.describe("navigation while offline @p11 @prod-build", () => {
           page.on("request", (r) => {
             if (r.resourceType() === "document" && r.frame() === page.mainFrame()) documents++;
           });
+          // The router's request is held 1.5 s, so the cut always lands while it is in flight (a fast local server
+          // otherwise answered it before the cut, and the move had landed: nothing left to test).
+          await page.route(/\/train\/weakness(\?|$)/, async (route) => {
+            if (route.request().headers()["rsc"] === "1") await new Promise((r) => setTimeout(r, 1_500));
+            await route.continue().catch(() => undefined);
+          });
           await page.getByRole("link", { name: "Weakness Profile" }).first().click();
           await net.offline(true);
           await page.waitForTimeout(offlineMs);
