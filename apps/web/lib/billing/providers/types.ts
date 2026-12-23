@@ -201,7 +201,7 @@ export interface ProviderInfo {
   legalName: string;
   /** Public website. */
   website: string;
-  /** Polar-, Paddle-, … style: the provider sells to the member and handles sales tax/VAT. */
+  /** Merchant-of-record style: the provider sells to the member and handles sales tax/VAT. */
   merchantOfRecord: boolean;
   /** Prices shown on our pages are what the checkout charges, tax included (true) or tax added at checkout (false). */
   pricesIncludeTax: boolean;

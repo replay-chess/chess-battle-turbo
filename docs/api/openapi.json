@@ -17023,7 +17023,7 @@
         "type": "apiKey"
       },
       "webhookSignature": {
-        "description": "Provider signature over the raw body (Standard Webhooks for Dodo, svix-signature for Clerk).",
+        "description": "Provider signature over the raw body (Standard Webhooks for the payment provider, svix-signature for Clerk).",
         "in": "header",
         "name": "webhook-signature",
         "type": "apiKey"

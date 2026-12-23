@@ -325,7 +325,7 @@ export function buildOpenApiDocument(): JsonObject {
           type: "apiKey",
           in: "header",
           name: "webhook-signature",
-          description: "Provider signature over the raw body (Standard Webhooks for Dodo, svix-signature for Clerk).",
+          description: "Provider signature over the raw body (Standard Webhooks for the payment provider, svix-signature for Clerk).",
         },
       },
     },

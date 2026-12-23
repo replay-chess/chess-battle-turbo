@@ -9,7 +9,7 @@
 //   active                  → active    cancel_at_period_end kept (a scheduled cancel stays active to the period end)
 //   past_due                → past_due  access until min(current_period_end, past_due_at + PAST_DUE_GRACE_DAYS):
 //                                       Polar moves the period forward when it renews, so the period end alone would
-//                                       hand a failing card a whole free period (Dodo kept the failed date instead)
+//                                       hand a failing card a whole free period (the previous provider kept the failed date)
 //   paused                  → paused    until resumes_at ?? current_period_end
 //   trial_ended             → expired   (card-less trials only; we always take the card)
 //   canceled, ended at/after the period end (− 1 h)  → expired   (natural end)

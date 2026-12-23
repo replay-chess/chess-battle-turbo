@@ -177,7 +177,7 @@ describe("paywallTarget and copy helpers", () => {
   test("mutation copy and event ids", () => {
     assert.equal(mutationErrorCopy(undefined), "Failed to save changes");
     assert.equal(mutationErrorCopy({ verb: "remove", object: "the position" }), "Failed to remove the position");
-    assert.equal(mutationErrorCopy({ errorCopy: "Couldn’t reach Dodo", verb: "x" }), "Couldn’t reach Dodo");
+    assert.equal(mutationErrorCopy({ errorCopy: "Couldn’t reach the payment provider", verb: "x" }), "Couldn’t reach the payment provider");
     assert.equal(shortEventId("7f3c2a91-e04b-4c1d"), "7f3c2a91");
     assert.equal(shortEventId(undefined), undefined);
   });

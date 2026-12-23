@@ -2,7 +2,7 @@
 // per request)", 8.4.3; FIX-1). `entitlementOf` (lib/auth/membership.ts) reads only the users row: a re-signup, or a
 // Gmail dot / +tag variant of an email that already had a trial, looked eligible, so Welcome, Plan and /pricing
 // offered "Start free trial" and a charge date, and the checkout (decideTrial, which does ask the ledger) then sent
-// `trial: false` and Dodo charged at once.
+// `trial: false` and the provider charged at once.
 //
 // One statement (LEDGER_PROBE_SQL on the email hash and the viewer's VERIFIED handles, carried on the viewer row), and
 // only when the row says eligible: members, trialists and lapsed members pay nothing. A probe that fails keeps the
