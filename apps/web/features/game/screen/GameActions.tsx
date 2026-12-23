@@ -223,6 +223,9 @@ function PrimaryActions({ variant, botActions }: { variant: "row" | "bar"; botAc
   const cls = variant === "row" ? "g-act g-grow" : "g-foot__btn";
   const cls2 = variant === "row" ? "g-act g-grow2" : "g-foot__btn";
   const sfx = variant === "bar" ? "-bar" : "";
+  // fix-r15 (staging 179a75a8): the friend joined but has not connected; there is no game to offer a draw in yet.
+  const joinedWaiting = useGame((g) => g.state.phase === "waiting" && g.state.staleAt !== undefined);
+  if (a === "waiting" && joinedWaiting) return null;
   switch (a) {
     case "online":
     case "waiting":

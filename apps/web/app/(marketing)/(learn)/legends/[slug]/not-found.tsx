@@ -2,6 +2,10 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { LearnScrollFrame } from "../../_lib/LearnFrame";
+import type { Metadata } from "next";
+
+// fix-r15 item 3: Next writes <meta name="robots" content="noindex"> on every 404 itself; a robots value here was a second tag.
+export const metadata: Metadata = { robots: null };
 
 export default function LegendNotFound() {
   return (

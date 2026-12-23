@@ -43,6 +43,8 @@ test.describe("friend game: the friend joined but never connected", { tag: p2("@
       await expect(a.byTestId("cancel-challenge")).toHaveCount(0);
       await expect(zone).not.toContainText("Send this link");
       await expect(a.page.getByTestId("player-sub-top").filter({ visible: true })).toHaveText("Joined · not connected yet");
+      // fix-r15: no game yet, so nothing to offer a draw in.
+      await expect(a.page.locator('[data-testid^="offer-draw-button"]')).toHaveCount(0);
     };
     await expectJoinedState();
 
@@ -75,5 +77,23 @@ test.describe("friend game: the friend joined but never connected", { tag: p2("@
     await expect(a.page.getByTestId("waiting-joined").filter({ visible: true })).toContainText("If they haven't connected by", { timeout: 30_000 });
     await a.waitPhase(/^(ended|over_)/, 60_000);
     await expect.poll(() => gameStatusOf(ref), { timeout: 30_000 }).toEqual({ status: "ABORTED", abortedBy: "stale" });
+    // fix-r15 (staging 179a75a8: "Game aborted · No first move within 30 s · New Game"): the designed Cancelled card with
+    // the true reason, live, after a reload, and on the friend's side.
+    const expectCancelled = async (who: typeof a, reason: RegExp) => {
+      const card = who.page.getByTestId("game-result").filter({ visible: true });
+      await expect(card.getByTestId("game-result-title")).toHaveText("Challenge cancelled", { timeout: 30_000 });
+      await expect(card.getByTestId("game-result-method")).toHaveText(reason);
+      await expect(card).toContainText("Cancelled");
+      await expect(card).not.toContainText("No first move");
+      await expect(card.getByTestId("cancelled-new-link")).toBeVisible();
+      await expect(card.getByTestId("cancelled-back-to-play")).toHaveAttribute("href", /^\/play(\?tab=friend)?$/);
+      await expect(card.getByTestId("aborted-new-game")).toHaveCount(0);
+    };
+    await expectCancelled(a, /joined but never connected, so it was cancelled after 30 minutes · not rated$/);
+    await a.page.reload();
+    await expectCancelled(a, /joined but never connected, so it was cancelled after 30 minutes · not rated$/);
+    await expect(a.page.getByTestId("game-result-method").filter({ visible: true })).not.toHaveText(/^You joined/);
+    await b.open(ref);
+    await expectCancelled(b, /^You joined but never connected, so it was cancelled after 30 minutes · not rated$/);
   });
 });

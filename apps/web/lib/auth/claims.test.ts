@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, test } from "node:test";
 import {
   CLAIM_KEYS,
   NEW_USER_CLAIMS,
@@ -161,4 +161,31 @@ describe("the paused claim (P10 §11.4, D6)", () => {
     assert.equal(await syncClerkClaimsDetailed(1n, d), "updated");
     assert.equal(calls.updates[0]![1].paused, false);
   });
+});
+
+// fix-r15 item 2 (staging 179a75a8): members in "Active, renewal being confirmed" (status active, the period end
+// passed, the renewal event not in yet) are entitled by the database rule, and the claims computed for them say so too;
+// claims written from another database (the shared Clerk development instance) understated them, and nothing re-synced.
+test("fix-r15: an active plan whose renewal is being confirmed computes entitled claims; understated claims are detected", async () => {
+  const { computeClaims, claimsUnderstate } = await import("./claims");
+  const now = new Date("2026-12-23T20:00:00Z");
+  const record = {
+    onboarded: true,
+    role: "USER",
+    subscriptionId: "sub_1",
+    subscriptionStatus: "active",
+    currentPeriodEnd: new Date("2026-12-20T00:00:00Z"),
+    cancelAtPeriodEnd: false,
+    trialStartedAt: null,
+    pausedFrom: null,
+    pausedUntil: null,
+  };
+  const want = computeClaims(record as never, now);
+  assert.equal(want.entitled, true, "renewal being confirmed is still entitled");
+  assert.equal(claimsUnderstate({ v: 1, role: "USER", lapsed: false, entitled: false, onboarded: true, trialUsed: false }, want), true);
+  assert.equal(claimsUnderstate({ ...want }, want), false);
+  assert.equal(claimsUnderstate(undefined, want), true, "no claims at all");
+  const lapsedWant = computeClaims({ ...record, subscriptionStatus: "expired" } as never, now);
+  assert.equal(claimsUnderstate({ ...want, entitled: true }, lapsedWant), false, "an over-granting hint is not healed here");
+  assert.equal(claimsUnderstate({ ...want, role: "USER" }, { ...want, role: "ADMIN" }), true);
 });

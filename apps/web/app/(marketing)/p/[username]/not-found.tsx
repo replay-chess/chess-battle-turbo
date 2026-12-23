@@ -3,6 +3,10 @@
 // screen brings P8's page-level one (as GuestProfile does).
 import { LearnQueryProvider } from "@/components/learn/LearnQueryProvider";
 import { PlayerNotFound } from "@/features/profile/PlayerNotFound";
+import type { Metadata } from "next";
+
+// fix-r15 item 3: Next writes <meta name="robots" content="noindex"> on every 404 itself; a robots value here was a second tag.
+export const metadata: Metadata = { robots: null };
 
 export default function GuestPlayerNotFound() {
   return (

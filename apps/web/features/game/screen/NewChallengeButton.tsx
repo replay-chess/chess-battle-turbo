@@ -15,7 +15,18 @@ import { useGame } from "./GameContext";
 import { useChallengesEnabled, usePositionSlug } from "./rechallengeContext";
 import { IconReload } from "./icons";
 
-export function NewChallengeButton({ name, testId = "new-challenge" }: { name: string; testId?: string }) {
+export function NewChallengeButton({
+  name,
+  testId = "new-challenge",
+  cancelled = false,
+  label: labelOverride,
+}: {
+  name: string;
+  testId?: string;
+  /** fix-r15: the Cancelled card's New Link (same game again, same colour; rechallengeOf `cancelled`). */
+  cancelled?: boolean;
+  label?: string;
+}) {
   const state = useGame((g) => g.state);
   const slug = usePositionSlug();
   const router = useRouter();
@@ -25,10 +36,10 @@ export function NewChallengeButton({ name, testId = "new-challenge" }: { name: s
   // The game page's server read of the flag; the client flag (the viewer payload in the cache) only where no page said.
   const flagOn = useFlag("play-hub-v3");
   const hubOn = useChallengesEnabled() ?? flagOn;
-  const rechallenge = rechallengeOf(state, slug);
+  const rechallenge = rechallengeOf(state, slug, { cancelled });
   if (!rechallenge) return null;
   const target = hubOn ? rechallenge : ({ kind: "hub", href: "/play" } as const);
-  const label = BUTTONS.newChallengeWith(name);
+  const label = labelOverride ?? BUTTONS.newChallengeWith(name);
   if (target.kind === "hub") {
     return (
       <Link className="g-act" href={target.href} style={{ minWidth: 0, whiteSpace: "normal" }} onClick={() => trackGame("game_over_cta", { cta: "new_challenge" })} data-testid={testId}>
