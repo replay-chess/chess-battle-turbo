@@ -8,6 +8,8 @@ import {
   trialFieldsFromSnapshot,
   trialDayNumber,
   decideTrial,
+  isSubscriptionInTrial,
+  NEVER_STARTED_STATUSES,
 } from "./trial-rules";
 
 const now = new Date("2026-11-01T12:00:00Z");
@@ -47,41 +49,43 @@ test("days left rounds up and never goes negative", () => {
   assert.equal(trialDaysLeft(null, now), 0);
 });
 
-test("first trial snapshot records start and end from Dodo dates", () => {
-  const fields = trialFieldsFromSnapshot(
-    { trialStartedAt: null },
-    { trial_period_days: 7, created_at: "2026-11-01T00:00:00Z", next_billing_date: "2026-11-08T00:00:00Z" },
-  );
-  assert.deepEqual(fields, {
+const TRIAL = { start: new Date("2026-11-01T00:00:00Z"), end: new Date("2026-11-08T00:00:00Z") };
+
+test("first trial snapshot records start and end from the snapshot's trial window", () => {
+  assert.deepEqual(trialFieldsFromSnapshot({ trialStartedAt: null }, { trial: TRIAL, status: "active" }), {
     trialStartedAt: new Date("2026-11-01T00:00:00Z"),
     trialEndsAt: new Date("2026-11-08T00:00:00Z"),
   });
+  // A caller without a status (no never-started check) records it too.
+  assert.deepEqual(trialFieldsFromSnapshot({ trialStartedAt: null }, { trial: TRIAL }), { trialStartedAt: TRIAL.start, trialEndsAt: TRIAL.end });
 });
 
 test("snapshot without a trial records nothing", () => {
-  assert.equal(
-    trialFieldsFromSnapshot({ trialStartedAt: null }, { trial_period_days: 0, next_billing_date: "2026-12-01T00:00:00Z" }),
-    null,
-  );
+  assert.equal(trialFieldsFromSnapshot({ trialStartedAt: null }, { trial: null, status: "active" }), null);
 });
 
 test("an already-recorded trial is never moved by later snapshots", () => {
-  assert.equal(
-    trialFieldsFromSnapshot(
-      { trialStartedAt: new Date("2026-10-01T00:00:00Z") },
-      { trial_period_days: 7, created_at: "2026-11-01T00:00:00Z", next_billing_date: "2026-11-08T00:00:00Z" },
-    ),
-    null,
-  );
+  assert.equal(trialFieldsFromSnapshot({ trialStartedAt: new Date("2026-10-01T00:00:00Z") }, { trial: TRIAL, status: "active" }), null);
 });
 
-test("a subscription is in trial only inside its trial window", async () => {
-  const { isSubscriptionInTrial } = await import("./trial-rules");
-  const created = "2026-11-01T00:00:00Z";
-  assert.equal(isSubscriptionInTrial({ trial_period_days: 7, created_at: created }, new Date("2026-11-05T00:00:00Z")), true);
-  assert.equal(isSubscriptionInTrial({ trial_period_days: 7, created_at: created }, new Date("2026-11-08T00:00:01Z")), false);
-  assert.equal(isSubscriptionInTrial({ trial_period_days: 0, created_at: created }, new Date("2026-11-02T00:00:00Z")), false);
-  assert.equal(isSubscriptionInTrial({ trial_period_days: 7, created_at: null }), false);
+test("a subscription that never started (failed, pending) records no trial, so the retry still gets one (FIX-2)", () => {
+  for (const status of ["failed", "pending"]) {
+    assert.ok(NEVER_STARTED_STATUSES.has(status), status);
+    assert.equal(trialFieldsFromSnapshot({ trialStartedAt: null }, { trial: TRIAL, status }), null, status);
+  }
+  // Every other status of a subscription that started records it (a revoked trial still used the trial).
+  for (const status of ["active", "past_due", "on_hold", "paused", "cancelled", "expired"]) {
+    assert.ok(trialFieldsFromSnapshot({ trialStartedAt: null }, { trial: TRIAL, status }), status);
+  }
+});
+
+test("a subscription is in trial only inside its trial window", () => {
+  assert.equal(isSubscriptionInTrial({ trial: TRIAL }, new Date("2026-11-05T00:00:00Z")), true);
+  assert.equal(isSubscriptionInTrial({ trial: TRIAL }, TRIAL.start), true, "the start instant is inside");
+  assert.equal(isSubscriptionInTrial({ trial: TRIAL }, TRIAL.end), false, "the end instant is outside");
+  assert.equal(isSubscriptionInTrial({ trial: TRIAL }, new Date("2026-11-08T00:00:01Z")), false);
+  assert.equal(isSubscriptionInTrial({ trial: TRIAL }, new Date("2026-10-31T23:59:59Z")), false);
+  assert.equal(isSubscriptionInTrial({ trial: null }, new Date("2026-11-02T00:00:00Z")), false);
 });
 
 // ── Phase 4 (plan 8.4.3): the ledger joins the eligibility rule ───────────────────────────────────────────────────

@@ -308,7 +308,8 @@ export async function applySubscriptionSnapshot(
     customerId: snapshot.customerId || undefined,
   };
   // A product we do not sell never grants the membership (another product of the provider account, a test product).
-  if (!resolveCatalogPlan(snapshot.productId)) {
+  const plan = resolveCatalogPlan(snapshot.productId);
+  if (!plan || plan.planKey === "lifetime") {
     log("warn", "[billing] snapshot for a product outside the catalogue ignored", { source: options.source, subscription: snapshot.subscriptionId });
     return { status: "foreign_product", changed: false };
   }
@@ -513,7 +514,7 @@ export async function applyLifetimeOrder(order: OrderSnapshot, options: ApplyOpt
       return { status: "applied", changed: false, userId: user.id, userRef: user.referenceId, entitlement: summary() };
     }
     const replaced: ReplacedSubscription | null =
-      grant && user.subscriptionId && !holdsThis && user.planInterval !== LIFETIME_INTERVAL
+      grant && user.subscriptionId && !holdsThis && user.planInterval !== LIFETIME_INTERVAL && isEntitled(user, now)
         ? { subscriptionId: user.subscriptionId, status: user.subscriptionStatus, currentPeriodEnd: user.currentPeriodEnd }
         : null;
     const written = await store.compareAndSet(user.id, storedAt, { ...data, subscriptionUpdatedAt: now });

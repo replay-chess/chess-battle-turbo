@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import * as nodeModule from "node:module";
 import { after, before, describe, it } from "node:test";
 import { PrismaClient } from "@repo/db";
+import type { BillingStatus, SubscriptionSnapshot } from "./providers/types";
 
 // entitlement.ts starts with `import "server-only"`, which only Next.js resolves. Stub it first.
 const STUB = "data:text/javascript,export%20%7B%7D";
@@ -29,35 +30,52 @@ const url = process.env.TEST_DATABASE_URL;
 describe("applySubscriptionSnapshot compare-and-set (Postgres)", { skip: url ? false : "TEST_DATABASE_URL not set" }, () => {
   let db: PrismaClient;
   let mod: typeof import("./entitlement");
+  let restoreProvider: () => void = () => {};
   const run = Date.now().toString(36);
   const email = `cas-int-${run}@example.test`;
   const customerId = `cus_int_${run}`;
   let userId: bigint;
+  let referenceId: string;
 
   before(async () => {
     db = new PrismaClient({ datasourceUrl: url });
     mod = await import("./entitlement");
+    // The catalogue comes from the configured adapter: the in-memory one, whose monthly product is this file's.
+    const { setBillingProviderForTests } = await import("./providers");
+    const { createMemoryProvider } = await import("./providers/memory");
+    restoreProvider = setBillingProviderForTests(createMemoryProvider({ products: { monthly: "pdt_int" } }));
     const user = await db.user.create({
       data: { googleId: `user_int_${run}`, email, name: "CAS Int", code: run.slice(-6).toUpperCase().padStart(6, "X") },
-      select: { id: true },
+      select: { id: true, referenceId: true },
     });
     userId = user.id;
+    referenceId = user.referenceId;
   });
 
   after(async () => {
+    restoreProvider();
     await db.user.deleteMany({ where: { email } });
     await db.$disconnect();
   });
 
-  const snapshot = (status: string, n: number) => ({
-    subscription_id: `sub_int_${run}`,
-    product_id: "pdt_int",
+  /** A neutral snapshot of the throwaway member's subscription; matched by our reference (the customer's external id). */
+  const snapshot = (status: BillingStatus, n: number): SubscriptionSnapshot => ({
+    subscriptionId: `sub_int_${run}`,
+    customerId,
+    customerRef: referenceId,
+    customerEmail: null,
+    productId: "pdt_int",
     status,
-    next_billing_date: new Date(Date.UTC(2027, 0, 1 + n)).toISOString(),
-    cancel_at_next_billing_date: false,
-    created_at: "2026-11-01T00:00:00Z",
-    payment_frequency_interval: "Month",
-    customer: { customer_id: customerId, email },
+    providerStatus: status,
+    currentPeriodEnd: new Date(Date.UTC(2027, 0, 1 + n)),
+    currentPeriodStart: new Date("2026-11-01T00:00:00Z"),
+    cancelAtPeriodEnd: false,
+    createdAt: new Date("2026-11-01T00:00:00Z"),
+    endedAt: null,
+    interval: "month",
+    trial: null,
+    providerTime: null,
+    metadata: {},
   });
 
   it("10 concurrent applies with shuffled event times: the row holds the newest", async () => {
@@ -71,7 +89,7 @@ describe("applySubscriptionSnapshot compare-and-set (Postgres)", { skip: url ? f
     const applyN = (n: number) =>
       mod.applySubscriptionSnapshot(
         snapshot(n === 9 ? "on_hold" : "active", n),
-        { source: "webhook", eventTime: new Date(base + n * 1000) },
+        { source: "webhook", eventTime: new Date(base + n * 1000), provider: "memory" },
         { store, log: () => {} },
       );
     const results = await Promise.all(order.map(applyN));
@@ -80,12 +98,14 @@ describe("applySubscriptionSnapshot compare-and-set (Postgres)", { skip: url ? f
     for (const n of retried) assert.notEqual((await applyN(n)).status, "error");
     const row = await db.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { subscriptionStatus: true, subscriptionSourceAt: true, currentPeriodEnd: true, dodoCustomerId: true },
+      select: { subscriptionStatus: true, subscriptionSourceAt: true, currentPeriodEnd: true, billingCustomerId: true, billingProvider: true, providerSubscriptionStatus: true },
     });
     assert.equal(row.subscriptionSourceAt?.getTime(), base + 9000, "the newest provider time is stored");
     assert.equal(row.subscriptionStatus, "on_hold");
     assert.equal(row.currentPeriodEnd?.toISOString(), new Date(Date.UTC(2027, 0, 10)).toISOString());
-    assert.equal(row.dodoCustomerId, customerId);
+    assert.equal(row.billingCustomerId, customerId, "the first match by our reference links the customer");
+    assert.equal(row.billingProvider, "memory");
+    assert.equal(row.providerSubscriptionStatus, "on_hold");
     assert.ok(results.every((r) => r.status !== "unmatched"));
   });
 
