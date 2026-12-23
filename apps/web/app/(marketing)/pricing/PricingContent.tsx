@@ -51,7 +51,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 export interface PricingContentProps {
   /** `success` after a checkout return. */
   checkout: string | null;
-  /** Dodo's `status` on the return URL; `failed` means no charge was made. */
+  /** An old checkout return's `status`; `failed` means no charge was made. */
   status: string | null;
   /** `required` when the paywall sent the visitor here. */
   reason: string | null;
@@ -80,7 +80,7 @@ export function PricingContent({
 }: PricingContentProps) {
   const router = useRouter();
 
-  // Dodo appends subscription_id, status and email to the return URL.
+  // A checkout return may carry ids and a status on the URL.
   // Treat the redirect as informational only; entitlement comes from the
   // subscription API and webhooks, never from these query parameters.
   const checkoutSuccess = checkout === "success" && status !== "failed";
@@ -107,7 +107,7 @@ export function PricingContent({
   const paymentUpdateNeeded = needsPaymentUpdate(subscription);
 
   // A checkout return that still lands here (a session created before phase 4) is handed to /checkout/activating,
-  // which confirms the activation (socket + poll + Dodo self-heal) and then continues to `redirect_url` (plan 4.9).
+  // which confirms the activation (socket + poll + provider self-heal) and then continues to `redirect_url` (plan 4.9).
   // This page no longer polls.
   useEffect(() => {
     if (!checkoutSuccess || redirected.current) return;

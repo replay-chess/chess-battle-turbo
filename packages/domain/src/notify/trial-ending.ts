@@ -14,7 +14,7 @@ export const TRIAL_BACKSTOP_TO_MS = 72 * HOUR_MS;
 export const TRIAL_ENDING_URL = "/settings/membership";
 const PLAN_NAME = "Coaching";
 /** Prices in cents (`BILLING_PLANS`, WEB/lib/billing/plans.ts; the unit test asserts they agree). */
-export const TRIAL_PLAN_PRICES = { monthly: 499, yearly: 5000 } as const;
+export const TRIAL_PLAN_PRICES = { monthly: 500, yearly: 5000 } as const;
 
 export function trialEndingRunAt(trialEndsAt: Date): Date {
   return new Date(trialEndsAt.getTime() - TRIAL_ENDING_LEAD_MS);
@@ -30,7 +30,7 @@ export function trialBackstopWindow(now: Date): { from: Date; to: Date } {
   return { from: new Date(now.getTime() + TRIAL_BACKSTOP_FROM_MS), to: new Date(now.getTime() + TRIAL_BACKSTOP_TO_MS) };
 }
 
-/** "$4.99" / "$50" (whole dollars drop ".00", the price style of the membership screens). */
+/** "$5" / "$4.50" (whole dollars drop ".00", the price style of the membership screens). */
 export function formatTrialPrice(cents: number): string {
   return cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
 }
@@ -76,8 +76,8 @@ export interface TrialSendRow {
   trialStartedAt: Date | null;
   trialEndsAt: Date | null;
   cancelAtPeriodEnd: boolean;
-  /** The current plan key and a scheduled change, to pick the price charged at the trial end. */
-  planKey: "monthly" | "yearly" | "legacy" | null;
+  /** The current plan key and a scheduled change, to pick the price charged at the trial end (lifetime never trials). */
+  planKey: "monthly" | "yearly" | "lifetime" | null;
   scheduledPlanKey?: string | null;
 }
 

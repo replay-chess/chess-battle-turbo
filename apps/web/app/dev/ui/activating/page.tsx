@@ -4,6 +4,7 @@
 //                              onboarding: the shared ActivationCard as DR/V3OnbActivating's panel uses it
 //   state=polling|success|stalled|failed
 //   trial=0                    a paid (non-trial) checkout: "Activating your membership…" / "Your membership is active."
+//   lifetime=1                 the one-time lifetime purchase ($200 once, no trial, "Paid once · no renewals")
 //   already=1                  success for a member who arrived without a checkout return (no countdown)
 //   stress=1                   a 20-character destination, the longest reference, a long wait (one-viewport checks at 150 %)
 import type { Metadata } from "next";
@@ -12,6 +13,7 @@ import { ActivationCard, type ActivationCardPhase } from "@/components/billing/A
 import { PlanSummaryAside } from "@/components/billing/PlanSummaryAside";
 import { ActivatingTopNav } from "@/app/checkout/activating/TopNav";
 import { GalleryFrame } from "../_components/Specimen";
+import { BILLING_PLANS, LIFETIME_PRODUCT, formatPrice } from "@/lib/billing/plans";
 
 export const metadata: Metadata = { title: "Activating Demo", robots: { index: false, follow: false } };
 
@@ -31,7 +33,10 @@ export default async function ActivatingDemoPage({ searchParams }: { searchParam
   const kind = one(p.kind) === "onboarding" ? "onboarding" : "checkout";
   if (!isState(state)) return <StateIndex />;
   const stress = one(p.stress) === "1";
-  const isTrial = one(p.trial) !== "0";
+  const lifetime = one(p.lifetime) === "1";
+  const isTrial = !lifetime && one(p.trial) !== "0";
+  // Catalogue prices (never typed here): the monthly plan, or the lifetime purchase.
+  const price = formatPrice(lifetime ? LIFETIME_PRODUCT.priceCents : BILLING_PLANS.monthly.priceCents);
   const already = one(p.already) === "1" && state === "success";
   const destination = stress ? "Tournament Qualifiers" : "Play";
   const card = (
@@ -42,7 +47,7 @@ export default async function ActivatingDemoPage({ searchParams }: { searchParam
       alreadyMember={already}
       chargeDateLabel="6 Nov"
       trialEndsLabel="5 Nov"
-      priceLabel="$4.99"
+      priceLabel={price}
       destinationLabel={destination}
       countdownSeconds={kind === "checkout" && !already ? 3 : null}
       reference={stress ? "sub_8F2KXQ9P…Q1" : "sub_8F2K…Q1"}
@@ -50,7 +55,7 @@ export default async function ActivatingDemoPage({ searchParams }: { searchParam
       supportHref="/contact?topic=billing&ref=sub_8F2K%E2%80%A6Q1"
       continueHref={kind === "checkout" ? "/play" : "/onboarding/done"}
       membershipHref="/pricing"
-      tryAgainHref="/pricing?checkout=failed&plan=monthly"
+      tryAgainHref={`/pricing?checkout=failed&plan=${lifetime ? "lifetime" : "monthly"}`}
       homeHref="/"
     />
   );
@@ -72,7 +77,7 @@ export default async function ActivatingDemoPage({ searchParams }: { searchParam
           {card}
           <PlanSummaryAside
             isTrial={isTrial}
-            interval="month"
+            interval={lifetime ? null : "month"}
             chargeDateLabel="6 Nov"
             destinationLabel={destination}
             showReturn={state === "polling" || state === "stalled"}

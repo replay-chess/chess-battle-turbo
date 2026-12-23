@@ -9,6 +9,7 @@ import type { ActivationData, ActivationQuery } from "@repo/contracts/http/billi
 import { ActivationCard } from "@/components/billing/ActivationCard";
 import { PlanSummaryAside } from "@/components/billing/PlanSummaryAside";
 import { priceLabel, shortDateLabel, waitedLabel } from "@/lib/billing/activation-copy";
+import { LIFETIME_PRODUCT, formatPrice } from "@/lib/billing/plans";
 import { countdownSeconds } from "@/lib/billing/activation-machine";
 import { eventSourceOf, trackBilling } from "@/lib/billing/telemetry";
 import { useActivation } from "@/lib/billing/useActivation";
@@ -18,7 +19,8 @@ export type ActivatingViewProps = {
   initial: ActivationData;
   isReturn: boolean;
   source: string | null;
-  plan: "monthly" | "yearly" | null;
+  /** The checkout's product from the return URL, when known (`lifetime`: the one-time purchase). */
+  plan: "monthly" | "yearly" | "lifetime" | null;
   destination: string;
   destinationLabel: string;
   timeZone: string;
@@ -38,12 +40,14 @@ export function ActivatingView(props: ActivatingViewProps) {
     if (state.navigate) router.replace(props.destination);
   }, [state.navigate, router, props.destination]);
 
-  const isTrial = isTrialActivation(data);
+  // The lifetime purchase (DESIGN "Lifetime"): no trial, no interval, nothing renews.
+  const lifetime = data.plan?.lifetime === true || (!data.plan && props.plan === "lifetime");
+  const isTrial = !lifetime && isTrialActivation(data);
   const chargeDateLabel = shortDateLabel(data.trial.chargeDate ?? data.trial.endsAt, props.timeZone);
   const trialEndsLabel = data.trial.endsAt ? shortDateLabel(new Date(Date.parse(data.trial.endsAt) - 86_400_000), props.timeZone) : null;
-  const interval = data.plan?.interval ?? (props.plan === "yearly" ? "year" : "month");
-  const price = priceLabel(interval, data.plan?.priceCents ?? null).price;
-  const plan = props.plan ?? (data.plan?.interval === "year" ? "yearly" : data.plan ? "monthly" : null);
+  const interval = lifetime ? null : (data.plan?.interval ?? (props.plan === "yearly" ? "year" : "month"));
+  const price = interval === null ? formatPrice(data.plan?.priceCents ?? LIFETIME_PRODUCT.priceCents) : priceLabel(interval, data.plan?.priceCents ?? null).price;
+  const plan = props.plan ?? (lifetime ? "lifetime" : data.plan?.interval === "year" ? "yearly" : data.plan ? "monthly" : null);
   const source = eventSourceOf(props.source);
 
   return (
@@ -77,7 +81,7 @@ export function ActivatingView(props: ActivatingViewProps) {
           interval={interval}
           priceCents={data.plan?.priceCents ?? null}
           chargeDateLabel={chargeDateLabel}
-          renewsLabel={data.entitlement.entitled && !isTrial ? shortDateLabel(data.entitlement.currentPeriodEnd, props.timeZone) : null}
+          renewsLabel={data.entitlement.entitled && !isTrial && !lifetime ? shortDateLabel(data.entitlement.currentPeriodEnd, props.timeZone) : null}
           destinationLabel={props.destinationLabel}
           showReturn={state.phase === "polling" || state.phase === "stalled"}
         />

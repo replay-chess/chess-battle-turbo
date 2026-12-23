@@ -7,18 +7,20 @@
 // One viewport (the shell carries `data-rc-lock`): the page is a scrolling panel plus, below 900 px, the bottom CTA
 // bar, like the boards' frames.
 // - Desktop, iPad landscape and 1440×900 at 80–150 % zoom (≥ 900 px wide): banner → h1 + sub | Monthly/Yearly → the comparison table (price column
-//   with the CTA) → the four questions in two columns → the hint line; centred (`justify-content: safe center`), the
+//   with the CTA) → the lifetime row → the four questions in two columns → the hint line; centred (`justify-content: safe center`), the
 //   panel scrolls only as a fallback.
-// - iPad portrait: banner, h1, toggle, the "How it works" and plan cards side by side, the questions, the hint, the
-//   footer; the bottom bar.
-// - Phone: banner, h1, toggle, the plan card, the "How it works" card, the hint, the footer; the bottom bar.
+// - iPad portrait: banner, h1, toggle, the "How it works" and plan cards side by side, the lifetime row, the
+//   questions, the hint, the footer; the bottom bar.
+// - Phone: banner, h1, toggle, the plan card, the "How it works" card, the lifetime row, the hint, the footer; the
+//   bottom bar.
 import Link from "next/link";
 import { PlanToggle } from "@/components/billing/PlanToggle";
-import { PLAN_FEATURE_ROWS, planPriceNote } from "@/lib/billing/copy";
+import { PLAN_FEATURE_ROWS, PRICES_TAX_LINE, planPriceNote } from "@/lib/billing/copy";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 import type { PlanKey } from "@/lib/billing/plans";
 import { isMemberBase, pricingHeadline, type MembershipSummary as Summary, type PricingState } from "@/lib/billing/pricing-state";
 import { FeatureDetail, FeatureTable } from "./FeatureTable";
+import { LifetimeOfferRow, type LifetimeModel } from "./LifetimeOfferRow";
 import { MembershipSummary } from "./MembershipSummary";
 import { MobileCtaBar } from "./MobileCtaBar";
 import { PlanColumn, priceParts, type CtaModel } from "./PlanColumn";
@@ -35,7 +37,9 @@ const STEPS = [
 export type PricingViewProps = {
   state: PricingState;
   model: CtaModel;
-  /** Member or legacy: the plan they hold. */
+  /** The lifetime offer under the plans (owned, or its CTA). */
+  lifetime: LifetimeModel;
+  /** Member (subscription or lifetime): the plan they hold. */
   membership: Summary | null;
   banner: Omit<PricingBannerProps, "kind">;
   onPlanChange: (plan: PlanKey) => void;
@@ -60,7 +64,7 @@ function Hint() {
   );
 }
 
-export function PricingView({ state, model, membership, banner, onPlanChange, onFaqOpen, footer, live = true }: PricingViewProps) {
+export function PricingView({ state, model, lifetime, membership, banner, onPlanChange, onFaqOpen, footer, live = true }: PricingViewProps) {
   const member = isMemberBase(state.base) && membership !== null;
   // A member base always comes with its summary; without one the page falls back to the non-member copy.
   const headline = pricingHeadline(member || !isMemberBase(state.base) ? state.base : "logged_out");
@@ -150,9 +154,13 @@ export function PricingView({ state, model, membership, banner, onPlanChange, on
                   </li>
                 ))}
               </ol>
-              <span className="text-xs text-cb-text-soft">Everything is included from day one. Try it free for {TRIAL_DAYS} days; a card is needed at checkout.</span>
+              <span className="text-xs text-cb-text-soft">
+                Everything is included from day one. Try it free for {TRIAL_DAYS} days; a card is needed at checkout. {PRICES_TAX_LINE}
+              </span>
             </section>
           </div>
+
+          <LifetimeOfferRow model={lifetime} />
 
           {/* One row of four below 940 px of height. Never hidden (FIX-1, verify-1 UI m3: at 150 % zoom the four questions
               vanished): on a short screen the pricing panel scrolls, the document still does not. */}

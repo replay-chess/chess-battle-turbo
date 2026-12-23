@@ -2,8 +2,9 @@
 
 // The Switch plan dialog (phase-10 plan §4.16, §5.2 "Switch modal", §8.3; board DR/V4PlanSwitch.dc.html). A dialog on
 // desktop and iPad landscape, a bottom sheet on phones (ResponsiveDialog). States: loading_preview → preview (the
-// provider's amount, never a client recomputation) | preview_unavailable (4 s timeout / 5xx: the local estimate,
-// §8.3) | downgrade (yearly → monthly at renewal, no preview call) | trial (nothing today, no preview call) |
+// provider's exact amount, when it has one; never a client recomputation) | preview_unavailable (the local estimate,
+// §8.3: "About $X today", the exact amount on the receipt; the normal upgrade state with a provider that has no
+// proration preview, which answers `preview: null`, and the fallback on a 4 s timeout / 5xx) | downgrade (yearly → monthly at renewal, no preview call) | trial (nothing today, no preview call) |
 // same_plan (disabled) | confirming | error (402 payment_update_required, 409 payment_declined with the provider's
 // message) | done. The amount region is `aria-live=polite`. Loaded with next/dynamic when opened (§9.4).
 import { useEffect, useRef, useState } from "react";
@@ -26,8 +27,8 @@ import {
   switchDowngradeText,
   switchErrorText,
   switchPreviewNote,
+  switchEstimateText,
   switchTrialText,
-  switchUnavailableText,
   type DateCtx,
 } from "./copy";
 import { adoptMembership, changePlan, newIdempotencyKey, previewQuery, type SwitchTarget } from "./data";
@@ -123,11 +124,15 @@ export function PlanSwitchDialog({ open, onOpenChange, view, to, ctx, card, retu
   else if (kind === "trial") state = "trial";
   else if (kind === "downgrade") state = "downgrade";
   else if (preview.isPending) state = "loading_preview";
-  else if (preview.isError) state = "preview_unavailable";
+  // No exact amount (an error, or the provider's answer without a preview): the estimate.
+  else if (preview.isError || !preview.data?.preview) state = "preview_unavailable";
   else state = "preview";
 
   const previewData = demo ? (demo.preview ?? null) : (preview.data ?? null);
   const estimate = localEstimate(view, target, now);
+  // The server's estimate when it sent one (same formula, its clock), else the local one.
+  const estimateCents = previewData?.estimate?.amountCents ?? estimate?.estimateCents ?? null;
+  const estimateText = switchEstimateText(estimate?.creditDollarsRounded ?? 0, target, estimateCents);
   const charge = previewData?.preview?.immediateChargeCents ?? null;
   const targetPrice = BILLING_PLANS[target].priceCents;
   const credit = charge !== null ? Math.max(0, targetPrice - charge) : null;
@@ -236,8 +241,11 @@ export function PlanSwitchDialog({ open, onOpenChange, view, to, ctx, card, retu
               ) : null}
               {state === "preview_unavailable" ? (
                 <>
-                  <span className="font-medium">Preview unavailable.</span>
-                  <span className="text-cb-text-soft">{switchUnavailableText(estimate?.creditDollarsRounded ?? 0, target)}</span>
+                  <span className="mb-label">{SWITCH.dueToday}</span>
+                  <span className="mb-num text-[1.375rem] leading-tight" data-testid="mb-switch-estimate">
+                    {estimateText.amount}
+                  </span>
+                  <span className="text-sm text-cb-text-soft">{estimateText.body}</span>
                 </>
               ) : null}
               {state === "same_plan" ? <span>{SWITCH.samePlan}</span> : null}

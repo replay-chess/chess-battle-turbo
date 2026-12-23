@@ -12,9 +12,10 @@
 // - the return target's label for the required banner (`qk.returnTarget`);
 // - checkout: `POST /api/checkout` (P4's `useStartCheckout`, Idempotency-Key, provider-neutral) with `source`
 //   pricing/paywall/renew and the return path through /checkout/activating. 409 → me invalidated → the member view;
-//   402 payment_update_required → the billing portal (the hook); 503 not_configured, 429 and the rest → inline.
-// Telemetry (§10.1): pricing_viewed, paywall_shown, pricing_plan_toggled, pricing_cta_clicked, pricing_faq_opened
-// (P4's checkout_start_failed is sent by the hook).
+//   402 payment_update_required → the billing portal (the hook); 503 not_configured, 429 and the rest → inline. The
+//   lifetime row starts the same checkout with plan `lifetime` (its own mutation, so each CTA spins on its own).
+// Telemetry (§10.1): pricing_viewed, paywall_shown, pricing_plan_toggled, pricing_cta_clicked (plan monthly, yearly or
+// lifetime), pricing_faq_opened (P4's checkout_start_failed is sent by the hook).
 import { useManageBilling } from "@/lib/billing/useManageBilling";
 import { useAuth } from "@clerk/nextjs";
 import { useQuery } from "@tanstack/react-query";
@@ -28,12 +29,13 @@ import { useStartCheckout } from "@/lib/api/mutations/billing";
 import { meQuery } from "@/lib/api/queries/me";
 import { CHECKOUT_RETURN_PARAMS, pricingCheckoutReturnPath } from "@/lib/billing/client";
 import { formatShortDate } from "@/lib/billing/copy";
-import type { PlanKey } from "@/lib/billing/plans";
+import type { PlanKey, ProductKey } from "@/lib/billing/plans";
 import {
   derivePricingState,
   endedOnLabel,
   goBackHref,
   isMemberBase,
+  lifetimeOffer,
   membershipSummary,
   pricingCheckoutSource,
   pricingCta,
@@ -42,6 +44,7 @@ import {
 } from "@/lib/billing/pricing-state";
 import { trackPricing } from "@/lib/billing/public-telemetry";
 import { isAllowedReturnPath } from "@/lib/billing/return-url";
+import type { LifetimeModel } from "./LifetimeOfferRow";
 import type { CtaModel } from "./PlanColumn";
 import { PricingView } from "./PricingView";
 import { useReturnLabel } from "./useReturnLabel";
@@ -147,12 +150,13 @@ export function PricingStateIsland({ footer }: { footer?: React.ReactNode }) {
   const target = useReturnLabel(state.banner === "required" ? redirectUrl : null);
 
   const checkout = useStartCheckout();
-  const startCheckout = () => {
-    trackPricing("pricing_cta_clicked", { state: state.base, plan: state.plan });
+  const lifetimeCheckout = useStartCheckout();
+  const start = (mutation: typeof checkout, plan: ProductKey) => {
+    trackPricing("pricing_cta_clicked", { state: state.base, plan });
     const here = `${window.location.pathname}${window.location.search}`;
     const theme = resolvedTheme === "dark" || resolvedTheme === "light" ? resolvedTheme : "system";
-    checkout.mutate(
-      { plan: state.plan, source: pricingCheckoutSource(state), returnPath: pricingCheckoutReturnPath(redirectUrl, here), theme },
+    mutation.mutate(
+      { plan, source: pricingCheckoutSource(state), returnPath: pricingCheckoutReturnPath(redirectUrl, here), theme },
       {
         onError: (err) => {
           // The session ended between the page view and the click: sign in, then come back to this pricing view.
@@ -163,6 +167,7 @@ export function PricingStateIsland({ footer }: { footer?: React.ReactNode }) {
       },
     );
   };
+  const startCheckout = () => start(checkout, state.plan);
 
   // Telemetry: one pricing_viewed per page view, once the state is known; paywall_shown for required/ended.
   const viewed = useRef(false);
@@ -204,12 +209,19 @@ export function PricingStateIsland({ footer }: { footer?: React.ReactNode }) {
     staticRender: false,
     error: checkout.isError ? <CheckoutError error={checkout.error} onReady={() => checkout.reset()} /> : null,
   };
+  const lifetime: LifetimeModel = {
+    offer: lifetimeOffer(state, me.data ?? null, redirectUrl),
+    pending: lifetimeCheckout.isPending,
+    onCheckout: () => start(lifetimeCheckout, "lifetime"),
+    error: lifetimeCheckout.isError ? <CheckoutError error={lifetimeCheckout.error} onReady={() => lifetimeCheckout.reset()} /> : null,
+  };
   const membership = isMemberBase(state.base) && me.data ? membershipSummary(me.data.entitlement, shortDate) : null;
 
   return (
     <PricingView
       state={state}
       model={model}
+      lifetime={lifetime}
       membership={membership}
       onPlanChange={onPlanChange}
       onFaqOpen={(id) => trackPricing("pricing_faq_opened", { question_id: id })}
@@ -242,6 +254,7 @@ export function PricingFallback({ footer }: { footer?: React.ReactNode }) {
     <PricingView
       state={state}
       model={{ cta: pricingCta(state, null, null), plan: state.plan, pending: false, onCheckout: noop, onHover: noop, staticRender: true, error: null }}
+      lifetime={{ offer: lifetimeOffer(state, null, null), pending: false, onCheckout: noop, error: null }}
       membership={null}
       onPlanChange={noop}
       footer={footer}

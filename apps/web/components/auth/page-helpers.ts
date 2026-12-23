@@ -43,7 +43,7 @@ export function closeHrefFor(returnPath: string | null): string {
   return cls === "public" || cls === "public_static" ? returnPath : "/";
 }
 
-/** "7 days free, then $4.99 a month or $50 a year. A card is needed at checkout; one trial per person." (plan S12) */
+/** "7 days free, then $5 a month or $50 a year. A card is needed at checkout; one trial per person." (plan S12) */
 export function signUpPriceLine(): string {
   return `${TRIAL_DAYS} days free, then ${formatPrice(BILLING_PLANS.monthly.priceCents)} a month or ${formatPrice(BILLING_PLANS.yearly.priceCents)} a year. A card is needed at checkout; one trial per person.`;
 }

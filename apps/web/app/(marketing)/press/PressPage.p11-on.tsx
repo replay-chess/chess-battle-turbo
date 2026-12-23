@@ -6,14 +6,14 @@
 import { OwnerContent, ownerContentOf } from "@/components/marketing/OwnerContent";
 import { MKT_LABEL } from "@/components/marketing/styles";
 import { SUPPORT_EMAIL } from "@/lib/billing/copy";
-import { BILLING_PLANS, formatPrice } from "@/lib/billing/plans";
+import { BILLING_PLANS, LIFETIME_PRODUCT, formatPrice } from "@/lib/billing/plans";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 import { BASE_URL, safeJsonLd } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import { CopyText } from "./_components/CopyText";
 import { DirectoryBadges } from "./_components/DirectoryBadges";
 
-const PRICE = `${formatPrice(BILLING_PLANS.monthly.priceCents)} a month or ${formatPrice(BILLING_PLANS.yearly.priceCents)} a year, ${TRIAL_DAYS}-day free trial`;
+const PRICE = `${formatPrice(BILLING_PLANS.monthly.priceCents)} a month or ${formatPrice(BILLING_PLANS.yearly.priceCents)} a year, ${TRIAL_DAYS}-day free trial; or ${formatPrice(LIFETIME_PRODUCT.priceCents)} once for lifetime access`;
 
 const FACTS = [
   { label: "Name", value: "ReplayChess" },

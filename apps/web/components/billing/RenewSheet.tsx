@@ -17,7 +17,7 @@ import { BILLING_PLANS, formatPrice } from "@/lib/billing/plans";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 import { cn } from "@/lib/utils";
 
-/** "$4.99 / month": the default plan's price as the coach board writes it. */
+/** "$5 / month": the default plan's price as the coach board writes it. */
 export const DEFAULT_RENEW_PRICE_LABEL = `${formatPrice(BILLING_PLANS.monthly.priceCents)} / month`;
 
 /** The update-payment target until P10's `POST /api/billing/portal` (WEB/app/api/customer-portal/route.ts). */
@@ -100,7 +100,7 @@ export type RenewSheetProps = {
   redirectUrl: string;
   /** Rows under the primary action, in order. */
   secondary?: readonly RenewSheetSecondary[];
-  /** Default `DEFAULT_RENEW_PRICE_LABEL`; legacy members pass their grandfathered plan's label. */
+  /** Default `DEFAULT_RENEW_PRICE_LABEL`; a caller that knows the member's own plan passes its label. */
   priceLabel?: string;
   /** Runs before the primary link navigates (telemetry). */
   onPrimary?: () => void;

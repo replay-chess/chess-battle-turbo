@@ -12,9 +12,11 @@
 import { MANAGE_BILLING } from "./manage-billing";
 import { pagelessSettings } from "@/lib/p11/settings-adapter";
 import type { Entitlement, MeUser } from "@repo/contracts/http/me";
-import { BILLING_PLANS, DEFAULT_PLAN, LEGACY_PLAYER_PRICE_CENTS, formatPrice, isPlanKey, type PlanKey } from "./plans";
+import { LIFETIME_COPY } from "./copy";
+import { BILLING_PLANS, DEFAULT_PLAN, LIFETIME_PRODUCT, formatPrice, isPlanKey, type PlanKey } from "./plans";
 
-export type PricingBase = "logged_out" | "logged_in" | "trial_used" | "member" | "legacy";
+/** `lifetime`: the member holds the one-time lifetime purchase (DESIGN "Lifetime"). */
+export type PricingBase = "logged_out" | "logged_in" | "trial_used" | "member" | "lifetime";
 export type PricingBanner = null | "required" | "checkout_failed" | "payment_issue" | "ended" | "already_member";
 export type MeStatus = "idle" | "loading" | "error" | "success";
 
@@ -57,7 +59,7 @@ export function planFromQuery(raw: string | null | undefined): PlanKey {
   return isPlanKey(raw) ? raw : DEFAULT_PLAN;
 }
 
-/** `checkout=failed`, or the legacy Dodo return `status=failed`. */
+/** `checkout=failed`, or an old provider return's `status=failed`. */
 export function checkoutFailed(query: PricingQuery): boolean {
   return query.checkout === "failed" || query.status === "failed";
 }
@@ -72,6 +74,11 @@ function anonymousBanner(query: PricingQuery): PricingBanner {
 /** True when the viewer holds a plan by billing truth (the entitlement's state, or its `entitled` flag). */
 function holdsPlan(e: PricingViewer["entitlement"]): boolean {
   return e.entitled || ENTITLED_STATES.has(e.state);
+}
+
+/** The member base of a viewer who holds a plan: the lifetime purchase, or a subscription. */
+function memberBase(e: PricingViewer["entitlement"]): "member" | "lifetime" {
+  return e.planKey === "lifetime" ? "lifetime" : "member";
 }
 
 export function derivePricingState(input: PricingStateInput): PricingState {
@@ -94,9 +101,8 @@ export function derivePricingState(input: PricingStateInput): PricingState {
 
   // Admin and BILLING_PAYWALL=off: route() lets them through, so the page shows the member view with a dev tag.
   if (me.user.role === "admin" || e.paywall === false) {
-    const legacy = e.planKey === "legacy" && holdsPlan(e);
     return {
-      base: legacy ? "legacy" : "member",
+      base: holdsPlan(e) ? memberBase(e) : "member",
       banner: e.paymentIssue ? "payment_issue" : stale402 ? "already_member" : null,
       plan,
       resolving: false,
@@ -106,7 +112,7 @@ export function derivePricingState(input: PricingStateInput): PricingState {
 
   if (holdsPlan(e)) {
     return {
-      base: e.planKey === "legacy" ? "legacy" : "member",
+      base: memberBase(e),
       banner: e.paymentIssue ? "payment_issue" : stale402 ? "already_member" : null,
       plan,
       resolving: false,
@@ -130,8 +136,8 @@ export function derivePricingState(input: PricingStateInput): PricingState {
 }
 
 /** True for the two bases that draw the membership summary instead of the plan CTA. */
-export function isMemberBase(base: PricingBase): base is "member" | "legacy" {
-  return base === "member" || base === "legacy";
+export function isMemberBase(base: PricingBase): base is "member" | "lifetime" {
+  return base === "member" || base === "lifetime";
 }
 
 export type PricingCta =
@@ -141,7 +147,7 @@ export type PricingCta =
   | { kind: "checkout"; label: string; trial: boolean }
   /** Signed in, not onboarded: the onboarding plan step (pub Q18). */
   | { kind: "onboarding"; href: string; label: string; trial: boolean }
-  /** Member or legacy: Manage Billing. */
+  /** Member (subscription or lifetime): Manage Billing. */
   | { kind: "manage"; href: string; label: string }
   /** Viewer still resolving. */
   | { kind: "skeleton" };
@@ -169,6 +175,35 @@ export function pricingCta(state: PricingState, me: PricingViewer | null, redire
   return { kind: "checkout", label, trial };
 }
 
+/**
+ * The lifetime offer under the plan comparison (owner decision with the billing provider move: US$200 once, no trial,
+ * no renewals). A lifetime member sees that they have it and no buy button; an entitled subscriber may buy it (the
+ * subscription is cancelled now and the unused days of its last payment refunded, DESIGN "Lifetime"); everyone else
+ * sees it beside the trial offer. The checkout is the same `POST /api/checkout` with plan `lifetime`.
+ */
+export type LifetimeOffer =
+  | { kind: "skeleton" }
+  | { kind: "owned"; label: string }
+  | { kind: "sign_up"; href: string; label: string; note: string }
+  | { kind: "onboarding"; href: string; label: string; note: string }
+  | { kind: "checkout"; label: string; note: string };
+
+export function lifetimeOffer(state: PricingState, me: PricingViewer | null, redirectUrl: string | null): LifetimeOffer {
+  if (state.resolving) return { kind: "skeleton" };
+  if (state.base === "lifetime") return { kind: "owned", label: LIFETIME_COPY.owned };
+  const label = LIFETIME_COPY.cta;
+  if (state.base === "logged_out") {
+    const params = new URLSearchParams({ plan: "lifetime", source: "pricing" });
+    if (redirectUrl) params.set("redirect_url", redirectUrl);
+    return { kind: "sign_up", href: `/sign-up?${params.toString()}`, label, note: LIFETIME_COPY.noTrial };
+  }
+  const plan = me?.entitlement.planKey;
+  const subscriber = state.base === "member" && (plan === "monthly" || plan === "yearly");
+  const note = subscriber ? LIFETIME_COPY.switchNote : LIFETIME_COPY.noTrial;
+  if (me && !me.user.onboarded) return { kind: "onboarding", href: "/onboarding?plan=lifetime", label, note };
+  return { kind: "checkout", label, note };
+}
+
 /** The checkout `source` for this page view (CT http/billing CHECKOUT_SOURCES). */
 export function pricingCheckoutSource(state: PricingState): "pricing" | "paywall" | "renew" {
   if (state.banner === "ended") return "renew";
@@ -180,6 +215,7 @@ export type PricingHeadline = { h1: string; sub: string };
 
 /** h1 and sub-line (V3Pricing `{{sub}}`): the trial copy until the trial is used, the member heading for members. */
 export function pricingHeadline(base: PricingBase): PricingHeadline {
+  if (base === "lifetime") return { h1: "Your membership", sub: "Lifetime access, everything included. Nothing renews." };
   if (isMemberBase(base)) return { h1: "Your membership", sub: "One membership, everything included. Cancel any time." };
   if (base === "trial_used") return { h1: "Coaching built from your own games.", sub: "One membership, everything included. Cancel any time." };
   return {
@@ -244,25 +280,28 @@ export function goBackHref(redirectUrl: string | null, opts: { accountV3?: boole
 }
 
 export type MembershipSummary = {
-  /** "$4.99" / "$50" / "$8" (a legacy member's own price, never today's). */
+  /** "$5" / "$50" / "$200" (the price the member pays, from the entitlement when known). */
   price: string;
-  /** "/ month" or "/ year". */
+  /** "/ month", "/ year" or "once" (lifetime). */
   per: string;
-  /** "Monthly · renews 12 Nov", "Original plan, billed monthly · renews 12 Nov", "Trial · 5 days left". */
+  /** "Monthly · renews 12 Nov", "Lifetime · paid once", "Trial · 5 days left". */
   line: string;
-  /** Trials only: "First charge $4.99 on 6 Nov". */
+  /** Trials only: "First charge $5 on 6 Nov". */
   note: string | null;
 };
 
 /**
- * The member column (V3Pricing `member` / `legacy`; plan S2 `member`): the plan the viewer holds, its renewal (or end)
+ * The member column (V3Pricing `member`; plan S2 `member`; and the lifetime purchase): the plan the viewer holds, its renewal (or end)
  * date, and during a trial the days left and the first charge (`trialMembershipCopy`). `formatDate` renders a date as
  * "12 Nov" in the viewer's zone (the island runs on the client only).
  */
 export function membershipSummary(e: PricingViewer["entitlement"], formatDate: (iso: string) => string | null): MembershipSummary {
-  const legacy = e.planKey === "legacy";
+  if (e.planKey === "lifetime") {
+    // Nothing renews: no date, no trial line (lifetime has no trial).
+    return { price: formatPrice(e.priceCents ?? LIFETIME_PRODUCT.priceCents), per: LIFETIME_COPY.per, line: "Lifetime · paid once", note: null };
+  }
   const yearly = e.interval === "year" || e.planKey === "yearly";
-  const cents = e.priceCents ?? (legacy ? LEGACY_PLAYER_PRICE_CENTS : yearly ? BILLING_PLANS.yearly.priceCents : BILLING_PLANS.monthly.priceCents);
+  const cents = e.priceCents ?? (yearly ? BILLING_PLANS.yearly.priceCents : BILLING_PLANS.monthly.priceCents);
   const price = formatPrice(cents);
   const per = yearly ? "/ year" : "/ month";
   const date = e.currentPeriodEnd ? formatDate(e.currentPeriodEnd) : null;
@@ -277,7 +316,6 @@ export function membershipSummary(e: PricingViewer["entitlement"], formatDate: (
       note: ends ? (e.cancelAtPeriodEnd ? `Trial ends ${ends}. You won't be charged.` : `First charge ${price} on ${ends}`) : null,
     };
   }
-  if (legacy) return { price, per: "/ month", line: `Original plan, billed monthly${when}`, note: null };
   return { price, per, line: `${yearly ? "Yearly" : "Monthly"}${when}`, note: null };
 }
 

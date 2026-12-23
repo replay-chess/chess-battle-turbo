@@ -18,10 +18,10 @@ describe("ctaTarget", () => {
   it("follows the plan's visitor table", () => {
     assert.deepEqual(ctaTarget("out", SPEC), { label: "Start 7-day Free Trial", href: `${SIGN_UP_PATH}?redirect_url=${BACK}` });
     assert.deepEqual(ctaTarget("none", SPEC), { label: "Start 7-day Free Trial", href: `/pricing?reason=required&redirect_url=${BACK}` });
-    assert.deepEqual(ctaTarget("lapsed", SPEC), { label: "Renew · $4.99/month", href: `/pricing?reason=ended&redirect_url=${BACK}` });
+    assert.deepEqual(ctaTarget("lapsed", SPEC), { label: "Renew · $5/month", href: `/pricing?reason=ended&redirect_url=${BACK}` });
     assert.deepEqual(ctaTarget("member", SPEC), { label: "Play This Position", href: SPEC.memberHref });
     assert.equal(TRIAL_CTA_LABEL, "Start 7-day Free Trial");
-    assert.equal(RENEW_CTA_LABEL, "Renew · $4.99/month", "the price comes from BILLING_PLANS");
+    assert.equal(RENEW_CTA_LABEL, "Renew · $5/month", "the price comes from BILLING_PLANS");
   });
 
   it("returns to `returnTo` when given and takes per-visitor label overrides", () => {

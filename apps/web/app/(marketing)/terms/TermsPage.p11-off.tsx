@@ -2,6 +2,11 @@
 
 import { LegalPageLayout } from "@/app/components/LegalPageLayout";
 import { LegacyPublicPage } from "@/components/marketing/LegacyPublicPage";
+import { MONEY_BACK_DAYS, PRICES_TAX_LINE, SUPPORT_EMAIL } from "@/lib/billing/copy";
+import { LIFETIME_PRODUCT, formatPrice } from "@/lib/billing/plans";
+import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
+
+const PROVIDER = BILLING_PROVIDER_INFO.displayName;
 
 const sections = [
   {
@@ -123,7 +128,11 @@ const sections = [
       <>
         <p>
           Certain features of the Platform require a paid subscription. By subscribing, you agree to pay the applicable
-          fees as described on our pricing page. All fees are quoted in US dollars unless otherwise stated.
+          fees as described on our pricing page. {PRICES_TAX_LINE}
+        </p>
+        <p>
+          Orders are processed by {PROVIDER}, our online reseller and merchant of record, which takes the payment and
+          handles sales tax and VAT, receipts and refunds. {PROVIDER}&apos;s buyer terms also apply to your purchase.
         </p>
         <p>
           Subscriptions automatically renew at the end of each billing period unless cancelled. You may cancel your
@@ -131,8 +140,13 @@ const sections = [
           billing period.
         </p>
         <p>
-          We offer a 30-day money-back guarantee for new subscriptions. Refund requests after 30 days will be reviewed
-          on a case-by-case basis.
+          Lifetime access ({formatPrice(LIFETIME_PRODUCT.priceCents)}): you pay once. There are no renewals, and access
+          lasts for the life of the service.
+        </p>
+        <p>
+          {MONEY_BACK_DAYS}-day money-back guarantee: you can ask for a full refund within {MONEY_BACK_DAYS} days of the
+          first paid charge of a membership (when a trial converts, or at a purchase without a trial, lifetime access
+          included), once per person. Write to {SUPPORT_EMAIL}. The refund ends access to the membership it refunds.
         </p>
       </>
     ),

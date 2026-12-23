@@ -8,6 +8,7 @@ import {
   endedOnLabel,
   membershipSummary,
   goBackHref,
+  lifetimeOffer,
   NO_INDEX_PAGE,
   planFromQuery,
   pricingCheckoutSource,
@@ -40,8 +41,9 @@ function viewer(e: Partial<Ent> = {}, user: Partial<PricingViewer["user"]> = {})
   };
 }
 
-const MEMBER: Partial<Ent> = { state: "member", entitled: true, planKey: "monthly", interval: "month", priceCents: 499, currentPeriodEnd: "2026-12-12T00:00:00.000Z", trial: { ...NO_TRIAL, used: true, eligible: false } };
-const LEGACY: Partial<Ent> = { ...MEMBER, planKey: "legacy", priceCents: 800 };
+const MEMBER: Partial<Ent> = { state: "member", entitled: true, planKey: "monthly", interval: "month", priceCents: 500, currentPeriodEnd: "2026-12-12T00:00:00.000Z", trial: { ...NO_TRIAL, used: true, eligible: false } };
+// The lifetime purchase (DESIGN "Lifetime"): entitled, no period end, no interval.
+const LIFETIME: Partial<Ent> = { ...MEMBER, planKey: "lifetime", interval: null, priceCents: 20000, currentPeriodEnd: null };
 const TRIAL_USED: Partial<Ent> = { state: "none", trial: { ...NO_TRIAL, used: true, eligible: false } };
 const LAPSED: Partial<Ent> = { state: "lapsed", currentPeriodEnd: "2026-11-09T00:00:00.000Z", trial: { ...NO_TRIAL, used: true, eligible: false } };
 const ISSUE: Ent["paymentIssue"] = { state: "banner", accessEndsAt: "2026-11-23T00:00:00.000Z", accessEndsAtLabel: "Nov 23" };
@@ -74,10 +76,12 @@ describe("derivePricingState (plan §8.1)", () => {
     assert.equal(run({ meStatus: "error", query: { checkout: "failed" } }).banner, "checkout_failed");
   });
 
-  it("legacy and entitled → legacy; payment_issue when the renewal failed", () => {
-    assert.equal(run({ me: viewer(LEGACY) }).base, "legacy");
-    assert.equal(run({ me: viewer(LEGACY) }).banner, null);
-    assert.equal(run({ me: viewer({ ...LEGACY, paymentIssue: ISSUE }) }).banner, "payment_issue");
+  it("lifetime and entitled → lifetime (also for an admin); already_member on a stale 402", () => {
+    assert.equal(run({ me: viewer(LIFETIME) }).base, "lifetime");
+    assert.equal(run({ me: viewer(LIFETIME) }).banner, null);
+    assert.equal(run({ me: viewer(LIFETIME), query: { reason: "required" } }).banner, "already_member");
+    assert.equal(run({ me: viewer(LIFETIME, { role: "admin" }) }).base, "lifetime");
+    assert.equal(run({ me: viewer({}, { role: "admin" }) }).base, "member", "an admin without a plan keeps the member view");
   });
 
   it("entitled (member, trial, grace, cancelling) → member; already_member on a stale 402; payment_issue first", () => {
@@ -147,9 +151,9 @@ describe("pricingCta", () => {
     assert.deepEqual(pricingCta(run({ me: fresh }), fresh, null), { kind: "onboarding", href: "/onboarding?plan=monthly", label: "Start 7-day free trial", trial: true });
   });
 
-  it("member/legacy → Manage Billing; resolving → skeleton", () => {
+  it("member/lifetime → Manage Billing; resolving → skeleton", () => {
     assert.deepEqual(pricingCta(run({ me: viewer(MEMBER) }), viewer(MEMBER), null), { kind: "manage", href: "/api/customer-portal", label: "Manage Billing" });
-    assert.equal(pricingCta(run({ me: viewer(LEGACY) }), viewer(LEGACY), null).kind, "manage");
+    assert.equal(pricingCta(run({ me: viewer(LIFETIME) }), viewer(LIFETIME), null).kind, "manage");
     assert.equal(pricingCta(run({ meStatus: "loading" }), null, null).kind, "skeleton");
   });
 });
@@ -166,7 +170,8 @@ describe("pricing copy helpers", () => {
     assert.match(pricingHeadline("logged_in").sub, /^7 days free/);
     assert.equal(pricingHeadline("trial_used").sub, "One membership, everything included. Cancel any time.");
     assert.equal(pricingHeadline("member").h1, "Your membership");
-    assert.equal(pricingHeadline("legacy").h1, "Your membership");
+    assert.equal(pricingHeadline("lifetime").h1, "Your membership");
+    assert.equal(pricingHeadline("lifetime").sub, "Lifetime access, everything included. Nothing renews.");
   });
 
   it("Go back → the parent of the destination, null without one", () => {
@@ -209,29 +214,55 @@ describe("pricing copy helpers", () => {
   });
 });
 
-describe("membershipSummary (S2 member, legacy, trial)", () => {
+describe("lifetimeOffer (owner: $200 once, no trial, no renewals)", () => {
+  const NO_TRIAL_NOTE = "No free trial; the 15-day money-back guarantee applies.";
+  const SWITCH_NOTE = "Your subscription ends when you switch; unused days of your last payment are refunded.";
+
+  it("a lifetime member has it: no buy button", () => {
+    assert.deepEqual(lifetimeOffer(run({ me: viewer(LIFETIME) }), viewer(LIFETIME), null), { kind: "owned", label: "You have lifetime access" });
+  });
+
+  it("an entitled subscriber may buy it, with the switch note", () => {
+    for (const state of ["member", "trial", "grace", "cancelling"] as const) {
+      const me = viewer({ ...MEMBER, state });
+      assert.deepEqual(lifetimeOffer(run({ me }), me, null), { kind: "checkout", label: "Get lifetime · $200", note: SWITCH_NOTE }, state);
+    }
+  });
+
+  it("everyone else: beside the trial offer (sign up, onboarding or checkout), the no-trial note", () => {
+    assert.deepEqual(lifetimeOffer(run({ signedIn: false }), null, "/play"), {
+      kind: "sign_up",
+      href: "/sign-up?plan=lifetime&source=pricing&redirect_url=%2Fplay",
+      label: "Get lifetime · $200",
+      note: NO_TRIAL_NOTE,
+    });
+    assert.deepEqual(lifetimeOffer(run({ me: viewer() }), viewer(), null), { kind: "checkout", label: "Get lifetime · $200", note: NO_TRIAL_NOTE });
+    assert.deepEqual(lifetimeOffer(run({ me: viewer(TRIAL_USED) }), viewer(TRIAL_USED), null), { kind: "checkout", label: "Get lifetime · $200", note: NO_TRIAL_NOTE });
+    assert.deepEqual(lifetimeOffer(run({ me: viewer(LAPSED) }), viewer(LAPSED), null).kind, "checkout");
+    const fresh = viewer({}, { onboarded: false });
+    assert.deepEqual(lifetimeOffer(run({ me: fresh }), fresh, null), { kind: "onboarding", href: "/onboarding?plan=lifetime", label: "Get lifetime · $200", note: NO_TRIAL_NOTE });
+    assert.deepEqual(lifetimeOffer(run({ meStatus: "loading" }), null, null), { kind: "skeleton" });
+  });
+});
+
+describe("membershipSummary (S2 member, lifetime, trial)", () => {
   const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
   it("monthly and yearly members: their plan and the renewal date; cancelling says ends", () => {
-    assert.deepEqual(membershipSummary(viewer(MEMBER).entitlement, fmt), { price: "$4.99", per: "/ month", line: "Monthly · renews 12 Dec", note: null });
+    assert.deepEqual(membershipSummary(viewer(MEMBER).entitlement, fmt), { price: "$5", per: "/ month", line: "Monthly · renews 12 Dec", note: null });
     const yearly = viewer({ ...MEMBER, planKey: "yearly", interval: "year", priceCents: 5000 }).entitlement;
     assert.deepEqual(membershipSummary(yearly, fmt), { price: "$50", per: "/ year", line: "Yearly · renews 12 Dec", note: null });
     assert.equal(membershipSummary(viewer({ ...MEMBER, cancelAtPeriodEnd: true }).entitlement, fmt).line, "Monthly · ends 12 Dec");
   });
 
-  it("legacy: $8 / month, the original plan, never today's price", () => {
-    assert.deepEqual(membershipSummary(viewer(LEGACY).entitlement, fmt), {
-      price: "$8",
-      per: "/ month",
-      line: "Original plan, billed monthly · renews 12 Dec",
-      note: null,
-    });
-    assert.equal(membershipSummary(viewer({ ...LEGACY, priceCents: null }).entitlement, fmt).price, "$8");
+  it("lifetime: $200 once, paid once, no renewal date", () => {
+    assert.deepEqual(membershipSummary(viewer(LIFETIME).entitlement, fmt), { price: "$200", per: "once", line: "Lifetime · paid once", note: null });
+    assert.equal(membershipSummary(viewer({ ...LIFETIME, priceCents: null }).entitlement, fmt).price, "$200");
   });
 
   it("trial: days left and the first charge", () => {
     const trial = viewer({ ...MEMBER, state: "trial", trial: { active: true, used: true, endsAt: "2026-11-06T12:00:00.000Z", daysLeft: 5, eligible: false } }).entitlement;
-    assert.deepEqual(membershipSummary(trial, fmt), { price: "$4.99", per: "/ month", line: "Trial · 5 days left", note: "First charge $4.99 on 6 Nov" });
+    assert.deepEqual(membershipSummary(trial, fmt), { price: "$5", per: "/ month", line: "Trial · 5 days left", note: "First charge $5 on 6 Nov" });
     const one = { ...trial, trial: { ...trial.trial, daysLeft: 1 } };
     assert.equal(membershipSummary(one, fmt).line, "Trial · 1 day left");
     assert.equal(membershipSummary({ ...trial, cancelAtPeriodEnd: true }, fmt).note, "Trial ends 6 Nov. You won't be charged.");

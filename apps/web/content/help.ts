@@ -5,12 +5,13 @@
 // Copy rules (plan S8 "copy fixes against decisions"): numbers come from their one source and are never typed here:
 // prices and the trial from lib/billing (plans, trial-rules, copy), the money-back guarantee from MONEY_BACK_DAYS
 // (15 days, interface check R0.7), the coach's fair-use limits from COACH_LIMITS (D22; content/help.test.ts fails on a
-// hard-coded number), the reconnect window from P2's GRACE_MS. No payment provider and no AI vendor is named (R0.10,
-// R0.12). The password answer describes the 6-digit code flow (S14); importing starts with the trial (pub Q13).
+// hard-coded number), the reconnect window from P2's GRACE_MS. The payment provider is named only in the payments
+// answer, as the merchant of record, through BILLING_PROVIDER_INFO (the pricing FAQ's answer); no AI vendor is named
+// (R0.10, R0.12). The password answer describes the 6-digit code flow (S14); importing starts with the trial (pub Q13).
 import { GRACE_MS } from "@repo/game-core/constants";
 import { COACH_LIMITS } from "@/lib/billing/coach-limits";
-import { MONEY_BACK_DAYS, SALES_FAQS } from "@/lib/billing/copy";
-import { BILLING_PLANS, formatPrice, monthlyEquivalentCents } from "@/lib/billing/plans";
+import { MONEY_BACK_DAYS, PRICES_TAX_LINE, SALES_FAQS } from "@/lib/billing/copy";
+import { BILLING_PLANS, LIFETIME_PRODUCT, formatPrice, monthlyEquivalentCents } from "@/lib/billing/plans";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 
 export const HELP_TOPIC_IDS = ["getting-started", "training", "coach-review", "billing", "account"] as const;
@@ -41,6 +42,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
 const MONTHLY = formatPrice(BILLING_PLANS.monthly.priceCents);
 const YEARLY = formatPrice(BILLING_PLANS.yearly.priceCents);
 const YEARLY_PER_MONTH = formatPrice(monthlyEquivalentCents(BILLING_PLANS.yearly));
+const LIFETIME = formatPrice(LIFETIME_PRODUCT.priceCents);
 const RECONNECT_SECONDS = Math.round(GRACE_MS / 1000);
 
 const salesFaq = (id: (typeof SALES_FAQS)[number]["id"]) => {
@@ -187,7 +189,7 @@ export const HELP_ANSWERS: readonly HelpAnswer[] = [
     id: "how-do-i-cancel",
     topic: "billing",
     q: "How do I cancel?",
-    a: `Profile · Membership · Cancel. During the trial you are not charged at all; after it, you keep access until the end of the paid period. New memberships have a ${MONEY_BACK_DAYS}-day money-back guarantee.`,
+    a: `Profile · Membership · Cancel. During the trial you are not charged at all; after it, you keep access until the end of the paid period. New memberships have a ${MONEY_BACK_DAYS}-day money-back guarantee: a full refund within ${MONEY_BACK_DAYS} days of your first payment, once per person. Lifetime access has nothing to cancel.`,
   },
   {
     id: "payment-failed",
@@ -205,7 +207,7 @@ export const HELP_ANSWERS: readonly HelpAnswer[] = [
     id: "how-much",
     topic: "billing",
     q: "How much does it cost?",
-    a: `${MONTHLY} a month, or ${YEARLY} a year (about ${YEARLY_PER_MONTH} a month). Prices are in USD; taxes may apply at checkout.`,
+    a: `${MONTHLY} a month, or ${YEARLY} a year (about ${YEARLY_PER_MONTH} a month), or ${LIFETIME} once for lifetime access with no renewals. ${PRICES_TAX_LINE}`,
     links: [{ label: "Pricing", href: "/pricing" }],
   },
   {

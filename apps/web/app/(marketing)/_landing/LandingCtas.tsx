@@ -120,7 +120,7 @@ export function PriceCardAction({ plan, forceSignedIn }: { plan: PlanKey; forceS
 const chargeLabel = trialChargeLabelSnapshot();
 
 /**
- * "Then $4.99/month. Cancel before 6 Nov and you won't be charged." The server HTML (and the hydration render) carry
+ * "Then $5/month. Cancel before 6 Nov and you won't be charged." The server HTML (and the hydration render) carry
  * the date-free wording; the visitor's own date appears after mount (a static page would otherwise bake in the build
  * date, §8.13).
  */

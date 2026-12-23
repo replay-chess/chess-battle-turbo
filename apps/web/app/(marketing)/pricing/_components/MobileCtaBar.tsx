@@ -1,7 +1,7 @@
 "use client";
 
 // The bottom bar of the narrow layouts (phase-11 plan S2 P/A/IP; boards V3iPhonePricing, V3iPadPricing): "Coaching ·
-// $4.99" over "/ month", the CTA, and its note right-aligned on a second line. It sits outside the page's scroll panel
+// $5" over "/ month", the CTA, and its note right-aligned on a second line. It sits outside the page's scroll panel
 // (the page is one viewport with a scrolling panel, like the boards' frames), so a focused element is never hidden
 // under it; the bottom safe area pads it (`max(12px, env(safe-area-inset-bottom))`, Android's 48 dp system bar).
 import type { MembershipSummary } from "@/lib/billing/pricing-state";

@@ -1,20 +1,24 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { COACH_LIMITS } from "./coach-limits";
+import { BILLING_PROVIDER_INFO } from "./providers/info";
 import {
   periodEndPassed,
   renewalLabel,
   renewalValue,
   LEGACY_SALES_FAQS,
+  LIFETIME_COPY,
   MONEY_BACK_COPY,
   MONEY_BACK_DAYS,
   PLAN_FEATURES,
   PLAN_FEATURE_ROWS,
+  PRICES_TAX_LINE,
   SALES_FAQS,
   SUBSCRIBER_FAQS,
   fairUseSummary,
   formatBillingDate,
   planPriceNote,
+  YEARLY_SAVING_LABEL,
 } from "./copy";
 
 describe("billing copy", () => {
@@ -31,8 +35,9 @@ describe("billing copy", () => {
       assert.ok(faq.question.length > 0);
       assert.ok(faq.answer.length > 0);
     }
-    assert.match(LEGACY_SALES_FAQS[0]!.answer, /\$4\.99 per month, or \$50 per year/);
-    assert.match(MONEY_BACK_COPY, /30-day/);
+    assert.match(LEGACY_SALES_FAQS[0]!.answer, /\$5 per month, or \$50 per year.*saves 17%.*\$200 once/);
+    assert.equal(MONEY_BACK_COPY, "15-day money-back guarantee. Cancel anytime.");
+    for (const faq of [...LEGACY_SALES_FAQS, ...SUBSCRIBER_FAQS]) assert.doesNotMatch(faq.answer, /30-day/, faq.question);
   });
 });
 
@@ -48,10 +53,15 @@ describe("v3 pricing copy (phase-11 plan S2, D22; interface check R0.7, R0.12)",
       ],
     );
     assert.equal(MONEY_BACK_DAYS, 15);
-    assert.match(SALES_FAQS[0]!.answer, /15-day money-back guarantee/);
-    assert.match(SALES_FAQS[1]!.answer, /7 days, once per person.*day 8 \(\$4\.99 a month or \$50 a year\)/);
+    assert.match(SALES_FAQS[0]!.answer, /15-day money-back guarantee: a full refund within 15 days of your first payment, once per person/);
+    assert.match(SALES_FAQS[1]!.answer, /7 days, once per person.*day 8 \(\$5 a month or \$50 a year\)/);
+    assert.match(SALES_FAQS[3]!.answer, /Lifetime \(\$200 once\)/);
     const all = SALES_FAQS.map((f) => f.question + " " + f.answer).join("\n");
-    assert.doesNotMatch(all, /30-day|Dodo|Stripe|Polar/, "no old guarantee, no payment provider name");
+    assert.doesNotMatch(all, /30-day|Stripe/, "no old guarantee");
+    // The merchant of record is named only through BILLING_PROVIDER_INFO, in the payment answer, with the tax line.
+    assert.ok(SALES_FAQS[2]!.answer.includes(`${BILLING_PROVIDER_INFO.displayName}, our merchant of record`), SALES_FAQS[2]!.answer);
+    assert.ok(SALES_FAQS[2]!.answer.includes(PRICES_TAX_LINE));
+    for (const f of SALES_FAQS.filter((x) => x.id !== "payment")) assert.ok(!f.answer.includes(BILLING_PROVIDER_INFO.displayName), f.id);
   });
 
   it("PLAN_FEATURE_ROWS: seven rows; the coach row is fair use, never unlimited, and links to /help#fair-use", () => {
@@ -75,7 +85,18 @@ describe("v3 pricing copy (phase-11 plan S2, D22; interface check R0.7, R0.12)",
 
   it("price notes per interval", () => {
     assert.equal(planPriceNote("monthly"), "Billed monthly. Cancel any time.");
-    assert.equal(planPriceNote("yearly"), "About $4.17 a month, billed yearly. Save 16%.");
+    assert.equal(planPriceNote("yearly"), "About $4.17 a month, billed yearly. Save 17%.");
+    assert.equal(YEARLY_SAVING_LABEL, "−17%");
+  });
+
+  it("tax line and the lifetime offer (owner: $200 once, no trial, 15-day guarantee)", () => {
+    assert.equal(PRICES_TAX_LINE, BILLING_PROVIDER_INFO.pricesIncludeTax ? "Prices in USD, tax included." : "Prices in USD, plus tax where applicable.");
+    assert.equal(LIFETIME_COPY.price, "$200");
+    assert.equal(LIFETIME_COPY.pitch, "Pay once. Yours for life. No renewals.");
+    assert.equal(LIFETIME_COPY.cta, "Get lifetime · $200");
+    assert.equal(LIFETIME_COPY.owned, "You have lifetime access");
+    assert.equal(LIFETIME_COPY.switchNote, "Your subscription ends when you switch; unused days of your last payment are refunded.");
+    assert.equal(LIFETIME_COPY.noTrial, "No free trial; the 15-day money-back guarantee applies.");
   });
 });
 
@@ -84,7 +105,7 @@ describe("trial copy", () => {
     const { trialTermsLine, trialChargeDate } = await import("./copy");
     const charge = trialChargeDate(new Date("2026-11-01T10:00:00Z"));
     assert.equal(charge.toISOString(), "2026-11-08T10:00:00.000Z");
-    assert.equal(trialTermsLine("month", charge), "Then $4.99/month. Cancel before 8 Nov and you won't be charged.");
+    assert.equal(trialTermsLine("month", charge), "Then $5/month. Cancel before 8 Nov and you won't be charged.");
     assert.equal(trialTermsLine("year", charge), "Then $50/year. Cancel before 8 Nov and you won't be charged.");
   });
 
@@ -119,13 +140,13 @@ describe("trialMembershipCopy", () => {
     const copy = trialMembershipCopy({
       trial: { active: true, endsAt: "2026-11-08T17:00:00Z", daysLeft: 5 },
       interval: "month",
-      priceCents: 499,
+      priceCents: 500,
     });
     assert.deepEqual(copy, {
       badge: "Trial · 5 days left",
       dateLabel: "First charge",
       dateValue: "8 Nov",
-      note: "Your 7-day free trial is on. First charge $4.99/month on 8 Nov. Cancel before then and you won't be charged.",
+      note: "Your 7-day free trial is on. First charge $5/month on 8 Nov. Cancel before then and you won't be charged.",
     });
   });
 

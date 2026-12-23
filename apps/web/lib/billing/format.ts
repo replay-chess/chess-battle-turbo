@@ -82,15 +82,16 @@ export function formatMonthName(
 }
 
 /**
- * "save 16%" (§8.3): `floor((1 − yearly / (monthly × 12)) × 100)`, floored so the saving is never overstated.
+ * "save 17%" (§8.3): `round((1 − yearly / (monthly × 12)) × 100)`, the same rounding as `yearlySavings()` in plans.ts,
+ * so the membership screens and the pricing page always print the same figure ($50 vs 12 × $5: 16.67 % → 17 %, the
+ * owner's "Save 17%").
  */
 export function yearlySavePercent(
   monthlyCents: number = BILLING_PLANS.monthly.priceCents,
   yearlyCents: number = BILLING_PLANS.yearly.priceCents,
 ): number {
   if (monthlyCents <= 0) return 0;
-  // Integer arithmetic first: (1 − y / 12m) × 100 = 100 (12m − y) / 12m.
-  return Math.floor((100 * (monthlyCents * 12 - yearlyCents)) / (monthlyCents * 12));
+  return Math.round(((monthlyCents * 12 - yearlyCents) / (monthlyCents * 12)) * 100);
 }
 
 /** "works out at $4.17 a month" (§8.3): `ceil(yearly / 12)` cents, rounded up so it is never understated. */
@@ -98,7 +99,7 @@ export function yearlyPerMonthCents(yearlyCents: number = BILLING_PLANS.yearly.p
   return Math.ceil(yearlyCents / 12);
 }
 
-/** Cents as "$4.99" / "$50" (whole dollars drop ".00"), the price style of every membership screen. */
+/** Cents as "$5" / "$4.50" (whole dollars drop ".00"), the price style of every membership screen. */
 export function formatPlanPrice(cents: number): string {
   return formatPrice(cents);
 }

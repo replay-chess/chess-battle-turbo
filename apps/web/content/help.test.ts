@@ -8,8 +8,9 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { GRACE_MS } from "@repo/game-core/constants";
 import { COACH_LIMITS } from "@/lib/billing/coach-limits";
-import { MONEY_BACK_DAYS } from "@/lib/billing/copy";
-import { BILLING_PLANS, formatPrice } from "@/lib/billing/plans";
+import { MONEY_BACK_DAYS, PRICES_TAX_LINE } from "@/lib/billing/copy";
+import { BILLING_PLANS, LIFETIME_PRODUCT, formatPrice } from "@/lib/billing/plans";
+import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 import { resolveHelpHash } from "@/lib/help/search";
 import { HELP_ANSWERS, HELP_POPULAR, HELP_TOPIC_IDS, HELP_TOPICS, fairUseAnswer, searchHelp, topicCount } from "./help";
 
@@ -85,14 +86,20 @@ describe("content/help.ts", () => {
     assert.match(by("how-do-i-cancel"), new RegExp(`${MONEY_BACK_DAYS}-day money-back guarantee`));
     assert.equal(MONEY_BACK_DAYS, 15);
     assert.ok(by("how-much").startsWith(`${formatPrice(BILLING_PLANS.monthly.priceCents)} a month, or ${formatPrice(BILLING_PLANS.yearly.priceCents)} a year`));
+    assert.ok(by("how-much").includes(`or ${formatPrice(LIFETIME_PRODUCT.priceCents)} once for lifetime access`));
+    assert.ok(by("how-much").endsWith(PRICES_TAX_LINE));
+    assert.match(by("how-do-i-cancel"), new RegExp(`within ${MONEY_BACK_DAYS} days of your first payment, once per person`));
     assert.match(by("reset-password"), /6-digit code/);
     assert.match(by("importing-time"), /^Importing starts when your trial begins/);
     assert.match(by("disconnect"), new RegExp(`^You have ${GRACE_MS / 1000} seconds`));
   });
 
-  it("names no payment provider and no AI model or vendor (interface check R0.10, R0.12)", () => {
+  it("names the payment provider only in the payments answer (BILLING_PROVIDER_INFO), and no AI model or vendor (R0.10, R0.12)", () => {
     const text = JSON.stringify(HELP_ANSWERS);
-    assert.doesNotMatch(text, /dodo|polar|stripe|paddle/i);
+    const others = JSON.stringify(HELP_ANSWERS.filter((a) => a.id !== "who-processes-payments"));
+    assert.ok(!others.includes(BILLING_PROVIDER_INFO.displayName), "the provider is named in the payments answer only");
+    assert.ok(HELP_ANSWERS.find((a) => a.id === "who-processes-payments")!.a.includes(`${BILLING_PROVIDER_INFO.displayName}, our merchant of record`));
+    assert.doesNotMatch(text, /stripe|paddle/i);
     assert.doesNotMatch(text, /anthropic|claude|openai|gpt|gemini|openrouter|llama|mistral/i);
   });
 });

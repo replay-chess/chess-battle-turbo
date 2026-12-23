@@ -7,16 +7,19 @@ import { describe, it } from "node:test";
 import { CANCEL_FEEDBACK_VALUES } from "@repo/contracts/http/billing.plain";
 import {
   CANCEL_REASON_LABELS,
+  LIFETIME_REFUND_NOTE,
   REFUND_POLICY,
   cancelKeepNote,
   cardLine,
   includedList,
   pastDueBanner,
   planActions,
+  lifetimeOfferNote,
   planCardCopy,
-  switchUnavailableText,
+  switchEstimateText,
   trialStrip,
 } from "./copy";
+import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 import { DEMO_NOW, DEMO_TZ, demoView } from "./fixtures";
 
 const ctx = { timeZone: DEMO_TZ, now: DEMO_NOW };
@@ -29,27 +32,34 @@ describe("plan card per state (§4.15 table)", () => {
   it("an active plan whose period end has passed says the renewal is pending, never a date to come", () => {
     const late = { timeZone: DEMO_TZ, now: new Date("2026-12-17T10:00:00.000Z") };
     assert.equal(planCardCopy(demoView("active"), late).sub, "We haven't been able to confirm your renewal yet. Your access continues.");
-    assert.match(planCardCopy(demoView("legacy"), late).sub, /^We haven't been able to confirm your renewal yet\. Your access continues\. · grandfathered/);
+    assert.equal(planCardCopy(demoView("lifetime"), late).sub, LIFETIME_REFUND_NOTE, "nothing renews: no renewal line at any date");
     assert.doesNotMatch(planCardCopy(demoView("active"), late).sub, /Nov 2026/, "no stale date");
     assert.equal(planCardCopy(demoView("active_yearly"), late).sub, "Renews on 30 Oct 2027");
   });
-  it("active / active_yearly / legacy", () => {
-    assert.deepEqual(card("active"), { title: "Coaching", line: "$4.99 a month", sub: "Renews on 12 Nov 2026" });
+  it("active / active_yearly: the lifetime offer beside the switch", () => {
+    assert.deepEqual(card("active"), { title: "Coaching", line: "$5 a month", sub: "Renews on 12 Nov 2026" });
     assert.deepEqual(card("active_yearly"), { title: "Coaching · yearly", line: "$50 a year", sub: "Renews on 30 Oct 2027" });
-    assert.deepEqual(card("legacy"), { title: "Original plan", line: "$8 a month, billed monthly", sub: "Renews on 12 Nov 2026 · grandfathered, no change unless you ask" });
-    assert.deepEqual(labels("active"), ["Switch to yearly · save 16%", "Manage billing", "Cancel membership"]);
-    assert.deepEqual(labels("active_yearly"), ["Switch to monthly", "Manage billing", "Cancel membership"]);
-    assert.deepEqual(labels("legacy"), ["Move to Coaching at $4.99", "Manage billing", "Cancel membership"]);
+    assert.deepEqual(labels("active"), ["Switch to yearly · save 17%", "Get lifetime · $200", "Manage billing", "Cancel membership"]);
+    assert.deepEqual(labels("active_yearly"), ["Switch to monthly", "Get lifetime · $200", "Manage billing", "Cancel membership"]);
+    assert.equal(lifetimeOfferNote(demoView("active")), "Your subscription ends when you switch; unused days of your last payment are refunded.");
+  });
+
+  it("lifetime: paid once, no renewal date, Manage billing and Billing history only", () => {
+    assert.deepEqual(card("lifetime"), { title: "Coaching · lifetime", line: "Paid once · yours for life", sub: LIFETIME_REFUND_NOTE });
+    assert.equal(LIFETIME_REFUND_NOTE, "No renewals, nothing more to pay. Changed your mind? You can get your money back within 15 days of the first payment, once per person: write to hello@playchess.tech.");
+    assert.deepEqual(labels("lifetime"), ["Manage billing", "Billing history"]);
+    assert.deepEqual(planActions(demoView("lifetime"), ctx).map((a) => a.key), ["manage", "history"], "no cancel, no switch, no pause, no lifetime offer");
+    assert.equal(lifetimeOfferNote(demoView("lifetime")), null);
   });
 
   it("trial: day 3 of 7, 5 days left, first charge 21 Oct (day + daysLeft = 8)", () => {
     assert.deepEqual(card("trial"), {
       title: "Coaching",
-      line: "Trial · 5 days left · first charge $4.99 on 21 Oct",
+      line: "Trial · 5 days left · first charge $5 on 21 Oct",
       sub: "Cancel before 21 Oct and you won't be charged. One free trial per person.",
     });
     assert.deepEqual(trialStrip(demoView("trial"), ctx), { text: "DAY 3 OF 7 · FIRST CHARGE 21 OCT", label: "Day 3 of 7", day: 3, of: 7 });
-    assert.deepEqual(labels("trial"), ["Switch to yearly · save 16%", "Manage billing", "Cancel trial"]);
+    assert.deepEqual(labels("trial"), ["Switch to yearly · save 17%", "Get lifetime · $200", "Manage billing", "Cancel trial"]);
   });
 
   it("trial_cancelled / cancelling / switching", () => {
@@ -61,8 +71,8 @@ describe("plan card per state (§4.15 table)", () => {
       sub: "You cancelled on 15 Oct. Everything stays until then; nothing more is charged.",
     });
     assert.deepEqual(labels("cancelling"), ["Resume membership", "Manage billing"]);
-    assert.deepEqual(card("switching"), { title: "Coaching · yearly", line: "$50 a year until 30 Oct 2027", sub: "Then $4.99 a month. The switch happens at renewal." });
-    assert.deepEqual(labels("switching"), ["Keep yearly", "Manage billing"]);
+    assert.deepEqual(card("switching"), { title: "Coaching · yearly", line: "$50 a year until 30 Oct 2027", sub: "Then $5 a month. The switch happens at renewal." });
+    assert.deepEqual(labels("switching"), ["Keep yearly", "Get lifetime · $200", "Manage billing"]);
   });
 
   it("past_due: the banner without a retry date (unknown), Update payment + Get support", () => {
@@ -77,7 +87,7 @@ describe("plan card per state (§4.15 table)", () => {
       line: "Ended on 12 Oct 2026",
       sub: "Your free trial has been used. Your games, reviews and Mistake Bank are all still here",
     });
-    assert.deepEqual(labels("expired"), ["Renew · $4.99 a month", "Billing history"]);
+    assert.deepEqual(labels("expired"), ["Renew · $5 a month", "Billing history"]);
     assert.deepEqual(card("free"), { title: "No membership", line: "Checkout not finished", sub: "Start your 7-day free trial to analyse your games" });
     assert.deepEqual(labels("free"), ["Start 7-day free trial", "See what's included"]);
     assert.deepEqual(includedList(demoView("free")), { title: "Your membership includes", mark: "plus" });
@@ -107,26 +117,28 @@ describe("billing card, dialogs", () => {
     assert.deepEqual(Object.keys(CANCEL_REASON_LABELS), [...CANCEL_FEEDBACK_VALUES]);
     assert.equal(cancelKeepNote(demoView("active"), false, ctx), `You keep your membership until 12 Nov 2026. ${REFUND_POLICY}`);
     assert.equal(cancelKeepNote(demoView("trial"), true, ctx), "Your trial ends on 21 Oct. You won't be charged.");
-    assert.equal(switchUnavailableText(2, "yearly"), "We couldn't get an exact amount from our payment provider. You will be charged $50 minus your unused time, about $2. The receipt shows the exact figure.");
+    // The upgrade estimate (the normal case: the provider has no exact preview).
+    assert.deepEqual(switchEstimateText(2, "yearly", 4565), { amount: "About $45.65", body: "$50 for the year minus your unused time (about $2). The exact amount is on your receipt." });
+    assert.deepEqual(switchEstimateText(0, "yearly", null), { amount: "$50 minus your unused time", body: "$50 for the year minus your unused time. The exact amount is on your receipt." });
   });
 
   it("is provider-neutral: no copy names the payment provider, and the refund wording is in one place", () => {
     const src = readFileSync(new URL("./copy.ts", import.meta.url), "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/^\s*\/\/.*$/gm, "");
-    assert.equal(/dodo/i.test(src), false, "no copy names the provider");
+    assert.equal(src.includes(BILLING_PROVIDER_INFO.displayName), false, "no copy names the provider");
     assert.equal(src.split("money back").length - 1, 1, "the refund wording is one string (REFUND_POLICY)");
     // verify-1 m18: the published Terms promise a MONEY_BACK_DAYS-day guarantee; the membership copy never says otherwise.
     assert.equal(/no refund/i.test(src), false);
-    assert.match(REFUND_POLICY, /within 15 days/);
+    assert.match(REFUND_POLICY, /within 15 days of the first payment, once per person/);
   });
 });
 
 // fix-r10 item 3 (staging e3085453: "Switch to yearly … Prorated today" offered while the renewal was unconfirmed): no
 // plan switch while the period end has passed; manage billing and cancel stay; it returns with a new period.
 describe("plan switch while the renewal is unconfirmed", () => {
-  it("active, yearly and legacy plans offer no switch once the period end has passed", () => {
-    for (const state of ["active", "active_yearly", "legacy"]) {
+  it("active and yearly plans offer no switch once the period end has passed", () => {
+    for (const state of ["active", "active_yearly"]) {
       const view = demoView(state);
       const after = new Date(Date.parse(view.periodEnd!) + 60_000);
       const keys = planActions(view, { ...ctx, now: after }).map((a) => a.key);

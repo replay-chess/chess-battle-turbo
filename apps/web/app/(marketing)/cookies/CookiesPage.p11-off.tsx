@@ -2,6 +2,7 @@
 
 import { LegalPageLayout } from "@/app/components/LegalPageLayout";
 import { LegacyPublicPage } from "@/components/marketing/LegacyPublicPage";
+import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 
 const sections = [
   {
@@ -194,7 +195,8 @@ const sections = [
             <span className="text-cb-text-secondary">Clerk</span> — Authentication session management
           </li>
           <li>
-            <span className="text-cb-text-secondary">Dodo Payments</span> — Payment security and fraud prevention during checkout
+            <span className="text-cb-text-secondary">{BILLING_PROVIDER_INFO.displayName}</span> — Hosts the checkout page,
+            which may set its own cookies there for fraud prevention
           </li>
           <li>
             <span className="text-cb-text-secondary">Vercel Analytics</span> — Anonymous performance monitoring

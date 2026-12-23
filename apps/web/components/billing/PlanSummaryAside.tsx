@@ -1,15 +1,17 @@
 // PlanSummaryAside (phase-04 plan 4.9; board DR/V3CheckoutActivating `aside[aria-label="Your trial"]`): the plan the
-// checkout is activating, with the return hint while it waits. Server-renderable (no state, no handlers).
+// checkout is activating, with the return hint while it waits. Server-renderable (no state, no handlers). The lifetime
+// purchase (`interval` null) reads "$200 once" and "Paid once · no renewals" under "Your membership".
 import { Check } from "lucide-react";
 import { Overline } from "@/components/ui/divider";
-import { PLAN_NAME } from "@/lib/billing/plans";
+import { LIFETIME_PRODUCT, PLAN_NAME, formatPrice } from "@/lib/billing/plans";
 import { ACTIVATION_FEATURES, priceLabel } from "@/lib/billing/activation-copy";
 import { cn } from "@/lib/utils";
 
 export type PlanSummaryAsideProps = {
   isTrial: boolean;
-  interval: "month" | "year";
-  /** Legacy members keep their price; null = the catalogue price. */
+  /** null: the one-time lifetime purchase (no renewal interval). */
+  interval: "month" | "year" | null;
+  /** The price the member pays (from the activation data); null = the catalogue price. */
   priceCents?: number | null;
   /** "6 Nov": when the paid period starts (trial) or null. */
   chargeDateLabel: string | null;
@@ -21,14 +23,19 @@ export type PlanSummaryAsideProps = {
   className?: string;
 };
 
-export function PlanSummaryAside({ isTrial, interval, priceCents, chargeDateLabel, renewsLabel, destinationLabel, showReturn, className }: PlanSummaryAsideProps) {
-  const { price, per } = priceLabel(interval, priceCents);
+export function PlanSummaryAside({ isTrial: trialProp, interval, priceCents, chargeDateLabel, renewsLabel, destinationLabel, showReturn, className }: PlanSummaryAsideProps) {
+  const lifetime = interval === null;
+  // Lifetime has no trial (DESIGN "Lifetime").
+  const isTrial = trialProp && !lifetime;
+  const { price, per } = lifetime ? { price: formatPrice(priceCents ?? LIFETIME_PRODUCT.priceCents), per: null } : priceLabel(interval, priceCents);
   const cadence = per === "year" ? "yearly" : "monthly";
-  const terms = isTrial
-    ? `7 days free · then ${cadence} from ${chargeDateLabel ?? "day 8"}`
-    : renewsLabel
-      ? `Billed ${cadence} · renews ${renewsLabel}`
-      : `Billed ${cadence} from today`;
+  const terms = lifetime
+    ? "Paid once · no renewals"
+    : isTrial
+      ? `7 days free · then ${cadence} from ${chargeDateLabel ?? "day 8"}`
+      : renewsLabel
+        ? `Billed ${cadence} · renews ${renewsLabel}`
+        : `Billed ${cadence} from today`;
   return (
     <aside
       aria-label={isTrial ? "Your trial" : "Your membership"}
@@ -40,10 +47,12 @@ export function PlanSummaryAside({ isTrial, interval, priceCents, chargeDateLabe
         <span className="font-serif text-[2.25rem] leading-none">{PLAN_NAME}</span>
         <span>
           <span className="font-serif text-[2.25rem] leading-none">{price}</span>
-          <span className="text-cb-text-soft"> / {per}</span>
+          <span className="text-cb-text-soft">{per ? ` / ${per}` : " once"}</span>
         </span>
       </div>
-      <span className="-mt-1.5 text-cb-text-soft">{terms}</span>
+      <span className="-mt-1.5 text-cb-text-soft" data-testid="plan-summary-terms">
+        {terms}
+      </span>
       <ul className="m-0 mt-1 flex list-none flex-col p-0 [@media(max-height:640px)]:hidden">
         {ACTIVATION_FEATURES.map((feature) => (
           <li key={feature} className="flex items-start gap-2.5 border-t border-cb-border py-2.5">

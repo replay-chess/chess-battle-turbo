@@ -3,6 +3,7 @@
 // so the page can never list a cookie the code does not set or miss one it does. The consent wording holds only where
 // the consent bar exists (NEXT_PUBLIC_CONSENT_BAR); a build without it describes what that build does instead.
 import { SUPPORT_EMAIL } from "@/lib/billing/copy";
+import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 import { COOKIE_INVENTORY, type InventoryEntry } from "@/lib/consent/cookie-inventory";
 import { CONSENT_BAR } from "@/lib/p11/switches";
 import type { Block, LegalDoc } from "./types";
@@ -52,6 +53,13 @@ export const COOKIES: LegalDoc = {
       blocks: [
         { kind: "p", children: ["These are needed for the site to work (signing in, remembering your choices) and are always on:"] },
         inventoryTable("Essential cookies and storage", essential),
+        // The hosted checkout is the provider's page on its own domain: its cookies are not ours to list, only to mention.
+        {
+          kind: "p",
+          children: [
+            `Checkout happens on a page hosted by ${BILLING_PROVIDER_INFO.displayName}, our payment provider. That page may set its own cookies there to prevent fraud, under ${BILLING_PROVIDER_INFO.displayName}'s policy; they are not set on playchess.tech.`,
+          ],
+        },
       ],
     },
     {

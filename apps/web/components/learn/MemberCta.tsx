@@ -8,7 +8,7 @@
  * |----------|-------------------------------------|-------------------------------------------------------------|
  * | `out`    | "Start 7-day Free Trial"            | `SIGN_UP_PATH?redirect_url=<returnTo>`                      |
  * | `none`   | "Start 7-day Free Trial"            | `/pricing?reason=required&redirect_url=<returnTo>`          |
- * | `lapsed` | "Renew · $4.99/month" (BILLING_PLANS) | `/pricing?reason=ended&redirect_url=<returnTo>`           |
+ * | `lapsed` | "Renew · $5/month" (BILLING_PLANS) | `/pricing?reason=ended&redirect_url=<returnTo>`           |
  * | `member` | `memberLabel` ("Play vs Bot", "Play as Morphy", "Play This Position") | `memberHref`             |
  *
  * The static HTML is always the `out` variant (useVisitor's server snapshot). After hydration the label and href swap

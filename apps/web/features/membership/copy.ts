@@ -3,9 +3,11 @@
 //
 // Provider-neutral by rule (build plan A7; payments move to another provider after the feature phases): the copy never
 // names the payment provider ("Card on file with our payment provider"). The refund wording lives in ONE place,
-// `REFUND_POLICY`, because the owner's 15-day money-back guarantee (decided with the provider move) changes it.
+// `MONEY_BACK`: the owner's 15-day money-back guarantee as the Terms define it (from the first paid charge, once per
+// person), read by the cancel flow's `REFUND_POLICY` and the lifetime card.
 import type { MembershipView } from "@repo/contracts/http/billing";
 import { BILLING_PLANS, PLAN_NAME } from "@/lib/billing/plans";
+import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 import {
   DEFAULT_MEMBERSHIP_LOCALE,
   formatCents,
@@ -17,14 +19,20 @@ import {
   yearlySavePercent,
 } from "@/lib/billing/format";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
-import { MONEY_BACK_DAYS, periodEndPassed, RENEWAL_UNCONFIRMED, SUPPORT_EMAIL } from "@/lib/billing/copy";
+import { LIFETIME_COPY, MONEY_BACK_DAYS, periodEndPassed, RENEWAL_UNCONFIRMED, SUPPORT_EMAIL } from "@/lib/billing/copy";
+
+/** The guarantee in one phrase (Terms: a full refund within MONEY_BACK_DAYS days of the first paid charge, once per person). */
+const MONEY_BACK = `money back within ${MONEY_BACK_DAYS} days of the first payment, once per person: write to ${SUPPORT_EMAIL}.`;
 
 /**
  * The refund sentence of the cancel flow (§4.17 "keep note"). It says what the published Terms and Help say (P11 Q6:
  * a MONEY_BACK_DAYS-day money-back guarantee on new memberships, ask by email; FIX-1 verify-1 m18: the old "No refund
  * for the current month" contradicted them). One string: change it here only.
  */
-export const REFUND_POLICY = `Nothing more is charged. A new membership can still get its money back within ${MONEY_BACK_DAYS} days: write to ${SUPPORT_EMAIL}.`;
+export const REFUND_POLICY = `Nothing more is charged. A new membership can still get its ${MONEY_BACK}`;
+
+/** The lifetime card's note: nothing renews; the same guarantee covers the one payment. */
+export const LIFETIME_REFUND_NOTE = `No renewals, nothing more to pay. Changed your mind? You can get your ${MONEY_BACK}`;
 
 export type DateCtx = { locale?: string; timeZone?: string; now?: Date };
 
@@ -79,16 +87,24 @@ export function includedList(view: Pick<MembershipView, "state">): { title: stri
 
 export type PlanCardCopy = { title: string; line: string; sub: string };
 
+/**
+ * A member who holds the lifetime purchase (the `lifetime` state, or the lifetime plan on a state that still holds
+ * access). A refunded lifetime (expired) reads as any ended membership.
+ */
+export function isLifetimeView(view: Pick<MembershipView, "state" | "plan">): boolean {
+  return view.state === "lifetime" || (view.plan.key === "lifetime" && view.state !== "expired" && view.state !== "free");
+}
+
 function priceLine(view: MembershipView): string {
   const cents = view.plan.priceCents;
-  if (view.plan.key === "legacy") return `${formatPlanPrice(cents ?? 800)} a month, billed monthly`;
+  if (isLifetimeView(view)) return "Paid once · yours for life";
   if (view.plan.interval === "year") return `${formatPlanPrice(cents ?? YEARLY)} a year`;
   return `${formatPlanPrice(cents ?? MONTHLY)} a month`;
 }
 
 function planTitle(view: MembershipView): string {
   if (view.state === "free") return "No membership";
-  if (view.plan.key === "legacy") return "Original plan";
+  if (isLifetimeView(view)) return `${PLAN_NAME} · lifetime`;
   if (view.state === "trial" || view.state === "trial_cancelled" || view.state === "cancelling" || view.state === "past_due" || view.state === "expired" || view.state === "paused") return PLAN_NAME;
   return view.plan.interval === "year" ? `${PLAN_NAME} · yearly` : PLAN_NAME;
 }
@@ -107,13 +123,15 @@ function renewalSub(end: string | null, ctx: DateCtx): string {
 export function planCardCopy(view: MembershipView, ctx: DateCtx): PlanCardCopy {
   const title = planTitle(view);
   const end = view.periodEnd;
+  if (isLifetimeView(view)) return { title, line: priceLine(view), sub: LIFETIME_REFUND_NOTE };
   switch (view.state) {
     case "active":
     case "active_yearly":
       // fix-r7/fix-r8: a period end already past is not a renewal to come (lib/billing/copy.ts renewalLabel).
       return { title, line: priceLine(view), sub: renewalSub(end, ctx) };
-    case "legacy":
-      return { title, line: priceLine(view), sub: `${renewalSub(end, ctx)} · grandfathered, no change unless you ask` };
+    case "lifetime":
+      // No renewal date: nothing renews (DESIGN "Lifetime"); the sub is the guarantee.
+      return { title, line: priceLine(view), sub: LIFETIME_REFUND_NOTE };
     case "trial": {
       const first = view.plan.interval === "year" ? YEARLY_PRICE : MONTHLY_PRICE;
       const days = view.trial.daysLeft;
@@ -202,19 +220,35 @@ export type ActionKey =
   | "renew"
   | "start_trial"
   | "see_included"
-  | "history";
+  | "history"
+  | "get_lifetime";
 export type PlanAction = { key: ActionKey; label: string; tone: "primary" | "secondary" | "text"; href?: string; to?: "monthly" | "yearly" };
+
+/** States whose card offers the lifetime purchase: an entitled monthly or yearly subscriber (a trial included). */
+const LIFETIME_OFFER_STATES: ReadonlySet<MembershipView["state"]> = new Set(["active", "active_yearly", "trial", "switching"]);
+const GET_LIFETIME: PlanAction = { key: "get_lifetime", label: LIFETIME_COPY.cta, tone: "secondary" };
+
+/** The note beside "Get lifetime" on a subscriber's card (DESIGN "Lifetime": the subscription ends now, unused days refunded). */
+export function lifetimeOfferNote(view: Pick<MembershipView, "state" | "plan">): string | null {
+  return LIFETIME_OFFER_STATES.has(view.state) && !isLifetimeView(view) ? LIFETIME_COPY.switchNote : null;
+}
+
+/** A lifetime member's buttons: paid once, so no switch, no cancel, no pause; the billing portal holds the receipt. */
+function lifetimeActions(manage: PlanAction | null): PlanAction[] {
+  return manage ? [manage, { key: "history", label: "Billing history", tone: "text" }] : [];
+}
 
 export function planActions(view: MembershipView, ctx: DateCtx = {}): PlanAction[] {
   const a = view.actions;
   const out: PlanAction[] = [];
+  const manage: PlanAction | null = a.portal ? { key: "manage", label: PAGE.manageBilling, tone: "secondary" } : null;
+  if (isLifetimeView(view)) return lifetimeActions(manage);
   // fix-r10 item 3: no plan switch while the renewal is unconfirmed (the period end has passed, access continues). The
   // billing module would bill an upgrade "prorated today" against a period that has already ended (no credit, the
   // full new price, next to the unconfirmed renewal), and date a switch "at renewal" in the past. It opens again once
   // the renewal lands (a new period end); the server refuses it meanwhile (plan_change_renewal_unconfirmed).
   const unconfirmed = periodEndPassed(view.periodEnd, (ctx.now ?? new Date()).getTime());
-  const manage: PlanAction | null = a.portal ? { key: "manage", label: PAGE.manageBilling, tone: "secondary" } : null;
-  if (unconfirmed && (view.state === "active" || view.state === "active_yearly" || view.state === "legacy")) {
+  if (unconfirmed && (view.state === "active" || view.state === "active_yearly")) {
     if (manage) out.push(manage);
     out.push({ key: "cancel", label: "Cancel membership", tone: "text" });
     return out;
@@ -226,9 +260,8 @@ export function planActions(view: MembershipView, ctx: DateCtx = {}): PlanAction
     case "active_yearly":
       out.push({ key: "switch_plan", label: "Switch to monthly", tone: "secondary", to: "monthly" });
       break;
-    case "legacy":
-      out.push({ key: "switch_plan", label: `Move to ${PLAN_NAME} at ${MONTHLY_PRICE}`, tone: "secondary", to: "monthly" });
-      break;
+    case "lifetime":
+      return lifetimeActions(manage);
     case "trial":
       if (a.switchTo[0]) out.push({ key: "switch_plan", label: a.switchTo[0] === "yearly" ? `Switch to yearly · save ${SAVE_PERCENT}%` : "Switch to monthly", tone: "primary", to: a.switchTo[0] });
       break;
@@ -261,15 +294,21 @@ export function planActions(view: MembershipView, ctx: DateCtx = {}): PlanAction
       out.push({ key: "see_included", label: "See what's included", tone: "text", href: "/pricing" });
       return out;
   }
+  if (LIFETIME_OFFER_STATES.has(view.state)) out.push(GET_LIFETIME);
   if (manage) out.push(manage);
-  if (view.state === "active" || view.state === "active_yearly" || view.state === "legacy") out.push({ key: "cancel", label: "Cancel membership", tone: "text" });
+  if (view.state === "active" || view.state === "active_yearly") out.push({ key: "cancel", label: "Cancel membership", tone: "text" });
   if (view.state === "trial") out.push({ key: "cancel", label: "Cancel trial", tone: "text" });
   return out;
 }
 
-/** The analytics enum of a plan-card action (`membership_action_clicked.action`). */
-export function actionEventName(key: ActionKey): "switch_plan" | "cancel" | "resume" | "keep_yearly" | "pause" | "cancel_pause" | "resume_now" | "update_payment" | "portal" | "renew" | "start_trial" | "support" {
+/**
+ * The analytics enum of a plan-card action (`membership_action_clicked.action`). `get_lifetime` has no value in that
+ * enum: the checkout it starts is measured by the checkout hook's own events (plan `lifetime`), so it is null.
+ */
+export function actionEventName(key: ActionKey): "switch_plan" | "cancel" | "resume" | "keep_yearly" | "pause" | "cancel_pause" | "resume_now" | "update_payment" | "portal" | "renew" | "start_trial" | "support" | null {
   switch (key) {
+    case "get_lifetime":
+      return null;
     case "manage":
     case "history":
       return "portal";
@@ -342,7 +381,7 @@ export function switchErrorText(currentInterval: "month" | "year" | null): strin
 }
 
 export function switchPreviewNote(nextRenewal: string | null, ctx: DateCtx): string {
-  return `The switch happens now. Next renewal ${longDate(nextRenewal, ctx)} at ${YEARLY_PRICE}. Prices include tax where it applies.`;
+  return `The switch happens now. Next renewal ${longDate(nextRenewal, ctx)} at ${YEARLY_PRICE}. ${BILLING_PROVIDER_INFO.pricesIncludeTax ? "Prices include tax." : "Tax is added where it applies."}`;
 }
 
 export function switchTrialText(trialEndsAt: string | null, to: "monthly" | "yearly", ctx: DateCtx): { body: string; note: string } {
@@ -356,9 +395,16 @@ export function switchDowngradeText(until: string | null, ctx: DateCtx): { body:
   return { body: `You stay on yearly until ${longDate(until, ctx)}, then pay ${MONTHLY_PRICE} a month.`, note: "You can undo this any time before that date." };
 }
 
-export function switchUnavailableText(creditDollars: number, target: "monthly" | "yearly"): string {
+/**
+ * The upgrade's amount without an exact preview: the normal case (the billing provider has no proration preview, so
+ * the dialog shows the local estimate, §8.3), and a preview that timed out. `estimateCents`: the estimated charge.
+ */
+export function switchEstimateText(creditDollars: number, target: "monthly" | "yearly", estimateCents: number | null): { amount: string; body: string } {
   const price = target === "yearly" ? YEARLY_PRICE : MONTHLY_PRICE;
-  return `We couldn't get an exact amount from our payment provider. You will be charged ${price} minus your unused time, about $${creditDollars}. The receipt shows the exact figure.`;
+  return {
+    amount: estimateCents !== null ? `About ${formatCents(estimateCents)}` : `${price} minus your unused time`,
+    body: `${price} for the ${target === "yearly" ? "year" : "month"} minus your unused time${creditDollars > 0 ? ` (about $${creditDollars})` : ""}. The exact amount is on your receipt.`,
+  };
 }
 
 export function switchCta(kind: "upgrade_preview" | "upgrade_estimate" | "trial" | "downgrade", amount: string | null, to: "monthly" | "yearly"): string {
