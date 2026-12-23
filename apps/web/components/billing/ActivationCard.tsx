@@ -30,7 +30,7 @@ export type ActivationCardProps = {
   chargeDateLabel: string | null;
   /** "5 Nov": the trial's last day (checkout success hint). */
   trialEndsLabel?: string | null;
-  /** "$4.99" (checkout success hint). */
+  /** "$5" (checkout success hint). */
   priceLabel?: string | null;
   /** "Play", "My games" (checkout: "Taking you back to …"). */
   destinationLabel?: string | null;
