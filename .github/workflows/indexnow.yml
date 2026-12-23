@@ -25,5 +25,5 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
       - run: node apps/web/scripts/indexnow.mjs --scope "${{ github.event.inputs.scope || 'recent' }}"

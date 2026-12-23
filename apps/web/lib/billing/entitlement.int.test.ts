@@ -116,6 +116,52 @@ describe("applySubscriptionSnapshot compare-and-set (Postgres)", { skip: url ? f
     assert.equal(await store.compareAndSet(userId, null, { ...snapshotFields(), subscriptionUpdatedAt: new Date() }), 1);
   });
 
+  it("P13-D28: the trial's subscription charged before the recorded trial end ends the trial there (real row, one write)", async () => {
+    const store = mod.createPrismaSnapshotStore(db);
+    const trialEmail = `trial-int-${run}@example.test`;
+    const subId = `sub_trial_int_${run}`;
+    const start = new Date(Date.now() - 10 * 60_000);
+    const trialSnap = (at: Date, prev: Date, next: Date) => ({
+      subscription_id: subId,
+      product_id: "pdt_int",
+      status: "active",
+      next_billing_date: next.toISOString(),
+      previous_billing_date: prev.toISOString(),
+      cancel_at_next_billing_date: false,
+      created_at: start.toISOString(),
+      trial_period_days: 7,
+      payment_frequency_interval: "Month",
+      customer: { customer_id: `cus_trial_int_${run}`, email: trialEmail },
+      _at: at,
+    });
+    const created = await db.user.create({
+      data: { googleId: `user_trial_int_${run}`, email: trialEmail, name: "Trial Int", code: `TRIAL${run.toUpperCase()}` }, // never the CAS case's 6-character code (it clashed 1 run in 36)
+      select: { id: true },
+    });
+    try {
+      const end = new Date(start.getTime() + 7 * 86_400_000);
+      const t1 = trialSnap(new Date(start.getTime() + 1000), start, end);
+      const first = await mod.applySubscriptionSnapshot(t1, { source: "webhook", eventTime: t1._at }, { store, log: () => {} });
+      assert.equal(first.status, "applied");
+      let row = await db.user.findUniqueOrThrow({ where: { id: created.id }, select: { trialStartedAt: true, trialEndsAt: true } });
+      assert.equal(row.trialEndsAt?.toISOString(), end.toISOString(), "the trial runs 7 days");
+      // The first billing date moved to now: the provider charges and reports the new period.
+      const charged = new Date(start.getTime() + 5 * 60_000);
+      const t2 = trialSnap(new Date(charged.getTime() + 1000), charged, new Date(charged.getTime() + 30 * 86_400_000));
+      const second = await mod.applySubscriptionSnapshot(t2, { source: "webhook", eventTime: t2._at }, { store, log: () => {} });
+      assert.deepEqual([second.status, second.changed], ["applied", true]);
+      row = await db.user.findUniqueOrThrow({ where: { id: created.id }, select: { trialStartedAt: true, trialEndsAt: true } });
+      assert.equal(row.trialStartedAt?.toISOString(), start.toISOString(), "the trial start never moves");
+      assert.equal(row.trialEndsAt?.toISOString(), charged.toISOString(), "the trial ended at the charge");
+      assert.equal("entitlement" in second && second.entitlement ? second.entitlement.trial.active : null, false, "no longer in trial");
+      // A redelivery of the charge, and a later snapshot of the same period, change nothing about the trial.
+      const again = await mod.applySubscriptionSnapshot(t2, { source: "webhook", eventTime: t2._at }, { store, log: () => {} });
+      assert.equal(again.changed, false);
+    } finally {
+      await db.user.deleteMany({ where: { email: trialEmail } });
+    }
+  });
+
   const snapshotFields = () => ({
     plan: "player",
     planInterval: "month",

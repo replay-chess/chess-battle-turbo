@@ -1,6 +1,8 @@
 // /openings/eco/<letter> (P8 plan S9, `V3OpeningsCatalogue` state `family`): one ECO family's mainline openings by
-// popularity, 48 a page. The five letters are prerendered; anything else is a 404. Static, tag-revalidated only
-// (`openings:<letter>`), never time-based (D8-17).
+// popularity, 48 a page. The five letters are prerendered; anything else is a 404 (notFound below). Static,
+// tag-revalidated only (`openings:<letter>`), never time-based (D8-17). `dynamicParams` stays true: with `false`, Next
+// 15.5 answers every letter with a 404 (NoFallbackError) after any purge of the page's tags until the next deploy
+// (P13-K defect D-K4, found by the launch rehearsal; the launch purges `catalog-version` after the data restore).
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { Letter } from "@repo/contracts/http/catalog";
@@ -9,7 +11,7 @@ import { ECO_CATEGORIES } from "@/lib/catalog/eco";
 import { createMetadata } from "@/lib/seo";
 
 export const revalidate = false;
-export const dynamicParams = false;
+export const dynamicParams = true;
 
 const LETTERS: readonly Letter[] = ["a", "b", "c", "d", "e"];
 

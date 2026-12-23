@@ -7,14 +7,17 @@
 // worker's book set uses, CA `replayOpening`) and check that the final position's EPD (the first four FEN fields)
 // equals the stored `fen`'s. A mismatch, or a line that does not replay, is logged and NOT written (plan R12: a data
 // error must not turn into a wrong opening name). Writes `UPDATE … SET epd = $1 WHERE id = $2 AND epd IS NULL`, so a
-// second run finds nothing to do. Dev branch or a local Postgres only (seed/target.ts); prod is P13.
+// second run finds nothing to do. Dev branch or a local Postgres (seed/target.ts); in the P13 launch window also the
+// production direct host listed exactly in BACKFILL_ALLOWED_HOSTS (enqueue-analysis.ts resolveLaunchTarget: the listing
+// is the consent and the user tripwire is skipped for it; phase-13 plan §6.5 step 6, run by backfill-all.ts).
 import { epdOf } from "@repo/chess-analysis/board";
 import { replayOpening } from "@repo/chess-analysis/book";
 import { Prisma } from "#generated";
 import type { PrismaClient } from "#generated";
 import { MAX_TARGET_USERS } from "../../prisma/seed-guards";
 import { createPrismaClient } from "../../src/client";
-import { checkTripwire, isEntryPoint, parseFlags, positiveInt, reportFailure, resolveWriteTarget } from "../../seed/target";
+import { checkTripwire, isEntryPoint, parseFlags, positiveInt, reportFailure } from "../../seed/target";
+import { resolveLaunchTarget } from "./enqueue-analysis";
 
 export const BATCH = 500;
 /** openings.epd is VarChar(90). */
@@ -80,12 +83,12 @@ async function main() {
   const { flags, values } = parseFlags(process.argv.slice(2), { booleans: ["--apply"], values: ["--batch"] });
   const apply = flags.has("--apply");
   const batch = positiveInt("--batch", values.get("--batch"), BATCH, BATCH);
-  const target = resolveWriteTarget();
+  const target = resolveLaunchTarget(process.env, true);
   console.log(`target   ${target.host}  (${target.kind}; DIRECT_URL from ${target.origin})`);
   console.log(`mode     ${apply ? "APPLY" : "dry run (no writes; pass --apply to write)"}`);
   const db = createPrismaClient({ datasourceUrl: target.url });
   try {
-    console.log(`tripwire users = ${await checkTripwire(db)} (limit ${MAX_TARGET_USERS})`);
+    if (target.kind !== "listed") console.log(`tripwire users = ${await checkTripwire(db)} (limit ${MAX_TARGET_USERS})`);
     const r = await runOpeningEpd(db, { apply, batch, log: (l) => console.log(l) });
     for (const m of r.mismatches) console.log(`  skip   ${m.id} ${m.eco} ${m.name}: ${m.reason}`);
     console.log(

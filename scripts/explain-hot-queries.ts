@@ -18,6 +18,11 @@
  * the opening, share and prune lookups) from packages/db/scripts/explain-hot.ts (`P3_HOT_QUERIES`); that script also
  * measures them with EXPLAIN (ANALYZE, BUFFERS) against the perf seed.
  *
+ * Phase 13 (plan §9.2; verify-1 plan-completeness F9) adds the daily opsFreshness reads (apps/web/lib/cron/tasks/
+ * ops-freshness.ts, the production statements): the backups read must use `audit_logs_category_at_idx`, the queue
+ * read `jobs_ready_idx` (`useIndex`: the plan names the index, not only "no Seq Scan"). The worker's claim on
+ * `jobs_ready_idx` is P3's row.
+ *
  * Exit 0 = pass; 1 = a missing index or a bad plan (printed); 2 = setup error.
  */
 import { readFileSync } from "node:fs";
@@ -28,12 +33,14 @@ import { createPrismaClient } from "../packages/db/src/client";
 import { restoreCandidatesSql } from "../packages/db/src/live/loadLiveGame";
 import { RESTORE_WINDOW_MS } from "../packages/db/src/live/restoreList";
 import { P3_HOT_QUERIES, P4_ARCHIVE_HOT_QUERIES, P5_BANK_HOT_QUERIES } from "../packages/db/scripts/explain-hot";
+import { JOB_PRIORITY } from "../packages/contracts/src/internal/jobs";
+import { OPS_BACKUPS_SQL, OPS_QUEUE_SQL, OPS_SCHEDULER_SQL } from "../apps/web/lib/cron/tasks/ops-freshness";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "postgres"]);
 
 /** `sql` is planned as written; a `Prisma.Sql` is the production statement itself, with its bind parameters. */
-type HotQuery = { name: string; sql: string | Prisma.Sql; noSeqScan: string[]; noSort: string[] };
+type HotQuery = { name: string; sql: string | Prisma.Sql; noSeqScan: string[]; noSort: string[]; useIndex?: string };
 
 /** The P2 hot queries (packages/db/sql/explain-p2.sql, plan 9.2), with literal placeholders for the plans. */
 export const HOT_QUERIES: HotQuery[] = [
@@ -110,7 +117,19 @@ export const HOT_QUERIES: HotQuery[] = [
   },
 ];
 
-type PlanNode = { "Node Type": string; "Relation Name"?: string; Plans?: PlanNode[] };
+/** P13: opsFreshness's reads (the statements the cron runs; the queue read's $1 is GAME_ENDED, as in readOpsRows). */
+export const P13_OPS_HOT_QUERIES: HotQuery[] = [
+  { name: "P13 opsFreshness backups read (audit_logs_category_at_idx)", sql: OPS_BACKUPS_SQL, noSeqScan: ["audit_logs"], noSort: ["audit_logs"], useIndex: "audit_logs_category_at_idx" },
+  { name: "P13 opsFreshness queue read (jobs_ready_idx)", sql: OPS_QUEUE_SQL.replace("$1", String(JOB_PRIORITY.GAME_ENDED)), noSeqScan: ["jobs"], noSort: [], useIndex: "jobs_ready_idx" },
+  { name: "P13 opsFreshness scheduler read (no Seq Scan over jobs)", sql: OPS_SCHEDULER_SQL, noSeqScan: ["jobs"], noSort: [] },
+];
+
+type PlanNode = { "Node Type": string; "Relation Name"?: string; "Index Name"?: string; Plans?: PlanNode[] };
+
+/** The index names a plan uses (Index Scan, Index Only Scan, Bitmap Index Scan). */
+export function indexesUsed(node: PlanNode): string[] {
+  return [...(node["Index Name"] ? [node["Index Name"]] : []), ...(node.Plans ?? []).flatMap(indexesUsed)];
+}
 
 /** Every node of a JSON plan, with the relations its subtree scans (a Sort's input names the table it sorts). */
 function walk(node: PlanNode, out: { type: string; relations: string[] }[]): string[] {
@@ -161,7 +180,7 @@ async function main(): Promise<number> {
     if (missing.length) failed = true;
     else console.log(`indexes: ${doc.indexes.length} listed, all present`);
 
-    for (const q of [...HOT_QUERIES, ...P3_HOT_QUERIES, ...P4_ARCHIVE_HOT_QUERIES, ...P5_BANK_HOT_QUERIES]) {
+    for (const q of [...HOT_QUERIES, ...P3_HOT_QUERIES, ...P4_ARCHIVE_HOT_QUERIES, ...P5_BANK_HOT_QUERIES, ...P13_OPS_HOT_QUERIES]) {
       const plan = await db.$transaction(async (tx) => {
         await tx.$executeRawUnsafe("SET LOCAL enable_seqscan = off");
         await tx.$executeRawUnsafe("SET LOCAL enable_sort = off");
@@ -173,6 +192,7 @@ async function main(): Promise<number> {
         return r[0]!["QUERY PLAN"][0].Plan;
       });
       const problems = planProblems(plan, q);
+      if (q.useIndex && !indexesUsed(plan).includes(q.useIndex)) problems.push(`does not use ${q.useIndex} (uses ${indexesUsed(plan).join(", ") || "no index"})`);
       if (problems.length) {
         failed = true;
         console.error(`FAIL ${q.name}: ${problems.join("; ")}`);

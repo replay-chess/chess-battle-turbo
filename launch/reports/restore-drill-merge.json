@@ -1,0 +1,97 @@
+{
+  "rehearsal": "drill-local",
+  "label": "restore-drill-merge",
+  "at": "2026-12-23T14:29:06Z",
+  "mode": "restore-drill",
+  "data": "synthetic",
+  "result": "pass",
+  "ok": true,
+  "durationMs": 19109,
+  "steps": [
+    {
+      "id": "rd-worker",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-23T14:28:47Z",
+      "durationMs": 11989,
+      "rc": null,
+      "detail": "worker ready after 5244 ms",
+      "counts": {
+        "readyMs": 5244
+      }
+    },
+    {
+      "id": "rd-backup",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-23T14:28:59Z",
+      "durationMs": 2563,
+      "rc": null,
+      "detail": "manual BACKUP DONE after 2044 ms",
+      "counts": {
+        "backupMs": 2044,
+        "budgetMs": 600000
+      }
+    },
+    {
+      "id": "rd-object",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-23T14:29:01Z",
+      "durationMs": 17,
+      "rc": null,
+      "detail": "object 1195364 bytes, 58 tables, 595 TOC entries",
+      "counts": {
+        "plainBytes": 1194876,
+        "cipherBytes": 1195364,
+        "tocEntries": 595,
+        "tables": 58
+      }
+    },
+    {
+      "id": "rd-drill",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-23T14:29:01Z",
+      "durationMs": 4538,
+      "rc": 0,
+      "detail": "restore-drill rc 0 in 4537 ms drill passed: 56 tables match",
+      "counts": {
+        "drillMs": 4537,
+        "budgetMs": 600000
+      }
+    }
+  ],
+  "backup": {
+    "plainBytes": 1194876,
+    "cipherBytes": 1195364,
+    "tocEntries": 595,
+    "tables": 58
+  },
+  "verify": {
+    "ok": true,
+    "tables": 56,
+    "failures": 0,
+    "sequencesOk": true,
+    "orphans": 0,
+    "billingDiffs": 0
+  },
+  "drills": [
+    {
+      "id": "backup",
+      "durationMs": 2044,
+      "budgetMs": 600000,
+      "withinBudget": true
+    },
+    {
+      "id": "restore-drill",
+      "durationMs": 4537,
+      "budgetMs": 600000,
+      "withinBudget": true
+    }
+  ]
+}

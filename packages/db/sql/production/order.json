@@ -1,0 +1,51 @@
+{
+  "$comment": "The ordered production role set (phase-13 plan section 6.3; interface check N16; P13-D1). A manifest over the EXISTING per-phase role files (never rewritten) plus this directory's T-3 d files and replay_backup.sql. Run with `pnpm tsx scripts/db/apply-roles.ts --url-env PROD_DIRECT_URL --stage <stage>` from the repository root: dry run by default (prints the plan), --apply executes through psql, host guard apps/web/scripts/launch/lib/guard.ts (a Neon host needs LAUNCH_ALLOWED_HOSTS plus --i-am-in-the-window). Within post-migrate the order is the harness/CI order: the base files, then every <role>.pNN.sql by phase number (replay_app, replay_worker, socket, replay_backup inside one phase). `vars` maps a psql variable to the environment variable apply-roles reads it from (values are fed on stdin, never on the command line). `rerunWaivers` names a self-check of an older file that later phase files legitimately turn false on a re-run (reported as waived, never silently; check-grants.ts asserts the final state). `laterPhase` marks a file of a phase merged after this branch: skipped while missing unless the selected launch variant is full. A new role file must be added here (scripts/db/apply-roles.test.ts fails otherwise).",
+  "stages": {
+    "t-3d": "Before the window, on the production branch that still holds only the 17 old migrations and no rows: extension, roles (create if missing), role settings, default privileges. Nothing here needs a table of a later migration.",
+    "post-migrate": "In the window, right after `prisma migrate deploy` (runbook step 8): the explicit table and column grants of every phase, then `pnpm tsx scripts/db/check-grants.ts` (P13-D3) against the same URL."
+  },
+  "steps": [
+    { "id": "extensions", "stage": "t-3d", "file": "packages/db/sql/production/extensions.sql" },
+    {
+      "id": "assert-roles",
+      "stage": "t-3d",
+      "file": "packages/db/sql/production/00_assert_roles.sql",
+      "vars": { "app_password": "APP_PASSWORD", "rt_password": "RT_PASSWORD", "wk_password": "WK_PASSWORD", "bk_password": "BK_PASSWORD" }
+    },
+    { "id": "settings", "stage": "t-3d", "file": "packages/db/sql/production/10_settings.sql" },
+    { "id": "default-privileges", "stage": "t-3d", "file": "packages/db/sql/production/20_default_privileges.sql" },
+
+    { "id": "realtime", "stage": "post-migrate", "file": "packages/db/sql/roles.sql", "vars": { "rt_password": "RT_PASSWORD" } },
+    { "id": "socket.p3", "stage": "post-migrate", "file": "packages/db/scripts/roles/socket.p3.sql" },
+    { "id": "app", "stage": "post-migrate", "file": "scripts/db/replay-app-role.sql", "vars": { "app_password": "APP_PASSWORD" } },
+    { "id": "replay_app.p3", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_app.p3.sql" },
+    {
+      "id": "worker",
+      "stage": "post-migrate",
+      "file": "packages/db/scripts/roles/replay_worker.sql",
+      "vars": { "wk_password": "WK_PASSWORD" },
+      "rerunWaivers": {
+        "DELETE only on the queue, analysis tables and the pruned tables": "P3-era check. Later phase files grant replay_worker DELETE on their own tables (P5 training_sessions, P6 weakness_snapshots, P7 coach_threads/coach_messages/coach_usage_days/coach_spend_days/coach_review_text_days, P9 challenges, P10 notifications/push_subscriptions/username_history/email_budget_days), so on a RE-RUN of the set (a release after launch, or a retry) this file runs after those grants exist and prints f. A first run on a fresh branch prints t. The final privilege set is asserted by scripts/db/check-grants.ts (P13-D3) against packages/db/sql/grants.matrix.json, which runs right after this set."
+      }
+    },
+    { "id": "backup", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_backup.sql", "vars": { "bk_password": "BK_PASSWORD" } },
+    { "id": "replay_app.p4", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_app.p4.sql" },
+    { "id": "replay_worker.p4", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_worker.p4.sql" },
+    { "id": "replay_app.p5", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_app.p5.sql" },
+    { "id": "replay_worker.p5", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_worker.p5.sql" },
+    { "id": "replay_app.p6", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_app.p6.sql" },
+    { "id": "replay_worker.p6", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_worker.p6.sql" },
+    { "id": "replay_app.p7", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_app.p7.sql" },
+    { "id": "replay_worker.p7", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_worker.p7.sql" },
+    { "id": "replay_app.p9", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_app.p9.sql" },
+    { "id": "replay_worker.p9", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_worker.p9.sql" },
+    { "id": "socket.p9", "stage": "post-migrate", "file": "packages/db/scripts/roles/socket.p9.sql" },
+    { "id": "replay_app.p10", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_app.p10.sql" },
+    { "id": "replay_worker.p10", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_worker.p10.sql" },
+    { "id": "socket.p10", "stage": "post-migrate", "file": "packages/db/scripts/roles/socket.p10.sql" },
+    { "id": "replay_app.p11", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_app.p11.sql" },
+    { "id": "replay_worker.p12", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_worker.p12.sql", "laterPhase": "P12" },
+    { "id": "socket.p12", "stage": "post-migrate", "file": "packages/db/scripts/roles/socket.p12.sql", "laterPhase": "P12" },
+    { "id": "replay_app.p13", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_app.p13.sql" }
+  ]
+}

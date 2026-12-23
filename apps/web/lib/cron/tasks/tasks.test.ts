@@ -61,6 +61,7 @@ describe("runCronTasks", () => {
         "consent-prune",
         "trial-reminder-backstop",
         "tournaments-backstop",
+        "opsFreshness", // P13 (phase-13 plan §7.5)
       ],
     );
   });

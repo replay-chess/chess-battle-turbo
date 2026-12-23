@@ -1,0 +1,45 @@
+{
+  "synthetic": true,
+  "name": "draw-agreement-threefold",
+  "class": "draw-agreement-relabelled",
+  "ref": "socket F-12",
+  "description": "A draw stored as draw_agreement on a position that occurred three times (knights out and back twice): the end method is THREEFOLD.",
+  "game": {
+    "status": "COMPLETED",
+    "result": "DRAW",
+    "tournament": false,
+    "opponentIsBot": false,
+    "startingFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "initialTimeSeconds": 300,
+    "incrementSeconds": 3,
+    "gameData": {
+      "gameMode": "friend",
+      "creatorColor": "black",
+      "moveHistory": [
+        "g1f3",
+        "g8f6",
+        "f3g1",
+        "f6g8",
+        "g1f3",
+        "g8f6",
+        "f3g1",
+        "f6g8"
+      ],
+      "method": "draw_agreement"
+    }
+  },
+  "expected": {
+    "mode": "FRIEND",
+    "creatorColor": "b",
+    "moves": "g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8",
+    "plyCount": 8,
+    "endMethod": "THREEFOLD",
+    "outcome": "DRAW",
+    "gamePlayers": 2,
+    "flags": {
+      "truncated": false,
+      "mateFixed": false,
+      "colorUnknown": false
+    }
+  }
+}

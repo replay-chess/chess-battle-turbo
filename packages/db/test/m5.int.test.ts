@@ -121,7 +121,7 @@ describe("M5 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
     assert.deepEqual(by.ReportTarget, ["USER", "GAME", "MISTAKE", "PUZZLE", "LESSON", "POSITION", "COACH_MESSAGE"]);
     assert.equal(by.ReportReason!.length, 8);
     assert.deepEqual(by.ReportStatus, ["OPEN", "ACTIONED", "DISMISSED"]);
-    // m5a appended EXTRACT_MISTAKES last; only P10's m10a kinds follow it (ADD VALUE never reorders).
+    // m5a appended EXTRACT_MISTAKES last; only P10's m10a kinds and P13's m13a BACKUP follow it (ADD VALUE never reorders).
     const jobKinds = by.JobKind!;
     assert.deepEqual(jobKinds.slice(jobKinds.indexOf("EXTRACT_MISTAKES")), [
       "EXTRACT_MISTAKES",
@@ -131,6 +131,7 @@ describe("M5 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
       "NOTIFY_WEEKLY",
       "MEMBERSHIP_PAUSE_EDGE",
       "R2_SWEEP",
+      "BACKUP",
     ]);
   });
 

@@ -39,6 +39,8 @@ import { accountClientEvents, accountEvents, accountServerEvents } from "./event
 // Phase 12 (phase-12 plan §10.1): tournaments and the arena, the admin console.
 import { adminClientEvents, adminEvents, adminServerEvents } from "./events/admin";
 import { tournamentsClientEvents, tournamentsEvents, tournamentsServerEvents } from "./events/tournaments";
+// Phase 13 (phase-13 plan §10.1): the launch cutover.
+import { launchClientEvents, launchEvents } from "./events/launch";
 
 export { shellEvents, DESTINATION_KEYS, NAV_SURFACES, ACCOUNT_ACTIONS } from "./events/shell";
 export { systemEvents, systemClientEvents, systemServerEvents } from "./events/system";
@@ -178,6 +180,7 @@ export {
   TOURNAMENT_STARTED_BY,
 } from "./events/tournaments";
 export { adminEvents, adminClientEvents, adminServerEvents, ADMIN_ACTIONS, ADMIN_ENTITIES, ADMIN_QUICK_ACTIONS, ADMIN_FEN_RULES } from "./events/admin";
+export { launchEvents, launchClientEvents, LEGACY_CACHE_COUNT_MAX, LEGACY_KEY_COUNT_MAX } from "./events/launch";
 export { FORBIDDEN_PROPERTY_NAMES, PII_PATTERNS, findPii, type PiiFinding } from "./pii";
 export { CATALOG_SLUG, catalogSlug, catalogSlugKeys, slugOf } from "./catalog-slug";
 export { CONSENT_EXEMPT, CONSENT_EXEMPT_REGISTRIES, isConsentExempt } from "./consent-exempt";
@@ -209,6 +212,7 @@ export const EVENTS = {
   ...accountEvents,
   ...tournamentsEvents,
   ...adminEvents,
+  ...launchEvents,
 } as const;
 
 export type Events = typeof EVENTS;
@@ -255,6 +259,7 @@ export type TournamentsClientEventName = keyof typeof tournamentsClientEvents;
 export type TournamentsServerEventName = keyof typeof tournamentsServerEvents;
 export type AdminClientEventName = keyof typeof adminClientEvents;
 export type AdminServerEventName = keyof typeof adminServerEvents;
+export type LaunchClientEventName = keyof typeof launchClientEvents;
 /** Every P11 client event (the consent-gated `track()` of lib/analytics/track.ts, WP-G). */
 export type P11ClientEventName =
   | LandingClientEventName
@@ -265,7 +270,8 @@ export type P11ClientEventName =
   | OfflineClientEventName
   | MaintenanceClientEventName
   | ConsentClientEventName
-  | PwaClientEventName;
+  | PwaClientEventName
+  | LaunchClientEventName;
 
 /** Super properties PostHog adds to every event (set from NEXT_PUBLIC_APP_ENV). */
 export const COMMON_PROPERTIES = z

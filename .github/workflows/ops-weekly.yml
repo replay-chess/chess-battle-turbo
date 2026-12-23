@@ -13,6 +13,30 @@
 # VERCEL_PROJECT (default replay-chess-dev), VERCEL_TEAM_ID.
 # [V14] The Vercel usage endpoint and field names need confirming; until then
 # the Vercel rows read "unavailable" and never fail the job.
+#
+# Production section (phase-13 plan §7.11, §9.6, §14.4; P13-F). Every source is
+# optional: a missing secret or an API answer that is not understood gives an
+# "unavailable" row, never a failed job. Rows over 70 % of the month at the
+# pro-rata point are red (OPT §9.4; Neon CU-h also warns at 50 %, api-perf §5),
+# and the issue then carries the label `ops-report` as well. Values only, never
+# a key, URL with credentials or e-mail address (the repository is public).
+#   Vercel production project     VERCEL_TOKEN (read), vars VERCEL_PROD_PROJECT (default replay-chess)
+#   Neon production branch        NEON_API_KEY, repository vars NEON_PROD_PROJECT_ID, NEON_PROD_BRANCH_ID (this job
+#                                 has no environment; no defaults: the ids live only in the variables, unset gives
+#                                 "not configured" rows) [V consumption fields]
+#   OpenRouter (coach LLM)        OPENROUTER_PROVISIONING_KEY: lists every key's usage and credit limit (dev, CI,
+#                                 prod web, prod worker) without holding any inference key here [V field names]
+#   Sentry usage                  SENTRY_STATS_TOKEN (org:read), vars SENTRY_ORG
+#   PostHog usage                 POSTHOG_PERSONAL_API_KEY (query:read), vars POSTHOG_PROJECT_ID, POSTHOG_API_HOST
+#   R2 storage                    CLOUDFLARE_ANALYTICS_TOKEN (Account Analytics:read), vars CLOUDFLARE_ACCOUNT_ID [V]
+#   OCI CPU p95 (both prod boxes) OCI_CLI_USER, OCI_CLI_TENANCY, OCI_CLI_FINGERPRINT, OCI_CLI_KEY_CONTENT (a
+#                                 read-only monitoring user), vars OCI_CLI_REGION (default ap-mumbai-1),
+#                                 OCI_SOCKET_INSTANCE_ID, OCI_WORKER_INSTANCE_ID. Below 20 % p95 for the week is the
+#                                 Always Free idle-reclamation watch, not a cost alert.
+#   Stage C triggers (§14.4)      Sentry events of the opsFreshness messages (ops.queue_stale, ops.backlog_*),
+#                                 the OCI rows and Neon CU-h at 70 % pro-rata.
+# On the first Monday of January, April, July and October it also opens the
+# "Quarterly restore drill" issue (docs/runbooks/restore-from-backup.md).
 name: Ops weekly
 
 on:
@@ -29,6 +53,40 @@ jobs:
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
+      - name: OCI CPU p95 of the production boxes (optional; read-only monitoring user)
+        id: oci
+        env:
+          OCI_CLI_USER: ${{ secrets.OCI_CLI_USER }}
+          OCI_CLI_TENANCY: ${{ secrets.OCI_CLI_TENANCY }}
+          OCI_CLI_FINGERPRINT: ${{ secrets.OCI_CLI_FINGERPRINT }}
+          OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+          OCI_CLI_REGION: ${{ vars.OCI_CLI_REGION || 'ap-mumbai-1' }}
+          OCI_SOCKET_INSTANCE_ID: ${{ vars.OCI_SOCKET_INSTANCE_ID }}
+          OCI_WORKER_INSTANCE_ID: ${{ vars.OCI_WORKER_INSTANCE_ID }}
+        run: |
+          echo '{}' > oci-cpu.json
+          if [ -z "$OCI_CLI_KEY_CONTENT" ] || [ -z "$OCI_SOCKET_INSTANCE_ID$OCI_WORKER_INSTANCE_ID" ]; then
+            echo "OCI monitoring secrets or instance ids not set: the OCI rows read unavailable"
+            exit 0
+          fi
+          python3 -m pip install --quiet --disable-pip-version-check oci-cli==3.50.0 || { echo "oci-cli install failed"; exit 0; }
+          start=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          out='{}'
+          for pair in "socket:$OCI_SOCKET_INSTANCE_ID" "worker:$OCI_WORKER_INSTANCE_ID"; do
+            name=${pair%%:*}; id=${pair#*:}
+            [ -n "$id" ] || continue
+            p95=$(oci monitoring metric-data summarize-metrics-data --compartment-id "$OCI_CLI_TENANCY" \
+                    --compartment-id-in-subtree true --namespace oci_computeagent \
+                    --query-text "CpuUtilization[1h]{resourceId = \"$id\"}.percentile(0.95)" \
+                    --start-time "$start" --end-time "$end" \
+                    --query 'max(data[0]."aggregated-datapoints"[].value)' --raw-output 2>/dev/null || true)
+            case "$p95" in ''|null|*[!0-9.]*) p95=null ;; esac
+            out=$(jq -c --arg k "$name" --argjson v "$p95" '. + {($k): $v}' <<<"$out")
+          done
+          echo "$out" > oci-cpu.json
+          echo "OCI CPU p95 (7 days): $out"
+
       - name: Collect usage and update the issue
         uses: actions/github-script@v8
         env:
@@ -37,6 +95,18 @@ jobs:
           NEON_PROJECT_IDS: ${{ vars.NEON_PROJECT_IDS || 'withered-cake-82837167' }}
           VERCEL_PROJECT: ${{ vars.VERCEL_PROJECT || 'replay-chess-dev' }}
           VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
+          # Production section (P13)
+          VERCEL_PROD_PROJECT: ${{ vars.VERCEL_PROD_PROJECT || 'replay-chess' }}
+          NEON_PROD_PROJECT_ID: ${{ vars.NEON_PROD_PROJECT_ID }}
+          NEON_PROD_BRANCH_ID: ${{ vars.NEON_PROD_BRANCH_ID }}
+          OPENROUTER_PROVISIONING_KEY: ${{ secrets.OPENROUTER_PROVISIONING_KEY }}
+          SENTRY_STATS_TOKEN: ${{ secrets.SENTRY_STATS_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
+          POSTHOG_API_HOST: ${{ vars.POSTHOG_API_HOST || 'https://us.posthog.com' }}
+          CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         with:
           script: |
             const fs = require("fs");
@@ -108,26 +178,184 @@ jobs:
             add("vercel", "image transformations", pick("imageTransformations", "imageOptimizations"), HOBBY.image_transformations, 60);
             add("vercel", "speed insights events", pick("speedInsightsEvents", "speedInsights.events"), HOBBY.speed_insights_events, 60);
             add("vercel", "edge config reads", pick("edgeConfigReads"), HOBBY.edge_config_reads, 60);
-            // Anthropic usage joins in P7.
+            // ── Production section (phase-13 plan §7.11, §9.6, §14.4) ──
+            // Red at 70 % of the month at the pro-rata point (OPT §9.4); Neon CU-h warns at 50 % pro-rata (api-perf §5).
+            const prodRows = [];
+            const addProd = (service, metric, used, limit, opts = {}) => {
+              if (used == null || !Number.isFinite(used)) { prodRows.push({ service, metric, used: null, limit, pct: null, prorataPct: null, red: false, warn: false, note: opts.note ?? "unavailable" }); return; }
+              const pct = limit ? (used / limit) * 100 : null;
+              const prorataPct = limit ? (used / (limit * elapsed)) * 100 : null;
+              const red = opts.red ?? (prorataPct != null && prorataPct >= 70);
+              const warn = opts.warn ?? (opts.warnAt != null && prorataPct != null && prorataPct >= opts.warnAt);
+              prodRows.push({ service, metric, used: Math.round(used * 100) / 100, limit: limit ?? "—", pct: pct == null ? null : Math.round(pct), prorataPct: prorataPct == null ? null : Math.round(prorataPct), red, warn, note: opts.note ?? "" });
+            };
+            const getJson = async (label, url, init) => {
+              try {
+                const res = await fetch(url, init);
+                if (res.ok) return await res.json();
+                core.warning(`${label}: HTTP ${res.status}`);
+              } catch (e) { core.warning(`${label}: ${e.message}`); }
+              return null;
+            };
+            const num = (...vals) => vals.find((v) => typeof v === "number" && Number.isFinite(v)) ?? null;
 
-            const report = { date, monthElapsed: Math.round(elapsed * 100) / 100, rows };
+            // Vercel production project (Pro allowances [V Pro plan page]).
+            const PRO = { edge_requests: 10_000_000, function_invocations: 1_000_000, fast_data_transfer_gb: 1_000, edge_config_reads: 1_000_000 };
+            let vercelProd = null;
+            if (process.env.VERCEL_TOKEN) {
+              const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+              const qs = new URLSearchParams({ from, to: now.toISOString(), projectId: process.env.VERCEL_PROD_PROJECT });
+              if (process.env.VERCEL_TEAM_ID) qs.set("teamId", process.env.VERCEL_TEAM_ID);
+              vercelProd = await getJson("Vercel production usage", `https://api.vercel.com/v1/usage?${qs}`, { headers: { Authorization: `Bearer ${process.env.VERCEL_TOKEN}` } });
+            }
+            const pickProd = (...keys) => {
+              for (const k of keys) {
+                const v = k.split(".").reduce((o, part) => (o == null ? o : o[part]), vercelProd);
+                if (typeof v === "number") return v;
+              }
+              return null;
+            };
+            addProd("vercel:prod", "edge requests", pickProd("edgeRequests", "requests"), PRO.edge_requests);
+            addProd("vercel:prod", "function invocations", pickProd("functionInvocations", "serverlessFunctionInvocations"), PRO.function_invocations);
+            const fdtProd = pickProd("fastDataTransfer", "bandwidth");
+            addProd("vercel:prod", "fast data transfer GB", fdtProd == null ? null : fdtProd / 1e9, PRO.fast_data_transfer_gb);
+            addProd("vercel:prod", "edge config reads", pickProd("edgeConfigReads"), PRO.edge_config_reads);
+
+            // Neon production branch: compute, storage, egress [V consumption field names on the Launch plan].
+            let neonBranch = null;
+            const neonProdConfigured = Boolean(process.env.NEON_PROD_PROJECT_ID && process.env.NEON_PROD_BRANCH_ID);
+            if (process.env.NEON_API_KEY && neonProdConfigured) {
+              const b = await getJson("Neon production branch", `https://console.neon.tech/api/v2/projects/${process.env.NEON_PROD_PROJECT_ID}/branches/${process.env.NEON_PROD_BRANCH_ID}`, {
+                headers: { Authorization: `Bearer ${process.env.NEON_API_KEY}`, Accept: "application/json" },
+              });
+              neonBranch = b?.branch ?? null;
+            }
+            const NEON_LAUNCH = { cu_hours: 300, storage_gb: 10, egress_gb: 100 }; // the month's budget on Launch [V]
+            const cuh = neonBranch ? num(neonBranch.compute_time_seconds, neonBranch.cpu_used_sec) : null;
+            const neonNote = neonProdConfigured ? undefined : "not configured";
+            addProd("neon:production", "compute CU-h", cuh == null ? null : cuh / 3600, NEON_LAUNCH.cu_hours, { warnAt: 50, note: neonNote });
+            const storage = neonBranch ? num(neonBranch.logical_size, neonBranch.written_data_bytes) : null;
+            addProd("neon:production", "storage GB", storage == null ? null : storage / 1e9, NEON_LAUNCH.storage_gb, { note: neonNote });
+            const egress = neonBranch ? num(neonBranch.data_transfer_bytes) : null;
+            addProd("neon:production", "egress GB", egress == null ? null : egress / 1e9, NEON_LAUNCH.egress_gb, { note: neonNote });
+            const neonProdProrata = prodRows.find((r) => r.service === "neon:production" && r.metric === "compute CU-h")?.prorataPct ?? null;
+
+            // OpenRouter: every key's usage against its own credit limit (one key per environment).
+            if (process.env.OPENROUTER_PROVISIONING_KEY) {
+              const keys = await getJson("OpenRouter keys", "https://openrouter.ai/api/v1/keys", { headers: { Authorization: `Bearer ${process.env.OPENROUTER_PROVISIONING_KEY}` } });
+              const list = Array.isArray(keys?.data) ? keys.data : [];
+              if (!list.length) addProd("openrouter", "key usage USD", null, null);
+              for (const k of list) {
+                const label = String(k.name ?? k.label ?? "key").replace(/[^\w .:-]/g, "").slice(0, 40);
+                const used = num(k.usage);
+                const limit = num(k.limit);
+                // A credit limit is a hard cap for the month: red at 70 % of it, whatever the pro-rata point.
+                addProd(`openrouter:${label}`, "usage USD", used, limit, { red: used != null && limit != null && limit > 0 && used / limit >= 0.7 });
+              }
+            } else addProd("openrouter", "key usage USD", null, null);
+
+            // Sentry: month-to-date accepted events per category (free plan amounts [V]).
+            const SENTRY_FREE = { error: 5_000, transaction: 10_000, span: 5_000_000, monitor: 1, attachment: 1e9 };
+            const sentryHeaders = { Authorization: `Bearer ${process.env.SENTRY_STATS_TOKEN}` };
+            if (process.env.SENTRY_STATS_TOKEN && process.env.SENTRY_ORG) {
+              const qs = new URLSearchParams({ field: "sum(quantity)", groupBy: "category", outcome: "accepted", start: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString(), end: now.toISOString(), interval: "1d" });
+              const stats = await getJson("Sentry stats", `https://sentry.io/api/0/organizations/${process.env.SENTRY_ORG}/stats_v2/?${qs}`, { headers: sentryHeaders });
+              for (const g of stats?.groups ?? []) {
+                const cat = g.by?.category;
+                if (!cat || !(cat in SENTRY_FREE) || cat === "monitor" || cat === "attachment") continue;
+                addProd("sentry", `${cat} events`, num(g.totals?.["sum(quantity)"]), SENTRY_FREE[cat]);
+              }
+              if (!stats) addProd("sentry", "events", null, null);
+            } else addProd("sentry", "events", null, null);
+
+            // PostHog: events this month (free plan 1M [V]), counted with HogQL.
+            if (process.env.POSTHOG_PERSONAL_API_KEY && process.env.POSTHOG_PROJECT_ID) {
+              const q = await getJson("PostHog usage", `${process.env.POSTHOG_API_HOST}/api/projects/${process.env.POSTHOG_PROJECT_ID}/query/`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${process.env.POSTHOG_PERSONAL_API_KEY}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ query: { kind: "HogQLQuery", query: "SELECT count() FROM events WHERE timestamp >= toStartOfMonth(now())" } }),
+              });
+              addProd("posthog", "events", num(q?.results?.[0]?.[0]), 1_000_000);
+            } else addProd("posthog", "events", null, null);
+
+            // R2: stored bytes across the account's buckets (free 10 GB) from the GraphQL analytics API [V dataset].
+            if (process.env.CLOUDFLARE_ANALYTICS_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID) {
+              const since = new Date(now.getTime() - 2 * 86_400_000).toISOString();
+              const gql = await getJson("Cloudflare R2 storage", "https://api.cloudflare.com/client/v4/graphql", {
+                method: "POST",
+                headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_ANALYTICS_TOKEN}`, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  query: "query($a: String!, $since: Time!) { viewer { accounts(filter: { accountTag: $a }) { r2StorageAdaptiveGroups(limit: 100, filter: { datetime_geq: $since }, orderBy: [datetime_DESC]) { max { payloadSize metadataSize } dimensions { bucketName } } } } }",
+                  variables: { a: process.env.CLOUDFLARE_ACCOUNT_ID, since },
+                }),
+              });
+              const groups = gql?.data?.viewer?.accounts?.[0]?.r2StorageAdaptiveGroups;
+              if (Array.isArray(groups)) {
+                const latest = new Map();
+                for (const g of groups) if (!latest.has(g.dimensions?.bucketName)) latest.set(g.dimensions?.bucketName, (g.max?.payloadSize ?? 0) + (g.max?.metadataSize ?? 0));
+                // Storage is a level, not a monthly sum: the red line is 70 % of the free 10 GB.
+                const gb = [...latest.values()].reduce((a, b) => a + b, 0) / 1e9;
+                addProd("r2", "storage GB (all buckets)", gb, 10, { red: gb >= 7 });
+              } else addProd("r2", "storage GB (all buckets)", null, 10);
+            } else addProd("r2", "storage GB (all buckets)", null, 10);
+
+            // OCI CPU p95 over the week (from the previous step). Below 20 % is the idle-reclamation watch.
+            let oci = {};
+            try { oci = JSON.parse(fs.readFileSync("oci-cpu.json", "utf8")); } catch { oci = {}; }
+            for (const box of ["socket", "worker"]) {
+              const p95 = num(oci[box]);
+              addProd(`oci:${box}`, "CPU p95 % (7 days)", p95, 100, { red: false, note: p95 == null ? "unavailable" : p95 < 20 ? "idle-reclamation watch (< 20 %)" : "" });
+            }
+
+            // Stage C triggers (§14.4): counted, never acted on here (OD-24 decides any spend).
+            const stageC = [];
+            const sentryCount = async (message) => {
+              if (!process.env.SENTRY_STATS_TOKEN || !process.env.SENTRY_ORG) return null;
+              const qs = new URLSearchParams({ query: `message:"${message}"`, statsPeriod: "7d", environment: "production" });
+              const issues = await getJson(`Sentry ${message}`, `https://sentry.io/api/0/organizations/${process.env.SENTRY_ORG}/issues/?${qs}`, { headers: sentryHeaders });
+              return Array.isArray(issues) ? issues.reduce((n, i) => n + Number(i.count ?? 0), 0) : null;
+            };
+            const queueStale = await sentryCount("ops.queue_stale");
+            stageC.push({ trigger: "queue_stale more than twice a week", value: queueStale, fired: queueStale != null && queueStale > 2 });
+            const backlogOld = await sentryCount("ops.backlog_old");
+            stageC.push({ trigger: "backlog older than 24 h on 3 days", value: backlogOld, fired: backlogOld != null && backlogOld >= 3 });
+            stageC.push({ trigger: "Neon CU-h > 70 % pro-rata", value: neonProdProrata, fired: neonProdProrata != null && neonProdProrata > 70 });
+            const workerCpu = num(oci.worker);
+            stageC.push({ trigger: "worker VM CPU p95 > 90 % for the week", value: workerCpu, fired: workerCpu != null && workerCpu > 90 });
+            const socketCpu = num(oci.socket);
+            stageC.push({ trigger: "socket box CPU p95 > 90 % for the week (loop lag and RSS: Sentry)", value: socketCpu, fired: socketCpu != null && socketCpu > 90 });
+
+            const report = { date, monthElapsed: Math.round(elapsed * 100) / 100, rows, production: prodRows, stageC };
             fs.mkdirSync("ops", { recursive: true });
             fs.writeFileSync(`ops/usage-${date}.json`, JSON.stringify(report, null, 2));
 
             const alert = rows.some((r) => r.alert);
+            const prodRed = prodRows.some((r) => r.red) || stageC.some((t) => t.fired);
             const table = [
               `Week of ${date} (month ${Math.round(elapsed * 100)} % elapsed). Alert at 60 % of a Hobby allowance, 50 % of Neon CU-h.`,
               "",
               "| Service | Metric | Used | Monthly limit | % of limit | % of pro-rata | |",
               "|---|---|---|---|---|---|---|",
               ...rows.map((r) => `| ${r.service} | ${r.metric} | ${r.used ?? "—"} | ${r.limit} | ${r.pct ?? "—"} | ${r.prorataPct ?? "—"} | ${r.alert ? "**ALERT**" : r.note ?? ""} |`),
+              "",
+              "### Production (red at 70 % pro-rata; Neon CU-h warns at 50 %)",
+              "",
+              "| Service | Metric | Used | Limit | % of limit | % of pro-rata | |",
+              "|---|---|---|---|---|---|---|",
+              ...prodRows.map((r) => `| ${r.service} | ${r.metric} | ${r.used ?? "—"} | ${r.limit ?? "—"} | ${r.pct ?? "—"} | ${r.prorataPct ?? "—"} | ${r.red ? "**RED**" : r.warn ? "warn" : r.note ?? ""} |`),
+              "",
+              "### Stage C triggers (plan §14.4; no spend without the owner's decision OD-24)",
+              "",
+              "| Trigger | Value | |",
+              "|---|---|---|",
+              ...stageC.map((t) => `| ${t.trigger} | ${t.value ?? "unavailable"} | ${t.fired ? "**FIRED**" : ""} |`),
             ].join("\n");
             await core.summary.addRaw(table).write();
 
             const title = "ops: weekly usage";
             const { data: found } = await github.rest.issues.listForRepo({ ...context.repo, state: "open", per_page: 100, labels: "ops" });
             const existing = found.find((i) => i.title === title);
-            const labels = ["ops", ...(alert ? ["quota-alert"] : [])];
+            const labels = ["ops", ...(alert ? ["quota-alert"] : []), ...(prodRed ? ["ops-report"] : [])];
             if (existing) {
               await github.rest.issues.createComment({ ...context.repo, issue_number: existing.number, body: table });
               await github.rest.issues.update({ ...context.repo, issue_number: existing.number, body: table, labels });
@@ -135,8 +363,34 @@ jobs:
               await github.rest.issues.create({ ...context.repo, title, body: table, labels });
             }
             if (alert) core.warning("quota-alert: stop test traffic against the dev URL until the period resets");
+            if (prodRed) core.warning("ops-report: a production row is over 70 % pro-rata or a Stage C trigger fired");
+
+            // Quarterly restore drill (phase-13 plan §7.4, §7.6): the first Monday of Jan, Apr, Jul and Oct.
+            const month = now.getUTCMonth();
+            if ([0, 3, 6, 9].includes(month) && now.getUTCDate() <= 7) {
+              const quarter = `${now.getUTCFullYear()}-Q${month / 3 + 1}`;
+              const drillTitle = `Quarterly restore drill ${quarter}`;
+              const { data: open } = await github.rest.issues.listForRepo({ ...context.repo, state: "all", per_page: 100, labels: "restore-drill" });
+              if (!open.some((i) => i.title === drillTitle)) {
+                const runbook = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/blob/main/docs/runbooks/restore-from-backup.md#4-the-restore-drill`;
+                await github.rest.issues.create({
+                  ...context.repo,
+                  title: drillTitle,
+                  labels: ["ops", "restore-drill"],
+                  body: [
+                    `Run the restore drill for ${quarter} on the owner laptop: \`scripts/ops/restore-drill.sh --in <object> --identity <key> --sha256 <hex> --report-dir launch/reports --i-am-in-the-window --apply\` (runbook §4: ${runbook}).`,
+                    "",
+                    "- [ ] newest daily backup downloaded and decrypted",
+                    "- [ ] restored into a scratch branch, `verify-counts.ts --mode drill` green",
+                    "- [ ] scratch branch deleted",
+                    "- [ ] the `backup.restore_drill` audit row written by the script and the report committed under launch/reports/",
+                  ].join("\n"),
+                });
+              }
+            }
       - uses: actions/upload-artifact@v6
         with:
           name: ops-usage
-          path: ops/
+          # Only the report: ops/ also holds the env manifest and the PostHog dashboard source.
+          path: ops/usage-*.json
           retention-days: 90

@@ -67,9 +67,12 @@ test.describe("live analysis", { tag: ["@p3", "@smoke", "@local-only"] }, () => 
       const cta = page.getByTestId("review-coach-cta").filter({ visible: true });
       await expect(cta).toBeVisible({ timeout: 180_000 });
       // The coach promise only with the AI coach on for the SERVER under test: the coach-off project's own server has the
-      // P7 flags off whatever this process's env says (fix-r8); the main servers have it on through withP4Flags unless
-      // the env says coach:off (N9).
-      const coachOn = testInfo.project.name !== "coach-off" && !/(?:^|,)\s*coach:off\b/.test(process.env.FLAGS_OVERRIDE ?? "");
+      // P7 flags off whatever this process's env says (fix-r8; playwright.config.ts COACH_OFF, E2E_COACH_OFF=1); the main
+      // servers have it on through withP4Flags unless the env says coach:off (N9).
+      const coachOn =
+        testInfo.project.name !== "coach-off" &&
+        process.env.E2E_COACH_OFF !== "1" &&
+        !/(?:^|,)\s*coach:off\b/.test(process.env.FLAGS_OVERRIDE ?? "");
       await expect(cta).toHaveText(coachOn ? /See What the Coach Thinks/ : /See Your Review/);
       await expect(page.getByTestId("review-coach-line").filter({ visible: true })).toBeVisible();
       await expect(page.getByTestId("review-accuracy").filter({ visible: true })).toContainText(/Accuracy \d+/i);

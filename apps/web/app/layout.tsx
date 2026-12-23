@@ -3,6 +3,8 @@ import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 // Before the document's components, as before: their own stylesheets (the toaster's) come after the globals.
 import "./globals.css";
 import { RootDocument, metadata as rootMetadata, viewport as rootViewport } from "./_p11/root.p11-off";
+import { LegacyWelcome } from "@/components/launch/LegacyWelcome";
+import { LAUNCH_EDGE } from "@/lib/launch/switch";
 
 // next/font/google names the families literally 'Geist' and 'Geist Mono', so the
 // existing inline fontFamily: "'Geist'" styles resolve (SPEC D8). app/fonts/*.woff
@@ -30,9 +32,16 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return (
-    <RootDocument fontClassName={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable}`}>
+  // P13: only a NEXT_PUBLIC_LAUNCH_EDGE=on build mounts the welcome (the switch is inlined). Off, RootDocument gets
+  // `children` exactly as before P13: a `[children, null]` pair adds bytes to every page's RSC flight (regression
+  // round 1: /train/weakness 12,290 B over P6's 12,288 B budget).
+  const content = LAUNCH_EDGE ? (
+    <>
       {children}
-    </RootDocument>
+      <LegacyWelcome />
+    </>
+  ) : (
+    children
   );
+  return <RootDocument fontClassName={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable}`}>{content}</RootDocument>;
 }

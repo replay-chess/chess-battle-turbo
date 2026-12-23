@@ -1,35 +1,43 @@
 name: Deploy WebSocket to OCI
 
-# Builds the arm64 websocket image on Blacksmith's arm runners (the OCI Ampere A1
-# server is arm64), pushes it to GHCR, then restarts the stack on the server with
-# a drain (phase-02 plan 7.11): pre-pull, signed restart notice to every live game,
-# wait, `up -d` (SIGTERM → the server freezes clocks, fsyncs the journal and flushes
-# every game within stop_grace_period 30s), then poll /ready until the new process
-# restored the games. The Next.js app stays on Vercel.
+# Builds the arm64 websocket and analysis-worker images on Blacksmith's arm runners (the OCI Ampere A1 boxes are
+# arm64), pushes them to GHCR, then restarts the stacks with a drain (phase-02 plan 7.11): pre-pull, signed restart
+# notice to every live game, wait, `up -d` (SIGTERM → the server freezes clocks, fsyncs the journal and flushes every
+# game within stop_grace_period 30s), then poll /ready until the new process restored the games. The Next.js app
+# stays on Vercel.
 #
-# Two environments, one workflow:
-#   push to main -> prod server  (OCI_HOST,     WS_ENV_FILE,     ws-chess.playchess.tech)
-#   push to dev  -> dev server   (OCI_DEV_HOST, WS_DEV_ENV_FILE, WS_DEV_HOST)
+# Triggers (phase-13 plan §7.11):
+#   push to dev            -> the dev box, exactly as before P13 (OCI_DEV_HOST, WS_DEV_ENV_FILE, WORKER_DEV_ENV_FILE):
+#                             one stack, websocket + Caddy + the co-located worker (compose profile `worker`).
+#   workflow_dispatch      -> either environment, with the inputs below (a rollback is a dispatch with an older
+#                             image_tag, drill D-oci).
+#   workflow_call          -> release-prod.yml calls it for production (`secrets: inherit`), with `start: false` in
+#                             launch mode. There is NO push-to-main trigger any more (ARCH §4.3): production deploys
+#                             only through release-prod.yml or a dispatch from main.
 #
-# The analysis worker (phase-03 plan §3.2, §12.8, task C7) is built and deployed on dev ONLY: the `build-worker`
-# job runs for dev, and only the dev bundle gets COMPOSE_PROFILES=worker, WORKER_IMAGE and .env.worker (secret
-# WORKER_DEV_ENV_FILE). The prod bundle has none of them, so a push to main never starts a worker on prod (P13 gives
-# it its own VM). After `up -d` on dev the job waits for the worker's healthcheck (/ready, ≤ 120 s), checks the
-# cgroup slice (cpu.idle = 1), and runs the real-engine smoke inside the container (dist/smoke.cjs).
+# Inputs: environment (dev | production), image_tag (default: this commit's SHA, built here; an older tag skips the
+# build and redeploys that image), targets (socket,worker; production only: the dev box always gets its one stack),
+# start (false: copy, pull and create the containers but leave them stopped; refused while they run, unless force),
+# force (production: restart the socket even while a tournament is live, and allow start=false over running containers).
 #
-# Secrets:
-#   WS_ENV_FILE / WS_DEV_ENV_FILE  websocket server .env for each environment
-#                (apps/web-socket/.env.example; DRAIN_NOTICE_SECONDS=30 on dev,
-#                120 on production); written to /opt/replay-chess/.env
-#   OCI_HOST / OCI_DEV_HOST        server public IPs
-#   OCI_SSH_KEY  private key of the `deploy` user on both servers
-#                (deploy/oci/setup-server.sh)
-#   WORKER_DEV_ENV_FILE  analysis worker .env on the dev server (apps/analysis-worker/.env.example);
-#                written to /opt/replay-chess/.env.worker
+# Production (GitHub environment `production`: required reviewer, branch main only) deploys two boxes:
+#   socket box  OCI_HOST         deploy/oci/{docker-compose.yml,Caddyfile} + .env from WS_ENV_FILE, with
+#                                WORKER_UPSTREAM=10.42.0.30:3003 (the worker VM over the VCN) and WS_HOST
+#   worker VM   OCI_WORKER_HOST  deploy/oci/worker/docker-compose.yml + .env.worker from WORKER_ENV_FILE
+# Each keeps the bundle it replaces in /opt/replay-chess/previous and goes back to it (the previous image tag and
+# config) when the new containers do not report ready within 2 minutes. The drain notice is signed by the signing CLI
+# inside the socket container with that container's own `ops` key: no internal key is ever on a command line or in
+# this log. Names of every env file: deploy/oci/.env.socket.example, deploy/oci/.env.worker.example.
+#
+# The analysis worker image is private (Stockfish GPL position, P3-Q9): the build fails unless GHCR reports it private.
+#
+# Secrets (names): OCI_SSH_KEY (the `deploy` user's key on every box, deploy/oci/setup-server.sh); dev: OCI_DEV_HOST,
+# WS_DEV_ENV_FILE, WORKER_DEV_ENV_FILE; production (environment `production`): OCI_HOST, OCI_WORKER_HOST,
+# WS_ENV_FILE, WORKER_ENV_FILE.
 
 on:
   push:
-    branches: [main, dev]
+    branches: [dev]
     paths:
       - "apps/web-socket/**"
       - "apps/analysis-worker/**"
@@ -44,28 +52,132 @@ on:
       - ".github/workflows/deploy-oci.yml"
   workflow_dispatch:
     inputs:
-      # P12 (phase-12 plan §7.5 WS-5, §14.3): the restart waits while a tournament arena is live (up to 30 min,
-      # checking every 2 min) and fails rather than drop the arena's in-memory pools. `force` restarts at once.
+      environment:
+        description: "dev or production (production runs from main only)"
+        type: choice
+        options: [dev, production]
+        default: dev
+      image_tag:
+        description: "Image tag to deploy (empty: build this commit). An older tag rolls back."
+        type: string
+        default: ""
+      targets:
+        description: "production: socket, worker or socket,worker"
+        type: string
+        default: "socket,worker"
+      start:
+        description: "Start the containers (false: pull and create them stopped)"
+        type: boolean
+        default: true
+      # P12 (phase-12 plan §7.5 WS-5, §14.3): the dev restart waits while a tournament arena is live (up to 30 min,
+      # checking every 2 min) and fails rather than drop the arena's in-memory pools; production refuses at once
+      # (oci-live-tournaments.mjs). `force` restarts at once.
       force:
-        description: "Restart even while a tournament arena is live (its searchers lose their place)"
+        description: "Restart the socket even while a tournament arena is live (its searchers lose their place); start=false over running containers"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        default: dev
+      image_tag:
+        type: string
+        default: ""
+      targets:
+        type: string
+        default: "socket,worker"
+      start:
+        type: boolean
+        default: true
+      force:
         type: boolean
         default: false
 
 concurrency:
-  group: deploy-oci-${{ github.ref_name }}
+  group: deploy-oci-${{ inputs.environment || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
   contents: read
   packages: write
 
-env:
-  WS_IMAGE: ghcr.io/${{ github.repository_owner }}/replay-chess-websocket:${{ github.sha }}
-  # Private GHCR package (the image holds a GPLv3 Stockfish build; running it as a service is not distribution).
-  WORKER_IMAGE: ghcr.io/${{ github.repository_owner }}/replay-chess-analysis-worker:${{ github.sha }}
-
 jobs:
+  plan:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    outputs:
+      environment: ${{ steps.plan.outputs.environment }}
+      socket: ${{ steps.plan.outputs.socket }}
+      worker: ${{ steps.plan.outputs.worker }}
+      build_socket: ${{ steps.plan.outputs.build_socket }}
+      build_worker: ${{ steps.plan.outputs.build_worker }}
+      start: ${{ steps.plan.outputs.start }}
+      force: ${{ steps.plan.outputs.force }}
+      ws_image: ${{ steps.plan.outputs.ws_image }}
+      worker_image: ${{ steps.plan.outputs.worker_image }}
+    steps:
+      - name: Resolve inputs
+        id: plan
+        env:
+          ENVIRONMENT: ${{ inputs.environment || 'dev' }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          TARGETS: ${{ inputs.targets || 'socket,worker' }}
+          # On a push there are no inputs: '' means the defaults (start true, force false).
+          START: ${{ format('{0}', inputs.start) }}
+          FORCE: ${{ format('{0}', inputs.force) }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          case "$ENVIRONMENT" in dev | production) ;; *) echo "::error::environment must be dev or production"; exit 1 ;; esac
+          if [ "$ENVIRONMENT" = production ] && [ "$REF" != refs/heads/main ]; then
+            echo "::error::production deploys run from main only (this run: $REF)"
+            exit 1
+          fi
+          if [ -n "$IMAGE_TAG" ] && ! printf '%s' "$IMAGE_TAG" | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'; then
+            echo "::error::image_tag is not a valid image tag"
+            exit 1
+          fi
+          tag="${IMAGE_TAG:-$SHA}"
+          socket=false
+          worker=false
+          IFS=',' read -ra parts <<< "$TARGETS"
+          for t in "${parts[@]}"; do
+            t="$(printf '%s' "$t" | tr -d '[:space:]')"
+            case "$t" in
+              socket) socket=true ;;
+              worker) worker=true ;;
+              "") ;;
+              *) echo "::error::unknown target '$t' (socket, worker)"; exit 1 ;;
+            esac
+          done
+          # The dev box runs one stack (websocket + Caddy + the co-located worker): it always gets both images.
+          if [ "$ENVIRONMENT" = dev ]; then socket=true; worker=true; fi
+          if [ "$socket" != true ] && [ "$worker" != true ]; then echo "::error::no target"; exit 1; fi
+          build_socket=false
+          build_worker=false
+          if [ -z "$IMAGE_TAG" ]; then build_socket="$socket"; build_worker="$worker"; fi
+          start_out=true
+          if [ "$START" = false ]; then start_out=false; fi
+          force_out=false
+          if [ "$FORCE" = true ]; then force_out=true; fi
+          {
+            echo "environment=$ENVIRONMENT"
+            echo "socket=$socket"
+            echo "worker=$worker"
+            echo "build_socket=$build_socket"
+            echo "build_worker=$build_worker"
+            echo "start=$start_out"
+            echo "force=$force_out"
+            echo "ws_image=ghcr.io/$OWNER/replay-chess-websocket:$tag"
+            echo "worker_image=ghcr.io/$OWNER/replay-chess-analysis-worker:$tag"
+          } >> "$GITHUB_OUTPUT"
+          echo "deploy $ENVIRONMENT: socket=$socket worker=$worker tag=$tag build=$build_socket/$build_worker start=$start_out force=$force_out" >> "$GITHUB_STEP_SUMMARY"
+
   build:
+    needs: plan
+    if: needs.plan.outputs.build_socket == 'true'
     # Native arm64 build on Blacksmith (Docker layer cache kept on Blacksmith's side)
     runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     steps:
@@ -85,11 +197,12 @@ jobs:
           context: .
           file: apps/web-socket/Dockerfile
           push: true
-          tags: ${{ env.WS_IMAGE }}
+          tags: ${{ needs.plan.outputs.ws_image }}
 
   build-worker:
-    # Dev only: native Stockfish 18 (armv8-dotprod, profile-build) + the bundled worker, arm64 like the A1 boxes.
-    if: github.ref_name == 'dev'
+    needs: plan
+    # Native Stockfish 18 (armv8-dotprod, profile-build) + the bundled worker, arm64 like the A1 boxes.
+    if: needs.plan.outputs.build_worker == 'true'
     runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     timeout-minutes: 30
     steps:
@@ -109,7 +222,7 @@ jobs:
           context: .
           file: apps/analysis-worker/Dockerfile
           push: true
-          tags: ${{ env.WORKER_IMAGE }}
+          tags: ${{ needs.plan.outputs.worker_image }}
 
       - name: The worker image stays private (Stockfish GPL position, plan §11.4 / P3-Q9)
         # Running the image as a service is not distribution only while nobody else can pull it. The repository is
@@ -130,10 +243,10 @@ jobs:
             exit 1
           fi
 
+  # ── dev box: unchanged behaviour (one bundle, websocket + Caddy + the co-located worker) ─────────────────────────
   deploy:
-    needs: [build, build-worker]
-    # build-worker is skipped on main; the deploy still runs once the websocket image is built.
-    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.build-worker.result == 'success' || needs.build-worker.result == 'skipped') }}
+    needs: [plan, build, build-worker]
+    if: ${{ !cancelled() && needs.plan.outputs.environment == 'dev' && (needs.build.result == 'success' || needs.build.result == 'skipped') && (needs.build-worker.result == 'success' || needs.build-worker.result == 'skipped') }}
     runs-on: blacksmith-2vcpu-ubuntu-2404
     steps:
       - uses: actions/checkout@v5
@@ -149,29 +262,27 @@ jobs:
             echo "WS_IMAGE=$WS_IMAGE"
             echo "WS_HOST=$WS_HOST"
           } > bundle/.env
-          if [ "$WITH_WORKER" = "true" ]; then
-            if [ -z "$WORKER_ENV_FILE" ]; then echo "::error::secret WORKER_DEV_ENV_FILE is not set"; exit 1; fi
-            {
-              echo "COMPOSE_PROFILES=worker"
-              echo "WORKER_IMAGE=$WORKER_IMAGE"
-            } >> bundle/.env
-            printf '%s\n' "$WORKER_ENV_FILE" > bundle/.env.worker
-          else
-            # Production: no worker profile, no worker image, no worker env (the analysis worker is P13's VM).
-            : > bundle/.env.worker
-          fi
+          if [ -z "$WORKER_ENV_FILE" ]; then echo "::error::secret WORKER_DEV_ENV_FILE is not set"; exit 1; fi
+          {
+            echo "COMPOSE_PROFILES=worker"
+            echo "WORKER_IMAGE=$WORKER_IMAGE"
+            # The Caddyfile proxies the worker routes to WORKER_UPSTREAM (P13; before P13 it keyed on COMPOSE_PROFILES).
+            echo "WORKER_UPSTREAM=analysis-worker:3003"
+          } >> bundle/.env
+          printf '%s\n' "$WORKER_ENV_FILE" > bundle/.env.worker
         env:
-          WS_ENV_FILE: ${{ github.ref_name == 'main' && secrets.WS_ENV_FILE || secrets.WS_DEV_ENV_FILE }}
-          WITH_WORKER: ${{ github.ref_name == 'dev' }}
-          WORKER_ENV_FILE: ${{ github.ref_name == 'dev' && secrets.WORKER_DEV_ENV_FILE || '' }}
+          WS_ENV_FILE: ${{ secrets.WS_DEV_ENV_FILE }}
+          WORKER_ENV_FILE: ${{ secrets.WORKER_DEV_ENV_FILE }}
+          WS_IMAGE: ${{ needs.plan.outputs.ws_image }}
+          WORKER_IMAGE: ${{ needs.plan.outputs.worker_image }}
           # The dev host uses sslip.io (resolves to the IP inside the name) until
           # a ws-dev.playchess.tech DNS record exists.
-          WS_HOST: ${{ github.ref_name == 'main' && 'ws-chess.playchess.tech' || 'ws-dev.80-225-200-210.sslip.io' }}
+          WS_HOST: ws-dev.80-225-200-210.sslip.io
 
       - name: Copy bundle to server
         uses: appleboy/scp-action@v0.1.7
         with:
-          host: ${{ github.ref_name == 'main' && secrets.OCI_HOST || secrets.OCI_DEV_HOST }}
+          host: ${{ secrets.OCI_DEV_HOST }}
           username: deploy
           key: ${{ secrets.OCI_SSH_KEY }}
           source: "bundle/docker-compose.yml,bundle/Caddyfile,bundle/.env,bundle/.env.worker"
@@ -185,7 +296,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FORCE_DRAIN: ${{ inputs.force == true && 'true' || 'false' }}
         with:
-          host: ${{ github.ref_name == 'main' && secrets.OCI_HOST || secrets.OCI_DEV_HOST }}
+          host: ${{ secrets.OCI_DEV_HOST }}
           username: deploy
           key: ${{ secrets.OCI_SSH_KEY }}
           envs: GHCR_USER,GHCR_TOKEN,FORCE_DRAIN
@@ -254,6 +365,273 @@ jobs:
               if [ "$IDLE" != 1 ]; then echo "worker-idle.slice is not idle: run deploy/oci/setup-server.sh --worker-slice on the box"; exit 1; fi
               docker compose exec -T analysis-worker node dist/smoke.cjs
             else
-              # Never a worker outside the worker profile (production).
+              # Never a worker outside the worker profile.
               if [ -n "$(docker compose ps -q analysis-worker 2>/dev/null)" ]; then echo "analysis-worker must not run here"; exit 1; fi
             fi
+
+  # ── production: the socket box (replay-chess) ──────────────────────────────────────────────────────────────────
+  deploy-socket-production:
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.outputs.environment == 'production' && needs.plan.outputs.socket == 'true' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            deploy/oci/docker-compose.yml
+            deploy/oci/Caddyfile
+            scripts/ops/oci-live-tournaments.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: No live tournament (unless force)
+        # A restart notice + drain is fine for a casual game but costs an arena its clocks. Skipped with start=false
+        # (nothing restarts) and with force. Exit 3 = live, 4 = unknown (fails closed).
+        if: needs.plan.outputs.start == 'true' && needs.plan.outputs.force != 'true'
+        env:
+          WEB_ORIGIN: https://www.playchess.tech
+        run: |
+          set +e
+          node scripts/ops/oci-live-tournaments.mjs "$WEB_ORIGIN"
+          rc=$?
+          set -e
+          case "$rc" in
+            0) ;;
+            3) echo "::error::a tournament is live: re-run with force=true to restart the socket anyway"; exit 1 ;;
+            *) echo "::error::could not tell whether a tournament is live (exit $rc): re-run with force=true to deploy anyway"; exit 1 ;;
+          esac
+
+      - name: Assemble bundle
+        env:
+          WS_ENV_FILE: ${{ secrets.WS_ENV_FILE }}
+          WS_IMAGE: ${{ needs.plan.outputs.ws_image }}
+          WS_HOST: ws-chess.playchess.tech
+          # The worker VM's private address (phase-13 plan §7.7).
+          WORKER_UPSTREAM: 10.42.0.30:3003
+        run: |
+          set -euo pipefail
+          if [ -z "$WS_ENV_FILE" ]; then echo "::error::secret WS_ENV_FILE is not set"; exit 1; fi
+          mkdir -p bundle
+          cp deploy/oci/docker-compose.yml deploy/oci/Caddyfile bundle/
+          {
+            printf '%s\n' "$WS_ENV_FILE"
+            echo "WS_IMAGE=$WS_IMAGE"
+            echo "WS_HOST=$WS_HOST"
+            echo "WORKER_UPSTREAM=$WORKER_UPSTREAM"
+          } > bundle/.env
+          # Names only, never values: what production needs and what it must not have.
+          for name in APP_ENV DATABASE_URL SOCKET_TOKEN_SECRET INTERNAL_API_SECRET ALLOWED_ORIGINS WS_PRIVATE_BIND DRAIN_NOTICE_SECONDS; do
+            grep -Eq "^${name}=.+" bundle/.env || { echo "::error::WS_ENV_FILE has no value for $name (deploy/oci/.env.socket.example)"; exit 1; }
+          done
+          grep -qx 'APP_ENV=production' bundle/.env || { echo "::error::WS_ENV_FILE must set APP_ENV=production"; exit 1; }
+          for name in COMPOSE_PROFILES WORKER_IMAGE LEGACY_INTERNAL_API_SECRET TIMING_PROFILE; do
+            if grep -Eq "^${name}=.+" bundle/.env; then echo "::error::$name must not be set on the production socket box"; exit 1; fi
+          done
+          # The socket box never runs the worker profile; compose still names the (optional) file.
+          : > bundle/.env.worker
+
+      - name: Copy bundle to the socket box
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.OCI_HOST }}
+          username: deploy
+          key: ${{ secrets.OCI_SSH_KEY }}
+          source: "bundle/docker-compose.yml,bundle/Caddyfile,bundle/.env,bundle/.env.worker"
+          target: /opt/replay-chess/incoming
+          strip_components: 1
+
+      - name: Restart the socket with drain (rollback to the previous bundle on failure)
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          START: ${{ needs.plan.outputs.start }}
+          FORCE: ${{ needs.plan.outputs.force }}
+        with:
+          host: ${{ secrets.OCI_HOST }}
+          username: deploy
+          key: ${{ secrets.OCI_SSH_KEY }}
+          envs: GHCR_USER,GHCR_TOKEN,START,FORCE
+          script_stop: true
+          command_timeout: 15m
+          script: |
+            set -eu
+            cd /opt/replay-chess
+            FILES="docker-compose.yml Caddyfile .env .env.worker"
+            # Keep the running bundle (its .env holds the previous WS_IMAGE tag) for the rollback.
+            rm -rf previous
+            mkdir previous
+            for f in $FILES; do if [ -f "$f" ]; then cp -p "$f" previous/; fi; done
+            for f in $FILES; do cp incoming/"$f" "$f"; done
+            rm -rf incoming
+            chmod 600 .env .env.worker
+            restore_previous() {
+              if [ ! -f previous/.env ]; then echo "no previous bundle to go back to"; return 1; fi
+              for f in $FILES; do if [ -f previous/"$f" ]; then cp -p previous/"$f" "$f"; fi; done
+            }
+            wait_ready() {
+              for _ in $(seq 1 60); do
+                if docker compose exec -T websocket wget -qO- http://127.0.0.1:3002/ready; then echo; return 0; fi
+                sleep 2
+              done
+              return 1
+            }
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            # The old container keeps serving while the new image downloads; a missing tag stops here, untouched.
+            if ! docker compose pull; then restore_previous || true; docker logout ghcr.io; echo "pull failed: nothing was restarted"; exit 1; fi
+            RUNNING=0
+            if docker compose ps --status running websocket | grep -q websocket; then RUNNING=1; fi
+            if [ "$START" != true ]; then
+              if [ "$RUNNING" = 1 ] && [ "$FORCE" != true ]; then
+                restore_previous || true
+                docker logout ghcr.io
+                echo "start=false but the websocket is running: refusing to stop it (force=true to do it anyway)"
+                exit 1
+              fi
+              # Launch mode: the containers are created with the new image and left stopped for the window runner.
+              docker compose up --no-start --remove-orphans
+              docker logout ghcr.io
+              docker compose ps -a
+              exit 0
+            fi
+            N="$(sed -n 's/^DRAIN_NOTICE_SECONDS=//p' .env | tail -n 1)"
+            N="${N:-120}"
+            if [ "$RUNNING" = 1 ]; then
+              # The CLI signs with the container's own `ops` key (plan 7.5.1): no secret ever expands in this log.
+              if docker compose exec -T websocket node dist/cli/internal.js broadcast --in "$N"; then
+                sleep "$N"
+              fi
+            fi
+            # SIGTERM → drain (stop_grace_period 30s), then the new process restores the games from the journal.
+            docker compose up -d --remove-orphans
+            if wait_ready; then
+              docker logout ghcr.io
+              docker image prune -f
+              docker compose ps
+              exit 0
+            fi
+            echo "websocket did not report /ready within 120 s: going back to the previous bundle"
+            docker compose logs --tail 50 websocket
+            if restore_previous; then
+              docker compose up -d --remove-orphans
+              if wait_ready; then echo "previous bundle restored and ready"; else echo "previous bundle restored but NOT ready"; fi
+            fi
+            docker logout ghcr.io
+            docker compose ps
+            exit 1
+
+  # ── production: the worker VM (replay-chess-worker, 10.42.0.30) ────────────────────────────────────────────────
+  deploy-worker-production:
+    needs: [plan, build-worker, deploy-socket-production]
+    if: ${{ !cancelled() && needs.plan.outputs.environment == 'production' && needs.plan.outputs.worker == 'true' && (needs.build-worker.result == 'success' || needs.build-worker.result == 'skipped') && (needs.deploy-socket-production.result == 'success' || needs.deploy-socket-production.result == 'skipped') }}
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: deploy/oci/worker
+
+      - name: Assemble bundle
+        env:
+          WORKER_ENV_FILE: ${{ secrets.WORKER_ENV_FILE }}
+          WORKER_IMAGE: ${{ needs.plan.outputs.worker_image }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WORKER_ENV_FILE" ]; then echo "::error::secret WORKER_ENV_FILE is not set"; exit 1; fi
+          mkdir -p bundle
+          cp deploy/oci/worker/docker-compose.yml bundle/
+          echo "WORKER_IMAGE=$WORKER_IMAGE" > bundle/.env
+          printf '%s\n' "$WORKER_ENV_FILE" > bundle/.env.worker
+          # Names only, never values.
+          for name in APP_ENV WORKER_DATABASE_URL INTERNAL_API_SECRET WS_INTERNAL_URL WEB_APP_URL; do
+            grep -Eq "^${name}=.+" bundle/.env.worker || { echo "::error::WORKER_ENV_FILE has no value for $name (deploy/oci/.env.worker.example)"; exit 1; }
+          done
+          grep -qx 'APP_ENV=production' bundle/.env.worker || { echo "::error::WORKER_ENV_FILE must set APP_ENV=production"; exit 1; }
+          for name in WORKER_FAULT IMPORT_FAULTS_ALLOWED WEAKNESS_SEED_FREEZE OPENROUTER_BASE_URL CHESSCOM_API_BASE LICHESS_BASE_URL R2_ENDPOINT ANTHROPIC_API_KEY; do
+            if grep -Eq "^${name}=.+" bundle/.env.worker; then echo "::error::$name must not be set on the production worker"; exit 1; fi
+          done
+          if grep -Eqx 'ENGINE=fake|COACH_LLM_PROVIDER=mock' bundle/.env.worker; then echo "::error::a test engine or mock LLM is set for production"; exit 1; fi
+
+      - name: Copy bundle to the worker VM
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.OCI_WORKER_HOST }}
+          username: deploy
+          key: ${{ secrets.OCI_SSH_KEY }}
+          source: "bundle/docker-compose.yml,bundle/.env,bundle/.env.worker"
+          target: /opt/replay-chess/incoming
+          strip_components: 1
+
+      - name: Restart the worker (rollback to the previous bundle on failure)
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          START: ${{ needs.plan.outputs.start }}
+          FORCE: ${{ needs.plan.outputs.force }}
+        with:
+          host: ${{ secrets.OCI_WORKER_HOST }}
+          username: deploy
+          key: ${{ secrets.OCI_SSH_KEY }}
+          envs: GHCR_USER,GHCR_TOKEN,START,FORCE
+          script_stop: true
+          command_timeout: 15m
+          script: |
+            set -eu
+            cd /opt/replay-chess
+            FILES="docker-compose.yml .env .env.worker"
+            rm -rf previous
+            mkdir previous
+            for f in $FILES; do if [ -f "$f" ]; then cp -p "$f" previous/; fi; done
+            for f in $FILES; do cp incoming/"$f" "$f"; done
+            rm -rf incoming
+            chmod 600 .env .env.worker
+            restore_previous() {
+              if [ ! -f previous/.env ]; then echo "no previous bundle to go back to"; return 1; fi
+              for f in $FILES; do if [ -f previous/"$f" ]; then cp -p previous/"$f" "$f"; fi; done
+            }
+            wait_healthy() {
+              for _ in $(seq 1 60); do
+                W="$(docker compose ps -q analysis-worker)"
+                if [ -n "$W" ] && [ "$(docker inspect --format '{{.State.Health.Status}}' "$W" 2>/dev/null)" = healthy ]; then return 0; fi
+                sleep 2
+              done
+              return 1
+            }
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            if ! docker compose pull; then restore_previous || true; docker logout ghcr.io; echo "pull failed: nothing was restarted"; exit 1; fi
+            RUNNING=0
+            if docker compose ps --status running analysis-worker | grep -q analysis-worker; then RUNNING=1; fi
+            if [ "$START" != true ]; then
+              if [ "$RUNNING" = 1 ] && [ "$FORCE" != true ]; then
+                restore_previous || true
+                docker logout ghcr.io
+                echo "start=false but the worker is running: refusing to stop it (force=true to do it anyway)"
+                exit 1
+              fi
+              docker compose up --no-start --remove-orphans
+              docker logout ghcr.io
+              docker compose ps -a
+              exit 0
+            fi
+            # SIGTERM → the worker stops claiming, checkpoints the running analysis and releases it (30 s grace).
+            docker compose up -d --remove-orphans
+            if wait_healthy; then
+              # /ready over the VM's own network (host networking): engine readyok + eval cache open, no DB call.
+              docker compose exec -T analysis-worker node -e "fetch('http://127.0.0.1:3003/ready').then(async r=>{console.log(r.status, await r.text());process.exit(r.ok?0:1)},()=>process.exit(1))"
+              docker logout ghcr.io
+              docker image prune -f
+              docker compose ps
+              exit 0
+            fi
+            echo "analysis-worker not healthy within 120 s: going back to the previous bundle"
+            docker compose logs --tail 50 analysis-worker
+            if restore_previous; then
+              docker compose up -d --remove-orphans
+              if wait_healthy; then echo "previous bundle restored and healthy"; else echo "previous bundle restored but NOT healthy"; fi
+            fi
+            docker logout ghcr.io
+            docker compose ps
+            exit 1
