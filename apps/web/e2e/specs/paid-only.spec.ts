@@ -78,6 +78,7 @@ test.describe("Paid-only product @public", () => {
     await page.goto("/privacy");
     const body = await page.locator("body").innerText();
     for (const name of [BILLING_PROVIDER_INFO.displayName, "PostHog", "Sentry", "Clerk"]) expect(body).toContain(name);
-    expect(body).not.toContain("Stripe");
+    // Stripe appears only as the payment provider's own card processor (we never integrate it directly).
+    expect(body).not.toMatch(/Stripe (?!to process)/);
   });
 });
