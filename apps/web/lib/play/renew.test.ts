@@ -50,7 +50,7 @@ describe("RenewAction", () => {
     assert.match(html, /data-reason="expired"/);
     assert.match(html, /min-h-12/);
     assert.match(html, /w-full/);
-    assert.match(html, />Renew · \$4\.99 \/ month<\/a>$/);
+    assert.match(html, />Renew · \$5 \/ month<\/a>$/);
     assert.equal((html.match(/<a /g) ?? []).length, 1);
   });
 
