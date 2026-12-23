@@ -11,7 +11,7 @@
 # devices-review the P3 screens on the same PR tier (phase-03 plan §12.3), with a Docker database for /r/<code>
 # devices-p4   the P4 screens (onboarding, connected accounts, activating) on the same PR tier + the P4 axe spec
 # P4 (phase-04 plan §12.4, WP-H): e2e-smoke runs the upstream mock (e2e/mocks/upstream-server.ts, :4010: Chess.com,
-#              Lichess, Dodo; Playwright starts it) with the onboarding and import flags on, per-run SIGNED_COOKIE_SECRET
+#              Lichess, the billing fake; Playwright starts it) with the onboarding and import flags on, per-run SIGNED_COOKIE_SECRET
 #              and HASH_PEPPER, the worker with IMPORT_FAULTS_ALLOWED=1; its @smoke set gains the P4 happy path, Lichess,
 #              connected accounts, checkout activating and the archive (desktop + iPhone). devices-p4 runs the onboarding,
 #              connected-accounts and activating one-viewport specs (with their CLS gate) on the PR tier and the P4 axe
@@ -138,8 +138,9 @@ jobs:
           git diff --exit-code docs/api/openapi.json
 
       - name: Build (test app env, hooks on, blank telemetry, dummy keys)
-        # Dummy keys only: the build must not need a real Clerk instance, Dodo account or database.
-        # (/api/checkout constructs the Dodo client at module load, so the build needs some API key.)
+        # Dummy keys only: the build must not need a real Clerk instance, payment-provider account or database.
+        # (The billing adapter reads its env at first use, never at build time; the sandbox server setting is the only
+        # one a test app accepts.)
         env:
           NEXT_PUBLIC_APP_ENV: test
           ALLOW_TEST_HOOKS: "1"
@@ -151,8 +152,8 @@ jobs:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
           CLERK_SECRET_KEY: sk_test_ci_dummy_not_a_real_key
           NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-          DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-          DODO_PAYMENTS_ENVIRONMENT: test_mode
+          POLAR_SERVER: sandbox
+          POLAR_ACCESS_TOKEN: ci-dummy-token
           # Phase 11 (plan §9.1, interface check R0.1): the v3 site's three build switches, so the P11 budget rows (public
           # pages ≤ 180 kB, /pricing ≤ 200, auth ≤ 210, /offline, /maintenance and the root 404 ≤ 150, no Clerk / TanStack
           # Query / zod / posthog-js where refused), the v3 service worker's precache (≤ 600 KB) and its routes are
@@ -383,15 +384,17 @@ jobs:
       # the e2e build serves the new pages as Playwright's own servers do (testServerEnv). `learn-v3` is added to
       # FLAGS_OVERRIDE by playwright.config.ts withP4Flags(); the flags-off project turns both off.
       LEARN_PUBLIC_V3: "on"
-      # P4: the providers and Dodo's REST API are the upstream mock (playwright.config.ts starts it on :4010 and points
-      # the web and the worker at it; DODO_API_BASE_URL is honoured only by an APP_ENV=test build). The product ids are
-      # the mock's; no Dodo, Chess.com or Lichess traffic leaves the runner.
-      DODO_API_BASE_URL: http://127.0.0.1:4010/dodo
+      # P4: the providers and the payment provider's REST API are the upstream mock (playwright.config.ts starts it on
+      # :4010 and points the web and the worker at it; POLAR_API_BASE_URL is honoured only by an APP_ENV=test build).
+      # The product ids are the billing fake's fixed ones (e2e/mocks/polar/catalog.ts); no payment, Chess.com or
+      # Lichess traffic leaves the runner.
+      POLAR_API_BASE_URL: http://127.0.0.1:4010/polar
       CHESSCOM_API_BASE: http://127.0.0.1:4010/chesscom
       LICHESS_BASE_URL: http://localhost:4010/lichess
       LICHESS_CLIENT_ID: replay-chess-dev
-      DODO_PRODUCT_ID_MONTHLY: pdt_ci_monthly
-      DODO_PRODUCT_ID_YEARLY: pdt_ci_yearly
+      POLAR_PRODUCT_ID_MONTHLY: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e1
+      POLAR_PRODUCT_ID_YEARLY: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e2
+      POLAR_PRODUCT_ID_LIFETIME: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e3
       # P3: the web and the :3002 socket kick the e2e worker (Playwright starts it, e2e/fixtures/analysis-worker.ts).
       ANALYSIS_WORKER_URL: http://127.0.0.1:3003
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
@@ -400,11 +403,12 @@ jobs:
       CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_CLERK_SIGN_IN_URL: /sign-in
-      # No real Dodo traffic reaches CI: test-mode env with a dummy API key. The webhook signing keys are
-      # random per run (below) and shared by the web server and the Playwright process (webhooks.spec).
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-      DODO_PAYMENTS_RETURN_URL: http://localhost:3000/pricing?checkout=success
+      # No real payment traffic reaches CI: the sandbox server setting with a dummy token (the fake accepts any). The
+      # webhook signing secrets are random per run (below) and shared by the web server, the billing fake and the
+      # Playwright process (webhooks.spec).
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
+      BILLING_RETURN_ORIGIN: http://localhost:3000
       E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
       E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
       E2E_USER_B_EMAIL: ${{ secrets.E2E_USER_B_EMAIL }}
@@ -454,8 +458,6 @@ jobs:
       CONTACT_EMAIL_DRY_RUN: "1"
       SUPPORT_INBOX: support@example.test
       EMAIL_FROM: ReplayChess <onboarding@resend.dev>
-      # The pricing `legacy` state comes from a users row holding this catalogue id (the upstream mock's, not Dodo's).
-      DODO_LEGACY_PLAYER_PRODUCT_ID: pdt_ci_legacy
       # Phase 10 (phase-10 plan §7.10-§7.11, §12.11): no real send ever leaves CI. The worker records email in its dry-run
       # transport and creates notification rows without sending (NOTIFY_SENDING=off; the notification spec's local push
       # sink is the one exception, test hook dev-push-sink). Exports go to R2_PRIVATE_BUCKET only through the specs' fake.
@@ -475,11 +477,11 @@ jobs:
       - run: pnpm --filter web exec playwright install --with-deps chromium webkit
       - name: Random webhook signing keys for this run
         run: |
-          dodo="whsec_$(openssl rand -base64 32)"
+          billing="whsec_$(openssl rand -base64 32)"
           clerk="whsec_$(openssl rand -base64 32)"
-          echo "::add-mask::$dodo"
+          echo "::add-mask::$billing"
           echo "::add-mask::$clerk"
-          echo "DODO_PAYMENTS_WEBHOOK_KEY=$dodo" >> "$GITHUB_ENV"
+          echo "POLAR_WEBHOOK_SECRET=$billing" >> "$GITHUB_ENV"
           echo "CLERK_WEBHOOK_SIGNING_SECRET=$clerk" >> "$GITHUB_ENV"
           # P4: the signed onboarding / activation cookies and the trial-ledger pepper (web, worker and the persona tool).
           cookie="$(openssl rand -base64 32)"
@@ -591,7 +593,7 @@ jobs:
         # last with its own restartable :3103 server. The P3 specs seed member A's reviews themselves (_lib/review.ts).
         # E2E_SMOKE=1, not `--grep @smoke`: game-serial depends on chromium, play-queue and webkit-iphone, and a CLI
         # grep does not reach dependency projects, so they would run in full (the whole chromium suite, with the
-        # specs that need real Dodo test-mode keys). The config grep filters every project.
+        # specs that need the real provider's sandbox). The config grep filters every project.
         env:
           E2E_SMOKE: "1"
         run: pnpm --filter web exec playwright test --project=chromium --project=webkit-iphone --project=game-serial
@@ -683,7 +685,7 @@ jobs:
         # phase-10 plan §12.5, §12.11: every @p10 spec (e2e/specs/account/**) on the same build and servers with
         # account-v3 on (playwright.config.ts withP4Flags; the flags-off project serves it off). Real rows only: the P10
         # personas are leased pool users reset by the product's writers (e2e/personas/p10.ts); payments through the
-        # upstream mock's /dodo, email through the worker's dry-run transport, push into the dev-push-sink test hook.
+        # upstream mock's billing fake, email through the worker's dry-run transport, push into the dev-push-sink test hook.
         # Runs even when an earlier step failed.
         if: success() || failure()
         env:
@@ -821,8 +823,8 @@ jobs:
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v5
@@ -882,8 +884,8 @@ jobs:
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
       # Honoured only with the test hooks on (as devices-review and devices-p5; .env.test sets it for local runs).
       ALLOW_TEST_HOOKS: "1"
       FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on
@@ -960,8 +962,8 @@ jobs:
       CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
       BILLING_PAYWALL: "on"
       # FLAGS_OVERRIDE is honoured only with the test hooks on (lib/env-server.ts testHooksEnabled: APP_ENV test + this).
       # Without it `train` and `home` kept their off defaults: /train answered 404 and /home sent the member to /play
@@ -1088,8 +1090,8 @@ jobs:
       CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
       BILLING_PAYWALL: "on"
       # FLAGS_OVERRIDE is honoured only with the test hooks on (lib/env-server.ts testHooksEnabled: APP_ENV test + this).
       # Without it `train` and `home` kept their off defaults: /train answered 404 and /home sent the member to /play
@@ -1194,8 +1196,8 @@ jobs:
       CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
       BILLING_PAYWALL: "on"
       ALLOW_TEST_HOOKS: "1"
       FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,learn-v3:on
@@ -1291,8 +1293,8 @@ jobs:
       E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
       E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
       BILLING_PAYWALL: "on"
       ALLOW_TEST_HOOKS: "1"
       FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,play-hub-v3:on,online-legend-pool:on
@@ -1399,8 +1401,8 @@ jobs:
       E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
       E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
       BILLING_PAYWALL: "on"
       ALLOW_TEST_HOOKS: "1"
       FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,play-hub-v3:on,online-legend-pool:on,account-v3:on
@@ -1528,8 +1530,8 @@ jobs:
       E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
       E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
       BILLING_PAYWALL: "on"
       ALLOW_TEST_HOOKS: "1"
       FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,play-hub-v3:on,online-legend-pool:on,account-v3:on,tournaments-v3:on,admin-v3:on
@@ -1657,8 +1659,8 @@ jobs:
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v5
@@ -1733,8 +1735,8 @@ jobs:
       CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
       BILLING_PAYWALL: "on"
       ALLOW_TEST_HOOKS: "1"
       FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,weakness:on

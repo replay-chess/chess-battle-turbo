@@ -2,7 +2,7 @@
 // nightly): a guest opens A's link → "New Here? Start a 7-Day Free Trial" (→ /pricing with the link as redirect_url) →
 // a brand-new Clerk user (P4's fresh-user fixture: created through Clerk's API, ticket sign-in, the `e2e-` prefix P1's
 // sweeper removes) → back on the link: `paywalled` with the trial copy → Start Free Trial → /pricing → the hosted
-// checkout (the upstream mock's Dodo, P4's fast path) → /checkout/activating → success → back on `/join/<code>` in
+// checkout (the upstream mock's billing fake, P4's fast path) → /checkout/activating → success → back on `/join/<code>` in
 // `default` (never accepted by itself) → Accept → the game; the server records `challenge_accepted
 // {signed_up_from_link: true}` exactly once.
 //
@@ -37,7 +37,7 @@ test.describe("challenge → sign-up → trial → accept @slow @p9 @local-only"
     await freshUser.signIn(page, user);
     await markOnboardedForE2E(user.email);
     await refreshSessionClaims(page);
-    await upstream.dodoFor(user.email, { webhookDelayMs: 1_000, pendingUntilWebhook: true });
+    await upstream.billingFor(user.email, { webhookDelayMs: 1_000, pendingUntilWebhook: true });
     await gotoOk(page, path);
     await expect(page.getByTestId("challenge-accept-page")).toHaveAttribute("data-state", "paywalled");
     await expect(page.getByTestId("challenge-paywall-line")).toContainText("Start your 7-day free trial");

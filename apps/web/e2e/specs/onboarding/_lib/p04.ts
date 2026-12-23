@@ -13,7 +13,7 @@
 //   the session's claims, so middleware sees the persona at once. Returns the login, the user ref and the Clerk id.
 // - `freshUser` (fixtures/fresh-user.ts): only checkout/activating.spec.ts uses it.
 // - `serverNow` (fixtures/time.ts), `telemetry` (fixtures/telemetry.ts; console guard included), `request`.
-// - `upstream` (mocks/upstream-client.ts): the mock's state, faults and per-customer Dodo controls.
+// - `upstream` (mocks/upstream-client.ts): the mock's state, faults and the billing fake's per-member controls.
 // - `p4db` (worker): Prisma on the e2e database (a local Postgres or the Neon dev branch, never anything else).
 //
 // The mock-dependent specs are `@local-only` (skipped against a deployed site, testing X2); the paywall is on in every
@@ -267,8 +267,8 @@ export const test = mergeTests(authTest, telemetryTest, timeTest, freshTest).ext
       // Sign in first: GET /api/me provisions a fresh pool row (CI), then the reset writes the persona over it.
       await signIn(page, email, "");
       const leased = await resetPoolPersona(name, testInfo);
-      // The mock's per-customer Dodo controls belong to the previous lease of this pool user: start clean.
-      if (await upstreamClient.healthy()) await upstreamClient.dodoFor(email, { clear: true });
+      // The billing fake's per-member controls belong to the previous lease of this pool user: start clean.
+      if (await upstreamClient.healthy()) await upstreamClient.billingFor(email, { clear: true });
       expect(leased.email).toBe(email);
       // The claims refresh makes the page read the viewer again: let that read finish before the spec navigates
       // (fixtures/auth.ts pendingViewerReads; regression: webkit-lease-me-cut).

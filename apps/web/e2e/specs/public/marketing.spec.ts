@@ -5,6 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Page } from "@playwright/test";
 import { COACH_LIMITS } from "../../../lib/billing/coach-limits";
+import { BILLING_PROVIDER_INFO } from "../../../lib/billing/providers/info";
 import { signIn } from "../../fixtures/auth";
 import { expect, test } from "../../fixtures/telemetry";
 
@@ -220,7 +221,9 @@ test.describe("legal @p11 @public", () => {
     await expect(table.getByRole("cell", { name: "Our payment provider", exact: true })).toBeVisible();
     await expect(table.getByRole("cell", { name: "An AI model provider", exact: true })).toBeVisible();
     const text = await page.getByTestId("legal-article").innerText();
-    expect(text).not.toMatch(/dodo|anthropic|openai|claude|gpt/i);
+    expect(text).not.toMatch(/anthropic|openai|claude|gpt/i);
+    // The payment provider is named in one place only (lib/billing/providers/info.ts), never in this article.
+    expect(text.toLowerCase()).not.toContain(BILLING_PROVIDER_INFO.displayName.toLowerCase());
   });
 
   test("/licenses: Stockfish with its source tag and the written offer; the engine files are served", async ({ page, request }) => {

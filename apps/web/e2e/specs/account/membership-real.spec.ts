@@ -1,21 +1,23 @@
 // Settings › Membership on real rows (phase-10 plan §4.15-4.17, §5.2, §12.5 `membership-trial-days`, the action rows of
-// `membership-dodo` against the upstream mock instead of the provider's test mode — build plan §4: the mock is the only
+// the provider rows against the billing fake instead of the provider's sandbox — build plan §4: the fake is the only
 // provider in stage A). Members are pool users leased to the p10 billing personas (written by the persona writers on
-// local Postgres); the provider is the upstream mock (`/dodo`), seeded with each persona's subscription so the routes
-// reach it through the web's provider seam. Never a shared letter (these specs change billing state).
+// local Postgres); the provider is the billing fake, seeded with each persona's subscription (fixtures/billing-seed.ts)
+// so the routes reach it through the web's provider seam. Never a shared letter (these specs change billing state).
 //   - every persona's state (`@state:` tags), from the DB only: the page load makes no provider read for the view
 //     (BIL-3 spy on the mock's request log);
 //   - trial days at `trialEndsAt − 1 ms` (server time through `x-rc-now`): DAY 7 OF 7; the pause flips scheduled ↔ active
 //     at `pausedFrom ± 1 ms`;
 //   - cancel → offer → Pause instead → paused → Cancel pause → active; cancel → reason → confirm → cancelling → Resume;
-//     Manage billing opens the portal in a new tab;
-//   - past due → Update payment → the provider's card page → back with `?payment=updated` → exactly one refresh.
+//     Manage billing opens the portal (for the viewer's own customer) in a new tab;
+//   - past due → Update payment → the provider's portal (cards live there) → its back link → exactly one refresh.
 import { mergeTests, type Page } from "@playwright/test";
 import { expect, signIn, signInFresh, test as authTest } from "../../fixtures/auth";
+import { seedBillingMember } from "../../fixtures/billing-seed";
 import { withE2eDb } from "../../fixtures/db";
 import { test as leaseTest } from "../../fixtures/lease";
 import { serverNowHeaders } from "../../fixtures/time";
 import { upstream } from "../../mocks/upstream-client";
+import { BILLING_PROVIDER_INFO } from "../../../lib/billing/providers/info";
 import { P10 } from "./_settings";
 
 const test = mergeTests(authTest, leaseTest);
@@ -24,7 +26,7 @@ test.describe.configure({ mode: "serial" });
 type Row = {
   id: bigint;
   subscriptionId: string | null;
-  dodoCustomerId: string | null;
+  billingCustomerId: string | null;
   subscriptionStatus: string | null;
   subscriptionProductId: string | null;
   currentPeriodEnd: Date | null;
@@ -34,36 +36,17 @@ type Row = {
 
 async function rowOf(email: string): Promise<Row> {
   return withE2eDb(async (db) => {
-    const rows = await db.$queryRaw<Row[]>`SELECT id, "subscriptionId", "dodoCustomerId", "subscriptionStatus", "subscriptionProductId",
+    const rows = await db.$queryRaw<Row[]>`SELECT id, "subscriptionId", "billingCustomerId", "subscriptionStatus", "subscriptionProductId",
       "currentPeriodEnd", "trialEndsAt", "pausedFrom" FROM users WHERE email = ${email}`;
     return rows[0]!;
   });
 }
 
-/** Gives the leased persona a provider customer and puts its subscription into the mock (the seam then reaches it). */
-async function seedProvider(email: string, status?: string): Promise<Row> {
+/** Gives the leased persona a provider customer and its subscription in the billing fake (the seam then reaches it). */
+async function seedProvider(email: string, status?: "active" | "past_due"): Promise<Row> {
   const r = await rowOf(email);
-  const customerId = r.dodoCustomerId ?? `cus_e2e_${r.id}`;
-  // The persona writer's synthetic id names the email (not a provider-shaped id): give the row one the provider would.
-  const subscriptionId = `sub_e2e_${r.id}`;
-  await withE2eDb((db) => db.$executeRaw`UPDATE users SET "dodoCustomerId" = ${customerId}, "subscriptionId" = ${subscriptionId} WHERE id = ${r.id}`);
-  await upstream.seedSubscription(
-    {
-      subscription_id: subscriptionId,
-      product_id: r.subscriptionProductId ?? "e2e-fixture",
-      status: status ?? r.subscriptionStatus ?? "active",
-      next_billing_date: (r.currentPeriodEnd ?? new Date(Date.now() + 20 * 86_400_000)).toISOString(),
-      cancel_at_next_billing_date: false,
-      created_at: new Date(Date.now() - 60 * 86_400_000).toISOString(),
-      payment_frequency_interval: "Month",
-      trial_period_days: 0,
-      scheduled_change: null,
-      customer: { customer_id: customerId, email },
-    },
-    [{ total_amount: 499, created_at: new Date(Date.now() - 10 * 86_400_000).toISOString() }],
-  );
-  await upstream.dodoFor(email, { webhook: false });
-  return { ...r, dodoCustomerId: customerId, subscriptionId };
+  const seeded = await seedBillingMember(email, { ...(status ? { status } : {}), webhook: false });
+  return { ...r, billingCustomerId: seeded.customerId, subscriptionId: seeded.subscriptionId };
 }
 
 async function openMembership(page: Page): Promise<void> {
@@ -92,11 +75,11 @@ test.describe("membership on real rows", { tag: [P10] }, () => {
       const view = await page.request.get("/api/billing/membership");
       expect(view.status()).toBe(200);
       expect(((await view.json()) as { data: { state: string } }).data.state).toBe(state);
-      const reqs = (await upstream.state()).requests.slice(before).filter((q) => q.provider === "dodo" && /\/subscriptions/.test(q.path));
+      const reqs = (await upstream.state()).requests.slice(before).filter((q) => q.provider === "billing" && /\/subscriptions/.test(q.path));
       expect(reqs, "no subscription read for the view").toEqual([]);
       if (state === "past_due") await expect(page.getByTestId("mb-pastdue")).toBeVisible();
       if (state === "trial") await expect(page.getByRole("progressbar")).toBeVisible();
-      await expect(page.locator("main, body").first()).not.toContainText(/dodo/i);
+      await expect(page.locator("main, body").first()).not.toContainText(new RegExp(BILLING_PROVIDER_INFO.displayName, "i"));
     });
   }
 
@@ -140,8 +123,8 @@ test.describe("membership on real rows", { tag: [P10] }, () => {
     await page.getByTestId("mb-pause").click();
     expect((await pause).status()).toBe(200);
     await expect(page.getByTestId("mb-cancel-paused")).toBeVisible();
-    const sub = (await upstream.state()).subscriptions.find((s) => s.id === r.subscriptionId)!;
-    const moved = Date.parse(String(sub.nextBillingDate)) - r.currentPeriodEnd!.getTime();
+    const sub = await upstream.billing.subscription(r.subscriptionId!);
+    const moved = Date.parse(String(sub.current_period_end)) - r.currentPeriodEnd!.getTime();
     expect(moved, "the provider's next charge moved about a month").toBeGreaterThan(27 * 86_400_000);
     await page.getByTestId("mb-cancel-back").click();
     await expect(page.getByTestId("mb-plan")).toHaveAttribute("data-state", "paused");
@@ -160,21 +143,24 @@ test.describe("membership on real rows", { tag: [P10] }, () => {
     await expect(page.getByTestId("mb-cancel-done")).toBeVisible({ timeout: 30_000 });
     await page.getByTestId("mb-cancel-back").click();
     await expect(page.getByTestId("mb-plan")).toHaveAttribute("data-state", "cancelling");
-    const cancelled = (await upstream.state()).subscriptions.find((s) => s.id === r.subscriptionId)!;
-    expect(cancelled.cancellationFeedback).toBe("too_expensive");
+    const cancelled = await upstream.billing.subscription(r.subscriptionId!);
+    expect(cancelled.cancel_at_period_end).toBe(true);
+    expect(cancelled.customer_cancellation_reason).toBe("too_expensive");
     await page.getByTestId("mb-action-resume").click();
     await expect(page.getByTestId("mb-plan")).toHaveAttribute("data-state", /active|legacy/, { timeout: 30_000 });
 
     // Manage billing: a new tab on the portal (opened inside the click, then pointed at the session URL).
     const [portal] = await Promise.all([page.context().waitForEvent("page"), page.getByTestId("mb-action-manage").click()]);
-    await expect(portal).toHaveURL(/\/dodo\/portal\//, { timeout: 30_000 });
+    await expect(portal).toHaveURL(/\/portal\//, { timeout: 30_000 });
+    // The session is the viewer's own customer's (never another member's).
+    await expect(portal.getByTestId("fake-portal-customer")).toHaveAttribute("data-customer", r.billingCustomerId!);
     await portal.close();
   });
 
   test("past due → Update payment → the provider's card page → back with ?payment=updated → one refresh", { tag: ["@state:V4MembershipPastDue.past_due"] }, async ({ page, leasePersona }) => {
     test.setTimeout(180_000);
     const me = await leasePersona("p10-pastdue");
-    await seedProvider(me.email, "on_hold");
+    await seedProvider(me.email, "past_due");
     await signIn(page, me.email, "", { landing: "/settings/membership" });
     await openMembership(page);
     await expect(page.getByTestId("mb-plan")).toHaveAttribute("data-state", "past_due");
@@ -182,7 +168,17 @@ test.describe("membership on real rows", { tag: [P10] }, () => {
     page.on("request", (q) => {
       if (new URL(q.url()).pathname === "/api/billing/refresh" && q.method() === "POST") refreshes.push(q.url());
     });
+    // Cards are managed in the provider's portal (capabilities.paymentMethodUpdate "portal"): it opens in this tab or a
+    // new one; its back link is the session's return URL on our side.
+    const popup = page.context().waitForEvent("page", { timeout: 15_000 }).catch(() => null);
     await page.getByTestId("mb-action-update_payment").click();
+    const portal = (await Promise.race([popup, page.waitForURL(/\/portal\//, { timeout: 15_000 }).then(() => page).catch(() => null)])) ?? page;
+    await expect(portal).toHaveURL(/\/portal\//, { timeout: 30_000 });
+    await portal.getByTestId("fake-portal-back").click();
+    if (portal !== page) {
+      await portal.close();
+      await page.reload();
+    }
     await page.waitForURL(/\/settings\/membership/, { timeout: 60_000 });
     await expect(page.getByTestId("mb-plan")).toBeVisible({ timeout: 60_000 });
     await expect.poll(() => refreshes.length, { timeout: 30_000 }).toBe(1);

@@ -5,8 +5,8 @@
 // Data (rc-p11 Postgres, through the product's own writers): signed out; user R (non-member, trial eligible: the e2e
 // global setup restores the row), user Q (trial used, not a member: restored likewise), member A (entitled by the
 // global setup); leased pool personas (scripts/dev/personas.ts): `payment_banner` (past_due → payment issue), `lapsed`
-// (ended), `none` → `member` (a checkout that meets a membership: the server's real 409), `member` + the legacy
-// product id on the row (legacy: no `legacy` persona exists yet, requested from WP-C). Intercepted: only the checkout
+// (ended), `none` → `member` (a checkout that meets a membership: the server's real 409). Prices: $5 a month, $50 a
+// year ("Save 17%", about $4.17 a month), $200 once for lifetime (lib/billing/plans.ts). Intercepted: only the checkout
 // answers that come from the payment provider (a session URL, `payment_update_required`) and `not_configured`.
 // @p11 @public
 import AxeBuilder from "@axe-core/playwright";
@@ -18,6 +18,7 @@ import { signInViaPricing as signIn } from "./_lib/sign-in";
 import { e2eDatabaseUrl } from "../review/_lib/review";
 import { userKey } from "../../../lib/rate-limit-db";
 import { ACCOUNT_V3_ON } from "../../fixtures/account-v3";
+import { BILLING_PROVIDER_INFO } from "../../../lib/billing/providers/info";
 
 const test = mergeTests(authTest, telemetryTest);
 // Every page here is served by a shared `next dev` while other packages build: triple the per-test budget (Playwright's
@@ -67,9 +68,10 @@ test.describe("pricing v3 signed out @p11 @public @smoke", () => {
   test("monthly by default; yearly updates price, note, trial line and ?plan= without a navigation @state:V3Pricing.logged_out @state:V3Pricing.monthly @state:V3Pricing.yearly @state:V3iPhonePricing.logged_out @state:V3iPhonePricing.monthly @state:V3iPhonePricing.yearly", async ({ page, telemetry }) => {
     await openPricing(page);
     const amount = visible(page, "pricing-amount");
-    await expect(amount).toContainText("$4.99");
+    await expect(amount).toContainText("$5");
+    await expect(amount).not.toContainText("$5.");
     await expect(visible(page, "pricing-note")).toHaveText("Billed monthly. Cancel any time.");
-    await expect(visible(page, "pricing-trial-terms")).toHaveText(/^Then \$4\.99\/month\. Cancel before \d{1,2} [A-Z][a-z]{2} and you won't be charged\.$/);
+    await expect(visible(page, "pricing-trial-terms")).toHaveText(/^Then \$5\/month\. Cancel before \d{1,2} [A-Z][a-z]{2} and you won't be charged\.$/);
     await expect(visible(page, "pricing-cta")).toHaveAttribute("href", "/sign-up?plan=monthly&source=pricing");
 
     // No document load and no RSC request: the plan is view state written with history.replaceState.
@@ -79,7 +81,8 @@ test.describe("pricing v3 signed out @p11 @public @smoke", () => {
     });
     await visible(page, "plan-toggle").getByRole("radio", { name: /Yearly/ }).click();
     await expect(amount).toContainText("$50");
-    await expect(visible(page, "pricing-note")).toHaveText("About $4.17 a month, billed yearly. Save 16%.");
+    await expect(visible(page, "pricing-note")).toHaveText("About $4.17 a month, billed yearly. Save 17%.");
+    await expect(visible(page, "plan-toggle")).toContainText("−17%");
     await expect(visible(page, "pricing-trial-terms")).toContainText("Then $50/year.");
     await expect(page).toHaveURL(/\/pricing\?plan=yearly$/);
     await expect(visible(page, "pricing-cta")).toHaveAttribute("href", "/sign-up?plan=yearly&source=pricing");
@@ -149,7 +152,8 @@ test.describe("pricing v3 signed out @p11 @public @smoke", () => {
     await page.keyboard.press("Enter");
     await expect(items.first()).toHaveAttribute("open", "");
     await expect(items.first()).toContainText("15-day money-back guarantee");
-    await expect(faq).not.toContainText(/Dodo/);
+    // The provider is named from one place (BILLING_PROVIDER_INFO), as the merchant of record.
+    await expect(faq).toContainText(BILLING_PROVIDER_INFO.displayName);
     await telemetry.expect("pricing_faq_opened", { question_id: "cancel" }, { source: "client", count: 1 });
 
     // FIX-1 (verify-1 UI m3): a short screen (150 % zoom of 1440×900) keeps the questions; the pricing panel scrolls to
@@ -225,7 +229,7 @@ test.describe("pricing v3 signed in @p11", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your membership");
     const membership = visible(page, "pricing-membership");
     await expect(membership).toContainText("Your plan");
-    await expect(membership).toContainText("$4.99");
+    await expect(membership).toContainText("$5");
     await expect(visible(page, "pricing-membership-line")).toHaveText(/^Monthly · (renews|ends) \d{1,2} [A-Z][a-z]{2}$/);
     const manage = isMobile ? visible(page, "pricing-cta") : visible(page, "pricing-manage");
     // The billing portal with account-v3 off; P10's Settings · Membership with it on (lib/billing/manage-billing.ts).
@@ -288,19 +292,6 @@ test.describe("pricing v3 leased personas @p11", () => {
   });
 
 
-  test("legacy member: $8 / month, the original plan @state:V3Pricing.legacy", async ({ page }, testInfo) => {
-    test.skip(!poolReady, "E2E pool users are not provisioned (E2E_POOL_01_EMAIL)");
-    const legacyProduct = process.env.DODO_LEGACY_PLAYER_PRODUCT_ID;
-    test.skip(!legacyProduct, "DODO_LEGACY_PLAYER_PRODUCT_ID is not set for this server");
-    const user = await leasePersona("member", testInfo);
-    await withDb((db) => db.$executeRaw`UPDATE users SET "subscriptionProductId" = ${legacyProduct} WHERE email = ${user.email}`);
-    await signIn(page, user.email);
-    await openPricing(page);
-    await expect(visible(page, "pricing-membership")).toContainText("$8");
-    await expect(visible(page, "pricing-membership")).toContainText("/ month");
-    await expect(visible(page, "pricing-membership-line")).toHaveText(/^Original plan, billed monthly · renews \d{1,2} [A-Z][a-z]{2}$/);
-  });
-
   test("past due (payment_banner): the payment banner links to the billing portal", async ({ page }, testInfo) => {
     test.skip(!poolReady, "E2E pool users are not provisioned (E2E_POOL_01_EMAIL)");
     const user = await leasePersona("payment_banner", testInfo);
@@ -330,7 +321,6 @@ test.describe("pricing v3 leased personas @p11", () => {
     const banner = visible(page, "pricing-banner-ended");
     await expect(banner).toContainText(/^Your membership ended on \d{1,2} [A-Z][a-z]{2}\. Renew to pick up where you left off\.$/);
     await expect(visible(page, "pricing-cta")).toHaveText(/Start Coaching/);
-    await expect(page.locator("main")).not.toContainText("$8");
   });
 
   test("a checkout that meets a live membership (409) shows the member view", async ({ page }, testInfo) => {
@@ -353,7 +343,7 @@ test.describe("pricing v3 leased personas @p11", () => {
     const user = await leasePersona("none", testInfo);
     await signIn(page, user.email);
     await openPricing(page);
-    // The provider says the customer's card failed (Dodo's subscription list, an outside party): the server's answer.
+    // The provider says the customer's card failed (its subscription list, an outside party): the server's answer.
     await page.route("**/api/checkout", (route) =>
       route.fulfill({ status: 402, contentType: "application/json", body: JSON.stringify({ error: { code: "payment_update_required", message: "Update your payment method to continue.", details: { portalUrl: "/api/customer-portal" }, requestId: "e2e" } }) }),
     );

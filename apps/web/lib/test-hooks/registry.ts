@@ -359,16 +359,17 @@ export const TEST_HOOKS: readonly TestHook[] = [
   // ── Phase 4 (phase-04 plan §12.4, D4-19; WP-H) ──
   {
     kind: "env",
-    id: "dodo-api-base-url",
+    id: "billing-api-base-url",
     phase: 4,
     guard: "isTestBuild",
     description:
-      "DODO_API_BASE_URL points the web's Dodo REST client at the e2e upstream mock (`/dodo` of e2e/mocks/upstream-server.ts). " +
-      "lib/billing/dodo-env.ts refuses it (throws) unless the app env is `test`, so a dev or production build never talks to " +
-      "anything but Dodo; never set on Vercel",
-    env: "DODO_API_BASE_URL",
-    prodGuardValue: "http://127.0.0.1:4010/dodo",
-    proof: { by: "unit", test: "lib/billing/dodo-env.test.ts" },
+      "POLAR_API_BASE_URL points the payment adapter's REST client at the e2e billing fake (`/polar` of " +
+      "e2e/mocks/upstream-server.ts, e2e/mocks/polar/). lib/billing/providers/polar/env.ts refuses it (BillingConfigError: " +
+      "routes 503, the webhook refuses) unless the app env is `test` and the URL a loopback http one, so a dev or " +
+      "production build never talks to anything but the real provider; never set on Vercel",
+    env: "POLAR_API_BASE_URL",
+    prodGuardValue: "http://127.0.0.1:4010/polar",
+    proof: { by: "unit", test: "lib/billing/providers/polar/polar.test.ts" },
   },
   {
     kind: "env",
@@ -389,9 +390,10 @@ export const TEST_HOOKS: readonly TestHook[] = [
     phase: 4,
     guard: "isTestBuild",
     description:
-      "e2e/mocks/upstream-server.ts: Chess.com, Lichess (OAuth consent, token revoke, NDJSON export) and Dodo (checkout, hosted " +
-      "pay page, signed subscription.active) on 4010 (+ E2E_PORT_OFFSET), started by playwright.config.ts only; reached only " +
-      "through the two env hooks above, and its webhooks only verify against a test build's per-run DODO_PAYMENTS_WEBHOOK_KEY",
+      "e2e/mocks/upstream-server.ts: Chess.com, Lichess (OAuth consent, token revoke, NDJSON export) and the billing fake " +
+      "(e2e/mocks/polar/: the provider's REST API, hosted checkout, portal and signed webhooks) on 4010 (+ E2E_PORT_OFFSET), " +
+      "started by playwright.config.ts only; reached only through the two env hooks above, and its webhooks only verify " +
+      "against a test build's per-run POLAR_WEBHOOK_SECRET",
     value: "http://127.0.0.1:4010",
     proof: { by: "unit", test: "e2e/mocks/upstream-server.test.ts" },
   },
@@ -436,14 +438,15 @@ export const TEST_HOOKS: readonly TestHook[] = [
   },
   {
     kind: "data",
-    id: "dodo-webhook-fixture",
+    id: "billing-webhook-fixture",
     phase: 4,
     guard: "isTestBuild",
     description:
-      "e2e/fixtures/dodo-webhook.ts signs subscription.active / payment.succeeded / payment.failed with the server's " +
-      "DODO_PAYMENTS_WEBHOOK_KEY (Standard Webhooks); the key differs on every deployed site, so these specs are @local-only",
-    value: "standardwebhooks(DODO_PAYMENTS_WEBHOOK_KEY)",
-    proof: { by: "unit", test: "e2e/fixtures/dodo-webhook.test.ts" },
+      "e2e/fixtures/billing-webhook.ts signs any payment-provider event with the server's POLAR_WEBHOOK_SECRET (Standard " +
+      "Webhooks, the billing fake's signer) and posts it to /api/webhook/billing; the secret differs on every deployed site " +
+      "(and per e2e run), so these specs are @local-only",
+    value: "standard-webhooks(POLAR_WEBHOOK_SECRET)",
+    proof: { by: "unit", test: "e2e/fixtures/billing-webhook.test.ts" },
   },
   // ── Phase 7 (phase-07 plan D22, §11.4, §12.2; interface check §1) ──
   {

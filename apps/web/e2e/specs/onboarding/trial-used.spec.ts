@@ -3,7 +3,8 @@
 // Persona `onboarding-trial-used` (at Plan, Chess.com linked and waiting, the trial used 60 days ago and its ledger row
 // written; Q stays read-only): Welcome's row 04 says "Start your membership" with no "7 DAYS FREE"; Plan's h1 is
 // "Start your membership.", the CTA "Start Coaching", the timeline has no "Day 8" row; the checkout POST answers
-// `trial: false` and the session the mock receives has no trial days. Project: desktop-1440.
+// `trial: false` and the session the billing fake receives turns the trial off (`allow_trial: false`). Project:
+// desktop-1440.
 import {
   DEVICES,
   clickReady,
@@ -26,8 +27,8 @@ test(
     test.skip(testInfo.project.name === "webkit-iphone", "desktop only");
     test.setTimeout(180_000);
     const me = await leasePersona("onboarding-trial-used");
-    // The browser must not leave for the mock's hosted page here: the spec reads the checkout answer and stops.
-    await upstream.dodoFor(me.email, { webhook: false });
+    // The hosted page holds the buyer (`hang`): the spec reads the checkout answer and stops.
+    await upstream.billingFor(me.email, { hang: true, webhook: false });
 
     await gotoStep(page, "welcome");
     await expectStep(page, "welcome");
@@ -44,8 +45,6 @@ test(
     await noDocumentScroll(page);
     await telemetry.expect("onb_plan_viewed", { is_trial_eligible: false }, { source: "client" });
 
-    // Stop at Dodo: the checkout answer is what this spec checks.
-    await page.route("**/dodo/pay/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Dodo</title><p>held</p>" }));
     // The page leaves for the checkout URL at once, so the answer is read where it passes (route.fetch).
     let resolveBody: (b: { status: number; body: { data?: { trial?: boolean; checkoutUrl?: string } } }) => void = () => {};
     const answered = new Promise<{ status: number; body: { data?: { trial?: boolean; checkoutUrl?: string } } }>((r) => (resolveBody = r));
@@ -60,10 +59,10 @@ test(
     expect(res.status).toBe(200);
     const body = res.body;
     expect(body.data?.trial).toBe(false);
-    const state = await upstream.state();
-    const session = state.sessions.find((s) => body.data?.checkoutUrl?.endsWith(s.id));
-    expect(session, "the mock received the checkout session").toBeTruthy();
-    expect(session!.trialDays, "no trial on the session").toBe(0);
+    const checkoutId = new URL(body.data!.checkoutUrl!).pathname.split("/").pop()!;
+    const session = (await upstream.billing.state()).checkouts.find((c) => c.id === checkoutId);
+    expect(session, "the billing fake received the checkout session").toBeTruthy();
+    expect(session!.allowTrial, "no trial on the session").toBe(false);
     await telemetry.expect("checkout_started", { source: "onboarding", is_trial: false }, { source: "client", count: 1 });
   },
 );

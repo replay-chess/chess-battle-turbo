@@ -8,7 +8,7 @@
 #
 # Server logs live in $E2E_LOG_DIR (the Playwright configs tee each server there, e2e/fixtures/server-logs.ts). Nothing
 # here prints a value from the environment or an env file. Before anything is printed or uploaded, the files are
-# redacted: credentials in database URLs, Clerk / Dodo / webhook keys, the socket and internal key rings, and
+# redacted: credentials in database URLs, Clerk / billing-provider tokens / webhook keys, the socket and internal key rings, and
 # `NAME=value` pairs whose name says secret, password, token or key. It never changes the job's outcome (exit 0).
 set -uo pipefail
 
@@ -22,6 +22,7 @@ redact() {
       -e 's#(postgres(ql)?://)[^@/[:space:]"]+@#\1***@#g' \
       -e 's#\b(sk|rk)_(test|live)_[A-Za-z0-9]+#\1_\2_***#g' \
       -e 's#whsec_[A-Za-z0-9+/=]+#whsec_***#g' \
+      -e 's#\bpolar_(oat|pat|at|cst|c)_[A-Za-z0-9_-]+#polar_\1_***#g' \
       -e 's#\b(d1|web|ws|wk|webwk):[A-Za-z0-9+/]{20,}={0,2}#\1:***#g' \
       -e 's#\b([A-Z0-9_]*(SECRET|PASSWORD|TOKEN|PEPPER|_KEY)[A-Z0-9_]*)=[^[:space:]"]+#\1=***#g' \
       "$f"

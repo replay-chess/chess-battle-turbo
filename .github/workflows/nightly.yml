@@ -6,7 +6,8 @@
 # P4 (phase-04 plan §12.4, §12.5b; WP-H): e2e-full runs the P4 specs against the upstream mock (:4010) with the
 # onboarding and import flags on; provider-canary reads one public Chess.com account and one Lichess user through the
 # chess-import clients in strict mode (never a database; two failures in a row open a `provider-drift` issue);
-# dodo-hosted runs checkout/dodo-hosted.spec.ts (real Dodo TEST-mode hosted checkout, card 4242) against the dev site.
+# provider-hosted runs checkout/provider-hosted.spec.ts (the real payment provider's SANDBOX hosted checkout, card
+# 4242) against the dev site.
 # P3 (phase-03 plan §12, WP-H): e2e-full runs the analysis worker from source (ENGINE=fake) with the review flags and
 # also the `lapsed-read` project (review-lapsed-read on); devices-full gets a Docker database (the review seed for
 # /r/<code> and the real-route layer); p3-goldens, p3-label-stability and p3-eval-provenance run on the Blacksmith
@@ -22,7 +23,8 @@
 # Secrets (owner adds; names only): E2E_TEST_TOKEN, VERCEL_AUTOMATION_BYPASS_SECRET,
 # NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY (development instance),
 # E2E_USER_{A..P,R}_{EMAIL,PASSWORD}, DEV_DATABASE_URL (Neon dev branch, used by
-# the dev-url job's global setup only), DODO_* test-mode keys.
+# the dev-url job's global setup only), POLAR_SANDBOX_ACCESS_TOKEN, POLAR_SANDBOX_WEBHOOK_SECRET,
+# POLAR_SANDBOX_PRODUCT_ID_{MONTHLY,YEARLY,LIFETIME} (the provider's sandbox: provider-hosted only).
 name: Nightly
 
 on:
@@ -80,9 +82,11 @@ jobs:
       LEARN_PUBLIC_V3: "on"
       ANALYSIS_WORKER_URL: http://127.0.0.1:3003
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
-      # P4: the providers and Dodo's REST API are the upstream mock (:4010, started by playwright.config.ts); the real
-      # Dodo test-mode checkout runs only in the dodo-hosted job below, against the dev site.
-      DODO_API_BASE_URL: http://127.0.0.1:4010/dodo
+      # P4: the providers and the payment provider's REST API are the upstream mock (:4010, started by
+      # playwright.config.ts; the billing fake's fixed product ids below); the real sandbox checkout runs only in the
+      # provider-hosted job below, against the dev site. The webhook secret is generated per run by
+      # playwright.config.ts (shared by the web, the fake and the specs).
+      POLAR_API_BASE_URL: http://127.0.0.1:4010/polar
       CHESSCOM_API_BASE: http://127.0.0.1:4010/chesscom
       LICHESS_BASE_URL: http://localhost:4010/lichess
       LICHESS_CLIENT_ID: replay-chess-dev
@@ -92,21 +96,20 @@ jobs:
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_CLERK_SIGN_IN_URL: /sign-in
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
-      DODO_PAYMENTS_API_KEY: ${{ secrets.DODO_PAYMENTS_API_KEY }}
-      DODO_PAYMENTS_WEBHOOK_KEY: ${{ secrets.DODO_PAYMENTS_WEBHOOK_KEY }}
-      DODO_PRODUCT_ID_MONTHLY: ${{ secrets.DODO_PRODUCT_ID_MONTHLY }}
-      DODO_PRODUCT_ID_YEARLY: ${{ secrets.DODO_PRODUCT_ID_YEARLY }}
-      DODO_PAYMENTS_RETURN_URL: http://localhost:3000/pricing?checkout=success
-      # Phase 11: the e2e build is the v3 site (the three build switches), with the contact form's dry run, the legacy
-      # catalogue id of the pricing `legacy` state and users Q and S (read-only), as ci.yml e2e-smoke.
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
+      POLAR_PRODUCT_ID_MONTHLY: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e1
+      POLAR_PRODUCT_ID_YEARLY: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e2
+      POLAR_PRODUCT_ID_LIFETIME: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e3
+      BILLING_RETURN_ORIGIN: http://localhost:3000
+      # Phase 11: the e2e build is the v3 site (the three build switches), with the contact form's dry run and users Q
+      # and S (read-only), as ci.yml e2e-smoke.
       NEXT_PUBLIC_PUBLIC_V3: "on"
       NEXT_PUBLIC_CONSENT_BAR: "on"
       NEXT_PUBLIC_PWA_V3: "on"
       CONTACT_EMAIL_DRY_RUN: "1"
       SUPPORT_INBOX: support@example.test
       EMAIL_FROM: ReplayChess <onboarding@resend.dev>
-      DODO_LEGACY_PLAYER_PRODUCT_ID: pdt_ci_legacy
       # Phase 10 (phase-10 plan §7.10-§7.11, §12.11): no real send ever leaves CI. The worker records email in its dry-run
       # transport and creates notification rows without sending (NOTIFY_SENDING=off; the notification spec's local push
       # sink is the one exception, test hook dev-push-sink). Exports go to R2_PRIVATE_BUCKET only through the specs' fake.
@@ -754,8 +757,8 @@ jobs:
       CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
       E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
       E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
     steps:
@@ -1161,7 +1164,7 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  # ── P4 provider canary and Dodo hosted checkout (phase-04 plan §12.4, §12.5b) ───────────────────────────────────────
+  # ── P4 provider canary and the payment provider's sandbox checkout (phase-04 plan §12.4, §12.5b) ───────────────────────────────────────
   provider-canary:
     # Read-only and polite (serial, 1 s apart, a User-Agent with the contact; packages/chess-import/scripts/canary.ts):
     # the provider schemas in strict mode, every game through the mappers and replayed with chess.js. Never a database.
@@ -1226,16 +1229,24 @@ jobs:
           path: .canary-previous.json
           key: canary-history-${{ github.run_id }}
 
-  dodo-hosted:
-    # checkout/dodo-hosted.spec.ts (@dodo-hosted, retries 2, quarantinable): a pool persona on the deployed dev site
-    # pays Dodo's TEST-mode hosted checkout with card 4242 4242 4242 4242 and the real webhook activates the trial. The
-    # dev deployment must be in Dodo test mode (DODO_PAYMENTS_ENVIRONMENT=test_mode on replay-chess-dev, never live).
+  provider-hosted:
+    # checkout/provider-hosted.spec.ts (@provider-hosted, retries 2, quarantinable): a pool persona on the deployed dev
+    # site pays the provider's SANDBOX hosted checkout with card 4242 4242 4242 4242 and the real webhook (or the
+    # activation's own read) activates the trial. The dev deployment must use the sandbox (POLAR_SERVER=sandbox on
+    # replay-chess-dev, never production; the adapter refuses production outside a production app). The POLAR_SANDBOX_*
+    # values let the same spec run on a locally built web instead (playwright.config.ts providerSandboxEnv) when
+    # E2E_BASE_URL is cleared.
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     concurrency: { group: e2e-dev-shared, cancel-in-progress: false }
     env:
       CI: "1"
-      DODO_HOSTED: "1"
+      PROVIDER_HOSTED: "1"
+      POLAR_SANDBOX_ACCESS_TOKEN: ${{ secrets.POLAR_SANDBOX_ACCESS_TOKEN }}
+      POLAR_SANDBOX_WEBHOOK_SECRET: ${{ secrets.POLAR_SANDBOX_WEBHOOK_SECRET }}
+      POLAR_SANDBOX_PRODUCT_ID_MONTHLY: ${{ secrets.POLAR_SANDBOX_PRODUCT_ID_MONTHLY }}
+      POLAR_SANDBOX_PRODUCT_ID_YEARLY: ${{ secrets.POLAR_SANDBOX_PRODUCT_ID_YEARLY }}
+      POLAR_SANDBOX_PRODUCT_ID_LIFETIME: ${{ secrets.POLAR_SANDBOX_PRODUCT_ID_LIFETIME }}
       E2E_BASE_URL: https://replay-chess-dev-replaychess007-1069.vercel.app
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
       # The e2e remote-database guard (apps/web/e2e/fixtures/remote-db-guard.ts): this job tests the deployed dev
@@ -1259,14 +1270,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web exec playwright install --with-deps chromium
       - run: pnpm --filter @repo/db generate
-      - name: Dodo test-mode hosted checkout on the dev site
+      - name: The provider's sandbox hosted checkout on the dev site
         env:
           E2E_SKIP_HEALTH: "1"
-        run: pnpm --filter web exec playwright test --project=chromium e2e/specs/checkout/dodo-hosted.spec.ts
+        run: pnpm --filter web exec playwright test --project=chromium e2e/specs/checkout/provider-hosted.spec.ts
       - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: dodo-hosted-report
+          name: provider-hosted-report
           path: apps/web/playwright-report/
           retention-days: 14
           if-no-files-found: ignore

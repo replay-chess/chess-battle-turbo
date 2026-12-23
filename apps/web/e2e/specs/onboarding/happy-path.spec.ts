@@ -5,8 +5,8 @@
 // lookup-cache rows) → found → Confirm (5 recent games, initials avatar) → That's Me → Level prefilled 800–1200 from
 // "Chess.com: Rapid 1184" with "Puzzles start near 1150" → Goals defaults → Plan monthly → Start trial (the checkout
 // POST says `source: "onboarding"`, every onboarding PATCH uses the lowercase wire values) → the mock's hosted checkout
-// returns to /onboarding/activating with the subscription id → the signed `subscription.active` webhook
-// (fixtures/dodo-webhook.ts) → success → Continue → Done importing → imported → Go to Home → /games with the Chess.com
+// returns to /onboarding/activating with its `checkout_id` → the signed `subscription.active` webhook
+// (fixtures/billing-webhook.ts, the fake's own subscription object) → success → Continue → Done importing → imported → Go to Home → /games with the Chess.com
 // tab, every importable fixture game in it and the trialist's 20 eager reviews queued.
 //
 // Telemetry (testing X6): one `onb_step_viewed` per step in order, the lookup result, `checkout_started`,
@@ -19,7 +19,7 @@
 // Projects (plan §12.4): desktop-1440 and iphone on every PR (`@smoke`), ipad-portrait in the full run.
 import type { Page, Request } from "@playwright/test";
 import { pendingViewerReads } from "../../fixtures/auth";
-import { sendDodoWebhook, trialSubscription } from "../../fixtures/dodo-webhook";
+import { sendBillingWebhook } from "../../fixtures/billing-webhook";
 import {
   DEVICES,
   FAMILY_DEVICE,
@@ -153,7 +153,7 @@ for (const family of ["desktop", "iphone", "ipad"] as const) {
         const handle = uniqueHandle("owl", testInfo);
         telemetry.forbid(handle);
         // The mock's hosted checkout returns at once and sends no webhook for this customer: the spec sends it.
-        await upstream.dodoFor(me.email, { webhook: false });
+        await upstream.billingFor(me.email, { webhook: false });
         const writes = recordWrites(page);
         const calls = recordInvocations(page);
         const statusReads = pendingStatusReads(page);
@@ -233,23 +233,21 @@ for (const family of ["desktop", "iphone", "ipad"] as const) {
         await expect(stage(page, "plan")).toHaveAttribute("data-state", "loading");
         releaseCheckout();
 
-        // ── Activating: the hosted checkout (mock) returned with the subscription; no webhook yet ──
+        // ── Activating: the hosted checkout (fake) returned with its checkout id; no webhook yet ──
         await expect(page).toHaveURL(/\/onboarding\/activating\?/, { timeout: 60_000 });
-        const subscriptionId = new URL(page.url()).searchParams.get("subscription_id");
-        expect(subscriptionId, "the return URL carries the subscription").toBeTruthy();
+        const checkoutId = new URL(page.url()).searchParams.get("checkout_id");
+        expect(checkoutId, "the return URL carries the provider's checkout id").toBeTruthy();
+        expect(new URL(page.url()).searchParams.get("subscription_id"), "no provider object id rides in the URL").toBeNull();
         await expect(stage(page, "activating")).toBeVisible();
         await expect(stage(page, "activating")).toHaveAttribute("data-state", /polling|success/);
         if ((await stage(page, "activating").getAttribute("data-state")) === "polling") {
-          // `polling` is reached before the webhook arrives; the spec sends it now.
-          const sub = await upstream.subscription(subscriptionId!);
-          const data = { ...trialSubscription({ clerkUserId: me.clerkUserId, customerId: sub.customer.customer_id, email: me.email, productId: String(sub.product_id), subscriptionId: subscriptionId! }) };
-          const res = await sendDodoWebhook(request, "subscription.active", data);
+          // `polling` is reached before the webhook arrives; the spec sends it now (the provider's own object).
+          const res = await sendBillingWebhook(request, "subscription.active", await upstream.billing.subscriptionOf(me.email));
           expect(res.status, res.body).toBe(200);
         }
         await expect(stage(page, "activating")).toHaveAttribute("data-state", "success", { timeout: 60_000 });
-        // A second delivery of the same snapshot (Dodo retries) changes nothing.
-        const sub = await upstream.subscription(subscriptionId!);
-        const again = await sendDodoWebhook(request, "subscription.active", trialSubscription({ clerkUserId: me.clerkUserId, customerId: sub.customer.customer_id, email: me.email, productId: String(sub.product_id), subscriptionId: subscriptionId! }));
+        // A second event carrying the same object version (the provider sends several per change) changes nothing.
+        const again = await sendBillingWebhook(request, "subscription.updated", await upstream.billing.subscriptionOf(me.email));
         expect(again.status).toBe(200);
         await statusReads.settled();
         await clickReady(page, "onb-activating-continue");

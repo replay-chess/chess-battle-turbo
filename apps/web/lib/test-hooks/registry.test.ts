@@ -148,6 +148,22 @@ describe("test-hook registry", () => {
     assert.match(readFileSync(path.join(WEB, "lib/services/admin/uploads.ts"), "utf8"), /p10WebEnv/, "legend uploads use the guarded reader");
   });
 
+  it("billing: the provider base-URL override and the webhook fixture are test-build hooks with a unit proof", () => {
+    // DESIGN "Env": the adapter refuses the override outside APP_ENV=test (its unit test proves it), and prod-guard starts
+    // its production build WITH the override set (prodGuardEnv) so the refusal is exercised there too.
+    const byId = new Map(TEST_HOOKS.map((h) => [h.id, h]));
+    const base = byId.get("billing-api-base-url");
+    assert.equal(base?.kind, "env");
+    assert.equal(base?.guard, "isTestBuild");
+    if (base?.kind === "env") {
+      assert.equal(prodGuardEnv()[base.env], base.prodGuardValue);
+      assert.ok(base.proof.by === "unit" && existsSync(path.join(WEB, base.proof.test)), "the adapter's env test exists");
+    }
+    const fixture = byId.get("billing-webhook-fixture");
+    assert.equal(fixture?.kind, "data");
+    assert.ok(fixture?.kind === "data" && existsSync(path.join(WEB, fixture.proof.test)), "the fixture's unit test exists");
+  });
+
   it("keeps kill switches out of the hook list", () => {
     const envHooks = new Set(TEST_HOOKS.flatMap((h) => (h.kind === "env" ? [h.env] : [])));
     for (const k of KILL_SWITCHES) assert.ok(!envHooks.has(k.env), k.env);

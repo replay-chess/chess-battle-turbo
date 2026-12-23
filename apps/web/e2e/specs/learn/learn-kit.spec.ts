@@ -133,7 +133,7 @@ test.describe("Learn kit @p8 @public", () => {
       expect(Math.abs(s.h - shots[0]!.h)).toBeLessThanOrEqual(1);
     }
     expect(boxes[0]!.h).toBeGreaterThanOrEqual(44);
-    await expect(page.getByTestId("learn-ui-cta-lapsed")).toHaveAccessibleName("Renew · $4.99/month");
+    await expect(page.getByTestId("learn-ui-cta-lapsed")).toHaveAccessibleName("Renew · $5/month");
     await expect(page.getByTestId("learn-ui-cta-out")).toHaveAccessibleName("Start 7-day Free Trial");
     await expect(page.getByTestId("learn-ui-cta-member")).toHaveAccessibleName("Play This Position");
   });

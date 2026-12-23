@@ -3,8 +3,8 @@
 // The one flow with a brand-new Clerk user (fixtures/fresh-user.ts): signed up, provisioned onboarded (the row's
 // onboarding columns and the Clerk claims, as provision-test-users.ts does it; completing onboarding through its API
 // needs a membership, which is what this flow buys), not a member, never trialled. From /pricing the checkout
-// (`source: "pricing"`) goes to the mock's hosted page, which returns to /checkout/activating?source=pricing&…; the
-// mock's signed `subscription.active` webhook lands → success → the countdown pauses while focus is inside the card
+// (`source: "pricing"`) goes to the billing fake's hosted page, which returns to /checkout/activating?source=pricing&…
+// &checkout_id=…; the fake's signed webhooks land → success → the countdown pauses while focus is inside the card
 // and resumes when it leaves → the member arrives at the destination. Telemetry: `checkout_started`,
 // `checkout_activation_succeeded`. Projects: desktop-1440 and iphone (`@smoke`).
 // It creates a Clerk user: tagged `@clerk-signup` and skipped in every project unless E2E_ALLOW_SIGNUP=1
@@ -33,7 +33,7 @@ for (const family of ["desktop", "iphone"] as const) {
         await markOnboardedForE2E(user.email);
         await refreshSessionClaims(page);
         // The webhook comes 3 s after the return: `polling` is on screen first.
-        await upstream.dodoFor(user.email, { webhookDelayMs: 3_000, pendingUntilWebhook: true });
+        await upstream.billingFor(user.email, { webhookDelayMs: 3_000, pendingUntilWebhook: true });
 
         await gotoOk(page, "/pricing");
         // The v3 pricing page's CTA on NEXT_PUBLIC_PUBLIC_V3 builds (Phase 11, FIX-1), today's PricingCard otherwise.
@@ -46,6 +46,9 @@ for (const family of ["desktop", "iphone"] as const) {
         await expect(page).toHaveURL(/\/checkout\/activating\?(.*&)?source=pricing/, { timeout: 60_000 });
         // Plan §1 step 25: the return names /pricing as the destination (regression: D15, no redirect_url at all).
         expect(new URL(page.url()).searchParams.get("redirect_url")).toBe("/pricing");
+        // The return carries only the provider's checkout id (no status or object ids: DESIGN "Activation").
+        expect(new URL(page.url()).searchParams.get("checkout_id")).toMatch(/^[0-9a-f-]{36}$/);
+        expect(new URL(page.url()).searchParams.get("status")).toBeNull();
         const card = page.getByTestId("activation-card");
         await expect(card).toHaveAttribute("data-state", "polling");
         await noDocumentScroll(page);

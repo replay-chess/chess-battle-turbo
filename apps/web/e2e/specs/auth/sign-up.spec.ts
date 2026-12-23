@@ -21,7 +21,7 @@ test.describe("sign up · custom flow @p11 @smoke", () => {
     await openSignedOut(page, authUrl("/sign-up"));
     await clerkLoaded(page);
     await expect(page.getByTestId("auth-price-line")).toHaveText(
-      "7 days free, then $4.99 a month or $50 a year. A card is needed at checkout; one trial per person.",
+      "7 days free, then $5 a month or $50 a year. A card is needed at checkout; one trial per person.",
     );
     await page.getByTestId("auth-submit").click();
     await expect(page.getByText("Enter your email address.")).toBeVisible();

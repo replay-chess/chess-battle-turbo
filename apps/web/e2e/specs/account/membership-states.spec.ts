@@ -6,21 +6,26 @@
 // Screenshots of every state go to the phase's review folder (P10_REVIEW_DIR) for the design comparison.
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { BILLING_PROVIDER_INFO } from "../../../lib/billing/providers/info";
 import { P10 } from "./_settings";
 
 const REVIEW = process.env.P10_REVIEW_DIR;
 
-/** state → [plan line, pill, the action labels in order] (boards V4Membership*, §4.15 table). */
-const PAGE: Record<string, [string, string, string[]]> = {
-  active: ["$4.99 a month", "Active", ["Switch to yearly · save 16%", "Manage billing", "Cancel membership"]],
-  active_yearly: ["$50 a year", "Active", ["Switch to monthly", "Manage billing", "Cancel membership"]],
-  trial: ["Trial · 5 days left · first charge $4.99 on 21 Oct", "Trial", ["Switch to yearly · save 16%", "Manage billing", "Cancel trial"]],
+/**
+ * state → [plan line, pill, the action labels in order] (boards V4Membership*, §4.15 table; prices from
+ * lib/billing/plans.ts: $5 a month, $50 a year, $200 once). An entitled subscriber's card also offers lifetime.
+ */
+const PAGE: Record<string, [string, string | RegExp, string[]]> = {
+  active: ["$5 a month", "Active", ["Switch to yearly · save 17%", "Get lifetime · $200", "Manage billing", "Cancel membership"]],
+  active_yearly: ["$50 a year", "Active", ["Switch to monthly", "Get lifetime · $200", "Manage billing", "Cancel membership"]],
+  trial: ["Trial · 5 days left · first charge $5 on 21 Oct", "Trial", ["Switch to yearly · save 17%", "Get lifetime · $200", "Manage billing", "Cancel trial"]],
   trial_cancelled: ["Your trial ends on 21 Oct", "Trial ends 21 Oct", ["Keep my trial", "Manage billing"]],
   cancelling: ["Ends on 12 Nov 2026", "Cancels 12 Nov", ["Resume membership", "Manage billing"]],
-  switching: ["$50 a year until 30 Oct 2027", "Switching", ["Keep yearly", "Manage billing"]],
+  switching: ["$50 a year until 30 Oct 2027", "Switching", ["Keep yearly", "Get lifetime · $200", "Manage billing"]],
   past_due: ["Payment issue", "Payment issue", ["Update payment", "Get support"]],
-  legacy: ["$8 a month, billed monthly", "Active", ["Move to Coaching at $4.99", "Manage billing", "Cancel membership"]],
-  expired: ["Ended on 12 Oct 2026", "Ended", ["Renew · $4.99 a month", "Billing history"]],
+  // DESIGN "Lifetime": no renewal, no switch, no cancel; the pill's words are the card's (not pinned here).
+  lifetime: ["Paid once · yours for life", /\S/, ["Manage billing", "Billing history"]],
+  expired: ["Ended on 12 Oct 2026", "Ended", ["Renew · $5 a month", "Billing history"]],
   free: ["Checkout not finished", "Inactive", ["Start 7-day free trial", "See what's included"]],
   paused: ["Paused until 14 Nov", "Paused", ["Resume now", "Manage billing"]],
 };
@@ -48,7 +53,7 @@ test.describe("membership states (demo route)", { tag: [P10, "@smoke", "@demo:V4
       if (state === "free") await expect(page.getByTestId("mb-billing")).toHaveCount(0);
       else await expect(page.getByTestId("mb-card-line")).toContainText("Visa ending 4242");
       // Provider-neutral copy (build plan A7): the card is "with our payment provider".
-      await expect(page.getByTestId("account-demo")).not.toContainText(/dodo/i);
+      await expect(page.getByTestId("account-demo")).not.toContainText(new RegExp(BILLING_PROVIDER_INFO.displayName, "i"));
       await shot(page, state, testInfo.project.name);
     });
   }
@@ -74,8 +79,8 @@ test.describe("membership states (demo route)", { tag: [P10, "@smoke", "@demo:V4
 const SWITCH: Record<string, string> = {
   loading_preview: "Working out what you would pay today…",
   preview: "Due today",
-  trial: "Your trial continues. On 21 Oct you pay $50 for the year instead of $4.99 a month.",
-  downgrade: "You stay on yearly until 30 Oct 2027, then pay $4.99 a month.",
+  trial: "Your trial continues. On 21 Oct you pay $50 for the year instead of $5 a month.",
+  downgrade: "You stay on yearly until 30 Oct 2027, then pay $5 a month.",
   preview_unavailable: "Preview unavailable.",
   same_plan: "That is your current plan. Pick the other one to see the difference.",
   confirming: "Due today",

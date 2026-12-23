@@ -1,22 +1,25 @@
 // Settings › Membership: the plan switch and the trial's cancel path on real rows (phase-10 plan §12.5
-// `membership-dodo` and `membership-past-due`, owner test script §1.2 rows 10-11; §4.15-4.17, §8.3, §8.17, §10.1).
-// The provider is the upstream mock (`/dodo`, build plan §4: the only provider in stage A; the `@dev-url` half against
-// the provider's test mode is stage B); members are pool users leased to the p10 billing personas (local Postgres rows
+// `membership-provider` and `membership-past-due`, owner test script §1.2 rows 10-11; §4.15-4.17, §8.3, §8.17, §10.1).
+// The provider is the billing fake (build plan §4: the only provider in stage A; the provider-hosted half against the
+// provider's sandbox is stage B); members are pool users leased to the p10 billing personas (local Postgres rows
 // written by the persona writers), never a shared letter.
 //   - trial: DAY n OF 7 → Switch to yearly (trial copy, nothing to pay now) → the provider's webhook makes the producer
 //     write TRIAL_ENDING at trialEndsAt − 48 h → Cancel trial (trial offer → reason → done) → trial_cancelled →
 //     Keep my trial → trial; `membership_action_clicked` for each action with the state it was clicked in;
-//   - paid monthly: Switch to yearly → the provider's prorated preview (less than the yearly price) → confirm →
+//   - paid monthly: Switch to yearly → the prorated estimate (less than the yearly price; the provider has no exact
+//     preview, DESIGN "Plan switch") → confirm (charged now: invoice proration) →
 //     active_yearly → Switch to monthly (at the period end) → switching → Keep yearly → active_yearly;
-//   - past due through the simulate hook (DEV-1) → banner → Update payment → the provider's card page → back with
-//     `?payment=updated` → exactly one POST /api/billing/refresh.
+//   - past due through the simulate hook (DEV-1) → banner → Update payment → the provider's portal (cards live there)
+//     → its back link → exactly one POST /api/billing/refresh.
 import { mergeTests, type Page } from "@playwright/test";
 import { expect, signIn, test as authTest } from "../../fixtures/auth";
+import { seedBillingMember } from "../../fixtures/billing-seed";
 import { withE2eDb } from "../../fixtures/db";
 import { test as leaseTest } from "../../fixtures/lease";
 import { test as telemetryTest } from "../../fixtures/telemetry";
 import { TOKEN_HEADER } from "../../fixtures/time";
-import { upstream } from "../../mocks/upstream-client";
+import { BILLING_PRODUCTS, upstream } from "../../mocks/upstream-client";
+import { BILLING_PROVIDER_INFO } from "../../../lib/billing/providers/info";
 import { P10 } from "./_settings";
 
 const test = mergeTests(authTest, leaseTest, telemetryTest);
@@ -24,7 +27,7 @@ test.describe.configure({ mode: "serial" });
 
 type Row = {
   id: bigint;
-  dodoCustomerId: string | null;
+  billingCustomerId: string | null;
   subscriptionProductId: string | null;
   currentPeriodEnd: Date | null;
   trialEndsAt: Date | null;
@@ -32,38 +35,19 @@ type Row = {
 
 const rowOf = (email: string) =>
   withE2eDb(async (db) =>
-    (await db.$queryRaw<Row[]>`SELECT id, "dodoCustomerId", "subscriptionProductId", "currentPeriodEnd", "trialEndsAt" FROM users WHERE email = ${email}`)[0]!,
+    (await db.$queryRaw<Row[]>`SELECT id, "billingCustomerId", "subscriptionProductId", "currentPeriodEnd", "trialEndsAt" FROM users WHERE email = ${email}`)[0]!,
   );
 
 /**
- * The persona's subscription in the upstream mock, as membership-real.spec.ts seeds it (the web reaches it through its
- * provider seam). A trial is billed at `trialEndsAt`; a paid member at `currentPeriodEnd`, so a switch has unused time to
- * prorate. `webhook: true` lets the mock deliver its subscription webhooks to the web (the trial reminder's producer).
+ * The persona's subscription in the billing fake (fixtures/billing-seed.ts; the web reaches it through its provider
+ * seam). A trial is billed at `trialEndsAt`; a paid member at `currentPeriodEnd`, so a switch has unused time to
+ * prorate. The fake delivers its webhooks for this member (the trial reminder's producer reads them).
  */
-async function seedProvider(email: string, opts: { trialDays?: number; productId?: string } = {}): Promise<Row> {
+async function seedProvider(email: string, opts: { trial?: boolean; productId?: string } = {}): Promise<Row> {
   const r = await rowOf(email);
   if (opts.productId) await withE2eDb((db) => db.$executeRaw`UPDATE users SET "subscriptionProductId" = ${opts.productId} WHERE id = ${r.id}`);
-  const customerId = r.dodoCustomerId ?? `cus_e2e_${r.id}`;
-  const subscriptionId = `sub_e2e_${r.id}`;
-  await withE2eDb((db) => db.$executeRaw`UPDATE users SET "dodoCustomerId" = ${customerId}, "subscriptionId" = ${subscriptionId} WHERE id = ${r.id}`);
-  const next = (opts.trialDays ? r.trialEndsAt : r.currentPeriodEnd) ?? new Date(Date.now() + 20 * 86_400_000);
-  await upstream.seedSubscription(
-    {
-      subscription_id: subscriptionId,
-      product_id: opts.productId ?? r.subscriptionProductId ?? "e2e-fixture",
-      status: "active",
-      next_billing_date: next.toISOString(),
-      cancel_at_next_billing_date: false,
-      created_at: new Date(Date.now() - (opts.trialDays ? 2 : 60) * 86_400_000).toISOString(),
-      payment_frequency_interval: "Month",
-      trial_period_days: opts.trialDays ?? 0,
-      scheduled_change: null,
-      customer: { customer_id: customerId, email },
-    },
-    opts.trialDays ? [] : [{ total_amount: 499, created_at: new Date(Date.now() - 10 * 86_400_000).toISOString() }],
-  );
-  await upstream.dodoFor(email, { webhook: true });
-  return { ...r, dodoCustomerId: customerId };
+  const seeded = await seedBillingMember(email, { status: opts.trial ? "trialing" : "active", webhook: true });
+  return { ...r, billingCustomerId: seeded.customerId };
 }
 
 /**
@@ -98,7 +82,7 @@ test.describe("membership: switch, trial cancel, past due", { tag: [P10, "@local
       test.setTimeout(240_000);
       const me = await leasePersona("p10-trial");
       await resetBillingWindow(me.email);
-      const r = await seedProvider(me.email, { trialDays: 7 });
+      const r = await seedProvider(me.email, { trial: true });
       await signIn(page, me.email, "", { landing: "/settings/membership" });
       await openMembership(page);
       await expect(planState(page)).toHaveAttribute("data-state", "trial");
@@ -139,7 +123,7 @@ test.describe("membership: switch, trial cancel, past due", { tag: [P10, "@local
       await page.getByTestId("mb-action-resume").click();
       await telemetry.expect("membership_action_clicked", { action: "resume", state: "trial_cancelled" }, { source: "client", count: 1 });
       await expect(planState(page)).toHaveAttribute("data-state", "trial", { timeout: 30_000 });
-      await expect(page.locator("main")).not.toContainText(/dodo/i);
+      await expect(page.locator("main")).not.toContainText(new RegExp(BILLING_PROVIDER_INFO.displayName, "i"));
     },
   );
 
@@ -149,8 +133,7 @@ test.describe("membership: switch, trial cancel, past due", { tag: [P10, "@local
     async ({ page, leasePersona, telemetry }) => {
       test.setTimeout(240_000);
       const me = await leasePersona("p10-paid-monthly");
-      const monthly = process.env.DODO_PRODUCT_ID_MONTHLY;
-      expect(monthly, "DODO_PRODUCT_ID_MONTHLY (the catalogue's monthly product) in the e2e env").toBeTruthy();
+      const monthly = BILLING_PRODUCTS.monthly;
       await resetBillingWindow(me.email);
       await seedProvider(me.email, { productId: monthly });
       await signIn(page, me.email, "", { landing: "/settings/membership" });
@@ -172,6 +155,10 @@ test.describe("membership: switch, trial cancel, past due", { tag: [P10, "@local
       await expect(page.getByTestId("mb-switch-done")).toBeVisible({ timeout: 30_000 });
       await page.getByTestId("mb-switch-close").click();
       await expect(planState(page)).toHaveAttribute("data-state", "active_yearly", { timeout: 30_000 });
+      // The provider charged the prorated difference now (an order with billing reason subscription_update).
+      const charged = (await upstream.billing.member(me.email)).customers.flatMap((c) => c.orders).find((o) => o.billingReason === "subscription_update");
+      expect(charged?.totalCents ?? 0, "a prorated upgrade charge").toBeGreaterThan(0);
+      expect(charged!.totalCents).toBeLessThan(5000);
 
       // Down to monthly: scheduled for the period end (nothing charged now), then kept yearly.
       await page.getByTestId("mb-action-switch_plan").click();
@@ -208,15 +195,18 @@ test.describe("membership: switch, trial cancel, past due", { tag: [P10, "@local
       page.on("request", (q) => {
         if (new URL(q.url()).pathname === "/api/billing/refresh" && q.method() === "POST") refreshes.push(q.url());
       });
-      // The provider's card page (the mock's /dodo/pay-method/<token>) redirects straight back with ?payment=updated.
-      const cardPage = page.waitForRequest((r) => r.url().includes("/dodo/pay-method/"), { timeout: 30_000 });
-      const [link] = await Promise.all([
-        page.waitForResponse((r) => new URL(r.url()).pathname === "/api/subscription/payment-method" && r.request().method() === "POST"),
-        page.getByTestId("mb-action-update_payment").click(),
-      ]);
-      expect(link.status(), "BIL-13 answers the provider's link (the page leaves at once: no body to read)").toBe(200);
+      // Cards live in the provider's portal (capabilities.paymentMethodUpdate "portal"): it opens here or in a new tab, and
+      // its back link (the session's return URL) brings the member back.
+      const popup = page.context().waitForEvent("page", { timeout: 15_000 }).catch(() => null);
+      await page.getByTestId("mb-action-update_payment").click();
       await telemetry.expect("membership_action_clicked", { action: "update_payment", state: "past_due" }, { source: "client", count: 1 });
-      await cardPage;
+      const portal = (await Promise.race([popup, page.waitForURL(/\/portal\//, { timeout: 15_000 }).then(() => page).catch(() => null)])) ?? page;
+      await expect(portal).toHaveURL(/\/portal\//, { timeout: 30_000 });
+      await portal.getByTestId("fake-portal-back").click();
+      if (portal !== page) {
+        await portal.close();
+        await page.reload();
+      }
       await page.waitForURL(/\/settings\/membership/, { timeout: 60_000 });
       await expect(planState(page)).toBeVisible({ timeout: 60_000 });
       await expect.poll(() => refreshes.length, { timeout: 30_000 }).toBe(1);

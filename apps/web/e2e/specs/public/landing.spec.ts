@@ -70,13 +70,13 @@ test.describe("landing v3 signed out @p11 @public @smoke", () => {
     await expect(page.locator("#how li")).toHaveCount(4);
 
     if (!isMobile) {
-      // Price cards (desktop and iPad landscape): prices from the catalog, −16 %, sign-up with plan and source.
+      // Price cards (desktop and iPad landscape): prices from the catalog, −17 %, sign-up with plan and source.
       await page.goto("/#pricing");
       const monthly = page.getByTestId("landing-price-monthly");
       const yearly = page.getByTestId("landing-price-yearly");
-      await expect(monthly).toContainText("$4.99");
+      await expect(monthly).toContainText("$5");
       await expect(yearly).toContainText("$50");
-      await expect(yearly).toContainText("−16%");
+      await expect(yearly).toContainText("−17%");
       await expect(yearly).toContainText("About $4.17 a month, billed once a year.");
       await expect(monthly.getByRole("link", { name: "Start 7-day free trial" })).toHaveAttribute("href", "/sign-up?plan=monthly&source=landing_price_monthly");
       await expect(yearly.getByRole("link", { name: "Start 7-day free trial" })).toHaveAttribute("href", "/sign-up?plan=yearly&source=landing_price_yearly");
@@ -105,7 +105,7 @@ test.describe("landing v3 signed out @p11 @public @smoke", () => {
     expect(app!.applicationCategory).toBe("EducationalApplication");
     expect(app!.description).toMatch(/7-day free trial/);
     expect(app!.offers.map((o) => [o.name, o.price])).toEqual([
-      ["Coaching Monthly", "4.99"],
+      ["Coaching Monthly", "5.00"],
       ["Coaching Yearly", "50.00"],
     ]);
   });

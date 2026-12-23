@@ -1,15 +1,16 @@
 // The upstream mock speaks what the real clients send and expect (phase-04 plan §12.4): Chess.com answers per handle
 // kind with ETag/304, the Lichess OAuth flow checks PKCE and records the revoke, the export filters and is newest
-// first, and a Dodo checkout pays, returns and delivers a correctly signed webhook.
+// first, and the billing fake is mounted (its own behaviour: ./polar/fake.test.ts): its hosted checkout is on
+// `localhost` at the mock's port, pays, returns to the app and delivers a correctly signed webhook; a reset empties it.
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
-import { Webhook } from "standardwebhooks";
+import { newWebhookSecret, signature } from "./polar";
 import { chessComKindOf, chessComMonths, createUpstreamServer, handleTag, lichessGameId, lichessLines } from "./upstream-server";
 
-const KEY = `whsec_${Buffer.from("upstream-mock-test-key-0123456789").toString("base64")}`;
+const KEY = newWebhookSecret();
 
 function listen(server: Server): Promise<string> {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)));
@@ -24,28 +25,25 @@ describe("upstream mock", () => {
     req.on("data", (c: Buffer) => chunks.push(c));
     req.on("end", () => {
       const body = Buffer.concat(chunks).toString("utf8");
-      let ok = true;
-      try {
-        new Webhook(KEY).verify(body, req.headers as Record<string, string>);
-      } catch {
-        ok = false;
-      }
+      const h = req.headers as Record<string, string>;
+      const ok = h["webhook-signature"] === signature(KEY, h["webhook-id"]!, Number(h["webhook-timestamp"]), body);
       received.push({ body, ok });
       res.writeHead(200).end("{}");
     });
   });
   let upstream: ReturnType<typeof createUpstreamServer>;
-  const previousKey = process.env.DODO_PAYMENTS_WEBHOOK_KEY;
+  const previousKey = process.env.POLAR_WEBHOOK_SECRET;
 
   before(async () => {
-    process.env.DODO_PAYMENTS_WEBHOOK_KEY = KEY;
+    process.env.POLAR_WEBHOOK_SECRET = KEY;
     webBase = await listen(web);
     upstream = createUpstreamServer({ web: webBase });
-    upstream.state.dodo.webhookDelayMs = 0;
+    upstream.state.polar.control.webhookDelayMs = 0;
     base = await listen(upstream.server);
   });
   after(() => {
-    process.env.DODO_PAYMENTS_WEBHOOK_KEY = previousKey;
+    if (previousKey === undefined) delete process.env.POLAR_WEBHOOK_SECRET;
+    else process.env.POLAR_WEBHOOK_SECRET = previousKey;
     upstream.server.close();
     web.close();
   });
@@ -173,44 +171,6 @@ describe("upstream mock", () => {
     assert.ok(got.every((g) => g.createdAt >= since));
   });
 
-  it("Dodo: per-customer control (decline, no webhook) does not touch other customers", async () => {
-    await fetch(`${base}/__mock/dodo`, { method: "POST", body: JSON.stringify({ email: "Decline@Example.test", decline: true }) });
-    const checkout = async (email: string) =>
-      (await (
-        await fetch(`${base}/dodo/checkouts`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ product_cart: [{ product_id: "pdt_m", quantity: 1 }], customer: { email }, return_url: "http://localhost:3000/checkout/activating" }),
-        })
-      ).json()) as { checkout_url: string };
-    const declined = await fetch((await checkout("decline@example.test")).checkout_url, { redirect: "manual" });
-    assert.equal(new URL(declined.headers.get("location")!).searchParams.get("status"), "failed");
-    await fetch(`${base}/__mock/dodo`, { method: "POST", body: JSON.stringify({ email: "decline@example.test", clear: true }) });
-    await fetch(`${base}/__mock/dodo`, { method: "POST", body: JSON.stringify({ email: "quiet@example.test", webhook: false }) });
-    const before = received.length;
-    const paid = await fetch((await checkout("quiet@example.test")).checkout_url, { redirect: "manual" });
-    assert.equal(new URL(paid.headers.get("location")!).searchParams.get("status"), "active");
-    await new Promise((r) => setTimeout(r, 100));
-    assert.equal(received.length, before, "no webhook for a customer whose webhook is off");
-  });
-
-  it("Dodo: pendingUntilWebhook keeps the subscription pending until its webhook is delivered", async () => {
-    await fetch(`${base}/__mock/dodo`, { method: "POST", body: JSON.stringify({ email: "pending@example.test", pendingUntilWebhook: true, webhookDelayMs: 50 }) });
-    const created = (await (
-      await fetch(`${base}/dodo/checkouts`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ product_cart: [{ product_id: "pdt_m", quantity: 1 }], customer: { email: "pending@example.test" }, return_url: "http://localhost:3000/checkout/activating" }),
-      })
-    ).json()) as { checkout_url: string };
-    const back = new URL((await fetch(created.checkout_url, { redirect: "manual" })).headers.get("location")!);
-    const subId = back.searchParams.get("subscription_id")!;
-    assert.equal(((await (await fetch(`${base}/dodo/subscriptions/${subId}`)).json()) as { status: string }).status, "pending");
-    for (let i = 0; i < 50 && received.length === 0; i++) await new Promise((r) => setTimeout(r, 20));
-    assert.equal(((await (await fetch(`${base}/dodo/subscriptions/${subId}`)).json()) as { status: string }).status, "active");
-    received.length = 0;
-  });
-
   it("a delay holds matching requests only", async () => {
     await fetch(`${base}/__mock/delay`, { method: "POST", body: JSON.stringify({ provider: "chesscom", ms: 300, match: "/pub/player/slow_one/games/" }) });
     const t0 = Date.now();
@@ -222,46 +182,42 @@ describe("upstream mock", () => {
     await fetch(`${base}/__mock/delay`, { method: "POST", body: JSON.stringify({ provider: "chesscom", clear: true }) });
   });
 
-  it("Dodo: a checkout pays, returns with the subscription and delivers a signed subscription.active", async () => {
+  it("billing: the fake is mounted at /polar; its hosted page is on localhost; a paid checkout returns and is signed; reset empties it", async () => {
+    const headers = { authorization: "Bearer t", "polar-version": "2027-01", "content-type": "application/json" };
+    const products = (await (await fetch(`${base}/polar/v1/products/`, { headers })).json()) as { items: { id: string; is_recurring: boolean }[] };
+    const monthly = products.items.find((p) => p.is_recurring)!.id;
     const created = (await (
-      await fetch(`${base}/dodo/checkouts`, {
+      await fetch(`${base}/polar/v1/checkouts/`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers,
         body: JSON.stringify({
-          product_cart: [{ product_id: "pdt_m", quantity: 1 }],
-          customer: { email: "e2e@example.test", name: "E2E" },
-          metadata: { clerkUserId: "user_1" },
-          subscription_data: { trial_period_days: 7 },
-          return_url: "http://localhost:3000/onboarding/activating?checkout=success&plan=monthly",
+          products: [monthly],
+          external_customer_id: "ref_upstream",
+          customer_email: "e2e@example.test",
+          metadata: { source: "pricing" },
+          success_url: "http://localhost:3000/checkout/activating?source=pricing&checkout_id={CHECKOUT_ID}",
         }),
       })
-    ).json()) as { session_id: string; checkout_url: string };
-    assert.match(created.checkout_url, /\/dodo\/pay\/cks_mock_/);
+    ).json()) as { id: string; url: string };
     // The browser's round trip stays same-site with the app on http://localhost (regression: p04-webkit-checkout-return).
-    assert.equal(new URL(created.checkout_url).hostname, "localhost");
-    assert.equal(new URL(created.checkout_url).port, new URL(base).port);
-    const paid = await fetch(created.checkout_url, { redirect: "manual" });
-    assert.equal(paid.status, 302);
-    const back = new URL(paid.headers.get("location")!);
-    assert.equal(back.searchParams.get("status"), "active");
-    const subId = back.searchParams.get("subscription_id")!;
-    for (let i = 0; i < 50 && received.length === 0; i++) await new Promise((r) => setTimeout(r, 20));
-    assert.equal(received.length, 1);
-    assert.ok(received[0]!.ok, "the webhook verifies with the shared key");
-    const event = JSON.parse(received[0]!.body) as { type: string; data: { subscription_id: string; trial_period_days: number; metadata: { clerkUserId: string } } };
-    assert.equal(event.type, "subscription.active");
-    assert.equal(event.data.subscription_id, subId);
-    assert.equal(event.data.trial_period_days, 7);
-    assert.equal(event.data.metadata.clerkUserId, "user_1");
-    const session = (await (await fetch(`${base}/dodo/checkouts/${created.session_id}`)).json()) as { payment_status: string };
-    assert.equal(session.payment_status, "succeeded");
-    const sub = (await (await fetch(`${base}/dodo/subscriptions/${subId}`)).json()) as { customer: { customer_id: string } };
-    const list = (await (await fetch(`${base}/dodo/subscriptions?customer_id=${sub.customer.customer_id}`)).json()) as { items: unknown[] };
-    assert.equal(list.items.length, 1);
-    const patched = (await (
-      await fetch(`${base}/dodo/subscriptions/${subId}`, { method: "PATCH", body: JSON.stringify({ cancel_at_next_billing_date: true }) })
-    ).json()) as { cancel_at_next_billing_date: boolean };
-    assert.equal(patched.cancel_at_next_billing_date, true);
+    assert.equal(new URL(created.url).hostname, "localhost");
+    assert.equal(new URL(created.url).port, new URL(base).port);
+    assert.match(new URL(created.url).pathname, /^\/polar\/checkout\//);
+    const paid = await fetch(created.url, { redirect: "manual" });
+    assert.equal(paid.status, 303);
+    assert.equal(new URL(paid.headers.get("location")!).searchParams.get("checkout_id"), created.id);
+    for (let i = 0; i < 100 && received.length < 6; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(received.length, 6);
+    assert.ok(received.every((r) => r.ok), "every webhook verifies with the shared secret");
+    assert.equal((JSON.parse(received[0]!.body) as { type: string }).type, "checkout.updated");
+    // The hosted page is the browser's: a generic fault on the provider never answers it.
+    await fetch(`${base}/__mock/fault`, { method: "POST", body: JSON.stringify({ provider: "polar", status: 503, times: 1 }) });
+    assert.equal((await fetch(created.url, { redirect: "manual" })).status, 303);
+    assert.equal((await fetch(`${base}/polar/v1/checkouts/${created.id}`, { headers })).status, 503);
+    await fetch(`${base}/__mock/reset`, { method: "POST" });
+    assert.equal(upstream.state.polar.checkouts.size, 0);
+    assert.equal((await fetch(`${base}/polar/v1/checkouts/${created.id}`, { headers })).status, 404);
+    received.length = 0;
   });
 
   it("faults answer the configured status a set number of times", async () => {

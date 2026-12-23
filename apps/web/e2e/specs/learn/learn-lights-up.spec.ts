@@ -18,7 +18,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { refreshSessionClaims } from "../../fixtures/auth";
 import { poolSlot } from "../../fixtures/users";
-import { sendDodoWebhook, trialSubscription } from "../../fixtures/dodo-webhook";
+import { sendBillingWebhook } from "../../fixtures/billing-webhook";
 import { clickReady, expectStep, gotoStep, stage, test as onbTest, tid } from "../onboarding/_lib/p04";
 import {
   DEVICES,
@@ -219,19 +219,14 @@ onbTest.describe("learn lights up · onboarding", { tag: ["@p8", "@local-only"] 
   onbTest("L9: Done → Play Your First Legend Position → Kasparov–Topalov from onboarding", async ({ page, leasePersona, upstream, request }) => {
     onbTest.setTimeout(420_000);
     const me = await leasePersona("onboarding-plan");
-    await upstream.dodoFor(me.email, { webhook: false });
+    await upstream.billingFor(me.email, { webhook: false });
     await gotoStep(page, "plan");
     await expectStep(page, "plan");
     await clickReady(page, "onb-start-checkout");
     await expect(page).toHaveURL(/\/onboarding\/activating\?/, { timeout: 120_000 });
-    const subscriptionId = new URL(page.url()).searchParams.get("subscription_id");
-    expect(subscriptionId, "the return URL carries the subscription").toBeTruthy();
-    const sub = await upstream.subscription(subscriptionId!);
-    const res = await sendDodoWebhook(
-      request,
-      "subscription.active",
-      trialSubscription({ clerkUserId: me.clerkUserId, customerId: sub.customer.customer_id, email: me.email, productId: String(sub.product_id), subscriptionId: subscriptionId! }),
-    );
+    expect(new URL(page.url()).searchParams.get("checkout_id"), "the return URL carries the provider's checkout id").toBeTruthy();
+    // The fake sends no webhook for this member: the spec delivers the provider's own subscription object.
+    const res = await sendBillingWebhook(request, "subscription.active", await upstream.billing.subscriptionOf(me.email));
     expect(res.status, res.body).toBe(200);
     await expect(stage(page, "activating")).toHaveAttribute("data-state", "success", { timeout: 90_000 });
     await clickReady(page, "onb-activating-continue");

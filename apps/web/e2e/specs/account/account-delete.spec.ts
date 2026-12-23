@@ -15,6 +15,7 @@ import { expect, signIn, signInFresh, test as authTest } from "../../fixtures/au
 import { withE2eDb } from "../../fixtures/db";
 import { test as leaseTest } from "../../fixtures/lease";
 import { test as telemetryTest } from "../../fixtures/telemetry";
+import { seedBillingMember } from "../../fixtures/billing-seed";
 import { upstream } from "../../mocks/upstream-client";
 import { P10, fixtureGame, latestDeletion, openAccount, personaHandle, userRow, resetAccountWindows } from "./_account";
 
@@ -42,25 +43,10 @@ test.describe("account delete", { tag: [P10, "@state:V4DeleteAccount.active_sub"
     const username = personaHandle("p10d", me.pool);
     const partnerHandle = personaHandle("p10a", partner.pool);
     const before = (await userRow(me.email))!;
-    // The persona writer's synthetic subscription id is not one the provider knows: give the row a provider-shaped id
-    // and register it in the upstream mock, so the `billing_cancel` step really cancels through the provider seam.
-    const subscriptionId = `sub_e2e_del_${before.id}`;
-    const customerId = `cus_e2e_del_${before.id}`;
-    await withE2eDb((db) =>
-      db.$executeRawUnsafe(`UPDATE users SET "dodoCustomerId" = $1, "subscriptionId" = $2 WHERE id = $3::bigint`, customerId, subscriptionId, before.id),
-    );
-    await upstream.seedSubscription({
-      subscription_id: subscriptionId,
-      product_id: "pdt_ci_monthly",
-      status: "active",
-      next_billing_date: new Date(Date.now() + 20 * 86_400_000).toISOString(),
-      cancel_at_next_billing_date: false,
-      created_at: new Date(Date.now() - 60 * 86_400_000).toISOString(),
-      payment_frequency_interval: "Month",
-      trial_period_days: 0,
-      scheduled_change: null,
-      customer: { customer_id: customerId, email: me.email },
-    });
+    // The persona writer's synthetic subscription id is not one the provider knows: put the member's subscription into
+    // the billing fake (fixtures/billing-seed.ts writes its ids to the row), so the `billing_cancel` step really
+    // cancels through the provider seam.
+    const { subscriptionId } = await seedBillingMember(me.email, { status: "active" });
 
     // A fresh sign-in (Clerk's `strict` step-up accepts a verification of the last 10 minutes), then a finished game.
     await signInFresh(page, me.email);
@@ -137,7 +123,7 @@ test.describe("account delete", { tag: [P10, "@state:V4DeleteAccount.active_sub"
     // The board label and the panel title (the phone top bar's copy of the title is hidden on desktop; verify-2 TQ6).
     await expect(partnerPage.getByText("Deleted player").filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
 
-    // The outbox: every step done or skipped (billing cancel through the provider seam on the upstream mock, the Clerk
+    // The outbox: every step done or skipped (billing cancel through the provider seam on the billing fake, the Clerk
     // delete recorded by the test-env fake, R2 on the S3 fake, PostHog and the email dry-run), within 5 minutes.
     await expect
       .poll(
@@ -152,7 +138,10 @@ test.describe("account delete", { tag: [P10, "@state:V4DeleteAccount.active_sub"
     expect(d.source).toBe("user");
     expect(d.steps.clerk_delete?.status).toBe("done");
     expect(d.steps.billing_cancel?.status, "billing cancelled through the provider seam").toBe("done");
-    expect((await upstream.subscription(subscriptionId)).status, "the provider subscription is cancelled").toBe("cancelled");
+    // Revoked at the provider (DELETE): status canceled, ended now.
+    const sub = await upstream.billing.subscription(subscriptionId);
+    expect(sub.status, "the provider subscription is cancelled").toBe("canceled");
+    expect(sub.ended_at).not.toBeNull();
     await telemetry.expect("account_delete_completed", { source: "user" }, { count: 1, source: "server" });
     await ctx.close();
   });
