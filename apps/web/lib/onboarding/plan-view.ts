@@ -1,11 +1,12 @@
 // The Plan step's copy and state mapping (phase-04 plan §4.6; V3OnbPlan, V3iPhoneOnbPlan, V3iPadOnbPlan). Pure and
 // client-safe: the server page and the client step format the same strings, and plan-view.test.ts pins them.
 //
-// Board states: `default` (trial eligible) and `loading` (checkout POST in flight until the browser leaves for
-// Dodo). Not drawn: trial used ("Start your membership."), a failed card (`?status=failed`), a checkout start error
+// Board states: `default` (trial eligible) and `loading` (checkout POST in flight until the browser leaves for the
+// hosted checkout). Not drawn: trial used ("Start your membership."), a failed card (`?status=failed`), a checkout start error
 // (inline banner with Retry and the request id), an abandoned checkout (`?resume=abandoned`, the resolver's 30-min
 // rule), 503 not_configured ("This plan is not available right now.") and 429 (RetryCountdown on the button).
 import { BILLING_PLANS, DEFAULT_PLAN, PLAN_NAME, formatPrice, monthlyEquivalentCents, yearlySavings, type PlanKey } from "@/lib/billing/plans";
+import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 
 // One default for every plan picker (phase-11 plan §8.1 `DEFAULT_PLAN`): the constant lives in lib/billing/plans.ts.
 export { DEFAULT_PLAN };
@@ -25,7 +26,8 @@ export type PlanCopy = {
 };
 
 export const CTA_LOADING = "Opening secure checkout…";
-export const CHECKOUT_HINT = "Secure checkout by Dodo Payments. Prices in USD.";
+/** The checkout hint under the CTA: the provider's name and how tax is shown come from the adapter's static facts. */
+export const CHECKOUT_HINT = `Secure checkout by ${BILLING_PROVIDER_INFO.displayName}. Prices in USD${BILLING_PROVIDER_INFO.pricesIncludeTax ? ", tax included" : "; tax added at checkout where it applies"}.`;
 
 export function planCopy(trialEligible: boolean): PlanCopy {
   if (trialEligible) {
@@ -44,7 +46,7 @@ export function planCopy(trialEligible: boolean): PlanCopy {
   };
 }
 
-/** "−16%": the yearly discount on the billing-period control. */
+/** "−17%": the yearly discount on the billing-period control. */
 export function yearlyDiscountLabel(): string {
   return `−${yearlySavings().percent}%`;
 }
@@ -53,7 +55,7 @@ export type PlanCardView = {
   name: string;
   /** "Cancel any time" | "About $4.17 a month". */
   note: string;
-  /** "$4.99" | "$50". */
+  /** "$5" | "$50". */
   price: string;
   /** "/ month" | "/ year". */
   per: string;

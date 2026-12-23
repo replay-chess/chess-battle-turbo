@@ -20,14 +20,14 @@ import {
 const samples: { [K in keyof typeof billingEvents]: Record<string, unknown> } = {
   checkout_started: { source: "onboarding", plan: "monthly", is_trial: true },
   checkout_start_failed: { code: "upstream_unavailable" },
-  checkout_returned: { status_param: "active", source: "pricing" },
+  checkout_returned: { source: "pricing", plan: "monthly" },
   checkout_activation_succeeded: { waited_ms: 2_400, via: "socket", is_trial: true, source: "onboarding" },
   checkout_activation_stalled: { waited_ms: 12_000, source: "paywall" },
   checkout_activation_failed: { reason: "declined", source: "renew" },
   checkout_check_again_clicked: { source: "pricing" },
   checkout_support_clicked: { source: "unknown" },
   trial_started: { plan_interval: "month", source: "onboarding" },
-  subscription_activated: { plan_interval: "year", source: "pricing" },
+  subscription_activated: { plan_interval: "year", source: "pricing", plan: "yearly" },
   trial_ledger_hit: { kind: "email" },
 };
 
@@ -64,7 +64,7 @@ describe("billing events (phase-04 plan 10.1)", () => {
     assert.deepEqual(CHECKOUT_EVENT_SOURCES, [...CHECKOUT_SOURCES, "unknown"]);
   });
 
-  it("checkoutStatusParam folds Dodo's status hint to the closed set", () => {
+  it("checkoutStatusParam folds a status hint to the closed set", () => {
     assert.equal(checkoutStatusParam(null), "none");
     assert.equal(checkoutStatusParam("Active"), "active");
     assert.equal(checkoutStatusParam("failed"), "failed");
@@ -76,5 +76,14 @@ describe("billing events (phase-04 plan 10.1)", () => {
     assert.equal(billingClientEvents.checkout_activation_stalled.safeParse({ waited_ms: 3_600_000, source: "pricing" }).success, false);
     assert.equal(billingClientEvents.checkout_started.safeParse({ source: "pricing", plan: "weekly", is_trial: false }).success, false);
     assert.equal(billingServerEvents.trial_ledger_hit.safeParse({ kind: "ip" }).success, false);
+  });
+
+  it("the provider sends no status hint: checkout_returned without status_param is valid; lifetime is a plan", () => {
+    assert.ok(billingClientEvents.checkout_returned.safeParse({ source: "pricing" }).success);
+    assert.ok(billingClientEvents.checkout_returned.safeParse({ status_param: "none", source: "unknown" }).success);
+    assert.ok(billingClientEvents.checkout_started.safeParse({ source: "pricing", plan: "lifetime", is_trial: false }).success);
+    assert.ok(billingServerEvents.subscription_activated.safeParse({ source: "pricing", plan: "lifetime" }).success, "lifetime has no interval");
+    assert.ok(billingServerEvents.trial_started.safeParse({ plan_interval: "month", source: "onboarding" }).success, "plan stays optional");
+    assert.equal(billingServerEvents.subscription_activated.safeParse({ source: "pricing", plan: "weekly" }).success, false);
   });
 });

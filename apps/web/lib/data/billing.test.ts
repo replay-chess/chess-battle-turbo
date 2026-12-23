@@ -1,226 +1,325 @@
-// Phase-04 plan 8.5.1, 12.3 ("Activation: entitled → active; recorded failure → failed; Dodo self-heal path (mocked
-// SDK) → active; foreign subscription id (different clerkUserId) → stays pending") at the logic level. The route,
-// `rc_act` and the SQL run on Postgres in test/api/billing.contract.int.test.ts.
+// Phase-04 plan 8.5.1, 12.3 ("Activation: entitled → active; recorded failure → failed; provider self-heal path →
+// active; a foreign checkout → stays pending") at the logic level, against the in-memory billing provider (the
+// neutral interface): ownership by our reference or the row's provider customer, a paid checkout's subscription or
+// lifetime order applied through the webhook's compare-and-set, the wait / bucket / force rules. The route, `rc_act`
+// and the SQL run on Postgres in test/api/billing.contract.int.test.ts.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { trialEntitlementFixture } from "@repo/contracts/http/fixtures/p04";
 import { ApiError } from "@/lib/api/api-error";
 import type { ApplyOptions, ApplyOutcome } from "@/lib/billing/entitlement";
 import type { EntitlementSummary } from "@/lib/billing/entitlement-rules";
-import type { DodoApi, DodoSubscription } from "@/lib/billing/dodo-api";
+import { createMemoryProvider, type MemoryProvider } from "@/lib/billing/providers/memory";
+import { BillingConfigError, BillingProviderError, type BillingProvider, type OrderSnapshot, type SubscriptionSnapshot } from "@/lib/billing/providers/types";
 import { viewerFixture } from "@/test/helpers/route-harness";
-import { maskEmail, resolveActivation, shortReference, type ActivationDeps, type ActivationRow } from "./billing";
+import { maskEmail, ownsCheckout, resolveActivation, shortReference, type ActivationDeps, type ActivationRow } from "./billing";
 
 const NOW = new Date("2026-11-05T12:00:30.000Z");
 const PENDING_AT = new Date("2026-11-05T12:00:00.000Z");
+const REF = "cviewer00000000000000000000";
 const viewer = viewerFixture({
   clerkUserId: "user_me",
   entitlement: { member: false, entitled: false, state: "none", status: null, planKey: null, interval: null, priceCents: null, trial: { eligible: true } },
-  billing: { email: "knight.owl@gmail.com", dodoCustomerId: null, subscriptionId: null },
+  billing: { email: "knight.owl@gmail.com", billingCustomerId: null, subscriptionId: null },
 });
-
-function row(over: Partial<ActivationRow> = {}): ActivationRow {
-  return {
-    email: "knight.owl@gmail.com",
-    dodoCustomerId: null,
-    subscriptionProductId: null,
-    pendingCheckoutSessionId: "cks_1234567890",
-    pendingCheckoutPlan: "monthly",
-    pendingCheckoutAt: PENDING_AT,
-    trialOfferedAt: PENDING_AT,
-    lastPaymentFailedAt: null,
-    ...over,
-  };
-}
 
 const trialSummary: EntitlementSummary = {
   entitled: true,
   plan: "player",
   planKey: "monthly",
   interval: "month",
-  priceCents: 499,
+  priceCents: 500,
   status: "active",
   subscriptionId: "sub_8F2KXQ9PQ1",
   currentPeriodEnd: "2026-11-12T12:00:00.000Z",
   cancelAtPeriodEnd: false,
   trial: { active: true, used: true, endsAt: "2026-11-12T12:00:00.000Z", daysLeft: 7 },
 };
+const lifetimeSummary: EntitlementSummary = {
+  ...trialSummary,
+  planKey: "lifetime",
+  interval: null,
+  priceCents: 20000,
+  subscriptionId: "ord_L1FETIME01",
+  currentPeriodEnd: null,
+  trial: { active: false, used: true, endsAt: null, daysLeft: 0 },
+};
 
-const sub = (over: Partial<DodoSubscription> = {}): DodoSubscription => ({
-  subscription_id: "sub_8F2KXQ9PQ1",
-  product_id: "pdt_monthly",
-  status: "active",
-  next_billing_date: "2026-11-12T12:00:00.000Z",
-  cancel_at_next_billing_date: false,
-  created_at: "2026-11-05T12:00:05.000Z",
-  trial_period_days: 7,
-  customer: { customer_id: "cus_1", email: "knight.owl@gmail.com" },
-  metadata: { clerkUserId: "user_me" },
-  ...over,
-});
+type Seen = { subs: { snapshot: SubscriptionSnapshot; options: ApplyOptions }[]; lifetimes: OrderSnapshot[]; limits: number; warns: string[] };
 
-type Seen = { applies: { snapshot: DodoSubscription; options: ApplyOptions }[]; limits: number; refreshes: number; warns: string[] };
-
-function deps(r: ActivationRow | null, over: Partial<ActivationDeps> & { api?: Partial<DodoApi> | null; allow?: boolean; outcome?: ApplyOutcome } = {}) {
-  const { api: apiOver, allow = true, outcome, ...rest } = over;
-  const seen: Seen = { applies: [], limits: 0, refreshes: 0, warns: [] };
-  const api: DodoApi = {
-    createCheckoutSession: async () => {
-      throw new Error("unused");
-    },
-    listSubscriptions: async () => [],
-    retrieveSubscription: async () => sub(),
-    retrieveCheckoutSession: async () => ({ paymentStatus: null }),
-    cancelAtNextBillingDate: async () => {},
-    ...apiOver,
+/**
+ * A memory provider with one checkout this viewer started (`productKey`), optionally paid; the row points at it.
+ * `ref` = the customer's external id the checkout carries (our reference unless a test forges another).
+ */
+async function world(opts: { productKey?: "monthly" | "yearly" | "lifetime"; paid?: boolean; ref?: string; row?: Partial<ActivationRow> } = {}) {
+  const memory = createMemoryProvider({ now: NOW });
+  const productKey = opts.productKey ?? "monthly";
+  const { sessionId } = await memory.createCheckout({
+    productKey, productId: memory.productId(productKey)!, customerRef: opts.ref ?? REF, customerId: null, email: "knight.owl@gmail.com",
+    name: null, metadata: {}, trial: productKey !== "lifetime", successUrl: "https://x.test/a", returnUrl: "https://x.test/b", theme: "system",
+  });
+  if (opts.paid) memory.pay(sessionId);
+  const r: ActivationRow = {
+    email: "knight.owl@gmail.com",
+    billingCustomerId: null,
+    subscriptionProductId: null,
+    planInterval: null,
+    pendingCheckoutSessionId: sessionId,
+    pendingCheckoutPlan: productKey,
+    pendingCheckoutAt: PENDING_AT,
+    trialOfferedAt: productKey === "lifetime" ? null : PENDING_AT,
+    lastPaymentFailedAt: null,
+    ...opts.row,
   };
+  return { memory, sessionId, row: r };
+}
+
+function deps(
+  r: ActivationRow | null,
+  provider: BillingProvider | null,
+  over: Partial<ActivationDeps> & { allow?: boolean; outcome?: ApplyOutcome } = {},
+) {
+  const { allow = true, outcome, ...rest } = over;
+  const seen: Seen = { subs: [], lifetimes: [], limits: 0, warns: [] };
   const d: ActivationDeps = {
     readRow: async () => r,
-    dodo: async () => (apiOver === null ? null : api),
-    allowDodoCheck: async () => (seen.limits++, allow),
-    apply: async (snapshot, options) => {
-      seen.applies.push({ snapshot, options });
-      return outcome ?? { status: "applied", changed: true, userId: 1n, userRef: "cviewer", entitlement: trialSummary };
+    provider: () => provider,
+    allowProviderCheck: async () => (seen.limits++, allow),
+    applySubscription: async (snapshot, options) => {
+      seen.subs.push({ snapshot, options });
+      return outcome ?? { status: "applied", changed: true, userId: 1n, userRef: REF, entitlement: trialSummary };
     },
-    refresh: async () => (seen.refreshes++, trialSummary),
-    toWire: () => trialEntitlementFixture,
+    applyLifetime: async (order) => {
+      seen.lifetimes.push(order);
+      return outcome ?? { status: "applied", changed: true, userId: 1n, userRef: REF, entitlement: lifetimeSummary };
+    },
+    toWire: (summary) => (summary.planKey === "lifetime" ? { ...trialEntitlementFixture, planKey: "lifetime" as never, interval: null, priceCents: 20000 } : trialEntitlementFixture),
     warn: (m) => void seen.warns.push(m),
     ...rest,
   };
   return { d, seen };
 }
 
-const opts = { dodo: true, now: NOW };
+const opts = { provider: true, now: NOW };
 
 describe("resolveActivation", () => {
   it("an entitled viewer is active with no statement (via db)", async () => {
     let reads = 0;
     const member = viewerFixture();
-    const out = await resolveActivation(member, {}, opts, deps(row(), { readRow: async () => (reads++, row()) }).d);
+    const out = await resolveActivation(member, {}, opts, { ...deps(null, null).d, readRow: async () => (reads++, null) });
     assert.equal(out.data.state, "active");
     assert.equal(out.via, "db");
     assert.equal(reads, 0);
     assert.equal(out.data.reference, "sub_fixture", "an 11-character id is shown whole");
     assert.equal(out.data.emailMasked, "f•••@example.test");
-    assert.deepEqual(out.data.plan, { interval: "month", priceCents: 499, legacy: false });
+    assert.deepEqual(out.data.plan, { interval: "month", priceCents: viewerFixture().entitlement.priceCents, lifetime: false });
   });
 
   it("a failure recorded after the pending checkout started → failed {declined}; an older one does not count", async () => {
-    const failed = await resolveActivation(viewer, {}, opts, deps(row({ lastPaymentFailedAt: new Date(PENDING_AT.getTime() + 1) })).d);
+    const { row, memory } = await world({ row: { lastPaymentFailedAt: new Date(PENDING_AT.getTime() + 1) } });
+    const failed = await resolveActivation(viewer, {}, opts, deps(row, memory).d);
     assert.deepEqual([failed.data.state, failed.data.reason], ["failed", "declined"]);
-    const older = deps(row({ lastPaymentFailedAt: new Date(PENDING_AT.getTime() - 60_000) }), { allow: false });
+    const older = deps({ ...row, lastPaymentFailedAt: new Date(PENDING_AT.getTime() - 60_000) }, memory, { allow: false });
     assert.equal((await resolveActivation(viewer, {}, opts, older.d)).data.state, "pending");
   });
 
-  it("regression: decline-blocks-self-heal (FIX-1): after a recorded decline, Dodo's subscription_id or Check Again still find a later success", async () => {
-    const declinedRow = row({ lastPaymentFailedAt: new Date(PENDING_AT.getTime() + 1_000) });
-    // Dodo's return with the second card's subscription: asked at once, applied through the CAS → active.
-    const ret = deps(declinedRow);
-    const healed = await resolveActivation(viewer, { subscription_id: "sub_8F2KXQ9PQ1" }, opts, ret.d);
-    assert.deepEqual([healed.data.state, healed.via, healed.dodoCalled], ["active", "self_heal", true]);
-    assert.equal(ret.seen.applies.length, 1);
-    // Check Again (force=1, no subscription_id): the checkout session says succeeded → refresh → active.
-    const again = deps(declinedRow, { api: { retrieveCheckoutSession: async () => ({ paymentStatus: "succeeded" }) } });
+  it("regression: decline-blocks-self-heal (FIX-1): after a recorded decline, the return's checkout_id or Check Again still find a later success", async () => {
+    const { row, memory, sessionId } = await world({ paid: true, row: { lastPaymentFailedAt: new Date(PENDING_AT.getTime() + 1_000) } });
+    // The provider's return with the paid checkout: asked at once, applied through the CAS → active.
+    const ret = deps(row, memory);
+    const healed = await resolveActivation(viewer, { checkout_id: sessionId }, opts, ret.d);
+    assert.deepEqual([healed.data.state, healed.via, healed.providerCalled], ["active", "self_heal", true]);
+    assert.equal(ret.seen.subs.length, 1);
+    // Check Again (force=1, no checkout_id): the row's pending checkout → active.
+    const again = deps(row, memory);
     const forced = await resolveActivation(viewer, { force: "1" }, opts, again.d);
-    assert.deepEqual([forced.data.state, forced.via, again.seen.refreshes], ["active", "self_heal", 1]);
-    // Dodo still says nothing paid → the decline stands.
-    const still = deps(declinedRow, { outcome: { status: "unchanged", changed: false, userId: 1n, userRef: "cviewer", entitlement: { ...trialSummary, entitled: false } } as never });
-    const failed = await resolveActivation(viewer, { subscription_id: "sub_8F2KXQ9PQ1" }, opts, still.d);
-    assert.deepEqual([failed.data.state, failed.data.reason, failed.dodoCalled], ["failed", "declined", true]);
-    // The passive poll (neither) never asks Dodo after a decline.
-    const passive = deps(declinedRow);
+    assert.deepEqual([forced.data.state, forced.via, again.seen.limits], ["active", "self_heal", 0]);
+    // The provider still says nothing entitles → the decline stands.
+    const still = deps(row, memory, { outcome: { status: "applied", changed: false, userId: 1n, userRef: REF, entitlement: { ...trialSummary, entitled: false } } });
+    const failed = await resolveActivation(viewer, { checkout_id: sessionId }, opts, still.d);
+    assert.deepEqual([failed.data.state, failed.data.reason, failed.providerCalled], ["failed", "declined", true]);
+    // The passive poll (neither) never asks the provider after a decline.
+    const passive = deps(row, memory);
     const p = await resolveActivation(viewer, {}, opts, passive.d);
-    assert.deepEqual([p.data.state, p.dodoCalled, passive.seen.limits], ["failed", false, 0]);
+    assert.deepEqual([p.data.state, p.providerCalled, passive.seen.limits], ["failed", false, 0]);
   });
 
-  it("the RSC first paint (dodo: false) never asks Dodo or the limiter", async () => {
-    const { d, seen } = deps(row());
-    const out = await resolveActivation(viewer, { subscription_id: "sub_8F2KXQ9PQ1" }, { dodo: false, now: NOW }, d);
-    assert.equal(out.data.state, "pending");
-    assert.equal(out.dodoCalled, false);
-    assert.equal(seen.limits, 0);
+  it("the RSC first paint (provider: false) never asks the provider or the limiter", async () => {
+    const { row, memory, sessionId } = await world({ paid: true });
+    const { d, seen } = deps(row, memory);
+    const out = await resolveActivation(viewer, { checkout_id: sessionId }, { provider: false, now: NOW }, d);
+    assert.deepEqual([out.data.state, out.providerCalled, seen.limits], ["pending", false, 0]);
+    assert.equal(memory.state.calls.filter((c) => c.method !== "createCheckout").length, 0);
   });
 
-  it("before 6 s, or when the dodo-activation bucket says no, the answer is pending without Dodo", async () => {
-    const early = deps(row({ pendingCheckoutAt: new Date(NOW.getTime() - 5_000) }));
-    assert.equal((await resolveActivation(viewer, { subscription_id: "sub_8F2KXQ9PQ1" }, opts, early.d)).dodoCalled, false);
+  it("before 6 s, or when the provider-activation bucket says no, the answer is pending without the provider", async () => {
+    const { row, memory, sessionId } = await world({ paid: true });
+    const early = deps({ ...row, pendingCheckoutAt: new Date(NOW.getTime() - 5_000) }, memory);
+    assert.equal((await resolveActivation(viewer, { checkout_id: sessionId }, opts, early.d)).providerCalled, false);
     assert.equal(early.seen.limits, 0);
-    const limited = deps(row(), { allow: false });
-    const out = await resolveActivation(viewer, { subscription_id: "sub_8F2KXQ9PQ1" }, opts, limited.d);
-    assert.deepEqual([out.data.state, out.dodoCalled, limited.seen.limits], ["pending", false, 1]);
+    const limited = deps(row, memory, { allow: false });
+    const out = await resolveActivation(viewer, { checkout_id: sessionId }, opts, limited.d);
+    assert.deepEqual([out.data.state, out.providerCalled, limited.seen.limits], ["pending", false, 1]);
   });
 
-  it("self-heal: the viewer's subscription is applied through the CAS with the subscription's own time → active", async () => {
-    const { d, seen } = deps(row());
-    const out = await resolveActivation(viewer, { subscription_id: "sub_8F2KXQ9PQ1" }, opts, d);
-    assert.deepEqual([out.data.state, out.via, out.dodoCalled], ["active", "self_heal", true]);
-    assert.deepEqual(seen.applies[0]!.options, { source: "api", userId: 1n, eventTime: new Date("2026-11-05T12:00:05.000Z") });
+  it("self-heal: a paid checkout of the viewer → its subscription applied through the CAS (no event-time override) → active", async () => {
+    const { row, memory, sessionId } = await world({ paid: true });
+    const { d, seen } = deps(row, memory);
+    const out = await resolveActivation(viewer, { checkout_id: sessionId }, opts, d);
+    assert.deepEqual([out.data.state, out.via, out.providerCalled], ["active", "self_heal", true]);
+    const subId = memory.state.checkouts.get(sessionId)!.subscriptionId;
+    assert.equal(seen.subs[0]!.snapshot.subscriptionId, subId);
+    assert.deepEqual(seen.subs[0]!.options, { source: "api", userId: 1n });
     assert.equal(out.data.entitlement, trialEntitlementFixture);
-    assert.equal(out.data.reference, "sub_8F2K…Q1");
+    assert.equal(out.data.reference, "sub_8F2K…Q1", "the applied subscription");
     assert.equal(out.data.waitedMs, 30_000);
   });
 
-  it("a stale CAS answer that is entitled is still active (a webhook won the race)", async () => {
-    const { d } = deps(row(), { outcome: { status: "stale", changed: false, userId: 1n, userRef: "c", entitlement: trialSummary } });
-    assert.equal((await resolveActivation(viewer, { subscription_id: "sub_8F2KXQ9PQ1" }, opts, d)).data.state, "active");
+  it("the row's pending checkout is used without a checkout_id; a missing order subscription falls back to the customer's primary one", async () => {
+    const { row, memory, sessionId } = await world({ paid: true });
+    const subId = memory.state.checkouts.get(sessionId)!.subscriptionId!;
+    const noSubOnOrder: BillingProvider = {
+      ...memory,
+      ordersOfCheckout: async (id) => (await memory.ordersOfCheckout(id)).map((o) => ({ ...o, subscriptionId: null })),
+      retrieveCheckout: async (id) => ({ ...(await memory.retrieveCheckout(id)), subscriptionId: null }),
+    };
+    const { d, seen } = deps(row, noSubOnOrder);
+    assert.equal((await resolveActivation(viewer, {}, opts, d)).data.state, "active");
+    assert.equal(seen.subs[0]!.snapshot.subscriptionId, subId);
+    assert.ok(memory.state.calls.some((c) => c.method === "listSubscriptions"));
   });
 
-  it("a foreign subscription (another clerkUserId) is never applied: pending", async () => {
-    const { d, seen } = deps(row(), { api: { retrieveSubscription: async () => sub({ metadata: { clerkUserId: "user_other" } }) } });
-    const out = await resolveActivation(viewer, { subscription_id: "sub_8F2KXQ9PQ1" }, opts, d);
-    assert.equal(out.data.state, "pending");
-    assert.equal(seen.applies.length, 0);
-    assert.equal(seen.warns.length, 1);
-    // Without metadata the email (or the linked customer) decides.
-    const byEmail = deps(row(), { api: { retrieveSubscription: async () => sub({ metadata: null, customer: { customer_id: "cus_x", email: "Knight.Owl@gmail.com" } }) } });
-    assert.equal((await resolveActivation(viewer, { subscription_id: "sub_8F2KXQ9PQ1" }, opts, byEmail.d)).data.state, "active");
-    const stranger = deps(row(), { api: { retrieveSubscription: async () => sub({ metadata: null, customer: { customer_id: "cus_x", email: "x@y.z" } }) } });
-    assert.equal((await resolveActivation(viewer, { subscription_id: "sub_8F2KXQ9PQ1" }, opts, stranger.d)).data.state, "pending");
+  it("a stale, duplicate or superseded CAS answer that is entitled is still active (a webhook won the race)", async () => {
+    const { row, memory, sessionId } = await world({ paid: true });
+    for (const outcome of [
+      { status: "stale", changed: false, userId: 1n, userRef: REF, entitlement: trialSummary },
+      { status: "duplicate", changed: false, userId: 1n, userRef: REF, entitlement: trialSummary, kept: "sub_other" },
+      { status: "superseded", changed: false, userId: 1n, userRef: REF, entitlement: lifetimeSummary, live: true },
+    ] satisfies ApplyOutcome[]) {
+      const { d } = deps(row, memory, { outcome });
+      assert.equal((await resolveActivation(viewer, { checkout_id: sessionId }, opts, d)).data.state, "active", outcome.status);
+    }
+    const { d } = deps(row, memory, { outcome: { status: "unmatched", changed: false } });
+    assert.equal((await resolveActivation(viewer, { checkout_id: sessionId }, opts, d)).data.state, "pending");
   });
 
-  it("the checkout session path: failed / cancelled → failed; succeeded → the P1 refresh → active", async () => {
-    const failed = deps(row(), { api: { retrieveCheckoutSession: async () => ({ paymentStatus: "failed" }) } });
-    assert.deepEqual(
-      [(await resolveActivation(viewer, {}, opts, failed.d)).data.state, (await resolveActivation(viewer, {}, opts, failed.d)).data.reason],
-      ["failed", "declined"],
-    );
-    const cancelled = deps(row(), { api: { retrieveCheckoutSession: async () => ({ paymentStatus: "cancelled" }) } });
-    assert.equal((await resolveActivation(viewer, {}, opts, cancelled.d)).data.reason, "cancelled");
-    const ok = deps(row(), { api: { retrieveCheckoutSession: async () => ({ paymentStatus: "succeeded" }) } });
-    const out = await resolveActivation(viewer, {}, opts, ok.d);
-    assert.deepEqual([out.data.state, out.via, ok.seen.refreshes], ["active", "self_heal", 1]);
-    const waiting = deps(row(), { api: { retrieveCheckoutSession: async () => ({ paymentStatus: "processing" }) } });
-    assert.equal((await resolveActivation(viewer, {}, opts, waiting.d)).data.state, "pending");
+  it("a foreign or unknown checkout is never acted on: pending, a warn log, no write", async () => {
+    const foreign = await world({ paid: true, ref: "cotheruser0000000000000000" });
+    const { d, seen } = deps(foreign.row, foreign.memory);
+    const out = await resolveActivation(viewer, { checkout_id: foreign.sessionId }, opts, d);
+    assert.deepEqual([out.data.state, seen.subs.length, seen.lifetimes.length], ["pending", 0, 0]);
+    assert.deepEqual(seen.warns, ["billing.activation_foreign_checkout"]);
+    // Owned through the row's provider customer instead of our reference.
+    const customerId = foreign.memory.state.checkouts.get(foreign.sessionId)!.customerId!;
+    const linked = deps({ ...foreign.row, billingCustomerId: customerId }, foreign.memory);
+    assert.equal((await resolveActivation(viewer, { checkout_id: foreign.sessionId }, opts, linked.d)).data.state, "active");
+    // A checkout id the provider does not know: silent on a poll.
+    const { row, memory } = await world();
+    const unknown = deps(row, memory);
+    const u = await resolveActivation(viewer, { checkout_id: "chk_nope" }, opts, unknown.d);
+    assert.deepEqual([u.data.state, unknown.seen.subs.length], ["pending", 0]);
   });
 
-  it("a Dodo failure is silent on a poll and a 502 upstream_unavailable on Check Again (force=1)", async () => {
-    const boom = { retrieveSubscription: async () => Promise.reject(Object.assign(new Error("x"), { name: "APIConnectionTimeoutError" })) };
-    const polled = deps(row(), { api: boom });
-    assert.equal((await resolveActivation(viewer, { subscription_id: "sub_8F2KXQ9PQ1" }, opts, polled.d)).data.state, "pending");
-    const forced = deps(row(), { api: boom, allow: false });
-    await assert.rejects(resolveActivation(viewer, { subscription_id: "sub_8F2KXQ9PQ1", force: "1" }, opts, forced.d), (err: unknown) => {
+  it("ownsCheckout: our reference, or the row's provider customer; never a null on both sides", () => {
+    assert.equal(ownsCheckout({ customerRef: REF, customerId: null }, { ref: REF }, { billingCustomerId: null }), true);
+    assert.equal(ownsCheckout({ customerRef: "x", customerId: "cus_1" }, { ref: REF }, { billingCustomerId: "cus_1" }), true);
+    assert.equal(ownsCheckout({ customerRef: null, customerId: null }, { ref: REF }, { billingCustomerId: null }), false);
+    assert.equal(ownsCheckout({ customerRef: "x", customerId: "cus_2" }, { ref: REF }, { billingCustomerId: "cus_1" }), false);
+  });
+
+  it("the checkout states: failed → failed {declined}; expired → failed {cancelled}; open / processing → pending", async () => {
+    const { row, memory, sessionId } = await world();
+    const withState = (state: "failed" | "expired" | "open" | "processing"): BillingProvider => ({
+      ...memory,
+      retrieveCheckout: async (id) => ({ ...(await memory.retrieveCheckout(id)), state }),
+    });
+    const f = await resolveActivation(viewer, { checkout_id: sessionId }, opts, deps(row, withState("failed")).d);
+    assert.deepEqual([f.data.state, f.data.reason], ["failed", "declined"]);
+    const e = await resolveActivation(viewer, {}, opts, deps(row, withState("expired")).d);
+    assert.deepEqual([e.data.state, e.data.reason], ["failed", "cancelled"]);
+    for (const state of ["open", "processing"] as const) {
+      assert.equal((await resolveActivation(viewer, {}, opts, deps(row, withState(state)).d)).data.state, "pending", state);
+    }
+  });
+
+  it("lifetime: a paid lifetime checkout → applyLifetimeOrder → active with plan {interval: null, lifetime: true}", async () => {
+    const { row, memory, sessionId } = await world({ productKey: "lifetime", paid: true });
+    const { d, seen } = deps(row, memory);
+    const out = await resolveActivation(viewer, { checkout_id: sessionId }, opts, d);
+    assert.deepEqual([out.data.state, out.via, seen.lifetimes.length, seen.subs.length], ["active", "self_heal", 1, 0]);
+    assert.equal(seen.lifetimes[0]!.orderId, memory.state.checkouts.get(sessionId)!.orderId);
+    assert.deepEqual(out.data.plan, { interval: null, priceCents: 20000, lifetime: true });
+    assert.equal(out.data.reference, "ord_L1FE…01");
+    // While it is on its way: the plan being bought, no charge date.
+    const waiting = await resolveActivation(viewer, {}, { provider: false, now: NOW }, deps(row, memory).d);
+    assert.deepEqual([waiting.data.state, waiting.data.plan, waiting.data.trial.chargeDate], ["pending", { interval: null, priceCents: 20000, lifetime: true }, null]);
+  });
+
+  it("a subscriber's lifetime return waits for the lifetime grant (entitled, but the row is not lifetime yet)", async () => {
+    const member = viewerFixture();
+    const { row, memory, sessionId } = await world({ productKey: "lifetime", paid: true });
+    // Before the wait: pending (the plan being bought), never the subscription's "active".
+    const first = await resolveActivation(member, { checkout_id: sessionId }, { provider: false, now: NOW }, deps(row, memory).d);
+    assert.deepEqual([first.data.state, first.data.plan?.lifetime], ["pending", true]);
+    const { d, seen } = deps(row, memory);
+    const out = await resolveActivation(member, { checkout_id: sessionId }, opts, d);
+    assert.deepEqual([out.data.state, seen.lifetimes.length], ["active", 1]);
+    // Granted already (the webhook won): active from the database.
+    const granted = await resolveActivation(member, { checkout_id: sessionId }, opts, deps({ ...row, planInterval: "lifetime" }, memory).d);
+    assert.deepEqual([granted.via, granted.providerCalled], ["db", false]);
+    // A subscription return of an entitled viewer is active from the database too (one statement, no provider).
+    const subRet = await world({ paid: true });
+    const plain = await resolveActivation(member, { checkout_id: subRet.sessionId }, opts, deps(subRet.row, subRet.memory).d);
+    assert.deepEqual([plain.data.state, plain.via, plain.providerCalled], ["active", "db", false]);
+  });
+
+  it("a provider failure is silent on a poll and a 502 upstream_unavailable {provider: billing, kind} on Check Again (force=1)", async () => {
+    const { row, memory, sessionId } = await world({ paid: true });
+    (memory as MemoryProvider).failNext("retrieveCheckout", "timeout");
+    const polled = deps(row, memory);
+    assert.equal((await resolveActivation(viewer, { checkout_id: sessionId }, opts, polled.d)).data.state, "pending");
+    assert.equal(polled.seen.warns.length, 1);
+    memory.failNext("retrieveCheckout", "timeout");
+    const forced = deps(row, memory, { allow: false });
+    await assert.rejects(resolveActivation(viewer, { checkout_id: sessionId, force: "1" }, opts, forced.d), (err: unknown) => {
       assert.ok(err instanceof ApiError);
       assert.equal(err.code, "upstream_unavailable");
-      assert.deepEqual(err.details, { provider: "dodo", kind: "timeout" });
+      assert.deepEqual(err.details, { provider: "billing", kind: "timeout" });
       return true;
     });
-    assert.equal(forced.seen.limits, 0, "force bypasses the per-user Dodo bucket");
+    assert.equal(forced.seen.limits, 0, "force bypasses the per-user provider bucket");
+    memory.failNext("ordersOfCheckout", "unavailable");
+    await assert.rejects(resolveActivation(viewer, { force: "1" }, opts, deps(row, memory).d), (err: unknown) => {
+      assert.ok(err instanceof ApiError);
+      assert.deepEqual(err.details, { provider: "billing", kind: "error" });
+      return true;
+    });
+    assert.ok(new BillingProviderError("x", "timeout") instanceof Error);
   });
 
-  it("no Dodo key: pending on a poll, 503 not_configured on Check Again", async () => {
-    assert.equal((await resolveActivation(viewer, { subscription_id: "s" }, opts, deps(row(), { api: null }).d)).data.state, "pending");
-    await assert.rejects(resolveActivation(viewer, { subscription_id: "s", force: "1" }, opts, deps(row(), { api: null }).d), (e: unknown) => e instanceof ApiError && e.code === "not_configured");
+  it("billing not configured (or an unsafe config): pending on a poll, 503 not_configured on Check Again", async () => {
+    const { row } = await world();
+    assert.equal((await resolveActivation(viewer, { checkout_id: "chk_1" }, opts, deps(row, null).d)).data.state, "pending");
+    await assert.rejects(resolveActivation(viewer, { checkout_id: "chk_1", force: "1" }, opts, deps(row, null).d), (e: unknown) => e instanceof ApiError && e.code === "not_configured");
+    const unsafe = deps(row, null, {
+      provider: () => {
+        throw new BillingConfigError("sandbox server in production");
+      },
+    });
+    await assert.rejects(resolveActivation(viewer, { force: "1" }, opts, unsafe.d), (e: unknown) => e instanceof ApiError && e.code === "not_configured");
+    assert.deepEqual(unsafe.seen.warns, ["billing.provider_config_refused"]);
   });
 
   it("pending data: the trial this checkout offered gives chargeDate = pendingCheckoutAt + 7 d; the plan from pendingCheckoutPlan", async () => {
-    const out = await resolveActivation(viewer, {}, { dodo: false, now: NOW }, deps(row({ pendingCheckoutPlan: "yearly" })).d);
+    const { row, memory } = await world({ productKey: "yearly" });
+    const out = await resolveActivation(viewer, {}, { provider: false, now: NOW }, deps({ ...row, pendingCheckoutSessionId: "chk_1234567890" }, memory).d);
     assert.deepEqual(out.data.trial, { active: false, endsAt: null, chargeDate: "2026-11-12T12:00:00.000Z" });
-    assert.deepEqual(out.data.plan, { interval: "year", priceCents: 5000, legacy: false });
+    assert.deepEqual(out.data.plan, { interval: "year", priceCents: 5000, lifetime: false });
     assert.equal(out.data.emailMasked, "k•••@gmail.com");
-    assert.equal(out.data.reference, "cks_1234…90");
-    const paid = await resolveActivation(viewer, {}, { dodo: false, now: NOW }, deps(row({ trialOfferedAt: null })).d);
+    assert.equal(out.data.reference, "chk_1234…90");
+    const paid = await resolveActivation(viewer, {}, { provider: false, now: NOW }, deps({ ...row, trialOfferedAt: null }, memory).d);
     assert.equal(paid.data.trial.chargeDate, null);
-    const none = await resolveActivation(viewer, {}, { dodo: false, now: NOW }, deps(null).d);
+    const none = await resolveActivation(viewer, {}, { provider: false, now: NOW }, deps(null, memory).d);
     assert.deepEqual([none.data.state, none.data.waitedMs, none.data.plan], ["pending", 0, null]);
   });
 });

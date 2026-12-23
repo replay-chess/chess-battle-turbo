@@ -134,10 +134,11 @@ describe("share code redaction", () => {
         $pathname: "/onboarding/confirm",
         $referrer: "https://dev.example/onboarding/link?error=not_found&u=knightowl_88",
       },
-      $set_once: { $initial_current_url: "https://dev.example/checkout/activating?subscription_id=sub_1&email=a%40b.c&plan=monthly" },
+      $set_once: { $initial_current_url: "https://dev.example/checkout/activating?checkout_id=chk_1&email=a%40b.c&customer_email=c%40d.e&plan=monthly" },
     })!;
     assert.ok(!JSON.stringify(ph).includes("knightowl_88"));
     assert.ok(!JSON.stringify(ph).includes("a%40b.c"));
+    assert.ok(!JSON.stringify(ph).includes("c%40d.e"), "a payment return's customer_email too");
     assert.equal(ph.properties.$current_url, "https://dev.example/onboarding/confirm?provider=chesscom&u=[redacted]");
 
     const tx = sentryShareRedaction.beforeSendTransaction({

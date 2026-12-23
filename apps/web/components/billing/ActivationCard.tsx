@@ -39,7 +39,7 @@ export type ActivationCardProps = {
   /** "sub_8F2K…Q1" and "2 min" (stalled hint). */
   reference?: string | null;
   waitedLabel?: string | null;
-  /** A forced Dodo lookup is in flight (Check Again). */
+  /** A forced provider lookup is in flight (Check Again). */
   checking?: boolean;
   supportHref: string;
   /** checkout success: the destination; onboarding success: Done. */
@@ -104,7 +104,7 @@ export function ActivationCard(props: ActivationCardProps) {
     state = (
       <span className="inline-flex items-center gap-2 text-overline">
         <Spinner />
-        {checkout ? "Checking with Dodo Payments" : "Confirming your card"}
+        {checkout ? "Confirming your payment" : "Confirming your card"}
       </span>
     );
     title = isTrial ? "Starting your trial…" : "Activating your membership…";

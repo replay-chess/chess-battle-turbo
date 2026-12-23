@@ -1,31 +1,44 @@
-// The activation read (phase-04 plan 8.5.1; BIL-2; D4-29, AP-06, AP-31). One DAL function backs both the RSC first
-// paint of the activating pages (`{dodo: false}`: the database only) and `GET /api/billing/activation` (`{dodo: true}`),
-// so the dehydrated query and the API body are the same shape (client-data-layer 2.3). The DAL never sets cookies; the
-// route sets `rc_act` on `active`.
+// The activation read (phase-04 plan 8.5.1; BIL-2; D4-29, AP-06, AP-31; docs/decisions.md "Billing provider"). One DAL
+// function backs both the RSC first paint of the activating pages (`{provider: false}`: the database only) and
+// `GET /api/billing/activation` (`{provider: true}`), so the dehydrated query and the API body are the same shape
+// (client-data-layer 2.3). The DAL never sets cookies; the route sets `rc_act` on `active`. It speaks only the
+// provider-neutral interface (lib/billing/providers/types.ts).
 //
-//   1. entitled (the request's viewer) → active (no statement);
+//   1. entitled (the request's viewer) → active (no statement), unless this is the return of a subscriber's lifetime
+//      purchase (a `checkout_id` in the URL, the row's pending checkout is `lifetime` and the row is not lifetime yet):
+//      that one waits for the lifetime grant like any other activation;
 //   2. read the billing columns (one statement);
 //   3. a payment failure recorded after the pending checkout started → failed {declined};
-//   4. Dodo is asked only from the API (`dodo: true`), only once the return has waited > 6 s, and only on `force=1`
-//      or when the per-user `dodo-activation` bucket allows one check per 5 s:
-//        - `subscription_id` → subscriptions.retrieve; it must be the viewer's (metadata.clerkUserId, the customer id or
-//          the email) → applySubscriptionSnapshot (P1's compare-and-set, event time = the subscription's own
-//          updated_at ?? created_at, never now()) → entitled → active (self-heal; the CAS's post-apply hook runs the
-//          same fan-out as the webhook);
-//        - else the pending checkout session → payment_status failed / cancelled → failed; succeeded → the P1 refresh
-//          (refreshMembership: customer by email, primary subscription, the same CAS) → active when entitled;
-//      a Dodo failure is `502 upstream_unavailable {provider: "dodo"}` on `force=1` (Check Again), silent otherwise;
+//   4. the provider is asked only from the API (`provider: true`), only once the return has waited > 6 s, and only on
+//      `force=1` or when the per-user PROVIDER_ACTIVATION_LIMIT bucket allows one check per 5 s. The checkout is the
+//      URL's `checkout_id` (the provider appends it to our success URL) or the row's pending one, and it must be the
+//      viewer's: its customer's external id is our reference, or its customer is the row's provider customer. A
+//      foreign or unknown checkout is never acted on (pending, a warn log, no write). Then by its state:
+//        - paid → the orders it created: a lifetime order → applyLifetimeOrder; else its subscription (the order's, else
+//          the customer's primary one) → applySubscriptionSnapshot. Both are the webhook's own compare-and-set (event
+//          time = the provider object's own time, never now()), so a self-heal and a late webhook agree; entitled →
+//          active (the CAS's post-apply hook runs the same fan-out as the webhook);
+//        - failed → failed {declined}; expired → failed {cancelled}; open / processing → pending;
+//      a provider failure is `502 upstream_unavailable {provider: "billing", kind}` on `force=1` (Check Again), silent
+//      otherwise; billing not configured is `503 not_configured` on `force=1`, pending otherwise;
 //   5. otherwise pending.
-// The URL's `status=` is a hint for the client only: the server never treats it as proof of payment.
+// No URL parameter is ever proof of payment: only the provider's own checkout, read server-side.
 import type { ActivationData, ActivationQuery } from "@repo/contracts/http/billing";
-import { ACTIVATION_DODO_AFTER_MS, DODO_ACTIVATION_LIMIT } from "@repo/contracts/http/billing";
+import { ACTIVATION_PROVIDER_AFTER_MS, PROVIDER_ACTIVATION_LIMIT } from "@repo/contracts/http/billing";
 import type { Entitlement } from "@repo/contracts/http/me";
 import { ApiError } from "@/lib/api/api-error";
 import type { Viewer } from "@/lib/auth/viewer";
 import type { ApplyOptions, ApplyOutcome } from "@/lib/billing/entitlement";
-import type { EntitlementSummary } from "@/lib/billing/entitlement-rules";
-import { dodoErrorKind, type DodoApi, type DodoSubscription } from "@/lib/billing/dodo-api";
-import { BILLING_PLANS, isPlanKey } from "@/lib/billing/plans";
+import { LIFETIME_INTERVAL, pickPrimarySubscription, type EntitlementSummary } from "@/lib/billing/entitlement-rules";
+import { BILLING_PLANS, LIFETIME_PRODUCT, isProductKey, type ProductKey } from "@/lib/billing/plans";
+import {
+  BillingConfigError,
+  BillingProviderError,
+  type BillingProvider,
+  type CheckoutSnapshot,
+  type OrderSnapshot,
+  type SubscriptionSnapshot,
+} from "@/lib/billing/providers/types";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 
 const DAY_MS = 86_400_000;
@@ -33,8 +46,10 @@ const DAY_MS = 86_400_000;
 /** The users columns the activation read needs (one statement, by primary key). */
 export type ActivationRow = {
   email: string;
-  dodoCustomerId: string | null;
+  billingCustomerId: string | null;
   subscriptionProductId: string | null;
+  /** "lifetime" once a lifetime purchase was granted (entitlement-rules LIFETIME_INTERVAL). Optional for hand-built rows. */
+  planInterval?: string | null;
   pendingCheckoutSessionId: string | null;
   pendingCheckoutPlan: string | null;
   pendingCheckoutAt: Date | null;
@@ -42,29 +57,30 @@ export type ActivationRow = {
   lastPaymentFailedAt: Date | null;
 };
 
-export const ACTIVATION_ROW_SQL = `SELECT email, "dodoCustomerId", "subscriptionProductId", "pendingCheckoutSessionId", "pendingCheckoutPlan",
-       "pendingCheckoutAt", "trialOfferedAt", "lastPaymentFailedAt"
+export const ACTIVATION_ROW_SQL = `SELECT email, "billingCustomerId", "subscriptionProductId", "planInterval", "pendingCheckoutSessionId",
+       "pendingCheckoutPlan", "pendingCheckoutAt", "trialOfferedAt", "lastPaymentFailedAt"
 FROM users WHERE id = $1`;
 
 export type ActivationVia = "db" | "self_heal" | null;
 
 export type ActivationResult = {
   data: ActivationData;
-  /** How `active` was reached (null unless active): the row already said so, or this request's Dodo check. */
+  /** How `active` was reached (null unless active): the row already said so, or this request's provider check. */
   via: ActivationVia;
-  /** True when this request called Dodo (span tag `dodo: yes|no`, plan 9.1). */
-  dodoCalled: boolean;
+  /** True when this request called the billing provider (span tag `provider_called: yes|no`, plan 9.1). */
+  providerCalled: boolean;
 };
 
 export interface ActivationDeps {
   readRow(userId: bigint): Promise<ActivationRow | null>;
-  /** null without DODO_PAYMENTS_API_KEY. */
-  dodo(): Promise<DodoApi | null>;
-  /** DODO_ACTIVATION_LIMIT (1 / 5 s per user): true when this request may ask Dodo. */
-  allowDodoCheck(clerkUserId: string): Promise<boolean>;
-  apply(snapshot: DodoSubscription, options: ApplyOptions): Promise<ApplyOutcome>;
-  /** P1's refresh (customer by email, primary subscription, the CAS); null when Dodo could not be read. */
-  refresh(viewer: Viewer, now: Date): Promise<EntitlementSummary | null>;
+  /** The configured billing provider (`billingProvider()`): null when not configured; throws BillingConfigError on an unsafe config. */
+  provider(): BillingProvider | null;
+  /** PROVIDER_ACTIVATION_LIMIT (1 / 5 s per user): true when this request may ask the provider. */
+  allowProviderCheck(clerkUserId: string): Promise<boolean>;
+  /** entitlement.ts applySubscriptionSnapshot (the webhook's compare-and-set). */
+  applySubscription(snapshot: SubscriptionSnapshot, options: ApplyOptions): Promise<ApplyOutcome>;
+  /** entitlement.ts applyLifetimeOrder (the webhook's lifetime grant, same compare-and-set). */
+  applyLifetime(order: OrderSnapshot, options: ApplyOptions): Promise<ApplyOutcome>;
   /** membership.ts entitlementOf for this viewer. */
   toWire(summary: EntitlementSummary, viewer: Viewer, now: Date): Entitlement;
   warn(message: string, context: Record<string, string>): void;
@@ -79,37 +95,43 @@ export function maskEmail(email: string | null | undefined): string | null {
   return masked.length <= 120 ? masked : null;
 }
 
-/** "sub_8F2K…Q1": the first 8 and the last 2 characters of a Dodo id (≤ 16 characters, the contract's cap). */
+/** "sub_8F2K…Q1": the first 8 and the last 2 characters of a provider id (≤ 16 characters, the contract's cap). */
 export function shortReference(id: string | null | undefined): string | null {
   if (!id) return null;
   return id.length <= 11 ? id : `${id.slice(0, 8)}…${id.slice(-2)}`;
 }
 
-function ownsSubscription(sub: DodoSubscription, viewer: Viewer, row: ActivationRow): boolean {
-  const meta = sub.metadata && typeof sub.metadata === "object" ? sub.metadata.clerkUserId : undefined;
-  if (typeof meta === "string" && meta) return meta === viewer.clerkUserId;
-  if (row.dodoCustomerId && sub.customer?.customer_id === row.dodoCustomerId) return true;
-  const email = sub.customer?.email?.trim().toLowerCase();
-  return !!email && email === row.email.trim().toLowerCase();
+/** The checkout belongs to the viewer: its customer's external id is our reference, or its customer is the row's. */
+export function ownsCheckout(checkout: Pick<CheckoutSnapshot, "customerRef" | "customerId">, viewer: Pick<Viewer, "ref">, row: Pick<ActivationRow, "billingCustomerId">): boolean {
+  if (checkout.customerRef && checkout.customerRef === viewer.ref) return true;
+  return !!checkout.customerId && !!row.billingCustomerId && checkout.customerId === row.billingCustomerId;
 }
 
-function providerTimeOf(sub: DodoSubscription): Date | null {
-  const raw = sub.updated_at ?? sub.created_at ?? null;
-  if (!raw) return null;
-  const d = raw instanceof Date ? raw : new Date(raw);
-  return Number.isNaN(d.getTime()) ? null : d;
+function productPlan(key: ProductKey): NonNullable<ActivationData["plan"]> {
+  if (key === "lifetime") return { interval: null, priceCents: LIFETIME_PRODUCT.priceCents, lifetime: true };
+  return { interval: BILLING_PLANS[key].interval, priceCents: BILLING_PLANS[key].priceCents, lifetime: false };
 }
 
-function planOf(entitlement: Entitlement, row: ActivationRow | null): ActivationData["plan"] {
-  if (entitlement.entitled && entitlement.interval && entitlement.priceCents !== null) {
-    return { interval: entitlement.interval, priceCents: entitlement.priceCents, legacy: entitlement.planKey === "legacy" };
-  }
+/** The plan the entitlement holds, or null (not entitled, or a product we cannot price). */
+function heldPlan(entitlement: Entitlement): ActivationData["plan"] {
+  if (!entitlement.entitled || entitlement.priceCents === null) return null;
+  // `planKey` is read as a string: the wire enum gains "lifetime" with the viewer contract.
+  if ((entitlement.planKey as string | null) === "lifetime") return { interval: null, priceCents: entitlement.priceCents, lifetime: true };
+  return entitlement.interval ? { interval: entitlement.interval, priceCents: entitlement.priceCents, lifetime: false } : null;
+}
+
+/** Active: the plan held (else the one bought). Waiting: the plan being bought (else the one held). */
+function planOf(state: ActivationData["state"], entitlement: Entitlement, row: ActivationRow | null): ActivationData["plan"] {
   const key = row?.pendingCheckoutPlan;
-  if (isPlanKey(key)) return { interval: BILLING_PLANS[key].interval, priceCents: BILLING_PLANS[key].priceCents, legacy: false };
-  return null;
+  const buying = isProductKey(key) ? productPlan(key) : null;
+  const held = heldPlan(entitlement);
+  return state === "active" ? (held ?? buying) : (buying ?? held);
 }
 
-/** The answer for a state (pure; the route and the RSC page render the same object). */
+/**
+ * The answer for a state (pure; the route and the RSC page render the same object). `heldRef`: the subscription (or
+ * lifetime order) id this request just applied, else the viewer's stored one is used when entitled.
+ */
 export function activationData(
   state: ActivationData["state"],
   reason: ActivationData["reason"],
@@ -118,95 +140,144 @@ export function activationData(
   row: ActivationRow | null,
   params: ActivationQuery,
   now: Date,
+  heldRef?: string | null,
 ): ActivationData {
   const pendingAt = row?.pendingCheckoutAt ?? null;
   const trialOffered = !!(row?.trialOfferedAt && pendingAt && row.trialOfferedAt.getTime() >= pendingAt.getTime() - 1_000);
-  const chargeDate = entitlement.trial.active
-    ? entitlement.trial.endsAt
-    : !entitlement.entitled && trialOffered && pendingAt
-      ? new Date(pendingAt.getTime() + TRIAL_DAYS * DAY_MS).toISOString()
-      : null;
+  // A lifetime purchase is charged once, today: no charge date while it is on its way (even over a trialing subscription).
+  const buyingLifetime = state !== "active" && row?.pendingCheckoutPlan === "lifetime";
+  const chargeDate = buyingLifetime
+    ? null
+    : entitlement.trial.active
+      ? entitlement.trial.endsAt
+      : !entitlement.entitled && trialOffered && pendingAt
+        ? new Date(pendingAt.getTime() + TRIAL_DAYS * DAY_MS).toISOString()
+        : null;
+  const held = state === "active" && entitlement.entitled ? (heldRef ?? viewer.billing.subscriptionId) : null;
   return {
     state,
     reason,
     entitlement,
     trial: { active: entitlement.trial.active, endsAt: entitlement.trial.endsAt, chargeDate },
-    plan: planOf(entitlement, row),
+    plan: planOf(state, entitlement, row),
     emailMasked: maskEmail(row?.email ?? viewer.billing.email),
-    reference: shortReference(params.subscription_id ?? (entitlement.entitled ? viewer.billing.subscriptionId : null) ?? row?.pendingCheckoutSessionId ?? null),
+    reference: shortReference(held ?? params.checkout_id ?? row?.pendingCheckoutSessionId ?? null),
     waitedMs: pendingAt ? Math.max(0, Math.round(now.getTime() - pendingAt.getTime())) : 0,
   };
 }
+
+function upstreamUnavailable(err: unknown): ApiError {
+  const kind = err instanceof BillingProviderError && err.kind === "timeout" ? "timeout" : "error";
+  return new ApiError("upstream_unavailable", { details: { provider: "billing", kind } });
+}
+
+function notConfigured(): ApiError {
+  return new ApiError("not_configured", { message: "Billing is not configured.", details: { provider: "billing" } });
+}
+
+/** Outcomes whose `entitlement` is the member's state after the apply (a duplicate or superseded one is not written, but the row's own plan entitles). */
+const SETTLED: ReadonlySet<ApplyOutcome["status"]> = new Set(["applied", "stale", "duplicate", "superseded"]);
 
 /** getActivation with how it got there (the route's telemetry). */
 export async function resolveActivation(
   viewer: Viewer,
   params: ActivationQuery,
-  opts: { dodo: boolean; now: Date },
+  opts: { provider: boolean; now: Date },
   deps?: ActivationDeps,
 ): Promise<ActivationResult> {
   const now = opts.now;
-  if (viewer.entitlement.entitled) {
-    return { data: activationData("active", null, viewer.entitlement, viewer, null, params, now), via: "db", dodoCalled: false };
+  const entitled = viewer.entitlement.entitled;
+  // An entitled viewer is active without a statement, unless the URL is a checkout return (its pending checkout may
+  // be a lifetime purchase still on its way).
+  if (entitled && !params.checkout_id) {
+    return { data: activationData("active", null, viewer.entitlement, viewer, null, params, now), via: "db", providerCalled: false };
   }
   const d = deps ?? (await defaultActivationDeps());
   const row = await d.readRow(viewer.id);
+  const upgrading = !!row && row.pendingCheckoutPlan === "lifetime" && row.planInterval !== LIFETIME_INTERVAL;
+  if (entitled && !upgrading) {
+    return { data: activationData("active", null, viewer.entitlement, viewer, row, params, now), via: "db", providerCalled: false };
+  }
+
   const pendingAt = row?.pendingCheckoutAt ?? null;
-  const answer = (state: ActivationData["state"], reason: ActivationData["reason"], entitlement: Entitlement, via: ActivationVia, dodoCalled: boolean) => ({
-    data: activationData(state, reason, entitlement, viewer, row, params, now),
+  const answer = (
+    state: ActivationData["state"],
+    reason: ActivationData["reason"],
+    entitlement: Entitlement,
+    via: ActivationVia,
+    providerCalled: boolean,
+    heldRef?: string | null,
+  ): ActivationResult => ({
+    data: activationData(state, reason, entitlement, viewer, row, params, now, heldRef),
     via,
-    dodoCalled,
+    providerCalled,
   });
 
   // A decline recorded after this checkout started. It is the answer unless the caller can prove a later success on
-  // the same Dodo page (a second card accepted): Dodo's return carries the subscription_id, Check Again sends
-  // force=1. Those still ask Dodo, at once (a decline already happened, nothing to wait for), so a member who paid on
-  // the second attempt is never stuck at "failed" when the success webhook is late or lost (FIX-1).
+  // the same provider page (a second card accepted): the provider's return carries the checkout_id, Check Again sends
+  // force=1. Those still ask the provider, at once (a decline already happened, nothing to wait for), so a member who
+  // paid on the second attempt is never stuck at "failed" when the success webhook is late or lost (FIX-1).
   const declined = !!(row?.lastPaymentFailedAt && pendingAt && row.lastPaymentFailedAt.getTime() > pendingAt.getTime());
   const force = params.force === "1";
-  const notActive = (dodoCalled: boolean) =>
-    declined ? answer("failed", "declined", viewer.entitlement, null, dodoCalled) : answer("pending", null, viewer.entitlement, null, dodoCalled);
-  if (declined && !(force || params.subscription_id)) return notActive(false);
+  const notActive = (providerCalled: boolean) =>
+    declined ? answer("failed", "declined", viewer.entitlement, null, providerCalled) : answer("pending", null, viewer.entitlement, null, providerCalled);
+  if (declined && !(force || params.checkout_id)) return notActive(false);
 
-  const waitedEnough = declined || !pendingAt || now.getTime() - pendingAt.getTime() > ACTIVATION_DODO_AFTER_MS;
-  if (!opts.dodo || !row || !waitedEnough || !(params.subscription_id || row.pendingCheckoutSessionId)) {
-    return notActive(false);
+  const checkoutId = params.checkout_id ?? row?.pendingCheckoutSessionId ?? null;
+  const waitedEnough = declined || !pendingAt || now.getTime() - pendingAt.getTime() > ACTIVATION_PROVIDER_AFTER_MS;
+  if (!opts.provider || !row || !waitedEnough || !checkoutId) return notActive(false);
+  if (!force && !(await d.allowProviderCheck(viewer.clerkUserId))) return notActive(false);
+
+  let provider: BillingProvider | null;
+  try {
+    provider = d.provider();
+  } catch (err) {
+    if (!(err instanceof BillingConfigError)) throw err;
+    d.warn("billing.provider_config_refused", { user: viewer.ref });
+    provider = null;
   }
-  if (!force && !(await d.allowDodoCheck(viewer.clerkUserId))) return notActive(false);
-
-  const api = await d.dodo();
-  if (!api) {
-    if (force) throw new ApiError("not_configured", { message: "Billing is not configured.", details: { provider: "dodo" } });
+  if (!provider) {
+    if (force) throw notConfigured();
     return notActive(false);
   }
 
   try {
-    if (params.subscription_id) {
-      const sub = await api.retrieveSubscription(params.subscription_id);
-      if (!ownsSubscription(sub, viewer, row)) {
-        d.warn("[billing] activation: subscription of another user ignored", { user: viewer.ref });
-        return notActive(true);
-      }
-      if (sub.status === "failed") return answer("failed", "declined", viewer.entitlement, null, true);
-      const outcome = await d.apply(sub, { source: "api", userId: viewer.id, eventTime: providerTimeOf(sub) });
-      // A duplicate (FIX-2) is not applied, but the member is entitled through the subscription the row holds.
-      if ((outcome.status === "applied" || outcome.status === "stale" || outcome.status === "duplicate") && outcome.entitlement.entitled) {
-        return answer("active", null, d.toWire(outcome.entitlement, viewer, now), "self_heal", true);
-      }
+    const checkout = await provider.retrieveCheckout(checkoutId);
+    if (!ownsCheckout(checkout, viewer, row)) {
+      d.warn("billing.activation_foreign_checkout", { user: viewer.ref });
       return notActive(true);
     }
-    const session = await api.retrieveCheckoutSession(row.pendingCheckoutSessionId!);
-    if (session.paymentStatus === "failed") return answer("failed", "declined", viewer.entitlement, null, true);
-    if (session.paymentStatus === "cancelled") return answer("failed", "cancelled", viewer.entitlement, null, true);
-    if (session.paymentStatus === "succeeded") {
-      const summary = await d.refresh(viewer, now);
-      if (summary?.entitled) return answer("active", null, d.toWire(summary, viewer, now), "self_heal", true);
+    if (checkout.state === "failed") return answer("failed", "declined", viewer.entitlement, null, true);
+    if (checkout.state === "expired") return answer("failed", "cancelled", viewer.entitlement, null, true);
+    if (checkout.state !== "paid") return notActive(true);
+
+    const options: ApplyOptions = { source: "api", userId: viewer.id };
+    const orders = await provider.ordersOfCheckout(checkout.sessionId);
+    const lifetimeOrder = orders.find((o) => provider.productKeyOf(o.productId) === "lifetime");
+    let outcome: ApplyOutcome;
+    if (lifetimeOrder) {
+      outcome = await d.applyLifetime(lifetimeOrder, options);
+    } else {
+      const subscriptionId = orders.find((o) => o.subscriptionId)?.subscriptionId ?? checkout.subscriptionId;
+      const snapshot = subscriptionId
+        ? await provider.retrieveSubscription(subscriptionId)
+        : checkout.customerId
+          ? pickPrimarySubscription(await provider.listSubscriptions(checkout.customerId), now)
+          : null;
+      if (!snapshot) return notActive(true);
+      outcome = await d.applySubscription(snapshot, options);
+    }
+    if (SETTLED.has(outcome.status) && "entitlement" in outcome && outcome.entitlement.entitled) {
+      // A subscriber's lifetime return is active only once the lifetime grant holds.
+      if (!upgrading || outcome.entitlement.planKey === "lifetime") {
+        return answer("active", null, d.toWire(outcome.entitlement, viewer, now), "self_heal", true, outcome.entitlement.subscriptionId);
+      }
     }
     return notActive(true);
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    if (force) throw new ApiError("upstream_unavailable", { details: { provider: "dodo", kind: dodoErrorKind(err) } });
-    d.warn("[billing] activation: Dodo check failed", { user: viewer.ref, error: err instanceof Error ? err.name : "unknown" });
+    if (force) throw err instanceof BillingConfigError ? notConfigured() : upstreamUnavailable(err);
+    d.warn("billing.activation_check_failed", { user: viewer.ref, error: err instanceof BillingProviderError ? err.kind : err instanceof Error ? err.name : "unknown" });
     return notActive(true);
   }
 }
@@ -215,17 +286,17 @@ export async function resolveActivation(
 export async function getActivation(
   viewer: Viewer,
   params: ActivationQuery,
-  opts: { dodo: boolean; now: Date },
+  opts: { provider: boolean; now: Date },
   deps?: ActivationDeps,
 ): Promise<ActivationData> {
   return (await resolveActivation(viewer, params, opts, deps)).data;
 }
 
 async function defaultActivationDeps(): Promise<ActivationDeps> {
-  const [{ prisma }, { logger }, { getDodoApi }, { entitlementOf, isPaywallEnabled }] = await Promise.all([
+  const [{ prisma }, { logger }, { billingProvider }, { entitlementOf, isPaywallEnabled }] = await Promise.all([
     import("@/lib/prisma"),
     import("@/lib/logger"),
-    import("@/lib/billing/dodo-api"),
+    import("@/lib/billing/providers"),
     import("@/lib/auth/membership"),
   ]);
   return {
@@ -235,8 +306,9 @@ async function defaultActivationDeps(): Promise<ActivationDeps> {
       if (!r || typeof r.email !== "string") return null;
       return {
         email: r.email,
-        dodoCustomerId: r.dodoCustomerId ?? null,
+        billingCustomerId: r.billingCustomerId ?? null,
         subscriptionProductId: r.subscriptionProductId ?? null,
+        planInterval: r.planInterval ?? null,
         pendingCheckoutSessionId: r.pendingCheckoutSessionId ?? null,
         pendingCheckoutPlan: r.pendingCheckoutPlan ?? null,
         pendingCheckoutAt: r.pendingCheckoutAt ?? null,
@@ -244,32 +316,17 @@ async function defaultActivationDeps(): Promise<ActivationDeps> {
         lastPaymentFailedAt: r.lastPaymentFailedAt ?? null,
       };
     },
-    dodo: () => getDodoApi(),
-    async allowDodoCheck(clerkUserId) {
+    provider: () => billingProvider(),
+    async allowProviderCheck(clerkUserId) {
       const { checkRateLimit } = await import("@/lib/rate-limit-db");
-      return (await checkRateLimit([DODO_ACTIVATION_LIMIT], { clerkUserId, ip: null })).allowed;
+      return (await checkRateLimit([PROVIDER_ACTIVATION_LIMIT], { clerkUserId, ip: null })).allowed;
     },
-    apply: async (snapshot, options) => (await import("@/lib/billing/entitlement")).applySubscriptionSnapshot(snapshot, options),
-    async refresh(viewer, now) {
-      const { defaultRefreshDeps, getBillingProvider, refreshMembership } = await import("@/lib/billing/refresh");
-      const provider = await getBillingProvider();
-      if (!provider) return null;
-      const result = await refreshMembership(
-        {
-          userId: viewer.id,
-          email: viewer.billing.email,
-          dodoCustomerId: viewer.billing.dodoCustomerId,
-          subscriptionProductId: viewer.billing.subscriptionProductId,
-          stored: viewer.billing.summary,
-        },
-        await defaultRefreshDeps(provider, now),
-      );
-      return result.refreshed ? result.summary : null;
-    },
+    applySubscription: async (snapshot, options) => (await import("@/lib/billing/entitlement")).applySubscriptionSnapshot(snapshot, options),
+    applyLifetime: async (order, options) => (await import("@/lib/billing/entitlement")).applyLifetimeOrder(order, options),
     toWire: (summary, viewer, now) =>
       entitlementOf(summary, {
         role: viewer.role === "admin" ? "ADMIN" : "USER",
-        dodoCustomerId: viewer.billing.dodoCustomerId,
+        billingCustomerId: viewer.billing.billingCustomerId,
         now,
         paywallEnabled: isPaywallEnabled(),
       }),

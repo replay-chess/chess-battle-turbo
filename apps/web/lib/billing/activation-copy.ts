@@ -1,6 +1,6 @@
 // Pure copy helpers of the activating pages and the plan step (phase-04 plan 4.6, 4.7, 4.9). No React, no I/O: the
 // server components and the client views format the same strings, and activation-copy.test.ts pins them.
-import { BILLING_PLANS, formatPrice, type BillingInterval } from "./plans";
+import { BILLING_PLANS, LIFETIME_PRODUCT, formatPrice, type BillingInterval } from "./plans";
 import { TRIAL_DAYS } from "./trial-rules";
 
 /**
@@ -33,17 +33,19 @@ export function shortDateLabel(value: string | Date | null | undefined, timeZone
   }
 }
 
-/** "$4.99 / month" pieces for an interval (the plan's price, or a legacy price). */
+/** "$5 / month" pieces for an interval (the catalogue's price, or the price the member actually holds). */
 export function priceLabel(interval: BillingInterval, priceCents?: number | null): { price: string; per: "month" | "year" } {
   const cents = priceCents ?? (interval === "year" ? BILLING_PLANS.yearly.priceCents : BILLING_PLANS.monthly.priceCents);
   return { price: formatPrice(cents), per: interval };
 }
 
 /**
- * TrialTermsLine (plan 4.6): with a trial "Then $4.99/month. Cancel before 6 Nov and you won't be charged.";
- * trial used "Billed $4.99 today, then monthly. Cancel any time."
+ * TrialTermsLine (plan 4.6): with a trial "Then $5/month. Cancel before 6 Nov and you won't be charged.";
+ * trial used "Billed $5 today, then monthly. Cancel any time."; the lifetime purchase (`interval: null`)
+ * "Billed $200 once today. No renewals."
  */
-export function trialTermsText(input: { trial: boolean; interval: BillingInterval; chargeDateLabel: string | null; priceCents?: number | null }): string {
+export function trialTermsText(input: { trial: boolean; interval: BillingInterval | null; chargeDateLabel: string | null; priceCents?: number | null }): string {
+  if (input.interval === null) return `Billed ${formatPrice(input.priceCents ?? LIFETIME_PRODUCT.priceCents)} once today. No renewals.`;
   const { price, per } = priceLabel(input.interval, input.priceCents);
   if (input.trial && input.chargeDateLabel) return `Then ${price}/${per}. Cancel before ${input.chargeDateLabel} and you won't be charged.`;
   return `Billed ${price} today, then ${per === "year" ? "yearly" : "monthly"}. Cancel any time.`;

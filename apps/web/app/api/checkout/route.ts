@@ -1,5 +1,5 @@
-// BIL-1 · POST /api/checkout (phase-04 plan 7.5.1): opens a Dodo hosted checkout for the Coaching plan, with the 7-day
-// trial when this person never had one. The logic is lib/billing/checkout.ts `startCheckout`; this route adds the
+// BIL-1 · POST /api/checkout (phase-04 plan 7.5.1): opens the billing provider's hosted checkout for a Coaching plan
+// (monthly or yearly, with the 7-day trial when this person never had one) or the one-time lifetime purchase. The logic is lib/billing/checkout.ts `startCheckout`; this route adds the
 // required Idempotency-Key: a replay (double click, the bfcache Back button) answers the stored response with
 // `Idempotent-Replayed: true`, and a 4xx is stored too (the same request fails the same way). Rate limit `checkout`
 // 6 / 60 s per user (registry entry).

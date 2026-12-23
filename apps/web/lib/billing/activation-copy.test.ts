@@ -13,16 +13,18 @@ describe("activation copy", () => {
     assert.equal(shortDateLabel("nope"), null);
   });
 
-  it("priceLabel uses the catalogue unless a (legacy) price is given", () => {
-    assert.deepEqual(priceLabel("month"), { price: "$4.99", per: "month" });
+  it("priceLabel uses the catalogue unless the member's own price is given", () => {
+    assert.deepEqual(priceLabel("month"), { price: "$5", per: "month" });
     assert.deepEqual(priceLabel("year"), { price: "$50", per: "year" });
-    assert.deepEqual(priceLabel("month", 800), { price: "$8", per: "month" });
+    assert.deepEqual(priceLabel("month", 499), { price: "$4.99", per: "month" });
   });
 
-  it("trialTermsText: the trial and trial-used variants of plan 4.6", () => {
-    assert.equal(trialTermsText({ trial: true, interval: "month", chargeDateLabel: "6 Nov" }), "Then $4.99/month. Cancel before 6 Nov and you won't be charged.");
-    assert.equal(trialTermsText({ trial: false, interval: "month", chargeDateLabel: null }), "Billed $4.99 today, then monthly. Cancel any time.");
+  it("trialTermsText: the trial, trial-used and lifetime variants of plan 4.6", () => {
+    assert.equal(trialTermsText({ trial: true, interval: "month", chargeDateLabel: "6 Nov" }), "Then $5/month. Cancel before 6 Nov and you won't be charged.");
+    assert.equal(trialTermsText({ trial: false, interval: "month", chargeDateLabel: null }), "Billed $5 today, then monthly. Cancel any time.");
     assert.equal(trialTermsText({ trial: false, interval: "year", chargeDateLabel: "6 Nov" }), "Billed $50 today, then yearly. Cancel any time.");
+    assert.equal(trialTermsText({ trial: false, interval: null, chargeDateLabel: null }), "Billed $200 once today. No renewals.");
+    assert.equal(trialTermsText({ trial: true, interval: null, chargeDateLabel: "6 Nov" }), "Billed $200 once today. No renewals.", "lifetime never has a trial");
   });
 
   it("waitedLabel rounds to seconds, then minutes", () => {

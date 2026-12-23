@@ -1,8 +1,8 @@
 // BIL-2 · GET /api/billing/activation (phase-04 plan 7.5.2, 8.5; D4-29, AP-06, AP-31): whether the viewer's checkout
 // has activated their membership. Polled by both activating pages (2 s × 6, 5 s × 12, then 15 s). The answer comes
-// from lib/data/billing.ts `resolveActivation(viewer, query, {dodo: true})`: the database first; Dodo only after 6 s,
-// at most once per 5 s per user (or on `force=1`, Check Again), and every write goes through P1's compare-and-set
-// (the registered GET side effect `billing_snapshot`). On `active` this route — never the DAL or a server component —
+// from lib/data/billing.ts `resolveActivation(viewer, query, {provider: true})`: the database first; the billing
+// provider only after 6 s, at most once per 5 s per user (or on `force=1`, Check Again), only for a checkout that is
+// the viewer's, and every write goes through P1's compare-and-set (the registered GET side effect `billing_snapshot`). On `active` this route — never the DAL or a server component —
 // sets the 120 s `rc_act` bridge cookie (WP-F's lib/onboarding/claim-cookie.ts) so middleware lets the member through
 // before Clerk's session token carries `md.entitled`.
 import { activationEndpoints } from "@repo/contracts/http/registry";
@@ -19,8 +19,8 @@ export const GET = route(activationEndpoints.activation, async (ctx) => {
   // auth "user": route() answered 401 already when there is no viewer.
   const viewer = ctx.viewer!;
   const deps = getRouteDeps();
-  const result = await resolveActivation(viewer, ctx.query, { dodo: true, now: ctx.now });
-  deps.telemetry.setTag("dodo", result.dodoCalled ? "yes" : "no");
+  const result = await resolveActivation(viewer, ctx.query, { provider: true, now: ctx.now });
+  deps.telemetry.setTag("provider_called", result.providerCalled ? "yes" : "no");
   if (result.via === "self_heal") deps.telemetry.distribution("activation.waited_ms", result.data.waitedMs, { via: "self_heal" });
   if (result.data.state !== "active") return result.data;
 

@@ -9,8 +9,8 @@
 // - Both feed the pure machine (activation-machine.ts); the hook acts on the phase it lands in: on success the Clerk
 //   session reloads (so `md.entitled` reaches the JWT; `rc_act` covers the gap), the socket token refreshes (the
 //   `ent` claim), `qk.me()` gets the entitlement, and the analytics event names how it got there.
-// - Check Again restarts the poller and asks the server with `force=1` (a Dodo lookup); a failing lookup leaves the
-//   page `stalled`.
+// - Check Again restarts the poller and asks the server with `force=1` (a billing provider lookup); a failing lookup
+//   leaves the page `stalled`.
 // The poller's start time and poll count live in a module map per query hash, so re-renders never restart it.
 import { useEffect, useReducer, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +21,7 @@ import { getRealtime } from "@/lib/realtime/connection";
 import { refreshRealtimeToken, useEntitlementEvents } from "@/lib/realtime/handlers/entitlement";
 import { POLL_STOP_MS, activationPollDelay, activationReducer, initMachine, type ActivationKind, type MachineState } from "./activation-machine";
 import { SESSION_RELOAD_CAP_MS, reloadClerkSession } from "./client";
-import { eventSourceOf, statusParamOf, trackBilling } from "./telemetry";
+import { eventSourceOf, trackBilling } from "./telemetry";
 
 /** How often the machine's clock ticks (the 12 s stall and the 3 s countdown). */
 const TICK_MS = 250;
@@ -45,11 +45,11 @@ function pollerFor(hash: string, now: number): Poller {
 
 export type UseActivationInput = {
   kind: ActivationKind;
-  /** The URL's Dodo return parameters (+ force). */
+  /** The URL's return parameter (the provider's `checkout_id`) (+ force). */
   params: ActivationQuery;
-  /** The RSC first paint (`getActivation(viewer, params, {dodo: false})`). */
+  /** The RSC first paint (`getActivation(viewer, params, {provider: false})`). */
   initial: ActivationData;
-  /** The URL is a checkout return (checkout=success, subscription_id or session_id). */
+  /** The URL is a checkout return (checkout=success, or the provider's checkout_id). */
   isReturn: boolean;
   /** The checkout's `source` URL parameter (analytics). */
   source: string | null;
@@ -60,7 +60,7 @@ export type UseActivationInput = {
 export type UseActivation = {
   state: MachineState;
   data: ActivationData;
-  /** Check Again (stalled): restarts the poller and forces a Dodo lookup. */
+  /** Check Again (stalled): restarts the poller and forces a provider lookup. */
   checkAgain: () => void;
   checking: boolean;
   pauseCountdown: () => void;
@@ -81,7 +81,6 @@ export function useActivation(input: UseActivationInput): UseActivation {
       now: mountedAt,
       initial: input.initial.state,
       initialReason: input.initial.reason,
-      urlStatusFailed: input.params.status === "failed",
       isReturn: input.isReturn,
     }),
   );
@@ -143,13 +142,14 @@ export function useActivation(input: UseActivationInput): UseActivation {
     return () => clearInterval(id);
   }, [ticking]);
 
-  // checkout_returned, once per mount.
+  // checkout_returned, once per mount (the provider sends no status hint: the event carries the source and the plan).
   const returned = useRef(false);
+  const plan = input.initial.plan ? (input.initial.plan.lifetime ? "lifetime" : input.initial.plan.interval === "year" ? "yearly" : "monthly") : undefined;
   useEffect(() => {
     if (returned.current || passive) return;
     returned.current = true;
-    trackBilling("checkout_returned", { status_param: statusParamOf(input.params.status), source });
-  }, [passive, input.params.status, source]);
+    trackBilling("checkout_returned", plan ? { source, plan } : { source });
+  }, [passive, source, plan]);
 
   // Phase effects (once per transition).
   const acted = useRef<string | null>(null);

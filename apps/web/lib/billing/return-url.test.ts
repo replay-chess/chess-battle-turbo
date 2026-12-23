@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { activationDestination, buildActivationReturnUrl, buildReturnUrl, isAllowedReturnPath, resolveAppOrigin, safeActivationPath } from "./return-url";
+import {
+  activationDestination,
+  buildActivationReturnUrl,
+  buildCheckoutBackUrl,
+  buildReturnUrl,
+  isAllowedReturnPath,
+  resolveAppOrigin,
+  safeActivationPath,
+} from "./return-url";
 
 const ORIGIN = "https://www.playchess.tech";
 
@@ -69,20 +77,27 @@ describe("buildReturnUrl", () => {
 });
 
 describe("resolveAppOrigin", () => {
-  it("uses the origin of DODO_PAYMENTS_RETURN_URL when set", () => {
-    assert.equal(
-      resolveAppOrigin(
-        { DODO_PAYMENTS_RETURN_URL: "http://localhost:3000/pricing?checkout=success" },
-        ORIGIN,
-      ),
-      "http://localhost:3000",
-    );
+  it("uses only the origin of BILLING_RETURN_ORIGIN when set (path, query and credentials dropped)", () => {
+    assert.equal(resolveAppOrigin({ BILLING_RETURN_ORIGIN: "http://localhost:3000/pricing?checkout=success" }, ORIGIN), "http://localhost:3000");
+    assert.equal(resolveAppOrigin({ BILLING_RETURN_ORIGIN: "https://dev.example.test" }, ORIGIN), "https://dev.example.test");
+    assert.equal(resolveAppOrigin({ BILLING_RETURN_ORIGIN: "https://user:pw@dev.example.test:8443/x" }, ORIGIN), "https://dev.example.test:8443");
   });
 
   it("falls back to the canonical site when unset or invalid", () => {
     assert.equal(resolveAppOrigin({}, ORIGIN), ORIGIN);
-    assert.equal(resolveAppOrigin({ DODO_PAYMENTS_RETURN_URL: "" }, ORIGIN), ORIGIN);
-    assert.equal(resolveAppOrigin({ DODO_PAYMENTS_RETURN_URL: "not a url" }, ORIGIN), ORIGIN);
+    assert.equal(resolveAppOrigin({ BILLING_RETURN_ORIGIN: "" }, ORIGIN), ORIGIN);
+    assert.equal(resolveAppOrigin({ BILLING_RETURN_ORIGIN: "not a url" }, ORIGIN), ORIGIN);
+  });
+
+  it("never turns a hostile value into an origin", () => {
+    for (const bad of ["javascript:alert(1)", "data:text/html,x", "//evil.com", "/\\evil.com", "/%2F%2Fevil.com", "file:///etc/passwd", "mailto:a@b.c"]) {
+      assert.equal(resolveAppOrigin({ BILLING_RETURN_ORIGIN: bad }, ORIGIN), ORIGIN, bad);
+    }
+    // CR/LF inside the value: the URL parser drops tab and newline characters, so a header can never be smuggled; the
+    // answer is always a bare origin.
+    const crlf = resolveAppOrigin({ BILLING_RETURN_ORIGIN: "https://dev.example.test\r\nSet-Cookie: x=1" }, ORIGIN);
+    assert.ok(!/[\r\n]/.test(crlf), crlf);
+    assert.equal(new URL(crlf).origin, crlf);
   });
 });
 
@@ -164,7 +179,22 @@ describe("buildActivationReturnUrl", () => {
   });
 
   it("drops open-redirect attempts and unlisted paths (no redirect_url)", () => {
-    for (const bad of ["//evil.com", "/\\evil.com", "https://evil.com/play", "/%2F%2Fevil.com", "/playground", "/admin", "/play\u0000x", "play", ""]) {
+    for (const bad of [
+      "//evil.com",
+      "/\\evil.com",
+      "https://evil.com/play",
+      "https://evil.com",
+      "/%2F%2Fevil.com",
+      "/playground",
+      "/admin",
+      "/play\u0000x",
+      "/play\r\nLocation: https://evil.com",
+      "/play%0d%0aSet-Cookie:x=1",
+      "javascript:alert(1)",
+      "/javascript:alert(1)",
+      "play",
+      "",
+    ]) {
       const url = new URL(buildActivationReturnUrl("pricing", bad, ORIGIN, v3));
       assert.equal(url.origin, ORIGIN, bad);
       assert.equal(url.searchParams.get("redirect_url"), null, bad);
@@ -173,6 +203,26 @@ describe("buildActivationReturnUrl", () => {
       new URL(buildActivationReturnUrl("paywall", "/checkout/activating?redirect_url=%2F%2Fevil.com", ORIGIN, v3)).searchParams.get("redirect_url"),
       null,
     );
+  });
+});
+
+describe("buildCheckoutBackUrl", () => {
+  it("the provider page's back link: the onboarding plan step (v3) or /onboarding, else /pricing; never a provider parameter", () => {
+    assert.equal(buildCheckoutBackUrl("onboarding", ORIGIN, { onboardingV3: true, plan: "yearly" }), `${ORIGIN}/onboarding/plan?plan=yearly`);
+    assert.equal(buildCheckoutBackUrl("onboarding", ORIGIN, { onboardingV3: false, plan: "monthly" }), `${ORIGIN}/onboarding?plan=monthly`);
+    for (const source of ["pricing", "paywall", "renew"] as const) {
+      assert.equal(buildCheckoutBackUrl(source, ORIGIN, { onboardingV3: true, plan: "monthly" }), `${ORIGIN}/pricing?plan=monthly`, source);
+    }
+    assert.equal(buildCheckoutBackUrl("pricing", ORIGIN, { onboardingV3: true, plan: "lifetime" }), `${ORIGIN}/pricing`, "lifetime has no picker value");
+  });
+});
+
+describe("buildActivationReturnUrl (lifetime)", () => {
+  it("carries plan=lifetime and adds no provider parameter (the adapter appends its checkout id)", () => {
+    const url = new URL(buildActivationReturnUrl("pricing", "/games", ORIGIN, { onboardingV3: true, plan: "lifetime" }));
+    assert.equal(url.pathname, "/checkout/activating");
+    assert.equal(url.searchParams.get("plan"), "lifetime");
+    assert.deepEqual([...url.searchParams.keys()].sort(), ["checkout", "plan", "redirect_url", "source"]);
   });
 });
 
@@ -185,7 +235,7 @@ describe("safeActivationPath", () => {
   });
 
   it("rejects everything else", () => {
-    for (const bad of [null, undefined, "", "games", "//x", "/\\x", "/a/b", "/games%2F..%2Fadmin", "/pricingx", "/api/checkout"]) {
+    for (const bad of [null, undefined, "", "games", "//x", "/\\x", "/a/b", "/games%2F..%2Fadmin", "/pricingx", "/api/checkout", "javascript:alert(1)", "/games\nx", "https://evil.com"]) {
       assert.equal(safeActivationPath(bad), null, String(bad));
     }
   });

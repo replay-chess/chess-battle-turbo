@@ -1,9 +1,9 @@
 "use client";
 
 // Activating `/onboarding/activating` (phase-04 plan §4.7, §5.4, §5.6, §8.5; V3OnbActivating, V3iPhoneOnbActivating,
-// V3iPadOnbActivating). Dodo returns here (`?checkout=success&plan=…`, Dodo appends `subscription_id`, `status`).
+// V3iPadOnbActivating). The billing provider returns here (`?checkout=success&plan=…`, plus its `checkout_id`).
 // States: `polling` (eyebrow "Confirming your card", spinner, indeterminate bar; "Continue in Background" → Done),
-// `stalled` (12 s: "Contact Support" + "Check Again", a forced Dodo lookup; polling continues) and `success`
+// `stalled` (12 s: "Contact Support" + "Check Again", a forced provider lookup; polling continues) and `success`
 // ("Active", "Continue" → Done). Not drawn: `failed` → replace to `/onboarding/plan?status=failed&plan=…`.
 //
 // The state card is WP-D's ActivationCard (kind "onboarding"), drawn bare inside the panel as the board does; its

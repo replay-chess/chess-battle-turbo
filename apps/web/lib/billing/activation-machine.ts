@@ -2,7 +2,7 @@
 // (useActivation.ts) feeds it server answers, socket events and clock ticks, and acts on the phase it lands in.
 //
 //   polling ──SERVER active / SOCKET_ENTITLED──▶ success      (session reload, socket token refresh, analytics `via`)
-//   polling ──SERVER failed / URL_STATUS_FAILED──▶ failed     (onboarding: replace to plan with ?status=failed)
+//   polling ──SERVER failed──▶ failed                         (onboarding: replace to plan with ?status=failed)
 //   polling ──TICK at STALLED_AFTER_MS (12 s)──▶ stalled      (polling continues)
 //   stalled ──SERVER active / SOCKET_ENTITLED──▶ success
 //   stalled ──CHECK_AGAIN──▶ polling                          (refetch with force=1; the stalled timer restarts)
@@ -10,7 +10,8 @@
 //   any     ──POLL_STOPPED (180 s)──▶ unchanged phase          (the UI keeps `stalled`; Check Again restarts the poller)
 //
 // Checkout only: `success` starts COUNTDOWN_MS (3 s) to the destination, paused while the card has focus or hover.
-// Times are epoch ms supplied by the caller.
+// Times are epoch ms supplied by the caller. Failure comes only from the server (a recorded decline, or the provider's
+// own checkout read): the return URL carries no status hint (a declined card stays on the provider's page).
 
 export const STALLED_AFTER_MS = 12_000;
 export const FAILED_GRACE_MS = 30_000;
@@ -31,7 +32,7 @@ export type MachineState = {
   stalledFrom: number;
   /** When `failed` was entered (the 30 s grace window). */
   failedAt: number | null;
-  failReason: "declined" | "cancelled" | "url_status" | null;
+  failReason: "declined" | "cancelled" | null;
   via: SuccessVia | null;
   /** True once the 180 s poller gave up (Check Again restarts it). */
   pollStopped: boolean;
@@ -47,7 +48,6 @@ export type MachineEvent =
   | { type: "SERVER"; state: "pending" | "active" | "failed"; reason?: "declined" | "cancelled" | null; selfHeal?: boolean; at: number }
   | { type: "SOCKET_ENTITLED"; at: number }
   | { type: "SOCKET_PAYMENT_FAILED"; at: number }
-  | { type: "URL_STATUS_FAILED"; at: number }
   | { type: "TICK"; at: number }
   | { type: "CHECK_AGAIN"; at: number }
   | { type: "POLL_STOPPED"; at: number }
@@ -57,12 +57,10 @@ export type MachineEvent =
 export type MachineInit = {
   kind: ActivationKind;
   now: number;
-  /** The RSC first paint's answer (`getActivation(..., {dodo: false})`). */
+  /** The RSC first paint's answer (`getActivation(..., {provider: false})`). */
   initial: "pending" | "active" | "failed";
   initialReason?: "declined" | "cancelled" | null;
-  /** Dodo's `?status=failed` (a hint the client may act on: it only ever shows the failure copy). */
-  urlStatusFailed: boolean;
-  /** The URL is a checkout return (`checkout=success`, `subscription_id` or `session_id`). */
+  /** The URL is a checkout return (`checkout=success`, or the provider's `checkout_id`). */
   isReturn: boolean;
 };
 
@@ -91,7 +89,6 @@ export function initMachine(init: MachineInit): MachineState {
   };
   if (init.initial === "active") return succeed({ ...base, alreadyMember: !init.isReturn }, "already", init.now);
   if (init.initial === "failed") return fail(base, init.initialReason ?? "declined", init.now);
-  if (init.urlStatusFailed) return fail(base, "url_status", init.now);
   return base;
 }
 
@@ -122,8 +119,6 @@ export function activationReducer(s: MachineState, e: MachineEvent): MachineStat
     case "SOCKET_PAYMENT_FAILED":
       // The socket only says "refetch": the server decides (a failure older than this checkout is not this checkout's).
       return s;
-    case "URL_STATUS_FAILED":
-      return s.phase === "polling" || s.phase === "stalled" ? fail(s, "url_status", e.at) : s;
     case "TICK": {
       if (s.phase === "polling" && e.at - s.stalledFrom >= STALLED_AFTER_MS) return { ...s, phase: "stalled" };
       if (s.phase === "success") return tickCountdown(s, e.at);

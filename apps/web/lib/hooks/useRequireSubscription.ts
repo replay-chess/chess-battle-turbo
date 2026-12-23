@@ -33,11 +33,11 @@ export interface UseRequireSubscriptionReturn extends UseRequireAuthReturn {
  *
  * When the page is a checkout return (`?checkout=success`) the plan may still be
  * activating: a negative answer hands the visitor to `/checkout/activating`
- * (phase-04 plan 4.9), which confirms the activation (socket + poll + Dodo
- * self-heal) and then comes back here. This hook no longer polls.
+ * (phase-04 plan 4.9), which confirms the activation (socket + poll + billing
+ * provider self-heal) and then comes back here. This hook no longer polls.
  */
 
-/** `/checkout/activating` for a gated page's checkout return: the Dodo parameters kept, the page as redirect_url. */
+/** `/checkout/activating` for a gated page's checkout return: the return parameters kept, the page as redirect_url. */
 export function activationHandOff(pathname: string, search: string): string {
   const params = new URLSearchParams(search);
   const out = new URLSearchParams();

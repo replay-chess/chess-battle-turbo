@@ -1,22 +1,24 @@
 // Phase-04 plan 7.5.1, 8.4, 12.3 ("Checkout: trial for an eligible user, none for a ledger hit (email), none for a
 // verified-handle hit, still offered for an unverified-handle hit; onboardingStep advanced only for source:
-// onboarding; return URL per source") at the logic level, with fake dependencies. The SQL runs on Postgres in
-// test/api/billing.contract.int.test.ts.
+// onboarding; return URL per source") at the logic level, against the in-memory billing provider (the neutral
+// interface; no real provider, no Postgres), plus the lifetime rules (docs/decisions.md "Billing provider"). The SQL
+// runs on Postgres in test/api/billing.contract.int.test.ts.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiError } from "@/lib/api/api-error";
 import { viewerFixture } from "@/test/helpers/route-harness";
-import { startCheckout, type CheckoutDeps, type CheckoutRecord, type CheckoutUser } from "./checkout";
-import { DodoBaseUrlRefusedError } from "./dodo-env";
-import type { CheckoutSessionInput, DodoApi } from "./dodo-api";
+import { PAYMENT_UPDATE_PATH, startCheckout, type CheckoutDeps, type CheckoutRecord, type CheckoutUser } from "./checkout";
+import { createMemoryProvider } from "./providers/memory";
+import { BillingConfigError, BillingProviderError, type BillingProvider, type CheckoutInput, type CheckoutSnapshot, type SubscriptionSnapshot } from "./providers/types";
 import { enforcedHashes, type LedgerHandle } from "./trial-ledger";
 
 const NOW = new Date("2026-11-05T12:00:00.000Z");
 const PEPPER = "checkout-test-pepper-0123456789abcdef";
 const nonMember = viewerFixture({
   entitlement: { member: false, entitled: false, state: "none", status: null, planKey: null, interval: null, priceCents: null, trial: { eligible: true } },
-  billing: { dodoCustomerId: null, subscriptionId: null },
+  billing: { billingCustomerId: null, subscriptionId: null },
 });
+const subscriber = viewerFixture();
 
 function user(over: Partial<CheckoutUser> = {}): CheckoutUser {
   return {
@@ -26,39 +28,58 @@ function user(over: Partial<CheckoutUser> = {}): CheckoutUser {
     trialEndsAt: null,
     subscriptionId: null,
     subscriptionStatus: null,
-    dodoCustomerId: null,
+    billingCustomerId: null,
+    planInterval: null,
     handles: [],
     ...over,
   };
 }
 
+const CHECKOUT_URL = "https://pay.example.invalid/chk_1";
+
 type Seen = {
-  sessions: CheckoutSessionInput[];
+  sessions: CheckoutInput[];
   records: CheckoutRecord[];
   reuses: { userId: bigint; source: string; at: Date }[];
   lists: string[];
+  retrieves: string[];
   hits: string[];
   warns: string[];
 };
 
-/** Ledger: a set of email hashes and handle hashes, probed exactly like LEDGER_PROBE_SQL (email OR verified handles). */
-function deps(u: CheckoutUser | null, options: Partial<CheckoutDeps> & { ledger?: { emails?: string[]; handles?: string[] }; api?: Partial<DodoApi> | null } = {}) {
+function checkout(state: CheckoutSnapshot["state"], id = "chk_first"): CheckoutSnapshot {
+  return { sessionId: id, state, customerId: null, customerRef: null, productId: null, metadata: {}, subscriptionId: null, orderId: null, providerTime: null };
+}
+
+function sub(status: SubscriptionSnapshot["status"]): SubscriptionSnapshot {
+  return {
+    subscriptionId: "sub_1", customerId: "cus_1", customerRef: null, customerEmail: null, productId: "mem_monthly", status, providerStatus: status,
+    currentPeriodEnd: null, currentPeriodStart: null, cancelAtPeriodEnd: false, createdAt: null, endedAt: null, interval: "month", trial: null,
+    providerTime: null, metadata: {},
+  };
+}
+
+/**
+ * The in-memory provider with the checkout methods observed (and overridable). Ledger: a set of email hashes and
+ * handle hashes, probed exactly like LEDGER_PROBE_SQL (email OR verified handles).
+ */
+function deps(
+  u: CheckoutUser | null,
+  options: Partial<CheckoutDeps> & { ledger?: { emails?: string[]; handles?: string[] }; api?: Partial<BillingProvider> | null } = {},
+) {
   const { ledger, api: apiOver, ...over } = options;
-  const seen: Seen = { sessions: [], records: [], reuses: [], lists: [], hits: [], warns: [] };
-  const api: DodoApi = {
-    createCheckoutSession: async (input) => (seen.sessions.push(input), { sessionId: "cks_1", checkoutUrl: "https://test.checkout.dodopayments.com/cks_1" }),
+  const seen: Seen = { sessions: [], records: [], reuses: [], lists: [], retrieves: [], hits: [], warns: [] };
+  const memory = createMemoryProvider();
+  const provider: BillingProvider = {
+    ...memory,
+    createCheckout: async (input) => (seen.sessions.push(input), { sessionId: "chk_1", checkoutUrl: CHECKOUT_URL }),
     listSubscriptions: async (id) => (seen.lists.push(id), []),
-    retrieveSubscription: async () => {
-      throw new Error("unused");
-    },
-    retrieveCheckoutSession: async () => ({ paymentStatus: null }),
-    cancelAtNextBillingDate: async () => {},
+    retrieveCheckout: async (id) => (seen.retrieves.push(id), checkout("open", id)),
     ...apiOver,
   };
   const d: CheckoutDeps = {
     readUser: async () => u,
-    dodo: async () => (apiOver === null ? null : api),
-    productId: async (plan) => `pdt_${plan}`,
+    provider: () => (apiOver === null ? null : provider),
     checkLedger: async ({ email, handles }) => {
       const { emailHash, handleHashes } = enforcedHashes(email, handles, PEPPER);
       if (ledger?.emails?.includes(emailHash)) return { hit: true, kind: "email" };
@@ -83,31 +104,45 @@ async function rejectsWith(p: Promise<unknown>, code: string) {
 }
 
 describe("startCheckout", () => {
-  it("an eligible user gets the 7-day trial, chargeDate = now + 7 d, a session with the users-row email and metadata", async () => {
+  it("an eligible user gets the 7-day trial, chargeDate = now + 7 d, a session with the users-row email, our reference and metadata", async () => {
     const { d, seen } = deps(user());
     const out = await startCheckout(nonMember, body(), NOW, d);
     assert.deepEqual(out, {
-      checkoutUrl: "https://test.checkout.dodopayments.com/cks_1",
-      sessionId: "cks_1",
+      checkoutUrl: CHECKOUT_URL,
+      sessionId: "chk_1",
+      plan: "monthly",
       trial: true,
       chargeDate: "2026-11-12T12:00:00.000Z",
-      priceCents: 499,
+      priceCents: 500,
       currency: "USD",
       interval: "month",
     });
     const s = seen.sessions[0]!;
-    assert.deepEqual(s.customer, { email: "fresh@example.test", name: "Fresh Player" });
-    assert.equal(s.trialDays, 7);
-    // regression: D5: Clerk's placeholder never reaches Dodo (it locks the checkout's Full Name to what we send).
+    assert.deepEqual(
+      [s.productKey, s.productId, s.customerRef, s.customerId, s.email, s.name, s.trial, s.theme],
+      ["monthly", "mem_monthly", "cviewer00000000000000000000", null, "fresh@example.test", "Fresh Player", true, "system"],
+    );
+    // Minimisation: no Clerk id in the provider's metadata.
+    assert.deepEqual(s.metadata, { userRef: "cviewer00000000000000000000", plan: "monthly", trial: "yes", source: "pricing" });
+    // regression: D5: Clerk's placeholder never reaches the provider (it locks the checkout's name to what we send).
     const anon = deps({ ...user(), name: "Anonymous User" });
     await startCheckout(nonMember, body(), NOW, anon.d);
-    assert.deepEqual(anon.seen.sessions[0]!.customer, { email: "fresh@example.test", name: undefined });
-    assert.equal(s.productId, "pdt_monthly");
-    assert.deepEqual(s.metadata, { clerkUserId: "user_fixture", userRef: "cviewer00000000000000000000", plan: "monthly", trial: "yes", source: "pricing" });
+    assert.equal(anon.seen.sessions[0]!.name, null);
     assert.deepEqual(seen.records, [
-      { userId: 1n, sessionId: "cks_1", plan: "monthly", at: NOW, source: "pricing", trial: true, checkoutUrl: "https://test.checkout.dodopayments.com/cks_1" },
+      { userId: 1n, sessionId: "chk_1", plan: "monthly", at: NOW, source: "pricing", trial: true, checkoutUrl: CHECKOUT_URL },
     ]);
-    assert.deepEqual(seen.lists, [], "no Dodo customer: no live guard call");
+    assert.deepEqual(seen.lists, [], "no provider customer: no live guard call");
+  });
+
+  it("the success URL carries no provider parameter and the back link is allow-listed on our origin", async () => {
+    const { d, seen } = deps(user());
+    await startCheckout(nonMember, body({ source: "paywall", returnPath: "/review/cabc" }), NOW, d);
+    const success = new URL(seen.sessions[0]!.successUrl);
+    assert.deepEqual([...success.searchParams.keys()].sort(), ["checkout", "plan", "redirect_url", "source"]);
+    assert.equal(seen.sessions[0]!.returnUrl, "https://dev.example.test/pricing?plan=monthly");
+    const onb = deps(user());
+    await startCheckout(nonMember, body({ source: "onboarding", plan: "yearly" }), NOW, onb.d);
+    assert.equal(onb.seen.sessions[0]!.returnUrl, "https://dev.example.test/onboarding/plan?plan=yearly");
   });
 
   it("a ledger hit on the email (a +tag does not dodge it): no trial, the fraud signal fires", async () => {
@@ -116,7 +151,7 @@ describe("startCheckout", () => {
     const out = await startCheckout(nonMember, body(), NOW, d);
     assert.equal(out.trial, false);
     assert.equal(out.chargeDate, null);
-    assert.equal(seen.sessions[0]!.trialDays, null);
+    assert.equal(seen.sessions[0]!.trial, false);
     assert.equal(seen.sessions[0]!.metadata.trial, "no");
     assert.deepEqual(seen.hits, ["email"]);
   });
@@ -148,15 +183,16 @@ describe("startCheckout", () => {
   it("the return URL by source: onboarding (v3 on) → /onboarding/activating, else /checkout/activating", async () => {
     const onb = deps(user());
     await startCheckout(nonMember, body({ source: "onboarding" }), NOW, onb.d);
-    assert.equal(new URL(onb.seen.sessions[0]!.returnUrl).pathname, "/onboarding/activating");
+    assert.equal(new URL(onb.seen.sessions[0]!.successUrl).pathname, "/onboarding/activating");
     const legacyOnb = deps(user(), { onboardingV3: async () => false });
     await startCheckout(nonMember, body({ source: "onboarding", returnPath: "/onboarding?plan=monthly" }), NOW, legacyOnb.d);
-    const legacyUrl = new URL(legacyOnb.seen.sessions[0]!.returnUrl);
+    const legacyUrl = new URL(legacyOnb.seen.sessions[0]!.successUrl);
     assert.equal(legacyUrl.pathname, "/checkout/activating");
     assert.equal(legacyUrl.searchParams.get("redirect_url"), "/onboarding?plan=monthly");
+    assert.equal(legacyOnb.seen.sessions[0]!.returnUrl, "https://dev.example.test/onboarding?plan=monthly");
     const paywall = deps(user());
     await startCheckout(nonMember, body({ source: "paywall", returnPath: "/review/cabc", plan: "yearly", theme: "dark" }), NOW, paywall.d);
-    const url = new URL(paywall.seen.sessions[0]!.returnUrl);
+    const url = new URL(paywall.seen.sessions[0]!.successUrl);
     assert.equal(url.origin, "https://dev.example.test");
     assert.equal(url.pathname, "/checkout/activating");
     assert.equal(url.searchParams.get("redirect_url"), "/review/cabc");
@@ -165,56 +201,104 @@ describe("startCheckout", () => {
     assert.equal(paywall.seen.records[0]!.source, "paywall");
   });
 
-  it("an entitled viewer → 409 already_subscribed before any read", async () => {
+  it("an entitled viewer → 409 already_subscribed for monthly / yearly, before any read", async () => {
     let reads = 0;
     const { d } = deps(user(), { readUser: async () => (reads++, user()) });
-    await rejectsWith(startCheckout(viewerFixture(), body(), NOW, d), "already_subscribed");
+    await rejectsWith(startCheckout(subscriber, body(), NOW, d), "already_subscribed");
+    await rejectsWith(startCheckout(subscriber, body({ plan: "yearly" }), NOW, d), "already_subscribed");
     assert.equal(reads, 0);
   });
 
-  it("the live guard runs only for a customer with a non-terminal status: active → 409, on_hold → 402", async () => {
-    const lapsed = user({ dodoCustomerId: "cus_1", subscriptionId: "sub_old", subscriptionStatus: "expired", trialStartedAt: new Date(0) });
-    const quiet = deps(lapsed, { api: { listSubscriptions: async () => [{ status: "active" } as never] } });
-    await startCheckout(nonMember, body(), NOW, quiet.d);
-    assert.deepEqual(quiet.seen.lists, [], "terminal status: no Dodo call");
-    assert.deepEqual(quiet.seen.sessions[0]!.customer, { customerId: "cus_1" });
+  it("lifetime: no trial (never trialOfferedAt), no ledger probe, chargeDate and interval null, the lifetime product", async () => {
+    let probes = 0;
+    const { d, seen } = deps(user(), { checkLedger: async () => (probes++, { hit: false, kind: null }) });
+    const out = await startCheckout(nonMember, body({ plan: "lifetime" }), NOW, d);
+    assert.deepEqual(out, { checkoutUrl: CHECKOUT_URL, sessionId: "chk_1", plan: "lifetime", trial: false, chargeDate: null, priceCents: 20000, currency: "USD", interval: null });
+    const s = seen.sessions[0]!;
+    assert.deepEqual([s.productKey, s.productId, s.trial, s.metadata.trial, s.metadata.plan], ["lifetime", "mem_lifetime", false, "no", "lifetime"]);
+    assert.equal(s.returnUrl, "https://dev.example.test/pricing");
+    assert.equal(new URL(s.successUrl).searchParams.get("plan"), "lifetime");
+    assert.deepEqual([seen.records[0]!.plan, seen.records[0]!.trial], ["lifetime", false], "trial false: CHECKOUT_RECORD_SQL keeps trialOfferedAt");
+    assert.equal(probes, 0);
+  });
 
-    const pending = user({ dodoCustomerId: "cus_1", subscriptionStatus: "on_hold", subscriptionId: "sub_1" });
-    await rejectsWith(startCheckout(nonMember, body(), NOW, deps(pending, { api: { listSubscriptions: async () => [{ status: "active" } as never] } }).d), "already_subscribed");
-    await rejectsWith(startCheckout(nonMember, body(), NOW, deps(pending, { api: { listSubscriptions: async () => [{ status: "on_hold" } as never] } }).d), "payment_update_required");
+  it("an entitled subscriber may buy lifetime (no live guard: the grant cancels the subscription); a lifetime member may buy nothing", async () => {
+    const row = user({ billingCustomerId: "cus_1", subscriptionId: "sub_1", subscriptionStatus: "active", planInterval: "month", trialStartedAt: new Date(0) });
+    const ok = deps(row, { api: { listSubscriptions: async () => [sub("active")] } });
+    const out = await startCheckout(subscriber, body({ plan: "lifetime" }), NOW, ok.d);
+    assert.deepEqual([out.plan, out.trial, ok.seen.sessions[0]!.customerId], ["lifetime", false, "cus_1"]);
+    assert.deepEqual(ok.seen.lists, [], "the live guard is for subscriptions only");
+    const lifetimeRow = user({ billingCustomerId: "cus_1", subscriptionId: "ord_1", subscriptionStatus: "active", planInterval: "lifetime" });
+    for (const plan of ["monthly", "yearly", "lifetime"] as const) {
+      const t = deps(lifetimeRow);
+      await rejectsWith(startCheckout(subscriber, body({ plan }), NOW, t.d), "already_subscribed");
+      assert.equal(t.seen.sessions.length, 0, plan);
+    }
+    // A revoked lifetime (not entitled any more) may buy again.
+    const revoked = deps({ ...lifetimeRow, subscriptionStatus: "cancelled" });
+    assert.equal((await startCheckout(nonMember, body({ plan: "lifetime" }), NOW, revoked.d)).plan, "lifetime");
+  });
+
+  it("the live guard runs only for a customer with a non-terminal status: active → 409, on_hold / past_due → 402 with the portal path", async () => {
+    const lapsed = user({ billingCustomerId: "cus_1", subscriptionId: "sub_old", subscriptionStatus: "expired", trialStartedAt: new Date(0) });
+    const quiet = deps(lapsed, { api: { listSubscriptions: async () => [sub("active")] } });
+    await startCheckout(nonMember, body(), NOW, quiet.d);
+    assert.deepEqual(quiet.seen.lists, [], "terminal status: no provider call");
+    assert.equal(quiet.seen.sessions[0]!.customerId, "cus_1");
+
+    const pending = user({ billingCustomerId: "cus_1", subscriptionStatus: "on_hold", subscriptionId: "sub_1" });
+    await rejectsWith(startCheckout(nonMember, body(), NOW, deps(pending, { api: { listSubscriptions: async () => [sub("active")] } }).d), "already_subscribed");
+    for (const status of ["on_hold", "past_due"] as const) {
+      await assert.rejects(startCheckout(nonMember, body(), NOW, deps(pending, { api: { listSubscriptions: async () => [sub(status)] } }).d), (err: unknown) => {
+        assert.ok(err instanceof ApiError && err.code === "payment_update_required");
+        assert.deepEqual(err.details, { portalUrl: PAYMENT_UPDATE_PATH });
+        return true;
+      });
+    }
     const unreachable = deps(pending, {
       api: {
         listSubscriptions: async () => {
-          throw new Error("down");
+          throw new BillingProviderError("down", "unavailable", 503);
         },
       },
     });
-    assert.equal((await startCheckout(nonMember, body(), NOW, unreachable.d)).sessionId, "cks_1", "a guard failure never blocks a checkout");
+    assert.equal((await startCheckout(nonMember, body(), NOW, unreachable.d)).sessionId, "chk_1", "a guard failure never blocks a checkout");
     assert.deepEqual(unreachable.seen.warns, ["billing.checkout_guard_unreachable"]);
   });
 
-  it("regression: concurrent-paid-checkout (FIX-1): a checkout already paid in another tab blocks a second session; an open or failed one does not", async () => {
-    const pending = { pendingCheckoutSessionId: "cks_first", pendingCheckoutAt: new Date(NOW.getTime() - 60_000) };
-    const lapsed = user({ trialStartedAt: new Date("2026-01-01T00:00:00Z"), subscriptionId: "sub_old", subscriptionStatus: "expired", dodoCustomerId: "cus_1", ...pending });
-    const asked: string[] = [];
-    const paid = deps(lapsed, { api: { retrieveCheckoutSession: async (id) => (asked.push(id), { paymentStatus: "succeeded" }) } });
+  it("regression: concurrent-paid-checkout (FIX-1): a checkout already paid in another tab blocks a second session; an open, failed or expired one does not", async () => {
+    const pending = { pendingCheckoutSessionId: "chk_first", pendingCheckoutAt: new Date(NOW.getTime() - 60_000) };
+    const lapsed = user({ trialStartedAt: new Date("2026-01-01T00:00:00Z"), subscriptionId: "sub_old", subscriptionStatus: "expired", billingCustomerId: "cus_1", ...pending });
+    const paid = deps(lapsed, { api: { retrieveCheckout: async (id) => checkout("paid", id) } });
     await rejectsWith(startCheckout(nonMember, body(), NOW, paid.d), "already_subscribed");
-    assert.deepEqual(asked, ["cks_first"]);
-    assert.equal(paid.seen.sessions.length, 0, "no second Dodo session, so no second charge");
-    for (const status of [null, "failed", "cancelled"]) {
-      const open = deps(lapsed, { api: { retrieveCheckoutSession: async () => ({ paymentStatus: status }) } });
+    assert.equal(paid.seen.sessions.length, 0, "no second provider session, so no second charge");
+    for (const state of ["open", "failed", "expired"] as const) {
+      const asked: string[] = [];
+      const open = deps(lapsed, { api: { retrieveCheckout: async (id) => (asked.push(id), checkout(state, id)) } });
       await startCheckout(nonMember, body(), NOW, open.d);
-      assert.equal(open.seen.sessions.length, 1, `retry after ${status}`);
+      assert.deepEqual(asked, ["chk_first"]);
+      assert.equal(open.seen.sessions.length, 1, `retry after ${state}`);
     }
-    // Older than the 30-minute pending window, or Dodo unreachable: not asked / not blocking.
-    const old = deps(user({ pendingCheckoutSessionId: "cks_old", pendingCheckoutAt: new Date(NOW.getTime() - 31 * 60_000) }), {
-      api: { retrieveCheckoutSession: async () => ({ paymentStatus: "succeeded" }) },
+    // Older than the 30-minute pending window, or the provider unreachable: not asked / not blocking.
+    const old = deps(user({ pendingCheckoutSessionId: "chk_old", pendingCheckoutAt: new Date(NOW.getTime() - 31 * 60_000) }), {
+      api: { retrieveCheckout: async (id) => checkout("paid", id) },
     });
     await startCheckout(nonMember, body(), NOW, old.d);
     assert.equal(old.seen.sessions.length, 1);
-    const down = deps(user(pending), { api: { retrieveCheckoutSession: async () => Promise.reject(new Error("timeout")) } });
+    const down = deps(user(pending), { api: { retrieveCheckout: async () => Promise.reject(new BillingProviderError("t", "timeout")) } });
     await startCheckout(nonMember, body(), NOW, down.d);
     assert.deepEqual([down.seen.sessions.length, down.seen.warns], [1, ["billing.checkout_paid_guard_unreachable"]]);
+  });
+
+  it("a paid subscription session does not block a lifetime checkout; a paid lifetime session blocks everything", async () => {
+    const at = new Date(NOW.getTime() - 60_000);
+    const subPaid = user({ pendingCheckoutSessionId: "chk_sub", pendingCheckoutPlan: "monthly", pendingCheckoutAt: at, billingCustomerId: "cus_1" });
+    const t = deps(subPaid, { api: { retrieveCheckout: async (id) => checkout("paid", id) } });
+    assert.equal((await startCheckout(nonMember, body({ plan: "lifetime" }), NOW, t.d)).plan, "lifetime");
+    const lifePaid = { ...subPaid, pendingCheckoutSessionId: "chk_life", pendingCheckoutPlan: "lifetime" };
+    for (const plan of ["monthly", "lifetime"] as const) {
+      await rejectsWith(startCheckout(nonMember, body({ plan }), NOW, deps(lifePaid, { api: { retrieveCheckout: async (id) => checkout("paid", id) } }).d), "already_subscribed");
+    }
   });
 
   // regression: two-tab-trial (FIX-2, billing review round 2): a second tab opened a second trial session for the same
@@ -223,79 +307,94 @@ describe("startCheckout", () => {
   it("a second checkout for the same plan within 30 min reuses the open session: same page, same trial, no new session", async () => {
     const at = new Date(NOW.getTime() - 60_000);
     const tabA = {
-      pendingCheckoutSessionId: "cks_A",
+      pendingCheckoutSessionId: "chk_A",
       pendingCheckoutPlan: "monthly",
-      pendingCheckoutUrl: "https://test.checkout.dodopayments.com/session/cks_A",
+      pendingCheckoutUrl: "https://pay.example.invalid/session/chk_A",
       pendingCheckoutAt: at,
       trialOfferedAt: at,
     };
-    for (const status of [null, "requires_payment_method", "processing"]) {
+    for (const state of ["open", "processing"] as const) {
       const asked: string[] = [];
-      const b = deps(user(tabA), { api: { retrieveCheckoutSession: async (id) => (asked.push(id), { paymentStatus: status }) } });
+      const b = deps(user(tabA), { api: { retrieveCheckout: async (id) => (asked.push(id), checkout(state, id)) } });
       const out = await startCheckout(nonMember, body({ source: "onboarding" }), NOW, b.d);
-      assert.deepEqual(asked, ["cks_A"], "one Dodo read");
-      assert.equal(b.seen.sessions.length, 0, `no second session (${status})`);
+      assert.deepEqual(asked, ["chk_A"], "one provider read");
+      assert.equal(b.seen.sessions.length, 0, `no second session (${state})`);
       assert.deepEqual(b.seen.records, [], "the session's own record is kept (the window never extends itself)");
       assert.deepEqual(b.seen.reuses, [{ userId: nonMember.id, source: "onboarding", at: NOW }]);
-      assert.equal(out.sessionId, "cks_A");
+      assert.equal(out.sessionId, "chk_A");
       assert.equal(out.checkoutUrl, tabA.pendingCheckoutUrl);
+      assert.equal(out.plan, "monthly");
       assert.equal(out.trial, true, "the trial tab A offered");
       assert.equal(out.chargeDate, new Date(at.getTime() + 7 * 86_400_000).toISOString(), "counted from tab A's session");
     }
     // Tab A offered no trial (a ledger hit): the reuse says so too.
-    const paidA = deps(user({ ...tabA, trialOfferedAt: null }), { api: { retrieveCheckoutSession: async () => ({ paymentStatus: null }) } });
+    const paidA = deps(user({ ...tabA, trialOfferedAt: null }));
     const noTrial = await startCheckout(nonMember, body(), NOW, paidA.d);
-    assert.deepEqual([noTrial.sessionId, noTrial.trial, noTrial.chargeDate], ["cks_A", false, null]);
+    assert.deepEqual([noTrial.sessionId, noTrial.trial, noTrial.chargeDate], ["chk_A", false, null]);
+    // A lifetime session is reused for lifetime, never with a trial.
+    const life = deps(user({ ...tabA, pendingCheckoutPlan: "lifetime" }));
+    const again = await startCheckout(nonMember, body({ plan: "lifetime" }), NOW, life.d);
+    assert.deepEqual([again.sessionId, again.trial, again.chargeDate, again.interval], ["chk_A", false, null, null]);
   });
 
-  it("a new session instead when the plan differs, the session failed or was cancelled, it is older than 30 min, or its page is unknown", async () => {
+  it("a new session instead when the product differs, the session failed or expired, it is older than 30 min, or its page is unknown", async () => {
     const at = new Date(NOW.getTime() - 60_000);
-    const tabA = { pendingCheckoutSessionId: "cks_A", pendingCheckoutPlan: "monthly", pendingCheckoutUrl: "https://x.test/cks_A", pendingCheckoutAt: at, trialOfferedAt: at };
-    const cases: [string, Partial<CheckoutUser>, string | null, "monthly" | "yearly"][] = [
-      ["the other plan", tabA, null, "yearly"],
+    const tabA = { pendingCheckoutSessionId: "chk_A", pendingCheckoutPlan: "monthly", pendingCheckoutUrl: "https://x.test/chk_A", pendingCheckoutAt: at, trialOfferedAt: at };
+    const cases: [string, Partial<CheckoutUser>, CheckoutSnapshot["state"], "monthly" | "yearly" | "lifetime"][] = [
+      ["the other plan", tabA, "open", "yearly"],
+      ["lifetime after a monthly session", tabA, "open", "lifetime"],
       ["a failed session", tabA, "failed", "monthly"],
-      ["a cancelled session", tabA, "cancelled", "monthly"],
-      ["31 minutes old", { ...tabA, pendingCheckoutAt: new Date(NOW.getTime() - 31 * 60_000) }, null, "monthly"],
-      ["no stored page (a row from before m4r)", { ...tabA, pendingCheckoutUrl: null }, null, "monthly"],
+      ["an expired session", tabA, "expired", "monthly"],
+      ["31 minutes old", { ...tabA, pendingCheckoutAt: new Date(NOW.getTime() - 31 * 60_000) }, "open", "monthly"],
+      ["no stored page (a row from before m4r)", { ...tabA, pendingCheckoutUrl: null }, "open", "monthly"],
     ];
-    for (const [name, over, status, plan] of cases) {
-      const t = deps(user(over), { api: { retrieveCheckoutSession: async () => ({ paymentStatus: status }) } });
+    for (const [name, over, state, plan] of cases) {
+      const t = deps(user(over), { api: { retrieveCheckout: async (id) => checkout(state, id) } });
       const out = await startCheckout(nonMember, body({ plan }), NOW, t.d);
       assert.equal(t.seen.sessions.length, 1, name);
-      assert.equal(out.sessionId, "cks_1", name);
-      assert.equal(t.seen.records[0]!.checkoutUrl, "https://test.checkout.dodopayments.com/cks_1", `${name}: the new page is stored`);
+      assert.equal(out.sessionId, "chk_1", name);
+      assert.equal(t.seen.records[0]!.checkoutUrl, CHECKOUT_URL, `${name}: the new page is stored`);
       assert.deepEqual(t.seen.reuses, [], name);
     }
   });
 
-  it("no API key, no product id or a refused DODO_API_BASE_URL → 503 not_configured", async () => {
+  it("billing not configured, no product id or an unsafe provider config → 503 not_configured {provider: billing}", async () => {
     await rejectsWith(startCheckout(nonMember, body(), NOW, deps(user(), { api: null }).d), "not_configured");
-    await rejectsWith(startCheckout(nonMember, body(), NOW, deps(user(), { productId: async () => null }).d), "not_configured");
+    await rejectsWith(startCheckout(nonMember, body({ plan: "lifetime" }), NOW, deps(user(), { api: { productId: (k) => (k === "lifetime" ? null : "x") } }).d), "not_configured");
     const refused = deps(user(), {
-      dodo: async () => {
-        throw new DodoBaseUrlRefusedError("test");
+      provider: () => {
+        throw new BillingConfigError("sandbox server in production");
       },
     });
-    await rejectsWith(startCheckout(nonMember, body(), NOW, refused.d), "not_configured");
-    assert.deepEqual(refused.seen.records, []);
-  });
-
-  it("a Dodo failure on create → 502 upstream_unavailable {provider: dodo, kind}, never the raw message, nothing recorded", async () => {
-    const timeout = Object.assign(new Error("Request timed out."), { name: "APIConnectionTimeoutError" });
-    const { d, seen } = deps(user(), {
-      api: {
-        createCheckoutSession: async () => {
-          throw timeout;
-        },
-      },
-    });
-    await assert.rejects(startCheckout(nonMember, body(), NOW, d), (err: unknown) => {
-      assert.ok(err instanceof ApiError);
-      assert.equal(err.code, "upstream_unavailable");
-      assert.deepEqual(err.details, { provider: "dodo", kind: "timeout" });
-      assert.ok(!err.message.includes("timed out"));
+    await assert.rejects(startCheckout(nonMember, body(), NOW, refused.d), (err: unknown) => {
+      assert.ok(err instanceof ApiError && err.code === "not_configured");
+      assert.deepEqual(err.details, { provider: "billing" });
       return true;
     });
-    assert.deepEqual(seen.records, []);
+    assert.deepEqual([refused.seen.records, refused.seen.warns], [[], ["billing.provider_config_refused"]]);
+  });
+
+  it("a provider failure on create → 502 upstream_unavailable {provider: billing, kind}, never the raw message, nothing recorded", async () => {
+    for (const [err, kind] of [
+      [new BillingProviderError("Request timed out.", "timeout"), "timeout"],
+      [new BillingProviderError("Internal Server Error", "unavailable", 500), "error"],
+      [new Error("socket hang up"), "error"],
+    ] as const) {
+      const { d, seen } = deps(user(), {
+        api: {
+          createCheckout: async () => {
+            throw err;
+          },
+        },
+      });
+      await assert.rejects(startCheckout(nonMember, body(), NOW, d), (e: unknown) => {
+        assert.ok(e instanceof ApiError);
+        assert.equal(e.code, "upstream_unavailable");
+        assert.deepEqual(e.details, { provider: "billing", kind });
+        assert.ok(!e.message.includes(err.message));
+        return true;
+      });
+      assert.deepEqual(seen.records, []);
+    }
   });
 });

@@ -1,45 +1,55 @@
-// BIL-1's logic (phase-04 plan 7.5.1, 8.4, 8.5; D4-15, D4-19, D4-29); the route (app/api/checkout/route.ts) adds the
-// Idempotency-Key replay around it.
+// BIL-1's logic (phase-04 plan 7.5.1, 8.4, 8.5; D4-15, D4-19, D4-29; docs/decisions.md "Billing provider"); the route
+// (app/api/checkout/route.ts) adds the Idempotency-Key replay around it. It speaks only the provider-neutral interface
+// (lib/billing/providers/types.ts): the adapter owns the provider's API.
 //
-//   1. entitled → 409 already_subscribed;
+//   1. entitled → 409 already_subscribed, except a subscriber buying `lifetime` (the lifetime grant then cancels the
+//      subscription now and refunds its unused part, entitlement.ts / webhook-apply.ts); a lifetime member → 409 for
+//      anything (the users row says planInterval "lifetime");
 //   2. one read of the user: the email and name come from the users row, never from the request or Clerk;
-//   3. the live Dodo guard (subscriptions.list) runs only when the row has a Dodo customer AND a non-terminal status
-//      (saves ≈ 400 ms on first checkouts): an active one → 409 already_subscribed, on_hold / past_due → 402
-//      payment_update_required (fix the card instead of buying twice); a Dodo failure here does not block;
-//   4. the trial: eligible on the row (never trialled, never subscribed) AND no trial-ledger hit on the email or a
-//      verified handle (8.4.3; a hit is reported as the `trial_ledger_hit` fraud signal);
-//   5. checkoutSessions.create with metadata {clerkUserId, userRef, plan, trial, source} and the return URL by source
-//      (buildActivationReturnUrl: `/onboarding/activating` with onboarding-v3 on, else `/checkout/activating`);
+//   3. the live guard (listSubscriptions) runs only when the row has a provider customer AND a non-terminal status
+//      (saves a round trip on first checkouts), and not for a lifetime checkout: an entitled subscription → 409
+//      already_subscribed, on_hold / past_due → 402 payment_update_required (fix the card instead of buying twice);
+//      a provider failure here does not block;
+//   4. the trial (subscriptions only; lifetime never has one): eligible on the row (never trialled, never subscribed)
+//      AND no trial-ledger hit on the email or a verified handle (8.4.3; a hit is reported as `trial_ledger_hit`);
+//   5. createCheckout with our reference as the customer's external id (it ties every later object to this member),
+//      metadata {userRef, plan, trial, source} (no Clerk id: minimisation), the success URL by source
+//      (buildActivationReturnUrl: `/onboarding/activating` with onboarding-v3 on, else `/checkout/activating`; the
+//      adapter appends its checkout id) and an allow-listed back link (buildCheckoutBackUrl);
 //   6. one UPDATE records pendingCheckout* + lastCheckoutSource, trialOfferedAt when a trial was offered, and moves
 //      onboardingStep monotonically to ACTIVATING for `source: onboarding` (D4-15);
-//   7. CheckoutData (chargeDate = now + 7 d with a trial, else null).
-// Session reuse (BIL-1, plan §3 row 190; FIX-2): a checkout for the SAME plan within PENDING_CHECKOUT_TTL_MS of the
-// last one, whose Dodo session is still open (no payment yet, or one still in progress), answers that session again
-// (its page, its trial offer and charge date) instead of opening a second one: two tabs never hold two trial
-// sessions for one plan. A paid session is already_subscribed (FIX-1); a failed or cancelled one, another plan, an
-// older one or a Dodo that cannot say opens a new session. If two sessions are paid anyway (two plans in two tabs),
-// the second subscription is never applied on any path and is cancelled before it charges (entitlement.ts,
-// dodo-events.ts; docs/decisions.md FX-13, FX-14).
-// Dodo failures are `502 upstream_unavailable {provider: "dodo", kind}` (never the raw message); no API key, a refused
-// DODO_API_BASE_URL or no product id is `503 not_configured`. Dependencies are injected (checkout.test.ts and the
-// contract tests run without Dodo or Postgres).
-// D5: Dodo locks the checkout's Full Name to what we send: a real name or none, never "Anonymous User".
+//   7. CheckoutData (chargeDate = now + 7 d with a trial, else null; interval null for lifetime).
+// Session reuse (BIL-1, plan §3 row 190; FIX-2): a checkout for the SAME product within PENDING_CHECKOUT_TTL_MS of the
+// last one, whose provider session is still open (no payment yet, or one still in progress), answers that session
+// again (its page, its trial offer and charge date) instead of opening a second one: two tabs never hold two trial
+// sessions for one plan. A paid session is already_subscribed (FIX-1; a subscriber's paid subscription session does
+// not block a lifetime checkout); a failed or expired one, another product, an older one or a provider that cannot
+// say opens a new session. If two sessions are paid anyway (two plans in two tabs), the second subscription is never
+// applied on any path and is cancelled before it charges (entitlement.ts, webhook-apply.ts; docs/decisions.md FX-13,
+// FX-14).
+// Provider failures are `502 upstream_unavailable {provider: "billing", kind}` (never the raw message); billing not
+// configured, an unsafe provider config (BillingConfigError) or no product id is `503 not_configured`. Dependencies
+// are injected (checkout.test.ts and the contract tests run without the provider or Postgres).
+// D5: the hosted checkout locks its name field to what we send: a real name or none, never "Anonymous User".
 import { realName } from "@/lib/onboarding/display-name";
 import type { CheckoutBody, CheckoutData } from "@repo/contracts/http/billing";
 import { ONBOARDING_STEPS_DB, PENDING_CHECKOUT_TTL_MS } from "@repo/contracts/http/p04-plain";
 import { ApiError } from "@/lib/api/api-error";
 import type { Viewer } from "@/lib/auth/viewer";
-import { dodoErrorKind, type DodoApi } from "./dodo-api";
-import { DodoBaseUrlRefusedError } from "./dodo-env";
-import { BILLING_PLANS, type PlanKey } from "./plans";
-import { buildActivationReturnUrl } from "./return-url";
+import { LIFETIME_INTERVAL } from "./entitlement-rules";
+import { BILLING_PLANS, LIFETIME_PRODUCT, type ProductKey } from "./plans";
+import { BillingConfigError, BillingProviderError, type BillingProvider } from "./providers/types";
+import { buildActivationReturnUrl, buildCheckoutBackUrl } from "./return-url";
 import type { LedgerHandle, LedgerHit } from "./trial-ledger";
 import { TRIAL_DAYS, decideTrial } from "./trial-rules";
 
 const DAY_MS = 86_400_000;
 
-/** Statuses for which Dodo may still hold a live subscription for this customer (step 3). */
+/** Statuses for which the provider may still hold a live subscription for this customer (step 3). */
 export const LIVE_GUARD_STATUSES: ReadonlySet<string> = new Set(["active", "on_hold", "past_due", "paused", "pending"]);
+
+/** Where a 402 payment_update_required sends the member: the portal alias (GET, 302 to the provider's portal). */
+export const PAYMENT_UPDATE_PATH = "/api/customer-portal";
 
 export type CheckoutUser = {
   email: string;
@@ -48,12 +58,14 @@ export type CheckoutUser = {
   trialEndsAt: Date | null;
   subscriptionId: string | null;
   subscriptionStatus: string | null;
-  dodoCustomerId: string | null;
+  billingCustomerId: string | null;
+  /** "month" | "year" | "lifetime" (a lifetime purchase, entitlement-rules LIFETIME_INTERVAL) or null. */
+  planInterval?: string | null;
   handles: LedgerHandle[];
   /** The last checkout this user started (FIX-1: a paid one blocks a second session). Optional for hand-built rows. */
   pendingCheckoutSessionId?: string | null;
   pendingCheckoutAt?: Date | null;
-  /** FIX-2 session reuse: its plan, its Dodo page, and whether it offered the trial (trialOfferedAt = its time). */
+  /** FIX-2 session reuse: its product, its provider page, and whether it offered the trial (trialOfferedAt = its time). */
   pendingCheckoutPlan?: string | null;
   pendingCheckoutUrl?: string | null;
   trialOfferedAt?: Date | null;
@@ -61,8 +73,8 @@ export type CheckoutUser = {
 
 /** Step 2: the user and the handles of their links (for the ledger probe), one statement. */
 export const CHECKOUT_USER_SQL = `SELECT u.email, u.name, u."trialStartedAt", u."trialEndsAt", u."subscriptionId", u."subscriptionStatus",
-       u."dodoCustomerId", u."pendingCheckoutSessionId", u."pendingCheckoutAt", u."pendingCheckoutPlan", u."pendingCheckoutUrl",
-       u."trialOfferedAt",
+       u."billingCustomerId", u."planInterval", u."pendingCheckoutSessionId", u."pendingCheckoutAt", u."pendingCheckoutPlan",
+       u."pendingCheckoutUrl", u."trialOfferedAt",
        COALESCE((SELECT json_agg(json_build_object('provider', lower(la.provider::text), 'usernameLower', la."usernameLower",
                                                    'verified', la."verifiedAt" IS NOT NULL) ORDER BY la.id)
                    FROM linked_accounts la WHERE la."userId" = u.id), '[]'::json) AS handles
@@ -88,7 +100,7 @@ WHERE id = $1`;
 export type CheckoutRecord = {
   userId: bigint;
   sessionId: string;
-  plan: PlanKey;
+  plan: ProductKey;
   at: Date;
   source: CheckoutBody["source"];
   trial: boolean;
@@ -109,16 +121,14 @@ WHERE id = $1`;
 
 export interface CheckoutDeps {
   readUser(userId: bigint): Promise<CheckoutUser | null>;
-  /** null without DODO_PAYMENTS_API_KEY; throws DodoBaseUrlRefusedError on a refused override. */
-  dodo(): Promise<DodoApi | null>;
-  /** products.ts getProductIdForPlan; null when the plan's product id is not configured. */
-  productId(plan: PlanKey): Promise<string | null>;
+  /** The configured billing provider (`billingProvider()`): null when not configured; throws BillingConfigError on an unsafe config. */
+  provider(): BillingProvider | null;
   checkLedger(input: { email: string; handles: LedgerHandle[] }): Promise<LedgerHit>;
   onboardingV3(viewer: Viewer): Promise<boolean>;
   record(input: CheckoutRecord): Promise<void>;
   /** CHECKOUT_REUSE_SQL. */
   recordReuse(input: { userId: bigint; source: CheckoutBody["source"]; at: Date }): Promise<void>;
-  /** The app origin Dodo returns to (DODO_PAYMENTS_RETURN_URL's origin, else the canonical site). */
+  /** The app origin the provider returns to (BILLING_RETURN_ORIGIN's origin, else the canonical site). */
   origin(): string;
   /** Server event `trial_ledger_hit` (scheduled after the response). */
   ledgerHit(kind: "email" | "handle", viewer: Viewer): void;
@@ -126,121 +136,130 @@ export interface CheckoutDeps {
 }
 
 function notConfigured(): ApiError {
-  return new ApiError("not_configured", { message: "This plan is not available right now.", details: { provider: "dodo" } });
+  return new ApiError("not_configured", { message: "This plan is not available right now.", details: { provider: "billing" } });
 }
 
-async function liveGuard(api: DodoApi, customerId: string, warn: (m: string) => void): Promise<void> {
+/** A provider failure as the route answers it: the kind only (timeout or error), never the provider's message. */
+function upstreamUnavailable(err: unknown): ApiError {
+  const kind = err instanceof BillingProviderError && err.kind === "timeout" ? "timeout" : "error";
+  return new ApiError("upstream_unavailable", { details: { provider: "billing", kind } });
+}
+
+async function liveGuard(provider: BillingProvider, customerId: string, warn: (m: string) => void): Promise<void> {
   let subscriptions;
   try {
-    subscriptions = await api.listSubscriptions(customerId);
+    subscriptions = await provider.listSubscriptions(customerId);
   } catch {
     warn("billing.checkout_guard_unreachable");
     return;
   }
   if (subscriptions.some((s) => s.status === "active")) throw new ApiError("already_subscribed");
   if (subscriptions.some((s) => s.status === "on_hold" || s.status === "past_due")) {
-    throw new ApiError("payment_update_required", { details: { portalUrl: "/api/customer-portal" } });
+    throw new ApiError("payment_update_required", { details: { portalUrl: PAYMENT_UPDATE_PATH } });
   }
 }
 
 /**
  * FIX-1: two checkouts at once (two tabs or devices; a ledger hit or a returning lapsed buyer, so no trial and no live
  * subscription on the row yet). When the checkout this user started in the last PENDING_CHECKOUT_TTL_MS is already
- * paid at Dodo (its webhook not yet applied), a second session would charge again: 409 already_subscribed, and the
- * activation page picks the first one up. An open, failed or cancelled session does not block a retry. Dodo
- * unreachable → allowed (the webhook's duplicate guard still cancels a second paid subscription, dodo-events.ts).
+ * paid at the provider (its webhook not yet applied), a second session would charge again: 409 already_subscribed,
+ * and the activation page picks the first one up. An open, failed or expired session does not block a retry. Provider
+ * unreachable → allowed (the webhook's duplicate guard still cancels a second paid subscription, webhook-apply.ts).
+ *
+ * The checkout this user started in the last PENDING_CHECKOUT_TTL_MS, asked at the provider once: "paid" (FIX-1),
+ * "open" (FIX-2: reusable for the same product; open or processing), else "none" (none recent, failed, expired, or
+ * the provider unreachable: a new session).
  */
-/** Payment statuses of a session the user can still finish on its page (nothing charged, nothing refused yet). */
-const OPEN_SESSION_STATUSES: ReadonlySet<string | null> = new Set([
-  null,
-  "requires_payment_method",
-  "requires_confirmation",
-  "requires_customer_action",
-  "requires_merchant_action",
-  "requires_capture",
-  "processing",
-]);
-
-/**
- * The checkout this user started in the last PENDING_CHECKOUT_TTL_MS, asked at Dodo once: "paid" (FIX-1: a second
- * session would charge again → 409), "open" (FIX-2: reusable for the same plan), else "none" (none recent, failed,
- * cancelled, or Dodo unreachable: a new session; the webhook's duplicate guard still covers two paid ones).
- */
-async function pendingSessionState(api: DodoApi, user: CheckoutUser, now: Date, warn: (m: string) => void): Promise<"paid" | "open" | "none"> {
+async function pendingSessionState(provider: BillingProvider, user: CheckoutUser, now: Date, warn: (m: string) => void): Promise<"paid" | "open" | "none"> {
   const id = user.pendingCheckoutSessionId;
   const at = user.pendingCheckoutAt;
   if (!id || !at || now.getTime() - at.getTime() > PENDING_CHECKOUT_TTL_MS) return "none";
-  let status: string | null;
+  let state: string;
   try {
-    status = (await api.retrieveCheckoutSession(id)).paymentStatus;
+    state = (await provider.retrieveCheckout(id)).state;
   } catch {
     warn("billing.checkout_paid_guard_unreachable");
     return "none";
   }
-  if (status === "succeeded") return "paid";
-  return OPEN_SESSION_STATUSES.has(status) ? "open" : "none";
+  if (state === "paid") return "paid";
+  return state === "open" || state === "processing" ? "open" : "none";
 }
 
 /** The open session to answer again for `plan`, or null (FIX-2 session reuse). */
-function reusableSession(user: CheckoutUser, plan: PlanKey): { sessionId: string; checkoutUrl: string; at: Date; trial: boolean } | null {
+function reusableSession(user: CheckoutUser, plan: ProductKey): { sessionId: string; checkoutUrl: string; at: Date; trial: boolean } | null {
   const { pendingCheckoutSessionId: id, pendingCheckoutUrl: url, pendingCheckoutAt: at, pendingCheckoutPlan } = user;
   if (!id || !url || !at || pendingCheckoutPlan !== plan) return null;
   // The trial this session offered: recorded in the same UPDATE as its time (CHECKOUT_RECORD_SQL), and only while the
-  // row still has never trialled.
-  const trial = !!user.trialOfferedAt && user.trialOfferedAt.getTime() === at.getTime() && !user.trialStartedAt;
+  // row still has never trialled. A lifetime session never offers one.
+  const trial = plan !== "lifetime" && !!user.trialOfferedAt && user.trialOfferedAt.getTime() === at.getTime() && !user.trialStartedAt;
   return { sessionId: id, checkoutUrl: url, at, trial };
 }
 
 export async function startCheckout(viewer: Viewer, body: CheckoutBody, now: Date, deps: CheckoutDeps): Promise<CheckoutData> {
-  if (viewer.entitlement.entitled) throw new ApiError("already_subscribed");
+  const lifetime = body.plan === "lifetime";
+  // A subscriber may buy lifetime (only lifetime); everything else is already theirs.
+  if (viewer.entitlement.entitled && !lifetime) throw new ApiError("already_subscribed");
 
   const user = await deps.readUser(viewer.id);
   if (!user) throw new ApiError("unauthorized");
+  if (viewer.entitlement.entitled && user.planInterval === LIFETIME_INTERVAL) throw new ApiError("already_subscribed");
 
-  let api: DodoApi | null;
+  let provider: BillingProvider | null;
   try {
-    api = await deps.dodo();
+    provider = deps.provider();
   } catch (err) {
-    if (err instanceof DodoBaseUrlRefusedError) {
-      deps.warn("billing.dodo_base_url_refused");
+    if (err instanceof BillingConfigError) {
+      deps.warn("billing.provider_config_refused");
       throw notConfigured();
     }
     throw err;
   }
-  const productId = await deps.productId(body.plan);
-  if (!api || !productId) throw notConfigured();
+  const productId = provider?.productId(body.plan) ?? null;
+  if (!provider || !productId) throw notConfigured();
 
-  if (user.dodoCustomerId && user.subscriptionStatus && LIVE_GUARD_STATUSES.has(user.subscriptionStatus)) {
-    await liveGuard(api, user.dodoCustomerId, deps.warn);
+  if (!lifetime && user.billingCustomerId && user.subscriptionStatus && LIVE_GUARD_STATUSES.has(user.subscriptionStatus)) {
+    await liveGuard(provider, user.billingCustomerId, deps.warn);
   }
-  const pending = await pendingSessionState(api, user, now, deps.warn);
-  if (pending === "paid") throw new ApiError("already_subscribed");
+  const pending = await pendingSessionState(provider, user, now, deps.warn);
+  // A paid lifetime session blocks everything; a paid subscription session blocks everything but a lifetime checkout.
+  if (pending === "paid" && (!lifetime || user.pendingCheckoutPlan === "lifetime")) throw new ApiError("already_subscribed");
   const reuse = pending === "open" ? reusableSession(user, body.plan) : null;
   if (reuse) {
     await deps.recordReuse({ userId: viewer.id, source: body.source, at: now });
     return checkoutData(body.plan, reuse.sessionId, reuse.checkoutUrl, reuse.trial, reuse.at);
   }
 
-  const decision = await decideTrial(user, () => deps.checkLedger({ email: user.email, handles: user.handles }));
-  if (!decision.trial && decision.reason === "ledger") deps.ledgerHit(decision.kind, viewer);
-  const trial = decision.trial;
+  let trial = false;
+  if (!lifetime) {
+    const decision = await decideTrial(user, () => deps.checkLedger({ email: user.email, handles: user.handles }));
+    if (!decision.trial && decision.reason === "ledger") deps.ledgerHit(decision.kind, viewer);
+    trial = decision.trial;
+  }
 
   const onboardingV3 = body.source === "onboarding" ? await deps.onboardingV3(viewer) : false;
-  const returnUrl = buildActivationReturnUrl(body.source, body.returnPath, deps.origin(), { onboardingV3, plan: body.plan });
+  const origin = deps.origin();
+  const successUrl = buildActivationReturnUrl(body.source, body.returnPath, origin, { onboardingV3, plan: body.plan });
+  const returnUrl = buildCheckoutBackUrl(body.source, origin, { onboardingV3, plan: body.plan });
 
   let session: { sessionId: string; checkoutUrl: string };
   try {
-    session = await api.createCheckoutSession({
+    session = await provider.createCheckout({
+      productKey: body.plan,
       productId,
-      customer: user.dodoCustomerId ? { customerId: user.dodoCustomerId } : { email: user.email, name: realName(user.name) ?? undefined },
-      metadata: { clerkUserId: viewer.clerkUserId, userRef: viewer.ref, plan: body.plan, trial: trial ? "yes" : "no", source: body.source },
-      trialDays: trial ? TRIAL_DAYS : null,
+      customerRef: viewer.ref,
+      customerId: user.billingCustomerId,
+      email: user.email,
+      name: realName(user.name),
+      metadata: { userRef: viewer.ref, plan: body.plan, trial: trial ? "yes" : "no", source: body.source },
+      trial,
+      successUrl,
       returnUrl,
       theme: body.theme ?? "system",
     });
   } catch (err) {
-    deps.warn(`billing.checkout_create_failed:${err instanceof Error ? err.name : "unknown"}`);
-    throw new ApiError("upstream_unavailable", { details: { provider: "dodo", kind: dodoErrorKind(err) } });
+    deps.warn(`billing.checkout_create_failed:${err instanceof BillingProviderError ? err.kind : err instanceof Error ? err.name : "unknown"}`);
+    if (err instanceof BillingConfigError) throw notConfigured();
+    throw upstreamUnavailable(err);
   }
 
   await deps.record({
@@ -256,28 +275,29 @@ export async function startCheckout(viewer: Viewer, body: CheckoutBody, now: Dat
 }
 
 /** CheckoutData for a session started at `startedAt` (the charge date counts from the session's own start). */
-function checkoutData(planKey: PlanKey, sessionId: string, checkoutUrl: string, trial: boolean, startedAt: Date): CheckoutData {
-  const plan = BILLING_PLANS[planKey];
+function checkoutData(plan: ProductKey, sessionId: string, checkoutUrl: string, trial: boolean, startedAt: Date): CheckoutData {
+  const priced = plan === "lifetime" ? { priceCents: LIFETIME_PRODUCT.priceCents, interval: null } : BILLING_PLANS[plan];
   return {
     checkoutUrl,
     sessionId,
+    plan,
     trial,
     chargeDate: trial ? new Date(startedAt.getTime() + TRIAL_DAYS * DAY_MS).toISOString() : null,
-    priceCents: plan.priceCents,
+    priceCents: priced.priceCents,
     currency: "USD",
-    interval: plan.interval,
+    interval: priced.interval,
   };
 }
 
-/** Production dependencies (Prisma, Dodo, flags, PostHog), loaded lazily so route modules import under plain Node. */
+/** Production dependencies (Prisma, the provider registry, flags, PostHog), loaded lazily so route modules import under plain Node. */
 export async function defaultCheckoutDeps(opts: {
   env: Readonly<Record<string, string | undefined>>;
   after: (task: () => unknown) => void;
   log: (level: "warn" | "error", message: string) => void;
 }): Promise<CheckoutDeps> {
-  const [{ prisma }, { getDodoApi }, { resolveAppOrigin }, { BASE_URL }] = await Promise.all([
+  const [{ prisma }, { billingProvider }, { resolveAppOrigin }, { BASE_URL }] = await Promise.all([
     import("@/lib/prisma"),
-    import("./dodo-api"),
+    import("./providers"),
     import("./return-url"),
     import("@/lib/seo"),
   ]);
@@ -286,16 +306,7 @@ export async function defaultCheckoutDeps(opts: {
       const rows = await prisma.$queryRawUnsafe<CheckoutUser[]>(CHECKOUT_USER_SQL, userId);
       return rows[0] ?? null;
     },
-    dodo: () => getDodoApi(opts.env),
-    async productId(plan) {
-      const { BillingNotConfiguredError, getProductIdForPlan } = await import("./products");
-      try {
-        return getProductIdForPlan(plan);
-      } catch (err) {
-        if (err instanceof BillingNotConfiguredError) return null;
-        throw err;
-      }
-    },
+    provider: () => billingProvider(opts.env),
     async checkLedger(input) {
       const { checkTrialLedger } = await import("./trial-ledger");
       return checkTrialLedger(prisma, input);
@@ -320,7 +331,7 @@ export async function defaultCheckoutDeps(opts: {
     async recordReuse(r) {
       await prisma.$executeRawUnsafe(CHECKOUT_REUSE_SQL, r.userId, r.source, r.at.toISOString(), [...ONBOARDING_STEPS_DB]);
     },
-    origin: () => resolveAppOrigin({ DODO_PAYMENTS_RETURN_URL: opts.env.DODO_PAYMENTS_RETURN_URL }, BASE_URL),
+    origin: () => resolveAppOrigin({ BILLING_RETURN_ORIGIN: opts.env.BILLING_RETURN_ORIGIN }, BASE_URL),
     ledgerHit(kind, viewer) {
       opts.after(async () => {
         const { captureBillingServerEvent } = await import("./server-events");
