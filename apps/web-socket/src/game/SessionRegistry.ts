@@ -64,6 +64,14 @@ export function staleAtOf(r: LiveGameRecord): number | null {
   return r.lastMoveAt.getTime() + STALE_ABORT_MS;
 }
 
+/** fix-r15: a FRIEND game's side that joined through the creator's link (null when the creator is unknown). */
+export function friendSideOf(r: LiveGameRecord): Side | null {
+  if ((r.mode ?? "FRIEND") !== "FRIEND" || r.creatorId == null) return null;
+  if (r.white?.userId === r.creatorId) return "b";
+  if (r.black?.userId === r.creatorId) return "w";
+  return null;
+}
+
 /** fix-r13 item 3: a seated creator's join re-reads an empty seat at most this often per game. */
 export const SEAT_REFRESH_MS = 5_000;
 export function seatsOf(r: LiveGameRecord): { seats: ServerGame["seats"]; userIds: SessionIds["userIds"] } {
@@ -211,6 +219,7 @@ export function createInputOf(
     createdAt: r.createdAt.getTime(),
     ...p9,
     ...(staleAtOf(r) !== null ? { staleAt: staleAtOf(r)! } : {}),
+    ...(friendSideOf(r) ? { friendSide: friendSideOf(r)! } : {}),
   };
 }
 

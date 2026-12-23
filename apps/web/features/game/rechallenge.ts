@@ -36,15 +36,21 @@ export type Rechallenge =
 export function rechallengeOf(
   state: Pick<GameState, "mode" | "you" | "tc" | "rated" | "startFen" | "position" | "result"> & { ref?: string },
   positionSlug: string | null,
+  /**
+   * fix-r15: `cancelled` = the New Link of a friend game the stale rule cancelled (the friend never connected): the same
+   * game again, the viewer keeping their colour, not a rematch of a game that was never played.
+   */
+  opts: { cancelled?: boolean } = {},
 ): Rechallenge | null {
   if (state.mode !== "FRIEND" && state.mode !== "ONLINE") return null;
   if (state.you.role !== "player" || !state.you.color) return null;
-  if (state.result?.method === "aborted") return null;
-  const color = state.you.color === "w" ? "black" : "white";
+  if (state.result?.method === "aborted" && !opts.cancelled) return null;
+  const mine = state.you.color === "w" ? "white" : "black";
+  const color = opts.cancelled ? mine : state.you.color === "w" ? "black" : "white";
   const tc = state.tc ? presetOf({ initialSeconds: Math.round(state.tc.initialMs / 1000), incrementSeconds: Math.round(state.tc.incrementMs / 1000) }) : null;
   const standard = state.startFen === INITIAL_FEN && !state.position;
   // fix-r7: `rematchOf` lets the server tell this game's opponent about the new link (`challenge:invited`).
-  const rematchOf = state.ref ? { rematchOf: state.ref } : {};
+  const rematchOf = state.ref && !opts.cancelled ? { rematchOf: state.ref } : {};
   if (tc && standard) return { kind: "create", body: { startFrom: "start", tc, color, rated: state.rated, ...rematchOf } };
   if (tc && positionSlug) return { kind: "create", body: { startFrom: "legend", positionSlug, tc, color, rated: state.rated, ...rematchOf } };
   const q = new URLSearchParams({ tab: "friend" });

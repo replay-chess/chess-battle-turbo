@@ -193,6 +193,9 @@ export function recordOf(row: GameRow): GameRecord {
     updatedAt: ms(row.updatedAt) ?? 0,
     botElo: row.botElo,
     rematchOfRef: row.rematchOfRef,
+    // fix-r15: who created a friend game (the other side joined through the link).
+    creatorSide:
+      row.creatorId == null ? null : row.creatorId === row.whitePlayerId ? "w" : row.creatorId === row.blackPlayerId ? "b" : null,
     meta: looseMeta(row.meta),
     white: row.wRef ? { ref: row.wRef, name: row.wName ?? row.whiteName ?? "", avatarUrl: row.wAvatar, rating: row.whiteRating } : null,
     black: row.bRef ? { ref: row.bRef, name: row.bName ?? row.blackName ?? "", avatarUrl: row.bAvatar, rating: row.blackRating } : null,

@@ -17,7 +17,7 @@ import { ReviewPrimaryLazy } from "@/features/review/game-over/lazy";
 import { trackGame } from "@/lib/analytics/game-events";
 import { useFlag } from "@/lib/flags/client";
 import { gamePgnHref } from "@/lib/api/queries/games";
-import { BUTTONS, copyCtx, newGameHref, ratingChangeLine, REMATCH_CLOSED, resultCopy, withLegendNames } from "../copy";
+import { BUTTONS, copyCtx, isStaleFriendCancel, newGameHref, ratingChangeLine, REMATCH_CLOSED, resultCopy, withLegendNames } from "../copy";
 import { usePlaysAs } from "./playsAsContext";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useRatingResult } from "../live/ratingResults";
@@ -173,6 +173,7 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   const text = resultCopy(r, ctx, state);
   const player = !ctx.spectator;
   const aborted = r.method === "aborted";
+  const staleCancel = isStaleFriendCancel(r, state);
   const bot = state.mode === "BOT";
   const tournament = state.mode === "TOURNAMENT";
   // fix-r7 (staging run 9: New Challenge → Rematch → New Challenge in the first seconds): the opponent's presence as
@@ -250,7 +251,23 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
           {slots.actions ? <div data-slot="actions">{slots.actions}</div> : null}
           {slots.actions ? null : (
             <div className="g-cta__row">
-              {aborted && !tournament ? (
+              {staleCancel ? (
+                // fix-r15: the designed Cancelled card (V3ChallengeShare `cancelled`): New Link, Back to Play.
+                <>
+                  <Suspense
+                    fallback={
+                      <button type="button" className="g-btn-p" disabled data-testid="cancelled-new-link">
+                        {BUTTONS.newLink}
+                      </button>
+                    }
+                  >
+                    <NewChallengeButton name={oppDisplayName} cancelled label={BUTTONS.newLink} testId="cancelled-new-link" />
+                  </Suspense>
+                  <Link className="g-act" href={playHubV3 ? "/play?tab=friend" : "/play"} onClick={() => trackGame("game_over_cta", { cta: "back_to_play" })} data-testid="cancelled-back-to-play">
+                    {BUTTONS.backToPlay}
+                  </Link>
+                </>
+              ) : aborted && !tournament ? (
                 <Link className="g-btn-p" href={newHref} onClick={() => trackGame("game_over_cta", { cta: "new_game" })} data-testid="aborted-new-game">
                   {r.abortedBy === "no_show" ? BUTTONS.findAnotherOpponent : BUTTONS.newGame}
                 </Link>

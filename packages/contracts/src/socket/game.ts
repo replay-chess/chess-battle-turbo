@@ -227,6 +227,11 @@ export const GameState = z.object({
    * only): when the server cancels it if they never connect (epoch ms). Absent otherwise and from older servers.
    */
   staleAt: EpochMs.optional(),
+  /**
+   * fix-r15: FRIEND games only, the side that joined through the creator's link (the other side created it), so a
+   * screen can say who it was waiting for (a game cancelled because the friend never connected). Absent otherwise.
+   */
+  friendSide: Side.optional(),
 });
 export type GameState = z.infer<typeof GameState>;
 

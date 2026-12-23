@@ -70,6 +70,8 @@ export interface GameRecord {
   updatedAt: number;
   botElo: number | null;
   rematchOfRef?: string | null;
+  /** fix-r15: the creator's side (FRIEND games), from games."creatorId"; null when unknown (a deleted creator). */
+  creatorSide?: Side | null;
   meta: {
     header?: string;
     prefixSan?: string[];
@@ -292,5 +294,6 @@ export function snapshotOf(r: GameRecord, viewer: Viewer, now: number): GameSnap
   };
   if (mode === "BOT" && r.botElo != null) state.bot = { elo: r.botElo, name: `Engine ${r.botElo}` };
   if (r.rematchOfRef) state.rematchOf = r.rematchOfRef;
+  if ((r.mode ?? "FRIEND") === "FRIEND" && r.creatorSide) state.friendSide = r.creatorSide === "w" ? "b" : "w";
   return state;
 }
