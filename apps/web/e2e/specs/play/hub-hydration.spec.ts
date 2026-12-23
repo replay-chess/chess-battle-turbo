@@ -87,7 +87,8 @@ test.describe("the hub's primary action before hydration @p9", () => {
     await page.goto("/play?tab=bot", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[data-testid="play-hub"][data-ready]'), "server markup, not live yet").toHaveCount(0);
     await page.getByTestId("hub-tab-friend").click();
-    await page.waitForURL((u) => u.pathname === "/play" && u.searchParams.get("tab") === "friend", { timeout: 30_000 });
+    // "commit": the held scripts keep the new document from its load event.
+    await page.waitForURL((u) => u.pathname === "/play" && u.searchParams.get("tab") === "friend", { timeout: 30_000, waitUntil: "commit" });
     scripts.release();
     await expect(page.locator('[data-testid="play-hub"][data-ready]')).toHaveCount(1, { timeout: 60_000 });
     await expect(page.getByTestId("hub-tab-friend")).toHaveAttribute("aria-selected", "true");
