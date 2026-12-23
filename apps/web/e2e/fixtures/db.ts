@@ -134,3 +134,13 @@ export function gameStatusOf(ref: string): Promise<{ status: string; abortedBy: 
     return rows[0] ?? null;
   });
 }
+
+/** fix-r14b item 5: a public tournament's legacy ref and slug (null when the database has none). */
+export function publicTournament(): Promise<{ ref: string; slug: string | null } | null> {
+  return withE2eDb(async (db) => {
+    const rows = await db.$queryRawUnsafe<{ ref: string; slug: string | null }[]>(
+      `SELECT "referenceId" AS ref, slug FROM tournaments WHERE visibility = 'PUBLIC' ORDER BY "createdAt" LIMIT 1`,
+    );
+    return rows[0] ?? null;
+  });
+}
