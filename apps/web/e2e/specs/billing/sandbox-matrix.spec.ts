@@ -215,7 +215,19 @@ test.describe("provider sandbox matrix", () => {
     const paid = await expectRow(me.email, (r) => r.subscriptionStatus === "active" && r.planInterval === "year", "yearly active", 120_000);
     const events = await waitForEvents(t0, ["subscription.active", "order.paid"]);
     record("5-yearly-no-trial", { row: rowView(paid), events });
+
+    // The 15-day guarantee as support issues it (the dashboard's reason "satisfaction guarantee"): a full refund of the
+    // first charge. The webhook ends the subscription now and records the one money-back.
+    const t1 = new Date();
+    const headers = { authorization: `Bearer ${process.env.POLAR_SANDBOX_ACCESS_TOKEN}`, "polar-version": "2027-01", "content-type": "application/json" };
+    const orders = (await (await fetch(`https://sandbox-api.polar.sh/v1/orders/?subscription_id=${paid.subscriptionId}&limit=10`, { headers })).json()) as { items: { id: string; refundable_amount: number }[] };
+    const first = orders.items[0]!;
+    const refund = await fetch("https://sandbox-api.polar.sh/v1/refunds/", { method: "POST", headers, body: JSON.stringify({ order_id: first.id, reason: "satisfaction_guarantee", amount: first.refundable_amount }) });
+    const ended = await expectRow(me.email, (r) => r.subscriptionStatus === "cancelled" && !!r.moneyBackRefundedAt, "refund ended access and recorded the money-back", 120_000).catch(() => null);
+    const refundEvents = await waitForEvents(t1, ["refund.updated", "order.refunded", "subscription.revoked"], 60_000);
+    record("5b-guarantee-refund", { http: refund.status, row: ended ? rowView(ended) : rowView(await billingRow(me.email)), events: refundEvents });
     record("5-ref", { ref: me.ref });
+    expect(ended, "the refund ended access and recorded the money-back").not.toBeNull();
   });
 
   test("lifetime first; then a declined card stays on the provider's page", { tag: ["@p4", "@provider-hosted"] }, async ({ page, leasePersona }) => {

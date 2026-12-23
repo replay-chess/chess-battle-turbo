@@ -105,7 +105,10 @@ export const POST = route({ ...webhookEndpoints.billing, rawBody: true }, async 
     return { received: true as const, duplicate };
   } catch (err) {
     if (err instanceof WebhookHandlerError) {
-      safeLogError("[billing] webhook handler failed", err.original, { type: delivery.type });
+      // A provider failure: its kind, HTTP status and error name (never a body) say what to fix or wait out.
+      const o = err.original as { name?: string; kind?: string; status?: number | null; code?: string | null };
+      const provider = o?.name === "BillingProviderError" ? { kind: String(o.kind), status: String(o.status ?? ""), code: String(o.code ?? "") } : {};
+      safeLogError("[billing] webhook handler failed", err.original, { type: delivery.type, ...provider });
       throw new ApiError("internal");
     }
     throw err;
