@@ -17,7 +17,6 @@ import { mergeTests, type Locator, type Page } from "@playwright/test";
 import type { PrismaClient } from "@repo/db";
 import { test as authTest } from "../fixtures/auth";
 import { BILLING_WEBHOOK_SKIP_REASON, billingWebhookSecret, postBillingWebhook, signBillingWebhook } from "../fixtures/billing-webhook";
-import { BILLING_PROVIDER_INFO } from "../../lib/billing/providers/info";
 import { expect, test as telemetryTest } from "../fixtures/telemetry";
 
 const test = mergeTests(authTest, telemetryTest);
@@ -154,7 +153,7 @@ test.describe("telemetry @p1 @smoke @local-only", () => {
 
       await telemetry.expect("webhook_processed", { type, outcome: "duplicate" }, { source: "server", count: 1, timeout: 15_000 });
       // The first delivery is reported too, with its own outcome.
-      const firstEvent = await telemetry.expect("webhook_processed", { type, provider: BILLING_PROVIDER_INFO.id }, { source: "server", count: 2 });
+      const firstEvent = await telemetry.expect("webhook_processed", { type, provider: "billing" }, { source: "server", count: 2 });
       expect(firstEvent.map((e) => e.props.outcome).sort()).toEqual(["duplicate", "ignored"]);
       // Stays at one: wait out a late flush, then count again.
       await new Promise((r) => setTimeout(r, 1_500));
