@@ -71,10 +71,10 @@ describe("pricingCheckoutReturnPath", () => {
 });
 
 describe("stripCheckoutParams", () => {
-  it("removes the checkout flag and everything Dodo appends", () => {
+  it("removes the checkout flag and everything a checkout return appends", () => {
     assert.equal(
       stripCheckoutParams(
-        "/play?checkout=success&status=active&subscription_id=sub_1&session_id=cs_1&email=a%40b.c",
+        "/play?checkout=success&checkout_id=co_1&status=active&subscription_id=sub_1&session_id=cs_1&email=a%40b.c",
       ),
       "/play",
     );

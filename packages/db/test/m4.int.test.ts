@@ -359,7 +359,7 @@ describe("M4 role grants (Postgres)", { skip: TEST_URL && (WORKER_URL || APP_URL
       assert.equal(purged[0]!.deleted_players, 1);
 
       await denied(wk.$queryRaw(Prisma.sql`SELECT email FROM users WHERE id = ${u.id}`));
-      await denied(wk.$queryRaw(Prisma.sql`SELECT "dodoCustomerId" FROM users WHERE id = ${u.id}`));
+      await denied(wk.$queryRaw(Prisma.sql`SELECT "billingCustomerId" FROM users WHERE id = ${u.id}`));
       await denied(wk.$executeRaw(Prisma.sql`DELETE FROM games WHERE id = ${ins[0]!.id}`));
       await denied(wk.$executeRaw(Prisma.sql`DELETE FROM game_players WHERE "userId" = ${u.id}`));
       await denied(wk.$executeRaw(Prisma.sql`DELETE FROM linked_accounts WHERE id = ${acct}`));

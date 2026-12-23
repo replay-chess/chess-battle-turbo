@@ -96,7 +96,7 @@ function fakeDeps(over: Partial<FanoutDeps> = {}, user: Partial<FanoutUser> = {}
       return {
         role: "USER",
         email: "k@example.com",
-        dodoCustomerId: "cus_1",
+        billingCustomerId: "cus_1",
         subscriptionUpdatedAt: NOW,
         trialStartedAt: new Date("2026-11-12T09:59:00.000Z"),
         membershipEndedAt: null,

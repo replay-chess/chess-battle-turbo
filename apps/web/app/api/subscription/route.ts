@@ -1,7 +1,7 @@
 // GET /api/subscription (plan §7.4 A6; legacy handler, not route() yet; deprecated). The Phase 0
 // `SubscriptionResponse` body, unchanged, for clients that still read it until P10.
 //
-// DB-only since P1: one statement (the viewer read), no Dodo call and no write. The Dodo self-heal and refresh moved
+// DB-only since P1: one statement (the viewer read), no provider call and no write. The provider self-heal and refresh moved
 // to POST /api/billing/refresh (A19), which useUserStore's fetchSubscription calls (1B·F4d). Errors use the
 // `{ error }` envelope.
 import { NextRequest, NextResponse } from "next/server";
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 
     const summary = summarizeEntitlement(user, getProductCatalog());
     const body = toLegacySubscription(summary, {
-      customerId: user.dodoCustomerId,
+      customerId: user.billingCustomerId,
       productId: user.subscriptionProductId,
       paywall: isPaywallEnabled(),
     });

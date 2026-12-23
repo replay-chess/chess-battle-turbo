@@ -98,7 +98,7 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
         res.writeHead(503, { "content-type": "application/json" });
         return void res.end(JSON.stringify({ error: { code: "upstream_unavailable" } }));
       }
-      const column = m[2] === "clerk_delete" ? `"clerkUserId"` : `"dodoSubscriptionId"`;
+      const column = m[2] === "clerk_delete" ? `"clerkUserId"` : `"billingSubscriptionId"`;
       await env.owner.query(
         `UPDATE account_deletions
             SET steps = jsonb_set(steps, ARRAY[$2::text], jsonb_build_object('status', 'done',
@@ -169,7 +169,7 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
     const source = o.source ?? "user";
     const steps = { ...initialPurgeSteps({ source, subscriptionId: o.subscription === false ? null : "sub_x", subscriptionStatus: "active", hasLichessToken: false, hasEmail: o.email !== false }), ...o.steps };
     await env.owner.query(
-      `INSERT INTO account_deletions (id, "userRefHash", "emailHash", "clerkUserId", "dodoCustomerId", "dodoSubscriptionId", "emailEnc",
+      `INSERT INTO account_deletions (id, "userRefHash", "emailHash", "clerkUserId", "billingCustomerId", "billingSubscriptionId", "emailEnc",
                                       "r2Prefixes", "posthogDistinctId", source, steps)
        VALUES ($1, repeat('a', 64), repeat('b', 64), $2, 'cus_x', $3, $4, $5, $6, $7, $8::jsonb)`,
       [
@@ -198,8 +198,8 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
 
   const deletionRow = async (id: string) =>
     (
-      await q<{ steps: PurgeSteps; clerkUserId: string | null; dodoSubscriptionId: string | null; emailEnc: Buffer | null; posthogDistinctId: string | null; completed: boolean; lastError: string | null }>(
-        `SELECT steps, "clerkUserId", "dodoSubscriptionId", "emailEnc", "posthogDistinctId", ("completedAt" IS NOT NULL) AS completed, "lastError"
+      await q<{ steps: PurgeSteps; clerkUserId: string | null; billingSubscriptionId: string | null; emailEnc: Buffer | null; posthogDistinctId: string | null; completed: boolean; lastError: string | null }>(
+        `SELECT steps, "clerkUserId", "billingSubscriptionId", "emailEnc", "posthogDistinctId", ("completedAt" IS NOT NULL) AS completed, "lastError"
            FROM account_deletions WHERE id = $1`,
         [id],
       )
@@ -226,7 +226,7 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
     assert.equal(row.steps.billing_cancel.attempts, 1, "the web wrote its step once; the worker did not count it again");
     assert.equal(row.steps.clerk_delete.attempts, 1);
     assert.equal(row.completed, true);
-    assert.deepEqual([row.clerkUserId, row.dodoSubscriptionId, row.emailEnc, row.posthogDistinctId], [null, null, null, null]);
+    assert.deepEqual([row.clerkUserId, row.billingSubscriptionId, row.emailEnc, row.posthogDistinctId], [null, null, null, null]);
     const job = await jobOutcome(env, jobId);
     assert.equal(job.status, "DONE");
     assert.equal((job.result as { complete: boolean }).complete, true);

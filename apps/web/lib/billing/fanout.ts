@@ -38,7 +38,7 @@ export type FanoutInput = {
 export type FanoutUser = {
   role: string;
   email: string;
-  dodoCustomerId: string | null;
+  billingCustomerId: string | null;
   subscriptionUpdatedAt: Date | null;
   trialStartedAt: Date | null;
   membershipEndedAt: Date | null;
@@ -211,7 +211,7 @@ export async function onEntitlementApplied(
 }
 
 /**
- * The webhook's non-snapshot effects (plan 7.5.3), run in `after()` by the Dodo route:
+ * The webhook's non-snapshot effects (plan 7.5.3), run in `after()` by the billing webhook route:
  * - a recorded payment failure → `entitlement:changed {paymentFailed: true}` so an open activation page refetches and
  *   turns `failed` at once;
  * - a paid charge for a user whose initial import backlog was never released → the backlog release (idempotent).
@@ -285,7 +285,7 @@ export async function onPaymentEffects(
 // ── Production dependencies ──────────────────────────────────────────────────────────────────────────────────────
 
 /** The fan-out's read: the user and the handles of every link (for the ledger), one statement. */
-export const FANOUT_USER_SQL = `SELECT u.role::text AS role, u.email, u."dodoCustomerId", u."subscriptionUpdatedAt", u."trialStartedAt",
+export const FANOUT_USER_SQL = `SELECT u.role::text AS role, u.email, u."billingCustomerId", u."subscriptionUpdatedAt", u."trialStartedAt",
        u."membershipEndedAt", u."lastCheckoutSource",
        COALESCE((SELECT json_agg(json_build_object('provider', lower(la.provider::text), 'usernameLower', la."usernameLower",
                                                    'verified', la."verifiedAt" IS NOT NULL) ORDER BY la.id)
@@ -391,5 +391,5 @@ async function defaultFanoutDeps(): Promise<FanoutDeps> {
 
 /** membership.ts entitlementOf with this deployment's paywall switch (the same DTO GET /api/me sends). */
 function wireEntitlement(after: EntitlementSummary, user: FanoutUser, now: Date): EntitlementChangedEvent["entitlement"] {
-  return entitlementOf(after, { role: user.role, dodoCustomerId: user.dodoCustomerId, now, paywallEnabled: isPaywallEnabled() });
+  return entitlementOf(after, { role: user.role, billingCustomerId: user.billingCustomerId, now, paywallEnabled: isPaywallEnabled() });
 }

@@ -25,7 +25,7 @@ function record(overrides: Partial<ShellUserRecord> = {}): ShellUserRecord {
     name: "Ada Lovelace",
     profilePictureUrl: null,
     role: "USER",
-    dodoCustomerId: null,
+    billingCustomerId: null,
     chessComProfile: null,
     plan: null,
     planInterval: null,
@@ -49,7 +49,7 @@ function activeMember(overrides: Partial<ShellUserRecord> = {}): ShellUserRecord
     subscriptionStatus: "active",
     subscriptionProductId: "pdt_m",
     currentPeriodEnd: FUTURE,
-    dodoCustomerId: "cus_1",
+    billingCustomerId: "cus_1",
     ...overrides,
   });
 }
@@ -72,8 +72,8 @@ describe("toShellSession", () => {
     assert.equal(user.hasBillingPortal, false);
   });
 
-  it("offers the billing portal when a Dodo customer id is stored", () => {
-    assert.equal(toShellSession(record({ dodoCustomerId: "cus_9" }), opts).user.hasBillingPortal, true);
+  it("offers the billing portal when a billing provider customer id is stored", () => {
+    assert.equal(toShellSession(record({ billingCustomerId: "cus_9" }), opts).user.hasBillingPortal, true);
     assert.equal(toShellSession(record(), opts).user.hasBillingPortal, false);
   });
 

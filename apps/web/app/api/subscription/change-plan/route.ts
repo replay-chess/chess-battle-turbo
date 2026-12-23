@@ -1,7 +1,7 @@
 // BIL-7 `POST` / BIL-9 `DELETE /api/subscription/change-plan` (phase-10 plan §7.1, §8.3). With `account-v3` on:
 // route() handlers through the provider seam — POST needs an Idempotency-Key (a replay answers the stored body),
 // answers `{membership, message, change, paymentLink}`, past due → 402 `payment_update_required`, a provider decline →
-// 409 `payment_declined` with the provider's message; DELETE answers `{membership}` or 409 `no_scheduled_change`.
+// 409 `payment_declined` (never the provider's message); DELETE answers `{membership}` or 409 `no_scheduled_change`.
 // With it off: the legacy handlers below, unchanged.
 import { accountEndpoints } from "@repo/contracts/http/registry"
 import type { ChangePlanData } from "@repo/contracts/http/billing"
@@ -14,16 +14,15 @@ import { accountV3Gate } from "@/lib/services/profile"
 import { isSubscriptionInTrial } from "@/lib/billing/trial-rules"
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
-import { dodo } from "@/lib/dodo"
 import { logger } from "@/lib/logger"
 import { BILLING_PLANS, PLAN_KEYS } from "@/lib/billing/plans"
+import { getProductIdForPlan } from "@/lib/billing/products"
 import {
   decidePlanChange,
   isPlanChangeRejection,
 } from "@/lib/billing/subscription-action-rules"
 import {
-  buildChangePlanParams,
-  describeDodoError,
+  describeProviderError,
   errorResponse,
   getOwnedSubscription,
   respondAfterMutation,
@@ -34,15 +33,15 @@ const changePlanBodySchema = z.object({
   plan: z.enum(PLAN_KEYS),
 })
 
-// No GET: the scheduled plan change used to be read here from Dodo on every profile view. It now comes with
-// POST /api/billing/refresh (the one viewer-triggered Dodo read, plan P1-18), as `scheduledChange`.
+// No GET: the scheduled plan change used to be read here from the provider on every profile view. It now comes with
+// POST /api/billing/refresh (the one viewer-triggered provider read, plan P1-18), as `scheduledChange`.
 
 /**
  * POST: move the member's subscription to another plan.
  *
- * Upgrades (monthly -> yearly, legacy -> anything) apply immediately with the
- * unused part of the current period credited. Downgrades (yearly -> monthly)
- * are scheduled for the renewal date so nothing already paid for is lost.
+ * Upgrades (monthly -> yearly) apply immediately with the unused part of the
+ * current period credited. Downgrades (yearly -> monthly) are scheduled for
+ * the renewal date so nothing already paid for is lost.
  */
 async function legacyPOST(req: NextRequest) {
   // Loaded on call (the P10 route() handler next to it must stay importable under plain Node in the int tests).
@@ -83,30 +82,28 @@ async function legacyPOST(req: NextRequest) {
     )
   }
 
-  let paymentLink: string | null = null
+  // The provider charges the saved card itself (a refused charge leaves the plan as it was): no confirmation link.
   try {
-    const response = await dodo.subscriptions.changePlan(
-      owned.subscription.subscription_id,
-      buildChangePlanParams(decision),
-    )
-    paymentLink = response.payment_link ?? null
+    await owned.api.changePlan(owned.subscription.subscriptionId, {
+      productId: getProductIdForPlan(decision.target),
+      timing: decision.timing,
+    })
   } catch (err) {
-    return errorResponse(describeDodoError(err, "change your plan"))
+    return errorResponse(describeProviderError(err, "change your plan", true))
   }
 
   logger.info(
     `[billing] user ${owned.user.id} ${decision.kind} ${owned.planKey ?? "unknown"} -> ${decision.target} (${decision.effectiveAt})`,
   )
   const target = BILLING_PLANS[decision.target]
-  const message = paymentLink
-    ? "Complete the payment to finish switching plans."
-    : decision.kind === "downgrade"
+  const message =
+    decision.kind === "downgrade"
       ? `You will switch to the ${target.label.toLowerCase()} plan on your next renewal date.`
       : `You are now on the ${target.label.toLowerCase()} plan.`
   return respondAfterMutation(owned, message, ({ subscription }) => ({
     change: { target: decision.target, kind: decision.kind, effectiveAt: decision.effectiveAt },
-    scheduledChange: summarizeScheduledChange(subscription.scheduled_change),
-    paymentLink,
+    scheduledChange: summarizeScheduledChange(subscription.scheduledChange),
+    paymentLink: null,
   }))
 }
 
@@ -123,7 +120,7 @@ async function legacyDELETE() {
   if (!result.ok) return errorResponse(result.error)
   const { owned } = result
 
-  if (!owned.subscription.scheduled_change) {
+  if (!owned.subscription.scheduledChange) {
     return NextResponse.json(
       { error: "No plan change is scheduled.", code: "no_scheduled_change" },
       { status: 409 },
@@ -131,16 +128,16 @@ async function legacyDELETE() {
   }
 
   try {
-    await dodo.subscriptions.cancelChangePlan(owned.subscription.subscription_id)
+    await owned.api.cancelPlanChange(owned.subscription.subscriptionId)
   } catch (err) {
-    return errorResponse(describeDodoError(err, "cancel the scheduled plan change"))
+    return errorResponse(describeProviderError(err, "cancel the scheduled plan change"))
   }
 
   return respondAfterMutation(
     owned,
     "Your scheduled plan change has been cancelled.",
     ({ subscription }) => ({
-      scheduledChange: summarizeScheduledChange(subscription.scheduled_change),
+      scheduledChange: summarizeScheduledChange(subscription.scheduledChange),
     }),
   )
 }

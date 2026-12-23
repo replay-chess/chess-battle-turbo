@@ -2,17 +2,19 @@
  * Pure rules for self-service subscription changes (upgrade, downgrade,
  * cancel, resume). No network or database access, so the module can be used
  * from the client, the API routes, and unit tests alike. The server-only
- * wrapper in `subscription-actions.ts` applies these rules to Dodo calls.
+ * wrappers (`membership-actions.server.ts`, the legacy `subscription-actions.ts`)
+ * apply these rules to the billing provider's calls (lib/billing/providers).
  */
 import type { StoreSubscription } from "@/lib/stores/useUserStore";
 import type { EntitlementSummary } from "./entitlement-rules";
 import { formatDateLong } from "./format";
-import { BILLING_PLANS, type PlanKey } from "./plans";
+import { BILLING_PLANS, type PlanKey, type ProductKey } from "./plans";
+import type { PlanChangeTiming } from "./providers/types";
 
 /** Plan keys as stored on the entitlement summary. */
 export type CurrentPlanKey = ProductKey | null;
 
-/** Dodo's cancellation feedback values, mirrored from the SDK. */
+/** The cancellation reasons we collect (= CT billing.plain `CANCEL_FEEDBACK_VALUES`; the adapter maps them). */
 export const CANCELLATION_FEEDBACK_VALUES = [
   "too_expensive",
   "missing_features",
@@ -47,40 +49,41 @@ export function normalizeCancellationFeedback(
     : undefined;
 }
 
-/** A change from one plan to another, with the Dodo parameters it needs. */
+/** A change from one plan to another, with how the provider bills it. */
 export interface PlanChange {
   target: PlanKey;
   /** Upgrades apply now with proration; downgrades wait for the renewal date. */
   kind: "upgrade" | "downgrade";
+  /** When the switch takes effect (the legacy wire value of `change.effectiveAt`). */
   effectiveAt: "immediately" | "next_billing_date";
-  prorationBillingMode: "prorated_immediately" | "do_not_bill";
+  /** The provider's billing of the change: `now` charges the prorated difference today, `period_end` waits. */
+  timing: PlanChangeTiming;
 }
 
 export interface PlanChangeRejection {
   status: 409;
-  code: "same_plan" | "not_active";
+  code: "same_plan" | "not_active" | "lifetime_member";
   message: string;
 }
 
 const UPGRADE: Omit<PlanChange, "target"> = {
   kind: "upgrade",
   effectiveAt: "immediately",
-  prorationBillingMode: "prorated_immediately",
+  timing: "now",
 };
 
 const DOWNGRADE: Omit<PlanChange, "target"> = {
   kind: "downgrade",
   effectiveAt: "next_billing_date",
-  prorationBillingMode: "do_not_bill",
+  timing: "period_end",
 };
 
 /**
- * The plan changes a member on `current` may make.
+ * The plan changes a member on `current` may make (monthly ↔ yearly only).
  *
  * - monthly -> yearly is an upgrade (charged now, prorated)
  * - yearly -> monthly is a downgrade (applies at renewal, nothing billed)
- * - legacy ($8/mo) -> either new product is treated as an upgrade so the
- *   member moves to the cheaper price right away
+ * - a lifetime purchase has nothing to switch to
  */
 export function availablePlanChanges(
   current: CurrentPlanKey,
@@ -93,7 +96,7 @@ export function availablePlanChanges(
     return availablePlanChanges(current).map((change) => ({
       ...change,
       effectiveAt: "next_billing_date",
-      prorationBillingMode: "do_not_bill",
+      timing: "period_end",
     }));
   }
   switch (current) {
@@ -101,11 +104,6 @@ export function availablePlanChanges(
       return [{ target: "yearly", ...UPGRADE }];
     case "yearly":
       return [{ target: "monthly", ...DOWNGRADE }];
-    case "legacy":
-      return [
-        { target: "yearly", ...UPGRADE },
-        { target: "monthly", ...UPGRADE },
-      ];
     default:
       return [];
   }
@@ -122,6 +120,9 @@ export function decidePlanChange(
   target: PlanKey,
   options: { inTrial?: boolean } = {},
 ): PlanChange | PlanChangeRejection {
+  if (current === "lifetime") {
+    return { status: 409, code: "lifetime_member", message: "A lifetime membership has no plan to switch." };
+  }
   if (current === target) {
     return {
       status: 409,
@@ -144,7 +145,7 @@ export function decidePlanChange(
   // member lands on a current product immediately (at trial end during a trial).
   if (change) return change;
   return options.inTrial
-    ? { target, kind: "upgrade", effectiveAt: "next_billing_date", prorationBillingMode: "do_not_bill" }
+    ? { target, kind: "upgrade", effectiveAt: "next_billing_date", timing: "period_end" }
     : { target, ...UPGRADE };
 }
 
@@ -202,11 +203,7 @@ export interface PlanChangePreview {
   immediateChargeCents: number | null;
   currency: string | null;
   taxCents: number | null;
-  /**
-   * Net credit movement from Dodo's `summary.customer_credits`, in minor
-   * units: negative = existing credit consumed to offset the charge (typical
-   * on upgrades), positive = credit added to the customer's balance.
-   */
+  /** Net credit movement, in minor units (negative = credit consumed). Null: not known. */
   customerCreditsCents: number | null;
   effectiveAt: string | null;
   lineItems: PreviewLineItem[];
@@ -218,74 +215,42 @@ export interface PlanChangePreview {
     nextBillingDate: string | null;
     status: string | null;
   };
+  /**
+   * True when the amounts are our local estimate (proration-estimate.ts), not a provider quote: the billing provider
+   * has no exact preview (`capabilities.planChangePreview` false). The charge itself is the provider's.
+   */
+  estimate?: true;
 }
 
-/** Loose shape of the SDK preview response, so the mapper tolerates gaps. */
-export interface RawPreviewResponse {
-  immediate_charge?: {
-    effective_at?: string | null;
-    line_items?: ReadonlyArray<object> | null;
-    summary?: {
-      currency?: string | null;
-      total_amount?: number | null;
-      tax?: number | null;
-      customer_credits?: number | null;
-    } | null;
-  } | null;
-  new_plan?: {
-    product_id?: string | null;
-    next_billing_date?: string | null;
-    status?: string | null;
-  } | null;
-}
-
-function numberOrNull(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function stringOrNull(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
-}
-
-export function mapPlanChangePreview(
-  raw: RawPreviewResponse,
-  resolveProduct: (productId: string | null) => {
-    planKey: CurrentPlanKey;
-    interval: "month" | "year" | null;
-    priceCents: number | null;
-  },
-): PlanChangePreview {
-  const charge = raw.immediate_charge ?? null;
-  const summary = charge?.summary ?? null;
-  const productId = stringOrNull(raw.new_plan?.product_id);
-  const resolved = resolveProduct(productId);
-
+/**
+ * The legacy preview body (`POST /api/subscription/change-plan/preview`, account-v3 off) from the local estimate: an
+ * upgrade outside a trial charges about `estimateCents` today; a downgrade or a switch during a trial charges nothing
+ * today and takes effect at `periodEnd`.
+ */
+export function estimatedPlanChangePreview(input: {
+  change: PlanChange;
+  target: { productId: string | null; planKey: PlanKey; interval: "month" | "year"; priceCents: number };
+  estimateCents: number | null;
+  periodEnd: Date | null;
+  now: Date;
+}): PlanChangePreview {
+  const now = input.change.timing === "now";
   return {
-    immediateChargeCents: numberOrNull(summary?.total_amount),
-    currency: stringOrNull(summary?.currency),
-    taxCents: numberOrNull(summary?.tax),
-    customerCreditsCents: numberOrNull(summary?.customer_credits),
-    effectiveAt: stringOrNull(charge?.effective_at),
-    lineItems: (charge?.line_items ?? []).map((entry) => {
-      const item = entry as Record<string, unknown>;
-      return {
-        type: stringOrNull(item.type) ?? "unknown",
-        name: stringOrNull(item.name),
-        description: stringOrNull(item.description),
-        quantity: numberOrNull(item.quantity),
-        unitPriceCents: numberOrNull(item.unit_price),
-        prorationFactor: numberOrNull(item.proration_factor),
-        taxCents: numberOrNull(item.tax),
-      };
-    }),
+    immediateChargeCents: now ? Math.max(0, input.estimateCents ?? input.target.priceCents) : 0,
+    currency: "USD",
+    taxCents: null,
+    customerCreditsCents: null,
+    effectiveAt: now ? input.now.toISOString() : (input.periodEnd?.toISOString() ?? null),
+    lineItems: [],
     newPlan: {
-      productId,
-      planKey: resolved.planKey,
-      interval: resolved.interval,
-      priceCents: resolved.priceCents,
-      nextBillingDate: stringOrNull(raw.new_plan?.next_billing_date),
-      status: stringOrNull(raw.new_plan?.status),
+      productId: input.target.productId,
+      planKey: input.target.planKey,
+      interval: input.target.interval,
+      priceCents: input.target.priceCents,
+      nextBillingDate: null,
+      status: null,
     },
+    estimate: true,
   };
 }
 

@@ -88,7 +88,7 @@ export interface P10PersonaReport {
 }
 
 /** The P10 job kinds that carry the member (`jobs."userId"`); the global kinds (drains, sweeps) are never per member. */
-export const P10_MEMBER_JOB_KINDS = ["MILESTONES_EVALUATE", "EXPORT_BUILD", "MEMBERSHIP_PAUSE_EDGE", "DODO_CUSTOMER_SYNC"] as const;
+export const P10_MEMBER_JOB_KINDS = ["MILESTONES_EVALUATE", "EXPORT_BUILD", "MEMBERSHIP_PAUSE_EDGE", "BILLING_CUSTOMER_SYNC"] as const;
 
 const TX_TIMEOUT_MS = 30_000;
 const DEFAULT_TIMEOUT_MS = 6 * 60_000;

@@ -7,11 +7,10 @@ import { withAccountV3 } from "@/lib/billing/account-v3-route"
 import { actionDeps, resumeMembership } from "@/lib/billing/membership-actions.server"
 import { accountV3Gate } from "@/lib/services/profile"
 import { NextResponse } from "next/server"
-import { dodo } from "@/lib/dodo"
 import { logger } from "@/lib/logger"
 import { resumeRejection } from "@/lib/billing/subscription-action-rules"
 import {
-  describeDodoError,
+  describeProviderError,
   errorResponse,
   getOwnedSubscription,
   respondAfterMutation,
@@ -32,22 +31,20 @@ async function legacyPOST() {
 
   const rejection = resumeRejection(
     owned.subscription.status,
-    owned.subscription.cancel_at_next_billing_date,
+    owned.subscription.cancelAtPeriodEnd,
   )
   if (rejection) {
     return NextResponse.json({ error: rejection.message }, { status: rejection.status })
   }
 
   try {
-    await dodo.subscriptions.update(owned.subscription.subscription_id, {
-      cancel_at_next_billing_date: false,
-    })
+    await owned.api.undoScheduledCancel(owned.subscription.subscriptionId)
   } catch (err) {
-    return errorResponse(describeDodoError(err, "resume your subscription"))
+    return errorResponse(describeProviderError(err, "resume your subscription"))
   }
 
   logger.info(
-    `[billing] user ${owned.user.id} resumed ${owned.subscription.subscription_id}`,
+    `[billing] user ${owned.user.id} resumed ${owned.subscription.subscriptionId}`,
   )
   return respondAfterMutation(owned, "Your subscription will continue to renew.")
 }

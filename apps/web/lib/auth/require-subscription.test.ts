@@ -30,7 +30,7 @@ const catalog = { monthly: "pdt_m", yearly: "pdt_y", legacy: ["pdt_old"] };
 
 const base: MembershipRecord = {
   role: "USER",
-  dodoCustomerId: null,
+  billingCustomerId: null,
   plan: null,
   planInterval: null,
   subscriptionId: null,

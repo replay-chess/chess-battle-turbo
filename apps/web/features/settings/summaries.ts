@@ -162,7 +162,7 @@ export function membershipRowSummary(e: { state: string; interval: "month" | "ye
     case "member":
     case "grace":
     case "cancelling":
-      if (e.planKey === "legacy") return "Coaching · legacy plan";
+      if (e.planKey === "lifetime") return "Coaching · lifetime";
       return `Coaching · ${e.interval === "year" ? "yearly" : "monthly"}`;
     default:
       return "No membership";

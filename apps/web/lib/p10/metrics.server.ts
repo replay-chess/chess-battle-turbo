@@ -1,5 +1,5 @@
 // Server-side Sentry metrics of Phase 10 (plan §10.2; FIX-1 verify-1 M10): `billing.details.degraded`,
-// `billing.dodo.latency_ms{call}`, `prefs.patch.conflicts`. The SDK is imported lazily (as lib/rate-limit-db.ts does),
+// `billing.provider.latency_ms{call, ok}` (BILLING_PROVIDER_LATENCY_METRIC), `prefs.patch.conflicts`. The SDK is imported lazily (as lib/rate-limit-db.ts does),
 // so a route that records nothing never loads it; a missing or failing SDK is ignored (metrics never break a request).
 // A test seam records instead of sending.
 import "server-only";
@@ -16,6 +16,14 @@ export function setServerMetricRecorder(next: Recorder | null): () => void {
   return () => {
     recorder = previous;
   };
+}
+
+/** Every billing provider call's latency (lib/billing/timed-api.ts `timedBillingProvider`), success or failure. */
+export const BILLING_PROVIDER_LATENCY_METRIC = "billing.provider.latency_ms";
+
+/** The recorder `timedBillingProvider` takes: one distribution per provider call under its method name. */
+export function recordBillingProviderLatency(call: string, ms: number, ok: boolean): void {
+  serverMetric("distribution", BILLING_PROVIDER_LATENCY_METRIC, ms, { call, ok });
 }
 
 export function serverMetric(kind: ServerMetricKind, name: string, value: number, attributes: Attributes = {}): void {

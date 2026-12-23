@@ -11,8 +11,9 @@
 //   address, the provider ids, the step states), the anonymisation of shared rows ("Deleted player"), the rows that
 //   are only theirs, the user row (cascades), the ACCOUNT_PURGE job and one audit row (ids only). After commit, in
 //   `after()`: the two web purge steps inline (best effort), the worker kick, the `player:` purge, the server event.
-// - runWebPurgeStep (INT-P1, and the inline attempt): `billing_cancel` through the provider seam
-//   (lib/billing/dodo-api.ts `cancelNow`) and `clerk_delete` through the Clerk seam below. On success it writes that
+// - runWebPurgeStep (INT-P1, and the inline attempt): `billing_cancel` through the billing interface
+//   (lib/billing/providers `cancelNow`: the subscription ends now, no further charge; a lifetime purchase has nothing to
+//   cancel, so its step starts `skipped`) and `clerk_delete` through the Clerk seam below. On success it writes that
 //   step's state itself (attempts + 1, doneAt) and nulls the secret it used; on failure it writes nothing and throws
 //   502 `upstream_unavailable`, and the worker records the attempt and schedules the retry.
 //
@@ -30,6 +31,7 @@ import {
   initialPurgeSteps,
   isPurgeComplete,
   maskEmail,
+  normalisePurgeSteps,
   r2Prefixes,
   type DeletionBlocker,
   type PurgeSteps,
@@ -42,7 +44,9 @@ import { ApiError } from "@/lib/api/api-error";
 import { getRouteDeps } from "@/lib/api/context";
 import { audit } from "@/lib/audit";
 import type { Viewer } from "@/lib/auth/viewer";
-import { getDodoApi } from "@/lib/billing/dodo-api";
+import { LIFETIME_INTERVAL } from "@/lib/billing/entitlement-rules";
+import { meteredBillingProvider } from "@/lib/billing/membership-actions.server";
+import { BillingProviderError } from "@/lib/billing/providers/types";
 import { HASH_PEPPER_MIN_LENGTH, HashPepperMissingError, HashPepperWeakError, LEDGER_WRITE_SQL, recordedHashes, type LedgerHandle } from "@/lib/billing/trial-ledger";
 import { rawDb, type GamesDb } from "@/lib/games/snapshot.server";
 import { accountPurgeJobSql, kickAt, runJobSql } from "@/lib/notify/jobs.server";
@@ -94,7 +98,8 @@ type FactsRow = {
   trialEndsAt: Date | null;
   subscriptionId: string | null;
   subscriptionStatus: string | null;
-  dodoCustomerId: string | null;
+  planInterval: string | null;
+  billingCustomerId: string | null;
   liveGames: number;
   adminCount: number;
   hostedOpenTournaments: number;
@@ -112,7 +117,7 @@ type FactsRow = {
  */
 export function deletionFactsSql(userId: bigint, lock = false): Prisma.Sql {
   return Prisma.sql`SELECT u.id, u."referenceId" AS ref, u.username, u."usernameKey", u.email, u."googleId", u.role::text AS role,
-      u."trialStartedAt", u."trialEndsAt", u."subscriptionId", u."subscriptionStatus", u."dodoCustomerId",
+      u."trialStartedAt", u."trialEndsAt", u."subscriptionId", u."subscriptionStatus", u."planInterval", u."billingCustomerId",
       (SELECT count(*)::int FROM games g WHERE g.status = 'IN_PROGRESS'
          AND (g."whitePlayerId" = u.id OR g."blackPlayerId" = u.id)) AS "liveGames",
       (SELECT count(*)::int FROM users a WHERE a.role = 'ADMIN' AND a."isActive") AS "adminCount",
@@ -225,7 +230,8 @@ export async function deleteAccount(input: DeleteAccountInput): Promise<DeleteAc
       const deletionId = newDeletionId(input.now);
       const steps = initialPurgeSteps({
         source: input.source,
-        subscriptionId: f.subscriptionId,
+        // A lifetime purchase (subscriptionId = its order) bills nothing again: no subscription to cancel.
+        subscriptionId: f.planInterval === LIFETIME_INTERVAL ? null : f.subscriptionId,
         subscriptionStatus: f.subscriptionStatus,
         hasLichessToken: false,
         hasEmail: keys.length > 0 && f.email.length > 0,
@@ -241,10 +247,10 @@ export async function deleteAccount(input: DeleteAccountInput): Promise<DeleteAc
             break;
           case "account_deletions":
             await tx.$executeRaw(Prisma.sql`INSERT INTO account_deletions (id, "userRefHash", "emailHash", "clerkUserId",
-                "dodoCustomerId", "dodoSubscriptionId", "lichessTokenEnc", "emailEnc", "r2Prefixes", "posthogDistinctId",
+                "billingCustomerId", "billingSubscriptionId", "lichessTokenEnc", "emailEnc", "r2Prefixes", "posthogDistinctId",
                 source, steps, "requestedAt")
               VALUES (${deletionId}, ${userRefHash(f.ref, pepperValue)}, ${hashes.emailHash},
-                ${input.source === "clerk" ? null : f.googleId}, ${f.dodoCustomerId},
+                ${input.source === "clerk" ? null : f.googleId}, ${f.billingCustomerId},
                 ${steps.billing_cancel.status === "pending" ? f.subscriptionId : null}, NULL, ${emailEnc},
                 ${r2Prefixes(f.ref)}::text[], ${f.ref}, ${input.source}, ${JSON.stringify(steps)}::jsonb, ${input.now})`);
             break;
@@ -447,15 +453,22 @@ async function deleteClerkUser(clerkUserId: string, deletionId: string, now: Dat
 }
 
 async function cancelBilling(subscriptionId: string): Promise<"done" | "skipped"> {
-  const api = await getDodoApi();
+  // An unsafe configuration (BillingConfigError) throws here: the step fails and retries, like a missing provider.
+  const api = meteredBillingProvider();
   if (!api) {
-    // No provider key: production must not silently keep charging (retry until the owner fixes the key); a local or
-    // test run without a provider has nothing to cancel.
+    // No provider configured: production must not silently keep charging (retry until the owner fixes the config); a
+    // local or test run without a provider has nothing to cancel.
     if (process.env.NEXT_PUBLIC_APP_ENV === "production") throw new ApiError("not_configured", { message: "The billing provider is not configured." });
     return "skipped";
   }
-  if (typeof (api as { cancelNow?: unknown }).cancelNow !== "function") throw new ApiError("not_configured");
-  await withTimeout((api as { cancelNow(id: string): Promise<void> }).cancelNow(subscriptionId), WEB_STEP_TIMEOUT_MS);
+  try {
+    // Ends the subscription now (no refund); the adapter treats an already-ended one as done.
+    await withTimeout(api.cancelNow(subscriptionId), WEB_STEP_TIMEOUT_MS);
+  } catch (err) {
+    // Unknown at the provider: nothing left that could charge.
+    if (err instanceof BillingProviderError && err.kind === "not_found") return "done";
+    throw err;
+  }
   return "done";
 }
 
@@ -470,7 +483,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 // ── INT-P1 ───────────────────────────────────────────────────────────────────────────────────────────────────────
-type OutboxRow = { steps: PurgeSteps; clerkUserId: string | null; dodoSubscriptionId: string | null };
+type OutboxRow = { steps: PurgeSteps; clerkUserId: string | null; billingSubscriptionId: string | null };
 
 /**
  * One web-side purge step (INT-P1 and the inline attempt after the deletion). Idempotent by the stored state: a step
@@ -487,11 +500,14 @@ export async function runWebPurgeStep(
     async (client) => {
       const tx = rawDb(client as unknown as Parameters<typeof rawDb>[0]);
       const row = (
-        await tx.$queryRaw<OutboxRow[]>(Prisma.sql`SELECT steps, "clerkUserId", "dodoSubscriptionId" FROM account_deletions
+        await tx.$queryRaw<OutboxRow[]>(Prisma.sql`SELECT steps, "clerkUserId", "billingSubscriptionId" FROM account_deletions
           WHERE id = ${deletionId} FOR UPDATE`)
       )[0];
       if (!row) throw new ApiError("not_found", { message: "No such deletion." });
-      const prev: StepState | undefined = row.steps?.[step];
+      // A deletion opened before the billing provider move: its retired `<provider>_cancel` key reads as billing_cancel
+      // (settled → settled; else pending, run against the new columns: nothing to cancel there → skipped).
+      const stored = normalisePurgeSteps(row.steps);
+      const prev: StepState | undefined = stored[step];
       if (!prev) throw new ApiError("not_found", { message: "No such step." });
       if (prev.status === "done" || prev.status === "skipped") return { status: prev.status };
 
@@ -504,7 +520,7 @@ export async function runWebPurgeStep(
             outcome = "done";
           }
         } else {
-          outcome = row.dodoSubscriptionId ? await cancelBilling(row.dodoSubscriptionId) : "skipped";
+          outcome = row.billingSubscriptionId ? await cancelBilling(row.billingSubscriptionId) : "skipped";
         }
       } catch (err) {
         if (err instanceof ApiError && err.code === "not_configured") {
@@ -516,12 +532,12 @@ export async function runWebPurgeStep(
         });
       }
       const next = applyStepResult(prev, { ok: true, skipped: outcome === "skipped" }, opts.now).state;
-      const steps: PurgeSteps = { ...row.steps, [step]: next };
+      const steps: PurgeSteps = { ...stored, [step]: next };
       const complete = isPurgeComplete(steps);
       await tx.$executeRaw(Prisma.sql`UPDATE account_deletions
           SET steps = jsonb_set(steps, ${[step]}::text[], ${JSON.stringify(next)}::jsonb),
               "clerkUserId" = CASE WHEN ${step}::text = 'clerk_delete' THEN NULL ELSE "clerkUserId" END,
-              "dodoSubscriptionId" = CASE WHEN ${step}::text = 'billing_cancel' THEN NULL ELSE "dodoSubscriptionId" END,
+              "billingSubscriptionId" = CASE WHEN ${step}::text = 'billing_cancel' THEN NULL ELSE "billingSubscriptionId" END,
               "completedAt" = CASE WHEN ${complete}::boolean AND "completedAt" IS NULL THEN ${opts.now} ELSE "completedAt" END
         WHERE id = ${deletionId}`);
       return { status: outcome };

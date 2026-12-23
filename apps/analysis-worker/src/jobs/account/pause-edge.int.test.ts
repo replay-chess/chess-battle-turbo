@@ -1,4 +1,4 @@
-// MEMBERSHIP_PAUSE_EDGE and DODO_CUSTOMER_SYNC (phase-10 plan §7.8, §8.4; P10-WP4) through a booted worker (ENGINE=fake,
+// MEMBERSHIP_PAUSE_EDGE and BILLING_CUSTOMER_SYNC (phase-10 plan §7.8, §8.4; P10-WP4) through a booted worker (ENGINE=fake,
 // Postgres): the job reads the member's ref (role replay_worker), calls the web's INT-P2 / INT-P3 route signed with
 // its OWN key (kid `wk`, body bytes and path in the signature), and ends DONE with the web's answer. The "web" here is a
 // local HTTP endpoint that verifies the signature exactly as apps/web/lib/auth/internal-worker.ts does (the web route
@@ -81,7 +81,7 @@ describe("P10-WP4 worker → web calls (Postgres, ENGINE=fake, a verifying web e
     assert.equal(res.status, 202);
   }
 
-  async function job(kind: "MEMBERSHIP_PAUSE_EDGE" | "DODO_CUSTOMER_SYNC", userId: string, payload: Record<string, unknown>, dedupeKey: string): Promise<string> {
+  async function job(kind: "MEMBERSHIP_PAUSE_EDGE" | "BILLING_CUSTOMER_SYNC", userId: string, payload: Record<string, unknown>, dedupeKey: string): Promise<string> {
     const { rows } = await env.owner.query<{ id: string }>(
       `INSERT INTO ${env.schema}.jobs (kind, priority, "dedupeKey", "userId", payload, "runAt", "maxAttempts")
        VALUES ($1::"JobKind", $2, $3, $4::bigint, $5::jsonb, (now() AT TIME ZONE 'UTC') - interval '1 second', $6) RETURNING id::text AS id`,
@@ -111,8 +111,8 @@ describe("P10-WP4 worker → web calls (Postgres, ENGINE=fake, a verifying web e
       const user = await makeUser(env.owner, "p10pe");
       const today = new Date().toISOString().slice(0, 10);
       const edgeId = await job("MEMBERSHIP_PAUSE_EDGE", user.id, { v: 1, userId: user.id, edge: "start" }, pauseEdgeDedupeKey(user.id, "start", today));
-      const syncId = await job("DODO_CUSTOMER_SYNC", user.id, { v: 1, userId: user.id }, accountSyncDedupeKey(user.id));
-      await kick(base, ["MEMBERSHIP_PAUSE_EDGE", "DODO_CUSTOMER_SYNC"]);
+      const syncId = await job("BILLING_CUSTOMER_SYNC", user.id, { v: 1, userId: user.id }, accountSyncDedupeKey(user.id));
+      await kick(base, ["MEMBERSHIP_PAUSE_EDGE", "BILLING_CUSTOMER_SYNC"]);
       await until(async () => (await jobRow(env, edgeId)).status === "DONE" && (await jobRow(env, syncId)).status === "DONE");
       const edge = await jobRow(env, edgeId);
       assert.deepEqual(edge.result, { edge: "start", state: "paused" });

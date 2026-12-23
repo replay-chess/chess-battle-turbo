@@ -18,7 +18,7 @@ export type ShellUserRecord = EntitlementRecord &
     profilePictureUrl: string | null;
     /** Prisma `Role` enum value ("USER" | "ADMIN"). */
     role: string;
-    dodoCustomerId: string | null;
+    billingCustomerId: string | null;
     chessComProfile: { blitzRating: number | null; rapidRating: number | null } | null;
     /**
      * P9 (phase-09 plan 4.9 "Shell rating", 8.8): our headline pool ("Blitz 1184", "Blitz 1102?"), null when the member
@@ -114,7 +114,7 @@ export function toShellSession(record: ShellUserRecord, { now, paywallEnabled, c
       paymentFailedUntil: summary.currentPeriodEnd,
       paymentFailedUntilLabel: formatShellDate(summary.currentPeriodEnd),
       paymentIssueState: paymentIssueStateOf(summary, now),
-      hasBillingPortal: Boolean(record.dodoCustomerId),
+      hasBillingPortal: Boolean(record.billingCustomerId),
     },
   };
 }

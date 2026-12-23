@@ -20,6 +20,17 @@ describe("account purge helpers", () => {
     assert.deepEqual(normaliseSteps(null).posthog_delete, { status: "pending", attempts: 0, lastError: null, doneAt: null });
   });
 
+  it("reads a deletion opened before the billing provider move: a settled retired `<provider>_cancel` counts, else pending", () => {
+    const settled = { status: "skipped", attempts: 0, lastError: null, doneAt: null };
+    assert.equal(normaliseSteps({ previous_cancel: settled }).billing_cancel.status, "skipped");
+    assert.equal(normaliseSteps({ previous_cancel: { ...settled, status: "done" } }).billing_cancel.status, "done");
+    assert.equal(normaliseSteps({ previous_cancel: { ...settled, status: "pending" } }).billing_cancel.status, "pending");
+    assert.equal(normaliseSteps({}).billing_cancel.status, "pending");
+    // The current key always wins over a retired one.
+    assert.equal(normaliseSteps({ previous_cancel: settled, billing_cancel: { ...settled, status: "pending" } }).billing_cancel.status, "pending");
+    assert.deepEqual(Object.keys(normaliseSteps({ previous_cancel: settled })), [...PURGE_STEPS]);
+  });
+
   it("names the web step routes of INT-P1", () => {
     assert.equal(webStepPath("cdel00000000000000000001", "billing_cancel"), "/api/internal/account-purge/cdel00000000000000000001/billing_cancel");
     assert.equal(webStepPath("cdel00000000000000000001", "clerk_delete"), "/api/internal/account-purge/cdel00000000000000000001/clerk_delete");

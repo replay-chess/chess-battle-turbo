@@ -50,7 +50,7 @@ const BUILT: ReadonlySet<string> = new Set([
  * P10-WP4: these call the web (INT-P2/P3, signed `wk`); this boot has no WEB_APP_URL, so the claim fails retryably and
  * the row goes back to QUEUED with the reason (pause-edge.int.test.ts runs them against a verifying web endpoint).
  */
-const WEB_CALLS: ReadonlySet<string> = new Set(["MEMBERSHIP_PAUSE_EDGE", "DODO_CUSTOMER_SYNC"]);
+const WEB_CALLS: ReadonlySet<string> = new Set(["MEMBERSHIP_PAUSE_EDGE", "BILLING_CUSTOMER_SYNC"]);
 
 describe("P10 worker stubs (Postgres, ENGINE=fake)", { skip: skipInt }, () => {
   let env: IntEnv;
@@ -133,7 +133,7 @@ describe("P10 worker stubs (Postgres, ENGINE=fake)", { skip: skipInt }, () => {
         R2_SWEEP: { priority: JOB_PRIORITY.HOUSEKEEPING, dedupeKey: r2SweepDedupeKey(today), payload: { v: 1, day: today } },
         EXPORT_BUILD: { priority: JOB_PRIORITY.EXPORT_BUILD, dedupeKey: exportDedupeKey(user.id, today), payload: { v: 1, userId: user.id, exportRef: `cx${run}` } },
         ACCOUNT_PURGE: { priority: JOB_PRIORITY.ACCOUNT_PURGE, dedupeKey: accountPurgeDedupeKey(deletionId), payload: { v: 1, deletionId } },
-        DODO_CUSTOMER_SYNC: { priority: JOB_PRIORITY.ACCOUNT_SYNC, dedupeKey: accountSyncDedupeKey(user.id), payload: { v: 1, userId: user.id } },
+        BILLING_CUSTOMER_SYNC: { priority: JOB_PRIORITY.ACCOUNT_SYNC, dedupeKey: accountSyncDedupeKey(user.id), payload: { v: 1, userId: user.id } },
       };
       const ids: string[] = [];
       for (const kind of P10_JOB_KINDS) {

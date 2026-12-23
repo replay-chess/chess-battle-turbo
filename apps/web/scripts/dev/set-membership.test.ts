@@ -25,7 +25,7 @@ function row(over: Partial<MembershipRow> = {}): MembershipRow {
     role: "USER",
     googleId: "local_user",
     onboarded: true,
-    dodoCustomerId: null,
+    billingCustomerId: null,
     plan: "player",
     planInterval: "month",
     subscriptionId: "e2e_persona_x",

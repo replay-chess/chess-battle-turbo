@@ -66,7 +66,7 @@ function viewerRecord(overrides: Partial<ViewerRecord> = {}): ViewerRecord {
     role: "USER",
     isActive: true,
     onboarded: true,
-    dodoCustomerId: null,
+    billingCustomerId: null,
     subscriptionSourceAt: null,
     gamesVersion: 0,
     plan: null,
@@ -102,7 +102,7 @@ const paid = (overrides: Partial<ViewerRecord> = {}) =>
     subscriptionStatus: "active",
     subscriptionProductId: "pdt_m",
     currentPeriodEnd: at(20 * DAY),
-    dodoCustomerId: "cus_1",
+    billingCustomerId: "cus_1",
     ...overrides,
   });
 
@@ -214,7 +214,7 @@ describe("toViewer / toMeData (plan §8.2)", () => {
     assert.equal(me.user.avatarUrl, "https://img.example/a.png");
     assert.equal(me.buildId, "b1");
     const body = JSON.stringify(me);
-    for (const secret of ["user_test", "cus_", "googleId", "dodoCustomerId", "subscriptionId"]) assert.ok(!body.includes(secret), secret);
+    for (const secret of ["user_test", "cus_", "googleId", "billingCustomerId", "subscriptionId"]) assert.ok(!body.includes(secret), secret);
   });
 
   it("an unknown stored status reads as null (contract enum)", () => {

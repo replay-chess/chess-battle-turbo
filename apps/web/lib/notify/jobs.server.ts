@@ -13,7 +13,7 @@
 //   EXPORT_BUILD           export:<userId>:<UTC date>    EXPORT_BUILD 70 keep
 //   ACCOUNT_PURGE          purge:<accountDeletionId>     ACCOUNT_PURGE 90 requeue (the re-enqueue sweep re-arms it)
 //   MEMBERSHIP_PAUSE_EDGE  pause:<userId>:<edge>:<date>  PAUSE_EDGE 60   keep
-//   DODO_CUSTOMER_SYNC     dodocust:<userId>             ACCOUNT_SYNC 20 requeue (the latest name/email wins)
+//   BILLING_CUSTOMER_SYNC     billingcust:<userId>          ACCOUNT_SYNC 20 requeue (the latest name/email wins)
 //   R2_SWEEP               cron:R2_SWEEP:<UTC date>      HOUSEKEEPING 0  keep
 import {
   JOB_MAX_ATTEMPTS,
@@ -166,7 +166,7 @@ export function pauseEdgeJobSql(userId: bigint, edge: PauseEdge, at: Date): Pris
 /** The payment provider's customer sync of one member (the Clerk `user.updated` failure path). */
 export function accountSyncJobSql(userId: bigint, now: Date): Prisma.Sql {
   return enqueueJobSql({
-    kind: "DODO_CUSTOMER_SYNC",
+    kind: "BILLING_CUSTOMER_SYNC",
     priority: JOB_PRIORITY.ACCOUNT_SYNC,
     payload: { v: 1, userId: String(userId) },
     dedupeKey: accountSyncDedupeKey(userId),

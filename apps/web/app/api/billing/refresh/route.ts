@@ -1,15 +1,14 @@
-// POST /api/billing/refresh (plan §7.4 A19, CA AP-31): re-reads the viewer's membership from Dodo and applies it with
-// the compare-and-set (lib/billing/refresh.ts). The only request path that reads Dodo for the viewer: GET
-// /api/subscription and GET /api/me are DB-only. Rate limit `billing-refresh` 10 / 60 s per user fits the activation
-// poll (1 + 6 calls in about 12 s). Dodo unreachable → the stored state with `refreshed: false`; no API key → 503
-// not_configured. When the users row changed, the Clerk claims are synced after the response. The response also
-// carries the primary subscription's scheduled plan change (MembershipSection), from the same read.
+// POST /api/billing/refresh (plan §7.4 A19, CA AP-31): re-reads the viewer's membership from the payment provider and
+// applies it with the compare-and-set (lib/billing/refresh.ts). The only request path that reads the provider for the
+// viewer: GET /api/subscription and GET /api/me are DB-only. Rate limit `billing-refresh` 10 / 60 s per user fits the
+// activation poll (1 + 6 calls in about 12 s). Provider unreachable → the stored state with `refreshed: false`; billing
+// not configured → 503 not_configured. When the users row changed, the Clerk claims are synced after the response. The
+// response also carries the primary subscription's scheduled plan change (MembershipSection), from the same read.
 import { billingEndpoints } from "@repo/contracts/http/registry";
-import { ApiError } from "@/lib/api/api-error";
 import { route } from "@/lib/api/route";
 import { entitlementOf, isPaywallEnabled } from "@/lib/auth/membership";
 import { toLegacySubscription } from "@/lib/auth/viewer-dto";
-import { defaultRefreshDeps, getBillingProvider, refreshMembership } from "@/lib/billing/refresh";
+import { defaultRefreshDeps, refreshMembership } from "@/lib/billing/refresh";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30; // phase-10 plan §7.1 BIL-15
@@ -25,15 +24,18 @@ export const POST = route(billingEndpoints.refresh, async (ctx) => {
     const { refreshMembershipV10 } = await import("@/lib/billing/refresh");
     return refreshMembershipV10(viewer, ctx.now);
   }
-  const provider = await getBillingProvider();
-  if (!provider) throw new ApiError("not_configured", { message: "Billing is not configured.", details: { provider: "dodo" } });
+  // 503 not_configured without a provider here (membership-actions.server.ts is server-only: loaded on call).
+  const { requireBillingApi } = await import("@/lib/billing/membership-actions.server");
+  const provider = await requireBillingApi();
 
   const result = await refreshMembership(
     {
       userId: viewer.id,
-      email: viewer.billing.email,
-      dodoCustomerId: viewer.billing.dodoCustomerId,
+      userRef: viewer.ref,
+      billingCustomerId: viewer.billing.billingCustomerId,
+      subscriptionId: viewer.billing.subscriptionId,
       subscriptionProductId: viewer.billing.subscriptionProductId,
+      planInterval: viewer.billing.row?.planInterval ?? null,
       stored: viewer.billing.summary,
     },
     await defaultRefreshDeps(provider, ctx.now),
@@ -45,7 +47,7 @@ export const POST = route(billingEndpoints.refresh, async (ctx) => {
     });
   }
 
-  // The scheduled plan change rides on the same Dodo read (P1-18: no GET reads Dodo). products.ts is server-only,
+  // The scheduled plan change rides on the same provider read (P1-18: no GET reads the provider). products.ts is server-only,
   // so it loads lazily like the provider, keeping this module importable by the contract tests.
   let scheduledChange: { productId: string; planKey: string | null; effectiveAt: string } | null | undefined;
   if (result.scheduledChange) {
@@ -63,7 +65,7 @@ export const POST = route(billingEndpoints.refresh, async (ctx) => {
   return {
     entitlement: entitlementOf(result.summary, {
       role: viewer.role === "admin" ? "ADMIN" : "USER",
-      dodoCustomerId: result.customerId,
+      billingCustomerId: result.customerId,
       now: ctx.now,
       paywallEnabled: paywall,
     }),

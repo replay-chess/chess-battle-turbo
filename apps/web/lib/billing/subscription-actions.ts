@@ -1,13 +1,9 @@
+// The legacy membership handlers' shared steps (account-v3 off: MembershipSection / MembershipModal). Same rules as the
+// P10 actions (membership-actions.server.ts) over the provider-neutral billing interface; the bodies keep the legacy
+// `{ error, code? }` shape. A provider's own message never reaches the member.
 import "server-only";
 import { NextResponse } from "next/server";
-import { APIError } from "dodopayments";
-import type {
-  ScheduledPlanChange,
-  Subscription,
-  SubscriptionChangePlanParams,
-} from "dodopayments/resources/subscriptions";
 import { prisma } from "@/lib/prisma";
-import { dodo } from "@/lib/dodo";
 import { logger } from "@/lib/logger";
 import {
   ENTITLEMENT_SELECT,
@@ -15,11 +11,14 @@ import {
   summarizeUserEntitlement,
   type EntitlementSummary,
 } from "./entitlement";
+import { LIFETIME_INTERVAL } from "./entitlement-rules";
+import { linkBillingCustomer, meteredBillingProvider } from "./membership-actions.server";
 import { resolvePlanFromProductId } from "./plans";
-import { BillingNotConfiguredError, getProductCatalog, getProductIdForPlan } from "./products";
-import type { CurrentPlanKey, PlanChange } from "./subscription-action-rules";
+import { BillingNotConfiguredError, getProductCatalog } from "./products";
+import { BillingConfigError, BillingProviderError, type BillingProvider, type SubscriptionSnapshot } from "./providers/types";
+import type { CurrentPlanKey } from "./subscription-action-rules";
 
-export type { Subscription };
+export type { SubscriptionSnapshot };
 
 /** A failure the route should turn into a JSON response. */
 export interface ActionError {
@@ -31,12 +30,14 @@ export interface ActionError {
 export interface OwnedSubscription {
   user: {
     id: bigint;
-    dodoCustomerId: string | null;
+    billingCustomerId: string | null;
   };
-  /** Fresh from Dodo. */
-  subscription: Subscription;
+  /** Fresh from the provider. */
+  subscription: SubscriptionSnapshot;
   /** Plan the subscription's product maps to, or null for an unknown product. */
   planKey: CurrentPlanKey;
+  /** The provider the subscription was read from (the route's next call uses the same one). */
+  api: BillingProvider;
 }
 
 export type OwnedSubscriptionResult =
@@ -51,29 +52,48 @@ export interface ScheduledChangeSummary {
 }
 
 export function summarizeScheduledChange(
-  change: ScheduledPlanChange | null | undefined,
+  change: SubscriptionSnapshot["scheduledChange"],
 ): ScheduledChangeSummary | null {
   if (!change) return null;
   return {
-    productId: change.product_id,
-    planKey: resolvePlanFromProductId(change.product_id, getProductCatalog())?.planKey ?? null,
-    effectiveAt: change.effective_at,
+    productId: change.productId,
+    planKey: resolvePlanFromProductId(change.productId, getProductCatalog())?.planKey ?? null,
+    effectiveAt: change.effectiveAt.toISOString(),
   };
 }
 
+const NOT_CONFIGURED: ActionError = { status: 503, message: "Billing is not available right now." };
+
+/** The provider, or the 503 the legacy handlers answer without one. */
+export function legacyBillingProvider(): { ok: true; api: BillingProvider } | { ok: false; error: ActionError } {
+  try {
+    const api = meteredBillingProvider();
+    return api ? { ok: true, api } : { ok: false, error: NOT_CONFIGURED };
+  } catch (err) {
+    if (err instanceof BillingConfigError) {
+      logger.error(`[billing] ${err.message}`);
+      return { ok: false, error: NOT_CONFIGURED };
+    }
+    throw err;
+  }
+}
+
 /**
- * Loads the signed-in user's subscription from Dodo and proves it belongs to
- * them: the subscription's customer must match the Dodo customer linked to the
- * user row. Without that check a user could act on any subscription ID that
+ * Loads the signed-in user's subscription from the provider and proves it belongs to them: the subscription's customer
+ * must be the provider customer linked to the user row. A row without a customer yet links it when the provider names
+ * our reference for that customer (never by email). Without that check a user could act on any subscription id that
  * happened to be stored against their account.
  */
 export async function getOwnedSubscription(clerkUserId: string): Promise<OwnedSubscriptionResult> {
   const user = await prisma.user.findUnique({
     where: { googleId: clerkUserId },
-    select: { id: true, email: true, dodoCustomerId: true, ...ENTITLEMENT_SELECT },
+    select: { id: true, referenceId: true, billingCustomerId: true, ...ENTITLEMENT_SELECT },
   });
   if (!user) {
     return { ok: false, error: { status: 404, message: "User not found" } };
+  }
+  if (user.planInterval === LIFETIME_INTERVAL) {
+    return { ok: false, error: { status: 409, code: "lifetime_member", message: "A lifetime membership has no renewals to change." } };
   }
   if (!user.subscriptionId) {
     return {
@@ -85,35 +105,24 @@ export async function getOwnedSubscription(clerkUserId: string): Promise<OwnedSu
       },
     };
   }
+  const provider = legacyBillingProvider();
+  if (!provider.ok) return provider;
+  const { api } = provider;
 
-  let subscription: Subscription;
+  let subscription: SubscriptionSnapshot;
   try {
-    subscription = await dodo.subscriptions.retrieve(user.subscriptionId);
+    subscription = await api.retrieveSubscription(user.subscriptionId);
   } catch (err) {
-    return { ok: false, error: describeDodoError(err, "load your subscription") };
+    return { ok: false, error: describeProviderError(err, "load your subscription") };
   }
 
-  let customerId = user.dodoCustomerId;
-
-  // Self-heal: the webhook may not have linked the Dodo customer yet. The
-  // subscription's customer email proving to be the user's own is the same
-  // evidence applySubscriptionSnapshot accepts.
-  if (
-    !customerId &&
-    user.email &&
-    subscription.customer.email.toLowerCase() === user.email.toLowerCase()
-  ) {
-    customerId = subscription.customer.customer_id;
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { dodoCustomerId: customerId },
-    });
+  let customerId = user.billingCustomerId;
+  if (!customerId && subscription.customerRef === user.referenceId && subscription.customerId) {
+    if (await linkBillingCustomer(prisma, user.id, subscription.customerId, api.info.id)) customerId = subscription.customerId;
   }
 
-  if (!customerId || subscription.customer.customer_id !== customerId) {
-    logger.warn(
-      `[billing] Subscription ${subscription.subscription_id} customer ${subscription.customer.customer_id} does not match user ${user.id} (${user.dodoCustomerId ?? "no customer"})`,
-    );
+  if (!customerId || subscription.customerId !== customerId) {
+    logger.warn(`[billing] Subscription ${subscription.subscriptionId} does not belong to user ${user.id}`);
     return {
       ok: false,
       error: {
@@ -126,9 +135,10 @@ export async function getOwnedSubscription(clerkUserId: string): Promise<OwnedSu
   return {
     ok: true,
     owned: {
-      user: { id: user.id, dodoCustomerId: customerId },
+      user: { id: user.id, billingCustomerId: customerId },
       subscription,
-      planKey: resolvePlanFromProductId(subscription.product_id, getProductCatalog())?.planKey ?? null,
+      planKey: resolvePlanFromProductId(subscription.productId, getProductCatalog())?.planKey ?? null,
+      api,
     },
   };
 }
@@ -140,9 +150,9 @@ export async function getOwnedSubscription(clerkUserId: string): Promise<OwnedSu
  */
 export async function refreshEntitlement(owned: OwnedSubscription): Promise<{
   entitlement: EntitlementSummary;
-  subscription: Subscription;
+  subscription: SubscriptionSnapshot;
 }> {
-  const subscription = await dodo.subscriptions.retrieve(owned.subscription.subscription_id);
+  const subscription = await owned.api.retrieveSubscription(owned.subscription.subscriptionId);
   const outcome = await applySubscriptionSnapshot(subscription, {
     source: "api",
     userId: owned.user.id,
@@ -166,7 +176,7 @@ export async function refreshEntitlement(owned: OwnedSubscription): Promise<{
 export async function respondAfterMutation(
   owned: OwnedSubscription,
   message: string,
-  extra: (refreshed: { subscription: Subscription }) => Record<string, unknown> = () => ({}),
+  extra: (refreshed: { subscription: SubscriptionSnapshot }) => Record<string, unknown> = () => ({}),
 ): Promise<NextResponse> {
   try {
     const refreshed = await refreshEntitlement(owned);
@@ -177,7 +187,7 @@ export async function respondAfterMutation(
     });
   } catch (err) {
     logger.error(
-      `[billing] Change applied to ${owned.subscription.subscription_id} but refresh failed`,
+      `[billing] Change applied to ${owned.subscription.subscriptionId} but refresh failed`,
       err,
     );
     return NextResponse.json(
@@ -190,46 +200,28 @@ export async function respondAfterMutation(
   }
 }
 
-/** Body shared by `changePlan` and `previewChangePlan`. */
-export function buildChangePlanParams(change: PlanChange): SubscriptionChangePlanParams {
-  return {
-    product_id: getProductIdForPlan(change.target),
-    quantity: 1,
-    proration_billing_mode: change.prorationBillingMode,
-    effective_at: change.effectiveAt,
-    on_payment_failure: "prevent_change",
-    // A member who scheduled a downgrade and then upgrades (or vice versa)
-    // should not be blocked by the pending schedule.
-    cancel_scheduled_change_plan: true,
-  };
-}
-
 /**
- * Turns an error from the Dodo SDK into a status + message. Client errors
- * (4xx) are passed through so the member sees Dodo's own explanation, for
- * example a declined card; everything else becomes a 502.
+ * Turns a provider failure into a status + message for the legacy body. The provider's 4xx answer to a request is a
+ * 409 the member can act on (for a plan change: the charge was declined); nothing found is a 404; everything else
+ * (timeouts, outages, our credentials refused) is a 502. Logs carry the provider's error name, never its message.
  */
-export function describeDodoError(err: unknown, action: string): ActionError {
-  if (err instanceof BillingNotConfiguredError) {
+export function describeProviderError(err: unknown, action: string, declined = false): ActionError {
+  if (err instanceof BillingNotConfiguredError || err instanceof BillingConfigError) {
     logger.error(`[billing] ${err.message}`);
     return { status: 503, message: "This plan is not available right now." };
   }
-  if (err instanceof APIError && typeof err.status === "number") {
-    const body = err.error as { message?: unknown; code?: unknown } | undefined;
-    const message =
-      typeof body?.message === "string" && body.message.length > 0
-        ? body.message
-        : err.message.replace(/^\d{3}\s+/, "");
-    // Auth failures against Dodo mean our API key is wrong, not the member.
-    if (err.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 403) {
-      logger.warn(`[billing] Dodo rejected ${action}: ${err.status} ${message}`);
-      return {
-        status: err.status,
-        message,
-        code: typeof body?.code === "string" ? body.code : undefined,
-      };
+  if (err instanceof BillingProviderError) {
+    if (err.kind === "not_found") {
+      logger.warn(`[billing] provider has nothing to ${action}`);
+      return { status: 404, message: "We could not find that at our billing provider." };
     }
-    logger.error(`[billing] Dodo failed to ${action}: ${err.status} ${message}`, err);
+    if (err.kind === "rejected") {
+      logger.warn(`[billing] provider rejected ${action}: ${err.status ?? "?"} ${err.code ?? ""}`.trim());
+      return declined
+        ? { status: 409, code: "payment_declined", message: "The payment was declined. Nothing changed." }
+        : { status: 409, message: `Our billing provider could not ${action}. Nothing changed.` };
+    }
+    logger.error(`[billing] provider failed to ${action}: ${err.kind} ${err.status ?? ""}`.trim());
     return { status: 502, message: `Our billing provider could not ${action}. Please try again.` };
   }
   logger.error(`[billing] Unexpected error trying to ${action}`, err);

@@ -1,8 +1,9 @@
-// DODO_CUSTOMER_SYNC (priority ACCOUNT_SYNC; phase-10 plan §7.5 Clerk `user.updated`, §7.8; dedupe dodocust:<userId>):
+// BILLING_CUSTOMER_SYNC (priority ACCOUNT_SYNC; phase-10 plan §7.5 Clerk `user.updated`, §7.8; dedupe billingcust:<userId>):
 // the retry of a failed email push to the payment provider's customer. The provider key lives on the web, so the job
 // calls INT-P3 (`POST /api/internal/billing/customer-sync`, signed `wk`, jobs/account/web-call.ts) and ends DONE with
-// `{ status: "done" | "skipped" }`. The enum value keeps M3's name until the provider migration; nothing else here names
-// the provider. A member who no longer exists ends DONE `{ skipped: "no_user" }`; failures retry (5 attempts).
+// `{ status: "done" | "skipped" }`. Provider-neutral. The same handler runs a row of the retired kind
+// RETIRED_CUSTOMER_SYNC left queued by an older build (contracts RETIRED_JOB_KINDS): same payload, same web call. A member
+// who no longer exists ends DONE `{ skipped: "no_user" }`; failures retry (5 attempts).
 import { ACCOUNT_INTERNAL_PATHS } from "@repo/contracts/internal/account";
 import { stmt } from "../../db/client";
 import { doneStatement, lockGuardStatement } from "../../queue/outcome";
@@ -10,9 +11,11 @@ import type { JobHandler } from "../types";
 import type { AccountDeps } from "./deps";
 import { callWeb } from "./web-call";
 
-export function accountSyncHandler(deps: AccountDeps): JobHandler<"DODO_CUSTOMER_SYNC"> {
+type SyncKind = "BILLING_CUSTOMER_SYNC" | "RETIRED_CUSTOMER_SYNC";
+
+export function accountSyncHandler<K extends SyncKind = "BILLING_CUSTOMER_SYNC">(deps: AccountDeps, kind: K = "BILLING_CUSTOMER_SYNC" as K): JobHandler<K> {
   return {
-    kind: "DODO_CUSTOMER_SYNC",
+    kind,
     async run(ctx) {
       const rows = await ctx.db.query<{ ref: string }>(stmt(`SELECT "referenceId" AS ref FROM users WHERE id = $1::bigint`, [ctx.payload.userId]));
       const ref = rows[0]?.ref;

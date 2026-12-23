@@ -28,6 +28,7 @@ import { ACCOUNT_INTERNAL_PATHS, WEB_PURGE_STEPS, type WebPurgeStep } from "@rep
 import {
   applyStepResult,
   isPurgeComplete,
+  normalisePurgeSteps,
   PURGE_STEPS,
   type PurgeStep,
   type PurgeSteps,
@@ -123,14 +124,12 @@ export function completedStatement(deletionId: string): Statement {
   return stmt(`UPDATE account_deletions SET "completedAt" = ${NOW}, "lastError" = NULL WHERE id = $1 AND "completedAt" IS NULL`, [deletionId]);
 }
 
-const pendingState = (): StepState => ({ status: "pending", attempts: 0, lastError: null, doneAt: null });
-
-/** The stored steps, every PURGE_STEPS key present (a missing or malformed one reads as pending). */
+/**
+ * The stored steps, every PURGE_STEPS key present (a missing or malformed one reads as pending; a deletion opened before
+ * the billing provider move reads its settled `<provider>_cancel` as `billing_cancel`: @repo/domain normalisePurgeSteps).
+ */
 export function normaliseSteps(raw: unknown): PurgeSteps {
-  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const out = {} as PurgeSteps;
-  for (const s of PURGE_STEPS) out[s] = stateOf(o[s]) ?? pendingState();
-  return out;
+  return normalisePurgeSteps(raw);
 }
 
 function stateOf(v: unknown): StepState | null {

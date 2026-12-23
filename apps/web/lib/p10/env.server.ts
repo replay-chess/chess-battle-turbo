@@ -14,7 +14,7 @@
 //   NEXT_PUBLIC_MEDIA_URL         the public base of the media bucket (avatar URLs)
 //   ACCOUNT_DATA_KEYS             `kid:base64key,…` (32-byte keys, the first one seals): AccountDeletion.emailEnc
 //                                 (the plan's LINK_TOKEN_KEYS fallback; P4 stores no Lichess token)
-//   PAUSE_MODE                    `defer` (default) | `provider` (the plan's `dodo`) | `off` (no pause offer), D6
+//   PAUSE_MODE                    `defer` (default) | `provider` (the provider's own pause) | `off` (no pause offer), D6
 // Error messages name the variable and the problem, never a value.
 import "server-only";
 import type { PauseMode } from "@repo/contracts/http/billing.plain";

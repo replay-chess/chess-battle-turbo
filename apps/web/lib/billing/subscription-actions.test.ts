@@ -9,8 +9,8 @@ import {
   decidePlanChange,
   formatMembershipDate,
   formatMinorUnits,
+  estimatedPlanChangePreview,
   isPlanChangeRejection,
-  mapPlanChangePreview,
   mergeEntitlementIntoStore,
   normalizeCancellationFeedback,
   resumeRejection,
@@ -23,7 +23,7 @@ describe("availablePlanChanges", () => {
         target: "yearly",
         kind: "upgrade",
         effectiveAt: "immediately",
-        prorationBillingMode: "prorated_immediately",
+        timing: "now",
       },
     ]);
   });
@@ -34,24 +34,19 @@ describe("availablePlanChanges", () => {
         target: "monthly",
         kind: "downgrade",
         effectiveAt: "next_billing_date",
-        prorationBillingMode: "do_not_bill",
+        timing: "period_end",
       },
     ]);
   });
 
-  it("treats both new products as upgrades for legacy members", () => {
-    const changes = availablePlanChanges("legacy");
-    assert.deepEqual(
-      changes.map((c) => [c.target, c.kind, c.effectiveAt]),
-      [
-        ["yearly", "upgrade", "immediately"],
-        ["monthly", "upgrade", "immediately"],
-      ],
-    );
+  it("offers nothing to a lifetime member or without a recognised plan", () => {
+    assert.deepEqual(availablePlanChanges("lifetime"), []);
+    assert.deepEqual(availablePlanChanges("lifetime", { inTrial: true }), []);
+    assert.deepEqual(availablePlanChanges(null), []);
   });
 
-  it("offers nothing without a recognised plan", () => {
-    assert.deepEqual(availablePlanChanges(null), []);
+  it("during a trial every switch waits for the first charge date", () => {
+    assert.deepEqual(availablePlanChanges("monthly", { inTrial: true }).map((c) => [c.target, c.timing, c.effectiveAt]), [["yearly", "period_end", "next_billing_date"]]);
   });
 });
 
@@ -79,7 +74,7 @@ describe("decidePlanChange", () => {
     assert.ok(!isPlanChangeRejection(decision));
     assert.equal(decision.kind, "upgrade");
     assert.equal(decision.effectiveAt, "immediately");
-    assert.equal(decision.prorationBillingMode, "prorated_immediately");
+    assert.equal(decision.timing, "now");
   });
 
   it("schedules yearly to monthly for the next billing date without billing", () => {
@@ -87,15 +82,21 @@ describe("decidePlanChange", () => {
     assert.ok(!isPlanChangeRejection(decision));
     assert.equal(decision.kind, "downgrade");
     assert.equal(decision.effectiveAt, "next_billing_date");
-    assert.equal(decision.prorationBillingMode, "do_not_bill");
+    assert.equal(decision.timing, "period_end");
   });
 
-  it("moves legacy and unknown products to a new product immediately", () => {
-    for (const current of ["legacy", null] as const) {
-      const decision = decidePlanChange(current, "active", "monthly");
-      assert.ok(!isPlanChangeRejection(decision));
-      assert.equal(decision.kind, "upgrade");
-      assert.equal(decision.target, "monthly");
+  it("moves an unknown product to a catalogue plan immediately", () => {
+    const decision = decidePlanChange(null, "active", "monthly");
+    assert.ok(!isPlanChangeRejection(decision));
+    assert.equal(decision.kind, "upgrade");
+    assert.equal(decision.target, "monthly");
+  });
+
+  it("refuses any switch for a lifetime member", () => {
+    for (const target of ["monthly", "yearly"] as const) {
+      const decision = decidePlanChange("lifetime", "active", target);
+      assert.ok(isPlanChangeRejection(decision));
+      assert.equal(decision.code, "lifetime_member");
     }
   });
 });
@@ -118,7 +119,7 @@ describe("cancellation and resume guards", () => {
 });
 
 describe("normalizeCancellationFeedback", () => {
-  it("accepts only the SDK feedback values", () => {
+  it("accepts only the listed feedback values", () => {
     for (const value of CANCELLATION_FEEDBACK_VALUES) {
       assert.equal(normalizeCancellationFeedback(value), value);
     }
@@ -129,77 +130,31 @@ describe("normalizeCancellationFeedback", () => {
   });
 });
 
-describe("mapPlanChangePreview", () => {
-  const resolve = (productId: string | null) =>
-    productId === "pdt_y"
-      ? { planKey: "yearly" as const, interval: "year" as const, priceCents: 5000 }
-      : { planKey: null, interval: null, priceCents: null };
+describe("estimatedPlanChangePreview (the provider has no exact preview)", () => {
+  const now = new Date("2026-09-10T12:00:00Z");
+  const periodEnd = new Date("2026-09-23T12:00:00Z");
+  const yearly = { productId: "pdt_y", planKey: "yearly" as const, interval: "year" as const, priceCents: 5000 };
 
-  it("flattens the SDK response", () => {
-    const preview = mapPlanChangePreview(
-      {
-        immediate_charge: {
-          effective_at: "2026-09-10T12:00:00Z",
-          line_items: [
-            {
-              id: "li_1",
-              type: "subscription",
-              name: "Player (Yearly)",
-              description: null,
-              quantity: 1,
-              unit_price: 5000,
-              proration_factor: 1,
-              tax: 0,
-              currency: "USD",
-            },
-            { id: "li_2", type: "meter", name: "Usage", subtotal: 0 },
-          ],
-          // Dodo reports credits as a signed net movement; negative means credit
-          // was consumed to offset the charge.
-          summary: { currency: "USD", total_amount: 4501, tax: 0, customer_credits: -499 },
-        },
-        new_plan: {
-          product_id: "pdt_y",
-          next_billing_date: "2027-09-10T12:00:00Z",
-          status: "active",
-        },
-      },
-      resolve,
-    );
-
-    assert.equal(preview.immediateChargeCents, 4501);
+  it("an upgrade charges about the estimate today, marked as an estimate", () => {
+    const change = decidePlanChange("monthly", "active", "yearly");
+    assert.ok(!isPlanChangeRejection(change));
+    const preview = estimatedPlanChangePreview({ change, target: yearly, estimateCents: 4784, periodEnd, now });
+    assert.equal(preview.estimate, true);
+    assert.equal(preview.immediateChargeCents, 4784);
     assert.equal(preview.currency, "USD");
-    assert.equal(preview.customerCreditsCents, -499);
-    assert.equal(preview.effectiveAt, "2026-09-10T12:00:00Z");
-    assert.equal(preview.lineItems.length, 2);
-    assert.deepEqual(preview.lineItems[0], {
-      type: "subscription",
-      name: "Player (Yearly)",
-      description: null,
-      quantity: 1,
-      unitPriceCents: 5000,
-      prorationFactor: 1,
-      taxCents: 0,
-    });
-    assert.equal(preview.lineItems[1]!.unitPriceCents, null);
-    assert.deepEqual(preview.newPlan, {
-      productId: "pdt_y",
-      planKey: "yearly",
-      interval: "year",
-      priceCents: 5000,
-      nextBillingDate: "2027-09-10T12:00:00Z",
-      status: "active",
-    });
+    assert.equal(preview.effectiveAt, now.toISOString());
+    assert.deepEqual(preview.lineItems, []);
+    assert.equal(preview.newPlan.planKey, "yearly");
+    assert.equal(preview.newPlan.priceCents, 5000);
   });
 
-  it("returns nulls when the response is missing pieces", () => {
-    const preview = mapPlanChangePreview({}, resolve);
-    assert.equal(preview.immediateChargeCents, null);
-    assert.equal(preview.currency, null);
-    assert.equal(preview.effectiveAt, null);
-    assert.deepEqual(preview.lineItems, []);
-    assert.equal(preview.newPlan.productId, null);
-    assert.equal(preview.newPlan.planKey, null);
+  it("a downgrade or a trial switch charges nothing today and takes effect at the period end", () => {
+    const change = decidePlanChange("yearly", "active", "monthly");
+    assert.ok(!isPlanChangeRejection(change));
+    const monthly = { productId: "pdt_m", planKey: "monthly" as const, interval: "month" as const, priceCents: 500 };
+    const preview = estimatedPlanChangePreview({ change, target: monthly, estimateCents: null, periodEnd, now });
+    assert.equal(preview.immediateChargeCents, 0);
+    assert.equal(preview.effectiveAt, periodEnd.toISOString());
   });
 });
 
@@ -283,13 +238,13 @@ describe("plan changes during the free trial", () => {
     const { availablePlanChanges, decidePlanChange } = await import("./subscription-action-rules");
     for (const change of availablePlanChanges("monthly", { inTrial: true })) {
       assert.equal(change.effectiveAt, "next_billing_date");
-      assert.equal(change.prorationBillingMode, "do_not_bill");
+      assert.equal(change.timing, "period_end");
     }
     const decision = decidePlanChange("monthly", "active", "yearly", { inTrial: true });
     assert.ok(!("status" in decision));
     if (!("status" in decision)) {
       assert.equal(decision.effectiveAt, "next_billing_date");
-      assert.equal(decision.prorationBillingMode, "do_not_bill");
+      assert.equal(decision.timing, "period_end");
     }
   });
 
@@ -297,6 +252,6 @@ describe("plan changes during the free trial", () => {
     const { decidePlanChange } = await import("./subscription-action-rules");
     const decision = decidePlanChange("monthly", "active", "yearly");
     assert.ok(!("status" in decision));
-    if (!("status" in decision)) assert.equal(decision.prorationBillingMode, "prorated_immediately");
+    if (!("status" in decision)) assert.equal(decision.timing, "now");
   });
 });

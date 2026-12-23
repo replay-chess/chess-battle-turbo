@@ -110,7 +110,7 @@ async function snapshot(db: PrismaClient, userId: bigint) {
     SELECT onboarded, "onboardingStep"::text AS step, ("onboardedAt" AT TIME ZONE 'UTC') AS "onboardedAt", "ratingBand"::text AS band,
            "ratingBandSource" AS "bandSource", goals::text[] AS goals, "dailyMinutes" AS minutes, "timeZone" AS tz,
            "subscriptionStatus" AS status, ("trialStartedAt" AT TIME ZONE 'UTC') AS "trialStartedAt", "subscriptionId",
-           "dodoCustomerId" AS dodo, "pendingCheckoutAt" AS pending, "gamesVersion" AS version
+           "billingCustomerId" AS dodo, "pendingCheckoutAt" AS pending, "gamesVersion" AS version
       FROM users WHERE id = ${userId}`);
   const links = await db.$queryRaw<LinkRow[]>(Prisma.sql`
     SELECT la.id, la.provider::text AS provider, la.username, la."externalId", la.status::text AS status,

@@ -5,7 +5,7 @@
  *
  * `entitled` and `lapsed` are gate hints only: every API decides from the database (CDL §6.2).
  *
- * Writers in P1: the Dodo webhook (after an applied snapshot), `POST /api/billing/refresh` and the
+ * Writers in P1: the billing webhook (after an applied snapshot), `POST /api/billing/refresh` and the
  * `membership-reconcile` cron task (when their compare-and-set wrote), the Clerk `user.created`
  * webhook, and `scripts/backfill/sync-clerk-claims.ts`.
  */

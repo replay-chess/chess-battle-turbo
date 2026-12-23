@@ -119,7 +119,7 @@ export interface MembershipRow extends EntitlementRecord {
   role: string;
   googleId: string;
   onboarded: boolean;
-  dodoCustomerId: string | null;
+  billingCustomerId: string | null;
   trialStartedAt: Date | null;
   trialEndsAt: Date | null;
   membershipEndedAt: Date | null;
@@ -225,13 +225,13 @@ export function membershipColumns(status: MembershipStatus, current: MembershipR
  * time. `catalog` is the deployment's product catalog (getProductCatalog()).
  */
 export function entitlementEvent(
-  row: Pick<MembershipRow, "role" | "dodoCustomerId"> & MembershipColumns & Pick<EntitlementRecord, "subscriptionSourceAt">,
+  row: Pick<MembershipRow, "role" | "billingCustomerId"> & MembershipColumns & Pick<EntitlementRecord, "subscriptionSourceAt">,
   catalog: Parameters<typeof summarizeEntitlement>[1],
   now: Date,
   env: Env,
 ): EntitlementChangedEvent {
   const summary = summarizeEntitlement(row, catalog, now);
-  const entitlement = entitlementOf(summary, { role: row.role, dodoCustomerId: row.dodoCustomerId, now, paywallEnabled: isPaywallEnabled(env) });
+  const entitlement = entitlementOf(summary, { role: row.role, billingCustomerId: row.billingCustomerId, now, paywallEnabled: isPaywallEnabled(env) });
   return { v: 1, entitlement, subscriptionUpdatedAt: row.subscriptionUpdatedAt ? row.subscriptionUpdatedAt.toISOString() : null };
 }
 
@@ -285,7 +285,7 @@ export async function setMembership(target: string, statusArg: string, opts: Set
     assertUserTripwire(users?.count ?? -1, MAX_TARGET_USERS);
     const outcome = await db.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<MembershipRow[]>(Prisma.sql`
-        SELECT id, "referenceId", email, role::text AS role, "googleId", onboarded, "dodoCustomerId", plan, "planInterval",
+        SELECT id, "referenceId", email, role::text AS role, "googleId", onboarded, "billingCustomerId", plan, "planInterval",
                "subscriptionId", "subscriptionStatus", "subscriptionProductId", "currentPeriodEnd", "cancelAtPeriodEnd",
                "subscriptionUpdatedAt", "subscriptionSourceAt", "trialStartedAt", "trialEndsAt", "membershipEndedAt"
           FROM users WHERE email = ${email} FOR UPDATE`);
