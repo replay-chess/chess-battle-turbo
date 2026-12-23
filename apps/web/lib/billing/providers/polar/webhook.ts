@@ -5,7 +5,7 @@
 // the whole secret string. Polar's own SDK tries both, and so do we (both keys derive from the one secret we hold).
 // Up to two secrets are accepted (POLAR_WEBHOOK_SECRET and POLAR_WEBHOOK_SECRET_PREVIOUS) during a rotation.
 //
-// A delivery whose `webhook-api-version` header is present and differs from POLAR_API_VERSION is refused
+// A delivery whose `webhook-api-version` header names a version outside ACCEPTED_WEBHOOK_VERSIONS is refused
 // (`wrong_version`): the payload shape would not be the one mapped here; the route answers 400 so Polar retries once the
 // endpoint is set to the pinned version (the dashboard pin is a runbook item).
 import {
@@ -18,6 +18,14 @@ import {
 import { WebhookVerificationError, type BillingEvent, type VerifiedDelivery } from "../types";
 import { POLAR_API_VERSION } from "./info";
 import { date, mapCheckout, mapDispute, mapOrder, mapRefund, mapSubscription, obj, str } from "./map";
+
+/**
+ * Payload versions the mapper reads correctly: the pinned one and the previous one (2026-10). Every field map.ts reads
+ * has the same name and meaning in both (polar-api-notes §1 "2027-01 breaking changes": the removed fields are ones we
+ * never read). The CLI forwarder (`polar webhook listen`) delivers in the organization's current version (2026-10 until
+ * 2027-01-11), the dashboard endpoint in its pinned one.
+ */
+export const ACCEPTED_WEBHOOK_VERSIONS: ReadonlySet<string> = new Set([POLAR_API_VERSION, "2026-10"]);
 
 /** The HMAC keys a secret may sign with (Standard Webhooks form first, then the legacy raw-bytes form). */
 export function keysOfSecret(secret: string): Buffer[] {
@@ -40,7 +48,7 @@ export function verifyPolarWebhook(rawBody: string, headers: Headers, secrets: r
   const failure = verifyStandardWebhook(rawBody, std, secrets.flatMap(keysOfSecret), Math.floor(now.getTime() / 1000), DEFAULT_TOLERANCE_SEC);
   if (failure) throw new WebhookVerificationError(failure);
   const version = headers.get("webhook-api-version")?.trim() || null;
-  if (version && version !== POLAR_API_VERSION) throw new WebhookVerificationError("wrong_version");
+  if (version && !ACCEPTED_WEBHOOK_VERSIONS.has(version)) throw new WebhookVerificationError("wrong_version");
   let body: unknown;
   try {
     body = JSON.parse(rawBody);

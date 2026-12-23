@@ -81,23 +81,28 @@ export function createPolarProviderFromConfig(config: PolarConfig, fetchImpl?: t
 
     async createCheckout(input) {
       const recurring = input.productKey !== "lifetime";
-      const res = await http.request<unknown>("POST", "/v1/checkouts/", {
-        timeoutMs: CHECKOUT_CREATE_TIMEOUT_MS,
-        body: {
-          products: [input.productId],
-          // 2027-01 refuses customer_id together with external_customer_id: the external id is the one that ties the
-          // purchase to the member (it matches the existing customer, or creates it on payment).
-          external_customer_id: input.customerRef,
-          customer_email: input.email,
-          ...(input.name ? { customer_name: input.name } : {}),
-          metadata: input.metadata,
-          ...(recurring ? { allow_trial: input.trial } : {}),
-          allow_discount_codes: false,
-          currency: "usd",
-          success_url: withCheckoutIdPlaceholder(input.successUrl),
-          return_url: input.returnUrl,
-        },
+      const body = (prefill: boolean) => ({
+        products: [input.productId],
+        // 2027-01 refuses customer_id together with external_customer_id: the external id is the one that ties the
+        // purchase to the member (it matches the existing customer, or creates it on payment).
+        external_customer_id: input.customerRef,
+        ...(prefill ? { customer_email: input.email, ...(input.name ? { customer_name: input.name } : {}) } : {}),
+        metadata: input.metadata,
+        ...(recurring ? { allow_trial: input.trial } : {}),
+        allow_discount_codes: false,
+        currency: "usd",
+        success_url: withCheckoutIdPlaceholder(input.successUrl),
+        return_url: input.returnUrl,
       });
+      let res: unknown;
+      try {
+        res = await http.request<unknown>("POST", "/v1/checkouts/", { timeoutMs: CHECKOUT_CREATE_TIMEOUT_MS, body: body(true) });
+      } catch (err) {
+        // Polar validates the prefilled email (a domain that does not exist is refused). The prefill is a convenience:
+        // the session is created without it and the buyer types the address on the provider's page.
+        if (!(err instanceof BillingProviderError && err.status === 422 && /customer_(email|name)/.test(err.code ?? ""))) throw err;
+        res = await http.request<unknown>("POST", "/v1/checkouts/", { timeoutMs: CHECKOUT_CREATE_TIMEOUT_MS, body: body(false) });
+      }
       const o = obj(res);
       const sessionId = must(str(o?.id), "checkout id");
       const rawUrl = must(str(o?.url), "checkout url");

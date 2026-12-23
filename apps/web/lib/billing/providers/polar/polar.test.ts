@@ -169,7 +169,8 @@ describe("polar webhook verification", () => {
     };
     assert.equal(reason(() => verifyPolarWebhook(body + " ", signed(body), [SECRET], NOW)), "bad_signature");
     assert.equal(reason(() => verifyPolarWebhook(body, signed(body, { t: String(Number(ts) - 301) }), [SECRET], NOW)), "stale_timestamp");
-    assert.equal(reason(() => verifyPolarWebhook(body, signed(body, { version: "2026-10" }), [SECRET], NOW)), "wrong_version");
+    assert.equal(reason(() => verifyPolarWebhook(body, signed(body, { version: "2026-04" }), [SECRET], NOW)), "wrong_version");
+    assert.equal(reason(() => verifyPolarWebhook(body, signed(body, { version: "2026-10" }), [SECRET], NOW)), "ok", "the previous version is read too");
     assert.equal(reason(() => verifyPolarWebhook(body, signed(body, { version: null }), [SECRET], NOW)), "ok");
     assert.equal(reason(() => verifyPolarWebhook("{nope", signed("{nope"), [SECRET], NOW)), "bad_json");
     assert.equal(reason(() => verifyPolarWebhook(body, new Headers(), [SECRET], NOW)), "missing_headers");
@@ -252,6 +253,34 @@ describe("polar adapter requests", () => {
     assert.equal(body.allow_discount_codes, false);
     assert.equal(body.currency, "usd");
     assert.equal(body.success_url, "https://www.playchess.tech/checkout/activating?plan=monthly&checkout_id={CHECKOUT_ID}");
+  });
+
+  it("retries without the email prefill when the provider refuses the address (a domain that does not exist)", async () => {
+    const { fetchImpl, calls } = fakeFetch([
+      () => json(422, { error: "RequestValidationError", detail: [{ loc: ["body", "products", "customer_email"], msg: "x is not a valid email address" }] }),
+      () => json(201, { id: "chk_3", url: "https://sandbox.polar.sh/checkout/z" }),
+    ]);
+    const out = await createPolarProviderFromConfig(config, fetchImpl).createCheckout({
+      productKey: "monthly", productId: "prod_m", customerRef: "ref_1", customerId: null, email: "a@nowhere.invalid", name: "Ann",
+      metadata: {}, trial: true, successUrl: "https://www.playchess.tech/x", returnUrl: "https://www.playchess.tech/pricing", theme: "system",
+    });
+    assert.equal(out.sessionId, "chk_3");
+    assert.equal((calls[0]!.body as Record<string, unknown>).customer_email, "a@nowhere.invalid");
+    assert.equal((calls[1]!.body as Record<string, unknown>).customer_email, undefined);
+    assert.equal((calls[1]!.body as Record<string, unknown>).customer_name, undefined);
+    assert.equal((calls[1]!.body as Record<string, unknown>).external_customer_id, "ref_1");
+  });
+
+  it("does not retry a checkout refused for another field", async () => {
+    const { fetchImpl, calls } = fakeFetch([() => json(422, { error: "RequestValidationError", detail: [{ loc: ["body", "products"], msg: "bad" }] })]);
+    await assert.rejects(
+      createPolarProviderFromConfig(config, fetchImpl).createCheckout({
+        productKey: "monthly", productId: "prod_m", customerRef: "ref_1", customerId: null, email: "a@b.test", name: null,
+        metadata: {}, trial: true, successUrl: "https://www.playchess.tech/x", returnUrl: "https://www.playchess.tech/pricing", theme: "system",
+      }),
+      (e: unknown) => (e as BillingProviderError).code === "RequestValidationError:products",
+    );
+    assert.equal(calls.length, 1);
   });
 
   it("sends no allow_trial for the one-time lifetime product", async () => {

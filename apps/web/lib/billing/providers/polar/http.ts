@@ -42,10 +42,21 @@ function retryAfterSec(res: Response): number | null {
   return Number.isNaN(at) ? null : Math.max(0, Math.ceil((at - Date.now()) / 1000));
 }
 
+/**
+ * Polar's error name, plus — for a 422 — the request fields it refused (`RequestValidationError:customer_email`). Only
+ * names: never the message or the input values (they can echo an email).
+ */
 async function errorName(res: Response): Promise<string | null> {
   try {
-    const body = (await res.json()) as { error?: unknown };
-    return typeof body?.error === "string" && /^[A-Za-z]{1,64}$/.test(body.error) ? body.error : null;
+    const body = (await res.json()) as { error?: unknown; detail?: unknown };
+    const name = typeof body?.error === "string" && /^[A-Za-z]{1,64}$/.test(body.error) ? body.error : null;
+    if (res.status !== 422 || !Array.isArray(body?.detail)) return name;
+    const fields = new Set<string>();
+    for (const d of body.detail as { loc?: unknown }[]) {
+      const last = Array.isArray(d?.loc) ? d.loc[d.loc.length - 1] : null;
+      if (typeof last === "string" && /^[a-z_]{1,40}$/.test(last)) fields.add(last);
+    }
+    return `${name ?? "RequestValidationError"}${fields.size ? `:${[...fields].sort().join(",")}` : ""}`.slice(0, 120);
   } catch {
     return null;
   }
