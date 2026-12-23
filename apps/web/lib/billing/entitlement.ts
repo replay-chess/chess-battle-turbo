@@ -16,7 +16,10 @@ import {
   type SnapshotFields,
   type SubscriptionSnapshot,
 } from "./entitlement-rules";
-import { getProductCatalog } from "./products";
+import { BILLING_PROVIDER_INFO } from "./providers/info";
+import type { OrderSnapshot } from "./providers/types";
+import { LIFETIME_INTERVAL } from "./entitlement-rules";
+import { getProductCatalog, resolveCatalogPlan } from "./products";
 import { trialFieldsFromSnapshot } from "./trial-rules";
 
 export type { EntitlementRecord, EntitlementSummary, SubscriptionSnapshot };
@@ -43,8 +46,9 @@ export const ENTITLEMENT_SELECT = {
 export const SNAPSHOT_USER_SELECT = {
   id: true,
   referenceId: true,
-  email: true,
-  dodoCustomerId: true,
+  billingCustomerId: true,
+  billingProvider: true,
+  providerSubscriptionStatus: true,
   subscriptionSourceAt: true,
   ...ENTITLEMENT_SELECT,
   // P10 §7.5: the M10 columns a snapshot also writes (changesAnything compares them).
@@ -57,8 +61,9 @@ export type SnapshotUser = EntitlementRecord & {
   id: bigint;
   /** Public reference id (telemetry distinct id). */
   referenceId: string;
-  email: string;
-  dodoCustomerId: string | null;
+  billingCustomerId: string | null;
+  billingProvider: string | null;
+  providerSubscriptionStatus?: string | null;
   subscriptionSourceAt: Date | null;
   trialStartedAt: Date | null;
   trialEndsAt: Date | null;
@@ -71,7 +76,9 @@ export type SnapshotUser = EntitlementRecord & {
 export type SnapshotWrite = SnapshotFields & P10SnapshotFields & {
   trialStartedAt?: Date;
   trialEndsAt?: Date;
-  dodoCustomerId?: string;
+  billingCustomerId?: string;
+  billingProvider?: string;
+  providerSubscriptionStatus?: string | null;
   subscriptionSourceAt?: Date;
 };
 
@@ -100,17 +107,26 @@ export type ApplyOutcome =
   | { status: "stale"; changed: false; userId: bigint; userRef: string; entitlement: EntitlementSummary }
   /**
    * FIX-1: a second, different subscription that would grant access while the row holds another entitled one (two
-   * checkouts paid at once; FIX-2: trial or paid, from any path). Nothing is written; the webhook cancels it at Dodo
-   * (a paid one is listed for a refund, dodo-events.ts). Decided from the compare-and-set's own user read: no extra
-   * statement. `entitlement` is the row's (entitled) state.
+   * checkouts paid at once; FIX-2: trial or paid, from any path). Nothing is written; the webhook cancels it at the
+   * provider (a paid one is listed for a refund, webhook-apply.ts). Decided from the compare-and-set's own user read:
+   * no extra statement. `entitlement` is the row's (entitled) state.
    */
   | { status: "duplicate"; changed: false; userId: bigint; userRef: string; entitlement: EntitlementSummary; kept: string }
+  /**
+   * The member holds a lifetime purchase: a subscription snapshot never replaces it (the pipeline cancels a
+   * subscription that still bills). `live`: the incoming subscription still grants access (it would charge again).
+   */
+  | { status: "superseded"; changed: false; userId: bigint; userRef: string; entitlement: EntitlementSummary; live: boolean }
+  /** A product we do not sell (another product of the provider account): never grants access. */
+  | { status: "foreign_product"; changed: false }
   | { status: "unmatched"; changed: false }
   | { status: "error"; changed: false; userId: bigint; userRef: string; error: "cas_exhausted" };
 
 export interface ApplyOptions {
-  /** Provider time of the snapshot (webhook timestamp). Null/absent for an API read without one. */
+  /** Provider time of the snapshot (the object's modification time). Null/absent: the snapshot's own providerTime. */
   eventTime?: Date | null;
+  /** The adapter id written to users."billingProvider" with a first customer link (default: the configured provider). */
+  provider?: string;
   /** Where the snapshot came from, for logs (P10 adds the reconcile task and the dev simulate hook). */
   source: ApplySource;
   /** Prefer this user when the caller already knows them. */
@@ -124,8 +140,8 @@ export type ApplySource = "webhook" | "api" | "reconcile" | "dev";
 
 /** The two statements the compare-and-set needs. Prisma in production; a fake in unit tests. */
 export interface SnapshotStore {
-  /** One statement: every row matching the user id, the Dodo customer id or the email. */
-  findCandidates(keys: { userId?: bigint; customerId?: string; email?: string }): Promise<SnapshotUser[]>;
+  /** One statement: every row matching the user id, our reference (the provider's external customer id) or the customer id. */
+  findCandidates(keys: SnapshotKeys): Promise<SnapshotUser[]>;
   /**
    * `UPDATE users SET … WHERE id = $1 AND "subscriptionSourceAt" IS NOT DISTINCT FROM $2`.
    * Returns the number of rows written (0 when another writer won the race).
@@ -135,13 +151,16 @@ export interface SnapshotStore {
 
 type UserDelegateClient = Pick<PrismaClient, "user">;
 
+/** How a provider object is tied to a member: never by email (customers are created by our checkout with our ref). */
+export type SnapshotKeys = { userId?: bigint; customerRef?: string; customerId?: string };
+
 export function createPrismaSnapshotStore(db: UserDelegateClient): SnapshotStore {
   return {
-    async findCandidates({ userId, customerId, email }) {
-      const or: Array<{ id: bigint } | { dodoCustomerId: string } | { email: string }> = [];
+    async findCandidates({ userId, customerRef, customerId }) {
+      const or: Array<{ id: bigint } | { referenceId: string } | { billingCustomerId: string }> = [];
       if (userId !== undefined) or.push({ id: userId });
-      if (customerId) or.push({ dodoCustomerId: customerId });
-      if (email) or.push({ email });
+      if (customerRef) or.push({ referenceId: customerRef });
+      if (customerId) or.push({ billingCustomerId: customerId });
       if (or.length === 0) return [];
       return db.user.findMany({ where: { OR: or }, select: SNAPSHOT_USER_SELECT, take: 3 });
     },
@@ -213,17 +232,22 @@ const scheduleFanout = (change: AppliedChange): void => {
   }
 };
 
-/** Today's lookup order (Phase 0): the known user id, then the Dodo customer id, then the email. */
-export function pickSnapshotUser(
-  candidates: readonly SnapshotUser[],
-  keys: { userId?: bigint; customerId?: string; email?: string },
-): SnapshotUser | null {
-  return (
+/**
+ * The member a provider object belongs to: the known user id (the caller checked ownership), then our reference (the
+ * provider customer's external id, set by our checkout), then the stored provider customer id. The pick must also be
+ * CONSISTENT with the object: a member whose stored customer id or reference differs from the object's is never
+ * written (a forged or crossed object cannot move another member's access).
+ */
+export function pickSnapshotUser(candidates: readonly SnapshotUser[], keys: SnapshotKeys): SnapshotUser | null {
+  const user =
     (keys.userId !== undefined ? candidates.find((c) => c.id === keys.userId) : undefined) ??
-    (keys.customerId ? candidates.find((c) => c.dodoCustomerId === keys.customerId) : undefined) ??
-    (keys.email ? candidates.find((c) => c.email === keys.email) : undefined) ??
-    null
-  );
+    (keys.customerRef ? candidates.find((c) => c.referenceId === keys.customerRef) : undefined) ??
+    (keys.customerId ? candidates.find((c) => c.billingCustomerId === keys.customerId) : undefined) ??
+    null;
+  if (!user) return null;
+  if (keys.customerRef && keys.customerRef !== user.referenceId) return null;
+  if (keys.customerId && user.billingCustomerId && user.billingCustomerId !== keys.customerId) return null;
+  return user;
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
@@ -259,10 +283,11 @@ export function applyCause(
 export const CAS_ATTEMPTS = 3;
 
 /**
- * Writes a Dodo subscription onto the matching user row with an optimistic compare-and-set on
+ * Writes a subscription snapshot onto the matching user row with an optimistic compare-and-set on
  * `subscriptionSourceAt` (plan §8.11; ADB DB-06/DB-07, CA AP-06).
  *
- * - The user is found by the known id, then the Dodo customer id, then the email (one statement).
+ * - The user is found by the known id, then our reference (the provider's external customer id), then the stored
+ *   provider customer id (one statement); never by email.
  * - A snapshot older than the stored provider time is `stale` and writes nothing.
  * - A snapshot that changes no persisted column is `applied` with `changed: false` and writes nothing.
  * - The write only lands when `subscriptionSourceAt` still holds the value read; otherwise another
@@ -277,11 +302,16 @@ export async function applySubscriptionSnapshot(
   const store = deps.store ?? prismaStore;
   const log = deps.log ?? defaultLog;
   const afterApplied = deps.afterApplied ?? (deps.store ? undefined : scheduleFanout);
-  const keys = {
+  const keys: SnapshotKeys = {
     userId: options.userId,
-    customerId: snapshot.customer?.customer_id || undefined,
-    email: snapshot.customer?.email || undefined,
+    customerRef: snapshot.customerRef || undefined,
+    customerId: snapshot.customerId || undefined,
   };
+  // A product we do not sell never grants the membership (another product of the provider account, a test product).
+  if (!resolveCatalogPlan(snapshot.productId)) {
+    log("warn", "[billing] snapshot for a product outside the catalogue ignored", { source: options.source, subscription: snapshot.subscriptionId });
+    return { status: "foreign_product", changed: false };
+  }
   const sourceAt = options.eventTime ?? providerTimeOf(snapshot);
   let firstReadSourceAt: Date | null | undefined;
   let last: SnapshotUser | null = null;
@@ -291,15 +321,27 @@ export async function applySubscriptionSnapshot(
     if (!user) {
       log("warn", "[billing] no user for subscription snapshot", {
         source: options.source,
-        subscription: snapshot.subscription_id,
+        subscription: snapshot.subscriptionId,
       });
       return { status: "unmatched", changed: false };
     }
     last = user;
     const now = options.now ?? new Date();
 
+    // A lifetime member's row is never replaced by a subscription (the webhook pipeline cancels one that still bills).
+    if (user.planInterval === LIFETIME_INTERVAL && isEntitled(user, now) && user.subscriptionId !== snapshot.subscriptionId) {
+      return {
+        status: "superseded",
+        changed: false,
+        userId: user.id,
+        userRef: user.referenceId,
+        entitlement: summarizeUserEntitlement(user, now),
+        live: isEntitled(fieldsFromSnapshot(snapshot, {}), now),
+      };
+    }
+
     // An untimed snapshot (API read) that lost the race to a timed writer (a webhook) yields: the
-    // webhook's state is at least as new as what we read from Dodo before it landed.
+    // webhook's state is at least as new as what we read from the provider before it landed.
     const storedAt = user.subscriptionSourceAt;
     const lostToTimedWriter =
       !sourceAt &&
@@ -310,20 +352,20 @@ export async function applySubscriptionSnapshot(
 
     // A second entitled subscription next to the entitled one the row holds is a duplicate, trial or paid (an
     // entitled member cannot start a checkout, so it can only come from two checkouts opened at once). It is never
-    // applied, whichever path brings it: the webhook (which cancels it at Dodo, dodo-events.ts), the activation
+    // applied, whichever path brings it: the webhook (which cancels it at the provider, webhook-apply.ts), the activation
     // self-heal or a refresh. FIX-2 (review round 2): trial snapshots were exempt here because the webhook's
     // duplicate-trial guard runs before the apply, so the self-heal and the refresh (which never pass that guard)
     // replaced the member's entitled trial X with the second trial Y; nothing then cancelled X, which charged on day 8.
     if (
       user.subscriptionId &&
-      user.subscriptionId !== snapshot.subscription_id &&
+      user.subscriptionId !== snapshot.subscriptionId &&
       isEntitled(user, now) &&
       isEntitled(fieldsFromSnapshot(snapshot, {}), now)
     ) {
       log("warn", "[billing] duplicate subscription not applied", {
         source: options.source,
-        subscription: snapshot.subscription_id,
-        kind: snapshot.trial_period_days && snapshot.trial_period_days > 0 ? "trial" : "paid",
+        subscription: snapshot.subscriptionId,
+        kind: snapshot.trial ? "trial" : "paid",
       });
       return {
         status: "duplicate",
@@ -337,7 +379,7 @@ export async function applySubscriptionSnapshot(
     if (lostToTimedWriter || !shouldApplySnapshot(user, snapshot, sourceAt, now)) {
       log("debug", "[billing] stale subscription snapshot ignored", {
         source: options.source,
-        subscription: snapshot.subscription_id,
+        subscription: snapshot.subscriptionId,
         status: snapshot.status,
       });
       return { status: "stale", changed: false, userId: user.id, userRef: user.referenceId, entitlement: summarizeUserEntitlement(user, now) };
@@ -353,8 +395,9 @@ export async function applySubscriptionSnapshot(
       ...fields,
       ...p10,
       ...(trial ?? {}),
-      // Backfill the customer link only when the row has none.
-      ...(customerId && !user.dodoCustomerId ? { dodoCustomerId: customerId } : {}),
+      providerSubscriptionStatus: snapshot.providerStatus,
+      // Link the provider customer only when the row has none (and only by our own reference or the caller's user id).
+      ...(customerId && !user.billingCustomerId ? { billingCustomerId: customerId, billingProvider: options.provider ?? BILLING_PROVIDER_INFO.id } : {}),
       // Never move the ordering key backwards (same-subscription stale events returned above; a
       // different subscription that wins on access keeps the newer of the two times).
       ...(sourceAt && (!storedAt || sourceAt.getTime() >= storedAt.getTime()) ? { subscriptionSourceAt: sourceAt } : {}),
@@ -389,7 +432,105 @@ export async function applySubscriptionSnapshot(
 
   log("warn", "[billing] compare-and-set exhausted", {
     source: options.source,
-    subscription: snapshot.subscription_id,
+    subscription: snapshot.subscriptionId,
   });
+  return { status: "error", changed: false, userId: last!.id, userRef: last!.referenceId, error: "cas_exhausted" };
+}
+
+/** What a lifetime write replaced: the subscription the member held before (the pipeline cancels and pro-rates it). */
+export type ReplacedSubscription = { subscriptionId: string; status: string | null; currentPeriodEnd: Date | null };
+
+export type LifetimeOutcome = ApplyOutcome & { replaced?: ReplacedSubscription | null };
+
+/**
+ * A lifetime order onto the member's row (DESIGN "Lifetime"), with the same compare-and-set and fan-out as a
+ * subscription snapshot:
+ *   - a PAID (or partially refunded) order of the lifetime product grants: status `active`, no period end,
+ *     planInterval `lifetime`, subscriptionId = the order id. It replaces whatever subscription the row held (lifetime
+ *     beats a subscription); `replaced` names that subscription so the caller ends it at the provider.
+ *   - a FULLY refunded or void order revokes it, but only while the row still holds this order: status `cancelled`,
+ *     currentPeriodEnd = the order's provider time (access ends now).
+ * Anything else (a pending order, an order of another product) writes nothing. The order's own modification time is
+ * the ordering key: an older order event than the stored one is `stale`.
+ */
+export async function applyLifetimeOrder(order: OrderSnapshot, options: ApplyOptions, deps: Partial<ApplyDeps> = {}): Promise<LifetimeOutcome> {
+  const store = deps.store ?? prismaStore;
+  const log = deps.log ?? defaultLog;
+  const afterApplied = deps.afterApplied ?? (deps.store ? undefined : scheduleFanout);
+  const resolved = resolveCatalogPlan(order.productId);
+  if (!resolved || resolved.planKey !== "lifetime") return { status: "foreign_product", changed: false };
+  const grant = order.status === "paid" || order.status === "partially_refunded";
+  const revoke = order.status === "refunded" || order.status === "void";
+  const keys: SnapshotKeys = { userId: options.userId, customerRef: order.customerRef || undefined, customerId: order.customerId || undefined };
+  const sourceAt = options.eventTime ?? order.providerTime;
+  let last: SnapshotUser | null = null;
+
+  for (let attempt = 0; attempt < CAS_ATTEMPTS; attempt++) {
+    const user = pickSnapshotUser(await store.findCandidates(keys), keys);
+    if (!user) {
+      log("warn", "[billing] no user for lifetime order", { source: options.source, order: order.orderId });
+      return { status: "unmatched", changed: false };
+    }
+    last = user;
+    const now = options.now ?? new Date();
+    const summary = () => summarizeUserEntitlement(user, now);
+    const holdsThis = user.subscriptionId === order.orderId;
+    const storedAt = user.subscriptionSourceAt;
+    if ((!grant && !revoke) || (revoke && !holdsThis)) {
+      return { status: "applied", changed: false, userId: user.id, userRef: user.referenceId, entitlement: summary() };
+    }
+    if (holdsThis && sourceAt && storedAt && sourceAt.getTime() < storedAt.getTime()) {
+      return { status: "stale", changed: false, userId: user.id, userRef: user.referenceId, entitlement: summary() };
+    }
+    const fields: SnapshotFields = grant
+      ? {
+          plan: "player",
+          planInterval: LIFETIME_INTERVAL,
+          subscriptionId: order.orderId,
+          subscriptionStatus: "active",
+          subscriptionProductId: order.productId,
+          currentPeriodEnd: null,
+          cancelAtPeriodEnd: false,
+        }
+      : {
+          plan: null,
+          planInterval: LIFETIME_INTERVAL,
+          subscriptionId: order.orderId,
+          subscriptionStatus: "cancelled",
+          subscriptionProductId: order.productId,
+          currentPeriodEnd: sourceAt ?? now,
+          cancelAtPeriodEnd: false,
+        };
+    const data: SnapshotWrite = {
+      ...fields,
+      providerSubscriptionStatus: `order:${order.status}`,
+      scheduledPlanKey: null,
+      scheduledChangeAt: null,
+      ...(order.customerId && !user.billingCustomerId ? { billingCustomerId: order.customerId, billingProvider: options.provider ?? BILLING_PROVIDER_INFO.id } : {}),
+      ...(sourceAt && (!storedAt || sourceAt.getTime() >= storedAt.getTime()) ? { subscriptionSourceAt: sourceAt } : {}),
+    };
+    if (!changesAnything(user, data)) {
+      return { status: "applied", changed: false, userId: user.id, userRef: user.referenceId, entitlement: summary() };
+    }
+    const replaced: ReplacedSubscription | null =
+      grant && user.subscriptionId && !holdsThis && user.planInterval !== LIFETIME_INTERVAL
+        ? { subscriptionId: user.subscriptionId, status: user.subscriptionStatus, currentPeriodEnd: user.currentPeriodEnd }
+        : null;
+    const written = await store.compareAndSet(user.id, storedAt, { ...data, subscriptionUpdatedAt: now });
+    if (written === 1) {
+      log("info", `[billing] ${options.source}: lifetime ${grant ? "granted" : "revoked"}`, { user: String(user.id) });
+      const before = summary();
+      const entitlement = summarizeUserEntitlement({ ...user, ...data, subscriptionUpdatedAt: now }, now);
+      if (afterApplied) {
+        try {
+          afterApplied({ userId: user.id, userRef: user.referenceId, before, after: entitlement, eventTime: sourceAt ?? now, source: options.source, cause: "snapshot" });
+        } catch (err) {
+          log("warn", "[billing] post-apply hook failed", { user: String(user.id), error: err instanceof Error ? err.name : "unknown" });
+        }
+      }
+      return { status: "applied", changed: true, userId: user.id, userRef: user.referenceId, entitlement, before, replaced };
+    }
+  }
+  log("warn", "[billing] compare-and-set exhausted", { source: options.source, order: order.orderId });
   return { status: "error", changed: false, userId: last!.id, userRef: last!.referenceId, error: "cas_exhausted" };
 }

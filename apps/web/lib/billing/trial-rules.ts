@@ -77,48 +77,30 @@ export function trialDayNumber(trialStartedAt: Date | null, now: Date = new Date
   return Math.min(TRIAL_DAYS, Math.floor(elapsed / DAY_MS) + 1);
 }
 
-/**
- * Whether a Dodo subscription is still inside its free trial: it was created
- * with trial days and the trial window has not passed yet.
- */
-export function isSubscriptionInTrial(
-  subscription: { trial_period_days?: number | null; created_at?: string | Date | null },
-  now: Date = new Date(),
-): boolean {
-  const days = subscription.trial_period_days ?? 0;
-  if (days <= 0 || !subscription.created_at) return false;
-  const start = subscription.created_at instanceof Date ? subscription.created_at : new Date(subscription.created_at);
-  if (Number.isNaN(start.getTime())) return false;
-  return now.getTime() < start.getTime() + days * DAY_MS;
+/** Whether a subscription is still inside its free trial window. */
+export function isSubscriptionInTrial(subscription: { trial: { start: Date; end: Date } | null }, now: Date = new Date()): boolean {
+  const t = subscription.trial;
+  return !!t && t.start.getTime() <= now.getTime() && now.getTime() < t.end.getTime();
 }
 
 export interface TrialSnapshot {
-  trial_period_days?: number | null;
-  created_at?: string | Date;
-  next_billing_date: string | Date;
-  /** The Dodo status; a subscription that never started (`failed`, `pending`) never records a trial. */
+  trial: { start: Date; end: Date } | null;
+  /** Our status; a subscription that never started (`failed`, `pending`) never records a trial. */
   status?: string;
 }
 
 /**
- * Dodo statuses of a subscription that never started: the first charge or the trial's card check failed (`failed`),
- * or the mandate is still being set up (`pending`). Such a subscription used nothing: it records no trial and is not
- * held on the users row (shouldApplySnapshot), so the retry the decline screens promise still gets the free trial
- * (FIX-2, review round 2: a declined trial checkout burned the trial and the retry was charged at once).
+ * Statuses of a subscription that never started: the first charge or the trial's card check failed (`failed`), or it
+ * is still being set up (`pending`). Such a subscription used nothing: it records no trial and is not held on the users
+ * row (shouldApplySnapshot), so the retry the decline screens promise still gets the free trial (FIX-2, review round 2:
+ * a declined trial checkout burned the trial and the retry was charged at once).
  */
 export const NEVER_STARTED_STATUSES: ReadonlySet<string> = new Set(["failed", "pending"]);
 
-function toDate(value: string | Date | undefined | null): Date | null {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
 /**
- * Trial fields to write for an incoming subscription snapshot, or null when
- * nothing should change. Only the first trial is ever recorded; later
- * snapshots never move the dates, which keeps "one trial per person" true
- * even if Dodo redelivers or a second trial subscription slips through.
+ * Trial fields to write for an incoming subscription snapshot, or null when nothing should change. Only the first
+ * trial is ever recorded; later snapshots never move the dates, which keeps "one trial per person" true even if the
+ * provider redelivers or a second trial subscription slips through.
  */
 export function trialFieldsFromSnapshot(
   current: Pick<TrialRecord, "trialStartedAt">,
@@ -126,10 +108,6 @@ export function trialFieldsFromSnapshot(
 ): { trialStartedAt: Date; trialEndsAt: Date } | null {
   if (current.trialStartedAt) return null;
   if (snapshot.status !== undefined && NEVER_STARTED_STATUSES.has(snapshot.status)) return null;
-  const days = snapshot.trial_period_days ?? 0;
-  if (days <= 0) return null;
-  const start = toDate(snapshot.created_at) ?? new Date();
-  // Dodo's first billing date is the end of the trial; fall back to start + days.
-  const end = toDate(snapshot.next_billing_date) ?? new Date(start.getTime() + days * DAY_MS);
-  return { trialStartedAt: start, trialEndsAt: end };
+  if (!snapshot.trial) return null;
+  return { trialStartedAt: snapshot.trial.start, trialEndsAt: snapshot.trial.end };
 }

@@ -10,7 +10,7 @@ import { formatDateLong } from "./format";
 import { BILLING_PLANS, type PlanKey } from "./plans";
 
 /** Plan keys as stored on the entitlement summary. */
-export type CurrentPlanKey = PlanKey | "legacy" | null;
+export type CurrentPlanKey = ProductKey | null;
 
 /** Dodo's cancellation feedback values, mirrored from the SDK. */
 export const CANCELLATION_FEEDBACK_VALUES = [
