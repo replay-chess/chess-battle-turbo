@@ -121,17 +121,23 @@ test.describe("the hub's primary action before hydration @p9", () => {
       scripts.hold();
       await page.goto("/play?tab=bot", { waitUntil: "domcontentloaded" });
       await expect(page.locator('[data-testid="play-hub"][data-ready]'), "server markup, not live yet").toHaveCount(0);
-      await page.getByTestId(`hub-tab-${tab}`).focus();
+      const tabEl = page.locator(`[data-testid="hub-tab-${tab}"]`).first();
+      await tabEl.waitFor({ timeout: 60_000 });
+      await tabEl.focus();
+      const landed = opened(tab);
       await page.keyboard.press(key);
-      await opened(tab);
+      await landed;
     }
     scripts.hold();
     await page.goto("/play?tab=bot", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[data-testid="play-hub"][data-ready]')).toHaveCount(0);
-    await page.getByTestId("hub-tab-legend").evaluate((el) => (el as HTMLButtonElement).click());
-    await opened("legend");
+    const legend = page.locator('[data-testid="hub-tab-legend"]').first();
+    await legend.waitFor({ timeout: 60_000 });
+    const landed = opened("legend");
+    await legend.evaluate((el) => (el as HTMLButtonElement).click());
+    await landed;
     scripts.release();
-    await page.unroute("**/_next/static/chunks/**");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 });
 

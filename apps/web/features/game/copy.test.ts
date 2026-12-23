@@ -187,7 +187,7 @@ test("a game ended before any move of its own says so, not the move before the g
 // fix-r15 item 1 (staging 179a75a8: a friend game the stale rule cancelled read "Game aborted · No first move within 30 s
 // · not rated"): the Cancelled copy with the true reason, from each side.
 test("a friend game cancelled by the stale rule says the friend never connected, from each side", () => {
-  const r: ResultView = { kind: "aborted", method: "aborted", winner: null, ply: 0, moveNo: 1, beforeFirstMove: true, abortedBy: "stale", spectator: false } as ResultView;
+  const r = { kind: "aborted", method: "aborted", winner: null, ply: 0, moveNo: 1, beforeFirstMove: true, abortedBy: "stale", spectator: false } as unknown as ResultView;
   const friend = { ...state, mode: "FRIEND" as const, friendSide: "b" as const };
   const creator = resultCopy(r, copyCtx(friend), friend);
   assert.equal(creator.kindLabel, "Cancelled");
