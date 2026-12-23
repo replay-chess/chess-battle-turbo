@@ -652,9 +652,12 @@ describe("pickSnapshotUser: lookup order and consistency", () => {
   const byCustomer = userRow({ id: 2n, referenceId: "ref_2", billingCustomerId: "cus_1" });
 
   it("prefers the known user id, then our reference, then the stored customer id", () => {
-    assert.equal(pickSnapshotUser([byCustomer, known], { userId: 1n, customerId: "cus_1" })?.id, 1n);
-    assert.equal(pickSnapshotUser([byCustomer, known], { customerRef: "ref_1", customerId: "cus_1" })?.id, 1n);
+    assert.equal(pickSnapshotUser([known], { userId: 1n, customerId: "cus_9" })?.id, 1n);
+    assert.equal(pickSnapshotUser([known], { customerRef: "ref_1", customerId: "cus_9" })?.id, 1n);
     assert.equal(pickSnapshotUser([byCustomer, known], { customerId: "cus_1" })?.id, 2n);
+    // A crossed pair (the id or reference names member 1, the customer is already member 2's) belongs to neither.
+    assert.equal(pickSnapshotUser([byCustomer, known], { userId: 1n, customerId: "cus_1" }), null);
+    assert.equal(pickSnapshotUser([byCustomer, known], { customerRef: "ref_1", customerId: "cus_1" }), null);
     assert.equal(pickSnapshotUser([], { userId: 1n, customerRef: "ref_1", customerId: "cus_1" }), null);
   });
 

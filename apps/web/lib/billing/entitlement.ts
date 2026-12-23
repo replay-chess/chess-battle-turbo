@@ -247,6 +247,9 @@ export function pickSnapshotUser(candidates: readonly SnapshotUser[], keys: Snap
   if (!user) return null;
   if (keys.customerRef && keys.customerRef !== user.referenceId) return null;
   if (keys.customerId && user.billingCustomerId && user.billingCustomerId !== keys.customerId) return null;
+  // A crossed pair (our reference names one member, the provider customer is already linked to another) belongs to
+  // neither: never write (the unique customer link would refuse it anyway, as a 500 the provider retries forever).
+  if (keys.customerId && candidates.some((c) => c.id !== user.id && c.billingCustomerId === keys.customerId)) return null;
   return user;
 }
 

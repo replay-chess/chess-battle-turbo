@@ -315,8 +315,8 @@ describe("billing webhook (Postgres + in-memory provider)", { skip: TEST_URL ? f
 
   // SOURCE (open, reported by D2): the retry re-applies the lifetime order, which now changes nothing (`changed: false`),
   // so webhook-apply.ts never reaches endReplacedSubscription again: the replaced subscription stays live and renews.
-  // Drop `todo` once the pipeline re-runs an `error` effect claim of a lifetime order the row already holds.
-  it("a lifetime upgrade whose provider call failed is completed by the provider's retry of the delivery", { todo: "source: the effect is never retried" }, async () => {
+  // The pipeline re-runs an `error` effect claim of a lifetime order the row already holds.
+  it("a lifetime upgrade whose provider call failed is completed by the provider's retry of the delivery", async () => {
     const m = await w.member({ plan: "monthly", periodEndDays: 20 });
     const mark = w.state.calls.length;
     const order = orderOf({ customerId: m.customerId, customerRef: m.ref, providerTime: new Date() });
@@ -359,7 +359,7 @@ describe("billing webhook (Postgres + in-memory provider)", { skip: TEST_URL ? f
   // SOURCE (open, reported by D2): pickSnapshotUser accepts the reference's member when its row has no customer yet, so
   // the compare-and-set tries to link a customer another row holds; the unique index refuses it (nothing is written)
   // but the route answers 500 and the provider retries the delivery until it gives up on the endpoint.
-  it("an object whose reference and customer belong to two different members is unmatched, not a retried 500", { todo: "source: answers 500" }, async () => {
+  it("an object whose reference and customer belong to two different members is unmatched, not a retried 500", async () => {
     const victim = await w.member({ plan: "monthly" });
     const other = await w.makeUser();
     const id = `msg_${randomUUID()}`;

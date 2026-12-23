@@ -55,7 +55,7 @@ WHERE id = $1 AND ("lastPaymentFailedAt" IS NULL OR "lastPaymentFailedAt" < $2::
 /** The member of a provider object by our reference (the customer's external id), then the stored customer id. */
 export const RESOLVE_BILLING_USER_SQL = `SELECT id, "referenceId", "billingCustomerId" FROM users
 WHERE "referenceId" = $1 OR "billingCustomerId" = $2
-ORDER BY ("referenceId" = $1) IS TRUE DESC, id LIMIT 1`;
+ORDER BY ("referenceId" = $1) IS TRUE DESC, id LIMIT 2`;
 
 /** Plan 7.5.3: an INITIAL import run exists and no backlog job was ever queued for the user. */
 export const BACKLOG_PENDING_SQL = `SELECT EXISTS (SELECT 1 FROM import_runs r WHERE r."userId" = $1 AND r.trigger = 'INITIAL')
@@ -140,36 +140,38 @@ export function proRataRefundCents(order: Pick<OrderSnapshot, "netCents" | "refu
 }
 
 /**
- * The lifetime-upgrade rule (DESIGN "Lifetime"): the member bought lifetime while a subscription was live. End it now
- * (no further charge; a trial never converts) and refund the unused whole days of its latest paid charge. Exactly once
- * per lifetime order.
+ * The lifetime-upgrade rule (DESIGN "Lifetime"): the member holds lifetime now, so every subscription of the same
+ * provider customer that still bills ends NOW (no further charge; a trial never converts) and the unused whole days of
+ * its latest paid charge are refunded. Read from the provider (not from what the row held), so a delivery retried after
+ * a failed provider call, or a subscription the row never held, is still ended. Exactly once per lifetime order (the
+ * effect claim); a failure releases the claim so the provider's retry of the delivery runs it again.
  */
-async function endReplacedSubscription(deps: WebhookApplyDeps, lifetimeOrder: OrderSnapshot, userId: bigint, subscriptionId: string): Promise<void> {
+async function endSubscriptionsForLifetime(deps: WebhookApplyDeps, lifetimeOrder: OrderSnapshot, userId: bigint): Promise<void> {
   await once(deps, `lifetime-upgrade:${lifetimeOrder.orderId}`, userId, async () => {
     const api = requireApi(deps);
-    const sub = await api.retrieveSubscription(subscriptionId);
-    if (sub.customerId !== lifetimeOrder.customerId) {
-      deps.warn("billing.lifetime_upgrade_customer_mismatch", { order: lifetimeOrder.orderId });
-      return;
-    }
-    const wasLive = isEntitled({ subscriptionStatus: sub.status, cancelAtPeriodEnd: sub.cancelAtPeriodEnd, currentPeriodEnd: sub.currentPeriodEnd }, deps.now());
-    const inTrial = !!sub.trial && sub.trial.end.getTime() > deps.now().getTime();
-    if (wasLive) await api.cancelNow(subscriptionId);
+    const now = deps.now();
+    const subs = await api.listSubscriptions(lifetimeOrder.customerId);
+    let ended = 0;
     let refunded = 0;
-    if (wasLive && !inTrial && sub.status === "active") {
+    for (const sub of subs) {
+      const live = isEntitled({ subscriptionStatus: sub.status, cancelAtPeriodEnd: sub.cancelAtPeriodEnd, currentPeriodEnd: sub.currentPeriodEnd }, now);
+      if (!live && sub.status !== "pending") continue;
+      const inTrial = !!sub.trial && sub.trial.end.getTime() > now.getTime();
+      await api.cancelNow(sub.subscriptionId);
+      ended += 1;
+      if (!live || inTrial || sub.status !== "active") continue;
       const orders = await api.listOrders(sub.customerId, { limit: 20 });
       const latest = orders
-        .filter((o) => o.subscriptionId === subscriptionId && (o.status === "paid" || o.status === "partially_refunded") && o.totalCents > 0)
+        .filter((o) => o.subscriptionId === sub.subscriptionId && (o.status === "paid" || o.status === "partially_refunded") && o.totalCents > 0)
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-      if (latest) {
-        const cents = proRataRefundCents(latest, unusedFraction(sub.currentPeriodStart, sub.currentPeriodEnd, deps.now()));
-        if (cents >= 1) {
-          await api.refund(latest.orderId, { amountCents: cents, reason: "other", comment: "Lifetime purchase: unused days of the subscription" });
-          refunded = cents;
-        }
+      if (!latest) continue;
+      const cents = proRataRefundCents(latest, unusedFraction(sub.currentPeriodStart, sub.currentPeriodEnd, now));
+      if (cents >= 1) {
+        await api.refund(latest.orderId, { amountCents: cents, reason: "other", comment: "Lifetime purchase: unused days of the subscription" });
+        refunded += cents;
       }
     }
-    await deps.report("billing.lifetime_upgrade", userId, lifetimeOrder.orderId, { subscription: subscriptionId, cancelled: wasLive, refundCents: refunded });
+    if (ended > 0) await deps.report("billing.lifetime_upgrade", userId, lifetimeOrder.orderId, { cancelled: ended, refundCents: refunded });
   });
 }
 
@@ -182,8 +184,9 @@ async function handleOrder(order: OrderSnapshot, deps: WebhookApplyDeps): Promis
   if (key === "lifetime") {
     const applied = await deps.applyLifetime(order, { source: "webhook", provider: deps.provider });
     outcome = outcomeFromApply(applied);
-    if (applied.status === "applied" && applied.changed && applied.replaced) {
-      await endReplacedSubscription(deps, order, applied.userId, applied.replaced.subscriptionId);
+    // Whenever this member holds the lifetime purchase (first grant or a replay/retry of it), their subscriptions end.
+    if (applied.status === "applied" && (order.status === "paid" || order.status === "partially_refunded")) {
+      await endSubscriptionsForLifetime(deps, order, applied.userId);
     }
   } else {
     const member = await deps.resolveUser({ customerRef: order.customerRef, customerId: order.customerId });
@@ -333,6 +336,8 @@ export async function defaultWebhookApplyDeps(api: BillingProvider | null, provi
       const rows = await prisma.$queryRawUnsafe<MemberRef[]>(RESOLVE_BILLING_USER_SQL, keys.customerRef, keys.customerId);
       const row = rows[0];
       if (!row) return null;
+      // A crossed pair (reference → one member, customer → another) belongs to neither.
+      if (keys.customerId && rows.some((r) => r.referenceId !== row.referenceId && r.billingCustomerId === keys.customerId)) return null;
       // Consistency: a member found by reference whose stored customer differs is not this object's member.
       if (keys.customerId && row.billingCustomerId && row.billingCustomerId !== keys.customerId) return null;
       if (keys.customerRef && row.referenceId !== keys.customerRef) return null;
