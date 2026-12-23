@@ -1,6 +1,6 @@
 // Finish Review's sequencing (useMomentWalkthrough.ts runFinish; phase-03 plan §4.2, §5.2 "Walkthrough progress").
 import assert from "node:assert/strict";
-import { describe, it, mock } from "node:test";
+import { describe, it, mock, test } from "node:test";
 import { DEFAULT_TIMEOUT_MS } from "@/lib/api/client";
 import { FINISH_WAIT_MS, isFinishing, runFinish, subscribeFinishing } from "./useMomentWalkthrough";
 
@@ -97,4 +97,26 @@ describe("finishing state", () => {
     assert.equal(heard, 2);
     off();
   });
+});
+
+// fix-r14 item 3 (staging 0492a43f): "Finishing…" reverted to "Finish Review" at ~0.6 s while the complete page opened at
+// ~1.4 s. The busy state now lasts until the navigation has happened.
+test("Finish Review stays busy until the navigation landed, not only until it was asked for", async () => {
+  let land: () => void = () => undefined;
+  let navigated = false;
+  const run = runFinish("r-landing", {
+    flush: () => undefined,
+    settle: () => Promise.resolve(),
+    complete: () => Promise.resolve(),
+    navigate: () => {
+      navigated = true;
+    },
+    landed: () => new Promise<void>((r) => (land = r)),
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(navigated, true);
+  assert.equal(isFinishing("r-landing"), true, "still busy after router.push, before the page changed");
+  land();
+  assert.equal(await run, true);
+  assert.equal(isFinishing("r-landing"), false);
 });

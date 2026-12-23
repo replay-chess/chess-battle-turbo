@@ -37,6 +37,37 @@ for (const device of ["iphone", "android"] as const) {
       await expect(visibleTestId(page, "coach-starter")).toBeInViewport();
     });
 
+    // fix-r14 item 3 (staging 0492a43f at 360: the expand control "needed a real mouse click; a synthetic click did
+    // nothing"): it is one real button, named for assistive tech, that a script's click, the keyboard and a tap all
+    // toggle, with aria-expanded following the sheet.
+    test(`the sheet toggle is a real button: a scripted click, Enter and Space toggle it (${device}) @p7`, async ({ page, coach }) => {
+      test.setTimeout(180_000);
+      const user = await coach.lease("coach-fresh");
+      await openCoach(page, `/review/${user.ref}/coach?ply=36`);
+      await expect(visibleTestId(page, "coach-starter")).toBeVisible({ timeout: 30_000 });
+      const root = page.getByTestId("coach-root");
+      const toggle = page.getByRole("button", { name: "Expand conversation" });
+      await expect(toggle).toHaveCount(1);
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      // A script's click (no pointer events at all).
+      await toggle.evaluate((el) => (el as HTMLButtonElement).click());
+      await expect(root).toHaveAttribute("data-sheet", "expanded");
+      const collapse = page.getByRole("button", { name: "Show board" });
+      await expect(collapse).toHaveAttribute("aria-expanded", "true");
+      await collapse.dispatchEvent("click");
+      await expect(root).not.toHaveAttribute("data-sheet", "expanded");
+      // The keyboard.
+      await toggle.focus();
+      await page.keyboard.press("Enter");
+      await expect(root).toHaveAttribute("data-sheet", "expanded");
+      await expect(collapse).toBeFocused();
+      await page.keyboard.press("Space");
+      await expect(root).not.toHaveAttribute("data-sheet", "expanded");
+      // A tap.
+      await toggle.tap();
+      await expect(root).toHaveAttribute("data-sheet", "expanded");
+    });
+
     test(
       `expand and collapse keep the newest message in view; scrolled up, a new answer shows the chip (${device}) @p7`,
       { tag: coachStateTags(device, "suggested", "streaming") },

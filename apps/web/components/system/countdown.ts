@@ -54,6 +54,22 @@ export function monotonicNow(): number {
   return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
 }
 
+/**
+ * fix-r14 item 3: a countdown to a wall-clock deadline (epoch ms): the same seconds as anything else that shows
+ * `ceil((retryAt − now) / 1000)` for that deadline (the in-game toast and the result card agree to the second).
+ */
+export function countdownUntil(retryAt: number, clock: () => number = Date.now): Countdown {
+  const startedAt = clock();
+  const remaining = () => Math.max(0, (retryAt - clock()) / 1000);
+  return {
+    totalSec: normalizeRetryAfter((retryAt - startedAt) / 1000),
+    remaining,
+    label: () => formatMmSs(remaining()),
+    done: () => remaining() <= 0,
+    waitedSec: () => Math.round(Math.max(0, clock() - startedAt) / 1000),
+  };
+}
+
 /** A countdown from `totalSec`, started now on `clock` (injectable for tests). */
 export function startCountdown(totalSec: number, clock: () => number = monotonicNow): Countdown {
   const total = normalizeRetryAfter(totalSec);

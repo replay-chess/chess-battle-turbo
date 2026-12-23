@@ -62,8 +62,25 @@ export type FinishSteps = {
   complete: () => Promise<unknown>;
   /** The complete page. */
   navigate: () => void;
+  /**
+   * fix-r14 item 3 (staging 0492a43f: "Finishing…" went back to "Finish Review" at ~0.6 s, the page changed at ~1.4 s):
+   * resolves once the navigation has happened; the button stays busy until then. Default: at once.
+   */
+  landed?: () => Promise<void>;
   waitMs?: number;
 };
+
+/** Until the address bar leaves `from` (the router committed the navigation), or `maxMs` as a backstop. */
+export function leftPath(from: string, maxMs = 10_000, everyMs = 50): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const started = Date.now();
+    const check = () => {
+      if (typeof window === "undefined" || window.location.pathname !== from || Date.now() - started >= maxMs) resolve();
+      else setTimeout(check, everyMs);
+    };
+    check();
+  });
+}
 
 /**
  * Finish Review's order: the last A5 results land first, then A7, then the complete page, so the page (which reads
@@ -87,6 +104,7 @@ export async function runFinish(ref: string, steps: FinishSteps): Promise<boolea
     await Promise.race([written, new Promise<void>((r) => (backstop = setTimeout(r, steps.waitMs ?? FINISH_WAIT_MS)))]);
     clearTimeout(backstop);
     steps.navigate();
+    await steps.landed?.();
     return true;
   } finally {
     finishing.delete(ref);
@@ -233,10 +251,12 @@ export function useMomentWalkthrough(): MomentWalkthrough {
         return;
       }
       // The complete page reads the moment results (A5) and `completedAt` (A7): see runFinish.
+      const from = window.location.pathname;
       await runFinish(refId, {
         flush: () => flushReviewProgress(refId, store, { keepalive: true }),
         settle: () => settleReviewProgress(refId),
         complete: () => completeReviewRequest(refId, { keepalive: true }),
+        landed: () => leftPath(from),
         navigate: () => {
           // The archive rows, today's plan ("Review your last game" is done now, browser pass D3) and Home's Continue
           // card are stale: each refetches where it is next shown.

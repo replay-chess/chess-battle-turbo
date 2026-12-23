@@ -15,7 +15,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { isApiError, type ApiError } from "@/lib/api/errors";
 import { bucketOf, routeIdForPath, trackSystem } from "@/lib/analytics/system-events";
-import { COUNTDOWN_TICK_MS, formatMmSs, normalizeRetryAfter, startCountdown, type Countdown } from "./countdown";
+import { COUNTDOWN_TICK_MS, countdownUntil, formatMmSs, normalizeRetryAfter, startCountdown, type Countdown } from "./countdown";
 
 /** The parts of a TanStack query or mutation result the hook reads. */
 export type RetrySource = { error: unknown; status: string };
@@ -82,7 +82,8 @@ export function useRetryCountdown(source: RetrySource, options: UseRetryCountdow
       pendingRetry.current = null;
     }
 
-    const countdown = startCountdown(normalizeRetryAfter(limitedError.retryAfterSec));
+    const countdown =
+      limitedError.retryAt !== undefined ? countdownUntil(limitedError.retryAt) : startCountdown(normalizeRetryAfter(limitedError.retryAfterSec));
     setRunning({ error: limitedError, countdown, left: countdown.remaining() });
     trackSystem("rate_limited_shown", {
       route_id: resolvedRoute,

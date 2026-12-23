@@ -25,6 +25,11 @@ export type ApiErrorInit = {
   fields?: Record<string, string>;
   details?: Record<string, unknown>;
   retryAfterSec?: number;
+  /**
+   * fix-r14 item 3: the wall-clock instant (epoch ms) the wait ends, when a screen re-shows a refusal later (a countdown
+   * that starts from `retryAfterSec` at mount would round its start up and end up to 1 s after the real deadline).
+   */
+  retryAt?: number;
   requestId?: string;
   /** The request path without the query (for Sentry grouping); set by api(). */
   path?: string;
@@ -46,6 +51,7 @@ export class ApiError extends Error {
   readonly fields?: Record<string, string>;
   readonly details?: Record<string, unknown>;
   readonly retryAfterSec?: number;
+  readonly retryAt?: number;
   readonly requestId?: string;
   readonly path?: string;
 
@@ -57,6 +63,7 @@ export class ApiError extends Error {
     this.fields = init.fields;
     this.details = init.details;
     this.retryAfterSec = init.retryAfterSec;
+    if (init.retryAt !== undefined) this.retryAt = init.retryAt;
     this.requestId = init.requestId;
     this.path = init.path;
   }

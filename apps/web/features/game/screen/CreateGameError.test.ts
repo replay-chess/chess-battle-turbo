@@ -21,3 +21,22 @@ test("the wait left since the 429 arrived", () => {
   assert.equal(remainingLimit(err, 1_000, 201_500), null, "over");
   assert.equal(createErrorToast(err, 1_000, 61_000), "Too many requests. Try again in 2:20.");
 });
+
+// fix-r14 item 3 (staging 0492a43f: the in-game toast and the result card's row differed by 1 s): the card's row counts
+// to the refusal's own deadline (at + Retry-After), as the toast does, so both show the same m:ss at any instant.
+test("the card's row and the toast show the same seconds for a refusal re-shown later", async () => {
+  const { countdownUntil } = await import("@/components/system/countdown");
+  const err = new ApiError({ status: 429, code: "rate_limited", retryAfterSec: 600 });
+  const at = 1_000_000;
+  for (const mountAfter of [100, 1_400, 81_700, 320_999]) {
+    const mountAt = at + mountAfter;
+    const shown = remainingLimit(err, at, mountAt)!;
+    assert.equal(shown.retryAt, at + 600_000, "the card gets the deadline");
+    let clock = mountAt;
+    const card = countdownUntil(shown.retryAt!, () => clock);
+    for (const later of [0, 250, 600, 999, 1_000, 1_001, 7_300]) {
+      clock = mountAt + later;
+      assert.equal(`Too many requests. Try again in ${card.label()}.`, createErrorToast(err, at, clock), `mount +${mountAfter} ms, then +${later} ms`);
+    }
+  }
+});
