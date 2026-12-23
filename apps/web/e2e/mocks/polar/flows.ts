@@ -88,7 +88,9 @@ export function payCheckout(state: PolarFakeState, c: Checkout): PaidCheckout {
   c.customer_id = customer.id;
   c.status = "succeeded";
   touch(c);
-  events.push({ type: "checkout.updated", data: checkoutJson(state, c) });
+  // Observed in the sandbox (2026-12-24, SANDBOX-RUNBOOK "Reality versus the fake"): the customer first, then the
+  // order's events, the subscription's activation, the checkout's `succeeded`, and `subscription.created` LAST — the
+  // opposite of the documented created → active → order sequence. The fake replays the observed order.
   if (newCustomerCreated) events.push({ type: "customer.created", data: customerJson(customer) });
 
   if (product.interval) {
@@ -97,7 +99,6 @@ export function payCheckout(state: PolarFakeState, c: Checkout): PaidCheckout {
     state.subscriptions.set(s.id, s);
     created.push(s.id);
     c.paid_subscription_id = s.id;
-    events.push(subEvent(state, "subscription.created", s), subEvent(state, "subscription.active", s));
     const o = newOrder({
       customerId: customer.id,
       productId: product.id,
@@ -110,13 +111,14 @@ export function payCheckout(state: PolarFakeState, c: Checkout): PaidCheckout {
     state.orders.set(o.id, o);
     created.push(o.id);
     c.paid_order_id = o.id;
-    events.push(...chargeEvents(state, o));
+    events.push(...chargeEvents(state, o), subEvent(state, "subscription.active", s));
+    events.push({ type: "checkout.updated", data: checkoutJson(state, c) }, subEvent(state, "subscription.created", s));
   } else {
     const o = newOrder({ customerId: customer.id, productId: product.id, amount: product.priceCents, reason: "purchase", subscriptionId: null, checkoutId: c.id, metadata: c.metadata });
     state.orders.set(o.id, o);
     created.push(o.id);
     c.paid_order_id = o.id;
-    events.push(...chargeEvents(state, o));
+    events.push(...chargeEvents(state, o), { type: "checkout.updated", data: checkoutJson(state, c) });
   }
   return { events, created, customerId: customer.id };
 }
@@ -335,7 +337,8 @@ export function refundOrder(
   r.status = "succeeded";
   o.refunded_amount += input.amount;
   o.status = o.refunded_amount >= o.total_amount ? "refunded" : "partially_refunded";
-  return { refund: r, events: [created, refundEvent("refund.updated", r), orderEvent(state, "order.refunded", o), orderEvent(state, "order.updated", o)] };
+  // Observed order (sandbox): refund.created → order.refunded → order.updated → refund.updated.
+  return { refund: r, events: [created, orderEvent(state, "order.refunded", o), orderEvent(state, "order.updated", o), refundEvent("refund.updated", r)] };
 }
 
 /**

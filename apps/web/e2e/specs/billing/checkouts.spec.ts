@@ -16,7 +16,7 @@ import { DAY_MS, activation, billingRow, buyThroughHostedPage, expectRow } from 
 test.describe.configure({ mode: "serial" });
 test.use(DEVICES["desktop-1440"]);
 
-const TRIAL_FLOW = ["checkout.updated", "customer.created", "subscription.created", "subscription.active", "order.created", "order.paid"];
+const TRIAL_FLOW = ["customer.created", "order.created", "order.paid", "subscription.active", "checkout.updated", "subscription.created"];
 
 test("new monthly with the 7-day trial: hosted page → activating → success; the documented events, all applied", { tag: ["@p4", "@local-only", "@billing", "@smoke"] }, async ({ page, leasePersona, upstream }) => {
   test.setTimeout(180_000);
@@ -91,7 +91,7 @@ test("lifetime: a one-time $200 order → the row is lifetime (no period end, no
   await expect(activation(page)).toHaveAttribute("data-state", "success", { timeout: 60_000 });
   const sent = await upstream.billing.waitForDelivery(me.email, "order.paid");
   expect(sent).toHaveLength(1);
-  expect((await upstream.billing.deliveries(me.email)).map((d) => d.type)).toEqual(["checkout.updated", "customer.created", "order.created", "order.updated", "order.paid"]);
+  expect((await upstream.billing.deliveries(me.email)).map((d) => d.type)).toEqual(["customer.created", "order.created", "order.updated", "order.paid", "checkout.updated"]);
   const row = await expectRow(me.email, (r) => r.planInterval === "lifetime", "lifetime on the row");
   expect(row.subscriptionStatus).toBe("active");
   expect(row.currentPeriodEnd).toBeNull();

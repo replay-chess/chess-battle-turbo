@@ -160,7 +160,7 @@ describe("billing fake", () => {
     assert.equal(back.searchParams.get("source"), "pricing");
     assert.equal(back.searchParams.get("status"), null, "no status hint in the return");
     const got = await until(() => eventsOf("ref_trial").length >= 6 && eventsOf("ref_trial"), "six trial events");
-    assert.deepEqual(got.map((r) => r.type), ["checkout.updated", "customer.created", "subscription.created", "subscription.active", "order.created", "order.paid"]);
+    assert.deepEqual(got.map((r) => r.type), ["customer.created", "order.created", "order.paid", "subscription.active", "checkout.updated", "subscription.created"]);
     assert.ok(got.every((r) => r.error === null && r.version === "2027-01"), JSON.stringify(got.map((r) => r.error)));
     assert.equal(new Set(got.map((r) => r.id)).size, got.length, "a fresh webhook-id per event");
     const sub = got.find((r) => r.type === "subscription.active")!.event!;
@@ -198,16 +198,16 @@ describe("billing fake", () => {
   it("no trial: the first order carries the price (created → updated → paid); lifetime: a purchase order, pending first", async () => {
     await pay({ email: "notrial@example.test", ref: "ref_notrial", product: FAKE_PRODUCT_IDS.yearly, trial: false });
     const subFlow = await until(() => eventsOf("ref_notrial").length >= 7 && eventsOf("ref_notrial"), "no-trial events");
-    assert.deepEqual(subFlow.map((r) => r.type), ["checkout.updated", "customer.created", "subscription.created", "subscription.active", "order.created", "order.updated", "order.paid"]);
+    assert.deepEqual(subFlow.map((r) => r.type), ["customer.created", "order.created", "order.updated", "order.paid", "subscription.active", "checkout.updated", "subscription.created"]);
     const paid = subFlow.find((r) => r.type === "order.paid")!.event!;
     assert.ok(paid.kind === "order" && paid.order.totalCents === 5000 && paid.order.status === "paid");
 
     await pay({ email: "life@example.test", ref: "ref_life", product: FAKE_PRODUCT_IDS.lifetime });
     const life = await until(() => eventsOf("ref_life").length >= 5 && eventsOf("ref_life"), "lifetime events");
-    assert.deepEqual(life.map((r) => r.type), ["checkout.updated", "customer.created", "order.created", "order.updated", "order.paid"]);
-    const created = life[2]!.event!;
+    assert.deepEqual(life.map((r) => r.type), ["customer.created", "order.created", "order.updated", "order.paid", "checkout.updated"]);
+    const created = life[1]!.event!;
     assert.ok(created.kind === "order" && created.order.status === "pending" && created.order.kind === "purchase" && created.order.subscriptionId === null);
-    const lifePaid = life[4]!.event!;
+    const lifePaid = life[3]!.event!;
     assert.ok(lifePaid.kind === "order" && lifePaid.order.totalCents === 20000);
   });
 
@@ -280,7 +280,7 @@ describe("billing fake", () => {
     await provider.refund(order!.orderId, { amountCents: 5000, reason: "customer_request", comment: null });
     assert.equal((await provider.retrieveOrder(order!.orderId)).status, "partially_refunded");
     const r = await control({ action: "refund", email: "refund@example.test", await: true });
-    assert.deepEqual(r.events, ["refund.created", "refund.updated", "order.refunded", "order.updated"]);
+    assert.deepEqual(r.events, ["refund.created", "order.refunded", "order.updated", "refund.updated"]);
     const full = await provider.retrieveOrder(order!.orderId);
     assert.equal(full.status, "refunded");
     assert.equal(full.refundedCents, 20000);
@@ -336,8 +336,8 @@ describe("billing fake", () => {
 
     await control({ email: "old@example.test", wrongVersion: true });
     await pay({ email: "old@example.test", ref: "ref_old", product: FAKE_PRODUCT_IDS.lifetime });
-    const old = await until(() => eventsOf("ref_old").length >= 1 && eventsOf("ref_old"), "a 2026-10 delivery");
-    assert.equal(old[0]!.version, "2026-10");
+    const old = await until(() => eventsOf("ref_old").length >= 1 && eventsOf("ref_old"), "a 2026-04 delivery");
+    assert.equal(old[0]!.version, "2026-04");
     assert.match(old[0]!.error ?? "", /wrong_version/);
   });
 

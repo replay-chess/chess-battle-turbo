@@ -38,7 +38,7 @@ test.describe("refunds, lifetime, disputes", { tag: ["@p10", "@local-only", "@bi
     await clearMoneyBack(me.email);
     const seeded = await seedBillingMember(me.email, { status: "active", webhook: true, orders: [{ totalCents: 500, createdAt: new Date(Date.now() - 3 * DAY_MS) }] });
     const r = await upstream.billing.action("refund", me.email, { outcome: "full", reason: "satisfaction_guarantee", await: true });
-    expect(r.events).toEqual(["refund.created", "refund.updated", "order.refunded", "order.updated"]);
+    expect(r.events).toEqual(["refund.created", "order.refunded", "order.updated", "refund.updated"]);
     const row = await expectRow(me.email, (x) => x.subscriptionStatus === "cancelled", "access ends with the full refund");
     expect(row.currentPeriodEnd!.getTime()).toBeLessThanOrEqual(Date.now() + 60_000);
     await expect.poll(async () => (await billingRow(me.email)).moneyBackRefundedAt !== null, { timeout: 15_000, message: "the money-back is recorded" }).toBe(true);

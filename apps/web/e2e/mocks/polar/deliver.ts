@@ -32,7 +32,7 @@ export type DeliveryContext = {
 
 export const WEBHOOK_PATH = "/api/webhook/billing";
 const DEFAULT_RETRY_DELAYS_MS = [1_000, 2_000] as const;
-const OLD_API_VERSION = "2026-10";
+const OLD_API_VERSION = "2026-04"; // a version the app does not read (2026-10 is read too, as the CLI forwarder sends it)
 
 export type Flow = {
   id: string;
