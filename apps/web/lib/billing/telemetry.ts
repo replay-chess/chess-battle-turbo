@@ -27,11 +27,3 @@ export function eventSourceOf(raw: string | null | undefined): BillingClientEven
   return raw === "pricing" || raw === "onboarding" || raw === "paywall" || raw === "renew" ? raw : "unknown";
 }
 
-const STATUS_PARAMS = ["active", "succeeded", "failed", "cancelled", "pending"] as const;
-
-/** Dodo's `status` return parameter folded to the event's closed set (analytics events/billing checkoutStatusParam). */
-export function statusParamOf(raw: string | null | undefined): BillingClientEventProps<"checkout_returned">["status_param"] {
-  if (!raw) return "none";
-  const v = raw.trim().toLowerCase();
-  return (STATUS_PARAMS as readonly string[]).includes(v) ? (v as (typeof STATUS_PARAMS)[number]) : "other";
-}

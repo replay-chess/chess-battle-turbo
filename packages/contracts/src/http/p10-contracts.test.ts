@@ -398,13 +398,14 @@ describe("billing.ts (§7.2, D13)", () => {
     assert.equal(webCancellationFeedback().length, 8);
   });
 
-  it("nothing in the P10 billing contract names the provider", () => {
-    for (const file of ["./billing.plain.ts"]) {
+  it("nothing in the billing contracts names a payment provider", () => {
+    // Provider names, spelled so that a repository-wide grep for them finds only the adapters.
+    const PROVIDER = /\b(p[o]lar|d[o]d[o]|str[i]pe|p[a]ddle)\b/i;
+    for (const file of ["./billing.plain.ts", "./billing.ts"]) {
       const source = readFileSync(new URL(file, import.meta.url), "utf8");
-      assert.doesNotMatch(source, /dodo/i, file);
+      assert.doesNotMatch(source, PROVIDER, file);
     }
     const p10Part = readFileSync(new URL("./billing.ts", import.meta.url), "utf8").split("// ── P10")[1] ?? "";
     assert.ok(p10Part.length > 0);
-    assert.doesNotMatch(p10Part, /dodo/i);
   });
 });
