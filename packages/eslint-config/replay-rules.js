@@ -123,7 +123,12 @@ const noBillingProviderImport = {
     const check = (node, source) => {
       if (typeof source !== "string") return;
       if (PROVIDER_SDK.test(source)) return context.report({ node, messageId: "sdk", data: { name: source } });
-      const m = /(?:^|\/)billing\/providers\/([A-Za-z0-9_-]+)/.exec(source) ?? /^\.{1,2}\/(?:\.\.\/)*providers\/([A-Za-z0-9_-]+)/.exec(source);
+      // A path naming billing/providers/<x>, or (inside lib/billing only) a relative ./providers/<x>: other folders
+      // called "providers" (the worker's measure/gate providers) are unrelated.
+      const inBilling = /[\\/]lib[\\/]billing[\\/]/.test(context.filename ?? "");
+      const m =
+        /(?:^|\/)billing\/providers\/([A-Za-z0-9_-]+)/.exec(source) ??
+        (inBilling ? /^\.{1,2}\/(?:\.\.\/)*providers\/([A-Za-z0-9_-]+)/.exec(source) : null);
       if (m && !NEUTRAL_PROVIDER_MODULES.has(m[1])) context.report({ node, messageId: "adapter", data: { name: m[1] } });
     };
     return {

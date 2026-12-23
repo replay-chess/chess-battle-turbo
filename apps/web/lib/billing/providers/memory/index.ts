@@ -97,8 +97,10 @@ export function createMemoryProvider(opts: { now?: Date; products?: Partial<Reco
       record("retrieveCheckout", sessionId);
       const c = state.checkouts.get(sessionId);
       if (!c) throw new BillingProviderError("not found", "not_found", 404);
-      const { productKey: _k, trial: _t, email: _e, ...snap } = c;
-      return snap;
+      return {
+        sessionId: c.sessionId, state: c.state, customerId: c.customerId, customerRef: c.customerRef, productId: c.productId,
+        metadata: c.metadata, subscriptionId: c.subscriptionId, orderId: c.orderId, providerTime: c.providerTime,
+      };
     },
     async ordersOfCheckout(sessionId) {
       record("ordersOfCheckout", sessionId);

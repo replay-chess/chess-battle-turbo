@@ -12,7 +12,7 @@ import {
 // The published vector of the Standard Webhooks reference libraries (javascript `sign function works`, python
 // `test_sign_function`): github.com/standard-webhooks/standard-webhooks libraries/*/tests.
 const VECTOR = {
-  secret: "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+  secret: "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw", // gitleaks:allow (the public Standard Webhooks test vector)
   id: "msg_p5jXN8AQM9LWM0D4loKWxJek",
   ts: "1614265330",
   body: '{"test": 2432232314}',

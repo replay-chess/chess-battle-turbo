@@ -32,7 +32,7 @@ import {
   type ProductKey,
   type SubscriptionSnapshot,
 } from "../types";
-import { polarConfig, polarProductIds, polarServer, polarWebhookSecrets, type PolarConfig } from "./env";
+import { polarConfig, polarServer, polarWebhookSecrets, type PolarConfig } from "./env";
 import { CHECKOUT_CREATE_TIMEOUT_MS, createHttp } from "./http";
 import { POLAR_INFO } from "./info";
 import { cancellationReason, polarRefundReason, itemsOf, mapCheckout, mapOrder, mapPaymentMethod, mapSubscription, obj, str } from "./map";

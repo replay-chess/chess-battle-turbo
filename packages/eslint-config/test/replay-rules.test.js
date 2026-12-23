@@ -57,11 +57,12 @@ tester.run("replay/no-billing-provider-import", replayPlugin.rules["no-billing-p
     'import { createMemoryProvider } from "./providers/memory";',
     'import { x } from "./standard-webhooks";',
     'const m = await import("@/lib/billing/providers");',
+    { code: 'import { measure } from "./providers/measure";', filename: "/repo/apps/analysis-worker/src/x.ts" },
   ],
   invalid: [
     { code: 'import { createPolarProvider } from "@/lib/billing/providers/polar";', errors: [{ messageId: "adapter" }] },
     { code: 'import { POLAR_INFO } from "../../lib/billing/providers/polar/info";', errors: [{ messageId: "adapter" }] },
-    { code: 'import { x } from "./providers/polar";', errors: [{ messageId: "adapter" }] },
+    { code: 'import { x } from "./providers/polar";', filename: "/repo/apps/web/lib/billing/checkout.ts", errors: [{ messageId: "adapter" }] },
     { code: 'const m = await import("@/lib/billing/providers/polar/env");', errors: [{ messageId: "adapter" }] },
     { code: 'export { x } from "@/lib/billing/providers/polar";', errors: [{ messageId: "adapter" }] },
     { code: 'import { createPolar } from "@polar-sh/sdk/2027-01";', errors: [{ messageId: "sdk" }] },
