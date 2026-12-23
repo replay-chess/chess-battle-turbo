@@ -2,7 +2,7 @@
 // browser's "No internet" page); everything else is untouched.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { holdingFetch, isRouterNavigationFetch, type FetchLike } from "./rsc-offline-hold";
+import { holdingFetch, isRouterFetch, isRouterNavigationFetch, type FetchLike } from "./rsc-offline-hold";
 
 function net() {
   let online = true;
@@ -36,9 +36,11 @@ const RSC = { headers: { rsc: "1", "next-router-state-tree": "x" } };
 const PREFETCH = { headers: { rsc: "1", "next-router-prefetch": "1" } };
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
-test("only the router's navigation fetch is held (rsc: 1, not a prefetch)", () => {
+test("router fetches are told apart: navigation and prefetch, nothing else", () => {
   assert.equal(isRouterNavigationFetch("/train?_rsc=1", RSC), true);
   assert.equal(isRouterNavigationFetch("/train?_rsc=1", PREFETCH), false);
+  assert.equal(isRouterFetch("/train?_rsc=1", PREFETCH), true);
+  assert.equal(isRouterFetch("/api/me", { headers: { accept: "application/json" } }), false);
   assert.equal(isRouterNavigationFetch("/api/me", { headers: { accept: "application/json" } }), false);
   assert.equal(isRouterNavigationFetch("/api/me"), false);
 });
@@ -83,13 +85,20 @@ test("the connection lost while in flight: sent again when back online", async (
   assert.equal(tries, 2);
 });
 
-test("a failure while online, a prefetch and an aborted navigation are never held", async () => {
+test("a failure while online is the router's own after the retries; a prefetch offline is held; an abort is never held", async () => {
   const n = net();
   n.setFail(true);
   await assert.rejects(n.fetch("/x?_rsc=1", RSC), TypeError, "online failure after every retry: the router's own fallback");
+  await assert.rejects(n.fetch("/x?_rsc=1", PREFETCH), TypeError, "a prefetch failing online is not retried");
   n.setFail(false);
   n.goOffline();
-  await assert.rejects(n.fetch("/x?_rsc=1", PREFETCH), TypeError, "a prefetch fails as before");
+  let prefetched = false;
+  const pre = n.fetch("/y?_rsc=1", PREFETCH).then(() => (prefetched = true));
+  await tick();
+  assert.equal(prefetched, false, "a prefetch offline waits (a navigation may read it)");
+  n.goOnline();
+  await pre;
+  n.goOffline();
   const ac = new AbortController();
   const held = n.fetch("/x?_rsc=1", { ...RSC, signal: ac.signal });
   ac.abort();

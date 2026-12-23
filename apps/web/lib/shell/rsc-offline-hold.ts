@@ -37,10 +37,18 @@ function headerOf(headers: HeadersInit | undefined, name: string): string | null
   }
 }
 
+function headersOf(input: RequestInfo | URL, init?: RequestInit): HeadersInit | undefined {
+  return init?.headers ?? (typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined);
+}
+
+/** True for any router (RSC) fetch, a prefetch included (`rsc: 1`). */
+export function isRouterFetch(input: RequestInfo | URL, init?: RequestInit): boolean {
+  return headerOf(headersOf(input, init), "rsc") === "1";
+}
+
 /** True for the router's navigation fetch (`rsc: 1`, no `next-router-prefetch`). */
 export function isRouterNavigationFetch(input: RequestInfo | URL, init?: RequestInit): boolean {
-  const headers = init?.headers ?? (typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined);
-  return headerOf(headers, "rsc") === "1" && headerOf(headers, "next-router-prefetch") === null;
+  return isRouterFetch(input, init) && headerOf(headersOf(input, init), "next-router-prefetch") === null;
 }
 
 function abortError(): Error {
@@ -78,16 +86,21 @@ function abortable(p: Promise<void>, signal: AbortSignal | null | undefined): Pr
 /** `fetch` with the router's navigation fetch held while offline (see the header). */
 export function holdingFetch(orig: FetchLike, env: HoldEnv): FetchLike {
   return (input, init) => {
-    if (!isRouterNavigationFetch(input, init)) return orig(input, init);
+    // Every router fetch is held while offline: a click reuses the link's prefetch in flight, and a prefetch that failed
+    // offline makes the navigation that reads it fall back to a full load (found in the worker-off e2e case).
+    if (!isRouterFetch(input, init)) return orig(input, init);
+    const navigation = isRouterNavigationFetch(input, init);
     const signal = init?.signal ?? (typeof Request !== "undefined" && input instanceof Request ? input.signal : undefined);
     const afterOnline = () => abortable(env.whenOnline(), signal).then(() => orig(input, init));
     if (!env.online()) return afterOnline();
     return orig(input, init).catch(async (first: unknown) => {
       let error = first;
-      for (const ms of RSC_RETRY_DELAYS_MS) {
+      // A prefetch that fails online is not retried (nothing waits on it yet); offline it is held like the rest.
+      for (const ms of navigation ? RSC_RETRY_DELAYS_MS : [0]) {
         if (isAbort(error) || signal?.aborted) throw error;
         await env.settle(ms);
         if (!env.online()) return afterOnline();
+        if (!navigation) break;
         try {
           return await orig(input, init);
         } catch (e) {
