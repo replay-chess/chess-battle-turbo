@@ -44,11 +44,14 @@ export async function seedBillingMember(email: string, opts: SeedBillingOptions 
   });
   const trialing = !!r.trialEndsAt && r.trialEndsAt.getTime() > Date.now();
   const status = opts.status ?? providerStatus(r.subscriptionStatus, trialing);
-  const end = opts.currentPeriodEnd ?? r.currentPeriodEnd ?? (trialing ? r.trialEndsAt : null) ?? new Date(Date.now() + 20 * 86_400_000);
+  // A trial's period ends when the trial does (the row's recorded trial end); a paid period at the row's period end.
+  const end = opts.currentPeriodEnd ?? (status === "trialing" && r.trialEndsAt ? r.trialEndsAt : null) ?? r.currentPeriodEnd ?? new Date(Date.now() + 20 * 86_400_000);
   const product = opts.product ?? "monthly";
   const start = new Date(Math.min(Date.now() - 86_400_000, end.getTime() - (product === "yearly" ? 365 : 30) * 86_400_000));
   const orders =
     opts.orders ?? (status === "trialing" ? [] : [{ totalCents: product === "yearly" ? 5000 : 500, createdAt: new Date(Date.now() - 10 * 86_400_000) }]);
+  // A pool user is leased under the same email and reference again and again: start from no provider past.
+  await upstream.billing.forget(email);
   const seeded = await upstream.billing.seed({
     customer: { email, externalId: r.referenceId },
     subscription: {

@@ -166,6 +166,8 @@ export const upstream = {
     member: (email: string) => billingControl<BillingMember>(`/customer?${new URLSearchParams({ email })}`),
     state: () => billingControl<BillingState>("/state"),
     reset: () => billingControl<{ ok: true }>("/reset", {}),
+    /** Forgets the member at the provider (customers, objects, queued and logged deliveries, controls): a fresh lease. */
+    forget: (email: string) => billingControl<{ customers: number }>("/forget", { email }),
     /** A subscription as the provider's API returns it (Polar 2027-01 shape). */
     subscription: (id: string) => billingApi<Record<string, unknown> & { id: string; status: string; cancel_at_period_end: boolean; product_id: string }>(`/v1/subscriptions/${encodeURIComponent(id)}`),
     order: (id: string) => billingApi<Record<string, unknown> & { id: string; status: string; total_amount: number; refunded_amount: number }>(`/v1/orders/${encodeURIComponent(id)}`),

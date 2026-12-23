@@ -354,6 +354,18 @@ describe("billing fake", () => {
     assert.deepEqual(await provider.ordersOfCheckout(sessionId), []);
   });
 
+  it("forget: a member's customers, objects and delivery log are gone; a new checkout starts from no past", async () => {
+    await pay({ email: "lease@example.test", ref: "ref_lease", product: FAKE_PRODUCT_IDS.monthly });
+    await until(() => eventsOf("ref_lease").length >= 6, "first lease paid");
+    const f = (await (await fetch(`${base}/__mock/polar/forget`, { method: "POST", body: JSON.stringify({ email: "lease@example.test" }) })).json()) as { customers: number };
+    assert.equal(f.customers, 1);
+    assert.equal(await provider.findCustomerByRef("ref_lease"), null);
+    const log = (await (await fetch(`${base}/__mock/polar/deliveries?email=lease@example.test`)).json()) as { deliveries: unknown[] };
+    assert.deepEqual(log.deliveries, []);
+    const { page } = await pay({ email: "lease@example.test", ref: "ref_lease", product: FAKE_PRODUCT_IDS.monthly });
+    assert.equal(page.status, 303, "not 'already subscribed'");
+  });
+
   it("API faults: rateLimit → 429 Retry-After, serverError → 503 (the adapter retries a GET once)", async () => {
     await control({ rateLimit: 1 });
     const limited = await fetch(`${base}/polar/v1/subscriptions/?limit=1`, { headers: { authorization: "Bearer t", "polar-version": "2027-01" } });

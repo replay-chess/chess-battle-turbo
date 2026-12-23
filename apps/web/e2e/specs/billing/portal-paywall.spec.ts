@@ -3,8 +3,8 @@
 //
 //   - POST /api/billing/portal answers the provider's portal URL for the VIEWER's own customer (from the row, never
 //     the request), and the portal page names that customer;
-//   - an API error from the provider (the fake answers 503, then 429) reaches the member as a retryable error, never
-//     a provider message; the next call works;
+//   - an API error from the provider (the fake answers 503, then 429) reaches the member as an upstream error (5xx),
+//     never a provider message; the next call works;
 //   - a lapsed member: member APIs answer 402, a member page sends them to /pricing?reason=ended, the card offers Renew.
 import { mergeTests } from "@playwright/test";
 import { expect, signIn, test as authTest } from "../../fixtures/auth";
@@ -45,7 +45,10 @@ test.describe("portal and paywall", { tag: ["@p10", "@local-only", "@billing"] }
     expect(await down.text()).not.toMatch(/Service Unavailable|ResourceNotFound/);
     await upstream.billingFor(me.email, { rateLimit: 1 });
     const limited = await page.request.post("/api/billing/portal", { data: { returnPath: "/settings/membership" } });
-    expect([429, 503]).toContain(limited.status());
+    // The route answers a provider rate limit as an upstream failure (502 upstream_unavailable), never the provider's
+    // own 429 body.
+    expect(limited.status()).toBeGreaterThanOrEqual(500);
+    expect(await limited.text()).not.toMatch(/TooManyRequests|Rate limit exceeded/);
     const ok = await page.request.post("/api/billing/portal", { data: { returnPath: "/settings/membership" } });
     expect(ok.status()).toBe(200);
   });

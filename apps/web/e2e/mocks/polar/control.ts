@@ -11,6 +11,7 @@
 //                                      → {ok, flowId, events: [types]} (the deliveries start at once; `await: true`
 //                                        waits until they are done)
 //   POST /__mock/polar/seed            a customer (+ subscription, orders) the web's rows already name
+//   POST /__mock/polar/forget {email}   the member's customers and everything they own (a new lease of a pool user)
 //   POST /__mock/polar/reset           everything back to empty
 //   GET  /__mock/polar/state           objects (ids, statuses, dates; no emails, no names), controls, API calls
 //   GET  /__mock/polar/deliveries?email=&type=   the delivered webhooks (attempts, statuses, ids; `body=1` adds bodies)
@@ -181,6 +182,32 @@ export function seed(state: PolarFakeState, input: SeedInput): { customerId: str
   return { customerId: customer.id, subscriptionId: sub?.id ?? null, orderIds };
 }
 
+/**
+ * Forgets a member: every customer with this email and everything they own (subscriptions, orders, refunds, disputes,
+ * checkouts), their queued deliveries, their delivery log and their controls — as a deleted customer at the provider.
+ * A pool user is leased again and again under the same email and reference; each lease starts with no provider past.
+ */
+export function forget(state: PolarFakeState, email: string): { customers: number } {
+  const key = email.toLowerCase();
+  const ids = new Set(state.customersByEmail(email).map((c) => c.id));
+  for (const id of ids) state.customers.delete(id);
+  const gone = (customerId: string | null) => customerId !== null && ids.has(customerId);
+  for (const [id, s] of state.subscriptions) if (gone(s.customer_id)) state.subscriptions.delete(id);
+  for (const [id, o] of state.orders) if (gone(o.customer_id)) state.orders.delete(id);
+  for (const [id, r] of state.refunds) if (gone(r.customer_id)) state.refunds.delete(id);
+  for (const [id, d] of state.disputes) if (gone(d.customer_id)) state.disputes.delete(id);
+  for (const [id, c] of state.checkouts) {
+    if (gone(c.customer_id) || c.customer_email?.toLowerCase() === key) {
+      state.canceledFlows.add(`checkout:${id}`);
+      state.canceledFlows.add(`checkout-failed:${id}`);
+      state.checkouts.delete(id);
+    }
+  }
+  state.deliveries = state.deliveries.filter((d) => d.email !== key && !gone(d.customerId));
+  state.controlByEmail.delete(key);
+  return { customers: ids.size };
+}
+
 /** Runs a lifecycle action; returns the flow (its deliveries already queued) or an error message. */
 export async function runAction(ctx: FakeContext, input: ActionInput): Promise<{ flowId: string; events: string[] } | { error: string; status: number }> {
   const { state } = ctx;
@@ -211,7 +238,8 @@ export async function runAction(ctx: FakeContext, input: ActionInput): Promise<{
     c.paid_order_id = null;
     const events = failCheckout(state, c);
     const flowId = `failCheckout:${c.id}`;
-    const delivery = deliverFlow(ctx, { id: flowId, customerId: c.customer_id, email: c.customer_email, events, delayMs: 0 });
+    // The held paid flow it replaces is still sleeping in the customer's queue: this one does not wait behind it.
+    const delivery = deliverFlow(ctx, { id: flowId, customerId: c.customer_id, email: c.customer_email, events, delayMs: 0, jump: true });
     if (input.await) await delivery;
     return { flowId, events: events.map((e) => e.type) };
   }
@@ -326,6 +354,16 @@ export async function handlePolarControl(req: IncomingMessage, res: ServerRespon
   if (rest === "/reset" && method === "POST") {
     state.reset();
     sendJson(res, 200, { ok: true });
+    return true;
+  }
+  if (rest === "/forget" && method === "POST") {
+    const b = await body();
+    const email = typeof b.email === "string" ? b.email : "";
+    if (!email) {
+      sendJson(res, 422, { error: "email required" });
+      return true;
+    }
+    sendJson(res, 200, forget(state, email));
     return true;
   }
   if (rest === "/state" && method === "GET") {

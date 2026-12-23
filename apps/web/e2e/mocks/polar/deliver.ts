@@ -43,6 +43,8 @@ export type Flow = {
   delayMs: number;
   /** Runs right before the first event goes out (pendingUntilWebhook: the REST API shows the objects from then on). */
   onDeliveryStart?: () => void;
+  /** Do not wait behind the customer's queued flows (a failure that replaces a held flow). */
+  jump?: boolean;
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -136,10 +138,12 @@ export function deliverFlow(ctx: DeliveryContext, flow: Flow): Promise<void> {
   }));
   const ordered = planOrder(planned, control);
   const key = flow.customerId ?? "-";
-  const previous = ctx.state.queues.get(key) ?? Promise.resolve();
+  const previous = flow.jump ? Promise.resolve() : (ctx.state.queues.get(key) ?? Promise.resolve());
   const run = previous.then(async () => {
     if (flow.delayMs > 0) await sleep(flow.delayMs);
     if (ctx.state.canceledFlows.has(flow.id)) return;
+    // A forgotten customer (a pool user's next lease): its queued events never reach the app.
+    if (flow.customerId && !ctx.state.customers.has(flow.customerId)) return;
     flow.onDeliveryStart?.();
     for (const e of ordered) {
       if (ctx.state.canceledFlows.has(flow.id)) return;
@@ -163,7 +167,7 @@ export function deliverFlow(ctx: DeliveryContext, flow: Flow): Promise<void> {
     }
   });
   const settled = run.catch(() => undefined);
-  ctx.state.queues.set(key, settled);
+  if (!flow.jump) ctx.state.queues.set(key, settled);
   return settled;
 }
 

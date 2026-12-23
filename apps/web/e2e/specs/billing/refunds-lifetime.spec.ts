@@ -13,11 +13,16 @@
 import { mergeTests, type Page } from "@playwright/test";
 import { expect, signIn, test as authTest } from "../../fixtures/auth";
 import { seedBillingMember } from "../../fixtures/billing-seed";
+import { withE2eDb } from "../../fixtures/db";
 import { test as leaseTest } from "../../fixtures/lease";
 import { BILLING_PRODUCTS, upstream } from "../../mocks/upstream-client";
 import { DAY_MS, activation, billingRow, buyThroughHostedPage, expectRow, startCheckout } from "./_lib/billing";
 
 const test = mergeTests(authTest, leaseTest);
+
+async function clearMoneyBack(email: string): Promise<void> {
+  await withE2eDb((db) => db.$executeRaw`UPDATE users SET "moneyBackRefundedAt" = NULL WHERE email = ${email}`);
+}
 test.describe.configure({ mode: "serial" });
 
 async function openMembership(page: Page): Promise<void> {
@@ -29,6 +34,8 @@ test.describe("refunds, lifetime, disputes", { tag: ["@p10", "@local-only", "@bi
   test("a full refund inside 15 days ends access now and records the one money-back", async ({ leasePersona }) => {
     test.setTimeout(180_000);
     const me = await leasePersona("p10-paid-monthly");
+    // The persona reset does not clear the money-back markers (a previous lease of this pool user may hold one).
+    await clearMoneyBack(me.email);
     const seeded = await seedBillingMember(me.email, { status: "active", webhook: true, orders: [{ totalCents: 500, createdAt: new Date(Date.now() - 3 * DAY_MS) }] });
     const r = await upstream.billing.action("refund", me.email, { outcome: "full", reason: "satisfaction_guarantee", await: true });
     expect(r.events).toEqual(["refund.created", "refund.updated", "order.refunded", "order.updated"]);
@@ -42,6 +49,8 @@ test.describe("refunds, lifetime, disputes", { tag: ["@p10", "@local-only", "@bi
   test("a partial refund outside 15 days keeps access; the subscription keeps renewing", async ({ leasePersona }) => {
     test.setTimeout(180_000);
     const me = await leasePersona("p10-paid-monthly");
+    // The persona reset does not clear the money-back markers (a previous lease of this pool user may hold one).
+    await clearMoneyBack(me.email);
     const seeded = await seedBillingMember(me.email, { status: "active", webhook: true, orders: [{ totalCents: 500, createdAt: new Date(Date.now() - 20 * DAY_MS) }] });
     await upstream.billing.action("refund", me.email, { outcome: "partial", amountCents: 200, await: true });
     const order = await upstream.billing.order(seeded.orderIds[0]!);

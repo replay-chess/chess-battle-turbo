@@ -81,7 +81,8 @@ const SWITCH: Record<string, string> = {
   preview: "Due today",
   trial: "Your trial continues. On 21 Oct you pay $50 for the year instead of $5 a month.",
   downgrade: "You stay on yearly until 30 Oct 2027, then pay $5 a month.",
-  preview_unavailable: "Preview unavailable.",
+  // The provider has no exact preview: the local estimate is the normal answer (DESIGN "Plan switch").
+  preview_unavailable: "About $45.65",
   same_plan: "That is your current plan. Pick the other one to see the difference.",
   confirming: "Due today",
   error: "The switch didn't go through. You are still on monthly and nothing was charged.",
@@ -96,8 +97,9 @@ test.describe("switch plan dialog (demo route)", { tag: [P10, "@demo:V4PlanSwitc
       await expect(dialog).toBeVisible({ timeout: 60_000 });
       await expect(dialog).toContainText(text);
       if (state === "preview") {
-        await expect(page.getByTestId("mb-switch-due")).toHaveText("$47.84");
-        await expect(page.getByTestId("mb-switch-confirm")).toHaveText("Confirm and pay $47.84");
+        // $50 for the year minus the unused part of the $5 month (the demo clock, features/membership/fixtures.ts).
+        await expect(page.getByTestId("mb-switch-due")).toHaveText("$45.65");
+        await expect(page.getByTestId("mb-switch-confirm")).toHaveText("Confirm and pay $45.65");
         await expect(page.getByTestId("mb-switch-amount")).toHaveAttribute("aria-live", "polite");
       }
       if (state === "same_plan" || state === "loading_preview") await expect(page.getByTestId("mb-switch-confirm")).toBeDisabled();

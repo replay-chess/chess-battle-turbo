@@ -13,12 +13,25 @@
 import { mergeTests, type Page } from "@playwright/test";
 import { expect, signIn, test as authTest } from "../../fixtures/auth";
 import { seedBillingMember } from "../../fixtures/billing-seed";
+import { withE2eDb } from "../../fixtures/db";
 import { test as leaseTest } from "../../fixtures/lease";
 import { upstream } from "../../mocks/upstream-client";
 import { DAY_MS, billingRow, expectRow } from "./_lib/billing";
 
 const test = mergeTests(authTest, leaseTest);
 test.describe.configure({ mode: "serial" });
+
+/**
+ * Seeds the trialing subscription and lets its trial end arrive: the app records a trial's dates once (trial-rules.ts
+ * trialFieldsFromSnapshot), so the row's trial end is moved to the moment the fake ends it, as if the clock had run to
+ * it (the persona's trial still has days left).
+ */
+async function trialEndsNow(email: string): Promise<void> {
+  const end = new Date(Date.now() + 2_000);
+  await withE2eDb((db) => db.$executeRaw`UPDATE users SET "trialEndsAt" = ${end}, "currentPeriodEnd" = ${end} WHERE email = ${email}`);
+  await seedBillingMember(email, { status: "trialing", webhook: true, currentPeriodEnd: end });
+  await new Promise((r) => setTimeout(r, Math.max(0, end.getTime() - Date.now()) + 500));
+}
 
 async function openMembership(page: Page): Promise<void> {
   await page.goto("/settings/membership", { waitUntil: "domcontentloaded" });
@@ -29,13 +42,13 @@ test.describe("billing lifecycle", { tag: ["@p10", "@local-only", "@billing"] },
   test("trial end: the first charge goes through → active, the trial over, the period a month on", async ({ page, leasePersona }) => {
     test.setTimeout(180_000);
     const me = await leasePersona("p10-trial");
-    await seedBillingMember(me.email, { status: "trialing", webhook: true });
+    await trialEndsNow(me.email);
     const r = await upstream.billing.action("endPeriod", me.email, { await: true });
     expect(r.events).toEqual(["subscription.cycled", "subscription.updated", "order.created", "order.updated", "order.paid"]);
     const row = await expectRow(me.email, (x) => x.providerSubscriptionStatus === "active", "the trial converted");
     expect(row.subscriptionStatus).toBe("active");
     expect(row.currentPeriodEnd!.getTime() - Date.now()).toBeGreaterThan(27 * DAY_MS);
-    expect(row.trialEndsAt!.getTime()).toBeLessThanOrEqual(Date.now() + 60_000);
+    expect(row.trialEndsAt!.getTime(), "the recorded trial is over").toBeLessThanOrEqual(Date.now());
     await signIn(page, me.email, "", { landing: "/settings/membership" });
     await openMembership(page);
     await expect(page.getByTestId("mb-plan")).toHaveAttribute("data-state", "active");
@@ -44,7 +57,7 @@ test.describe("billing lifecycle", { tag: ["@p10", "@local-only", "@billing"] },
   test("trial end: the first charge is refused → past_due with the payment banner", async ({ page, leasePersona }) => {
     test.setTimeout(180_000);
     const me = await leasePersona("p10-trial");
-    await seedBillingMember(me.email, { status: "trialing", webhook: true });
+    await trialEndsNow(me.email);
     await upstream.billing.action("endPeriod", me.email, { fail: true, await: true });
     await expectRow(me.email, (x) => x.subscriptionStatus === "past_due", "past due after the refused first charge");
     await signIn(page, me.email, "", { landing: "/settings/membership" });

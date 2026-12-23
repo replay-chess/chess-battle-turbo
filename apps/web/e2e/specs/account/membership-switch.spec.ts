@@ -3,8 +3,8 @@
 // The provider is the billing fake (build plan §4: the only provider in stage A; the provider-hosted half against the
 // provider's sandbox is stage B); members are pool users leased to the p10 billing personas (local Postgres rows
 // written by the persona writers), never a shared letter.
-//   - trial: DAY n OF 7 → Switch to yearly (trial copy, nothing to pay now) → the provider's webhook makes the producer
-//     write TRIAL_ENDING at trialEndsAt − 48 h → Cancel trial (trial offer → reason → done) → trial_cancelled →
+//   - trial: the provider's trialing webhook makes the producer write TRIAL_ENDING at trialEndsAt − 48 h → DAY n OF 7 →
+//     Switch to yearly (trial copy, nothing to pay now; its webhook is answered) → Cancel trial (trial offer → reason → done) → trial_cancelled →
 //     Keep my trial → trial; `membership_action_clicked` for each action with the state it was clicked in;
 //   - paid monthly: Switch to yearly → the prorated estimate (less than the yearly price; the provider has no exact
 //     preview, DESIGN "Plan switch") → confirm (charged now: invoice proration) →
@@ -14,6 +14,7 @@
 import { mergeTests, type Page } from "@playwright/test";
 import { expect, signIn, test as authTest } from "../../fixtures/auth";
 import { seedBillingMember } from "../../fixtures/billing-seed";
+import { sendBillingWebhook } from "../../fixtures/billing-webhook";
 import { withE2eDb } from "../../fixtures/db";
 import { test as leaseTest } from "../../fixtures/lease";
 import { test as telemetryTest } from "../../fixtures/telemetry";
@@ -83,6 +84,18 @@ test.describe("membership: switch, trial cancel, past due", { tag: [P10, "@local
       const me = await leasePersona("p10-trial");
       await resetBillingWindow(me.email);
       const r = await seedProvider(me.email, { trial: true });
+      // The provider's webhook for the trialing subscription schedules the trial-ending email (§8.17). A real member
+      // gets it from the checkout's subscription.created; the persona row never had one, so the provider's own trialing
+      // object is delivered once here (signed, newer than the persona's row).
+      const delivered = await sendBillingWebhook(page.request, "subscription.updated", await upstream.billing.subscriptionOf(me.email));
+      expect(delivered.status, delivered.body).toBe(200);
+      const trialEndsAt = (await rowOf(me.email)).trialEndsAt!;
+      await expect
+        .poll(async () => withE2eDb(async (db) => (await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM notifications WHERE "userId" = ${r.id} AND kind = 'TRIAL_ENDING'`)[0]!.n), { timeout: 30_000 })
+        .toBe(1);
+      const ending = await withE2eDb(async (db) => (await db.$queryRaw<{ runAt: Date; emailStatus: string }[]>`SELECT "runAt", "emailStatus"::text AS "emailStatus" FROM notifications WHERE "userId" = ${r.id} AND kind = 'TRIAL_ENDING'`)[0]!);
+      expect(trialEndsAt.getTime() - ending.runAt.getTime()).toBe(48 * 3_600_000);
+      expect(ending.emailStatus, "planned, not sent: its runAt is two days before the trial ends").toBe("PENDING");
       await signIn(page, me.email, "", { landing: "/settings/membership" });
       await openMembership(page);
       await expect(planState(page)).toHaveAttribute("data-state", "trial");
@@ -100,14 +113,10 @@ test.describe("membership: switch, trial cancel, past due", { tag: [P10, "@local
       await expect(page.getByTestId("mb-switch-done")).toBeVisible({ timeout: 30_000 });
       await page.getByTestId("mb-switch-close").click();
 
-      // The provider's webhook for the trialing subscription schedules the trial-ending email (§8.17).
-      const trialEndsAt = (await rowOf(me.email)).trialEndsAt!;
-      await expect
-        .poll(async () => withE2eDb(async (db) => (await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM notifications WHERE "userId" = ${r.id} AND kind = 'TRIAL_ENDING'`)[0]!.n), { timeout: 30_000 })
-        .toBe(1);
-      const ending = await withE2eDb(async (db) => (await db.$queryRaw<{ runAt: Date; emailStatus: string }[]>`SELECT "runAt", "emailStatus"::text AS "emailStatus" FROM notifications WHERE "userId" = ${r.id} AND kind = 'TRIAL_ENDING'`)[0]!);
-      expect(trialEndsAt.getTime() - ending.runAt.getTime()).toBe(48 * 3_600_000);
-      expect(ending.emailStatus, "planned, not sent: its runAt is two days before the trial ends").toBe("PENDING");
+      // The switch's own webhook arrives and is answered (the action already applied the provider's fresh state, so it
+      // changes nothing: lib/billing/membership-actions.server.ts refreshAfterWrite).
+      const [updated] = await upstream.billing.waitForDelivery(me.email, "subscription.updated", { ok: false });
+      expect(updated!.status, "the app took the subscription.updated").toBe(200);
 
       await openMembership(page);
       await page.getByTestId("mb-action-cancel").click();
@@ -129,7 +138,7 @@ test.describe("membership: switch, trial cancel, past due", { tag: [P10, "@local
 
   test(
     "paid monthly: the prorated preview → active_yearly; regression: switch-downgrade-done-step (Switch to monthly → done → switching → Keep yearly)",
-    { tag: ["@state:V4Membership.active", "@state:V4PlanSwitch.preview", "@state:V4PlanSwitch.done", "@state:V4PlanSwitch.downgrade", "@state:V4Membership.switching"] },
+    { tag: ["@state:V4Membership.active", "@state:V4PlanSwitch.preview_unavailable", "@state:V4PlanSwitch.done", "@state:V4PlanSwitch.downgrade", "@state:V4Membership.switching"] },
     async ({ page, leasePersona, telemetry }) => {
       test.setTimeout(240_000);
       const me = await leasePersona("p10-paid-monthly");
@@ -146,8 +155,10 @@ test.describe("membership: switch, trial cancel, past due", { tag: [P10, "@local
       ]);
       expect(preview.status(), await preview.text()).toBe(200);
       await telemetry.expect("membership_action_clicked", { action: "switch_plan", state: "active" }, { source: "client", count: 1 });
-      await expect(page.locator(".mb-dlg")).toHaveAttribute("data-state", "preview", { timeout: 30_000 });
-      const amount = (await page.getByTestId("mb-switch-due").textContent())!.trim();
+      // The provider has no exact proration preview: the dialog shows the local estimate (DESIGN "Plan switch").
+      await expect(page.locator(".mb-dlg")).toHaveAttribute("data-state", "preview_unavailable", { timeout: 30_000 });
+      const amount = (await page.getByTestId("mb-switch-estimate").textContent())!.trim();
+      expect(amount).toMatch(/^About \$/);
       const cents = Math.round(Number(amount.replace(/[^0-9.]/g, "")) * 100);
       expect(cents, `prorated (${amount}): more than nothing, less than the full yearly price`).toBeGreaterThan(0);
       expect(cents).toBeLessThan(5000);

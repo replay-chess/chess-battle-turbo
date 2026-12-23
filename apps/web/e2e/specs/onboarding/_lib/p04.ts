@@ -267,8 +267,9 @@ export const test = mergeTests(authTest, telemetryTest, timeTest, freshTest).ext
       // Sign in first: GET /api/me provisions a fresh pool row (CI), then the reset writes the persona over it.
       await signIn(page, email, "");
       const leased = await resetPoolPersona(name, testInfo);
-      // The billing fake's per-member controls belong to the previous lease of this pool user: start clean.
-      if (await upstreamClient.healthy()) await upstreamClient.billingFor(email, { clear: true });
+      // The billing fake's controls and provider objects belong to the previous lease of this pool user (same email and
+      // reference): forget them, so a checkout never meets the last lease's subscription ("already subscribed").
+      if (await upstreamClient.healthy()) await upstreamClient.billing.forget(email);
       expect(leased.email).toBe(email);
       // The claims refresh makes the page read the viewer again: let that read finish before the spec navigates
       // (fixtures/auth.ts pendingViewerReads; regression: webkit-lease-me-cut).
