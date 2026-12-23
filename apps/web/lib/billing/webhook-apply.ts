@@ -371,8 +371,14 @@ export async function defaultWebhookApplyDeps(api: BillingProvider | null, provi
       }
     },
     async report(action, userId, targetId, meta = {}) {
-      const { audit } = await import("@/lib/audit");
-      await audit(null, { category: "BILLING", action, actorKind: "WEBHOOK", actorUserId: userId ?? undefined, targetType: "billing", targetId: targetId ?? undefined, meta } as never);
+      // The audit row records an effect that already happened at the provider: a failing audit write must never turn
+      // the delivery into a 500 (the provider would retry it until the endpoint is disabled). Logged instead.
+      try {
+        const { audit } = await import("@/lib/audit");
+        await audit(null, { category: "BILLING", action, actorKind: "WEBHOOK", actorUserId: userId ?? undefined, targetType: "billing", targetId: targetId ?? undefined, meta } as never);
+      } catch (err) {
+        void import("@/lib/logger").then(({ logger }) => logger.warn("billing.audit_failed", { action, error: err instanceof Error ? err.name : "unknown" })).catch(() => undefined);
+      }
     },
     warn(message, context) {
       void import("@/lib/logger").then(({ logger }) => logger.warn(message, context)).catch(() => undefined);
