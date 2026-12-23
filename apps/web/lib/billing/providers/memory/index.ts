@@ -122,8 +122,8 @@ export function createMemoryProvider(opts: { now?: Date; products?: Partial<Reco
       record("retrieveSubscription", id);
       return sub(id);
     },
-    async scheduleCancel(id) {
-      record("scheduleCancel", id);
+    async scheduleCancel(id, input) {
+      record("scheduleCancel", id, input);
       put(sub(id), { cancelAtPeriodEnd: true });
     },
     async undoScheduledCancel(id) {
