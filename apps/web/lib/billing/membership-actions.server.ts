@@ -354,8 +354,8 @@ export async function changePlan(viewer: Viewer, plan: PlanKey, deps: ActionDeps
   const target = BILLING_PLANS[decision.target].label.toLowerCase();
   const message =
     decision.kind === "downgrade" ? `You will switch to the ${target} plan on your next renewal date.` : `You are now on the ${target} plan.`;
-  // The analytics vocabulary's "legacy" is any product outside the catalogue.
-  const from = owned.planKey === "monthly" || owned.planKey === "yearly" ? owned.planKey : "legacy";
+  // Only monthly ↔ yearly reach here (lifetime is refused earlier; a product outside the catalogue reads as monthly).
+  const from = owned.planKey === "yearly" ? "yearly" : "monthly";
   deps.after(() => captureMembershipEvent("plan_switch_confirmed", { from, to: decision.target, kind: decision.kind, trial: inTrial, amountCents: null }, viewer.ref));
   // The provider charges the saved card itself: no confirmation link.
   return { membership, message, change: decision.kind, paymentLink: null };
