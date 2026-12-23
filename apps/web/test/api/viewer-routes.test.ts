@@ -1,11 +1,14 @@
-// GET /api/me (A3) and POST /api/billing/refresh (A19) through route() with the injected seams (1B·F4a).
+// GET /api/me (A3) and POST /api/billing/refresh (A19) through route() with the injected seams (1B·F4a); the billing
+// provider is the in-memory adapter installed through the registry seam.
+import "../helpers/server-only-stub";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { MeData } from "@repo/contracts/http/me";
 import { BillingRefreshData } from "@repo/contracts/http/billing";
 import { ok } from "@repo/contracts/http/envelope";
 import { ApiError } from "@/lib/api/api-error";
-import { setBillingProvider, type BillingProvider } from "@/lib/billing/refresh";
+import { createMemoryProvider } from "@/lib/billing/providers/memory";
+import type { BillingProvider } from "@/lib/billing/providers/types";
 import { installTestDeps, jsonOf, noParams, request, viewerFixture } from "../helpers/route-harness";
 
 // The route modules import lib/prisma lazily; a fake client keeps this test off any database.
@@ -15,6 +18,7 @@ import { installTestDeps, jsonOf, noParams, request, viewerFixture } from "../he
 
 const { GET: getMe } = await import("@/app/api/me/route");
 const { POST: refresh } = await import("@/app/api/billing/refresh/route");
+const { setBillingProviderForTests } = await import("@/lib/billing/providers");
 
 const ENV = { ROUTE_VALIDATE_RESPONSES: "1" };
 let restore: (() => void)[] = [];
@@ -29,10 +33,9 @@ function deps(options: Parameters<typeof installTestDeps>[0]) {
   return t;
 }
 
-function provider(p: Partial<BillingProvider> | null) {
-  restore.push(
-    setBillingProvider(p && { findCustomerIdByEmail: p.findCustomerIdByEmail ?? (async () => null), listSubscriptions: p.listSubscriptions ?? (async () => []) }),
-  );
+/** Installs the provider (null: billing not configured here); `p` overrides the in-memory adapter's reads. */
+function provider(p: Partial<Pick<BillingProvider, "findCustomerByRef" | "listSubscriptions">> | null) {
+  restore.push(setBillingProviderForTests(p && Object.assign(createMemoryProvider(), p)));
 }
 
 describe("GET /api/me", () => {
@@ -106,7 +109,7 @@ describe("GET /api/me", () => {
 describe("POST /api/billing/refresh", () => {
   const post = () => refresh(request("/api/billing/refresh", { method: "POST" }), noParams());
 
-  it("signed out → 401; no Dodo key → 503 not_configured", async () => {
+  it("signed out → 401; no billing provider configured → 503 not_configured", async () => {
     deps({});
     assert.equal((await post()).status, 401);
     restore.pop()!();
@@ -117,7 +120,7 @@ describe("POST /api/billing/refresh", () => {
     assert.equal(((await jsonOf(res)).error as { code: string }).code, "not_configured");
   });
 
-  it("Dodo has nothing newer → the stored entitlement, refreshed, legacy body, no claims sync", async () => {
+  it("the provider has nothing newer → the stored entitlement, refreshed, legacy body, no claims sync", async () => {
     const t = deps({ userId: "user_1", viewer: viewerFixture() });
     provider({});
     const res = await post();
@@ -137,7 +140,7 @@ describe("POST /api/billing/refresh", () => {
     assert.deepEqual((t.recorded.rateLimitCalls[0]?.specs as { bucket: string }[])[0]?.bucket, "billing-refresh");
   });
 
-  it("Dodo unreachable → refreshed: false with the stored state", async () => {
+  it("the provider unreachable → refreshed: false with the stored state", async () => {
     deps({ userId: "user_1", viewer: viewerFixture() });
     provider({
       listSubscriptions: async () => {
@@ -149,9 +152,9 @@ describe("POST /api/billing/refresh", () => {
     assert.equal(body.data.entitlement.entitled, true);
   });
 
-  it("linking the customer by email schedules the claims sync and turns on the portal", async () => {
-    const t = deps({ userId: "user_1", viewer: viewerFixture({ entitlement: { hasBillingPortal: false }, billing: { dodoCustomerId: null } }) });
-    provider({ findCustomerIdByEmail: async () => "cus_linked" });
+  it("linking the customer found by our reference schedules the claims sync and turns on the portal", async () => {
+    const t = deps({ userId: "user_1", viewer: viewerFixture({ entitlement: { hasBillingPortal: false }, billing: { billingCustomerId: null } }) });
+    provider({ findCustomerByRef: async () => "cus_linked" });
     const body = ok(BillingRefreshData).parse(await (await post()).json());
     assert.equal(body.data.entitlement.hasBillingPortal, true);
     assert.equal((body.data.legacy as { customerId: string }).customerId, "cus_linked");

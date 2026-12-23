@@ -18,11 +18,11 @@ import { HTTP_ENDPOINTS } from "@repo/contracts/http/registry";
 import type { RouteHandler } from "@/lib/api/route";
 import { route } from "@/lib/api/route";
 import { p11SwitchOf } from "@/lib/p11/api-gate";
-import { setBillingProvider } from "@/lib/billing/refresh";
+import { createMemoryProvider } from "@/lib/billing/providers/memory";
 import { WORKER_SIGNED_ROUTE_IDS } from "@/lib/auth/internal-worker";
 import { SOCKET_SIGNED_ROUTE_IDS } from "@/lib/auth/internal-socket";
 import { parseKeyRing, signInternal } from "@repo/contracts/internal/auth";
-import { installTestDeps, jsonOf, noParams, request, viewerFixture } from "../helpers/route-harness";
+import { FIXED_NOW, installTestDeps, jsonOf, noParams, request, viewerFixture } from "../helpers/route-harness";
 import { listRouteFiles, loadRouteHandlers, toRegistryPath } from "../helpers/route-modules";
 
 // The route modules import lib/prisma; give them a fake client (lib/prisma reuses globalThis.prismaRc outside
@@ -49,17 +49,32 @@ process.env.ALLOW_TEST_HOOKS = "1";
 // P10: the account-v3 gate of the P10 routes is opened the same way.
 // P12: the tournaments-v3 / admin-v3 gates of the P12 routes (where a route has one) are opened the same way.
 process.env.FLAGS_OVERRIDE = "coach:on,account-v3:on,tournaments-v3:on,admin-v3:on";
-// POST /api/billing/refresh (1B·F4a) reads Dodo through this seam: a reachable provider with no subscriptions.
-setBillingProvider({ findCustomerIdByEmail: async () => null, listSubscriptions: async () => [] });
+// The billing provider (POST /api/billing/refresh 1B·F4a, the billing webhook): the in-memory adapter, reachable, with
+// no customers or subscriptions; it also verifies the billing webhook deliveries it signs.
+// The registry starts with `import "server-only"`: loaded once the route-modules helper has stubbed it.
+const { setBillingProviderForTests } = await import("@/lib/billing/providers");
+const billing = createMemoryProvider({ now: new Date(FIXED_NOW) });
+setBillingProviderForTests(billing);
 
 // Webhook signing secrets for this process only (1B·F4b): the happy path signs an event the handlers ignore.
 const WEBHOOK_SECRET = `whsec_${randomBytes(32).toString("base64")}`;
-process.env.DODO_PAYMENTS_WEBHOOK_KEY = WEBHOOK_SECRET;
 process.env.CLERK_WEBHOOK_SIGNING_SECRET = WEBHOOK_SECRET;
 
-/** A signed body + headers for a webhook entry: Standard Webhooks (Dodo) or Svix header names (Clerk). */
+/**
+ * A signed body + headers for a webhook entry: the billing provider's Standard Webhooks delivery (stamped at the route
+ * clock) or Svix header names (Clerk).
+ */
 function signedWebhook(def: EndpointDef): { headers: Record<string, string>; body: string } {
   const id = `msg_contract_${randomBytes(4).toString("hex")}`;
+  if (def.id === "webhook.billing") {
+    billing.clock.now = new Date(FIXED_NOW);
+    const signed = billing.sign("contract.ignored", { kind: "ignored", reason: "contract" }, { id });
+    const headers: Record<string, string> = { "content-type": "application/json" };
+    signed.headers.forEach((value, key) => {
+      headers[key] = value;
+    });
+    return { body: signed.body, headers };
+  }
   const at = new Date();
   const body = JSON.stringify({ type: "contract.ignored", timestamp: at.toISOString(), data: { id: "x" } });
   const signature = new Webhook(WEBHOOK_SECRET).sign(id, at, body);
@@ -103,7 +118,7 @@ const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
   "share.revoke": "test/api/share.contract.int.test.ts",
   "me.games": "test/api/archive.contract.int.test.ts",
   "practice.context": "test/api/archive.contract.int.test.ts",
-  // P4 billing (phase-04 plan §12.3): the checkout needs a body + Idempotency-Key, Dodo and the users row.
+  // P4 billing (phase-04 plan §12.3): the checkout needs a body + Idempotency-Key, the provider and the users row.
   "billing.checkout": "test/api/billing.contract.int.test.ts",
   // P4 accounts and import (phase-04 plan §12.3): real SQL on Docker Postgres, behind the `import-v3` flag.
   "accounts.list": "test/api/accounts.contract.int.test.ts",
@@ -575,12 +590,19 @@ describe("contract: body, rate limit, responses", () => {
         await assertErrorEnvelope(await call(entry, { body: "{}" }), 401, "unauthorized");
         const signed = signedWebhook(entry.def);
         await assertErrorEnvelope(await call(entry, { ...signed, body: signed.body.replace("ignored", "changed") }), 401, "unauthorized");
-        const envKey = entry.def.id === "webhook.clerk" ? "CLERK_WEBHOOK_SIGNING_SECRET" : "DODO_PAYMENTS_WEBHOOK_KEY";
-        delete process.env[envKey];
+        // No secret: Clerk's env name unset; billing without a configured provider (the registry answers null).
+        const signedNow = signedWebhook(entry.def);
+        let unset: () => void;
+        if (entry.def.id === "webhook.clerk") {
+          delete process.env.CLERK_WEBHOOK_SIGNING_SECRET;
+          unset = () => void (process.env.CLERK_WEBHOOK_SIGNING_SECRET = WEBHOOK_SECRET);
+        } else {
+          unset = setBillingProviderForTests(null);
+        }
         try {
-          await assertErrorEnvelope(await call(entry, signedWebhook(entry.def)), 503, "not_configured");
+          await assertErrorEnvelope(await call(entry, signedNow), 503, "not_configured");
         } finally {
-          process.env[envKey] = WEBHOOK_SECRET;
+          unset();
         }
       } finally {
         t.restore();

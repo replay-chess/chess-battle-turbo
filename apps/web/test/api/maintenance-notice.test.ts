@@ -7,12 +7,14 @@
 //   admin passes; webhooks (signature failure 400/401, never 503), health and the notice itself pass;
 //   affects [import]: only the import area is down; affects [online]: the legacy pairing routes answer 503 before auth;
 //   P4's MAINTENANCE_AFFECTS keeps working next to it.
+import "../helpers/server-only-stub";
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 import { HTTP_ENDPOINTS } from "@repo/contracts/http/registry";
 import type { SystemNoticeV1 } from "@repo/contracts/http/system";
 import { readFileSync } from "node:fs";
 import { isMaintenanceExempt, legacyMaintenanceResponse, maintenanceAreaOf, maintenanceError, noticeMaintenanceError } from "@/lib/api/maintenance";
+import { createMemoryProvider } from "@/lib/billing/providers/memory";
 import { envNotice } from "@/lib/system/ops";
 import { installTestDeps, jsonOf, noParams, request, viewerFixture } from "../helpers/route-harness";
 
@@ -22,7 +24,9 @@ const { GET: getNotice } = await import("@/app/api/system/notice/route");
 const { GET: getMe } = await import("@/app/api/me/route");
 const { GET: getHealth } = await import("@/app/api/health/route");
 const { GET: accountsList } = await import("@/app/api/accounts/route");
-const { POST: dodoWebhook } = await import("@/app/api/webhook/dodo-payments/route");
+const { POST: billingWebhook } = await import("@/app/api/webhook/billing/route");
+// The billing webhook verifies with the configured provider: the in-memory adapter (its own signing secret).
+const { setBillingProviderForTests } = await import("@/lib/billing/providers");
 
 /** The legacy pairing handlers (not route(): they import server-only modules, so they are read, not loaded, here). */
 const LEGACY_PAIRING: Record<string, string> = {
@@ -45,9 +49,10 @@ const notice = (patch: Partial<SystemNoticeV1> = {}): SystemNoticeV1 => ({
   ...patch,
 });
 
-const SAVED = ["OPS_OVERRIDE", "NEXT_PUBLIC_APP_ENV", "ALLOW_TEST_HOOKS", "MAINTENANCE_MODE", "EDGE_CONFIG", "MAINTENANCE_AFFECTS", "DODO_PAYMENTS_WEBHOOK_KEY"] as const;
+const SAVED = ["OPS_OVERRIDE", "NEXT_PUBLIC_APP_ENV", "ALLOW_TEST_HOOKS", "MAINTENANCE_MODE", "EDGE_CONFIG", "MAINTENANCE_AFFECTS"] as const;
 const saved: Record<string, string | undefined> = {};
 let restore: (() => void)[] = [];
+let restoreProvider: () => void = () => {};
 
 function setOverride(value: SystemNoticeV1 | null | string) {
   process.env.OPS_OVERRIDE = typeof value === "string" ? value : JSON.stringify({ notice: value });
@@ -59,7 +64,7 @@ before(() => {
   process.env.ALLOW_TEST_HOOKS = "1";
   delete process.env.EDGE_CONFIG;
   delete process.env.MAINTENANCE_MODE;
-  process.env.DODO_PAYMENTS_WEBHOOK_KEY = `whsec_${Buffer.from("maintenance-notice-test-key-32by").toString("base64")}`;
+  restoreProvider = setBillingProviderForTests(createMemoryProvider());
 });
 afterEach(() => {
   for (const r of restore.reverse()) r();
@@ -67,6 +72,7 @@ afterEach(() => {
   delete process.env.OPS_OVERRIDE;
 });
 after(() => {
+  restoreProvider();
   for (const k of SAVED) {
     if (saved[k] === undefined) delete process.env[k];
     else process.env[k] = saved[k];
@@ -122,10 +128,10 @@ describe("route-wrapper gate · affects [all]", () => {
     assert.equal((await getMe(request("/api/me"), noParams())).status, 200, "admin");
     assert.equal((await getHealth(request("/api/health"), noParams())).status, 200, "health");
     assert.equal((await getNotice(request("/api/system/notice"), noParams())).status, 200, "the notice");
-    const hook = await dodoWebhook(
-      request("/api/webhook/dodo-payments", {
+    const hook = await billingWebhook(
+      request("/api/webhook/billing", {
         method: "POST",
-        body: JSON.stringify({ type: "payment.succeeded" }),
+        body: JSON.stringify({ type: "order.paid" }),
         headers: { "content-type": "application/json", "webhook-id": "msg_1", "webhook-timestamp": String(Math.floor(Date.now() / 1000)), "webhook-signature": "v1,AAAA" },
       }),
       noParams(),

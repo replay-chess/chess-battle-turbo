@@ -25,7 +25,7 @@ const CATALOGUE: { id: string; file: string; maxDuration: number; routeHandler: 
   { id: "ME-1/ME-15", file: "app/api/me/route.ts", maxDuration: 30, routeHandler: true },
   { id: "BIL-1", file: "app/api/checkout/route.ts", maxDuration: 30, routeHandler: true },
   { id: "BIL-2", file: "app/api/billing/activation/route.ts", maxDuration: 15, routeHandler: true },
-  { id: "WH-1", file: "app/api/webhook/dodo-payments/route.ts", maxDuration: 15, routeHandler: true },
+  { id: "WH-1", file: "app/api/webhook/billing/route.ts", maxDuration: 15, routeHandler: true },
   { id: "DEV-1", file: "app/api/dev/import-fault/route.ts", maxDuration: 10, routeHandler: false },
   // P1's cron (CHANGE in P4: task files only): not route() yet, as contract.test.ts records; out of P4's scope.
   { id: "CRON-1", file: "app/api/cron/daily/route.ts", maxDuration: 60, routeHandler: false },

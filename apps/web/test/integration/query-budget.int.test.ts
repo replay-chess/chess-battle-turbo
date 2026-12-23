@@ -9,7 +9,7 @@
 // | (app) layout viewer read                     | 1      | 1B·J         |
 // | GET /api/me                                  | 1      | 1B·F4a       |
 // | POST /api/billing/refresh                    | ≤ 4    | 1B·F4a       |
-// | webhook happy path (duplicate: 1)            | ≤ 4    | 1B·F4b       |
+// | billing webhook happy path (duplicate: 1)    | ≤ 4    | 1B·F4b       |
 // P8: the catalogue routes read volumes that start with `import "server-only"` (resolvable only by Next.js).
 import "../helpers/server-only-stub";
 import assert from "node:assert/strict";
@@ -187,24 +187,38 @@ describe("query budgets", { skip: url ? false : "TEST_DATABASE_URL not set" }, (
     });
 
     it("POST /api/billing/refresh ≤ 4 statements (viewer, customer link, compare-and-set read + write)", async () => {
-      const { setBillingProvider } = await import("@/lib/billing/refresh");
+      const [{ setBillingProviderForTests }, { createMemoryProvider }] = await Promise.all([
+        import("@/lib/billing/providers"),
+        import("@/lib/billing/providers/memory"),
+      ]);
       const { prisma } = await import("@/lib/prisma");
       const { POST: refresh } = (await import("@/app/api/billing/refresh/route")) as unknown as { POST: RouteHandler };
       const customerId = `cus_${run}`;
-      const restoreProvider = setBillingProvider({
-        findCustomerIdByEmail: async () => customerId,
-        listSubscriptions: async () => [
-          {
-            subscription_id: `sub_${run}`,
-            product_id: "pdt_budget",
-            status: "active",
-            next_billing_date: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-            cancel_at_next_billing_date: false,
-            created_at: new Date().toISOString(),
-            customer: { customer_id: customerId, email },
-          },
-        ],
+      const { referenceId } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { referenceId: true } });
+      // The provider holds the member's customer (our reference as its external id) and one paid subscription.
+      const provider = createMemoryProvider({ now: new Date() });
+      provider.state.customers.set(customerId, { customerId, customerRef: referenceId, email });
+      const at = new Date();
+      provider.state.subscriptions.set(`sub_${run}`, {
+        subscriptionId: `sub_${run}`,
+        customerId,
+        customerRef: referenceId,
+        customerEmail: email,
+        productId: provider.productId("monthly")!,
+        status: "active",
+        providerStatus: "active",
+        currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000),
+        currentPeriodStart: at,
+        cancelAtPeriodEnd: false,
+        createdAt: at,
+        endedAt: null,
+        interval: "month",
+        trial: null,
+        scheduledChange: null,
+        providerTime: at,
+        metadata: {},
       });
+      const restoreProvider = setBillingProviderForTests(provider);
       const t = installTestDeps({ userId: googleId, overrides: { getViewer: viewerLoader } });
       try {
         const res = await refresh(request("/api/billing/refresh", { method: "POST" }), noParams());
@@ -215,65 +229,81 @@ describe("query budgets", { skip: url ? false : "TEST_DATABASE_URL not set" }, (
         assert.equal(body.data.refreshed, true);
         assert.equal(body.data.entitlement.entitled, true);
         assert.equal(body.data.entitlement.hasBillingPortal, true);
-        const row = await prisma.user.findUnique({ where: { id: userId }, select: { dodoCustomerId: true, subscriptionStatus: true } });
-        assert.deepEqual(row, { dodoCustomerId: customerId, subscriptionStatus: "active" });
+        const row = await prisma.user.findUnique({ where: { id: userId }, select: { billingCustomerId: true, subscriptionStatus: true } });
+        assert.deepEqual(row, { billingCustomerId: customerId, subscriptionStatus: "active" });
       } finally {
         t.restore();
         restoreProvider();
       }
     });
   });
-  it("Dodo webhook happy path ≤ 4 statements: claim, user read, compare-and-set, outcome (1B·F4b)", async () => {
-    // dodo-events.ts / entitlement.ts start with `import "server-only"`, which only Next.js resolves.
+  it("billing webhook happy path ≤ 4 statements: claim, user read, compare-and-set, outcome (1B·F4b)", async () => {
+    // entitlement.ts and the provider registry start with `import "server-only"`, which only Next.js resolves.
     const nodeModule = await import("node:module");
     nodeModule.registerHooks?.({
       resolve: (specifier, context, next) =>
         specifier === "server-only" ? { url: "data:text/javascript,export%20%7B%7D", shortCircuit: true } : next(specifier, context),
     });
-    const { Webhook } = await import("standardwebhooks");
-    const { randomBytes } = await import("node:crypto");
     const { prisma } = await import("@/lib/prisma");
-    const key = `whsec_${randomBytes(32).toString("base64")}`;
-    process.env.DODO_PAYMENTS_WEBHOOK_KEY = key;
-    const { POST: dodo } = (await import("@/app/api/webhook/dodo-payments/route")) as unknown as { POST: RouteHandler };
+    const [{ setBillingProviderForTests }, { createMemoryProvider }] = await Promise.all([
+      import("@/lib/billing/providers"),
+      import("@/lib/billing/providers/memory"),
+    ]);
+    const { POST: webhook } = (await import("@/app/api/webhook/billing/route")) as unknown as { POST: RouteHandler };
 
     const run = `qb${Date.now().toString(36)}`;
     const email = `e2e-qbwebhook-${run}@example.test`;
     const user = await prisma.user.create({
       data: { googleId: `user_${run}`, email, name: "Budget", code: run.slice(-6).toUpperCase() },
-      select: { id: true },
+      select: { id: true, referenceId: true },
     });
+    const provider = createMemoryProvider({ now: new Date() });
+    const restoreProvider = setBillingProviderForTests(provider);
     const id = `msg_${run}`;
-    const body = JSON.stringify({
-      type: "subscription.active",
-      timestamp: new Date().toISOString(),
-      data: {
-        subscription_id: `sub_${run}`,
-        product_id: "pdt_budget",
-        status: "active",
-        next_billing_date: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-        cancel_at_next_billing_date: false,
-        customer: { customer_id: `cus_${run}`, email },
+    const at = new Date();
+    const signed = provider.sign(
+      "subscription.created",
+      {
+        kind: "subscription",
+        paymentFailed: false,
+        snapshot: {
+          subscriptionId: `sub_${run}`,
+          customerId: `cus_${run}`,
+          customerRef: user.referenceId,
+          customerEmail: null,
+          productId: provider.productId("monthly")!,
+          status: "active",
+          providerStatus: "active",
+          currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000),
+          currentPeriodStart: at,
+          cancelAtPeriodEnd: false,
+          createdAt: at,
+          endedAt: null,
+          interval: "month",
+          trial: null,
+          scheduledChange: null,
+          providerTime: at,
+          metadata: {},
+        },
       },
+      { id },
+    );
+    const headers: Record<string, string> = { "content-type": "application/json" };
+    signed.headers.forEach((value, key) => {
+      headers[key] = value;
     });
-    const now = new Date();
-    const headers = {
-      "content-type": "application/json",
-      "webhook-id": id,
-      "webhook-timestamp": String(Math.floor(now.getTime() / 1000)),
-      "webhook-signature": new Webhook(key).sign(id, now, body),
-    };
-    const t = installTestDeps();
+    const t = installTestDeps({ clock: Date.now() });
     try {
-      const res = await dodo(request("/api/webhook/dodo-payments", { method: "POST", headers, body }), noParams());
+      const res = await webhook(request("/api/webhook/billing", { method: "POST", headers, body: signed.body }), noParams());
       assert.equal(res.status, 200, String((t.recorded.exceptions[0]?.err as Error | undefined)?.stack ?? (await res.clone().text())));
       assert.ok(routeStatements(t.recorded) <= 4, `statements: ${routeStatements(t.recorded)}`);
-      const replay = await dodo(request("/api/webhook/dodo-payments", { method: "POST", headers, body }), noParams());
+      const replay = await webhook(request("/api/webhook/billing", { method: "POST", headers, body: signed.body }), noParams());
       assert.equal(replay.status, 200);
       assert.equal(routeStatements(t.recorded), 1, "a duplicate is the claim statement only");
     } finally {
       t.restore();
-      await prisma.$executeRawUnsafe(`DELETE FROM webhook_events WHERE provider = 'dodo' AND "eventId" = $1`, id);
+      restoreProvider();
+      await prisma.$executeRawUnsafe(`DELETE FROM webhook_events WHERE provider = $1 AND "eventId" = $2`, provider.info.id, id);
       await prisma.user.delete({ where: { id: user.id } });
     }
   });

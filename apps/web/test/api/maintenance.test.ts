@@ -46,7 +46,7 @@ describe("maintenance gate (FIX-1)", () => {
     for (const must of ["/api/accounts", "/api/accounts/chesscom/lookup", "/api/accounts/lichess/callback", "/api/import/status"]) {
       assert.ok(inArea.includes(must), must);
     }
-    assert.equal(maintenanceAreaOf({ path: "/api/webhook/dodo-payments", auth: "webhook" }), null);
+    assert.equal(maintenanceAreaOf({ path: "/api/webhook/billing", auth: "webhook" }), null);
     assert.equal(maintenanceAreaOf({ path: "/api/me", auth: "user" }), null);
     assert.deepEqual([...affectedAreas({ MAINTENANCE_AFFECTS: " Import , nonsense " })], ["import"]);
     assert.deepEqual([...affectedAreas({})], []);

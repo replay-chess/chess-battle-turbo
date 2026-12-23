@@ -1,17 +1,21 @@
 // Shared world of the phase-04 billing integration tests (test/api/billing.contract.int.test.ts,
-// test/integration/fanout.int.test.ts): a real Postgres after `prisma migrate deploy`, real route handlers through
-// route() with the injected seams, and recording fakes for everything outside the database (Dodo, the socket emit,
-// the worker kick, PostHog). Never imported by app code. Local Postgres only (the URL host is checked).
+// test/integration/fanout.int.test.ts, test/api/webhook-billing.int.test.ts): a real Postgres after `prisma migrate
+// deploy`, real route handlers through route() with the injected seams, the in-memory billing provider
+// (lib/billing/providers/memory, installed with setBillingProviderForTests: it holds the provider's state, records every
+// call and signs webhook deliveries its own verifyWebhook accepts), and recording fakes for everything else outside the
+// database (the socket emit, the worker kick, PostHog). Never imported by app code. Local Postgres only (the URL host is
+// checked).
 import { randomBytes, randomUUID } from "node:crypto";
 import * as nodeModule from "node:module";
-import { Webhook } from "standardwebhooks";
 import { PrismaClient } from "@repo/db";
 import type { Viewer } from "@/lib/auth/viewer";
 import type { RouteHandler } from "@/lib/api/route";
-import type { DodoApi, DodoSubscription, CheckoutSessionInput } from "@/lib/billing/dodo-api";
+import { createMemoryProvider, type MemoryProvider } from "@/lib/billing/providers/memory";
+import type { BillingEvent, OrderSnapshot, SubscriptionSnapshot } from "@/lib/billing/providers/types";
 import { installTestDeps, noParams, request, viewerFixture, type Recorded } from "./route-harness";
 
-// entitlement.ts and products.ts start with `import "server-only"`, which only Next.js resolves. Stub it first.
+// entitlement.ts, products.ts and the provider registry start with `import "server-only"`, which only Next.js resolves.
+// Stub it first.
 const STUB = "data:text/javascript,export%20%7B%7D";
 if (typeof nodeModule.registerHooks === "function") {
   nodeModule.registerHooks({
@@ -25,9 +29,12 @@ if (typeof nodeModule.registerHooks === "function") {
 }
 
 export const TEST_URL = process.env.TEST_DATABASE_URL;
-export const WEBHOOK_KEY = `whsec_${randomBytes(32).toString("base64")}`;
 export const PEPPER = "billing-int-pepper-0123456789abcdef";
 const COOKIE_SECRET = randomBytes(32).toString("hex");
+const DAY = 86_400_000;
+
+/** The memory provider's catalogue (its default product ids). */
+export const PRODUCTS = { monthly: "mem_monthly", yearly: "mem_yearly", lifetime: "mem_lifetime" } as const;
 
 /** Process env the routes read at call time (set once, before the route modules load). */
 export function primeEnv(): void {
@@ -39,9 +46,6 @@ export function primeEnv(): void {
     DIRECT_URL: TEST_URL,
     HASH_PEPPER: PEPPER,
     SIGNED_COOKIE_SECRET: COOKIE_SECRET,
-    DODO_PAYMENTS_WEBHOOK_KEY: WEBHOOK_KEY,
-    DODO_PRODUCT_ID_MONTHLY: "pdt_int_monthly",
-    DODO_PRODUCT_ID_YEARLY: "pdt_int_yearly",
     NEXT_PUBLIC_APP_ENV: "test",
     ALLOW_TEST_HOOKS: "1",
     FLAGS_OVERRIDE: "onboarding-v3:on,import-v3:on",
@@ -60,74 +64,46 @@ export type Handlers = { GET?: RouteHandler; POST?: RouteHandler };
 
 export type WorldUser = { id: bigint; ref: string; googleId: string; email: string; name: string };
 
-/** Recording fakes, reset per test with `fakes.reset()`. */
+/** Recording fakes, reset per test with `fakes.reset()`. `provider` is the in-memory billing provider. */
 export function makeFakes() {
+  const provider = createMemoryProvider({ now: new Date() });
   const f = {
-    sessions: [] as CheckoutSessionInput[],
-    lists: [] as string[],
-    retrieves: [] as string[],
-    cancels: [] as string[],
-    subscriptions: new Map<string, DodoSubscription>(),
-    sessionStatus: new Map<string, string | null>(),
-    listResult: [] as DodoSubscription[],
-    createError: null as Error | null,
+    provider,
     emits: [] as { event: string; targets: unknown; data: Record<string, unknown> }[],
     kicks: [] as unknown[],
     events: [] as { event: string; props: Record<string, unknown>; who: string }[],
-    seq: 0,
+    /** The arguments of every call of `method` since the last reset. */
+    calls(method: string): unknown[][] {
+      return provider.state.calls.filter((c) => c.method === method).map((c) => c.args);
+    },
     reset() {
-      f.sessions.length = 0;
-      f.lists.length = 0;
-      f.retrieves.length = 0;
-      f.cancels.length = 0;
-      f.subscriptions.clear();
-      f.sessionStatus.clear();
-      f.listResult = [];
-      f.createError = null;
+      const s = provider.state;
+      s.subscriptions.clear();
+      s.orders.clear();
+      s.checkouts.clear();
+      s.customers.clear();
+      s.refunds.length = 0;
+      s.calls.length = 0;
+      provider.clock.now = new Date();
       f.emits.length = 0;
       f.kicks.length = 0;
       f.events.length = 0;
-    },
-    api: null as unknown as DodoApi,
-  };
-  f.api = {
-    async createCheckoutSession(input) {
-      if (f.createError) throw f.createError;
-      f.sessions.push(input);
-      const id = `cks_int_${++f.seq}`;
-      return { sessionId: id, checkoutUrl: `https://test.checkout.dodopayments.com/${id}` };
-    },
-    async listSubscriptions(customerId) {
-      f.lists.push(customerId);
-      return f.listResult;
-    },
-    async retrieveSubscription(id) {
-      f.retrieves.push(id);
-      const s = f.subscriptions.get(id);
-      if (!s) throw Object.assign(new Error("not found"), { name: "NotFoundError", status: 404 });
-      return s;
-    },
-    async retrieveCheckoutSession(id) {
-      return { paymentStatus: f.sessionStatus.get(id) ?? null };
-    },
-    async cancelAtNextBillingDate(id) {
-      f.cancels.push(id);
     },
   };
   return f;
 }
 export type Fakes = ReturnType<typeof makeFakes>;
 
-/** Installs the fakes into the app seams; returns the restore function. */
+/** Installs the fakes into the app seams (the provider registry included); returns the restore function. */
 export async function installFakes(f: Fakes): Promise<() => void> {
-  const [{ setDodoApi }, { setEntitlementEmitTransport }, { setKickTransport }, { setBillingEventSink }] = await Promise.all([
-    import("@/lib/billing/dodo-api"),
+  const [{ setBillingProviderForTests }, { setEntitlementEmitTransport }, { setKickTransport }, { setBillingEventSink }] = await Promise.all([
+    import("@/lib/billing/providers"),
     import("@/lib/billing/emit"),
     import("@/lib/services/analysis/kick"),
     import("@/lib/billing/server-events"),
   ]);
   const restores = [
-    setDodoApi(f.api),
+    setBillingProviderForTests(f.provider),
     setEntitlementEmitTransport((async (_url: string | URL | Request, init?: RequestInit) => {
       f.emits.push(JSON.parse(String(init?.body)) as Fakes["emits"][number]);
       return new Response(JSON.stringify({ data: { delivered: 1 } }), { status: 200 });
@@ -176,7 +152,7 @@ export function billingWorld() {
         ? { email: u.email }
         : {
             email: u.email,
-            dodoCustomerId: null,
+            billingCustomerId: null,
             subscriptionId: null,
             subscriptionProductId: null,
             summary: {
@@ -281,41 +257,85 @@ export function billingWorld() {
   return { db, makeUser, viewerOf, call, runAfter, linkAccount, waitingRun, seedImportedGames, teardown };
 }
 
+const rid = (prefix: string) => `${prefix}_int_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+
 /**
- * A Standard-Webhooks-signed Dodo delivery (`webhook-id`, `webhook-timestamp`, `webhook-signature`). `at` is the
- * event's own time (the body `timestamp`, the CAS ordering key); the delivery is signed now (the 5-minute tolerance).
+ * A subscription as an adapter maps it (monthly, active). By default a 7-day trial that started just now (the period
+ * end is the trial end); pass `trial: null` for a paid period. `providerTime` (the compare-and-set key) defaults to now.
  */
-export function signedDodo(type: string, data: unknown, opts: { id?: string; at?: Date } = {}): { body: string; headers: Record<string, string> } {
-  const id = opts.id ?? `msg_${randomUUID()}`;
-  const at = opts.at ?? new Date();
-  const signedAt = new Date();
-  const body = JSON.stringify({ business_id: "bus_int", type, timestamp: at.toISOString(), data });
-  const signature = new Webhook(WEBHOOK_KEY).sign(id, signedAt, body);
+export function subscriptionOf(over: Partial<SubscriptionSnapshot> = {}): SubscriptionSnapshot {
+  const now = Date.now();
+  const createdAt = over.createdAt ?? new Date(now - 2_000);
+  const currentPeriodEnd = over.currentPeriodEnd !== undefined ? over.currentPeriodEnd : new Date(now + 7 * DAY);
+  const trial = over.trial !== undefined ? over.trial : currentPeriodEnd ? { start: createdAt, end: currentPeriodEnd } : null;
+  const productId = over.productId ?? PRODUCTS.monthly;
   return {
-    body,
-    headers: {
-      "content-type": "application/json",
-      "webhook-id": id,
-      "webhook-timestamp": String(Math.floor(signedAt.getTime() / 1000)),
-      "webhook-signature": signature,
-    },
+    subscriptionId: rid("sub"),
+    customerId: rid("cus"),
+    customerRef: null,
+    customerEmail: null,
+    productId,
+    status: "active",
+    providerStatus: trial ? "trialing" : "active",
+    currentPeriodEnd,
+    currentPeriodStart: createdAt,
+    cancelAtPeriodEnd: false,
+    createdAt,
+    endedAt: null,
+    interval: productId === PRODUCTS.yearly ? "year" : "month",
+    trial,
+    scheduledChange: null,
+    pausedAt: null,
+    providerTime: new Date(now),
+    metadata: {},
+    ...over,
   };
 }
 
-/** A Dodo subscription payload as the webhook and subscriptions.retrieve carry it. */
-export function dodoSubscription(over: Partial<DodoSubscription> & { email: string; clerkUserId?: string }): DodoSubscription {
-  const { email, clerkUserId, ...rest } = over;
+/** A paid order as an adapter maps it (the lifetime purchase by default). */
+export function orderOf(over: Partial<OrderSnapshot> = {}): OrderSnapshot {
+  const now = new Date();
+  const productId = over.productId !== undefined ? over.productId : PRODUCTS.lifetime;
+  const total = over.totalCents ?? (productId === PRODUCTS.lifetime ? 20000 : productId === PRODUCTS.yearly ? 5000 : 500);
   return {
-    subscription_id: `sub_int_${randomUUID().slice(0, 8)}`,
-    product_id: "pdt_int_monthly",
-    status: "active",
-    next_billing_date: new Date(Date.now() + 7 * 86_400_000).toISOString(),
-    cancel_at_next_billing_date: false,
-    created_at: new Date(Date.now() - 2_000).toISOString(),
-    payment_frequency_interval: "Month",
-    trial_period_days: 7,
-    customer: { customer_id: `cus_int_${randomUUID().slice(0, 8)}`, email },
-    metadata: clerkUserId ? { clerkUserId } : {},
-    ...rest,
+    orderId: rid("ord"),
+    customerId: rid("cus"),
+    customerRef: null,
+    customerEmail: null,
+    productId,
+    subscriptionId: null,
+    kind: productId === PRODUCTS.lifetime ? "purchase" : "subscription_cycle",
+    status: "paid",
+    totalCents: total,
+    taxCents: 0,
+    netCents: total,
+    refundedCents: 0,
+    refundableCents: total,
+    currency: "usd",
+    createdAt: now,
+    providerTime: now,
+    metadata: {},
+    ...over,
   };
+}
+
+/**
+ * A webhook delivery of `event` signed by the memory provider (Standard Webhooks `webhook-id`, `webhook-timestamp`,
+ * `webhook-signature`), stamped now (the 5-minute tolerance): call the route with `now: Date.now()`. `type` is the
+ * provider's event type string (webhook_events.type); `at` the envelope time. The compare-and-set orders by the
+ * snapshot's own `providerTime`, never by `at`.
+ */
+export function signedDelivery(
+  provider: MemoryProvider,
+  type: string,
+  event: BillingEvent,
+  opts: { id?: string; at?: Date } = {},
+): { body: string; headers: Record<string, string> } {
+  provider.clock.now = new Date();
+  const signed = provider.sign(type, event, opts);
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  signed.headers.forEach((value, key) => {
+    headers[key] = value;
+  });
+  return { body: signed.body, headers };
 }

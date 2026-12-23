@@ -131,7 +131,7 @@ describe("plan §9.6 payload budgets", () => {
       viewer,
       {
         email: "a.very.long.email.address.for.testing@example-domain.test",
-        dodoCustomerId: "cus_0123456789abcdefghijk",
+        billingCustomerId: "cus_0123456789abcdefghijk",
         subscriptionProductId: "pdt_0123456789abcdefghijk",
         pendingCheckoutSessionId: "cks_0123456789abcdefghijk",
         pendingCheckoutPlan: "monthly",
@@ -139,7 +139,7 @@ describe("plan §9.6 payload budgets", () => {
         trialOfferedAt: T,
         lastPaymentFailedAt: null,
       },
-      { subscription_id: "sub_0123456789abcdefghijk" },
+      { checkout_id: "chk_0123456789abcdefghijk0123456789abcdefghijk" },
       NOW,
     );
     ActivationData.parse(data);
