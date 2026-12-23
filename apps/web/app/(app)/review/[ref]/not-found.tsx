@@ -5,6 +5,10 @@ import { ReviewNotFound } from "@/features/review/components/ReviewNotFound";
 import { NotFoundBody } from "@/components/system/NotFoundBody";
 import { NotFoundPath } from "@/components/system/NotFoundPath";
 import { PUBLIC_V3 } from "@/lib/p11/switches";
+import type { Metadata } from "next";
+
+// fix-r15 item 3: Next writes <meta name="robots" content="noindex"> on every 404 itself; a robots value here was a second tag.
+export const metadata: Metadata = { robots: null };
 
 export default function ReviewNotFoundPage() {
   if (PUBLIC_V3) {

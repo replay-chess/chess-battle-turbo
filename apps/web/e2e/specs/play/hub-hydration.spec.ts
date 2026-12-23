@@ -105,4 +105,39 @@ test.describe("the hub's primary action before hydration @p9", () => {
     expect(documents, "a live tab switches without a load").toBe(0);
     await page.unroute("**/_next/static/chunks/**");
   });
+
+  // fix-r15 item 3 (staging 179a75a8: a script-dispatched click before hydration was lost 4 of 5 times; real mouse input
+  // worked): a focused tab activated from the keyboard (Enter, then Space on a fresh load) opens it before hydration too,
+  // and so does a script's click() (the button's own activation, no React needed).
+  test("before hydration, Enter or Space on a focused tab and a script's click() open that tab", async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    const email = poolEmail(poolSlot(testInfo.parallelIndex, 0));
+    await signIn(page, email, "");
+    if (!dbFixtureUnavailable()) await endStaleLiveGames([email]);
+    const scripts = await holdScripts(page);
+    const opened = (tab: string) =>
+      page.waitForURL((u) => u.pathname === "/play" && u.searchParams.get("tab") === tab, { timeout: 30_000, waitUntil: "commit" });
+    for (const [key, tab] of [["Enter", "friend"], ["Space", "online"]] as const) {
+      scripts.hold();
+      await page.goto("/play?tab=bot", { waitUntil: "domcontentloaded" });
+      await expect(page.locator('[data-testid="play-hub"][data-ready]'), "server markup, not live yet").toHaveCount(0);
+      const tabEl = page.locator(`[data-testid="hub-tab-${tab}"]`).first();
+      await tabEl.waitFor({ timeout: 60_000 });
+      await tabEl.focus();
+      const landed = opened(tab);
+      await page.keyboard.press(key);
+      await landed;
+    }
+    scripts.hold();
+    await page.goto("/play?tab=bot", { waitUntil: "domcontentloaded" });
+    await expect(page.locator('[data-testid="play-hub"][data-ready]')).toHaveCount(0);
+    const legend = page.locator('[data-testid="hub-tab-legend"]').first();
+    await legend.waitFor({ timeout: 60_000 });
+    const landed = opened("legend");
+    await legend.evaluate((el) => (el as HTMLButtonElement).click());
+    await landed;
+    scripts.release();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
 });
+

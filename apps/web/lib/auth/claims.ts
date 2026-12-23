@@ -91,6 +91,23 @@ export function claimsToWrite(current: unknown, claims: RcPublicMetadata): RcPub
   return claims;
 }
 
+/**
+ * fix-r15 item 2 (staging 179a75a8: members A/B/C landed on the marketing page at `/`, their claims said
+ * `entitled: false` while the database said member): True when the session's claims keep a member out of what the
+ * database grants (not entitled / not onboarded / not admin while the row says so). Claims are written only on billing
+ * events, onboarding, provisioning and the nightly reconcile, so nothing corrected such drift; a signed-in request that
+ * sees it now syncs them (lib/auth/viewer.ts). Only in this direction: a hint that over-grants is harmless (every API
+ * decides from the database) and is corrected by those same events.
+ */
+export function claimsUnderstate(current: unknown, claims: RcPublicMetadata): boolean {
+  const md = current && typeof current === "object" ? (current as Record<string, unknown>) : {};
+  return (
+    (claims.entitled && md.entitled !== true) ||
+    (claims.onboarded && md.onboarded !== true) ||
+    (claims.role === "ADMIN" && md.role !== "ADMIN")
+  );
+}
+
 /** True when `current` (a user's publicMetadata) already holds exactly `claims` for our keys. */
 export function claimsMatch(current: unknown, claims: RcPublicMetadata): boolean {
   if (!current || typeof current !== "object") return false;

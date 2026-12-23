@@ -174,7 +174,8 @@ export interface ResultView {
    */
   beforeFirstMove: boolean;
   /** `no_show`: a queued game a player did not join in time (P9 plan §4.3: "Opponent didn't join · not rated"). */
-  abortedBy: "you" | "opponent" | "timeout" | "no_show" | null;
+  /** fix-r15: `stale` = cancelled by the stale rule (a friend game the friend joined and never connected to). */
+  abortedBy: "you" | "opponent" | "timeout" | "no_show" | "stale" | null;
   spectator: boolean;
 }
 
@@ -437,7 +438,9 @@ export function deriveViewState(g: ClientGame, serverNow: number): ViewState {
       abortedBy:
         s.result.method !== "aborted" || !s.result.abortedBy
           ? null
-          : s.result.abortedBy === "timeout" || s.result.abortedBy === "stale"
+          : s.result.abortedBy === "stale"
+            ? "stale"
+            : s.result.abortedBy === "timeout"
             ? "timeout"
             : s.result.abortedBy === "no_show"
               ? "no_show"

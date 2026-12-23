@@ -91,6 +91,8 @@ export const BUTTONS = {
   reloadGame: "Reload Game",
   analyse: "Analyse Game",
   backToPlay: "Back to Play",
+  /** fix-r15: the Cancelled card of a friend game the friend never connected to. */
+  newLink: "New Link",
   rematch: "Rematch",
   rematchBot: (side: Side) => `Rematch · as ${colorName(side)}`,
   /** fix-r6: after the rematch window (or once the opponent left the game) Rematch becomes a new friend challenge. */
@@ -481,6 +483,9 @@ export function resultCopy(r: ResultView, c: CopyCtx, state: GameState): ResultC
         ? { kindLabel, title: `You won · ${opp} left the game`, method: "Opponent did not reconnect within 30 s" }
         : { kindLabel, title: "You left the game", method: "You did not reconnect within 30 s" };
     case "aborted": {
+      // fix-r15 (staging 179a75a8: a friend game cancelled because the friend never connected read "Game aborted · No
+      // first move within 30 s · not rated"): the stale rule's cancel says what happened, from each side.
+      if (r.abortedBy === "stale") return staleCancelCopy(c, state);
       const why =
         r.abortedBy === "you"
           ? "You aborted the game"
@@ -492,6 +497,25 @@ export function resultCopy(r: ResultView, c: CopyCtx, state: GameState): ResultC
       return { kindLabel, title: "Game aborted", method: `${why} · not rated` };
     }
   }
+}
+
+/** True for a friend game cancelled by the stale rule: the designed Cancelled card (New Link, Back to Play). */
+export function isStaleFriendCancel(r: Pick<ResultView, "method" | "abortedBy" | "spectator">, state: Pick<GameState, "mode">): boolean {
+  return r.method === "aborted" && r.abortedBy === "stale" && state.mode === "FRIEND" && !r.spectator;
+}
+
+/** The stale rule's cancel, from the viewer's side (the friend is the side that joined through the link). */
+export function staleCancelCopy(c: CopyCtx, state: GameState): ResultCopy {
+  const opp = oppName(c);
+  if (state.mode !== "FRIEND") return { kindLabel: "Cancelled", title: "Game cancelled", method: "The game never started · not rated" };
+  const friend = state.friendSide;
+  const method =
+    friend === undefined
+      ? "Your friend joined but never connected, so it was cancelled after 30 minutes · not rated"
+      : friend === c.me
+        ? "You joined but never connected, so it was cancelled after 30 minutes · not rated"
+        : `${opp} joined but never connected, so it was cancelled after 30 minutes · not rated`;
+  return { kindLabel: "Cancelled", title: "Challenge cancelled", method };
 }
 
 function spectatorTitle(r: ResultView, c: CopyCtx): string {

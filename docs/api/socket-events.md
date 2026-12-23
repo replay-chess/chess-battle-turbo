@@ -43,7 +43,7 @@ P12 named exceptions: the `tournament:watch` ack ≤ 1152 B (`TOURNAMENT_WATCH_A
 
 | Event | To | seq | Budget | Fields |
 |---|---|---|---|---|
-| `game:snapshot` | `sender` | yes | 3072 B | `v`, `ref`, `seq`, `serverNow`, `mode`, `rated`, `timeClass`, `tc`, `header`, `position`, `startFen`, `startPly`, `prefix`, `moves`, `clocksMs`, `fen`, `turn`, `inCheck`, `phase`, `study`, `firstMove`, `clocks`, `frozen`, `players`, `you`, `drawOffer`, `canOfferAtPly`, `rematch`, `spectators`, `result`, `bot?`, `rematchOf?`, `stakes?`, `tournament?`, `staleAt?` |
+| `game:snapshot` | `sender` | yes | 3072 B | `v`, `ref`, `seq`, `serverNow`, `mode`, `rated`, `timeClass`, `tc`, `header`, `position`, `startFen`, `startPly`, `prefix`, `moves`, `clocksMs`, `fen`, `turn`, `inCheck`, `phase`, `study`, `firstMove`, `clocks`, `frozen`, `players`, `you`, `drawOffer`, `canOfferAtPly`, `rematch`, `spectators`, `result`, `bot?`, `rematchOf?`, `stakes?`, `tournament?`, `staleAt?`, `friendSide?` |
 | `game:phase` | `game`, `spectate` | yes | 220 B | `seq`, `ref`, `phase`, `study?`, `firstMove?`, `clocks` |
 | `study:ready` | `game` | yes | 120 B | `seq`, `ref`, `side` |
 | `move:applied` | `game`, `spectate` | yes | 224 B | `seq`, `ref`, `ply`, `uci`, `san`, `by`, `clocks`, `check?`, `premove?`, `drawOfferCleared?` |

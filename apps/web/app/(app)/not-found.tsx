@@ -5,7 +5,8 @@
 import type { Metadata } from "next";
 import { AppNotFound } from "../_p11/app-not-found.p11-off";
 
-export const metadata: Metadata = { title: "Page Not Found", robots: { index: false, follow: false } };
+// fix-r15 item 3: Next writes <meta name="robots" content="noindex"> on every 404 itself; a robots value here was a second tag.
+export const metadata: Metadata = { title: "Page Not Found", robots: null };
 
 export default function AppGroupNotFound() {
   return <AppNotFound />;

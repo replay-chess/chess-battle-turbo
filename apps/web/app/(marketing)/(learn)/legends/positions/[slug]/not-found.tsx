@@ -7,6 +7,10 @@ import { StaticBoard } from "@/components/board/StaticBoard";
 import { Button } from "@/components/ui/button";
 import { firstPracticePosition } from "../../../_lib/catalogue";
 import { LearnBoardFrame } from "../../../_lib/LearnFrame";
+import type { Metadata } from "next";
+
+// fix-r15 item 3: Next writes <meta name="robots" content="noindex"> on every 404 itself; a robots value here was a second tag.
+export const metadata: Metadata = { robots: null };
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 

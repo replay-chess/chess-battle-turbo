@@ -183,3 +183,19 @@ test("a game ended before any move of its own says so, not the move before the g
   const played: ResultView = { ...lost, ply: 19, moveNo: 10, beforeFirstMove: false };
   assert.equal(resultCopy(played, ctx, state).method, "Resignation · move 10");
 });
+
+// fix-r15 item 1 (staging 179a75a8: a friend game the stale rule cancelled read "Game aborted · No first move within 30 s
+// · not rated"): the Cancelled copy with the true reason, from each side.
+test("a friend game cancelled by the stale rule says the friend never connected, from each side", () => {
+  const r = { kind: "aborted", method: "aborted", winner: null, ply: 0, moveNo: 1, beforeFirstMove: true, abortedBy: "stale", spectator: false } as unknown as ResultView;
+  const friend = { ...state, mode: "FRIEND" as const, friendSide: "b" as const };
+  const creator = resultCopy(r, copyCtx(friend), friend);
+  assert.equal(creator.kindLabel, "Cancelled");
+  assert.equal(creator.title, "Challenge cancelled");
+  assert.equal(creator.method, "martin_k joined but never connected, so it was cancelled after 30 minutes · not rated");
+  const asFriend = { ...friend, you: { role: "player" as const, color: "b" as const } };
+  assert.equal(resultCopy(r, copyCtx(asFriend), asFriend).method, "You joined but never connected, so it was cancelled after 30 minutes · not rated");
+  assert.doesNotMatch(creator.method, /first move/);
+  // A first-move timeout keeps its own line.
+  assert.match(resultCopy({ ...r, abortedBy: "timeout" }, copyCtx(friend), friend).method, /No first move within 30 s/);
+});

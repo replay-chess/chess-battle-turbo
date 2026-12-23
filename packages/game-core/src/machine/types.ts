@@ -130,6 +130,8 @@ export interface GameState {
   stakes?: GameStakes | null;
   /** fix-r14: a friend game joined through the link, waiting for them to connect: its automatic cancel time (players). */
   staleAt?: number;
+  /** fix-r15: FRIEND games, the side that joined through the creator's link. */
+  friendSide?: Side;
 }
 
 export interface MoveApplied {

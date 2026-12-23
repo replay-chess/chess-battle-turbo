@@ -4,7 +4,8 @@
 import type { Metadata } from "next";
 import { TournamentNotFound, TOURNAMENT_NOT_FOUND } from "@/features/tournaments/TournamentNotFound";
 
-export const metadata: Metadata = { title: TOURNAMENT_NOT_FOUND.h1, robots: { index: false, follow: false } };
+// fix-r15 item 3: Next writes <meta name="robots" content="noindex"> on every 404 itself; a robots value here was a second tag.
+export const metadata: Metadata = { title: TOURNAMENT_NOT_FOUND.h1, robots: null };
 
 export default function TournamentSlugNotFound() {
   return <TournamentNotFound />;

@@ -5147,6 +5147,9 @@
               }
             ]
           },
+          "friendSide": {
+            "$ref": "#/components/schemas/Color"
+          },
           "frozen": {
             "anyOf": [
               {
@@ -6011,6 +6014,9 @@
                 "type": "null"
               }
             ]
+          },
+          "friendSide": {
+            "$ref": "#/components/schemas/Color"
           },
           "frozen": {
             "anyOf": [
