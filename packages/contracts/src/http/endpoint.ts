@@ -25,7 +25,8 @@ export type RateLimitSpec = {
   bucket: string;
   limit: number;
   windowSec: number;
-  by: "user" | "ip" | "user+ip";
+  /** `global`: one key for every caller (a budget shared across members and instances, e.g. provider calls). */
+  by: "user" | "ip" | "user+ip" | "global";
   /** Default "burst"; burst with windowSec > 300 throws at module load. */
   store?: "burst" | "durable";
 };

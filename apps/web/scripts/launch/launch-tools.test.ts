@@ -9,6 +9,7 @@ import { ALIAS_USERS_SQL, apiHost, batches, captureHost, eventsFor, existingPers
 import { compareAll, differingFields, storedHasEnded, type StoredSubscription } from "./reconcile-billing";
 import { verified } from "./system-users";
 import type { ReconcileProvider } from "./lib/billing-reconcile";
+import { reconcileGate } from "./lib/reconcile-gate";
 import { BillingProviderError, type SubscriptionSnapshot } from "../../lib/billing/providers/types";
 
 describe("system-users (B-L1)", () => {
@@ -117,8 +118,22 @@ describe("posthog-alias (B-L3)", () => {
   });
 });
 
+describe("reconcile gate (security review H1: failedReads = 0 is a hard launch gate)", () => {
+  it("passes only with 0 failed reads AND 0 differences; failed reads come first; missing counts never pass", () => {
+    assert.deepEqual(reconcileGate({ differences: 0, failedReads: 0 }), { ok: true, reason: null });
+    const reads = reconcileGate({ differences: 0, failedReads: 1 });
+    assert.equal(reads.ok, false);
+    assert.match(reads.reason!, /1 failed read.*launch stops/);
+    assert.match(reconcileGate({ differences: 2, failedReads: 3 }).reason!, /^3 failed read/);
+    assert.equal(reconcileGate({ differences: 1, failedReads: 0 }).ok, false);
+    assert.equal(reconcileGate({ differences: 0 }).ok, false, "a summary without failedReads is not a pass");
+    assert.equal(reconcileGate(null).ok, false);
+    assert.equal(reconcileGate({ differences: 0, failedReads: -1 }).ok, false);
+  });
+});
+
 describe("reconcile-billing (B-L2)", () => {
-  const stored = (over: Partial<StoredSubscription> = {}): StoredSubscription => ({
+  const stored =(over: Partial<StoredSubscription> = {}): StoredSubscription => ({
     id: 1n,
     referenceId: "cref1",
     subscriptionId: "sub_1",

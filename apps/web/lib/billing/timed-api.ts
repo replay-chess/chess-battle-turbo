@@ -43,6 +43,7 @@ export const PROVIDER_CALLS: ReadonlySet<string> = new Set<keyof BillingProvider
   "retrieveCheckout",
   "findCustomerByRef",
   "updateCustomerEmail",
+  "deleteCustomer",
   "listSubscriptions",
   "retrieveSubscription",
   "scheduleCancel",

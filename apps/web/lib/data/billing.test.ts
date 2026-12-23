@@ -45,7 +45,7 @@ const lifetimeSummary: EntitlementSummary = {
   trial: { active: false, used: true, endsAt: null, daysLeft: 0 },
 };
 
-type Seen = { subs: { snapshot: SubscriptionSnapshot; options: ApplyOptions }[]; lifetimes: OrderSnapshot[]; limits: number; warns: string[] };
+type Seen = { subs: { snapshot: SubscriptionSnapshot; options: ApplyOptions }[]; lifetimes: OrderSnapshot[]; limits: number; forced: boolean[]; warns: string[] };
 
 /**
  * A memory provider with one checkout this viewer started (`productKey`), optionally paid; the row points at it.
@@ -80,11 +80,11 @@ function deps(
   over: Partial<ActivationDeps> & { allow?: boolean; outcome?: ApplyOutcome } = {},
 ) {
   const { allow = true, outcome, ...rest } = over;
-  const seen: Seen = { subs: [], lifetimes: [], limits: 0, warns: [] };
+  const seen: Seen = { subs: [], lifetimes: [], limits: 0, forced: [], warns: [] };
   const d: ActivationDeps = {
     readRow: async () => r,
     provider: () => provider,
-    allowProviderCheck: async () => (seen.limits++, allow),
+    allowProviderCheck: async (_user, o) => (seen.limits++, seen.forced.push(o?.force === true), allow),
     applySubscription: async (snapshot, options) => {
       seen.subs.push({ snapshot, options });
       return outcome ?? { status: "applied", changed: true, userId: 1n, userRef: REF, entitlement: trialSummary };
@@ -133,7 +133,7 @@ describe("resolveActivation", () => {
     // Check Again (force=1, no checkout_id): the row's pending checkout → active.
     const again = deps(row, memory);
     const forced = await resolveActivation(viewer, { force: "1" }, opts, again.d);
-    assert.deepEqual([forced.data.state, forced.via, again.seen.limits], ["active", "self_heal", 0]);
+    assert.deepEqual([forced.data.state, forced.via, again.seen.forced], ["active", "self_heal", [true]], "force spends its own bucket (M4)");
     // The provider still says nothing entitles → the decline stands.
     const still = deps(row, memory, { outcome: { status: "applied", changed: false, userId: 1n, userRef: REF, entitlement: { ...trialSummary, entitled: false } } });
     const failed = await resolveActivation(viewer, { checkout_id: sessionId }, opts, still.d);
@@ -280,14 +280,14 @@ describe("resolveActivation", () => {
     assert.equal((await resolveActivation(viewer, { checkout_id: sessionId }, opts, polled.d)).data.state, "pending");
     assert.equal(polled.seen.warns.length, 1);
     memory.failNext("retrieveCheckout", "timeout");
-    const forced = deps(row, memory, { allow: false });
+    const forced = deps(row, memory);
     await assert.rejects(resolveActivation(viewer, { checkout_id: sessionId, force: "1" }, opts, forced.d), (err: unknown) => {
       assert.ok(err instanceof ApiError);
       assert.equal(err.code, "upstream_unavailable");
       assert.deepEqual(err.details, { provider: "billing", kind: "timeout" });
       return true;
     });
-    assert.equal(forced.seen.limits, 0, "force bypasses the per-user provider bucket");
+    assert.deepEqual(forced.seen.forced, [true], "force asks its own bucket (security review M4)");
     memory.failNext("ordersOfCheckout", "unavailable");
     await assert.rejects(resolveActivation(viewer, { force: "1" }, opts, deps(row, memory).d), (err: unknown) => {
       assert.ok(err instanceof ApiError);
@@ -295,6 +295,48 @@ describe("resolveActivation", () => {
       return true;
     });
     assert.ok(new BillingProviderError("x", "timeout") instanceof Error);
+  });
+
+  it("security review M4: force=1 is rate-limited too (its own bucket); a throttled Check Again answers the stored state, no provider call", async () => {
+    const { row, memory } = await world({ paid: true });
+    const throttled = deps(row, memory, { allow: false });
+    const before = memory.state.calls.length;
+    const out = await resolveActivation(viewer, { force: "1" }, opts, throttled.d);
+    assert.deepEqual([out.data.state, out.providerCalled, throttled.seen.forced], ["pending", false, [true]]);
+    assert.equal(memory.state.calls.length, before, "no provider call");
+  });
+
+  it("security review M4: only the row's own pending checkout is asked about; any other checkout_id is refused before any provider call", async () => {
+    // Another paid checkout of this same member (a second tab), or any id at all: not the one the row recorded.
+    const { row, memory } = await world({ paid: true });
+    const other = await memory.createCheckout({
+      productKey: "monthly", productId: memory.productId("monthly")!, customerRef: REF, customerId: null, email: "knight.owl@gmail.com",
+      name: null, metadata: {}, trial: true, successUrl: "https://x.test/a", returnUrl: "https://x.test/b", theme: "system",
+    });
+    memory.pay(other.sessionId);
+    for (const params of [{ checkout_id: other.sessionId }, { checkout_id: other.sessionId, force: "1" as const }, { checkout_id: "chk_anything" }]) {
+      const { d, seen } = deps(row, memory);
+      const before = memory.state.calls.length;
+      const out = await resolveActivation(viewer, params, opts, d);
+      assert.deepEqual([out.data.state, out.providerCalled, seen.subs.length], ["pending", false, 0], JSON.stringify(params));
+      assert.equal(memory.state.calls.length, before, `${JSON.stringify(params)}: no provider call`);
+      assert.deepEqual(seen.warns, ["billing.activation_foreign_checkout"], "answered like a foreign checkout");
+    }
+    // No pending checkout on the row: nothing of ours to ask about.
+    const none = deps({ ...row, pendingCheckoutSessionId: null, pendingCheckoutAt: null }, memory);
+    const before = memory.state.calls.length;
+    assert.equal((await resolveActivation(viewer, { checkout_id: other.sessionId, force: "1" }, opts, none.d)).data.state, "pending");
+    assert.equal(memory.state.calls.length, before);
+  });
+
+  it("security review M4: the global provider budget spent → pending on a poll, the 429 on Check Again; nothing written", async () => {
+    const { row, memory, sessionId } = await world({ paid: true });
+    const spent = new ApiError("rate_limited", { retryAfterSec: 7, details: { bucket: "billing-provider-calls" } });
+    const denied = { ...memory, retrieveCheckout: async () => Promise.reject(spent) } as BillingProvider;
+    const polled = deps(row, denied);
+    const out = await resolveActivation(viewer, { checkout_id: sessionId }, opts, polled.d);
+    assert.deepEqual([out.data.state, polled.seen.subs.length], ["pending", 0]);
+    await assert.rejects(resolveActivation(viewer, { checkout_id: sessionId, force: "1" }, opts, deps(row, denied).d), (e: unknown) => e === spent);
   });
 
   it("billing not configured (or an unsafe config): pending on a poll, 503 not_configured on Check Again", async () => {

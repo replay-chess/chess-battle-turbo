@@ -122,6 +122,23 @@ export const CHECKOUT_LIMIT = { bucket: "checkout", limit: 6, windowSec: 60, by:
 export const ACTIVATION_LIMIT = { bucket: "billing-activation", limit: 40, windowSec: 60, by: "user" } as const;
 /** BIL-2's provider lookups, applied by the handler only when it would call the provider (§8.5.1 step 4). */
 export const PROVIDER_ACTIVATION_LIMIT = { bucket: "billing-provider-activation", limit: 1, windowSec: 5, by: "user" } as const;
+/**
+ * BIL-2 Check Again (`force=1`) asks the provider at once (a decline may have been followed by a success), so it has
+ * its own per-user buckets instead of none (security review M4): at most 1 per 5 s and 6 per minute.
+ */
+export const PROVIDER_FORCE_ACTIVATION_LIMITS = [
+  { bucket: "billing-provider-force", limit: 1, windowSec: 5, by: "user" },
+  { bucket: "billing-provider-force-min", limit: 6, windowSec: 60, by: "user" },
+] as const;
+/**
+ * Security review M4: one budget shared by every user-facing provider call (activation, refresh, portal, card, invoices,
+ * billing details, checkout create, the membership actions), across all members and all instances (the Postgres
+ * limiter's one `global` key), spent per call before it is made. The provider's organization quota is 500 requests per
+ * minute for every caller of the token: 250 leaves the other half to the webhook's own calls, the reconcile cron,
+ * account deletion and the worker's internal hops, which never spend from it. Spent → 429 `rate_limited` with
+ * Retry-After (an activation poll answers its stored state instead).
+ */
+export const PROVIDER_CALL_BUDGET = { bucket: "billing-provider-calls", limit: 250, windowSec: 60, by: "global" } as const;
 /** A pending checkout older than this is abandoned (the resolver sends the user back to plan). Zod-free source. */
 export { PENDING_CHECKOUT_TTL_MS } from "./p04-plain";
 /** BIL-2 asks the provider only after the return has waited this long (the webhook usually wins). */

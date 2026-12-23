@@ -8,9 +8,10 @@ import { Ref } from "../http/common";
 /**
  * INT-P1 `POST /api/internal/account-purge/{deletionId}/{step}`: the purge steps the web runs. `billing_cancel` ends the
  * subscription at the payment provider (provider-neutral; an older deletion's step under the previous provider's key
- * reads as this one, domain `normalisePurgeSteps`).
+ * reads as this one, domain `normalisePurgeSteps`); `billing_customer_delete` deletes and anonymises the provider's
+ * customer once the cancel is settled (security review M5).
  */
-export const WEB_PURGE_STEPS = ["billing_cancel", "clerk_delete"] as const;
+export const WEB_PURGE_STEPS = ["billing_cancel", "billing_customer_delete", "clerk_delete"] as const;
 export type WebPurgeStep = (typeof WEB_PURGE_STEPS)[number];
 
 /** `account_deletions.id`: a cuid (it never names the deleted user). */
@@ -18,8 +19,12 @@ export const AccountPurgeParams = z.object({ deletionId: Ref, step: z.enum(WEB_P
 export type AccountPurgeParams = z.infer<typeof AccountPurgeParams>;
 export const AccountPurgeBody = z.strictObject({ v: z.literal(1) });
 export type AccountPurgeBody = z.infer<typeof AccountPurgeBody>;
-/** `done` (or already done: idempotent by the step's stored state) or `skipped` (nothing to do). */
-export const AccountPurgeResult = z.object({ status: z.enum(["done", "skipped"]) });
+/**
+ * `done` (or already done: idempotent by the step's stored state), `skipped` (nothing to do), or `retired_provider`
+ * (`billing_cancel` only: the subscription belongs to a retired billing provider; recorded, owner action, security
+ * review H1).
+ */
+export const AccountPurgeResult = z.object({ status: z.enum(["done", "skipped", "retired_provider"]) });
 export type AccountPurgeResult = z.infer<typeof AccountPurgeResult>;
 
 /** INT-P2 `POST /api/internal/billing/pause-edge`: the pause window starts or ends (D6, §8.4). */

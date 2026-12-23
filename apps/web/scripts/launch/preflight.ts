@@ -27,6 +27,8 @@
  *   --i-am-in-the-window            the launch guard's consent for a Neon database host (owner, stage B)
  *   --rehearsal                     P6 checks the payment provider's sandbox and the rehearsal lane's webhook endpoint
  *                                   (default: production, the launch path)
+ *   --ack-retired-billing=<n>       P6: the owner acknowledges exactly <n> entitled members of the old database still on
+ *                                   a retired billing provider (security review H1; a different count fails again)
  *
  * Live parts run only with LAUNCH_LIVE_READS=1, and only against hosts listed in LAUNCH_ALLOWED_HOSTS (databases:
  * PROD_DIRECT_URL / OLD_DIRECT_URL through the launch guard, read-only sessions). Without them every live part is
@@ -42,6 +44,7 @@ import { LaunchGuardError } from "./lib/guard";
 import { createContext, livePart, type ContextOptions, type PreflightContext } from "./lib/preflight/context";
 import { PREFLIGHT_CHECKS, PREFLIGHT_STAGES } from "./lib/preflight/index";
 import { PRELAUNCH_SOCKET_ORIGIN, psqlQueueReader } from "./lib/preflight/p10-oci";
+import { ACK_RETIRED_BILLING_FLAG } from "./lib/preflight/retired-billing";
 import { type CheckResult, type CheckStatus, type PreflightCheck } from "./lib/preflight/types";
 
 export interface PreflightRow {
@@ -147,6 +150,12 @@ export function parseArgs(argv: readonly string[]): Args {
       case "--rehearsal":
         break;
       default:
+        // P6's acknowledgement of entitled members left on a retired billing provider: the exact count (H1).
+        if (k.startsWith(`${ACK_RETIRED_BILLING_FLAG}=`)) {
+          if (!/^\d{1,9}$/.test(k.slice(ACK_RETIRED_BILLING_FLAG.length + 1))) throw new UsageError(`${ACK_RETIRED_BILLING_FLAG}=<n> takes the exact count`);
+          break;
+        }
+        if (k === ACK_RETIRED_BILLING_FLAG) throw new UsageError(`${ACK_RETIRED_BILLING_FLAG}=<n> takes the exact count`);
         throw new UsageError(`unknown argument ${k}`);
     }
   }

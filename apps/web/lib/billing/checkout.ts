@@ -149,7 +149,9 @@ async function liveGuard(provider: BillingProvider, customerId: string, warn: (m
   let subscriptions;
   try {
     subscriptions = await provider.listSubscriptions(customerId);
-  } catch {
+  } catch (err) {
+    // The global provider-call budget is spent (M4): the 429, never a checkout without its guard.
+    if (err instanceof ApiError) throw err;
     warn("billing.checkout_guard_unreachable");
     return;
   }
@@ -177,7 +179,8 @@ async function pendingSessionState(provider: BillingProvider, user: CheckoutUser
   let state: string;
   try {
     state = (await provider.retrieveCheckout(id)).state;
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     warn("billing.checkout_paid_guard_unreachable");
     return "none";
   }
@@ -257,6 +260,7 @@ export async function startCheckout(viewer: Viewer, body: CheckoutBody, now: Dat
       theme: body.theme ?? "system",
     });
   } catch (err) {
+    if (err instanceof ApiError) throw err;
     deps.warn(`billing.checkout_create_failed:${err instanceof BillingProviderError ? err.kind : err instanceof Error ? err.name : "unknown"}`);
     if (err instanceof BillingConfigError) throw notConfigured();
     throw upstreamUnavailable(err);
@@ -295,18 +299,23 @@ export async function defaultCheckoutDeps(opts: {
   after: (task: () => unknown) => void;
   log: (level: "warn" | "error", message: string) => void;
 }): Promise<CheckoutDeps> {
-  const [{ prisma }, { billingProvider }, { resolveAppOrigin }, { BASE_URL }] = await Promise.all([
+  const [{ prisma }, { billingProvider }, { resolveAppOrigin }, { BASE_URL }, { budgetedBillingProvider }] = await Promise.all([
     import("@/lib/prisma"),
     import("./providers"),
     import("./return-url"),
     import("@/lib/seo"),
+    import("./provider-budget"),
   ]);
   return {
     async readUser(userId) {
       const rows = await prisma.$queryRawUnsafe<CheckoutUser[]>(CHECKOUT_USER_SQL, userId);
       return rows[0] ?? null;
     },
-    provider: () => billingProvider(opts.env),
+    // Security review M4: checkout create spends from the global provider-call budget (spent → 429).
+    provider: () => {
+      const provider = billingProvider(opts.env);
+      return provider ? budgetedBillingProvider(provider) : null;
+    },
     async checkLedger(input) {
       const { checkTrialLedger } = await import("./trial-ledger");
       return checkTrialLedger(prisma, input);

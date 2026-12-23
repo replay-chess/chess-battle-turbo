@@ -5,9 +5,10 @@
 // the whole secret string. Polar's own SDK tries both, and so do we (both keys derive from the one secret we hold).
 // Up to two secrets are accepted (POLAR_WEBHOOK_SECRET and POLAR_WEBHOOK_SECRET_PREVIOUS) during a rotation.
 //
-// A delivery whose `webhook-api-version` header names a version outside ACCEPTED_WEBHOOK_VERSIONS is refused
-// (`wrong_version`): the payload shape would not be the one mapped here; the route answers 400 so Polar retries once the
-// endpoint is set to the pinned version (the dashboard pin is a runbook item).
+// A delivery whose `webhook-api-version` header or envelope `api_version` names a version outside
+// ACCEPTED_WEBHOOK_VERSIONS, whose two versions disagree, or that carries neither, is refused (`wrong_version`): the
+// payload shape would not be the one mapped here; the route answers 400 so Polar retries once the endpoint is set to
+// the pinned version (the dashboard pin is a runbook item).
 import {
   DEFAULT_TOLERANCE_SEC,
   MAX_WEBHOOK_BODY_BYTES,
@@ -60,7 +61,22 @@ export function verifyPolarWebhook(rawBody: string, headers: Headers, secrets: r
   // Any well-formed dotted type passes (an unknown one maps to `ignored` with a 200: never a failure that could get the
   // endpoint disabled); only a missing or malformed type is refused.
   if (!envelope || !type || !/^[a-z0-9_]{1,40}(\.[a-z0-9_]{1,40}){1,3}$/.test(type)) throw new WebhookVerificationError("bad_json");
-  return { deliveryId: std!.id, type, occurredAt: date(envelope.timestamp), body, apiVersion: version ?? str(envelope.api_version) };
+  return { deliveryId: std!.id, type, occurredAt: date(envelope.timestamp), body, apiVersion: deliveryVersion(version, envelope.api_version) };
+}
+
+/**
+ * Security review L3: the payload version is checked even without the header (Polar sends both: the header and the
+ * envelope's `api_version`, polar-api-notes §1). The header or the envelope's version must be present and accepted;
+ * when both are present they must agree; neither → `wrong_version`. (An unaccepted header was refused before parsing.)
+ */
+function deliveryVersion(header: string | null, raw: unknown): string {
+  const present = raw !== undefined && raw !== null;
+  const fromBody = typeof raw === "string" ? raw.trim() : null;
+  if (present && (!fromBody || !ACCEPTED_WEBHOOK_VERSIONS.has(fromBody))) throw new WebhookVerificationError("wrong_version");
+  if (header && fromBody && header !== fromBody) throw new WebhookVerificationError("wrong_version");
+  const version = header ?? fromBody;
+  if (!version) throw new WebhookVerificationError("wrong_version");
+  return version;
 }
 
 /** Pure: what a verified Polar event means for us. Unknown or irrelevant types are `ignored` (never an error). */

@@ -11,13 +11,20 @@
 //
 // Live reads (GET only): the three products (/v1/products/{id}: fixed USD price, interval, trial, not archived), the
 // webhook endpoints (/v1/webhooks/endpoints: the URL exists, enabled, api_version 2027-01, the 20 events) and the
-// organization (/v1/organizations/: default_tax_behavior inclusive, one subscription per customer). The app token has
+// organization (/v1/organizations/: the settings polar-setup.ts --org-settings applies, ORG_SETTINGS: tax inclusive, one
+// subscription per customer, trial-abuse prevention, proration, grace, portal plan change and pause off). The app token has
 // none of products:read, webhooks:read, organizations:read (minimal scopes, SANDBOX-RUNBOOK §2), so these reads use the
 // optional read-only token POLAR_PREFLIGHT_READ_TOKEN (exactly those three scopes). Without it each read falls back to
 // a "manual" owner tick (the owner confirms the same facts in the dashboard). Account review and acceptable-use
 // confirmation, and a live checkout created (not paid), are owner ticks: no API reaches them.
-import { API_VERSION, PRODUCTS, WEBHOOK_EVENTS } from "../../../billing/polar-setup";
+// The production deployment's own APP_ENV / POLAR_SERVER / BILLING_RETURN_ORIGIN are read back from the hosting
+// project with P16's Vercel token and judged by the app's own guard (`deployment env`, security review L2; below).
+// The provider's own preflight module judges the deployment with the adapter's own guard (one rule, security review L2).
+// eslint-disable-next-line replay/no-billing-provider-import -- payments-polar.ts is the provider-specific preflight module
+import { PRODUCTION_HOSTS, polarServerProblems } from "../../../../lib/billing/providers/polar/env";
+import { API_VERSION, ORG_SETTINGS, PRODUCTS, WEBHOOK_EVENTS } from "../../../billing/polar-setup";
 import { NotLiveError, livePart, tickPart, type Env, type PreflightContext } from "./context";
+import { VERCEL_API } from "./p16-vercel-plan";
 import type { PaymentsPreflightProvider } from "./payments";
 import { fail, owner, pass, type Part, type TickSpec } from "./types";
 
@@ -33,7 +40,14 @@ const productEnv = (k: ProductKey) => `POLAR_PRODUCT_ID_${k.toUpperCase()}`;
 const MANUAL = {
   products: { id: "P6.polar-products-manual", what: "Polar live: products monthly US$5.00/month, yearly US$50.00/year (7-day trial each) and lifetime US$200.00 one-time, fixed USD tax-inclusive prices, not archived, ids equal to POLAR_PRODUCT_ID_*" },
   webhook: { id: "P6.polar-webhook-manual", what: `Polar live: webhook endpoint ${WEBHOOK_URLS.production} enabled, format raw, API version ${API_VERSION}, the ${WEBHOOK_EVENTS.length} events of scripts/billing/polar-setup.ts` },
-  organization: { id: "P6.polar-org-manual", what: "Polar live: organization default tax behavior inclusive, one active subscription per customer (allow multiple off)" },
+  deployment: {
+    id: "P6.polar-deployment-env-manual",
+    what: "Vercel replay-chess Production env: APP_ENV=production, POLAR_SERVER=production, BILLING_RETURN_ORIGIN unset or https://www.playchess.tech",
+  },
+  organization: {
+    id: "P6.polar-org-manual",
+    what: "Polar live: organization default tax behavior inclusive, one active subscription per customer (allow multiple off), prevent trial abuse on, proration invoice, benefit revocation grace 7 days, customer portal plan changes off and pausing off",
+  },
 } as const satisfies Record<string, TickSpec>;
 
 type Obj = Record<string, unknown>;
@@ -99,15 +113,129 @@ export function judgeWebhook(json: unknown, url: string): Part {
   return bad.length ? fail("webhook", bad.join("; ")) : pass("webhook", `${url}: enabled, ${API_VERSION}, ${WEBHOOK_EVENTS.length} events`);
 }
 
-/** The organization list (GET /v1/organizations/; an organization token sees its own). Pure. */
+/** Why each organization setting matters (the failure text). */
+const SETTING_WHY: Record<string, string> = {
+  allow_multiple_subscriptions: "one subscription per customer",
+  prevent_trial_abuse: "one free trial per person",
+  proration_behavior: "a plan switch is charged at once",
+  benefit_revocation_grace_period: "the app's past-due grace",
+  update_plan: "the app owns plan switches",
+  pause: "the app owns pauses",
+};
+
+/**
+ * The organization list (GET /v1/organizations/; an organization token sees its own) against the settings
+ * `polar-setup.ts --org-settings` applies (ORG_SETTINGS; security review L8): tax inclusive, one subscription per
+ * customer, trial-abuse prevention, proration, grace, and the portal's plan change and pause off. A setting the answer
+ * lacks is a failure (unknown is not a pass). Pure.
+ */
 export function judgeOrganization(json: unknown): Part {
   const orgs = itemsOf(json);
   if (orgs.length !== 1) return fail("organization", `${orgs.length} organizations visible to the read token (one expected)`);
   const o = orgs[0]!;
   const bad: string[] = [];
-  if (o.default_tax_behavior !== "inclusive") bad.push(`default_tax_behavior ${String(o.default_tax_behavior)}, needs inclusive (the prices shown include tax)`);
-  if (obj(o.subscription_settings)?.allow_multiple_subscriptions !== false) bad.push("allow_multiple_subscriptions is not false (one subscription per customer)");
-  return bad.length ? fail("organization", bad.join("; ")) : pass("organization", "tax inclusive, one subscription per customer");
+  if (o.default_tax_behavior !== ORG_SETTINGS.defaultTaxBehavior) bad.push(`default_tax_behavior ${String(o.default_tax_behavior)}, needs ${ORG_SETTINGS.defaultTaxBehavior} (the prices shown include tax)`);
+  const compare = (label: string, have: Obj | null, want: Readonly<Record<string, unknown>>) => {
+    for (const [k, v] of Object.entries(want)) {
+      const got = have?.[k];
+      if (got === undefined) bad.push(`${label}${k} missing (needs ${String(v)}: ${SETTING_WHY[k] ?? "as polar-setup applies it"})`);
+      else if (got !== v) bad.push(`${label}${k} ${String(got)}, needs ${String(v)} (${SETTING_WHY[k] ?? "as polar-setup applies it"})`);
+    }
+  };
+  compare("", obj(o.subscription_settings), ORG_SETTINGS.subscription);
+  compare("portal subscription.", obj(obj(o.customer_portal_settings)?.subscription), ORG_SETTINGS.portalSubscription);
+  return bad.length
+    ? fail("organization", bad.join("; "))
+    : pass("organization", "tax inclusive, one subscription per customer, trial-abuse prevention, proration invoice, grace 7 d, portal plan change and pause off");
+}
+
+// ── The production deployment's own env (security review L2) ───────────────────────────────────────────────────────
+// The app's guard (lib/billing/providers/polar/env.ts polarServerProblems) runs at first use on the deployment; the
+// launch shell's env proves nothing about it. With VERCEL_API_TOKEN / VERCEL_TEAM_ID / VERCEL_PROJECT_ID_PROD (P16's
+// read token and ids) P6 reads back the Production values of the names below from the hosting project and judges them
+// with the same rule, as Vercel will run them (VERCEL_ENV=production on the production site's host). Only these names
+// are fetched (one GET per name, never the whole decrypted list); their values are not secret and only APP_ENV,
+// POLAR_SERVER and the return host are shown. A `sensitive` variable cannot be read back: the owner confirms by hand.
+
+/** The env names of the production deployment P6 reads back. */
+export const DEPLOYMENT_ENV_NAMES: readonly string[] = ["APP_ENV", "NEXT_PUBLIC_APP_ENV", "POLAR_SERVER", "BILLING_RETURN_ORIGIN"];
+/** The host the production deployment serves (the webhook endpoint's host). */
+const PRODUCTION_SITE_HOST = new URL(WEBHOOK_URLS.production).host;
+
+/** The Production entries (not branch-scoped) of DEPLOYMENT_ENV_NAMES in GET /v10/projects/{id}/env. Pure. */
+export function productionEnvEntries(json: unknown): { id: string; key: string; sensitive: boolean }[] {
+  const envs = ((obj(json)?.envs as unknown[] | undefined) ?? []).map(obj).filter((x): x is Obj => x !== null);
+  const out: { id: string; key: string; sensitive: boolean }[] = [];
+  for (const e of envs) {
+    const target = Array.isArray(e.target) ? e.target.map(String) : [String(e.target ?? "")];
+    if (typeof e.id !== "string" || typeof e.key !== "string" || !DEPLOYMENT_ENV_NAMES.includes(e.key)) continue;
+    if (!target.includes("production") || (typeof e.gitBranch === "string" && e.gitBranch !== "")) continue;
+    out.push({ id: e.id, key: e.key, sensitive: e.type === "sensitive" });
+  }
+  return out;
+}
+
+/** The production deployment's values (`unreadable`: names stored as sensitive) against the app's guard. Pure. */
+export function judgeDeploymentEnv(values: Env, unreadable: readonly string[]): Part {
+  const name = "deployment env";
+  if (unreadable.length) {
+    return owner(name, `${unreadable.join(", ")} is a sensitive variable on the production project (its value cannot be read back): confirm by hand and add tick "${MANUAL.deployment.id}"`);
+  }
+  const bad = polarServerProblems({ ...values, VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: PRODUCTION_SITE_HOST });
+  if (bad.length === 0 && values.POLAR_SERVER?.trim() !== "production") bad.push("the launch needs POLAR_SERVER=production");
+  let returnHost = "unset (the canonical site)";
+  const origin = values.BILLING_RETURN_ORIGIN?.trim();
+  if (origin) {
+    let host: string | null = null;
+    try {
+      host = new URL(origin).hostname.toLowerCase();
+    } catch {
+      bad.push("BILLING_RETURN_ORIGIN is not a URL");
+    }
+    if (host !== null) {
+      returnHost = host;
+      if (!PRODUCTION_HOSTS.has(host)) bad.push(`BILLING_RETURN_ORIGIN host ${host} is not the production site (buyers would return elsewhere)`);
+    }
+  }
+  if (bad.length) return fail(name, `the production deployment's env: ${bad.join("; ")}`);
+  const app = values.APP_ENV?.trim() || values.NEXT_PUBLIC_APP_ENV?.trim();
+  return pass(name, `APP_ENV ${app}, POLAR_SERVER production, return origin ${returnHost} (read from the hosting project)`);
+}
+
+async function deploymentEnvParts(ctx: PreflightContext): Promise<Part[]> {
+  // A rehearsal checks the sandbox and the rehearsal lane; the production deployment is judged on the launch path.
+  if (serverFor(ctx.argv) !== "production") return [];
+  const name = "deployment env";
+  const manual = (why: string): Part => {
+    const t = tickPart(ctx, MANUAL.deployment.id, MANUAL.deployment.what);
+    return t.status === "pass" ? { ...t, name } : owner(name, `manual: ${why}; confirm by hand and add tick "${MANUAL.deployment.id}"`);
+  };
+  return livePart(name, async () => {
+    if (!ctx.live) throw new NotLiveError("live reads are off (the owner sets LAUNCH_LIVE_READS=1 and LAUNCH_ALLOWED_HOSTS)");
+    const token = ctx.env.VERCEL_API_TOKEN?.trim();
+    const team = ctx.env.VERCEL_TEAM_ID?.trim();
+    const project = ctx.env.VERCEL_PROJECT_ID_PROD?.trim();
+    if (!token || !team || !project) return manual("VERCEL_API_TOKEN, VERCEL_TEAM_ID and VERCEL_PROJECT_ID_PROD are needed to read the production project's env");
+    const headers = { authorization: `Bearer ${token}`, accept: "application/json" };
+    const q = `teamId=${encodeURIComponent(team)}`;
+    const list = await ctx.http(`${VERCEL_API}/v10/projects/${encodeURIComponent(project)}/env?${q}`, { headers, label: "Vercel project env" });
+    if (list.status === 401 || list.status === 403) return manual(`Vercel refused the env list (HTTP ${list.status})`);
+    if (list.status !== 200) return fail(name, `Vercel answered HTTP ${list.status} for the project env`);
+    const values: Record<string, string> = {};
+    const unreadable: string[] = [];
+    for (const e of productionEnvEntries(list.json)) {
+      if (e.sensitive) {
+        unreadable.push(e.key);
+        continue;
+      }
+      const r = await ctx.http(`${VERCEL_API}/v1/projects/${encodeURIComponent(project)}/env/${encodeURIComponent(e.id)}?${q}`, { headers, label: "Vercel project env" });
+      if (r.status !== 200) return fail(name, `Vercel answered HTTP ${r.status} for ${e.key}`);
+      const v = obj(r.json)?.value;
+      if (typeof v === "string") values[e.key] = v;
+    }
+    const part = judgeDeploymentEnv(values, unreadable);
+    return part.status === "needs-owner" ? manual(part.detail) : part;
+  });
 }
 
 function headersOf(token: string): Record<string, string> {
@@ -131,6 +259,7 @@ async function liveParts(ctx: PreflightContext): Promise<Part[]> {
   const server = serverFor(ctx.argv);
   const origin = POLAR_API_ORIGINS[server];
   const parts: Part[] = [];
+  parts.push(...(await deploymentEnvParts(ctx)));
   parts.push(
     ...(await readOrManual(ctx, "products", MANUAL.products, async (token) => {
       const bad: string[] = [];

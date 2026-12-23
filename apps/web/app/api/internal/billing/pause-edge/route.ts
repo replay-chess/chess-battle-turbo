@@ -14,5 +14,6 @@ export const maxDuration = 30;
 
 export const POST = route(accountEndpoints.internalPauseEdge, async (ctx) => {
   requireWorkerSignature(ctx.req, ctx.body);
-  return applyPauseEdge(ctx.body.userRef, ctx.body.edge, await actionDeps(ctx.now));
+  // An internal hop: not counted against the members' provider-call budget (security review M4).
+  return applyPauseEdge(ctx.body.userRef, ctx.body.edge, await actionDeps(ctx.now, { budget: false }));
 });

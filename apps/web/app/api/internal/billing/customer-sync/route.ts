@@ -12,6 +12,7 @@ export const maxDuration = 30;
 
 export const POST = route(accountEndpoints.internalCustomerSync, async (ctx) => {
   requireWorkerSignature(ctx.req, ctx.body);
-  const [{ prisma }, api] = await Promise.all([import("@/lib/prisma"), requireBillingApi()]);
+  // An internal hop: not counted against the members' provider-call budget (security review M4).
+  const [{ prisma }, api] = await Promise.all([import("@/lib/prisma"), requireBillingApi({ budget: false })]);
   return syncCustomerEmail(ctx.body.userRef, { api, db: prisma as never });
 });

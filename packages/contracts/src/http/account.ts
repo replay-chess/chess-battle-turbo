@@ -66,10 +66,14 @@ export type DeletionBlocker = (typeof DELETION_BLOCKERS)[number];
 export const DELETED_PLAYER_NAME = "Deleted player";
 export const DELETION_SOURCES = ["user", "clerk", "admin"] as const;
 export type DeletionSource = (typeof DELETION_SOURCES)[number];
-/** The outbox steps of `ACCOUNT_PURGE`, in order. `billing_cancel` ends the subscription at the payment provider (provider-neutral). */
-export const PURGE_STEPS = ["billing_cancel", "clerk_delete", "lichess_revoke", "r2_delete", "posthog_delete", "confirmation_email"] as const;
+/**
+ * The outbox steps of `ACCOUNT_PURGE`, in order. `billing_cancel` ends the subscription at the payment provider;
+ * `billing_customer_delete` then deletes (anonymises) the provider's customer (provider-neutral).
+ */
+export const PURGE_STEPS = ["billing_cancel", "billing_customer_delete", "clerk_delete", "lichess_revoke", "r2_delete", "posthog_delete", "confirmation_email"] as const;
 export type PurgeStep = (typeof PURGE_STEPS)[number];
-export const PURGE_STEP_STATUSES = ["pending", "done", "skipped", "failed"] as const;
+/** `retired_provider`: a subscription the current billing provider does not hold (owner action; never `completedAt`). */
+export const PURGE_STEP_STATUSES = ["pending", "done", "skipped", "failed", "retired_provider"] as const;
 export type PurgeStepStatus = (typeof PURGE_STEP_STATUSES)[number];
 
 export const DeletionPreview = z.strictObject({

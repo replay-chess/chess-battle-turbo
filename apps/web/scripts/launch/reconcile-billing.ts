@@ -11,15 +11,19 @@
  *
  * A subscription the provider does not hold (404) is `ended` when the stored row grants nothing any more (an ended
  * status and no access left: e.g. a row of the old site's previous provider, which has no customers to migrate), and a
- * failed read otherwise (a row that still claims access must be explained by the owner).
+ * failed read otherwise (a row that still claims access).
+ *
+ * Gate (security review H1; lib/reconcile-gate.ts): failedReads must be 0, with no owner override. A failed read
+ * fails the run (exit 1, dry run included), `--apply` then writes nothing, and the backfill step and the launch stop:
+ * a row still entitled through a retired provider would keep access with nothing here to end it while that provider
+ * might keep charging. Fix the row (cancel at the old provider, end the row) and re-run.
  *
  *   pnpm --filter web exec tsx scripts/launch/reconcile-billing.ts            # dry run: the differences
  *   pnpm --filter web exec tsx scripts/launch/reconcile-billing.ts --apply    # writes them, then re-reads to verify
  *   options: --target-env NAME (default PROD_DIRECT_URL), --i-am-in-the-window (stage B: Neon target and live provider
  *            reads, with APP_ENV=production and the provider's production env), --json (one summary line)
  *
- * Verification (plan §6.5 step 14): after `--apply` a second compare finds 0 differences (a provider read that fails
- * counts as a failure). Applied rows do not run the entitlement fan-out (no Clerk call from here): their claims follow
+ * Verification (plan §6.5 step 14): after `--apply` a second compare finds 0 differences and 0 failed reads. Applied rows do not run the entitlement fan-out (no Clerk call from here): their claims follow
  * at the next claims sync (re-run step 13 for the listed users, or the member's next sign-in). Exit 0 ok, 1 differences
  * left or reads failed, 2 usage/guard/config.
  */
@@ -31,6 +35,7 @@ import { LaunchGuardError } from "./lib/guard";
 import { openDb, redactUrls, resolveTarget, rows } from "./lib/db-target";
 // Also registers the `server-only` resolve hook (lib/billing/entitlement.ts and the provider registry start with it).
 import { openReconcileProvider, ProviderConfigError, type ReconcileProvider } from "./lib/billing-reconcile";
+import { reconcileGate } from "./lib/reconcile-gate";
 
 type Env = Record<string, string | undefined>;
 type Db = ReturnType<typeof openDb>;
@@ -175,15 +180,20 @@ export async function main(argv: readonly string[], env: Env = process.env, log:
     for (const d of before.differences) say(`  difference: user ${d.ref} (${d.fields.join(", ")})`);
     let after = before;
     let applied = { changed: 0, outcomes: {} as Record<string, number> };
-    if (apply && before.differences.length > 0) {
+    if (apply && before.failedReads > 0) say(`refused  --apply writes nothing while a read failed: ${reconcileGate({ differences: before.differences.length, failedReads: before.failedReads }).reason}`);
+    else if (apply && before.differences.length > 0) {
       applied = await applyDifferences(db, before.differences, say);
       say(`applied  ${applied.changed} row(s) changed (${Object.entries(applied.outcomes).map(([k, v]) => `${k} ${v}`).join(", ")})`);
       await writeAudit(db, { category: "BILLING", action: "backfill.reconcile_billing", actorKind: "SYSTEM", targetType: "backfill", targetId: "reconcile_billing", meta: { checked: before.checked, differences: before.differences.length, changed: applied.changed, failedReads: before.failedReads } }, { strict: true });
       after = await compareAll(db, provider, { onError });
-      say(`verify   ${after.differences.length === 0 && after.failedReads === 0 ? "ok" : "FAILED"}: ${after.differences.length} difference(s) left, ${after.failedReads} failed read(s)`);
+      say(`verify   ${reconcileGate({ differences: after.differences.length, failedReads: after.failedReads }).ok ? "ok" : "FAILED"}: ${after.differences.length} difference(s) left, ${after.failedReads} failed read(s)`);
     }
     if (json) log(JSON.stringify({ checked: before.checked, ended: before.ended, differences: before.differences.length, fields: before.fields, changed: applied.changed, left: after.differences.length, failedReads: after.failedReads }));
-    if (after.failedReads > 0) return 1;
+    // The gate: any failed read fails the run (dry run too); after --apply, any difference left too.
+    if (after.failedReads > 0) {
+      say(`GATE     ${reconcileGate({ differences: after.differences.length, failedReads: after.failedReads }).reason}`);
+      return 1;
+    }
     return apply && after.differences.length > 0 ? 1 : 0;
   } finally {
     await db.$disconnect();

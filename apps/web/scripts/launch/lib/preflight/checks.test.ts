@@ -25,8 +25,9 @@ import { scriptPathsOf, stepsOf } from "./p24-variant";
 import { judgeBackups, judgeNightly } from "./p25-ci-tooling";
 import { judgeOpenRouterKey } from "./p26-supporting";
 import { ACTIVE_PAYMENTS_PROVIDER, PAYMENTS_PREFLIGHT_PROVIDERS, manifestProvider, providerRequiredWebNames } from "./payments";
-import { judgeOrganization, judgeProduct, judgeServer, judgeToken, judgeWebhook, serverFor, WEBHOOK_URLS } from "./payments-polar";
+import { judgeDeploymentEnv, judgeOrganization, judgeProduct, judgeServer, judgeToken, judgeWebhook, productionEnvEntries, serverFor, WEBHOOK_URLS } from "./payments-polar";
 import { WEBHOOK_EVENTS } from "../../../billing/polar-setup";
+import { ackOf, judgeRetiredBilling, retiredBillingSql, retiredCustomerColumn } from "./retired-billing";
 import { result, worst } from "./types";
 import { REPO_ROOT } from "../variant";
 
@@ -302,10 +303,122 @@ describe("local file rules", () => {
     assert.match(judgeWebhook({ items: [endpoint, { ...endpoint, id: "w2" }] }, url).detail, /2 endpoints/);
     assert.equal(judgeWebhook({ items: [{ ...endpoint, url: "https://playchess.tech/api/webhook/billing" }] }, url).status, "fail", "the apex is not the endpoint");
 
-    const org = { id: "o1", default_tax_behavior: "inclusive", subscription_settings: { allow_multiple_subscriptions: false } };
-    assert.equal(judgeOrganization({ items: [org] }).status, "pass");
+    const org = {
+      id: "o1",
+      default_tax_behavior: "inclusive",
+      subscription_settings: { allow_multiple_subscriptions: false, prevent_trial_abuse: true, proration_behavior: "invoice", benefit_revocation_grace_period: 7, allow_customer_updates: true },
+      customer_portal_settings: { usage: { show: true }, subscription: { update_plan: false, update_seats: false, pause: false } },
+    };
+    assert.equal(judgeOrganization({ items: [org] }).status, "pass", judgeOrganization({ items: [org] }).detail);
     assert.match(judgeOrganization({ items: [{ ...org, default_tax_behavior: "location" }] }).detail, /default_tax_behavior location/);
-    assert.match(judgeOrganization({ items: [{ ...org, subscription_settings: { allow_multiple_subscriptions: true } }] }).detail, /one subscription per customer/);
     assert.equal(judgeOrganization({ items: [] }).status, "fail");
+  });
+
+  it("P6 provider: the production deployment's own env (read from the hosting project) passes the app's guard (security review L2)", () => {
+    const good = { APP_ENV: "production", POLAR_SERVER: "production", BILLING_RETURN_ORIGIN: "https://www.playchess.tech" };
+    assert.equal(judgeDeploymentEnv(good, []).status, "pass", judgeDeploymentEnv(good, []).detail);
+    assert.equal(judgeDeploymentEnv({ NEXT_PUBLIC_APP_ENV: "production", POLAR_SERVER: "production" }, []).status, "pass", "no return origin: the canonical site");
+    // The scenario of the review: APP_ENV missing on the production project, "fixed" with the sandbox.
+    const missing = judgeDeploymentEnv({ POLAR_SERVER: "sandbox", BILLING_RETURN_ORIGIN: "https://www.playchess.tech" }, []);
+    assert.equal(missing.status, "fail");
+    assert.match(missing.detail, /APP_ENV=production/);
+    assert.match(missing.detail, /sandbox/);
+    assert.match(judgeDeploymentEnv({ APP_ENV: "production", POLAR_SERVER: "sandbox" }, []).detail, /POLAR_SERVER=production/);
+    assert.match(judgeDeploymentEnv({ APP_ENV: "dev", POLAR_SERVER: "production" }, []).detail, /APP_ENV=production|only a production app/);
+    assert.match(judgeDeploymentEnv({ ...good, BILLING_RETURN_ORIGIN: "https://replay-chess-dev.vercel.app" }, []).detail, /BILLING_RETURN_ORIGIN host replay-chess-dev\.vercel\.app is not the production site/);
+    const hidden = judgeDeploymentEnv({ POLAR_SERVER: "production" }, ["APP_ENV"]);
+    assert.equal(hidden.status, "needs-owner");
+    assert.match(hidden.detail, /APP_ENV is a sensitive variable/);
+  });
+
+  it("P6 provider: the production entries of the hosting project's env list (branch-scoped and preview entries ignored)", () => {
+    const list = {
+      envs: [
+        { id: "e1", key: "APP_ENV", type: "plain", target: ["production"] },
+        { id: "e2", key: "APP_ENV", type: "plain", target: ["preview"] },
+        { id: "e3", key: "POLAR_SERVER", type: "encrypted", target: ["production", "preview"] },
+        { id: "e4", key: "POLAR_SERVER", type: "encrypted", target: ["production"], gitBranch: "launch" },
+        { id: "e5", key: "BILLING_RETURN_ORIGIN", type: "sensitive", target: "production" },
+        { id: "e6", key: "POLAR_ACCESS_TOKEN", type: "sensitive", target: ["production"] },
+      ],
+    };
+    assert.deepEqual(productionEnvEntries(list), [
+      { id: "e1", key: "APP_ENV", sensitive: false },
+      { id: "e3", key: "POLAR_SERVER", sensitive: false },
+      { id: "e5", key: "BILLING_RETURN_ORIGIN", sensitive: true },
+    ]);
+  });
+
+  it("P6 provider: the production organization settings as polar-setup --org-settings applies them (security review L8)", () => {
+    const sub = { allow_multiple_subscriptions: false, prevent_trial_abuse: true, proration_behavior: "invoice", benefit_revocation_grace_period: 7 };
+    const org = (s: Record<string, unknown> = {}, portal: Record<string, unknown> = {}) => ({
+      items: [{ id: "o1", default_tax_behavior: "inclusive", subscription_settings: { ...sub, ...s }, customer_portal_settings: { subscription: { update_plan: false, pause: false, ...portal } } }],
+    });
+    assert.equal(judgeOrganization(org()).status, "pass");
+    const bad: [Record<string, unknown>, Record<string, unknown>, RegExp][] = [
+      [{ allow_multiple_subscriptions: true }, {}, /allow_multiple_subscriptions true, needs false \(one subscription per customer\)/],
+      [{ prevent_trial_abuse: false }, {}, /prevent_trial_abuse false, needs true/],
+      [{ proration_behavior: "prorate" }, {}, /proration_behavior prorate, needs invoice/],
+      [{ benefit_revocation_grace_period: 0 }, {}, /benefit_revocation_grace_period 0, needs 7/],
+      [{}, { update_plan: true }, /portal subscription\.update_plan true, needs false/],
+      [{}, { pause: true }, /portal subscription\.pause true, needs false/],
+    ];
+    for (const [s, p, re] of bad) {
+      const r = judgeOrganization(org(s, p));
+      assert.equal(r.status, "fail", re.source);
+      assert.match(r.detail, re);
+    }
+    // A setting the API did not return is not a pass (absent = unknown).
+    assert.match(judgeOrganization({ items: [{ id: "o1", default_tax_behavior: "inclusive", subscription_settings: { allow_multiple_subscriptions: false } }] }).detail, /prevent_trial_abuse missing/);
+  });
+});
+
+describe("P6 retired billing (security review H1: no entitled member left on a retired provider)", () => {
+  const OLD = new Set(["id", "referenceId", "subscriptionId", "subscriptionStatus", "cancelAtPeriodEnd", "currentPeriodEnd", "legacyCustomerId"]);
+  const NEW = new Set([...OLD, "billingCustomerId", "billingProvider", "pausedFrom", "pausedUntil"]);
+
+  it("finds the retired customer column by shape, never by name (any *CustomerId column but billingCustomerId)", () => {
+    assert.equal(retiredCustomerColumn(OLD), "legacyCustomerId");
+    assert.equal(retiredCustomerColumn(NEW), "legacyCustomerId");
+    assert.equal(retiredCustomerColumn(new Set(["billingCustomerId"])), null);
+  });
+
+  it("counts entitled rows (the shared predicate) holding a subscription id or a retired customer ref and no current billing customer", () => {
+    const n = retiredBillingSql(NEW);
+    assert.equal(typeof n, "string");
+    assert.match(n as string, /"subscriptionId" IS NOT NULL OR u\."legacyCustomerId" IS NOT NULL/);
+    assert.match(n as string, /u\."billingCustomerId" IS NULL/);
+    assert.match(n as string, /COALESCE\(u\."subscriptionStatus" = 'active'/, "the entitled predicate of @repo/db");
+    assert.match(n as string, /"pausedFrom"/);
+    // The old schema has no billing customer and no pause window: every row lacks the one, the other never applies.
+    const o = retiredBillingSql(OLD) as string;
+    assert.doesNotMatch(o, /"billingCustomerId" IS NULL/);
+    assert.match(o, /NULL::timestamp\(3\) AS "pausedFrom"/);
+    assert.match(o, /NULL::timestamp\(3\) AS "pausedUntil"/);
+    const broken = retiredBillingSql(new Set(["id", "subscriptionId"]));
+    assert.equal(typeof broken, "object");
+    assert.match((broken as { error: string }).error, /subscriptionStatus/);
+  });
+
+  it("fails above 0 unless the owner acknowledges the exact count; a changed count fails again", () => {
+    assert.equal(judgeRetiredBilling(0, null).status, "pass");
+    const red = judgeRetiredBilling(2, null);
+    assert.equal(red.status, "fail");
+    assert.match(red.detail, /2 entitled member\(s\)/);
+    assert.match(red.detail, /--ack-retired-billing=2/);
+    assert.equal(judgeRetiredBilling(2, 2).status, "pass");
+    assert.match(judgeRetiredBilling(2, 2).detail, /acknowledged/);
+    const changed = judgeRetiredBilling(3, 2);
+    assert.equal(changed.status, "fail");
+    assert.match(changed.detail, /acknowledged 2 but the count is now 3/);
+    assert.equal(judgeRetiredBilling(0, 2).status, "pass");
+  });
+
+  it("reads the acknowledgement from the command line (exact count only)", () => {
+    assert.equal(ackOf([]), null);
+    assert.equal(ackOf(["--ack-retired-billing=4"]), 4);
+    assert.equal(ackOf(["--ack-retired-billing=0"]), 0);
+    assert.equal(ackOf(["--ack-retired-billing=x"]), null);
+    assert.equal(ackOf(["--ack-retired-billing=4", "--ack-retired-billing=5"]), 5);
   });
 });

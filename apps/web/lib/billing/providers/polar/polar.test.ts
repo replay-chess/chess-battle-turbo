@@ -181,7 +181,11 @@ describe("polar webhook verification", () => {
     assert.equal(reason(() => verifyPolarWebhook(body + " ", signed(body), [SECRET], NOW)), "bad_signature");
     assert.equal(reason(() => verifyPolarWebhook(body, signed(body, { t: String(Number(ts) - 301) }), [SECRET], NOW)), "stale_timestamp");
     assert.equal(reason(() => verifyPolarWebhook(body, signed(body, { version: "2026-04" }), [SECRET], NOW)), "wrong_version");
-    assert.equal(reason(() => verifyPolarWebhook(body, signed(body, { version: "2026-10" }), [SECRET], NOW)), "ok", "the previous version is read too");
+    // The previous version is read too (header and envelope agreeing); a header that disagrees with the envelope is
+    // refused (security review L3: webhook-version.test.ts covers each case).
+    const previous = body.replace(`"api_version":"${POLAR_API_VERSION}"`, '"api_version":"2026-10"');
+    assert.equal(reason(() => verifyPolarWebhook(previous, signed(previous, { version: "2026-10" }), [SECRET], NOW)), "ok", "the previous version is read too");
+    assert.equal(reason(() => verifyPolarWebhook(body, signed(body, { version: "2026-10" }), [SECRET], NOW)), "wrong_version", "header and envelope disagree");
     assert.equal(reason(() => verifyPolarWebhook(body, signed(body, { version: null }), [SECRET], NOW)), "ok");
     assert.equal(reason(() => verifyPolarWebhook("{nope", signed("{nope"), [SECRET], NOW)), "bad_json");
     assert.equal(reason(() => verifyPolarWebhook(body, new Headers(), [SECRET], NOW)), "missing_headers");

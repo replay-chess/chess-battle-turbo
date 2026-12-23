@@ -30833,6 +30833,7 @@
             "schema": {
               "enum": [
                 "billing_cancel",
+                "billing_customer_delete",
                 "clerk_delete"
               ],
               "type": "string"
@@ -30870,7 +30871,8 @@
                         "status": {
                           "enum": [
                             "done",
-                            "skipped"
+                            "skipped",
+                            "retired_provider"
                           ],
                           "type": "string"
                         }

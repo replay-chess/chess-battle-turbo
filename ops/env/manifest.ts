@@ -153,6 +153,7 @@ const MAIN_ENTRIES: readonly EnvEntry[] = [
   pub("LOG_LEVEL", ["socket", "worker"], "info (optional)"),
   pub("VERCEL", ["web"], "Vercel system variable (set by the platform)"),
   pub("VERCEL_ENV", ["web"], "Vercel system variable (set by the platform)"),
+  pub("VERCEL_PROJECT_PRODUCTION_URL", ["web"], "Vercel system variable (set by the platform; the billing env guard refuses a sandbox server on the production domain)"),
   pub("VERCEL_GIT_COMMIT_SHA", ["web"], "Vercel system variable (the build id; Sentry release web@<sha>)"),
   pub("NEXT_PUBLIC_VERCEL_ENV", ["web"], "Vercel system variable (exposed to the client)"),
   pub("NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA", ["web"], "Vercel system variable (the client build id)"),
