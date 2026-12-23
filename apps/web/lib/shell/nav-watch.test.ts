@@ -67,3 +67,43 @@ test("a same-URL write is not a commit; a hash-only change starts nothing", () =
   w2.start("/home#x", "push");
   assert.equal(w2.pending(), null);
 });
+
+test("fix-r14: offline when the watchdog is due, no full load; back online, a fresh window, then the load", () => {
+  const t = env("/train/bank?");
+  let online = true;
+  let onOnline: (() => void) | null = null;
+  const w = createNavWatch({
+    ...t.e,
+    online: () => online,
+    onOnline: (fn) => {
+      onOnline = fn;
+      return () => (onOnline = null);
+    },
+  });
+  w.start("/train/weakness", "push");
+  online = false;
+  t.fire();
+  assert.deepEqual(t.acted, [], "no load while offline");
+  assert.notEqual(w.pending(), null, "still pending (the hairline stays)");
+  t.timers.clear();
+  online = true;
+  onOnline!();
+  assert.equal(t.timers.size, 1, "a fresh watchdog window after the online event");
+  t.fire();
+  assert.deepEqual(t.acted, ["assign https://app.test/train/weakness"]);
+});
+
+test("fix-r14: a navigation that lands after the connection is back is never loaded again", () => {
+  const t = env("/train/bank?");
+  let online = false;
+  let onOnline: (() => void) | null = null;
+  const w = createNavWatch({ ...t.e, online: () => online, onOnline: (fn) => ((onOnline = fn), () => (onOnline = null)) });
+  w.start("/train/weakness", "push");
+  t.fire();
+  online = true;
+  t.setRoute("/train/weakness?");
+  w.routeChanged();
+  assert.equal(onOnline, null, "the wait ended with the commit");
+  t.fire();
+  assert.deepEqual(t.acted, []);
+});

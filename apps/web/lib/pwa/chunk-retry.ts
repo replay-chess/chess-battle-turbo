@@ -24,6 +24,14 @@
 export const CHUNK_RETRY_DELAYS_MS = [500, 1_500, 3_000] as const;
 
 /**
+ * fix-r14 item 1: while the browser is offline a failed chunk is not a lost chunk. A route move made just before the
+ * network went (its router payload arrived, its code did not) used to run out of retries in ~5 s and show "ReplayChess
+ * Couldn't Load"; now a chunk that fails while `navigator.onLine` is false waits for the `online` event and is asked
+ * for again then (not counted as a retry).
+ */
+export type OnlineGate = { online(): boolean; whenOnline(): Promise<void> };
+
+/**
  * Inline `<head>` script (app/layout.tsx): a `/_next/static/chunks/` script whose load failed while no loader was
  * attached to it (webpack sets `onerror` when it waits on a tag) is removed, so webpack never waits on a dead tag. A
  * capture listener on `window`: element load errors do not bubble. Plain ES5, no dependencies; it runs before any app
@@ -48,12 +56,18 @@ export function retryingChunkLoader(
   load: EnsureChunk,
   delays: readonly number[] = CHUNK_RETRY_DELAYS_MS,
   wait: (ms: number) => Promise<unknown> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  gate?: OnlineGate,
 ): EnsureChunk {
   const wrapped: EnsureChunk = async (chunkId) => {
     for (let attempt = 0; ; attempt++) {
       try {
         return await load(chunkId);
       } catch (err) {
+        if (gate && isChunkLoadError(err) && !gate.online()) {
+          await gate.whenOnline();
+          attempt--;
+          continue;
+        }
         const delay = delays[attempt];
         if (delay === undefined || !isChunkLoadError(err)) throw err;
         await wait(delay);
@@ -74,6 +88,12 @@ export function installChunkRetry(): boolean {
   const ensure = runtime?.e;
   if (typeof ensure !== "function") return false;
   if (ensure.rcRetry) return true;
-  runtime.e = retryingChunkLoader(ensure);
+  runtime.e = retryingChunkLoader(ensure, CHUNK_RETRY_DELAYS_MS, undefined, {
+    online: () => navigator.onLine !== false,
+    whenOnline: () =>
+      navigator.onLine !== false
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => window.addEventListener("online", () => resolve(), { once: true })),
+  });
   return true;
 }

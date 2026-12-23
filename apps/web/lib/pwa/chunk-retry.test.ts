@@ -1,7 +1,7 @@
 // regression: webkit-chunk-abort-on-reload (CI 43409659970: "ChunkLoadError: Loading chunk 4654 failed" on the
 // review's `?m=2` reload). A failed chunk load is retried at 0.5 / 1.5 / 3 s before it is reported; other errors are not.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, test } from "node:test";
 import { CHUNK_RETRY_DELAYS_MS, CHUNK_SCRIPT_GUARD, installChunkRetry, isChunkLoadError, retryingChunkLoader } from "./chunk-retry";
 
 const chunkError = (id: number) => Object.assign(new Error(`Loading chunk ${id} failed.\n(error: http://x/_next/static/chunks/${id}.js)`), { name: "ChunkLoadError" });
@@ -77,4 +77,28 @@ describe("chunk retry", () => {
   it("outside the browser bundle there is nothing to wrap", () => {
     assert.equal(installChunkRetry(), false);
   });
+});
+
+// fix-r14 item 1: offline, a failed chunk waits for the connection instead of running out of retries.
+test("a chunk that fails while offline is asked for again when the browser is back online, retries untouched", async () => {
+  let online = false;
+  let wake: () => void = () => undefined;
+  let calls = 0;
+  const load = async () => {
+    calls++;
+    if (!online) throw Object.assign(new Error("Loading chunk 77 failed."), { name: "ChunkLoadError" });
+    return "chunk";
+  };
+  const waits: number[] = [];
+  const wrapped = retryingChunkLoader(load, [10], async (ms) => void waits.push(ms), {
+    online: () => online,
+    whenOnline: () => new Promise<void>((r) => (wake = r)),
+  });
+  const p = wrapped(77);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(calls, 1, "not hammered while offline");
+  online = true;
+  wake();
+  assert.equal(await p, "chunk");
+  assert.deepEqual(waits, [], "the offline wait used no retry");
 });
