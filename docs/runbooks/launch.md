@@ -402,6 +402,7 @@ pnpm --filter web exec tsx scripts/launch/audit-note.ts --action launch.window_s
 | Issue | Seen | Owner | Launch impact |
 |---|---|---|---|
 | Signed-in non-members on `/settings/membership` (the renewal path: R, Q in the local review) get the old site's Navbar (`features/settings/SettingsShell.tsx`, marketing chrome) instead of the v3 marketing header (re-checked on the merge onto dev: dev's fix rounds 7–9 reworded the Membership card per state, active / trial / renewal pending / period ended, in `app/components/billing/MembershipCard.tsx` and `lib/billing/copy.ts`, but left the shell and its Navbar as they were); on iPhone its icon buttons are 28–38 px | verify-1 re-run UI U3, the early rollout on the local stack | P10 / P11 (the same legacy Navbar is the marketing chrome of every `(app)` page for non-members) | Cosmetic, no broken path: the page works and Membership renews. Fix after launch, or before G0 if the owner wants the renewal page on the v3 header |
+| Phase 10's profile pages (`/@u`, `/u/*`, `/p/*`) name `https://playchess.tech/@u` (the apex) as canonical, and the apex answers a 308 to `www` | the merged-tree rehearsal with `account-v3` on (P13 merge onto dev): URL parity flagged it until `url-parity.ts` accepted the apex as a canonical host (`EXTRA_CANONICAL_HOSTS`) | P10 (copy notes §4.0: the shared profile link is the apex) | None for search (the pages are `noindex`); the owner decides whether the canonical should name `www` |
 | WebKit on the local stack answers some requests with a 421 CORS console line (`/pricing`, `/sign-in`) | P12 and P13 regressions | P11 / P12 (pre-existing, local only) | None known on Vercel; the manual checklist's real iPhone pass (§12.6) is the check |
 
 ## 7. The window (§8.3)
@@ -874,6 +875,16 @@ budgets (steps 2–11 ≤ 35 min in R#1, ≤ 30 min in R#2) stay the gate; R#1/R
 | Restore drill: manual backup · drill (decrypt, TOC, restore, verify, audit) | 5.1 s · 23.5 s | | 10 min each |
 | Rollback drill R4 (corrupt → detect → restore `postlaunch-ready` → verify → grants → redeploy) | 36.7 s | | 60 min |
 | Rollback drill R0 (abort, old DB untouched, empty from `prelaunch-empty`, target check, retry 4–5) | 3.0 s (+ 3.1 s D-neon) | | 2 min (R0), 10 min (D-neon) |
+
+**Re-run on the merged tree (Phase 13 merged onto dev with Phase 12; variant `full`; 2026-12-23;
+`launch/reports/*-merge*.json`).** Run 1 passed in 306.9 s (before: 272.4 s), run 2 in 511.6 s (484.5 s); window steps
+2–11 58.2 s / 60.7 s (57.8 s / 58.1 s); step 7 applies 52/52 folders (49 before) in 1.3 / 1.4 s; step 9 runs 14 backfills
+(B7 `tournaments` added: 18 legacy tournaments slugged in 1.7 s; 47.7 s / 49.7 s in all); the drain of the legacy analyses
+took 166.7 s / 91.0 s (124.2 s / 60.7 s: Phase 12's podium MILESTONES_EVALUATE jobs and machine load); the real-engine
+pass 40.2 s for 5 games; URL parity 3,720 URLs, 0 failures (the legacy profile and tournament URLs now answer one 308 /
+307, see §6 and `rollback.md`); rollback drill 9.2 s (R4 restore 0.56 s); restore drill 19.1 s (manual BACKUP 2.0 s, 58
+tables, drill 4.5 s, 56 tables match; the worker's first boot 5.2 s). The web of run 2 ran with `account-v3`,
+`tournaments-v3` and `admin-v3` on, as the full variant's production rollout has them.
 
 Not rehearsed locally (live systems, stage B): steps 1, 13–15, 17–18; D-web-move, D-dns, D-vercel, D-oci, D-freeze,
 D-notice; k6 capacity runs; D-sw.
