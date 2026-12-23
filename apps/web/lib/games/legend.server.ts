@@ -616,6 +616,16 @@ export async function legendSnapshotPatch(row: GameRow, snapshot: GameSnapshot, 
     const entry = entryOfMeta(row.meta);
     const helpers = await import("@/lib/catalog/positions");
     out.legend = legendBlockOf(pos, row.seriesNo ?? 1, entry, legendNext(rows, slug, entry, new Date(nowMs), helpers));
+    // fix-r14b item 10 (staging ba5b27d0: after a reload of an ended legend game resigned before the first move, the
+    // card lost "You didn't play a move. Morphy played 10.Nxb5 here."): a finished game carries its reveal (the spoiler
+    // rule only holds while it is played), computed exactly as PLAY-4 does.
+    const me = snapshot.you.role === "player" ? snapshot.you.color : undefined;
+    if (snapshot.result && me) {
+      const { loadPositionForPlay } = await import("@/lib/data/catalog/positions-play");
+      const position = await loadPositionForPlay(slug);
+      const moves = snapshot.moves.trim() ? snapshot.moves.trim().split(/\s+/) : [];
+      if (position) out.legend.reveal = legendReveal({ position, memberColor: me, moves, next: out.legend.next });
+    }
   } catch (err) {
     getRouteDeps().log("warn", "legend.snapshot_block_failed", { ref: row.referenceId, error: err instanceof Error ? err.name : "unknown" });
   }
