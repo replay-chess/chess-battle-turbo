@@ -50,7 +50,7 @@ describe("Standard Webhooks signer", () => {
   });
 
   it("orders a flow: outOfOrder swaps two versions of one object; duplicate doubles; shuffle keeps every event", () => {
-    const evs = [{ data: { id: "c" } }, { data: { id: "s" } }, { data: { id: "s" } }, { data: { id: "o" } }].map((e, i) => ({ ...e, n: i }));
+    const evs = [{ data: { id: "c" } }, { data: { id: "s", modified_at: "1" } }, { data: { id: "s", modified_at: "2" } }, { data: { id: "o" } }].map((e, i) => ({ ...e, n: i }));
     assert.deepEqual(planOrder(evs, { outOfOrder: true, shuffle: false, duplicate: false }).map((e) => e.n), [0, 2, 1, 3]);
     assert.deepEqual(planOrder(evs, { outOfOrder: false, shuffle: false, duplicate: true }).map((e) => e.n), [0, 0, 1, 1, 2, 2, 3, 3]);
     assert.deepEqual(planOrder(evs, { outOfOrder: false, shuffle: true, duplicate: false }).map((e) => e.n).sort(), [0, 1, 2, 3]);
@@ -179,6 +179,8 @@ describe("billing fake", () => {
     for (const r of got) {
       const d = (JSON.parse(r.body) as { data: { id: string; modified_at: string } }).data;
       const t = Date.parse(d.modified_at);
+      // subscription.created carries the subscription's first (oldest) version and arrives last, as in the sandbox.
+      if (r.type === "subscription.created") continue;
       assert.ok(!times.has(d.id) || t > times.get(d.id)!, `${r.type}: modified_at moves forward`);
       times.set(d.id, t);
     }

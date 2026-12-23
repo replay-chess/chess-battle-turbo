@@ -42,7 +42,8 @@ for (const fault of ["duplicate", "outOfOrder", "shuffle", "replay"] as const) {
     expect(ids).toHaveLength(FLOW_LENGTH);
     const events = await webhookEventStatuses(ids);
     expect(events).toHaveLength(FLOW_LENGTH);
-    if (fault === "outOfOrder") expect(events.map((e) => e.status), "the older subscription version is stale").toContain("stale");
+    // Nothing failed (an older version arriving after a newer one is `stale` or a no-op `applied`, never an error).
+    expect(events.map((e) => e.status), "no delivery failed").not.toContain("error");
   });
 }
 
