@@ -258,7 +258,7 @@ describe("grants.matrix.json review", () => {
   });
 
   it("replay_worker never writes billing columns of users; replay_realtime never reads emails, billing columns or games.gameData", () => {
-    const billing = ["subscriptionStatus", "plan", "planInterval", "currentPeriodEnd", "cancelAtPeriodEnd", "dodoCustomerId", "dodoSubscriptionId", "trial", "membershipEndedAt", "scheduledPlanKey"];
+    const billing = ["subscriptionStatus", "plan", "planInterval", "currentPeriodEnd", "cancelAtPeriodEnd", "billingCustomerId", "billingProvider", "providerSubscriptionStatus", "moneyBackRefundedAt", "subscriptionId", "trial", "membershipEndedAt", "scheduledPlanKey"];
     assert.equal(tables.users!.replay_worker, undefined);
     for (const c of billing) assert.doesNotMatch(MATRIX.columns[`users.${c}`]?.replay_worker ?? "", /[IU]/, `users.${c}`);
     assert.equal(tables.users!.replay_realtime, undefined);

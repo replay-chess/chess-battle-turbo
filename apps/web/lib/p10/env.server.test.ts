@@ -89,10 +89,10 @@ describe("p10WebEnv()", () => {
     for (const v of [vapid, SECRET, k1, k2, "test-access-id"]) assert.ok(!described.includes(v), "describe never prints a value");
   });
 
-  it("PAUSE_MODE: defer by default and for anything unknown; the plan's `dodo` is `provider`", () => {
+  it("PAUSE_MODE: defer by default and for anything unknown", () => {
     assert.equal(p10WebEnv({ PAUSE_MODE: "defer" }).pauseMode, "defer");
     assert.equal(p10WebEnv({ PAUSE_MODE: "provider" }).pauseMode, "provider");
-    assert.equal(p10WebEnv({ PAUSE_MODE: "DODO" }).pauseMode, "provider");
+    assert.equal(p10WebEnv({ PAUSE_MODE: "PROVIDER" }).pauseMode, "provider");
     assert.equal(p10WebEnv({ PAUSE_MODE: "later" }).pauseMode, "defer");
   });
 

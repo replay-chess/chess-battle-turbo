@@ -79,7 +79,7 @@ function OnboardingContent() {
   const { isLoaded, isSignedIn } = useUser();
 
   const requestedPlan = searchParams.get("plan");
-  // Dodo appends subscription_id, status and email to the return URL. Treat
+  // A provider return parameter (status) is a hint at most. Treat
   // them as informational only; entitlement comes from the subscription API.
   const checkoutFailed = searchParams.get("status") === "failed";
   const checkoutSuccess = searchParams.get("checkout") === "success" && !checkoutFailed;

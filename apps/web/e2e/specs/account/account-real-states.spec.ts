@@ -61,7 +61,7 @@ test.describe("P10 states on real rows", { tag: [P10] }, () => {
     await openMembership(page);
     await expect(page.getByTestId("mb-plan")).toHaveAttribute("data-state", "free");
     await expect(page.getByTestId("mb-action-start_trial").or(page.getByTestId("mb-action-see_included")).first()).toBeVisible();
-    const provider = (await upstream.state()).requests.slice(before).filter((q) => q.provider === "dodo");
+    const provider = (await upstream.state()).requests.slice(before).filter((q) => q.provider === "billing");
     expect(provider, "a member with no customer never reaches the provider").toEqual([]);
   });
 

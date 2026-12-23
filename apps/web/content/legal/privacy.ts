@@ -1,10 +1,11 @@
 // Privacy Policy (phase-11 plan S10 "content requirements", §11 "PII retention"; interface check R0.10, R0.11, R0.12).
 // A draft of what the product does with data, from the code: the processors (architecture §3.3.1; the payment provider
-// and the coach's AI model provider are named generically until the owner authors them), the linked-account data (no
+// by its legal name from BILLING_PROVIDER_INFO, the coach's AI model provider generically until the owner authors it), the linked-account data (no
 // Lichess token is stored: it is revoked inside the OAuth callback, schema `LinkedAccount`, D4-21), the trial ledger's
 // hashes, consent records and contact messages with their retention (180 days, 24 months). Counsel's clauses and the
 // dates are OwnerContent placeholders (nothing renders in production builds).
 import { SUPPORT_EMAIL } from "@/lib/billing/copy";
+import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 import { SUPPORT_RETENTION_DAYS } from "@/lib/support/retention";
 import type { LegalDoc } from "./types";
 
@@ -12,7 +13,8 @@ const MAIL = { text: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` };
 
 /**
  * The processors (architecture §3.3.1), in the table's order. `name` is what the page prints; the marketing e2e spec
- * checks each named one. The payment provider and the AI model provider stay generic (R0.10, R0.12).
+ * checks each named one. The payment provider is the billing adapter's legal entity (BILLING_PROVIDER_INFO, never typed
+ * here); the AI model provider stays generic (R0.12).
  */
 export const PRIVACY_PROCESSORS: readonly { name: string; role: string; data: string }[] = [
   { name: "Vercel", role: "Hosts the website and the app", data: "Requests, IP addresses (in logs)" },
@@ -20,7 +22,11 @@ export const PRIVACY_PROCESSORS: readonly { name: string; role: string; data: st
   { name: "Oracle Cloud", role: "Runs the real-time game server", data: "Moves and clocks of live games" },
   { name: "Cloudflare", role: "DNS, file storage (R2) and email routing", data: "Images and puzzle files; emails to our addresses" },
   { name: "Clerk", role: "Sign-in and sessions", data: "Email, name, password (hashed by Clerk), sign-in history" },
-  { name: "Our payment provider", role: "Checkout and billing, as merchant of record", data: "Card and billing details, which we never see" },
+  {
+    name: BILLING_PROVIDER_INFO.legalName,
+    role: "Payment processing, subscriptions and sales tax as merchant of record (it uses Stripe to process cards)",
+    data: "Card and billing details, which we never see",
+  },
   { name: "An AI model provider", role: "Writes the coach's explanations", data: "The positions and moves of the game being explained" },
   { name: "PostHog", role: "Product analytics, only after you allow it", data: "Pages and features used, under a random id" },
   { name: "Sentry", role: "Error reports; session replay only after you allow it", data: "Error details without your name or email" },

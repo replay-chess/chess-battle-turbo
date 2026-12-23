@@ -1,44 +1,77 @@
 // BIL-4 billing details (phase-10 plan §4.15 "Billing card", §7.3 BIL-4, §9.2): the card on file and the last 12
-// payments from the payment provider, in Next's data cache for 300 s under the tag `billing:{customerId}` (the
-// webhook and the billing actions purge it). Both provider calls run in parallel and abort after 4 s; a timeout or a
-// provider error answers the degraded body `{card:null, invoices:[], degraded:true}` (still 200, never cached) and
-// the `billing_degraded` event. Provider-neutral: the calls are seam methods (lib/billing/dodo-api.ts).
+// orders (charges, and the $0 order a trial starts with) from the payment provider, in Next's data cache for 300 s
+// under the tag `billing:{customerId}` (the webhook and the billing actions purge it). Both provider calls run in
+// parallel and abort after 4 s; a timeout or a provider error answers the degraded body `{card:null, invoices:[],
+// degraded:true}` (still 200, never cached) and the `billing_degraded` event. Provider-neutral: the calls are the
+// billing interface's `listPaymentMethods` / `listOrders` (lib/billing/providers/types.ts).
 //
-// `assembleBillingDetails` is pure (unit-tested); `fetchBillingDetails` adds the seam, the cache and the timeout.
+// `assembleBillingDetails` is pure (unit-tested); `fetchBillingDetails` adds the provider, the cache and the timeout.
 import type { BillingDetails } from "@repo/contracts/http/billing";
 import { BILLING_DETAILS_REVALIDATE_SEC, BILLING_DETAILS_TIMEOUT_MS, BILLING_INVOICE_MAX } from "@repo/contracts/http/billing.plain";
-import type { BillingProviderApi, ProviderPayment, ProviderPaymentMethod } from "./dodo-api";
-import { BILLING_PLANS, LEGACY_PLAYER_PRICE_CENTS, PLAN_NAME } from "./plans";
+import type { BillingProvider, OrderSnapshot, PaymentMethodSnapshot } from "./providers/types";
+import { BILLING_PLANS, LIFETIME_PRODUCT, PLAN_NAME, type ProductKey } from "./plans";
 
-/** The synthetic invoice row of a trial with no payment yet ("Trial started · card saved · $0.00 · No charge"). */
+/** The synthetic invoice row of a trial with no order yet ("Trial started · card saved · $0.00 · No charge"). */
 export const TRIAL_ROW_ID = "trial-start";
+const TRIAL_DESCRIPTION = "Trial started · card saved";
 
 /** The cache tag of one customer's billing details (purged by the webhook and the billing actions). */
 export function billingTag(customerId: string): string {
   return `billing:${customerId}`;
 }
 
-/** What the provider answered for a customer (the cached part). */
-export type ProviderBilling = { methods: ProviderPaymentMethod[]; payments: ProviderPayment[] };
+/** One order as the data cache holds it (JSON: dates as ISO strings). */
+export type CachedOrder = {
+  orderId: string;
+  createdAt: string;
+  status: OrderSnapshot["status"];
+  kind: OrderSnapshot["kind"];
+  totalCents: number;
+  currency: string;
+  productId: string | null;
+};
 
-/** The invoice description from the amount (the provider's payment list carries no product): plan names, never ids. */
-export function invoiceDescription(amountCents: number): string {
-  if (amountCents === BILLING_PLANS.yearly.priceCents) return `${PLAN_NAME} · yearly`;
-  if (amountCents === BILLING_PLANS.monthly.priceCents) return `${PLAN_NAME} · monthly`;
-  if (amountCents === LEGACY_PLAYER_PRICE_CENTS) return "Original plan";
-  if (amountCents === 0) return "Trial started · card saved";
+/** What the provider answered for a customer (the cached part). */
+export type ProviderBilling = { methods: PaymentMethodSnapshot[]; orders: CachedOrder[] };
+
+export function cachedOrderOf(o: OrderSnapshot): CachedOrder {
+  return {
+    orderId: o.orderId,
+    createdAt: o.createdAt.toISOString(),
+    status: o.status,
+    kind: o.kind,
+    totalCents: o.totalCents,
+    currency: o.currency,
+    productId: o.productId,
+  };
+}
+
+/** The provider product id → our product key (the server's catalogue; null for anything else). */
+export type ProductKeyOf = (productId: string | null) => ProductKey | null;
+
+/** The invoice description: the plan names, never ids. The product decides; the amount is the fallback. */
+export function invoiceDescription(amountCents: number, key: ProductKey | null = null, kind: OrderSnapshot["kind"] | null = null): string {
+  if (amountCents === 0 && (kind === null || kind === "subscription_create")) return TRIAL_DESCRIPTION;
+  const k =
+    key ??
+    (amountCents === BILLING_PLANS.yearly.priceCents
+      ? "yearly"
+      : amountCents === BILLING_PLANS.monthly.priceCents
+        ? "monthly"
+        : amountCents === LIFETIME_PRODUCT.priceCents
+          ? "lifetime"
+          : null);
+  if (k === "yearly") return `${PLAN_NAME} · yearly`;
+  if (k === "monthly") return `${PLAN_NAME} · monthly`;
+  if (k === "lifetime") return `${PLAN_NAME} · lifetime`;
   return PLAN_NAME;
 }
 
-const FINAL_PAID = new Set(["succeeded"]);
-const FINAL_FAILED = new Set(["failed", "cancelled"]);
-
-function statusOf(p: ProviderPayment): BillingDetails["invoices"][number]["status"] | null {
-  if (p.refunded) return "refunded";
-  if (p.totalAmount === 0 && (p.status === null || FINAL_PAID.has(p.status))) return "no_charge";
-  if (p.status !== null && FINAL_PAID.has(p.status)) return "paid";
-  if (p.status !== null && FINAL_FAILED.has(p.status)) return "failed";
-  // processing / requires_* : not a finished charge yet, not shown.
+function statusOf(o: CachedOrder): BillingDetails["invoices"][number]["status"] | null {
+  if (o.status === "refunded" || o.status === "partially_refunded") return "refunded";
+  if (o.status === "paid") return o.totalCents === 0 ? "no_charge" : "paid";
+  if (o.status === "void") return "failed";
+  // pending: not a finished charge yet, not shown.
   return null;
 }
 
@@ -51,6 +84,7 @@ function iso(value: string): string | null {
 export function assembleBillingDetails(
   provider: ProviderBilling,
   facts: { pastDue: boolean; trialStartedAt: Date | null; trialActive: boolean },
+  productKeyOf: ProductKeyOf = () => null,
 ): BillingDetails {
   const latest = [...provider.methods].sort((a, b) => Date.parse(b.lastUsedAt ?? "") - Date.parse(a.lastUsedAt ?? "") || 0)[0] ?? null;
   const card =
@@ -64,26 +98,27 @@ export function assembleBillingDetails(
         }
       : null;
   const invoices: BillingDetails["invoices"] = [];
-  for (const p of [...provider.payments].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
-    const status = statusOf(p);
-    const date = iso(p.createdAt);
-    if (!status || !date || !/^[A-Za-z0-9_-]{1,80}$/.test(p.paymentId)) continue;
+  for (const o of [...provider.orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
+    const status = statusOf(o);
+    const date = iso(o.createdAt);
+    if (!status || !date || !/^[A-Za-z0-9_-]{1,80}$/.test(o.orderId)) continue;
     invoices.push({
-      paymentId: p.paymentId,
+      paymentId: o.orderId,
       date,
-      description: invoiceDescription(p.totalAmount),
-      amountCents: p.totalAmount,
-      currency: p.currency.slice(0, 3).toUpperCase(),
+      description: invoiceDescription(o.totalCents, productKeyOf(o.productId), o.kind),
+      amountCents: o.totalCents,
+      currency: o.currency.slice(0, 3).toUpperCase(),
       status,
       invoiceUrl: null,
     });
     if (invoices.length >= BILLING_INVOICE_MAX) break;
   }
+  // The trial's $0 order normally lists itself; before it reaches the provider's order list the row is synthetic.
   if (invoices.length === 0 && facts.trialActive && facts.trialStartedAt) {
     invoices.push({
       paymentId: TRIAL_ROW_ID,
       date: facts.trialStartedAt.toISOString(),
-      description: "Trial started · card saved",
+      description: TRIAL_DESCRIPTION,
       amountCents: 0,
       currency: "USD",
       status: "no_charge",
@@ -96,11 +131,13 @@ export function assembleBillingDetails(
 export const DEGRADED_DETAILS: BillingDetails = Object.freeze({ card: null, invoices: [], degraded: true }) as BillingDetails;
 
 export type DetailsDeps = {
-  api: BillingProviderApi;
+  api: Pick<BillingProvider, "listPaymentMethods" | "listOrders">;
   /** `cachedData` (Next's data cache through the route seam). */
   cache: <T>(fn: () => Promise<T>, keyParts: string[], options: { revalidate: number; tags: string[] }) => () => Promise<T>;
   now: () => number;
   onDegraded: (ms: number) => void;
+  /** The catalogue's product → key (default: by amount only). */
+  productKeyOf?: ProductKeyOf;
 };
 
 /** BIL-4 for one customer (null: no billing account yet → only the trial row, if any). */
@@ -109,22 +146,22 @@ export async function fetchBillingDetails(
   facts: { pastDue: boolean; trialStartedAt: Date | null; trialActive: boolean },
   deps: DetailsDeps,
 ): Promise<BillingDetails> {
-  if (!customerId) return assembleBillingDetails({ methods: [], payments: [] }, facts);
+  if (!customerId) return assembleBillingDetails({ methods: [], orders: [] }, facts);
   const started = deps.now();
   const read = deps.cache(
     async (): Promise<ProviderBilling> => {
       const signal = AbortSignal.timeout(BILLING_DETAILS_TIMEOUT_MS);
-      const [methods, payments] = await Promise.all([
+      const [methods, orders] = await Promise.all([
         deps.api.listPaymentMethods(customerId, { signal, timeoutMs: BILLING_DETAILS_TIMEOUT_MS }),
-        deps.api.listPayments(customerId, { signal, timeoutMs: BILLING_DETAILS_TIMEOUT_MS, limit: BILLING_INVOICE_MAX }),
+        deps.api.listOrders(customerId, { signal, timeoutMs: BILLING_DETAILS_TIMEOUT_MS, limit: BILLING_INVOICE_MAX }),
       ]);
-      return { methods, payments };
+      return { methods, orders: orders.map(cachedOrderOf) };
     },
     ["billing-details", customerId],
     { revalidate: BILLING_DETAILS_REVALIDATE_SEC, tags: [billingTag(customerId)] },
   );
   try {
-    return assembleBillingDetails(await read(), facts);
+    return assembleBillingDetails(await read(), facts, deps.productKeyOf);
   } catch {
     deps.onDegraded(Math.max(0, Math.round(deps.now() - started)));
     return { ...DEGRADED_DETAILS };

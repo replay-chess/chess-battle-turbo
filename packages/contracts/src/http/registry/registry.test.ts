@@ -101,7 +101,7 @@ describe("endpoint registry", () => {
       "train.attempts", "train.bank", "train.cards.remove", "train.cards.skip", "train.prefs", "train.sessions.create",
       "train.sessions.end", "train.sessions.extend", "train.sessions.get", "train.themes", "train.today",
       "train.weakness.get", "train.weakness.recompute", "train.weakness.seen",
-      "webhook.clerk", "webhook.dodo",
+      "webhook.clerk", "webhook.billing",
       // P11 (phase-11 §7.1); appended, so the list above stays as each phase wrote it.
       "consent.get", "consent.put", "contact.create", "feedback.create", "returnTarget.get", "search.me", "search.public",
       "system.notice",

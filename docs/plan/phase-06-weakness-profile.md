@@ -1,5 +1,7 @@
 # Phase 6 · Weakness Profile: detailed plan (final)
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: plan, revised after the five critiques, 2026-11-02. Written against branch `dev` @ `0848b76` (Phase 0 done). Budget: **9 dev-days** (allocation §0), plus a **20 % buffer of 1.8 days** held outside the work packages (feasibility §8). Feature flag: **`weakness`**. Schema step: **M6**.
 
 **Goal.** Show the recurring patterns in a member's analysed games, measure each one against players of the same rating band, and attach a drill to every weakness.
@@ -1456,7 +1458,7 @@ Rollout: on dev for the owner and the E2E users from the first merge. Production
 | PostHog | Client events (consent-gated) and worker server events | Runtime |
 | Sentry | Spans, errors and metrics in web and worker | Runtime |
 
-Nothing calls Chess.com, Lichess, Dodo or Clerk on any P6 request path.
+Nothing calls Chess.com, Lichess, the payment provider or Clerk on any P6 request path.
 
 ### 7.10 Test hooks (registered in `WEB/lib/test-hooks/registry.ts`; TE X12)
 

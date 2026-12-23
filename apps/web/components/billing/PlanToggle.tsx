@@ -1,7 +1,7 @@
 "use client";
 
 // PlanToggle (phase-11 plan S2 `PlanToggle`; boards V3Pricing, V3iPhonePricing, V3iPadPricing `.seg`): Monthly /
-// Yearly −16%, the kit's Segmented (a radio group: the arrow keys move and select, Tab enters at the selection) labelled
+// Yearly −17% (YEARLY_SAVING_LABEL, from the catalogue), the kit's Segmented (a radio group: the arrow keys move and select, Tab enters at the selection) labelled
 // "Billing period". The pricing page writes the choice to `?plan=` with history.replaceState (no RSC request).
 import { Segmented } from "@/components/ui/segmented";
 import { YEARLY_SAVING_LABEL } from "@/lib/billing/copy";

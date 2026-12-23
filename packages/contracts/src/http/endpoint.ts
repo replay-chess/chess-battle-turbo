@@ -32,7 +32,7 @@ export type RateLimitSpec = {
 
 /**
  * The only writes a GET may make. Append-only (CA §5 GET purity). P4: `billing_snapshot` = BIL-2
- * `GET /api/billing/activation` applying a Dodo snapshot through P1's billing compare-and-set (api-perf AP-31);
+ * `GET /api/billing/activation` applying a payment-provider snapshot through P1's billing compare-and-set (api-perf AP-31);
  * `oauth_link` = OAU-2 `GET /api/accounts/lichess/callback` writing the link (a provider redirect cannot POST);
  * `release_waiting` = ACC-7 `GET /api/import/status` releasing a member's imports parked WAITING_FOR_MEMBERSHIP (the
  * fan-out's release, idempotent) when the fan-out after their payment was lost (FIX-1).
@@ -79,7 +79,7 @@ export type SuccessStatus = 200 | 201 | 202 | 204 | 302;
 export type ResponseFormat = "envelope" | "legacy" | "text";
 
 export type EndpointDef = {
-  /** "me.get", "catalog.openings.index", "webhook.dodo". Used in logs, spans, metrics and OpenAPI operationId. */
+  /** "me.get", "catalog.openings.index", "webhook.billing". Used in logs, spans, metrics and OpenAPI operationId. */
   id: string;
   method: HttpMethod;
   /** "/api/me". Dynamic segments are written `{name}` (OpenAPI style); `fillPath()` substitutes them. */

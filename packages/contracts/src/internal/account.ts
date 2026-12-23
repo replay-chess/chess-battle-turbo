@@ -6,8 +6,9 @@ import { z } from "zod";
 import { Ref } from "../http/common";
 
 /**
- * INT-P1 `POST /api/internal/account-purge/{deletionId}/{step}`: the purge steps the web runs. `billing_cancel` is the
- * plan's `dodo_cancel` (provider-neutral; the provider moves after the feature phases).
+ * INT-P1 `POST /api/internal/account-purge/{deletionId}/{step}`: the purge steps the web runs. `billing_cancel` ends the
+ * subscription at the payment provider (provider-neutral; an older deletion's step under the previous provider's key
+ * reads as this one, domain `normalisePurgeSteps`).
  */
 export const WEB_PURGE_STEPS = ["billing_cancel", "clerk_delete"] as const;
 export type WebPurgeStep = (typeof WEB_PURGE_STEPS)[number];

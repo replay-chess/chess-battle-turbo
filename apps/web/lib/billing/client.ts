@@ -16,12 +16,14 @@ export const SUBSCRIPTION_REQUIRED_STATUS = 402;
 
 /**
  * Query parameters that only describe a checkout return: the `checkout` flag
- * we append and the fields Dodo adds to the return URL. They must never be
+ * we append, the provider's checkout id on the success URL (`checkout_id`) and
+ * the fields older checkout returns carried. They must never be
  * carried into a paywall `redirect_url`, otherwise a later bounce would send a
  * buyer back into the "activating" state on a page that was never a return.
  */
 export const CHECKOUT_RETURN_PARAMS: readonly string[] = [
   "checkout",
+  "checkout_id",
   "status",
   "subscription_id",
   "session_id",
@@ -42,7 +44,7 @@ export function paywallUrl(returnPath: string): string {
  * (phase-04 plan 4.9), which confirms the activation (socket + poll) and then
  * forwards to `redirect_url`, so a gated page never has to cope with a plan
  * that is still activating. The server unwraps this value when it builds the
- * Dodo return URL (`buildActivationReturnUrl`), so it is never nested.
+ * provider's success URL (`buildActivationReturnUrl`), so it is never nested.
  */
 export function checkoutReturnPath(gatedPath: string): string {
   return `/checkout/activating?redirect_url=${encodeURIComponent(gatedPath)}`;
@@ -51,7 +53,7 @@ export function checkoutReturnPath(gatedPath: string): string {
 /**
  * The return path of a checkout started on /pricing (plan §1 step 25, §4.9): back to the page's `redirect_url` when it
  * has one, else to the pricing page itself (`here`, the page's path and query without the checkout-return fields), so
- * Dodo returns to `/checkout/activating?redirect_url=/pricing…` and the activation page can name and reach the
+ * the provider returns to `/checkout/activating?redirect_url=/pricing…` and the activation page can name and reach the
  * destination. regression: D15 — a checkout from a bare /pricing returned with no `redirect_url` at all.
  */
 export function pricingCheckoutReturnPath(redirectUrl: string | null | undefined, here: string): string {

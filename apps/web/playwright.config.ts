@@ -18,6 +18,7 @@ import {
 } from "./e2e/fixtures/socket-server";
 import { WORKER_PORT, WORKER_SERVER_COMMAND, WORKER_URL, workerFaultsHonoured, workerServerEnv } from "./e2e/fixtures/analysis-worker";
 import { UPSTREAM_PORT, upstreamEnv } from "./e2e/mocks/upstream-client";
+import { newWebhookSecret } from "./e2e/fixtures/billing-webhook";
 import { PUZZLE_SHARDS_PORT, puzzleShardEnv } from "./e2e/mocks/puzzle-shards-client";
 import { OPENROUTER_FAKE_PORT, openrouterFakeEnv } from "./e2e/mocks/openrouter-client";
 import { loggedCommand } from "./e2e/fixtures/server-logs";
@@ -289,6 +290,8 @@ const grepFor = (extra: string[] = []) => {
 // serves `next dev` unless E2E_WEB_BUILD=1 (after `pnpm build`: the config then starts `pnpm start`).
 const WEB_BUILD = Boolean(process.env.CI) || process.env.E2E_WEB_BUILD === "1" || SW_ON || LAUNCH_EDGE_MODE;
 const DEV_SERVER = !BASE_URL && !PROD_GUARD && !WEB_BUILD;
+/** The real provider's sandbox checkout run (checkout/provider-hosted.spec.ts; nightly `provider-hosted`). */
+const PROVIDER_HOSTED = process.env.PROVIDER_HOSTED === "1";
 const grepInvert = [
   // Specs that create a Clerk user on the shared development instance (fixtures/clerk-signup.ts) run only with
   // E2E_ALLOW_SIGNUP=1 (CI's throwaway e2e jobs). A project that sets its own grepInvert spreads THIS array, so it can
@@ -317,8 +320,9 @@ const grepInvert = [
   // a run with play-hub-v3 on leaves them out; with the flag off (every earlier phase's step) they run as before. The
   // flags-off project serves play-hub-v3:off whatever the env file says, so it keeps them (verify-2 tests-quality N2).
   ...(P9_FLAGS_ON && !FLAGS_OFF ? [/@legacy-play\b/] : []),
-  // P4: the real Dodo test-mode checkout runs only in nightly's dodo-hosted job against the dev site (DODO_HOSTED=1).
-  ...(process.env.DODO_HOSTED === "1" ? [] : [/@dodo-hosted\b/]),
+  // P4: the real provider's sandbox checkout (checkout/provider-hosted.spec.ts) runs only with PROVIDER_HOSTED=1: nightly's
+  // provider-hosted job, or a local run whose web talks to the sandbox (providerSandboxEnv below).
+  ...(PROVIDER_HOSTED ? [] : [/@provider-hosted\b/]),
   // Real-timing copies of the timer specs (*.real.spec.ts) run nightly only (P2 plan 12.6).
   ...(process.env.E2E_SLOW === "1" ? [] : [/@slow\b/]),
   // P8: the owner test script walks (e2e/specs/learn/owner-script*.spec.ts) run on demand only: E2E_OWNER_SCRIPT=1 on a
@@ -356,10 +360,11 @@ const blankTelemetry = {
 // In CI the NEXT_PUBLIC_* values must also be set for `pnpm build` (ci.yml does); a reused server
 // (PW_REUSE_SERVER=1) must have been started with the same values.
 // ── Phase 4 (phase-04 plan §12.4, testing X3, X16) ──────────────────────────────────────────────────────────────
-// The upstream mock (e2e/mocks/upstream-server.ts) on 4010 (+ offset) stands in for Chess.com, Lichess and Dodo: the
-// web reads `/chesscom`, `/lichess`, `/dodo`, the worker `/chesscom-worker`, `/lichess-worker` (so the mock tells the
-// web's lookups from the worker's fallback), and the mock posts its signed `subscription.active` webhooks to the web
-// app. The onboarding and import flags are on and the paywall is on in every P4 project; the worker honours the
+// The upstream mock (e2e/mocks/upstream-server.ts) on 4010 (+ offset) stands in for Chess.com, Lichess and the payment
+// provider: the web reads `/chesscom`, `/lichess` and the billing fake (upstreamEnv: its base URL, a sandbox server
+// setting, a dummy token and the fake's three product ids), the worker `/chesscom-worker`, `/lichess-worker` (so the
+// mock tells the web's lookups from the worker's fallback), and the fake posts its signed webhooks to the web app's
+// /api/webhook/billing with this run's secret (below). The onboarding and import flags are on and the paywall is on in every P4 project; the worker honours the
 // import fault table (`IMPORT_FAULTS_ALLOWED=1`, refused by a production worker).
 /**
  * FLAGS_OVERRIDE with the P4 flags on (unless the env already decides them). P5 (phase-05 plan 7.9) adds `train`,
@@ -394,15 +399,41 @@ const P07_E2E_FLAGS = ["coach", "review-llm-text", "coach-reasoning", "coach-leg
 const OPENROUTER_FAKE = process.env.E2E_OPENROUTER_FAKE === "1";
 const coachLlmEnv: Record<string, string> = OPENROUTER_FAKE ? openrouterFakeEnv() : { COACH_LLM_PROVIDER: "mock" };
 
+/**
+ * The billing webhook secret of this run: one made-up `whsec_` per Playwright run (or the harness env file's), shared by
+ * the web (verifies), the billing fake (signs) and the specs' fixture (fixtures/billing-webhook.ts). Never a real one.
+ */
+process.env.POLAR_WEBHOOK_SECRET ||= newWebhookSecret();
+
+/**
+ * PROVIDER_HOSTED=1 on a local run: the web talks to the provider's real SANDBOX (never production: the adapter refuses
+ * a production server outside a production app) with the POLAR_SANDBOX_* values instead of the fake, for
+ * checkout/provider-hosted.spec.ts. Activation then runs through the server's own reads (the sandbox cannot reach a
+ * localhost webhook). Without the sandbox token nothing changes and the spec skips itself.
+ */
+function providerSandboxEnv(): Record<string, string> {
+  const e = process.env;
+  if (!PROVIDER_HOSTED || !e.POLAR_SANDBOX_ACCESS_TOKEN) return {};
+  return {
+    POLAR_API_BASE_URL: "",
+    POLAR_SERVER: "sandbox",
+    POLAR_ACCESS_TOKEN: e.POLAR_SANDBOX_ACCESS_TOKEN,
+    ...(e.POLAR_SANDBOX_WEBHOOK_SECRET ? { POLAR_WEBHOOK_SECRET: e.POLAR_SANDBOX_WEBHOOK_SECRET } : {}),
+    POLAR_PRODUCT_ID_MONTHLY: e.POLAR_SANDBOX_PRODUCT_ID_MONTHLY ?? "",
+    POLAR_PRODUCT_ID_YEARLY: e.POLAR_SANDBOX_PRODUCT_ID_YEARLY ?? "",
+    POLAR_PRODUCT_ID_LIFETIME: e.POLAR_SANDBOX_PRODUCT_ID_LIFETIME ?? "",
+  };
+}
+
 const p4WebEnv = {
   ...upstreamEnv("web"),
+  ...providerSandboxEnv(),
   // P5 (phase-05 plan §9.3): puzzle shards from the CI shard server, never from R2.
   ...puzzleShardEnv(),
   FLAGS_OVERRIDE: withP4Flags(process.env.FLAGS_OVERRIDE),
   BILLING_PAYWALL: "on",
   // Checkout returns land on this server (lib/billing/return-url.ts takes the origin of this URL).
-  DODO_PAYMENTS_RETURN_URL: `http://localhost:${WEB_PORT}/pricing?checkout=success`,
-  DODO_PAYMENTS_ENVIRONMENT: "test_mode",
+  BILLING_RETURN_ORIGIN: `http://localhost:${WEB_PORT}`,
 };
 
 /**
@@ -473,8 +504,8 @@ const openrouterFakeServer = {
 };
 
 const upstreamServer = {
-  // The upstream mock signs its Dodo webhooks with DODO_PAYMENTS_WEBHOOK_KEY (inherited from this process: .env.test
-  // locally, the per-run key in CI) and posts them to the web server under test.
+  // The billing fake signs its webhooks with POLAR_WEBHOOK_SECRET (inherited from this process: the per-run secret set
+  // above, or the harness env file's) and posts them to the web server under test.
   command: loggedCommand("upstream-mock", `npx tsx e2e/mocks/upstream-server.ts --port ${UPSTREAM_PORT} --web http://localhost:${WEB_PORT}`),
   url: `http://127.0.0.1:${UPSTREAM_PORT}/__health`,
   reuseExistingServer: process.env.PW_REUSE_SERVER === "1",
@@ -628,7 +659,7 @@ const coachOffServers = (): NonNullable<PlaywrightTestConfig["webServer"]> => [
 
 // flags-off: the same test-build env plus the override, in its own dist dir (a `next dev` and a
 // `next build` must not share `.next` with the main server). CI has no build for it, so it builds.
-// The upstream mock too: testServerEnv points Dodo's REST API (and the providers) at it, so without it every checkout
+// The upstream mock too: testServerEnv points the payment provider's REST API (and the providers) at it, so without it every checkout
 // of the flags-off run answered 502 (regression: flags-off-upstream-mock; membership.spec "checkout is created").
 const flagsOffServers = (): NonNullable<PlaywrightTestConfig["webServer"]> => [
   upstreamServer,

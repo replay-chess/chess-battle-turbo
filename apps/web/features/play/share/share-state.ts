@@ -20,7 +20,7 @@ export type ShareViewer = {
   /** The bottom bar: the member's name (signed out: "You") and their rating text (e.g. "1184"), or null. */
   name: string;
   rating: string | null;
-  /** The viewer's plan price for "Renew · $4.99 / month". */
+  /** The viewer's plan price for "Renew · $5 / month". */
   price: { priceCents: number | null; interval: "month" | "year" | null } | null;
 };
 

@@ -37,7 +37,7 @@ describe("provider lookup and dev fault bodies", () => {
     assert.equal(DevFaultBody.safeParse({ v: 1, provider: "chesscom", mode: "5xx", ttlSec: 300 }).success, true);
     assert.equal(DevFaultBody.safeParse({ v: 1, provider: "lichess", mode: "off", ttlSec: 1 }).success, true);
     assert.equal(DevFaultBody.safeParse({ v: 1, provider: "chesscom", mode: "5xx", ttlSec: 601 }).success, false);
-    assert.equal(DevFaultBody.safeParse({ v: 1, provider: "dodo", mode: "5xx", ttlSec: 60 }).success, false);
+    assert.equal(DevFaultBody.safeParse({ v: 1, provider: "payments", mode: "5xx", ttlSec: 60 }).success, false);
     assert.equal(DevFaultData.safeParse({ faults: [{ provider: "chesscom", mode: "429", until: "2026-11-10T09:35:00.000Z" }] }).success, true);
     assert.equal(DevFaultData.safeParse({ faults: [{ provider: "chesscom", mode: "off", until: "2026-11-10T09:35:00.000Z" }] }).success, false);
   });

@@ -6,26 +6,56 @@
  */
 import {
   BILLING_PLANS,
+  LIFETIME_PRODUCT,
   formatPrice,
   monthlyEquivalentCents,
   yearlySavings,
 } from "./plans";
 import { COACH_LIMITS } from "./coach-limits";
+import { BILLING_PROVIDER_INFO } from "./providers/info";
 import { TRIAL_DAYS } from "./trial-rules";
 
 const SAVINGS = yearlySavings();
 const MONTHLY_PRICE = formatPrice(BILLING_PLANS.monthly.priceCents);
 const YEARLY_PRICE = formatPrice(BILLING_PLANS.yearly.priceCents);
 const YEARLY_PER_MONTH = formatPrice(monthlyEquivalentCents(BILLING_PLANS.yearly));
+/** "$200": the one-time lifetime price. */
+export const LIFETIME_PRICE = formatPrice(LIFETIME_PRODUCT.priceCents);
 
 export const SUPPORT_EMAIL = "hello@playchess.tech";
 
 /**
- * The money-back guarantee, in days (owner decision, phase-11 interface check R0.7): the pricing FAQ, the Help billing
- * answer and the Terms all say 15 days. The pre-v3 pages (NEXT_PUBLIC_PUBLIC_V3 off) keep their own wording until the
- * post-flip cleanup deletes them.
+ * The money-back guarantee, in days (owner decision, phase-11 interface check R0.7, confirmed with the billing provider
+ * move): a full refund on request within this many days of the first paid charge of a membership (a trial's conversion,
+ * or a purchase without a trial, lifetime included), once per person. Every page that mentions it (pricing FAQ, Help,
+ * Terms, the membership screens, the pre-v3 pages) reads this one constant.
  */
 export const MONEY_BACK_DAYS = 15;
+
+/** The guarantee in one sentence (Help, the pricing FAQ and the membership screens agree with the Terms' definition). */
+export const MONEY_BACK_SENTENCE = `A full refund within ${MONEY_BACK_DAYS} days of your first payment, once per person: write to ${SUPPORT_EMAIL}.`;
+
+/**
+ * The tax line next to every price list. The provider is the merchant of record and prices are shown exactly as charged:
+ * tax included (`BILLING_PROVIDER_INFO.pricesIncludeTax`), else added at checkout.
+ */
+export const PRICES_TAX_LINE = BILLING_PROVIDER_INFO.pricesIncludeTax ? "Prices in USD, tax included." : "Prices in USD, plus tax where applicable.";
+
+/** The lifetime offer (pricing page, membership card): one price, paid once, no renewals and no trial. */
+export const LIFETIME_COPY = {
+  label: LIFETIME_PRODUCT.label,
+  price: LIFETIME_PRICE,
+  per: "once",
+  /** "Pay once. Yours for life. No renewals." */
+  pitch: `${LIFETIME_PRODUCT.billingNote} No renewals.`,
+  /** Under the CTA for a visitor who could start a trial instead. */
+  noTrial: `No free trial; the ${MONEY_BACK_DAYS}-day money-back guarantee applies.`,
+  cta: `Get lifetime · ${LIFETIME_PRICE}`,
+  /** A member who already holds it: no buy buttons. */
+  owned: "You have lifetime access",
+  /** An entitled subscriber: what happens to the subscription (DESIGN "Lifetime": cancelled now, unused days refunded). */
+  switchNote: "Your subscription ends when you switch; unused days of your last payment are refunded.",
+} as const;
 
 /** What every Coaching member gets. Pre-v3 pricing card and subscriber view, and the activation aside (P4). */
 export const PLAN_FEATURES: string[] = [
@@ -64,8 +94,8 @@ export function trialChargeDate(now: Date = new Date()): Date {
   return new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
 }
 
-/** The pre-v3 pricing card's guarantee line (NEXT_PUBLIC_PUBLIC_V3 off only; the v3 pages say MONEY_BACK_DAYS). */
-export const MONEY_BACK_COPY = "30-day money-back guarantee. Cancel anytime.";
+/** The pre-v3 pricing card's guarantee line (NEXT_PUBLIC_PUBLIC_V3 off only). */
+export const MONEY_BACK_COPY = `${MONEY_BACK_DAYS}-day money-back guarantee. Cancel anytime.`;
 
 export interface FaqItem {
   question: string;
@@ -79,14 +109,14 @@ export interface SalesFaq extends FaqItem {
 
 /**
  * The pricing questions (V3Pricing, V3iPadPricing: four `<details>` in two columns). The single source for the v3
- * pricing page, its FAQPage JSON-LD and the Help center's Billing topic (phase-11 plan S2). Provider-neutral: the
- * payment answer never names the payment provider (it is changing; no provider copy on the public site).
+ * pricing page, its FAQPage JSON-LD and the Help center's Billing topic (phase-11 plan S2). The payment answer names the
+ * merchant of record through `BILLING_PROVIDER_INFO` (never a hard-coded provider name).
  */
 export const SALES_FAQS: SalesFaq[] = [
   {
     id: "cancel",
     question: "Can I cancel any time?",
-    answer: `Yes. You keep access until the end of the period you paid for, and you can resume before then. New memberships have a ${MONEY_BACK_DAYS}-day money-back guarantee: write to ${SUPPORT_EMAIL} to ask for a refund.`,
+    answer: `Yes. You keep access until the end of the period you paid for, and you can resume before then. New memberships have a ${MONEY_BACK_DAYS}-day money-back guarantee: a full refund within ${MONEY_BACK_DAYS} days of your first payment, once per person. Write to ${SUPPORT_EMAIL} to ask for it.`,
   },
   {
     id: "trial",
@@ -96,12 +126,12 @@ export const SALES_FAQS: SalesFaq[] = [
   {
     id: "payment",
     question: "Who handles payment?",
-    answer: "Checkout runs on our payment provider's secure page. We never see your card number.",
+    answer: `Checkout runs on the secure page of ${BILLING_PROVIDER_INFO.displayName}, our merchant of record: it takes the payment and handles sales tax and VAT. ${PRICES_TAX_LINE} We never see your card number.`,
   },
   {
     id: "switch",
     question: "Switching monthly ↔ yearly?",
-    answer: "Upgrading to yearly applies now, prorated. Moving to monthly starts at your renewal date.",
+    answer: `Upgrading to yearly applies now, prorated. Moving to monthly starts at your renewal date. Lifetime (${LIFETIME_PRICE} once) ends your subscription at once and refunds the unused days of your last payment.`,
   },
 ];
 
@@ -163,7 +193,7 @@ export const LANDING_PRICE_NOTES = {
   yearly: `About ${YEARLY_PER_MONTH} a month, billed once a year.`,
 } as const;
 
-/** "−16%": the yearly saving as the toggle and the yearly card print it. */
+/** "−17%": the yearly saving as the toggle and the yearly card print it (from yearlySavings(), never hard-coded). */
 export const YEARLY_SAVING_LABEL = `−${SAVINGS.percent}%`;
 
 /**
@@ -173,7 +203,7 @@ export const YEARLY_SAVING_LABEL = `−${SAVINGS.percent}%`;
 export const LEGACY_SALES_FAQS: FaqItem[] = [
   {
     question: "How much does ReplayChess cost?",
-    answer: `Coaching is ${MONTHLY_PRICE} per month, or ${YEARLY_PRICE} per year. Yearly billing works out to ${YEARLY_PER_MONTH} a month and saves ${SAVINGS.percent}% compared with paying monthly.`,
+    answer: `Coaching is ${MONTHLY_PRICE} per month, or ${YEARLY_PRICE} per year. Yearly billing works out to ${YEARLY_PER_MONTH} a month and saves ${SAVINGS.percent}% compared with paying monthly. Or pay ${LIFETIME_PRICE} once for lifetime access, with no renewals.`,
   },
   {
     question: "Is there a free trial?",
@@ -181,12 +211,12 @@ export const LEGACY_SALES_FAQS: FaqItem[] = [
   },
   {
     question: "Do you offer refunds?",
-    answer: `New subscriptions have a 30-day money-back guarantee under the ReplayChess Terms of Service. Contact ${SUPPORT_EMAIL} to request a refund.`,
+    answer: `New memberships have a ${MONEY_BACK_DAYS}-day money-back guarantee under the ReplayChess Terms of Service: a full refund within ${MONEY_BACK_DAYS} days of your first payment, once per person. Contact ${SUPPORT_EMAIL} to request it.`,
   },
   {
     question: "What does Coaching include?",
     answer:
-      "Coaching analyses your Chess.com games, finds the mistakes you keep repeating, turns them into daily puzzles, builds your Weakness Profile, and lets you ask the coach about any move. Monthly and yearly members get the same features.",
+      "Coaching analyses your Chess.com games, finds the mistakes you keep repeating, turns them into daily puzzles, builds your Weakness Profile, and lets you ask the coach about any move. Monthly, yearly and lifetime members get the same features.",
   },
   {
     question: "Is there a free version?",
@@ -217,7 +247,7 @@ export const SUBSCRIBER_FAQS: FaqItem[] = [
   },
   {
     question: "Can I get a refund?",
-    answer: `New subscriptions have a 30-day money-back guarantee under the ReplayChess Terms of Service. Contact ${SUPPORT_EMAIL} to request a refund.`,
+    answer: `New memberships have a ${MONEY_BACK_DAYS}-day money-back guarantee under the ReplayChess Terms of Service: a full refund within ${MONEY_BACK_DAYS} days of your first payment, once per person. Contact ${SUPPORT_EMAIL} to request it.`,
   },
   {
     question: "What happens when my trial ends?",

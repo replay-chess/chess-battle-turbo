@@ -43,9 +43,14 @@ jobs:
       CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_CLERK_SIGN_IN_URL: /sign-in
-      DODO_PAYMENTS_ENVIRONMENT: test_mode
-      DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-      DODO_PAYMENTS_RETURN_URL: http://localhost:3000/pricing?checkout=success
+      # No real payment traffic: the billing fake (playwright.config.ts points the web at it), a dummy token.
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
+      POLAR_API_BASE_URL: http://127.0.0.1:4010/polar
+      POLAR_PRODUCT_ID_MONTHLY: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e1
+      POLAR_PRODUCT_ID_YEARLY: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e2
+      POLAR_PRODUCT_ID_LIFETIME: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e3
+      BILLING_RETURN_ORIGIN: http://localhost:3000
       E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
       E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
       E2E_USER_B_EMAIL: ${{ secrets.E2E_USER_B_EMAIL }}
@@ -93,11 +98,11 @@ jobs:
         run: pnpm --filter web exec playwright install --with-deps chromium
       - name: Random webhook signing keys for this run
         run: |
-          dodo="whsec_$(openssl rand -base64 32)"
+          billing="whsec_$(openssl rand -base64 32)"
           clerk="whsec_$(openssl rand -base64 32)"
-          echo "::add-mask::$dodo"
+          echo "::add-mask::$billing"
           echo "::add-mask::$clerk"
-          echo "DODO_PAYMENTS_WEBHOOK_KEY=$dodo" >> "$GITHUB_ENV"
+          echo "POLAR_WEBHOOK_SECRET=$billing" >> "$GITHUB_ENV"
           echo "CLERK_WEBHOOK_SIGNING_SECRET=$clerk" >> "$GITHUB_ENV"
       - name: Random socket keys for this run (web ↔ socket token and HMAC rings)
         run: |

@@ -35,6 +35,7 @@ import { openSealed } from "@repo/domain/account/seal";
 import { patchPreferences } from "@repo/domain/prefs/patchPreferences";
 import { perfFixtures, runPerfSeed } from "@repo/db/seed/perf-archive";
 import { writeFixtures } from "@repo/db/seed/writer";
+import { createMemoryProvider } from "@/lib/billing/providers/memory";
 import { installTestDeps } from "../helpers/route-harness";
 import { weaknessWorld, type Member } from "../api/weakness-world";
 
@@ -91,7 +92,7 @@ describe("P10 account deletion (Postgres)", { skip: url ? false : "TEST_DATABASE
     // Seams: the flag, the provider, Clerk, the kick, the server events, the player purge.
     const [profile, billing, deletion, kick, telemetry, dispatch] = await Promise.all([
       import("@/lib/services/profile"),
-      import("@/lib/billing/dodo-api"),
+      import("@/lib/billing/providers"),
       import("@/lib/services/account-deletion"),
       import("@/lib/services/analysis/kick"),
       import("@/lib/account/telemetry.server"),
@@ -100,11 +101,9 @@ describe("P10 account deletion (Postgres)", { skip: url ? false : "TEST_DATABASE
     restores.push(profile.setAccountV3Flag(async () => true));
     restores.push(dispatch.setAccountV3Check(async () => true));
     restores.push(profile.setPlayerPurger({ page: (t) => void purged.push(`page:${t}`), cdn: async (t) => void purged.push(`cdn:${t}`) }));
-    restores.push(
-      billing.setDodoApi({
-        cancelNow: async (id: string) => void cancelled.push(id),
-      } as unknown as Parameters<typeof billing.setDodoApi>[0]),
-    );
+    const provider = createMemoryProvider();
+    provider.cancelNow = async (id) => void cancelled.push(id);
+    restores.push(billing.setBillingProviderForTests(provider));
     restores.push(deletion.setClerkUserDeleter(async (id) => void clerkDeleted.push(id)));
     restores.push(
       kick.setKickTransport(async (_u, init) => {
@@ -119,7 +118,7 @@ describe("P10 account deletion (Postgres)", { skip: url ? false : "TEST_DATABASE
     username = (await assignGeneratedUsername(U.id, { displayName: "Del Member", now }))!;
     assert.ok(username, "U got a username");
     await db.$executeRaw(Prisma.sql`UPDATE users SET "trialStartedAt" = now() - interval '40 days', "trialEndsAt" = now() - interval '33 days',
-        "subscriptionId" = ${`sub_del_${U.ref}`}, "subscriptionStatus" = 'active', "dodoCustomerId" = ${`cus_del_${U.ref}`},
+        "subscriptionId" = ${`sub_del_${U.ref}`}, "subscriptionStatus" = 'active', "billingCustomerId" = ${`cus_del_${U.ref}`},
         "currentPeriodEnd" = now() + interval '20 days' WHERE id = ${U.id}`);
 
     // Shared games, O's bank, U's snapshot.
@@ -357,8 +356,8 @@ describe("P10 account deletion (Postgres)", { skip: url ? false : "TEST_DATABASE
 
     // The outbox row, its job, the audit row.
     const row = (
-      await db.$queryRaw<{ userRefHash: string; emailHash: string; clerkUserId: string | null; dodoSubscriptionId: string | null; emailEnc: Uint8Array | null; r2Prefixes: string[]; posthogDistinctId: string | null; source: string; steps: Record<string, { status: string }> }[]>(
-        Prisma.sql`SELECT "userRefHash", "emailHash", "clerkUserId", "dodoSubscriptionId", "emailEnc", "r2Prefixes", "posthogDistinctId", source, steps FROM account_deletions WHERE id = ${deletionId}`,
+      await db.$queryRaw<{ userRefHash: string; emailHash: string; clerkUserId: string | null; billingSubscriptionId: string | null; emailEnc: Uint8Array | null; r2Prefixes: string[]; posthogDistinctId: string | null; source: string; steps: Record<string, { status: string }> }[]>(
+        Prisma.sql`SELECT "userRefHash", "emailHash", "clerkUserId", "billingSubscriptionId", "emailEnc", "r2Prefixes", "posthogDistinctId", source, steps FROM account_deletions WHERE id = ${deletionId}`,
       )
     )[0]!;
     assert.equal(row.userRefHash, userRefHash(U.ref, PEPPER));
@@ -366,7 +365,7 @@ describe("P10 account deletion (Postgres)", { skip: url ? false : "TEST_DATABASE
     assert.equal(row.source, "user");
     assert.equal(row.posthogDistinctId, U.ref);
     assert.deepEqual(row.r2Prefixes, [`avatars/${U.ref}/`, `exports/${U.ref}/`]);
-    assert.equal(row.dodoSubscriptionId, `sub_del_${U.ref}`);
+    assert.equal(row.billingSubscriptionId, `sub_del_${U.ref}`);
     assert.ok(row.clerkUserId);
     assert.equal(openSealed(row.emailEnc!, [{ kid: "t1", key: KEY }]), U.email, "the sealed address opens with ACCOUNT_DATA_KEYS");
     assert.deepEqual(
@@ -399,12 +398,12 @@ describe("P10 account deletion (Postgres)", { skip: url ? false : "TEST_DATABASE
     assert.deepEqual(cancelled, [`sub_del_${U.ref}`], "the subscription is cancelled through the provider seam");
     assert.equal(clerkDeleted.length, 1, "the Clerk delete goes through the seam (never a real Clerk call)");
     const after1 = (
-      await db.$queryRaw<{ clerkUserId: string | null; dodoSubscriptionId: string | null; steps: Record<string, { status: string; attempts: number }> }[]>(
-        Prisma.sql`SELECT "clerkUserId", "dodoSubscriptionId", steps FROM account_deletions WHERE id = ${deletionId}`,
+      await db.$queryRaw<{ clerkUserId: string | null; billingSubscriptionId: string | null; steps: Record<string, { status: string; attempts: number }> }[]>(
+        Prisma.sql`SELECT "clerkUserId", "billingSubscriptionId", steps FROM account_deletions WHERE id = ${deletionId}`,
       )
     )[0]!;
     assert.equal(after1.clerkUserId, null);
-    assert.equal(after1.dodoSubscriptionId, null);
+    assert.equal(after1.billingSubscriptionId, null);
     assert.equal(after1.steps.billing_cancel!.status, "done");
     assert.equal(after1.steps.billing_cancel!.attempts, 1);
     assert.equal(after1.steps.clerk_delete!.status, "done");

@@ -23,8 +23,8 @@ import { formatShellDate, paymentIssueStateOf } from "../shell/shell-user";
 const DAY_MS = 86_400_000;
 
 /**
- * Kill switch for the paywall: BILLING_PAYWALL=off lets every signed-in user play (for example while the Dodo
- * products are being configured). Re-exported by lib/auth/require-subscription.ts, its historical home.
+ * Kill switch for the paywall: BILLING_PAYWALL=off lets every signed-in user play (for example while the billing
+ * provider's products are being configured). Re-exported by lib/auth/require-subscription.ts, its historical home.
  */
 export function isPaywallEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
   return env.BILLING_PAYWALL?.toLowerCase() !== "off";
@@ -47,7 +47,7 @@ export type MembershipRecord = EntitlementRecord &
   TrialColumns & {
     /** Prisma `Role` ("USER" | "ADMIN"). */
     role: string;
-    dodoCustomerId: string | null;
+    billingCustomerId: string | null;
   };
 
 export type MembershipOptions = {
@@ -109,12 +109,12 @@ export function neverPaidOf(record: Pick<EntitlementRecord, "subscriptionId" | "
 }
 
 /**
- * The contract's `entitlement` from a billing summary (plan §7.3, §8.2). `dodoCustomerId` decides `hasBillingPortal`;
+ * The contract's `entitlement` from a billing summary (plan §7.3, §8.2). `billingCustomerId` decides `hasBillingPortal`;
  * `role` and `paywallEnabled` decide `member`.
  */
 export function entitlementOf(
   summary: EntitlementSummary,
-  facts: { role: string; dodoCustomerId: string | null; now: Date; paywallEnabled: boolean },
+  facts: { role: string; billingCustomerId: string | null; now: Date; paywallEnabled: boolean },
 ): Entitlement {
   const isAdmin = facts.role === "ADMIN";
   const status = summary.status && CONTRACT_STATUSES.has(summary.status) ? (summary.status as SubscriptionStatus) : null;
@@ -138,7 +138,7 @@ export function entitlementOf(
       eligible: !summary.trial.used && !summary.subscriptionId,
     },
     paymentIssue: paymentIssueOf(summary, facts.now),
-    hasBillingPortal: Boolean(facts.dodoCustomerId),
+    hasBillingPortal: Boolean(facts.billingCustomerId),
   };
 }
 
@@ -149,7 +149,7 @@ export function membershipOf(record: MembershipRecord, options: MembershipOption
     summary,
     entitlement: entitlementOf(summary, {
       role: record.role,
-      dodoCustomerId: record.dodoCustomerId,
+      billingCustomerId: record.billingCustomerId,
       now: options.now,
       paywallEnabled: options.paywallEnabled,
     }),

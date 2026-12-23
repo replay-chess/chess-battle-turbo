@@ -1,7 +1,7 @@
 /**
  * Cron task `trial-ledger-sweep` (phase-04 plan §8.4.4, §11.2; FIX-2, billing review round 2): the backstop of the
  * trial-ledger write. The ledger row is written by the entitlement fan-out (lib/billing/fanout.ts step 3) inside
- * `after()`, and a fan-out step that fails is only logged: the webhook was already answered `applied`, so Dodo never
+ * `after()`, and a fan-out step that fails is only logged: the webhook was already answered `applied`, so the provider never
  * redelivers, and the trial was never recorded. A Gmail dot / +tag variant of the email (or, after P10's hard deletion,
  * the same email) could then take a second trial. Imports and the analysis backlog have backstops; the ledger had none.
  *

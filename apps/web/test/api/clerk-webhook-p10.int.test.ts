@@ -5,7 +5,8 @@
  *   - `user.created`: P1 provisions the row, then the §8.6 generated username and the display name from the Clerk name;
  *   - `user.updated` with a new verified primary email: P1 writes it; P10 adds one `account.email_changed` audit row
  *     (no address in it), the `email_changed` ACCOUNT email (email only) and, in `after()`, the provider customer's email
- *     through the seam — a provider failure leaves a DODO_CUSTOMER_SYNC job (`dodocust:<userId>`) for the worker;
+ *     through the provider registry (the in-memory adapter) — a provider failure leaves a BILLING_CUSTOMER_SYNC job
+ *     (`billingcust:<userId>`) for the worker;
  *   - `user.deleted`: the hard delete (`source = clerk`, the Clerk step skipped), idempotent on a redelivery.
  * With the flag off each event is exactly P1's (no username, no audit/email/job, a soft `isActive = false`).
  * Skipped unless TEST_DATABASE_URL is set. Never Neon.
@@ -15,6 +16,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { Prisma, PrismaClient } from "@repo/db";
+import { createMemoryProvider } from "@/lib/billing/providers/memory";
 import { installTestDeps } from "../helpers/route-harness";
 import { runId } from "./players-world";
 
@@ -43,7 +45,7 @@ describe("P10 Clerk webhook (Postgres)", { skip: url ? false : "TEST_DATABASE_UR
     const [hook, dispatch, billing, profile, kick] = await Promise.all([
       import("@/lib/account/clerk-webhook.server"),
       import("@/lib/notify/dispatch-policy.server"),
-      import("@/lib/billing/dodo-api"),
+      import("@/lib/billing/providers"),
       import("@/lib/services/profile"),
       import("@/lib/services/analysis/kick"),
     ]);
@@ -51,15 +53,12 @@ describe("P10 Clerk webhook (Postgres)", { skip: url ? false : "TEST_DATABASE_UR
     restores.push(dispatch.setAccountV3Check(async () => flag));
     restores.push(profile.setPlayerPurger({ page: () => undefined, cdn: async () => undefined }));
     restores.push(kick.setKickTransport(async () => new Response(JSON.stringify({ draining: false, nextRunAt: null }), { status: 202 })));
-    restores.push(
-      billing.setDodoApi({
-        deferRenewal: async () => undefined,
-        updateCustomerEmail: async (customerId: string, email: string) => {
-          if (providerFails) throw Object.assign(new Error("provider down"), { status: 503 });
-          customerEmails.push([customerId, email]);
-        },
-      } as unknown as Parameters<typeof billing.setDodoApi>[0]),
-    );
+    const provider = createMemoryProvider();
+    provider.updateCustomerEmail = async (customerId, email) => {
+      if (providerFails) throw new Error("provider down");
+      customerEmails.push([customerId, email]);
+    };
+    restores.push(billing.setBillingProviderForTests(provider));
     restores.push(installTestDeps({}).restore);
   });
 
@@ -127,7 +126,7 @@ describe("P10 Clerk webhook (Postgres)", { skip: url ? false : "TEST_DATABASE_UR
   it("user.updated: a new verified email → audit (no address), email_changed email, customer email via the seam; a failure queues the sync job", async () => {
     const id = `user_p10wh_on_${run}`;
     const row = (await userRow(id))!;
-    await db.$executeRaw(Prisma.sql`UPDATE users SET "dodoCustomerId" = ${`cus_wh_${run}`} WHERE id = ${row.id}`);
+    await db.$executeRaw(Prisma.sql`UPDATE users SET "billingCustomerId" = ${`cus_wh_${run}`} WHERE id = ${row.id}`);
     const next = `wh-new-${run}@example.test`;
     await deliver("user.updated", payload(id, next, "Kira", "Okafor"), `msg_upd_${run}`);
     assert.equal((await userRow(id))!.email, next);
@@ -148,9 +147,9 @@ describe("P10 Clerk webhook (Postgres)", { skip: url ? false : "TEST_DATABASE_UR
     await deliver("user.updated", payload(id, third, "Kira", "Okafor"));
     providerFails = false;
     const jobs = await db.$queryRaw<{ dedupeKey: string; status: string }[]>(
-      Prisma.sql`SELECT "dedupeKey", status::text AS status FROM jobs WHERE kind = 'DODO_CUSTOMER_SYNC' AND "userId" = ${row.id}`,
+      Prisma.sql`SELECT "dedupeKey", status::text AS status FROM jobs WHERE kind = 'BILLING_CUSTOMER_SYNC' AND "userId" = ${row.id}`,
     );
-    assert.deepEqual(jobs, [{ dedupeKey: `dodocust:${row.id}`, status: "QUEUED" }]);
+    assert.deepEqual(jobs, [{ dedupeKey: `billingcust:${row.id}`, status: "QUEUED" }]);
 
     // An update that does not change the email adds nothing.
     await deliver("user.updated", payload(id, third, "Kira", "O."));

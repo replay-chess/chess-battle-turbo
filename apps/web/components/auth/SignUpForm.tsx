@@ -39,7 +39,7 @@ export type SignUpFormProps = {
   /** `unsafeMetadata` from the allowlisted `?source` and `?plan` (lib/auth/signup-source.ts). */
   metadata: SignUpMetadata;
   initialEmail: string;
-  /** "7 days free, then $4.99 a month or $50 a year. …" from the billing constants. */
+  /** "7 days free, then $5 a month or $50 a year. …" from the billing constants. */
   priceLine: string;
   /** "Use a different email" came back here. */
   changeEmail: boolean;

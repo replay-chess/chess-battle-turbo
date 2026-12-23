@@ -1,5 +1,5 @@
 // INT-P3 `POST /api/internal/billing/customer-sync` (phase-10 plan §7.1, §7.5 Clerk `user.updated`, §7.8
-// DODO_CUSTOMER_SYNC): the worker retries a failed email push to the payment provider's customer; the provider key
+// BILLING_CUSTOMER_SYNC): the worker retries a failed email push to the payment provider's customer; the provider key
 // lives on the web, so the worker (kid `wk`, lib/auth/internal-worker.ts) asks here. `done`, or `skipped` without a
 // billing customer; 502 when the provider fails (the job retries, 5 attempts).
 import { accountEndpoints } from "@repo/contracts/http/registry";

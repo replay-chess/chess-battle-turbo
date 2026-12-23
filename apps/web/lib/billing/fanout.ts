@@ -38,7 +38,7 @@ export type FanoutInput = {
 export type FanoutUser = {
   role: string;
   email: string;
-  dodoCustomerId: string | null;
+  billingCustomerId: string | null;
   subscriptionUpdatedAt: Date | null;
   trialStartedAt: Date | null;
   membershipEndedAt: Date | null;
@@ -69,7 +69,11 @@ export interface FanoutDeps {
   releaseBacklog(userId: bigint): Promise<{ queued: number; slices: number }>;
   setMembershipEnded(userId: bigint, at: Date): Promise<void>;
   clearPendingCheckout(userId: bigint): Promise<void>;
-  capture(event: "trial_started" | "subscription_activated", props: { plan_interval: "month" | "year"; source: EventSource }, distinctId: string): Promise<void>;
+  capture(
+    event: "trial_started" | "subscription_activated",
+    props: { plan_interval?: "month" | "year"; plan?: "monthly" | "yearly" | "lifetime"; source: EventSource },
+    distinctId: string,
+  ): Promise<void>;
   /** The wire Entitlement for the emit (membership.ts entitlementOf with the env's paywall switch). */
   toWire(after: EntitlementSummary, user: FanoutUser, now: Date): EntitlementChangedEvent["entitlement"];
   log(level: "info" | "warn", message: string, context: Record<string, string | number>): void;
@@ -131,6 +135,12 @@ function eventSource(raw: string | null): EventSource {
 
 function intervalOf(s: EntitlementSummary): "month" | "year" {
   return s.interval === "year" ? "year" : "month";
+}
+
+/** The event's plan props: a lifetime purchase has a plan but no interval. */
+function planProps(s: EntitlementSummary): { plan_interval?: "month" | "year"; plan?: "monthly" | "yearly" | "lifetime" } {
+  if (s.planKey === "lifetime") return { plan: "lifetime" };
+  return { plan_interval: intervalOf(s), ...(s.planKey === "monthly" || s.planKey === "yearly" ? { plan: s.planKey } : {}) };
 }
 
 /** The fan-out. Never throws; returns the steps that ran (and failed) for logs and tests. */
@@ -197,7 +207,7 @@ export async function onEntitlementApplied(
       d.log("info", "[billing] import backlog released", { user: String(input.userId), games: released.queued, slices: released.slices });
     });
     await step("subscription_activated", () =>
-      d.capture("subscription_activated", { plan_interval: intervalOf(input.after), source: eventSource(u.lastCheckoutSource) }, input.userRef),
+      d.capture("subscription_activated", { ...planProps(input.after), source: eventSource(u.lastCheckoutSource) }, input.userRef),
     );
   }
 
@@ -211,7 +221,7 @@ export async function onEntitlementApplied(
 }
 
 /**
- * The webhook's non-snapshot effects (plan 7.5.3), run in `after()` by the Dodo route:
+ * The webhook's non-snapshot effects (plan 7.5.3), run in `after()` by the billing webhook route:
  * - a recorded payment failure → `entitlement:changed {paymentFailed: true}` so an open activation page refetches and
  *   turns `failed` at once;
  * - a paid charge for a user whose initial import backlog was never released → the backlog release (idempotent).
@@ -285,7 +295,7 @@ export async function onPaymentEffects(
 // ── Production dependencies ──────────────────────────────────────────────────────────────────────────────────────
 
 /** The fan-out's read: the user and the handles of every link (for the ledger), one statement. */
-export const FANOUT_USER_SQL = `SELECT u.role::text AS role, u.email, u."dodoCustomerId", u."subscriptionUpdatedAt", u."trialStartedAt",
+export const FANOUT_USER_SQL = `SELECT u.role::text AS role, u.email, u."billingCustomerId", u."subscriptionUpdatedAt", u."trialStartedAt",
        u."membershipEndedAt", u."lastCheckoutSource",
        COALESCE((SELECT json_agg(json_build_object('provider', lower(la.provider::text), 'usernameLower', la."usernameLower",
                                                    'verified', la."verifiedAt" IS NOT NULL) ORDER BY la.id)
@@ -391,5 +401,5 @@ async function defaultFanoutDeps(): Promise<FanoutDeps> {
 
 /** membership.ts entitlementOf with this deployment's paywall switch (the same DTO GET /api/me sends). */
 function wireEntitlement(after: EntitlementSummary, user: FanoutUser, now: Date): EntitlementChangedEvent["entitlement"] {
-  return entitlementOf(after, { role: user.role, dodoCustomerId: user.dodoCustomerId, now, paywallEnabled: isPaywallEnabled() });
+  return entitlementOf(after, { role: user.role, billingCustomerId: user.billingCustomerId, now, paywallEnabled: isPaywallEnabled() });
 }

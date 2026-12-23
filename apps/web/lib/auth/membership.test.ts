@@ -17,13 +17,13 @@ const NOW = new Date("2026-11-05T12:00:00.000Z");
 const H = 3_600_000;
 const DAY = 24 * H;
 const at = (ms: number) => new Date(NOW.getTime() + ms);
-const catalog = { monthly: "pdt_m", yearly: "pdt_y", legacy: ["pdt_old"] };
+const catalog = { monthly: "pdt_m", yearly: "pdt_y", lifetime: "pdt_life" };
 const opts = { now: NOW, paywallEnabled: true, catalog };
 
 function record(overrides: Partial<MembershipRecord> = {}): MembershipRecord {
   return {
     role: "USER",
-    dodoCustomerId: null,
+    billingCustomerId: null,
     plan: null,
     planInterval: null,
     subscriptionId: null,
@@ -71,13 +71,19 @@ describe("entitlementOf", () => {
     assert.equal(membershipOf(record(), { ...opts, paywallEnabled: false }).entitlement.member, true);
     assert.equal(membershipOf(record(), opts).entitlement.member, false);
   });
-  it("legacy product → planKey legacy", () => {
-    assert.equal(membershipOf(sub({ subscriptionProductId: "pdt_old" }), opts).entitlement.planKey, "legacy");
+  it("lifetime product → planKey lifetime, a member with no renewal date; an unknown product → no plan key", () => {
+    const life = membershipOf(sub({ subscriptionProductId: "pdt_life", planInterval: "lifetime", subscriptionId: "ord_1", currentPeriodEnd: null }), opts).entitlement;
+    assert.equal(life.planKey, "lifetime");
+    assert.equal(life.priceCents, 20000);
+    assert.equal(life.interval, null);
+    assert.equal(life.state, "member");
+    assert.equal(life.currentPeriodEnd, null);
+    assert.equal(membershipOf(sub({ subscriptionProductId: "pdt_old" }), opts).entitlement.planKey, null);
   });
   it("hasBillingPortal follows the customer id passed in (refresh links it)", () => {
     const summary = summarizeEntitlement(sub(), catalog, NOW);
-    assert.equal(entitlementOf(summary, { role: "USER", dodoCustomerId: null, now: NOW, paywallEnabled: true }).hasBillingPortal, false);
-    assert.equal(entitlementOf(summary, { role: "USER", dodoCustomerId: "cus", now: NOW, paywallEnabled: true }).hasBillingPortal, true);
+    assert.equal(entitlementOf(summary, { role: "USER", billingCustomerId: null, now: NOW, paywallEnabled: true }).hasBillingPortal, false);
+    assert.equal(entitlementOf(summary, { role: "USER", billingCustomerId: "cus", now: NOW, paywallEnabled: true }).hasBillingPortal, true);
   });
   it("expired payment issue: failed / on_hold / past_due within 30 days of the period end, not entitled", () => {
     assert.equal(membershipOf(sub({ subscriptionStatus: "failed", currentPeriodEnd: at(-29 * DAY) }), opts).entitlement.paymentIssue?.state, "expired");

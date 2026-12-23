@@ -37,7 +37,7 @@ export const Entitlement = z.object({
   entitled: z.boolean(),
   /** BILLING_PAYWALL !== "off". */
   paywall: z.boolean(),
-  planKey: z.enum(["monthly", "yearly", "legacy"]).nullable(),
+  planKey: z.enum(["monthly", "yearly", "lifetime"]).nullable(),
   interval: z.enum(["month", "year"]).nullable(),
   priceCents: z.number().int().nullable(),
   status: SubscriptionStatus.nullable(),

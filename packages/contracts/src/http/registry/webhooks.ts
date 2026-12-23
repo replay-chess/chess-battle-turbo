@@ -2,17 +2,17 @@ import { defineEndpoint } from "../endpoint";
 import { WebhookAckData } from "../webhooks";
 
 export const webhookEndpoints = {
-  /** A8. Standard Webhooks signature; deduped on webhook-id; compare-and-set apply. */
-  dodo: defineEndpoint({
-    id: "webhook.dodo",
+  /** A8. The payment provider's events: Standard Webhooks signature; deduped on webhook-id; compare-and-set apply. */
+  billing: defineEndpoint({
+    id: "webhook.billing",
     method: "POST",
-    path: "/api/webhook/dodo-payments",
+    path: "/api/webhook/billing",
     auth: "webhook",
     class: "WH",
     cache: "no-store",
     maxBodyBytes: 262_144,
     response: WebhookAckData,
-    summary: "Dodo Payments subscription and payment events",
+    summary: "Payment provider subscription, order, refund and dispute events",
   }),
   /** A7. Svix signature; user.created, user.updated, user.deleted. */
   clerk: defineEndpoint({

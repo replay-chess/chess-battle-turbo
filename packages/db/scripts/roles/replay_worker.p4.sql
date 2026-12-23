@@ -7,7 +7,7 @@
 --
 -- Guarded: without a replay_worker role it changes nothing and says so. Idempotent. Least privilege, as P3's file:
 --   * users: SELECT on the columns the entitlement check and the schedule read (status, period end, trial dates,
---     role, time zone), never email, googleId, dodoCustomerId or subscriptionId;
+--     role, time zone), never email, googleId, billingCustomerId or subscriptionId;
 --   * games / game_players: INSERT on exactly the batch writer's columns (8.8; never pgn, gameData, meta, openingId),
 --     UPDATE on the player ids the conflict arm fills; NO DELETE: the purge runs through import_purge_batch()
 --     (SECURITY DEFINER, IMPORTED rows only), so M3's "the worker cannot delete games" stays true;
@@ -79,12 +79,12 @@ REVOKE ALL ON FUNCTION import_purge_marked_batch(bigint, "GameSource", integer) 
 
 \set QUIET off
 SELECT check_name, ok FROM (
-  SELECT 'reads the entitlement columns, never email, googleId, dodoCustomerId or subscriptionId' AS check_name,
+  SELECT 'reads the entitlement columns, never email, googleId, billingCustomerId or subscriptionId' AS check_name,
          has_column_privilege('replay_worker', 'public.users', 'subscriptionStatus', 'SELECT')
          AND has_column_privilege('replay_worker', 'public.users', 'timeZone', 'SELECT')
          AND NOT has_column_privilege('replay_worker', 'public.users', 'email', 'SELECT')
          AND NOT has_column_privilege('replay_worker', 'public.users', 'googleId', 'SELECT')
-         AND NOT has_column_privilege('replay_worker', 'public.users', 'dodoCustomerId', 'SELECT')
+         AND NOT has_column_privilege('replay_worker', 'public.users', 'billingCustomerId', 'SELECT')
          AND NOT has_column_privilege('replay_worker', 'public.users', 'subscriptionId', 'SELECT') AS ok
   UNION ALL
   SELECT 'runs an import (accounts, cursors, runs, sequences)',

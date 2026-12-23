@@ -66,7 +66,7 @@ export type DeletionBlocker = (typeof DELETION_BLOCKERS)[number];
 export const DELETED_PLAYER_NAME = "Deleted player";
 export const DELETION_SOURCES = ["user", "clerk", "admin"] as const;
 export type DeletionSource = (typeof DELETION_SOURCES)[number];
-/** The outbox steps of `ACCOUNT_PURGE`, in order. The plan's `dodo_cancel` is `billing_cancel` (provider-neutral; the provider moves). */
+/** The outbox steps of `ACCOUNT_PURGE`, in order. `billing_cancel` ends the subscription at the payment provider (provider-neutral). */
 export const PURGE_STEPS = ["billing_cancel", "clerk_delete", "lichess_revoke", "r2_delete", "posthog_delete", "confirmation_email"] as const;
 export type PurgeStep = (typeof PURGE_STEPS)[number];
 export const PURGE_STEP_STATUSES = ["pending", "done", "skipped", "failed"] as const;

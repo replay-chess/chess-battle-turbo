@@ -1,5 +1,7 @@
 # Phase 9 detailed plan: Play hub, matchmaking, challenges, ratings
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: **final plan (revision 2)**, 2026-11-02, branch `dev` @ `0848b76`. Allocation: `SP/plan/allocation.md` §3 "P9" (15 dev-days, 20 boards, schema M9, contract C2). This file is the phase spec that allocation §1.1 item 8 asks for. Once approved, `docs/implementation-plan.md` links to it.
 
 Revision 2 folds in the five critiques (`SP/plan/critique-{coverage,consistency,feasibility,testing,api-perf}.md`). Every finding that concerns P9 is applied in place or rejected with a one-line reason in **Appendix A "Critique dispositions"**. Where the critiques disagree with each other (for example `endedAt` vs `playedAt`, static token vs HMAC), this spec follows the decision that **P2 revision 2** (`SP/plan/phase-02.md`, the shipping owner of those contracts) already took, and says so in §0.1.
@@ -99,14 +101,14 @@ The input documents sometimes disagree. This table records the choice made here,
 
 ### 1.3 Owner test script (dev: `https://replay-chess-dev-replaychess007-1069.vercel.app`, ego-browser)
 
-Users: A and B (shared members from A–P), R (non-member, never trialled), a throwaway `e2e-signup-<date>+clerk_test` email for the sign-up path (`E2E_CLERK_TEST_CODE`), Dodo test card `4242 4242 4242 4242`. The results go into `REPO/docs/qa/phase-09-signoff.md` (§12.0).
+Users: A and B (shared members from A–P), R (non-member, never trialled), a throwaway `e2e-signup-<date>+clerk_test` email for the sign-up path (`E2E_CLERK_TEST_CODE`), payment-provider test card `4242 4242 4242 4242`. The results go into `REPO/docs/qa/phase-09-signoff.md` (§12.0).
 
 1. **Hub.** Sign in as A → `/play`. The Online tab is selected by default. Switch Legend → Bot → Friend → Online with the mouse, then with keys `1`–`4`. On Legend, type "Kasparov": the list filters as you type. Type "zzz": "No legends match “zzz”" with **Clear Search**. On Bot, set the strength to 1600, reload, and it is still 1600. Open `/play` on a second device as A: still 1600 (synced prefs). Hover the bot chip: no "≈ · not yet calibrated" tooltip (WP-J).
 2. **Quick match.** Browser 1 = A, browser 2 = B. Both go to Online, 5+3, Legend position → **Find Opponent**. Both see "Searching", then "Match found · vs …", a 3-2-1 ring, then the game in the study phase on the same position with opposite colours. Open DevTools on A: no request to `/api/matchmaking/*`, and only one `/game/<ref>` document request.
 3. **Rating.** In that game B resigns after two moves each. A sees "Blitz 1184 → 1192 (+8)" (numbers vary) on the result card. Go to `/home`: the header shows the new Blitz rating. `/games`: the row shows the delta. Start a new rated game (A and B pair again after about 20 s, because the previous opponent is skipped until the range widens) and open the resign confirm: it states the points at stake.
 4. **No opponent.** A alone: Online, 3+2 → **Find Opponent**. At 0:20 the card says the range widened to ±200 and other Blitz time controls are accepted. At 1:00: "No opponent found" → **Play Against Bot** → a bot game from the same legend position.
 5. **Merge.** A queues 5+3, B queues 3+2 (both Legend). Nothing happens before 0:20; just after it, both get "Match found", and the card says "Blitz 5+3" plus "Matched on your opponent's time control" for B (A joined first, so A's preset wins).
-6. **Challenge, signed out.** A: Friend tab, 5+3, colour Black, Rated on → **Create Challenge Link**. Copy the link. In a private window (signed out) open it: the guest card with a marketing header, "martin_k challenges you" (A's name), **Sign In to Accept** and **New Here? Start a 7-Day Free Trial**. Pick the trial → sign up with the throwaway email → onboarding → Dodo test checkout → you land back on the same challenge card, signed in, as a member → **Accept Challenge**. Both windows open the game; A plays Black. A's share page switched to "Your friend joined" by itself.
+6. **Challenge, signed out.** A: Friend tab, 5+3, colour Black, Rated on → **Create Challenge Link**. Copy the link. In a private window (signed out) open it: the guest card with a marketing header, "martin_k challenges you" (A's name), **Sign In to Accept** and **New Here? Start a 7-Day Free Trial**. Pick the trial → sign up with the throwaway email → onboarding → payment-provider test checkout → you land back on the same challenge card, signed in, as a member → **Accept Challenge**. Both windows open the game; A plays Black. A's share page switched to "Your friend joined" by itself.
 7. **Challenge states.** As A, open your own link: "Share this link with a friend" (own link). As B, open an accepted link: "Someone else joined first" with **Watch the Game** (opens the game as a spectator). As A, create a link and cancel it; B opens it: "This game doesn't exist". Open a seeded expired code (`/join/SEEDEXP1`): unavailable. As R open any open link: the paywalled card with the trial copy.
 8. **Profile link.** As A open `/play/friend?opponent=@martin_k`: it lands on `/play?tab=friend&opponent=martin_k`, the opponent bar reads "? @martin_k · joins from your link", and the created share page says "Send this link to @martin_k".
 9. **Shared position.** As A open a reviewed game → a key moment → ⋯ → **Share Position** → note "Find what I missed" → **Create Link** → copy. As B open it: **Challenge a Friend** and **Play vs Bot** both work. As R: paywalled, no play buttons. Signed out: a public preview with the trial CTA. As A open your own share → **Stop Sharing** → B reloads: "This position isn't available" (HTTP 404), and the old OG image URL returns the generic image.
@@ -451,7 +453,7 @@ The board's prototype-only links ("Opponent joins in ~13 s · skip", "Opponent f
 
 **Layout.** Marketing header (ReplayChess · Coaching · Learn · Blog · Pricing · **Sign In** · **Start Free Trial**), then the same board column and card as §4.5. The own bar reads "KO You · White · 5:00" with a neutral avatar.
 
-**`logged_out` UI.** **Sign In to Accept martin_k's Challenge** (primary) → `/sign-in?redirect_url=/join/{code}`; **New Here? Start a 7-Day Free Trial** (secondary) → `/sign-up?redirect_url=/join/{code}&source=challenge`; note "You'll come straight back to this challenge." The return path: sign-up → onboarding (P4 keeps `redirect_url` in `sessionStorage['rc_onb_next']`) → plan step → Dodo trial checkout → `/checkout/activating` (P4) → Done forwards to `redirect_url` → this page in `default`. **The page never accepts automatically on return**: the challenge may have been taken meanwhile, and the invitee confirms.
+**`logged_out` UI.** **Sign In to Accept martin_k's Challenge** (primary) → `/sign-in?redirect_url=/join/{code}`; **New Here? Start a 7-Day Free Trial** (secondary) → `/sign-up?redirect_url=/join/{code}&source=challenge`; note "You'll come straight back to this challenge." The return path: sign-up → onboarding (P4 keeps `redirect_url` in `sessionStorage['rc_onb_next']`) → plan step → payment-provider trial checkout → `/checkout/activating` (P4) → Done forwards to `redirect_url` → this page in `default`. **The page never accepts automatically on return**: the challenge may have been taken meanwhile, and the invitee confirms.
 
 Guest variants: `unavailable` links **Find Another Game** to `/` (the landing page); `already_started` hides **Watch the Game** (members only) and shows **Sign In** instead.
 
@@ -641,7 +643,7 @@ A browser          socket (OCI)                               Neon              
 ```
 guest → GET /join/CODE (RSC, data cache hit, 0 DB) → logged_out
       → /sign-up?redirect_url=/join/CODE → Clerk → /onboarding?redirect_url=… (P4 keeps rc_onb_next)
-      → plan step → POST /api/checkout {returnPath:/join/CODE} → Dodo (test card) → /checkout/activating
+      → plan step → POST /api/checkout {returnPath:/join/CODE} → the payment provider (test card) → /checkout/activating
       → entitlement:changed → Done → /join/CODE (default) → POST /api/challenges/CODE/accept
       → 200 {gameRef} → /game/ref ;  after(): internalFetch(WS/internal/emit, challenge:accepted → user:creator)
 creator share page ← challenge:accepted → "Your friend joined" → /game/ref
@@ -1186,7 +1188,7 @@ Both statements run in the same slice, well inside P3's 60 s per-slice budget, a
 
 - `uqr` (unjs, MIT; pin an exact version at install and record the licence in `WEB/THIRD_PARTY.md`) for the QR SVG, dynamically imported on the share page only (≈ 5 kB gzip). If P1 adds the licence gate (`license-checker --failOn "AGPL;GPL"`, feasibility LIC-4), `uqr` passes it.
 - The Glicko-2 test vectors come from a permissively licensed Python implementation run offline; its name, version and licence are written in the fixture's header (§12.7). No code is copied from it, and no AGPL source (lila) is consulted (§8.6).
-- No new Clerk, Dodo, PostHog or Sentry configuration. The Clerk dev instance already accepts relative `redirect_url` paths.
+- No new Clerk, the payment provider, PostHog or Sentry configuration. The Clerk dev instance already accepts relative `redirect_url` paths.
 
 ---
 
@@ -1820,7 +1822,7 @@ Queue specs run on P2's per-worker fixture socket server with `TIMING_PROFILE=fa
 | `challenge-cap.spec.ts` `@p9` | leased `challenge-cap` | create 6 links | the oldest shows `cancelled`; the API shows 5 open |
 | `challenge-expiry.spec.ts` `@p9` | J | create through the API; move `expiresAt` into the past with the e2e DB fixture (`WEB/e2e/fixtures/db.ts`: Docker Postgres in CI, refuses any host outside `DEV_DB_HOSTS`) **before** the first view (expiry is compared with the database clock, so `x-rc-now` would not move it) | `/join/<code>` → `unavailable`; `/play/friend/<code>` → `expired` → Create a New Link → a new code |
 | `challenge-guest.spec.ts` `@p9` | K (creator), signed-out context, then L | the guest opens K's link | marketing header; `logged_out` CTAs with `redirect_url`; Sign In as L → back on `/join/<code>` in `default` (not auto-accepted) → Accept → game |
-| `challenge-signup-trial.spec.ts` `@slow @p9` (nightly) | throwaway `e2e-signup-<runId>+clerk_test` | guest → New Here? Start Trial → sign-up (code `E2E_CLERK_TEST_CODE`) → P4 onboarding fast path → Dodo test checkout (P4's `completeTrialCheckout()` helper) | lands on `/join/<code>` in `default`; Accept → game; the sink records `challenge_accepted{signed_up_from_link: true}` exactly once |
+| `challenge-signup-trial.spec.ts` `@slow @p9` (nightly) | throwaway `e2e-signup-<runId>+clerk_test` | guest → New Here? Start Trial → sign-up (code `E2E_CLERK_TEST_CODE`) → P4 onboarding fast path → payment-provider test checkout (P4's `completeTrialCheckout()` helper) | lands on `/join/<code>` in `default`; Accept → game; the sink records `challenge_accepted{signed_up_from_link: true}` exactly once |
 | `challenge-paywall.spec.ts` `@smoke @p9` | R | open a member's link | `paywalled` with the trial copy and no Accept button; `POST …/accept` with R's cookie → 402 |
 | `og-challenge.spec.ts` `@p9` | A | create a challenge and a share; fetch `/og/challenge/<code>`, `/og/position/<code>?v=1`; fetch `/join/<code>` HTML | PNG 1200 × 630; the §7.1 cache headers; `og:image` is absolute to `NEXT_PUBLIC_SITE_URL`; `X-Robots-Tag: noindex`. The manual Slack and WhatsApp check stays in §12.9 |
 | `shared-position.spec.ts` `@smoke @p9` | M (owner), N, R, signed out | M creates a share through the API from a slug and through the UI from a review key moment (P3's reviewed-game fixture, tag `@review-fixture`); N opens it → Play vs Bot → game; Challenge a Friend → share page; R → `paywalled` without Play vs Bot; signed out → the preview with the trial CTA; M → Stop Sharing → N reloads | 404 status and the `not_found` copy after the revoke; telemetry never contains the note or the FEN |
@@ -2095,7 +2097,7 @@ Against the allocation's 15 days: +1.0 for the bot calibration that P2 handed ov
 - [ ] Presets of one group merge only after both searchers waited 20 s; the older searcher's preset is used.
 - [ ] Parallel accepts produce exactly one game; a repeat accept by the winner returns the same game.
 - [ ] Ratings: both players updated inside the one finish statement; the stake shown in the resign confirm equals the delta applied; aborted and no-show games leave ratings untouched; the `ratings.spec.ts` integrity check passes.
-- [ ] The signed-out → sign-up → trial → back to `/join/<code>` loop works on dev with the Dodo test card.
+- [ ] The signed-out → sign-up → trial → back to `/join/<code>` loop works on dev with the payment-provider test card.
 - [ ] `/play/friend?opponent=@<name>` and `/play?tab=friend&opponent=<name>` both open the labelled Friend tab (coverage C-11; P10 informed of the URL).
 - [ ] Revoking a share returns 404 and purges the CDN copy and the OG image.
 - [ ] The durable limits (daily challenge and share caps) hold after `rate_limit_buckets` is emptied.

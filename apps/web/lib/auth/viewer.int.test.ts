@@ -32,7 +32,7 @@ describe("viewer statement (Postgres)", { skip: url ? false : "TEST_DATABASE_URL
         subscriptionId: `sub_viewerint_${run}`,
         subscriptionStatus: "past_due",
         currentPeriodEnd: new Date(Date.now() + 30 * 3_600_000),
-        dodoCustomerId: `cus_viewerint_${run}`,
+        billingCustomerId: `cus_viewerint_${run}`,
         chessComProfile: { create: { chessComHandle: `viewerint_${run}`, blitzRating: 1184, rapidRating: 1320 } },
       },
       select: { id: true },

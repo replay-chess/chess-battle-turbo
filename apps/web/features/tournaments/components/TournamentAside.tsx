@@ -2,7 +2,7 @@
 // "Selected tournament" (phase-12 plan §4.1 "Aside CTA by phase", states `free`, trial, signed-out, no selection): the
 // position board, pill, name, clock and time, the description, the avatar stack with "18 of 32 players" (phones: the
 // places bar `role=img`), the rules (hidden when short, dropped on phones), the CTA by phase and the secondary link.
-// Not a member: the paywall copy and [Renew to Join · $4.99 a Month] (or the trial / sign-in variant) with
+// Not a member: the paywall copy and [Renew to Join · $5 a Month] (or the trial / sign-in variant) with
 // `returnTo = <join url>&autojoin=1`; watching and results stay open. The CTA warms the snapshot on pointer-enter.
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";

@@ -51,8 +51,8 @@ describe("totalOnboardingMs", () => {
 
 describe("donePlanFailedHref", () => {
   it("regression: done-trial-starting-no-failure-path (FIX-1): a declined card goes back to the plan it picked, with the failed banner", () => {
-    assert.equal(donePlanFailedHref({ plan: { interval: "year", priceCents: 3999, legacy: false } }), "/onboarding/plan?status=failed&plan=yearly");
-    assert.equal(donePlanFailedHref({ plan: { interval: "month", priceCents: 499, legacy: false } }), "/onboarding/plan?status=failed&plan=monthly");
+    assert.equal(donePlanFailedHref({ plan: { interval: "year", priceCents: 3999, lifetime: false } }), "/onboarding/plan?status=failed&plan=yearly");
+    assert.equal(donePlanFailedHref({ plan: { interval: "month", priceCents: 500, lifetime: false } }), "/onboarding/plan?status=failed&plan=monthly");
     assert.equal(donePlanFailedHref(null), "/onboarding/plan?status=failed&plan=monthly");
   });
 });

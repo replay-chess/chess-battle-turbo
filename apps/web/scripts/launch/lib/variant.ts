@@ -36,6 +36,7 @@ export const BASELINE_MIGRATIONS: readonly string[] = [
   "20260121112833_add_is_visible_to_legends",
   "20260121113527_change_is_visible_default_to_false",
   "20260124082415_add_unique_constraint_to_legend_name",
+  // A committed migration folder of the old site (its previous billing provider's customer column): never renamed.
   "20260217000000_add_dodo_customer_id",
   "20260308000000_sync_catchup",
   "20260308031502_remove_wallet_system",

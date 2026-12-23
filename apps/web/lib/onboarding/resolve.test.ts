@@ -32,7 +32,7 @@ function viewer(step: OnbStep, m: Membership, link: Link, pending: Pending, extr
     lichessLinked: link === "lichess",
     pendingCheckoutAt:
       pending === "fresh" ? NOW - 5 * 60_000 : pending === "stale" ? NOW - PENDING_CHECKOUT_TTL_MS - 1 : null,
-    // A fresh checkout here is one Dodo reported (paid, activation on its way); D4's unpaid case says so explicitly.
+    // A fresh checkout here is one the provider reported (paid, activation on its way); D4's unpaid case says so explicitly.
     checkoutReported: pending === "fresh",
     next: null,
     ...extra,
@@ -163,8 +163,8 @@ describe("D4: a checkout opened and left without paying", () => {
   it("regression: D4 (abandoned-checkout-activating): /onboarding goes back to the plan with the banner, not to Activating", () => {
     const left = viewer("ACTIVATING", "not", "none", "fresh", { checkoutReported: false });
     assert.equal(resolveOnboardingRoute(left, NOW), ABANDONED_CHECKOUT_PATH);
-    assert.equal(guardStep("activating", left, NOW), null, "the page itself stays reachable (it drops Dodo's return query)");
-    assert.equal(guardStep("activating", left, NOW, { checkout: "success" }), null, "Dodo's return URL still lands on Activating");
+    assert.equal(guardStep("activating", left, NOW), null, "the page itself stays reachable (it drops the provider's return query)");
+    assert.equal(guardStep("activating", left, NOW, { checkout: "success" }), null, "the provider's return URL still lands on Activating");
     const paid = viewer("ACTIVATING", "not", "none", "fresh", { checkoutReported: true });
     assert.equal(resolveOnboardingRoute(paid, NOW), "/onboarding/activating");
   });

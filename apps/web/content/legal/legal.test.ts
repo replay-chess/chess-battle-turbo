@@ -6,7 +6,8 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { MONEY_BACK_DAYS } from "@/lib/billing/copy";
+import { MONEY_BACK_DAYS, PRICES_TAX_LINE } from "@/lib/billing/copy";
+import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 import { COOKIE_INVENTORY } from "@/lib/consent/cookie-inventory";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 import { COOKIES } from "./cookies";
@@ -32,32 +33,49 @@ describe("legal documents", () => {
     assert.deepEqual(LEGAL_NAV.map((n) => n.href), DOCS.map((d) => d.href));
   });
 
-  it("Terms: trial terms, the 15-day guarantee, fair use; no provider named", () => {
+  it("Terms: trial terms, lifetime, the 15-day guarantee's definition, the merchant of record, the age clause, fair use", () => {
     const t = all(TERMS);
     assert.match(t, new RegExp(`${TRIAL_DAYS} days and is available once per person`));
     assert.match(t, new RegExp(`charged on day ${TRIAL_DAYS + 1}`));
-    assert.match(t, new RegExp(`${MONEY_BACK_DAYS}-day money-back guarantee`));
     assert.equal(MONEY_BACK_DAYS, 15);
+    assert.match(t, new RegExp(`${MONEY_BACK_DAYS}-day money-back guarantee: you can ask for a full refund within ${MONEY_BACK_DAYS} days of the first paid charge of a membership`));
+    assert.match(t, /lifetime access included\)\. It applies once per person\./);
+    assert.match(t, /The refund ends access to the membership it refunds\./);
+    assert.match(t, /\$200 once for lifetime access/);
+    assert.match(t, /you pay once\. There are no renewals, and access lasts for the life of the service\./);
+    assert.match(t, /You keep access until the end of the period you paid for\./);
+    assert.ok(t.includes(PRICES_TAX_LINE));
+    assert.ok(t.includes(`Orders are processed by ${BILLING_PROVIDER_INFO.displayName}, our online reseller and merchant of record`));
+    assert.ok(t.includes(`${BILLING_PROVIDER_INFO.displayName}'s buyer terms also apply`));
+    assert.match(t, /at least 16 years old .* consent of a parent or guardian/);
     assert.match(t, /fair-use limit/);
   });
 
-  it("Privacy lists every processor of architecture §3.3.1 (payment and AI providers generic) and both sources", () => {
+  it("Privacy lists every processor of architecture §3.3.1 (the payment provider by its legal name, the AI provider generic) and both sources", () => {
     const named = ["Vercel", "Neon", "Oracle Cloud", "Cloudflare", "Clerk", "PostHog", "Sentry", "Resend", "Google"];
     const p = all(PRIVACY);
     for (const n of named) assert.ok(PRIVACY_PROCESSORS.some((x) => x.name === n) && p.includes(n), n);
-    assert.ok(p.includes("Our payment provider") && p.includes("merchant of record"));
+    assert.ok(PRIVACY_PROCESSORS.some((x) => x.name === BILLING_PROVIDER_INFO.legalName && /merchant of record \(it uses Stripe to process cards\)/.test(x.role)));
+    assert.ok(p.includes(BILLING_PROVIDER_INFO.legalName));
     assert.ok(p.includes("An AI model provider"));
     assert.ok(p.includes("Chess.com") && p.includes("Lichess"));
     assert.match(p, /Contact messages: 180 days/);
     assert.match(p, /Consent records: 24 months/);
   });
 
-  it("no document names a payment provider or an AI model or vendor (R0.10, R0.12)", () => {
+  it("the payment provider is named only through BILLING_PROVIDER_INFO; no AI model or vendor (R0.10, R0.12)", () => {
     for (const d of DOCS) {
       const t = all(d);
-      assert.doesNotMatch(t, /dodo|polar|stripe|paddle/i, d.id);
+      assert.doesNotMatch(t, /paddle/i, d.id);
+      if (d.id !== "privacy") assert.doesNotMatch(t, /stripe/i, d.id);
       assert.doesNotMatch(t, /anthropic|claude|openai|gpt|gemini|openrouter|llama|mistral/i, d.id);
     }
+    // The sources never type the provider's name (a provider change is one import, lib/billing/providers/info.ts).
+    for (const file of ["terms.ts", "privacy.ts", "cookies.ts"]) {
+      const src = readFileSync(path.join(WEB, "content", "legal", file), "utf8");
+      assert.ok(!src.includes(BILLING_PROVIDER_INFO.displayName), file);
+    }
+    assert.match(all(COOKIES), new RegExp(`Checkout happens on a page hosted by ${BILLING_PROVIDER_INFO.displayName}`));
   });
 
   it("Cookies: the two tables are the inventory (every entry once)", () => {

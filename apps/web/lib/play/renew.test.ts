@@ -24,8 +24,8 @@ describe("renewHref", () => {
 
 describe("renewPriceLabel / renewLabel", () => {
   it("defaults to the monthly plan", () => {
-    assert.equal(renewPriceLabel(), "$4.99 / month");
-    assert.equal(renewPriceLabel({ priceCents: null, interval: null }), "$4.99 / month");
+    assert.equal(renewPriceLabel(), "$5 / month");
+    assert.equal(renewPriceLabel({ priceCents: null, interval: null }), "$5 / month");
   });
 
   it("uses the member's own plan (legacy $8, yearly)", () => {
@@ -36,7 +36,7 @@ describe("renewPriceLabel / renewLabel", () => {
   it("labels each reason in Title Case", () => {
     assert.equal(renewLabel("trial_available"), "Start Free Trial");
     assert.equal(renewLabel("trial_used"), "Renew");
-    assert.equal(renewLabel("expired", { withPrice: true }), "Renew · $4.99 / month");
+    assert.equal(renewLabel("expired", { withPrice: true }), "Renew · $5 / month");
     assert.equal(renewLabel("expired", { withPrice: true, price: { priceCents: 800, interval: "month" } }), "Renew · $8 / month");
     assert.equal(renewLabel("payment_failed"), "Update Payment Method");
   });
@@ -50,7 +50,7 @@ describe("RenewAction", () => {
     assert.match(html, /data-reason="expired"/);
     assert.match(html, /min-h-12/);
     assert.match(html, /w-full/);
-    assert.match(html, />Renew · \$4\.99 \/ month<\/a>$/);
+    assert.match(html, />Renew · \$5 \/ month<\/a>$/);
     assert.equal((html.match(/<a /g) ?? []).length, 1);
   });
 

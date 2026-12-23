@@ -52,7 +52,7 @@ describe("schema parity", () => {
     assert.ok(m, `enum ${name} in schema.prisma`);
     return m[1]!
       .split("\n")
-      .map((l) => l.replace(/\/\/.*$/, "").trim())
+      .map((l) => l.replace(/\/\/.*$/, "").replace(/@map\([^)]*\)/, "").trim())
       .filter(Boolean);
   };
 
@@ -98,7 +98,7 @@ describe("enqueueJobSql validation", () => {
         payload: { v: 1, linkedAccountId: "7", runId: "11", trigger: "INITIAL" },
       }),
     );
-    // P10 gave the last schema-less kinds (EXPORT_BUILD, ACCOUNT_PURGE, DODO_CUSTOMER_SYNC) their payload schemas
+    // P10 gave the last schema-less kinds (EXPORT_BUILD, ACCOUNT_PURGE, BILLING_CUSTOMER_SYNC) their payload schemas
     // (CT/internal/jobs.ts ExportBuildPayloadV1 …): a payload of the old integer-v-only shape is refused now.
     assert.throws(() => enqueueJobSql({ kind: "EXPORT_BUILD", priority: JOB_PRIORITY.EXPORT_BUILD, payload: { v: 0 } }));
     assert.throws(() => enqueueJobSql({ kind: "EXPORT_BUILD", priority: JOB_PRIORITY.EXPORT_BUILD, payload: { v: 1, runId: "r1" } }));

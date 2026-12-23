@@ -11,6 +11,7 @@ import {
   derivePricingState,
   endedOnLabel,
   isMemberBase,
+  lifetimeOffer,
   membershipSummary,
   pricingCta,
   type PricingQuery,
@@ -43,7 +44,7 @@ function viewer(e: Partial<PricingViewer["entitlement"]>, role: "user" | "admin"
   };
 }
 
-const MEMBER = { state: "member" as const, entitled: true, planKey: "monthly" as const, interval: "month" as const, priceCents: 499, currentPeriodEnd: at(23), trial: TRIAL_GONE };
+const MEMBER = { state: "member" as const, entitled: true, planKey: "monthly" as const, interval: "month" as const, priceCents: 500, currentPeriodEnd: at(23), trial: TRIAL_GONE };
 
 function fixture(state: PricingDemoState): { signedIn: boolean; me: PricingViewer | null; query: PricingQuery; resolving?: boolean } {
   switch (state) {
@@ -60,9 +61,10 @@ function fixture(state: PricingDemoState): { signedIn: boolean; me: PricingViewe
     case "trial_used":
       return { signedIn: true, me: viewer({ trial: TRIAL_GONE }), query: {} };
     case "member":
+    case "lifetime_pending":
       return { signedIn: true, me: viewer(MEMBER), query: {} };
-    case "legacy":
-      return { signedIn: true, me: viewer({ ...MEMBER, planKey: "legacy", priceCents: 800 }), query: {} };
+    case "lifetime":
+      return { signedIn: true, me: viewer({ ...MEMBER, planKey: "lifetime", interval: null, priceCents: 20000, currentPeriodEnd: null }), query: {} };
     case "payment_issue":
       return {
         signedIn: true,
@@ -117,6 +119,7 @@ export function PricingDemo({ state: demo, plan: initialPlan, footer }: { state:
             </p>
           ) : null,
       }}
+      lifetime={{ offer: lifetimeOffer(state, f.me, "/play"), pending: demo === "lifetime_pending", onCheckout: noop, error: null }}
       membership={membership}
       onPlanChange={setPlan}
       footer={footer}

@@ -99,11 +99,64 @@ const noInternalAuthInClient = {
   },
 };
 
+/**
+ * Billing provider neutrality (docs/decisions.md "Billing provider move"): only the adapter folder
+ * (lib/billing/providers/<name>/), the registry (lib/billing/providers/index.ts, info.ts), the e2e fake and the
+ * provider's own setup script may import a provider adapter or a payment-provider SDK. Everything else imports the
+ * neutral modules (lib/billing/providers, .../providers/types, .../providers/info, .../providers/memory in tests).
+ */
+const NEUTRAL_PROVIDER_MODULES = new Set(["types", "index", "info", "memory", "standard-webhooks"]);
+const PROVIDER_SDK = /^(@polar-sh\/|@d[o]d[o]payments\/|d[o]d[o]payments$|@paddle\/|@lemonsqueezy\/|stripe$)/;
+
+/** @type {import("eslint").Rule.RuleModule} */
+const noBillingProviderImport = {
+  meta: {
+    type: "problem",
+    docs: { description: "Only lib/billing/providers/<name>/ may import a payment provider's adapter or SDK." },
+    messages: {
+      adapter: 'Import the provider-neutral billing modules ("@/lib/billing/providers"), not the "{{name}}" adapter.',
+      sdk: 'Payment-provider SDKs ("{{name}}") are imported only inside lib/billing/providers/<name>/.',
+    },
+    schema: [],
+  },
+  create(context) {
+    const check = (node, source) => {
+      if (typeof source !== "string") return;
+      if (PROVIDER_SDK.test(source)) return context.report({ node, messageId: "sdk", data: { name: source } });
+      // A path naming billing/providers/<x>, or (inside lib/billing only) a relative ./providers/<x>: other folders
+      // called "providers" (the worker's measure/gate providers) are unrelated.
+      const inBilling = /[\\/]lib[\\/]billing[\\/]/.test(context.filename ?? "");
+      const m =
+        /(?:^|\/)billing\/providers\/([A-Za-z0-9_-]+)/.exec(source) ??
+        (inBilling ? /^\.{1,2}\/(?:\.\.\/)*providers\/([A-Za-z0-9_-]+)/.exec(source) : null);
+      if (m && !NEUTRAL_PROVIDER_MODULES.has(m[1])) context.report({ node, messageId: "adapter", data: { name: m[1] } });
+    };
+    return {
+      ImportDeclaration(node) {
+        check(node, node.source.value);
+      },
+      ExportNamedDeclaration(node) {
+        if (node.source) check(node, node.source.value);
+      },
+      ExportAllDeclaration(node) {
+        check(node, node.source.value);
+      },
+      ImportExpression(node) {
+        if (node.source.type === "Literal") check(node, node.source.value);
+      },
+    };
+  },
+};
+
+/** The adapter folders and the registry are exempt (they are where the provider lives). */
+export const BILLING_PROVIDER_EXEMPT = ["**/lib/billing/providers/**", "**/e2e/mocks/**", "**/scripts/billing/*polar*"];
+
 export const replayPlugin = {
   meta: { name: "replay" },
   rules: {
     "no-room-literal": noRoomLiteral,
     "no-internal-auth-in-client": noInternalAuthInClient,
+    "no-billing-provider-import": noBillingProviderImport,
   },
 };
 

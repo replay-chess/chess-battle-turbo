@@ -9,14 +9,13 @@ import { accountV3Gate } from "@/lib/services/profile"
 import { isSubscriptionInTrial } from "@/lib/billing/trial-rules"
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
-import { dodo } from "@/lib/dodo"
 import { logger } from "@/lib/logger"
 import {
   cancellationRejection,
   normalizeCancellationFeedback,
 } from "@/lib/billing/subscription-action-rules"
 import {
-  describeDodoError,
+  describeProviderError,
   errorResponse,
   getOwnedSubscription,
   respondAfterMutation,
@@ -61,28 +60,23 @@ async function legacyPOST(req: NextRequest) {
 
   const rejection = cancellationRejection(
     owned.subscription.status,
-    owned.subscription.cancel_at_next_billing_date,
+    owned.subscription.cancelAtPeriodEnd,
   )
   if (rejection) {
     return NextResponse.json({ error: rejection.message }, { status: rejection.status })
   }
 
   const feedback = normalizeCancellationFeedback(parsed.data.feedback)
-  const comment = parsed.data.comment || undefined
+  const comment = parsed.data.comment || null
 
   try {
-    await dodo.subscriptions.update(owned.subscription.subscription_id, {
-      cancel_at_next_billing_date: true,
-      cancel_reason: "cancelled_by_customer",
-      ...(feedback ? { cancellation_feedback: feedback } : {}),
-      ...(comment ? { cancellation_comment: comment } : {}),
-    })
+    await owned.api.scheduleCancel(owned.subscription.subscriptionId, { reason: feedback ?? null, comment })
   } catch (err) {
-    return errorResponse(describeDodoError(err, "cancel your subscription"))
+    return errorResponse(describeProviderError(err, "cancel your subscription"))
   }
 
   logger.info(
-    `[billing] user ${owned.user.id} scheduled cancellation of ${owned.subscription.subscription_id}${feedback ? ` (${feedback})` : ""}`,
+    `[billing] user ${owned.user.id} scheduled cancellation of ${owned.subscription.subscriptionId}${feedback ? ` (${feedback})` : ""}`,
   )
   return respondAfterMutation(
     owned,

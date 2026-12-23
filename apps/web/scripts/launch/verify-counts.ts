@@ -20,9 +20,10 @@
  *                       openings equal the TSVs in apps/web/public/openings (eco, name, pgn)  [`restored` only]
  *   4 sequences         every sequence's last_value ≥ max of its column (new)
  *   5 foreign keys      zero orphans for every FK of the new schema; `games."chessPositionId"` orphans counted (no FK)
- *   6 billing fields    (subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, plan, dodoCustomerId) equal for
- *                       every user with a subscriptionId [`restored`; at `upgraded` listed only: reconcile changes
- *                       them on purpose]
+ *   6 billing fields    (subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, plan) equal for every user with a
+ *                       subscriptionId [`restored`; at `upgraded` listed only: reconcile changes them on purpose]. The
+ *                       old site's provider customer column is not compared: it maps to nothing (the billing provider
+ *                       changed and has no customers to migrate; the new schema keeps it as a retired, unread column)
  *   7 `upgraded` extras the backfills of the selected variant hold: game_players = completed games × member sides with
  *                       a known colour; CHESSCOM links + invalid handles = chess_com_profiles; every non-system user
  *                       has a username; no tournament without a slug (full)
@@ -83,7 +84,7 @@ const CREATED_COLUMNS = ["createdAt", "receivedAt", "changedAt"] as const;
 /** Day columns: rows of days more than DAY_MARGIN days before the dump's date existed at the dump. */
 const DAY_COLUMNS = ["day", "weekStart"] as const;
 const DAY_MARGIN = 7;
-export const BILLING_FIELDS = ["subscriptionStatus", "currentPeriodEnd", "cancelAtPeriodEnd", "plan", "dodoCustomerId"] as const;
+export const BILLING_FIELDS = ["subscriptionStatus", "currentPeriodEnd", "cancelAtPeriodEnd", "plan"] as const;
 const OPENING_FILES = ["a.tsv", "b.tsv", "c.tsv", "d.tsv", "e.tsv"];
 
 export type Stage = "restored" | "upgraded";

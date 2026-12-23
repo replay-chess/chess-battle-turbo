@@ -21,7 +21,7 @@ import {
   SyncBody,
   UnlinkQuery,
 } from "./accounts";
-import { ActivationData, ActivationQuery, CheckoutBody, CheckoutData, DODO_ACTIVATION_LIMIT } from "./billing";
+import { ActivationData, ActivationQuery, CheckoutBody, CheckoutData, PROVIDER_ACTIVATION_LIMIT } from "./billing";
 import { endpointProblems, expectedErrorCodes, rateLimitsOf, successStatusOf } from "./endpoint";
 import * as fx from "./fixtures/p04";
 import { GamesPageMeta, GamesQuery } from "./games";
@@ -58,6 +58,7 @@ describe("P4 fixtures parse with their schemas", () => {
     ["trialEntitlement", Entitlement, fx.trialEntitlementFixture],
     ["noneEntitlement", Entitlement, fx.noneEntitlementFixture],
     ["checkout", CheckoutData, fx.checkoutTrialFixture],
+    ["checkoutLifetime", CheckoutData, fx.checkoutLifetimeFixture],
     ["activationPending", ActivationData, fx.activationPendingFixture],
     ["activationActive", ActivationData, fx.activationActiveFixture],
     ["activationFailed", ActivationData, fx.activationFailedFixture],
@@ -143,10 +144,29 @@ describe("billing additions", () => {
     assert.equal(CheckoutBody.safeParse({ plan: "yearly", source: "pricing", coupon: "x" }).success, false);
   });
 
-  it("ActivationQuery takes Dodo's return params and force=1 only", () => {
-    assert.equal(ActivationQuery.safeParse({ subscription_id: "sub_123", status: "active" }).success, true);
-    assert.equal(ActivationQuery.safeParse({ force: "1" }).success, true);
+  it("CheckoutBody sells monthly, yearly and lifetime", () => {
+    for (const plan of ["monthly", "yearly", "lifetime"]) assert.equal(CheckoutBody.safeParse({ plan, source: "pricing" }).success, true, plan);
+    assert.equal(CheckoutData.safeParse(fx.checkoutLifetimeFixture).success, true, "lifetime: interval and chargeDate null");
+    assert.equal(CheckoutData.safeParse({ ...fx.checkoutTrialFixture, plan: undefined }).success, false, "plan is required");
+  });
+
+  it("ActivationQuery takes the provider's checkout_id and force=1 only", () => {
+    assert.deepEqual(ActivationQuery.parse({ checkout_id: "1f9c2a7e-6b1d-4c1e-9f0a-2b3c4d5e6f70", force: "1" }), {
+      checkout_id: "1f9c2a7e-6b1d-4c1e-9f0a-2b3c4d5e6f70",
+      force: "1",
+    });
     assert.equal(ActivationQuery.safeParse({ force: "true" }).success, false);
+    for (const bad of ["a/b", "x".repeat(81), "id?x=1", "id%2F", ""]) {
+      assert.equal(ActivationQuery.safeParse({ checkout_id: bad }).success, false, bad);
+    }
+    // The old provider's return parameters are gone: unknown keys are dropped, never read.
+    assert.deepEqual(ActivationQuery.parse({ subscription_id: "sub_123", session_id: "cks_1", status: "active" }), {});
+  });
+
+  it("ActivationData.plan says lifetime with a null interval", () => {
+    const lifetime = { ...fx.activationActiveFixture, plan: { interval: null, priceCents: 20000, lifetime: true } };
+    assert.equal(ActivationData.safeParse(lifetime).success, true);
+    assert.equal(ActivationData.safeParse({ ...fx.activationActiveFixture, plan: { interval: "month", priceCents: 500, legacy: false } }).success, false);
   });
 });
 
@@ -231,7 +251,7 @@ describe("P4 registry entries (§7.0)", () => {
     assert.deepEqual(sig("import.retry"), []);
     assert.deepEqual(ACCOUNT_SYNC_LIMIT, { bucket: "sync", limit: 1, windowSec: 30, by: "user" });
     assert.deepEqual(IMPORT_RETRY_LIMIT, ACCOUNT_SYNC_LIMIT);
-    assert.deepEqual(DODO_ACTIVATION_LIMIT, { bucket: "dodo-activation", limit: 1, windowSec: 5, by: "user" });
+    assert.deepEqual(PROVIDER_ACTIVATION_LIMIT, { bucket: "billing-provider-activation", limit: 1, windowSec: 5, by: "user" });
     for (const id of ["accounts.sync", "import.retry"]) {
       assert.ok(expectedErrorCodes(getEndpoint(id as Parameters<typeof getEndpoint>[0])).includes("rate_limited"), id);
     }

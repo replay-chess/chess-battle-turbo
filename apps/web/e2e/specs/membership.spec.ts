@@ -1,5 +1,5 @@
 import { test, expect } from "../fixtures";
-import { UPSTREAM_PORT } from "../mocks/upstream-client";
+import { HOSTED_CHECKOUT_URL, UPSTREAM_PORT } from "../mocks/upstream-client";
 import { V3_SITE } from "../fixtures/p11-build";
 
 /** The plan's call to action and its terms line: today's PricingCard, or the v3 pricing page (Phase 11, FIX-1). */
@@ -106,10 +106,10 @@ test.describe("Non-member (never had a trial)", () => {
 
   // Phase 4 (phase-04 plan §7.5.1, §12.7): the checkout body names its `source` and carries an Idempotency-Key; the
   // answer is enveloped and says when the card is charged (`chargeDate`, the trial's end) and to where it returns
-  // (/checkout/activating for a pricing checkout). Locally and in CI the Dodo REST API is the upstream mock
-  // (DODO_API_BASE_URL, test builds only); against the dev site it is Dodo test mode itself (https).
-  test("checkout is created with the free trial (Dodo test mode)", async ({ nonMemberPage: page }) => {
-    test.skip(process.env.DODO_PAYMENTS_ENVIRONMENT !== "test_mode", "Only against Dodo test mode");
+  // (/checkout/activating for a pricing checkout). Locally and in CI the provider is the billing fake (its base-URL
+  // override, test builds only); against a deployed site only in the sandbox run (PROVIDER_HOSTED=1), never live.
+  test("checkout is created with the free trial (fake or sandbox)", async ({ nonMemberPage: page }) => {
+    test.skip(!!process.env.E2E_BASE_URL && process.env.PROVIDER_HOSTED !== "1", "a deployed site only in the sandbox run (PROVIDER_HOSTED=1)");
     const key = crypto.randomUUID();
     const res = await page.request.post("/api/checkout", {
       data: { plan: "monthly", source: "pricing", returnPath: "/pricing" },
@@ -125,11 +125,13 @@ test.describe("Non-member (never had a trial)", () => {
     const days = (Date.parse(data.chargeDate ?? "") - Date.now()) / 86_400_000;
     expect(days, "the card is charged when the 7-day trial ends").toBeGreaterThan(6.9);
     expect(days).toBeLessThanOrEqual(7.01);
-    // A local run's web server talks to the upstream mock (playwright.config.ts); a deployed site to Dodo test mode.
-    // The mock hosts its checkout page on `localhost` at its own port, not 127.0.0.1 (upstream-server.ts, 6d1d089: the
-    // return to the app must stay same-site); this assertion still named 127.0.0.1 and failed in the main and flags-off
-    // projects (REGRESSION-6 flags-off run; regression: membership-mock-checkout-host).
-    if (!process.env.E2E_BASE_URL) expect(data.checkoutUrl.startsWith(`http://localhost:${UPSTREAM_PORT}/dodo/pay/`), "the upstream mock's hosted checkout").toBe(true);
+    // A local run's web server talks to the billing fake (playwright.config.ts); a deployed site to the sandbox.
+    // The fake hosts its checkout page on `localhost` at its own port, not 127.0.0.1 (upstream-server.ts, 6d1d089: the
+    // return to the app must stay same-site; regression: membership-mock-checkout-host).
+    if (!process.env.E2E_BASE_URL) {
+      expect(data.checkoutUrl.startsWith(`http://localhost:${UPSTREAM_PORT}/`), "the billing fake's hosted checkout").toBe(true);
+      expect(new URL(data.checkoutUrl).pathname + "?").toMatch(HOSTED_CHECKOUT_URL);
+    }
     else expect(data.checkoutUrl).toMatch(/^https:\/\//);
     // A replay with the same key answers the same checkout (no second session).
     const again = await page.request.post("/api/checkout", {

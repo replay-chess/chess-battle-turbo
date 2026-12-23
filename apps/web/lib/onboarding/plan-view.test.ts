@@ -1,6 +1,7 @@
 // Plan step copy and state mapping (phase-04 plan §4.6).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 import {
   CHECKOUT_HINT,
   CTA_LOADING,
@@ -43,19 +44,21 @@ describe("planCopy", () => {
 
   it("loading and hint copy", () => {
     assert.equal(CTA_LOADING, "Opening secure checkout…");
-    assert.equal(CHECKOUT_HINT, "Secure checkout by Dodo Payments. Prices in USD.");
+    // The provider's name and the tax wording come from the adapter's static facts, never from this copy.
+    const tax = BILLING_PROVIDER_INFO.pricesIncludeTax ? ", tax included" : "; tax added at checkout where it applies";
+    assert.equal(CHECKOUT_HINT, `Secure checkout by ${BILLING_PROVIDER_INFO.displayName}. Prices in USD${tax}.`);
   });
 });
 
 describe("planCard", () => {
   it("monthly", () => {
-    assert.deepEqual(planCard("monthly"), { name: "Coaching", note: "Cancel any time", price: "$4.99", per: "/ month" });
+    assert.deepEqual(planCard("monthly"), { name: "Coaching", note: "Cancel any time", price: "$5", per: "/ month" });
   });
   it("yearly", () => {
     assert.deepEqual(planCard("yearly"), { name: "Coaching", note: "About $4.17 a month", price: "$50", per: "/ year" });
   });
   it("the yearly discount label", () => {
-    assert.equal(yearlyDiscountLabel(), "−16%");
+    assert.equal(yearlyDiscountLabel(), "−17%");
   });
 });
 

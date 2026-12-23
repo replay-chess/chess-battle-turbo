@@ -8,7 +8,7 @@
 //
 // Steps: /home → /games (the count the old-DB probe gave) → a legacy game's review → analysis streams (socket) →
 // summary → key moments → the bank toggle → /train/bank/session and one grade → /play bot game ended by resign → its
-// review; /pricing → test-mode checkout (provider specifics in lib/provider-checkout.ts) → /checkout/activating →
+// review; /pricing → the provider sandbox checkout (provider specifics in lib/provider-checkout.ts) → /checkout/activating →
 // member; /tournaments (variant tag); /weakness; /@<username>; /settings/membership; one-viewport checks on /game, /review and
 // /train/bank/session at desktop 100 % and 125 %, iPhone, Android and iPad portrait (the projects this spec runs in).
 import { expectOneViewport } from "../devices/layout/assertions";

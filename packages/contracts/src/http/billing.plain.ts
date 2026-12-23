@@ -13,7 +13,7 @@ export const MEMBERSHIP_VIEW_STATES = [
   "cancelling",
   "switching",
   "past_due",
-  "legacy",
+  "lifetime",
   "expired",
   "free",
   "paused",
@@ -23,14 +23,14 @@ export type MembershipViewStateName = (typeof MEMBERSHIP_VIEW_STATES)[number];
 /** The design boards' client-only states (rendered by the screen, never produced by `deriveMembershipView`). */
 export const MEMBERSHIP_CLIENT_STATES = ["loading", "error"] as const;
 
-/** Plan keys of the view (`legacy` = the grandfathered Original plan). */
-export const VIEW_PLAN_KEYS = ["monthly", "yearly", "legacy"] as const;
+/** Plan keys of the view (`lifetime` = the one-time purchase: no renewal, no switch). */
+export const VIEW_PLAN_KEYS = ["monthly", "yearly", "lifetime"] as const;
 export type ViewPlanKey = (typeof VIEW_PLAN_KEYS)[number];
 /** Plans a member can switch to. */
 export const SWITCH_PLAN_KEYS = ["monthly", "yearly"] as const;
 export type SwitchPlanKey = (typeof SWITCH_PLAN_KEYS)[number];
 /** Display names of the plans (board copy). */
-export const VIEW_PLAN_NAMES = ["Coaching", "Original plan"] as const;
+export const VIEW_PLAN_NAMES = ["Coaching", "Coaching Lifetime"] as const;
 
 /** The boolean actions of `MembershipView.actions` (`switchTo` is the list of target plans). */
 export const MEMBERSHIP_ACTION_KEYS = [

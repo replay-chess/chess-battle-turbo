@@ -2,9 +2,9 @@
 //
 // - Stop at Goals: a reload and `/onboarding` both land on Goals; Alt+← goes to Level with the chosen band kept.
 // - A deep link to /onboarding/done while not entitled → Plan.
-// - A checkout opened and left at Dodo without paying → /onboarding is Plan with the info banner at once (D4,
-//   f7a3f81: Activating only for a subscription Dodo reported, users."subscriptionStatus" pending / on_hold); once Dodo
-//   reports one, Activating; 30 minutes after the checkout opened, abandoned again → Plan with the banner. The
+// - A checkout opened and left at the provider without paying → /onboarding is Plan with the info banner at once (D4,
+//   f7a3f81: Activating only for a subscription the provider reported, users."subscriptionStatus" pending / on_hold);
+//   once the provider reports one, Activating; 30 minutes after the checkout opened, abandoned again → Plan with the banner. The
 //   resolver is a server page, which reads the server's own clock (P1's `x-rc-now` reaches route() handlers only), so
 //   the spec backdates `pendingCheckoutAt` by 31 minutes instead of moving the clock (testing X5's intent: no real wait).
 // - Member A on /onboarding → /games; a fresh persona on /games → /onboarding (Welcome); middleware's own redirect
@@ -13,6 +13,7 @@
 //   Level while the stored step was LINK and the router replayed the cached redirect to Link).
 // Projects: desktop-1440 and ipad-portrait.
 import { signIn } from "../../fixtures/auth";
+import { HOSTED_CHECKOUT_URL } from "../../mocks/upstream-client";
 import { letterEmail } from "../../fixtures/users";
 import {
   DEVICES,
@@ -101,20 +102,19 @@ for (const variant of [
       await expect(tid(page, "onb-plan-period").getByRole("radio", { checked: true })).toContainText(/year/i);
       await expect(page).toHaveURL(/plan=yearly/);
 
-      // Start a checkout and abandon it at Dodo (the hosted page never returns).
-      await upstream.dodoFor(me.email, { webhook: false });
-      await page.route("**/dodo/pay/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Dodo</title><p>left here</p>" }));
+      // Start a checkout and abandon it at the provider (the billing fake's hosted page never returns: `hang`).
+      await upstream.billingFor(me.email, { hang: true, webhook: false });
       await clickReady(page, "onb-start-checkout");
-      await expect(page).toHaveURL(/\/dodo\/pay\//, { timeout: 60_000 });
+      await expect(page).toHaveURL(HOSTED_CHECKOUT_URL, { timeout: 60_000 });
       const pending = await userRow(p4db, me.email);
       expect(pending.pendingCheckoutAt, "the checkout is pending").not.toBeNull();
-      // Fresh (< 30 min) but never paid (Dodo reported no subscription): back to the plan with the banner, never a
+      // Fresh (< 30 min) but never paid (the provider reported no subscription): back to the plan with the banner, never a
       // stalled Activating (D4, f7a3f81; regression: abandoned-checkout-activating).
       await gotoStep(page, "");
       await expect(page).toHaveURL(/\/onboarding\/plan\?(.*&)?resume=abandoned/, { timeout: 60_000 });
       await expect(tid(page, "onb-plan-abandoned")).toBeVisible();
-      // Dodo reports the subscription, not active yet (paid, the activation on its way): Activating is where the
-      // member belongs. (The mock's no-webhook customer never reports one, so the report is written as the webhook does.)
+      // The provider reports the subscription, not active yet (paid, the activation on its way): Activating is where the
+      // member belongs. (The fake's held checkout never reports one, so the report is written as the webhook does.)
       await p4db.$executeRaw`UPDATE users SET "subscriptionStatus" = 'pending' WHERE email = ${me.email}`;
       await gotoStep(page, "");
       await expectStep(page, "activating");

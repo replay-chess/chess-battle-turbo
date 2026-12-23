@@ -17,14 +17,13 @@ import {
 
 const T0 = 1_000_000;
 const init = (over: Partial<MachineInit> = {}): MachineState =>
-  initMachine({ kind: "checkout", now: T0, initial: "pending", urlStatusFailed: false, isReturn: true, ...over });
+  initMachine({ kind: "checkout", now: T0, initial: "pending", isReturn: true, ...over });
 
 describe("initMachine", () => {
-  it("pending → polling; ?status=failed → failed (url_status); a recorded failure → failed (declined)", () => {
+  it("pending → polling; a recorded failure → failed (declined, or the server's reason)", () => {
     assert.equal(init().phase, "polling");
-    const urlFailed = init({ urlStatusFailed: true });
-    assert.deepEqual([urlFailed.phase, urlFailed.failReason, urlFailed.failedAt], ["failed", "url_status", T0]);
-    assert.deepEqual([init({ initial: "failed" }).phase, init({ initial: "failed" }).failReason], ["failed", "declined"]);
+    assert.deepEqual([init({ initial: "failed" }).phase, init({ initial: "failed" }).failReason, init({ initial: "failed" }).failedAt], ["failed", "declined", T0]);
+    assert.equal(init({ initial: "failed", initialReason: "cancelled" }).failReason, "cancelled");
   });
 
   it("entitled at arrival: success via `already`; with no checkout return it is 'already a member' without a countdown", () => {
@@ -81,11 +80,9 @@ describe("activationReducer", () => {
     assert.equal(success.phase, "success");
   });
 
-  it("polling → failed on a server failure or ?status=failed; failed → success only within 30 s", () => {
+  it("polling → failed on a server failure (the only source of a failure); failed → success only within 30 s", () => {
     const failed = activationReducer(init(), { type: "SERVER", state: "failed", reason: "cancelled", at: T0 + 2_000 });
     assert.deepEqual([failed.phase, failed.failReason], ["failed", "cancelled"]);
-    const urlFailed = activationReducer(init(), { type: "URL_STATUS_FAILED", at: T0 });
-    assert.equal(urlFailed.failReason, "url_status");
     const inGrace = activationReducer(failed, { type: "SERVER", state: "active", at: T0 + 2_000 + FAILED_GRACE_MS });
     assert.deepEqual([inGrace.phase, inGrace.failedAt, inGrace.failReason], ["success", null, null]);
     const late = activationReducer(failed, { type: "SERVER", state: "active", at: T0 + 2_001 + FAILED_GRACE_MS });
@@ -102,7 +99,6 @@ describe("activationReducer", () => {
   it("success is terminal: later failures, ticks and Check Again do not move it", () => {
     const s = activationReducer(init(), { type: "SOCKET_ENTITLED", at: T0 + 1_000 });
     assert.equal(activationReducer(s, { type: "SERVER", state: "failed", at: T0 + 2_000 }).phase, "success");
-    assert.equal(activationReducer(s, { type: "URL_STATUS_FAILED", at: T0 + 2_000 }).phase, "success");
     assert.equal(activationReducer(s, { type: "CHECK_AGAIN", at: T0 + 2_000 }).phase, "success");
   });
 

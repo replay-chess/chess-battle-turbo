@@ -236,7 +236,7 @@ export const trialEntitlementFixture: Entitlement = {
   paywall: true,
   planKey: "monthly",
   interval: "month",
-  priceCents: 499,
+  priceCents: 500,
   status: "active",
   currentPeriodEnd: minutesAhead(7 * 24 * 60),
   cancelAtPeriodEnd: false,
@@ -262,13 +262,25 @@ export const noneEntitlementFixture: Entitlement = {
 };
 
 export const checkoutTrialFixture: CheckoutData = {
-  checkoutUrl: "https://test.checkout.dodopayments.com/session/cks_7Hq2Lr9xVb3MnP0w",
-  sessionId: "cks_7Hq2Lr9xVb3MnP0w",
+  checkoutUrl: "https://checkout.billing.example/session/chk_7Hq2Lr9xVb3MnP0w",
+  sessionId: "chk_7Hq2Lr9xVb3MnP0w",
+  plan: "monthly",
   trial: true,
   chargeDate: minutesAhead(7 * 24 * 60),
-  priceCents: 499,
+  priceCents: 500,
   currency: "USD",
   interval: "month",
+};
+
+export const checkoutLifetimeFixture: CheckoutData = {
+  checkoutUrl: "https://checkout.billing.example/session/chk_L1fet1meXb3MnP0w",
+  sessionId: "chk_L1fet1meXb3MnP0w",
+  plan: "lifetime",
+  trial: false,
+  chargeDate: null,
+  priceCents: 20000,
+  currency: "USD",
+  interval: null,
 };
 
 export const activationPendingFixture: ActivationData = {
@@ -276,7 +288,7 @@ export const activationPendingFixture: ActivationData = {
   reason: null,
   entitlement: noneEntitlementFixture,
   trial: { active: false, endsAt: null, chargeDate: null },
-  plan: { interval: "month", priceCents: 499, legacy: false },
+  plan: { interval: "month", priceCents: 500, lifetime: false },
   emailMasked: "s•••@gmail.com",
   reference: null,
   waitedMs: 4_200,
@@ -287,7 +299,7 @@ export const activationActiveFixture: ActivationData = {
   reason: null,
   entitlement: trialEntitlementFixture,
   trial: { active: true, endsAt: minutesAhead(7 * 24 * 60), chargeDate: minutesAhead(7 * 24 * 60) },
-  plan: { interval: "month", priceCents: 499, legacy: false },
+  plan: { interval: "month", priceCents: 500, lifetime: false },
   emailMasked: "s•••@gmail.com",
   reference: "sub_8F2K…Q1",
   waitedMs: 2_100,

@@ -1,14 +1,15 @@
 /**
  * The membership reads and the provider-backed billing routes (phase-10 plan §7.1 BIL-3/4/5/14/15, the portal alias,
  * DEV-1; §12.2 `billing-refresh.test.ts`, `billing-details.test.ts`) on a real Postgres, with the provider reached
- * through the real seam (the SDK) pointed at the in-process upstream mock (test/helpers/membership-world.ts). Members'
- * billing rows are written by the compare-and-set from subscriptions the mock holds too.
+ * through the real registry seam with the in-memory adapter installed (test/helpers/membership-world.ts). Members'
+ * billing rows are written by the compare-and-set from subscriptions the provider holds too.
  *
- *   - BIL-3 is DB only: the mock records ZERO provider requests (the spy), and the ETag answers 304;
- *   - BIL-15 applies the provider object with its own time; an OLDER provider `updated_at` than the stored source time
+ *   - BIL-3 is DB only: the provider records ZERO calls (the spy), and the ETag answers 304;
+ *   - BIL-15 applies the provider object with its own time; an OLDER provider object time than the stored source time
  *     changes nothing (compare-and-set); a provider outage answers 502 `{kind:"refresh"}` with the stored view;
  *   - BIL-4: card + invoices from the provider; a provider delay past 4 s → 200 `degraded: true`;
- *   - BIL-5: the member's own invoice streams a PDF (`private, no-store`, attachment); another customer's → 404;
+ *   - BIL-5: the member's own invoice is a 302 to the provider's invoice URL (`private, no-store`); another customer's
+ *     order → 404;
  *   - BIL-14 + the alias: a portal session URL / a 302 to it; no customer → 404 `no_customer` / 302 to the page;
  *   - `account-v3` off → BIL-3 404, and the legacy alias is today's handler;
  *   - DEV-1 puts the caller's row into past_due / paused / switching / expired through the product's writers.
@@ -20,9 +21,10 @@ import { after, before, describe, it } from "node:test";
 import { BillingDetails, MembershipView } from "@repo/contracts/http/billing";
 import { ok } from "@repo/contracts/http/envelope";
 import type { RouteHandler } from "@/lib/api/route";
+import { BillingProviderError } from "@/lib/billing/providers/types";
 import { membershipWorld, TEST_URL, type MembershipWorld } from "../helpers/membership-world";
 
-describe("P10 membership reads and provider routes (Postgres + upstream mock)", { skip: TEST_URL ? false : "TEST_DATABASE_URL not set" }, () => {
+describe("P10 membership reads and provider routes (Postgres + in-memory provider)", { skip: TEST_URL ? false : "TEST_DATABASE_URL not set" }, () => {
   let w!: MembershipWorld;
   const H: Record<string, RouteHandler> = {};
 
@@ -43,7 +45,7 @@ describe("P10 membership reads and provider routes (Postgres + upstream mock)", 
   it("BIL-3: the view comes from the database only — no request reaches the provider — and answers 304 on its ETag", async () => {
     const m = await w.member({ plan: "monthly", periodEndDays: 20 });
     const viewer = await w.viewerOf(m.id);
-    const mark = w.state.requests.length;
+    const mark = w.state.calls.length;
     const r = await w.call(H.membership!, viewer, { path: "/api/billing/membership" });
     assert.equal(r.res.status, 200);
     const view = ok(MembershipView).parse(r.json).data;
@@ -71,12 +73,11 @@ describe("P10 membership reads and provider routes (Postgres + upstream mock)", 
     }
   });
 
-  it("BIL-15: the provider object is applied with its own time; an older updated_at changes nothing (compare-and-set)", async () => {
+  it("BIL-15: the provider object is applied with its own time; an older object time changes nothing (compare-and-set)", async () => {
     const m = await w.member({ plan: "monthly" });
-    // The provider moved on (the member cancelled at the provider's portal): newer updated_at → applied.
-    const sub = w.state.subscriptions.get(m.subscriptionId)!;
-    sub.cancel_at_next_billing_date = true;
-    sub.updated_at = new Date().toISOString();
+    // The provider moved on (the member cancelled at the provider's portal): a newer object time → applied.
+    w.provider.clock.now = new Date();
+    await w.provider.scheduleCancel(m.subscriptionId, { reason: null, comment: null });
     const r1 = await w.call(H.refresh!, await w.viewerOf(m.id), { method: "POST", path: "/api/billing/refresh", body: {} });
     assert.equal(r1.res.status, 200, JSON.stringify(r1.json));
     const d1 = (r1.json as { data: { membership: { state: string }; refreshed: boolean } }).data;
@@ -84,8 +85,8 @@ describe("P10 membership reads and provider routes (Postgres + upstream mock)", 
     assert.equal(d1.membership.state, "cancelling");
     assert.ok(w.emits.some((e) => e.event === "entitlement:changed" && e.targets[0]?.userRef === m.ref), "the write fanned out");
     // An older provider object (an out-of-order read) must not roll the row back.
-    sub.cancel_at_next_billing_date = false;
-    sub.updated_at = new Date(Date.now() - 3_600_000).toISOString();
+    const sub = w.state.subscriptions.get(m.subscriptionId)!;
+    w.state.subscriptions.set(m.subscriptionId, { ...sub, cancelAtPeriodEnd: false, providerTime: new Date(Date.now() - 3_600_000) });
     const r2 = await w.call(H.refresh!, await w.viewerOf(m.id), { method: "POST", path: "/api/billing/refresh", body: {} });
     assert.equal(r2.res.status, 200);
     assert.equal((r2.json as { data: { membership: { state: string } } }).data.membership.state, "cancelling");
@@ -95,7 +96,7 @@ describe("P10 membership reads and provider routes (Postgres + upstream mock)", 
 
   it("BIL-15: a provider outage answers 502 {kind: refresh} with the stored view", async () => {
     const m = await w.member();
-    w.state.faults.push({ provider: "dodo", status: 503, times: 4, match: new RegExp(m.subscriptionId) });
+    w.provider.failNext("retrieveSubscription", "unavailable", 4);
     try {
       const r = await w.call(H.refresh!, await w.viewerOf(m.id), { method: "POST", path: "/api/billing/refresh", body: {} });
       assert.equal(r.res.status, 502);
@@ -104,7 +105,7 @@ describe("P10 membership reads and provider routes (Postgres + upstream mock)", 
       assert.equal(err.details.kind, "refresh");
       assert.equal(err.details.membership.state, "active");
     } finally {
-      w.state.faults = w.state.faults.filter((f) => !f.match?.test(m.subscriptionId));
+      w.provider.failNext("retrieveSubscription", "unavailable", 0);
     }
   });
 
@@ -120,7 +121,18 @@ describe("P10 membership reads and provider routes (Postgres + upstream mock)", 
     assert.equal(d.invoices[0]!.status, "paid");
 
     const slow = await w.member();
-    w.state.delays.push({ provider: "dodo", ms: 4_600, match: new RegExp(`customers/${slow.customerId}`) });
+    // The provider answers this customer's card read after 4.6 s, or gives up when the caller's deadline aborts it.
+    const listPaymentMethods = w.provider.listPaymentMethods;
+    w.provider.listPaymentMethods = (customerId, options) =>
+      customerId !== slow.customerId
+        ? listPaymentMethods(customerId, options)
+        : new Promise((resolve, reject) => {
+            const timer = setTimeout(() => resolve([]), 4_600);
+            options?.signal?.addEventListener("abort", () => {
+              clearTimeout(timer);
+              reject(new BillingProviderError("deadline", "timeout"));
+            });
+          });
     try {
       const t0 = Date.now();
       const r2 = await w.call(H.details!, await w.viewerOf(slow.id), { path: "/api/billing/details" });
@@ -130,23 +142,21 @@ describe("P10 membership reads and provider routes (Postgres + upstream mock)", 
       assert.ok(Date.now() - t0 < 6_000, "gave up after about 4 s");
       assert.ok(w.events.some((e) => e.event === "billing_degraded" && e.who === slow.ref));
     } finally {
-      w.state.delays = [];
+      w.provider.listPaymentMethods = listPaymentMethods;
     }
   });
 
-  it("BIL-5: the member's own invoice streams as a private PDF attachment; another customer's payment is 404", async () => {
+  it("BIL-5: the member's own invoice is a private 302 to the provider's invoice URL; another customer's order is 404", async () => {
     const a = await w.member();
     const b = await w.member();
-    const own = w.state.payments.find((p) => p.customer_id === a.customerId)!;
-    const theirs = w.state.payments.find((p) => p.customer_id === b.customerId)!;
-    const r = await w.call(H.invoice!, await w.viewerOf(a.id), { path: `/api/billing/invoices/${own.payment_id}`, params: { paymentId: own.payment_id } });
-    assert.equal(r.res.status, 200);
-    assert.equal(r.res.headers.get("content-type"), "application/pdf");
-    assert.match(r.res.headers.get("content-disposition") ?? "", /^attachment;/);
+    const r = await w.call(H.invoice!, await w.viewerOf(a.id), { path: `/api/billing/invoices/${a.orderId}`, params: { paymentId: a.orderId } });
+    assert.equal(r.res.status, 302);
+    assert.equal(r.res.headers.get("location"), `https://pay.memory.invalid/invoice/${a.orderId}`);
     assert.equal(r.res.headers.get("cache-control"), "private, no-store");
-    assert.match(Buffer.from(await r.res.arrayBuffer()).toString("latin1"), /^%PDF-1\.4/);
-    const other = await w.call(H.invoice!, await w.viewerOf(a.id), { path: `/api/billing/invoices/${theirs.payment_id}`, params: { paymentId: theirs.payment_id } });
+    const mark = w.state.calls.length;
+    const other = await w.call(H.invoice!, await w.viewerOf(a.id), { path: `/api/billing/invoices/${b.orderId}`, params: { paymentId: b.orderId } });
     assert.equal(other.res.status, 404);
+    assert.deepEqual(w.requestsSince(mark).map((c) => c.method), ["retrieveOrder"], "no invoice URL for another customer's order");
   });
 
   it("reconcile (§7.7): a stale row (refreshed > 24 h ago) is re-read through the seam and applied by the compare-and-set", async () => {
@@ -157,16 +167,16 @@ describe("P10 membership reads and provider routes (Postgres + upstream mock)", 
     );
     assert.ok(candidates.some((c) => c.id === m.id), "the stale row is a candidate (users_billing_reconcile_idx query)");
     // The provider moved on without a webhook reaching us: the member cancelled at the provider.
+    w.provider.clock.now = new Date();
+    await w.provider.scheduleCancel(m.subscriptionId, { reason: null, comment: null });
     const sub = w.state.subscriptions.get(m.subscriptionId)!;
-    sub.cancel_at_next_billing_date = true;
-    sub.updated_at = new Date().toISOString();
     const { createMembershipReconcile } = await import("@/lib/cron/tasks/membership-reconcile");
     const synced: bigint[] = [];
     const afterFns: (() => unknown)[] = [];
     const task = createMembershipReconcile({
-      // Only this test's row (the shared database holds other members the mock does not know); the provider read and
+      // Only this test's row (the shared database holds other members the provider does not know); the provider read and
       // the apply are the production ones.
-      listCandidates: async () => [{ id: m.id, subscriptionId: m.subscriptionId }],
+      listCandidates: async () => [{ id: m.id, subscriptionId: m.subscriptionId, planInterval: "month" }],
       syncClaims: async (id) => void synced.push(id),
       reenqueuePurges: async () => 0,
     });
@@ -177,7 +187,7 @@ describe("P10 membership reads and provider routes (Postgres + upstream mock)", 
     assert.deepEqual(synced, [m.id]);
     const row = await w.db.user.findUniqueOrThrow({ where: { id: m.id }, select: { cancelAtPeriodEnd: true, subscriptionSourceAt: true } });
     assert.equal(row.cancelAtPeriodEnd, true);
-    assert.equal(row.subscriptionSourceAt?.toISOString(), new Date(String(sub.updated_at)).toISOString(), "the provider's own time is the source time");
+    assert.equal(row.subscriptionSourceAt?.toISOString(), sub.providerTime!.toISOString(), "the provider's own time is the source time");
     // Run again: nothing newer at the provider → unchanged.
     const again = await task.run({ now: new Date(), clock: () => Date.now(), sleep: async () => undefined, after: () => undefined, deadlineMs: Date.now() + 60_000 });
     assert.equal((again.detail as { unchanged: number }).unchanged, 1);
@@ -227,10 +237,10 @@ describe("P10 membership reads and provider routes (Postgres + upstream mock)", 
     const m = await w.member();
     const r = await w.call(H.portal!, await w.viewerOf(m.id), { method: "POST", path: "/api/billing/portal", body: {} });
     assert.equal(r.res.status, 200);
-    assert.match((r.json as { data: { url: string } }).data.url, new RegExp(`/dodo/portal/${m.customerId}$`));
+    assert.match((r.json as { data: { url: string } }).data.url, new RegExp(`/portal/${m.customerId}$`));
     const alias = await w.call(H.alias!, await w.viewerOf(m.id), { path: "/api/customer-portal" });
     assert.equal(alias.res.status, 302);
-    assert.match(alias.res.headers.get("location") ?? "", new RegExp(`/dodo/portal/${m.customerId}$`));
+    assert.match(alias.res.headers.get("location") ?? "", new RegExp(`/portal/${m.customerId}$`));
 
     const fresh = await w.makeUser();
     const none = await w.call(H.portal!, await w.viewerOf(fresh.id), { method: "POST", path: "/api/billing/portal", body: {} });

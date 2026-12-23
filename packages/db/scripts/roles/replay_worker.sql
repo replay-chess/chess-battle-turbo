@@ -117,8 +117,8 @@ SELECT check_name, ok FROM (
   UNION ALL
   -- P4 (replay_worker.p4.sql) grants the entitlement columns (subscriptionStatus, period end, trial dates) for the
   -- import's run-start check; the billing identifiers stay out of reach.
-  SELECT 'cannot read users billing identifiers (dodoCustomerId, subscriptionId)',
-         NOT has_column_privilege('replay_worker', 'public.users', 'dodoCustomerId', 'SELECT')
+  SELECT 'cannot read users billing identifiers (billingCustomerId, subscriptionId)',
+         NOT has_column_privilege('replay_worker', 'public.users', 'billingCustomerId', 'SELECT')
          AND NOT has_column_privilege('replay_worker', 'public.users', 'subscriptionId', 'SELECT')
   UNION ALL
   SELECT 'cannot write games.moves, games.status or games.openingId',

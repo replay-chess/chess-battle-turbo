@@ -16,9 +16,9 @@ import {
 } from "../jobs";
 
 describe("P13 BACKUP job contract", () => {
-  it("BACKUP is the last kind m13a adds and the last kind a worker of this build runs", () => {
+  it("BACKUP is the kind m13a adds (the billing provider move appends one after it) and the last kind a worker of this build runs", () => {
     assert.deepEqual([...P13_JOB_KINDS], ["BACKUP"]);
-    assert.equal(JOB_KINDS.at(-1), "BACKUP");
+    assert.deepEqual(JOB_KINDS.slice(-2), ["BACKUP", "BILLING_CUSTOMER_SYNC"]);
     assert.deepEqual(RUN_JOB_KINDS.slice(-1), ["BACKUP"]);
     assert.equal(new Set(RUN_JOB_KINDS).size, RUN_JOB_KINDS.length, "no kind is run twice");
   });

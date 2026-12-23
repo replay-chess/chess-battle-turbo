@@ -34,6 +34,7 @@ SELECT 'migrations_vs_baseline' AS probe, coalesce(e.name, m.migration_name) AS 
     ('20260121112833_add_is_visible_to_legends'),
     ('20260121113527_change_is_visible_default_to_false'),
     ('20260124082415_add_unique_constraint_to_legend_name'),
+    -- a committed migration folder name of the old site (its previous billing provider's customer column)
     ('20260217000000_add_dodo_customer_id'),
     ('20260308000000_sync_catchup'),
     ('20260308031502_remove_wallet_system'),
@@ -67,6 +68,7 @@ WITH mig AS (
          (SELECT count(DISTINCT migration_name) FROM _prisma_migrations) AS distinct_rows
     FROM (SELECT migration_name, bool_or(finished_at IS NOT NULL AND rolled_back_at IS NULL) AS applied
             FROM _prisma_migrations GROUP BY migration_name) m
+   -- the list holds a committed migration folder name of the old site (20260217000000_…: its old billing customer column)
    WHERE migration_name IN (
      '20251020183053_init_complete_schema', '20251101000000_remove_invite_code', '20251229164010_chess_battle_migration',
      '20260115122112_add_chess_positions_table', '20260115124049_add_chess_position_to_game', '20260120172333_add_legends_table',

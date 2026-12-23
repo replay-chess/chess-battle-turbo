@@ -4,17 +4,18 @@
  * call the provider), pure (no database, no network, no React), and re-derived on every read, so the server and the
  * tests share it.
  *
- * Server states (first match wins, §8.1): free, paused, trial_cancelled, trial, past_due, cancelling, switching,
- * expired, legacy, active_yearly, active. With the client-only `loading` and `error` these are the 13 designed states
+ * Server states (first match wins, §8.1): free, lifetime, paused, trial_cancelled, trial, past_due, cancelling,
+ * switching, expired, active_yearly, active. `lifetime` is the one-time purchase (users."planInterval" `lifetime`):
+ * no renewal date, no switch, cancel, resume or pause; only the billing history and the provider portal. With the client-only `loading` and `error` these are the 13 designed states
  * of §4.15 (the boards' 12 plus `paused`).
  */
 import type { MembershipNote } from "@repo/contracts/http/billing.plain";
 import type { MembershipView, MembershipViewState } from "@repo/contracts/http/billing";
 import type { EntitlementRecord, TrialColumns } from "./entitlement-rules";
-import { isEntitled } from "./entitlement-rules";
+import { isEntitled, LIFETIME_INTERVAL } from "./entitlement-rules";
 import { DEFAULT_MEMBERSHIP_LOCALE, formatDateShort } from "./format";
 import { isPauseEligible, type PauseMode } from "./pause-rules";
-import { PLAN_NAME, resolvePlanFromProductId, type BillingInterval, type PlanKey, type ProductCatalog } from "./plans";
+import { LIFETIME_PRODUCT, PLAN_NAME, resolvePlanFromProductId, type BillingInterval, type ProductCatalog, type ProductKey } from "./plans";
 import { isInTrial, isTrialEligible, NEVER_STARTED_STATUSES, trialDayNumber, trialDaysLeft } from "./trial-rules";
 
 /** The server-derived states (= `MEMBERSHIP_VIEW_STATES` of CT/http/billing.plain.ts; the test asserts they agree). */
@@ -26,7 +27,7 @@ export const MEMBERSHIP_VIEW_STATES = [
   "cancelling",
   "switching",
   "past_due",
-  "legacy",
+  "lifetime",
   "expired",
   "free",
   "paused",
@@ -36,11 +37,11 @@ export const MEMBERSHIP_VIEW_STATES = [
 export const MEMBERSHIP_CLIENT_STATES = ["loading", "error"] as const;
 export type MembershipScreenState = MembershipViewState | (typeof MEMBERSHIP_CLIENT_STATES)[number];
 
-/** Name of the grandfathered $8 plan on every membership surface. */
-export const LEGACY_PLAN_NAME = "Original plan";
+/** Name of the one-time lifetime purchase on every membership surface (= CT billing.plain VIEW_PLAN_NAMES[1]). */
+export const LIFETIME_PLAN_NAME = "Coaching Lifetime";
 
 export type { MembershipNote, MembershipView, MembershipViewState };
-export type MembershipPlanKey = PlanKey | "legacy";
+export type MembershipPlanKey = ProductKey;
 export type MembershipActions = MembershipView["actions"];
 
 /** `payment.reason` is at most this long on the wire (contract `max(200)`). */
@@ -49,10 +50,10 @@ const PAYMENT_REASON_MAX = 200;
 /** The viewer-row columns the view reads (all in the viewer select, §8.1). */
 export interface MembershipRow extends EntitlementRecord, TrialColumns {
   role?: "USER" | "ADMIN" | string | null;
-  dodoCustomerId?: string | null;
+  billingCustomerId?: string | null;
   scheduledPlanKey?: string | null;
   scheduledChangeAt?: Date | null;
-  /** The provider's own paused-at (D6 fallback `PAUSE_MODE=dodo` only). */
+  /** The provider's own paused-at (D6 fallback `PAUSE_MODE=provider` only). */
   pausedAt?: Date | null;
   pausedFrom?: Date | null;
   pausedUntil?: Date | null;
@@ -95,6 +96,8 @@ function classify(
   if (!row.subscriptionId) return { state: row.trialStartedAt ? "expired" : "free", phase: null };
   // 2
   if (row.subscriptionStatus === "pending") return { state: "free", phase: null };
+  // A lifetime purchase while it grants access (a refunded one is `expired` below, rule 9).
+  if (entitled && (row.planInterval === LIFETIME_INTERVAL || planKey === "lifetime")) return { state: "lifetime", phase: null };
   // 3
   if (row.pausedFrom && row.pausedUntil && t < row.pausedUntil.getTime()) {
     return { state: "paused", phase: t < row.pausedFrom.getTime() ? "scheduled" : "active" };
@@ -113,9 +116,7 @@ function classify(
   }
   // 9
   if (!entitled) return { state: "expired", phase: null };
-  // 10
-  if (planKey === "legacy" || planKey === null) return { state: "legacy", phase: null };
-  // 11, 12
+  // 10, 11 (a held subscription on a product outside the catalogue reads by its stored interval)
   return { state: interval === "year" ? "active_yearly" : "active", phase: null };
 }
 
@@ -131,7 +132,7 @@ function pauseWindow(row: MembershipRow, phase: "scheduled" | "active" | null): 
 function actionsFor(
   state: MembershipViewState,
   phase: "scheduled" | "active" | null,
-  ctx: { pauseEligible: boolean; portal: boolean; trialInterval: BillingInterval | null; trialEligible: boolean },
+  ctx: { pauseEligible: boolean; portal: boolean; trialInterval: BillingInterval | null; trialEligible: boolean; knownPlan: boolean },
 ): MembershipActions {
   const a: MembershipActions = {
     switchTo: [],
@@ -148,19 +149,17 @@ function actionsFor(
   };
   switch (state) {
     case "active":
-      a.switchTo = ["yearly"];
+      a.switchTo = ctx.knownPlan ? ["yearly"] : [];
       a.cancel = true;
       a.pause = ctx.pauseEligible;
       break;
     case "active_yearly":
-      a.switchTo = ["monthly"];
+      a.switchTo = ctx.knownPlan ? ["monthly"] : [];
       a.cancel = true;
       a.pause = ctx.pauseEligible;
       break;
-    case "legacy":
-      a.switchTo = ["monthly", "yearly"];
-      a.cancel = true;
-      a.pause = ctx.pauseEligible;
+    case "lifetime":
+      // Paid once: nothing to switch, cancel, resume or pause; the portal (receipts) stays.
       break;
     case "trial":
       a.switchTo = ctx.trialInterval === "year" ? ["monthly"] : ["yearly"];
@@ -205,8 +204,9 @@ export function membershipPill(
   switch (view.state) {
     case "active":
     case "active_yearly":
-    case "legacy":
       return { text: "Active", tone: "good" };
+    case "lifetime":
+      return { text: "Lifetime", tone: "good" };
     case "trial":
       return { text: "Trial", tone: "warn" };
     case "trial_cancelled":
@@ -226,17 +226,17 @@ export function membershipPill(
   }
 }
 
-/** The plan card's title ("Coaching", "Coaching · yearly", "Original plan"; boards' `d[0]`). */
+/** The plan card's title ("Coaching", "Coaching · yearly", "Coaching Lifetime"; boards' `d[0]`). */
 export function planDisplayName(view: Pick<MembershipView, "state" | "plan">): string {
   if (view.state === "free") return "No membership";
-  if (view.plan.key === "legacy") return LEGACY_PLAN_NAME;
+  if (view.plan.key === "lifetime") return LIFETIME_PLAN_NAME;
   return view.plan.interval === "year" ? `${PLAN_NAME} · yearly` : PLAN_NAME;
 }
 
 /**
  * The Settings row summary (§8.1, the boards' `M.summary`): `free` → "No membership"; `trial*` → "Coaching · trial";
- * `paused` → "Coaching · paused"; else "{plan display name} · {pill}" with the pill's first letter lowercased (the
- * board lowercases the whole pill; a date such as "12 Nov" keeps its casing here).
+ * `paused` → "Coaching · paused"; `lifetime` → "Coaching · lifetime"; else "{plan display name} · {pill}" with the
+ * pill's first letter lowercased (the board lowercases the whole pill; a date such as "12 Nov" keeps its casing here).
  */
 export function membershipSummary(
   view: Pick<MembershipView, "state" | "plan" | "periodEnd" | "trial">,
@@ -245,6 +245,7 @@ export function membershipSummary(
   if (view.state === "free") return "No membership";
   if (view.state === "trial" || view.state === "trial_cancelled") return `${PLAN_NAME} · trial`;
   if (view.state === "paused") return `${PLAN_NAME} · paused`;
+  if (view.state === "lifetime") return `${PLAN_NAME} · lifetime`;
   const pill = membershipPill(view, options).text;
   return `${planDisplayName(view)} · ${pill.charAt(0).toLowerCase()}${pill.slice(1)}`;
 }
@@ -258,9 +259,10 @@ export function deriveMembershipView(row: MembershipRow, now: Date, options: Mem
   const resolved = resolvePlanFromProductId(row.subscriptionProductId, options.catalog);
   const rowInterval: BillingInterval | null =
     row.planInterval === "year" || row.planInterval === "month" ? row.planInterval : null;
-  const interval = resolved?.interval ?? rowInterval;
-  // A held subscription on a product we do not sell is the `legacy` state (rule 10) without a known price.
-  const planKey: MembershipPlanKey | null = resolved?.planKey ?? (row.subscriptionId ? "legacy" : null);
+  const lifetimeRow = row.planInterval === LIFETIME_INTERVAL;
+  // A lifetime row is the lifetime plan even when this environment's catalogue does not list its product.
+  const planKey: MembershipPlanKey | null = lifetimeRow ? "lifetime" : (resolved?.planKey ?? null);
+  const interval = planKey === "lifetime" ? null : (resolved?.interval ?? rowInterval);
 
   const { state, phase } = classify(row, now, entitled, trialActive, planKey, interval);
 
@@ -279,16 +281,17 @@ export function deriveMembershipView(row: MembershipRow, now: Date, options: Mem
 
   const actions = actionsFor(state, phase, {
     pauseEligible,
-    portal: !!row.dodoCustomerId,
+    portal: !!row.billingCustomerId,
     trialInterval: interval,
     trialEligible,
+    knownPlan: planKey === "monthly" || planKey === "yearly",
   });
 
   const showPlan = state !== "free";
   const plan: MembershipView["plan"] = {
     key: showPlan ? planKey : null,
-    name: !showPlan ? null : planKey === "legacy" ? LEGACY_PLAN_NAME : PLAN_NAME,
-    priceCents: showPlan ? (resolved?.priceCents ?? null) : null,
+    name: !showPlan ? null : planKey === "lifetime" ? LIFETIME_PLAN_NAME : PLAN_NAME,
+    priceCents: !showPlan ? null : planKey === "lifetime" ? LIFETIME_PRODUCT.priceCents : (resolved?.priceCents ?? null),
     currency: "USD",
     interval: showPlan ? interval : null,
   };
@@ -308,7 +311,7 @@ export function deriveMembershipView(row: MembershipRow, now: Date, options: Mem
   // Expired: when it ended. A trial that ended without a charge has no period end: its trial end is the date
   // (verify-1 UI 3: "Ended on —" for a used trial).
   const periodEnd =
-    state === "expired" ? iso(row.membershipEndedAt ?? row.currentPeriodEnd ?? (row.trialStartedAt ? row.trialEndsAt : null)) : iso(row.currentPeriodEnd);
+    state === "lifetime" ? null : state === "expired" ? iso(row.membershipEndedAt ?? row.currentPeriodEnd ?? (row.trialStartedAt ? row.trialEndsAt : null)) : iso(row.currentPeriodEnd);
 
   const view: Omit<MembershipView, "summary"> = {
     state,
@@ -351,9 +354,9 @@ export function cancelFlowEntry(
   view: Pick<MembershipView, "state" | "actions" | "plan">,
 ): { step: "offer" | "reason" | "trial_offer"; offers: { pause: boolean; yearly: boolean }; offerShown: "pause" | "yearly" | "both" | "none" } | null {
   if (view.state === "trial") return { step: "trial_offer", offers: { pause: false, yearly: false }, offerShown: "none" };
-  if (view.state !== "active" && view.state !== "active_yearly" && view.state !== "legacy") return null;
+  if (view.state !== "active" && view.state !== "active_yearly") return null;
   const pause = view.actions.pause;
-  const yearly = view.state === "active" || view.state === "legacy";
+  const yearly = view.state === "active" && view.actions.switchTo.includes("yearly");
   const offerShown = pause && yearly ? "both" : pause ? "pause" : yearly ? "yearly" : "none";
   return { step: pause || yearly ? "offer" : "reason", offers: { pause, yearly }, offerShown };
 }

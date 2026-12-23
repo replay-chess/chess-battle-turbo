@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 /**
- * Pricing page and paywall UI. These run signed out and never reach Dodo.
+ * Pricing page and paywall UI. These run signed out and never reach the payment provider.
  * The offer is paid-only with a 7-day free trial (card required, first
  * charge on day 8), so every CTA must say so.
  *
@@ -18,16 +18,16 @@ test.describe("Pricing @public", () => {
     const amount = page.getByTestId("pricing-amount");
     await expect(amount).toBeVisible({ timeout: 30_000 });
     await expect(amount).toContainText("$50");
-    await expect(amount).not.toContainText("$4.99");
+    await expect(amount).not.toContainText("$5/");
   });
 
-  test("switches to the monthly plan at $4.99 and the trial line follows", async ({ page }) => {
+  test("switches to the monthly plan at $5 and the trial line follows", async ({ page }) => {
     await page.goto("/pricing");
     await expect(page.getByTestId("pricing-amount")).toBeVisible({ timeout: 30_000 });
 
     await page.getByTestId("billing-option-monthly").click();
-    await expect(page.getByTestId("pricing-amount")).toContainText("$4.99");
-    await expect(page.getByTestId("pricing-trial-terms")).toContainText("Then $4.99/month.");
+    await expect(page.getByTestId("pricing-amount")).toContainText("$5");
+    await expect(page.getByTestId("pricing-trial-terms")).toContainText("Then $5/month.");
 
     await page.getByTestId("billing-option-yearly").click();
     await expect(page.getByTestId("pricing-amount")).toContainText("$50");

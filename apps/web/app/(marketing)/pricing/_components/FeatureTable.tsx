@@ -4,7 +4,7 @@
 // The coach row is "About any move, fair use applies" with "fair use" → /help#fair-use (D22), whose answer prints
 // COACH_LIMITS; the link's title carries the same numbers.
 import Link from "next/link";
-import { PLAN_FEATURE_ROWS, fairUseSummary, type PlanFeatureRow } from "@/lib/billing/copy";
+import { PLAN_FEATURE_ROWS, PRICES_TAX_LINE, fairUseSummary, type PlanFeatureRow } from "@/lib/billing/copy";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 
 /** A row's detail with its link part ("fair use") as a link. */
@@ -49,7 +49,9 @@ export function FeatureTable({ planHeader, member = false }: { planHeader: React
             <p className="m-0 mt-2 max-w-[28ch] text-[0.9375rem] leading-snug [@media(max-height:760px)]:text-[0.8125rem]">
               Everything is included from day one.{member ? null : ` Try it free for ${TRIAL_DAYS} days; a card is needed at checkout.`}
             </p>
-            <p className="m-0 mt-1.5 text-[0.8125rem] text-cb-text-soft">Prices in USD. Taxes may apply at checkout.</p>
+            <p className="m-0 mt-1.5 text-[0.8125rem] text-cb-text-soft" data-testid="pricing-tax-line">
+              {PRICES_TAX_LINE}
+            </p>
           </th>
           <th scope="col" className={`border-t-2 border-b border-t-cb-accent border-b-cb-border px-[18px] py-4 text-left align-top font-normal [@media(max-height:860px)]:py-3 ${PLAN}`}>
             {planHeader}

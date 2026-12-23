@@ -1,7 +1,7 @@
 // /onboarding/plan (phase-04 plan §4.6, §5.4 "Plan"). Server: the guard (members, admins and paywall-off viewers
 // never see it: → done), trial eligibility, `?plan` (default monthly), the banners of `?status=failed` and
 // `?resume=abandoned`, and the charge date "today + 7 days" in the viewer's zone (`users."timeZone"`). After a
-// failed card the server's activation answer (database only, no Dodo call) seeds the passive watcher.
+// failed card the server's activation answer (database only, no provider call) seeds the passive watcher.
 import { PlanStep } from "@/components/onboarding/PlanStep";
 import type { ActivationData } from "@repo/contracts/http/billing";
 import { shortDateLabel, trialChargeDateFrom } from "@/lib/billing/activation-copy";
@@ -29,7 +29,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   let watch: ActivationData | null = null;
   if (status === "failed") {
     try {
-      watch = await getActivation(viewer, {}, { dodo: false, now: nowDate });
+      watch = await getActivation(viewer, {}, { provider: false, now: nowDate });
     } catch (err) {
       // The banner still says what happened; only the late-success watcher is lost.
       logger.warn(`onboarding plan: activation read failed (${err instanceof Error ? err.message : String(err)})`);

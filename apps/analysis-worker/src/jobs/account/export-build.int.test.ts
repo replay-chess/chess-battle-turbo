@@ -280,7 +280,7 @@ describe("EXPORT_BUILD (Postgres + S3 fake)", { skip: skipInt }, () => {
     // No address, token, provider id or card data anywhere.
     const all = entries.map((e) => e.data.toString("utf8")).join("\n");
     assert.ok(!all.includes(member.email), "no email address");
-    assert.ok(!/tokenEnc|verifyCode|subscriptionId|dodo|p10exp_/i.test(all), "no token, provider id or customer id");
+    assert.ok(!/tokenEnc|verifyCode|subscriptionId|billingCustomerId|p10exp_/i.test(all), "no token, provider id or customer id");
 
     // The email row (the web's ACCOUNT shape), its drain, and the socket frame.
     const [mail] = await q<{ kind: string; emailStatus: string; pushStatus: string; data: { template: string; expiresOn: string } }>(

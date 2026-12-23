@@ -1,17 +1,19 @@
 /**
  * Phase-04 BIL-1 / BIL-2 / WH-1 contract (plan 7.5, 8.4, 8.5, 12.3) against a real Postgres after `prisma migrate
- * deploy`, through the route handlers with route()'s seams and recording fakes for Dodo, the socket emit and PostHog:
+ * deploy`, through the route handlers with route()'s seams, the in-memory billing provider (installed as THE provider)
+ * and recording fakes for the socket emit and PostHog:
  *
  * - checkout: 200 CheckoutData with the trial for an eligible user; none for a ledger hit on the email or on a
  *   verified handle; still offered for an unverified-handle hit; pendingCheckout* / trialOfferedAt recorded;
  *   onboardingStep advanced (monotonically) only for `source: onboarding`; the return URL per source; the
- *   Idempotency-Key replays (`Idempotent-Replayed: true`, one Dodo session) and is required; entitled → 409;
- *   a Dodo failure → 502 with nothing recorded and the key released for a retry;
- * - activation: entitled → active + `rc_act` (verifies for this user only); a recorded failure → failed; the Dodo
- *   self-heal → active, the row written through the CAS and the fan-out queued in after(); a foreign subscription →
- *   pending with nothing written; GET purity (a pending poll writes nothing);
- * - webhook: `payment.failed` records the failure (newest only) and emits `entitlement:changed {paymentFailed}`; the
- *   duplicate-trial guard cancels the second trial at Dodo, keeps the first subscription and writes the audit row.
+ *   Idempotency-Key replays (`Idempotent-Replayed: true`, one provider session) and is required; entitled → 409;
+ *   a provider failure → 502 with nothing recorded and the key released for a retry;
+ * - activation: entitled → active + `rc_act` (verifies for this user only); a recorded failure → failed; the provider
+ *   self-heal by `checkout_id` → active, the row written through the CAS and the fan-out queued in after(); another
+ *   member's checkout → pending with nothing written; GET purity (a pending poll writes nothing);
+ * - webhook: a failed checkout records the failure (newest only, by our reference) and emits `entitlement:changed
+ *   {paymentFailed}`; the duplicate-trial guard cancels the second trial at the provider, keeps the first subscription
+ *   and writes the audit row.
  *
  * Skipped unless TEST_DATABASE_URL is set (a throwaway local Postgres; never Neon).
  */
@@ -21,13 +23,15 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import { ActivationData, CheckoutData } from "@repo/contracts/http/billing";
 import { ErrorEnvelope, ok } from "@repo/contracts/http/envelope";
 import { EntitlementChangedEvent } from "@repo/contracts/socket/user";
+import type { BillingEvent, CheckoutInput } from "@/lib/billing/providers/types";
 import {
   billingWorld,
-  dodoSubscription,
   installFakes,
   makeFakes,
   primeEnv,
-  signedDodo,
+  PRODUCTS,
+  signedDelivery,
+  subscriptionOf,
   TEST_URL,
   type Handlers,
 } from "../helpers/billing-world";
@@ -49,7 +53,7 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
     restore = await installFakes(fakes);
     CHECKOUT = (await import("@/app/api/checkout/route")) as Handlers;
     ACTIVATION = (await import("@/app/api/billing/activation/route")) as Handlers;
-    WEBHOOK = (await import("@/app/api/webhook/dodo-payments/route")) as Handlers;
+    WEBHOOK = (await import("@/app/api/webhook/billing/route")) as Handlers;
     ledger = await import("@/lib/billing/trial-ledger");
     claim = await import("@/lib/onboarding/claim-cookie");
   });
@@ -58,6 +62,31 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
     restore();
     await w.teardown();
   });
+
+  /** The input of the `i`-th checkout session the provider was asked for since the last reset. */
+  const session = (i: number) => fakes.calls("createCheckout")[i]![0] as CheckoutInput;
+
+  /** A checkout the provider holds, paid by `customerRef`'s customer (the hosted page the buyer completed). */
+  async function paidCheckout(customerRef: string, email: string, trial: boolean): Promise<string> {
+    // The provider stamps each change a second after the last one: paid a few minutes ago, so the trial has started.
+    fakes.provider.clock.now = new Date(Date.now() - 5 * 60_000);
+    const { sessionId } = await fakes.provider.createCheckout({
+      productKey: "monthly",
+      productId: PRODUCTS.monthly,
+      customerRef,
+      customerId: null,
+      email,
+      name: null,
+      metadata: { userRef: customerRef, plan: "monthly" },
+      trial,
+      successUrl: "http://localhost:3000/checkout/activating",
+      returnUrl: "http://localhost:3000/pricing",
+      theme: "system",
+    });
+    fakes.provider.pay(sessionId);
+    fakes.provider.state.calls.length = 0;
+    return sessionId;
+  }
 
   const checkout = (viewer: ReturnType<typeof w.viewerOf>, body: unknown, key: string | null = randomUUID()) =>
     w.call(CHECKOUT.POST!, viewer, { method: "POST", path: "/api/checkout", body, headers: key ? { "idempotency-key": key } : {} });
@@ -103,13 +132,15 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
       assert.equal(res.headers.get("cache-control"), "private, no-store");
       const data = ok(CheckoutData).parse(await res.json()).data;
       assert.equal(data.trial, true);
-      assert.equal(data.priceCents, 499);
+      assert.equal(data.priceCents, 500);
       assert.equal(data.interval, "month");
       assert.ok(data.chargeDate);
-      const s = fakes.sessions[0]!;
-      assert.deepEqual(s.customer, { email: u.email, name: u.name }, "the email and name come from the users row");
-      assert.equal(s.trialDays, 7);
-      const ret = new URL(s.returnUrl);
+      const s = session(0);
+      assert.deepEqual({ email: s.email, name: s.name }, { email: u.email, name: u.name }, "the email and name come from the users row");
+      assert.equal(s.customerRef, u.ref, "our reference is the provider customer's external id");
+      assert.equal(s.productId, PRODUCTS.monthly);
+      assert.equal(s.trial, true);
+      const ret = new URL(s.successUrl);
       assert.equal(ret.pathname, "/checkout/activating");
       assert.equal(ret.searchParams.get("redirect_url"), "/review/cabc");
       const r = await userRow(u.id);
@@ -126,7 +157,7 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
       const { res } = await checkout(w.viewerOf(atPlan), { plan: "yearly", source: "onboarding" });
       assert.equal(res.status, 200);
       assert.equal((await userRow(atPlan.id)).onboardingStep, "ACTIVATING");
-      assert.equal(new URL(fakes.sessions[0]!.returnUrl).pathname, "/onboarding/activating");
+      assert.equal(new URL(session(0).successUrl).pathname, "/onboarding/activating");
       const done = await w.makeUser({ onboardingStep: "DONE" });
       assert.equal((await checkout(w.viewerOf(done), { plan: "monthly", source: "onboarding" })).res.status, 200);
       assert.equal((await userRow(done.id)).onboardingStep, "DONE");
@@ -140,7 +171,7 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
       const { res, recorded } = await checkout(w.viewerOf(u), { plan: "monthly", source: "pricing" });
       const data = ok(CheckoutData).parse(await res.json()).data;
       assert.deepEqual([data.trial, data.chargeDate], [false, null]);
-      assert.equal(fakes.sessions[0]!.trialDays, null);
+      assert.equal(session(0).trial, false);
       assert.equal((await userRow(u.id)).trialOfferedAt, null);
       await w.runAfter(recorded);
       assert.deepEqual(fakes.events.map((e) => [e.event, e.props.kind, e.who]), [["trial_ledger_hit", "email", u.ref]]);
@@ -161,7 +192,7 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
       assert.equal(ok(CheckoutData).parse(await (await checkout(w.viewerOf(unverified), { plan: "monthly", source: "pricing" })).res.json()).data.trial, true);
     });
 
-    it("the Idempotency-Key replays the same session (one Dodo call) and is required", async () => {
+    it("the Idempotency-Key replays the same session (one provider call) and is required", async () => {
       const u = await w.makeUser();
       const key = randomUUID();
       const first = await checkout(w.viewerOf(u), { plan: "monthly", source: "pricing" }, key);
@@ -169,22 +200,21 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
       assert.equal(again.res.status, 200);
       assert.equal(again.res.headers.get("idempotent-replayed"), "true");
       assert.deepEqual(ok(CheckoutData).parse(await again.res.json()).data, ok(CheckoutData).parse(await first.res.json()).data);
-      assert.equal(fakes.sessions.length, 1);
+      assert.equal(fakes.calls("createCheckout").length, 1);
       await errorOf((await checkout(w.viewerOf(u), { plan: "yearly", source: "pricing" }, key)).res, 422, "idempotency_key_reused");
       await errorOf((await checkout(w.viewerOf(u), { plan: "monthly", source: "pricing" }, null)).res, 400, "validation_failed");
     });
 
-    it("an entitled viewer → 409 already_subscribed; a Dodo failure → 502 with nothing recorded and the key free to retry", async () => {
+    it("an entitled viewer → 409 already_subscribed; a provider failure → 502 with nothing recorded and the key free to retry", async () => {
       const member = await w.makeUser();
       await errorOf((await checkout(w.viewerOf(member, true), { plan: "monthly", source: "pricing" })).res, 409, "already_subscribed");
       const u = await w.makeUser();
       const key = randomUUID();
-      fakes.createError = Object.assign(new Error("socket hang up"), { name: "APIConnectionError" });
+      fakes.provider.failNext("createCheckout", "unavailable");
       const failed = await errorOf((await checkout(w.viewerOf(u), { plan: "monthly", source: "pricing" }, key)).res, 502, "upstream_unavailable");
-      assert.deepEqual(failed.details, { provider: "dodo", kind: "error" });
-      assert.ok(!JSON.stringify(failed).includes("hang up"), "never the raw Dodo message");
+      assert.deepEqual(failed.details, { provider: "billing", kind: "error" });
+      assert.ok(!JSON.stringify(failed).includes("createCheckout failed"), "never the raw provider message");
       assert.equal((await userRow(u.id)).pendingCheckoutSessionId, null);
-      fakes.createError = null;
       assert.equal((await checkout(w.viewerOf(u), { plan: "monthly", source: "pricing" }, key)).res.status, 200, "a 5xx releases the key");
     });
   });
@@ -225,37 +255,38 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
       assert.equal(recorded.afterTasks.length, 0, "no claims sync for a failure");
     });
 
-    it("GET purity: a pending poll (before the 6 s Dodo window) writes nothing", async () => {
+    it("GET purity: a pending poll (before the 6 s provider window) writes nothing", async () => {
       const u = await w.makeUser();
       await w.db.$executeRawUnsafe(
         `UPDATE users SET "pendingCheckoutSessionId" = 'cks_y', "pendingCheckoutPlan" = 'monthly', "pendingCheckoutAt" = (now() AT TIME ZONE 'UTC') WHERE id = $1`,
         u.id,
       );
       const before = await userRow(u.id);
-      const { res, recorded } = await activation(w.viewerOf(u), "?subscription_id=sub_unknown");
+      const { res, recorded } = await activation(w.viewerOf(u), "?checkout_id=chk_unknown");
       assert.equal(ok(ActivationData).parse(await res.json()).data.state, "pending");
       assert.deepEqual(await userRow(u.id), before);
-      assert.equal(fakes.retrieves.length, 0);
+      assert.equal(fakes.provider.state.calls.length, 0, "the provider is not asked");
       assert.equal(recorded.afterTasks.length, 0);
     });
 
-    it("self-heal: the viewer's subscription is applied through the CAS → active + rc_act, and the fan-out is queued", async () => {
+    it("self-heal: the viewer's paid checkout (checkout_id) is applied through the CAS → active + rc_act, and the fan-out is queued", async () => {
       const u = await w.makeUser();
+      const sessionId = await paidCheckout(u.ref, u.email, true);
       await w.db.$executeRawUnsafe(
-        `UPDATE users SET "pendingCheckoutSessionId" = 'cks_z', "pendingCheckoutPlan" = 'monthly', "pendingCheckoutAt" = (now() AT TIME ZONE 'UTC') - interval '10 seconds',
+        `UPDATE users SET "pendingCheckoutSessionId" = $2, "pendingCheckoutPlan" = 'monthly', "pendingCheckoutAt" = (now() AT TIME ZONE 'UTC') - interval '10 seconds',
                           "trialOfferedAt" = (now() AT TIME ZONE 'UTC') - interval '10 seconds' WHERE id = $1`,
         u.id,
+        sessionId,
       );
-      const sub = dodoSubscription({ email: u.email, clerkUserId: u.googleId });
-      fakes.subscriptions.set(sub.subscription_id, sub);
-      const { res, recorded } = await activation(w.viewerOf(u), `?subscription_id=${sub.subscription_id}&status=active`);
+      const subscriptionId = [...fakes.provider.state.subscriptions.values()].find((s) => s.customerRef === u.ref)!.subscriptionId;
+      const { res, recorded } = await activation(w.viewerOf(u), `?checkout_id=${sessionId}`);
       const data = ok(ActivationData).parse(await res.json()).data;
       assert.equal(data.state, "active");
       assert.equal(data.entitlement.entitled, true);
       assert.equal(data.entitlement.trial.active, true);
       assert.ok(res.headers.get("set-cookie")?.startsWith("rc_act="));
       const r = await userRow(u.id);
-      assert.deepEqual([r.subscriptionId, r.subscriptionStatus], [sub.subscription_id, "active"]);
+      assert.deepEqual([r.subscriptionId, r.subscriptionStatus], [subscriptionId, "active"]);
       // The CAS's post-apply hook queued the fan-out: running it emits entitlement:changed and clears the pending checkout.
       await w.runAfter(recorded);
       const emit = fakes.emits.find((e) => e.event === "entitlement:changed");
@@ -268,66 +299,69 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
       assert.deepEqual(recorded.claimsSyncs, [u.id]);
     });
 
-    it("a foreign subscription id (another clerkUserId) stays pending and writes nothing", async () => {
+    it("another member's checkout (its customer's reference is not the viewer's) stays pending and writes nothing", async () => {
       const u = await w.makeUser();
+      const stranger = await w.makeUser();
+      const foreign = await paidCheckout(stranger.ref, stranger.email, false);
       await w.db.$executeRawUnsafe(
-        `UPDATE users SET "pendingCheckoutSessionId" = 'cks_f', "pendingCheckoutPlan" = 'monthly', "pendingCheckoutAt" = (now() AT TIME ZONE 'UTC') - interval '10 seconds' WHERE id = $1`,
+        `UPDATE users SET "pendingCheckoutSessionId" = 'chk_f', "pendingCheckoutPlan" = 'monthly', "pendingCheckoutAt" = (now() AT TIME ZONE 'UTC') - interval '10 seconds' WHERE id = $1`,
         u.id,
       );
-      const foreign = dodoSubscription({ email: "stranger@example.test", clerkUserId: "user_stranger" });
-      fakes.subscriptions.set(foreign.subscription_id, foreign);
       const before = await userRow(u.id);
-      const { res, recorded } = await activation(w.viewerOf(u), `?subscription_id=${foreign.subscription_id}&force=1`);
+      const { res, recorded } = await activation(w.viewerOf(u), `?checkout_id=${foreign}&force=1`);
       assert.equal(ok(ActivationData).parse(await res.json()).data.state, "pending");
       assert.deepEqual(await userRow(u.id), before);
       assert.equal(recorded.afterTasks.length, 0);
+      assert.deepEqual(fakes.calls("retrieveSubscription"), [], "nothing of the stranger's is read past the checkout");
     });
   });
 
-  describe("POST /api/webhook/dodo-payments (phase-4 additions)", () => {
-    const deliver = (type: string, data: unknown, opts: { id?: string; at?: Date } = {}) => {
-      const signed = signedDodo(type, data, opts);
-      return w.call(WEBHOOK.POST!, null, { method: "POST", path: "/api/webhook/dodo-payments", headers: signed.headers, body: signed.body });
+  describe("POST /api/webhook/billing (phase-4 additions)", () => {
+    const deliver = (type: string, event: BillingEvent, opts: { id?: string; at?: Date } = {}) => {
+      const signed = signedDelivery(fakes.provider, type, event, opts);
+      return w.call(WEBHOOK.POST!, null, { method: "POST", path: "/api/webhook/billing", headers: signed.headers, body: signed.body, now: Date.now() });
     };
+    const failedCheckout = (customerRef: string, at: Date): BillingEvent => ({
+      kind: "checkout",
+      checkout: { sessionId: `chk_${randomUUID()}`, state: "failed", customerId: null, customerRef, productId: PRODUCTS.monthly, metadata: {}, subscriptionId: null, orderId: null, providerTime: at },
+    });
 
-    it("payment.failed: the newest failure is recorded by clerkUserId and entitlement:changed {paymentFailed} is emitted", async () => {
+    it("a failed checkout: the newest failure is recorded by our reference and entitlement:changed {paymentFailed} is emitted", async () => {
       const u = await w.makeUser();
       const at = new Date(Date.now() - 1_000);
-      const { res, recorded } = await deliver(
-        "payment.failed",
-        { payment_id: "pay_1", customer: { customer_id: "cus_nobody", email: u.email }, metadata: { clerkUserId: u.googleId }, error_code: "CARD_DECLINED", total_amount: 499 },
-        { at },
-      );
+      const { res, recorded } = await deliver("checkout.updated", failedCheckout(u.ref, at));
       assert.equal(res.status, 200, await res.clone().text());
       const r = await userRow(u.id);
-      assert.equal(r.lastPaymentFailedAt?.toISOString(), at.toISOString(), "the event time, not the receipt time");
-      assert.equal(r.lastPaymentFailureReason, "card_declined");
+      assert.equal(r.lastPaymentFailedAt?.toISOString(), at.toISOString(), "the provider's time, not the receipt time");
+      assert.equal(r.lastPaymentFailureReason, "checkout_failed");
       await w.runAfter(recorded);
       const emit = fakes.emits.find((e) => e.event === "entitlement:changed");
       assert.ok(emit);
       assert.equal(emit.data.paymentFailed, true);
       // An older failure delivered late does not move the stored time.
-      await deliver("payment.failed", { customer: { email: u.email }, metadata: { clerkUserId: u.googleId } }, { at: new Date(at.getTime() - 60_000) });
+      await deliver("checkout.updated", failedCheckout(u.ref, new Date(at.getTime() - 60_000)));
       assert.equal((await userRow(u.id)).lastPaymentFailedAt?.getTime(), r.lastPaymentFailedAt?.getTime());
     });
 
-    it("duplicate trial: a second live trial is cancelled at Dodo, the first subscription kept, the audit row written", async () => {
+    it("duplicate trial: a second live trial is cancelled at the provider, the first subscription kept, the audit row written", async () => {
       const u = await w.makeUser();
-      const first = dodoSubscription({ email: u.email, clerkUserId: u.googleId });
-      assert.equal((await deliver("subscription.active", first)).res.status, 200);
-      const second = dodoSubscription({ email: u.email, clerkUserId: u.googleId, customer: { customer_id: first.customer.customer_id, email: u.email } });
-      const { res } = await deliver("subscription.active", second);
+      const first = subscriptionOf({ customerRef: u.ref });
+      assert.equal((await deliver("subscription.created", { kind: "subscription", snapshot: first, paymentFailed: false })).res.status, 200);
+      const second = subscriptionOf({ customerRef: u.ref, customerId: first.customerId });
+      fakes.provider.state.subscriptions.set(second.subscriptionId, second);
+      const { res } = await deliver("subscription.created", { kind: "subscription", snapshot: second, paymentFailed: false });
       assert.equal(res.status, 200);
-      assert.deepEqual(fakes.cancels, [second.subscription_id]);
-      assert.equal((await userRow(u.id)).subscriptionId, first.subscription_id);
+      assert.deepEqual(fakes.calls("scheduleCancel").map((a) => a[0]), [second.subscriptionId]);
+      assert.equal((await userRow(u.id)).subscriptionId, first.subscriptionId);
       const audit = await w.db.$queryRawUnsafe<{ action: string; targetId: string }[]>(
         `SELECT action, "targetId" FROM audit_logs WHERE "actorUserId" = $1 AND action = 'billing.duplicate_trial_cancelled'`,
         u.id,
       );
-      assert.deepEqual(audit.map((a) => a.targetId), [second.subscription_id]);
-      // The same delivery again is a webhook_events duplicate; a later event of the flagged duplicate makes no call.
-      await deliver("subscription.updated", { ...second, cancel_at_next_billing_date: true });
-      assert.deepEqual(fakes.cancels, [second.subscription_id]);
+      assert.deepEqual(audit.map((a) => a.targetId), [second.subscriptionId]);
+      // A later event of the flagged duplicate (now cancelling) makes no call.
+      const cancelling = { ...second, cancelAtPeriodEnd: true, providerTime: new Date(Date.now() + 1_000) };
+      await deliver("subscription.updated", { kind: "subscription", snapshot: cancelling, paymentFailed: false });
+      assert.deepEqual(fakes.calls("scheduleCancel").map((a) => a[0]), [second.subscriptionId]);
     });
   });
 });

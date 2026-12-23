@@ -14,9 +14,9 @@
 //   cd apps/web && set -a && source .env.test && set +a && PW_REUSE_SERVER=1 npx playwright test e2e/specs/telemetry.spec.ts
 import { randomBytes } from "node:crypto";
 import { mergeTests, type Locator, type Page } from "@playwright/test";
-import { Webhook } from "standardwebhooks";
 import type { PrismaClient } from "@repo/db";
 import { test as authTest } from "../fixtures/auth";
+import { BILLING_WEBHOOK_SKIP_REASON, billingWebhookSecret, postBillingWebhook, signBillingWebhook } from "../fixtures/billing-webhook";
 import { expect, test as telemetryTest } from "../fixtures/telemetry";
 
 const test = mergeTests(authTest, telemetryTest);
@@ -126,15 +126,15 @@ test.describe("telemetry @p1 @smoke @local-only", () => {
   });
 
   test.describe("server events", () => {
-    const DODO_KEY = process.env.DODO_PAYMENTS_WEBHOOK_KEY ?? "";
     const run = `${Date.now().toString(36)}${randomBytes(3).toString("hex")}`;
     const eventId = `msg_e2etel_${run}`;
     // A type no handler knows: the delivery is recorded as ignored, touches no user, and the type is
-    // unique to this run, so a parallel webhooks.spec run cannot add to the count.
-    const type = `e2e.telemetry_${run}`;
+    // unique to this run, so a parallel webhooks.spec run cannot add to the count (letters only: an event type is
+    // `[a-z_].[a-z_]`, anything else is refused before the claim).
+    const type = `e2e.telemetry_${run.replace(/[0-9]/g, (d) => "abcdefghij"[Number(d)]!)}`;
     let db: PrismaClient | undefined;
 
-    test.skip(!DODO_KEY, "DODO_PAYMENTS_WEBHOOK_KEY not in .env.test");
+    test.skip(!billingWebhookSecret(), BILLING_WEBHOOK_SKIP_REASON);
 
     test.afterAll(async () => {
       const { PrismaClient } = await import("@repo/db");
@@ -143,26 +143,17 @@ test.describe("telemetry @p1 @smoke @local-only", () => {
       await db.$disconnect();
     });
 
-    test("a replayed Dodo delivery → webhook_processed{duplicate} exactly once", async ({ request, telemetry }) => {
-      const body = JSON.stringify({ business_id: "bus_e2e", type, timestamp: new Date().toISOString(), data: {} });
-      const headers = () => {
-        const at = new Date();
-        return {
-          "content-type": "application/json",
-          "webhook-id": eventId,
-          "webhook-timestamp": String(Math.floor(at.getTime() / 1000)),
-          "webhook-signature": new Webhook(DODO_KEY).sign(eventId, at, body),
-        };
-      };
-      const first = await request.post("/api/webhook/dodo-payments", { data: body, headers: headers() });
-      expect(first.status(), await first.text()).toBe(200);
-      const replay = await request.post("/api/webhook/dodo-payments", { data: body, headers: headers() });
-      expect(replay.status()).toBe(200);
-      expect(((await replay.json()) as { data?: { duplicate?: boolean } }).data?.duplicate).toBe(true);
+    test("a replayed billing delivery → webhook_processed{duplicate} exactly once", async ({ request, telemetry }) => {
+      const first = await postBillingWebhook(request, signBillingWebhook(type, { id: run }, { id: eventId }));
+      expect(first.status, first.body).toBe(200);
+      // The redelivery: same webhook-id, signed again at its own time.
+      const replay = await postBillingWebhook(request, signBillingWebhook(type, { id: run }, { id: eventId }));
+      expect(replay.status).toBe(200);
+      expect((JSON.parse(replay.body) as { data?: { duplicate?: boolean } }).data?.duplicate).toBe(true);
 
       await telemetry.expect("webhook_processed", { type, outcome: "duplicate" }, { source: "server", count: 1, timeout: 15_000 });
       // The first delivery is reported too, with its own outcome.
-      const firstEvent = await telemetry.expect("webhook_processed", { type, provider: "dodo" }, { source: "server", count: 2 });
+      const firstEvent = await telemetry.expect("webhook_processed", { type, provider: "billing" }, { source: "server", count: 2 });
       expect(firstEvent.map((e) => e.props.outcome).sort()).toEqual(["duplicate", "ignored"]);
       // Stays at one: wait out a late flush, then count again.
       await new Promise((r) => setTimeout(r, 1_500));

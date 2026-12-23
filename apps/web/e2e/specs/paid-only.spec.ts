@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { BILLING_PROVIDER_INFO } from "../../lib/billing/providers/info";
 
 /**
  * Phase 0 regression: ReplayChess is paid-only. There is no guest demo, no
@@ -76,7 +77,8 @@ test.describe("Paid-only product @public", () => {
     test.skip(V3_SITE, "v3 legal pages: e2e/specs/public/marketing.spec.ts (WP-B) checks the processor list (plan §12.3)");
     await page.goto("/privacy");
     const body = await page.locator("body").innerText();
-    for (const name of ["Dodo Payments", "PostHog", "Sentry", "Clerk"]) expect(body).toContain(name);
-    expect(body).not.toContain("Stripe");
+    for (const name of [BILLING_PROVIDER_INFO.displayName, "PostHog", "Sentry", "Clerk"]) expect(body).toContain(name);
+    // Stripe appears only as the payment provider's own card processor (we never integrate it directly).
+    expect(body).not.toMatch(/Stripe (?!to process)/);
   });
 });

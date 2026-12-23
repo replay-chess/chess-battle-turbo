@@ -36,11 +36,11 @@ function render(props: Partial<import("./RenewSheet").RenewSheetProps> = {}) {
 }
 
 describe("RenewSheet", () => {
-  it("trial_used: the board's sheet (heading, body, Renew · $4.99 / month to pricing?reason=ended with the return path)", () => {
+  it("trial_used: the board's sheet (heading, body, Renew · $5 / month to pricing?reason=ended with the return path)", () => {
     const html = render();
     const t = text(html);
     assert.ok(t.startsWith("Your membership has ended Your free trial has been used."), t);
-    assert.ok(t.includes("Renew membership · $4.99 / month"), t);
+    assert.ok(t.includes("Renew membership · $5 / month"), t);
     assert.ok(t.includes("Show the engine’s best line Engine only, no explanation"));
     assert.ok(t.includes("Not now Your games and reviews are saved"));
     assert.ok(html.includes(`href="/pricing?reason=ended&amp;redirect_url=${encodeURIComponent(RETURN)}"`), html);
@@ -49,8 +49,8 @@ describe("RenewSheet", () => {
 
   it("every reason's copy and target", () => {
     const cases = [
-      ["trial_used", "Your membership has ended", "Renew membership · $4.99 / month", "/pricing?reason=ended&amp;redirect_url="],
-      ["expired", "Your membership has ended", "Renew membership · $4.99 / month", "/pricing?reason=ended&amp;redirect_url="],
+      ["trial_used", "Your membership has ended", "Renew membership · $5 / month", "/pricing?reason=ended&amp;redirect_url="],
+      ["expired", "Your membership has ended", "Renew membership · $5 / month", "/pricing?reason=ended&amp;redirect_url="],
       ["payment_failed", "Your last payment didn’t go through", "Update payment method", "/api/customer-portal"],
       ["trial_available", "Start your free trial", "Start 7-day free trial", "/pricing?reason=required&amp;redirect_url="],
     ] as const;
@@ -86,6 +86,6 @@ describe("RenewSheet", () => {
   });
 
   it("the default price label comes from the catalog", () => {
-    assert.equal(mod.DEFAULT_RENEW_PRICE_LABEL, "$4.99 / month");
+    assert.equal(mod.DEFAULT_RENEW_PRICE_LABEL, "$5 / month");
   });
 });

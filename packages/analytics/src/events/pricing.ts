@@ -3,11 +3,12 @@
 // (consistency R-18). Closed property sets; the destination is described by its kind only, never its path or slug.
 import { z } from "zod";
 
-/** `derivePricingState()` base (plan §8.1). */
-export const PRICING_STATES = ["logged_out", "logged_in", "trial_used", "member", "legacy"] as const;
+/** `derivePricingState()` base (plan §8.1; `lifetime`: the member holds the one-time lifetime purchase). */
+export const PRICING_STATES = ["logged_out", "logged_in", "trial_used", "member", "lifetime"] as const;
 /** `derivePricingState()` banner (plan §8.1); `none` for null. */
 export const PRICING_BANNERS = ["none", "required", "checkout_failed", "payment_issue", "ended", "already_member"] as const;
-export const PRICING_PLANS = ["monthly", "yearly"] as const;
+/** The plan a pricing event is about: the toggle's two subscriptions, or the lifetime offer (pricing_cta_clicked). */
+export const PRICING_PLANS = ["monthly", "yearly", "lifetime"] as const;
 /** The return target's kind (CT http/return-target ReturnTargetKind) or `none` when there is no destination. */
 export const DESTINATION_KINDS = ["legend_position", "legend", "opening", "challenge", "page", "none"] as const;
 export const RENEW_SHEET_FROM = ["play", "coach", "api_402", "dev"] as const;

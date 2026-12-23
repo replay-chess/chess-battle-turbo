@@ -1,17 +1,17 @@
 /**
  * The membership actions (phase-10 plan §7.1 BIL-7…13, INT-P2, DEV-1; §8.3-8.5 D6; §12.2 `subscription-pause.test.ts`)
- * on a real Postgres, the provider reached through the real seam (the SDK) pointed at the in-process upstream mock
+ * on a real Postgres, the provider reached through the real registry seam with the in-memory adapter installed
  * (test/helpers/membership-world.ts). What each test proves:
- *   - pause (PAUSE_MODE=defer): the provider's next charge moves to `periodEnd + 1 month` (read back from the mock), the
+ *   - pause (PAUSE_MODE=defer): the provider's next charge moves to `periodEnd + 1 month` (read back from the provider), the
  *     window and both MEMBERSHIP_PAUSE_EDGE rows are written, an Idempotency-Key replay answers the same body without a
  *     second provider call; the 409 / 402 rejections; cancel pause (provider date back, window and jobs gone, the
  *     year's pause given back) and resume now (window cleared, claims synced, `pause_end`);
  *   - INT-P2 (worker-signed, kid `wk`): the start edge syncs the claims and emits `entitlement:changed {cause:
  *     "pause_start"}` with `entitled:false`; the end edge reads the provider and clears the window; unsigned → 401;
- *   - change plan: upgrade now (the provider charged the prorated amount), downgrade at renewal (`switching`), keep yearly
- *     (DELETE), a provider decline → 409 `payment_declined` with its message, past due → 402; the preview's amount and
- *     its 4 s timeout;
- *   - cancel with the P10 body (the reason reaches the provider) and resume; the payment-method link and its return;
+ *   - change plan: upgrade now (the provider charges the prorated amount at once), downgrade at renewal (`switching`),
+ *     keep yearly (DELETE), a provider decline → 409 `payment_declined` with its message, past due → 402; the preview is
+ *     the local estimate (the provider has no exact preview); a provider timeout → 502 `{kind: timeout}`;
+ *   - cancel with the P10 body (the reason reaches the provider) and resume; the payment-method link and its return URL;
  *   - DEV-1 simulate (x-e2e-token) puts the caller's own row into past_due through the product's writers.
  * Skipped unless TEST_DATABASE_URL is set.
  */
@@ -29,7 +29,7 @@ import { membershipWorld, TEST_URL, uuid, type MembershipWorld } from "../helper
 
 const DAY = 86_400_000;
 
-describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ? false : "TEST_DATABASE_URL not set" }, () => {
+describe("P10 membership actions (Postgres + in-memory provider)", { skip: TEST_URL ? false : "TEST_DATABASE_URL not set" }, () => {
   let w!: MembershipWorld;
   const H: Record<string, RouteHandler> = {};
   const WK = `wk:${randomBytes(32).toString("base64")}`;
@@ -78,7 +78,7 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
     const m = await w.member({ plan: "monthly", periodEndDays: 12 });
     const before = await row(m.id);
     const key = uuid();
-    const mark = w.state.requests.length;
+    const mark = w.state.calls.length;
     const r = await w.call(H.pause!, await w.viewerOf(m.id), { method: "POST", path: "/api/subscription/pause", body: { months: 1 }, headers: { "idempotency-key": key } });
     assert.equal(r.res.status, 200, JSON.stringify(r.json));
     const data = ok(MembershipActionData).parse(r.json).data;
@@ -86,8 +86,8 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
     assert.equal(data.membership.pause?.phase, "scheduled");
     const from = before.currentPeriodEnd!;
     const until = addMonthsUtc(from, 1);
-    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.next_billing_date, until.toISOString(), "the provider's next charge = periodEnd + 1 month");
-    assert.ok(w.requestsSince(mark).some((q) => q.method === "PATCH" && q.path === `/subscriptions/${m.subscriptionId}`));
+    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.currentPeriodEnd?.toISOString(), until.toISOString(), "the provider's next charge = periodEnd + 1 month");
+    assert.ok(w.requestsSince(mark).some((q) => q.method === "deferRenewal" && q.args[0] === m.subscriptionId));
     const after1 = await row(m.id);
     assert.equal(after1.pausedFrom?.toISOString(), from.toISOString());
     assert.equal(after1.pausedUntil?.toISOString(), until.toISOString());
@@ -101,12 +101,12 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
     assert.ok(w.events.some((e) => e.event === "membership_paused" && e.who === m.ref));
     assert.ok(w.kicks.length > 0, "the worker was told the start edge's runAt");
 
-    const calls = w.state.requests.length;
+    const calls = w.state.calls.length;
     const replay = await w.call(H.pause!, await w.viewerOf(m.id), { method: "POST", path: "/api/subscription/pause", body: { months: 1 }, headers: { "idempotency-key": key } });
     assert.equal(replay.res.status, 200);
     assert.equal(replay.res.headers.get("idempotent-replayed"), "true");
     assert.deepEqual(replay.json, r.json);
-    assert.equal(w.state.requests.length, calls, "a replay reaches no provider");
+    assert.equal(w.state.calls.length, calls, "a replay reaches no provider");
 
     const again = await w.call(H.pause!, await w.viewerOf(m.id), { method: "POST", path: "/api/subscription/pause", body: { months: 1 }, headers: { "idempotency-key": uuid() } });
     assert.equal(again.res.status, 409);
@@ -141,7 +141,7 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
     const r = await w.call(H.resume!, await w.viewerOf(m.id), { method: "POST", path: "/api/subscription/resume", body: { what: "pause" } });
     assert.equal(r.res.status, 200, JSON.stringify(r.json));
     assert.equal(ok(MembershipActionData).parse(r.json).data.membership.state, "active");
-    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.next_billing_date, before.currentPeriodEnd!.toISOString());
+    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.currentPeriodEnd?.toISOString(), before.currentPeriodEnd!.toISOString());
     const after1 = await row(m.id);
     assert.equal(after1.pausedFrom, null);
     assert.equal(after1.pausedUntil, null);
@@ -187,7 +187,7 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
     const resumed = await row(m.id);
     assert.equal(resumed.pausedFrom, null);
     assert.ok(resumed.lastPausedAt, "resuming early keeps the year's pause used");
-    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.next_billing_date, pausedUntil!.toISOString());
+    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.currentPeriodEnd?.toISOString(), pausedUntil!.toISOString());
 
     // An end edge after a cleared window changes nothing and answers the state.
     const end = await signedEdge(m.ref, "end", pausedUntil!.getTime() + PAUSE_END_EDGE_DELAY_MS);
@@ -200,10 +200,10 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
     await w.call(H.pause!, await w.viewerOf(m.id), { method: "POST", path: "/api/subscription/pause", body: { months: 1 }, headers: { "idempotency-key": uuid() } });
     const { pausedUntil } = await row(m.id);
     const at = pausedUntil!.getTime() + PAUSE_END_EDGE_DELAY_MS;
-    const mark = w.state.requests.length;
+    const mark = w.state.calls.length;
     const end = await signedEdge(m.ref, "end", at);
     assert.equal(end.res.status, 200, JSON.stringify(end.json));
-    assert.ok(w.requestsSince(mark).some((q) => q.method === "GET" && q.path === `/subscriptions/${m.subscriptionId}`), "the end edge read the provider");
+    assert.ok(w.requestsSince(mark).some((q) => q.method === "retrieveSubscription" && q.args[0] === m.subscriptionId), "the end edge read the provider");
     const after1 = await row(m.id);
     assert.equal(after1.pausedFrom, null);
     assert.equal(after1.pausedUntil, null);
@@ -216,16 +216,22 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
     assert.equal(pv.res.status, 200, JSON.stringify(pv.json));
     const preview = ok(PlanChangePreviewData).parse(pv.json).data;
     assert.equal(preview.change, "upgrade");
-    assert.ok(preview.preview && preview.preview.immediateChargeCents! < 5000 && preview.preview.immediateChargeCents! > 4500, `charge ${preview.preview?.immediateChargeCents}`);
-    assert.ok(preview.estimate && Math.abs(preview.estimate.amountCents - preview.preview!.immediateChargeCents!) <= 30, "the local estimate is close to the provider's amount");
+    assert.equal(preview.preview, null, "the provider has no exact preview");
+    // The local estimate: US$50 less the unused 13 days of the US$5 month.
+    assert.ok(preview.estimate && preview.estimate.amountCents < 5000 && preview.estimate.amountCents > 4500, `estimate ${preview.estimate?.amountCents}`);
 
+    const mark = w.state.calls.length;
     const up = await w.call(H.change!, await w.viewerOf(m.id), { method: "POST", path: "/api/subscription/change-plan", body: { plan: "yearly" }, headers: { "idempotency-key": uuid() } });
     assert.equal(up.res.status, 200, JSON.stringify(up.json));
     const upData = ok(ChangePlanData).parse(up.json).data;
     assert.equal(upData.change, "upgrade");
     assert.equal(upData.paymentLink, null);
     assert.equal(upData.membership.state, "active_yearly");
-    assert.ok(w.state.payments.some((p) => p.customer_id === m.customerId && p.total_amount === preview.preview!.immediateChargeCents), "charged the previewed amount");
+    assert.deepEqual(
+      w.requestsSince(mark).filter((c) => c.method === "changePlan").map((c) => c.args),
+      [[m.subscriptionId, { productId: w.products.yearly, timing: "now" }]],
+      "the provider charges the prorated difference now",
+    );
 
     const down = await w.call(H.change!, await w.viewerOf(m.id), { method: "POST", path: "/api/subscription/change-plan", body: { plan: "monthly" }, headers: { "idempotency-key": uuid() } });
     assert.equal(down.res.status, 200, JSON.stringify(down.json));
@@ -240,7 +246,7 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
     assert.equal((again.json as { error: { details: { reason: string } } }).error.details.reason, "no_scheduled_change");
 
     const d = await w.member({ plan: "monthly" });
-    w.state.dodoFor.set(d.email.toLowerCase(), { changeDecline: true });
+    w.provider.failNext("changePlan", "rejected", 1);
     const declined = await w.call(H.change!, await w.viewerOf(d.id), { method: "POST", path: "/api/subscription/change-plan", body: { plan: "yearly" }, headers: { "idempotency-key": uuid() } });
     assert.equal(declined.res.status, 409);
     const e = (declined.json as { error: { message: string; details: { reason: string } } }).error;
@@ -256,8 +262,8 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
   // an active plan whose period end has passed cannot switch until the renewal lands: nothing is asked of the provider.
   it("change plan while the renewal is unconfirmed (period end passed): 409 renewal_unconfirmed, no charge", async () => {
     const m = await w.member({ plan: "monthly", periodEndDays: -2 });
-    const paid = w.state.payments.length;
-    const product = w.state.subscriptions.get(m.subscriptionId)!.product_id;
+    const mark = w.state.calls.length;
+    const product = w.state.subscriptions.get(m.subscriptionId)!.productId;
     for (const [h, path] of [[H.preview!, "/api/subscription/change-plan/preview"], [H.change!, "/api/subscription/change-plan"]] as const) {
       for (const plan of ["yearly", "monthly"]) {
         const r = await w.call(h, await w.viewerOf(m.id), { method: "POST", path, body: { plan }, headers: { "idempotency-key": uuid() } });
@@ -266,13 +272,13 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
         assert.equal((r.json as { error: { details: { reason: string } } }).error.details.reason, "renewal_unconfirmed");
       }
     }
-    assert.equal(w.state.payments.length, paid, "nothing charged");
-    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.product_id, product, "plan unchanged");
+    assert.deepEqual(w.requestsSince(mark).filter((c) => c.method === "changePlan"), [], "nothing asked of the provider: nothing charged");
+    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.productId, product, "plan unchanged");
   });
 
-  it("the preview gives up after 4 s with 502 {kind: timeout}", async () => {
+  it("the preview: a provider read that times out answers 502 {kind: timeout}", async () => {
     const m = await w.member({ plan: "monthly" });
-    w.state.delays.push({ provider: "dodo", ms: 4_800, match: new RegExp(`${m.subscriptionId}/change-plan/preview`) });
+    w.provider.failNext("retrieveSubscription", "timeout", 1);
     try {
       const r = await w.call(H.preview!, await w.viewerOf(m.id), { method: "POST", path: "/api/subscription/change-plan/preview", body: { plan: "yearly" } });
       assert.equal(r.res.status, 502);
@@ -280,23 +286,37 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
       assert.equal(err.details.kind, "timeout");
       assert.equal(err.details.provider, "billing");
     } finally {
-      w.state.delays = [];
+      w.provider.failNext("retrieveSubscription", "timeout", 0);
     }
   });
 
   it("cancel with the P10 body (the reason reaches the provider), then resume", async () => {
     const m = await w.member({ plan: "monthly" });
-    const r = await w.call(H.cancel!, await w.viewerOf(m.id), {
-      method: "POST",
-      path: "/api/subscription/cancel",
-      body: { feedback: "too_expensive", comment: "  testing  ", offerShown: "both" },
-    });
+    // What the provider was asked (the spy keeps the cancellation input as well as the id).
+    const asked: unknown[][] = [];
+    const scheduleCancel = w.provider.scheduleCancel;
+    w.provider.scheduleCancel = async (id, input) => {
+      asked.push([id, input]);
+      return scheduleCancel(id, input);
+    };
+    let r;
+    try {
+      r = await w.call(H.cancel!, await w.viewerOf(m.id), {
+        method: "POST",
+        path: "/api/subscription/cancel",
+        body: { feedback: "too_expensive", comment: "  testing  ", offerShown: "both" },
+      });
+    } finally {
+      w.provider.scheduleCancel = scheduleCancel;
+    }
     assert.equal(r.res.status, 200, JSON.stringify(r.json));
     assert.equal(ok(MembershipActionData).parse(r.json).data.membership.state, "cancelling");
-    const sub = w.state.subscriptions.get(m.subscriptionId)!;
-    assert.equal(sub.cancel_at_next_billing_date, true);
-    assert.equal(sub.cancellation_feedback, "too_expensive");
-    assert.equal(sub.cancellation_comment, "testing");
+    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.cancelAtPeriodEnd, true);
+    assert.deepEqual(
+      asked,
+      [[m.subscriptionId, { reason: "too_expensive", comment: "testing" }]],
+      "the reason and the trimmed comment reach the provider",
+    );
     assert.ok(w.events.some((e) => e.event === "cancel_confirmed" && e.props.offerShown === "both" && e.props.hasComment === true));
     // verify-1 m14: "You cancelled on {date}" comes from the audit row the cancel writes (ids only, no comment), read
     // back by BIL-3's facts read for a cancelling member.
@@ -320,18 +340,21 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
     const res = await w.call(H.resume!, await w.viewerOf(m.id), { method: "POST", path: "/api/subscription/resume", body: {} });
     assert.equal(res.res.status, 200, JSON.stringify(res.json));
     assert.equal(ok(MembershipActionData).parse(res.json).data.membership.state, "active");
-    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.cancel_at_next_billing_date, false);
+    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.cancelAtPeriodEnd, false);
   });
 
-  it("payment method: a provider link that returns to /settings/membership?payment=updated (the failed renewal paid)", async () => {
+  it("payment method: a portal link for the member's own customer that returns to /settings/membership?payment=updated", async () => {
     const m = await w.member({ status: "on_hold", periodEndDays: 9 });
+    const mark = w.state.calls.length;
     const r = await w.call(H.method!, await w.viewerOf(m.id), { method: "POST", path: "/api/subscription/payment-method", body: {}, headers: { "idempotency-key": uuid() } });
     assert.equal(r.res.status, 200, JSON.stringify(r.json));
     const data = ok(PaymentMethodData).parse(r.json).data;
-    const back = await fetch(data.paymentLink, { redirect: "manual" });
-    assert.equal(back.status, 302);
-    assert.equal(back.headers.get("location"), "http://localhost:3000/settings/membership?payment=updated", "back to the origin the member was on");
-    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.status, "active", "the saved card paid the renewal at the provider");
+    assert.equal(data.paymentLink, `https://pay.memory.invalid/portal/${m.customerId}`);
+    assert.deepEqual(
+      w.requestsSince(mark).filter((c) => c.method === "portalSession").map((c) => c.args),
+      [[m.customerId, "http://localhost:3000/settings/membership?payment=updated"]],
+      "back to the origin the member was on",
+    );
   });
 
   it("DEV-1 simulate (x-e2e-token): the caller's row goes past due through the product's writers; no token → 404", async () => {
@@ -343,7 +366,7 @@ describe("P10 membership actions (Postgres + upstream mock)", { skip: TEST_URL ?
     assert.equal(r.res.status, 200, JSON.stringify(r.json));
     assert.equal((r.json as { data: { membership: { state: string } } }).data.membership.state, "past_due");
     const after1 = await row(m.id);
-    assert.equal(after1.subscriptionStatus, "on_hold");
+    assert.equal(after1.subscriptionStatus, "past_due");
     assert.ok(after1.lastPaymentFailedAt);
   });
 });

@@ -1,14 +1,15 @@
 // B-L1 system-users, B-L2 reconcile-billing, B-L3 posthog-alias and audit-note: pure rules, the host rules, and the
-// outside parties through their local stand-ins (the PostHog sink, the upstream mock's Dodo endpoints) with a database
-// double for the rows. The same tools on a real database: launch-tools.int.test.ts.
+// outside parties through their local stand-ins (the PostHog sink; a provider double speaking the neutral billing
+// types) with a database double for the rows. The same tools on a real database: launch-tools.int.test.ts.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createPosthogSink } from "../../e2e/mocks/posthog-sink";
 import { main as auditNoteMain, parseArgs as auditNoteArgs, parseMeta } from "./audit-note";
 import { ALIAS_USERS_SQL, apiHost, batches, captureHost, eventsFor, existingPersons, lookupQuery, runAlias, type AliasUser } from "./posthog-alias";
-import { compareAll, differingFields, type StoredSubscription } from "./reconcile-billing";
+import { compareAll, differingFields, storedHasEnded, type StoredSubscription } from "./reconcile-billing";
 import { verified } from "./system-users";
-import type { ProviderSnapshot, ReconcileProvider } from "./lib/provider-dodo";
+import type { ReconcileProvider } from "./lib/billing-reconcile";
+import { BillingProviderError, type SubscriptionSnapshot } from "../../lib/billing/providers/types";
 
 describe("system-users (B-L1)", () => {
   it("verified: both present, both prefixed, the demo account inactive", () => {
@@ -124,29 +125,55 @@ describe("reconcile-billing (B-L2)", () => {
     subscriptionStatus: "active",
     currentPeriodEnd: new Date("2027-01-05T00:00:00.000Z"),
     cancelAtPeriodEnd: false,
-    subscriptionProductId: "pdt_legacy",
+    subscriptionProductId: "pdt_monthly",
     ...over,
   });
-  const snap = (over: Partial<ProviderSnapshot> = {}): ProviderSnapshot => ({
-    subscription_id: "sub_1",
-    product_id: "pdt_legacy",
+  const snap = (over: Partial<SubscriptionSnapshot> = {}): SubscriptionSnapshot => ({
+    subscriptionId: "sub_1",
+    customerId: "cus_1",
+    customerRef: "cref1",
+    customerEmail: "x@test.invalid",
+    productId: "pdt_monthly",
     status: "active",
-    next_billing_date: "2027-01-05T00:00:00.000Z",
-    cancel_at_next_billing_date: false,
-    customer: { customer_id: "cus_1", email: "x@test.invalid" },
+    providerStatus: "active",
+    currentPeriodEnd: new Date("2027-01-05T00:00:00.000Z"),
+    currentPeriodStart: new Date("2026-12-05T00:00:00.000Z"),
+    cancelAtPeriodEnd: false,
+    createdAt: null,
+    endedAt: null,
+    interval: "month",
+    trial: null,
+    providerTime: null,
+    metadata: {},
     ...over,
   });
 
   it("compares status, period end (to the second) and the scheduled cancellation", () => {
     assert.deepEqual(differingFields(stored(), snap()), []);
-    assert.deepEqual(differingFields(stored(), snap({ next_billing_date: "2027-01-05T00:00:00.400Z" })), []);
-    assert.deepEqual(differingFields(stored(), snap({ status: "cancelled", cancel_at_next_billing_date: true })), ["subscriptionStatus", "cancelAtPeriodEnd"]);
-    assert.deepEqual(differingFields(stored(), snap({ next_billing_date: "2027-02-05T00:00:00.000Z" })), ["currentPeriodEnd"]);
+    assert.deepEqual(differingFields(stored(), snap({ currentPeriodEnd: new Date("2027-01-05T00:00:00.400Z") })), []);
+    assert.deepEqual(differingFields(stored(), snap({ status: "past_due", cancelAtPeriodEnd: true })), ["subscriptionStatus", "cancelAtPeriodEnd"]);
+    assert.deepEqual(differingFields(stored(), snap({ currentPeriodEnd: new Date("2027-02-05T00:00:00.000Z") })), ["currentPeriodEnd"]);
     assert.deepEqual(differingFields(stored({ currentPeriodEnd: null }), snap()), ["currentPeriodEnd"]);
   });
 
-  it("reads every stored subscription through the provider at its spacing, counts legacy ones, survives a failed read", async () => {
-    const rowsOf = [stored(), stored({ id: 2n, referenceId: "cref2", subscriptionId: "sub_2", subscriptionProductId: "pdt_monthly" }), stored({ id: 3n, referenceId: "cref3", subscriptionId: "sub_missing" })];
+  it("an ended row is one with an ended status and no period left", () => {
+    const now = new Date("2027-01-10T00:00:00.000Z");
+    assert.equal(storedHasEnded(stored({ subscriptionStatus: "expired" }), now), true);
+    assert.equal(storedHasEnded(stored({ subscriptionStatus: "cancelled", currentPeriodEnd: null }), now), true);
+    assert.equal(storedHasEnded(stored({ subscriptionStatus: "cancelled", currentPeriodEnd: new Date("2027-02-01T00:00:00Z") }), now), false, "access left");
+    assert.equal(storedHasEnded(stored({ subscriptionStatus: "active" }), now), false);
+    assert.equal(storedHasEnded(stored({ subscriptionStatus: "past_due" }), now), false);
+  });
+
+  it("reads every stored subscription through the provider at its spacing; a gone, ended row is `ended`, a gone live one a failed read", async () => {
+    const now = new Date("2027-01-10T00:00:00.000Z");
+    const rowsOf = [
+      stored(),
+      stored({ id: 2n, referenceId: "cref2", subscriptionId: "sub_2" }),
+      stored({ id: 3n, referenceId: "cref3", subscriptionId: "sub_missing" }),
+      stored({ id: 4n, referenceId: "cref4", subscriptionId: "sub_gone", subscriptionStatus: "expired", currentPeriodEnd: new Date("2026-11-01T00:00:00Z") }),
+      stored({ id: 5n, referenceId: "cref5", subscriptionId: "sub_down" }),
+    ];
     const db = { $queryRawUnsafe: async () => rowsOf } as never;
     const waits: number[] = [];
     const provider: ReconcileProvider = {
@@ -154,20 +181,20 @@ describe("reconcile-billing (B-L2)", () => {
       mode: "local",
       host: "127.0.0.1",
       spacingMs: 200,
-      legacyProductIds: ["pdt_legacy"],
       async retrieve(id) {
-        if (id === "sub_missing") throw Object.assign(new Error("404"), { name: "NotFoundError" });
-        return id === "sub_2" ? snap({ subscription_id: id, status: "on_hold" }) : snap({ subscription_id: id });
+        if (id === "sub_missing" || id === "sub_gone") throw new BillingProviderError("not found", "not_found", 404);
+        if (id === "sub_down") throw new BillingProviderError("provider unreachable", "unavailable");
+        return id === "sub_2" ? snap({ subscriptionId: id, status: "past_due" }) : snap({ subscriptionId: id });
       },
     };
     const failed: string[] = [];
-    const r = await compareAll(db, provider, { sleep: async (ms) => void waits.push(ms), onError: (ref) => failed.push(ref) });
+    const r = await compareAll(db, provider, { sleep: async (ms) => void waits.push(ms), onError: (ref) => failed.push(ref), now });
     assert.equal(r.checked, 2);
-    assert.equal(r.legacy, 1);
-    assert.equal(r.failedReads, 1);
-    assert.deepEqual(failed, ["cref3"]);
+    assert.equal(r.ended, 1);
+    assert.equal(r.failedReads, 2);
+    assert.deepEqual(failed, ["cref3", "cref5"]);
     assert.deepEqual(r.differences.map((d) => [d.ref, d.fields]), [["cref2", ["subscriptionStatus"]]]);
-    assert.equal(waits.length, 3);
+    assert.equal(waits.length, 5);
     assert.ok(waits.every((w) => w > 0 && w <= 200));
   });
 });

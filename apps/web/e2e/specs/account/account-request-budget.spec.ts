@@ -71,7 +71,7 @@ test.describe("P10 request budgets", { tag: [P10, "@local-only"] }, () => {
     expect(early.filter((x) => x !== "GET /api/billing/details"), "/settings/membership: only the billing card reads before load").toEqual([]);
     expect(membership.length, `/settings/membership: ${membership.map((s) => `${s.method} ${s.path}`).join(", ")}`).toBeLessThanOrEqual(3);
     expect(legacyProviderGets(membership)).toEqual([]);
-    const subscriptionReads = (await upstream.state()).requests.slice(before).filter((q) => q.provider === "dodo" && /\/subscriptions/.test(q.path));
+    const subscriptionReads = (await upstream.state()).requests.slice(before).filter((q) => q.provider === "billing" && /\/subscriptions/.test(q.path));
     expect(subscriptionReads, "the plan card makes no provider call").toEqual([]);
   });
 });

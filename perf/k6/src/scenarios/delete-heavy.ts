@@ -20,7 +20,7 @@
  *   DEL_TOKENS, DEL_CONFIRMS, DEL_REFS   comma-separated, one per member, same order (DEL_REFS: the users' referenceId,
  *                                         for the purge poll)
  *   E2E_TEST_TOKEN                        the dev test-hook token (DEV-5)
- *   DEL_PURGE_TIMEOUT                     default 5m (plan: all purges complete; dodo_cancel p95 ≤ 5 min)
+ *   DEL_PURGE_TIMEOUT                     default 5m (plan: all purges complete; billing_cancel p95 ≤ 5 min)
  *   RESULT_FILE                           default ../results/p10-delete-heavy-local.json (dev: p10-delete-heavy-<sha>.json)
  */
 import { check, fail, sleep } from 'k6';

@@ -167,7 +167,7 @@ describe("GET /api/search, GET /api/me/search on Postgres (plan §12.2)", { skip
       assert.equal(t.recorded.authCalls, 0, "the public route never asks for a session");
 
       const pages = await bodyOf(await PUBLIC(request("/api/search?q=pricing"), noParams()));
-      assert.deepEqual(pages[0], { type: "page", ref: "pricing", title: "Pricing", subtitle: "One plan, $4.99 a month", href: "/pricing" });
+      assert.deepEqual(pages[0], { type: "page", ref: "pricing", title: "Pricing", subtitle: "One plan, $5 a month", href: "/pricing" });
       const help = await bodyOf(await PUBLIC(request("/api/search?q=fair%20use"), noParams()));
       assert.equal(help[0]?.type, "help");
       assert.equal(help[0]?.href, "/help#fair-use", "the help center's answers are in the index");
@@ -200,7 +200,8 @@ describe("GET /api/search, GET /api/me/search on Postgres (plan §12.2)", { skip
       assert.ok(games.length >= 1, "the design game against tal_fan_77");
       const design = games.find((g) => g.ref === gameRef);
       assert.ok(design, "GAME is found by its opponent's name");
-      assert.equal(design.title, "vs tal_fan_77");
+      // Fix round 11 item 4: the opponent's rating in brackets (the name does not say it).
+      assert.match(design.title, /^vs tal_fan_77 \(\d{3,4}\)$/);
       assert.equal(design.href, `/review/${gameRef}`);
       assert.match(design.subtitle, /^(Won|Lost|Drawn) · \d{1,2} [A-Z][a-z]{2} \d{4}$/);
       assert.equal(routeStatements(t.recorded), 1, "the member's games: one statement");

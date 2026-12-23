@@ -2,7 +2,7 @@ import { defineEndpoint } from "../endpoint";
 import { BillingRefreshDataV10, LegacySubscriptionResponse } from "../billing";
 
 export const billingEndpoints = {
-  /** A19. Pulls the subscription from Dodo and applies it with the compare-and-set. */
+  /** A19. Pulls the subscription from the billing provider and applies it with the compare-and-set. */
   refresh: defineEndpoint({
     id: "billing.refresh",
     method: "POST",

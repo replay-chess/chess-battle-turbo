@@ -13,9 +13,10 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { MembershipView } from "@repo/contracts/http/billing";
-import { MEMBERSHIP_RETURN_POLL_MS, MEMBERSHIP_RETURN_POLL_STOP_MS } from "@repo/contracts/http/billing.plain";
+import { MEMBERSHIP_PATH, MEMBERSHIP_RETURN_POLL_MS, MEMBERSHIP_RETURN_POLL_STOP_MS } from "@repo/contracts/http/billing.plain";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api/errors";
+import { useStartCheckout } from "@/lib/api/mutations/billing";
 import { qk } from "@/lib/api/keys";
 import { cancelFlowEntry } from "@/lib/billing/membership-view";
 import { fallbackInterval, type FallbackSchedule } from "@/lib/realtime/fallback-interval";
@@ -177,6 +178,9 @@ export function MembershipScreen({
   });
   const keepYearly = useMutation({ mutationFn: () => cancelPlanChange(), meta: { errorUi: "inline", paywall: "inline" } });
   const payment = useMutation({ mutationFn: () => paymentMethodLink(newIdempotencyKey()), meta: { errorUi: "inline", paywall: "inline" } });
+  // "Get lifetime · $200" on a subscriber's card: the same checkout as the pricing page (POST /api/checkout, plan
+  // `lifetime`); the browser leaves for the provider's page and the activation returns here.
+  const lifetime = useStartCheckout();
 
   const run = async (key: PlanAction["key"], fn: () => Promise<{ membership: MembershipView }>, toastKey?: "resume" | "keep_yearly" | "cancel_pause" | "resume_now") => {
     setBusy(key);
@@ -194,8 +198,21 @@ export function MembershipScreen({
 
   const onAction = (action: PlanAction) => {
     if (!view) return;
-    trackSettings("membership_action_clicked", { action: actionEventName(action.key), state: view.state });
+    const event = actionEventName(action.key);
+    if (event) trackSettings("membership_action_clicked", { action: event, state: view.state });
     switch (action.key) {
+      case "get_lifetime":
+        setBusy("get_lifetime");
+        lifetime.mutate(
+          { plan: "lifetime", source: "pricing", returnPath: MEMBERSHIP_PATH },
+          {
+            onError: (err) => {
+              setBusy(null);
+              fail(err);
+            },
+          },
+        );
+        return;
       case "switch_plan": {
         const to = action.to ?? view.actions.switchTo[0] ?? "yearly";
         trackSettings("plan_switch_opened", { from: view.plan.key ?? "monthly", to, trial: view.trial.active });

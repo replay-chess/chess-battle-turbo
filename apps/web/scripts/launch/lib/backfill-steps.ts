@@ -19,6 +19,8 @@ import path from "node:path";
 import { CHESSCOM_USERNAME_RE } from "@repo/contracts/http/p04-plain";
 import { BACKFILL_STEP_IDS, REPO_ROOT, type BackfillStepId, type LaunchVariant } from "./variant";
 import { openDb, rows, scalarInt, type DbTarget } from "./db-target";
+import { isLocalBillingEnv } from "./billing-reconcile";
+import { WINDOW_CONSENT_FLAG } from "./guard";
 
 type Db = ReturnType<typeof openDb>;
 type Env = Record<string, string | undefined>;
@@ -377,19 +379,19 @@ export const BACKFILL_STEPS: readonly BackfillStep[] = [
     ref: "B-L2",
     title: "subscriptions against the payment provider (billing seam)",
     phase: "window",
-    outsideParty: { name: "payment provider (Dodo today, Polar later)", local: "mock" },
+    outsideParty: { name: "payment provider (billing registry)", local: "mock" },
     windowBlocked: null,
     commands: () => [{ cwd: "web", script: "scripts/launch/reconcile-billing.ts", dry: [], apply: ["--apply"] }],
-    available: (ctx) => (ctx.window || ctx.env.DODO_API_BASE_URL ? { ok: true } : { ok: false, status: "needs-option", reason: "--upstream <loopback mock> (the provider's local stand-in)" }),
+    available: (ctx) => (ctx.window || isLocalBillingEnv(ctx.env) ? { ok: true } : { ok: false, status: "needs-option", reason: "--upstream <loopback mock> (the provider's local stand-in)" }),
     async count(db) {
       return { subscriptions: await scalarInt(db, `SELECT count(*)::int FROM users WHERE "subscriptionId" IS NOT NULL`) };
     },
     async verify(db, ctx) {
-      const { openDodoReconcileProvider } = await import("./provider-dodo");
+      const { openReconcileProvider } = await import("./billing-reconcile");
       const { compareAll } = await import("../reconcile-billing");
-      const provider = await openDodoReconcileProvider(ctx.env, ctx.window ? ["--i-am-in-the-window"] : []);
+      const provider = await openReconcileProvider(ctx.env, ctx.window ? [WINDOW_CONSENT_FLAG] : []);
       const r = await compareAll(db, provider);
-      return ok({ checked: r.checked, differences: r.differences.length, failedReads: r.failedReads, legacy: r.legacy }, r.differences.length === 0 && r.failedReads === 0, "stored subscriptions still differ from the provider");
+      return ok({ checked: r.checked, differences: r.differences.length, failedReads: r.failedReads, ended: r.ended }, r.differences.length === 0 && r.failedReads === 0, "stored subscriptions still differ from the provider");
     },
   },
   {

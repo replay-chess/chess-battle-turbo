@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { formatCents, formatDateLong, formatDateShort, formatMonthName, formatPlanPrice, yearlyPerMonthCents, yearlySavePercent } from "./format";
+import { yearlySavings } from "./plans";
 import { formatMembershipDate } from "./subscription-action-rules";
 
 // 12 Nov 00:30 IST = 11 Nov 19:00 UTC = 11 Nov 14:00 EST
@@ -53,19 +54,22 @@ describe("short dates and months", () => {
 });
 
 describe("plan figures (§8.3)", () => {
-  it("save 16%", () => {
-    assert.equal(yearlySavePercent(), 16);
-    assert.equal(yearlySavePercent(499, 5000), 16);
-    // floor: never overstates (16.99… → 16)
-    assert.equal(yearlySavePercent(500, 4980), 17);
-    assert.equal(yearlySavePercent(1000, 10_000), 16);
+  it("save 17%", () => {
+    assert.equal(yearlySavePercent(), 17);
+    assert.equal(yearlySavePercent(), yearlySavings().percent, "the same figure as the pricing page");
+    assert.equal(yearlySavePercent(500, 5000), 17); // 16.67 → 17
+    assert.equal(yearlySavePercent(499, 5000), 16); // 16.49 → 16
+    assert.equal(yearlySavePercent(1000, 10_000), 17);
+    assert.equal(yearlySavePercent(1000, 10_200), 15); // 15.00
+    assert.equal(yearlySavePercent(0, 5000), 0);
   });
   it("$4.17 a month", () => {
     assert.equal(yearlyPerMonthCents(), 417);
     assert.equal(formatCents(yearlyPerMonthCents()), "$4.17");
   });
   it("prices and amounts", () => {
-    assert.equal(formatPlanPrice(499), "$4.99");
+    assert.equal(formatPlanPrice(500), "$5");
+    assert.equal(formatPlanPrice(450), "$4.50");
     assert.equal(formatPlanPrice(5000), "$50");
     assert.equal(formatCents(4784), "$47.84");
     assert.equal(formatCents(-216), "−$2.16");

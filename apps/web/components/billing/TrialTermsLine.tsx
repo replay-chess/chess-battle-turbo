@@ -1,6 +1,6 @@
 // TrialTermsLine (phase-04 plan 4.6; board DR/V3OnbPlan): the line under the plan step's Start button. With a trial:
-// "Then $4.99/month. Cancel before 6 Nov and you won't be charged." (the date rendered on the server in the viewer's
-// time zone, today + TRIAL_DAYS); trial used: "Billed $4.99 today, then monthly. Cancel any time." Server-renderable.
+// "Then $5/month. Cancel before 6 Nov and you won't be charged." (the date rendered on the server in the viewer's
+// time zone, today + TRIAL_DAYS); trial used: "Billed $5 today, then monthly. Cancel any time." Server-renderable.
 import { shortDateLabel, trialChargeDateFrom, trialTermsText } from "@/lib/billing/activation-copy";
 import { cn } from "@/lib/utils";
 

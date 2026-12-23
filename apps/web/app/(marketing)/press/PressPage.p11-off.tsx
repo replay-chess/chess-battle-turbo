@@ -5,6 +5,11 @@ import { Navbar } from "@/app/components/Navbar";
 import { Footer } from "@/app/components/Footer";
 import { CopyButton } from "./CopyButton";
 import { LegacyPublicPage } from "@/components/marketing/LegacyPublicPage";
+import { BILLING_PLANS, formatPrice } from "@/lib/billing/plans";
+
+// The catalogue prices (never hard-coded: they change with the catalogue).
+const MONTHLY = formatPrice(BILLING_PLANS.monthly.priceCents);
+const YEARLY = formatPrice(BILLING_PLANS.yearly.priceCents);
 
 
 // Single source of truth for what directories, journalists and partners paste.
@@ -17,7 +22,7 @@ const FACTS = [
   { label: "Founder", value: "Rohit Pandit" },
   { label: "Source", value: "Open source, MIT — github.com/replay-chess/chess-battle-turbo" },
   { label: "Catalogue", value: "50+ chess legends · 3,600+ ECO-coded openings" },
-  { label: "Pricing", value: "Free · Player plan $4.99/month or $50/year" },
+  { label: "Pricing", value: `Free · Player plan ${MONTHLY}/month or ${YEARLY}/year` },
   { label: "Press contact", value: "hello@playchess.tech" },
 ];
 
@@ -25,7 +30,7 @@ const BOILERPLATE = {
   tagline: "Play the critical position from famous chess games.",
   short:
     "ReplayChess lets you pick a legendary game, start from its critical position, and try to find the moves the grandmaster found — against a friend, a matched opponent, or Stockfish in your browser. Then see exactly where you diverged.",
-  long: "ReplayChess turns chess history into something you play, not watch. Choose a legend — Morphy, Fischer, Kasparov, Carlsen — jump into a famous game at its decisive moment, and play it out against a friend, a matched opponent, or Stockfish running in your browser. Post-game analysis shows your match rate against the original moves and the exact move where you left the legend's line. There is also an openings encyclopedia of 3,600+ ECO-coded positions to play from, ELO matchmaking, private challenge links, tournaments, and a PWA that installs on phone and desktop. Free to play; a $4.99/month Player plan unlocks the full catalogue. Open source under MIT.",
+  long: `ReplayChess turns chess history into something you play, not watch. Choose a legend — Morphy, Fischer, Kasparov, Carlsen — jump into a famous game at its decisive moment, and play it out against a friend, a matched opponent, or Stockfish running in your browser. Post-game analysis shows your match rate against the original moves and the exact move where you left the legend's line. There is also an openings encyclopedia of 3,600+ ECO-coded positions to play from, ELO matchmaking, private challenge links, tournaments, and a PWA that installs on phone and desktop. Free to play; a ${MONTHLY}/month Player plan unlocks the full catalogue. Open source under MIT.`,
 };
 
 const ASSETS = [

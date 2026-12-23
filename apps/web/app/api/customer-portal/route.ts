@@ -1,5 +1,5 @@
 // ALIAS `GET /api/customer-portal` (phase-10 plan §7.1, one release; registered GET side effect `portal_session`).
-// With `account-v3` on: route() — a portal session through the provider seam for the viewer's own customer, 302 to it;
+// With `account-v3` on: route() — a portal session through the billing interface for the viewer's own customer, 302 to it;
 // no customer yet → 302 to /settings/membership (BIL-14 `POST /api/billing/portal` is the real call). With it off:
 // the legacy handler below, unchanged.
 import { accountEndpoints } from "@repo/contracts/http/registry"
@@ -10,11 +10,10 @@ import { portalUrl, requireBillingApi } from "@/lib/billing/membership-actions.s
 import { accountV3Gate } from "@/lib/services/profile"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { dodo } from "@/lib/dodo"
-import { describeDodoError, errorResponse } from "@/lib/billing/subscription-actions"
+import { describeProviderError, errorResponse, legacyBillingProvider } from "@/lib/billing/subscription-actions"
 
 /**
- * Opens the Dodo customer portal for the signed-in member.
+ * Opens the billing provider's customer portal for the signed-in member.
  *
  * The customer is always resolved from the caller's own user row; nothing in
  * the query string is read, so a portal session can never be opened for
@@ -30,29 +29,29 @@ async function legacyGET(req: Request) {
 
   const user = await prisma.user.findUnique({
     where: { googleId: userId },
-    select: { dodoCustomerId: true },
+    select: { billingCustomerId: true },
   })
-  if (!user?.dodoCustomerId) {
+  if (!user?.billingCustomerId) {
     // Nothing to manage yet: send them to the plan picker instead of failing.
     return NextResponse.redirect(new URL("/pricing", req.url))
   }
 
+  const provider = legacyBillingProvider()
+  if (!provider.ok) return errorResponse(provider.error)
   try {
-    const session = await dodo.customers.customerPortal.create(user.dodoCustomerId, {
-      send_email: false,
-    })
-    return NextResponse.redirect(session.link)
+    const session = await provider.api.portalSession(user.billingCustomerId, new URL(MEMBERSHIP_PATH, req.url).toString())
+    return NextResponse.redirect(session.url)
   } catch (err) {
-    return errorResponse(describeDodoError(err, "open the billing portal"))
+    return errorResponse(describeProviderError(err, "open the billing portal"))
   }
 }
 
 const p10GET = route({ ...accountEndpoints.customerPortal, gate: accountV3Gate }, async (ctx) => {
   const viewer = ctx.viewer!
-  if (!viewer.billing.dodoCustomerId) {
+  if (!viewer.billing.billingCustomerId) {
     return NextResponse.redirect(new URL(MEMBERSHIP_PATH, ctx.req.url), 302)
   }
-  const url = await portalUrl(viewer, await requireBillingApi())
+  const url = await portalUrl(viewer, await requireBillingApi(), { origin: new URL(ctx.req.url).origin })
   return NextResponse.redirect(url, 302)
 })
 

@@ -3,7 +3,8 @@
 // afterwards (every retry is a future-dated job row, never a sleep). Pure: the web's `account-deletion` service runs
 // the transaction plan and the worker's purge job applies `applyStepResult`; both read the same definitions.
 //
-// Provider-neutral step name: `billing_cancel` is the plan's `dodo_cancel` (CT/internal/account.ts WEB_PURGE_STEPS).
+// Provider-neutral step name: `billing_cancel` (CT/internal/account.ts WEB_PURGE_STEPS). A deletion opened before the
+// billing provider move may carry the previous provider's `<provider>_cancel` key instead: `normalisePurgeSteps` reads it.
 // Imported by path (`@repo/domain/account/deletion-plan`). Pure, no `server-only` guard.
 
 export type DeletionSource = "user" | "clerk" | "admin";
@@ -141,6 +142,48 @@ export function applyStepResult(prev: StepState, result: StepResult, now: Date):
 /** The next step to run (in order), or null when every step is settled. */
 export function nextPurgeStep(steps: PurgeSteps): PurgeStep | null {
   return PURGE_STEPS.find((s) => steps[s].status === "pending") ?? null;
+}
+
+function stateOf(v: unknown): StepState | null {
+  if (!v || typeof v !== "object") return null;
+  const s = v as Partial<StepState>;
+  if (s.status !== "pending" && s.status !== "done" && s.status !== "skipped" && s.status !== "failed") return null;
+  return {
+    status: s.status,
+    attempts: typeof s.attempts === "number" ? s.attempts : 0,
+    lastError: typeof s.lastError === "string" ? s.lastError : null,
+    doneAt: typeof s.doneAt === "string" ? s.doneAt : null,
+  };
+}
+
+/**
+ * A retired step key: the cancel step of the payment provider used before the billing provider move
+ * (`<provider>_cancel`). Any `*_cancel` key that is not a current step.
+ */
+export function isRetiredCancelKey(key: string): boolean {
+  return key.endsWith("_cancel") && !(PURGE_STEPS as readonly string[]).includes(key);
+}
+
+/**
+ * The stored `steps` JSON with every PURGE_STEPS key present (a missing or malformed one reads as pending). A deletion
+ * opened before the billing provider move has no `billing_cancel`: its retired `<provider>_cancel` state counts when it
+ * is settled (done / skipped: nothing left to cancel); otherwise `billing_cancel` is pending, and runs against the
+ * new columns (`billingSubscriptionId`, NULL on such a row → skipped: the old provider's subscription is not ours to reach).
+ */
+export function normalisePurgeSteps(raw: unknown): PurgeSteps {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const out = {} as PurgeSteps;
+  for (const s of PURGE_STEPS) out[s] = stateOf(o[s]) ?? step("pending");
+  if (stateOf(o.billing_cancel) === null) {
+    for (const [key, value] of Object.entries(o)) {
+      const retired = isRetiredCancelKey(key) ? stateOf(value) : null;
+      if (retired && (retired.status === "done" || retired.status === "skipped")) {
+        out.billing_cancel = retired;
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 /** `completedAt` is set when every step is `done` or `skipped`. */

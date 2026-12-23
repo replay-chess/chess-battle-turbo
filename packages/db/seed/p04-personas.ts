@@ -16,7 +16,7 @@
 //   3. the user's imported games, through `import_purge_batch()` (the plan 8.12 statement, `source <> 'REPLAY'`);
 //      games another member also holds survive with only this member's side cleared;
 //   4. the user's `linked_accounts` (cascading `import_cursors` and `import_runs`);
-//   5. the billing, trial, checkout and onboarding columns set to the persona's values (`dodoCustomerId` NULL).
+//   5. the billing, trial, checkout and onboarding columns set to the persona's values (`billingCustomerId` NULL).
 // Then the persona's links, cursors, runs and games are written, and `gamesVersion` is bumped (archive ETags).
 //
 // Imported games are the fixture accounts of @repo/chess-fixtures/import (Chess.com knightowl_88: three archive
@@ -299,7 +299,7 @@ function userColumnsSql(user: TargetUser, email: string, state: P04PersonaState,
       "currentPeriodEnd" = ${ts(b.currentPeriodEnd)}, "cancelAtPeriodEnd" = ${b.cancelAtPeriodEnd},
       "subscriptionUpdatedAt" = ${ts(b.subscriptionUpdatedAt)}, "subscriptionSourceAt" = NULL,
       "trialStartedAt" = ${ts(b.trialStartedAt)}, "trialEndsAt" = ${ts(b.trialEndsAt)},
-      "dodoCustomerId" = NULL,
+      "billingCustomerId" = NULL, "billingProvider" = NULL, "providerSubscriptionStatus" = NULL, "moneyBackRefundedAt" = NULL,
       "trialOfferedAt" = ${ts(x.trialOfferedAt)}, "membershipEndedAt" = ${ts(x.membershipEndedAt)},
       "pendingCheckoutSessionId" = NULL, "pendingCheckoutPlan" = NULL, "pendingCheckoutAt" = NULL,
       "lastCheckoutSource" = NULL, "lastPaymentFailedAt" = NULL, "lastPaymentFailureReason" = NULL,

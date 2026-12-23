@@ -21,6 +21,7 @@ import { PREFLIGHT_CHECKS, PREFLIGHT_STAGES } from "./lib/preflight/index";
 import { REQUIRED_RECORDS } from "./lib/preflight/p09-dns";
 import { main, parseArgs, renderReport, runPreflight, type PreflightReport } from "./preflight";
 import { REPO_ROOT } from "./lib/variant";
+import { WEBHOOK_EVENTS } from "../billing/polar-setup";
 
 // The repository root is a CommonJS package: its scripts/ops modules are imported dynamically (a static named import of
 // them from this ESM package fails at link time).
@@ -153,6 +154,16 @@ const TOKENS = {
   UPTIMEROBOT_API_KEY: "ur-canary",
   UPTIME_ALERT_EMAIL: "owner@example.test",
   CLOUDFLARE_DNS_TOKEN: "cf-canary",
+  POLAR_ACCESS_TOKEN: "polar-app-canary-111",
+  POLAR_PREFLIGHT_READ_TOKEN: "polar-read-canary-222",
+};
+/** The payment provider's production env of the launch shell (P6): ids are not secret. */
+const BILLING_ENV = {
+  APP_ENV: "production",
+  POLAR_SERVER: "production",
+  POLAR_PRODUCT_ID_MONTHLY: "prod-monthly-id",
+  POLAR_PRODUCT_ID_YEARLY: "prod-yearly-id",
+  POLAR_PRODUCT_ID_LIFETIME: "prod-lifetime-id",
 };
 const HOSTS = [
   "rdap.org",
@@ -170,6 +181,7 @@ const HOSTS = [
   "api.cloudflare.com",
   "sentry.io",
   "api.uptimerobot.com",
+  "api.polar.sh",
 ];
 
 function installVendors(fake: FakeApi, state: { plan: string; branches: string[] }): void {
@@ -196,6 +208,25 @@ function installVendors(fake: FakeApi, state: { plan: string; branches: string[]
   fake.on("POST", "/ws-next.playchess.tech/internal/analysis/kick", () => ({ status: 401, body: { error: "unauthorized" } }));
   fake.on("GET", "/www.playchess.tech/api/tournaments", () => ({ status: 404, body: { error: "not_found" } }));
   fake.on("GET", "/www.playchess.tech/api/tournament", () => ({ body: { success: true, data: { count: 0 } } }));
+  // The payment provider (P6): read with the read-only token only (the app token has no products/webhooks/organizations
+  // scope); the catalogue of scripts/billing/polar-setup.ts.
+  const reader = (h: Record<string, string>) => bearer(h, TOKENS.POLAR_PREFLIGHT_READ_TOKEN);
+  const price = (cents: number) => ({ amount_type: "fixed", price_amount: cents, price_currency: "usd", tax_behavior: "inclusive", is_archived: false });
+  const products: Record<string, unknown> = {
+    "prod-monthly-id": { id: "prod-monthly-id", is_archived: false, recurring_interval: "month", trial_interval: "day", trial_interval_count: 7, prices: [price(500)] },
+    "prod-yearly-id": { id: "prod-yearly-id", is_archived: false, recurring_interval: "year", trial_interval: "day", trial_interval_count: 7, prices: [price(5000)] },
+    "prod-lifetime-id": { id: "prod-lifetime-id", is_archived: false, recurring_interval: null, trial_interval: null, prices: [price(20000)] },
+  };
+  fake.on("GET", "/api.polar.sh/v1/products/:id", (r) => {
+    const product = products[r.params.id ?? ""];
+    return !reader(r.headers) ? { status: 403, body: { error: "NotPermitted" } } : product ? { body: product } : { status: 404, body: { error: "ResourceNotFound" } };
+  });
+  fake.on("GET", "/api.polar.sh/v1/webhooks/endpoints", (r) =>
+    reader(r.headers) ? { body: { items: [{ id: "we1", url: "https://www.playchess.tech/api/webhook/billing", enabled: true, api_version: "2027-01", format: "raw", events: [...WEBHOOK_EVENTS] }], pagination: { total_count: 1, max_page: 1 } } } : { status: 403, body: { error: "NotPermitted" } },
+  );
+  fake.on("GET", "/api.polar.sh/v1/organizations/", (r) =>
+    reader(r.headers) ? { body: { items: [{ id: "org1", default_tax_behavior: "inclusive", subscription_settings: { allow_multiple_subscriptions: false } }], pagination: { total_count: 1, max_page: 1 } } } : { status: 403, body: { error: "NotPermitted" } },
+  );
   const cf = (result: unknown, info?: unknown) => ({ body: { success: true, errors: [], messages: [], result, ...(info ? { result_info: info } : {}) } });
   fake.on("GET", "/client/v4/zones", (r) => (bearer(r.headers, TOKENS.CLOUDFLARE_DNS_TOKEN) ? cf([{ id: "zone1", name: "playchess.tech" }]) : { status: 403, body: { success: false, errors: [] } }));
   fake.on("GET", "/client/v4/zones/:zone/dns_records", () =>
@@ -276,6 +307,31 @@ describe("a live run against the loopback fake API", () => {
     assert.match(part(r, "P16", "vercel")!.detail, /api\.vercel\.com is not listed/);
     assert.equal(part(r, "P0", "rdap")?.status, "needs-owner");
     assert.ok(!fake.requests.some((q) => q.path.startsWith("/api.vercel.com/") || q.path.startsWith("/rdap.centralnic.com/")));
+  });
+
+  it("P6: the provider's production server, products, webhook endpoint and organization through the read-only token", async () => {
+    fake.clearRequests();
+    const r = await runPreflight(ctxFor({ ...env, ...BILLING_ENV }), ["P6"]);
+    for (const name of ["provider", "server", "access token", "products", "webhook", "organization"]) assert.equal(part(r, "P6", name)?.status, "pass", `${name}: ${part(r, "P6", name)?.detail}`);
+    const text = renderReport(r);
+    for (const v of [TOKENS.POLAR_ACCESS_TOKEN, TOKENS.POLAR_PREFLIGHT_READ_TOKEN]) assert.ok(!text.includes(v), "no token in the table");
+    const polar = fake.requests.filter((q) => q.path.startsWith("/api.polar.sh/"));
+    assert.equal(polar.length, 5, "three products, the endpoints, the organization");
+    assert.ok(polar.every((q) => q.method === "GET"), "reads only");
+  });
+
+  it("P6: without the read token each read is a manual owner tick; a sandbox server on the launch path fails", async () => {
+    const rest = Object.fromEntries(Object.entries({ ...env, ...BILLING_ENV }).filter(([k]) => k !== "POLAR_PREFLIGHT_READ_TOKEN"));
+    const none = createContext({ env: rest, argv: [], now: NOW, exec, ticksFile: noTicksFile, fakeBase: fake.url });
+    const r = await runPreflight(none, ["P6"]);
+    for (const name of ["products", "webhook", "organization"]) {
+      assert.equal(part(r, "P6", name)?.status, "needs-owner", name);
+      assert.match(part(r, "P6", name)!.detail, /manual: POLAR_PREFLIGHT_READ_TOKEN is not set/);
+    }
+    const ticked = await runPreflight(ctxFor(rest), ["P6"]);
+    for (const name of ["products", "webhook", "organization"]) assert.equal(part(ticked, "P6", name)?.status, "pass", `${name}: the manual tick stands in`);
+    const sandbox = await runPreflight(ctxFor({ ...env, ...BILLING_ENV, POLAR_SERVER: "sandbox" }), ["P6"]);
+    assert.equal(part(sandbox, "P6", "server")?.status, "fail");
   });
 
   it("a missing token is needs-owner, not a crash", async () => {

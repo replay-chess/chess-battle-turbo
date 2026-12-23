@@ -2,6 +2,8 @@
 
 # Phase allocation and design coverage: Replay Chess coaching app
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: plan, 2026-11-02, branch `dev` @ `0848b76`. Once the owner approves it, this file replaces §2 "Phases" and §3 "Order and timeline" of `docs/implementation-plan.md`. §1 of that file (the paid-only model) still applies.
 
 **What this file decides.** It sets when each piece of the app ships (Task 1, §0–§3). It also assigns every design board to one phase and one feature (Task 2, §4). For each phase it lists what that phase must deliver: schema, endpoints, socket events, jobs, routes, components and boards, with links to the detailed specs. It also settles the naming conflicts between the inventories (§2). Without that, each phase's spec writer would hit them again.
@@ -30,7 +32,7 @@ References like "play-a §4.3" point into those files. "F-01" style IDs are the 
 | 1 | Design system, app shell, API foundations | One UI kit inside one shell (track 1A), and one route wrapper, error contract, typed client, rate limiter and viewer bootstrap (track 1B). The live security holes are closed first. | Existing signed-in pages run inside the v3 shell on 8 devices × 5 zoom levels. Also: ⌘K, `?`, toasts, the payment banner, the `/dev/ui` gallery. Admin, game-over and PII holes are closed, also on `main`. An app boot is 1 server read instead of the UserSync waterfall. Errors are consistent, with a request id. | P0 | 17 (1A 9 ∥ 1B 8) | 12 |
 | 2 | Board and live game | The rebuilt board, socket protocol v2 with restart-safe persistence, and the v3 game screen in all 55 states, for human and bot games | A full human game on any device, plus a bot game with hint and undo. A socket deploy mid-game resumes the game. Spectate, rematch with colour swap, abort, draw offers and reconnect all work. | P1 | 28 | 33 |
 | 3 | Server analysis and Game Review | Native Stockfish on OCI grades every finished game. Review, key moments, complete, share, My games, legend compare and practice replace `/analysis`. | Finish a game, watch badges arrive in about 10 s, then summary → 3 key moments → complete → public share link. `/games` lists every game. | P2 | 28 | 20 |
-| 4 | Game import and onboarding v3 | Chess.com and Lichess import feed the same pipeline. The onboarding funnel through trial checkout is rebuilt. | A fresh user signs up and goes through welcome → link → confirm → level → goals → trial checkout (Dodo test card) → activating → import progress → first imported review. Connected accounts can sync and unlink. | P3 | 16 | 27 |
+| 4 | Game import and onboarding v3 | Chess.com and Lichess import feed the same pipeline. The onboarding funnel through trial checkout is rebuilt. | A fresh user signs up and goes through welcome → link → confirm → level → goals → trial checkout (payment-provider test card) → activating → import progress → first imported review. Connected accounts can sync and unlink. | P3 | 16 | 27 |
 | 5 | Mistake Bank, puzzles, Train and Home | Mistakes become FSRS cards, with themed puzzles, the Train hub daily plan and the Home dashboard. **This is the first release worth charging for** (import → review → bank → train). | Mistakes from reviewed games appear as puzzles. The drill, grading, theme puzzles, session summary, Train hub streak and plan, and Home all work. Members land on `/home`. | P3 (P4 for volume) | 26 | 35 |
 | 6 | Weakness Profile | Aggregated patterns against a rating-band baseline, with drills | Insufficient → computing → profile → drill a weakness | P4, P5 | 9 | 8 |
 | 7 | AI coach | An engine-grounded, verified chat over SSE, with a fair-use cap. The LLM review text replaces the P3 templates. | Ask about any move from Review. Streaming, error with engine-line fallback, rate limit and membership-ended states all work. ⌘K Ask works. | P3 (P5, P6 add context) | 16 | 11 |
@@ -39,7 +41,7 @@ References like "play-a §4.3" point into those files. "F-01" style IDs are the 
 | 10 | Profile, settings, membership, notifications | The account area | `/@username` with tabs, edit, other/private/guest views, the settings shell with every section, membership in 12 states with plan switch and cancel, delete account, push reminders | P1–P9 | 20 | 39 |
 | 11 | Public site, auth, system screens, PWA | The marketing site, Clerk custom auth, error/offline/maintenance pages, consent, PWA | Landing, pricing, blog, help, contact, legal; v3 sign-in/up/verify/reset; 404/500/global error; offline page; maintenance banner; cookie consent; install and update prompts | P3, P5, P8 | 20 | 41 |
 | 12 | Tournaments and admin | Arena pairing and scheduling move onto the socket, plus the v3 tournament screens and the admin tools | List → invite join → lobby → live arena → game → results; admin dashboard, positions, legends, create tournament | P2, P9 | 17 | 21 |
-| 13 | Production launch | Prod Vercel, prod Clerk, Dodo live, old-prod data migration, DNS cutover, monitoring, backups, rollback | `playchess.tech` serves the new app; old data is present; rollback has been rehearsed | all | 8 | — |
+| 13 | Production launch | Prod Vercel, prod Clerk, payment-provider live, old-prod data migration, DNS cutover, monitoring, backups, rollback | `playchess.tech` serves the new app; old data is present; rollback has been rehearsed | all | 8 | — |
 | — | superseded | v1 and v2 canvas pages, plus one off-canvas draft | used only for ideas | — | — | 47 |
 
 **Size.** About 245 dev-days for one developer working with Claude, including tests and the dev deploy. The 13-week timeline in the old plan covered roughly P0–P7 at a much thinner scope (no socket v2, no onboarding v3, no system screens, no launch). Phases can overlap after P3, because they touch different routes:
@@ -88,7 +90,7 @@ With two parallel streams after P3 (coaching stream P4→P7; play and learn stre
    - Vercel `replay-chess-dev` green;
    - OCI dev socket (and from P3 the worker) redeployed by `.github/workflows/deploy-oci.yml`;
    - the Neon `dev` branch on the phase's migration;
-   - Clerk development instance and Dodo test mode.
+   - Clerk development instance and payment-provider sandbox.
 2. **Flags.** The phase's PostHog flags (§1.6) are on for the owner and E2E users A–P on dev. Legacy screens stay reachable behind the flag until the phase's parity check passes, then they are deleted in the same phase.
 3. **CI green:**
    - lint, `check-types`, unit (`node:test` via `tsx`) and the migration drift gate (audit-db §4.3 step 6);
@@ -119,7 +121,7 @@ With two parallel streams after P3 (coaching stream P4→P7; play and learn stre
 ### 1.4 Branches and environments
 
 - New-app work ships to `dev` only. Until P13, `main` gets only the P1 security hotfixes and any change the live site's v1 socket protocol needs. A push to `main` deploys the prod OCI socket at 132.226.190.10 (CLAUDE.md "Environments").
-- Local dev uses `WEB/.env.development.local`: Neon dev, Clerk dev, Dodo test.
+- Local dev uses `WEB/.env.development.local`: Neon dev, Clerk dev, payment-provider test.
 
 ### 1.5 Free-tier guard rails and cost
 
@@ -157,7 +159,7 @@ The inventories were written in parallel and sometimes name the same thing diffe
 | B12 | Daily plan and streak | `DailyPlan` + `UserStreak` (sys) vs `TrainingDay.plan` + `TrainingProfile.dayStreak` (rct-b) | **rct-b**: the plan lives in `TrainingDay.plan`, created on the first read of the local day. The streak is updated inside the attempt transaction. No cron. | P5 |
 | B13 | Puzzle corpus | 1M-row table (plan) vs R2 shards (rct-b D5, audit-db DB-10) | **R2 shards** `puzzles/v1/{theme}/{band}.json`, immutable and CDN-cached. Only cards and attempts go into Neon. | P5 |
 | B14 | Preferences | `UserSettings` (acct) vs `UserPreference` (sys) | **`UserSettings`** (typed columns + versioned JSON). One endpoint, `GET/PATCH /api/me/preferences`. | P9 (botStrength), P10 |
-| B15 | Webhook dedupe | `BillingEvent` (pub) vs `WebhookEvent` (audit-db DB-07) | **`WebhookEvent`** (`provider`, `eventId @unique`, `payload`, `receivedAt`) for Clerk and Dodo. Billing payloads are kept 180 days. | P1 |
+| B15 | Webhook dedupe | `BillingEvent` (pub) vs `WebhookEvent` (audit-db DB-07) | **`WebhookEvent`** (`provider`, `eventId @unique`, `payload`, `receivedAt`) for Clerk and the payment provider. Billing payloads are kept 180 days. | P1 |
 | B16 | Error envelope | `{error: string, code}` (pub, play) vs `{error:{code,…}}` (audit-client §11.4) | `{ data, meta? }` / `{ error: { code, message, fields?, retryAfterSec?, requestId } }`, and the HTTP status always matches the code | P1 |
 | B17 | Shared contracts package | `packages/protocol` (client audit), `packages/game-protocol` (socket), `packages/contracts` (quality) | **`packages/contracts`** with `http/` and `socket/` (zod 4) | P1 (`http/`), P2 (`socket/`) |
 | B18 | Route wrapper | `lib/api/route.ts` (audit-api) vs `lib/api/define-route.ts` (quality) | `WEB/lib/api/route.ts`, exporting `route()` | P1 |
@@ -232,7 +234,7 @@ Each phase lists: goal, owner test, dependencies, boards, build list (schema · 
 | F1 | Route wrapper | `WEB/lib/api/route.ts`: `route({ auth: 'public'\|'user'\|'member'\|'owner'\|'admin'\|'internal', params, query, body, cache: 'public-static'\|'private-etag'\|'no-store', rateLimit, maxBodyBytes, idempotent }, handler)`. Input is parsed once (400 `invalid_json`/`validation_failed` with `fields`, 413 on size). Also: a BigInt-safe serialiser, ETag for the cacheable tiers, a Sentry span per route, and `requestId` from middleware's `x-request-id`. The internal token uses a timing-safe compare and a path allow-list, which retires `INTERNAL_ROUTE_PATHS` (`WEB/lib/auth/resolve-user.ts:21-25`). Reference migrations: `GET /api/healthcheck` → `GET /api/health`, `GET /api/openings`, `GET /api/socket-token`. Other legacy routes move when a phase touches them. |
 | F2 | Contracts | `REPO/packages/contracts/http/{envelope,codes,cursor,me}.ts`. Codes: `unauthorized`, `subscription_required` (+`reason`: `trial_available`\|`trial_used`\|`expired`\|`payment_failed`), `forbidden`, `not_found`, `validation_failed`, `invalid_json`, `payload_too_large`, `conflict`, `already_subscribed`, `payment_update_required`, `rate_limited`, `upstream_unavailable`, `maintenance`, `internal`. The cursor is opaque base64url of `{k, id}` for keyset pagination. Added to `transpilePackages` in `WEB/next.config.js`. |
 | F3 | Typed client and cache | `WEB/lib/api/client.ts`: `api<T>(path, {method, body, schema, signal, idempotencyKey, timeoutMs=15000})` throws `ApiError`. `WEB/lib/api/keys.ts` is the `qk` factory. `WEB/app/providers.tsx` holds a `QueryProvider` whose `QueryCache`/`MutationCache` `onError` handles 401 → `SessionExpiredModal`, 402 → `/pricing?reason=…&redirect_url=`, 429 → `RetryCountdown`, 503 → maintenance hook, 5xx → toast with the request id. Defaults: `staleTime` 30 s; retry twice on network or 5xx and never on 4xx. `WEB/lib/query/server.ts` provides `makeQueryClient()` and the RSC prefetch pattern (audit-client §11.5). |
-| F4 | Viewer and entitlement | `WEB/lib/auth/viewer.ts` `getViewer()` (React `cache()`, one select of ~15 columns by `googleId`); SPEC's `getShellSession()` is re-pointed to it. `requireMember()` returns 402 with a `reason` (`WEB/lib/auth/require-subscription.ts:30-58`). `GET /api/me` (pub §1.7, without accounts and import until P4). `POST /api/webhook/clerk` (svix: `user.created/updated/deleted`). The Dodo webhook writes `WebhookEvent` and calls `syncClerkClaims` → Clerk `publicMetadata.entitled` + a custom session-token claim. `WEB/middleware.ts:16-26` is inverted to a public allow-list and gates on the claim with no DB read (client §11.1). `WEB/app/components/UserSync.tsx:93-156` leaves the hot path. Entitlement is no longer persisted (`WEB/lib/stores/useUserStore.ts:150-156`), and "unknown" is not treated as "not entitled" (client #4). `GET /api/subscription` reads the DB first and calls Dodo only on `?refresh=1` or when the data is more than 6 h old. |
+| F4 | Viewer and entitlement | `WEB/lib/auth/viewer.ts` `getViewer()` (React `cache()`, one select of ~15 columns by `googleId`); SPEC's `getShellSession()` is re-pointed to it. `requireMember()` returns 402 with a `reason` (`WEB/lib/auth/require-subscription.ts:30-58`). `GET /api/me` (pub §1.7, without accounts and import until P4). `POST /api/webhook/clerk` (svix: `user.created/updated/deleted`). The payment-provider webhook writes `WebhookEvent` and calls `syncClerkClaims` → Clerk `publicMetadata.entitled` + a custom session-token claim. `WEB/middleware.ts:16-26` is inverted to a public allow-list and gates on the claim with no DB read (client §11.1). `WEB/app/components/UserSync.tsx:93-156` leaves the hot path. Entitlement is no longer persisted (`WEB/lib/stores/useUserStore.ts:150-156`), and "unknown" is not treated as "not entitled" (client #4). `GET /api/subscription` reads the DB first and calls the payment provider only on `?refresh=1` or when the data is more than 6 h old. |
 | F5 | Postgres rate limiter | `RateLimitBucket` (`key text PK, count int, resetAt timestamptz`, created `UNLOGGED` in the migration SQL) and `WEB/lib/rate-limit-db.ts` (one `INSERT … ON CONFLICT … RETURNING count, resetAt`, pub §1.7) replace the in-memory `WEB/lib/rate-limit.ts:13-38`. Exposed as the `route({rateLimit})` option. A daily cron sweeps expired rows until the worker exists (P3). |
 | F6 | Flags | `WEB/lib/flags.ts` (server PostHog evaluation, memoised per request) and `useFlag()` |
 | F7 | CI | `.github/workflows/ci.yml` on `dev` pushes and PRs. Lint (fix the broken lint first, quality B-01), `check-types`, `test:unit`, the Prisma drift gate and a bundle budget report. E2E stays in `e2e-tests.yml`. |
@@ -540,7 +542,7 @@ The full list:
 **Owner test.**
 
 - As fresh user R:
-  - Sign up, then go through welcome → link "hikaru" (Chess.com) → confirm preview → level (prefilled band) → goals → plan → Dodo test card.
+  - Sign up, then go through welcome → link "hikaru" (Chess.com) → confirm preview → level (prefilled band) → goals → plan → payment-provider test card.
   - Activating flips through the `entitlement:changed` push (the polling fallback is tested by blocking WS).
   - Done shows "Importing 212 / 480".
 - `/games` grows live. The first imported game is reviewable.
@@ -578,7 +580,7 @@ The full list:
 - **Analysis priority:** the newest 50 at priority 5, the rest at priority 8.
 - **Progress:** `import:progress` (≤ 1/s per user), `import:finished`, `import:failed`.
 - **Resync:** daily from the worker scheduler, not Vercel cron.
-- **Membership gate:** runs start only once the member is entitled. The Dodo webhook fan-out releases `WAITING_FOR_MEMBERSHIP` (pub Q13).
+- **Membership gate:** runs start only once the member is entitled. The payment-provider webhook fan-out releases `WAITING_FOR_MEMBERSHIP` (pub Q13).
 
 **HTTP (B10; pub §1.7).**
 
@@ -592,7 +594,7 @@ The full list:
 - **Changed:**
   - `POST /api/checkout` gains `returnPath` and `source`;
   - `GET /api/me` adds `accounts` and `import`;
-  - the Dodo webhook fan-out → `entitlement:changed`.
+  - the payment-provider webhook fan-out → `entitlement:changed`.
 - **Removed:** `POST /api/user/chess-com-profile/preview`, `POST /api/user/chess-com-profile`, `POST /api/user/onboarding-skip`.
 
 **Client.**
@@ -608,7 +610,7 @@ The full list:
 
 **Optimisation.**
 
-- No Chess.com or Dodo calls on the request path.
+- No Chess.com or payment-provider calls on the request path.
 - One batched insert per archive month.
 - Imports beyond the newest 50 are analysed lazily: on open, or by low-priority backfill.
 - `/api/me` stays a single query (pub §1.7 select).
@@ -617,7 +619,7 @@ The full list:
 
 - Unit: rating band edges, PKCE, token crypto, PGN → `Game` mapping, colour matching, trial eligibility with the ledger, the activation state machine.
 - Playwright:
-  - onboarding end to end for user R in Dodo test mode;
+  - onboarding end to end for user R in payment-provider sandbox;
   - Lichess denied;
   - Chess.com private, not found and 429 (upstream mocked);
   - import progress with a mocked socket.
@@ -1080,7 +1082,7 @@ The full list:
 - `/@knightowl_88`: overview, games (filter, select, bulk review), stats, milestones, edit with avatar upload.
 - Another player's profile: public, private, and logged out (noindex).
 - `/settings/*`, every section: changing the board theme in one tab updates the other.
-- Membership in Dodo test mode: trial → switch to yearly (proration preview) → cancel (offer, reason) → cancelling → resume. A past-due simulation.
+- Membership in payment-provider sandbox: trial → switch to yearly (proration preview) → cancel (offer, reason) → cancelling → resume. A past-due simulation.
 - Export data; delete account (typed confirmation): the opponents keep their games.
 - Enable push: a reminder arrives.
 
@@ -1112,7 +1114,7 @@ The full list:
 | Data rights | export (#23); `GET /api/me/deletion-preview` + `DELETE /api/me` with Clerk reverification (#24) |
 | Games | `POST /api/me/games/review-batch` (≤ 50 refs → `Job`, #12); `GET /api/me/games/export.pgn` (#13) |
 | Membership | `GET /api/me/membership` (DB-only, `deriveMembershipState`); `GET /api/me/billing` (cached 5 min); invoices; `POST /api/subscription/pause`; `POST /api/subscription/payment-method` (#30–#36) |
-| Webhooks and cron | Dodo webhook additions (#38); daily `GET /api/cron/membership-reconcile` (#40) |
+| Webhooks and cron | Payment-provider webhook additions (#38); daily `GET /api/cron/membership-reconcile` (#40) |
 
 **Worker jobs.** `profile.stats`, `milestones.evaluate`, `notify.dispatch` (web-push with VAPID; email through Resend), `notify.reminders` (every 15 min), `notify.weekly`, `export.build`, `account.purge`, `membership.autoresume`, `usernames.cleanup`, `r2.sweep`.
 
@@ -1132,20 +1134,20 @@ The full list:
 
 - The public profile is `s-maxage=60`, with a client merge for `me`.
 - Preferences are versioned and pushed to other tabs.
-- The membership view reads the DB only; Dodo is read only through the webhook, the daily reconcile and explicit actions.
+- The membership view reads the DB only; the payment provider is read only through the webhook, the daily reconcile and explicit actions.
 
 **Tests.**
 
 - The acct §11 matrix.
 - Delete-account cascade checks: the opponent keeps the game.
-- Dodo test-mode switch, cancel and pause.
+- payment-provider sandbox switch, cancel and pause.
 - The push permission states (denied, iOS install first).
 
 **Owner decisions.**
 
 1. The lapsed and non-member access matrix (acct Q3–Q4).
 2. The milestone catalogue (Q9).
-3. Pause semantics, verified in Dodo test mode (Q21).
+3. Pause semantics, verified in payment-provider sandbox (Q21).
 4. Refund wording, which needs a legal check (Q20).
 5. The moderation admin, which lands in P12 (Q10).
 
@@ -1300,7 +1302,7 @@ The full list:
    - Neon: dev and E2E in their own project; production on Launch, or on Free with compute alerts (audit-db DB-01, §10.3);
    - create the OCI prod worker VM (A1, 2 OCPU / 12 GB / 50 GB: the total stays 4/24/150).
 2. **Vercel prod project `replay-chess` on `main`.** Env vars:
-   - Clerk prod keys, Dodo live keys;
+   - Clerk prod keys, payment-provider live keys;
    - the Neon prod pooled URL with role `replay_app`, plus `DIRECT_URL` (owner role) where migrations run;
    - R2, Sentry, PostHog, `INTERNAL_API_SECRET`, `LINK_TOKEN_KEY`;
    - `NEXT_PUBLIC_WS_URL=wss://ws-chess.playchess.tech`;
@@ -1314,7 +1316,7 @@ The full list:
    - the webhook → `/api/webhook/clerk`.
 
    Existing users get new Clerk ids. The decision is how to re-key `User.googleId`: claim the existing row by verified email on `user.created` (recommended), or bulk-import users through the Clerk Backend API with `external_id`.
-4. **Dodo live:**
+4. **Payment-provider live:**
    - live products for Coaching monthly $4.99 and yearly $50, with the legacy $8 grandfathered;
    - `trial_period_days: 7` verified in live mode;
    - the webhook pointed at prod;
@@ -1808,7 +1810,7 @@ Every row is an expand migration unless marked "contract". The owner confirms ev
 | `compare:ready` | `user:{ref}` | worker | P3 | legend compare |
 | `games:changed` | `user:{ref}` | complete route, import batches | P3 | archive (throttled to 1 per 10 s) |
 | `import:progress`, `import:finished`, `import:failed` | `user:{ref}` | worker | P4 | onboarding done, archive, Home, Connected accounts |
-| `entitlement:changed` | `user:{ref}` | Dodo webhook → `/internal/emit` | P4 | activating screens, viewer cache, socket token refresh |
+| `entitlement:changed` | `user:{ref}` | Payment-provider webhook → `/internal/emit` | P4 | activating screens, viewer cache, socket token refresh |
 | `bank:due_changed`, `mistakes:added` | `user:{ref}` | attempts route, worker | P5 | Train hub, Home, nav dot |
 | `weakness:ready` | `user:{ref}` | worker | P6 | weakness page, nav dot |
 | `queue:status`, `queue:timeout`, `match:found`, `challenge:accepted\|declined` | `user:{ref}` | socket, challenge routes | P9 | Play hub, queue, challenge share |

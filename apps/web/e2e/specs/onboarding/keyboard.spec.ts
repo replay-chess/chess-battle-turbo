@@ -3,9 +3,11 @@
 //
 // No `click()`: Tab moves through each step in order to its primary control, Enter submits every step (Enter in the
 // username field looks up, then continues), focus lands on each step's h1 after a navigation, Alt+← goes back, and
-// the band picker is one tab stop with a roving tabindex (arrows move the choice). Stops at Dodo. Project:
+// the band picker is one tab stop with a roving tabindex (arrows move the choice). Stops at the provider's hosted
+// checkout (the billing fake holds it: `hang`). Project:
 // desktop-1440.
 import type { Page } from "@playwright/test";
+import { HOSTED_CHECKOUT_URL } from "../../mocks/upstream-client";
 import { DEVICES, expect, expectStep, gotoStep, test, uniqueHandle, waitHydrated } from "./_lib/p04";
 
 test.describe.configure({ mode: "serial" });
@@ -30,8 +32,7 @@ test("the whole onboarding with the keyboard (desktop)", { tag: ["@p4", "@local-
   test.skip(testInfo.project.name === "webkit-iphone", "desktop only");
   test.setTimeout(300_000);
   const me = await leasePersona("onboarding-fresh");
-  await upstream.dodoFor(me.email, { webhook: false });
-  await page.route("**/dodo/pay/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Dodo</title><p>reached Dodo</p>" }));
+  await upstream.billingFor(me.email, { hang: true, webhook: false });
 
   // Welcome: the h1 has focus on arrival; Tab reaches Get Started; Enter.
   await gotoStep(page, "");
@@ -93,13 +94,13 @@ test("the whole onboarding with the keyboard (desktop)", { tag: ["@p4", "@local-
   await tabTo(page, "onb-continue");
   await page.keyboard.press("Enter");
 
-  // Plan: Tab to the CTA; Enter leaves for Dodo.
+  // Plan: Tab to the CTA; Enter leaves for the provider's hosted checkout.
   await expectStep(page, "plan");
   await expectHeadingFocused(page);
   await waitHydrated(page, '[data-testid="onb-start-checkout"]');
   await tabTo(page, "onb-start-checkout");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/dodo\/pay\//, { timeout: 60_000 });
+  await expect(page).toHaveURL(HOSTED_CHECKOUT_URL, { timeout: 60_000 });
 });
 
 // regression: onb-enter-from-heading, onb-not-me-focus, segmented-arrows-select (FIX-1, the UI review's k2-enter walk):
@@ -110,8 +111,7 @@ test("Enter from the landing focus, Not Me focus, segmented arrows (desktop)", {
   test.skip(testInfo.project.name === "webkit-iphone", "desktop only");
   test.setTimeout(300_000);
   const me = await leasePersona("onboarding-fresh");
-  await upstream.dodoFor(me.email, { webhook: false });
-  await page.route("**/dodo/pay/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Dodo</title><p>reached Dodo</p>" }));
+  await upstream.billingFor(me.email, { hang: true, webhook: false });
   const pressFromHeading = async () => {
     await expectHeadingFocused(page);
     await page.keyboard.press("Enter");
@@ -185,5 +185,5 @@ test("Enter from the landing focus, Not Me focus, segmented arrows (desktop)", {
   await expect(page.locator('[data-testid="onb-plan-price"]')).not.toHaveText(price ?? "");
   await page.locator("[data-onb-h1]:visible").first().focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/dodo\/pay\//, { timeout: 60_000 });
+  await expect(page).toHaveURL(HOSTED_CHECKOUT_URL, { timeout: 60_000 });
 });

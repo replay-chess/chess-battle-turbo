@@ -16,7 +16,14 @@ import {
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date("2026-10-30T10:00:00Z");
 const PERIOD_END = new Date("2026-11-12T00:00:00Z");
-const catalog = { monthly: "pdt_m", yearly: "pdt_y", legacy: ["pdt_old"] };
+const catalog = { monthly: "pdt_m", yearly: "pdt_y", lifetime: "pdt_life" };
+/** A lifetime purchase (DESIGN "Lifetime"): active, no period end, planInterval `lifetime`, subscriptionId = the order. */
+const LIFETIME: Partial<MembershipRow> = {
+  planInterval: "lifetime",
+  subscriptionId: "ord_1",
+  subscriptionProductId: "pdt_life",
+  currentPeriodEnd: null,
+};
 const OPTS: MembershipViewOptions = { catalog, locale: "en-GB", timeZone: "UTC" };
 
 function row(overrides: Partial<MembershipRow> = {}): MembershipRow {
@@ -32,7 +39,7 @@ function row(overrides: Partial<MembershipRow> = {}): MembershipRow {
     trialStartedAt: null,
     trialEndsAt: null,
     role: "USER",
-    dodoCustomerId: "cus_1",
+    billingCustomerId: "cus_1",
     scheduledPlanKey: null,
     scheduledChangeAt: null,
     pausedFrom: null,
@@ -146,15 +153,30 @@ describe("deriveMembershipView: §8.1 rows in precedence order", () => {
     assert.equal(view({ subscriptionStatus: "failed" }).state, "expired");
   });
 
-  it("10. legacy product or an unknown product is legacy", () => {
-    const legacy = view({ subscriptionProductId: "pdt_old" });
-    assert.equal(legacy.state, "legacy");
-    assert.equal(legacy.plan.name, "Original plan");
-    assert.equal(legacy.plan.priceCents, 800);
+  it("a lifetime purchase is lifetime: no renewal date, US$200, nothing to switch, cancel or pause", () => {
+    const v = view(LIFETIME);
+    assert.equal(v.state, "lifetime");
+    assert.deepEqual(v.plan, { key: "lifetime", name: "Coaching Lifetime", priceCents: 20000, currency: "USD", interval: null });
+    assert.equal(v.periodEnd, null);
+    assert.deepEqual(v.actions, NONE, "only the portal (billing history)");
+    // A lifetime row on a product this environment's catalogue does not list is still the lifetime plan.
+    assert.equal(view({ ...LIFETIME, subscriptionProductId: "pdt_other_env" }).state, "lifetime");
+    assert.equal(view({ ...LIFETIME, billingCustomerId: null }).actions.portal, false);
+  });
+
+  it("a refunded lifetime purchase is expired", () => {
+    const ended = new Date(NOW.getTime() - DAY);
+    const v = view({ ...LIFETIME, plan: null, subscriptionStatus: "cancelled", currentPeriodEnd: ended });
+    assert.equal(v.state, "expired");
+    assert.equal(v.actions.renew, true);
+  });
+
+  it("10. an unknown product reads by its stored interval, without a price or a switch", () => {
     const unknown = view({ subscriptionProductId: "pdt_mystery" });
-    assert.equal(unknown.state, "legacy");
-    assert.equal(unknown.plan.key, "legacy");
+    assert.equal(unknown.state, "active");
+    assert.equal(unknown.plan.key, null);
     assert.equal(unknown.plan.priceCents, null);
+    assert.deepEqual(unknown.actions.switchTo, []);
   });
 
   it("11. yearly interval is active_yearly", () => {
@@ -166,7 +188,7 @@ describe("deriveMembershipView: §8.1 rows in precedence order", () => {
   it("12. otherwise active", () => {
     const v = view();
     assert.equal(v.state, "active");
-    assert.deepEqual(v.plan, { key: "monthly", name: "Coaching", priceCents: 499, currency: "USD", interval: "month" });
+    assert.deepEqual(v.plan, { key: "monthly", name: "Coaching", priceCents: 500, currency: "USD", interval: "month" });
   });
 });
 
@@ -204,7 +226,7 @@ describe("actions per state (§8.1 table)", () => {
   const cases: [string, Partial<MembershipRow>, Partial<MembershipActions>, Date?][] = [
     ["active", {}, { switchTo: ["yearly"], cancel: true, pause: true }],
     ["active_yearly", { subscriptionProductId: "pdt_y", planInterval: "year" }, { switchTo: ["monthly"], cancel: true, pause: true }],
-    ["legacy", { subscriptionProductId: "pdt_old" }, { switchTo: ["monthly", "yearly"], cancel: true, pause: true }],
+    ["lifetime", LIFETIME, {}],
     ["trial", trialRow, { switchTo: ["yearly"], cancel: true }],
     ["trial", { ...trialRow, subscriptionProductId: "pdt_y", planInterval: "year" }, { switchTo: ["monthly"], cancel: true }],
     ["trial_cancelled", { ...trialRow, cancelAtPeriodEnd: true }, { resume: true }],
@@ -223,7 +245,7 @@ describe("actions per state (§8.1 table)", () => {
       new Date(PERIOD_END.getTime() + DAY),
     ],
     ["expired", { subscriptionStatus: "expired" }, { renew: true }],
-    ["free", { subscriptionId: null, subscriptionStatus: null, dodoCustomerId: null }, { startTrial: true, portal: false }],
+    ["free", { subscriptionId: null, subscriptionStatus: null, billingCustomerId: null }, { startTrial: true, portal: false }],
   ];
   for (const [state, overrides, expected, at] of cases) {
     it(`${state}${at ? " (active pause)" : ""}${overrides.planInterval === "year" && state === "trial" ? " (yearly trial)" : ""}`, () => {
@@ -242,8 +264,8 @@ describe("actions per state (§8.1 table)", () => {
   });
 
   it("portal follows the provider customer id", () => {
-    assert.equal(view({ dodoCustomerId: null }).actions.portal, false);
-    assert.equal(view({ dodoCustomerId: "cus_9" }).actions.portal, true);
+    assert.equal(view({ billingCustomerId: null }).actions.portal, false);
+    assert.equal(view({ billingCustomerId: "cus_9" }).actions.portal, true);
   });
 });
 
@@ -253,7 +275,7 @@ describe("pauseEligible", () => {
     assert.equal(view({ lastPausedAt: new Date(NOW.getTime() - 366 * DAY) }).actions.pause, true);
   });
 
-  it("PAUSE_MODE=off hides it; an unknown product (legacy without a price) hides it", () => {
+  it("PAUSE_MODE=off hides it; an unknown product (no price) hides it", () => {
     assert.equal(view({}, NOW, { pauseMode: "off" }).actions.pause, false);
     assert.equal(view({}, NOW, { pauseMode: "provider" }).actions.pause, true);
     assert.equal(view({ subscriptionProductId: "pdt_mystery" }).actions.pause, false);
@@ -280,7 +302,7 @@ describe("summary and pill", () => {
     assert.equal(view({ pausedFrom: PERIOD_END, pausedUntil: new Date(PERIOD_END.getTime() + 30 * DAY) }).summary, "Coaching · paused");
     assert.equal(view().summary, "Coaching · active");
     assert.equal(view({ subscriptionProductId: "pdt_y", planInterval: "year" }).summary, "Coaching · yearly · active");
-    assert.equal(view({ subscriptionProductId: "pdt_old" }).summary, "Original plan · active");
+    assert.equal(view(LIFETIME).summary, "Coaching · lifetime");
     assert.equal(view({ subscriptionStatus: "on_hold" }).summary, "Coaching · payment issue");
     assert.equal(view({ cancelAtPeriodEnd: true }).summary, "Coaching · cancels 12 Nov");
     assert.equal(view({ subscriptionStatus: "expired" }).summary, "Coaching · ended");
@@ -302,7 +324,7 @@ describe("summary and pill", () => {
   it("plan display names", () => {
     assert.equal(planDisplayName(view()), "Coaching");
     assert.equal(planDisplayName(view({ subscriptionProductId: "pdt_y", planInterval: "year" })), "Coaching · yearly");
-    assert.equal(planDisplayName(view({ subscriptionProductId: "pdt_old" })), "Original plan");
+    assert.equal(planDisplayName(view(LIFETIME)), "Coaching Lifetime");
     assert.equal(planDisplayName(view({ subscriptionId: null, subscriptionStatus: null })), "No membership");
   });
 });
@@ -318,7 +340,7 @@ describe("contract", () => {
       { cancelAtPeriodEnd: true },
       { subscriptionProductId: "pdt_y", planInterval: "year", scheduledPlanKey: "monthly", scheduledChangeAt: PERIOD_END },
       { subscriptionStatus: "on_hold", lastPaymentFailedAt: NOW, lastPaymentFailureReason: "x".repeat(400) },
-      { subscriptionProductId: "pdt_old" },
+      LIFETIME,
       { subscriptionProductId: "pdt_mystery" },
       { subscriptionStatus: "expired", role: "ADMIN" },
       { pausedFrom: PERIOD_END, pausedUntil: new Date(PERIOD_END.getTime() + 30 * DAY) },
@@ -365,7 +387,7 @@ describe("view fields", () => {
 describe("legacy viewFromStore vectors (MembershipSection.tsx:65)", () => {
   // The old section read the store's flattened view: !entitled → not a member; on_hold/past_due → payment issue;
   // cancelled without cancelAtPeriodEnd, expired, failed → terminal; cancelAtPeriodEnd and not terminal → cancelling;
-  // a scheduled change → downgrade pending; trial.active → trial; planKey legacy → original plan.
+  // a scheduled change → downgrade pending; trial.active → trial. (Its `legacy` vector, the retired $8 plan, is gone.)
   const vectors: [string, Partial<MembershipRow>, string][] = [
     ["not entitled, never subscribed", { subscriptionId: null, subscriptionStatus: null }, "free"],
     ["entitled active monthly", {}, "active"],
@@ -380,7 +402,7 @@ describe("legacy viewFromStore vectors (MembershipSection.tsx:65)", () => {
     ["provider-cancelled at period end", { subscriptionStatus: "cancelled", cancelAtPeriodEnd: true }, "cancelling"],
     ["trial", trialRow, "trial"],
     ["trial cancelling", { ...trialRow, cancelAtPeriodEnd: true }, "trial_cancelled"],
-    ["legacy plan", { subscriptionProductId: "pdt_old" }, "legacy"],
+    ["lifetime purchase", LIFETIME, "lifetime"],
     ["paused by provider (no access today)", { subscriptionStatus: "paused" }, "paused"],
   ];
   for (const [name, overrides, state] of vectors) {
@@ -389,14 +411,14 @@ describe("legacy viewFromStore vectors (MembershipSection.tsx:65)", () => {
 });
 
 describe("cancel flow entry (§8.5)", () => {
-  it("monthly: both offers; yearly: pause only; legacy: both; trial: trial_offer; others closed", () => {
+  it("monthly: both offers; yearly: pause only; trial: trial_offer; lifetime and others closed", () => {
     assert.deepEqual(cancelFlowEntry(view()), { step: "offer", offers: { pause: true, yearly: true }, offerShown: "both" });
     assert.deepEqual(cancelFlowEntry(view({ subscriptionProductId: "pdt_y", planInterval: "year" })), {
       step: "offer",
       offers: { pause: true, yearly: false },
       offerShown: "pause",
     });
-    assert.equal(cancelFlowEntry(view({ subscriptionProductId: "pdt_old" }))?.offerShown, "both");
+    assert.equal(cancelFlowEntry(view(LIFETIME)), null);
     assert.equal(cancelFlowEntry(view(trialRow))?.step, "trial_offer");
     assert.equal(cancelFlowEntry(view({ cancelAtPeriodEnd: true })), null);
     assert.equal(cancelFlowEntry(view({ subscriptionStatus: "on_hold" })), null);

@@ -1,5 +1,7 @@
 # Open decisions: the owner's register
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: assembled 2026-11-02 from every plan file in this folder ([README.md](README.md)). This is the single decision register that [01-architecture.md](01-architecture.md) §6.2, P4 §14.1 and P11 §14.2 call `docs/decisions.md` (see A14).
 
 **How to use it.**
@@ -43,12 +45,12 @@ Contents: [A. Before P1 starts](#a-before-p1-starts-owner-actions-about-3-hours)
 | B2 | Switch the dev `DATABASE_URL` to the DML-only `replay_app` role | **Yes** on dev; production in P13 | P1 F9 | P1 Q-05 | |
 | B3 | Ship `IdempotencyKey` in M1 or M2 | **M2**, with its first consumer `POST /api/games` | P2 WP-A | P1 Q-03; P2 §6 | |
 | B4 | Vercel Firewall on Hobby: is a rate-limit rule (with a redirect to `/too-many-requests`) available among the 3 custom rules, and can a custom rule redirect at all? | **Check in the dashboard in P1.** If not: keep the in-isolate `EDGE_DOC_LIMIT` on `/api/openings*` and `/api/positions*` and rely on CDN caching (P8 variant B); in the P13 freeze, a deny rule plus the email and status-page announcement | P1 (P8 WP-5 and P13 D6 use the answer) | P1 Q-08; 03 Q8; P8 OD-14; P13 Q2, D6; 06 Q SEC-09 | |
-| B5 | Protect the dev site (`replay-chess-dev`) | **Yes**: Vercel Authentication with a Protection Bypass for Automation secret, on P1 day 11 after V2 (Q2) is verified and the Dodo/Clerk webhooks pass through the bypass; also consider restricted sign-up on the Clerk dev instance (Q3). Open Clerk dev sign-up plus Dodo test cards otherwise make the dev site a free copy of the product | P1 day 11 | 01 D21; P1 Q-16, R14 | |
+| B5 | Protect the dev site (`replay-chess-dev`) | **Yes**: Vercel Authentication with a Protection Bypass for Automation secret, on P1 day 11 after V2 (Q2) is verified and the payment provider/Clerk webhooks pass through the bypass; also consider restricted sign-up on the Clerk dev instance (Q3). Open Clerk dev sign-up plus payment-provider test cards otherwise make the dev site a free copy of the product | P1 day 11 | 01 D21; P1 Q-16, R14 | |
 | B6 | Uptime monitoring | **Yes**: a free UptimeRobot account with the two monitors of P1 §7.8 (dev socket `/health` included), subject to Q5 | P1 | P1 Q-20; 01 D15 | |
 | B7 | Copy deviation: Title Case buttons on system screens ("Sign In Again", "Try Again in 0:30"); the payment `last_day` copy drops "tomorrow" (time zone unknown until P4) | **Accept** | P1 | P1 Q-10 | |
 | B8 | Phase 1 track-1A items, one pass: U2 retire the 6 "Various" placeholder seed positions; U3 land members on `/play` after sign-in; U4 fluid page-title clamp (README 28–36 px vs boards 44 px); U5 `NEXT_PUBLIC_APP_ENV=production` on prod; U6 iOS standalone status bar `default` instead of `black-translucent`; U7 PWA start URL `/play` (`"id": "/"` keeps installs); U8 `reloadOnOnline` off; R7 Android bars use the iPhone heights (44/56) for now; S1 no ink-sweep hover; S2 toast placement per V3 (update the DS README); S3 accent fills selected states; S4 phone avatar opens the account sheet; S5 Title Case palette rows | **As SPEC recommends**: U2 off; U3 in P2 (members land on `/home` from P5); U4, U6, U7, U8, R7, S1–S5 accept; U5 goes on the P13 checklist | P1 1A | P1 Q-11; SPEC §13 | |
 | B9 | Read old production once (read-only role) to copy legends, positions with explanations and opening explanations into dev | **Yes, once**, with a read-only role. It makes the owner tests realistic (51 legends, 3,641 openings) | P1 1A·P6 seed (optional), P8 WP-0 at the latest (week 12) | SPEC U1; P8 OD-6; 02 §13.2 | |
-| B10 | Where the payment banner's "Update Payment" goes for `on_hold` trials whose grace end differs from `currentPeriodEnd` | **Dodo portal**; the copy "You keep access until …" uses `currentPeriodEnd` until P10 verifies Dodo's grace semantics (Q35) | P1 | P1 Q-12 | |
+| B10 | Where the payment banner's "Update Payment" goes for `on_hold` trials whose grace end differs from `currentPeriodEnd` | **Payment-provider portal**; the copy "You keep access until …" uses `currentPeriodEnd` until P10 verifies the payment provider's grace semantics (Q35) | P1 | P1 Q-12 | |
 | B11 | Consent policy for error capture and performance metrics | **Error capture without PII and without Replay is strictly necessary** (no consent needed, disclosed in the cookie policy). **Anonymous Sentry performance metrics** (`{route_class, device_class}`, no user id) **also run without consent**, disclosed the same way, so the client part of the review and training SLOs stays measurable. Session Replay and PostHog only after consent. If the owner says no to the metrics, the client SLOs fall back to Speed Insights (cookieless) and the Playwright lab gates. The four specs disagree today (§R6) | P3 F2 (week 8); P11 WP-G confirms the copy | 01 D11; P3-Q17; P5 D-22; P7 OQ15; P11 Q2, Q21 | |
 
 ## C. P2 (weeks 4–6)
@@ -107,7 +109,7 @@ Contents: [A. Before P1 starts](#a-before-p1-starts-owner-actions-about-3-hours)
 | E6 | Does "Play friends" take minutes in the day preview? | **No** ("ANYTIME") | P4 F | P4 OD-6 | |
 | E7 | Lichess OAuth | **Client ids `replay-chess-dev` and `playchess.tech`, no scopes, store no token**: use it once to confirm the account, revoke it in the callback, import anonymously (≈ 20 games/s) | P4 C | P4 OD-7; 02 O13; 01 §2.3.2 | |
 | E8 | Trial ledger after account deletion | **Keep the hashed email and handles** (one trial per person), disclosed in the privacy policy | P4 (M4 creates `TrialLedger`); policy text by T−5 d | 01 D13; P10 §8 | |
-| E9 | Trial-started and trial-ending emails | **P10 owns both**; P4 builds no email (Dodo's receipt covers "trial started") | P4 | P4 OD-8; P10 Q24 | |
+| E9 | Trial-started and trial-ending emails | **P10 owns both**; P4 builds no email (the payment provider's receipt covers "trial started") | P4 | P4 OD-8; P10 Q24 | |
 
 ## F. P5 (weeks 16–19)
 
@@ -216,7 +218,7 @@ Contents: [A. Before P1 starts](#a-before-p1-starts-owner-actions-about-3-hours)
 | ID | Decision | Recommended answer | Needed by | Sources | Answer |
 |---|---|---|---|---|---|
 | K1 | Account-area access matrix | **Non-members see only Account, Connected accounts and Membership; public profiles are readable by everyone** (signed out included, `noindex`) | P10 | P10 Q1, D14 | |
-| K2 | Pause membership | **Build it**: pause starts at period end, lasts one month, once per 12 months; "Resume now" keeps the next charge on the original date; `paused` is a 13th membership state (no board: the `cancelling` layout with P10 §4.15 copy). Pending the Dodo spike (task 4.0) | P10 task 4.0 | P10 Q2, Q19, D6; 03 Q6 | |
+| K2 | Pause membership | **Build it**: pause starts at period end, lasts one month, once per 12 months; "Resume now" keeps the next charge on the original date; `paused` is a 13th membership state (no board: the `cancelling` layout with P10 §4.15 copy). Pending the payment-provider spike (task 4.0) | P10 task 4.0 | P10 Q2, Q19, D6; 03 Q6 | |
 | K3 | Imported Chess.com/Lichess games on other people's view of a profile | **Hidden** (Replay games only); the owner sees all | P10 | P10 Q3; 03 Q9 | |
 | K4 | What another player's game row opens | **The read-only finished game `/game/{ref}`** (moves only, no engine data); reviews stay private to the players | P10 | P10 Q4; 02 O11 | |
 | K5 | Headline rating for imported-only players | **The linked rating labelled with the provider** ("CHESS.COM 1179") | P10 | P10 Q5 | |
@@ -226,7 +228,7 @@ Contents: [A. Before P1 starts](#a-before-p1-starts-owner-actions-about-3-hours)
 | K9 | Board themes vs the DS rule "the board is neutral grey, never brand-tinted" | **Amend the DS**: user-chosen themes allowed, Graphite (neutral) stays the default | P10 | P10 Q10 | |
 | K10 | Delete-account copy "no refund for the rest of this month" (EU/India consumer law) and cancelling on deletion | **Keep the copy pending a legal check; cancel the subscription immediately** on deletion | P10 (legal check by T−5 d) | P10 Q11 | |
 | K11 | Usernames | **Case-insensitive**; copy "Usernames are not case-sensitive." | P10 | P10 Q13 | |
-| K12 | Membership copy | **"Coach questions (fair use)"** instead of "Unlimited coach questions"; "Analysis of your Chess.com and Lichess games"; past-due copy without "We will retry on {date}" (Dodo does not expose it) | P10 | P10 Q15, Q16 | |
+| K12 | Membership copy | **"Coach questions (fair use)"** instead of "Unlimited coach questions"; "Analysis of your Chess.com and Lichess games"; past-due copy without "We will retry on {date}" (the payment provider does not expose it) | P10 | P10 Q15, Q16 | |
 | K13 | Reports before P12's moderation UI | **Collect them**; the owner gets a weekly count in the admin email until P12 | P10 | P10 Q17 | |
 | K14 | No `player_stats` table (stats computed from `game_players`) | **Accept**, guarded by the k6 gate | P10 | P10 Q18, D3 | |
 | K15 | 24-hour undo window before account deletion | **Off** (as designed: "Can't be undone"); P10 §8.12 has the 0.5-day variant | P10 | P10 Q20 | |
@@ -284,7 +286,7 @@ With the roadmap in README §6, T−21 d ≈ 2027-05-02, T−14 d ≈ 2027-05-09
 |---|---|---|---|---|---|
 | N1 | Which Clerk account holds the production instance `t0wy2xb4vvpw`, and is its application the same one as the dev instance `loving-martin-7959`? | **Assume the old account**; answer before P13 WP-A starts | Before WP-A (≈ T−28 d) | P13 Q1 | |
 | N2 | Clerk path | **Path T: keep the production instance and transfer its application** to the replaychess007 workspace (no user re-keyed; Google sign-in and passwords keep working) | T−21 d | P13 OD-1, D1 | |
-| N3 | Vercel Pro for the new `replay-chess` team | **Yes, before any customer is charged** (hard blocker: preflight fails while the team is on Hobby and Dodo live keys are set), with Skew Protection and a spend cap. The dev project may stay on Hobby (test mode) | T−21 d | 01 D1; 03 Q5; 05 OD-1; P5 D-16; P7 OQ11; P13 OD-2, D17 | |
+| N3 | Vercel Pro for the new `replay-chess` team | **Yes, before any customer is charged** (hard blocker: preflight fails while the team is on Hobby and payment-provider live keys are set), with Skew Protection and a spend cap. The dev project may stay on Hobby (test mode) | T−21 d | 01 D1; 03 Q5; 05 OD-1; P5 D-16; P7 OQ11; P13 OD-2, D17 | |
 | N4 | Neon plan for production | **Launch** before the window, with a spend alert, the instant-restore window set explicitly to 7 days, and scale-to-zero off once there are paying members. Check whether Launch billing applies per organisation (the dev project would become paid): accept near-zero cost or keep dev in a separate Free org | T−21 d | 01 D2; 02 O2; 05 OD-2; P13 OD-3, D16, Q6 | |
 | N5 | Production analysis worker | **Its own VM `replay-chess-worker`** (A1.Flex 2 OCPU / 12 GB / 50 GB, private IP 10.42.0.30, no public ingress except SSH). Totals 4 / 24 / 150 of 4 / 24 / 200: the free pool is full. Created in P3 if ap-mumbai-1 has capacity (D4), else at T−12 d | T−12 d (or P3) | 01 D3, X1; 05 OD-3; P13 D7, OD-22 | |
 | N6 | Window date and hour | **A Sunday 04:00 UTC** unless PostHog shows a quieter hour | T−14 d | P13 OD-5 | |
@@ -294,14 +296,14 @@ With the roadmap in README §6, T−21 d ≈ 2027-05-02, T−14 d ≈ 2027-05-09
 | N10 | Point of no return | **The first real charge on the new stack, or T+72 h**, whichever comes first | T−7 d | P13 OD-11, D12 | |
 | N11 | `DEMO_PLAYER_001` | **Deactivate, do not delete** | T−7 d | P13 OD-12 | |
 | N12 | Price ($4.99 / $50) given the LLM cost (typical ≈ $0.25–0.45 a member a month; caps $1.50 member, $0.40 trial) | **Keep** | T−7 d | P13 OD-15; P7 OQ4; PLAN §4.3 | |
-| N13 | Final legal texts: Terms, Privacy (processors incl. Dodo, PostHog, Sentry, R2, Resend and Anthropic; retention; trial ledger; imported game data), Cookies (B11), refund policy (L4), third-party licences; legal review of Chess.com's User Agreement | **Required to launch** | T−5 d | P13 OD-16; P4 OD-2; P7 OQ7; P10 Q11; P11 Q5, Q6 | |
+| N13 | Final legal texts: Terms, Privacy (processors incl. the payment provider, PostHog, Sentry, R2, Resend and Anthropic; retention; trial ledger; imported game data), Cookies (B11), refund policy (L4), third-party licences; legal review of Chess.com's User Agreement | **Required to launch** | T−5 d | P13 OD-16; P4 OD-2; P7 OQ7; P10 Q11; P11 Q5, Q6 | |
 | N14 | Staff or comp access | **None**: staff use real subscriptions or trials | — | P13 OD-18 | |
 | N15 | A banner on the old site before the move | **No**: emails and the status page are enough | T−7 d | P13 OD-19 | |
 | N16 | Resend Pro for the launch month | **Yes if the user count at T−14 d exceeds 140** (two days per campaign at 70 a day); else free | T−14 d | P13 OD-20; P10 Q6 | |
 | N17 | Resend domain verification for `playchess.tech` (SPF/DKIM records in the Cloudflare zone, DNS only) | **Owner action in P13** | T−10 d | P11 Q19; P13 §8.2 | |
 | N18 | Third-party asset provenance | **Record origin and licence of `public/sounds/*.webm`, `public/chess-icons/*.png`, the engine files and legend portraits in `WEB/THIRD_PARTY.md` before charging** (`public/board_icons` are the owner's own) | T−21 d (preflight P18) | 01 D24; P13 §8 P18 | |
-| N19 | Live Dodo subscriptions (legacy $8 vs Coaching) | **Reconcile all** at the cut-over | T−14 d | P13 Q4 | |
-| N20 | Dodo retries for deliveries answered with 403 during the freeze | **Rely on the reconcile** if Dodo does not retry | T−7 d | P13 Q5 | |
+| N19 | Live payment-provider subscriptions (legacy $8 vs Coaching) | **Reconcile all** at the cut-over | T−14 d | P13 Q4 | |
+| N20 | The payment provider retries for deliveries answered with 403 during the freeze | **Rely on the reconcile** if the payment provider does not retry | T−7 d | P13 Q5 | |
 | N21 | Sentry free-plan limits for cron monitors (`worker-backup`, P3's `housekeeping`, Vercel's `/api/cron/daily`) | **Keep `worker-backup` and `housekeeping`**; drop the Vercel cron monitor if needed | T−14 d | P13 Q7 | |
 | N22 | Edge Config read quotas on Pro | **Assume ample** with P11's adaptive memo; verify (§Q) | T−21 d | P13 Q8 | |
 
@@ -354,7 +356,7 @@ Each step needs the owner's explicit yes at the time, after the question "This c
 | Q9 | `pgn` storage size after TOAST on real PGNs | 02 §10.1 method with real CC0 games | P2 WP-A | 01 V9; P2 §14.3 |
 | Q10 | Prisma migration transactions with `ALTER TYPE … ADD VALUE` on PG 17 | Docker PG 17 test in CI | P3 (M3) | 01 V10 |
 | Q11 | GitHub `ubuntu-24.04-arm` availability and minutes if the repo becomes private | GitHub billing docs | A9 | 01 V11 |
-| Q12 | Dodo fees on a $4.99 charge | Dodo pricing page or dashboard | Before N12 | 01 V12 |
+| Q12 | Payment-provider fees on a $4.99 charge | The payment provider pricing page or dashboard | Before N12 | 01 V12 |
 | Q13 | Speed Insights pricing on Pro | Vercel pricing page | T−21 d | 01 V13 |
 | Q14 | Vercel CDN requests and fast data transfer for one night of the deployed smoke run | Vercel usage API before and after | P1 | 01 V14 |
 | Q15 | The `functions` path-key format for App Router routes in `vercel.json` (`supportsCancellation` on the coach) | Deploy to dev, abort a stream, check the row | P7 | 01 V15 |
@@ -369,14 +371,14 @@ Each step needs the owner's explicit yes at the time, after the question "This c
 | Q24 | The anonymous Lichess export streams at ≈ 20 games/s; `/api/account` works with an empty-scope token that is revoked right after | One OAuth on dev with the owner's Lichess account; time a 1,000-game export | P4 day 1–2 | P4 V-1 |
 | Q25 | How private or unlisted Chess.com games appear in archives | Inspect the owner's archives | P4 day 1–2 | P4 V-2 |
 | Q26 | `%clk` presence in Chess.com archive PGNs | The recorded fixture | P4 day 1–2 | P4 V-3 |
-| Q27 | Dodo test-mode events for a trial checkout, a declined card on a $0 authorisation, and the first charge | One test checkout each (Dodo dashboard in Claude in Chrome); renewal simulation | P4 day 1–2 | P4 V-4 |
+| Q27 | payment-provider sandbox events for a trial checkout, a declined card on a $0 authorisation, and the first charge | One test checkout each (payment-provider dashboard in Claude in Chrome); renewal simulation | P4 day 1–2 | P4 V-4 |
 | Q28 | `unstable_cache` caches the discriminated `not_found` result on Vercel | Contract test plus two lookups on dev | P4 day 1–2 | P4 V-5 |
 | Q29 | Middleware can set `rc_onb_next` on redirects and on `next()` under `clerkMiddleware` | One dev request; unit test | P4 day 1–2 | P4 V-6 |
 | Q30 | The P4 preconditions (M2/M3 columns) | `DB/scripts/check-p4-preconditions.ts` on a fresh local `migrate deploy` | P4 day 1 | P4 V-7 |
 | Q31 | Edge Config read quotas on Pro | Vercel docs | T−21 d | P13 Q8 |
 | Q32 | Whether Neon Launch billing applies per organisation | Neon billing docs | T−21 d (N4) | P13 Q6 |
-| Q33 | Whether Dodo retries deliveries answered with 403, and on what schedule | Dodo docs / test | T−7 d (N20) | P13 Q5 |
-| Q34 | Dodo's grace semantics for `on_hold` and past-due subscriptions | Test mode | P10 (B10) | P1 Q-12; P10 Q16 |
+| Q33 | Whether the payment provider retries deliveries answered with 403, and on what schedule | Payment-provider docs / test | T−7 d (N20) | P13 Q5 |
+| Q34 | the payment provider's grace semantics for `on_hold` and past-due subscriptions | Test mode | P10 (B10) | P1 Q-12; P10 Q16 |
 
 ## R. Conflicts between the documents, and the ruling to apply
 

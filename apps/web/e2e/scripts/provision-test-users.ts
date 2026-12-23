@@ -70,7 +70,7 @@ import {
   poolId,
 } from "../fixtures/users";
 
-/** Product id stored on entitled fixture rows; never a real Dodo product (see lib/billing/products.ts). */
+/** Product id stored on entitled fixture rows; never a real payment-provider product (see lib/billing/products.ts). */
 export const E2E_FIXTURE_PRODUCT_ID = "e2e-fixture";
 
 function generatePassword(): string {
@@ -208,7 +208,7 @@ export function entitlementFields(email: string, now: Date = new Date()) {
 /**
  * Marks a test user as an active Player subscriber. The fields match what
  * lib/billing/entitlement.ts writes for a real subscription, with fixture
- * identifiers so the rows are easy to recognize and never collide with Dodo.
+ * identifiers so the rows are easy to recognize and never collide with the payment provider's ids.
  */
 export async function entitleUser(
   db: UserDb,

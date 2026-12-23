@@ -24,7 +24,7 @@ const REGISTRY_ROWS: [string, AuthMode][] = [
   ["GET /api/socket-token", "user"],
   ["GET /api/subscription", "user"],
   ["POST /api/billing/refresh", "user"],
-  ["POST /api/webhook/dodo-payments", "webhook"],
+  ["POST /api/webhook/billing", "webhook"],
   ["POST /api/webhook/clerk", "webhook"],
   ["GET /api/cron/daily", "cron"],
   // Phase 2 (§11.1 of the P2 plan).
@@ -306,7 +306,7 @@ describe("access matrix (plan §11.1)", () => {
       ["/api/openings", "api_no_clerk"],
       ["/api/tournaments", "api_no_clerk"],
       ["/api/tournaments/x/participants", "api"],
-      ["/api/webhook/dodo-payments", "api_no_clerk"],
+      ["/api/webhook/billing", "api_no_clerk"],
       ["/wp-login.php", "scanner"],
       ["/x/.env", "scanner"],
     ];

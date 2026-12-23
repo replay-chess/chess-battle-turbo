@@ -25,6 +25,8 @@
  *   --socket-origin <url>           --health only: the Caddy site to read (default https://ws-next.playchess.tech;
  *                                   after the window https://ws-chess.playchess.tech)
  *   --i-am-in-the-window            the launch guard's consent for a Neon database host (owner, stage B)
+ *   --rehearsal                     P6 checks the payment provider's sandbox and the rehearsal lane's webhook endpoint
+ *                                   (default: production, the launch path)
  *
  * Live parts run only with LAUNCH_LIVE_READS=1, and only against hosts listed in LAUNCH_ALLOWED_HOSTS (databases:
  * PROD_DIRECT_URL / OLD_DIRECT_URL through the launch guard, read-only sessions). Without them every live part is
@@ -142,6 +144,7 @@ export function parseArgs(argv: readonly string[]): Args {
         break;
       }
       case "--i-am-in-the-window":
+      case "--rehearsal":
         break;
       default:
         throw new UsageError(`unknown argument ${k}`);

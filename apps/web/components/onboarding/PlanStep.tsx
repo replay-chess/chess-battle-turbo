@@ -1,11 +1,11 @@
 "use client";
 
 // Plan `/onboarding/plan` (phase-04 plan §4.6; V3OnbPlan, V3iPhoneOnbPlan, V3iPadOnbPlan).
-// Board states: `default` and `loading` (the checkout POST until the browser leaves for Dodo: "Opening secure
+// Board states: `default` and `loading` (the checkout POST until the browser leaves for the provider: "Opening secure
 // checkout…" + spinner); prop `plan` monthly | yearly (`?plan=`, router.replace: no history entry). Not drawn:
 // trial used, a failed card (`?status=failed`, with the passive activation watcher), an abandoned checkout
 // (`?resume=abandoned`), a start error (inline banner with Retry and the request id), 503 not_configured and 429
-// (RetryCountdown under the button). Start = useStartCheckout({plan, source: "onboarding"}) → Dodo's hosted page;
+// (RetryCountdown under the button). Start = useStartCheckout({plan, source: "onboarding"}) → the hosted checkout;
 // 409 already_subscribed → Done; 402 → the billing portal (the hook). Enter = Start; Alt+← = Back (Goals).
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -111,7 +111,7 @@ export function PlanStep(props: PlanStepProps) {
   const copy = planCopy(trialEligible);
   const card = planCard(plan);
   const timeline = planTimeline({ trialEligible, chargeDateLabel: props.chargeDateLabel, providers: props.providers });
-  // Pending until the browser has left for Dodo (a success navigates; the bfcache Back resets the mutation).
+  // Pending until the browser has left for the hosted checkout (a success navigates; the bfcache Back resets the mutation).
   const loading = demoState === "loading" || checkout.isPending || checkout.isSuccess;
   const state = loading ? "loading" : "default";
 

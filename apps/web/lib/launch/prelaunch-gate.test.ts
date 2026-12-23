@@ -63,7 +63,7 @@ describe("prelaunch gate: host × viewer × path", () => {
   });
 
   it("open paths on the lane: sign-in steps, Next assets, health, webhooks, internal", () => {
-    for (const p of ["/sign-in", "/sign-in/factor-one", "/sso-callback/x", "/_next/static/chunks/a.js", "/api/health", "/api/webhook/dodo-payments", "/api/internal/revalidate"]) {
+    for (const p of ["/sign-in", "/sign-in/factor-one", "/sso-callback/x", "/_next/static/chunks/a.js", "/api/health", "/api/webhook/billing", "/api/internal/revalidate"]) {
       assert.equal(prelaunchStep(HOSTS.next, p, ENV), "open", p);
     }
     for (const p of ["/sign-up", "/pricing", "/legends/paul-morphy", "/api/games", "/api/webhooks", "/api/healthz", "/sign-inx", "/admin"]) {

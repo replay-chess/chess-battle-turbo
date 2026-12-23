@@ -52,9 +52,9 @@ describe("decidePause (§8.4)", () => {
     });
   });
 
-  it("works for yearly and legacy members", () => {
+  it("works for yearly members, never for a lifetime member", () => {
     assert.equal(decidePause({ ...active, state: "active_yearly" }, row, NOW).ok, true);
-    assert.equal(decidePause({ ...active, state: "legacy" }, row, NOW).ok, true);
+    assert.equal(decidePause({ ...active, state: "lifetime" }, row, NOW).ok, false);
   });
 
   it("rejects in the plan's order", () => {
@@ -89,7 +89,8 @@ describe("isPauseEligible", () => {
   it("false when cancelling, off, unknown product, no period, recently paused or not paid", () => {
     assert.equal(isPauseEligible({ ...base, cancelAtPeriodEnd: true }), false);
     assert.equal(isPauseEligible({ ...base, mode: "off" }), false);
-    assert.equal(isPauseEligible({ ...base, state: "legacy", knownProduct: false }), false);
+    assert.equal(isPauseEligible({ ...base, state: "active", knownProduct: false }), false);
+    assert.equal(isPauseEligible({ ...base, state: "lifetime" }), false);
     assert.equal(isPauseEligible({ ...base, currentPeriodEnd: null }), false);
     assert.equal(isPauseEligible({ ...base, lastPausedAt: new Date(NOW.getTime() - 30 * DAY) }), false);
     assert.equal(isPauseEligible({ ...base, state: "trial" }), false);
@@ -158,7 +159,7 @@ describe("edge jobs and copy values", () => {
 
   it("parsePauseMode defaults to defer", () => {
     assert.equal(parsePauseMode(undefined), "defer");
-    assert.equal(parsePauseMode("DODO"), "provider");
+    assert.equal(parsePauseMode("PROVIDER"), "provider");
     assert.equal(parsePauseMode("provider"), "provider");
     assert.equal(parsePauseMode("off"), "off");
     assert.equal(parsePauseMode("bogus"), "defer");

@@ -102,7 +102,7 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
   async function q<T = Record<string, unknown>>(text: string, values: unknown[] = []): Promise<T[]> {
     return (await env.owner.query(text, values)).rows as T[];
   }
-  /** A paying member (Dodo `active`), as the webhook writes it: what entitled-sql.ts reads. */
+  /** A paying member (status `active`), as the webhook writes it: what entitled-sql.ts reads. */
   const entitle = (u: TestUser) => q(`UPDATE users SET "subscriptionStatus" = 'active', "currentPeriodEnd" = now() + interval '30 days' WHERE id = $1`, [u.id]);
   const budgetRows = (u: TestUser) =>
     q<{ day: string; texts: number; cost: number }>(

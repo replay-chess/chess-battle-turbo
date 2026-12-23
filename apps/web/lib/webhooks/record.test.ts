@@ -69,9 +69,9 @@ function harness(table: FakeTable) {
   return {
     tasks,
     captured,
-    run<O extends WebhookOutcome>(eventId: string, handle: () => Promise<O>, extra: { onProcessed?: (o: O) => unknown; provider?: "dodo" | "clerk"; payload?: unknown } = {}) {
+    run<O extends WebhookOutcome>(eventId: string, handle: () => Promise<O>, extra: { onProcessed?: (o: O) => unknown; provider?: string; payload?: unknown } = {}) {
       return processWebhook<O>({
-        provider: extra.provider ?? "dodo",
+        provider: extra.provider ?? "memory",
         eventId,
         type: "subscription.active",
         eventTime: EVENT_TIME,
@@ -95,25 +95,39 @@ describe("claimParams / finishParams", () => {
   it("never stores a Clerk payload, whatever the caller passes", () => {
     const p = claimParams("clerk", "msg_1", "user.created", null, { email_addresses: [{ email_address: "x@y.z" }] });
     assert.equal(p[4], null);
-    assert.equal(claimParams("dodo", "msg_1", "subscription.active", EVENT_TIME, { a: 1 })[4], '{"a":1}');
+    assert.equal(claimParams("memory", "msg_1", "subscription.active", EVENT_TIME, { a: 1 })[4], '{"a":1}');
+  });
+
+  it("stores the trimmed payload for any billing adapter id, never for effect claims", () => {
+    for (const provider of ["memory", "acme", "x".repeat(16)]) {
+      assert.equal(claimParams(provider, "msg_1", "order.paid", EVENT_TIME, { id: "ord_1" })[4], '{"id":"ord_1"}', provider);
+    }
+    assert.equal(claimParams("effect", "effect:lifetime-upgrade:ord_1", "effect", null, { amount: 1 })[4], null);
+    assert.equal(claimParams("memory", "msg_1", "t", null, undefined)[4], null);
+    assert.equal(claimParams("memory", "msg_1", "t", null, null)[4], null);
+  });
+
+  it("rejects an empty or over-long provider id (the column is 16 characters)", () => {
+    assert.throws(() => claimParams("", "msg_1", "t", null, null));
+    assert.throws(() => claimParams("x".repeat(17), "msg_1", "t", null, null));
   });
 
   it("sends the event time as ISO UTC and cuts the type to the column size", () => {
-    const p = claimParams("dodo", "msg_1", "x".repeat(80), EVENT_TIME, null);
+    const p = claimParams("memory", "msg_1", "x".repeat(80), EVENT_TIME, null);
     assert.equal(p[3], "2026-11-05T10:00:00.000Z");
     assert.equal(p[2].length, 64);
-    assert.equal(claimParams("dodo", "m", "t", new Date(Number.NaN), null)[3], null);
+    assert.equal(claimParams("memory", "m", "t", new Date(Number.NaN), null)[3], null);
   });
 
   it("rejects an empty or over-long event id", () => {
-    assert.throws(() => claimParams("dodo", "", "t", null, null));
-    assert.throws(() => claimParams("dodo", "m".repeat(101), "t", null, null));
+    assert.throws(() => claimParams("memory", "", "t", null, null));
+    assert.throws(() => claimParams("memory", "m".repeat(101), "t", null, null));
   });
 
   it("cuts the error to 500 characters", () => {
-    const p = finishParams("dodo", "m", { status: "error", error: "e".repeat(900) });
+    const p = finishParams("memory", "m", { status: "error", error: "e".repeat(900) });
     assert.equal(p[4]?.length, ERROR_MAX);
-    assert.deepEqual(finishParams("dodo", "m", { status: "stale", userId: 7n }), ["dodo", "m", "stale", 7n, null]);
+    assert.deepEqual(finishParams("memory", "m", { status: "stale", userId: 7n }), ["memory", "m", "stale", 7n, null]);
   });
 
   it("the claim statement is the plan's (re-admits only error or stuck rows)", () => {
@@ -140,7 +154,7 @@ describe("processWebhook", () => {
     assert.deepEqual(await h.run("msg_1", handle), { duplicate: true });
     assert.equal(calls, 1);
     assert.equal(table.rows.size, 1);
-    assert.equal(table.rows.get("dodo|msg_1")?.status, "applied");
+    assert.equal(table.rows.get("memory|msg_1")?.status, "applied");
     await h.flush();
     assert.deepEqual(
       h.captured.map((c) => (c.props as { outcome: string }).outcome),
@@ -152,7 +166,7 @@ describe("processWebhook", () => {
     const table = new FakeTable();
     const h = harness(table);
     await h.run("msg_2", async () => ({ status: "stale" as const, changed: false, userId: 9n }));
-    const row = table.rows.get("dodo|msg_2")!;
+    const row = table.rows.get("memory|msg_2")!;
     assert.equal(row.status, "stale");
     assert.equal(row.userId, 9n);
   });
@@ -164,30 +178,30 @@ describe("processWebhook", () => {
       h.run("msg_3", async () => {
         throw Object.assign(new Error("connection reset"), { code: "P1017" });
       }),
-      (err: unknown) => err instanceof WebhookHandlerError && err.provider === "dodo",
+      (err: unknown) => err instanceof WebhookHandlerError && err.provider === "memory",
     );
-    assert.equal(table.rows.get("dodo|msg_3")?.status, "error");
-    assert.equal(table.rows.get("dodo|msg_3")?.error, "Error P1017");
+    assert.equal(table.rows.get("memory|msg_3")?.status, "error");
+    assert.equal(table.rows.get("memory|msg_3")?.error, "Error P1017");
     const retry = await h.run("msg_3", async () => ({ status: "applied" as const, changed: true, userId: 1n }));
     assert.deepEqual(retry, { duplicate: false });
-    assert.equal(table.rows.get("dodo|msg_3")?.status, "applied");
-    assert.equal(table.rows.get("dodo|msg_3")?.error, null);
+    assert.equal(table.rows.get("memory|msg_3")?.status, "applied");
+    assert.equal(table.rows.get("memory|msg_3")?.error, null);
   });
 
   it("an `error` outcome (cas_exhausted) is stored and answered with a retryable failure", async () => {
     const table = new FakeTable();
     const h = harness(table);
     await assert.rejects(h.run("msg_4", async () => ({ status: "error" as const, error: "cas_exhausted", userId: 1n })), WebhookHandlerError);
-    assert.equal(table.rows.get("dodo|msg_4")?.error, "cas_exhausted");
+    assert.equal(table.rows.get("memory|msg_4")?.error, "cas_exhausted");
   });
 
   it("a stuck delivery (no outcome) is re-admitted after 2 minutes, not before", async () => {
     const table = new FakeTable();
-    assert.equal(await recordWebhook("dodo", "msg_5", "t", null, null, table), true);
+    assert.equal(await recordWebhook("memory", "msg_5", "t", null, null, table), true);
     table.clock += 60_000;
-    assert.equal(await recordWebhook("dodo", "msg_5", "t", null, null, table), false);
+    assert.equal(await recordWebhook("memory", "msg_5", "t", null, null, table), false);
     table.clock += 61_000;
-    assert.equal(await recordWebhook("dodo", "msg_5", "t", null, null, table), true);
+    assert.equal(await recordWebhook("memory", "msg_5", "t", null, null, table), true);
   });
 
   it("runs side effects in after(), not before the response", async () => {
@@ -221,7 +235,19 @@ describe("webhookProcessedProps", () => {
       changed: true,
       lag_ms: 0,
     });
-    assert.equal(webhookProcessedProps("dodo", "Weird Type!", "ignored", false, null, NOW).type, "unknown");
+    assert.equal(webhookProcessedProps("memory", "Weird Type!", "ignored", false, null, NOW).type, "unknown");
+  });
+
+  it("names the category, never the adapter: every non-Clerk provider is `billing`", () => {
+    for (const provider of ["memory", "acme", "effect"]) {
+      assert.equal(webhookProcessedProps(provider, "order.paid", "applied", true, null, NOW).provider, "billing", provider);
+    }
+    assert.equal(webhookProcessedProps("clerk", "user.created", "applied", true, null, NOW).provider, "clerk");
+  });
+
+  it("lag_ms is receivedAt − eventTime, never negative", () => {
+    assert.equal(webhookProcessedProps("memory", "order.paid", "applied", true, EVENT_TIME, NOW).lag_ms, 1000);
+    assert.equal(webhookProcessedProps("memory", "order.paid", "applied", true, new Date(NOW.getTime() + 5000), NOW).lag_ms, 0);
   });
 });
 
@@ -250,7 +276,7 @@ describe("webhook_events claim (Postgres)", { skip: url ? false : "TEST_DATABASE
 
   it("10 concurrent deliveries of one event: exactly one claims it; one row", async () => {
     const results = await Promise.all(
-      Array.from({ length: 10 }, () => recordWebhook("dodo", `${run}-a`, "subscription.active", EVENT_TIME, { a: 1 }, sql)),
+      Array.from({ length: 10 }, () => recordWebhook("memory", `${run}-a`, "subscription.active", EVENT_TIME, { a: 1 }, sql)),
     );
     assert.equal(results.filter(Boolean).length, 1);
     const rows = await db.$queryRawUnsafe<Array<{ n: bigint }>>(`SELECT count(*) AS n FROM webhook_events WHERE "eventId" = $1`, `${run}-a`);
@@ -272,10 +298,10 @@ describe("webhook_events claim (Postgres)", { skip: url ? false : "TEST_DATABASE
   });
 
   it("re-admits an errored event, not an applied one", async () => {
-    await recordWebhook("dodo", `${run}-e`, "t", null, null, sql);
-    await sql.execute(FINISH_SQL, ...finishParams("dodo", `${run}-e`, { status: "error", error: "x" }));
-    assert.equal(await recordWebhook("dodo", `${run}-e`, "t", null, null, sql), true);
-    await sql.execute(FINISH_SQL, ...finishParams("dodo", `${run}-e`, { status: "applied" }));
-    assert.equal(await recordWebhook("dodo", `${run}-e`, "t", null, null, sql), false);
+    await recordWebhook("memory", `${run}-e`, "t", null, null, sql);
+    await sql.execute(FINISH_SQL, ...finishParams("memory", `${run}-e`, { status: "error", error: "x" }));
+    assert.equal(await recordWebhook("memory", `${run}-e`, "t", null, null, sql), true);
+    await sql.execute(FINISH_SQL, ...finishParams("memory", `${run}-e`, { status: "applied" }));
+    assert.equal(await recordWebhook("memory", `${run}-e`, "t", null, null, sql), false);
   });
 });

@@ -157,7 +157,7 @@ for (const p of listFor("public")) assert.equal(classify(p), "public", p);
 
 <!-- route-classes:p01:api_no_clerk -->
 ```text
-/api/webhook/dodo-payments
+/api/webhook/billing
 /api/webhook/clerk
 /api/cron/daily
 /api/health

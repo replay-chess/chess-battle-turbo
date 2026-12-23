@@ -14,7 +14,7 @@ import { reviewTextHandler, type ReviewTextDeps } from "./review-text";
 import type { HandlerMap } from "./runner";
 // P10 (phase-10 plan §7.8): the account and notification kinds, all on the I/O lane (account/deps.ts holds their boot deps).
 import { accountPurgeHandler } from "./account/account-purge";
-import { accountSyncHandler } from "./account/dodo-customer-sync";
+import { accountSyncHandler } from "./account/billing-customer-sync";
 import { exportBuildHandler } from "./account/export-build";
 import { milestonesEvaluateHandler } from "./account/milestones-evaluate";
 import type { AccountDeps } from "./account/deps";
@@ -98,7 +98,9 @@ export function defaultHandlers(deps: HandlerDeps): HandlerMap {
           R2_SWEEP: r2SweepHandler(deps.account),
           EXPORT_BUILD: exportBuildHandler(deps.account),
           ACCOUNT_PURGE: accountPurgeHandler(deps.account),
-          DODO_CUSTOMER_SYNC: accountSyncHandler(deps.account),
+          BILLING_CUSTOMER_SYNC: accountSyncHandler(deps.account),
+          // A row of the retired provider-specific sync left queued by an older build runs the same handler.
+          RETIRED_CUSTOMER_SYNC: accountSyncHandler(deps.account, "RETIRED_CUSTOMER_SYNC"),
         }
       : {}),
     ...(deps.backup && backupConfigured(deps.backup.settings) ? { BACKUP: backupHandler(deps.backup) } : {}),

@@ -1,5 +1,7 @@
 # Phase 5 (P5): Mistake Bank, puzzles, Train and Home — detailed plan
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: **final plan (revision 2)**, 2026-11-02, written against branch `dev` @ `0848b76` (Phase 0 done). Owner of this file: P5 lead. Budget: **26 dev-days** as allocated, re-estimated at **28 dev-days + a 5.5-day (20 %) buffer line** after the critique fixes (§13.3; owner decision D-21). Milestone **M2: import → review → Mistake Bank → train, the chargeable core.**
 
 Revision 2 applies every finding about P5 in the five critiques (`PLAN/critique-{coverage,consistency,feasibility,testing,api-perf}.md`). The largest changes: no `KeyMoment` table (bank ↔ review linking goes through `MistakeOccurrence (gameId, ply)` and `PlayerReview.progress.bankOptOut`), the worker's bank writes become set-based statements inside P3's single HTTP batch, analysis-path socket events are folded into `analysis:done` and throttled on the client, P5 owns the game-over "+1 position added" line, every SQL `now()` becomes the request clock `$now` so end-to-end tests can move server time, and the E2E specs move to leased personas. **Appendix A** lists every finding with its disposition (applied, or rejected with a reason).
@@ -80,7 +82,7 @@ Turn each member's real mistakes into FSRS-scheduled puzzles, add themed Lichess
 
 ### 1.3 What the owner can test on the dev site at the end
 
-Dev site: `https://replay-chess-dev-replaychess007-1069.vercel.app` (Vercel `replay-chess-dev`, the Neon dev branch named in CLAUDE.md's environments table, OCI dev socket + worker, Clerk dev, Dodo test). Flags `train` and `home` on for the owner, the shared E2E members A–P and the leased pool users `E2E_POOL_*` (testing X4). The E2E suite runs with `BILLING_PAYWALL=on` (testing X3), so T10 is exercised in CI as well as by hand. Results go into the sign-off record `REPO/docs/qa/phase-05-signoff.md` (testing X15; test window ≥ 24 h after the last dev deploy).
+Dev site: `https://replay-chess-dev-replaychess007-1069.vercel.app` (Vercel `replay-chess-dev`, the Neon dev branch named in CLAUDE.md's environments table, OCI dev socket + worker, Clerk dev, payment-provider test). Flags `train` and `home` on for the owner, the shared E2E members A–P and the leased pool users `E2E_POOL_*` (testing X4). The E2E suite runs with `BILLING_PAYWALL=on` (testing X3), so T10 is exercised in CI as well as by hand. Results go into the sign-off record `REPO/docs/qa/phase-05-signoff.md` (testing X15; test window ≥ 24 h after the last dev deploy).
 
 | # | Owner test (from alloc §3 P5, made concrete) | Pass criterion |
 |---|---|---|
@@ -1492,7 +1494,7 @@ Schemas live in `CT/socket/user.ts` (+ `registry.ts`); consumers in §5.5. The c
 
 ### 7.5 SSE and webhooks
 
-None in P5. Dodo `entitlement:changed` (P1/P4) already flips access; the runner reacts to 402 on the next flush.
+None in P5. The payment provider `entitlement:changed` (P1/P4) already flips access; the runner reacts to 402 on the next flush.
 
 ### 7.6 Background jobs (worker `WK`, P3 queue; no Vercel cron)
 
@@ -2216,7 +2218,7 @@ Critical path: A → B → E → (F integration) → I ≈ 3 + 3.5 + 4.5 + 1 + 2
 | D-13 | Client-side Glicko preview (deviates from rct-b "never client-guessed") | show the deterministic preview, replace silently on flush | "no": the chip shows "…" until the flush; flush per puzzle grade instead of debounced (+≈ 7 invocations per 10 puzzles) |
 | D-14 | Training prefs location | `TrainingProfile` columns, written only through W8 `PATCH /api/train/prefs` (dm D13 put them in `UserSettings.prefs.training`; consistency 10.5 picks option a) | if the owner wants them in `UserSettings`, P10 adds a virtual `train` section to `PreferencesV1Patch` that writes these columns in the same transaction; nothing in P5 changes |
 | D-15 | Reports endpoint | one `Report` table + `POST /api/reports` (dm, api SYS-6) instead of `TrainingReport` + `POST /api/train/reports` (alloc P5 list) | — |
-| D-16 | **Vercel Hobby is non-commercial.** M2 is "the first release worth charging for" | stay on dev (Hobby) for P5; the move to Pro is the owner's P13 decision (alloc §1.5) — it must happen **before** any customer is charged, and **the P13 preflight fails while the Vercel team is on Hobby and Dodo live mode is enabled** (feasibility §10.11 item 3, F-VER-1). Note: the live site on the old account already charges grandfathered $8 members | charging on Hobby breaks Vercel's terms |
+| D-16 | **Vercel Hobby is non-commercial.** M2 is "the first release worth charging for" | stay on dev (Hobby) for P5; the move to Pro is the owner's P13 decision (alloc §1.5) — it must happen **before** any customer is charged, and **the P13 preflight fails while the Vercel team is on Hobby and payment-provider production mode is enabled** (feasibility §10.11 item 3, F-VER-1). Note: the live site on the old account already charges grandfathered $8 members | charging on Hobby breaks Vercel's terms |
 | D-17 | Puzzle shard URL | the existing `replay-chess-media` R2 bucket's public URL now; `media.playchess.tech` custom domain when the owner confirms (Cloudflare zone is already on replaychess007) | env var only |
 | D-18 | CLAUDE.md DB rule 1 wording (alloc §1.3, dm O1, consistency R-20) | `migrate deploy` on every Neon branch, never `db push` or `migrate dev` there; `migrate dev` only on a local Docker Postgres | if the owner keeps "db push on shared DBs" for production, the partial index `training_attempts_puzzle_idx` and the `fillfactor`/`lz4` settings are dropped by every push and must be re-applied by hand after it (P13 runbook) |
 | D-19 | Lapsed members reading their bank (B26; still open, coverage C-21) | hard redirect, data kept | "read-only": `member_or_lapsed_read` on R1/R2/R3/HOME-1 GETs only; one change per route plus the paywall-soft states owned by P11 |
@@ -2258,7 +2260,7 @@ Critical path: A → B → E → (F integration) → I ≈ 3 + 3.5 + 4.5 + 1 + 2
 
 ## 15. Definition of done (alloc §1.1 applied to P5)
 
-- [ ] **Deployed to every dev target**: merged to `dev`; Vercel `replay-chess-dev` green; OCI dev socket and worker redeployed by `.github/workflows/deploy-oci.yml` (worker with J1 + `EXTRACT_MISTAKES`, in two releases per the two-release rule, §6.6); the Neon dev branch (CLAUDE.md) on M5 via `prisma migrate deploy` (no `migrate dev`, no `db push`) and the `replay_worker` grants script re-run; Clerk dev (fallback redirect URLs set) and Dodo test mode unchanged.
+- [ ] **Deployed to every dev target**: merged to `dev`; Vercel `replay-chess-dev` green; OCI dev socket and worker redeployed by `.github/workflows/deploy-oci.yml` (worker with J1 + `EXTRACT_MISTAKES`, in two releases per the two-release rule, §6.6); the Neon dev branch (CLAUDE.md) on M5 via `prisma migrate deploy` (no `migrate dev`, no `db push`) and the `replay_worker` grants script re-run; Clerk dev (fallback redirect URLs set) and payment-provider sandbox unchanged.
 - [ ] **Flags** `train` and `home` on for the owner, E2E members A–P and the pool users on dev; `bank-remove` owner-only; `puzzles_enabled` on.
 - [ ] **Backfill** B-M5-1 run on dev after P1's dev-project move (dry-run, then apply); 0 analysed `game_players` (joined to `games."analysisStatus" = 'DONE'`) with `bankVersion < 1`; spot check passed.
 - [ ] **Puzzle shards** `v1` on R2 with `immutable` headers; manifest committed; `PUZZLE_SHARD_BASE_URL`/`PUZZLES_VERSION` set on dev; the post-deploy shard smoke is green; no CI job reads R2.

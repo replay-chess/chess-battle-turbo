@@ -1,8 +1,8 @@
 // Activation without the socket (phase-04 plan §12.4 `onboarding/activation-fallback.spec.ts`; §8.5.3). @p4 @local-only
 //
 // The socket is unreachable (`routeWebSocket` closes it; its HTTP long-poll transport is aborted too), so only the
-// activation poll can see the trial start. The mock's subscription reads `pending` until its webhook arrives
-// (`pendingUntilWebhook`), so the app's Dodo self-heal cannot answer early either.
+// activation poll can see the trial start. The billing fake's checkout reads `confirmed` and hides what it created until
+// its webhooks go out (`pendingUntilWebhook`), so the activation's own provider read cannot answer early either.
 // 1. The webhook after 4 s → success through the poll (`via: "poll"`).
 // 2. The webhook after 15 s → `stalled` at 12 s → Check Again → success when the webhook lands.
 // Project: desktop-1440.
@@ -31,7 +31,7 @@ test(
     test.skip(testInfo.project.name === "webkit-iphone", "desktop only");
     test.setTimeout(180_000);
     const me = await leasePersona("onboarding-plan");
-    await upstream.dodoFor(me.email, { webhookDelayMs: 4_000, pendingUntilWebhook: true, webhook: true });
+    await upstream.billingFor(me.email, { webhookDelayMs: 4_000, pendingUntilWebhook: true, webhook: true });
     await cutSocket(page);
     await startCheckout(page);
     await expect(stage(page, "activating")).toHaveAttribute("data-state", "polling");
@@ -47,7 +47,7 @@ test(
     test.skip(testInfo.project.name === "webkit-iphone", "desktop only");
     test.setTimeout(180_000);
     const me = await leasePersona("onboarding-plan");
-    await upstream.dodoFor(me.email, { webhookDelayMs: 15_000, pendingUntilWebhook: true, webhook: true });
+    await upstream.billingFor(me.email, { webhookDelayMs: 15_000, pendingUntilWebhook: true, webhook: true });
     await cutSocket(page);
     const started = Date.now();
     await startCheckout(page);

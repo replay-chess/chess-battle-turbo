@@ -2,7 +2,7 @@
 //
 // - The user and the subscription mirror come from the viewer, `qk.me()` (seeded by the (app) layout after 1B·J,
 //   otherwise one GET /api/me from UserSync). `applyMe` writes both.
-// - `fetchSubscription` is the "after an action" read: POST /api/billing/refresh (a fresh Dodo read). It resolves
+// - `fetchSubscription` is the "after an action" read: POST /api/billing/refresh (a fresh provider read). It resolves
 //   true when the server answered and false otherwise; a failure keeps the last known value (never a fake
 //   `entitled: false`, AC #4).
 // - Persisted as version 2 without `subscription`: entitlement is never taken from localStorage. Older snapshots
@@ -33,7 +33,7 @@ interface UserState {
   user: StoreUser | null;
   subscription: StoreSubscription | null;
   /**
-   * The scheduled plan change from the last POST /api/billing/refresh that read Dodo (null: none; undefined: not
+   * The scheduled plan change from the last POST /api/billing/refresh that read the provider (null: none; undefined: not
    * known yet). Not persisted, cleared with the store.
    */
   scheduledChange: ScheduledPlanChange | null | undefined;
@@ -136,7 +136,7 @@ export const useUserStore = create<UserState>()(
             return true;
           } catch (err) {
             if (isApiError(err) && err.code === "not_configured") {
-              // No Dodo key on this deployment: the stored state through the viewer is the best answer.
+              // Billing not configured on this deployment: the stored state through the viewer is the best answer.
               try {
                 const me = await getQueryClient().fetchQuery({ ...meQuery, staleTime: 0 });
                 set((state) => ({ subscription: subscriptionFromEntitlement(me.entitlement, state.subscription) }));

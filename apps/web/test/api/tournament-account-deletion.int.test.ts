@@ -23,6 +23,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { parseFinalStandings } from "@repo/db/json";
+import { createMemoryProvider } from "@/lib/billing/providers/memory";
 import { TEST_URL, tournamentsWorld, type TournamentsWorld, type U } from "./tournaments-world";
 
 const PEPPER = randomBytes(32).toString("hex");
@@ -46,13 +47,15 @@ describe("P12 × P10 account deletion (Postgres)", { skip: TEST_URL ? false : "T
     for (let i = 0; i < 8; i += 1) m.push(await w.user("member", `Real Name${i}`));
     const [profile, billing, deletion, telemetry] = await Promise.all([
       import("@/lib/services/profile"),
-      import("@/lib/billing/dodo-api"),
+      import("@/lib/billing/providers"),
       import("@/lib/services/account-deletion"),
       import("@/lib/account/telemetry.server"),
     ]);
     restores.push(profile.setAccountV3Flag(async () => true));
     restores.push(profile.setPlayerPurger({ page: () => undefined, cdn: async () => undefined }));
-    restores.push(billing.setDodoApi({ cancelNow: async () => undefined } as unknown as Parameters<typeof billing.setDodoApi>[0]));
+    const provider = createMemoryProvider();
+    provider.cancelNow = async () => undefined;
+    restores.push(billing.setBillingProviderForTests(provider));
     restores.push(deletion.setClerkUserDeleter(async () => undefined));
     restores.push(telemetry.setAccountEventSink(() => undefined));
     // ADM-15's admin-write hook revalidates the admin metrics tag through the catalog purger (recorded, as admin.contract).

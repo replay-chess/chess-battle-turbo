@@ -36,6 +36,6 @@ export type ShellUser = {
    * null: no payment issue.
    */
   paymentIssueState?: PaymentIssueState | null;
-  /** The user has a Dodo customer id, so "Manage Billing" (/api/customer-portal) works. */
+  /** The user has a billing provider customer id, so "Manage Billing" (/api/customer-portal) works. */
   hasBillingPortal: boolean;
 };

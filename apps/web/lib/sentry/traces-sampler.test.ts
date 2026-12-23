@@ -10,7 +10,7 @@ test("health checks are never traced", () => {
 
 test("billing and webhook routes are always traced", () => {
   for (const path of [
-    "/api/webhook/dodo-payments",
+    "/api/webhook/billing",
     "/api/webhook/clerk",
     "/api/checkout",
     "/api/subscription",

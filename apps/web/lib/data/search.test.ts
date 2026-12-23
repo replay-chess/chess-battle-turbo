@@ -91,7 +91,7 @@ describe("the static index (the pages + the help center's answers)", () => {
     assert.deepEqual(popularPages(true).map((p) => p.id), ["play", "how", "bank"]);
     const out = popularPages(false);
     assert.deepEqual(out.map((p) => p.id), ["play", "how", "pricing"]);
-    assert.equal(out[2]!.subtitle, "One plan, $4.99 a month");
+    assert.equal(out[2]!.subtitle, "One plan, $5 a month");
   });
 });
 
@@ -162,7 +162,7 @@ describe("searchCatalogWith", () => {
 
   it("the static index answers without any catalogue match", async () => {
     const out = await searchCatalogWith({ q: "pricing", limit: 4 }, { memberId: null }, deps());
-    assert.deepEqual(out[0], { type: "page", ref: "pricing", title: "Pricing", subtitle: "One plan, $4.99 a month", href: "/pricing" });
+    assert.deepEqual(out[0], { type: "page", ref: "pricing", title: "Pricing", subtitle: "One plan, $5 a month", href: "/pricing" });
     const help = await searchCatalogWith({ q: "fair use", limit: 4 }, { memberId: null }, deps({ staticEntries: INDEX }));
     assert.equal(help[0]?.href, "/help#fair-use");
   });

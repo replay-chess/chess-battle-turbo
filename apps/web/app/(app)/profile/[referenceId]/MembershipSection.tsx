@@ -18,6 +18,7 @@ import { useUserStore } from "@/lib/stores";
 import type { StoreSubscription } from "@/lib/stores";
 import {
   BILLING_PLANS,
+  LIFETIME_PRODUCT,
   PLAN_NAME,
   describePlanPrice,
   formatPrice,
@@ -38,7 +39,9 @@ import {
   type PlanChange,
   type PlanChangePreview,
 } from "@/lib/billing/subscription-action-rules";
-import { periodEndPassed, renewalLabel, RENEWAL_BEING_CONFIRMED, RENEWAL_UNCONFIRMED, trialMembershipCopy } from "@/lib/billing/copy";
+import { LIFETIME_COPY, periodEndPassed, renewalLabel, RENEWAL_BEING_CONFIRMED, RENEWAL_UNCONFIRMED, trialMembershipCopy } from "@/lib/billing/copy";
+import { CTA_PENDING_LABEL } from "@/components/billing/PlanCta";
+import { useStartCheckout } from "@/lib/api/mutations/billing";
 import { MembershipModal } from "./MembershipModal";
 import { chromeClass, useChrome } from "@/components/shell/chrome-context";
 
@@ -129,7 +132,7 @@ export function MembershipSection() {
 
   const [modal, setModal] = useState<Modal>(null);
   const [pending, setPending] = useState<string | null>(null);
-  // From POST /api/billing/refresh (the one Dodo read for a viewer, P1-18); an action response overrides it.
+  // From POST /api/billing/refresh (the one provider read for a viewer, P1-18); an action response overrides it.
   const storedScheduledChange = useUserStore((s) => s.scheduledChange);
   const [actionScheduledChange, setScheduledChange] = useState<ScheduledChange | null | undefined>(undefined);
   const scheduledChange: ScheduledChange | null =
@@ -143,6 +146,7 @@ export function MembershipSection() {
 
   const view = viewFromStore(subscription);
   const busy = pending !== null;
+  const lifetimeCheckout = useStartCheckout();
 
   // The store only knows about the subscription once something fetched it.
   useEffect(() => {
@@ -290,7 +294,7 @@ export function MembershipSection() {
     );
   }
 
-  // The portal route resolves the Dodo customer from the signed-in user, so
+  // The portal route resolves the billing customer from the signed-in user, so
   // the link never carries a customer id.
   const portalHref = "/api/customer-portal";
   const paymentIssue = view.status === "on_hold" || view.status === "past_due";
@@ -311,7 +315,7 @@ export function MembershipSection() {
 
   if (!view.entitled) {
     if (paymentIssue) {
-      // A failed renewal put the subscription on hold: Dodo keeps retrying the
+      // A failed renewal put the subscription on hold: the provider keeps retrying the
       // charge, so fixing the card revives this subscription. Starting a new
       // plan here would risk a second, parallel subscription.
       return (
@@ -390,12 +394,14 @@ export function MembershipSection() {
     );
   }
 
-  // Dodo keeps a period-end cancellation `active` with cancelAtPeriodEnd set;
+  // The provider keeps a period-end cancellation `active` with cancelAtPeriodEnd set;
   // status `cancelled` without that flag means access ended immediately.
   const immediateCancel = view.status === "cancelled" && !view.cancelAtPeriodEnd;
   const terminal = immediateCancel || view.status === "expired" || view.status === "failed";
   const cancelling = !terminal && (view.cancelAtPeriodEnd || view.status === "cancelled");
-  const trialCopy = terminal
+  // The lifetime purchase (DESIGN "Lifetime"): paid once, nothing renews, nothing to switch or cancel.
+  const lifetime = !terminal && view.planKey === "lifetime";
+  const trialCopy = terminal || lifetime
     ? null
     : trialMembershipCopy({
         trial: view.trial,
@@ -406,7 +412,9 @@ export function MembershipSection() {
   // fix-r8 (A8): an active plan whose period end has passed (renewal not confirmed yet; access continues) never shows
   // that date as something still to come ("Cancels on", "Access continues until", "renewing on").
   const endPassed = periodEndPassed(view.periodEnd);
-  const badge = trialCopy
+  const badge = lifetime
+    ? { label: "Lifetime", tone: "active" as const }
+    : trialCopy
     ? { label: trialCopy.badge, tone: "active" as const }
     : terminal
     ? { label: "Ended", tone: "warning" as const }
@@ -415,7 +423,9 @@ export function MembershipSection() {
       : paymentIssue
         ? { label: "Payment issue", tone: "warning" as const }
         : { label: "Active", tone: "active" as const };
-  const dateLabel = trialCopy
+  const dateLabel = lifetime
+    ? "Access"
+    : trialCopy
     ? trialCopy.dateLabel
     : terminal
       ? "Access"
@@ -426,15 +436,15 @@ export function MembershipSection() {
         : renewalLabel(view.periodEnd);
   // fix-r9 item 5: an active plan whose renewal is not confirmed yet (its period end has passed): no stale date as a
   // field, one plain line under the card, and no "current period" wording in the cancel tile.
-  const renewalUnconfirmed = !terminal && !trialCopy && !cancelling && endPassed;
-  const priceLabel =
-    view.priceCents !== null && view.interval
+  const renewalUnconfirmed = !terminal && !lifetime && !trialCopy && !cancelling && endPassed;
+  const priceLabel = lifetime
+    ? describePlanPrice({ interval: null, priceCents: view.priceCents ?? LIFETIME_PRODUCT.priceCents })
+    : view.priceCents !== null && view.interval
       ? describePlanPrice({ interval: view.interval, priceCents: view.priceCents })
       : null;
-  const planDescriptor =
-    view.planKey === "legacy"
-      ? "Original plan, billed monthly"
-      : view.interval === "year"
+  const planDescriptor = lifetime
+    ? "Paid once · yours for life"
+    : view.interval === "year"
         ? "Billed yearly"
         : view.interval === "month"
           ? "Billed monthly"
@@ -444,7 +454,7 @@ export function MembershipSection() {
   // switch until the renewal lands. The upgrade would be billed against a period that has already ended (no credit,
   // the full yearly price, beside the pending renewal) and a switch "at renewal" would be dated in the past; the server
   // refuses both meanwhile (plan_change_renewal_unconfirmed).
-  const changes = renewalUnconfirmed ? [] : availablePlanChanges(view.planKey, { inTrial });
+  const changes = renewalUnconfirmed || lifetime ? [] : availablePlanChanges(view.planKey, { inTrial });
   const tiles: React.ReactNode[] = [];
 
   for (const change of changes) {
@@ -531,7 +541,24 @@ export function MembershipSection() {
         testId="resume-subscription"
       />,
     );
-  } else if (!cancelling && !terminal) {
+  }
+  // A monthly or yearly subscriber may buy lifetime (the subscription ends then; unused days of the last payment are
+  // refunded, DESIGN "Lifetime"). Same checkout as the pricing page, plan `lifetime`.
+  if (!lifetime && !terminal && !cancelling && !paymentIssue && (view.planKey === "monthly" || view.planKey === "yearly")) {
+    tiles.push(
+      <ActionTile
+        key="lifetime"
+        icon={ArrowUpRight}
+        title={lifetimeCheckout.isPending || lifetimeCheckout.isSuccess ? CTA_PENDING_LABEL : LIFETIME_COPY.cta}
+        detail={`${LIFETIME_COPY.pitch} ${LIFETIME_COPY.switchNote}`}
+        onClick={() => lifetimeCheckout.mutate({ plan: "lifetime", source: "pricing", returnPath: window.location.pathname }, { onError: () => toast.error("Could not start checkout. Try again.") })}
+        disabled={busy || lifetimeCheckout.isPending}
+        testId="get-lifetime"
+      />,
+    );
+  }
+  // A lifetime member has nothing to cancel.
+  if (!lifetime && !view.cancelAtPeriodEnd && !cancelling && !terminal) {
     tiles.push(
       <ActionTile
         key="cancel"
@@ -559,7 +586,7 @@ export function MembershipSection() {
       key="portal"
       icon={CreditCard}
       title="Manage billing"
-      detail="Payment method, invoices and receipts."
+      detail={lifetime ? "Your receipt and billing details." : "Payment method, invoices and receipts."}
       href={portalHref}
       external
       testId="manage-billing"
@@ -639,7 +666,9 @@ export function MembershipSection() {
               {dateLabel}
             </p>
             <p style={MONO} className="text-sm text-cb-text-secondary" data-testid="membership-period-end">
-              {terminal
+              {lifetime
+                ? "For life"
+                : terminal
                 ? "Ended"
                 : trialCopy
                   ? trialCopy.dateValue
@@ -881,7 +910,7 @@ export function MembershipSection() {
 }
 
 /**
- * Dodo reports `customer_credits` as a signed net movement: negative when
+ * A provider preview reports `customer_credits` as a signed net movement: negative when
  * existing credit was consumed to offset the charge (the usual upgrade case),
  * positive when the change added credit to the balance.
  */

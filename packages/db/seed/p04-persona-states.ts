@@ -42,7 +42,7 @@ export type P04BillingColumns = {
   hasSubscription: boolean;
 };
 
-/** The P4 billing columns (M4) a reset sets exactly. `dodoCustomerId` is always NULL (plan 6.7: a fresh customer). */
+/** The P4 billing columns (M4) a reset sets exactly. `billingCustomerId` is always NULL (plan 6.7: a fresh customer). */
 export type P04BillingExtras = {
   trialOfferedAt: Date | null;
   membershipEndedAt: Date | null;
@@ -492,7 +492,7 @@ export const P04_SEED_PERSONAS = {
 /** Plan 6.7 e2e lease-pool personas (registered in WEB/e2e/personas/p04.ts). */
 export const P04_POOL_PERSONAS = {
   "onboarding-fresh": poolEntry("onboarding-fresh", "new", NEW, {
-    description: "Fresh sign-up at Welcome: never trialled, no Dodo customer, nothing linked",
+    description: "Fresh sign-up at Welcome: never trialled, no billing customer, nothing linked",
     states: ["V3OnbWelcome.default"],
     onboarding: { ...FRESH },
   }),

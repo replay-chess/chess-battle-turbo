@@ -287,7 +287,7 @@ describe("P6 lights up (Postgres, real games)", { skip: url && LOCAL.has(new URL
     assert.ok(record);
     assert.equal(statements, 1, "the viewer (with the badge facts) is ONE statement");
     // The catalog only names plan keys (billing is not what this checks); the badges come from the record.
-    const real = toViewer(record, { now: WORLD_NOW, paywallEnabled: false, catalog: { monthly: "pdt_m", yearly: "pdt_y", legacy: [] } });
+    const real = toViewer(record, { now: WORLD_NOW, paywallEnabled: false, catalog: { monthly: "pdt_m", yearly: "pdt_y", lifetime: "pdt_l" } });
     // The route's auth seam carries this viewer (the member fixture's entitlement, the real badges).
     const viewer: Viewer = { ...w.viewerOf(m), badges: real.badges };
     const r = await call("me", "/api/me", m, { viewer });

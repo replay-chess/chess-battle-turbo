@@ -5,7 +5,7 @@
 // expired WITHOUT the socket event, so the next question is the only signal: CO-3 answers 402 `subscription_required`
 // (reason `trial_used`: a trialist's trial has ended) and the renew sheet replaces the composer IN PLACE (no redirect):
 // "Your membership has ended", "Your free trial has been used.",
-// "Renew membership · $4.99 / month". "Show the engine’s best line" adds the stored engine line as a message with no
+// "Renew membership · $5 / month". "Show the engine’s best line" adds the stored engine line as a message with no
 // network request and keeps the sheet. "Not now" closes the sheet (`coach_paywall_dismissed`); the input stays
 // disabled and the footer says MEMBERSHIP ENDED. The question is not stored as answered and nothing is counted.
 import { ask, coachDevice, coachStateTags, expect, flipMembership, openCoach, questionsUsed, tag, test, visibleTestId, type CoachDevice } from "../../fixtures/coach";
@@ -39,7 +39,7 @@ for (const device of ["desktop-1440", "iphone", "ipad-portrait"] as const satisf
         await expect(sheet).toHaveAttribute("data-reason", "trial_used");
         await expect(sheet).toContainText("Your membership has ended");
         await expect(sheet).toContainText("Your free trial has been used.");
-        await expect(page.getByTestId("renew-primary")).toContainText(/Renew membership · \$4\.99 \/ month/);
+        await expect(page.getByTestId("renew-primary")).toContainText(/Renew membership · \$5 \/ month/);
         await expect(page.getByTestId("coach-root")).toHaveAttribute("data-board-state", "paywall");
         expect(new URL(page.url()).pathname, "no redirect").toBe(`/review/${user.ref}/coach`);
         await telemetry.expect("coach_paywall_shown", { reason: "trial_used" }, { source: "client" });

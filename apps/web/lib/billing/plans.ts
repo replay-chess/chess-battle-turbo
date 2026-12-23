@@ -3,17 +3,20 @@
  *
  * This module is safe to import from client and server code. It holds the
  * public facts about the Coaching plan (prices, intervals, copy) and the pure
- * helpers used to map a Dodo Payments product back to a plan. Product IDs
- * themselves are read from environment variables in `products.ts`, which is
- * server-only.
+ * helpers used to map a payment-provider product back to a plan. Product IDs
+ * themselves come from the billing provider adapter (`products.ts`, server-only).
  */
 
 export const PLAN_NAME = "Coaching";
 
 export type BillingInterval = "month" | "year";
+/** The subscription plans (the billing toggle, plan switches). */
 export type PlanKey = "monthly" | "yearly";
+/** Everything we sell: the two subscriptions and the one-time lifetime purchase. */
+export type ProductKey = PlanKey | "lifetime";
 
 export const PLAN_KEYS = ["monthly", "yearly"] as const satisfies readonly PlanKey[];
+export const PRODUCT_KEYS = ["monthly", "yearly", "lifetime"] as const satisfies readonly ProductKey[];
 
 /**
  * The interval every plan picker opens on: the pricing page (phase-11 plan §8.1, Q13: the design default) and the
@@ -26,15 +29,15 @@ export interface BillingPlan {
   /** Short label shown on the billing toggle. */
   label: string;
   interval: BillingInterval;
-  /** Price in USD cents, the unit Dodo Payments uses. */
+  /** Price in USD cents (one price for every country). */
   priceCents: number;
   /** Suffix rendered next to the price, e.g. "/mo". */
   periodLabel: string;
   /** One-line billing explanation shown under the price. */
   billingNote: string;
-  /** Product name used when the product is created in Dodo Payments. */
-  dodoProductName: string;
-  dodoProductDescription: string;
+  /** Product name and description of the provider product (scripts/billing/*-setup creates it from these). */
+  productName: string;
+  productDescription: string;
 }
 
 export const BILLING_PLANS: Record<PlanKey, BillingPlan> = {
@@ -42,12 +45,12 @@ export const BILLING_PLANS: Record<PlanKey, BillingPlan> = {
     key: "monthly",
     label: "Monthly",
     interval: "month",
-    priceCents: 499,
+    priceCents: 500,
     periodLabel: "/mo",
     billingNote: "Billed monthly. Cancel anytime.",
-    dodoProductName: "ReplayChess Coaching (Monthly)",
-    dodoProductDescription:
-      "ReplayChess Coaching billed every month: analysis of your games, puzzles from your own mistakes, your Weakness Profile and the AI coach. Starts with a 7-day free trial.",
+    productName: "ReplayChess Coaching (Monthly)",
+    productDescription:
+      "ReplayChess Coaching software billed every month: engine analysis of your games, puzzles from your own mistakes, your Weakness Profile and the AI chess assistant. Starts with a 7-day free trial.",
   },
   yearly: {
     key: "yearly",
@@ -56,14 +59,40 @@ export const BILLING_PLANS: Record<PlanKey, BillingPlan> = {
     priceCents: 5000,
     periodLabel: "/yr",
     billingNote: "Billed once a year.",
-    dodoProductName: "ReplayChess Coaching (Yearly)",
-    dodoProductDescription:
-      "ReplayChess Coaching billed once a year: analysis of your games, puzzles from your own mistakes, your Weakness Profile and the AI coach. Starts with a 7-day free trial.",
+    productName: "ReplayChess Coaching (Yearly)",
+    productDescription:
+      "ReplayChess Coaching software billed once a year: engine analysis of your games, puzzles from your own mistakes, your Weakness Profile and the AI chess assistant. Starts with a 7-day free trial.",
   },
 };
 
-/** Price of the original Player plan, kept for grandfathered subscribers. */
-export const LEGACY_PLAYER_PRICE_CENTS = 800;
+/** The one-time lifetime purchase: access that never expires, no renewals, no trial. */
+export interface LifetimeProduct {
+  key: "lifetime";
+  label: string;
+  priceCents: number;
+  billingNote: string;
+  productName: string;
+  productDescription: string;
+}
+
+export const LIFETIME_PRODUCT: LifetimeProduct = {
+  key: "lifetime",
+  label: "Lifetime",
+  priceCents: 20000,
+  billingNote: "Pay once. Yours for life.",
+  productName: "ReplayChess Coaching (Lifetime)",
+  productDescription:
+    "ReplayChess Coaching software for life, paid once: engine analysis of your games, puzzles from your own mistakes, your Weakness Profile and the AI chess assistant. No renewals.",
+};
+
+/** The price of any product key. */
+export function priceCentsOf(key: ProductKey): number {
+  return key === "lifetime" ? LIFETIME_PRODUCT.priceCents : BILLING_PLANS[key].priceCents;
+}
+
+export function isProductKey(value: unknown): value is ProductKey {
+  return typeof value === "string" && (PRODUCT_KEYS as readonly string[]).includes(value);
+}
 
 export function isPlanKey(value: unknown): value is PlanKey {
   return typeof value === "string" && (PLAN_KEYS as readonly string[]).includes(value);
@@ -89,18 +118,16 @@ export function yearlySavings(): { amountCents: number; percent: number } {
   return { amountCents, percent };
 }
 
-/** Dodo product IDs that map onto the catalog. Provided by the server. */
 /**
  * Product id stored on the entitled E2E fixture rows (`e2e/scripts/provision-test-users.ts --entitle`).
- * Never a real Dodo product: a test hook (`lib/test-hooks/registry.ts`, guard `isNonProdApp`).
+ * Never a real provider product: a test hook (`lib/test-hooks/registry.ts`, guard `isNonProdApp`).
  */
 export const E2E_FIXTURE_PRODUCT_ID = "e2e-fixture";
 
 export interface ProductCatalog {
   monthly?: string | null;
   yearly?: string | null;
-  /** Older product IDs (the original $8/mo Player plan) still honored as active. */
-  legacy?: readonly string[];
+  lifetime?: string | null;
   /**
    * Test-fixture product ids this environment accepts as the monthly plan. `getProductCatalog()`
    * (lib/billing/products.ts) lists `e2e-fixture` outside production and nothing in production.
@@ -112,14 +139,15 @@ export interface ProductCatalog {
 
 export interface ResolvedPlan {
   plan: "player";
-  planKey: PlanKey | "legacy";
-  interval: BillingInterval;
+  planKey: ProductKey;
+  /** null for the lifetime purchase (no renewal interval). */
+  interval: BillingInterval | null;
   priceCents: number;
-  legacy: boolean;
+  lifetime: boolean;
 }
 
 /**
- * Maps a Dodo product ID to a plan. Returns null for products we do not sell,
+ * Maps a provider product ID to a plan. Returns null for products we do not sell,
  * so callers can decide how to treat an unexpected active subscription.
  */
 export function resolvePlanFromProductId(
@@ -131,7 +159,7 @@ export function resolvePlanFromProductId(
   // The e2e-fixture rule (plan §11.6 data hook): monthly where the catalog accepts it, nothing elsewhere.
   if (catalog.fixtures?.includes(productId)) {
     const plan = BILLING_PLANS.monthly;
-    return { plan: "player", planKey: "monthly", interval: plan.interval, priceCents: plan.priceCents, legacy: false };
+    return { plan: "player", planKey: "monthly", interval: plan.interval, priceCents: plan.priceCents, lifetime: false };
   }
   if (productId === E2E_FIXTURE_PRODUCT_ID) {
     catalog.onFixtureRefused?.(productId);
@@ -146,25 +174,20 @@ export function resolvePlanFromProductId(
         planKey: key,
         interval: plan.interval,
         priceCents: plan.priceCents,
-        legacy: false,
+        lifetime: false,
       };
     }
   }
 
-  if (catalog.legacy?.includes(productId)) {
-    return {
-      plan: "player",
-      planKey: "legacy",
-      interval: "month",
-      priceCents: LEGACY_PLAYER_PRICE_CENTS,
-      legacy: true,
-    };
+  if (catalog.lifetime && catalog.lifetime === productId) {
+    return { plan: "player", planKey: "lifetime", interval: null, priceCents: LIFETIME_PRODUCT.priceCents, lifetime: true };
   }
 
   return null;
 }
 
-/** Human-readable price for a resolved plan, e.g. "$4.99/mo" or "$50/yr". */
+/** Human-readable price for a resolved plan, e.g. "$5/mo", "$50/yr" or "$200 once". */
 export function describePlanPrice(resolved: Pick<ResolvedPlan, "interval" | "priceCents">): string {
+  if (resolved.interval === null) return `${formatPrice(resolved.priceCents)} once`;
   return `${formatPrice(resolved.priceCents)}${resolved.interval === "year" ? "/yr" : "/mo"}`;
 }

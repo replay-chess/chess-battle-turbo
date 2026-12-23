@@ -1,5 +1,7 @@
 # Phase 2 · Board and live game: detailed plan
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: **final plan (revision 2)**, 2026-11-02, written against branch `dev` @ `0848b76`. Revision 2 folds in the five critiques (`SP/plan/critique-{coverage,consistency,feasibility,testing,api-perf}.md`); every finding that concerns P2 is either applied in place or rejected with a reason in Appendix A "Critique dispositions". P2 starts after P1 (track 1A + 1B) is merged to `dev`. Estimate **32.25 dev-days** plus a 20 % buffer line (allocation budget 28; §13.4 explains the delta and lists the trims).
 
 **What this file is.** The build spec for P2 in `SP/plan/allocation.md` §3 "P2 · Board and live game". It turns the allocation's build list into files, schemas, endpoints, socket events, states, tests and work packages with strict file ownership. Where the input documents disagree, §0.2 records the choice; the allocation's binding decisions (B1–B26) always win.
@@ -88,7 +90,7 @@ References like "socket F-03" are findings in `audit-socket.md`; "play-a §7.26"
 
 ### 1.2 What the owner can test on dev at the end (`https://replay-chess-dev-replaychess007-1069.vercel.app`, socket `wss://ws-dev.80-225-200-210.sslip.io`)
 
-Use the E2E members A–P from `WEB/.env.test`, Clerk dev, Dodo test mode. Flags `live-protocol-v2` and `game-v3` on for the owner and A–P.
+Use the E2E members A–P from `WEB/.env.test`, Clerk dev, payment-provider sandbox. Flags `live-protocol-v2` and `game-v3` on for the owner and A–P.
 
 | # | Step | Expected |
 |---|---|---|
@@ -150,7 +152,7 @@ Use the E2E members A–P from `WEB/.env.test`, Clerk dev, Dodo test mode. Flags
 
 | From | What P2 consumes | Where |
 |---|---|---|
-| P0 | Paid-only model, `requireSubscribedUser` 402 with `reason`, dev environment (Vercel `replay-chess-dev` at `https://replay-chess-dev-replaychess007-1069.vercel.app`, OCI dev socket, the Neon dev branch named in CLAUDE.md, Clerk dev, Dodo test). Branch and project ids are not repeated in this spec, because P1 moves dev and E2E to their own Neon project (1B·H10) and the ids change | `WEB/lib/auth/require-subscription.ts:30-58`; `REPO/CLAUDE.md` "Environments" |
+| P0 | Paid-only model, `requireSubscribedUser` 402 with `reason`, dev environment (Vercel `replay-chess-dev` at `https://replay-chess-dev-replaychess007-1069.vercel.app`, OCI dev socket, the Neon dev branch named in CLAUDE.md, Clerk dev, payment-provider test). Branch and project ids are not repeated in this spec, because P1 moves dev and E2E to their own Neon project (1B·H10) and the ids change | `WEB/lib/auth/require-subscription.ts:30-58`; `REPO/CLAUDE.md` "Environments" |
 | P1 1B·H10 | **Entry precondition:** dev and E2E run on their own Neon project, not on the production project's 100 CU-h. If H10 has not landed when P2 starts, WP-I does it before the first k6, resilience or nightly run (owner confirms the CLAUDE.md update) | P1 §13; critique AP-01 / X16 |
 | P1 track 1A | UI kit (`components/ui/*`: Button, IconButton, Kbd, Spinner, Tag, Banner, Avatar, Skeleton, Tooltip, Popover, Menu, Sheet, ResponsiveDialog, Toast/`notify`, ActionBar), shell (`AppShellView` with `hideTabBar`, top bar Back, rail, sidebar), `ViewportStage`, `BoardStage` (`components/layout/BoardStage.tsx`, 04-viewport §4.4), `ScrollRegion`, the device × zoom suite (`playwright.devices.config.ts`, 40 projects, `expectOneViewport`), shortcuts registry and `?` sheet, `useHotkeys` scope stack, `/dev/ui/*` fail-closed routes (D11) | P1 SPEC §3, §10 |
 | P1 track 1B | `route()` wrapper (`WEB/lib/api/route.ts`) with `auth`, `body`, `cache`, `rateLimit`, `maxBodyBytes`, `idempotent`; envelope and codes (`PKG/contracts/src/http`); `api()` client, `qk` factory, `QueryProvider` error routing (401 modal, 402 pricing, 429 countdown); `getViewer()`; `requireMember()`; `RateLimitBucket`; flags (`WEB/lib/flags.ts`, `useFlag()`); CI (`ci.yml`); hotfixes H2 (chess routes internal-only), H4 (`game-by-ref` projection), H6 (socket P0 set incl. `SOCKET_AUTH_REQUIRED=true` on dev, `creatorColor` stopgap, SIGTERM drain stub); `RealtimeBoot` stub in `(app)/layout` (client-data-layer §9.1); `InGameStatusChip`, `SessionExpiredModal` | allocation P1 F1–F9, H1–H8 |
@@ -2563,7 +2565,7 @@ Revision 1 had no rollback plan (feasibility §9). P2's rollback paths, in the o
 
 **Shippable to dev** (allocation §1.1) plus the P2 specifics:
 
-- [ ] Merged to `dev`; Vercel `replay-chess-dev` green; the dev OCI socket redeployed by `deploy-oci.yml` **with the drain step**; the Neon dev branch (its own project after P1 1B·H10) on M2a + M2 (+ M2i); Clerk dev and Dodo test unchanged.
+- [ ] Merged to `dev`; Vercel `replay-chess-dev` green; the dev OCI socket redeployed by `deploy-oci.yml` **with the drain step**; the Neon dev branch (its own project after P1 1B·H10) on M2a + M2 (+ M2i); Clerk dev and payment-provider test unchanged.
 - [ ] `@repo/db`, `@repo/game-core`, `@repo/contracts/socket` exist and are the only source of the schema, the rules and the protocol types (no hand-copied types left in `WS` or `WEB`).
 - [ ] Flags `live-protocol-v2` and `game-v3` on for the owner and E2E users A–P; the parity gate passed; the deletion PR for the legacy screen, v1 handlers, `PROTOCOL_V1`, `lib/types/socket-events.ts` and `chess/{move,game-state,game-over}` is ready and merges in P3 week 1 (Q5).
 - [ ] `chess/create-ai-game` deleted; `create-game`, `join`, `cancel-game`, `matchmaking`, `find-match` atomic and writing the new columns.

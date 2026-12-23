@@ -55,8 +55,8 @@ describe("job priorities and bands", () => {
 
   it("kinds: the M3 enum, of which P3 runs three, each with its attempt cap", () => {
     // M3 created ten kinds; P5's m5a appends EXTRACT_MISTAKES (jobs.p5.test.ts); P10's m10a six more (jobs.p10.test.ts);
-    // P13's m13a appends BACKUP.
-    assert.equal(JOB_KINDS.length, 18);
+    // P13's m13a appends BACKUP; the billing provider move BILLING_CUSTOMER_SYNC.
+    assert.equal(JOB_KINDS.length, 19);
     assert.equal(JOB_KINDS[10], "EXTRACT_MISTAKES");
     assert.equal(JOB_KINDS[17], "BACKUP");
     assert.equal(new Set(JOB_KINDS).size, JOB_KINDS.length);

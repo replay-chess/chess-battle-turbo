@@ -92,7 +92,7 @@ export const VIEWER_COLUMNS = [
   "role",
   "isActive",
   "onboarded",
-  "dodoCustomerId",
+  "billingCustomerId",
   "subscriptionSourceAt",
   "gamesVersion",
   ...ENTITLEMENT_COLUMNS,
@@ -116,7 +116,7 @@ export const VIEWER_SELECT = {
   role: true,
   isActive: true,
   onboarded: true,
-  dodoCustomerId: true,
+  billingCustomerId: true,
   subscriptionSourceAt: true,
   gamesVersion: true,
   plan: true,
@@ -162,7 +162,7 @@ export type ViewerRecord = {
   role: string;
   isActive: boolean;
   onboarded: boolean;
-  dodoCustomerId: string | null;
+  billingCustomerId: string | null;
   subscriptionSourceAt: Date | null;
   gamesVersion: number;
   plan: string | null;
@@ -386,7 +386,7 @@ export type Viewer = {
   /** Server-side billing facts (reason derivation, billing refresh, the legacy subscription body). Never sent as is. */
   billing: BillingFacts & {
     email: string;
-    dodoCustomerId: string | null;
+    billingCustomerId: string | null;
     subscriptionId: string | null;
     subscriptionProductId: string | null;
     summary: EntitlementSummary;
@@ -435,7 +435,7 @@ export type ViewerBillingRow = Pick<
   | "trialStartedAt"
   | "trialEndsAt"
   | "role"
-  | "dodoCustomerId"
+  | "billingCustomerId"
   | "timeZone"
   | (typeof MEMBERSHIP_COLUMNS)[number]
   | "pausedFrom"
@@ -515,7 +515,7 @@ export function toViewer(record: ViewerSource, options: MembershipOptions): View
     billing: {
       ...billing,
       email: record.email,
-      dodoCustomerId: record.dodoCustomerId,
+      billingCustomerId: record.billingCustomerId,
       subscriptionId: record.subscriptionId,
       subscriptionProductId: record.subscriptionProductId,
       summary,
@@ -531,7 +531,7 @@ export function toViewer(record: ViewerSource, options: MembershipOptions): View
         trialStartedAt: record.trialStartedAt,
         trialEndsAt: record.trialEndsAt,
         role: record.role,
-        dodoCustomerId: record.dodoCustomerId,
+        billingCustomerId: record.billingCustomerId,
         timeZone: record.timeZone ?? "UTC",
         pausedFrom: record.pausedFrom ?? null,
         pausedUntil: record.pausedUntil ?? null,
@@ -567,7 +567,7 @@ export function toShellUserRecord(record: ViewerRecord): ShellUserRecord {
     name: accountName({ name: record.name, email: record.email }),
     profilePictureUrl: record.profilePictureUrl,
     role: record.role,
-    dodoCustomerId: record.dodoCustomerId,
+    billingCustomerId: record.billingCustomerId,
     plan: record.plan,
     planInterval: record.planInterval,
     subscriptionId: record.subscriptionId,

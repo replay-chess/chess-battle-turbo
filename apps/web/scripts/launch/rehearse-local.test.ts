@@ -240,7 +240,7 @@ describe("arguments", () => {
 
   it("refuses a work dir inside the repository, a non-loopback fake, a missing mode and the real engine without hooks", () => {
     assert.throws(() => parseArgs(["run", ...base.slice(0, 2), "--work", path.resolve("."), ...base.slice(4)]));
-    assert.throws(() => parseArgs(["run", ...base.slice(0, 4), "--upstream", "https://api.dodopayments.com", "--posthog", "http://127.0.0.1:6911"]), RehearsalUsageError);
+    assert.throws(() => parseArgs(["run", ...base.slice(0, 4), "--upstream", "https://payments.example.test", "--posthog", "http://127.0.0.1:6911"]), RehearsalUsageError);
     assert.throws(() => parseArgs(["launch", ...base]), RehearsalUsageError);
     assert.throws(() => parseArgs(["run", ...base, "--stockfish-games", "5"]), RehearsalUsageError);
     assert.throws(() => parseArgs(["run", ...base, "--stockfish-games", "50"]), RehearsalUsageError);

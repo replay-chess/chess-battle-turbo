@@ -1,41 +1,52 @@
 // The membership actions under `account-v3` (phase-10 plan §7.1 BIL-7…15, INT-P2/P3, §7.3, §8.3-8.5; D6). Every
-// provider call goes through the provider seam (`BillingProviderApi`, lib/billing/dodo-api.ts: provider-neutral names,
-// the upstream mock in tests); every subscription write lands through P1's compare-and-set
-// (`applySubscriptionSnapshot`, with the provider object's own time as the event time); every response carries the
-// re-derived `MembershipView` read back from the users row.
+// provider call goes through the provider-neutral billing interface (`billingProvider()`, lib/billing/providers: the
+// configured adapter, the in-memory adapter in unit tests, the e2e fake in test builds), timed as
+// `billing.provider.latency_ms`; every subscription write lands through P1's compare-and-set
+// (`applySubscriptionSnapshot`, ordered by the provider object's own time); every response carries the re-derived
+// `MembershipView` read back from the users row.
 //
-// Errors are route() errors: 404 `not_found {reason}`, 409 `conflict {reason}` (the §5.6 reasons), 402
-// `payment_update_required` (past due), 502 `upstream_unavailable {kind, provider:"billing"}` (provider down; a
-// failed refresh after a write that landed carries the stored view in `details.membership`), 503 `not_configured`.
+// Ownership: a subscription is the viewer's when its provider customer is the one on the users row
+// (`snapshot.customerId === billingCustomerId`). A row without a customer yet links it only when the provider says the
+// customer is ours (`snapshot.customerRef === viewer.ref`, the external id our checkout set); never by email.
+//
+// Errors are route() errors: 404 `not_found {reason}`, 409 `conflict {reason}` (the §5.6 reasons, `lifetime_member` for
+// a lifetime purchase, `payment_declined` when the provider refuses a plan change's charge), 402
+// `payment_update_required` (past due), 502 `upstream_unavailable {kind, provider:"billing"}` (provider down; a failed
+// refresh after a write that landed carries the stored view in `details.membership`), 503 `not_configured`. A
+// provider's own message never reaches the member.
 import "server-only";
 import type { MembershipView } from "@repo/contracts/http/billing";
-import type { CancelFeedback, CancelOffer, PauseMode } from "@repo/contracts/http/billing.plain";
+import { MEMBERSHIP_PATH, type CancelFeedback, type CancelOffer, type PauseMode } from "@repo/contracts/http/billing.plain";
 import { Prisma } from "@repo/db";
 import { ApiError } from "@/lib/api/api-error";
 import { getRouteDeps } from "@/lib/api/context";
 import { entitlementOf, isPaywallEnabled } from "@/lib/auth/membership";
 import type { Viewer, ViewerBillingRow } from "@/lib/auth/viewer";
 import { kickAt, pauseEdgeJobSql, utcDay } from "@/lib/notify/jobs.server";
+import { recordBillingProviderLatency } from "@/lib/p10/metrics.server";
 import { appUrl } from "@/lib/site-url";
-import { billingProviderApi, type BillingProviderApi, type DodoSubscription } from "./dodo-api";
-import { applySubscriptionSnapshot, summarizeUserEntitlement } from "./entitlement";
-import { pickPrimarySubscription, providerTimeOf } from "./entitlement-rules";
+import { applyLifetimeOrder, applySubscriptionSnapshot, summarizeUserEntitlement } from "./entitlement";
+import { LIFETIME_INTERVAL, pickPrimarySubscription } from "./entitlement-rules";
 import { captureMembershipEvent } from "./membership-events.server";
 import { CANCEL_AUDIT_ACTION, MEMBERSHIP_ROW_SELECT, membershipViewOf, pauseModeOf } from "./membership.server";
 import { decidePause, decideUnpause, pauseEdgeJobs, PAUSE_END_EDGE_DELAY_MS } from "./pause-rules";
 import { BILLING_PLANS, resolvePlanFromProductId, type PlanKey } from "./plans";
 import { BillingNotConfiguredError, getProductCatalog, getProductIdForPlan } from "./products";
-import { decidePlanChange, isPlanChangeRejection, mapPlanChangePreview, type CurrentPlanKey, type PlanChangePreview } from "./subscription-action-rules";
+import { billingProvider } from "./providers";
+import { BillingConfigError, BillingProviderError, type BillingProvider, type SubscriptionSnapshot } from "./providers/types";
+import { safeActivationPath } from "./return-url";
+import { decidePlanChange, isPlanChangeRejection, type CurrentPlanKey, type PlanChangePreview } from "./subscription-action-rules";
+import { timedBillingProvider } from "./timed-api";
 import { isSubscriptionInTrial } from "./trial-rules";
 import { estimateProration } from "./proration-estimate";
 import { pauseEdgeDedupeKey } from "@repo/contracts/internal/jobs";
 import { audit } from "@/lib/audit";
 
-/** BIL-8: the provider preview gives up after this long (the modal then shows `preview_unavailable`). */
+/** BIL-8: kept for the contract (the switch modal's own timeout); the provider has no preview call to bound. */
 export const PREVIEW_TIMEOUT_MS = 4_000;
 /** BIL-15 / reconcile / INT-P2: one subscription read. */
 export const RETRIEVE_TIMEOUT_MS = 8_000;
-/** BIL-13: where the provider sends the member back after the card update. */
+/** BIL-13: where the provider's portal sends the member back after the card update. */
 export const PAYMENT_RETURN_PATH = "/settings/membership?payment=updated";
 
 type Db = {
@@ -45,18 +56,38 @@ type Db = {
 };
 
 export type ActionDeps = {
-  api: BillingProviderApi;
+  api: BillingProvider;
   db: Db;
   now: Date;
   after: (task: () => unknown) => void;
   env: Readonly<Record<string, string | undefined>>;
 };
 
-/** The provider seam, or 503 `not_configured` (no key in this environment). */
-export async function requireBillingApi(): Promise<BillingProviderApi> {
-  const api = await billingProviderApi();
-  if (!api) throw new ApiError("not_configured", { message: "Billing is not available right now.", details: { provider: "billing" } });
-  return api;
+function notConfigured(cause?: unknown): ApiError {
+  return new ApiError("not_configured", { message: "Billing is not available right now.", details: { provider: "billing" }, ...(cause ? { cause } : {}) });
+}
+
+/**
+ * The configured billing provider with every call timed (`billing.provider.latency_ms`), or null when billing is not
+ * configured here. Throws BillingConfigError on an unsafe configuration (fail closed). For callers outside a route
+ * (the reconcile task, account deletion, the pause edge).
+ */
+export function meteredBillingProvider(): BillingProvider | null {
+  const provider = billingProvider();
+  return provider ? timedBillingProvider(provider, recordBillingProviderLatency) : null;
+}
+
+/** The provider, or 503 `not_configured` (no provider here, or an unsafe configuration). */
+export async function requireBillingApi(): Promise<BillingProvider> {
+  let provider: BillingProvider | null;
+  try {
+    provider = meteredBillingProvider();
+  } catch (err) {
+    if (err instanceof BillingConfigError) throw notConfigured(err);
+    throw err;
+  }
+  if (!provider) throw notConfigured();
+  return provider;
 }
 
 /** Production deps for a route (prisma, route()'s after, the request clock). */
@@ -67,33 +98,35 @@ export async function actionDeps(now: Date): Promise<ActionDeps> {
 }
 
 // ── Errors ───────────────────────────────────────────────────────────────────────────────────────────────────────
-function providerStatus(err: unknown): number | null {
-  const status = (err as { status?: unknown } | null)?.status;
-  return typeof status === "number" ? status : null;
-}
-
-function providerMessage(err: unknown): string | null {
-  const body = (err as { error?: { message?: unknown } } | null)?.error;
-  if (body && typeof body.message === "string" && body.message) return body.message.slice(0, 280);
-  return null;
-}
-
 function isTimeout(err: unknown): boolean {
+  if (err instanceof BillingProviderError) return err.kind === "timeout";
   const name = err instanceof Error ? err.name : "";
   return /timeout/i.test(name) || (err as { code?: unknown } | null)?.code === "ETIMEDOUT";
 }
 
-/** A provider failure as a route error. A 4xx (not auth) is the provider's answer → `conflict {reason}`. */
+/**
+ * A provider failure as a route error (never with the provider's message):
+ *   - not configured (no product id, an unsafe config) → 503 `not_configured`;
+ *   - `not_found` → 404 `not_found`;
+ *   - `rejected` (the provider's 4xx answer) where the caller names a decline reason (a plan change whose charge the
+ *     provider refused: a declined card, a payment that needs the member's action) → 409 `conflict {reason}`;
+ *   - anything else (timeout, rate limit, outage, our credentials refused, a bad answer) → 502 `upstream_unavailable
+ *     {kind, provider:"billing"}` (`kind` "timeout" for a timeout, else the caller's).
+ */
 export function providerError(err: unknown, kind: "error" | "timeout" | "refresh", declinedReason?: "payment_declined"): ApiError {
   if (err instanceof ApiError) return err;
-  if (err instanceof BillingNotConfiguredError) return new ApiError("not_configured", { message: "This plan is not available right now." });
-  const status = providerStatus(err);
-  if (declinedReason && status !== null && status >= 400 && status < 500 && status !== 401 && status !== 403 && status !== 404) {
-    return new ApiError("conflict", { message: providerMessage(err) ?? "The payment was declined.", details: { reason: declinedReason } });
+  if (err instanceof BillingNotConfiguredError) return new ApiError("not_configured", { message: "This plan is not available right now.", cause: err });
+  if (err instanceof BillingConfigError) return notConfigured(err);
+  if (err instanceof BillingProviderError) {
+    if (err.kind === "not_found") return new ApiError("not_found", { message: "Not found at our payment provider.", cause: err });
+    if (declinedReason && err.kind === "rejected") {
+      return new ApiError("conflict", { message: "The payment was declined. Nothing changed.", details: { reason: declinedReason }, cause: err });
+    }
   }
   return new ApiError("upstream_unavailable", {
     message: "Our payment provider did not answer. Nothing changed.",
     details: { kind: isTimeout(err) ? "timeout" : kind, provider: "billing" },
+    cause: err,
   });
 }
 
@@ -116,37 +149,65 @@ export async function membershipFromDb(deps: Pick<ActionDeps, "db" | "now" | "en
   return membershipViewOf(await readBillingRow(deps.db, userId), deps.now, deps.env);
 }
 
-export type Owned = { subscription: DodoSubscription; planKey: CurrentPlanKey; customerId: string };
+/** True when the viewer's row holds a lifetime purchase (granted or refunded): no subscription action applies. */
+export function isLifetimeViewer(viewer: Viewer): boolean {
+  return viewer.billing.row?.planInterval === LIFETIME_INTERVAL || viewer.billing.summary.planKey === "lifetime";
+}
+
+/** 409 `lifetime_member`: a lifetime purchase has nothing to switch, cancel, resume or pause. */
+export function lifetimeRefusal(): ApiError {
+  return new ApiError("conflict", { message: "A lifetime membership has no renewals to change.", details: { reason: "lifetime_member" } });
+}
+
+/**
+ * Links the provider customer to the member's row while it has none (and no other row holds it). Used only when the
+ * provider says the customer is ours (its external id is the member's referenceId).
+ */
+export async function linkBillingCustomer(db: Pick<Db, "$executeRaw">, userId: bigint, customerId: string, provider: string): Promise<boolean> {
+  const linked = await db.$executeRaw(
+    Prisma.sql`UPDATE users SET "billingCustomerId" = ${customerId}, "billingProvider" = COALESCE("billingProvider", ${provider})
+      WHERE id = ${userId} AND "billingCustomerId" IS NULL
+        AND NOT EXISTS (SELECT 1 FROM users o WHERE o."billingCustomerId" = ${customerId})`,
+  );
+  return linked === 1;
+}
+
+export type Owned = { subscription: SubscriptionSnapshot; planKey: CurrentPlanKey; customerId: string };
 
 /**
  * The viewer's subscription, fresh from the provider, proven to be theirs: its customer must be the one on the users
- * row (the email self-heal links it the first time, as P4's getOwnedSubscription did).
+ * row. A row without a customer yet links the subscription's customer when the provider names our reference for it.
  */
 export async function loadOwned(viewer: Viewer, deps: ActionDeps): Promise<Owned> {
+  if (isLifetimeViewer(viewer)) throw lifetimeRefusal();
   const subscriptionId = viewer.billing.subscriptionId;
-  if (!subscriptionId) throw new ApiError("not_found", { message: "You do not have a membership yet.", details: { reason: "no_subscription" } });
-  let subscription: DodoSubscription;
+  const noSubscription = () => new ApiError("not_found", { message: "You do not have a membership yet.", details: { reason: "no_subscription" } });
+  if (!subscriptionId) throw noSubscription();
+  let subscription: SubscriptionSnapshot;
   try {
     subscription = await deps.api.retrieveSubscription(subscriptionId);
   } catch (err) {
+    if (err instanceof BillingProviderError && err.kind === "not_found") throw noSubscription();
     throw providerError(err, "error");
   }
-  let customerId = viewer.billing.dodoCustomerId;
-  const subCustomer = subscription.customer?.customer_id ?? null;
-  if (!customerId && subCustomer && viewer.billing.email && subscription.customer.email.toLowerCase() === viewer.billing.email.toLowerCase()) {
-    const linked = await deps.db.$executeRaw(
-      Prisma.sql`UPDATE users SET "dodoCustomerId" = ${subCustomer} WHERE id = ${viewer.id} AND "dodoCustomerId" IS NULL`,
-    );
-    if (linked === 1) customerId = subCustomer;
+  let customerId = viewer.billing.billingCustomerId;
+  if (!customerId && subscription.customerId && subscription.customerRef === viewer.ref) {
+    if (await linkBillingCustomer(deps.db, viewer.id, subscription.customerId, deps.api.info.id)) customerId = subscription.customerId;
   }
-  if (!customerId || subCustomer !== customerId) {
+  if (!customerId || subscription.customerId !== customerId) {
     throw new ApiError("not_found", { message: "This membership is not linked to your account.", details: { reason: "no_subscription" } });
   }
   return {
     subscription,
     customerId,
-    planKey: resolvePlanFromProductId(subscription.product_id, getProductCatalog())?.planKey ?? null,
+    planKey: resolvePlanFromProductId(subscription.productId, getProductCatalog())?.planKey ?? null,
   };
+}
+
+/** Sync the Clerk claims after the response when a write changed the row. */
+function syncClaimsAfter(deps: Pick<ActionDeps, "after">, userId: bigint): void {
+  const sync = getRouteDeps().syncClaims;
+  deps.after(() => sync(userId));
 }
 
 /**
@@ -157,11 +218,8 @@ export async function loadOwned(viewer: Viewer, deps: ActionDeps): Promise<Owned
 export async function refreshAfterWrite(viewer: Viewer, subscriptionId: string, deps: ActionDeps): Promise<MembershipView> {
   try {
     const fresh = await deps.api.retrieveSubscription(subscriptionId);
-    const outcome = await applySubscriptionSnapshot(fresh, { source: "api", userId: viewer.id, eventTime: providerTimeOf(fresh), now: deps.now });
-    if (outcome.changed) {
-      const sync = getRouteDeps().syncClaims;
-      deps.after(() => sync(viewer.id));
-    }
+    const outcome = await applySubscriptionSnapshot(fresh, { source: "api", userId: viewer.id, now: deps.now });
+    if (outcome.changed) syncClaimsAfter(deps, viewer.id);
   } catch (err) {
     const membership = await membershipFromDb(deps, viewer.id);
     throw new ApiError("upstream_unavailable", {
@@ -186,7 +244,7 @@ export async function emitLocalChange(
   const { emitEntitlementChanged } = await import("./emit");
   await emitEntitlementChanged(userRef, {
     v: 1,
-    entitlement: entitlementOf(summary, { role: row.role, dodoCustomerId: row.dodoCustomerId, now, paywallEnabled: isPaywallEnabled() }),
+    entitlement: entitlementOf(summary, { role: row.role, billingCustomerId: row.billingCustomerId, now, paywallEnabled: isPaywallEnabled() }),
     subscriptionUpdatedAt: row.subscriptionUpdatedAt ? row.subscriptionUpdatedAt.toISOString() : null,
     cause,
   });
@@ -199,18 +257,43 @@ function isPastDue(status: string | null | undefined): boolean {
 // ── BIL-15 refresh (the P10 half) ────────────────────────────────────────────────────────────────────────────────
 export type RefreshOutcome = { membership: MembershipView; refreshed: boolean; changed: boolean };
 
+/** What one refresh read found at the provider. */
+type ProviderRead =
+  | { kind: "subscription"; snapshot: SubscriptionSnapshot }
+  | { kind: "order"; order: Awaited<ReturnType<BillingProvider["retrieveOrder"]>> }
+  | { kind: "none" };
+
 /**
- * BIL-15: retrieve the member's one subscription (or, without one, the customer's primary), apply it with the provider
- * object's own time, derive again. A provider failure answers 502 `{kind:"refresh"}` with the stored view.
+ * The provider's state of the viewer's membership: a lifetime row's order; else the row's own subscription; else the
+ * customer's primary subscription; else, without a customer on the row, the customer whose external id is the
+ * viewer's reference (linked to the row, never looked up by email) and its primary subscription.
+ */
+async function readMembershipAtProvider(viewer: Viewer, deps: ActionDeps): Promise<ProviderRead> {
+  const subscriptionId = viewer.billing.subscriptionId;
+  if (subscriptionId && viewer.billing.row?.planInterval === LIFETIME_INTERVAL) {
+    return { kind: "order", order: await deps.api.retrieveOrder(subscriptionId, { timeoutMs: RETRIEVE_TIMEOUT_MS }) };
+  }
+  if (subscriptionId) {
+    return { kind: "subscription", snapshot: await deps.api.retrieveSubscription(subscriptionId, { timeoutMs: RETRIEVE_TIMEOUT_MS }) };
+  }
+  let customerId = viewer.billing.billingCustomerId;
+  if (!customerId) {
+    const found = await deps.api.findCustomerByRef(viewer.ref, { timeoutMs: RETRIEVE_TIMEOUT_MS });
+    if (!found || !(await linkBillingCustomer(deps.db, viewer.id, found, deps.api.info.id))) return { kind: "none" };
+    customerId = found;
+  }
+  const primary = pickPrimarySubscription(await deps.api.listSubscriptions(customerId, { timeoutMs: RETRIEVE_TIMEOUT_MS }), deps.now);
+  return primary ? { kind: "subscription", snapshot: primary } : { kind: "none" };
+}
+
+/**
+ * BIL-15: read the member's membership at the provider (readMembershipAtProvider), apply it with the provider object's
+ * own time, derive again. A provider failure answers 502 `{kind:"refresh"}` with the stored view.
  */
 export async function refreshFromProvider(viewer: Viewer, deps: ActionDeps): Promise<RefreshOutcome> {
-  let snapshot: DodoSubscription | null = null;
+  let read: ProviderRead;
   try {
-    if (viewer.billing.subscriptionId) {
-      snapshot = await deps.api.retrieveSubscription(viewer.billing.subscriptionId);
-    } else if (viewer.billing.dodoCustomerId) {
-      snapshot = pickPrimarySubscription(await deps.api.listSubscriptions(viewer.billing.dodoCustomerId), deps.now) as DodoSubscription | null;
-    }
+    read = await readMembershipAtProvider(viewer, deps);
   } catch (err) {
     const membership = await membershipFromDb(deps, viewer.id);
     throw new ApiError("upstream_unavailable", {
@@ -220,14 +303,12 @@ export async function refreshFromProvider(viewer: Viewer, deps: ActionDeps): Pro
     });
   }
   let changed = false;
-  if (snapshot) {
-    const outcome = await applySubscriptionSnapshot(snapshot, { source: "api", userId: viewer.id, eventTime: providerTimeOf(snapshot), now: deps.now });
-    changed = outcome.changed;
-    if (changed) {
-      const sync = getRouteDeps().syncClaims;
-      deps.after(() => sync(viewer.id));
-    }
+  if (read.kind === "subscription") {
+    changed = (await applySubscriptionSnapshot(read.snapshot, { source: "api", userId: viewer.id, now: deps.now })).changed;
+  } else if (read.kind === "order") {
+    changed = (await applyLifetimeOrder(read.order, { source: "api", userId: viewer.id, now: deps.now })).changed;
   }
+  if (changed) syncClaimsAfter(deps, viewer.id);
   return { membership: await membershipFromDb(deps, viewer.id), refreshed: true, changed };
 }
 
@@ -242,13 +323,13 @@ function decide(owned: Owned, plan: PlanKey, now: Date) {
   if (isPlanChangeRejection(decision)) {
     throw new ApiError("conflict", { message: decision.message, details: { reason: decision.code } });
   }
-  if (owned.subscription.cancel_at_next_billing_date) {
+  if (owned.subscription.cancelAtPeriodEnd) {
     throw new ApiError("conflict", { message: "Resume your membership before changing plans.", details: { reason: "not_active" } });
   }
   // fix-r10 item 3: an active plan whose period end has passed (the renewal is not confirmed yet). A prorated upgrade
   // would credit nothing and charge the full new price beside the pending renewal; a switch at renewal would be dated
   // in the past. Refused until the renewal lands and the period moves on (outside a trial, which ends on its own date).
-  const periodEnd = owned.subscription.next_billing_date ? new Date(owned.subscription.next_billing_date).getTime() : NaN;
+  const periodEnd = owned.subscription.currentPeriodEnd?.getTime() ?? NaN;
   if (!isSubscriptionInTrial(owned.subscription, now) && Number.isFinite(periodEnd) && periodEnd < now.getTime()) {
     throw new ApiError("conflict", {
       message: "Plan changes open again once your renewal is confirmed.",
@@ -262,26 +343,22 @@ export async function changePlan(viewer: Viewer, plan: PlanKey, deps: ActionDeps
   const owned = await loadOwned(viewer, deps);
   const decision = decide(owned, plan, deps.now);
   const inTrial = isSubscriptionInTrial(owned.subscription, deps.now);
-  let paymentLink: string | null;
   try {
-    ({ paymentLink } = await deps.api.changePlan(owned.subscription.subscription_id, {
-      productId: getProductIdForPlan(decision.target),
-      billing: decision.prorationBillingMode,
-      effectiveAt: decision.effectiveAt,
-    }));
+    // An upgrade outside a trial charges the prorated difference now (a refused charge leaves the plan as it was);
+    // a downgrade or a trial switch takes effect at the period end.
+    await deps.api.changePlan(owned.subscription.subscriptionId, { productId: getProductIdForPlan(decision.target), timing: decision.timing });
   } catch (err) {
     throw providerError(err, "error", "payment_declined");
   }
-  const membership = await refreshAfterWrite(viewer, owned.subscription.subscription_id, deps);
+  const membership = await refreshAfterWrite(viewer, owned.subscription.subscriptionId, deps);
   const target = BILLING_PLANS[decision.target].label.toLowerCase();
-  const message = paymentLink
-    ? "Complete the payment to finish switching plans."
-    : decision.kind === "downgrade"
-      ? `You will switch to the ${target} plan on your next renewal date.`
-      : `You are now on the ${target} plan.`;
-  const from = owned.planKey === "monthly" || owned.planKey === "yearly" ? owned.planKey : "legacy";
+  const message =
+    decision.kind === "downgrade" ? `You will switch to the ${target} plan on your next renewal date.` : `You are now on the ${target} plan.`;
+  // Only monthly ↔ yearly reach here (lifetime is refused earlier; a product outside the catalogue reads as monthly).
+  const from = owned.planKey === "yearly" ? "yearly" : "monthly";
   deps.after(() => captureMembershipEvent("plan_switch_confirmed", { from, to: decision.target, kind: decision.kind, trial: inTrial, amountCents: null }, viewer.ref));
-  return { membership, message, change: decision.kind, paymentLink };
+  // The provider charges the saved card itself: no confirmation link.
+  return { membership, message, change: decision.kind, paymentLink: null };
 }
 
 export type PreviewResult = {
@@ -290,56 +367,46 @@ export type PreviewResult = {
   estimate: { amountCents: number; currency: "USD"; effectiveAt: string } | null;
 };
 
-/** BIL-8: a downgrade or a trial switch charges nothing today (no provider call); an upgrade asks the provider (4 s). */
+/** The local estimate of an upgrade charged now (proration-estimate.ts), or null when nothing is charged today. */
+export function upgradeEstimate(owned: Pick<Owned, "subscription">, decision: { target: PlanKey; timing: "now" | "period_end" }, now: Date): PreviewResult["estimate"] {
+  const periodEnd = owned.subscription.currentPeriodEnd;
+  const resolved = resolvePlanFromProductId(owned.subscription.productId, getProductCatalog());
+  const interval = resolved?.interval ?? owned.subscription.interval;
+  if (decision.timing !== "now" || !periodEnd || !resolved || !interval) return null;
+  const e = estimateProration({
+    targetPriceCents: BILLING_PLANS[decision.target].priceCents,
+    currentPriceCents: resolved.priceCents,
+    currentInterval: interval,
+    periodEnd,
+    now,
+  });
+  return { amountCents: Math.max(0, e.estimateCents), currency: "USD", effectiveAt: now.toISOString() };
+}
+
+/**
+ * BIL-8: the provider has no exact preview (`capabilities.planChangePreview` false), so the answer is always
+ * `preview: null` with our local estimate for an upgrade charged now (the modal's existing `preview_unavailable`
+ * path); a downgrade or a trial switch charges nothing today (`estimate: null`). No provider write.
+ */
 export async function previewPlanChange(viewer: Viewer, plan: PlanKey, deps: ActionDeps): Promise<PreviewResult> {
   const owned = await loadOwned(viewer, deps);
   const decision = decide(owned, plan, deps.now);
-  const periodEnd = owned.subscription.next_billing_date ? new Date(owned.subscription.next_billing_date) : null;
-  const currentPrice = resolvePlanFromProductId(owned.subscription.product_id, getProductCatalog())?.priceCents ?? null;
-  const interval = owned.subscription.payment_frequency_interval === "Year" ? "year" : "month";
-  const estimate =
-    decision.prorationBillingMode === "prorated_immediately" && periodEnd && currentPrice !== null
-      ? (() => {
-          const e = estimateProration({
-            targetPriceCents: BILLING_PLANS[decision.target].priceCents,
-            currentPriceCents: currentPrice,
-            currentInterval: interval,
-            periodEnd,
-            now: deps.now,
-          });
-          return { amountCents: e.estimateCents, currency: "USD" as const, effectiveAt: deps.now.toISOString() };
-        })()
-      : null;
-  if (decision.prorationBillingMode === "do_not_bill") return { preview: null, change: decision.kind, estimate: null };
-  let raw;
-  try {
-    raw = await deps.api.previewPlanChange(
-      owned.subscription.subscription_id,
-      { productId: getProductIdForPlan(decision.target), billing: decision.prorationBillingMode, effectiveAt: decision.effectiveAt },
-      { timeoutMs: PREVIEW_TIMEOUT_MS },
-    );
-  } catch (err) {
-    throw providerError(err, "timeout");
-  }
-  const catalog = getProductCatalog();
-  const preview = mapPlanChangePreview(raw, (productId) => {
-    const r = resolvePlanFromProductId(productId, catalog);
-    return { planKey: r?.planKey ?? null, interval: r?.interval ?? null, priceCents: r?.priceCents ?? null };
-  });
-  return { preview, change: decision.kind, estimate };
+  return { preview: null, change: decision.kind, estimate: upgradeEstimate(owned, decision, deps.now) };
 }
 
 export async function cancelPlanChange(viewer: Viewer, deps: ActionDeps): Promise<{ membership: MembershipView }> {
   const owned = await loadOwned(viewer, deps);
-  if (!owned.subscription.scheduled_change) {
+  // The provider says whether a change is scheduled; when its snapshot does not say, the row's copy decides.
+  const scheduled = owned.subscription.scheduledChange !== undefined ? !!owned.subscription.scheduledChange : !!viewer.billing.row?.scheduledPlanKey;
+  if (!scheduled) {
     throw new ApiError("conflict", { message: "No plan change is scheduled.", details: { reason: "no_scheduled_change" } });
   }
   try {
-    await deps.api.cancelPlanChange(owned.subscription.subscription_id);
+    await deps.api.cancelPlanChange(owned.subscription.subscriptionId);
   } catch (err) {
     throw providerError(err, "error");
   }
-  const membership = await refreshAfterWrite(viewer, owned.subscription.subscription_id, deps);
+  const membership = await refreshAfterWrite(viewer, owned.subscription.subscriptionId, deps);
   deps.after(() => captureMembershipEvent("scheduled_change_cancelled", {}, viewer.ref));
   return { membership };
 }
@@ -354,11 +421,11 @@ export async function cancelMembership(
 ): Promise<{ membership: MembershipView; message: string }> {
   const owned = await loadOwned(viewer, deps);
   const s = owned.subscription;
-  if (s.cancel_at_next_billing_date) throw new ApiError("conflict", { message: "Your membership is already set to end.", details: { reason: "already_cancelling" } });
-  if (ENDED.has(String(s.status))) throw new ApiError("conflict", { message: "This membership has already ended.", details: { reason: "ended" } });
-  const comment = body.comment?.trim() || undefined;
+  if (s.cancelAtPeriodEnd) throw new ApiError("conflict", { message: "Your membership is already set to end.", details: { reason: "already_cancelling" } });
+  if (ENDED.has(s.status)) throw new ApiError("conflict", { message: "This membership has already ended.", details: { reason: "ended" } });
+  const comment = body.comment?.trim() || null;
   try {
-    await deps.api.scheduleCancel(s.subscription_id, { feedback: body.feedback, comment });
+    await deps.api.scheduleCancel(s.subscriptionId, { reason: body.feedback, comment });
   } catch (err) {
     throw providerError(err, "error");
   }
@@ -370,10 +437,10 @@ export async function cancelMembership(
     actorKind: "USER",
     actorUserId: viewer.id,
     targetType: "subscription",
-    targetId: s.subscription_id,
+    targetId: s.subscriptionId,
     meta: { trial, reason: body.feedback },
   });
-  const fresh = await refreshAfterWrite(viewer, s.subscription_id, deps);
+  const fresh = await refreshAfterWrite(viewer, s.subscriptionId, deps);
   const membership = fresh.state === "cancelling" ? { ...fresh, cancelledAt: deps.now.toISOString() } : fresh;
   deps.after(() =>
     captureMembershipEvent("cancel_confirmed", { reason: body.feedback, hasComment: !!comment, trial, offerShown: body.offerShown }, viewer.ref),
@@ -385,20 +452,21 @@ export async function cancelMembership(
 }
 
 export async function resumeMembership(viewer: Viewer, what: "cancellation" | "pause", deps: ActionDeps): Promise<{ membership: MembershipView; message: string }> {
+  if (isLifetimeViewer(viewer)) throw lifetimeRefusal();
   if (what === "pause") return unpause(viewer, deps);
   const owned = await loadOwned(viewer, deps);
   const s = owned.subscription;
-  if (ENDED.has(String(s.status)) && !s.cancel_at_next_billing_date) {
+  if (ENDED.has(s.status) && !s.cancelAtPeriodEnd) {
     throw new ApiError("conflict", { message: "This membership has already ended. Start a new plan from the pricing page.", details: { reason: "ended" } });
   }
-  if (!s.cancel_at_next_billing_date) throw new ApiError("conflict", { message: "Your membership is not set to end.", details: { reason: "nothing_to_resume" } });
+  if (!s.cancelAtPeriodEnd) throw new ApiError("conflict", { message: "Your membership is not set to end.", details: { reason: "nothing_to_resume" } });
   const wasTrial = isSubscriptionInTrial(s, deps.now);
   try {
-    await deps.api.undoScheduledCancel(s.subscription_id);
+    await deps.api.undoScheduledCancel(s.subscriptionId);
   } catch (err) {
     throw providerError(err, "error");
   }
-  const membership = await refreshAfterWrite(viewer, s.subscription_id, deps);
+  const membership = await refreshAfterWrite(viewer, s.subscriptionId, deps);
   deps.after(() => captureMembershipEvent("membership_resumed", { from: wasTrial ? "trial_cancelled" : "cancelling" }, viewer.ref));
   return { membership, message: wasTrial ? "Trial kept." : "Membership resumed." };
 }
@@ -414,7 +482,7 @@ export async function pauseMembership(viewer: Viewer, months: number, deps: Acti
   if (off) throw off;
   const owned = await loadOwned(viewer, deps);
   // The decision runs on the provider's state applied to the row (§8.4 step 1).
-  await applySubscriptionSnapshot(owned.subscription, { source: "api", userId: viewer.id, eventTime: providerTimeOf(owned.subscription), now: deps.now });
+  await applySubscriptionSnapshot(owned.subscription, { source: "api", userId: viewer.id, now: deps.now });
   const row = await readBillingRow(deps.db, viewer.id);
   const view = membershipViewOf(row, deps.now, deps.env);
   const decision = decidePause(view, { lastPausedAt: row.lastPausedAt ?? null, currentPeriodEnd: row.currentPeriodEnd }, deps.now);
@@ -425,7 +493,7 @@ export async function pauseMembership(viewer: Viewer, months: number, deps: Acti
   // Step 2 (defer): the provider's next charge moves to `until`; under `provider` the start edge pauses there.
   if (mode === "defer") {
     try {
-      await deps.api.deferRenewal(owned.subscription.subscription_id, decision.newNextBillingDate);
+      await deps.api.deferRenewal(owned.subscription.subscriptionId, decision.newNextBillingDate);
     } catch (err) {
       throw providerError(err, "error");
     }
@@ -501,26 +569,37 @@ async function unpause(viewer: Viewer, deps: ActionDeps): Promise<{ membership: 
 }
 
 // ── BIL-13 payment method, BIL-14 portal ─────────────────────────────────────────────────────────────────────────
+/** The absolute return URL of a provider page: this request's origin (dev, prod, a test build), else the site URL. */
+function returnUrlOf(path: string, origin?: string | null): string {
+  return origin ? `${origin}${path}` : appUrl(path);
+}
+
 /**
- * BIL-13. The return URL is this request's own origin (the deployment the member is on: dev, prod, a test build), else
- * the configured site URL.
+ * BIL-13. The card is updated in the provider's portal (`capabilities.paymentMethodUpdate` "portal"): a portal session
+ * for the member's own customer that returns to `/settings/membership?payment=updated` (the page then makes one
+ * `POST /api/billing/refresh`). No expiry is reported (null).
  */
 export async function paymentMethodLink(viewer: Viewer, deps: ActionDeps, origin?: string | null): Promise<{ paymentLink: string; expiresOn: string | null }> {
-  const owned = await loadOwned(viewer, deps);
-  const returnUrl = origin ? `${origin}${PAYMENT_RETURN_PATH}` : appUrl(PAYMENT_RETURN_PATH);
+  const customerId = viewer.billing.billingCustomerId;
+  if (!customerId) throw new ApiError("not_found", { message: "You do not have a membership yet.", details: { reason: "no_subscription" } });
   try {
-    const link = await deps.api.paymentMethodUpdateLink(owned.subscription.subscription_id, returnUrl);
-    return { paymentLink: link.paymentLink, expiresOn: link.expiresOn ? new Date(link.expiresOn).toISOString() : null };
+    const { url } = await deps.api.portalSession(customerId, returnUrlOf(PAYMENT_RETURN_PATH, origin));
+    return { paymentLink: url, expiresOn: null };
   } catch (err) {
     throw providerError(err, "error");
   }
 }
 
-export async function portalUrl(viewer: Viewer, api: BillingProviderApi): Promise<string> {
-  const customerId = viewer.billing.dodoCustomerId;
+/**
+ * BIL-14: a portal session for the viewer's own customer (from the users row, never the request). The return URL is an
+ * allow-listed path on our origin (`returnPath` when it is one, else the membership page).
+ */
+export async function portalUrl(viewer: Viewer, api: BillingProvider, options: { origin?: string | null; returnPath?: string | null } = {}): Promise<string> {
+  const customerId = viewer.billing.billingCustomerId;
   if (!customerId) throw new ApiError("not_found", { message: "There is no billing account yet.", details: { reason: "no_customer" } });
+  const path = safeActivationPath(options.returnPath) ?? MEMBERSHIP_PATH;
   try {
-    return (await api.portalSession(customerId)).url;
+    return (await api.portalSession(customerId, returnUrlOf(path, options.origin))).url;
   } catch (err) {
     throw providerError(err, "error");
   }
@@ -543,10 +622,12 @@ export async function applyPauseEdge(userRef: string, edge: "start" | "end", dep
     // Cancelled or already cleared by a renewal: nothing to do.
     return { state: membershipViewOf(row, deps.now, deps.env).state };
   }
+  // A lifetime purchase has no subscription at the provider (its subscriptionId is an order): only the local window.
+  const subscriptionId = row.planInterval === LIFETIME_INTERVAL ? null : row.subscriptionId;
   if (edge === "start") {
-    if (mode === "provider" && row.subscriptionId) {
+    if (mode === "provider" && subscriptionId) {
       try {
-        await deps.api.setProviderPause(row.subscriptionId, true);
+        await deps.api.setProviderPause(subscriptionId, true);
       } catch (err) {
         throw providerError(err, "error");
       }
@@ -555,11 +636,11 @@ export async function applyPauseEdge(userRef: string, edge: "start" | "end", dep
     await emitLocalChange(deps.db, userId, userRef, deps.now, "pause_start");
     return { state: membershipViewOf(row, deps.now, deps.env).state };
   }
-  if (row.subscriptionId) {
+  if (subscriptionId) {
     try {
-      if (mode === "provider") await deps.api.setProviderPause(row.subscriptionId, false);
-      const fresh = await deps.api.retrieveSubscription(row.subscriptionId);
-      await applySubscriptionSnapshot(fresh, { source: "api", userId, eventTime: providerTimeOf(fresh), now: deps.now });
+      if (mode === "provider") await deps.api.setProviderPause(subscriptionId, false);
+      const fresh = await deps.api.retrieveSubscription(subscriptionId, { timeoutMs: RETRIEVE_TIMEOUT_MS });
+      await applySubscriptionSnapshot(fresh, { source: "api", userId, now: deps.now });
     } catch (err) {
       throw providerError(err, "refresh");
     }
@@ -572,14 +653,14 @@ export async function applyPauseEdge(userRef: string, edge: "start" | "end", dep
 
 /** INT-P3: the member's current email on the provider's customer. */
 export async function syncCustomerEmail(userRef: string, deps: Pick<ActionDeps, "api" | "db">): Promise<{ status: "done" | "skipped" }> {
-  const rows = await deps.db.$queryRaw<{ email: string | null; dodoCustomerId: string | null }[]>(
-    Prisma.sql`SELECT email, "dodoCustomerId" FROM users WHERE "referenceId" = ${userRef}`,
+  const rows = await deps.db.$queryRaw<{ email: string | null; billingCustomerId: string | null }[]>(
+    Prisma.sql`SELECT email, "billingCustomerId" FROM users WHERE "referenceId" = ${userRef}`,
   );
   const row = rows[0];
   if (!row) throw new ApiError("not_found", { message: "No such member." });
-  if (!row.dodoCustomerId || !row.email) return { status: "skipped" };
+  if (!row.billingCustomerId || !row.email) return { status: "skipped" };
   try {
-    await deps.api.updateCustomerEmail(row.dodoCustomerId, row.email);
+    await deps.api.updateCustomerEmail(row.billingCustomerId, row.email);
   } catch (err) {
     throw providerError(err, "error");
   }

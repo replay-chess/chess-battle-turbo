@@ -1,6 +1,7 @@
 import "server-only";
-import type { PlanKey, ProductCatalog, ResolvedPlan } from "./plans";
-import { BILLING_PLANS, E2E_FIXTURE_PRODUCT_ID, resolvePlanFromProductId } from "./plans";
+import type { ProductCatalog, ProductKey, ResolvedPlan } from "./plans";
+import { E2E_FIXTURE_PRODUCT_ID, resolvePlanFromProductId } from "./plans";
+import { configuredProductIds } from "./providers";
 
 /**
  * Product id stored on the entitled E2E fixture rows (defined in plans.ts so the pure resolver can
@@ -28,28 +29,17 @@ export function isNonProdApp(
 export type CatalogWithFixtures = ProductCatalog & { fixtures: readonly string[] };
 
 /**
- * Dodo Payments product IDs, read from the server environment.
- *
- * - DODO_PRODUCT_ID_MONTHLY: Coaching plan billed monthly ($4.99)
- * - DODO_PRODUCT_ID_YEARLY:  Coaching plan billed yearly ($50)
- * - DODO_LEGACY_PLAYER_PRODUCT_ID: the original $8/mo product, kept so
- *   existing subscribers stay recognized. NEXT_PUBLIC_DODO_PLAYER_PRODUCT_ID
- *   is accepted as a fallback for deployments that still set it.
- * - `fixtures`: `e2e-fixture` outside production, empty in production (where a
- *   fixture id is refused and reported through `onFixtureRefused`).
- *
- * Create the products with `pnpm --filter web dodo:setup-products`.
+ * The provider product ids of the catalogue, from the billing provider adapter (its own env names; see
+ * lib/billing/providers/<name>/env.ts). `fixtures`: `e2e-fixture` outside production, empty in production (where a
+ * fixture id is refused and reported through `onFixtureRefused`). Create the products with the adapter's setup script
+ * (scripts/billing/).
  */
 export function getProductCatalog(nonProd: boolean = isNonProdApp()): CatalogWithFixtures {
-  const legacy = [
-    process.env.DODO_LEGACY_PLAYER_PRODUCT_ID,
-    process.env.NEXT_PUBLIC_DODO_PLAYER_PRODUCT_ID,
-  ].filter((id): id is string => Boolean(id));
-
+  const ids = configuredProductIds();
   return {
-    monthly: process.env.DODO_PRODUCT_ID_MONTHLY ?? null,
-    yearly: process.env.DODO_PRODUCT_ID_YEARLY ?? null,
-    legacy,
+    monthly: ids.monthly,
+    yearly: ids.yearly,
+    lifetime: ids.lifetime,
     fixtures: nonProd ? [E2E_FIXTURE_PRODUCT_ID] : [],
     ...(nonProd ? {} : { onFixtureRefused: warnFixtureInProduction }),
   };
@@ -86,16 +76,13 @@ export function resolveCatalogPlan(
 }
 
 export class BillingNotConfiguredError extends Error {
-  constructor(planKey: PlanKey) {
-    super(
-      `No Dodo product configured for the ${BILLING_PLANS[planKey].label.toLowerCase()} plan. ` +
-        `Set DODO_PRODUCT_ID_${planKey.toUpperCase()} (run pnpm --filter web dodo:setup-products).`,
-    );
+  constructor(planKey: ProductKey) {
+    super(`No billing product configured for the ${planKey} plan (see the billing provider adapter's env file).`);
     this.name = "BillingNotConfiguredError";
   }
 }
 
-export function getProductIdForPlan(planKey: PlanKey): string {
+export function getProductIdForPlan(planKey: ProductKey): string {
   const catalog = getProductCatalog();
   const productId = catalog[planKey];
   if (!productId) {

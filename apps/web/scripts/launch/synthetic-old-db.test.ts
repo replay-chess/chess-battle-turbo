@@ -85,7 +85,10 @@ describe("synthetic-old-db dataset", () => {
     assert.ok(uniq(ds.user_stats, "userId"));
     for (const t of INSERT_ORDER) assert.ok(uniq(ds[t] as Row[], "id") && uniq(ds[t] as Row[], "referenceId"), `${t} ids`);
     const subs = ds.users.filter((u) => u.subscriptionId !== null);
-    assert.ok(uniq(subs, "subscriptionId") && uniq(ds.users.filter((u) => u.dodoCustomerId !== null), "dodoCustomerId"));
+    assert.ok(uniq(subs, "subscriptionId"));
+    const customers = ds.oldCustomers.map((c) => c.customer);
+    assert.equal(new Set(customers).size, customers.length, "old provider customer ids are unique");
+    assert.equal(new Set(ds.oldCustomers.map((c) => c.id)).size, ds.oldCustomers.length, "one old customer id per user");
     const tp = new Set(ds.tournament_participants.map((p) => `${p.tournamentId}:${p.userId}`));
     assert.equal(tp.size, ds.tournament_participants.length, "one participant row per (tournament, user)");
   });
@@ -125,12 +128,17 @@ describe("synthetic-old-db dataset", () => {
     const roles = ds.users.filter((u) => u.role === "ADMIN").length;
     assert.equal(roles, 3);
     assert.equal(ds.users.filter((u) => ["CHESS_BOT_001", "DEMO_PLAYER_001"].includes(String(u.code))).length, 2);
-    const legacy = ds.users.filter((u) => u.subscriptionProductId === SYNTHETIC_PRODUCTS.legacy);
-    assert.ok(legacy.length >= 4, "legacy $8 subscribers");
+    assert.ok(ds.users.some((u) => u.subscriptionProductId === SYNTHETIC_PRODUCTS.yearly), "yearly subscribers");
     assert.ok(ds.users.some((u) => u.trialStartedAt !== null && (u.trialEndsAt as Date) > ANCHOR), "an active trial");
-    assert.ok(ds.users.some((u) => u.subscriptionStatus === "cancelled" && u.cancelAtPeriodEnd === true));
-    assert.equal(ds.provider.length, ds.users.filter((u) => u.subscriptionId !== null).length);
+    assert.ok(ds.users.some((u) => u.subscriptionStatus === "active" && u.cancelAtPeriodEnd === true), "a scheduled cancellation");
+    assert.ok(ds.users.some((u) => u.subscriptionStatus === "past_due"), "a grace state");
+    // The provider view holds every live subscription; the ended ones are gone there.
+    assert.equal(ds.provider.length + (ds.shapes.ended_at_provider ?? 0), ds.users.filter((u) => u.subscriptionId !== null).length);
+    assert.equal(ds.shapes.ended_at_provider, 3);
     assert.equal(ds.shapes.provider_differences, 2);
+    const refs = new Set(ds.users.map((u) => u.referenceId));
+    for (const p of ds.provider) assert.ok(refs.has(p.customerRef), "the provider customer is the member (external id = referenceId)");
+    assert.ok(ds.provider.some((p) => p.state === "trialing") && ds.provider.some((p) => p.state === "past_due"));
   });
 
   it("reproduces the §12.4 legacy shapes, judged by P2's own play-columns rules", () => {

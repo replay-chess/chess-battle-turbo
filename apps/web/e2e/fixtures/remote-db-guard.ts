@@ -9,7 +9,7 @@
 // or cannot be parsed. Unset or empty values are fine (no database).
 //
 // Opt-in: E2E_ALLOW_REMOTE_DB=1 lets a run use a remote database ON PURPOSE: the workflows that test the deployed dev
-// site (post-deploy-dev.yml, nightly.yml neon-suspend / dev-smoke / dodo-hosted) and an owner's deliberate run against
+// site (post-deploy-dev.yml, nightly.yml neon-suspend / dev-smoke / provider-hosted) and an owner's deliberate run against
 // the Neon dev branch. It is never set by an env file of the repo or by a local harness. The error never prints a URL,
 // a host or a password: only the variable names.
 export const REMOTE_DB_OPT_IN = "E2E_ALLOW_REMOTE_DB";

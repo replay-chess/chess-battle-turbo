@@ -1,6 +1,6 @@
 // /checkout/activating (phase-04 plan 4.9, 5.4, 8.5): where every non-onboarding checkout returns
-// (`?redirect_url=…&checkout=success&source=…&plan=…`, Dodo adds `subscription_id`, `status`, `email`). First paint is
-// RSC: getActivation(viewer, params, {dodo: false}) (the database only; it never sets cookies, D4-29) seeds
+// (`?redirect_url=…&checkout=success&source=…&plan=…`, the billing provider appends its `checkout_id`). First paint is
+// RSC: getActivation(viewer, params, {provider: false}) (the database only; it never sets cookies, D4-29) seeds
 // `qk.billing.activation(key)`, and the viewer seeds `qk.me()`. The client then polls BIL-2 and listens for
 // `entitlement:changed`. The destination is the checked `redirect_url` (or /games), or /onboarding for a viewer who
 // has not finished setup; never this page itself.
@@ -30,19 +30,21 @@ function one(v: string | string[] | undefined, max: number): string | undefined 
   return s && s.length <= max ? s : undefined;
 }
 
+/** The provider's checkout id, only in the contract's shape (ActivationQuery: ≤ 80, [A-Za-z0-9_-]); else ignored. */
+function checkoutIdParam(v: string | string[] | undefined): string | undefined {
+  const s = one(v, 80);
+  return s && /^[A-Za-z0-9_-]+$/.test(s) ? s : undefined;
+}
+
 export default async function CheckoutActivatingPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const viewer = await getViewer();
   if (!viewer) redirect(`/sign-in?redirect_url=${encodeURIComponent("/checkout/activating")}`);
 
-  const params: ActivationQuery = {
-    subscription_id: one(sp.subscription_id, 80),
-    session_id: one(sp.session_id, 80),
-    status: one(sp.status, 32),
-  };
+  const params: ActivationQuery = { checkout_id: checkoutIdParam(sp.checkout_id) };
   const now = await requestNow();
-  const [initial, flags] = await Promise.all([getActivation(viewer, params, { dodo: false, now }), getFlags(viewer)]);
-  const isReturn = one(sp.checkout, 16) === "success" || !!params.subscription_id || !!params.session_id || !!params.status;
+  const [initial, flags] = await Promise.all([getActivation(viewer, params, { provider: false, now }), getFlags(viewer)]);
+  const isReturn = one(sp.checkout, 16) === "success" || !!params.checkout_id;
   const destination = activationDestination(one(sp.redirect_url, 512), viewer.user.onboarded);
   const planParam = one(sp.plan, 16);
 

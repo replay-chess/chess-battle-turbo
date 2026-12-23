@@ -18,13 +18,9 @@ export const PAUSE_COOLDOWN_DAYS = 365;
 export const PAUSE_MODES = ["defer", "provider", "off"] as const satisfies readonly PauseMode[];
 export type { PauseMode };
 
-/**
- * Reads `PAUSE_MODE`; anything unknown is the default `defer`. The plan's original value `dodo` (§8.4 fallback) is
- * read as its provider-neutral name `provider`.
- */
+/** Reads `PAUSE_MODE`; anything unknown is the default `defer`. */
 export function parsePauseMode(raw: string | null | undefined): PauseMode {
   const value = raw?.trim().toLowerCase() ?? "";
-  if (value === "dodo") return "provider";
   return (PAUSE_MODES as readonly string[]).includes(value) ? (value as PauseMode) : "defer";
 }
 
@@ -37,7 +33,7 @@ export type PauseViewState =
   | "cancelling"
   | "switching"
   | "past_due"
-  | "legacy"
+  | "lifetime"
   | "expired"
   | "free"
   | "paused";
@@ -96,13 +92,13 @@ export function pausedRecently(lastPausedAt: Date | null, now: Date): boolean {
   return !!lastPausedAt && now.getTime() - lastPausedAt.getTime() < PAUSE_COOLDOWN_DAYS * DAY_MS;
 }
 
-/** The states a pause can start from. */
-const PAUSABLE: ReadonlySet<PauseViewState> = new Set(["active", "active_yearly", "legacy"]);
+/** The states a pause can start from (a subscription; never `lifetime`, which has nothing to pause). */
+const PAUSABLE: ReadonlySet<PauseViewState> = new Set(["active", "active_yearly"]);
 
 /**
  * `pauseEligible` (§8.1): a paid, not-cancelling membership that has not paused in the last 365 days, while pausing
- * is switched on. `knownProduct` is false for a subscription on a product we do not sell (shown as `legacy`, §4.17:
- * the pause offer is hidden for "legacy with an unknown product").
+ * is switched on. `knownProduct` is false for a subscription on a product we do not sell (§4.17: the pause offer is
+ * hidden for an unknown product).
  */
 export function isPauseEligible(input: {
   state: PauseViewState;

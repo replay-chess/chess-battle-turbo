@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, CreditCard, LifeBuoy } from "lucide-react";
-import { PLAN_NAME, describePlanPrice } from "@/lib/billing/plans";
+import { LIFETIME_PRODUCT, PLAN_NAME, describePlanPrice } from "@/lib/billing/plans";
 import { SUPPORT_EMAIL, formatBillingDate, periodEndPassed, renewalLabel, RENEWAL_BEING_CONFIRMED, trialMembershipCopy } from "@/lib/billing/copy";
 import type { StoreSubscription } from "@/lib/stores/useUserStore";
 
@@ -9,8 +9,8 @@ type Badge = { label: string; tone: "active" | "warning" };
 
 function badgeFor(subscription: StoreSubscription | null): Badge {
   const status = subscription?.subscription?.status ?? subscription?.status ?? null;
-  // Dodo keeps a period-end cancellation `active`; a subscription that is
-  // already `cancelled` without a scheduled cancel was ended immediately.
+  // The billing provider keeps a period-end cancellation `active`; a subscription
+  // that is already `cancelled` without a scheduled cancel was ended immediately.
   if (status === "cancelled" && !subscription?.cancelAtPeriodEnd) {
     return { label: "Ended", tone: "warning" };
   }
@@ -52,15 +52,20 @@ export function MembershipCard({
   });
   const baseBadge = badgeFor(subscription);
   const badge: Badge = trialCopy ? { label: trialCopy.badge, tone: "active" } : baseBadge;
-  const priceLabel =
-    details?.priceCents && details.interval
+  // The lifetime purchase (DESIGN "Lifetime"): paid once, no interval, nothing renews.
+  const lifetime = details?.planKey === "lifetime" && baseBadge.label !== "Ended";
+  const priceLabel = lifetime
+    ? describePlanPrice({ interval: null, priceCents: details?.priceCents ?? LIFETIME_PRODUCT.priceCents })
+    : details?.priceCents && details.interval
       ? describePlanPrice({ interval: details.interval, priceCents: details.priceCents })
       : null;
   const periodEnd = details?.nextBillingDate ?? subscription?.currentPeriodEnd ?? null;
   const ended = baseBadge.label === "Ended";
   // An immediate cancel still carries a future next_billing_date, so never
   // present that date as an access date once the plan has ended.
-  const dateLabel = trialCopy
+  const dateLabel = lifetime
+    ? "Access"
+    : trialCopy
     ? trialCopy.dateLabel
     : ended
       ? "Access"
@@ -69,7 +74,9 @@ export function MembershipCard({
           ? "Access"
           : "Access until"
         : renewalLabel(periodEnd);
-  const dateValue = trialCopy
+  const dateValue = lifetime
+    ? "For life"
+    : trialCopy
     ? trialCopy.dateValue
     : ended
       ? "Ended"
@@ -123,14 +130,14 @@ export function MembershipCard({
               {priceLabel}
             </p>
           )}
-          {details?.interval && (
+          {lifetime || details?.interval ? (
             <p
               style={{ fontFamily: "'Geist', sans-serif" }}
               className="text-xs text-cb-text-muted mt-2"
             >
-              {details.interval === "year" ? "Billed yearly" : "Billed monthly"}
+              {lifetime ? "Paid once · yours for life" : details?.interval === "year" ? "Billed yearly" : "Billed monthly"}
             </p>
-          )}
+          ) : null}
         </div>
 
         {/* Status strip */}
@@ -189,7 +196,7 @@ export function MembershipCard({
             style={{ fontFamily: "'Geist', sans-serif" }}
             className="text-xs text-cb-text-muted"
           >
-            Update payment, view invoices, cancel
+            {lifetime ? "View your receipt and billing details" : "Update payment, view invoices, cancel"}
           </p>
         </a>
         <a

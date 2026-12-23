@@ -5,7 +5,7 @@
 //   - /home (signed out, and as member A signed in through Clerk's development instance) → the maintenance page:
 //     status 503 + `x-rc-maintenance: 1` + Retry-After, URL unchanged, countdown, bar, footnote; no indexing;
 //   - /, /pricing, /sign-in stay up (200, no maintenance header);
-//   - POST /api/webhook/dodo-payments reaches its handler: an unsigned delivery is 400/401, never 503; health and the
+//   - POST /api/webhook/billing reaches its handler: a badly signed delivery is 400/401, never 503; health and the
 //     notice itself answer; a non-exempt public API (/api/openings) and member A's GET /api/me answer 503 maintenance
 //     with `details.notice` and Retry-After;
 //   - /maintenance itself (direct) renders the same page with 200;
@@ -154,8 +154,8 @@ test.describe("maintenance window (S20) @p11", () => {
   });
 
   test("APIs: webhooks reach their handler, health and the notice answer, gated APIs say 503 maintenance", async ({ request, site }) => {
-    const hook = await request.post(`${site.baseURL}/api/webhook/dodo-payments`, {
-      data: JSON.stringify({ type: "payment.succeeded", data: {} }),
+    const hook = await request.post(`${site.baseURL}/api/webhook/billing`, {
+      data: JSON.stringify({ type: "order.paid", data: {} }),
       headers: { "content-type": "application/json", "webhook-id": "msg_maint", "webhook-timestamp": String(Math.floor(Date.now() / 1000)), "webhook-signature": "v1,AAAA" },
     });
     expect([400, 401]).toContain(hook.status());

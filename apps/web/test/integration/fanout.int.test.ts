@@ -1,13 +1,13 @@
 /**
  * Phase-04 plan 12.2 (`fanout.int.test.ts`; 8.5.4, 7.5.3, AP-06) on a real Postgres after `prisma migrate deploy`,
- * through the Dodo webhook route with signed test deliveries:
+ * through the billing webhook route with deliveries signed by the in-memory provider:
  *
- *   subscription.active (trial) for a user with a waiting import run → the run and its account QUEUED, the
+ *   a trialing subscription snapshot for a user with a waiting import run → the run and its account QUEUED, the
  *   IMPORT_SYNC job inserted at IMPORT_SYNC_INITIAL, the worker kicked, `entitlement:changed` sent to a fake
  *   /internal/emit with `{v: 1, targets: [{userRef}], …}`, the trial-ledger row written (email + every handle), the
  *   pending checkout cleared, `trial_started`;
  *   the same delivery again → `duplicate`, no second job, no second emit;
- *   a stale snapshot (an older event time than the stored subscriptionSourceAt) → the CAS writes nothing and NO fan-out
+ *   a stale snapshot (an older provider time than the stored subscriptionSourceAt) → the CAS writes nothing and NO fan-out
  *   runs;
  *   trialing → paid (the first charge) → the analysis backlog released once at BACKLOG priority; a later renewal
  *   releases nothing more;
@@ -19,14 +19,15 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { JOB_PRIORITY } from "@repo/contracts/internal/jobs";
-import { billingWorld, dodoSubscription, installFakes, makeFakes, primeEnv, signedDodo, TEST_URL, type Handlers } from "../helpers/billing-world";
+import type { SubscriptionSnapshot } from "@/lib/billing/providers/types";
+import { billingWorld, installFakes, makeFakes, primeEnv, signedDelivery, subscriptionOf, TEST_URL, type Handlers } from "../helpers/billing-world";
 import { jsonOf } from "../helpers/route-harness";
 
 primeEnv();
 
 const DAY = 86_400_000;
 
-describe("entitlement fan-out through the Dodo webhook (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL not set" }, () => {
+describe("entitlement fan-out through the billing webhook (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL not set" }, () => {
   const w = billingWorld();
   const fakes = makeFakes();
   let restore: () => void = () => {};
@@ -35,7 +36,7 @@ describe("entitlement fan-out through the Dodo webhook (Postgres)", { skip: TEST
 
   before(async () => {
     restore = await installFakes(fakes);
-    WEBHOOK = (await import("@/app/api/webhook/dodo-payments/route")) as Handlers;
+    WEBHOOK = (await import("@/app/api/webhook/billing/route")) as Handlers;
     ledger = await import("@/lib/billing/trial-ledger");
   });
   after(async () => {
@@ -43,11 +44,11 @@ describe("entitlement fan-out through the Dodo webhook (Postgres)", { skip: TEST
     await w.teardown();
   });
 
-  async function deliver(type: string, data: unknown, opts: { id?: string; at?: Date } = {}) {
-    const signed = signedDodo(type, data, opts);
+  async function deliver(type: string, snapshot: SubscriptionSnapshot, opts: { id?: string; at?: Date } = {}) {
+    const signed = signedDelivery(fakes.provider, type, { kind: "subscription", snapshot, paymentFailed: false }, opts);
     const { res, recorded } = await w.call(WEBHOOK.POST!, null, {
       method: "POST",
-      path: "/api/webhook/dodo-payments",
+      path: "/api/webhook/billing",
       headers: signed.headers,
       body: signed.body,
       now: Date.now(),
@@ -73,11 +74,11 @@ describe("entitlement fan-out through the Dodo webhook (Postgres)", { skip: TEST
 
     // 1. The trial starts.
     const t0 = new Date(Date.now() - 5 * 60_000);
-    const sub = dodoSubscription({
-      email: u.email,
-      clerkUserId: u.googleId,
-      created_at: new Date(t0.getTime() - 1_000).toISOString(),
-      next_billing_date: new Date(t0.getTime() + 7 * DAY).toISOString(),
+    const sub = subscriptionOf({
+      customerRef: u.ref,
+      createdAt: new Date(t0.getTime() - 1_000),
+      currentPeriodEnd: new Date(t0.getTime() + 7 * DAY),
+      providerTime: t0,
     });
     const activeId = `msg_${randomUUID()}`;
     assert.equal((await deliver("subscription.active", sub, { id: activeId, at: t0 })).duplicate, false);
@@ -126,9 +127,10 @@ describe("entitlement fan-out through the Dodo webhook (Postgres)", { skip: TEST
     assert.equal(fakes.kicks.length, 0);
 
     // 3. A stale snapshot (older provider time, a new delivery id): the CAS writes nothing, no fan-out.
-    const stale = await deliver("subscription.on_hold", { ...sub, status: "on_hold" }, { at: new Date(t0.getTime() - 60_000) });
+    const staleId = `msg_${randomUUID()}`;
+    const stale = await deliver("subscription.past_due", { ...sub, status: "on_hold", providerTime: new Date(t0.getTime() - 60_000) }, { id: staleId });
     assert.equal(stale.duplicate, false);
-    const [event] = await q<{ status: string }>(`SELECT status FROM webhook_events WHERE type = 'subscription.on_hold' ORDER BY "receivedAt" DESC LIMIT 1`);
+    const [event] = await q<{ status: string }>(`SELECT status FROM webhook_events WHERE "eventId" = $1`, staleId);
     assert.equal(event!.status, "stale");
     assert.equal(fakes.emits.length, 0, "a stale snapshot fans out nothing (AP-06)");
     const [still] = await q<{ subscriptionStatus: string }>(`SELECT "subscriptionStatus" FROM users WHERE id = $1`, u.id);
@@ -136,8 +138,8 @@ describe("entitlement fan-out through the Dodo webhook (Postgres)", { skip: TEST
 
     // 4. The first charge: the period moves a month past the trial end → the backlog is released once.
     const t1 = new Date(t0.getTime() + 60_000);
-    const renewed = { ...sub, next_billing_date: new Date(t0.getTime() + 37 * DAY).toISOString() };
-    await deliver("subscription.renewed", renewed, { at: t1 });
+    const renewed = { ...sub, providerStatus: "active", currentPeriodEnd: new Date(t0.getTime() + 37 * DAY), providerTime: t1 };
+    await deliver("subscription.updated", renewed, { at: t1 });
     const backlog = await q<{ priority: number; payload: { reason: string } }>(
       `SELECT priority, payload FROM jobs WHERE "userId" = $1 AND kind = 'ANALYZE_GAME'`,
       u.id,
@@ -145,13 +147,13 @@ describe("entitlement fan-out through the Dodo webhook (Postgres)", { skip: TEST
     assert.equal(backlog.length, 12, "every unanalysed imported game, within the cap");
     assert.ok(backlog.every((j) => j.priority === JOB_PRIORITY.BACKLOG && j.payload.reason === "import"));
     assert.ok(fakes.events.some((e) => e.event === "subscription_activated"));
-    const next = { ...renewed, next_billing_date: new Date(t0.getTime() + 67 * DAY).toISOString() };
-    await deliver("subscription.renewed", next, { at: new Date(t1.getTime() + 60_000) });
+    const next = { ...renewed, currentPeriodEnd: new Date(t0.getTime() + 67 * DAY), providerTime: new Date(t1.getTime() + 60_000) };
+    await deliver("subscription.updated", next, { at: next.providerTime });
     assert.equal((await q<{ n: number }>(`SELECT count(*)::int AS n FROM jobs WHERE "userId" = $1 AND kind = 'ANALYZE_GAME'`, u.id))[0]!.n, 12);
 
     // 5. The lapse: entitled → not entitled sets membershipEndedAt to the event time.
     const t2 = new Date(t1.getTime() + 120_000);
-    await deliver("subscription.expired", { ...next, status: "expired" }, { at: t2 });
+    await deliver("subscription.revoked", { ...next, status: "expired", providerStatus: "canceled", endedAt: t2, providerTime: t2 }, { at: t2 });
     const [ended] = await q<{ membershipEndedAt: Date | null }>(`SELECT "membershipEndedAt" FROM users WHERE id = $1`, u.id);
     assert.equal(ended!.membershipEndedAt?.toISOString(), t2.toISOString());
   });

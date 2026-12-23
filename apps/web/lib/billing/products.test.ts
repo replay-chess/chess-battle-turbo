@@ -19,9 +19,12 @@ if (typeof nodeModule.registerHooks === "function") {
   );
 }
 
-const { E2E_FIXTURE_PRODUCT_ID, getProductCatalog, isNonProdApp, resolveCatalogPlan } = await import("./products");
+const { BillingNotConfiguredError, E2E_FIXTURE_PRODUCT_ID, getProductCatalog, getProductIdForPlan, isNonProdApp, resolveCatalogPlan } =
+  await import("./products");
+const { setBillingProviderForTests } = await import("./providers");
+const { createMemoryProvider } = await import("./providers/memory");
 
-const base = { monthly: "pdt_m", yearly: "pdt_y", legacy: ["pdt_old"] };
+const base = { monthly: "pdt_m", yearly: "pdt_y", lifetime: "pdt_life" };
 
 describe("isNonProdApp", () => {
   it("is true for dev and test apps", () => {
@@ -43,6 +46,35 @@ describe("isNonProdApp", () => {
   });
 });
 
+describe("the catalogue comes from the billing provider adapter", () => {
+  it("getProductCatalog lists the adapter's product ids for monthly, yearly and lifetime", () => {
+    const restore = setBillingProviderForTests(createMemoryProvider({ products: { monthly: "m_1", yearly: "y_1", lifetime: "l_1" } }));
+    try {
+      const catalog = getProductCatalog(true);
+      assert.deepEqual([catalog.monthly, catalog.yearly, catalog.lifetime], ["m_1", "y_1", "l_1"]);
+      assert.equal(resolveCatalogPlan("l_1", catalog)?.planKey, "lifetime");
+      assert.equal(getProductIdForPlan("lifetime"), "l_1");
+      assert.equal(getProductIdForPlan("yearly"), "y_1");
+    } finally {
+      restore();
+    }
+  });
+
+  it("billing not configured: an empty catalogue, nothing resolves, and a checkout product lookup throws", () => {
+    const restore = setBillingProviderForTests(null);
+    try {
+      const catalog = getProductCatalog(true);
+      assert.deepEqual([catalog.monthly, catalog.yearly, catalog.lifetime], [null, null, null]);
+      assert.equal(resolveCatalogPlan("pdt_m", catalog), null);
+      for (const key of ["monthly", "yearly", "lifetime"] as const) {
+        assert.throws(() => getProductIdForPlan(key), BillingNotConfiguredError, key);
+      }
+    } finally {
+      restore();
+    }
+  });
+});
+
 describe("fixture product rule", () => {
   it("the catalog lists e2e-fixture only outside production", () => {
     assert.deepEqual(getProductCatalog(true).fixtures, [E2E_FIXTURE_PRODUCT_ID]);
@@ -51,7 +83,7 @@ describe("fixture product rule", () => {
 
   it("e2e-fixture resolves to the monthly plan in dev and test", () => {
     const resolved = resolveCatalogPlan(E2E_FIXTURE_PRODUCT_ID, { ...base, fixtures: [E2E_FIXTURE_PRODUCT_ID] });
-    assert.deepEqual(resolved, { plan: "player", planKey: "monthly", interval: "month", priceCents: 499, legacy: false });
+    assert.deepEqual(resolved, { plan: "player", planKey: "monthly", interval: "month", priceCents: 500, lifetime: false });
   });
 
   it("e2e-fixture resolves to no plan in production and reports it", () => {
@@ -66,7 +98,7 @@ describe("fixture product rule", () => {
       const catalog = { ...base, fixtures };
       assert.equal(resolveCatalogPlan("pdt_m", catalog)?.planKey, "monthly");
       assert.equal(resolveCatalogPlan("pdt_y", catalog)?.planKey, "yearly");
-      assert.equal(resolveCatalogPlan("pdt_old", catalog)?.planKey, "legacy");
+      assert.equal(resolveCatalogPlan("pdt_life", catalog)?.planKey, "lifetime");
       assert.equal(resolveCatalogPlan("pdt_unknown", catalog), null);
       assert.equal(resolveCatalogPlan(null, catalog), null);
     }

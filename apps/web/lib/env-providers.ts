@@ -8,7 +8,7 @@
 //   lichessClientId(env)   `LICHESS_CLIENT_ID` (D4-20: `replay-chess-dev` on dev, `playchess.tech` in P13).
 //   upstreamContact(env)   `UPSTREAM_CONTACT`, the User-Agent contact (R-CC-03).
 //
-// WP-D adds `dodoApiBaseUrl(env)` to this file (only `APP_ENV=test` may override it, D4-19).
+// The billing provider's base URL override (test builds only) lives with its adapter (lib/billing/providers/<name>/env.ts).
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -74,6 +74,3 @@ export function upstreamContact(env: Env = process.env): string {
   const raw = env.UPSTREAM_CONTACT?.trim();
   return raw && raw.length <= 120 ? raw : UPSTREAM_CONTACT_DEFAULT;
 }
-
-/** The Dodo API base (test builds only, D4-19): WP-D's guard, exported beside the other provider bases. */
-export { dodoApiBaseUrl, DodoBaseUrlRefusedError } from "./billing/dodo-env";

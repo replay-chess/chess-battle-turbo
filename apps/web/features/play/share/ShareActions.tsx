@@ -6,7 +6,7 @@
 //                                              POST /api/games {start: {kind: "shared", code}} → /game/<ref>
 //               While one is pending it reads "Creating game…" and the other is disabled; an error is an inline
 //               `Banner tone="bad"` (a 402 refreshes the page into `paywalled`, a 429 counts down).
-//   paywalled   RenewAction (Start Free Trial · Renew · $4.99 / month); Play vs Bot hidden (no free play, C3)
+//   paywalled   RenewAction (Start Free Trial · Renew · $5 / month); Play vs Bot hidden (no free play, C3)
 //   signed out  Start 7-Day Free Trial (primary) + Sign In (secondary), both back to this page
 //   owner       + Copy Link and Stop Sharing (optimistic → `not_found`, toast "Link stopped working.")
 // `useShareActions` holds the one set of mutations; `ShareActions` renders it as the aside's footer (side mode) or the

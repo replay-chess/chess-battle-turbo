@@ -208,7 +208,7 @@ base.describe("Opening drill, lapsed visitor @p8 @public", () => {
     await pwExpect(drill(page)).toHaveAttribute("data-state", "complete_lapsed");
     await pwExpect(page.getByTestId("drill-complete")).toContainText("Line complete. Renew your membership to get this line back tomorrow.");
     const cta = visible(page, "drill-cta");
-    await pwExpect(cta).toHaveText(/Renew · \$\d+\.\d{2}\/month/);
+    await pwExpect(cta).toHaveText(/Renew · \$\d+(?:\.\d{2})?\/month/);
     await pwExpect(cta).toHaveAttribute("href", `/pricing?reason=ended&redirect_url=${encodeURIComponent("/learn/openings/drill/italian-game")}`);
   });
 });

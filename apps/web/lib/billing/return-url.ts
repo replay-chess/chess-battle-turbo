@@ -50,18 +50,19 @@ export const RETURN_PATH_PREFIXES: readonly string[] = [
 export const DEFAULT_RETURN_PATH = "/pricing";
 
 /**
- * Origin the user should land on after paying: the origin of
- * DODO_PAYMENTS_RETURN_URL when it is a valid URL, otherwise `fallback`
- * (the canonical site).
+ * Origin the user should land on after paying: the origin of BILLING_RETURN_ORIGIN when it is an http(s) URL (only
+ * its origin is used: a path, query or credentials in the value are dropped), otherwise `fallback` (the canonical
+ * site). A `javascript:` / `data:` value or anything unparsable never becomes an origin.
  */
 export function resolveAppOrigin(
-  env: { DODO_PAYMENTS_RETURN_URL?: string },
+  env: { BILLING_RETURN_ORIGIN?: string },
   fallback: string,
 ): string {
-  const configured = env.DODO_PAYMENTS_RETURN_URL;
+  const configured = env.BILLING_RETURN_ORIGIN?.trim();
   if (configured) {
     try {
-      return new URL(configured).origin;
+      const url = new URL(configured);
+      if ((url.protocol === "https:" || url.protocol === "http:") && url.hostname) return url.origin;
     } catch {
       // fall through to the canonical site
     }
@@ -76,7 +77,7 @@ export function isAllowedReturnPath(returnPath: string | undefined): returnPath 
 }
 
 /**
- * Builds the absolute URL Dodo redirects to after checkout. Unsafe or missing
+ * Builds an absolute same-site return URL (the pre-Phase-4 pricing return). Unsafe or missing
  * paths fall back to /pricing; the caller's query string is preserved and
  * `checkout=success` is appended so the landing page knows to confirm
  * activation.
@@ -91,11 +92,15 @@ export function buildReturnUrl(returnPath: string | undefined, origin: string): 
 // ── Phase 4: the activation return (phase-04 plan 7.5.1 step 6, 8.5; D4-29) ──────────────────────────────────────
 
 export type ActivationSource = "pricing" | "onboarding" | "paywall" | "renew";
+/** What a checkout sells (plans.ts ProductKey; spelled out so this module stays import-free). */
+export type CheckoutProductKey = "monthly" | "yearly" | "lifetime";
 
 /** Where every non-onboarding checkout (and onboarding while `onboarding-v3` is off) returns to. */
 export const CHECKOUT_ACTIVATING_PATH = "/checkout/activating";
 /** The onboarding step that confirms the trial (onboarding-v3 on). */
 export const ONBOARDING_ACTIVATING_PATH = "/onboarding/activating";
+/** The onboarding plan step (onboarding-v3 on): an onboarding checkout's back link. */
+export const ONBOARDING_PLAN_PATH = "/onboarding/plan";
 
 /**
  * A same-site path a checkout may continue to, or null: app-relative, on the allow-list at a segment boundary
@@ -122,8 +127,9 @@ function unwrapActivation(path: string): string | null {
 }
 
 /**
- * Builds the absolute URL Dodo returns to (plan 7.5.1 step 6). Dodo appends `subscription_id`, `status` and `email`;
- * the server adds only what it can vouch for (`checkout`, `source`, `plan`, a checked `redirect_url`).
+ * Builds the absolute URL the billing provider returns to after a payment (plan 7.5.1 step 6). The adapter appends
+ * only its own `checkout_id` (the activation read checks it belongs to the viewer); the server adds only what it can
+ * vouch for (`checkout`, `source`, `plan`, a checked `redirect_url`).
  *
  * - `onboarding` with onboarding-v3 on → `/onboarding/activating?checkout=success&plan=…`.
  * - every other source, and onboarding while the flag is off (the legacy page has no activation step of its own) →
@@ -134,7 +140,7 @@ export function buildActivationReturnUrl(
   source: ActivationSource,
   returnPath: string | null | undefined,
   origin: string,
-  options: { onboardingV3: boolean; plan: "monthly" | "yearly" },
+  options: { onboardingV3: boolean; plan: CheckoutProductKey },
 ): string {
   if (source === "onboarding" && options.onboardingV3) {
     const url = new URL(ONBOARDING_ACTIVATING_PATH, origin);
@@ -149,6 +155,23 @@ export function buildActivationReturnUrl(
   url.searchParams.set("source", source);
   url.searchParams.set("plan", options.plan);
   if (destination) url.searchParams.set("redirect_url", destination);
+  return url.toString();
+}
+
+/**
+ * The provider checkout page's back link (its "return to the merchant" link: the buyer did not pay). Never a provider
+ * parameter, always an allow-listed page on our origin: the onboarding plan step for an onboarding checkout (the
+ * legacy `/onboarding` page while onboarding-v3 is off), else /pricing. A subscription plan rides along as `?plan=`
+ * so the picker opens on what the buyer chose.
+ */
+export function buildCheckoutBackUrl(
+  source: ActivationSource,
+  origin: string,
+  options: { onboardingV3: boolean; plan: CheckoutProductKey },
+): string {
+  const path = source === "onboarding" ? (options.onboardingV3 ? ONBOARDING_PLAN_PATH : "/onboarding") : DEFAULT_RETURN_PATH;
+  const url = new URL(path, origin);
+  if (options.plan !== "lifetime") url.searchParams.set("plan", options.plan);
   return url.toString();
 }
 

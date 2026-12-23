@@ -36,7 +36,7 @@ export default async function OnboardingDonePage({ searchParams }: { searchParam
     getImportStatus(viewer, { now: nowDate }),
     getFeaturedPositionByFen(LEGEND_POSITION.fen),
     mintOnboardingSocketToken(viewer, now),
-    entitled ? Promise.resolve<ActivationData | null>(null) : getActivation(viewer, {}, { dodo: false, now: nowDate }),
+    entitled ? Promise.resolve<ActivationData | null>(null) : getActivation(viewer, {}, { provider: false, now: nowDate }),
     learnSlotsOn(viewer),
   ]);
   // The card was declined while "Trial starting…" waited: nothing to finish here, back to the plan (FIX-1; the client

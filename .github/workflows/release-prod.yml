@@ -212,8 +212,10 @@ jobs:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
           CLERK_SECRET_KEY: sk_test_ci_dummy_not_a_real_key
           NEXT_PUBLIC_WEBSOCKET_URL: wss://ws-chess.playchess.tech
-          DODO_PAYMENTS_API_KEY: ci-dummy-dodo-key
-          DODO_PAYMENTS_ENVIRONMENT: test_mode
+          # The billing adapter reads its env at first use, never at build time; a production app accepts only the
+          # provider's production server setting (with a dummy token: nothing here calls the provider).
+          POLAR_SERVER: production
+          POLAR_ACCESS_TOKEN: ci-dummy-token
         run: |
           set -o pipefail
           pnpm --filter web build 2>&1 | tee next-build.log

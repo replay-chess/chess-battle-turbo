@@ -29,8 +29,17 @@ describe("redactUsernames (plan §11.3, FIX-1)", () => {
     );
     assert.equal(redactUsernames("/onboarding/link?error=not_found&u=x_y#top"), "/onboarding/link?error=not_found&u=[redacted]#top");
     assert.equal(
-      redactUsernames("/checkout/activating?subscription_id=sub_1&status=active&email=a.b%2Btag%40gmail.com&plan=monthly"),
-      "/checkout/activating?subscription_id=sub_1&status=active&email=[redacted]&plan=monthly",
+      redactUsernames("/checkout/activating?checkout=success&email=a.b%2Btag%40gmail.com&plan=monthly&checkout_id=chk_1"),
+      "/checkout/activating?checkout=success&email=[redacted]&plan=monthly&checkout_id=chk_1",
+    );
+    // A payment provider's return may name it customer_email (plain, or encoded inside a redirect_url).
+    assert.equal(
+      redactUsernames("/checkout/activating?customer_email=a%40b.example&checkout_id=chk_1"),
+      "/checkout/activating?customer_email=[redacted]&checkout_id=chk_1",
+    );
+    assert.equal(
+      redactUsernames("/sign-in?redirect_url=%2Fcheckout%2Factivating%3Fplan%3Dyearly%26customer_email%3Da%2540b.example"),
+      "/sign-in?redirect_url=%2Fcheckout%2Factivating%3Fplan%3Dyearly%26customer_email%3D[redacted]",
     );
     assert.equal(
       redactUsernames("/sign-in?redirect_url=%2Fonboarding%2Fconfirm%3Fprovider%3Dchesscom%26u%3Dknightowl_88"),

@@ -122,7 +122,7 @@ Remove the variables and redeploy to end it.
 curl -s https://<site>/api/system/notice                    # { "data": { "notice": { … "mode": "active" … } } }
 curl -sI https://<site>/home | grep -iE 'HTTP/|retry-after|x-rc-maintenance'   # 503, Retry-After, x-rc-maintenance: 1
 curl -sI https://<site>/pricing | head -1                   # 200 (marketing stays up)
-curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<site>/api/webhook/dodo-payments   # 400/401, never 503
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<site>/api/webhook/billing   # 401 (or 503 not configured), never 503 maintenance
 ```
 
 Socket: `docker compose logs websocket | grep "maintenance notice broadcast"` shows the id, mode and socket count;

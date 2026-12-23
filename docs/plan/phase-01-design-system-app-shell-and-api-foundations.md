@@ -1,5 +1,7 @@
 # Phase 1 · Design system, app shell and API foundations
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: **final phase plan, revision 2**, 2026-11-02, branch `dev` @ `0848b76`. Revision 2 addresses every finding about this phase in the five plan critiques (coverage, consistency, feasibility, testing, API/performance); Appendix A lists each finding and what happened to it. Track 1A **is** `SP/phase1/SPEC.md` (revision 2, with its own Appendix A); this document only adds what SPEC.md leaves out. Tracks 1B (security hotfixes, API and data-layer foundation) and 1Q (shared test and ops plumbing) are specified here in full.
 
 **How to read this document**
@@ -53,7 +55,7 @@ Status: **final phase plan, revision 2**, 2026-11-02, branch `dev` @ `0848b76`. 
 | P1-15 | **P1 builds the shared test and ops plumbing** every later phase relies on (track 1Q): unit globs and an orphan guard, Docker-Postgres integration and paywall-on e2e jobs in CI, `nightly.yml`, `post-deploy-dev.yml`, an E2E user registry with a persona pool, server-time control, a telemetry registry with sinks and a PII guard, a console guard, a design-state coverage manifest, visual baselines, a `flags-off` project, the quarantine file, a sign-off record template, perf results as data, `ops-weekly.yml` and the live-database backup workflow. | CT X1–X18, §4; CF 10.7.8; CA DB-02 |
 | P1-16 | **Shared registries are directories**, and `REPO/OWNERS.yml` names which phase owns which globs (report-only CI check in P1, blocking from P4 when two streams run). | CF §7 |
 | P1-17 | **Dev is isolated and private:** dev and E2E move to their own Neon Free project (H10, day 0–1); Vercel Authentication with an automation bypass protects `replay-chess-dev` once its webhooks are proven to pass (Q-16); every non-production response carries `X-Robots-Tag: noindex`. | CA AP-01; CF F-NEON-1, SEC-3 |
-| P1-18 | **Billing writes are compare-and-set.** `applySubscriptionSnapshot` writes only when the row has not changed since it was read and the snapshot is not older than `subscriptionSourceAt`; no-op snapshots write nothing. `GET /api/subscription` is DB-only; every Dodo read goes through `POST /api/billing/refresh` (bucket `billing-refresh`). A daily `membership-reconcile` cron task heals rows whose period should have rolled. | CA AP-06, AP-31; ADB DB-06, DB-07 |
+| P1-18 | **Billing writes are compare-and-set.** `applySubscriptionSnapshot` writes only when the row has not changed since it was read and the snapshot is not older than `subscriptionSourceAt`; no-op snapshots write nothing. `GET /api/subscription` is DB-only; every payment-provider read goes through `POST /api/billing/refresh` (bucket `billing-refresh`). A daily `membership-reconcile` cron task heals rows whose period should have rolled. | CA AP-06, AP-31; ADB DB-06, DB-07 |
 | P1-19 | **Six cache tiers**, declared per route: `public-immutable`, `public-static`, `public-short`, `private-etag`, `no-store`, `sse`. `public-*` only with `auth: "public"` (asserted at module load and by a registry walk test); no per-user response ever carries `max-age > 0`; sign-out calls `POST /api/session/clear` (`Clear-Site-Data: "cache"`). | CA AP-03, AP-04, AP-22; OPT D9, §4.2 |
 | P1-20 | `GET /api/openings` is **public and CDN-cached** (`public-static`, tag `openings`): no viewer read, no limiter, no Clerk middleware. Its index shape is temporary: P8 replaces it and retires `qk.catalog.openingsIndex()`. | CA AP-28; CC R-15 |
 | P1-21 | **Internal auth keeps today's `x-internal-token` + `INTERNAL_API_SECRET`** (timing-safe) in P1, isolated in `lib/auth/internal.ts` `verifyInternalRequest(req, routeId)` so the scheme can change in one file. Whether P2 replaces it with HMAC is owner decision Q-18 (recommended: HMAC in P2). P1 adds no internal-auth env var. | CC R-08; CF SEC-4; CA AP-44 |
@@ -73,7 +75,7 @@ Status: **final phase plan, revision 2**, 2026-11-02, branch `dev` @ `0848b76`. 
 | ALLOC §3 P1 "Schema M1 … Nothing else" | M1 also adds `rate_limit_windows`, `users.subscriptionSourceAt` and `users.gamesVersion` (all additive, nullable or defaulted) | CA AP-06 (DB-07 had no owner), AP-11, AP-19 |
 | DM §5.1 M1 also adds the other billing columns, `TrialLedger`, `IdempotencyKey`, `AuditLog`, a matchmaking partial index | Deferred: `TrialLedger`, `trialOfferedAt`, `pendingCheckout*`, `membershipEndedAt` → P4 (M4); **`AuditLog` → P4 (M4)**, its first writer; `IdempotencyKey` → P2 (first consumer `POST /api/games`); the matchmaking index → dropped (matchmaking leaves the DB in P9) | ALLOC §3 P1; CC R-04 |
 | DM §5.2 M1b (`users.timezone`, `user_settings`) | Not in P1. **`User.timeZone` (`VarChar(64)`, default `"UTC"`) arrives in M4 (P4)**, its first reader (the trial end label); `UserSettings` is P9 | CC R-03; ALLOC B14 |
-| DM §3.15 webhook payload nulled after 7 days | Dodo payloads kept 180 days; **Clerk payloads never stored** (they contain email) | ALLOC B15; privacy |
+| DM §3.15 webhook payload nulled after 7 days | The payment provider payloads kept 180 days; **Clerk payloads never stored** (they contain email) | ALLOC B15; privacy |
 | CDL §2.4 `(app)/layout.tsx` redirects signed-out visitors | SPEC D1/D2 dual chrome: `(app)` also holds public catalogue pages, so the layout never redirects; it picks the chrome | SPEC wins for track 1A |
 | CDL §9.1 converts legends, openings, tournaments, position and profile data fetching in Phase 1 | Not in P1. Those screens are rebuilt in P8, P10 and P12, which convert them. P1 converts only what the boot path and the 401/402/429 contract need | ALLOC P1 scope; SPEC §9.3 |
 | API §4.2 `Viewer` with `accounts`, `import`, `badges`, `prefs` | P1 `MeData` (§7.3) has `user`, `entitlement`, `flags`, `buildId`. `accounts`, `import` and `user.timeZone` arrive in P4, `badges` in P5, each additively. **`prefs` are not part of `MeData`**: P9 adds `GET /api/me/preferences` (`qk.prefs()`) | ALLOC F4; CC 1.5 |
@@ -89,7 +91,7 @@ Status: **final phase plan, revision 2**, 2026-11-02, branch `dev` @ `0848b76`. 
 | ARCH §4.3–4.4: nightly device × zoom matrix against the deployed dev environment | Full matrix against `next build && next start` on the GitHub runner with Docker Postgres; only a smoke subset hits the dev URL | CF F-VER-3 (Hobby pauses a feature for 30 days on overage) |
 | ARCH §5.1 Vitest | `node:test` via `tsx` everywhere (SPEC D13) | CT X1 |
 | ARCH §5.5 six device projects | SPEC D7's 40 projects, tiered: 4 per PR, all 40 nightly, plus a real-route layer | CT X9 |
-| ALLOC F4: `GET /api/subscription` calls Dodo on `?refresh=1` or when data is > 6 h old | GET is DB-only; `POST /api/billing/refresh` is the only Dodo read; the 6-hour heal becomes the daily `membership-reconcile` task | CA AP-31 |
+| ALLOC F4: `GET /api/subscription` calls the payment provider on `?refresh=1` or when data is > 6 h old | GET is DB-only; `POST /api/billing/refresh` is the only payment-provider read; the 6-hour heal becomes the daily `membership-reconcile` task | CA AP-31 |
 | ALLOC owner test "Forcing a 429 on `/api/openings` shows the inline countdown" | Kept via fault injection; `api()` adds a cache-busting `__rcfault` parameter so the faulted request misses the CDN. The real-limiter check moves to `GET /api/health?deep=1` (bucket `health-deep`), because `/api/openings` no longer has a bucket | CA AP-28 |
 | P1 draft 402 target `/pricing?reason=required&why=<reason>` | `/pricing?reason=required` (never paid, trial available) or `/pricing?reason=ended` (trial used, expired, payment failed), the B26-default wording P7 D18 and P11 S2/S4 use | CV C-21; ALLOC B26 |
 | AA §5, OPT §9.1: measure the page through `Server-Timing` on the document | Server components cannot set response headers. Page and layout DB time come from Sentry spans written by the Prisma timing extension, and statement counts from the CI query-budget harness. `Server-Timing` stays on API responses only | CA AP-14 |
@@ -134,7 +136,7 @@ Status: **final phase plan, revision 2**, 2026-11-02, branch `dev` @ `0848b76`. 
 | T14 | `/too-many-requests?retry=10&from=/play` | 429 page; "Try Again in 0:10" disabled, then "Try Again" goes to `/play` |
 | T15 | Revoke user A's session in the Clerk dev dashboard (Users → A → Sessions → Revoke), then return to the tab | "You’ve Been Signed Out" dialog; "Sign In Again" → `/sign-in?redirect_url=<same path>`; after sign-in, back on the same page. `/dev/ui/data` → "Simulate 401" shows the same dialog without revoking |
 | T16 | `/dev/ui/data` → "Force 500" | Error toast "Failed to load openings · Event 5f1c2a9b" with Retry; the id matches the response's `x-request-id` and a Sentry event that carries no email and no body |
-| T17 | Dodo test-mode checkout with the test card as a fresh user | Activation still works (Phase 0 flow, now through `POST /api/billing/refresh`); the Dodo dashboard shows the webhook delivered once; replaying it returns 200 with no second write (`webhook_events` has one row); replaying an **older** event afterwards leaves the user row unchanged (`webhook_events.status = 'stale'`) |
+| T17 | payment-provider sandbox checkout with the test card as a fresh user | Activation still works (Phase 0 flow, now through `POST /api/billing/refresh`); the payment-provider dashboard shows the webhook delivered once; replaying it returns 200 with no second write (`webhook_events` has one row); replaying an **older** event afterwards leaves the user row unchanged (`webhook_events.status = 'stale'`) |
 | T18 | Friend game between A and B on the dev site; B tries `accept_draw` without an offer (DevTools `socket.emit`) | Rejected; game continues. Push a socket deploy mid-game: clients see `server_restarting`, the game resumes after reconnect with the same moves (stopgap H6 #12/#13) |
 | T19 | `curl <dev>/api/health` and `?deep=1` | `{ data: { ok: true, buildId, env: "dev", time } }`; `deep` adds `db: { ok, ms }` |
 | T20 | `curl -sI <dev>/api/openings` twice | second response `x-vercel-cache: HIT`; `cache-control: public, max-age=0, must-revalidate`; no `set-cookie`; strong `etag` |
@@ -157,7 +159,7 @@ Status: **final phase plan, revision 2**, 2026-11-02, branch `dev` @ `0848b76`. 
 
 **Track 1B, part H (security hotfixes and safety nets):** H1 admin auth, H2 internal-only game writes, H3 PII routes, H4 game-by-ref projection, H5 committed Clerk secret (rotate first, then delete, then gitleaks), H6 socket P0 set (AS §19 items 1–13), H7 Sentry/logging and PII, H8 service-worker caching, H9 env fences and timing-safe compares, **H10 Neon dev split**, **H11 live-database backup**, **H12 image-optimizer allow-list**.
 
-**Track 1B, part F (foundations):** F1 route wrapper (six cache tiers, test-hook guard, `ctx.now`, GET purity) and reference migrations (`/api/health`, `/api/openings`, `/api/socket-token`, `/api/session/clear`), F2 contracts (codes, reason registries, endpoint registry, OpenAPI), F3 typed client + TanStack Query + `QueryProvider` + `QueryState`, F4 viewer/entitlement (`getViewer`, `requireMember`, `GET /api/me`, `POST /api/billing/refresh`, Clerk webhook, Dodo webhook dedupe + compare-and-set + claims, middleware, legacy client bridge), F5 Postgres rate limiter (burst + durable) + M1 + daily cron tasks, F6 flags, F7 CI (`ci.yml` jobs, gitleaks, blocking bundle budget, OWNERS report), F8 401/429 UI (`RetryCountdown`, `/too-many-requests`, `SessionExpiredModal`, `/dev/ui/data`), F9 DB role on the dev database. 1B·J joins them into 1A-owned files.
+**Track 1B, part F (foundations):** F1 route wrapper (six cache tiers, test-hook guard, `ctx.now`, GET purity) and reference migrations (`/api/health`, `/api/openings`, `/api/socket-token`, `/api/session/clear`), F2 contracts (codes, reason registries, endpoint registry, OpenAPI), F3 typed client + TanStack Query + `QueryProvider` + `QueryState`, F4 viewer/entitlement (`getViewer`, `requireMember`, `GET /api/me`, `POST /api/billing/refresh`, Clerk webhook, payment-provider webhook dedupe + compare-and-set + claims, middleware, legacy client bridge), F5 Postgres rate limiter (burst + durable) + M1 + daily cron tasks, F6 flags, F7 CI (`ci.yml` jobs, gitleaks, blocking bundle budget, OWNERS report), F8 401/429 UI (`RetryCountdown`, `/too-many-requests`, `SessionExpiredModal`, `/dev/ui/data`), F9 DB role on the dev database. 1B·J joins them into 1A-owned files.
 
 **Track 1Q (shared test and ops plumbing):** 1Q·1 (unit globs and orphan guard, test layout, E2E user registry and persona pool, sweeper, fixture health, paywall-on fixtures, `x-rc-now` fixture, telemetry registry package and sinks with PII guard, console guard, test-hook registry and `prod-guard.spec.ts`, design-state manifest and coverage script, quarantine and flake policy, sign-off template, k6 results as data, `nightly.yml`, `post-deploy-dev.yml`, `ops-weekly.yml`, `E2E_BASE_URL` mode); 1Q·2 after 1A·INT (visual baselines, real-route device layer, `flags-off` project, `telemetry.spec.ts`, state tags on the 1A specs).
 
@@ -177,11 +179,11 @@ Status: **final phase plan, revision 2**, 2026-11-02, branch `dev` @ `0848b76`. 
 | Converting legacy page data fetching (legends, openings, tournaments, leaderboard, position, profile) | P8, P10, P12 |
 | Dropping the duplicate `users` indexes (ADB DB-01) | contract step C1 |
 | Index-existence and `EXPLAIN` gate over partial indexes; the drift gate rewrite (`scripts/db/check-drift.ts`) | P2 (first partial indexes) |
-| Vercel Pro, prod Clerk/Dodo, prod Neon migration, prod `@prod-smoke` schedule | P13 |
+| Vercel Pro, prod Clerk/payment provider, prod Neon migration, prod `@prod-smoke` schedule | P13 |
 
 ### 2.3 Dependencies
 
-- **P0 (done, `8514fea`):** paid-only model, trial, `BILLING_PAYWALL`, `requireSubscribedUser`, `summarizeEntitlement`, dev environment (Vercel `replay-chess-dev`, OCI dev socket 80.225.200.210, Neon project `withered-cake-82837167` branch `dev`, Clerk dev, Dodo test).
+- **P0 (done, `8514fea`):** paid-only model, trial, `BILLING_PAYWALL`, `requireSubscribedUser`, `summarizeEntitlement`, dev environment (Vercel `replay-chess-dev`, OCI dev socket 80.225.200.210, Neon project `withered-cake-82837167` branch `dev`, Clerk dev, payment-provider test).
 - **Owner actions before day 1 (≈ 2 h in total, §14.2):** renew `playchess.tech` with auto-renew and registrar lock (Q-13); rotate the Clerk secret committed in `REPO/k8s/secrets.yaml:12` (Q-02); create the Neon Free project `replay-chess-dev` and restore the dev branch into it with Claude (Q-15 / H10); add the Clerk dev **session-token template** `{"md": "{{user.public_metadata}}"}` and the dev webhook endpoint (Q-06); create a read-only role on the live database and an `age` key pair for H11 (Q-19).
 - **Owner actions during P1:** set the new Vercel env vars on `replay-chess-dev` (§7.9) and the GitHub secrets (§13.4); approve `SOCKET_AUTH_REQUIRED=true` on prod (Q-04); approve the `replay_app` role switch (Q-05); decide OCI pay-as-you-go (Q-14), Vercel Authentication on dev (Q-16), the `CLAUDE.md` split (Q-17), the P2 internal-auth scheme (Q-18); create the UptimeRobot monitors (Q-20).
 
@@ -236,14 +238,14 @@ Line numbers are on `dev` @ `0848b76`. "1A" rows are SPEC-owned and summarised; 
 | `lib/stores/useDataStore.ts:90-100` | requires `data.success` | **rework**: read `data.data?.openings` | 1B·F1 |
 | `lib/hooks/useSocketToken.ts:41` | reads the ad-hoc body | **rework**: `json.data ?? json` | 1B·F1 |
 | `lib/auth/require-subscription.ts:30-58` | 402 body `{ error, code, upgradeUrl }` | **rework**: `requireMember()` with `details.reason`; legacy mirror `code` + `upgradeUrl` while `LEGACY_402_MIRROR=on` | 1B·F4a |
-| `app/api/subscription/route.ts:72-140` | Dodo `customers.list` + `subscriptions.list` and a DB write on **every** GET | **rework**: DB-only read (no Dodo call, no write, no customer self-heal); the Dodo read and the self-heal move to the new `POST /api/billing/refresh` | 1B·F4a (CA AP-31) |
+| `app/api/subscription/route.ts:72-140` | The payment provider `customers.list` + `subscriptions.list` and a DB write on **every** GET | **rework**: DB-only read (no payment-provider call, no write, no customer self-heal); the payment-provider read and the self-heal move to the new `POST /api/billing/refresh` | 1B·F4a (CA AP-31) |
 | `app/api/user/sync/route.ts:1-206` | boot write path; links by `emailAddresses[0]` (AA F-23) | **rework** onto `provisionUser()`; no caller after F4d; removed in P2 | 1B·F4a |
-| `app/api/webhook/dodo-payments/route.ts:33-72` | `Webhooks()` adaptor, no dedupe, no claims | **rework**: explicit `dodo.webhooks.unwrap()`, `WebhookEvent` insert first, compare-and-set apply, `syncClerkClaims` in `after()` | 1B·F4b |
+| `app/api/webhook/billing/route.ts:33-72` | `Webhooks()` adaptor, no dedupe, no claims | **rework**: explicit `verifyWebhook()`, `WebhookEvent` insert first, compare-and-set apply, `syncClerkClaims` in `after()` | 1B·F4b |
 | `lib/billing/entitlement.ts:89-107` (`applySubscriptionSnapshot`) | read → `shouldApplySnapshot` → unconditional `prisma.user.update` (lost updates, ADB DB-07; writes when nothing changed, DB-06) | **rework**: optimistic compare-and-set on `subscriptionSourceAt` with up to 3 re-reads; skip the write when no persisted field changes; return the matched `userId` (§8.11) | 1B·F4b (CA AP-06) |
 | `lib/billing/entitlement-rules.ts:105-118, 156` | `shouldApplySnapshot` orders by `subscriptionUpdatedAt`; `fieldsFromSnapshot` stamps `subscriptionUpdatedAt = eventTime ?? new Date()`, so an API refresh makes later webhooks look stale | **rework**: order by `subscriptionSourceAt ?? subscriptionUpdatedAt`; `subscriptionUpdatedAt` becomes "last written" only; the provider time goes to `subscriptionSourceAt`, never `now()` | 1B·F4b |
 | `middleware.ts:1-50` | 9 protected prefixes, no member gate, runs on every `/api` path | **rework** (§7.6) | 1B·F4c |
 | `app/components/UserSync.tsx:93-156` | `POST /api/user/sync` → `GET /api/subscription` on every hard load | **rework**: seeded `qk.me()` or one `GET /api/me`; writes the legacy store; keeps the onboarding redirect | 1B·F4d |
-| `lib/stores/useUserStore.ts:97-110,112-148,150-156` | failed fetch → `{ entitled: false }` (AC #4); `fetchUserByEmail`; persists `subscription`; `fetchSubscription` = `GET /api/subscription` (which called Dodo) | **rework**: keep the last known value on error; delete `fetchUserByEmail`; persist version 2 without `subscription`; `fetchSubscription` calls `POST /api/billing/refresh` (its remaining callers `useCheckout.ts:44`, `MembershipSection.tsx:145,187,215`, `PricingContent.tsx:119` are all "after an action" and want a fresh Dodo read) | 1B·F4d |
+| `lib/stores/useUserStore.ts:97-110,112-148,150-156` | failed fetch → `{ entitled: false }` (AC #4); `fetchUserByEmail`; persists `subscription`; `fetchSubscription` = `GET /api/subscription` (which called the payment provider) | **rework**: keep the last known value on error; delete `fetchUserByEmail`; persist version 2 without `subscription`; `fetchSubscription` calls `POST /api/billing/refresh` (its remaining callers `useCheckout.ts:44`, `MembershipSection.tsx:145,187,215`, `PricingContent.tsx:119` are all "after an action" and want a fresh payment-provider read) | 1B·F4d |
 | `lib/hooks/useRequireAuth.ts:84-132` | falls back to `GET /api/user/email` and redirects a signed-in user to `/sign-in` on any failure (AC #5) | **rework**: wait for the store; redirect only when Clerk says signed out | 1B·F4d |
 | `lib/hooks/useRequireSubscription.ts:74-112` | redirects after a verified negative that may be an error | **rework**: redirect only on a successful negative answer | 1B·F4d |
 | `lib/billing/client.ts:87-113,120-133` | `waitForEntitlement` polls; 402 check reads top-level `code` | **rework**: read `error.code` too; `waitForEntitlement` success → `await Clerk.session?.reload()` before navigating | 1B·F4d |
@@ -421,7 +423,7 @@ Member hard-loads /play (inside app/(app))
   client UserSync              getQueryData(qk.me()) present → write legacy useUserStore (user + subscription mirror) → no fetch
                                onboarding redirect (as today) if !me.user.onboarded and path not exempt
   client legacy page           useRequireSubscription reads the store → renders
-Network: 1 document request. 0 API calls for identity or entitlement. 1 DB statement. 0 Clerk Backend API, 0 Dodo.
+Network: 1 document request. 0 API calls for identity or entitlement. 1 DB statement. 0 Clerk Backend API, 0 payment provider.
 
 Member hard-loads /game/<ref> (outside app/(app))
   client UserSync              no seed → api(endpoints.me) once (staleTime 5 min) → store → page gate
@@ -523,17 +525,17 @@ One mapping from query status to UI for every client-read region (CDL §8.2):
 `prisma/schema.prisma` (append the three models; add two fields to `User`; models follow DM §5.1 and `SP/plan/schema.target.prisma`):
 
 ```prisma
-/// M1 (P1). Webhook idempotency for Dodo and Clerk. Clerk rows never store the payload (PII).
-/// Dodo payloads are kept 180 days (ALLOC B15), Clerk rows 30 days, then deleted by the daily cron.
+/// M1 (P1). Webhook idempotency for the payment provider and Clerk. Clerk rows never store the payload (PII).
+/// the payment provider payloads are kept 180 days (ALLOC B15), Clerk rows 30 days, then deleted by the daily cron.
 model WebhookEvent {
-  provider    String    @db.VarChar(16)    // "dodo" | "clerk"
-  eventId     String    @db.VarChar(100)   // Dodo `webhook-id`, Clerk `svix-id`
+  provider    String    @db.VarChar(16)    // "polar" | "clerk"
+  eventId     String    @db.VarChar(100)   // the payment provider `webhook-id`, Clerk `svix-id`
   type        String    @db.VarChar(64)    // "subscription.active", "user.created", …
-  eventTime   DateTime?                    // provider timestamp (Dodo payload.timestamp, Clerk event timestamp)
+  eventTime   DateTime?                    // provider timestamp (the payment provider payload.timestamp, Clerk event timestamp)
   userId      BigInt?                      // users.id once resolved; no FK (rows outlive deleted users)
   status      String?   @db.VarChar(16)    // "applied" | "ignored" | "stale" | "unmatched" | "error"
   error       String?   @db.VarChar(500)   // safe message, never a stack
-  payload     Json?                        // Dodo only
+  payload     Json?                        // the payment provider only
   receivedAt  DateTime  @default(now())
   processedAt DateTime?
 
@@ -565,7 +567,7 @@ model RateLimitWindow {
 
 model User {
   // … existing fields unchanged …
-  /// M1 (P1). Provider-side time of the snapshot last applied (Dodo webhook timestamp or the API object's own
+  /// M1 (P1). Provider-side time of the snapshot last applied (payment-provider webhook timestamp or the API object's own
   /// timestamp). The billing compare-and-set key (ADB DB-07, CA AP-06). Never set from now().
   subscriptionSourceAt DateTime?
   /// M1 (P1). Bumped by every write that changes the member's game list (P2 finish, P3 analysis and review
@@ -627,10 +629,10 @@ Existing rows keep `subscriptionSourceAt = NULL`; `shouldApplySnapshot` then fal
 | seq scan (tiny tables: rows only for active windows) | daily sweep of both: `DELETE FROM <table> WHERE "resetAt" < (now() AT TIME ZONE 'UTC') - interval '1 hour'` | seq scan |
 | `webhook_events_pkey (provider, eventId)` | the claim statement of both webhooks (§7.7) | `Conflict Arbiter Indexes: webhook_events_pkey` |
 | `webhook_events_pkey` | outcome update `UPDATE webhook_events SET status=$3, "userId"=$4, error=$5, "processedAt"=now() WHERE provider=$1 AND "eventId"=$2` | PK index scan |
-| none (seq scan, ≤ a few thousand rows) | retention sweep `DELETE FROM webhook_events WHERE ("provider"='dodo' AND "receivedAt" < (now() AT TIME ZONE 'UTC') - interval '180 days') OR ("provider"='clerk' AND "receivedAt" < (now() AT TIME ZONE 'UTC') - interval '30 days')` | daily, cheap; add `(receivedAt)` only if the table passes 50k rows |
+| none (seq scan, ≤ a few thousand rows) | retention sweep `DELETE FROM webhook_events WHERE ("provider"='polar' AND "receivedAt" < (now() AT TIME ZONE 'UTC') - interval '180 days') OR ("provider"='clerk' AND "receivedAt" < (now() AT TIME ZONE 'UTC') - interval '30 days')` | daily, cheap; add `(receivedAt)` only if the table passes 50k rows |
 | existing `users_googleId_key` (unique) | `getViewerRecord()`: the one `$queryRaw` in §5.2 | `Nested Loop Left Join` → `Index Scan using "users_googleId_key"` + `Index Scan using "chess_com_profiles_userId_key"`; one round trip |
 | `users_pkey` | billing compare-and-set (§8.11): `UPDATE users SET … WHERE id = $1 AND "subscriptionSourceAt" IS NOT DISTINCT FROM $2` (Prisma `updateMany` with `subscriptionSourceAt: { equals: <read value> }`) | PK index scan, 1 row |
-| existing `users_subscriptionStatus_idx` | daily `membership-reconcile` (§7.8): `SELECT id, "subscriptionId", "subscriptionSourceAt" FROM users WHERE "subscriptionStatus" IN ('active','on_hold','past_due','pending') AND "currentPeriodEnd" < now() - interval '1 hour' AND "dodoCustomerId" IS NOT NULL ORDER BY "currentPeriodEnd" LIMIT 50` | index scan on status, filter on period end; ≤ a few hundred rows scanned |
+| existing `users_subscriptionStatus_idx` | daily `membership-reconcile` (§7.8): `SELECT id, "subscriptionId", "subscriptionSourceAt" FROM users WHERE "subscriptionStatus" IN ('active','on_hold','past_due','pending') AND "currentPeriodEnd" < now() - interval '1 hour' AND "billingCustomerId" IS NOT NULL ORDER BY "currentPeriodEnd" LIMIT 50` | index scan on status, filter on period end; ≤ a few hundred rows scanned |
 | existing `users_email_key` (unique) | `provisionUser()` relink: `WHERE email = lower($1)` (verified primary only) | index scan |
 
 The five duplicate `users` indexes (ADB DB-01) stay until contract step C1; they cost write amplification, not reads. `gamesVersion` needs no index (it is only read from the viewer row).
@@ -728,7 +730,7 @@ Codes that later phases add (so nobody adds them twice): `in_flight` 409, `idemp
 | `payload_too_large` | 413 | `Content-Length` > `maxBodyBytes`, or the streamed body passes it | `limitBytes` |
 | `rate_limited` | 429 | `route({ rateLimit })` denied; `Retry-After` header = `retryAfterSec` | `bucket` |
 | `internal` | 500 | anything unknown; message always "Something went wrong" | — |
-| `upstream_unavailable` | 502 | Dodo/Clerk BAPI/PostHog failure in a class-X route | `provider`, `kind` |
+| `upstream_unavailable` | 502 | payment provider/Clerk BAPI/PostHog failure in a class-X route | `provider`, `kind` |
 | `maintenance` | 503 | reserved (P11 notice); P1 producer is fault injection only | `retryAt` |
 | `not_configured` | 503 | Phase 0 billing env missing (kept) | — |
 | `unavailable` | 503 | Prisma `P1001`/`P1017` after the one GET retry, `P2024`/`P2028` pool/transaction timeouts | `retryAfterSec: 2` |
@@ -754,7 +756,7 @@ export type RateLimitSpec = {
 };
 export type SideEffect = "provision_user" | "cron" | "kick_cas" | "daily_plan" | "legend_facts";   // append-only (CA §5 GET purity)
 export type EndpointDef = {
-  id: string;                                   // "me.get", "catalog.openings.index", "webhook.dodo"
+  id: string;                                   // "me.get", "catalog.openings.index", "webhook.billing"
   method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   path: string;                                 // "/api/me"
   auth: AuthMode;                               // required, no default (lint fails a route file without it)
@@ -853,7 +855,7 @@ packages/contracts/
                           catalog.ts (catalog.openings.index)
                           billing.ts (billing.refresh, subscription.get [legacy shape, response: z.unknown()])
                           realtime.ts (socket-token.get)
-                          webhooks.ts (webhook.dodo, webhook.clerk)
+                          webhooks.ts (webhook.billing, webhook.clerk)
                           a later phase adds registry/<area>.ts and one line in index.ts (CF §7)
 ```
 
@@ -899,7 +901,7 @@ export const MeData = z.object({
 // src/http/billing.ts
 export const BillingRefreshData = z.object({
   entitlement: MeData.shape.entitlement,
-  refreshed: z.boolean(),       // false when Dodo was unreachable and the stored state was returned
+  refreshed: z.boolean(),       // false when the payment provider was unreachable and the stored state was returned
   legacy: z.unknown(),          // the old SubscriptionResponse shape, for useUserStore until P10 (one release)
 });
 ```
@@ -917,9 +919,9 @@ Payload size: `MeData` ≈ 700–900 B JSON (≈ 450 B gzip). P4 adds `accounts`
 | A3 | `GET /api/me` | user | → `MeData` (§7.3); one `getViewer()` (1 statement) + `getFlags()` (local); side effect `provision_user` | `unauthorized`; `upstream_unavailable { provider: "clerk" }` when provisioning finds no verified email | private-etag | — | GET | NEW · F4a |
 | A4 | `GET /api/openings` | **public** | → `OpeningsIndexData { openings: { id: Ref, eco: string, name: string }[] }` (3,641 rows); data from `unstable_cache(listActiveOpenings, ["openings-index:v1"], { tags: ["openings"], revalidate: 86400 })`; ETag precomputed with the cached data | — | public-static (`s-maxage=86400`, `swr=604800`, tag `openings`) | — (CDN absorbs repeats; Firewall rule is Q-08) | GET | CHANGE · F1 |
 | A5 | `GET /api/socket-token` | user | → `SocketTokenData { token, expiresAt }` (+ legacy top-level mirror) | `not_configured` (secret missing) | no-store | — | GET | CHANGE · F1 |
-| A6 | `GET /api/subscription` | user (legacy handler, not `route()` yet) | → `SubscriptionResponse` unchanged (`subscription/route.ts:22-38`); **DB-only**: no Dodo call, no write; errors in the envelope | — | no-store | — | GET | CHANGE · F4a |
+| A6 | `GET /api/subscription` | user (legacy handler, not `route()` yet) | → `SubscriptionResponse` unchanged (`subscription/route.ts:22-38`); **DB-only**: no payment-provider call, no write; errors in the envelope | — | no-store | — | GET | CHANGE · F4a |
 | A7 | `POST /api/webhook/clerk` | webhook (svix via `verifyWebhook` from `@clerk/nextjs/webhooks`) | Clerk events `user.created`, `user.updated`, `user.deleted` → `{ data: { received: true, duplicate: boolean } }` | `unauthorized` (bad signature) | no-store | — | natural: `svix-id` in `webhook_events` | NEW · F4b |
-| A8 | `POST /api/webhook/dodo-payments` | webhook (Standard Webhooks via `dodo.webhooks.unwrap(rawBody, { headers, key })`) | Dodo events (`subscription.*`, `payment.succeeded`) → `{ data: { received: true, duplicate: boolean } }` | `unauthorized` | no-store | — | natural: `webhook-id` + compare-and-set | CHANGE · F4b |
+| A8 | `POST /api/webhook/billing` | webhook (Standard Webhooks via `verifyWebhook(rawBody, { headers, key })`) | Payment-provider events (`subscription.*`, `payment.succeeded`) → `{ data: { received: true, duplicate: boolean } }` | `unauthorized` | no-store | — | natural: `webhook-id` + compare-and-set | CHANGE · F4b |
 | A9 | `GET /api/cron/daily` | cron | runs the ordered task list in `lib/cron/tasks/index.ts` → `{ data: { tasks: { [name]: { ok, ms, count? } }, durationMs } }`; side effect `cron`. P1 tasks: `rate-limit-sweep` (both tables), `webhook-retention`, `membership-reconcile` (§7.8) | `unauthorized` | no-store | — | natural (DELETEs; CAS writes) | NEW · F5 |
 | A10 | `POST /api/legends/create`, `PUT/DELETE /api/legends/[id]`, `POST /api/chess-positions/create`, `PUT/DELETE /api/chess-positions/[id]` | admin (legacy handlers + `requireAdmin()`) | unchanged bodies | `401` signed out, `403` non-admin | no-store | — | — | CHANGE · H1 |
 | A11 | `GET /api/chess-positions?page&limit`, `GET /api/chess-positions/[id]` | admin | `limit` clamped to 1–50; explicit `select` without `explanation`, `sourceMetadata`, player metadata | 401/403 | no-store | — | GET | CHANGE · H1 |
@@ -930,7 +932,7 @@ Payload size: `MeData` ≈ 700–900 B JSON (≈ 450 B gzip). P4 adds `accounts`
 | A16 | `POST /api/user/sync` | user (legacy) | unchanged response; body now built by `provisionUser()` (verified primary email only); no caller after F4d (the E2E fixtures move to `GET /api/me`) | — | no-store | — | natural (upsert) | DEPRECATED · F4a (delete in P2 after 14 days with no traffic in Sentry `legacy_envelope`) |
 | A17 | every route in AA F-12 (25 files) | as today | 5xx bodies lose `details`/`stack`; `logger.error(msg, err)` | — | — | — | — | CHANGE · H7 |
 | A18 | `POST /api/session/clear` | optional | no body → `204` with `Clear-Site-Data: "cache"` (never `"storage"`, which would wipe outboxes from P5) and `Cache-Control: private, no-store`; called by `signOutEverywhere()` before `clerk.signOut()` | — | no-store | — | natural (no state) | NEW · F8 (CA AP-04) |
-| A19 | `POST /api/billing/refresh` | user | no body → `BillingRefreshData`: links the Dodo customer by verified email if missing (the self-heal moved out of A6), lists the customer's subscriptions, picks the primary (`pickPrimarySubscription`), applies it with the compare-and-set (§8.11), returns the entitlement; Dodo unreachable → stored state with `refreshed: false` | `rate_limited`; `not_configured` | no-store | `billing-refresh` 10 / 60 s per user (fits the activation poll: 1 + 6 calls in ≈ 12 s) | natural (CAS) | NEW · F4a (CA AP-31) |
+| A19 | `POST /api/billing/refresh` | user | no body → `BillingRefreshData`: links the payment-provider customer by verified email if missing (the self-heal moved out of A6), lists the customer's subscriptions, picks the primary (`pickPrimarySubscription`), applies it with the compare-and-set (§8.11), returns the entitlement; the payment provider unreachable → stored state with `refreshed: false` | `rate_limited`; `not_configured` | no-store | `billing-refresh` 10 / 60 s per user (fits the activation poll: 1 + 6 calls in ≈ 12 s) | natural (CAS) | NEW · F4a (CA AP-31) |
 
 Shapes for A1/A4/A5:
 
@@ -1019,23 +1021,23 @@ RETURNING 1;
 
 A concurrent redelivery inside the 2-minute window is answered as a duplicate; processing twice would be harmless anyway because `applySubscriptionSnapshot` drops stale or equal snapshots.
 
-**Dodo (`app/api/webhook/dodo-payments/route.ts`):**
+**The payment provider (`app/api/webhook/billing/route.ts`):**
 
 ```ts
 export const maxDuration = 15;
-export const POST = route({ id: "webhook.dodo", auth: "webhook", class: "WH", rawBody: true, maxBodyBytes: 262_144 },
+export const POST = route({ id: "webhook.billing", auth: "webhook", class: "WH", rawBody: true, maxBodyBytes: 262_144 },
   async ({ req, rawBody, after }) => {
-    const event = dodo.webhooks.unwrap(rawBody!, { headers: Object.fromEntries(req.headers), key: env.DODO_PAYMENTS_WEBHOOK_KEY });  // throws → 401
+    const event = verifyWebhook(rawBody!, { headers: Object.fromEntries(req.headers), key: env.POLAR_WEBHOOK_SECRET });  // throws → 401
     const id = req.headers.get("webhook-id")!;
-    if (!(await recordWebhook("dodo", id, event.type, eventTime(event), event))) return { received: true, duplicate: true };
-    const outcome = await handleDodoEvent(event);            // today's onPayload body (route.ts:36-70) moved to lib/billing/dodo-events.ts
-    await finishWebhook("dodo", id, outcome);                // { status: applied|stale|unmatched|ignored, userId }
+    if (!(await recordWebhook("polar", id, event.type, eventTime(event), event))) return { received: true, duplicate: true };
+    const outcome = await handleBillingEvent(event);            // today's onPayload body (route.ts:36-70) moved to lib/billing/webhook-apply.ts
+    await finishWebhook("polar", id, outcome);                // { status: applied|stale|unmatched|ignored, userId }
     if (outcome.userId && outcome.changed !== false) after(() => syncClerkClaims(outcome.userId!));   // §8.4; outcome per §8.11
     return { received: true, duplicate: false };
   });
 ```
 
-Event handling keeps today's rules (`shouldApplySnapshot` keeps the record that grants the most access; `payment.succeeded` links `dodoCustomerId`), but every write now goes through the compare-and-set of §8.11 with `eventTime` from the webhook payload as `subscriptionSourceAt`. An older event that arrives late finds `subscriptionSourceAt > eventTime`, writes nothing and finishes with `status = 'stale'`; a snapshot that changes no persisted field writes nothing and finishes `applied` with `changed: false`.
+Event handling keeps today's rules (`shouldApplySnapshot` keeps the record that grants the most access; `payment.succeeded` links `billingCustomerId`), but every write now goes through the compare-and-set of §8.11 with `eventTime` from the webhook payload as `subscriptionSourceAt`. An older event that arrives late finds `subscriptionSourceAt > eventTime`, writes nothing and finishes with `status = 'stale'`; a snapshot that changes no persisted field writes nothing and finishes `applied` with `changed: false`.
 
 **Clerk (`app/api/webhook/clerk/route.ts`):**
 
@@ -1052,7 +1054,7 @@ Event handling keeps today's rules (`shouldApplySnapshot` keeps the record that 
 
 | Job | Trigger | Work | Budget |
 |---|---|---|---|
-| `GET /api/cron/daily` | Vercel cron `0 4 * * *` (Hobby allows daily crons only, ±59 min) in the `vercel.json` the project actually reads (check the project's Root Directory with the Vercel MCP `get_project`; today `REPO/vercel.json` exists and `apps/web/vercel.json` does not) | the ordered task list `lib/cron/tasks/index.ts`, one file per task (`lib/cron/tasks/<name>.ts`, each `{ name, run(ctx) → { count } }`, a failure in one task is logged and the next runs): **`rate-limit-sweep`** (both limiter tables, §6.3), **`webhook-retention`** (§6.3), **`membership-reconcile`** (≤ 50 users whose non-terminal subscription period ended more than 1 h ago: Dodo `subscriptions.retrieve` 200 ms apart, compare-and-set apply, claims sync in `after()`; this replaces the draft's "refresh on GET after 6 h"; P10 §7.7 extends the same task) | 1 Neon wake per day; < 15 s (`maxDuration = 60`) |
+| `GET /api/cron/daily` | Vercel cron `0 4 * * *` (Hobby allows daily crons only, ±59 min) in the `vercel.json` the project actually reads (check the project's Root Directory with the Vercel MCP `get_project`; today `REPO/vercel.json` exists and `apps/web/vercel.json` does not) | the ordered task list `lib/cron/tasks/index.ts`, one file per task (`lib/cron/tasks/<name>.ts`, each `{ name, run(ctx) → { count } }`, a failure in one task is logged and the next runs): **`rate-limit-sweep`** (both limiter tables, §6.3), **`webhook-retention`** (§6.3), **`membership-reconcile`** (≤ 50 users whose non-terminal subscription period ended more than 1 h ago: The payment provider `subscriptions.retrieve` 200 ms apart, compare-and-set apply, claims sync in `after()`; this replaces the draft's "refresh on GET after 6 h"; P10 §7.7 extends the same task) | 1 Neon wake per day; < 15 s (`maxDuration = 60`) |
 | `backup-live.yml` (1B·H11, GitHub Actions on `main`) | `schedule: "0 22 * * *"` + `workflow_dispatch` | `pg_dump --format=custom --no-owner --no-privileges "$LIVE_DB_DUMP_URL"` (read-only role on the live project `shy-morning-50748774`, Q-19) piped through `age -r "$BACKUP_AGE_RECIPIENT"` → artifact `live-<yyyy-mm-dd>.dump.age`, retention 14 days; plus `counts-<date>.json` (`SELECT relname, n_live_tup FROM pg_stat_user_tables`). Weekly job `restore-check` (Sundays): download the latest artifact, decrypt with `BACKUP_AGE_IDENTITY`, `pg_restore` into a `postgres` service container of the same major version, compare row counts within 1 %, fail and open an issue otherwise | ≈ 2 min a night; the live compute is awake for the dump only |
 | `ops-weekly.yml` (1Q·1, on `main`) | `schedule: "30 3 * * 1"` + `workflow_dispatch` | Neon consumption API (CU-h, storage, egress) for `replay-chess-dev` and `withered-cake-82837167`; Vercel usage for `replay-chess-dev` (CDN requests, function invocations, Fast Data Transfer, image transformations, Speed Insights events, Edge Config reads) [V14: endpoint and fields]; Anthropic usage from P7. Writes `ops/usage-<date>.json` as an artifact and opens or updates the issue "ops: weekly usage" with each metric as % of pro-rata; labels it `quota-alert` when any Hobby metric passes 60 % or Neon CU-h passes 50 % (CF F-VER-2, CA AP-01) | < 1 min |
 | `nightly.yml` (1Q·1, on `main`, checks out `ref: dev`) | `schedule: "30 21 * * *"` + `workflow_dispatch` | full e2e, full devices, visual, state coverage, a dev-URL smoke subset (§13.4) | runner minutes only; the deployed dev site sees only the smoke subset |
@@ -1119,7 +1121,7 @@ export function useFlag(key: FlagKey): boolean;   // reads qk.me().flags[key]; s
 | Service | P1 change | Failure behaviour |
 |---|---|---|
 | Clerk (dev instance) | session-token template (`md`), webhook endpoint, BAPI `users.updateUserMetadata` (claims), `users.getUser` (first-request provisioning only); 24 permanent pool users for E2E | webhook retries by Svix; claims sync failure → Sentry warning, the gate treats the claim as unknown; provisioning failure → `/api/me` 502 `upstream_unavailable { provider: "clerk" }`, layout falls back to marketing chrome |
-| Dodo (test mode) | webhook verification via SDK `webhooks.unwrap`; `/api/subscription` DB-only; `POST /api/billing/refresh`; daily reconcile | as today; dedupe makes redeliveries free; refresh failure returns stored state |
+| The payment provider (test mode) | webhook verification via SDK `webhooks.unwrap`; `/api/subscription` DB-only; `POST /api/billing/refresh`; daily reconcile | as today; dedupe makes redeliveries free; refresh failure returns stored state |
 | PostHog | server flag evaluation (posthog-node), new client and server events (§10) | defaults on failure |
 | Sentry | `sendDefaultPii: false`, `tracesSampler`, `captureException` from the logger, DB spans | — |
 | Neon | H10 project split, M1, role (F9), consumption API (ops-weekly) | — |
@@ -1197,7 +1199,7 @@ Later phases add buckets from API §2.10 (lookup, link, sync, checkout, coach-bu
 ```ts
 // The columns of the one viewer statement (§5.2). ENTITLEMENT_COLUMNS mirrors ENTITLEMENT_SELECT (lib/billing/entitlement.ts:19-30)
 export const VIEWER_COLUMNS = ["id", "referenceId", "code", "googleId", "email", "name", "profilePictureUrl", "role",
-  "isActive", "onboarded", "dodoCustomerId", "subscriptionSourceAt", "gamesVersion", ...ENTITLEMENT_COLUMNS] as const;
+  "isActive", "onboarded", "billingCustomerId", "subscriptionSourceAt", "gamesVersion", ...ENTITLEMENT_COLUMNS] as const;
 export type ViewerRecord = { [K in (typeof VIEWER_COLUMNS)[number]]: … } & { blitzRating: number | null; rapidRating: number | null };
 
 export const getViewerRecord = cache(async (): Promise<ViewerRecord | null> => {
@@ -1227,7 +1229,7 @@ export const getViewer = cache(async () => { const r = await getViewerRecord(); 
 | `paymentIssue` | status ∈ `{past_due, on_hold}` and entitled → `{ state: (currentPeriodEnd − now ≤ 36 h) ? "last_day" : "banner", … }`; status ∈ `{on_hold, past_due, failed}` and not entitled and `currentPeriodEnd` within the last 30 days → `expired`; else `null` |
 | `accessEndsAtLabel` | `currentPeriodEnd.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })` ("Nov 12"); P4 switches to `user.timeZone` |
 | `ratingLabel` | `blitzRating ? "Blitz " + blitz : rapidRating ? "Rapid " + rapid : null` |
-| `hasBillingPortal` | `Boolean(dodoCustomerId)` |
+| `hasBillingPortal` | `Boolean(billingCustomerId)` |
 | `role` | `"admin"` when `Role.ADMIN`, else `"user"` |
 | `planKey` | from the catalog; `e2e-fixture` → `"monthly"` only when `isNonProdApp()` (§3.2, CT X3) |
 
@@ -1254,7 +1256,7 @@ export async function syncClerkClaims(userId: bigint): Promise<void>
   // calls updateUserMetadata only when different; failure → Sentry warning "claims_sync_failed" (never throws into the webhook)
 ```
 
-Writers in P1: the Dodo webhook (after each applied snapshot), `POST /api/billing/refresh` and the `membership-reconcile` cron task (when their compare-and-set wrote), the Clerk `user.created` webhook, the backfill script. P4 adds onboarding completion and `/api/billing/activation`. `entitled` and `lapsed` in the claim are **gate hints only**; every API decides from the DB (CDL §6.2).
+Writers in P1: the payment-provider webhook (after each applied snapshot), `POST /api/billing/refresh` and the `membership-reconcile` cron task (when their compare-and-set wrote), the Clerk `user.created` webhook, the backfill script. P4 adds onboarding completion and `/api/billing/activation`. `entitled` and `lapsed` in the claim are **gate hints only**; every API decides from the DB (CDL §6.2).
 
 Lag: a session JWT lives ≤ 60 s, so a fresh member can be bounced once by the middleware gate after checkout. `waitForEntitlement`'s success path (`lib/billing/client.ts:87-113`) therefore runs `await window.Clerk?.session?.reload()` before navigating (CDL §6.2 rule 3); P4 adds the `rc_act` cookie.
 
@@ -1315,8 +1317,8 @@ after(() => notifyTournamentEvent(…));                      // was un-awaited 
 | Toast durations | 3 / 3 / 8 / 8 / 6 / 6 s | SPEC §7.2 |
 | `last_day` threshold | 36 h | IS §3.8 |
 | Burst limiter window ceiling | 300 s | §8.1 |
-| Billing compare-and-set retries | 3 re-reads, then `status = 'error'` (webhook retried by Dodo) | §8.11 |
-| `membership-reconcile` batch | 50 users, 200 ms between Dodo calls | §7.8 |
+| Billing compare-and-set retries | 3 re-reads, then `status = 'error'` (webhook retried by the payment provider) | §8.11 |
+| `membership-reconcile` batch | 50 users, 200 ms between payment-provider calls | §7.8 |
 | Activation poll (legacy) | 1 + 6 calls, 2 s apart, inside `billing-refresh` 10 / 60 s | §5.5 |
 
 ### 8.10 Research grounding
@@ -1333,11 +1335,11 @@ export async function applySubscriptionSnapshot(snapshot, { eventTime, source, u
     const user = await findUserForSnapshot(snapshot, userId);              // today's lookup order (entitlement.ts:61-77)
     if (!user) return { status: "unmatched" };
     const sourceAt = eventTime ?? providerTimeOf(snapshot);                // webhook timestamp, or the API object's own
-                                                                           // update time [V: field name in the Dodo SDK]; never now()
+                                                                           // update time [V: field name in the payment-provider SDK]; never now()
     if (!shouldApplySnapshot(user, snapshot, sourceAt)) return { status: "stale", userId: user.id };
     const fields = fieldsFromSnapshot(snapshot, getProductCatalog(), sourceAt);
     const trial = trialFieldsFromSnapshot(user, snapshot);
-    const link = customerLinkFields(user, snapshot);                       // today's dodoCustomerId backfill rule
+    const link = customerLinkFields(user, snapshot);                       // today's billingCustomerId backfill rule
     const data = { ...fields, ...(trial ?? {}), ...link, ...(sourceAt ? { subscriptionSourceAt: sourceAt } : {}) };
     if (!changesAnything(user, data)) return { status: "applied", changed: false, userId: user.id };   // DB-06: no write
     const r = await prisma.user.updateMany({
@@ -1347,7 +1349,7 @@ export async function applySubscriptionSnapshot(snapshot, { eventTime, source, u
     if (r.count === 1) return { status: "applied", changed: true, userId: user.id };
     // count 0: another writer won between the read and the write → re-read and decide again
   }
-  return { status: "error", error: "cas_exhausted" };                    // the webhook answers 500 and Dodo retries
+  return { status: "error", error: "cas_exhausted" };                    // the webhook answers 500 and the payment provider retries
 }
 ```
 
@@ -1368,9 +1370,9 @@ export async function applySubscriptionSnapshot(snapshot, { eventTime, source, u
 | `GET /api/me` | R1 | 1 | 20 ms / 80 ms; **k6 end to end p95 < 150 ms** | `perf/k6/src/scenarios/me.ts`; wrapper log `dbStatements` |
 | `GET /api/me` revalidation (`If-None-Match` sent by the browser) | R1 | 1 (the ETag is a hash of the result) | same; saves the body | k6 |
 | `GET /api/openings` | R1 (public) | **0** on a CDN HIT (no function invocation); on a MISS 0 with a warm `unstable_cache`, 1 when cold | CDN HIT ≈ edge latency; MISS 15 ms / 60 ms | `x-vercel-cache` (T20); Vercel function count in `ops-weekly` |
-| `POST /api/billing/refresh` | X | 2–4 (limiter, read, CAS write, maybe re-read) + 1–2 Dodo calls | 400 ms / 1.5 s (Dodo-bound) | wrapper log; Sentry span `dodo.*` |
+| `POST /api/billing/refresh` | X | 2–4 (limiter, read, CAS write, maybe re-read) + 1–2 payment-provider calls | 400 ms / 1.5 s (payment-provider-bound) | wrapper log; Sentry span `billing.provider.*` |
 | Rate-limit check | — | 1 statement on an UNLOGGED table, in parallel with the viewer read | +0 ms on the critical path, 1–3 ms alone | `Server-Timing: rl` (non-production) |
-| Dodo / Clerk webhook | WH | 3–4 (claim, read, CAS write, finish); Clerk BAPI in `after()` | 40 ms / 200 ms (`webhook.handle_ms`) | wrapper log `durationMs`; Sentry span |
+| The payment provider / Clerk webhook | WH | 3–4 (claim, read, CAS write, finish); Clerk BAPI in `after()` | 40 ms / 200 ms (`webhook.handle_ms`) | wrapper log `durationMs`; Sentry span |
 | Middleware | edge | 0 | ≤ 30 ms p95 (Clerk verify) | `api.mw_lag_ms` (= handler start − `x-mw-start`, includes queueing) in the wrapper log and Sentry; Hobby keeps runtime logs only 1 h, so Sentry is the record (CF F-VER-7) |
 | `GET /api/health` | P | 0 (deep: 1 + limiter) | 5 ms / 20 ms | UptimeRobot |
 
@@ -1378,10 +1380,10 @@ export async function applySubscriptionSnapshot(snapshot, { eventTime, source, u
 
 | Hard load | Today | After P1 |
 |---|---|---|
-| Member `/play` | document + `POST /api/user/sync` (Clerk BAPI + 2–3 queries + 1 write) → `GET /api/subscription` (1–2 Dodo calls + 1 write) + maybe `GET /api/user/email` + `GET /api/openings`/`/api/legends` when the 24 h store copy is stale | document only (1 viewer statement inside it); `/api/openings` from the CDN |
+| Member `/play` | document + `POST /api/user/sync` (Clerk BAPI + 2–3 queries + 1 write) → `GET /api/subscription` (1–2 payment-provider calls + 1 write) + maybe `GET /api/user/email` + `GET /api/openings`/`/api/legends` when the 24 h store copy is stale | document only (1 viewer statement inside it); `/api/openings` from the CDN |
 | Member `/game/<ref>` | same waterfall + `/api/socket-token` + `game-by-ref` | document + `GET /api/me` + `/api/socket-token` + `game-by-ref` |
 | Signed-out `/legends` | document | document (now dynamic because the `(app)` layout calls `auth()`, SPEC R4) |
-| Third-party calls on boot | 1 Clerk + 1–2 Dodo | 0 |
+| Third-party calls on boot | 1 Clerk + 1–2 payment provider | 0 |
 | DB writes on boot | 2 | 0 (asserted by the GET-purity check, §7.2 step 8) |
 
 ### 9.3 Caching layers used in P1
@@ -1390,7 +1392,7 @@ export async function applySubscriptionSnapshot(snapshot, { eventTime, source, u
 |---|---|---|
 | React `cache()` | `getViewerRecord`, `getViewer`, `getFlags`, `getShellSession`, `getServerQueryClient`, `requestNow` (per request) | across requests |
 | Next data cache (`unstable_cache`) | openings index (public data, tag `openings`, 24 h) | user data |
-| Module scope | posthog-node client and its flag definitions (30 s poll), Dodo/Clerk clients, product catalog | user data, entitlement |
+| Module scope | posthog-node client and its flag definitions (30 s poll), payment provider/Clerk clients, product catalog | user data, entitlement |
 | HTTP `private-etag` | `/api/me` (browser revalidates every time, 304 saves the body) | anything with `Set-Cookie`; never `max-age > 0` |
 | CDN (`public-static`) | `/api/openings` (`s-maxage=86400`, `swr=604800`, tag `openings`) | anything that reads a session |
 | TanStack Query | `qk.me()`, openings index | across sign-outs (cleared) |
@@ -1556,7 +1558,7 @@ One JSON line per API request from `route()` (§7.2 step 11). The socket logs `{
 ### 11.3 Privacy
 
 - `/api/me` returns only the caller's own data; date of birth is never returned anywhere after H3.
-- Clerk webhook payloads (emails) are not stored; Dodo payloads are kept 180 days for billing disputes, then deleted.
+- Clerk webhook payloads (emails) are not stored; the payment provider payloads are kept 180 days for billing disputes, then deleted.
 - Sentry without default PII; PostHog events carry refs only and are checked by the PII guard in CI; logs never contain bodies, emails or tokens.
 - Entitlement is no longer persisted in `localStorage` (`useUserStore` persist version 2 drops `subscription`; `migrate` deletes it from old snapshots). The persisted `user` object no longer includes `email`.
 - The service worker never stores `/api/*` or RSC responses (H8); sign-out purges runtime caches (1A·P3), the query cache and the browser HTTP cache (§8.6).
@@ -1641,7 +1643,7 @@ Track 1A's full test plan is SPEC §5.4, §6.4, §7.4, §8.4, §9.5, §10.6–10
 | `lib/auth/require-subscription.test.ts` | `reasonFor()` for the four reasons; legacy mirror present iff `LEGACY_402_MIRROR=on` |
 | `lib/auth/claims.test.ts` | `computeClaims` for member, trial, lapsed after trial, lapsed after paid, admin |
 | `lib/auth/provision-user.test.ts` | (with a fake Prisma and a fake Clerk user) unverified primary → no relink, no create; verified → relink by email; P2002 race → re-read; code retry |
-| `lib/auth/route-classes/route-classes.test.ts` | every path in `REPO/docs/route-map.md`'s public list → `public`; `/play`, `/game/x`, `/tournaments` → `member`; `/onboarding`, `/admin` → `signed_in`; `/playlist` is not `/play`; `/join-tournament/x` → member (not `/join`); `/api/webhook/dodo-payments`, `/api/openings` → `api_no_clerk`; `/wp-login.php`, `/x/.env`, `/index.php`, `/legends/x.php` → `scanner` (no real route ends in `.php`, `.env` or `.git`) |
+| `lib/auth/route-classes/route-classes.test.ts` | every path in `REPO/docs/route-map.md`'s public list → `public`; `/play`, `/game/x`, `/tournaments` → `member`; `/onboarding`, `/admin` → `signed_in`; `/playlist` is not `/play`; `/join-tournament/x` → member (not `/join`); `/api/webhook/billing`, `/api/openings` → `api_no_clerk`; `/wp-login.php`, `/x/.env`, `/index.php`, `/legends/x.php` → `scanner` (no real route ends in `.php`, `.env` or `.git`) |
 | `lib/auth/secrets.test.ts` | `tokenMatchesSecret`: equal, different length, empty, undefined secret |
 | `lib/billing/entitlement.test.ts` | the §8.11 cases (older webhook vs refresh, refresh vs webhook, concurrent writers, no-op skip, `cas_exhausted`) |
 | `lib/billing/entitlement.int.test.ts` | 10 concurrent applies with shuffled event times → the newest wins |
@@ -1692,8 +1694,8 @@ All specs run with **`BILLING_PAYWALL=on`** (CT X3); a spec that needs it off sa
 | `e2e/specs/data-layer.spec.ts` (1B·F8; `@p1 @smoke`) | main config | (1) hard-load member `/play`: count requests by URL; `/api/user/sync`, `/api/subscription`, `/api/user/email/*` = 0; `/api/me` ≤ 1 (= 0 after 1B·J, asserted by `EXPECT_SEEDED_ME=1` once J merges); (2) hard-load `/game/<ref>` (bot game fixture) → `/api/me` = 1; (3) `/dev/ui/data` → "Load Openings (Force 429)" → `role=timer` text matches `/0:[23]\d/`, button `aria-disabled=true`; `page.clock` fast-forward 30 s → enabled; click → openings count > 3000; (4) "Check Database" × 7 → the 7th shows the inline countdown with the server's `Retry-After`; (5) "Simulate 401" → dialog named "You’ve Been Signed Out", Esc does not close it, focus on "Sign In Again", click → URL `/sign-in?redirect_url=%2Fdev%2Fui%2Fdata`; (6) "Force 500" → toast `toast-error` contains `Event ` + 8 hex chars equal to the response `x-request-id` prefix; (7) `/too-many-requests?retry=5&from=/play` → status text, button disabled, after 5 s "Try Again" → `/play`; (8) `from=https://evil.example` → Try Again goes to `/`; (9) persona S (`payment_banner`) → `shell-payment-banner` visible on `/play` (`@state:V3PaymentFailed.banner`); (10) persona `lapsed` with `MIDDLEWARE_MEMBER_GATE=on` → `/play` redirects to `/pricing?reason=ended&redirect_url=%2Fplay` |
 | `e2e/specs/session.spec.ts` (1B·F8; `@p1`) | main config, member A in an isolated context | revoke A's session through the Clerk Backend API (`clerkClient.sessions.revokeSession`) in the test, then focus the page → modal; sign in again via `@clerk/testing` → back on the same URL; a second tab receives the broadcast |
 | `e2e/specs/shared-device.spec.ts` (1B·F8; `@p1`, CA §5) | main config, one browser context for two users | A loads `/api/me` and `/play`, signs out from the account menu (asserts `POST /api/session/clear` → 204 with `Clear-Site-Data`); B signs in in the same context; `/api/me` returns B's ref from the network (`response.fromServiceWorker() === false`, server log shows the request); Back never shows A's page. Later phases add their per-user URLs (review, PGN, invoice) to this spec |
-| `e2e/specs/webhooks.spec.ts` (1B·F4b; `@p1`) | main config, no browser | POST a signed Dodo test payload (signed with `DODO_PAYMENTS_WEBHOOK_KEY` using `standardwebhooks`) twice → first `duplicate:false`, second `duplicate:true`, one `webhook_events` row; then an older event for the same subscription → `status = 'stale'`, user row unchanged; bad signature → 401; same for Clerk with a Svix-signed payload |
-| `e2e/specs/telemetry.spec.ts` (1Q·2; `@p1 @smoke @local-only`) | main config with the sinks | ⌘K → `telemetry.expect("shell_palette_opened")`; type "morphy" with `telemetry.forbid("morphy")`; nav click → `shell_nav_click{dest:"legends"}`; `/dev/ui/data` Force 429 → `rate_limited_shown{surface:"inline"}`; Simulate 401 → `session_expired_shown{source:"api_401"}`; Force 500 → `api_error_toast{status:500}`; the Dodo webhook replay → server `webhook_processed{outcome:"duplicate"}` exactly once in the sink |
+| `e2e/specs/webhooks.spec.ts` (1B·F4b; `@p1`) | main config, no browser | POST a signed payment-provider test payload (signed with `POLAR_WEBHOOK_SECRET` using `standardwebhooks`) twice → first `duplicate:false`, second `duplicate:true`, one `webhook_events` row; then an older event for the same subscription → `status = 'stale'`, user row unchanged; bad signature → 401; same for Clerk with a Svix-signed payload |
+| `e2e/specs/telemetry.spec.ts` (1Q·2; `@p1 @smoke @local-only`) | main config with the sinks | ⌘K → `telemetry.expect("shell_palette_opened")`; type "morphy" with `telemetry.forbid("morphy")`; nav click → `shell_nav_click{dest:"legends"}`; `/dev/ui/data` Force 429 → `rate_limited_shown{surface:"inline"}`; Simulate 401 → `session_expired_shown{source:"api_401"}`; Force 500 → `api_error_toast{status:500}`; the payment-provider webhook replay → server `webhook_processed{outcome:"duplicate"}` exactly once in the sink |
 | `e2e/specs/flags-off.spec.ts` (1Q·2; `@p1`) | `flags-off` project (its own server on :3100 with `FLAGS_OVERRIDE=shell-v3:off`) | `/play` shows no `[data-rc-nav]` and has the marketing Navbar; the previous phases' `@smoke` specs (P0 and the game specs) pass in this project |
 | `e2e/specs/prod-guard.spec.ts` (1Q·1; `@p1`) | production-mode build on :3200 (`NEXT_PUBLIC_APP_ENV=production`, `ALLOW_TEST_HOOKS=1`) | iterates `lib/test-hooks/registry.ts`: every route 404, every header ignored (same status and body as without it), env hooks inert; replaces the curl list in SPEC §12.3 step 4 |
 | `e2e/devices/ui/system.spec.ts` (1B·F8) | `playwright.devices.config.ts` UI projects (`ui-desktop`, `ui-iphone`, `ui-android`, `ui-ipad`) | `/too-many-requests` and the session modal fit the viewport at zoom 100 % and on `iphone-safari@150` (`expectTapTargets(all44)`, no horizontal scroll); on phones the modal renders as a bottom sheet; axe light and dark (`a11y system light\|dark`) |
@@ -1720,7 +1722,7 @@ All specs run with **`BILLING_PAYWALL=on`** (CT X3); a spec that needs it off sa
 ### 12.6 Regression of earlier phases (CT X11)
 
 - The regression gate is the **entire** main suite plus the entire devices suite on the final `dev` SHA, with the paywall on: `ci.yml` smoke, the nightly full run, and the post-deploy dev-URL smoke. The lists below are targeted extras.
-- Phase 0: `e2e/specs/{membership,paid-only,pricing}.spec.ts` green with `BILLING_PAYWALL=on`; Dodo test checkout with the test card on the dev site (T17): trial starts, `/pricing` activation completes through `POST /api/billing/refresh`, the webhook row exists once, the Clerk claim `md.entitled` becomes `true` within one webhook.
+- Phase 0: `e2e/specs/{membership,paid-only,pricing}.spec.ts` green with `BILLING_PAYWALL=on`; payment-provider test checkout with the test card on the dev site (T17): trial starts, `/pricing` activation completes through `POST /api/billing/refresh`, the webhook row exists once, the Clerk claim `md.entitled` becomes `true` within one webhook.
 - Game flows touched by H2/H4/H6: `play-with-bot`, `play-with-friend`, `quick-match` (in the `play-queue` project), `tournament` specs green with the paywall on, against the local socket built from the worktree, then against the dev socket after its deploy; and again in the `flags-off` project.
 - `lib/billing/*.test.ts` green (the existing tests plus the §8.11 cases).
 
@@ -1849,8 +1851,8 @@ Track 1A effort ≈ 11.25 dev-days; elapsed ≈ 8 days because P1–P6 run in pa
 | **1B·F5** Rate limiter + M1 + cron | `prisma/migrations/20261103000000_m1_rate_limits_webhook_events/migration.sql`, `lib/rate-limit-db.ts` + tests, `app/api/cron/daily/route.ts`, `lib/cron/tasks/{index,rate-limit-sweep,webhook-retention,membership-reconcile}.ts` + `tasks.test.ts` | `prisma/schema.prisma` (three models, two `User` fields); delete `lib/rate-limit.ts` (**after** F1 switches `/api/openings`); `REPO/vercel.json` or `apps/web/vercel.json` (crons, whichever the project reads) | `migrate status` clean on dev after `migrate deploy`; §6.4 step 7 shows `u`/`p`; cron returns per-task counts with the bearer and 401 without | 1.25 |
 | **1B·F1** Route wrapper + reference routes | `lib/api/{route,context,respond,serialize,etag,cache,request-id,prisma-errors,timing,api-error,now,paged}.ts` + tests, `lib/auth/internal.ts`, `app/api/health/route.ts`, `app/api/session/clear/route.ts`, `lib/api/README.md`, `test/api/{contract,cache-tiers}.test.ts`, `test/authz/{walker,access-matrix}.test.ts`, `test/authz/legacy-routes.ts`, `test/helpers/query-counter.ts`, `test/integration/query-budget.int.test.ts` | `app/api/healthcheck/route.ts`, `app/api/openings/route.ts`, `app/api/socket-token/route.ts`, `lib/stores/useDataStore.ts` (envelope read, drop `trackApiResponseTime`), `lib/hooks/useSocketToken.ts`, `lib/prisma.ts` (timing and write-count `$extends`, Sentry `db` spans) | `route.test.ts`, contract, authz and cache-tier tests green; A1, A2, A4, A5, A18 live on dev with `x-request-id`, `Server-Timing` (non-production); T20 (CDN HIT on openings); Play page legend/opening pickers still load | 1.75 |
 | **1B·F3** Client data layer | `lib/api/{client,schema,errors,endpoints,query-client,legacy}.ts` + tests, `lib/api/keys/*.ts` + `keys.test.ts`, `lib/api/queries/{me,catalog}.ts`, `lib/query/server.ts`, `app/providers.tsx` (`QueryClientProvider`, devtools, `NavigationBridge`, `SessionWatcher` mount point), `lib/navigation/bridge.tsx`, `components/data/{QueryState,ErrorState}.tsx` | — | unit tests green; `/dev/ui/data` (wrapped in `<Providers>` locally until 1B·J) shows every `QueryState` branch | 1.25 |
-| **1B·F4a** Viewer, `/api/me`, billing refresh, member guard | `lib/auth/{viewer,membership,guards,provision-user,viewer-dto}.ts` + tests (incl. `viewer.int.test.ts`), `app/api/me/route.ts`, `app/api/billing/refresh/route.ts`, `lib/auth/require-member-page.ts` (for P2+ server pages) | `lib/auth/require-subscription.ts`, `app/api/subscription/route.ts`, `app/api/user/sync/route.ts` | A3, A19 live; k6 p95 < 150 ms; first-time user provisioned once (webhook or request, no duplicate row); `GET /api/subscription` makes no Dodo call and no write (Sentry spans) | 1.25 |
-| **1B·F4b** Webhooks, claims, compare-and-set | `app/api/webhook/clerk/route.ts`, `lib/webhooks/record.ts` + test, `lib/billing/dodo-events.ts`, `lib/auth/claims.ts` + test, `scripts/backfill/sync-clerk-claims.ts`, `e2e/specs/webhooks.spec.ts`, `types/clerk.d.ts`, `lib/billing/entitlement.test.ts`, `lib/billing/entitlement.int.test.ts` | `app/api/webhook/dodo-payments/route.ts`, `lib/billing/entitlement.ts` (§8.11, returns the outcome with `userId`), `lib/billing/entitlement-rules.ts` (ordering key, no `now()` as source time) | T17 incl. the stale replay; duplicates answered 200 with one row; Clerk payloads stored as NULL; claims backfill run on dev with a dry-run count first | 1.5 |
+| **1B·F4a** Viewer, `/api/me`, billing refresh, member guard | `lib/auth/{viewer,membership,guards,provision-user,viewer-dto}.ts` + tests (incl. `viewer.int.test.ts`), `app/api/me/route.ts`, `app/api/billing/refresh/route.ts`, `lib/auth/require-member-page.ts` (for P2+ server pages) | `lib/auth/require-subscription.ts`, `app/api/subscription/route.ts`, `app/api/user/sync/route.ts` | A3, A19 live; k6 p95 < 150 ms; first-time user provisioned once (webhook or request, no duplicate row); `GET /api/subscription` makes no payment-provider call and no write (Sentry spans) | 1.25 |
+| **1B·F4b** Webhooks, claims, compare-and-set | `app/api/webhook/clerk/route.ts`, `lib/webhooks/record.ts` + test, `lib/billing/webhook-apply.ts`, `lib/auth/claims.ts` + test, `scripts/backfill/sync-clerk-claims.ts`, `e2e/specs/webhooks.spec.ts`, `types/clerk.d.ts`, `lib/billing/entitlement.test.ts`, `lib/billing/entitlement.int.test.ts` | `app/api/webhook/billing/route.ts`, `lib/billing/entitlement.ts` (§8.11, returns the outcome with `userId`), `lib/billing/entitlement-rules.ts` (ordering key, no `now()` as source time) | T17 incl. the stale replay; duplicates answered 200 with one row; Clerk payloads stored as NULL; claims backfill run on dev with a dry-run count first | 1.5 |
 | **1B·F4c** Middleware | `lib/auth/route-classes/{index,p01}.ts` + `route-classes.test.ts` | `middleware.ts` | unit tests green; signed-out `/onboarding` → sign-in; member gate on with a non-member → `/pricing?reason=required&redirect_url=…`, lapsed → `?reason=ended`; claim missing → page loads; webhooks, health and openings skip Clerk (no `x-clerk-*` headers); scanner → 404; cross-site cookie POST → 403; `X-Robots-Tag` on dev; `EDGE_DOC_LIMIT=on` locally rewrites the 121st `/legends` request in a minute to `/too-many-requests` with status 429 | 0.75 |
 | **1B·F4d** Legacy client bridge | — | `app/components/UserSync.tsx`, `lib/stores/useUserStore.ts`, `lib/hooks/useRequireAuth.ts`, `lib/hooks/useRequireSubscription.ts`, `lib/billing/client.ts`, `e2e/fixtures/auth.ts`, `e2e/fixtures/tournament-helpers.ts`; delete `app/api/user/email/[email]/route.ts` (last step) | T12 (1 `/api/me` before J); a forced 500 on `/api/me` never redirects a member; old persisted stores migrate (manual: load with a v1 snapshot in localStorage); the E2E fixtures no longer call `/api/user/sync` | 1.0 |
 | **1B·F6** Flags | `lib/flags/{index,client}.ts`, `lib/flags/registry/{index,p01}.ts`, `lib/flags/flags.test.ts` | — | `getFlags` returns `shell-v3: true` on dev with `FLAGS_OVERRIDE`, defaults when PostHog is unreachable (test), never called from middleware | 0.5 |
@@ -1932,7 +1934,7 @@ GitHub secrets the owner adds (names only): `E2E_TEST_TOKEN`, `VERCEL_AUTOMATION
 | `app/api/tournament/[tournamentReferenceId]/route.ts` | H6 (notify `after()`) | H9 (timing-safe compare), same PR |
 | `app/game/[gameId]/GamePageContent.tsx` | 1A·P4a (import + safe-area) | H6 #3 (error-code mapping) |
 | `app/api/user/email/[email]/route.ts` | H3 (strip) | F4d (delete) |
-| any of the 25 AA F-12 files that an F package also edits (`app/api/subscription/route.ts`, `app/api/user/sync/route.ts`, `app/api/openings/route.ts`, `app/api/webhook/dodo-payments/route.ts`, …) | H7 (drop `details`, logger) | the F package (F1, F4a, F4b), after H merges |
+| any of the 25 AA F-12 files that an F package also edits (`app/api/subscription/route.ts`, `app/api/user/sync/route.ts`, `app/api/openings/route.ts`, `app/api/webhook/billing/route.ts`, …) | H7 (drop `details`, logger) | the F package (F1, F4a, F4b), after H merges |
 | `lib/rate-limit.ts` | F1 (stops importing it) | F5 (delete) |
 | `lib/billing/entitlement.ts`, `lib/billing/entitlement-rules.ts` | F4b | — (F4a's refresh route calls F4b's function; F4a merges after F4b) |
 | `apps/web/package.json` | 1A·P0 (deps + scripts, §13.2) | — (1B and 1Q never edit it) |
@@ -1959,14 +1961,14 @@ GitHub secrets the owner adds (names only): `E2E_TEST_TOKEN`, `VERCEL_AUTOMATION
 | R4 | UNLOGGED `rate_limit_buckets` is emptied whenever Neon scales to zero | Only burst windows ≤ 300 s live there, which a suspend cannot shorten (§8.1); longer windows and every budget use the logged store or source rows (§6.7) |
 | R5 | posthog-node local evaluation adds ~100–300 ms to the first request on a cold instance while definitions load | `getFlags` has a 300 ms cap and falls back to defaults/overrides; definitions cached at module scope |
 | R6 | The Clerk webhook and the first request both provision a user | P2002 → re-read (§8.5); unique `googleId`/`email` make duplicates impossible |
-| R7 | `@dodopayments/nextjs` `Webhooks()` adaptor replaced by `dodo.webhooks.unwrap`: header names or timestamp parsing could differ | `webhooks.spec.ts` signs real payloads with `standardwebhooks`; test-mode redelivery from the Dodo dashboard on dev (T17) |
+| R7 | the old provider SDK's Next.js adapter `Webhooks()` adaptor replaced by `verifyWebhook`: header names or timestamp parsing could differ | `webhooks.spec.ts` signs real payloads with `standardwebhooks`; test-mode redelivery from the payment-provider dashboard on dev (T17) |
 | R8 | Workbox route order: if the plugin registers its default `apis` route first, `/api/*` stays cached | Acceptance check on the generated `sw.js` (§9.3); fallback `extendDefaultRuntimeCaching: false` |
 | R9 | 1B and 1Q in separate worktrees drift from 1A's tree | Rebase daily on `dev`; the only shared files are listed in §13.5; neither edits 1A files before 1B·J / 1Q·2 |
 | R10 | `/legends/[ref]`, `/openings/[ref]`, `/profile/[ref]` become dynamic (SPEC R4), and getViewer now also runs flags | Viewer read is one statement cached per request; flags are local; monitor TTFB in Speed Insights |
 | R11 | Legacy 402 mirror, socket-token mirror and the `legacy` field of the billing refresh linger | Sentry tag `legacy_envelope`; delete in P2 (mirrors) and P10 (billing `legacy`) after 14 days with zero tagged events |
 | R12 | Admin pages expect more than 50 positions from `GET /api/chess-positions` | The route already paginates (`page`); the admin UI shows page 1; v3 admin is P12 |
 | R13 | Effort above ALLOC's 17 dev-days (§13.3: 33.5 + 20 % buffer) | Decision Q-07 |
-| R14 | Vercel Authentication on `replay-chess-dev` (Q-16) blocks the Dodo or Clerk webhooks, the OCI socket's calls to web, or the E2E runs | Turned on only after V2 is verified and T17 plus `webhooks.spec.ts` pass through the bypass; it can be switched off in one click; the socket → web calls send `x-vercel-protection-bypass` |
+| R14 | Vercel Authentication on `replay-chess-dev` (Q-16) blocks the payment-provider or Clerk webhooks, the OCI socket's calls to web, or the E2E runs | Turned on only after V2 is verified and T17 plus `webhooks.spec.ts` pass through the bypass; it can be switched off in one click; the socket → web calls send `x-vercel-protection-bypass` |
 | R15 | Workflow-only commits to `main` (scheduled workflows) trigger a production redeploy of the live site | They are batched with the H cherry-picks, so there is one redeploy per pick window; `deploy-oci.yml` has path filters and is not triggered |
 | R16 | The first H6 deploy to prod restarts the socket with the **old** shutdown code (no drain yet), ending live games | Deploy at the lowest-traffic hour from the prod socket metrics; announce in-app the day before if any tournament is scheduled; from then on #13 drains |
 | R17 | The console guard fails many legacy specs at once | Legacy specs start in `console-baseline.json` (report-only); the file may only shrink |
@@ -1990,11 +1992,11 @@ GitHub secrets the owner adds (names only): `E2E_TEST_TOKEN`, `VERCEL_AUTOMATION
 | Q-09 | Lapsed read-only access (B26) | Decide before P3; P1 keeps the hard redirect to `/pricing?reason=ended`, so `V3PaymentFailed expired` is demo-only (CV C-21) | P3, P7, P11 |
 | Q-10 | Copy deviation S6: Title Case buttons on system screens ("Sign In Again", "Try Again in 0:30", "Why This Happens", "Use a Different Account") where boards use sentence case; payment `last_day` copy drops "tomorrow" (time zone unknown until P4) | Accept (SPEC §3.11 rule) | — |
 | Q-11 | SPEC §13 open items U1–U8 and S1–S5 (iOS status bar, PWA start URL, Android bar heights, old-prod content copy, `reloadOnOnline`, design deviations) | As SPEC recommends | 1A |
-| Q-12 | Where the payment banner's "Update Payment" goes for `on_hold` trials whose grace end differs from `currentPeriodEnd` (IS §3.8 edge case) | Dodo portal; copy "You keep access until …" uses `currentPeriodEnd` until P10 verifies Dodo's grace semantics | — |
+| Q-12 | Where the payment banner's "Update Payment" goes for `on_hold` trials whose grace end differs from `currentPeriodEnd` (IS §3.8 edge case) | Payment-provider portal; copy "You keep access until …" uses `currentPeriodEnd` until P10 verifies the payment provider's grace semantics | — |
 | Q-13 | Renew `playchess.tech` (Hostinger, auto-renew OFF, expires 2027-02-02, before the planned launch): turn on auto-renew and the registrar lock, enable 2FA on the registrar account; optionally transfer to Cloudflare Registrar | Today | launch (P13); the Clerk production instance and Email Routing depend on the domain |
 | Q-14 | Upgrade the OCI tenancy to pay-as-you-go with a $1 budget alert and compartment quotas that cap A1 at 4 OCPU / 24 GB (moved from P2 Q13 / P13 D18). PAYG accounts are not subject to Always Free idle reclamation; the quotas keep the bill at $0 | Yes | dev and prod socket availability |
 | Q-15 | Move dev and E2E to a new Neon Free project `replay-chess-dev` now (H10; moved from P13 A2) | Yes, day 0 (≈ 1 h of owner time with Claude) | M1 apply, every later phase's dev load |
-| Q-16 | Turn on Vercel Authentication for `replay-chess-dev` with a Protection Bypass for Automation secret (CF SEC-3: open Clerk dev sign-up plus Dodo test cards make the dev site a free copy of the product) | Yes, on day 11 after V2 is verified; also consider restricted sign-up on the Clerk dev instance [V3] | — |
+| Q-16 | Turn on Vercel Authentication for `replay-chess-dev` with a Protection Bypass for Automation secret (CF SEC-3: open Clerk dev sign-up plus payment-provider test cards make the dev site a free copy of the product) | Yes, on day 11 after V2 is verified; also consider restricted sign-up on the Clerk dev instance [V3] | — |
 | Q-17 | Move the "Environments" and "Accounts" sections of the public `CLAUDE.md` (registrar account, domain expiry, IPs, dev URLs, SSH user) to a gitignored `CLAUDE.local.md` and keep only the rules in `CLAUDE.md` (CF SEC-2) | Yes; the owner makes the edit | — |
 | Q-18 | Internal auth from P2: build HMAC (`x-rc-kid`, `x-rc-ts` ± 60 s, `x-rc-sig` over method, path and body hash; separate keys per caller) or keep the static `x-internal-token` | HMAC in P2 (ARCH §3.2.4, API §2.11.6, CF SEC-4, CA AP-44); keeping the token (CC R-08) is the fallback if P2 runs out of time. P1 is unaffected either way (P1-21) | P2 WP-C/D/E |
 | Q-19 | Live-database backups (H11): create a read-only role (`pg_read_all_data`) on project `shy-morning-50748774`, generate an `age` key pair, keep the identity offline and in the `BACKUP_AGE_IDENTITY` secret for the restore check | Yes, day 0 | H11 |
@@ -2063,7 +2065,7 @@ GitHub secrets the owner adds (names only): `E2E_TEST_TOKEN`, `VERCEL_AUTOMATION
 
 **Contracts in place for P2–P12**
 - [ ] `route()` (six tiers, test-hook guard, `ctx.now`, GET purity), the envelope and code ledger with reason registries, the contracts endpoint registry and `docs/api/openapi.json`, `@repo/contracts/http/*`, `@repo/analytics`, `api()` + `devSchema()`, `qk` (directory), `QueryState`, `RetryCountdown`, `SessionExpiredModal`, `getViewer()`, `requireMember()`, `requireMemberPage()`, the rate limiter (burst + durable), `getFlags()`/`useFlag()` (registry directory), `WebhookEvent` dedupe, the billing CAS, `syncClerkClaims`, cron tasks, route classes and `OWNERS.yml` documented in `lib/api/README.md` with one example each.
-- [ ] No caller of `POST /api/user/sync`, `GET /api/user/email/*`, `GET /api/user/[ref]` or `lib/rate-limit.ts` remains (`rg` returns nothing outside the deprecated route file); no GET calls Dodo.
+- [ ] No caller of `POST /api/user/sync`, `GET /api/user/email/*`, `GET /api/user/[ref]` or `lib/rate-limit.ts` remains (`rg` returns nothing outside the deprecated route file); no GET calls the payment provider.
 
 **Docs (ALLOC §1.1.8)**
 - [ ] This file, `REPO/docs/plan/phase-01a-spec.md` (SPEC.md) and `REPO/docs/route-map.md` linked from `REPO/docs/implementation-plan.md`; SPEC §13 and §14 decisions and Q-01…Q-20 recorded with the owner's answers.

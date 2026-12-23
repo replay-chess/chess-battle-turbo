@@ -7,8 +7,8 @@
 //   - Sentry, server and edge: lib/sentry/scrub.ts scrubEvent.
 // The /r page itself also sends `Referrer-Policy: no-referrer`, so the next page never learns the code (next.config.js).
 // Phase 4 (plan §11.3, FIX-1): the same hooks drop provider usernames and emails — the Confirm/Link steps carry `?u=`,
-// Dodo's return adds `email=`, and provider API URLs (`/pub/player/<u>`, `/api/games/user/<u>`) appear in fetch spans
-// and breadcrumbs (`redactUsernames` from @repo/chess-import/redact).
+// a payment return may carry `email=` / `customer_email=`, and provider API URLs (`/pub/player/<u>`,
+// `/api/games/user/<u>`) appear in fetch spans and breadcrumbs (`redactUsernames` from @repo/chess-import/redact).
 // Phase 7 (plan §10.2, D11, DoD "no question text in PostHog"): the palette's Ask puts the member's question in `?q=` on
 // `/coach` and `/review/<ref>/coach`; the same hooks replace its value with `[redacted]` (`redactCoachQuestion`), also
 // percent-encoded inside another URL (a sign-in `redirect_url`).
@@ -95,7 +95,7 @@ export function redactTournamentInvite(value: string): string {
 
 /**
  * Share codes, the coach's question, unsubscribe tokens, tournament invite codes, then provider usernames and personal
- * query values (`?u=`, `email=`).
+ * query values (`?u=`, `email=`, `customer_email=`).
  */
 export function redactTelemetryString(value: string): string {
   return redactUsernames(redactTournamentInvite(redactUnsubscribeToken(redactCoachQuestion(redactSharePath(value)))));
@@ -104,7 +104,7 @@ export function redactTelemetryString(value: string): string {
 /**
  * Rewrites every string inside `value` (objects and arrays are changed in place, so telemetry hooks can return the
  * same event) and returns the redacted value: share codes (FIX-2, P3) and, since P4 FIX-1, provider usernames and the
- * `u` / `email` query values (plan §11.3). Depth-limited; non-plain objects (Date, Error, typed arrays) are kept.
+ * `u` / `email` / `customer_email` query values (plan §11.3). Depth-limited; non-plain objects (Date, Error, typed arrays) are kept.
  */
 export function redactShareDeep<T>(value: T, depth = 0): T {
   return redactDeep(value, redactTelemetryString, depth);

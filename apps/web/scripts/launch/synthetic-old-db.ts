@@ -17,8 +17,9 @@
  *   - the §12.4 legacy game shapes: a lost final mating move (DB-03), `draw_agreement` on a threefold and on a
  *     fifty-move position, unknown colours, an illegal entry mid-history, a junk entry, an empty and a NULL gameData,
  *     the three moveHistory entry formats (objects, SAN strings, UCI strings), traceContext blobs, stale live games;
- *   - the two system users (CHESS_BOT_001, DEMO_PLAYER_001), three admins, subscribers incl. the legacy $8 product,
- *     trialists, a scheduled cancellation, grace and expired states, a customer without a subscription.
+ *   - the two system users (CHESS_BOT_001, DEMO_PLAYER_001), three admins, monthly and yearly subscribers, trialists,
+ *     a scheduled cancellation, grace and expired states, old provider customer ids (with and without a subscription;
+ *     the new site maps that column to nothing).
  *
  * Moves come from real games already in the repository (CC0 Lichess sample, the Chess.com fixture archive, the P6 clock
  * games and the rules fixtures); positions are cut from those games, so every history replays legally. Names, e-mails
@@ -31,7 +32,8 @@
  *
  * The target (OLD_DIRECT_URL by default; `source bin/env.sh; p13launchdb` on the harness) must be loopback and EMPTY
  * (no public table): create it with `$B/db.sh shadow oldprod`. `--provider-fixture` writes the payment provider's view
- * of the synthetic subscriptions (with two deliberate differences) for the upstream mock (reconcile-billing).
+ * of the live synthetic subscriptions (with two deliberate differences; provider-neutral, lib/billing-reconcile.ts
+ * `BillingFixture`) for the local billing fake (reconcile-billing).
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -40,6 +42,7 @@ import { fileURLToPath } from "node:url";
 import { Chess } from "chess.js";
 import { LaunchGuardError } from "./lib/guard";
 import { REPO_ROOT, BASELINE_MIGRATIONS } from "./lib/variant";
+import type { FixtureSubscription } from "./lib/billing-reconcile";
 import { appliedMigrations, ident, openDb, publicTables, redactUrls, resolveTarget, rows, tableColumns } from "./lib/db-target";
 import { assertOutsideRepo, migrateDeploy } from "./lib/pg-tools";
 
@@ -218,25 +221,14 @@ export interface Dataset {
   sequences: Record<string, number>;
   /** What the generator did on purpose, for the report and the tests. */
   shapes: Record<string, number>;
-  /** The provider's view of each subscription (for the upstream mock). */
-  provider: ProviderSubscription[];
+  /** The provider's view of each live subscription (lib/billing-reconcile.ts fixture, for the local billing fake). */
+  provider: FixtureSubscription[];
+  /** The old schema's provider customer ids (users.id → id): written by SQL on the old database only (buildOldDatabase). */
+  oldCustomers: { id: number; customer: string }[];
 }
 
-export interface ProviderSubscription {
-  subscription_id: string;
-  product_id: string;
-  status: string;
-  next_billing_date: string;
-  cancel_at_next_billing_date: boolean;
-  created_at: string;
-  updated_at: string;
-  payment_frequency_interval: string;
-  trial_period_days: number;
-  customer: { customer_id: string; email: string; name: string };
-}
-
-/** Synthetic provider product ids (the provider module maps the legacy one, lib/provider-dodo.ts). */
-export const SYNTHETIC_PRODUCTS = { monthly: "pdt_synth_monthly", yearly: "pdt_synth_yearly", legacy: "pdt_synth_legacy_player" } as const;
+/** Synthetic provider product ids of the old site's rows (monthly and yearly; the provider view keys them by plan). */
+export const SYNTHETIC_PRODUCTS = { monthly: "pdt_synth_monthly", yearly: "pdt_synth_yearly" } as const;
 
 export const SYSTEM_USER_CODES = ["CHESS_BOT_001", "DEMO_PLAYER_001"] as const;
 
@@ -288,7 +280,8 @@ export function buildDataset(opts: GenOptions, src: { openings: OpeningRow[]; ga
 
   // ── users ──
   const users: Row[] = [];
-  const provider: ProviderSubscription[] = [];
+  const provider: FixtureSubscription[] = [];
+  const oldCustomers: { id: number; customer: string }[] = [];
   let nextUserId = 1;
   const usedEmails = new Set<string>();
   const usedCodes = new Set<string>();
@@ -317,7 +310,6 @@ export function buildDataset(opts: GenOptions, src: { openings: OpeningRow[]; ga
       createdAt: created,
       updatedAt: new Date(created.getTime() + int(r, 0, 20) * DAY),
       onboarded: r() < 0.82,
-      dodoCustomerId: null,
       role: "USER",
       plan: null,
       planInterval: null,
@@ -353,35 +345,37 @@ export function buildDataset(opts: GenOptions, src: { openings: OpeningRow[]; ga
   people[20]!.name = people[21]!.name ?? null;
   bump("same_display_name");
 
-  // Subscriptions (old site: Dodo), trials, grace states, the legacy $8 product.
-  const subs: Array<{ u: Row; status: string; product: keyof typeof SYNTHETIC_PRODUCTS; periodDays: number; cancelAtEnd?: boolean; trial?: boolean; providerDiff?: Partial<ProviderSubscription> }> = [];
+  // Subscriptions, trials, a scheduled cancellation, a grace state and ended ones. The provider view (the fixture) holds
+  // every live one as the billing provider reports it; the ended ones are gone there (reconcile-billing: `ended`).
+  type Sub = { u: Row; status: string; product: keyof typeof SYNTHETIC_PRODUCTS; periodDays: number; cancelAtEnd?: boolean; trial?: boolean; pastDue?: boolean; ended?: boolean; providerDiff?: "past_due" | "renewed" };
+  const subs: Sub[] = [];
   const pool = people.slice(30);
   let pi = 0;
   const take = () => pool[pi++]!;
   for (let i = 0; i < 6; i++) subs.push({ u: take(), status: "active", product: "monthly", periodDays: int(r, 3, 28) });
   for (let i = 0; i < 2; i++) subs.push({ u: take(), status: "active", product: "yearly", periodDays: int(r, 40, 300) });
-  for (let i = 0; i < 4; i++) subs.push({ u: take(), status: "active", product: "legacy", periodDays: int(r, 2, 27) });
+  for (let i = 0; i < 4; i++) subs.push({ u: take(), status: "active", product: "monthly", periodDays: int(r, 2, 27) });
   subs.push({ u: take(), status: "active", product: "monthly", periodDays: 6, trial: true });
   subs.push({ u: take(), status: "active", product: "monthly", periodDays: 2, trial: true });
-  subs.push({ u: take(), status: "cancelled", product: "monthly", periodDays: 9, cancelAtEnd: true });
-  subs.push({ u: take(), status: "on_hold", product: "legacy", periodDays: 4 });
-  subs.push({ u: take(), status: "expired", product: "monthly", periodDays: -20 });
-  subs.push({ u: take(), status: "failed", product: "monthly", periodDays: -3 });
-  subs.push({ u: take(), status: "expired", product: "monthly", periodDays: -30, trial: true });
+  subs.push({ u: take(), status: "active", product: "monthly", periodDays: 9, cancelAtEnd: true });
+  // A failed renewal one day ago: the 7-day grace outlasts the period, so access runs to the period end.
+  subs.push({ u: take(), status: "past_due", product: "monthly", periodDays: 4, pastDue: true });
+  subs.push({ u: take(), status: "expired", product: "monthly", periodDays: -20, ended: true });
+  subs.push({ u: take(), status: "failed", product: "monthly", periodDays: -3, ended: true });
+  subs.push({ u: take(), status: "expired", product: "monthly", periodDays: -30, trial: true, ended: true });
   // Two subscriptions the provider sees differently (a webhook the old site missed): reconcile must list and fix them.
-  subs.push({ u: take(), status: "active", product: "monthly", periodDays: 12, providerDiff: { status: "cancelled" } });
-  subs.push({ u: take(), status: "active", product: "legacy", periodDays: -1, providerDiff: { next_billing_date: "renewed" } });
+  subs.push({ u: take(), status: "active", product: "monthly", periodDays: 3, providerDiff: "past_due" });
+  subs.push({ u: take(), status: "active", product: "monthly", periodDays: -1, providerDiff: "renewed" });
   for (const s of subs) {
     const end = daysFrom(anchor, s.periodDays);
-    const customer = `cus_synth_${randStr(r, 14, B62)}`;
     const subId = `sub_synth_${randStr(r, 14, B62)}`;
     const updated = daysFrom(anchor, -int(r, 1, 20));
+    oldCustomers.push({ id: Number(s.u.id), customer: `cus_synth_${randStr(r, 14, B62)}` });
     Object.assign(s.u, {
-      dodoCustomerId: customer,
       subscriptionId: subId,
       subscriptionStatus: s.status,
       subscriptionProductId: SYNTHETIC_PRODUCTS[s.product],
-      plan: s.product === "legacy" ? "player" : "coaching",
+      plan: "coaching",
       planInterval: s.product === "yearly" ? "year" : "month",
       currentPeriodEnd: end,
       cancelAtPeriodEnd: s.cancelAtEnd ?? false,
@@ -389,24 +383,29 @@ export function buildDataset(opts: GenOptions, src: { openings: OpeningRow[]; ga
       ...(s.trial ? { trialStartedAt: daysFrom(end, -7), trialEndsAt: end } : {}),
     });
     bump(`subscription_${s.status}`);
-    if (s.product === "legacy") bump("legacy_player_subscriptions");
     if (s.trial) bump("trials");
-    const renewed = s.providerDiff?.next_billing_date === "renewed";
+    if (s.ended) {
+      bump("ended_at_provider");
+      continue;
+    }
+    const providerEnd = s.providerDiff === "renewed" ? daysFrom(end, 30) : end;
+    const periodStart = s.trial && s.providerDiff === undefined ? daysFrom(end, -7) : daysFrom(providerEnd, s.product === "yearly" ? -365 : -30);
+    const pastDueAt = s.pastDue ? daysFrom(anchor, -1) : s.providerDiff === "past_due" ? daysFrom(anchor, -0.5) : null;
     provider.push({
-      subscription_id: subId,
-      product_id: SYNTHETIC_PRODUCTS[s.product],
-      status: s.providerDiff?.status ?? s.status,
-      next_billing_date: iso(renewed ? daysFrom(end, 30) : end),
-      cancel_at_next_billing_date: s.providerDiff?.status === "cancelled" ? true : (s.cancelAtEnd ?? false),
-      created_at: iso(daysFrom(anchor, -int(r, 30, 200))),
-      updated_at: iso(s.providerDiff ? daysFrom(anchor, -0.5) : updated),
-      payment_frequency_interval: s.product === "yearly" ? "Year" : "Month",
-      trial_period_days: s.trial ? 7 : 0,
-      customer: { customer_id: customer, email: String(s.u.email), name: String(s.u.name) },
+      subscriptionId: subId,
+      customerRef: String(s.u.referenceId),
+      email: String(s.u.email),
+      name: s.u.name === null ? null : String(s.u.name),
+      product: s.product,
+      state: pastDueAt ? "past_due" : s.trial ? "trialing" : "active",
+      currentPeriodStart: iso(periodStart),
+      currentPeriodEnd: iso(providerEnd),
+      cancelAtPeriodEnd: s.providerDiff === "renewed" ? true : (s.cancelAtEnd ?? false),
+      pastDueAt: pastDueAt ? iso(pastDueAt) : null,
     });
     if (s.providerDiff) bump("provider_differences");
   }
-  for (let i = 0; i < 3; i++) Object.assign(take(), { dodoCustomerId: `cus_synth_${randStr(r, 14, B62)}` });
+  for (let i = 0; i < 3; i++) oldCustomers.push({ id: Number(take().id), customer: `cus_synth_${randStr(r, 14, B62)}` });
   bump("customer_without_subscription", 3);
 
   // ── legends, positions, openings ──
@@ -946,6 +945,7 @@ export function buildDataset(opts: GenOptions, src: { openings: OpeningRow[]; ga
     sequences,
     shapes,
     provider,
+    oldCustomers,
   };
 }
 
@@ -1046,6 +1046,13 @@ export async function buildOldDatabase(
       ds.lastSeenAt.map((x) => cellText(x.at)),
     );
     log(`  drift: users."lastSeenAt" + users_lastSeenAt_idx (${ds.lastSeenAt.length} values)`);
+    // "dodoCustomerId": the old database's provider customer column (pre-move schema); the new site maps it to nothing.
+    await db.$executeRawUnsafe(
+      `UPDATE users u SET "dodoCustomerId" = v.c FROM unnest($1::bigint[], $2::text[]) AS v(id, c) WHERE u.id = v.id`,
+      ds.oldCustomers.map((x) => x.id),
+      ds.oldCustomers.map((x) => x.customer),
+    );
+    log(`  old provider customer ids: ${ds.oldCustomers.length}`);
     for (const [t, v] of Object.entries(ds.sequences)) {
       await rows(db, `SELECT setval(pg_get_serial_sequence($1, 'id'), $2::bigint, true)`, `"${t}"`, v);
     }

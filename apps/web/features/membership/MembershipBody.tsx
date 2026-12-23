@@ -17,6 +17,7 @@ import {
   cardLine,
   includedList,
   invoiceAmount,
+  lifetimeOfferNote,
   pastDueBanner,
   planActions,
   planCardCopy,
@@ -79,6 +80,7 @@ function PlanCard({ view, ctx, busy, onAction, onSwitchIntent }: { view: Members
   const strip = trialStrip(view, ctx);
   const pastDue = pastDueBanner(view, ctx);
   const actions = planActions(view, ctx);
+  const lifetimeNote = actions.some((a) => a.key === "get_lifetime") ? lifetimeOfferNote(view) : null;
   return (
     <section className="mb-card" aria-labelledby="mb-plan-h" data-testid="mb-plan" data-state={view.state}>
       <div className="mb-head">
@@ -125,6 +127,11 @@ function PlanCard({ view, ctx, busy, onAction, onSwitchIntent }: { view: Members
           <ActionButton key={a.key} action={a} busy={busy === a.key} onAction={onAction} onSwitchIntent={onSwitchIntent} />
         ))}
       </div>
+      {lifetimeNote ? (
+        <p className="mb-sub m-0" data-testid="mb-lifetime-note">
+          {lifetimeNote}
+        </p>
+      ) : null}
     </section>
   );
 }

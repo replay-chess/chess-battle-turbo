@@ -113,7 +113,7 @@ A `public-*` tier is allowed only with `auth: "public"`. Handlers never set `Cac
 | A server action or service | `requireMember()` / `requireViewer()` (`lib/auth/guards.ts`): throw `ApiError` 401 / 402 | `const viewer = await requireMember();` |
 | A legacy handler (not `route()` yet) | `requireSubscribedUser(req)` (`lib/auth/require-subscription.ts`): same 402 body and reasons | `const { user, response } = await requireSubscribedUser(req); if (response) return response;` |
 
-`Viewer` = `{ id, ref, clerkUserId, role, user (MeData.user), entitlement (MeData.entitlement), billing (server-only facts), gamesVersion }`. `toViewer()` / `toMeData()` are pure (`lib/auth/viewer.ts`); the rules live in `lib/auth/membership.ts` (`membershipStateOf`, `paymentIssueOf`, `reasonFor`, `upgradeUrlFor`). `GET /api/me` returns `meDataOf(viewer, flags, buildId)`; `POST /api/billing/refresh` is the only viewer-triggered Dodo read (`lib/billing/refresh.ts`). Tests build viewers with `viewerFixture()` (`test/helpers/route-harness.ts`).
+`Viewer` = `{ id, ref, clerkUserId, role, user (MeData.user), entitlement (MeData.entitlement), billing (server-only facts), gamesVersion }`. `toViewer()` / `toMeData()` are pure (`lib/auth/viewer.ts`); the rules live in `lib/auth/membership.ts` (`membershipStateOf`, `paymentIssueOf`, `reasonFor`, `upgradeUrlFor`). `GET /api/me` returns `meDataOf(viewer, flags, buildId)`; `POST /api/billing/refresh` is the only viewer-triggered payment-provider read (`lib/billing/refresh.ts`). Tests build viewers with `viewerFixture()` (`test/helpers/route-harness.ts`).
 
 ## Tests
 
@@ -215,14 +215,15 @@ Claim → handle → record → side effects in `after()`. The claim is an inser
 
 ```ts
 const { duplicate } = await processWebhook({
-  provider: "dodo", eventId: msgId, type: event.type, eventTime, payload: event, receivedAt: ctx.now,
-  handle: () => applyEvent(event), after: ctx.after, onProcessed: (o) => syncClerkClaims(o.userId),
+  provider: hooks.info.id, eventId: delivery.deliveryId, type: delivery.type, eventTime: delivery.occurredAt,
+  payload: hooks.trimPayload(delivery), receivedAt: now,
+  handle: () => handleBillingEvent(hooks.mapEvent(delivery), deps), after: ctx.after,
 });
 ```
 
 ### Billing compare-and-set (`lib/billing/entitlement.ts`)
 
-`applySubscriptionSnapshot(snapshot, { source, userId?, now })` writes the billing columns only when the row has not changed since it was read and the snapshot is not older than `subscriptionSourceAt`; a no-op snapshot writes nothing. Outcomes: `applied`, `stale`, `unmatched`, or `error` with `cas_exhausted`. Every Dodo read for a viewer goes through `POST /api/billing/refresh` (no GET reads Dodo; its response also carries the scheduled plan change).
+`applySubscriptionSnapshot(snapshot, { source, userId?, now })` writes the billing columns only when the row has not changed since it was read and the snapshot is not older than `subscriptionSourceAt`; a no-op snapshot writes nothing. Outcomes: `applied`, `stale`, `unmatched`, or `error` with `cas_exhausted`. Every payment-provider read for a viewer goes through `POST /api/billing/refresh` (no GET reads the provider; its response also carries the scheduled plan change).
 
 ```ts
 const outcome = await applySubscriptionSnapshot(subscription, { source: "webhook", now: ctx.now });

@@ -185,10 +185,12 @@ describe("codes", () => {
     assert.equal(codeForStatus(403), "forbidden");
     assert.equal(codeForStatus(409), "conflict");
     assert.ok((ALLOWED_STATUSES as readonly number[]).includes(412));
-    assert.deepEqual([...CONFLICT_REASONS].slice(38), [
+    assert.deepEqual([...CONFLICT_REASONS].slice(38, 47), [
       "tournament_full", "registration_closed", "already_joined", "not_enough_players", "already_ended",
       "fen_taken", "slug_taken", "name_taken", "already_resolved",
     ]);
+    // The billing provider move appends two (append-only list).
+    assert.deepEqual([...CONFLICT_REASONS].slice(47), ["lifetime_member", "renewal_unconfirmed"]);
     assert.deepEqual([...FORBIDDEN_REASONS].slice(2), ["invite_required", "not_host", "not_participant", "self"]);
     // Reused, not registered twice: P2's already_started / not_finished, P10's last_admin.
     for (const reused of ["already_started", "not_finished", "last_admin"]) {

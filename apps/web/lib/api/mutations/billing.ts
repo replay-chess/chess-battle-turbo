@@ -1,7 +1,7 @@
 "use client";
 // Checkout start (phase-04 plan 5.2 `useStartCheckout`, 7.5.1). POST /api/checkout with an Idempotency-Key per
 // (plan, page view): a double click or a retry replays the same checkout URL. Not optimistic. On success the browser
-// leaves for Dodo's hosted page; when the user comes Back from Dodo, the page may be restored from the bfcache with a
+// leaves for the provider's hosted page; when the user comes Back from it, the page may be restored from the bfcache with a
 // spinning button, so a `pageshow` with `persisted` resets the mutation (and keeps the key, so a second Start replays
 // the session that already exists). Errors are rendered by the caller (`meta.errorUi = "inline"`):
 //   409 already_subscribed → the viewer is refetched; 402 payment_update_required → the billing portal;

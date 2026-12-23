@@ -19,7 +19,7 @@ Owner: Phase 10 (WP5). Plan: `docs/plan/phase-10-profile-settings-membership-not
 
    | Step | Runs on | Action | Secret nulled after |
    |---|---|---|---|
-   | `billing_cancel` | web (INT-P1) | cancel the subscription now through the provider seam (`cancelNow`) | `dodoSubscriptionId` |
+   | `billing_cancel` | web (INT-P1) | cancel the subscription now through the provider seam (`cancelNow`) | `billingSubscriptionId` |
    | `clerk_delete` | web (INT-P1) | delete the Clerk user (404 = done). Skipped for `source = clerk` | `clerkUserId` |
    | `lichess_revoke` | worker | always `skipped` (P4 keeps no Lichess token, F-API-3) | — |
    | `r2_delete` | worker | list and delete `avatars/<ref>/` (media bucket) and `exports/<ref>/` (private bucket) | — |
@@ -47,11 +47,12 @@ step instead of calling Clerk, so a workstation never deletes a pool or shared C
 ## When a step is stuck or `failed`
 
 - **`billing_cancel` failed (the member could still be charged).** Highest priority. In the payment provider's
-  dashboard, find the subscription by the id still stored in `account_deletions."dodoSubscriptionId"` (or the customer
-  `dodoCustomerId`) and cancel it immediately. Then mark the step done so the purge continues:
+  dashboard (Polar), find the subscription by the id still stored in `account_deletions."billingSubscriptionId"` (or
+  the customer `"billingCustomerId"`) and cancel it immediately (revoke now, not cancel at period end). Then mark the
+  step done so the purge continues:
   `UPDATE account_deletions SET steps = jsonb_set(steps, '{billing_cancel}', jsonb_build_object('status','done',
   'attempts', (steps->'billing_cancel'->>'attempts')::int, 'lastError', null, 'doneAt', to_char(now() AT TIME ZONE 'UTC',
-  'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))), "dodoSubscriptionId" = NULL WHERE id = '<id>';` and re-arm the job (below). The
+  'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))), "billingSubscriptionId" = NULL WHERE id = '<id>';` and re-arm the job (below). The
   provider keeps the invoices (tax law); that is expected and disclosed.
 - **`clerk_delete` failed.** Delete the user in the Clerk dashboard by the id in `"clerkUserId"`, then mark the step
   done and null `"clerkUserId"` the same way.

@@ -3,7 +3,7 @@
 // snapshot (so a replayed or out-of-order webhook fans out nothing); a failing hook never turns a write into an error.
 import assert from "node:assert/strict";
 import * as nodeModule from "node:module";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 
 // entitlement.ts starts with `import "server-only"`, which only Next.js resolves. Stub it first.
 const STUB = "data:text/javascript,export%20%7B%7D";
@@ -19,10 +19,16 @@ if (typeof nodeModule.registerHooks === "function") {
 }
 
 const { applySubscriptionSnapshot } = await import("./entitlement");
+const { setBillingProviderForTests } = await import("./providers");
+const { createMemoryProvider } = await import("./providers/memory");
 type SnapshotStore = import("./entitlement").SnapshotStore;
 type SnapshotUser = import("./entitlement").SnapshotUser;
 type AppliedChange = import("./entitlement").AppliedChange;
 type SubscriptionSnapshot = import("./entitlement-rules").SubscriptionSnapshot;
+
+// The catalogue comes from the configured adapter: the in-memory one, with this file's product ids.
+const restoreProvider = setBillingProviderForTests(createMemoryProvider({ products: { monthly: "pdt_m", yearly: "pdt_y", lifetime: "pdt_life" } }));
+after(() => restoreProvider());
 
 const NOW = new Date("2026-11-05T12:00:00Z");
 const EVENT = new Date("2026-11-05T11:59:58Z");
@@ -31,8 +37,8 @@ function row(over: Partial<SnapshotUser> = {}): SnapshotUser {
   return {
     id: 7n,
     referenceId: "cref7",
-    email: "a@example.test",
-    dodoCustomerId: null,
+    billingCustomerId: null,
+    billingProvider: null,
     subscriptionSourceAt: null,
     plan: null,
     planInterval: null,
@@ -48,16 +54,25 @@ function row(over: Partial<SnapshotUser> = {}): SnapshotUser {
   };
 }
 
+const TRIAL = { start: new Date("2026-11-05T11:59:50Z"), end: new Date("2026-11-12T11:59:50Z") };
+
 const trialSnap: SubscriptionSnapshot = {
-  subscription_id: "sub_1",
-  product_id: "pdt_m",
+  subscriptionId: "sub_1",
+  customerId: "cus_1",
+  customerRef: "cref7",
+  customerEmail: null,
+  productId: "pdt_m",
   status: "active",
-  next_billing_date: "2026-11-12T12:00:00Z",
-  cancel_at_next_billing_date: false,
-  created_at: "2026-11-05T11:59:50Z",
-  payment_frequency_interval: "Month",
-  trial_period_days: 7,
-  customer: { customer_id: "cus_1", email: "a@example.test" },
+  providerStatus: "trialing",
+  currentPeriodEnd: TRIAL.end,
+  currentPeriodStart: TRIAL.start,
+  cancelAtPeriodEnd: false,
+  createdAt: TRIAL.start,
+  endedAt: null,
+  interval: "month",
+  trial: TRIAL,
+  providerTime: null,
+  metadata: {},
 };
 
 function store(initial: SnapshotUser, casResult: number[] = []): SnapshotStore & { rows: SnapshotUser[] } {
@@ -158,7 +173,7 @@ describe("applySubscriptionSnapshot: a second paid subscription (FIX-1)", () => 
     });
     const s = store(holder);
     const changes: AppliedChange[] = [];
-    const paidY: SubscriptionSnapshot = { ...trialSnap, subscription_id: "sub_Y", trial_period_days: 0 };
+    const paidY: SubscriptionSnapshot = { ...trialSnap, subscriptionId: "sub_Y", providerStatus: "active", trial: null };
     const out = await applySubscriptionSnapshot(paidY, { source: "webhook", eventTime: EVENT, now: NOW }, { store: s, log: () => {}, afterApplied: (c) => void changes.push(c) });
     assert.equal(out.status, "duplicate");
     assert.equal(out.status === "duplicate" && out.kept, "sub_X");
@@ -186,7 +201,7 @@ describe("applySubscriptionSnapshot: second trials and subscriptions that never 
     for (const source of ["api", "webhook"] as const) {
       const s = store(holder);
       const changes: AppliedChange[] = [];
-      const trialY: SubscriptionSnapshot = { ...trialSnap, subscription_id: "sub_Y", created_at: "2026-11-05T11:59:55Z" };
+      const trialY: SubscriptionSnapshot = { ...trialSnap, subscriptionId: "sub_Y", createdAt: new Date("2026-11-05T11:59:55Z") };
       const out = await applySubscriptionSnapshot(trialY, { source, userId: 7n, eventTime: source === "webhook" ? EVENT : null, now: NOW }, {
         store: s,
         log: () => {},
@@ -200,11 +215,11 @@ describe("applySubscriptionSnapshot: second trials and subscriptions that never 
     }
   });
 
-  // regression: failed-trial (billing review round 2): a declined trial checkout (subscription.failed, status failed,
-  // trial_period_days 7) wrote the trial dates and the failed subscriptionId, so the retry was charged at once.
+  // regression: failed-trial (billing review round 2): a declined trial checkout (status failed, with a trial window)
+  // wrote the trial dates and the failed subscriptionId, so the retry was charged at once.
   it("a failed or pending trial snapshot on a fresh row writes nothing: no trial dates, no subscriptionId; the retry still gets the trial", async () => {
     const { decideTrial } = await import("./trial-rules");
-    for (const status of ["failed", "pending"]) {
+    for (const status of ["failed", "pending"] as const) {
       const s = store(row());
       const changes: AppliedChange[] = [];
       const out = await applySubscriptionSnapshot({ ...trialSnap, status }, { source: "webhook", eventTime: EVENT, now: NOW }, {
@@ -237,7 +252,7 @@ describe("applySubscriptionSnapshot: second trials and subscriptions that never 
   it("the row's own subscription still follows its later events (a held subscription that fails is applied)", async () => {
     const held = row({ subscriptionId: "sub_1", subscriptionStatus: "on_hold", currentPeriodEnd: new Date("2026-10-01T00:00:00Z"), subscriptionSourceAt: new Date("2026-11-01T00:00:00Z") });
     const s = store(held);
-    const out = await applySubscriptionSnapshot({ ...trialSnap, trial_period_days: 0, status: "failed" }, { source: "webhook", eventTime: EVENT, now: NOW }, { store: s, log: () => {} });
+    const out = await applySubscriptionSnapshot({ ...trialSnap, trial: null, status: "failed", providerStatus: "incomplete_expired" }, { source: "webhook", eventTime: EVENT, now: NOW }, { store: s, log: () => {} });
     assert.equal(out.status, "applied");
     assert.equal(s.rows[0]!.subscriptionStatus, "failed");
   });

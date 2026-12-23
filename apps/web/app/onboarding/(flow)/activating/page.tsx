@@ -1,9 +1,10 @@
-// /onboarding/activating (phase-04 plan §4.7, §5.4 "Onboarding activating", §5.6, §8.5). Dodo returns here:
-// `?checkout=success&plan=…` (+ Dodo's `subscription_id`, `status`, `email`; the server trusts none of them as proof).
-// Server: the guard (a fresh pending checkout, `checkout=success`, or entitlement; else the plan), then the first
-// paint from the database only: getActivation(…, {dodo: false}) seeds `qk.billing.activation(key)`, getImportStatus
-// seeds `qk.imports()`. The socket token is minted here and <RealtimeBoot> renders before the step, so the step's
-// "activation" and "user" holds find the connection on their first effect.
+// /onboarding/activating (phase-04 plan §4.7, §5.4 "Onboarding activating", §5.6, §8.5). The billing provider returns
+// here: `?checkout=success&plan=…` (+ the provider's `checkout_id`; the server only acts on that checkout once it has
+// read it and it is the viewer's). Server: the guard (a fresh pending checkout, `checkout=success`, or entitlement;
+// else the plan), then the first paint from the database only: getActivation(…, {provider: false}) seeds
+// `qk.billing.activation(key)`, getImportStatus seeds `qk.imports()`. The socket token is minted here and
+// <RealtimeBoot> renders before the step, so the step's "activation" and "user" holds find the connection on their
+// first effect.
 import { HydrationBoundary } from "@tanstack/react-query";
 import type { ActivationQuery } from "@repo/contracts/http/billing";
 import { StaticBoard } from "@/components/board/StaticBoard";
@@ -33,17 +34,14 @@ export default async function OnboardingActivatingPage({ searchParams }: { searc
   const sp = await searchParams;
   const { viewer, state, now } = await loadStepPage("activating", sp);
   const nowDate = new Date(now);
-  const params: ActivationQuery = {
-    subscription_id: one(sp.subscription_id, 80),
-    session_id: one(sp.session_id, 80),
-    status: one(sp.status, 32),
-  };
+  const checkoutId = one(sp.checkout_id, 80);
+  const params: ActivationQuery = { checkout_id: checkoutId && /^[A-Za-z0-9_-]+$/.test(checkoutId) ? checkoutId : undefined };
   const [initial, imports, token] = await Promise.all([
-    getActivation(viewer, params, { dodo: false, now: nowDate }),
+    getActivation(viewer, params, { provider: false, now: nowDate }),
     getImportStatus(viewer, { now: nowDate }),
     mintOnboardingSocketToken(viewer, now),
   ]);
-  const isReturn = one(sp.checkout, 16) === "success" || !!params.subscription_id || !!params.session_id || !!params.status;
+  const isReturn = one(sp.checkout, 16) === "success" || !!params.checkout_id;
 
   const qc = getServerQueryClient();
   qc.setQueryData(qk.billing.activation(activationKeyOf(params)), initial);

@@ -41,9 +41,9 @@ describe("M3 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
        WHERE t.typname IN ('JobKind','JobStatus','AnalysisStatus','EvalSource','Judgement','ComparisonStatus','ShareKind')
        ORDER BY t.typname, e.enumsortorder`);
     const by = (t: string) => rows.filter((r) => r.t === t).map((r) => r.v);
-    // M3 created ten kinds; P5's m5a appends EXTRACT_MISTAKES (m5.int.test.ts), P10's m10a six more, P13's m13a BACKUP
-    // (ADD VALUE, at the end).
-    const later = new Set(["EXTRACT_MISTAKES", "MILESTONES_EVALUATE", "NOTIFY_DISPATCH", "NOTIFY_REMINDERS", "NOTIFY_WEEKLY", "MEMBERSHIP_PAUSE_EDGE", "R2_SWEEP", "BACKUP"]);
+    // M3 created ten kinds; P5's m5a appends EXTRACT_MISTAKES (m5.int.test.ts), P10's m10a six more, P13's m13a BACKUP and the
+    // billing provider move BILLING_CUSTOMER_SYNC (ADD VALUE, at the end).
+    const later = new Set(["EXTRACT_MISTAKES", "MILESTONES_EVALUATE", "NOTIFY_DISPATCH", "NOTIFY_REMINDERS", "NOTIFY_WEEKLY", "MEMBERSHIP_PAUSE_EDGE", "R2_SWEEP", "BACKUP", "BILLING_CUSTOMER_SYNC"]);
     assert.equal(by("JobKind").filter((k) => !later.has(k)).length, 10);
     assert.ok(!by("JobKind").includes("HOURLY_TICK"));
     assert.deepEqual(by("JobStatus"), ["QUEUED", "RUNNING", "DONE", "FAILED", "CANCELLED"]);

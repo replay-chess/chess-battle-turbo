@@ -159,8 +159,8 @@ describe("P10 job rows (Postgres)", { skip: url ? false : "TEST_DATABASE_URL not
 
     const s = (await insert(accountSyncJobSql(userId, base)))!;
     r = await row(s.id);
-    assert.equal(r.kind, "DODO_CUSTOMER_SYNC");
-    assert.equal(r.dedupeKey, `dodocust:${userId}`);
+    assert.equal(r.kind, "BILLING_CUSTOMER_SYNC");
+    assert.equal(r.dedupeKey, `billingcust:${userId}`);
     assert.equal(r.priority, JOB_PRIORITY.ACCOUNT_SYNC);
   });
 

@@ -2,9 +2,9 @@
 // V4SettingsAccount, V4DeleteAccount). Pure: values in, words out (copy.test.ts walks every state). Sentence case,
 // no exclamation marks, the domain is playchess.tech (profile copy notes §4.0).
 //
-// Owner question (interface check §4, §14): the deletion banner's refund sentence ("no refund for the rest of this
-// month") predates the owner's 15-day money-back guarantee that comes with the payment-provider move. It lives in
-// ONE constant, `DELETE_REFUND_NOTE`, so the change is one line.
+// The deletion banner's refund sentence follows the owner's 15-day money-back guarantee (decided with the billing
+// provider move; the Terms define it from the first paid charge, once per person). It lives in ONE constant,
+// `DELETE_REFUND_NOTE`.
 import { USERNAME_COOLDOWN_DAYS } from "@repo/contracts/http/profile.rules";
 import { MONEY_BACK_DAYS, SUPPORT_EMAIL } from "@/lib/billing/copy";
 
@@ -15,7 +15,7 @@ export const PROFILE_HOST = "playchess.tech";
  * The deletion banner's refund wording for a paid member: the published Terms' MONEY_BACK_DAYS-day guarantee (P11 Q6;
  * FIX-1 verify-1 m18), not "no refund".
  */
-export const DELETE_REFUND_NOTE = `Deleting cancels it now. Joined in the last ${MONEY_BACK_DAYS} days? Ask ${SUPPORT_EMAIL} for a refund first.`;
+export const DELETE_REFUND_NOTE = `Deleting cancels it now. Paid in the last ${MONEY_BACK_DAYS} days? Ask ${SUPPORT_EMAIL} for a refund first.`;
 
 export type DateFmt = { timeZone?: string; locale?: string };
 

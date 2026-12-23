@@ -2,7 +2,7 @@
 
 // The Cancel membership dialog (phase-10 plan §4.17, §5.2 "Cancel modal", §8.5; board DR/V4CancelSub.dc.html). Steps
 // in the URL (`?modal=cancel&step=offer|reason`): `offer` (paid: Pause for a month when pause-eligible, Yearly at
-// $4.17 a month for monthly and legacy), `trial_offer`, `reason` (8 reasons, required; a comment ≤ 1000), then
+// $4.17 a month for monthly members; a lifetime member has nothing to cancel), `trial_offer`, `reason` (8 reasons, required; a comment ≤ 1000), then
 // `submitting` → `done` / `trial_done` / `error`; Pause instead → `paused`. If no offer applies the flow opens at
 // `reason` ("Step 1 of 1"). The step heading takes focus on every step change. Not optimistic: answers go into the
 // membership cache. Loaded with next/dynamic when opened (§9.4).

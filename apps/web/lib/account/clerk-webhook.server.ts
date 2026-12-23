@@ -8,7 +8,7 @@
 // |                | name from the Clerk name (≤ 24 characters) when the member has none                                       |
 // | `user.updated` | P1 writes the new verified primary email; when it changed: one `account.email_changed` audit row (no      |
 // |                | addresses), the `email_changed` ACCOUNT email, and in `after()` the payment provider's customer email     |
-// |                | through the seam (INT-P3's function); a failure enqueues DODO_CUSTOMER_SYNC (the worker retries INT-P3)   |
+// |                | through the billing interface (INT-P3's function); a failure enqueues BILLING_CUSTOMER_SYNC (the worker retries INT-P3) |
 // | `user.deleted` | `deleteAccount({ source: "clerk" })` (hard delete, idempotent; skips the Clerk step). Flag off: P1's soft |
 // |                | `isActive = false`                                                                                         |
 import "server-only";
@@ -102,10 +102,10 @@ async function onEmailChanged(row: Row, ctx: ClerkP10Ctx): Promise<void> {
   ctx.after(() => pushCustomerEmail(row, ctx.now));
 }
 
-/** The provider customer's email (INT-P3's function); any failure becomes a DODO_CUSTOMER_SYNC job the worker retries. */
+/** The provider customer's email (INT-P3's function); any failure becomes a BILLING_CUSTOMER_SYNC job the worker retries. */
 async function pushCustomerEmail(row: Row, now: Date): Promise<void> {
   const customer = await rawDb(prisma).$queryRaw<{ c: string | null }[]>(
-    Prisma.sql`SELECT "dodoCustomerId" AS c FROM users WHERE id = ${row.id}`,
+    Prisma.sql`SELECT "billingCustomerId" AS c FROM users WHERE id = ${row.id}`,
   );
   // No billing customer: nothing to keep in sync.
   if (!customer[0]?.c) return;
@@ -116,7 +116,7 @@ async function pushCustomerEmail(row: Row, now: Date): Promise<void> {
     try {
       await runJobSql(prisma, accountSyncJobSql(row.id, now));
       const { kickWorker } = await import("@/lib/services/analysis/kick");
-      await kickWorker({ v: 1, reason: "retry", kinds: ["DODO_CUSTOMER_SYNC"], runAt: now.toISOString() });
+      await kickWorker({ v: 1, reason: "retry", kinds: ["BILLING_CUSTOMER_SYNC"], runAt: now.toISOString() });
     } catch {
       // The job row is the retry; a lost kick is healed by the worker's next drain.
     }

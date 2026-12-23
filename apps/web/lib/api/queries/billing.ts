@@ -1,5 +1,5 @@
 // The activation query (phase-04 plan 5.2, 5.3, 8.5): `qk.billing.activation(key)` → GET /api/billing/activation.
-// `key` = subscription_id ?? session_id ?? "latest" (the RSC page seeds the same key with getActivation(..., {dodo:
+// `key` = checkout_id ?? "latest" (the RSC page seeds the same key with getActivation(..., {provider:
 // false})). staleTime 0, never retried by TanStack (the poller simply waits for its next tick, plan 5.8). The path is
 // typed against the contracts registry, like lib/api/endpoints.ts.
 import { ActivationData, type ActivationQuery } from "@repo/contracts/http/billing";
@@ -11,13 +11,13 @@ import { qk } from "../keys";
 export const ACTIVATION_PATH: EndpointById<"billing.activation">["path"] = "/api/billing/activation";
 
 /** The cache key of one activation wait. */
-export function activationKeyOf(params: Pick<ActivationQuery, "subscription_id" | "session_id">): string {
-  return params.subscription_id || params.session_id || "latest";
+export function activationKeyOf(params: Pick<ActivationQuery, "checkout_id">): string {
+  return params.checkout_id || "latest";
 }
 
-/** The query string the server reads (status is a client hint the server ignores for decisions). */
+/** The query string the server reads (the checkout id the provider appended to the success URL, and Check Again). */
 export function activationParams(params: ActivationQuery): Record<string, string | undefined> {
-  return { subscription_id: params.subscription_id, session_id: params.session_id, status: params.status, force: params.force };
+  return { checkout_id: params.checkout_id, force: params.force };
 }
 
 export async function fetchActivation(params: ActivationQuery, signal?: AbortSignal): Promise<ActivationData> {

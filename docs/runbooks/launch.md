@@ -22,8 +22,9 @@ Rules that hold for every step:
 - Names only: this file, the scripts and their output name environment variables, never values. Values live in the
   owner's password manager and in `~/replay-launch/launch.env` (on the encrypted disk image, §1). Never paste a value
   into the chat, an issue, a commit or a log.
-- Payments go through the provider-neutral billing seam (`apps/web/lib/billing/dodo-api.ts`). Everything specific to the
-  current provider is in §13 "Provider specifics: Dodo (replaced by the Polar migration)". The coach LLM is OpenRouter
+- Payments go through the provider-neutral billing module (`apps/web/lib/billing/providers`, `billingProvider()`; the
+  provider is Polar since the billing provider move, `docs/runbooks/billing.md`). Everything specific to the provider is
+  in §13 "Provider specifics: Polar". The coach LLM is OpenRouter
   (`OPENROUTER_API_KEY` per environment, models by env), never Anthropic.
 
 Contents: [0 Runbook index](#0-runbook-index) · [1 The launch shell](#1-the-launch-shell) ·
@@ -32,7 +33,7 @@ Contents: [0 Runbook index](#0-runbook-index) · [1 The launch shell](#1-the-lau
 [8 Transit path](#8-transit-path-when-the-old-schema-drifted-84) · [9 Gates G1-G3](#9-gates-g1g3-812) ·
 [10 Hypercare](#10-hypercare-and-retirement-811) · [11 Contract steps](#11-contract-steps-after-launch-66) ·
 [12 Timings](#12-timings-from-the-local-rehearsals) ·
-[13 Provider specifics](#13-provider-specifics-dodo-replaced-by-the-polar-migration) ·
+[13 Provider specifics](#13-provider-specifics-polar) ·
 [14 Phase 12 touchpoints](#14-phase-12-touchpoints-adapters-ad-1ad-5)
 
 ## 0. Runbook index
@@ -726,19 +727,30 @@ Check: after 90 s an incognito member sees `/home`, not maintenance. If not: `no
 ### Step 18 · T+56 · O · The real money path
 
 The owner starts the Coaching monthly **trial** with a real card on their own account → `/checkout/activating` → trial
-member. The renewal is forced through the provider (§13), the charge runs, the renewal webhook makes the membership
-active. Between the forced period end and that webhook the Membership card says the renewal is pending (no stale date as
+member. The trial is then ended through the provider (§13: `PATCH /v1/subscriptions/{id}` with `trial_end` = `now`),
+the first charge (US$5.00, tax included) appears in the provider's live dashboard, and its webhooks make the membership
+a paid one. Between the trial end and those webhooks the Membership card says the renewal is pending (no stale date as
 a renewal or access end; dev fix rounds 8–9) and a plan switch is refused with `409 conflict`, reason
 `renewal_unconfirmed` ("Plan changes open again once your renewal is confirmed."): expected, not a defect; do not test a
-plan switch until the renewal webhook is processed. Then the refund:
+plan switch until the charge's webhooks are processed. Then the refund, with the support script (it checks the 15-day
+window and the once-per-person rule, then refunds every paid charge in full with the reason `guarantee`):
 
-Type before refunding:
-`I am refunding the test charge on my own subscription in the payment provider's live dashboard`
+```bash
+cd apps/web && pnpm exec tsx scripts/billing/refund.ts --user <the owner's referenceId>            # dry run: the decision
+```
 
-The refund webhook revokes access (P10/ARCH rule) and the subscription is cancelled. The smoke account starts its trial
-with the same card and cancels at once ("Trial ends on <date>. You won't be charged."). Check: each webhook processed in
-< 1 min (Sentry span, a `webhook_events` row); the charge and the refund in the provider's live dashboard. Checkout or
-webhooks broken > 30 min → R1 before the point of no return.
+Type before the `--apply` line:
+`I am refunding the test charge on my own subscription through the payment provider's live API`
+
+```bash
+cd apps/web && pnpm exec tsx scripts/billing/refund.ts --user <the owner's referenceId> --apply
+```
+
+The refund webhooks end the access (the app cancels the subscription at the provider, `billing.refund` audit row) and
+record the owner's one money-back (`users.moneyBackRefundedAt`). The smoke account starts its trial with the same card and
+cancels at once ("Trial ends on <date>. You won't be charged."). Check: each webhook processed in < 1 min (Sentry span, a
+`webhook_events` row); the charge and the refund in the provider's live dashboard; the owner's `/settings/membership`
+shows no membership. Checkout or webhooks broken > 30 min → R1 before the point of no return.
 
 ### Step 19 · T+60 · O / C · Resolved, cron, search engines, warm-up
 
@@ -889,30 +901,71 @@ tables, drill 4.5 s, 56 tables match; the worker's first boot 5.2 s). The web of
 Not rehearsed locally (live systems, stage B): steps 1, 13–15, 17–18; D-web-move, D-dns, D-vercel, D-oci, D-freeze,
 D-notice; k6 capacity runs; D-sw.
 
-## 13. Provider specifics: Dodo (replaced by the Polar migration)
+## 13. Provider specifics: Polar
 
-Everything in this section is specific to the current payment provider. The Polar migration (owner decision: payments move
-to Polar before launch, with a 15-day money-back guarantee) replaces this section, `apps/web/scripts/launch/lib/provider-dodo.ts`
-(the reconcile's provider module), `apps/web/e2e/prod/lib/provider-checkout.ts` and the payment block of
-`ops/env/manifest.ts` (`PAYMENTS_PROVIDER_BLOCK`). Every other step of this runbook calls the provider-neutral billing
-seam and stays as it is. No script here calls the provider's API except through that seam.
+Everything in this section is specific to the payment provider (Polar, merchant of record; `docs/runbooks/billing.md`
+for day-to-day operations). A provider change replaces this section, the provider's local stand-in of the launch tools
+(`apps/web/scripts/launch/lib/local-billing-polar.ts`), preflight's provider module
+(`apps/web/scripts/launch/lib/preflight/payments-polar.ts`), the hosted-checkout helper of the rehearsal smoke
+(`apps/web/e2e/prod/lib/provider-checkout.ts`) and the payment block of `ops/env/manifest.ts` (`PAYMENTS_PROVIDER_BLOCK`).
+Every other step of this runbook calls the provider-neutral billing module and stays as it is. No launch script calls
+the provider's API except through that module, preflight P6's read-only checks, and `scripts/billing/refund.ts`.
 
-- **Env (names)**: `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY` (the existing live endpoint's secret, copied, not
-  regenerated), `DODO_PAYMENTS_ENVIRONMENT` (`live_mode` in production; `test_mode` is forbidden there), `DODO_PRODUCT_ID_MONTHLY`,
-  `DODO_PRODUCT_ID_YEARLY`, `DODO_LEGACY_PLAYER_PRODUCT_ID` (the grandfathered $8 product), `DODO_PAYMENTS_RETURN_URL`
-  (`https://www.playchess.tech/checkout/activating`). The `launch` Preview uses the test-mode values.
-- **T−21 d**: KYC and business verification approved (preflight P6 owner tick).
-- **T−10 d**: live products: `pnpm --filter web dodo:setup-products -- --live` (P4's script; "Coaching monthly" $4.99,
-  "Coaching yearly" $50, USD, recurring, tax category `saas`); ids into the Vercel production env. The live webhook
-  endpoint (path unchanged) must target `https://www.playchess.tech/api/webhook/dodo-payments` with `subscription.*`,
-  `payment.succeeded`, `payment.failed`, `refund.*`, `dispute.*` (dashboard check, P6 tick). Test endpoint for `next.`.
-- **Window steps 9 and 16**: `reconcile-billing` reads each subscription through the seam (`--provider dodo`, the default;
-  ≤ 5 reads a second) and writes differences through `applySubscriptionSnapshot(…, { source: "reconcile" })`.
-- **Window step 18**: the forced renewal is an owner action in the Dodo live dashboard (or its API from the owner's own
-  tooling): move the subscription's next billing date to now + 5 min. The refund: Dodo dashboard → the payment → Refund.
-- **R1**: Dodo dashboard → Webhooks → Deliveries since T+40 → "resend", so the old site applies them.
-- **Deliveries refused during the freeze** (403 from the old project) are retried by Dodo [V the schedule]; the two
-  reconcile runs make a lost delivery harmless.
+- **Env (names)**: `POLAR_ACCESS_TOKEN` (the production organization's app token: `checkouts:write`,
+  `customers:write`, `subscriptions:write`, `orders:read`, `refunds:write`, `customer_sessions:write`; nothing else),
+  `POLAR_SERVER=production` (the adapter refuses `sandbox` in a production app and `production` anywhere else),
+  `POLAR_WEBHOOK_SECRET` (the production endpoint's secret; `POLAR_WEBHOOK_SECRET_PREVIOUS` only during a rotation),
+  `POLAR_PRODUCT_ID_MONTHLY`, `POLAR_PRODUCT_ID_YEARLY`, `POLAR_PRODUCT_ID_LIFETIME`, and the neutral
+  `BILLING_RETURN_ORIGIN=https://www.playchess.tech`. `POLAR_API_BASE_URL` must be absent (test builds only; check-env
+  refuses it in production and the launch preview). The `launch` Preview holds the sandbox values (`POLAR_SERVER=sandbox`,
+  sandbox token, products and the `next.` endpoint's secret, `BILLING_RETURN_ORIGIN=https://next.playchess.tech`): the
+  adapter accepts `sandbox` only when the preview's `APP_ENV` is not `production` [V the preview's app env].
+  In the launch shell (§1): the same names with the production values, `APP_ENV=production` (the window reconcile reads
+  production only with it), and optionally `POLAR_PREFLIGHT_READ_TOKEN` (a separate read-only token: `products:read`,
+  `webhooks:read`, `organizations:read`) for preflight P6's reads.
+- **T−21 d (R8)**: the production organization has passed Polar's **account review** (business details, identity check,
+  payout account; allow up to 14 days from the submission) and Polar has confirmed **in writing** that the coaching
+  product is within its acceptable-use policy (P6 tick `P6.polar-account-review`). Not approved in time: the launch date
+  moves, nothing else does. Ask in the same message whether step 18's own-card purchase and refund is acceptable (Polar's
+  review guidance says not to run test purchases with real card details) [V Polar's answer; if not, step 18 is the
+  smoke account's trial only].
+- **T−10 d**: products in the production organization, exactly as the sandbox's (`SANDBOX-RUNBOOK` §3; created in the
+  dashboard by hand, `scripts/billing/polar-setup.ts` refuses the production host): monthly US$5.00 every month and yearly
+  US$50.00 every year, each with a 7-day trial, lifetime US$200.00 one-time; one fixed USD price each, tax behaviour
+  `inclusive`. Organization: default tax behaviour `inclusive`, one active subscription per customer, proration
+  `invoice`, benefit revocation grace 7 days, trial-abuse prevention on, portal plan changes and pause off. Webhook
+  endpoint `https://www.playchess.tech/api/webhook/billing` (no redirect: `www`, no trailing slash), format raw, API
+  version `2027-01`, the 20 events of `scripts/billing/polar-setup.ts` (`WEBHOOK_EVENTS`); its secret into
+  `POLAR_WEBHOOK_SECRET` on `replay-chess` Production. Ids into the Vercel production env. A separate sandbox endpoint for
+  `next.`. Preflight P6 reads all of this back (below).
+- **Preflight P6** (`preflight.ts --only P6`, with `LAUNCH_LIVE_READS=1` and `api.polar.sh` in `LAUNCH_ALLOWED_HOSTS`):
+  `POLAR_SERVER=production` with `APP_ENV=production`, the access token present (never printed), the three products
+  (`GET /v1/products/{id}`: price, interval, trial, tax behaviour, not archived), the endpoint (`GET
+  /v1/webhooks/endpoints`: the `www` URL exists once, enabled, `2027-01`, the 20 events) and the organization (`GET
+  /v1/organizations/`: tax inclusive, one subscription per customer). These three reads need `POLAR_PREFLIGHT_READ_TOKEN`;
+  without it each is a **manual** owner tick (`P6.polar-products-manual`, `P6.polar-webhook-manual`,
+  `P6.polar-org-manual`: the same facts confirmed in the dashboard). Rehearsals: `--rehearsal` checks the sandbox
+  (`sandbox-api.polar.sh`) and the `next.` endpoint instead. The live checkout proof (`P6.polar-live-checkout`: one
+  session per product created from the launch lane, not paid) stays an owner tick.
+- **Window steps 9 and 16**: `reconcile-billing` reads each stored subscription through `billingProvider()` (≤ 5 reads a
+  second; needs `APP_ENV=production`, the production `POLAR_*` names and `--i-am-in-the-window`) and writes differences
+  through `applySubscriptionSnapshot(…, { source: "reconcile" })`. The old site's rows name no subscription of this
+  provider (the previous provider had no customers to migrate; its customer column maps to nothing): a stored
+  subscription the provider does not hold is counted `ended` when the row grants nothing, and is a failed read (exit 1,
+  the owner explains it) when the row still claims access.
+- **Window step 18**: end the owner's trial now: `PATCH https://api.polar.sh/v1/subscriptions/<id>` with
+  `{"trial_end": "now"}` (from the owner's own tooling with a token holding `subscriptions:write`, or the dashboard's
+  "end trial now"); the charge appears as a paid order in the dashboard; the refund is `scripts/billing/refund.ts`
+  (step 18).
+- **R1**: Polar dashboard → Webhooks → the endpoint → Deliveries since T+40 → redeliver, so the old site applies them
+  (the old site's own endpoint, if it still has one).
+- **Deliveries refused during the freeze** are retried by Polar (exponential back-off, 10 attempts, up to 20 minutes
+  apart; 10 consecutive failed events disable the endpoint: `docs/runbooks/billing.md` "Webhook endpoint disabled"); the
+  two reconcile runs make a lost delivery harmless.
+- **Smoke rows of this provider**: the rehearsal's member journey pays on the sandbox's hosted checkout with the test
+  card (email prefilled or typed, card number, expiry and CVC in the provider's iframe, cardholder name, billing country;
+  "Subscribe now" / "Start trial" / "Pay"); the public smoke checks the monthly, yearly and lifetime prices from the
+  catalogue; the money path at step 18 covers a real charge and the guarantee refund.
 
 ## 14. Phase 12 touchpoints (adapters AD-1…AD-5)
 

@@ -18,8 +18,8 @@ export const JOB_PRIORITY = {
   IMPORT_SYNC_DAILY: 15,
   BACKLOG: 10,
   HOUSEKEEPING: 0,
-  // P10 (phase-10 plan §6.1, §7.8). ACCOUNT_SYNC is the plan's DODO_SYNC under a provider-neutral name (the payment
-  // provider moves to Polar; JobKind DODO_CUSTOMER_SYNC is M3's and keeps its name until that migration).
+  // P10 (phase-10 plan §6.1, §7.8). ACCOUNT_SYNC: the member-email push to the payment provider's customer
+  // (JobKind BILLING_CUSTOMER_SYNC, provider-neutral since the billing provider move).
   ACCOUNT_PURGE: 90,
   EXPORT_BUILD: 70,
   PAUSE_EDGE: 60,
@@ -58,7 +58,10 @@ export const JOB_KINDS = [
   "RECOMPUTE_WEAKNESS",
   "EXPORT_BUILD",
   "ACCOUNT_PURGE",
-  "DODO_CUSTOMER_SYNC",
+  // Retired by the billing provider move (the previous provider's email sync; its DB label keeps M3's spelling through
+  // schema.prisma's `@map`). Never written; queued rows were moved to BILLING_CUSTOMER_SYNC by migration
+  // 20261223100200_billing_job_kind_requeue. RETIRED_JOB_KINDS below.
+  "RETIRED_CUSTOMER_SYNC",
   "HOUSEKEEPING",
   // P5 (phase-05 plan §6.6 m5a): the Mistake Bank backfill / re-extraction. Its own migration file (an enum value
   // cannot be used in the transaction that adds it), and two releases: N knows the value, N+1 writes it.
@@ -72,6 +75,8 @@ export const JOB_KINDS = [
   "R2_SWEEP",
   // P13 (phase-13 plan §6.1 m13a): the nightly backup, its own migration file (20261216100000_m13a_jobkind_backup).
   "BACKUP",
+  // The billing provider move (20261223100100_billing_job_kind): the provider-neutral member-email sync.
+  "BILLING_CUSTOMER_SYNC",
 ] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 export const JobKindSchema = z.enum(JOB_KINDS);
@@ -111,8 +116,9 @@ export const P7_JOB_KINDS = ["REVIEW_TEXT"] as const satisfies readonly JobKind[
 export type P7JobKind = (typeof P7_JOB_KINDS)[number];
 
 /**
- * The kinds P10 runs (phase-10 plan §7.8), all on the I/O lane, registered by the worker's `deps.account` group. Three
- * exist since M3 (EXPORT_BUILD, ACCOUNT_PURGE, DODO_CUSTOMER_SYNC); six come with m10a. Producers write them only for
+ * The kinds P10 runs (phase-10 plan §7.8), all on the I/O lane, registered by the worker's `deps.account` group. Two
+ * exist since M3 (EXPORT_BUILD, ACCOUNT_PURGE), six come with m10a, BILLING_CUSTOMER_SYNC with the billing provider
+ * move (it replaces M3's provider-specific sync, RETIRED_JOB_KINDS). Producers write them only for
  * members with `account-v3` on, so with the flag off no row of these kinds exists to claim.
  */
 export const P10_JOB_KINDS = [
@@ -124,7 +130,7 @@ export const P10_JOB_KINDS = [
   "R2_SWEEP",
   "EXPORT_BUILD",
   "ACCOUNT_PURGE",
-  "DODO_CUSTOMER_SYNC",
+  "BILLING_CUSTOMER_SYNC",
 ] as const satisfies readonly JobKind[];
 export type P10JobKind = (typeof P10_JOB_KINDS)[number];
 
@@ -137,10 +143,26 @@ export const P13_JOB_KINDS = ["BACKUP"] as const satisfies readonly JobKind[];
 export type P13JobKind = (typeof P13_JOB_KINDS)[number];
 
 /**
+ * Kinds that are no longer written but may still sit queued from an older build: the worker registers the handler of
+ * their replacement (RETIRED_CUSTOMER_SYNC → BILLING_CUSTOMER_SYNC's). Same payload, attempts and priority.
+ */
+export const RETIRED_JOB_KINDS = ["RETIRED_CUSTOMER_SYNC"] as const satisfies readonly JobKind[];
+export type RetiredJobKind = (typeof RETIRED_JOB_KINDS)[number];
+
+/**
  * Every kind a worker of this build runs (the engine lane's P3 and P5 kinds plus the I/O lane's P4, P6, P7 and P10 kinds).
  */
-export const RUN_JOB_KINDS = [...P3_JOB_KINDS, ...P4_JOB_KINDS, ...P5_JOB_KINDS, ...P6_JOB_KINDS, ...P7_JOB_KINDS, ...P10_JOB_KINDS, ...P13_JOB_KINDS] as const;
-export type RunJobKind = P3JobKind | P4JobKind | P5JobKind | P6JobKind | P7JobKind | P10JobKind | P13JobKind;
+export const RUN_JOB_KINDS = [
+  ...P3_JOB_KINDS,
+  ...P4_JOB_KINDS,
+  ...P5_JOB_KINDS,
+  ...P6_JOB_KINDS,
+  ...P7_JOB_KINDS,
+  ...P10_JOB_KINDS,
+  ...RETIRED_JOB_KINDS,
+  ...P13_JOB_KINDS,
+] as const;
+export type RunJobKind = P3JobKind | P4JobKind | P5JobKind | P6JobKind | P7JobKind | P10JobKind | P13JobKind | RetiredJobKind;
 
 export const JOB_STATUSES = ["QUEUED", "RUNNING", "DONE", "FAILED", "CANCELLED"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
@@ -171,9 +193,10 @@ export const JOB_MAX_ATTEMPTS = {
   R2_SWEEP: 2,
   EXPORT_BUILD: 3,
   ACCOUNT_PURGE: 10,
-  DODO_CUSTOMER_SYNC: 5,
   // P13 (phase-13 plan §7.6): the first try and 3 retries at BACKUP_RETRY_SEC ("retry 2 of 3" in the admin feed).
   BACKUP: 4,
+  BILLING_CUSTOMER_SYNC: 5,
+  RETIRED_CUSTOMER_SYNC: 5,
 } as const satisfies Record<RunJobKind, number>;
 
 /**
@@ -340,8 +363,9 @@ export const PAYLOAD_V_MAX_OF = {
   R2_SWEEP: 1,
   EXPORT_BUILD: 1,
   ACCOUNT_PURGE: 1,
-  DODO_CUSTOMER_SYNC: 1,
   BACKUP: 1,
+  BILLING_CUSTOMER_SYNC: 1,
+  RETIRED_CUSTOMER_SYNC: 1,
 } as const satisfies Record<RunJobKind, number>;
 /**
  * The highest payload version this build reads of any kind (the claim's filter). A claimed row whose `v` is above its
@@ -579,9 +603,9 @@ export function accountPurgeDedupeKey(deletionId: string): string {
   return `purge:${deletionId}`;
 }
 
-/** `dodocust:<userId>` (plan §7.8): the customer sync of one member at the payment provider. */
+/** `billingcust:<userId>` (plan §7.8): the customer sync of one member at the payment provider. */
 export function accountSyncDedupeKey(userId: Id): string {
-  return `dodocust:${userIdText(userId, "accountSyncDedupeKey")}`;
+  return `billingcust:${userIdText(userId, "accountSyncDedupeKey")}`;
 }
 
 /** Why a MILESTONES_EVALUATE row was (re)armed (§7.8 triggers). */
@@ -639,7 +663,7 @@ export type ExportBuildPayloadV1 = z.infer<typeof ExportBuildPayloadV1>;
 export const AccountPurgePayloadV1 = z.object({ v: z.literal(1), deletionId: DeletionId });
 export type AccountPurgePayloadV1 = z.infer<typeof AccountPurgePayloadV1>;
 
-/** DODO_CUSTOMER_SYNC (priority ACCOUNT_SYNC): push the member's name and email to the payment provider's customer. */
+/** BILLING_CUSTOMER_SYNC (priority ACCOUNT_SYNC): push the member's name and email to the payment provider's customer. */
 export const AccountSyncPayloadV1 = z.object({ v: z.literal(1), userId: BigIntString });
 export type AccountSyncPayloadV1 = z.infer<typeof AccountSyncPayloadV1>;
 
@@ -668,8 +692,9 @@ export const JOB_PAYLOADS = {
   R2_SWEEP: R2SweepPayloadV1,
   EXPORT_BUILD: ExportBuildPayloadV1,
   ACCOUNT_PURGE: AccountPurgePayloadV1,
-  DODO_CUSTOMER_SYNC: AccountSyncPayloadV1,
   BACKUP: BackupPayloadV1,
+  BILLING_CUSTOMER_SYNC: AccountSyncPayloadV1,
+  RETIRED_CUSTOMER_SYNC: AccountSyncPayloadV1,
 } as const satisfies Record<RunJobKind, z.ZodType>;
 export type JobPayload<K extends RunJobKind> = z.infer<(typeof JOB_PAYLOADS)[K]>;
 

@@ -19,7 +19,7 @@ export const ACCOUNT_MEMBER_STATES = [
   "cancelling",
   "switching",
   "past_due",
-  "legacy",
+  "lifetime",
   "expired",
   "free",
   "paused",
@@ -64,10 +64,11 @@ export const MEMBERSHIP_ACTIONS = [
   "portal",
   "renew",
   "start_trial",
+  "get_lifetime",
   "support",
 ] as const;
 export const SWITCH_PLANS = ["monthly", "yearly"] as const;
-export const SWITCH_FROM_PLANS = ["monthly", "yearly", "legacy"] as const;
+export const SWITCH_FROM_PLANS = ["monthly", "yearly", "lifetime"] as const;
 /** = CANCEL_FEEDBACK_VALUES (drift-tested). */
 export const CANCEL_REASONS = ["too_expensive", "missing_features", "switched_service", "unused", "customer_service", "low_quality", "too_complex", "other"] as const;
 export const CANCEL_OFFER_SETS = ["pause", "yearly", "both", "none"] as const;

@@ -2,6 +2,7 @@
 
 import { LegalPageLayout } from "@/app/components/LegalPageLayout";
 import { LegacyPublicPage } from "@/components/marketing/LegacyPublicPage";
+import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 
 const sections = [
   {
@@ -57,7 +58,7 @@ const sections = [
         <ul className="list-disc list-inside space-y-2 text-cb-text-muted">
           <li>
             <span className="text-cb-text-secondary">Service Providers:</span> Hosting (Vercel, Oracle Cloud), authentication
-            (Clerk), payment processing (Dodo Payments), product analytics (PostHog), error monitoring (Sentry) and media
+            (Clerk), payment processing ({BILLING_PROVIDER_INFO.legalName}), product analytics (PostHog), error monitoring (Sentry) and media
             storage (Cloudflare R2)
           </li>
           <li>
@@ -165,8 +166,8 @@ const sections = [
             <span className="text-cb-text-secondary">Clerk</span> — Authentication and user management
           </li>
           <li>
-            <span className="text-cb-text-secondary">Dodo Payments</span> — Payment processing and subscriptions (merchant of
-            record)
+            <span className="text-cb-text-secondary">{BILLING_PROVIDER_INFO.legalName}</span> — Payment processing,
+            subscriptions and sales tax as merchant of record (it uses Stripe to process cards)
           </li>
           <li>
             <span className="text-cb-text-secondary">Vercel</span> — Hosting and edge computing

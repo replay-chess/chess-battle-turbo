@@ -69,7 +69,7 @@ export async function runSignOut(
 }
 
 /**
- * Opens the Dodo customer portal in a new tab, then refreshes once when the tab
+ * Opens the payment provider's customer portal in a new tab, then refreshes once when the tab
  * becomes visible again, so the entitlement shown isn't stale.
  */
 export function openBillingPortal(refresh: () => void): void {

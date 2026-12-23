@@ -78,7 +78,7 @@ export const systemClientEvents = {
 export const systemServerEvents = {
   webhook_processed: z
     .object({
-      provider: z.enum(["dodo", "clerk"]),
+      provider: z.enum(["billing", "clerk"]),
       // Provider event type, e.g. "subscription.active" or "user.created".
       type: z.string().regex(/^[a-z][a-z0-9_.]{0,63}$/),
       outcome: z.enum(["applied", "duplicate", "stale", "unmatched", "ignored", "error"]),

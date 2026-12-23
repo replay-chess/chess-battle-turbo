@@ -1,5 +1,7 @@
 # Replay Chess: design coverage (every board → phase → feature, and the flow map)
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: **final, revision 2**, 2026-11-02. This file is the board → phase → feature matrix of `SP/plan/allocation.md` §4, corrected by `SP/plan/critique-coverage.md` and by the final phase specs in `docs/plan/phase-NN-*.md`, plus the full edge list of the flow map `SP/design-ref/project/v2/V3FlowMap.dc.html` (decoded in `SP/plan/inv-sys.md` §1.2). `SP` = the planning session's scratchpad, archived scratch inputs that are not in the repo and may no longer exist (see [99-open-decisions.md](99-open-decisions.md) A12); boards are `SP/design-ref/project/<File>`; the index of all boards is `SP/design-ref/INDEX.md`.
 
 **Authority.** The v3 pages (`v3pub`, `v3play`, `v3rct`, `v3acct`, `v3sys`) are authoritative; v1 and v2 boards are superseded explorations (ideas only). Every v3 board has exactly one owning phase; a phase that only shows another phase's slot "lights it up" (allocation §1.2). The 55 `V3Game` template states are specified row by row in P2 §4.3, which is the checklist for every board built on that template (`V3GameOverLegend` in P3, `V4TournamentGame*` in P12).
@@ -484,8 +486,8 @@ Rows: 361 (314 v3 boards in P1–P12 + 47 superseded).
 | E13 | N13 Your level | N14 Your goals |  | OK | P4 §4.1–4.4 |
 | E14 | N14 Your goals | N16 ◇ Entitled? |  | OK | P4 §4.5 |
 | E15 | N16 ◇ Entitled? | N23 Choose plan | `no` | OK | P4 §4.5 |
-| E16 | N23 Choose plan | N22 External: Dodo checkout |  | OK | P4 §4.6–4.8 |
-| E17 | N22 Dodo checkout | N21 Activating plan |  | OK | P4 §4.6–4.8 |
+| E16 | N23 Choose plan | N22 External: Payment-provider checkout |  | OK | P4 §4.6–4.8 |
+| E17 | N22 payment-provider checkout | N21 Activating plan |  | OK | P4 §4.6–4.8 |
 | E18 | N21 Activating plan | N20 All set |  | OK | P4 §4.6–4.8 |
 | E19 | N20 All set | N19 Home (lane 2) |  | OK | P4 §4.8 (→ `/games` until P5), P5 §4.8 (→ `/home`) |
 | E20 | N16 ◇ Entitled? | N20 All set | `yes · plan skipped` | OK | P4 §4.5 |
@@ -543,8 +545,8 @@ Rows: 361 (314 v3 boards in P1–P12 + 47 superseded).
 | E72 | N76 Notifications | N77 Turn on reminders (`V3NotifPrompt`) | `Enable` | OK | P10 §4.10–4.11 [Enable push] |
 | E73 | N66 Membership | N67 Switch plan (modal) |  | OK | P10 §4.15–4.17 (G1: Settings → Membership resolved) |
 | E74 | N66 Membership | N78 Cancel membership (modal) | `cancel` | OK | P10 §4.15–4.17 (G1: Settings → Membership resolved) |
-| E75 | N66 Membership | N79 External: Dodo customer portal | `Manage billing` | OK | P10 §4.15–4.17 (G1: Settings → Membership resolved) |
-| E76 | N68 Payment failed banner | N79 Dodo customer portal | `Update payment` | OK | P1 §4.5 (Update Payment → `/api/customer-portal`) |
+| E75 | N66 Membership | N79 External: Payment-provider customer portal | `Manage billing` | OK | P10 §4.15–4.17 (G1: Settings → Membership resolved) |
+| E76 | N68 Payment failed banner | N79 payment-provider customer portal | `Update payment` | OK | P1 §4.5 (Update Payment → `/api/customer-portal`) |
 | E77 | N68 Payment failed banner | N60 ◇ Paid by 12 Nov? |  | OK | P1 §4.5 (Update Payment → `/api/customer-portal`) |
 | E78 | N60 ◇ Paid by 12 Nov? | N69 Lapsed, renew (`V3PaymentFailed` expired) | `no` | Waits on B26 | P1 §4.5 `expired` → `/pricing?reason=required`; demo-only under the B26 default (C-21) |
 | E79 | N60 ◇ Paid by 12 Nov? | N80 Membership · Active again | `yes` | OK | P10 §4.15 past_due → active through the webhook |
@@ -588,7 +590,7 @@ Implied edges that the canvas does not draw (inv-sys §1.3, all resolved): G1 Se
 | `V3ChallengeAccept` `paywalled` "Ask for a game from the start instead" | Dropped (paid-only model) | P9:410 |
 | `V3Queue` prototype links ("Opponent joins in ~13 s · skip") | Not built (demo controls) | P9:341 |
 | `V4SettingsPieces` sets B and C | Hidden until the art exists | P10:347 |
-| `V3Home` `payment_failed` in-page banner (the board's CTA → `V3Pricing`) | Folded into the P1 shell banner (CTA → Dodo portal) | P1:247, P5:255 |
+| `V3Home` `payment_failed` in-page banner (the board's CTA → `V3Pricing`) | Folded into the P1 shell banner (CTA → payment-provider portal) | P1:247, P5:255 |
 | `V3Home` device layouts | Derived; there are no boards (design sign-off D-12) | P5:232 |
 | The ⋯ menu of `V3ReviewSummary` | Adds "Ask the coach" (not in the design) | P7:379, OQ9 P7:1812 |
 | `V3Pricing` row "Unlimited questions" | Changed to "About any move, fair use applies" | P11:239, Q11 |

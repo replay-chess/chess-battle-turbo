@@ -2,7 +2,7 @@
 
 // The legacy pricing page's checkout hook (phase-04 plan §3: "useCheckout stays as a thin facade for the legacy pricing
 // page" until P11). Everything goes through `useStartCheckout()` (lib/api/mutations/billing.ts): POST /api/checkout
-// with a `source` and an Idempotency-Key, the browser leaves for Dodo on success, and the return lands on
+// with a `source` and an Idempotency-Key, the browser leaves for the hosted checkout on success, and the return lands on
 // `/checkout/activating`, which confirms the activation. This hook only keeps the old call shape and maps errors to a
 // sentence for the pricing card.
 import { useTheme } from "next-themes";
@@ -10,7 +10,7 @@ import type { CheckoutSource } from "@repo/contracts/http/billing";
 import { ApiError } from "@/lib/api/errors";
 import { useStartCheckout } from "@/lib/api/mutations/billing";
 import { useUserStore } from "@/lib/stores";
-import type { PlanKey } from "@/lib/billing/plans";
+import type { ProductKey } from "@/lib/billing/plans";
 
 export type StartCheckoutOptions = {
   returnPath?: string;
@@ -37,7 +37,7 @@ export function checkoutErrorMessage(err: unknown): string | null {
 }
 
 export function useCheckout(): {
-  startCheckout: (plan: PlanKey, options?: StartCheckoutOptions) => Promise<void>;
+  startCheckout: (plan: ProductKey, options?: StartCheckoutOptions) => Promise<void>;
   loading: boolean;
   error: string | null;
   clearError: () => void;
@@ -47,7 +47,7 @@ export function useCheckout(): {
   const fetchSubscription = useUserStore((s) => s.fetchSubscription);
   const mutation = useStartCheckout();
 
-  async function startCheckout(plan: PlanKey, options?: StartCheckoutOptions) {
+  async function startCheckout(plan: ProductKey, options?: StartCheckoutOptions) {
     if (!storeUser) {
       const next = `/onboarding?plan=${plan}`;
       window.location.href = `/sign-in?redirect_url=${encodeURIComponent(next)}`;
@@ -64,7 +64,7 @@ export function useCheckout(): {
 
   return {
     startCheckout,
-    // Stays true after success: the browser is leaving for Dodo.
+    // Stays true after success: the browser is leaving for the hosted checkout.
     loading: mutation.isPending || mutation.isSuccess,
     error: mutation.isError ? checkoutErrorMessage(mutation.error) : null,
     clearError: () => mutation.reset(),

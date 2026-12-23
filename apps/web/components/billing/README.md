@@ -39,7 +39,7 @@ import { NOT_NOW_SUBLABEL, RenewSheet, RenewSheetIcons } from "@/components/bill
 | `reason` | `SubscriptionReason` (`@repo/contracts/http/codes`) | required | From the 402 body's `details.reason` (`ApiError.reason`). Picks the copy and the target. |
 | `redirectUrl` | `string` | required | Where the paywall page returns to after checkout. Same-site paths only: `paywallUrlFor()` drops anything else. |
 | `secondary` | `{ label, sublabel?, onSelect, icon?, testId? }[]` | `[]` | Rows under the primary action, in order. `icon` is decorative (18 px, `aria-hidden`). |
-| `priceLabel` | `string` | `DEFAULT_RENEW_PRICE_LABEL` (`"$4.99 / month"`, from `lib/billing/plans.ts`) | Pass the member's grandfathered plan when known (P10 membership data). |
+| `priceLabel` | `string` | `DEFAULT_RENEW_PRICE_LABEL` (`"$5 / month"`, from `BILLING_PLANS.monthly` in `lib/billing/plans.ts`; yearly is `"$50 / year"`, lifetime `$200` once) | Pass the member's own plan when known (P10 membership data). |
 | `onPrimary` | `() => void` | — | Runs before the primary link navigates (telemetry). |
 | `autoFocus` | `boolean` | `true` | Moves focus to the heading when the sheet appears. |
 | `grab` | `boolean` | `true` | The decorative grab handle the boards draw. |

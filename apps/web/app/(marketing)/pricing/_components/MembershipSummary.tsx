@@ -1,6 +1,6 @@
-// The member column (phase-11 plan S2 `member`, `legacy`; board V3Pricing `is.member` / `is.legacy`): "Your plan", the
-// plan the viewer holds (a legacy member keeps $8 / month), its renewal line (or the trial's days left and first
-// charge), and "Manage Billing" → /settings/membership. Admin and BILLING_PAYWALL=off get the same view with a dev tag.
+// The member column (phase-11 plan S2 `member`; board V3Pricing `is.member`; and the lifetime purchase): "Your plan",
+// the plan the viewer holds ($200 once for lifetime), its renewal line (or the trial's days left and first charge;
+// nothing for lifetime, which never renews), and "Manage Billing" → /settings/membership. Admin and BILLING_PAYWALL=off get the same view with a dev tag.
 import { Tag } from "@/components/ui/tag";
 import { PlanCta } from "@/components/billing/PlanCta";
 import type { MembershipSummary as Summary } from "@/lib/billing/pricing-state";
