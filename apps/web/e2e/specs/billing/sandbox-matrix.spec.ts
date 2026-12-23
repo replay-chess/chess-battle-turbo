@@ -65,9 +65,18 @@ async function fillIfPresent(page: Page, name: RegExp, value: string): Promise<v
   if (loc && !(await loc.inputValue().catch(() => ""))) await loc.fill(value);
 }
 
+/**
+ * The provider validates email domains and the e2e personas' domain does not resolve, so the checkout is created
+ * without the prefill (adapter retry) and the buyer types an address on a real domain here: a per-run alias.
+ */
+const RUN = Date.now().toString(36);
+let aliasN = 0;
+const buyerEmail = () => `replaychess007+sbx-${RUN}-${++aliasN}@gmail.com`;
+
 /** Pays on the provider's hosted page with `card`, then waits to be back on our origin (unless `stay`). */
 async function payOnHostedPage(page: Page, appOrigin: string, card: string, opts: { stay?: boolean } = {}): Promise<void> {
   await page.waitForURL((url) => url.origin !== appOrigin, { timeout: 60_000 });
+  await fillIfPresent(page, /^email$|email address/i, buyerEmail());
   await (await field(page, /card number/i)).fill(card);
   await (await field(page, /expir|MM ?\/ ?YY/i)).fill("12 / 34");
   await (await field(page, /cvc|cvv|security code/i)).fill("123");
