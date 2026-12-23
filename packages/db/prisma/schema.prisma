@@ -29,26 +29,29 @@ model User {
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
   onboarded         Boolean          @default(false)
-  dodoCustomerId    String?          @unique
+  /// Retired: the previous payment provider's customer id (unread and unwritten; dropped by a later contraction migration).
+  retiredCustomerRef String?         @unique @map("dodoCustomerId")
   role              Role             @default(USER)
 
-  // Billing entitlement, synced from Dodo Payments by the webhook and the
-  // subscription API. Read through lib/billing/entitlement.ts, never directly.
+  // Billing entitlement, synced from the payment provider by the billing webhook, the activation/refresh reads and
+  // the reconcile task (lib/billing/providers/*). Read through lib/billing/entitlement.ts, never directly.
   plan                  String?
+  /// "month" | "year" | "lifetime"
   planInterval          String?
+  /// The provider id of the purchase that grants access: a subscription id, or the order id of a lifetime purchase.
   subscriptionId        String?   @unique
   subscriptionStatus    String?
   subscriptionProductId String?
   currentPeriodEnd      DateTime?
   cancelAtPeriodEnd     Boolean   @default(false)
   subscriptionUpdatedAt DateTime?
-  // Free trial: one per person. Set from the first subscription webhook that
-  // carries trial_period_days > 0. A non-null trialStartedAt means the trial
+  // Free trial: one per person. Set from the first subscription snapshot that
+  // carries a trial window. A non-null trialStartedAt means the trial
   // has been used, even if it was cancelled.
   trialStartedAt        DateTime?
   trialEndsAt           DateTime?
-  /// M1 (P1). Provider-side time of the snapshot last applied (Dodo webhook timestamp or the API object's own
-  /// timestamp). The billing compare-and-set key. Never set from now().
+  /// M1 (P1). Provider-side time of the snapshot last applied (the provider object's own modification time). The
+  /// billing compare-and-set key. Never set from now().
   subscriptionSourceAt  DateTime?
   /// M1 (P1). Bumped by every write that changes the member's game list (P2 finish, P3 analysis and review
   /// completion, P4 import and purge). P3's archive ETag reads it from the viewer row.
@@ -91,7 +94,7 @@ model User {
   /// "monthly" | "yearly"
   pendingCheckoutPlan      String?          @db.VarChar(16)
   pendingCheckoutAt        DateTime?
-  /// The open Dodo page of pendingCheckoutSessionId: a second checkout for the same plan within 30 min reuses it (BIL-1)
+  /// The open provider checkout page of pendingCheckoutSessionId: a second checkout for the same plan within 30 min reuses it (BIL-1)
   pendingCheckoutUrl       String?          @db.VarChar(512)
   /// "pricing" | "onboarding" | "paywall" | "renew"
   lastCheckoutSource       String?          @db.VarChar(16)
@@ -104,6 +107,15 @@ model User {
   lastPaymentSucceededAt   DateTime?
   /// the last membership-reconcile read of the subscription (P10): the task's queue order with subscriptionUpdatedAt
   billingCheckedAt         DateTime?
+  /// Billing provider move (20261223100000_billing_neutral): the adapter id ("polar") of billingCustomerId
+  billingProvider          String?          @db.VarChar(16)
+  /// The payment provider's customer id for this member (set from the first snapshot whose customer carries our
+  /// referenceId as its external id). Unique.
+  billingCustomerId        String?          @unique @db.VarChar(100)
+  /// The provider's raw subscription status (audit and drift checks only; entitlement reads subscriptionStatus)
+  providerSubscriptionStatus String?        @db.VarChar(32)
+  /// When this member's one money-back refund (the 15-day guarantee) was issued
+  moneyBackRefundedAt      DateTime?
   linkedAccounts           LinkedAccount[]
   importRuns               ImportRun[]
   // ── M5 (Phase 5): back-relations only; timeZone already exists (M4). Every P5 private row cascades from User.
@@ -168,7 +180,7 @@ model User {
   @@index([email])
   @@index([code])
   @@index([referenceId])
-  @@index([dodoCustomerId])
+  @@index([retiredCustomerRef])
   @@index([subscriptionStatus])
   @@map("users")
 }
@@ -766,7 +778,8 @@ enum JobKind {
   RECOMPUTE_WEAKNESS
   EXPORT_BUILD
   ACCOUNT_PURGE
-  DODO_CUSTOMER_SYNC
+  /// Retired (the previous provider's email sync); no longer written, still drained by the worker
+  RETIRED_CUSTOMER_SYNC @map("DODO_CUSTOMER_SYNC")
   HOUSEKEEPING
   /// M5 (P5, migration m5a, own file): the Mistake Bank backfill. Two releases: N knows it, N+1 writes it.
   EXTRACT_MISTAKES
@@ -777,6 +790,8 @@ enum JobKind {
   NOTIFY_WEEKLY
   MEMBERSHIP_PAUSE_EDGE
   R2_SWEEP
+  /// 20261223100100_billing_job_kind: the member-email sync to the payment provider's customer (provider-neutral)
+  BILLING_CUSTOMER_SYNC
 }
 
 enum JobStatus {
@@ -1214,17 +1229,18 @@ model TournamentParticipant {
   @@map("tournament_participants")
 }
 
-/// M1 (P1). Webhook idempotency for Dodo and Clerk. Clerk rows never store the payload (PII).
-/// Dodo payloads are kept 180 days, Clerk rows 30 days, then deleted by the daily cron (webhook-retention).
+/// M1 (P1). Webhook idempotency for the billing provider and Clerk. Clerk rows never store the payload (PII).
+/// Billing payloads are stored trimmed (no names, emails or addresses) and kept 180 days, Clerk rows 30 days, then
+/// deleted by the daily cron (webhook-retention).
 model WebhookEvent {
-  provider    String    @db.VarChar(16) // "dodo" | "clerk"
-  eventId     String    @db.VarChar(100) // Dodo `webhook-id`, Clerk `svix-id`
+  provider    String    @db.VarChar(16) // the billing adapter id | "clerk"
+  eventId     String    @db.VarChar(100) // the Standard Webhooks `webhook-id` (billing), Clerk `svix-id`
   type        String    @db.VarChar(64) // "subscription.active", "user.created", …
   eventTime   DateTime? // provider timestamp
   userId      BigInt? // users.id once resolved; no FK (rows outlive deleted users)
   status      String?   @db.VarChar(16) // "applied" | "ignored" | "stale" | "unmatched" | "error"
   error       String?   @db.VarChar(500) // safe message, never a stack
-  payload     Json? // Dodo only
+  payload     Json? // billing only, trimmed
   receivedAt  DateTime  @default(now())
   processedAt DateTime?
 
@@ -1482,6 +1498,8 @@ model TrialLedger {
   /// ("v:" verified | "u:" unverified) + sha256hex(HASH_PEPPER + "\n" + provider + ":" + usernameLower)
   handleHashes String[] @default([])
   firstTrialAt DateTime @default(now())
+  /// 20261223100000_billing_neutral: this person's one money-back refund (15-day guarantee) was issued at this time
+  moneyBackAt  DateTime?
 
   @@map("trial_ledger")
 }
@@ -2552,9 +2570,13 @@ model AccountDeletion {
   emailHash          String    @db.Char(64)
   /// nulled when clerk_delete is done
   clerkUserId        String?   @db.VarChar(64)
-  dodoCustomerId     String?   @db.VarChar(64)
-  /// nulled when dodo_cancel is done
-  dodoSubscriptionId String?   @db.VarChar(64)
+  /// Retired (the previous provider's ids; unread and unwritten until a later contraction migration)
+  retiredCustomerRef     String? @db.VarChar(64) @map("dodoCustomerId")
+  retiredSubscriptionRef String? @db.VarChar(64) @map("dodoSubscriptionId")
+  /// 20261223100000_billing_neutral: the payment provider's customer
+  billingCustomerId      String? @db.VarChar(100)
+  /// nulled when billing_cancel is done
+  billingSubscriptionId  String? @db.VarChar(100)
   /// only if P4 stores tokens (it does not: F-API-3); stays null
   lichessTokenEnc    Bytes?
   /// Email address kept only until confirmation_email is sent, sealed with ACCOUNT_DATA_KEYS
@@ -2565,7 +2587,7 @@ model AccountDeletion {
   posthogDistinctId  String?   @db.VarChar(40)
   /// "user" | "clerk" | "admin"
   source             String    @db.VarChar(8)
-  /// { dodo_cancel, clerk_delete, lichess_revoke, r2_delete, posthog_delete, confirmation_email }:
+  /// { billing_cancel, clerk_delete, lichess_revoke, r2_delete, posthog_delete, confirmation_email }:
   ///   { status: "pending"|"done"|"skipped"|"failed", attempts, lastError, doneAt }
   steps              Json      @default("{}")
   requestedAt        DateTime  @default(now())
