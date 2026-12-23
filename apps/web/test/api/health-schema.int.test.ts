@@ -147,7 +147,8 @@ if (process.env.HEALTH_SCHEMA_CHILD === "1") {
         .map((d) => d.name)
         .sort();
       const newest = folders.at(-1)!;
-      assert.equal(newest, "20261216100100_m13b_schema_head_fn", "M13b is the newest folder of this branch");
+      // M13b or a later branch's folder (the billing migrations of 2026-12-23 came after it).
+      assert.ok(newest >= "20261216100100_m13b_schema_head_fn", "the newest folder is M13b or later");
       const counted = await owner.$queryRaw<{ n: number }[]>`
         SELECT count(*)::int AS n FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`;
       const n = counted[0]!.n;

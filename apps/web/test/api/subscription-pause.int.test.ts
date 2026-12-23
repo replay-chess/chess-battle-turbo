@@ -343,7 +343,8 @@ describe("P10 membership actions (Postgres + in-memory provider)", { skip: TEST_
     assert.equal(w.state.subscriptions.get(m.subscriptionId)!.cancelAtPeriodEnd, false);
   });
 
-  it("payment method: a portal link for the member's own customer that returns to /settings/membership?payment=updated", async () => {
+  it("payment method: a portal link for the member's own customer that returns to /settings/membership?payment=updated on the billing return origin", async () => {
+    const { billingReturnUrl } = await import("@/lib/billing/membership-actions.server");
     const m = await w.member({ status: "on_hold", periodEndDays: 9 });
     const mark = w.state.calls.length;
     const r = await w.call(H.method!, await w.viewerOf(m.id), { method: "POST", path: "/api/subscription/payment-method", body: {}, headers: { "idempotency-key": uuid() } });
@@ -352,8 +353,10 @@ describe("P10 membership actions (Postgres + in-memory provider)", { skip: TEST_
     assert.equal(data.paymentLink, `https://pay.memory.invalid/portal/${m.customerId}`);
     assert.deepEqual(
       w.requestsSince(mark).filter((c) => c.method === "portalSession").map((c) => c.args),
-      [[m.customerId, "http://localhost:3000/settings/membership?payment=updated"]],
-      "back to the origin the member was on",
+      // Security review L9: the billing return origin (BILLING_RETURN_ORIGIN, else the canonical site), never the
+      // request's origin.
+      [[m.customerId, billingReturnUrl("/settings/membership?payment=updated", process.env)]],
+      "back to the billing return origin",
     );
   });
 
