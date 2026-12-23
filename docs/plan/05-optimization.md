@@ -1,6 +1,8 @@
 # Replay Chess: API and performance optimization plan
 
-Status: **final plan, revision 2**, 2026-11-02 · repo `/Users/rohitpandit/open_source/chess-battle-turbo`, branch `dev` (HEAD `0848b76`, Phase 0 done) · scope: every request the coaching app makes, from the browser to Vercel, to Neon, to the OCI socket server and analysis worker, and to Anthropic, Dodo, Clerk, Chess.com and Lichess.
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
+Status: **final plan, revision 2**, 2026-11-02 · repo `/Users/rohitpandit/open_source/chess-battle-turbo`, branch `dev` (HEAD `0848b76`, Phase 0 done) · scope: every request the coaching app makes, from the browser to Vercel, to Neon, to the OCI socket server and analysis worker, and to Anthropic, the payment provider, Clerk, Chess.com and Lichess.
 
 **What revision 2 changed** (dispositions in Appendix B):
 1. **Socket persistence is direct** (B4): checkpoints and one finish CTE from the socket server to Neon; revision 1's D2 (internal routes) is withdrawn except for tournament pairing/start/finalize (§0.2, §3.7.1).
@@ -27,7 +29,7 @@ Status: **final plan, revision 2**, 2026-11-02 · repo `/Users/rohitpandit/open_
 
 | # | Cost driver | Evidence | Size today (est.) | Target |
 |---|---|---|---|---|
-| 1 | Every hard page load runs `POST /api/user/sync` (Clerk Backend API call + write) and then `GET /api/subscription` (1–2 Dodo calls + write), one after the other | `app/components/UserSync.tsx:103,138`; `app/api/user/sync/route.ts:26-84`; `app/api/subscription/route.ts:89-137` (API F-07, CL §3.1) | 3–5 invocations, 2 writes, 300–1,000 ms before the page is usable | 0 extra invocations: the server layout reads the viewer once (§3.6.1) |
+| 1 | Every hard page load runs `POST /api/user/sync` (Clerk Backend API call + write) and then `GET /api/subscription` (1–2 payment-provider calls + write), one after the other | `app/components/UserSync.tsx:103,138`; `app/api/user/sync/route.ts:26-84`; `app/api/subscription/route.ts:89-137` (API F-07, CL §3.1) | 3–5 invocations, 2 writes, 300–1,000 ms before the page is usable | 0 extra invocations: the server layout reads the viewer once (§3.6.1) |
 | 2 | Every chess move is an HTTP call from Mumbai to Vercel to Neon that rewrites the whole verbose move history | `ws:GameSession.ts:440,1097-1111`; `app/api/chess/move/route.ts:73-86` (WS F-18, DB-03) | ≈88 invocations, ≈250 statements and 776 KB rewritten per 80-ply game | ≈8–10 invocations and ≈4 KB per game (§3.7.1) |
 | 3 | Matchmaking polls every second, and each poll runs a locking transaction; tournament search polls every 2–4 s with a write | `lib/hooks/useMatchmaking.ts:30,119`; `app/tournament/[tournamentReferenceId]/FindMatchButton.tsx:68-95` (API F-08, DB-05) | 60 invocations and ≈420 statements per searching minute; Neon never scales to zero | 0 HTTP calls: socket push (§6.1) |
 | 4 | Catalogue pages are `force-dynamic` and query Neon on every crawler hit; `/openings` ships 8.1 MB of HTML | `app/openings/page.tsx:9`, `app/legends/page.tsx:7` (DB-15, CL §13) | ≈3,700 crawlable URLs × 1 invocation + 2 queries | ISR + CDN: 0 queries per hit (§4.3) |
@@ -157,13 +159,13 @@ All latency SLOs are **p50 / p95 over a rolling 7 days**, from production field 
 | **X** third-party bound | `POST /api/checkout`, `/api/subscription/*` actions, `POST /api/billing/refresh`, `POST /api/accounts/chesscom/lookup`, Lichess OAuth callback | 3 + ≤ 3 external calls | 500 ms | 1.5 s | 3 s | 15 s; each outbound call 8 s |
 | **I** internal (from OCI) | `/api/internal/tournaments/*` (pairing, start, finalize; P12), `/api/internal/notifications`, `/api/internal/revalidate`, account-purge steps. Live-game reads and writes are **not** in this class any more: the socket writes Neon directly (D2) | 2 + one transaction | 15 ms | 80 ms | 250 ms | 1 % |
 | **S** streaming | `POST /api/coach/messages` (SSE), `POST /api/coach/messages/:id/retry` | 2 before the stream starts | `ack` frame ≤ 40 ms | ≤ 120 ms | ≤ 300 ms | 60 s; first-token SLO in §2.7 |
-| **WH** webhooks | `POST /api/webhook/dodo-payments`, `POST /api/webhook/clerk` | 3 | 40 ms | 200 ms | 500 ms | 15 s; side effects in `after()` |
+| **WH** webhooks | `POST /api/webhook/billing`, `POST /api/webhook/clerk` | 3 | 40 ms | 200 ms | 500 ms | 15 s; side effects in `after()` |
 | **Cold** | First request on a new function instance, or after Neon scaled to zero | — | — | +800 ms (function) / +1 s (Neon wake) | first request ≤ 2.5 s total | `connect_timeout=15` |
 
 Rules that come with the classes:
 
 - A route's class is declared in the route wrapper (`class: "R1"`). The wrapper tags the Sentry span with it, so dashboards group by class (§9.2).
-- **R and W routes never call a third party in the request path.** Clerk `currentUser()` and `clerkClient()`, and any Dodo or Chess.com call, are allowed only in class X and in webhooks. An ESLint `no-restricted-imports` / `no-restricted-syntax` rule enforces it (§10, OPT-14).
+- **R and W routes never call a third party in the request path.** Clerk `currentUser()` and `clerkClient()`, and any payment-provider or Chess.com call, are allowed only in class X and in webhooks. An ESLint `no-restricted-imports` / `no-restricted-syntax` rule enforces it (§10, OPT-14).
 - **No sequential awaits on independent queries.** After the viewer resolves, every independent read runs in one `Promise.all` (API F-17 table).
 
 ### 2.2 User-perceived API latency (field, p95)
@@ -375,7 +377,7 @@ All index DDL goes into **migration SQL files applied with `prisma migrate deplo
 ```sql
 DROP INDEX IF EXISTS "users_googleId_idx";        DROP INDEX IF EXISTS "users_email_idx";
 DROP INDEX IF EXISTS "users_code_idx";            DROP INDEX IF EXISTS "users_referenceId_idx";
-DROP INDEX IF EXISTS "users_dodoCustomerId_idx";  DROP INDEX IF EXISTS "users_subscriptionStatus_idx";
+DROP INDEX IF EXISTS "users_billingCustomerId_key";  DROP INDEX IF EXISTS "users_subscriptionStatus_idx";
 DROP INDEX IF EXISTS "games_referenceId_idx";     DROP INDEX IF EXISTS "games_status_idx";
 DROP INDEX IF EXISTS "games_expiresAt_idx";
 DROP INDEX IF EXISTS "user_stats_userId_idx";     DROP INDEX IF EXISTS "user_stats_referenceId_idx";
@@ -496,11 +498,11 @@ Statement counts include the viewer lookup. "RT" means sequential round trips (e
 
 #### 3.6.1 Viewer, gating and the app shell
 
-- **Middleware (edge): 0 DB queries.** Clerk session-token claims carry `{ ref, ent, role, onb }`. They are set from `publicMetadata` by the Clerk and Dodo webhooks (plan §1.2; API F-07 step 4) and read through a Clerk session-token template. Middleware redirects non-members away from `(app)` routes and signed-out visitors away from everything outside the public allowlist. Claims can lag by up to one token refresh (~60 s), so they are used for **gating only**. Billing screens read the DB.
+- **Middleware (edge): 0 DB queries.** Clerk session-token claims carry `{ ref, ent, role, onb }`. They are set from `publicMetadata` by the Clerk and payment-provider webhooks (plan §1.2; API F-07 step 4) and read through a Clerk session-token template. Middleware redirects non-members away from `(app)` routes and signed-out visitors away from everything outside the public allowlist. Claims can lag by up to one token refresh (~60 s), so they are used for **gating only**. Billing screens read the DB.
 - **`getViewer()` (server): 1 statement, memoised per request with React `cache()`.** It runs `prisma.user.findUnique({ where: { googleId }, select: VIEWER_SELECT })`. When the Clerk webhook has not arrived yet (a first sign-in race), it falls back to `create` with the claims, and only then. `auth()` verifies the JWT locally; `currentUser()` is banned outside class X (§2.1).
 - The `(app)/layout.tsx` server component renders `<ViewerProvider viewer socketToken>`. The socket token is signed in the same render (`lib/socket-token.ts:48-63`), so `GET /api/socket-token` is called only to refresh it on reconnect.
-- **This deletes**: `POST /api/user/sync`, `GET /api/user/email/[email]`, the boot `GET /api/subscription`, `useRequireAuth`, `useRequireSubscription`, and the persisted `chess-user-store` (CL §11.2). Per hard load that is 3–5 invocations, 1 Clerk call, 1–2 Dodo calls and 2 writes, replaced by 1 statement inside the page render.
-- `GET /api/me` (R1) exists for client refreshes after mutations and returns the same DTO with an ETag on `users.updatedAt`. `?refresh=billing` (class X) is the **only** path that calls Dodo, and it writes only when the snapshot differs (DB-07; compare fields before the update).
+- **This deletes**: `POST /api/user/sync`, `GET /api/user/email/[email]`, the boot `GET /api/subscription`, `useRequireAuth`, `useRequireSubscription`, and the persisted `chess-user-store` (CL §11.2). Per hard load that is 3–5 invocations, 1 Clerk call, 1–2 payment-provider calls and 2 writes, replaced by 1 statement inside the page render.
+- `GET /api/me` (R1) exists for client refreshes after mutations and returns the same DTO with an ETag on `users.updatedAt`. `?refresh=billing` (class X) is the **only** path that calls the payment provider, and it writes only when the snapshot differs (DB-07; compare fields before the update).
 
 #### 3.6.2 Home (`/home`, `V3Home`: populated, new_user, loading, import_running, payment_failed, trial)
 
@@ -872,7 +874,7 @@ Allowed only for data that is immutable for the life of a deployment:
 - `GRADING_VERSION` and the classification constants (`packages/chess-analysis`);
 - the bot system-user id, looked up once and re-read on error (`create-ai-game/route.ts:84-124` looks it up on every AI game);
 - the coach's serialised `tools` + `system` prefix (byte-stable, which matters for the prompt cache);
-- Dodo product and price ids from env (`lib/billing/products.ts`).
+- Payment-provider product and price ids from env (`lib/billing/products.ts`).
 
 **Never** user data, entitlement or anything a webhook changes. Fluid instances live for minutes to hours, and two instances would disagree.
 
@@ -1135,7 +1137,7 @@ Rules: server components render the data. Client islands get only the props they
 | Avatar upload | client-side resize | presigned R2 URL (`POST /api/me/avatar/upload-url`) | — | — | — | R2 |
 | Trial-reminder email | — | ✔ daily Vercel cron (Hobby: at most daily) | — | — | — | email provider |
 | Housekeeping, backups, the daily import sync, quota report | — | — | — | — | ✔ node-cron in the maintenance window | R2 |
-| Webhooks (Dodo, Clerk) | — | ✔ quick ack; side effects in `after()` | — | push `entitlement.changed` | — | — |
+| Webhooks (the payment provider, Clerk) | — | ✔ quick ack; side effects in `after()` | — | push `entitlement.changed` | — | — |
 
 ### 6.2 OCI capacity plan
 
@@ -1171,7 +1173,7 @@ There is no timer polling Neon (DB §5.3).
 | Rule | Detail |
 |---|---|
 | **Cap every route's duration** | Each route file exports `maxDuration`, set by class: R/W/I 10, X and WH 15, S 60, admin import 30, cron 60. A hung request otherwise burns provisioned memory until the platform maximum. A lint rule in the route-wrapper package checks that `app/api/**/route.ts` exports it |
-| **Outbound timeouts** (`AbortSignal.timeout`) | Dodo 8 s, Clerk Backend API 5 s (webhooks and admin only), Chess.com lookup 5 s, worker kick 2 s, worker `/engine/analyse` 3 s, Anthropic stream: abort if no chunk arrives for 20 s, and stop the whole stream at 55 s |
+| **Outbound timeouts** (`AbortSignal.timeout`) | The payment provider 8 s, Clerk Backend API 5 s (webhooks and admin only), Chess.com lookup 5 s, worker kick 2 s, worker `/engine/analyse` 3 s, Anthropic stream: abort if no chunk arrives for 20 s, and stop the whole stream at 55 s |
 | **`after()` for side effects** (from `next/server`) | Worker kick, socket notify, `revalidateTag`, Clerk `publicMetadata` sync, PostHog server events, email sends. This fixes the dropped, fire-and-forget tournament notifications (API F-10) |
 | **No waiting on OCI or a third party in R and W classes** | §2.1 |
 | **No long polling, no server-side sleeps, no image processing** | Avatars go straight to R2 with a presigned URL; images are resized in the browser |
@@ -1249,7 +1251,7 @@ The SSE frame shapes (§5.5) stay the same in both cases, so the client only cha
 | Item | Today | Change | Measure |
 |---|---|---|---|
 | Prisma engine | Rust engine; two binary targets, `native` + `linux-musl-openssl-3.0.x` (`prisma/schema.prisma:4`, a leftover from Docker/Amplify) | Drop the musl target now. On the dev project, try `engineType = "client"` + `@prisma/adapter-pg` (Rust-free) and compare the cold-start init duration | Vercel function logs (init duration); Sentry span `cold_start` |
-| Heavy SDKs in hot routes | `@sentry/nextjs` loaded through both loggers; `dodopayments` in billing; `chess.js` in `analysis` | Hot R1/R2/W routes import only `lib/prisma`, `lib/auth/viewer`, `zod` and the route wrapper. `dodopayments` only in `app/api/{checkout,subscription,billing,webhook}/**`; `@anthropic-ai/sdk` only in `app/api/coach/**` (and the worker); `chess.js` in coach (move checks) and admin. The review route needs none of them (packed payload) | An import-boundary lint (`no-restricted-imports` by path glob) |
+| Heavy SDKs in hot routes | `@sentry/nextjs` loaded through both loggers; the payment-provider SDK in billing; `chess.js` in `analysis` | Hot R1/R2/W routes import only `lib/prisma`, `lib/auth/viewer`, `zod` and the route wrapper. the payment-provider SDK only in `app/api/{checkout,subscription,billing,webhook}/**`; `@anthropic-ai/sdk` only in `app/api/coach/**` (and the worker); `chess.js` in coach (move checks) and admin. The review route needs none of them (packed payload) | An import-boundary lint (`no-restricted-imports` by path glob) |
 | Region and Fluid | Default region; Fluid state unverified | `"regions": ["iad1"]`; confirm Fluid is on | Check the region in `vercel inspect` |
 | Middleware | 143 kB, and it runs on `/api/*` and `/monitoring` | Tighter matcher (§4.2); no extra imports | Edge requests and middleware invocations |
 | Sentry server init | `tracesSampleRate: 1`, `enableLogs: true` (`sentry.server.config.ts:13,16`) | `tracesSampler` (§9.2); logs at warn and above in production | Sentry quota |
@@ -1335,7 +1337,7 @@ RETURNING count, "resetAt";
 |---|---|---|
 | Chess.com PubAPI | **One request in flight** per worker; `User-Agent: ReplayChess/1.0 (+https://playchess.tech; hello@playchess.tech)`; `If-None-Match` / `If-Modified-Since` with the stored `archiveEtags`; only the current month and new months are fetched; 5 s timeout; 3 retries with back-off | A 429 pauses the host for 60 s; 5 consecutive failures pause it for 10 min and mark the account sync `rate_limited` |
 | Lichess API | **One request at a time globally** (Lichess's rule); ndjson streaming with `since`; OAuth token when linked (higher game-stream rate); a 429 means wait at least 60 s | Same |
-| Dodo | SDK with an 8 s timeout; never in R/W classes | 5 failures/min opens the breaker for 60 s, and the stored entitlement is served (the resilience in `app/api/subscription/route.ts:139-142` is kept) |
+| The payment provider | SDK with an 8 s timeout; never in R/W classes | 5 failures/min opens the breaker for 60 s, and the stored entitlement is served (the resilience in `app/api/subscription/route.ts:139-142` is kept) |
 | Anthropic | Streaming with a 20 s idle timeout; the SDK's default retries apply before the first byte, never after | 429/529 → engine fallback in the UI; alert when the rate exceeds 2 % |
 | Clerk Backend API | Webhooks and admin only | — |
 
@@ -1363,7 +1365,7 @@ Server-Timing: auth;dur=1.1, rl;dur=0.0, db;dur=6.3;desc="q=4 rt=2", ext;dur=0.0
 x-request-id: 5f1c…                      (the Sentry trace id; also in the error envelope as requestId)
 ```
 
-- `db` sums the durations from a Prisma client extension (`$allOperations`, Appendix A.2) and counts statements (`q`) and **sequential round trips** (`rt`, increased when a query starts while no other query is in flight, so a `Promise.all` batch counts as one). `ext` covers Dodo, Chess.com, Anthropic (until the first byte) and worker calls.
+- `db` sums the durations from a Prisma client extension (`$allOperations`, Appendix A.2) and counts statements (`q`) and **sequential round trips** (`rt`, increased when a query starts while no other query is in flight, so a `Promise.all` batch counts as one). `ext` covers the payment provider, Chess.com, Anthropic (until the first byte) and worker calls.
 - Collected in an `AsyncLocalStorage` store per request (safe under Fluid concurrency).
 - Public cached responses keep the origin's `total`, and the CDN adds `x-vercel-cache`.
 - The k6 scripts read `Server-Timing` into custom trends (`server_total`, `server_db`, `server_rt`), so server time is separated from the runner's network (§9.6).
@@ -1498,7 +1500,7 @@ Effort: **S** ≤ ½ day, **M** 1–3 days, **L** a week or more. "Metric" is th
 | OPT-01 | Sentry: `tracesSampler` (§9.2), `sendDefaultPii: false`, logs at warn and above in production; exclude `monitoring` from the middleware matcher | `instrumentation-client.ts:17,19,31`; `sentry.server.config.ts:13,16,20`; `sentry.edge.config.ts:14,21`; `middleware.ts:44` | S | Traced transactions per day −90 %; `/monitoring` invocations −90 % | — |
 | OPT-02 | Pin `"regions": ["iad1"]`; confirm Fluid compute is on; confirm which `vercel.json` the project reads | `vercel.json` (repo root) | S | `vercel inspect` shows `iad1` | — |
 | OPT-03 | `DATABASE_URL` parameters (`connection_limit=5&pool_timeout=15&connect_timeout=15`); the `replay_app` role with timeouts, and `replay_worker` (DB §5.4) | Vercel env; Neon SQL | S | No P2024 errors; queries over 15 s are killed | owner OK for role creation |
-| OPT-04 | Stop writes on reads: `/api/user/sync` skips the update when nothing changed; `/api/subscription` reads the DB first, calls Dodo only with `?refresh=1`, and writes only when the snapshot differs | `app/api/user/sync/route.ts:71-84`; `app/api/subscription/route.ts:89-137`; `lib/billing/entitlement.ts:99` | M | Writes per boot 2 → 0; Dodo calls per boot 1–2 → 0 | — |
+| OPT-04 | Stop writes on reads: `/api/user/sync` skips the update when nothing changed; `/api/subscription` reads the DB first, calls the payment provider only with `?refresh=1`, and writes only when the snapshot differs | `app/api/user/sync/route.ts:71-84`; `app/api/subscription/route.ts:89-137`; `lib/billing/entitlement.ts:99` | M | Writes per boot 2 → 0; payment-provider calls per boot 1–2 → 0 | — |
 | OPT-05 | Stopgaps until the socket queue ships: matchmaking poll 1 s → 3 s with back-off; `searchingSince` no longer reset on every poll | `lib/hooks/useMatchmaking.ts:30,119`; `app/api/tournament/find-match/route.ts:105` | S | Invocations per searching minute 60 → 20 | — |
 | OPT-06 | Socket API client: `AbortSignal.timeout(8000)`, a keep-alive undici `Agent`, retries with back-off; `maxDuration = 10` on the internal routes | `ws:utils/apiClient.ts:36-189`; `app/api/chess/{move,game-over,game-state}/route.ts` | S | No 300 s hangs (WS §6.3); internal p95 tracked | — |
 | OPT-07 | `maxDuration` on every route by class (§6.3) | `app/api/**/route.ts` | S | No function runs past its class cap | — |
@@ -1515,7 +1517,7 @@ Effort: **S** ≤ ½ day, **M** 1–3 days, **L** a week or more. "Metric" is th
 | OPT-13 | Route groups `(marketing)`, `(auth)`, `(onboarding)`, `(app)`, `(admin)`. A lean marketing layout (no Clerk provider, UserSync or Replay; `__client_uat` island) | `app/layout.tsx:155-163` | L | Marketing First Load ≤ 180 kB; shared ≤ 200 kB | — |
 | OPT-14 | Route wrapper `lib/api/route.ts`: auth contexts, class, zod, error envelope, cache tier, `maxBodyBytes`, rate-limit hook, `Server-Timing`, `x-request-id`, ETag helpers; Prisma timing extension; lint rules (no `currentUser()` or `clerkClient()` in R/W, no bare `include: {x: true}` on User/Game, `maxDuration` required) | new `lib/api/*`, `lib/prisma.ts` | M | Every new route uses it; `Server-Timing` present | — |
 | OPT-15 | Server viewer bootstrap: `getViewer()` (`cache()`), `ViewerProvider`, the socket token signed in the layout; delete `UserSync`, `useRequireAuth`, `useRequireSubscription` and the persisted stores; Clerk webhook upserts | `app/components/UserSync.tsx`; `lib/hooks/useRequireAuth.ts`; `lib/hooks/useRequireSubscription.ts`; `lib/stores/*` | L | Boot invocations 3–5 → 0 extra; TTFB-to-interactive −0.6–1.5 s (CL §3.1) | OPT-14 |
-| OPT-16 | Clerk session claims `{ref, ent, role, onb}` + middleware gating with no DB; the Dodo webhook syncs `publicMetadata` | `middleware.ts:16-38`; `app/api/webhook/dodo-payments/route.ts` | M | 0 DB queries in middleware; gating correct within ~60 s of a change | OPT-15 |
+| OPT-16 | Clerk session claims `{ref, ent, role, onb}` + middleware gating with no DB; the payment-provider webhook syncs `publicMetadata` | `middleware.ts:16-38`; `app/api/webhook/billing/route.ts` | M | 0 DB queries in middleware; gating correct within ~60 s of a change | OPT-15 |
 | OPT-17 | TanStack Query + `lib/api/client.ts` + the key factory (§4.7); `HydrationBoundary` pattern; `staleTimes` in `next.config.js`; `V3Skeletons` `loading.tsx` per route | new `lib/api/*` | M | Client fetches on mount for prefetched screens: 0 | OPT-14 |
 | OPT-18 | Fonts: woff2, `@theme` font tokens, a codemod for the 891 inline `fontFamily` styles | `app/layout.tsx:16-31`; `app/globals.css` | M | −134 KB of preloads; CLS ≤ 0.05 | — |
 | OPT-19 | Telemetry: PostHog lazy after consent; Replay lazy on error; delete GA; drop Vercel Web Analytics | `instrumentation-client.ts:8-48`; `app/components/GoogleAnalytics.tsx`; `app/layout.tsx:156-157` | S | −105 kB shared | `V3CookieConsent` |
@@ -1601,7 +1603,7 @@ Effort: **S** ≤ ½ day, **M** 1–3 days, **L** a week or more. "Metric" is th
 | ID | Work | Files / anchors | Effort | Metric | Depends |
 |---|---|---|---|---|---|
 | OPT-61 | Archive and profile games on the `game_players` keyset with the `INCLUDE` index; filters with `keepPreviousData`; review prefetch on hover | `app/(app)/games/*`; `app/api/games/route.ts` | M | R2 p95 ≤ 160 ms; a filter change keeps the list on screen | M2 |
-| OPT-62 | Membership screen from the DB only; action responses carry the DTO (no refetch); `/checkout/return` makes one refresh + listens for `entitlement.changed`, with 3 fallback polls | `MembershipSection.tsx:142-184`; `lib/billing/client.ts:22-23,87-113` | M | ≤ 4 Dodo-backed calls per checkout return (was up to 14) | OPT-16 |
+| OPT-62 | Membership screen from the DB only; action responses carry the DTO (no refetch); `/checkout/return` makes one refresh + listens for `entitlement.changed`, with 3 fallback polls | `MembershipSection.tsx:142-184`; `lib/billing/client.ts:22-23,87-113` | M | ≤ 4 payment-provider-backed calls per checkout return (was up to 14) | OPT-16 |
 | OPT-63 | Delete account: anonymise in a worker job, not in the request | worker `jobs/anonymise.ts` | S | `DELETE /api/me` W1 ≤ 150 ms | — |
 | OPT-64 | Offline: shell + offline page precache; the training outbox | §4.8 | M | `V3Offline` works with ≤ 300 KB precached | OPT-08 |
 

@@ -1,5 +1,7 @@
 # Phase 3 spec: server analysis and Game Review
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: **final plan, revision 2**, 2026-11-02, branch `dev` @ `0848b76`. This revision applies the five critiques (`critique-coverage`, `critique-consistency`, `critique-feasibility`, `critique-testing`, `critique-api-perf`). Every finding that concerns P3 is either applied in the body or rejected with a one-line reason in **Appendix A, "Critique dispositions"**.
 
 Budget: **30.75 dev-days**. ALLOC §0 allows 28; the extra 2.75 days are the critique fixes, itemised in §13.1. P3-Q15 lists two trims that bring it back to 28 if the owner wants that.
@@ -983,7 +985,7 @@ enum JobKind {            // DM §3.5 / R-05 ledger. P3 uses ANALYZE_GAME, LEGEN
   RECOMPUTE_WEAKNESS
   EXPORT_BUILD
   ACCOUNT_PURGE
-  DODO_CUSTOMER_SYNC
+  BILLING_CUSTOMER_SYNC
   HOUSEKEEPING
 }
 enum JobStatus        { QUEUED RUNNING DONE FAILED CANCELLED }

@@ -1,5 +1,7 @@
 # Client data layer: how the UI talks to the APIs (target design)
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: **final plan, revision 2**, 2026-11-02 · Branch `dev` (Phase 0 done) · Scope: `apps/web` (Next.js 15.5, React 19, React Compiler) and its socket client to `apps/web-socket` on OCI.
 
 **What revision 2 changed** (dispositions in Appendix A):
@@ -35,7 +37,7 @@ What it does not decide: final route paths, payload fields and DB schema (`03-ap
 
 | # | Decision | One-line reason |
 |---|---|---|
-| D1 | **First paint comes from React Server Components** that read a **server-only data access layer** (`lib/data/*.ts`, `import "server-only"`). Pages never call their own `/api` over HTTP. | Removes today's boot waterfall: 3–5 invocations, 1 Clerk call and 1–2 Dodo calls per hard load (AA §5.1, AC §3.1). |
+| D1 | **First paint comes from React Server Components** that read a **server-only data access layer** (`lib/data/*.ts`, `import "server-only"`). Pages never call their own `/api` over HTTP. | Removes today's boot waterfall: 3–5 invocations, 1 Clerk call and 1–2 payment-provider calls per hard load (AA §5.1, AC §3.1). |
 | D2 | **Public SEO pages are static or ISR** (`force-static` / `revalidate` + `unstable_cache` tags). **Member pages are dynamic RSC**, streamed with `<Suspense>`. | Crawlers and launch spikes cost CDN hits, not functions (IP §1.3). Member data is per user and time-dependent. |
 | D3 | **TanStack Query v5 is the only client cache for server state**: one `QueryClient` per tab, seeded from RSC via `HydrationBoundary`. No SWR. No hand-rolled `fetch` + `useState`. | Optimistic mutations with rollback, infinite lists, `setQueryData` from socket events, serial mutation scopes, a pausable `onlineManager`, and devtools, for about 13 kB gz. |
 | D4 | **No Server Actions for data writes.** Every mutation is a route handler called through the typed `api()` client. | One contract for the browser, the socket server, k6 and the offline outbox. Uniform 401/402/429 handling. Idempotency headers. Actions run one at a time per client and can't be replayed by a service worker. |
@@ -59,7 +61,7 @@ What it does not decide: final route paths, payload fields and DB schema (`03-ap
 | Where the viewer and shell live | `ViewerProvider` context (AC §11.2), Zustand `useShell` (IS §2.5), Zustand `useUserStore` (IAC §1.3) | **The query cache, `qk.me()`** (D6) | Socket events and mutation responses already write to the query cache. Layouts don't re-render on soft navigation, so a context seeded once would go stale. |
 | Analysis progress channel | Per-review room with its own room token (IRA §2.5) vs the user room (IPA §4.4, IPB §3.8, IS §2.6) | **The user room `user:{ref}`** | No second token or room claim is needed. The same events feed Home, the game-over card and the archive rows. Only the two players' user rooms receive them, which keeps the Phase 0 "analysis private to players" rule. |
 | Post-game status fallback | `GET /api/review/:ref/status` (IRA A2) vs `GET /api/games/:ref/status` (IPB A9) | **One endpoint: `GET /api/review/[ref]/status`**, covering analysis, comparison, review readiness and bank-added | One poller, one ETag. |
-| Checkout return | `/checkout/return` + `POST /api/billing/refresh` (AC §11.11) vs `/checkout/activating` + `GET /api/billing/activation` (IP §2.7) | **`/checkout/activating` and `/onboarding/activating`**, both using `GET /api/billing/activation` | The activation endpoint can self-heal by calling Dodo every 3rd call, and it sets the `rc_act` cookie that middleware needs. |
+| Checkout return | `/checkout/return` + `POST /api/billing/refresh` (AC §11.11) vs `/checkout/activating` + `GET /api/billing/activation` (IP §2.7) | **`/checkout/activating` and `/onboarding/activating`**, both using `GET /api/billing/activation` | The activation endpoint can self-heal by calling the payment provider every 3rd call, and it sets the `rc_act` cookie that middleware needs. |
 | Socket event naming | Dotted `game.move` (AS §17) vs `game:move` (IPA §4) vs snake `entitlement_changed` (IP, IS) | **`domain:verb` everywhere**, for example `entitlement:changed`, `import:progress`, `game:move` | The socket plan owns final names. The client maps them in `packages/contracts/src/events.ts`. |
 | Gate location | `(app)/layout.tsx` only (AC §11.1) | **Middleware claims + `requireMemberPage()` in every page + `route({auth})` in APIs** | A layout is **not re-run on soft navigation** in the App Router, so a layout-only gate (and a layout-only onboarding redirect) misses in-app navigations. AC §11.2 says the opposite and is wrong on this point. |
 | Bot moves | Server-side bot (AC §7.3) vs client-run bot on `packages/game-core` (AS §17.11, IPA §2.4) | **Client-run bot**, unrated, with a server-replayed PGN at completion | The design shows "Play vs bot offline · Still works on this device". Unrated games keep integrity issues out of stats. |
@@ -459,7 +461,7 @@ The legend for the effect columns:
 | Link Chess.com (`POST /api/accounts/chesscom`) / Lichess OAuth return | no | `accounts`, `me.accounts`, `imports` | — | `home`, `games.*` | yes |
 | Unlink (`DELETE /api/accounts/:provider`) | no (confirm dialog) | `accounts`, `me.accounts` | — | `games.*` | yes |
 | Retry import (`POST /api/import/:ref/retry`) | status → `QUEUED` | `imports` | — | — | — |
-| Start checkout (`POST /api/checkout`) | no | — (navigates to Dodo) | — | — | — |
+| Start checkout (`POST /api/checkout`) | no | — (navigates to the payment provider) | — | — | — |
 | Cancel, resume or change plan (`POST /api/subscription/*`) | no (money) | **`billing.membership` and `me.entitlement` from the response DTO** (no refetch; today `MembershipSection.tsx:184` refetches) | — | — | yes |
 | Create a bot or legend-bot game (`POST /api/games`, `Idempotency-Key` in `sessionStorage`) | no | `usePendingBoard` (FEN for the next route's skeleton) | — | — | — |
 | Bot checkpoint (`POST /api/games/:ref/checkpoint`, `sendBeacon`) | fire-and-forget | — | — | — | — |
@@ -1264,7 +1266,7 @@ A unit test re-creates the function on every call and asserts it still stops aft
 
 | Poller | Why it's justified | Endpoint | Schedule | Stops when |
 |---|---|---|---|---|
-| Checkout activation (`/checkout/activating`, `/onboarding/activating`) | Dodo redirects before the webhook arrives; runs **even with the socket live**, as belt and braces for money | `GET /api/billing/activation` (its Dodo call is rate-limited and writes only a newer snapshot) | 2 s × 6, 5 s × 12, then 15 s | `state !== "pending"`, 3 min |
+| Checkout activation (`/checkout/activating`, `/onboarding/activating`) | The payment provider redirects before the webhook arrives; runs **even with the socket live**, as belt and braces for money | `GET /api/billing/activation` (its payment-provider call is rate-limited and writes only a newer snapshot) | 2 s × 6, 5 s × 12, then 15 s | `state !== "pending"`, 3 min |
 | Post-game analysis status | socket down, or the room didn't connect within 3 s | `GET /api/review/[ref]/status` (strong ETag → 304; re-kicks only through the `lastKickAt` CAS) | 2 → 4 → 8 → 15 s | socket live, `done`/`failed`, hidden tab, 3 min |
 | Import status | socket down while `import_running` | `GET /api/import/…` (ETag) | 5 s → 10 s after 1 min | socket live, done, hidden |
 | Weakness computing | socket down while `computing` | `GET /api/train/weakness` (ETag) | 3 s → 10 s after 1 min | socket live, `ready`/`failed`, hidden |
@@ -1307,7 +1309,7 @@ Countdown timers share one `useNow(1000)` ticker; there are three `setInterval`s
 | Question | Authority | Copies and their lag | Who refreshes them |
 |---|---|---|---|
 | Who is signed in? | Clerk session (`auth()` on the server) | clerk-js state (client) | Clerk |
-| Is this user a member, trialing, in grace or lapsed? | **Postgres `User` entitlement columns**, written by the Dodo webhook and the activation self-heal | (a) Clerk `publicMetadata` claims `md.entitled/lapsed/onboarded` for middleware: ≤ about 60 s lag, bridged by `rc_act` (120 s) after checkout. (b) Socket token `ent` claim: ≤ 15 min. (c) `qk.me().entitlement` on the client. | (a) `syncClerkClaims()` after each snapshot + `session.reload()` on the client; (b) token refresh on `entitlement:changed`; (c) `entitlement:changed` → `setQueryData`, and the 5-minute stale focus refetch |
+| Is this user a member, trialing, in grace or lapsed? | **Postgres `User` entitlement columns**, written by the payment-provider webhook and the activation self-heal | (a) Clerk `publicMetadata` claims `md.entitled/lapsed/onboarded` for middleware: ≤ about 60 s lag, bridged by `rc_act` (120 s) after checkout. (b) Socket token `ent` claim: ≤ 15 min. (c) `qk.me().entitlement` on the client. | (a) `syncClerkClaims()` after each snapshot + `session.reload()` on the client; (b) token refresh on `entitlement:changed`; (c) `entitlement:changed` → `setQueryData`, and the 5-minute stale focus refetch |
 | Can this request proceed? | `route({ auth })` / `requireMemberPage()` against the DB | — | every request |
 | What does the UI show? | `qk.me()` | — | as above |
 
@@ -1568,7 +1570,7 @@ These live in `components/ui/`, built in Phase 1 (PLAN §Phase 1, IS §3.13–3.
 | `RateLimitedInline` | 429 on a form or a button | "Too many requests. Try again in 0:30" → `inline_ready` (`V3RateLimited`) |
 | `Banner` | persistent page-level conditions | payment failed (`V3PaymentFailed banner/last_day/expired`), maintenance scheduled; in flow, never an overlay; **not on immersive routes** |
 | `OfflineChip`, `InGameStatusChip` | connection, session and update states | `role=status`; never covers the board |
-| `Spinner` | **only inside a `Button`** (pending mutation, `aria-busy`) or next to text ("Checking with Dodo Payments") | never alone |
+| `Spinner` | **only inside a `Button`** (pending mutation, `aria-busy`) or next to text ("Checking with the payment provider") | never alone |
 | `ProgressBar` | determinate jobs (analysis, import, activation indeterminate) | `aria-valuetext` |
 | `notify.*` | toasts (§4.5) | — |
 

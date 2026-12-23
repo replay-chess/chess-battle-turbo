@@ -26,7 +26,7 @@ Every defect found here gets a failing automated test first, named
 | Run | Link | Result |
 |---|---|---|
 | `ci.yml` on `de4020c` | run 43028028860 | red at verify / gitleaks (3 test-only values); fixed in `5009248` |
-| `ci.yml` on `5009248` | run 43028681438 | verify and integration green. devices-game red: every `page.goto http://localhost:3100` → `net::ERR_NAME_NOT_RESOLVED`, 204 failed. e2e-smoke red: `friend-full` needs a legend (CI DB had none); `membership.spec.ts:90` checkout → 503 `BillingNotConfiguredError` (no `DODO_PRODUCT_ID_MONTHLY`). Addressed by `b1e6e97` / `8b4b953` |
+| `ci.yml` on `5009248` | run 43028681438 | verify and integration green. devices-game red: every `page.goto http://localhost:3100` → `net::ERR_NAME_NOT_RESOLVED`, 204 failed. e2e-smoke red: `friend-full` needs a legend (CI DB had none); `membership.spec.ts:90` checkout → 503 `BillingNotConfiguredError` (no monthly product id configured). Addressed by `b1e6e97` / `8b4b953` |
 | `ci.yml` on `8b4b953` | run 43037495714 | **green**: verify, integration, devices-game, e2e-smoke |
 | `deploy-oci.yml` (dev socket) | runs 43028028872 (`de4020c`), 43033886671 (`b1e6e97`) | green |
 | `post-deploy-dev.yml` | — | skipped (P1 D4 still open) |

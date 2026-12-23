@@ -1,5 +1,7 @@
 # Phase 12: Tournaments and admin, detailed plan
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: plan, revision 2 (after the five critiques), 2026-11-02. Branch `dev` at `0848b76`. Size: 18.25 dev-days measured (allocation §0 says 17), plus a 20 % buffer line of 3.75 days (§13). 21 boards. Feature flags: `tournaments-v3` (allocation §1.6) and `admin-v3` (new; registered in `WEB/lib/flags/registry/p12.ts` and added to allocation §1.6, critique-consistency R-14).
 
 **Owner answers (stage A, 2026-12-17).** O12-1 … O12-14: the recommended defaults below were built (orchestrator ruling
@@ -1887,7 +1889,7 @@ Names are `area_object_action` and are registered with zod property schemas in P
 | `admin.legend_created`, `admin.legend_updated`, `admin.legend_portrait_replaced` (`CONTENT`) | ADM-6b/7 | `{ name, fields, licence? }` |
 | `moderation.report_resolved`, `moderation.user_suspended` (`MODERATION`) | ADM-13/14 | `{ action, targetType }` / `{ suspended }` |
 | `account.created` (`ACCOUNT`, actor WEBHOOK) | P1's Clerk webhook `user.created` handler (one added line) | `{ signupSource }` |
-| `billing.payment_failed` (`BILLING`, actor WEBHOOK) | the Dodo webhook `payment.failed` branch (one added line) | `{ username? }` |
+| `billing.payment_failed` (`BILLING`, actor WEBHOOK) | the payment-provider webhook `payment.failed` branch (one added line) | `{ username? }` |
 
 `targetType`/`targetId` hold a slug or ref, never an email (DM §3.15). Rows are kept 400 days (DM D15).
 
@@ -2147,7 +2149,7 @@ Order: A ∥ B (days 1–2) → C ∥ D ∥ G, with E building against the `/dev
 ### WP-G · Admin console (3.0 d)
 
 - **Creates:** `WEB/app/(admin)/admin/{layout,page}.tsx`, `WEB/app/(admin)/admin/{positions,legends,tournaments,reports}/page.tsx`, `WEB/app/(admin)/admin/tournaments/new/page.tsx`, `WEB/app/(admin)/admin/tournaments/[slug]/edit/page.tsx`, `WEB/app/(admin)/admin/forbidden.tsx` (or the component fallback); `WEB/features/admin/components/*` (§4.9); `WEB/lib/data/admin/{metrics,activity,health,positions,legends,tournaments,reports}.ts`; `WEB/lib/services/admin/{positions,legends,tournaments,reports,users,uploads}.ts`; `WEB/lib/admin/{fen,activity-format}.ts` + tests; route files `WEB/app/api/admin/{metrics,health,activity}/route.ts`, `WEB/app/api/admin/positions/{route.ts,[ref]/route.ts}`, `WEB/app/api/admin/legends/[ref]/route.ts` (+ the POST half in P8's `legends/route.ts`), `WEB/app/api/admin/uploads/route.ts`, `WEB/app/api/admin/tournaments/{route.ts,[slug]/route.ts,[slug]/cancel/route.ts,[slug]/duplicate/route.ts}`, `WEB/app/api/admin/reports/{route.ts,[ref]/resolve/route.ts}`, `WEB/app/api/admin/users/[ref]/suspend/route.ts`; `WEB/test/api/admin.test.ts`; `WEB/e2e/specs/admin/*.spec.ts`; `WEB/lib/r2/presign.ts` **only if P10 has not merged** (P10's D11/D12 rules, `aws4fetch`).
-- **Edits:** `WEB/app/api/scraper/positions/import/route.ts` (use `upsertPosition()`), P1's Clerk webhook handler and the Dodo webhook (`payment.failed`) (one `audit()` call each), `WEB/next.config.js` only if `experimental.authInterrupts` is adopted (one line, announced).
+- **Edits:** `WEB/app/api/scraper/positions/import/route.ts` (use `upsertPosition()`), P1's Clerk webhook handler and the payment-provider webhook (`payment.failed`) (one `audit()` call each), `WEB/next.config.js` only if `experimental.authInterrupts` is adopted (one line, announced).
 - **Deletes:** `WEB/app/admin/**` (legacy pages, after parity behind `admin-v3`), `WEB/app/api/chess-positions/{route.ts,[id]/route.ts,create/route.ts}`, `WEB/app/api/legends/{create,[id],search}/route.ts`, `WEB/lib/auth/get-session-user.ts`.
 - **Setup task:** confirm P10's R2 token (Object Read & Write on `replay-chess-media`) and CORS rule for `PUT` from the dev and prod origins exist; if P12 merges first, create them (Cloudflare dashboard, through ego-browser). Vercel env vars on the dev project (`TOURNAMENT_INVITE_SECRET`, `TOURNAMENT_MAX_PLAYERS=64`, `ADMIN_HEALTH_TIMEOUT_MS`).
 - **Acceptance:** owner test steps 1–4; §12.2 admin tests and §12.3 admin specs green; every admin write produces an `audit_logs` row, an `admin_action` event and the P8 tag purge; the admin chunks are absent from the SW precache.

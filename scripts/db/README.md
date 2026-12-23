@@ -75,7 +75,7 @@ roles per branch, and a branch created from another inherits its roles.
    environments) to the runtime URL and redeploy; locally, change `DATABASE_URL` in
    `apps/web/.env.development.local` and `apps/web/.env.test`. Leave every `DIRECT_URL` on the owner role.
 7. **Acceptance (plan §13.3 1B·F9):** on the dev site `/api/me` answers 200 for a member, a bot game completes,
-   and a Dodo test-mode webhook is processed; `DROP TABLE` as `replay_app` fails (step 5). The DB-backed test
+   and a payment-provider sandbox webhook is processed; `DROP TABLE` as `replay_app` fails (step 5). The DB-backed test
    suites (`pnpm --filter web test:int`, `lib/webhooks/record.test.ts`) pass with `TEST_DATABASE_URL` set to a
    `replay_app` URL on a throwaway database, which is how 1B·F9 checked the script.
 

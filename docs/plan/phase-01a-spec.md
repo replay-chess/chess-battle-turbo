@@ -2,6 +2,8 @@
 
 # Phase 1 implementation spec: design system, app shell, one-viewport layout
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 ## Executive summary
 
 1. Phase 1 ships the v3 tokens and Geist fonts, the `components/ui` kit, the app shell (sidebar/rail/tab bar, account menu, ⌘K palette, shortcuts, banners) and the one-viewport primitives. It then wraps the 11 signed-in route families in the shell, for members only.
@@ -271,7 +273,7 @@ export type ShellUser = {
   paymentFailedUntil: string | null;
   /** The same date preformatted on the server in UTC ("Nov 12"), so SSR and hydration agree. */
   paymentFailedUntilLabel: string | null;
-  /** The user has a Dodo customer id, so "Manage Billing" (/api/customer-portal) works. */
+  /** The user has a payment-provider customer id, so "Manage Billing" (/api/customer-portal) works. */
   hasBillingPortal: boolean;
 };
 ```
@@ -1623,7 +1625,7 @@ toShellSession(record, { now, paywallEnabled, catalog }: { now: Date; paywallEna
 - `trialDaysLeft = summary.trial.active ? summary.trial.daysLeft : null`.
 - `paymentFailed = summary.status === "past_due" || summary.status === "on_hold"`.
 - `paymentFailedUntil = summary.currentPeriodEnd`. `paymentFailedUntilLabel` = the same date via `toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })`, or null.
-- `hasBillingPortal = Boolean(record.dodoCustomerId)`. `/api/customer-portal` needs `dodoCustomerId` and redirects to `/pricing` without it (F B3).
+- `hasBillingPortal = Boolean(record.billingCustomerId)`. `/api/customer-portal` needs `billingCustomerId` and redirects to `/pricing` without it (F B3).
 - `isAdmin = role === "ADMIN"`.
 
 **`lib/shell/get-shell-session.ts`** (server; don't import `server-only`, which isn't installed):
@@ -1632,7 +1634,7 @@ export const getShellSession = cache(async () => {
   const { userId } = await auth();                           // @clerk/nextjs/server
   if (!userId) return null;
   const record = await prisma.user.findUnique({ where: { googleId: userId },   // same lookup as lib/auth/resolve-user.ts:109
-    select: { referenceId: true, name: true, profilePictureUrl: true, role: true, dodoCustomerId: true, ...ENTITLEMENT_SELECT,
+    select: { referenceId: true, name: true, profilePictureUrl: true, role: true, billingCustomerId: true, ...ENTITLEMENT_SELECT,
               chessComProfile: { select: { blitzRating: true, rapidRating: true } } } });
   return record ? toShellSession(record, { now: new Date(), paywallEnabled: isPaywallEnabled(), catalog: getProductCatalog() }) : null;
 });
@@ -1707,7 +1709,7 @@ Notes:
 - Unit `shell-user.test.ts` (catalog `{ monthly: "pdt_m", yearly: "pdt_y", legacy: ["pdt_old"] }` and a fixed `now`, built the way `lib/billing/entitlement-rules.test.ts` builds records):
   - an active member → member true;
   - an admin without a subscription → member true, `hasBillingPortal` false;
-  - `dodoCustomerId` set → `hasBillingPortal` true;
+  - `billingCustomerId` set → `hasBillingPortal` true;
   - paywall off → member true;
   - no subscription → member false;
   - a trial with 5 days left → `trialDaysLeft` 5; 3 hours left → 1;
@@ -2047,7 +2049,7 @@ Setup:
 | M3 | `/dev/ui/stage?layout=game` and `hub`: the board, both bars and the controls are fully visible with no page scroll at browser zoom 80/100/110/125/150% (⌘− / ⌘+). The board shrinks at 150%. Flip works. The `debug=1` readout looks plausible. | 1440×900, 1280×800 |
 | M4 | Member `/play`: shell; the page scrolls to the bottom; the mode cards work; Start Game reaches a bot game. `/game/<id>` has no shell and plays to resignation, and toasts there stay top-centre. `/analysis/<id>` opens as before. Leaving `/queue` through a nav link cancels the queue, as today's Navbar links do. | 1440×900, 393×852 |
 | M5 | Member `/tournaments`, `/tournament/<ref>`, `/legends`, `/legends/<ref>`, `/openings`, `/openings/<ref>`, and both your own and another user's `/profile/<ref>`: the shell is present, the current item is correct, the content is intact, Back works on phones, and the legacy fixed CTA bars sit above the tab bar on phones and to the right of the rail at 960 wide. | 1440×900, 960×600, 393×852 |
-| M6 | Account menu: Membership → `#membership`; Manage Billing opens the Dodo test portal (if user A has a subscription), and the shell refreshes on return; Theme switches; Account opens the Clerk profile, which is clickable from the phone sheet; Help/Privacy/Terms open; Sign Out → `/` with the marketing Navbar. | 1440×900, 393×852 (sheet) |
+| M6 | Account menu: Membership → `#membership`; Manage Billing opens the payment-provider test portal (if user A has a subscription), and the shell refreshes on return; Theme switches; Account opens the Clerk profile, which is clickable from the phone sheet; Help/Privacy/Terms open; Sign Out → `/` with the marketing Navbar. | 1440×900, 393×852 (sheet) |
 | M7 | Signed out: `/legends`, `/openings`, `/profile/<ref>`, `/pricing`, `/`, and one `/blog/<slug>` look exactly as before apart from the Geist font and the new focus ring. `/play` redirects to sign-in. | 1440×900, 393×852 |
 | M8 | Non-member (user R): `/legends` uses the marketing chrome; `/play` redirects to `/pricing?reason=required`. | 1440×900 |
 | M9 | Toasts: trigger `ui-toast-*` on `/dev/ui/sections/overlays`. Desktop: top-right, at most 3. Phones: bottom-centre, one at a time, with the action kept. Above the tab bar on `/dev/ui/shell`. Trigger a legacy toast (copy a link on `/legends/<ref>` → Challenge, if it toasts) and check its style. Outside the shell (`/pricing`) toasts are top-centre. | 1440×900, 393×852 |
@@ -2246,7 +2248,7 @@ Placeholders P0 hands over: `components/ui/{avatar,tag,banner,skeleton,empty-sta
 |---|---|
 | F B1 tailwind-merge drops the custom utilities | Accepted → `lib/utils.ts` §5.2, tests §5.4, constraint §1. |
 | F B2 lint gates can't pass | Accepted → D19, `eslint.config.js`, baseline and `lint-delta.mjs` §5.2, §4.3, §12.2. |
-| F B3 `server-only` import; `hasBillingPortal` signal | Accepted → §9.3 (pure module, `dodoCustomerId`). |
+| F B3 `server-only` import; `hasBillingPortal` signal | Accepted → §9.3 (pure module, `billingCustomerId`). |
 | F B4 `overflow-hidden` roots clipped | Accepted as a problem, but the `overflow-x-clip` fix is rejected: under flow mode (D15) the roots aren't stretched, so `overflow-hidden` clips nothing vertically, and keeping the class keeps the marketing output identical. Test §9.5 #12. |
 | F B5 `reloadOnOnline`; SW in tests | Accepted → §5.2 `next.config.js`, `serviceWorkers: "block"`. |
 | F B6 moves during the parallel phase | Accepted → D17, P4a §9.1, §4.1 step 2. |

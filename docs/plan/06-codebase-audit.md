@@ -1,5 +1,7 @@
 # Replay Chess: consolidated audit of today's code
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: **final, revision 2**, 2026-11-02, against branch `dev` @ `0848b76` (Phase 0 done). This file consolidates the five deep audits in `SP/plan/` (`audit-api.md`, `audit-db.md`, `audit-socket.md`, `audit-client.md`, `audit-quality.md`; `inv-code.md` was not produced) into one register: every finding by severity with its `file:line` evidence, the phase that fixes it, its status after the five critiques, the cross-audit duplicates, and each audit's keep / rework / remove verdicts. `SP` = the planning session's scratchpad, archived scratch inputs that are not in the repo and may no longer exist (see [99-open-decisions.md](99-open-decisions.md) A12). Paths in evidence are relative to `apps/web/` unless they start with `apps/`, `packages/`, `deploy/`, `k8s/` or `.github/`; socket evidence is relative to `apps/web-socket/`.
 
 **How to read it.** IDs keep their source audit's numbering with a prefix: `API F-nn` (audit-api), `DB-nn` (audit-db), `WS F-nn` (audit-socket), `CL #n` / `CL Ln` (audit-client top 15 / smaller items), `Q SEC-nn`, `Q PERF-nn`, `Q A-nn`, `Q PLAT-nn`, `Q B/T/Q-nn` (audit-quality). The full reasoning for each finding stays in its audit; this register is the index. "Fix" names the phase and work package from the phase specs (`docs/plan/phase-NN-*.md`, `SP/plan/phase-NN.md`); "P1 Hn" is the P1 hotfix lane, which ships before more members arrive. Status comes from critique-api-perf §3 (Covered / Late / Gap / Partial) as revised by this plan set.
@@ -89,7 +91,7 @@ The critiques found that most critical and high findings had an owner, and that 
 | WS F-17 | Socket server | OCI Always Free idle reclamation risk | §11 | P1 UptimeRobot on the dev socket + OCI PAYG (r2); P13 D18 | Was **late**; fixed in r2 (moved to P1) |
 | WS F-23 | Socket server | Rematch wrong (time control, colours, no notification) | `GamePageContent.tsx:308-338` | P2 `rematch:*` | Covered |
 | WS F-38 | Socket server | Stockfish planned on the 1-OCPU socket box | `implementation-plan.md:109,244`; `CLAUDE.md:73` | P3 dev co-location in a `cpu.idle` slice; P13 D7 prod worker VM | Covered |
-| CL #3 | Client | Every hard page load runs `POST /api/user/sync` (Clerk Backend API call plus 2–3 queries plus 1 write) and then `GET /api/subscription` (1–2 Dodo API calls plus 1 write).… | `app/components/UserSync.tsx:93-156`; `app/api/user/sync/route.ts:26-84` | P1 F4 | Covered |
+| CL #3 | Client | Every hard page load runs `POST /api/user/sync` (Clerk Backend API call plus 2–3 queries plus 1 write) and then `GET /api/subscription` (1–2 payment-provider API calls plus 1 write).… | `app/components/UserSync.tsx:93-156`; `app/api/user/sync/route.ts:26-84` | P1 F4 | Covered |
 | CL #4 | Client | Any failed `/api/subscription` (a Neon cold start, a 500, or a 404 before sync finishes) is stored as `{entitled:false}`, and `useRequireSubscription` then redirects payi… | `lib/stores/useUserStore.ts:101-109`; `lib/hooks/useRequireSubscription.ts:91-112` | P1-11 ("unknown is not no"), F4 | Covered |
 | CL #5 | Client | First-run race: when the persisted store is empty, `useRequireAuth` asks `/api/user/email` in parallel with `UserSync`'s create. | `lib/hooks/useRequireAuth.ts:84-132`; `UserSync.tsx:103` | P1 F4 viewer bootstrap | Covered |
 | CL #6 | Client | The game page always spins up a Stockfish worker (7.3 MB WASM) through `useBotMove`, even for human-vs-human games and spectators. Practice mode runs two workers. | `app/game/[gameId]/GamePageContent.tsx:126-130`; `lib/hooks/useBotMove.ts:50-51,140-145` | P2 `EngineProvider` | Covered |
@@ -172,7 +174,7 @@ The critiques found that most critical and high findings had an owner, and that 
 | Q SEC-15 | Quality/security | service worker caches authenticated API responses | `UserSync.tsx:70-77`; `lib/auth/get-session-user.ts:4-13` | P1 H8; P11 | Planned |
 | Q SEC-16 | Quality/security | two ways to identify the user | `lib/auth/get-session-user.ts:4-13`; `lib/auth/resolve-user.ts:100-103` | P1 `getViewer()` | Planned |
 | Q SEC-17 | Quality/security | check-then-act races | `app/api/chess/join/route.ts:34`; `user/sync/route.ts:87-100` | P1 H2, P2, P9, P12 | Planned |
-| Q SEC-18 | Quality/security | billing webhook hardening | `app/api/webhook/dodo-payments/route.ts:34`; `lib/billing/entitlement-rules.ts:135-158` | P1 webhook hardening (catalogue check, CAS) | Planned |
+| Q SEC-18 | Quality/security | billing webhook hardening | `app/api/webhook/billing/route.ts:34`; `lib/billing/entitlement-rules.ts:135-158` | P1 webhook hardening (catalogue check, CAS) | Planned |
 | Q PERF-05 | Quality/security | catalogue SSR without caching | `app/openings/page.tsx:9`; `app/legends/page.tsx:7` | P8 ISR | Planned |
 | Q PERF-06 | Quality/security | unbounded and expensive queries | `app/api/openings/route.ts:26-34`; `app/openings/page.tsx:25-31` | P1 clamps; P8 catalogue | Planned |
 | Q PERF-07 | Quality/security | board rendering cost and sizing | `app/components/ChessBoard.tsx:441-460` | P2 board | Planned |
@@ -263,12 +265,12 @@ Each audit closes with a per-file verdict. They are reproduced here unchanged so
 | `app/api/analysis/[gameId]/route.ts` | **Rework** | Becomes `GET /api/games/[ref]/review` reading `GameAnalysis`/`MoveEval`; keep its participant check and 404 masking |
 | `app/api/checkout/route.ts` | **Keep** | `findUnique`, logger, email from the DB; best-practice zod and 409 codes |
 | `app/api/customer-portal/route.ts` | **Rework** (small) | `POST /api/billing/portal` → `{url}` |
-| `app/api/subscription/route.ts` | **Rework** | DB-first; Dodo only on explicit refresh; write only on change |
+| `app/api/subscription/route.ts` | **Rework** | DB-first; the payment provider only on explicit refresh; write only on change |
 | `app/api/subscription/cancel/route.ts` | **Keep** | Model route; adopt the envelope |
 | `app/api/subscription/resume/route.ts` | **Keep** | — |
 | `app/api/subscription/change-plan/route.ts` | **Keep** | — |
 | `app/api/subscription/change-plan/preview/route.ts` | **Keep** | — |
-| `app/api/webhook/dodo-payments/route.ts` | **Keep + extend** | `BillingEvent` log, Clerk metadata sync, normalised-email match |
+| `app/api/webhook/billing/route.ts` | **Keep + extend** | `BillingEvent` log, Clerk metadata sync, normalised-email match |
 | `app/api/user/sync/route.ts` | **Remove** | Clerk webhook + `GET /api/me` |
 | `app/api/user/email/[email]/route.ts` | **Remove** | PII and enumeration; replaced by `/api/me` |
 | `app/api/user/[referenceId]/route.ts` | **Remove** | Dead, leaks PII |
@@ -428,7 +430,7 @@ Tally over the 50 API route files:
 | `lib/billing/client.ts` helpers (`paywallUrl`, `stripCheckoutParams`, `checkoutReturnPath`, `isEntitledClient`) | **keep** (move into `lib/api` + billing feature) | well tested (`lib/billing/*.test.ts`) |
 | `waitForEntitlement` polling | **rework** | refresh once + socket event + 3 fallback polls, in one `CheckoutActivating` screen |
 | `app/components/billing/useCheckout.ts` | **keep, adapt** | wrap in `useMutation`; same 409 handling |
-| `GET /api/subscription` read-through to Dodo | **rework** | DB read only; Dodo only in webhook and refresh |
+| `GET /api/subscription` read-through to the payment provider | **rework** | DB read only; the payment provider only in webhook and refresh |
 | `lib/hooks/useSocketToken.ts` | **keep, simplify** | token comes from the layout; keep `socketAuth` refresh and `retryOnUnauthorized`; clear at sign-out |
 | socket client in `GamePageContent.tsx` | **rework** | `RealtimeProvider` + `useGameSocket` + `gameMachine` |
 | `lib/hooks/useTournamentLobby.ts` | **rework** | snapshot + deltas into `qk.tournament(ref)` |
@@ -473,8 +475,8 @@ Tally over the 50 API route files:
 | Item | Decision | Why / how |
 |---|---|---|
 | `lib/billing/*` (rules, entitlement, trial, subscription actions, copy, return URL) + 7 test files | **Keep** | Best-tested code in the repo. Add the catalog check, the period-end guard and the webhook event log (SEC-18); rename plan `"player"` → `"coaching"` |
-| `app/api/webhook/dodo-payments/route.ts` | **Keep, harden** | SEC-18 |
-| `app/api/checkout`, `customer-portal`, `subscription/*` | **Keep, rework** | Move to `defineRoute`; `/api/subscription` reads the DB and refreshes from Dodo only when stale (PERF-03) |
+| `app/api/webhook/billing/route.ts` | **Keep, harden** | SEC-18 |
+| `app/api/checkout`, `customer-portal`, `subscription/*` | **Keep, rework** | Move to `defineRoute`; `/api/subscription` reads the DB and refreshes from the payment provider only when stale (PERF-03) |
 | `lib/socket-token.ts` + `apps/web-socket/utils/socketAuth.ts` | **Rework** | Merge into `packages/contracts`; token always required (SEC-06) |
 | `lib/auth/resolve-user.ts`, `require-subscription.ts`, `require-admin.ts`, `get-session-user.ts`, `api-key.ts` | **Rework** | Collapse into `defineRoute` auth modes; drop the email-based lookup; prod guard on the perf bypass |
 | `lib/rate-limit.ts` (in-memory) | **Remove → replace** | Postgres token bucket plus the Vercel Firewall (SEC-11) |

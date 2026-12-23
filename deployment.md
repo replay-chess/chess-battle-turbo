@@ -17,13 +17,13 @@ docker run -p 3000:3000 replay-chess-web:latest
 
 ## Billing rollout
 
-Roll the paywall out in this order so no one is locked out while pieces are still missing. Every step is safe to leave in place overnight.
+Payments run through Polar (merchant of record) behind the provider-neutral module in `apps/web/lib/billing/`. Roll the paywall out in this order so no one is locked out while pieces are still missing. Every step is safe to leave in place overnight. Operations after launch (webhook, refunds, secret rotation, API version bumps, outages): `docs/runbooks/billing.md`.
 
-1. **Apply the migration.** The entitlement columns are additive. Run `pnpm --filter web prisma:migrate:deploy` (or `prisma db push` if the migration history is out of sync) against the target database. Never `prisma migrate dev` on a shared database.
-2. **Create the products and set env vars.** `pnpm --filter web dodo:setup-products -- --live` prints `DODO_PRODUCT_ID_MONTHLY` and `DODO_PRODUCT_ID_YEARLY`. Set those, `DODO_LEGACY_PLAYER_PRODUCT_ID`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_ENVIRONMENT=live_mode`, and `DODO_PAYMENTS_RETURN_URL` on the web deployment.
-3. **Register the webhook.** In the Dodo dashboard point a webhook at `https://<host>/api/webhook/dodo-payments` with the `subscription.*` and `payment.succeeded` events, and set its signing secret as `DODO_PAYMENTS_WEBHOOK_KEY`.
-4. **Deploy with `BILLING_PAYWALL=off`.** Checkout, the webhook, and `/api/subscription` all work while the gate stays open, so existing players are unaffected.
-5. **Verify with a test account.** Subscribe from `/pricing`, then call `GET /api/subscription` as that account and confirm `entitled: true`, the expected `planKey`, and a `currentPeriodEnd` in the future. Check that an existing legacy subscriber also reports `entitled: true` (`planKey: "legacy"`).
+1. **Apply the migrations.** The billing columns are additive. Run `pnpm --filter web prisma:migrate:deploy` against the target database. Never `prisma db push`, and never `prisma migrate dev` on a shared database.
+2. **Configure the organization and create the products.** In the Polar organization (sandbox for dev, production for prod): default tax behaviour `inclusive` (prices include tax), benefit revocation grace period 7 days. Run `pnpm --filter web tsx scripts/billing/polar-setup.ts`; it prints `POLAR_PRODUCT_ID_MONTHLY`, `POLAR_PRODUCT_ID_YEARLY` and `POLAR_PRODUCT_ID_LIFETIME` ($5/month, $50/year, $200 once). Set those, `POLAR_ACCESS_TOKEN` (an organization access token with the minimal scopes), `POLAR_SERVER` (`production` only on the production deployment, `sandbox` everywhere else) and `BILLING_RETURN_ORIGIN` on the web deployment.
+3. **Register the webhook.** Point a Polar webhook endpoint (format `raw`, API version `2027-01`) at `https://<host>/api/webhook/billing` with the subscription, order, refund, dispute and checkout events, and set its secret as `POLAR_WEBHOOK_SECRET`.
+4. **Deploy with `BILLING_PAYWALL=off`.** Checkout, the webhook, activation and `POST /api/billing/refresh` all work while the gate stays open, so existing players are unaffected.
+5. **Verify with a test account.** Buy each product from `/pricing` (sandbox card `4242 4242 4242 4242`), wait for `/checkout/activating` to finish, then confirm in the membership card that the plan is active (lifetime: "Lifetime · paid once").
 6. **Flip the paywall on.** Set `BILLING_PAYWALL=on` (or remove the variable) and redeploy. Unsubscribed users now receive `402 subscription_required` from game-starting routes and are sent to `/pricing?reason=required`.
 
 To roll back, set `BILLING_PAYWALL=off` and redeploy; no schema or data change is needed.

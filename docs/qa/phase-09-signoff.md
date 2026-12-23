@@ -46,7 +46,7 @@ into `docs/qa/phase-09/` in stage B together with the dev-site screenshots).
 | 3 | Rating: the resign stake, the result card, Home, `/games`; a rematch | pass / pass | |
 | 4 | No opponent: widened at 20 s, timeout at 60 s, Play Against Bot | pass / partial (phone bot create 400 under a 14 GB `next dev`; the same button passes on the production build in `queue-timeout.spec.ts`) | |
 | 5 | Merge 5+3 / 3+2 after 20 s on the older preset | pass / pass | |
-| 6 | Challenge signed out → sign in → accept; Black for the creator | pass / pass; **sign-up + Dodo test checkout not walked** (creates a Clerk user) | |
+| 6 | Challenge signed out → sign in → accept; Black for the creator | pass / pass; **sign-up + payment-provider test checkout not walked** (creates a Clerk user) | |
 | 7 | Challenge states (own link, someone else joined, cancelled, expired, paywalled) | pass / pass | |
 | 8 | `/play/friend?opponent=@martin_k` | pass / pass | |
 | 9 | Shared position: member, R paywalled, guest preview, Stop Sharing → 404 | pass / pass | |

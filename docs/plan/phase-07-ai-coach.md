@@ -1,5 +1,7 @@
 # Phase 7 · AI coach: detailed plan (final)
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: final plan, revision 2, 2026-11-02, branch `dev` @ `0848b76`.
 - **Effort:** 17.5 dev-days. Allocation §0 budgets 16; the critique fixes add 1.5. With the 20 % buffer recommended in critique-feasibility §8, schedule 21.
 - **Boards:** 11 coach boards, plus lights-up slots on 10 boards owned by P1, P2, P3 and P5 (§4.0).
@@ -1275,7 +1277,7 @@ Every FEN a tool produces joins the verifier's in-scope positions for this turn.
 | Event | Room | Emitter | Payload | Consumers |
 |---|---|---|---|---|
 | `review:text_ready` (new; `CT/socket/user.ts`) | `user:{ref}` of the member whose colour got text | worker → `/internal/emit` (P2 body) | `{gameRef, color, status:"ready"\|"fallback", promptVersion}` | Review and the game-over card (both invalidate `qk.review(ref)`) |
-| `entitlement:changed` (P4) | `user:{ref}` | the Dodo webhook; the `set-membership` dev script | `{entitled, reason?}` | Coach → `paywall` |
+| `entitlement:changed` (P4) | `user:{ref}` | the payment-provider webhook; the `set-membership` dev script | `{entitled, reason?}` | Coach → `paywall` |
 | `analysis:progress` / `analysis:done` (P3) | `user:{ref}` | worker | P3 | Coach `not_ready` |
 
 There are no new socket commands. The socket server only forwards these events.
@@ -2172,7 +2174,7 @@ The calendar is about 14 working days because the packages overlap. The 17.5 dev
 | R15 | **Mock vs real behaviour diverges** in E2E | M / M | The nightly live smoke on the real model; `recorded-answers.jsonl` re-verified on every PR |
 | R16 | **Cancellation not effective** (wrong `vercel.json` key, a proxy hiding the disconnect) | M / H | The beacon path (CO-9) works without cancellation. The deployed abort acceptance test runs on every dev deploy. The `abort` k6 scenario |
 | R17 | **Trial abuse** (many trials to farm coach answers) | L / M | Trial caps ($0.40); one trial per person (P4 trial ledger); the global breaker |
-| R18 | **The dev environment exposes paid features** (open sign-up + the Dodo test card) | M / M | On dev, the `coach` flag is restricted to the owner and the E2E members; the `replay-dev` spend limit; Vercel Authentication on dev (P1/P13) |
+| R18 | **The dev environment exposes paid features** (open sign-up + the payment-provider test card) | M / M | On dev, the `coach` flag is restricted to the owner and the E2E members; the `replay-dev` spend limit; Vercel Authentication on dev (P1/P13) |
 | R19 | **Test traffic exhausts the dev project's Hobby quotas** (a feature paused for up to 30 days) | L / H | The heavy suites run against `next start` in CI; only the smoke tests and the abort test hit the dev URL; k6 at most twice, ≤ 5 min (§9.6) |
 
 ### 14.2 Open questions and owner decisions (needed before or during P7)

@@ -1,5 +1,7 @@
 # Replay Chess: target system architecture
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: **final plan, revision 2**, 2026-11-02. Branch `dev` (HEAD `0848b76`, Phase 0 done). Scope: the whole coaching product in the **13-phase numbering** of `SP/plan/allocation.md` (P1–P13). Revision 1 used the 10 phases of `docs/implementation-plan.md`; the crosswalk is in §6.1.
 
 **What revision 2 changed.** It applies every finding about this file in the five critiques (`SP/plan/critique-{coverage,consistency,feasibility,testing,api-perf}.md`). The disposition of each finding (applied, where, or rejected and why) is in Appendix C. The biggest changes:
@@ -62,7 +64,7 @@ Tags: **[V]** = a fact to verify before relying on it (vendor limits that change
 7. **The LLM never decides chess.** `claude-sonnet-5-5` answers coach questions on Vercel through a tool loop whose engine tools call the worker. `claude-haiku-5-5` writes review summaries and captions in the worker. A deterministic verifier checks every sentence before it is shown. Prompt caching is laid out tools → system → game facts → question, all on the 5-minute TTL until traffic justifies the 1-hour one (§1.11).
 8. **Authorisation is decided by the database, accelerated by claims.** Middleware redirects pages from a Clerk session claim (zero DB reads). Every API route re-checks membership and resource ownership from the DB through one route wrapper. Socket commands are authorised from a signed handshake token, never from payload ids (§3.1).
 9. **Every service-to-service call is signed** with HMAC over timestamp, method, path and body hash, with per-caller key ids and per-caller allow-lists, from P2 on; Caddy drops unsigned internal requests. Provider webhooks are signature-verified and deduplicated by event id. User socket tokens use their own secret (§3.2, CR-16).
-10. **Privacy by construction.** No PII in telemetry. Account deletion anonymises shared games and deletes private rows in one transaction, then an outbox job cleans up Dodo, Clerk, R2 and PostHog. Backups are encrypted and kept at most 30 days, which is what the deletion copy promises (§3.3). No per-user HTTP response is cacheable for longer than one request, and sign-out clears the browser cache (CR-20, CR-21).
+10. **Privacy by construction.** No PII in telemetry. Account deletion anonymises shared games and deletes private rows in one transaction, then an outbox job cleans up the payment provider, Clerk, R2 and PostHog. Backups are encrypted and kept at most 30 days, which is what the deletion copy promises (§3.3). No per-user HTTP response is cacheable for longer than one request, and sign-out clears the browser cache (CR-20, CR-21).
 11. **Release path:** feature branch → PR into `dev` (CI gates) → auto-deploy to the dev environment → post-deploy smoke → release PR `dev` → `main` with the full device × zoom matrix, an owner-approved `prisma migrate deploy` on production, then deploy. Expand-only migrations ship before code; contract migrations ship a release later with explicit owner confirmation; enum values are written one release after they ship (§4).
 12. **Testing:** `node:test` via `tsx` for unit and integration (Docker Postgres in CI), contract tests from the shared zod schemas, Playwright e2e on `dev` in CI (smoke per PR, full suite and the 40-project device × zoom matrix nightly against a CI-local build, smoke after every dev deploy) with the paywall on, leased personas, server-time control, automated telemetry and console guards, a design-state coverage manifest, visual regression, k6 against dev, and a chess-correctness corpus with expected grades (§5).
 
@@ -113,7 +115,7 @@ Revision 2 keeps the revision-1 numbering so references still resolve. Rows mark
 | CR-08 | Job columns and index | `Job.fairSeq Int @default(0)` (M3); `Job."lastKickAt" timestamp(3)` (M3); `jobs_ready_idx ON jobs (priority DESC, "fairSeq", "runAt") WHERE status = 'QUEUED'` | `(priority, "runAt")` | consistency R-05, api-perf AP-09 |
 | CR-09 | Job priorities | **Higher runs first.** Named constants `JOB_PRIORITY` in `DB/src/jobs.ts` (P3): `USER_OPENED 100`, `IMPORT_SYNC_MANUAL 100`, `GAME_ENDED 80`, `IMPORT_SYNC_INITIAL 60`, `REVIEW_BATCH 60`, `IMPORT_NEWEST 50`, `WEAKNESS 20`, `IMPORT_PURGE 20`, `IMPORT_SYNC_DAILY 15`, `BACKLOG 10`, `HOUSEKEEPING 0`. No literal priority anywhere (ESLint ban) | the 0/1/5/8 lower-first scale; `PRIORITY.LIVE_END`; `WK/src/queue/priority.ts`; `CO/src/jobs.ts` | P3-D7, consistency R-05 (api-perf's module name loses to the file P3 owns) |
 | CR-10 | Recurring work | **No `HOURLY_TICK`.** `HOUSEKEEPING` runs once a day (21:00 UTC); its last step is `DAILY_PLAN`, which inserts the next 26 h of future-dated rows (per-zone notification pushes, weekly digests and the weekly weakness roll, DST recomputation, `BACKUP`, tournament starting reminders) with `dedupeKey`s. A web write that changes the next 26 h enqueues its own row. The worker keeps `nextRunAt` in memory, set from each kick's `runAt` and from the `min("runAt")` it reads at the end of a drain (Neon is already awake); an idle worker sends **no query**. The reaper runs at boot and at the end of each drain | `HOURLY_TICK`, `TRAIN_RELEASE` kind, `FSRS_OPTIMIZE` kind, `node-cron`, "every 15 min / 30 s / 1 min" timers | feasibility F-NEON-2 and api-perf AP-08 win over consistency R-05 item 3: the tick costs ≈ 15 CU-h a month (15 % of the Free cap) and P3 never built it |
-| CR-11 | JobKind ledger | M3 `CREATE TYPE`: `ANALYZE_GAME REVIEW_TEXT LEGEND_COMPARE IMPORT_SYNC IMPORT_PURGE RECOMPUTE_WEAKNESS EXPORT_BUILD ACCOUNT_PURGE DODO_CUSTOMER_SYNC HOUSEKEEPING DAILY_PLAN`; m5a `EXTRACT_MISTAKES`; m10a `MILESTONES_EVALUATE NOTIFY_DISPATCH NOTIFY_REMINDERS NOTIFY_WEEKLY MEMBERSHIP_PAUSE_EDGE R2_SWEEP`; m12a `TOURNAMENT_STARTING`; m13a `BACKUP`. Each `ADD VALUE` in its own file, written one release after it ships (§4.7) | `IMPORT_ACCOUNT`, `WEAKNESS_RECOMPUTE`, `WEAKNESS_WEEKLY`, `TRIAL_REMINDER` (a `NOTIFY_*` row), `PROFILE_STATS`, `TOURNAMENT_FINALIZE`, `HOURLY_TICK`, dotted `notify.dispatch` | consistency R-05 with CR-10 applied |
+| CR-11 | JobKind ledger | M3 `CREATE TYPE`: `ANALYZE_GAME REVIEW_TEXT LEGEND_COMPARE IMPORT_SYNC IMPORT_PURGE RECOMPUTE_WEAKNESS EXPORT_BUILD ACCOUNT_PURGE BILLING_CUSTOMER_SYNC HOUSEKEEPING DAILY_PLAN`; m5a `EXTRACT_MISTAKES`; m10a `MILESTONES_EVALUATE NOTIFY_DISPATCH NOTIFY_REMINDERS NOTIFY_WEEKLY MEMBERSHIP_PAUSE_EDGE R2_SWEEP`; m12a `TOURNAMENT_STARTING`; m13a `BACKUP`. Each `ADD VALUE` in its own file, written one release after it ships (§4.7) | `IMPORT_ACCOUNT`, `WEAKNESS_RECOMPUTE`, `WEAKNESS_WEEKLY`, `TRIAL_REMINDER` (a `NOTIFY_*` row), `PROFILE_STATS`, `TOURNAMENT_FINALIZE`, `HOURLY_TICK`, dotted `notify.dispatch` | consistency R-05 with CR-10 applied |
 | CR-12 | Worker endpoints | `POST /internal/analysis/kick` body `{ v: 1, kinds?: JobKind[], runAt?: ISO }`; `POST /engine/analyse`; app directory `apps/analysis-worker` | `/internal/wake`, `/worker/wake`, `/worker/engine/analyse`, `apps/worker` | P3-D12, consistency R-05 |
 | CR-13 | Socket rooms | `game:{ref}`, `spectate:{ref}`, `user:{ref}`, `tournament:{slug}`, built only by `ROOM` in `CT/socket/rooms.ts` (P2). ESLint bans room string literals elsewhere | `g:`, `g:{ref}:w`, `u:`, `t:` | P2 §7.4.3, R-07 |
 | CR-14 | Socket event names | `domain:event` in colon case; the only server→client registry is `CT/socket/registry.ts` (P2) with schemas in `socket/{game,user,tournament,queue,system}.ts`. Game room: `game:snapshot`, `game:phase`, `study:ready`, `move:applied` (no `fen`; ≤ 200 B), `clock:sync`, `presence:update`, `draw:*`, `game:ended` (immediate), `game:result` (after persistence), `rematch:*`, `spectators:update`, `game:error`, `server:restarting`. User room: `session:hello {bootId, useq, serverNow}` (connect), `analysis:queued\|progress\|writing\|done\|failed`, `analysis:batch` (coalesced backlog), `import:progress\|finished`, `weakness:progress\|ready`, `bank:due_changed`, `mistakes:added`, `entitlement:changed` (absorbs `membership:updated`), `review:text_ready`, `queue:matched`, `queue:moved`, `blocks:changed`, `presence:state` (P10 watcher), `notify:new` (P10), `export:ready`; tournament room: `tournament:updated`, `tournament:search_ended` (+ P12 list); all sockets: `system:notice` | dot case (`analysis.progress`), `game.over`, `notice`, `bank:due`, `match:found`, `notification:new`, `membership:updated`, `game:over` | B20, P2 §7.4.5, R-07, AP-10 |
@@ -164,17 +166,17 @@ Revision 2 keeps the revision-1 numbering so references still resolve. Rows mark
  │ Cron: /api/cron/daily (09:00 UTC backstop)                             │  │ Email Routing (inbound hello@)    │
  │ Proxies: /ingest → PostHog, /monitoring → Sentry                       │  └───────────────▲────────────────────┘
  └──┬──────────┬──────────┬──────────┬───────────┬─────────────┬─────────┘                  │ S3 API (worker)
-    │ Prisma   │ Clerk    │ Dodo     │ Anthropic │ HMAC HTTPS  │ HMAC HTTPS                  │
+    │ Prisma   │ Clerk    │ Polar    │ Anthropic │ HMAC HTTPS  │ HMAC HTTPS                  │
     │ pooled   │ BAPI     │ API      │ (Sonnet)  │ /internal/  │ /engine/analyse,            │
     ▼          ▼          ▼          ▼           │ emit        │ /internal/analysis/kick     │
  ┌────────┐ ┌───────┐ ┌───────┐ ┌──────────┐     ▼             ▼                             │
- │ Neon   │ │ Clerk │ │ Dodo  │ │ Claude   │  ┌──── OCI prod socket box (ap-mumbai-1) 132.226.190.10, 1 OCPU / 6 GB ───┐
+ │ Neon   │ │ Clerk │ │ Polar │ │ Claude   │  ┌──── OCI prod socket box (ap-mumbai-1) 132.226.190.10, 1 OCPU / 6 GB ───┐
  │Postgres│ │       │ │Paymnts│ │ API      │  │ Caddy :443 ws-chess.playchess.tech (refuses unsigned /internal/*, /engine/*)│
  │us-east-1│ └───┬───┘ └───┬───┘ └────▲─────┘  │   /socket.io/*                         → websocket:3002                 │
  │        │     │webhook  │webhook    │        │   /internal/emit (HMAC)                → websocket:3002                 │
  │ prod   │     ▼ (svix)  ▼ (std-wh)  │        │   /engine/*, /internal/analysis/* (HMAC) → 10.42.0.30:3003 (worker VM)  │
  │ project│   /api/webhook/clerk ,    │        │   /health, /ready                       → public, no data                │
- │        │   /api/webhook/dodo-payments       │ websocket (Node 24): LiveSession registry, matchmaking queue (P9),      │
+ │        │   /api/webhook/billing             │ websocket (Node 24): LiveSession registry, matchmaking queue (P9),      │
  │        │◄──────────────────────────┼────────┤   arena (P12), user rooms, ndjson journal /data/journal, outbox → Neon  │
  │        │  pooled, ~200 ms RTT      │        └──────────────────────────┬──────────────────────────────────────────────┘
  │        │                           │                                   │ VCN 10.42.0.0/24 (HMAC)
@@ -187,7 +189,7 @@ Revision 2 keeps the revision-1 numbering so references still resolve. Rows mark
                                                   ▼               ▼              ▼
                                            api.chess.com     lichess.org     Resend · FCM/APNs/Mozilla push
  Dev: ONE box 80.225.200.210 (wss://ws-dev.80-225-200-210.sslip.io) runs Caddy + websocket + worker (worker in a
- cpu.idle slice, ≤ 0.75 CPU), pointed at the Neon dev project (P1 1B·H10), Clerk dev, Dodo test, Anthropic dev workspace.
+ cpu.idle slice, ≤ 0.75 CPU), pointed at the Neon dev project (P1 1B·H10), Clerk dev, payment-provider test, Anthropic dev workspace.
  Telemetry: Sentry (web, socket, worker projects), PostHog (one project, app_env property), UptimeRobot on /api/health,
  /health, /ready (prod and dev, from P1). CI/CD: GitHub Actions + GHCR (arm64 images).
 ```
@@ -207,9 +209,9 @@ Revision 2 keeps the revision-1 numbering so references still resolve. Rows mark
 
 | Service | Owns (writes) | Reads | Must never | Secrets it holds |
 |---|---|---|---|---|
-| **web** | Users (Clerk webhook and `/api/me` upsert), onboarding, preferences, consent, billing fields and `webhook_events`, `linked_accounts` and `import_runs`, game creation for bot games (and friend challenges until P9), bot-game checkpoint and completion, training cards and attempts (FSRS grading), coach threads, messages and usage, shares, reports, admin content, `audit_logs`, `rate_limit_buckets`/`rate_limit_windows`, `idempotency_keys`, `jobs` (enqueue only), notification preferences, push subscriptions, tournament pairing/start/finalize (P12 internal routes) | Everything it serves | Run engine searches (other than calling `/engine/analyse`), hold a socket connection, run work longer than the request (beyond `after()`), poll the database on a timer, cache a per-user response | Clerk secret and webhook secret, Dodo API and webhook keys, Anthropic web key, `SOCKET_TOKEN_SECRET` (sign), `INTERNAL_API_SECRET` (kid `web`), `CRON_SECRET`, `HASH_PEPPER`, `RATE_LIMIT_IP_PEPPER`, R2 keys (avatars, exports read), PostHog keys, Sentry auth token (build) |
-| **websocket** | Live game state in memory; `games` live columns from creation (matchmaking, rematch) through the finish CTE (`DB/src/live/*`); `game_players` rows of live games; ratings (P9, inside the finish); `jobs` (`ANALYZE_GAME` inside the finish CTE) | Game rows for restore, user display data for pairing, tournament config (pushed by web) | Call Dodo, Clerk or Anthropic; trust a user id from a payload; emit engine evaluations of a live game | `DATABASE_URL` (`replay_realtime`), `SOCKET_TOKEN_SECRET` (verify), `INTERNAL_API_SECRET` (kids `ws`, verifies `web`/`wk`/`ops`), `WEB_APP_URL`, Sentry DSN |
-| **worker** | `jobs` (claim, heartbeat, complete), `game_analyses`, `player_reviews`, `mistakes`, `mistake_occurrences`, new `BANK` training cards, imported `games`/`game_players`, `import_cursors`, `weakness_snapshots`, review text, `notifications` delivery state, account-deletion step state, export files, backups | Games, analysis inputs, users' notification settings and time zones | Serve end users directly (no Clerk); call Dodo or Clerk (deletion steps that need them call back into web, §2.3.8); write billing fields | `DATABASE_URL` (`replay_worker`), `BACKUP_DATABASE_URL` (read-only `replay_backup`), Anthropic worker key, Resend key, VAPID private key, R2 keys (backups write-scoped, exports write), `INTERNAL_API_SECRET` (kid `wk`), `BACKUP_AGE_RECIPIENT` (public key only), Sentry DSN, PostHog project key |
+| **web** | Users (Clerk webhook and `/api/me` upsert), onboarding, preferences, consent, billing fields and `webhook_events`, `linked_accounts` and `import_runs`, game creation for bot games (and friend challenges until P9), bot-game checkpoint and completion, training cards and attempts (FSRS grading), coach threads, messages and usage, shares, reports, admin content, `audit_logs`, `rate_limit_buckets`/`rate_limit_windows`, `idempotency_keys`, `jobs` (enqueue only), notification preferences, push subscriptions, tournament pairing/start/finalize (P12 internal routes) | Everything it serves | Run engine searches (other than calling `/engine/analyse`), hold a socket connection, run work longer than the request (beyond `after()`), poll the database on a timer, cache a per-user response | Clerk secret and webhook secret, payment-provider API and webhook keys, Anthropic web key, `SOCKET_TOKEN_SECRET` (sign), `INTERNAL_API_SECRET` (kid `web`), `CRON_SECRET`, `HASH_PEPPER`, `RATE_LIMIT_IP_PEPPER`, R2 keys (avatars, exports read), PostHog keys, Sentry auth token (build) |
+| **websocket** | Live game state in memory; `games` live columns from creation (matchmaking, rematch) through the finish CTE (`DB/src/live/*`); `game_players` rows of live games; ratings (P9, inside the finish); `jobs` (`ANALYZE_GAME` inside the finish CTE) | Game rows for restore, user display data for pairing, tournament config (pushed by web) | Call the payment provider, Clerk or Anthropic; trust a user id from a payload; emit engine evaluations of a live game | `DATABASE_URL` (`replay_realtime`), `SOCKET_TOKEN_SECRET` (verify), `INTERNAL_API_SECRET` (kids `ws`, verifies `web`/`wk`/`ops`), `WEB_APP_URL`, Sentry DSN |
+| **worker** | `jobs` (claim, heartbeat, complete), `game_analyses`, `player_reviews`, `mistakes`, `mistake_occurrences`, new `BANK` training cards, imported `games`/`game_players`, `import_cursors`, `weakness_snapshots`, review text, `notifications` delivery state, account-deletion step state, export files, backups | Games, analysis inputs, users' notification settings and time zones | Serve end users directly (no Clerk); call the payment provider or Clerk (deletion steps that need them call back into web, §2.3.8); write billing fields | `DATABASE_URL` (`replay_worker`), `BACKUP_DATABASE_URL` (read-only `replay_backup`), Anthropic worker key, Resend key, VAPID private key, R2 keys (backups write-scoped, exports write), `INTERNAL_API_SECRET` (kid `wk`), `BACKUP_AGE_RECIPIENT` (public key only), Sentry DSN, PostHog project key |
 | **caddy** | TLS certificates | — | Proxy any path not listed in §1.8.1; pass an unsigned `/internal/*` or `/engine/*` request | none |
 | **Neon** | system of record | — | Be reached by browsers; be polled by a timer | — |
 
@@ -258,8 +260,8 @@ Defence in depth: each service connects with its own Postgres role (§1.12.1) wh
 | E10 | web → worker `/engine/analyse` | HTTPS via Caddy | HMAC (kid `web`) | `{fen, moves?, multipv ≤ 3, nodes ≤ 400000}` | 2.5 s, one retry on connect error | coach tool calls |
 | E11 | web → websocket `/internal/emit` | HTTPS via Caddy | HMAC (kid `web`, event allow-list) | CR-15 body | 2 s, 2 retries in `after()` | entitlement changes, challenge accepted, notices, `notify:new` |
 | E12 | worker → websocket `/internal/emit`; websocket → worker `/internal/analysis/kick` and `/internal/live/ply` | prod: HTTP over the VCN (`10.42.0.30` ↔ the socket box); dev: the Docker network (`http://worker:3003`, `http://websocket:3002`) | HMAC (kids `wk` / `ws`) | progress batches, kicks, live plies for prewarm | 1 s | per finish, per ply (prewarm, flag), per progress batch |
-| E13 | worker → web `/api/internal/*`; websocket → web `/api/internal/tournaments/*` (P12) | HTTPS | HMAC (kids `wk`, `ws`) | account-purge steps that need Clerk or Dodo; tournament pairing, start, finalize | 10 s, job retries | rare |
-| E14 | Dodo → web `/api/webhook/dodo-payments` | HTTPS | Standard Webhooks signature | subscription snapshot | provider retries | billing events |
+| E13 | worker → web `/api/internal/*`; websocket → web `/api/internal/tournaments/*` (P12) | HTTPS | HMAC (kids `wk`, `ws`) | account-purge steps that need Clerk or the payment provider; tournament pairing, start, finalize | 10 s, job retries | rare |
+| E14 | The payment provider → web `/api/webhook/billing` | HTTPS | Standard Webhooks signature | subscription snapshot | provider retries | billing events |
 | E15 | Clerk → web `/api/webhook/clerk` | HTTPS | Svix signature | `user.*`, `session.revoked` | provider retries | account events |
 | E16 | Vercel Cron → web `/api/cron/daily` | HTTPS | `Authorization: Bearer $CRON_SECRET` | — | `maxDuration = 60` | daily 09:00 UTC |
 | E17 | web → Anthropic | HTTPS streaming | workspace key `replay-<env>-web` | Messages API | SDK retries 2; 20 s first-sentence and 45 s total deadlines | coach |
@@ -296,7 +298,7 @@ Defence in depth: each service connects with its own Postgres role (§1.12.1) wh
 | 401 `unauthorized` | Outside a game: session-expired modal. In a game: silent `session.reload()`, retry once, then a chip | `V3SessionExpired` (modal, `in_game_refresh`) |
 | 402 `subscription_required` `reason ∈ trial_available, trial_used` | `router.push(paywallUrl())` | `V3PaywallHard` / pricing `reason=required` |
 | 402 `subscription_required` `reason ∈ expired, payment_failed, paused` | Renew sheet, or `/pricing?reason=ended`, depending on owner decision **B26** (lapsed read-only access; must be decided before P3, coverage C-21) | `V3PaymentFailed` `expired`, `V3PaywallSoft`, `V3CoachPaywall` |
-| 402 `payment_update_required` | Link to the Dodo portal (`POST /api/billing/portal`) | `V3PaymentFailed` grace, last day |
+| 402 `payment_update_required` | Link to the payment-provider portal (`POST /api/billing/portal`) | `V3PaymentFailed` grace, last day |
 | 426 `upgrade_required` | Show the update chip; deferred during a game | `V3PwaUpdate` (`in_game`) |
 | 429 `rate_limited` / `fair_use_limit` | Typed error; inline countdown from `retryAfterSec`; mutations never auto-retry except the outbox | `V3RateLimited`, `V3CoachRateLimit` |
 | 503 `maintenance` | Notice store; banner or page | `V3Maintenance` (`page`, `in_game`) |
@@ -324,7 +326,7 @@ Defence in depth: each service connects with its own Postgres role (§1.12.1) wh
 | `weakness:progress`, `weakness:ready` | `user:{ref}` | worker | `V3WeaknessComputing` |
 | `bank:due_changed`, `mistakes:added` | `user:{ref}` | web (after grading, other tabs), worker (backfill only, ≤ 1 per 60 s) | nav badge, Train hub |
 | `review:text_ready` | `user:{ref}` | worker (P7) | review and game-over coach line swap |
-| `entitlement:changed` (DTO in the payload, `subscriptionUpdatedAt`) | `user:{ref}` | web (Dodo webhook) via websocket | `setQueryData`; `router.refresh()` only in the visible tab and only when the gate decision changes |
+| `entitlement:changed` (DTO in the payload, `subscriptionUpdatedAt`) | `user:{ref}` | web (payment-provider webhook) via websocket | `setQueryData`; `router.refresh()` only in the visible tab and only when the gate decision changes |
 | `blocks:changed`, `presence:state`, `notify:new`, `export:ready` | `user:{ref}` | web / worker (P10) | profile, inbox, settings |
 | `system:notice` (`restart`, `maintenance_scheduled`, `maintenance_active`, `resolved`) | all sockets | websocket, web (Edge Config change) | `V3Maintenance` banner, in-game chip |
 | `session:revoked` | `user:{ref}` | web (Clerk `session.revoked` webhook) | `V3SessionExpired` |
@@ -356,8 +358,8 @@ Rules: a `public-*` tier only with `auth: "public"` and no session read (the wra
 | Lean payloads | Packed analysis, `move:applied` ≤ 200 B (no `fen`), explicit `select` everywhere, cursor pagination capped at 50, counts on page 1 only | Smaller bytes on Neon egress (5 GB a month on Free) and on phones |
 | Conditional requests | Strong ETags on `private-etag` routes, computed from version columns already on the viewer row | Focus refetches are nearly free |
 | Idempotency and optimism | `Idempotency-Key` on creates (games, imports, checkout, coach `clientId`), `clientAttemptId` on grades; the UI advances optimistically (draw/rematch offers, ready, Sync now) | Safe retries; no double charges or double games |
-| GET purity | GETs never enqueue or call providers (CR-24) | No engine work or Dodo calls from prefetches and focus refetches |
-| Cold-start discipline | Heavy SDKs only in their routes (Anthropic only in coach, Dodo only in billing); TanStack Query and `api()` not in the marketing layouts | Smaller functions and bundles |
+| GET purity | GETs never enqueue or call providers (CR-24) | No engine work or payment-provider calls from prefetches and focus refetches |
+| Cold-start discipline | Heavy SDKs only in their routes (Anthropic only in coach, the payment provider only in billing); TanStack Query and `api()` not in the marketing layouts | Smaller functions and bundles |
 | Neon wake discipline | No timer touches Neon (CR-10); crawlers hit ISR or the CDN; scanners get a 404 from middleware without Clerk | Fixed wakes: 1 a day |
 | Rate limits where they pay | P1 fixed window; burst windows in the UNLOGGED table, long windows durable (CR-19); Vercel Firewall rules (3 on Hobby) for anonymous public routes; `EDGE_DOC_LIMIT` on `/api/openings*` and `/api/positions*` until a Firewall rule exists | No limiter on hot paths; no reset on scale-to-zero |
 
@@ -377,7 +379,7 @@ Browser ──GET /home──► middleware (edge): Clerk JWT verify (no network
 Browser: RealtimeProvider connects lazily (first subscriber) → WSS handshake {token, proto:2, build}
 ```
 
-Cost per boot: 1 function invocation, 1–6 queries, 0 third-party calls. Today it is 3–5 invocations, 1 Clerk Backend call, 1–2 Dodo calls and 2 writes (`audit-api` §5.1).
+Cost per boot: 1 function invocation, 1–6 queries, 0 third-party calls. Today it is 3–5 invocations, 1 Clerk Backend call, 1–2 payment-provider calls and 2 writes (`audit-api` §5.1).
 
 #### 1.7.2 Live game finishes → analysis → review
 
@@ -426,7 +428,7 @@ worker IMPORT_SYNC: provider gate (one Chess.com request at a time, process-wide
    → import_cursors (etag, lastModified, lastGameAt) → import:finished → enqueue the next daily sync row
 ```
 
-Imports run only for entitled users; a non-member's run waits in `WAITING_FOR_MEMBERSHIP` and the Dodo webhook releases it. Capacity rule recommended to P4 (feasibility F-OCI-3): trialists get their newest 20 games analysed eagerly and the rest when opened; after the first paid charge the backlog is released at `BACKLOG` priority, spread over 7 days.
+Imports run only for entitled users; a non-member's run waits in `WAITING_FOR_MEMBERSHIP` and the payment-provider webhook releases it. Capacity rule recommended to P4 (feasibility F-OCI-3): trialists get their newest 20 games analysed eagerly and the rest when opened; after the first paid charge the backlog is released at `BACKLOG` priority, spread over 7 days.
 
 #### 1.7.5 Coach question (SSE)
 
@@ -454,9 +456,9 @@ Stop: the client aborts the fetch AND sends navigator.sendBeacon('/api/coach/mes
 
 ```
 POST /api/checkout {plan, returnPath, source} → trial-eligible? (users.trialStartedAt null AND no trial_ledger hit)
-   → dodo.checkoutSessions.create({…, subscription_data:{trial_period_days:7}}) → {checkoutUrl}
-Browser → Dodo hosted checkout → /checkout/activating (V3CheckoutActivating)
-Dodo → POST /api/webhook/dodo-payments: verify signature → INSERT webhook_events(provider,'dodo',webhook-id)
+   → createCheckout({…, subscription_data:{trial_period_days:7}}) → {checkoutUrl}
+Browser → the payment provider hosted checkout → /checkout/activating (V3CheckoutActivating)
+The payment provider → POST /api/webhook/billing: verify signature → INSERT webhook_events(provider,'polar',webhook-id)
    ON CONFLICT DO NOTHING (duplicate → 200) → applySubscriptionSnapshot(user, snap, {eventTime}):
      UPDATE users SET … , "subscriptionSourceAt" = $eventTime, "subscriptionUpdatedAt" = now()
      WHERE id = $id AND ("subscriptionSourceAt" IS NULL OR "subscriptionSourceAt" <= $eventTime)
@@ -465,9 +467,9 @@ Dodo → POST /api/webhook/dodo-payments: verify signature → INSERT webhook_ev
    → first trialing snapshot: set trialStartedAt/trialEndsAt; P10: enqueue the TRIAL_ENDING notification
      (NOTIFY_DISPATCH, runAt = trialEndsAt − 48 h, dedupeKey 'trial-reminder:<subscriptionId>') → kick
    → release WAITING_FOR_MEMBERSHIP imports
-Activating page: listens for entitlement:changed; fallback GET /api/billing/activation 2 s → 4 s → 8 s (its Dodo
+Activating page: listens for entitlement:changed; fallback GET /api/billing/activation 2 s → 4 s → 8 s (its payment-provider
    call is rate-limited and writes only a newer snapshot); `rc_act` cookie (HMAC, 120 s) bridges the claim refresh.
-API-sourced snapshots (activation, POST /api/billing/refresh, the daily reconcile) use Dodo's own updated_at as
+API-sourced snapshots (activation, POST /api/billing/refresh, the daily reconcile) use the payment provider's own updated_at as
    $eventTime, never now(), so a later webhook is never mistaken for a stale one.
 ```
 
@@ -653,7 +655,7 @@ Games that already carry Lichess `%eval` skip pass 1 but still run the classifie
 ```prisma
 enum JobKind {   // M3 CREATE TYPE; later values each in their own ADD VALUE file (CR-11)
   ANALYZE_GAME REVIEW_TEXT LEGEND_COMPARE IMPORT_SYNC IMPORT_PURGE RECOMPUTE_WEAKNESS
-  EXPORT_BUILD ACCOUNT_PURGE DODO_CUSTOMER_SYNC HOUSEKEEPING DAILY_PLAN
+  EXPORT_BUILD ACCOUNT_PURGE BILLING_CUSTOMER_SYNC HOUSEKEEPING DAILY_PLAN
   // m5a EXTRACT_MISTAKES · m10a MILESTONES_EVALUATE NOTIFY_DISPATCH NOTIFY_REMINDERS NOTIFY_WEEKLY
   // MEMBERSHIP_PAUSE_EDGE R2_SWEEP · m12a TOURNAMENT_STARTING · m13a BACKUP
 }
@@ -939,7 +941,7 @@ So Hobby's 1M invocations and 4 h CPU carry roughly 700–900 active members, af
 
 **Decision.** The worker is the scheduler for all product jobs. Vercel Cron carries exactly one route, `GET /api/cron/daily` at `0 9 * * *` UTC, whose tasks are files in `WEB/lib/cron/tasks/<task>.ts` run in an ordered array (one file per task so phases do not edit one shared route, feasibility §7):
 
-1. `membership-reconcile`: reconciles non-terminal subscriptions with Dodo, 50 per run, and heals snapshots older than 6 h (this replaces P1's auto-refresh-on-read; the write uses the CR-25 compare-and-set with Dodo's `updated_at`);
+1. `membership-reconcile`: reconciles non-terminal subscriptions with the payment provider, 50 per run, and heals snapshots older than 6 h (this replaces P1's auto-refresh-on-read; the write uses the CR-25 compare-and-set with the payment provider's `updated_at`);
 2. `trial-reminder-backstop`: enqueues any `TRIAL_ENDING` notification that should exist but doesn't (trial ending in 12–72 h, no `trialReminderSentAt`, no queued row), then kicks the worker (P10);
 3. `worker-heartbeat`: if the last `HOUSEKEEPING` finished more than 26 hours ago, kicks the worker and sends a Sentry alert;
 4. `checkout-cleanup`: clears `pendingCheckout*` older than 24 h.
@@ -965,9 +967,9 @@ Lanes: **E** = engine lane (one Stockfish process on dev, two on the prod worker
 | `NOTIFY_REMINDERS` (m10a, P10) | `DAILY_PLAN`, one row per distinct `reminderUtcMinute` with due members; settings changes inside 26 h | timed | I | `HOUSEKEEPING` | `remind:<utcMinute>:<date>` | key | 3 | `notifications` rows for members who opted in, have due cards and have not trained today (this is also the 08:00-local release push; P5 itself uses a client timer and adds no job) |
 | `NOTIFY_WEEKLY` (m10a, P10) | `DAILY_PLAN` on each zone's Sunday | weekly | I | `HOUSEKEEPING` | `weekly:<tz>:<isoWeek>` | key | 3 | weekly digest (Haiku through Message Batches, optional), weakness week roll (P6) |
 | `MILESTONES_EVALUATE`, `MEMBERSHIP_PAUSE_EDGE`, `R2_SWEEP` (m10a, P10) | producers; `DAILY_PLAN` for the sweep | timed | I | `HOUSEKEEPING` | per kind | key | 3 | milestones, pause edges, orphaned uploads |
-| `ACCOUNT_PURGE` (M3, built in P10) | `DELETE /api/me` commit; Clerk `user.deleted` webhook | now | I | `GAME_ENDED` | `purge:<accountDeletionId>` | per-step state in `account_deletions.steps` | 10 per step (1 min → 6 h); **Dodo cancel failure alerts at once** | external clean-up (§2.3.8) |
+| `ACCOUNT_PURGE` (M3, built in P10) | `DELETE /api/me` commit; Clerk `user.deleted` webhook | now | I | `GAME_ENDED` | `purge:<accountDeletionId>` | per-step state in `account_deletions.steps` | 10 per step (1 min → 6 h); **The payment provider cancel failure alerts at once** | external clean-up (§2.3.8) |
 | `EXPORT_BUILD` (M3, built in P10) | `POST /api/me/export` (durable limit 1 a day) | now | I | `USER_OPENED` | `export:<userId>:<date>` | key | 3 | R2 object + email link (7-day presigned URL); `export:ready` |
-| `DODO_CUSTOMER_SYNC` (M3) | billing edge cases that need a background Dodo call (via web internal route) | now | I | `IMPORT_SYNC_INITIAL` | `dodo:<userId>:<reason>` | key | 5 | — |
+| `BILLING_CUSTOMER_SYNC` (M3) | billing edge cases that need a background payment-provider call (via web internal route) | now | I | `IMPORT_SYNC_INITIAL` | per-user key | key | 5 | — |
 | `TOURNAMENT_STARTING` (m12a, P12) | tournament created or moved (enqueued by web); `DAILY_PLAN` backstop | `startsAt − 5 min` | I | `GAME_ENDED` | `tstart:<tournamentId>:<startsAt>` | key | 3 | `notifications`; arena reminders. Pairing, start and finalize themselves run on the socket server and web internal routes (CR-17) |
 | `BACKUP` (m13a, P13) | `DAILY_PLAN` | daily 20:00 UTC | I (`nice 19`) | `HOUSEKEEPING` | `cron:BACKUP:<date>` | key | 3 (15 min), then alert | R2 object; Sentry check-in. `BACKUP_ENABLED=false` on dev (a nightly dump costs egress) |
 
@@ -1000,12 +1002,12 @@ Covered in §1.9. Contract with the UI: `GET /api/review/[ref]/status` returns `
 
 #### 2.3.4 Trial reminder (day 5)
 
-1. The Dodo webhook applies the first trialing snapshot and stores `trialStartedAt` and `trialEndsAt` (Phase 0 fields, `WEB/prisma/schema.prisma:47-48`).
+1. The payment-provider webhook applies the first trialing snapshot and stores `trialStartedAt` and `trialEndsAt` (Phase 0 fields, `WEB/prisma/schema.prisma:47-48`).
 2. In the same request (P10) it inserts a `TRIAL_ENDING` notification and a `NOTIFY_DISPATCH` row with `runAt = trialEndsAt − 48 h`, `dedupeKey = trial-reminder:<subscriptionId>`, and kicks the worker.
 3. At run time the handler re-reads the subscription fields. It **skips** when the subscription is no longer trialing, is set to cancel at period end, or `trialReminderSentAt` is set. It also skips, and logs, when fewer than 12 hours remain before the charge.
 4. Otherwise it sends the email through Resend from `hello@playchess.tech`: plan, price, charge date in the member's time zone (`User.timeZone`, M4), a one-click link to `/settings/membership?modal=cancel`, and "Cancel before <date> and you won't be charged". Transactional email never waits behind a digest (20 of the 90 daily sends are reserved). Then it sets `trialReminderSentAt`.
 5. The daily cron backstop catches webhooks that arrived late or rows that were lost (§2.1).
-6. Tests: unit tests for the skip rules and the date maths across time zones and DST; an e2e test in Dodo test mode that checks the row's `runAt`.
+6. Tests: unit tests for the skip rules and the date maths across time zones and DST; an e2e test in payment-provider sandbox that checks the row's `runAt`.
 
 #### 2.3.5 FSRS due computation and release
 
@@ -1028,14 +1030,14 @@ Steps, each with `{status, attempts, lastError, doneAt}` in `account_deletions.s
 
 | Step | Executed by | Why there |
 |---|---|---|
-| `dodo_cancel` (cancel now, per the delete copy) | web `POST /api/internal/account-purge/:id/dodo` (HMAC, kid `wk`), called by the worker | the Dodo key stays on web |
+| `billing_cancel` (cancel now, per the delete copy) | web `POST /api/internal/account-purge/:id/billing_cancel` (HMAC, kid `wk`), called by the worker | the payment-provider key stays on web |
 | `clerk_delete` | web `POST /api/internal/account-purge/:id/clerk` | the Clerk secret stays on web |
 | `lichess_revoke` | worker (`DELETE https://lichess.org/api/token`) | **only if** P4 keeps a stored token (§2.3.2) |
 | `r2_delete` (`avatars/{ref}/*`, `exports/{ref}/*`) | worker | R2 keys |
 | `posthog_delete` (person delete) | worker (PostHog personal API key, scoped) | — |
 | `confirmation_email` (to the address captured before deletion, then discarded) | worker | Resend |
 
-A Dodo cancel that keeps failing pages the owner immediately, because the person could still be charged; the runbook is `docs/runbooks/account-deletion.md`. Trial-ledger rows for deleted members are hashed with the same `HASH_PEPPER` the trial check reads (CR-26), so a deleted member who signs up again does not get a second trial. Owner option (feasibility §9): a 24 h undo window before `ACCOUNT_PURGE` runs.
+A payment-provider cancel that keeps failing pages the owner immediately, because the person could still be charged; the runbook is `docs/runbooks/account-deletion.md`. Trial-ledger rows for deleted members are hashed with the same `HASH_PEPPER` the trial check reads (CR-26), so a deleted member who signs up again does not get a second trial. Owner option (feasibility §9): a 24 h undo window before `ACCOUNT_PURGE` runs.
 
 #### 2.3.9 Backups
 
@@ -1057,7 +1059,7 @@ A quiet day costs about 2–5 wakes instead of revision 1's 24+ (≈ 15 CU-h a m
 ### 2.5 Failure handling and runbooks
 
 - `FAILED` jobs stay 30 days and appear in the admin jobs view (`GET /api/admin/jobs?status=FAILED`), with `POST /api/admin/jobs/:id/retry` (admin, audit-logged).
-- Immediate alerts (Sentry issue alert → owner email): any final failure of `ACCOUNT_PURGE` (Dodo step), the trial reminder, `BACKUP`; the `HOUSEKEEPING` check-in missed by more than 2 h; queue oldest priority ≥ `GAME_ENDED` older than 10 min.
+- Immediate alerts (Sentry issue alert → owner email): any final failure of `ACCOUNT_PURGE` (the payment provider step), the trial reminder, `BACKUP`; the `HOUSEKEEPING` check-in missed by more than 2 h; queue oldest priority ≥ `GAME_ENDED` older than 10 min.
 - Aggregated alerts: analysis failure rate > 5 % per hour; import `rate_limited` > 20 per hour per provider.
 - Runbooks in `docs/runbooks/`: `worker-down.md`, `queue-backlog.md` (cheaper levers, then Stage C), `socket-restart.md`, `account-deletion.md`, `restore-from-backup.md`, `rotate-secrets.md`, `neon-quota.md`, `rollback.md` (includes the service-worker kill switch, §4.7).
 
@@ -1077,7 +1079,7 @@ A quiet day costs about 2–5 wakes instead of revision 1's 24+ (≈ 15 CU-h a m
 | Lapsed member | `memberState = lapsed` (had a plan or trial, not entitled) | like a non-member, plus read-only past reviews if approved [OD] |
 | Admin | `users.role = ADMIN` (DB is the source of truth, mirrored to the Clerk claim) | admin screens and APIs; bypasses the paywall (as `WEB/lib/auth/require-subscription.ts:42` does today) |
 | Socket server, worker, cron | HMAC key set, `CRON_SECRET` | `/api/internal/*`, `/internal/*` on OCI, `/api/cron/*` |
-| Provider webhooks | Dodo Standard Webhooks, Clerk Svix | `/api/webhook/*` |
+| Provider webhooks | The payment provider Standard Webhooks, Clerk Svix | `/api/webhook/*` |
 
 `memberState` is derived in one pure function in `WEB/lib/billing/entitlement-rules.ts`, which already has the tested rules (`isEntitled`, `:56-74`). Two corrections: `active` must also respect `currentPeriodEnd + 3 days` (today `:59` returns true for `active` regardless), and snapshots whose `product_id` is not in the catalogue are refused (`audit-quality` SEC-18).
 
@@ -1141,7 +1143,7 @@ Route classes are data in `WEB/lib/routes/classes/<area>.ts`; the middleware cod
 | S-P0-7 | `PERF_AUTH_BYPASS` has no production fence | `WEB/lib/auth/resolve-user.ts:82`, `require-subscription.ts:41`, `turbo.json:4` | Throw at module load unless `isNonProd() && ALLOW_TEST_HOOKS=1` (CR-27); require `x-perf-token`; k6 only against dev |
 | S-P0-8 | Public game data, including move history and trace headers | `WEB/app/api/chess/game-by-ref/[gameReferenceId]/route.ts` | Participant-only browser route; internal route for the socket until v2 |
 | S-P0-9 | `CLAUDE.md` in the public repo maps the attack surface | pushed to `origin/dev`: registrar and its account email, "auto-renew OFF, expires 2027-02-02", server IPs, dev URLs, SSH user, Neon ids | Move the Environments and accounts sections to a gitignored `CLAUDE.local.md` (Claude Code loads it) and keep only the rules in `CLAUDE.md` [OD D18]. Nothing there is a secret, but together it maps the targets and an expiring domain |
-| S-P0-10 | The dev environment is a free public copy of the paid product | open Clerk dev sign-up; Dodo test mode accepts public test cards; the coach and worker are reachable; `ssoProtection: null` on `replay-chess-dev` | Turn on **Vercel Authentication** for `replay-chess-dev` (available on Hobby for production deployments) with a **Protection Bypass for Automation** secret; E2E, k6 and OCI → web calls send `x-vercel-protection-bypass`; the Dodo test and Clerk dev webhook URLs carry `?x-vercel-protection-bypass=…` [V2]. Fallback: a middleware dev gate with a signed cookie plus Clerk restricted sign-up on the dev instance [V3]. `X-Robots-Tag: noindex` on dev |
+| S-P0-10 | The dev environment is a free public copy of the paid product | open Clerk dev sign-up; payment-provider sandbox accepts public test cards; the coach and worker are reachable; `ssoProtection: null` on `replay-chess-dev` | Turn on **Vercel Authentication** for `replay-chess-dev` (available on Hobby for production deployments) with a **Protection Bypass for Automation** secret; E2E, k6 and OCI → web calls send `x-vercel-protection-bypass`; the payment-provider test and Clerk dev webhook URLs carry `?x-vercel-protection-bypass=…` [V2]. Fallback: a middleware dev gate with a signed cookie plus Clerk restricted sign-up on the dev instance [V3]. `X-Robots-Tag: noindex` on dev |
 | S-P0-11 | The domain expires on 2027-02-02 with auto-renew off | CLAUDE.md "Environments" (registrar Hostinger) | **Renew now**, turn on auto-renew and the registrar lock, enable 2FA on the registrar account; optionally transfer to Cloudflare Registrar. A lapse takes down the live site, the Clerk production instance (bound to the domain) and Email Routing [OD D17] |
 | S-P0-12 | The image optimizer accepts any host | `apps/web/next.config.js:76` (`hostname: "**"`) | Allowlist (Clerk images, `media.playchess.tech`); pre-sized avatars and portraits rendered `unoptimized` (5,000 transformations a month on Hobby) |
 
@@ -1153,7 +1155,7 @@ Route classes are data in `WEB/lib/routes/classes/<area>.ts`; the middleware cod
 | A02 Cryptographic failures | TLS everywhere (HSTS preload already in `WEB/next.config.js:101-128`); no stored Lichess token by default (§2.3.2; if kept, sealed with the worker's public key); backups encrypted with `age`; secrets never in `NEXT_PUBLIC_*`; Neon `sslmode=require&channel_binding=require` |
 | A03 Injection | Prisma parameterised queries; `$queryRaw` only as tagged templates (lint bans `$queryRawUnsafe`); zod on every input (path, query, body, socket payload, job payload); FEN and UCI validated (`Fen`, `Uci` schemas); coach output rendered as text; JSON-LD through `safeJsonLd` (`WEB/lib/seo.ts`) |
 | A04 Insecure design | Threat model per feature in its PR template (who can call it, what it costs, what it reveals); rate limits and quotas on costly routes (coach, import, Chess.com lookup, export, delete, checkout); idempotency keys; one active rated game per user |
-| A05 Security misconfiguration | CSP (§3.2.5); `poweredByHeader: false`; image optimizer allowlist instead of `hostname: "**"` (`WEB/next.config.js:73`); service worker `NetworkOnly` for `/api/*`; socket CORS fails closed when `ALLOWED_ORIGINS` is unset (`WS/index.ts:83-89`); `DODO_PAYMENTS_WEBHOOK_KEY` checked at boot instead of the `!` at `webhook/dodo-payments/route.ts:34`; Vercel deployment protection on preview deployments |
+| A05 Security misconfiguration | CSP (§3.2.5); `poweredByHeader: false`; image optimizer allowlist instead of `hostname: "**"` (`WEB/next.config.js:73`); service worker `NetworkOnly` for `/api/*`; socket CORS fails closed when `ALLOWED_ORIGINS` is unset (`WS/index.ts:83-89`); `POLAR_WEBHOOK_SECRET` checked at boot instead of the `!` at `webhook/billing/route.ts:34`; Vercel deployment protection on preview deployments |
 | A06 Vulnerable components | Dependabot (npm weekly grouped, GitHub Actions monthly); `pnpm audit --prod` in CI (fail on high); actions pinned by commit SHA; base images pinned by digest; Stockfish built from a pinned tag |
 | A07 Identification and authentication failures | Clerk (bot protection on sign-up, `form_password_pwned` checks); step-up reverification for account deletion and admin deletes; session lifetime and inactivity settings [OD]; socket tokens 15 min with `env` claim; `session.revoked` webhook pushes `session:revoked` |
 | A08 Software and data integrity failures | Webhook signatures with timestamp tolerance and event-id dedupe; HMAC on internal calls; GHCR images by commit SHA; `--frozen-lockfile`; the bot-game PGN replayed server-side; server-authoritative moves in live games |
@@ -1165,7 +1167,7 @@ LLM-specific (OWASP LLM Top 10): prompt injection cannot escalate because the to
 #### 3.2.3 Secrets management
 
 - **Where they live.** Vercel env vars per project and environment, marked Sensitive; OCI secrets in GitHub Actions secrets (`WS_ENV_FILE`, `WS_DEV_ENV_FILE`, `WORKER_ENV_FILE`, `WORKER_DEV_ENV_FILE`) written to `/opt/replay-chess/.env.*` with mode 600 at deploy; local values in gitignored `.env.development.local` and `.env.test` (CLAUDE.md). Names are the CR-26 list; nothing else is created.
-- **One set per environment.** Dev and production never share a key (Clerk dev vs prod, Dodo test vs live, Anthropic workspaces, Neon roles, `INTERNAL_API_SECRET` key sets, `SOCKET_TOKEN_SECRET`, `HASH_PEPPER`, VAPID). The socket token's `env` claim makes a dev token useless on prod.
+- **One set per environment.** Dev and production never share a key (Clerk dev vs prod, payment-provider test vs live, Anthropic workspaces, Neon roles, `INTERNAL_API_SECRET` key sets, `SOCKET_TOKEN_SECRET`, `HASH_PEPPER`, VAPID). The socket token's `env` claim makes a dev token useless on prod.
 - **Rotation.** `INTERNAL_API_SECRET` and `SOCKET_TOKEN_SECRET` are key sets with ids, so rotation is: add the new key, deploy everywhere, switch signing (the first key signs), remove the old key after 24 h. Rotate every 180 days and at once after any exposure; `docs/runbooks/rotate-secrets.md`. `HASH_PEPPER` is never rotated (the trial ledger depends on it); it is backed up offline by the owner.
 - **Gates.** gitleaks on every PR with the full-history baseline; a CI check that no `NEXT_PUBLIC_` variable name contains `SECRET`, `KEY` (except publishable keys on an allowlist) or `TOKEN`; `turbo.json` `globalEnv` lists every variable the build reads (`audit-quality` B-03); ESLint bans importing `CT/internal/auth` in client code.
 
@@ -1173,7 +1175,7 @@ LLM-specific (OWASP LLM Top 10): prompt injection cannot escalate because the to
 
 | Caller | Verification | Replay protection | Dedupe |
 |---|---|---|---|
-| Dodo → `/api/webhook/dodo-payments` | Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`) via `@dodopayments/nextjs`; snapshots whose `product_id` is not in the catalogue are refused (`e2e-fixture` is accepted only when `APP_ENV ∈ {dev, test}`) | timestamp tolerance (library default) | `INSERT INTO webhook_events(provider, "eventId", type, "payloadHash", "receivedAt") … ON CONFLICT DO NOTHING` before processing; duplicate → 200; the snapshot write is the CR-25 compare-and-set |
+| The payment provider → `/api/webhook/billing` | Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`) via the old provider SDK's Next.js adapter; snapshots whose `product_id` is not in the catalogue are refused (`e2e-fixture` is accepted only when `APP_ENV ∈ {dev, test}`) | timestamp tolerance (library default) | `INSERT INTO webhook_events(provider, "eventId", type, "payloadHash", "receivedAt") … ON CONFLICT DO NOTHING` before processing; duplicate → 200; the snapshot write is the CR-25 compare-and-set |
 | Clerk → `/api/webhook/clerk` | Svix (`svix-id`, `svix-timestamp`, `svix-signature`) via `verifyWebhook` from `@clerk/nextjs/webhooks` | Svix tolerance | same table, provider `clerk` |
 | Vercel Cron → `/api/cron/daily` | `Authorization: Bearer $CRON_SECRET`, timing-safe compare | idempotent handler | — |
 | Service ↔ service (all `/api/internal/*`, OCI `/internal/*`, `/engine/*`) | CR-16: `x-rc-kid`, `x-rc-ts` (unix seconds), `x-rc-sig = base64url(HMAC-SHA256(key[kid], ts + "\n" + METHOD + "\n" + path + "\n" + sha256hex(rawBody)))`, constant-time compare (`CT/internal/auth.ts`), **from P2**. Each kid has a path allow-list and, on `/internal/emit`, an event allow-list; Caddy refuses a request without `X-Rc-Sig` before Node | reject if `abs(now − ts) > 60 s`; receivers keep a 2-minute in-memory replay set; mutating internal routes are idempotent by resource id | `/internal/emit` remembers `dedupeKey` for 60 s |
@@ -1224,19 +1226,19 @@ script-src 'self' 'unsafe-inline' https://clerk.playchess.tech https://challenge
 
 | Data | Where | Why | Shared with |
 |---|---|---|---|
-| Email, name, avatar | `users` (synced from Clerk) | account, receipts, reminders | Clerk, Resend (email only), Dodo (billing email) |
+| Email, name, avatar | `users` (synced from Clerk) | account, receipts, reminders | Clerk, Resend (email only), the payment provider (billing email) |
 | Date of birth | `users.dateOfBirth` (exists) | no current purpose | **drop the column** unless an age gate needs it [OD] |
 | Clerk user id, our `referenceId` | `users` | identity | PostHog (`referenceId` only), Sentry (`referenceId` only) |
 | Chess.com handle, Lichess username (no stored token by default) | `linked_accounts`, `import_cursors` | import | Chess.com, Lichess (requests on the user's behalf) |
 | Games, moves, clocks | `games` (`moves`, `moveClocksMs`, `pgn`), `game_players` | the product | opponents (shared games), the worker |
 | Reviews, mistakes, cards, weakness profile | analysis tables | the product | Anthropic receives chess facts only (no names, no emails) |
 | Coach messages | `coach_messages` (free text may contain anything the user types) | the product | Anthropic (the question text), API terms: inputs not used for training [V: current commercial terms] |
-| Billing status, Dodo customer id | `users` | entitlement | Dodo holds the card; we never see card data |
+| Billing status, payment-provider customer id | `users` | entitlement | The payment provider holds the card; we never see card data |
 | Time zone, preferences, consent record, push endpoints | `users."timeZone"`, `user_settings` (`prefs`, `consent`), `push_subscriptions` | features, legal proof of consent | push services (endpoint only) |
 | IP address, user agent | not stored by us; Vercel and Cloudflare logs; Sentry with `sendDefaultPii: false` | security | Vercel, Cloudflare |
 | Hashed email and hashed handles | `trial_ledger` | one trial per person, surviving deletion (disclosed in the privacy policy) [OD] | — |
 
-Processors to list on `/privacy` (CLAUDE.md Phase 0 already adds PostHog): Vercel, Neon, Oracle Cloud, Cloudflare (DNS, R2, email routing), Clerk, Dodo Payments, Anthropic, PostHog, Sentry, Resend, Google (OAuth sign-in), plus Chess.com and Lichess as sources.
+Processors to list on `/privacy` (CLAUDE.md Phase 0 already adds PostHog): Vercel, Neon, Oracle Cloud, Cloudflare (DNS, R2, email routing), Clerk, the payment provider, Anthropic, PostHog, Sentry, Resend, Google (OAuth sign-in), plus Chess.com and Lichess as sources.
 
 #### 3.3.2 Minimisation rules
 
@@ -1401,7 +1403,7 @@ Flag registrations live in `WEB/lib/flags/registry/<phase>.ts` (one file per pha
 | Worker | `pnpm --filter analysis-worker dev`; `ENGINE=native` or `ENGINE=fake` | `ENGINE=fake` (scripted UCI); nightly real Stockfish on `ubuntu-24.04-arm` | dev box container (`cpu.idle` slice) | worker VM `10.42.0.30` (P13) |
 | Database | Docker Postgres 17, or the Neon dev project (CLAUDE.md) | **Docker `postgres:17-alpine`** for integration and e2e; never Neon | Neon project `replay-chess-dev` (P1 1B·H10; until then the `dev` branch of `withered-cake-82837167`) | Neon `withered-cake-82837167` branch `production` |
 | Clerk | development instance | development instance, `@clerk/testing` tokens | development instance (restricted sign-up [V3]) | production instance (`t0wy2xb4vvpw`, bound to the domain) |
-| Dodo | test mode | test mode for the checkout spec; mocked elsewhere | test mode (webhook → dev URL with the bypass parameter) | live mode |
+| The payment provider | test mode | test mode for the checkout spec; mocked elsewhere | test mode (webhook → dev URL with the bypass parameter) | live mode |
 | Anthropic | `replay-dev` workspace or recorded fixtures | recorded fixtures / `COACH_LLM_PROVIDER=mock`; nightly `replay-ci` smoke with a cost guard | `replay-dev` | `replay-prod-web`, `replay-prod-worker` |
 | R2 | `replay-dev-*` buckets | none (local fixture server; the engine is served from disk with `page.route`) | `replay-dev-*` | `replay-*` |
 | Email | Resend test mode, or console | none | Resend, allowlisted recipients only | Resend live, from `hello@playchess.tech` |
@@ -1475,7 +1477,7 @@ Request cancellation is opt-in per function on Vercel (verified 2026-11-02). Wit
 | Weekly | one full deployed run against dev; `ops-weekly.yml` quota report | ≤ 60 min |
 | Once per phase | k6 scenarios (§5.8) against dev, usage recorded before and after | ≤ 45 min |
 | Phase sign-off (DoD rules 9–14, §5.12) | all of the above green on the phase's final `dev` SHA; state coverage 0 missing; telemetry asserted; `quarantine.json` without expired entries; `docs/qa/phase-NN-signoff.md` committed after a ≥ 24 h test window | — |
-| Release PR `dev` → `main` | latest nightly green on the release SHA; `e2e-tests.yml` on the release SHA; migration rehearsal on a child branch of production; manual checklist (tap-to-move on a real iPhone and Android phone, PWA install and update, Dodo test checkout with the trial) signed off in the PR | — |
+| Release PR `dev` → `main` | latest nightly green on the release SHA; `e2e-tests.yml` on the release SHA; migration rehearsal on a child branch of production; manual checklist (tap-to-move on a real iPhone and Android phone, PWA install and update, payment-provider test checkout with the trial) signed off in the PR | — |
 | Merge to `main` | `release-prod.yml` with owner approval of the migration step, then `@prod-smoke` (includes `prod-guard.spec.ts`: every registered test hook is 404 or ignored) | ≤ 20 min |
 
 ### 4.5 Deploy ordering and zero downtime
@@ -1610,7 +1612,7 @@ A generated test walks `app/api/**/route.ts`, reads each handler's declared `aut
 
 #### 5.3.4 Webhooks
 
-Recorded Dodo test-mode payloads and Clerk payloads, signed with test secrets: valid; bad signature; stale timestamp; duplicate event id (second call is a no-op); snapshots out of order (older event does not overwrite newer state, CR-25); unknown product id refused; refund and dispute revoke access. The Clerk `user.created` vs first `/api/me` race ends with one user row.
+Recorded payment-provider sandbox payloads and Clerk payloads, signed with test secrets: valid; bad signature; stale timestamp; duplicate event id (second call is a no-op); snapshots out of order (older event does not overwrite newer state, CR-25); unknown product id refused; refund and dispute revoke access. The Clerk `user.created` vs first `/api/me` race ends with one user row.
 
 #### 5.3.5 Providers
 
@@ -1680,7 +1682,7 @@ Auth uses Clerk testing tokens or perf-minted socket tokens on dev; `PERF_AUTH_B
 
 ### 5.10 Resilience tests (nightly, CI or dev)
 
-`kill -9` the socket server mid-game → no ply lost, clocks frozen then resumed; **suspend the Neon dev compute mid-game** (Neon API) → the first checkpoint after it is a `ws.persist.reconnect`, not a failure, and the game persists; block Neon for 2 minutes (network policy in the CI container) → the outbox buffers and live games continue; kill the worker mid-job → resume from the checkpoint; duplicate kicks → no double processing; Anthropic 529 and timeout → fallback text; Dodo webhooks duplicated and out of order; the Clerk webhook arriving after the first `/api/me`.
+`kill -9` the socket server mid-game → no ply lost, clocks frozen then resumed; **suspend the Neon dev compute mid-game** (Neon API) → the first checkpoint after it is a `ws.persist.reconnect`, not a failure, and the game persists; block Neon for 2 minutes (network policy in the CI container) → the outbox buffers and live games continue; kill the worker mid-job → resume from the checkpoint; duplicate kicks → no double processing; Anthropic 529 and timeout → fallback text; payment-provider webhooks duplicated and out of order; the Clerk webhook arriving after the first `/api/me`.
 
 ### 5.11 Test data, personas, time and hooks
 
@@ -1815,7 +1817,7 @@ Auth uses Clerk testing tokens or perf-minted socket tokens on dev; `PERF_AUTH_B
 | V9 | `pgn` storage size after TOAST on real PGNs | 02-data-model §10.1 method with real CC0 games |
 | V10 | Prisma migration transaction behaviour with `ALTER TYPE … ADD VALUE` on PG 17 | Docker PG 17 test in CI |
 | V11 | GitHub `ubuntu-24.04-arm` availability and minutes if the repo becomes private | GitHub billing docs |
-| V12 | Dodo fees on a $4.99 charge | Dodo pricing page / dashboard |
+| V12 | Payment-provider fees on a $4.99 charge | The payment provider pricing page / dashboard |
 | V13 | Speed Insights pricing on Pro | Vercel pricing page |
 | V14 | Measured Vercel CDN requests and FDT for one night of the deployed smoke run | Vercel usage API before and after |
 | V15 | The `functions` path-key format for App Router routes in `vercel.json` | deploy to dev, abort a stream, check the row |
@@ -1832,7 +1834,7 @@ Auth uses Clerk testing tokens or perf-minted socket tokens on dev; `PERF_AUTH_B
 | `DIRECT_URL` | CI migration job only | — | — | owner role, never in the runtime env |
 | `BACKUP_DATABASE_URL` | — | — | ✓ `replay_backup` | direct host, read-only (P13; the P1 interim backup uses a GitHub secret) |
 | `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET` | ✓ | — | — | |
-| `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`, `DODO_PAYMENTS_ENVIRONMENT`, `DODO_PRODUCT_ID_MONTHLY`, `DODO_PRODUCT_ID_YEARLY`, `DODO_LEGACY_PLAYER_PRODUCT_ID` | ✓ | — | — | checked at boot |
+| `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET`, `POLAR_SERVER`, `POLAR_PRODUCT_ID_MONTHLY`, `POLAR_PRODUCT_ID_YEARLY`, `POLAR_PRODUCT_ID_LIFETIME` | ✓ | — | — | checked at boot |
 | `ANTHROPIC_API_KEY` | ✓ (web workspace) | — | ✓ (worker workspace) | separate keys |
 | `COACH_SYSTEM_CACHE_TTL` | ✓ | — | — | unset (5 min) by default; `1h` only when traffic justifies it |
 | `SOCKET_TOKEN_SECRET` | ✓ sign | ✓ verify | — | key set with ids; user tokens only |
@@ -1873,7 +1875,7 @@ Every variable the web build reads is listed in `turbo.json` `globalEnv` (today 
 
 **Changed**
 
-- `WEB/middleware.ts` (route classes as data, claims, CSP nonce, request id, `x-mw-start`, origin check, scanner early-return, matcher exclusions), `WEB/next.config.js` (CSP, `poweredByHeader`, image allowlist, PWA runtime caching, `X-Robots-Tag` for `/r/:code` via `async headers()`), `WEB/vercel.json` (§4.3), `WEB/instrumentation-client.ts`, `WEB/sentry.server.config.ts`, `WEB/sentry.edge.config.ts`, `WEB/lib/logger.ts`, `WEB/app/api/webhook/dodo-payments/route.ts` (event log, compare-and-set, claims sync, emit), `WEB/lib/billing/entitlement-rules.ts`, `WEB/lib/billing/catalog.ts`, `WEB/playwright.config.ts` (`E2E_BASE_URL`, bypass, projects, `flags-off`), `WEB/package.json` (test scripts), `WS/*` (v2), `WS/Dockerfile` (Node 24), `deploy/oci/docker-compose.yml`, `deploy/oci/Caddyfile`, `.github/workflows/{deploy-oci,e2e-tests,perf-tests}.yml`, `turbo.json`, root `package.json` (`engines.node >=24`), `CLAUDE.md` (environments table after the dev split, migration rule wording, once the owner decides).
+- `WEB/middleware.ts` (route classes as data, claims, CSP nonce, request id, `x-mw-start`, origin check, scanner early-return, matcher exclusions), `WEB/next.config.js` (CSP, `poweredByHeader`, image allowlist, PWA runtime caching, `X-Robots-Tag` for `/r/:code` via `async headers()`), `WEB/vercel.json` (§4.3), `WEB/instrumentation-client.ts`, `WEB/sentry.server.config.ts`, `WEB/sentry.edge.config.ts`, `WEB/lib/logger.ts`, `WEB/app/api/webhook/billing/route.ts` (event log, compare-and-set, claims sync, emit), `WEB/lib/billing/entitlement-rules.ts`, `WEB/lib/billing/catalog.ts`, `WEB/playwright.config.ts` (`E2E_BASE_URL`, bypass, projects, `flags-off`), `WEB/package.json` (test scripts), `WS/*` (v2), `WS/Dockerfile` (Node 24), `deploy/oci/docker-compose.yml`, `deploy/oci/Caddyfile`, `.github/workflows/{deploy-oci,e2e-tests,perf-tests}.yml`, `turbo.json`, root `package.json` (`engines.node >=24`), `CLAUDE.md` (environments table after the dev split, migration rule wording, once the owner decides).
 
 **Removed**
 

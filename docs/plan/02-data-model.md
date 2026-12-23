@@ -1,5 +1,7 @@
 # Replay Chess: target data model
 
+> **Billing provider move (2026-12-23):** payments moved to Polar behind a provider-neutral billing module (`docs/decisions.md` "Billing provider move", BP-1…BP-15). Provider-specific statements in this plan were made neutral; where they differ, the current behaviour is in that section and in `docs/runbooks/billing.md`.
+
 Status: **final plan, revision 2**, 2026-11-02. Branch `dev` at `0848b76`. Scope: the complete Prisma schema delta from today's `apps/web/prisma/schema.prisma` (434 lines, 10 models, 6 enums, 17 migrations) to the coaching product in the 13-phase plan (P1–P13; `SP/plan/allocation.md`) and the v3 designs. It covers models, columns, enums, relations, `onDelete` rules, unique constraints and indexes (each with the query it serves), normalisation decisions, storage growth against the Neon plans, the migration and backfill procedure, the old-prod → new-prod copy, and the dev seed.
 
 **What revision 2 changed** (every finding about this file in the five critiques; dispositions in Appendix B):
@@ -105,7 +107,7 @@ The audits and inventories propose overlapping tables under different names. Thi
    - High-volume child rows use composite keys and **no cuid**: `game_players`, `player_reviews`, `mistake_occurrences`, `training_days`, `theme_mastery`, `coach_usage_days`, `weakness_snapshots`, `lesson_steps`, `lesson_progress`. A cuid costs about 26 B of heap plus a 40 B unique-index entry per row.
    - The API never exposes a BigInt. Composite rows are addressed through their parent's ref (for example the game ref plus the viewer). A review card's API ref is its `itemKey`: `m_<sqid(mistakeId)>`, `p_<puzzleId>` or `o_<sqid(openingId)>`.
 3. **Time.** Timestamps are `timestamp(3)` in UTC. Every new table has `createdAt`; `updatedAt` appears only where rows are mutated. Local-day tables (`training_days`, `coach_usage_days`, `weakness_snapshots`, `training_sessions.day`) use `@db.Date`, computed in `User.timeZone` with the training day rollover hour from `prefs.training.dayStartHour` (default 04:00).
-4. **Enums.** New closed sets use Postgres enums. Billing strings stay strings because they mirror Dodo. A new enum value goes in **its own migration** (`ALTER TYPE … ADD VALUE IF NOT EXISTS`), and is not written until every deployed Prisma client knows it. An old client throws on an unknown enum value when it reads one.
+4. **Enums.** New closed sets use Postgres enums. Billing strings stay strings because they mirror the payment provider. A new enum value goes in **its own migration** (`ALTER TYPE … ADD VALUE IF NOT EXISTS`), and is not written until every deployed Prisma client knows it. An old client throws on an unknown enum value when it reads one.
 5. **Code tables are not enums.** `JudgementCode`, `MoveCode` and `STATS_V1` are append-only `smallint` code tables in `packages/chess-analysis/codec.ts`, never derived from the order of a Postgres enum.
 6. **JSON.** Every `Json` column has a zod schema with a `v` field in `packages/db/json/*.ts` (registry in §9).
    - JSON is for documents that are read whole.
@@ -196,7 +198,7 @@ Each decision gives the problem, the options, the choice and its consequences. S
 
 ### 3.5 D5: one `Job` table
 
-- **Kinds:** the ledger in `01-architecture.md` CR-11: M3 `ANALYZE_GAME REVIEW_TEXT LEGEND_COMPARE IMPORT_SYNC IMPORT_PURGE RECOMPUTE_WEAKNESS EXPORT_BUILD ACCOUNT_PURGE DODO_CUSTOMER_SYNC HOUSEKEEPING DAILY_PLAN`; m5a `EXTRACT_MISTAKES`; m10a `MILESTONES_EVALUATE NOTIFY_DISPATCH NOTIFY_REMINDERS NOTIFY_WEEKLY MEMBERSHIP_PAUSE_EDGE R2_SWEEP`; m12a `TOURNAMENT_STARTING`; m13a `BACKUP`.
+- **Kinds:** the ledger in `01-architecture.md` CR-11: M3 `ANALYZE_GAME REVIEW_TEXT LEGEND_COMPARE IMPORT_SYNC IMPORT_PURGE RECOMPUTE_WEAKNESS EXPORT_BUILD ACCOUNT_PURGE BILLING_CUSTOMER_SYNC HOUSEKEEPING DAILY_PLAN`; m5a `EXTRACT_MISTAKES`; m10a `MILESTONES_EVALUATE NOTIFY_DISPATCH NOTIFY_REMINDERS NOTIFY_WEEKLY MEMBERSHIP_PAUSE_EDGE R2_SWEEP`; m12a `TOURNAMENT_STARTING`; m13a `BACKUP`.
 - **Columns added beyond revision 1:** `fairSeq int default 0` (per-user interleaving; `jobs_ready_idx (priority DESC, "fairSeq", "runAt") WHERE status = 'QUEUED'`), `lastKickAt timestamp(3)` (the re-kick compare-and-set), `WAITING` in `JobStatus`.
 - **`dedupeKey`** is unique, so enqueueing is idempotent. Opening a backlog game re-prioritises its row (`DO UPDATE SET priority = GREATEST(…), "runAt" = LEAST(…)`) instead of creating a second one.
 - **Waking the worker without polling:** the enqueuing route POSTs `/internal/analysis/kick` (HMAC) in `after()`. The worker drains with `FOR UPDATE SKIP LOCKED` until nothing is claimable, reads `min("runAt")` while Neon is still awake, and arms one timer; an idle worker sends no query. Recurring work is future-dated rows planned by the daily `DAILY_PLAN` (no hourly tick, no 30-minute safety sweep). A worker that polled every few seconds would keep the compute awake all month (720 h × 0.25 CU = 180 CU-h against the Free plan's 100).
@@ -365,7 +367,7 @@ Scanning per-ply rows for this is what made `MoveEval` attractive. Instead, the 
   - The admin feed reads `(category, at DESC)`. Kept 400 days.
 - **`WebhookEvent (provider, eventId)`:**
   - The **first** statement of each webhook is `INSERT … ON CONFLICT DO NOTHING`; a conflict returns 200 with no work done.
-  - `eventTime` (Dodo's timestamp) feeds `User.subscriptionSourceAt` for the billing compare-and-set (audit-db DB-07).
+  - `eventTime` (the payment provider's timestamp) feeds `User.subscriptionSourceAt` for the billing compare-and-set (audit-db DB-07).
   - The payload is nulled after 7 days and the row deleted after 30.
 - **`IdempotencyKey`:** `"<userRef>:<scope>:<Idempotency-Key>"` → stored status and response, kept 24 h. Used by `POST /api/games`, challenges, shares and checkout. It replaces `Game.clientKey` (inv-play-b), which would put a mostly-NULL unique index on the largest table.
 - **`RateLimitBucket`:** `UNLOGGED`, one upsert per check, **only for windows ≤ 60 s** (bursts: lookup, search, username availability, coach bursts, `bot-checkpoint`). Hour- and day-long windows (contact 5/h, reports 20/day, shares, exports, avatar, review batch, push test) are **durable**: counted from the route's own source rows or kept in the LOGGED `RateLimitWindow (key, count, resetAt)`, because Neon empties unlogged tables at every scale-to-zero (api-perf AP-11). The Resend daily budget is counted from `notifications` (feasibility F-NEON-3). The limiter's spec carries `store: "burst" | "durable"`; a `windowSec > 300` with `burst` fails at module load. Never on hot paths.
@@ -396,11 +398,11 @@ Scanning per-ply rows for this is what made `MoveEval` attractive. Instead, the 
 
 - **No soft delete for users.** Delete account (`V4DeleteAccount`) runs `lib/services/account-deletion.ts`, which is also called by the Clerk `user.deleted` webhook.
 - **One transaction:**
-  1. Write `TrialLedger` (if a trial was ever used) and `AccountDeletion` (the outbox: hashes, `clerkUserId`, the Dodo subscription id and the still-encrypted Lichess token).
+  1. Write `TrialLedger` (if a trial was ever used) and `AccountDeletion` (the outbox: hashes, `clerkUserId`, the payment-provider subscription id and the still-encrypted Lichess token).
   2. Anonymise shared rows: `UPDATE games SET "whiteName" = 'Deleted player' WHERE "whitePlayerId" = $u` (and the same for black), using `games_white_player_idx` / `games_black_player_idx`; `UPDATE tournament_participants SET "displayName" = 'Deleted player' WHERE "userId" = $u`.
   3. Delete REVIEW shares, and imported games where this user is the only player.
   4. `DELETE FROM users WHERE id = $u`. The foreign keys do the rest (§6).
-- **After commit, the `ACCOUNT_PURGE` job** cancels Dodo, revokes the Lichess token, deletes the R2 avatars and exports, deletes the Clerk user, deletes the PostHog person and sends the confirmation, retrying each step (inv-acct §3.8).
+- **After commit, the `ACCOUNT_PURGE` job** cancels the payment provider, revokes the Lichess token, deletes the R2 avatars and exports, deletes the Clerk user, deletes the PostHog person and sends the confirmation, retrying each step (inv-acct §3.8).
 - **The foreign keys that make this safe ship in M10** (P10; §5.10): `games.creatorId` / `opponentId` become nullable `SetNull` (today `Cascade`, `schema:90-91`), as do `tournaments.createdByUserId` (`schema:399`) and `tournament_participants.userId`.
 - **Soft "hide" flags that remain:** `Mistake.hiddenAt` (removed from the bank), `Share.revokedAt`, and `isActive` / `isVisible` on catalogue rows. `User.isActive = false` is suspension, and `resolveUser` / `requireMember` must check it (audit-db §3.2).
 - **Lapsed members** keep their data for 12 months (§10.4).
@@ -451,7 +453,7 @@ Existing enums are unchanged except `GameStatus`. Values are listed in declarati
 | `EvalSource` | ENGINE, LICHESS, MIXED | `game_analyses` | M3 |
 | `ShareKind` | POSITION, REVIEW | `shares` | M3 |
 | `ComparisonStatus` | FACTS_READY, NARRATING, READY, FAILED | `legend_comparisons` | M3 |
-| `JobKind` | CR-11 ledger: M3 `ANALYZE_GAME REVIEW_TEXT LEGEND_COMPARE IMPORT_SYNC IMPORT_PURGE RECOMPUTE_WEAKNESS EXPORT_BUILD ACCOUNT_PURGE DODO_CUSTOMER_SYNC HOUSEKEEPING DAILY_PLAN`; m5a `EXTRACT_MISTAKES`; m10a `MILESTONES_EVALUATE NOTIFY_DISPATCH NOTIFY_REMINDERS NOTIFY_WEEKLY MEMBERSHIP_PAUSE_EDGE R2_SWEEP`; m12a `TOURNAMENT_STARTING`; m13a `BACKUP` (or `text` + zod, §3.5) | `jobs` | M3 + later files |
+| `JobKind` | CR-11 ledger: M3 `ANALYZE_GAME REVIEW_TEXT LEGEND_COMPARE IMPORT_SYNC IMPORT_PURGE RECOMPUTE_WEAKNESS EXPORT_BUILD ACCOUNT_PURGE BILLING_CUSTOMER_SYNC HOUSEKEEPING DAILY_PLAN`; m5a `EXTRACT_MISTAKES`; m10a `MILESTONES_EVALUATE NOTIFY_DISPATCH NOTIFY_REMINDERS NOTIFY_WEEKLY MEMBERSHIP_PAUSE_EDGE R2_SWEEP`; m12a `TOURNAMENT_STARTING`; m13a `BACKUP` (or `text` + zod, §3.5) | `jobs` | M3 + later files |
 | `JobStatus` | QUEUED, RUNNING, DONE, FAILED, CANCELLED, WAITING | `jobs` | M3 |
 | `ChessProvider` | CHESSCOM, LICHESS | `linked_accounts`, `import_cursors` | M4 |
 | `LinkStatus` | ACTIVE, ERROR, RELINK_REQUIRED | `linked_accounts.status` | M4 |
@@ -564,7 +566,7 @@ Fixes the billing races (audit-db DB-07), adds webhook idempotency and the trial
 **New models:**
 
 ```prisma
-/// M1. Webhook idempotency + short-lived debug copy (Dodo, Clerk).
+/// M1. Webhook idempotency + short-lived debug copy (the payment provider, Clerk).
 model WebhookEvent {
   provider    String    @db.VarChar(16)
   eventId     String    @db.VarChar(100)
@@ -652,7 +654,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS matchmaking_queue_one_searching ON matchmaking
 
 | Index | Columns / predicate | Query it serves |
 |---|---|---|
-| `webhook_events_pkey` | `(provider, eventId)` | The first statement of `app/api/webhook/dodo-payments/route.ts` and the new `/api/webhook/clerk`: `INSERT … ON CONFLICT DO NOTHING RETURNING 1`. No row returned means a redelivery, answered 200 with no work |
+| `webhook_events_pkey` | `(provider, eventId)` | The first statement of `app/api/webhook/billing/route.ts` and the new `/api/webhook/clerk`: `INSERT … ON CONFLICT DO NOTHING RETURNING 1`. No row returned means a redelivery, answered 200 with no work |
 | `trial_ledger_pkey` | `emailHash` | `isTrialEligible` (`apps/web/lib/billing/trial-rules.ts:22`) at checkout: `SELECT 1 FROM trial_ledger WHERE "emailHash" = $1 OR "handleHashes" && $2`. The table holds one row per trial ever started, so the array check is a sequential scan of a tiny table |
 | `idempotency_keys_pkey` | `key` | Create endpoints: `INSERT … ON CONFLICT DO NOTHING`; on conflict, compare `requestHash` and replay `response` |
 | `rate_limit_buckets_pkey` | `key` | One upsert per check: `INSERT … ON CONFLICT (key) DO UPDATE SET count = CASE WHEN b."resetAt" < now() THEN 1 ELSE b.count + 1 END, "resetAt" = CASE … END RETURNING count, "resetAt"` |
@@ -1803,14 +1805,14 @@ model UserBlock {
   @@map("user_blocks")
 }
 
-/// Phase 9. Deletion outbox for external clean-up (Dodo cancel, Clerk delete, Lichess revoke, R2, PostHog). No PII.
+/// Phase 9. Deletion outbox for external clean-up (the payment provider cancel, Clerk delete, Lichess revoke, R2, PostHog). No PII.
 model AccountDeletion {
   id                 String    @id @default(cuid())
   userRefHash        String    @db.Char(64)
   emailHash          String    @db.Char(64)
   /// Needed to call Clerk; nulled when the step completes.
   clerkUserId        String?   @db.VarChar(64)
-  dodoSubscriptionId String?   @db.VarChar(64)
+  billingSubscriptionId String?   @db.VarChar(64)
   /// Lichess token copied (still encrypted) so it can be revoked after the row is gone; nulled after use.
   lichessTokenEnc    Bytes?
   steps              Json      @default("{}")
@@ -1878,7 +1880,7 @@ Each `DROP` and `ADD` pair runs in one statement, so there is no window without 
 
 | Step | When | Content | Reversible? |
 |---|---|---|---|
-| **C1** | After M2 has been stable for one release | Drop the 14 duplicate indexes (audit-db §13.1: `users_{googleId,email,code,referenceId,dodoCustomerId}_idx`, `games_referenceId_idx`, `user_stats_{userId,referenceId}_idx`, `chess_com_profiles_{userId,chessComHandle,referenceId}_idx`, `chess_positions_referenceId_idx`, `legends_name_idx`, `tournaments_referenceId_idx`). Drop the low-value ones: `openings_name_idx` (344 KB, 0 scans), `users_subscriptionStatus_idx`, `games_status_idx`, `games_expiresAt_idx`, `chess_positions_{featured,isActive}_idx`, `tournament_participants_tournamentId_points_idx`. **Replace** the full `games_{chessPositionId,openingId,winnerId,tournamentId}_idx` with the partial ones in `schema.target.raw.sql`, created first. Script B10 strips `gameData.moveHistory` and `traceContext`. Remove the `@@index` lines (`schema:58-63, 99-104, 123-124, 166-168, 222-225, 271, 297, 406, 431`) | Indexes can be recreated; the stripped JSON keys are kept in the pre-C1 dump |
+| **C1** | After M2 has been stable for one release | Drop the 14 duplicate indexes (audit-db §13.1: `users_{googleId,email,code,referenceId,billingCustomerId}_idx`, `games_referenceId_idx`, `user_stats_{userId,referenceId}_idx`, `chess_com_profiles_{userId,chessComHandle,referenceId}_idx`, `chess_positions_referenceId_idx`, `legends_name_idx`, `tournaments_referenceId_idx`). Drop the low-value ones: `openings_name_idx` (344 KB, 0 scans), `users_subscriptionStatus_idx`, `games_status_idx`, `games_expiresAt_idx`, `chess_positions_{featured,isActive}_idx`, `tournament_participants_tournamentId_points_idx`. **Replace** the full `games_{chessPositionId,openingId,winnerId,tournamentId}_idx` with the partial ones in `schema.target.raw.sql`, created first. Script B10 strips `gameData.moveHistory` and `traceContext`. Remove the `@@index` lines (`schema:58-63, 99-104, 123-124, 166-168, 222-225, 271, 297, 406, 431`) | Indexes can be recreated; the stripped JSON keys are kept in the pre-C1 dump |
 | **C2** | After the socket-server queue ships (inv-play-a §2.3) | `DROP TABLE matchmaking_queue`, `DROP TYPE "MatchmakingStatus"`; remove `/api/matchmaking/*` | From the dump |
 | **C3** | (merged into M9) | — | — |
 | **C4** | One release after stats read `game_players` and links read `linked_accounts` | `DROP TABLE user_stats, chess_com_profiles` | From the dump |
@@ -1959,7 +1961,7 @@ Measured effect of C1 on `games`: index bytes per row fall from **269 to 159 B**
 | Reports they filed | kept, reporter null | SetNull |
 | Audit log, consent records, webhook events | kept (no PII; ids only) | No FK |
 | Trial used | kept as a hash | `TrialLedger` |
-| Clerk user, Dodo subscription, Lichess token, R2 avatar and exports, PostHog person | removed after commit, with retries | `AccountDeletion` outbox + `ACCOUNT_PURGE` job |
+| Clerk user, payment-provider subscription, Lichess token, R2 avatar and exports, PostHog person | removed after commit, with retries | `AccountDeletion` outbox + `ACCOUNT_PURGE` job |
 | Backups | cleared within the R2 backup retention (14 daily + 8 weekly, audit-db §15) | The `V4DeleteAccount` copy says "within 30 days"; 8 weekly copies is 56 days, so the copy or the retention must change (O9) |
 
 ---
@@ -2079,7 +2081,7 @@ The pre-check before streaming is a PK read of today's row. The caps come from `
 | Games archive (`V3GamesArchive`, `V4ProfileGames`) | `GET /api/me/games?cursor=` | 1 keyset query of `game_players` (31) ⋈ games; counts by `GROUP BY source` | `game_players_userId_endedAt_gameId_idx` |
 | Profile overview (`V4Profile`, `V4ProfileStats`) | RSC, `unstable_cache` with the tag `player:<id>` | ratings (PK), last 90 days of `game_players` aggregates, latest weakness strengths | PKs + main index |
 | Connected accounts (`V4SettingsConnected*`) | RSC + `GET /api/accounts` (fallback poll while SYNCING, ETag) | 1 read of `linked_accounts` | unique `(userId, provider)` |
-| Membership (`V4Membership*`) | `GET /api/me` | 0 extra (entitlement columns are on the user row; Dodo only on `POST /api/billing/refresh`) | — |
+| Membership (`V4Membership*`) | `GET /api/me` | 0 extra (entitlement columns are on the user row; the payment provider only on `POST /api/billing/refresh`) | — |
 | Coach (`V3Coach*`) | `POST /api/coach/messages` (SSE) | usage PK read; thread find-or-create; last 20 messages; insert question + placeholder (partial unique); at the end, update the answer + usage upsert | §5.8 |
 | Tournament arena (`V4TournamentLive`) | RSC + socket deltas | standings top 100 + viewer rank | rank index |
 | Public catalogues (legends, openings, positions, how we grade) | ISR / `unstable_cache` with tags | **0 per request** (revalidated by admin writes) | — |
@@ -2448,7 +2450,7 @@ Each destructive step is marked **[confirm]** and needs the owner's explicit yes
    - Check that `SELECT migration_name, finished_at, rolled_back_at FROM _prisma_migrations ORDER BY 1` on the old database lists the same 17 names as `apps/web/prisma/migrations/`, none rolled back.
    - Run `prisma migrate diff --from-url "$OLD_DIRECT_URL" --to-migrations prisma/migrations --shadow-database-url <local docker> --exit-code`. Any drift: **stop**. Do not "fix" it with `migrate dev`; that is the 2026-03-08 failure.
 2. **Sizing, read-only.** Run audit-db Appendix A queries 1–7: table sizes, `moveHistory` sizes, explanation sizes, stale games, duplicate SEARCHING rows, bot share and checkmates missing their last move.
-3. **Freeze.** Turn on maintenance mode on the old site (writes stop) in a low-traffic window. Dodo webhooks that arrive meanwhile are replayed in step 10.
+3. **Freeze.** Turn on maintenance mode on the old site (writes stop) in a low-traffic window. Payment-provider webhooks that arrive meanwhile are replayed in step 10.
 4. **Full backup.** `pg_dump -Fc --no-owner "$OLD_DIRECT_URL" > old-full-$(date +%F).dump`, copied to R2 and a laptop. It replaces `/tmp/chess_battle_data_fixed.sql` as the recovery dump in CLAUDE.md.
 5. **Data-only dump.** `pg_dump -Fc --data-only --no-owner --no-privileges --exclude-table-data=_prisma_migrations --exclude-table-data=matchmaking_queue "$OLD_DIRECT_URL" > old-data.dump`. `pg_dump` orders table data by foreign-key dependency, and a data-only dump includes the `setval` for each sequence.
 6. **Target check.**
@@ -2464,8 +2466,8 @@ Each destructive step is marked **[confirm]** and needs the owner's explicit yes
 9. **Upgrade.** `prisma migrate deploy` for M1 (and anything else merged by then), then B9, B6 and B3.
 10. **Cut over.**
     - Point the Vercel `replay-chess` production env `DATABASE_URL` / `DIRECT_URL` at the new branch, using the runtime role `replay_app` (audit-db §5.4).
-    - Point the Dodo live webhook at the new deployment.
-    - Replay the webhooks missed in the freeze window (Dodo dashboard resend). Alternatively, run a one-off script that calls `applySubscriptionSnapshot` for every user with a `subscriptionId`, rate-limited.
+    - Point the payment-provider live webhook at the new deployment.
+    - Replay the webhooks missed in the freeze window (payment-provider dashboard resend). Alternatively, run a one-off script that calls `applySubscriptionSnapshot` for every user with a `subscriptionId`, rate-limited.
 11. **Clerk.** The new production Clerk instance (replaychess007) issues new user ids, while `users.googleId` holds the old instance's ids. Two options:
     - **(a)** Relink on first sign-in by verified email. This already exists (`apps/web/app/api/user/sync/route.ts:56-79`). Add an `audit_logs` row per relink, and email users that the site moved.
     - **(b)** Bulk-import users into the new Clerk with `externalId = referenceId`, then rewrite `googleId` by script.
@@ -2486,7 +2488,7 @@ Each destructive step is marked **[confirm]** and needs the owner's explicit yes
 | `tournaments`, `tournament_participants` | the same + `tournament_positions` | yes | B7 |
 | `matchmaking_queue` | — | **no** (ephemeral) | — |
 | `_prisma_migrations` | — | **no** (the target has its own, identical names) | — |
-| Dodo customers and subscriptions | unchanged (the same Dodo account, live mode) | — | Webhook URL moved; replay the gap |
+| Payment-provider customers and subscriptions | unchanged (the same payment-provider account, live mode) | — | Webhook URL moved; replay the gap |
 | Clerk users | new instance | — | Relink by email (step 11) |
 | R2 media (`media.playchess.tech`) | unchanged | — | — |
 
@@ -2549,7 +2551,7 @@ Each persona puts a v3 board in its designed state with real data. Personas sign
 - Challenges OPEN and EXPIRED.
 - A POSITION share and a REVIEW share.
 
-**Seeded billing state is fake.** `sub_seed_*` ids are not in Dodo test mode. Persona pages read the DB (`GET /api/subscription` is DB-first, inv-pub §1.5), but "Refresh", the customer portal and plan switch fail for them. Billing flows are tested with the E2E users and real Dodo test-mode subscriptions.
+**Seeded billing state is fake.** `sub_seed_*` ids are not in payment-provider sandbox. Persona pages read the DB (`GET /api/subscription` is DB-first, inv-pub §1.5), but "Refresh", the customer portal and plan switch fail for them. Billing flows are tested with the E2E users and real payment-provider sandbox subscriptions.
 
 ### 13.5 Fixtures
 

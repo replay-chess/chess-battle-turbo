@@ -245,13 +245,11 @@ chess-battle-turbo/
 | `NEXT_PUBLIC_SENTRY_DSN` | Sentry DSN for error tracking |
 | `SENTRY_AUTH_TOKEN` | Sentry auth token (build-time, for source maps) |
 | `SCRAPER_API_KEY` | API key for `/api/scraper/*` routes |
-| `DODO_PAYMENTS_API_KEY` | Dodo Payments API key (billing) |
-| `DODO_PAYMENTS_ENVIRONMENT` | `test_mode` or `live_mode` |
-| `DODO_PAYMENTS_WEBHOOK_KEY` | Signing secret for `/api/webhook/dodo-payments` |
-| `DODO_PAYMENTS_RETURN_URL` | Where Dodo sends users after checkout (e.g. `https://www.playchess.tech/pricing?checkout=success`) |
-| `DODO_PRODUCT_ID_MONTHLY` | Player plan, $4.99/month. Create with `pnpm --filter web dodo:setup-products` |
-| `DODO_PRODUCT_ID_YEARLY` | Player plan, $50/year. Create with `pnpm --filter web dodo:setup-products` |
-| `DODO_LEGACY_PLAYER_PRODUCT_ID` | Original $8/month product, kept so existing subscribers stay active |
+| `POLAR_ACCESS_TOKEN` | Polar organization access token (billing, server only) |
+| `POLAR_SERVER` | `sandbox` everywhere except production, where it must be `production` |
+| `POLAR_WEBHOOK_SECRET` | Secret of the Polar webhook endpoint for `/api/webhook/billing` (`POLAR_WEBHOOK_SECRET_PREVIOUS` during a rotation) |
+| `POLAR_PRODUCT_ID_MONTHLY` / `POLAR_PRODUCT_ID_YEARLY` / `POLAR_PRODUCT_ID_LIFETIME` | The three products ($5/month, $50/year, $200 once). Create with `apps/web/scripts/billing/polar-setup.ts` |
+| `BILLING_RETURN_ORIGIN` | Only its origin is used: checkout returns to an allowlisted app path on that origin |
 | `BILLING_PAYWALL` | `on` (default) requires an active Player plan to play; `off` lets every signed-in user play. See [Billing & paywall](#billing--paywall) |
 
 ### `apps/web-socket/.env`
@@ -287,43 +285,44 @@ Enums: `GameStatus`, `GameResult`, `MatchmakingStatus`, `TransactionType`, `Tran
 
 ## Billing & paywall
 
-ReplayChess is pay-to-play: signed-in users need an active **Player** plan ($4.99/month or $50/year, billed through [Dodo Payments](https://dodopayments.com)) to create or join games. The catalog lives in `apps/web/lib/billing/plans.ts`; the pricing page is `apps/web/app/(marketing)/pricing`.
+ReplayChess is pay-to-play: signed-in users need an active **Player** membership to create or join games: US$5/month, US$50/year (save 17%), or US$200 once for lifetime access. Prices include tax. Payments run through [Polar](https://polar.sh), the merchant of record. The catalogue lives in `apps/web/lib/billing/plans.ts`; the pricing page is `apps/web/app/(marketing)/pricing`. Every purchase comes with a 15-day money-back guarantee (`docs/runbooks/billing.md`).
+
+The billing module is provider-neutral: the rest of the app talks to the interface in `apps/web/lib/billing/providers/types.ts` through `billingProvider()` (`providers/index.ts`), and only `apps/web/lib/billing/providers/polar/` knows Polar's API (pinned to API version `2027-01`). Copy that names the provider reads `BILLING_PROVIDER_INFO.displayName` / `.legalName`.
 
 ### Products
 
-Create the two subscription products once per Dodo environment and copy the printed IDs into your env:
+Create the three products once per Polar organization (sandbox, then production) and copy the printed IDs into your env:
 
 ```bash
-pnpm --filter web dodo:setup-products            # test mode
-pnpm --filter web dodo:setup-products -- --live  # live mode
+pnpm --filter web tsx scripts/billing/polar-setup.ts   # sandbox organization by default
 ```
-
-The script is idempotent: it reuses products whose `metadata.replaychess_plan` matches instead of creating duplicates.
 
 ### Environment variables
 
 | Variable | Purpose |
 |---|---|
-| `DODO_PAYMENTS_API_KEY` | Server-side API key |
-| `DODO_PAYMENTS_ENVIRONMENT` | `test_mode` or `live_mode` |
-| `DODO_PAYMENTS_WEBHOOK_KEY` | Signing secret for `POST /api/webhook/dodo-payments` |
-| `DODO_PAYMENTS_RETURN_URL` | Only its origin is used; checkout returns to an allowlisted app path on that origin (`lib/billing/return-url.ts`) |
-| `DODO_PRODUCT_ID_MONTHLY` / `DODO_PRODUCT_ID_YEARLY` | Player plan products from `dodo:setup-products` |
-| `DODO_LEGACY_PLAYER_PRODUCT_ID` | The original $8/month product, so existing subscribers stay entitled |
-| `BILLING_PAYWALL` | `on` (default) enforces the gate; `off` is the kill switch, useful while products are being configured and in CI |
+| `POLAR_ACCESS_TOKEN` | Organization access token (minimal scopes) |
+| `POLAR_SERVER` | `sandbox` or `production`; must match the app env (a mismatch answers `503 not_configured`) |
+| `POLAR_WEBHOOK_SECRET` | Secret of the webhook endpoint for `POST /api/webhook/billing` |
+| `POLAR_WEBHOOK_SECRET_PREVIOUS` | Optional: the previous secret, still accepted during a rotation |
+| `POLAR_PRODUCT_ID_MONTHLY` / `POLAR_PRODUCT_ID_YEARLY` / `POLAR_PRODUCT_ID_LIFETIME` | The catalogue's products |
+| `POLAR_API_BASE_URL` | Test builds only: the local fake (`e2e/mocks/polar`); refused anywhere else |
+| `BILLING_RETURN_ORIGIN` | Only its origin is used; checkout returns to an allowlisted app path on that origin (`lib/billing/return-url.ts`) |
+| `BILLING_PAYWALL` | `on` (default) enforces the gate; `off` is the kill switch, useful while products are being configured, during a provider outage, and in CI |
 
 ### Entitlement
 
-Subscription state is persisted on the `users` row (`plan`, `planInterval`, `subscriptionId`, `subscriptionStatus`, `subscriptionProductId`, `currentPeriodEnd`, `cancelAtPeriodEnd`, `subscriptionUpdatedAt`, plus `dodoCustomerId`) and is only written through `apps/web/lib/billing/entitlement.ts`. Two sources keep it fresh:
+Membership state is persisted on the `users` row (`plan`, `planInterval`, `subscriptionId`, `subscriptionStatus`, `subscriptionProductId`, `currentPeriodEnd`, `cancelAtPeriodEnd`, `subscriptionSourceAt`, plus `billingProvider`, `billingCustomerId` and the raw `providerSubscriptionStatus`) and is only written through `apps/web/lib/billing/entitlement.ts`. A provider object is matched to a member by the customer's external id (our user ref, set by our checkout), then by `billingCustomerId`; never by email. Every write is a compare-and-set on the provider object's own modification time, so stale, duplicate and out-of-order deliveries are harmless. Sources:
 
-- **Webhook** — `POST /api/webhook/dodo-payments` (signature verified by `@dodopayments/nextjs`). Every `subscription.*` event carries the full subscription and is applied as a snapshot; `shouldApplySnapshot` in `lib/billing/entitlement-rules.ts` ignores stale or out-of-order deliveries, so redeliveries are safe. `payment.succeeded` links the Dodo customer ID to the user by email.
-- **API** — `GET /api/subscription` re-reads the subscription from Dodo, persists it, and returns the client summary: `{ entitled, plan, planKey, interval, priceCents, status, subscriptionId, currentPeriodEnd, cancelAtPeriodEnd, customerId?, paywall, subscription? }`.
+- **Webhook**: `POST /api/webhook/billing`. The adapter verifies the Standard Webhooks signature on the raw body before any database statement; the event is claimed once by its `webhook-id` and applied by `lib/billing/webhook-apply.ts`. Unknown event types answer `200 ignored`.
+- **Activation**: after checkout the provider returns to `/checkout/activating` (or `/onboarding/activating`) with `checkout_id`; the server reads that checkout (only when it belongs to the viewer) and applies the subscription or order.
+- **Refresh and reconcile**: `POST /api/billing/refresh` re-reads the viewer's own subscription; the daily cron task `membership-reconcile` re-reads up to 50 members a day.
 
-The rules (`lib/billing/entitlement-rules.ts`, pure and unit-tested) are:
+A lifetime purchase is stored in the same columns (`active`, no period end, `planInterval = lifetime`), so every rule reads it as entitled. The rules (`lib/billing/entitlement-rules.ts`, pure and unit-tested) are:
 
 - `active` → entitled.
-- `on_hold`, `past_due` → entitled until `currentPeriodEnd` (the customer keeps the time they paid for).
-- `cancelled` → entitled until `currentPeriodEnd` only when `cancelAtPeriodEnd` is true (a period-end cancellation). An immediate cancellation is not entitled.
+- `on_hold`, `past_due` → entitled until `currentPeriodEnd`; a past-due period is capped at 7 days of grace.
+- `cancelled` → entitled until `currentPeriodEnd` only when `cancelAtPeriodEnd` is true (a period-end cancellation). An immediate cancellation or a full refund is not entitled.
 - `pending`, `paused`, `expired`, `failed`, or no subscription → not entitled.
 
 ### The 402 contract
@@ -341,18 +340,17 @@ The client treats `code: "subscription_required"` as a redirect to `upgradeUrl`.
 
 ### Checkout
 
-`POST /api/checkout` with `{ plan: "monthly" | "yearly", returnPath?, theme? }` creates a Dodo checkout session and returns `{ checkoutUrl, sessionId }` (`401` signed out, `409 already_subscribed`, `503` when the product env var is missing). `returnPath` must be an app path on the allowlist in `lib/billing/return-url.ts`; anything else falls back to `/pricing`. Every checkout returns through `/pricing?redirect_url=<gated path>` (the homepage uses `/play`) so one page owns the activation polling: Dodo appends `checkout=success`, the pricing page polls `GET /api/subscription` until the plan is active, then sends the user on to `redirect_url`. A `409 payment_update_required` is returned when the customer has an on-hold or past-due subscription; the client sends them to `/api/customer-portal` to update the card instead of creating a second subscription.
+`POST /api/checkout` with `{ plan: "monthly" | "yearly" | "lifetime", source, … }` (`packages/contracts/src/http/billing.ts`) creates a provider checkout for the viewer (the customer's external id is their user ref) and returns the checkout page URL (`401` signed out, `409 already_subscribed`, `503 not_configured` when the provider or a product id is missing). A lifetime member cannot check out again; a subscriber may buy only lifetime, and their subscription is then cancelled at once with a pro-rata refund of the unused part of the latest charge. The success URL is an allowlisted activating path with `checkout_id={CHECKOUT_ID}`; a declined card stays on the provider's page. A `402 payment_update_required` is returned when the member has an on-hold or past-due subscription; the client sends them to the customer portal to update the card instead of buying twice.
 
-### Applying the migration
+### Applying the migrations
 
-The entitlement columns ship as an additive migration (`prisma/migrations/20260910000000_add_subscription_entitlement`). Apply it with one of:
+The billing columns ship as additive migrations under `packages/db/prisma/migrations/` (the latest: `20261223100000_billing_neutral`, `20261223100100_billing_job_kind`). Apply them with:
 
 ```bash
 pnpm --filter web prisma:migrate:deploy   # prisma migrate deploy: records the migration, never resets
-pnpm --filter web exec prisma db push     # additive push when migration history is out of sync
 ```
 
-**Never run `prisma migrate dev` against a shared database.** It resets the schema when it detects drift and will destroy data (see `CLAUDE.md`).
+**Never run `prisma migrate dev` against a shared database, and never `prisma db push`.** `migrate dev` resets the schema when it detects drift and will destroy data (see `CLAUDE.md`).
 
 ### Testing
 
