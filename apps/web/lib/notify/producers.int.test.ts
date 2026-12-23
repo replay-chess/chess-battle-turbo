@@ -160,7 +160,7 @@ describe("P10 web producers (Postgres)", { skip: TEST_URL ? false : "TEST_DATABA
     assert.equal(row!.kind, "TRIAL_ENDING");
     assert.match(row!.dedupeKey, new RegExp(`^trial_ending:${m.ref}:\\d{4}-\\d{2}-\\d{2}$`));
     assert.match(row!.title, /^Your trial ends on \d{1,2} \w{3} \d{4}$/);
-    assert.match(row!.body, /we charge \$4\.99 for Coaching unless you cancel/);
+    assert.match(row!.body, /we charge \$5 for Coaching unless you cancel/);
     assert.deepEqual([row!.pushStatus, row!.emailStatus], ["PENDING", "PENDING"]);
     assert.equal(await drainAt(row!.runAt), 1);
     assert.deepEqual(kicks, [{ runAt: row!.runAt.toISOString(), reason: "notify" }]);

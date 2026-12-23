@@ -131,6 +131,8 @@ describe("M5 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
       "NOTIFY_WEEKLY",
       "MEMBERSHIP_PAUSE_EDGE",
       "R2_SWEEP",
+      // The billing provider move (20261223100100_billing_job_kind).
+      "BILLING_CUSTOMER_SYNC",
     ]);
   });
 
