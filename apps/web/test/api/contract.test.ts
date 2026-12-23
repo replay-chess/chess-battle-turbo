@@ -35,7 +35,9 @@ const OPENINGS = [
   opening: { findMany: async () => OPENINGS },
   user: { findUnique: async () => null },
   $queryRaw: async () => [{ "?column?": 1 }],
-  $queryRawUnsafe: async () => [{ count: 1, resetAt: new Date(Date.now() + 60_000) }],
+  // One row for every raw statement: a rate-limit bucket, and a webhook claim this delivery owns (lib/webhooks/record.ts
+  // reads `claimed`; a row without it is another attempt in flight, answered 503).
+  $queryRawUnsafe: async () => [{ count: 1, resetAt: new Date(Date.now() + 60_000), claimed: true, status: null }],
   $executeRawUnsafe: async () => 1,
 };
 // P10: a key ring (the socket's internal token compares the whole string, as before) that also holds the worker's `wk`
