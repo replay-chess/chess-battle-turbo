@@ -267,6 +267,10 @@ export interface BillingProvider {
   /** The customer whose external id is `customerRef`, or null. */
   findCustomerByRef(customerRef: string, options?: CallOptions): Promise<string | null>;
   updateCustomerEmail(customerId: string, email: string): Promise<void>;
+  /** Account deletion (M5): delete the customer and anonymise its personal data at the provider, which also ends its
+   *  live subscriptions and frees its email and external id for a later sign-up. Idempotent: an unknown or already
+   *  deleted customer is done. */
+  deleteCustomer(customerId: string): Promise<void>;
 
   // subscriptions
   listSubscriptions(customerId: string, options?: CallOptions): Promise<SubscriptionSnapshot[]>;

@@ -423,6 +423,17 @@ async function api(req: IncomingMessage, res: ServerResponse, p: string, url: UR
       send(ctx, `customer:${c.id}`, c.id, [{ type: "customer.updated", data: customerJson(c) }]);
       return sendJson(res, 200, customerJson(c));
     }
+    if (method === "DELETE") {
+      // As the sandbox (2026-12-24): live subscriptions end, the customer is gone (a repeat is 404) and its email and
+      // external id are free again. `anonymize` only changes what Polar keeps on old orders, which the fake does not model.
+      for (const s of state.subscriptionsOf(c.id)) if (s.status !== "canceled") send(ctx, `revoke:${s.id}`, s.customer_id, revoke(state, s));
+      const gone = customerJson(c);
+      state.customers.delete(c.id);
+      send(ctx, `customer:${c.id}`, c.id, [{ type: "customer.deleted", data: gone }]);
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
   }
 
   // subscriptions

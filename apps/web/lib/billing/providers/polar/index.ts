@@ -9,6 +9,8 @@
 //   ordersOfCheckout      GET  /v1/orders/?checkout_id=
 //   findCustomerByRef     GET  /v1/customers/external/{ref}
 //   updateCustomerEmail   PATCH /v1/customers/{id} {email}
+//   deleteCustomer        DELETE /v1/customers/{id}?anonymize=true (204; 404 = already gone; sandbox-checked 2026-12-24:
+//                                                      email and external id are free again afterwards)
 //   listSubscriptions     GET  /v1/subscriptions/?customer_id=&limit=100
 //   retrieveSubscription  GET  /v1/subscriptions/{id}
 //   scheduleCancel        PATCH {cancel_at_period_end:true, customer_cancellation_reason, customer_cancellation_comment}
@@ -130,6 +132,15 @@ export function createPolarProviderFromConfig(config: PolarConfig, fetchImpl?: t
     },
     async updateCustomerEmail(customerId, email) {
       await http.request("PATCH", `/v1/customers/${encodeURIComponent(customerId)}`, { body: { email } });
+    },
+    async deleteCustomer(customerId) {
+      try {
+        await http.request("DELETE", `/v1/customers/${encodeURIComponent(customerId)}`, { query: { anonymize: "true" }, expect: "none" });
+      } catch (err) {
+        // Already deleted (or never existed): nothing personal is left at the provider. Idempotent by design.
+        if (err instanceof BillingProviderError && err.kind === "not_found") return;
+        throw err;
+      }
     },
 
     async listSubscriptions(customerId, options) {

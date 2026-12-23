@@ -116,6 +116,14 @@ export function createMemoryProvider(opts: { now?: Date; products?: Partial<Reco
       const c = state.customers.get(customerId);
       if (c) c.email = email;
     },
+    async deleteCustomer(customerId) {
+      record("deleteCustomer", customerId);
+      if (!state.customers.delete(customerId)) return;
+      const at = stamp();
+      for (const s of state.subscriptions.values()) {
+        if (s.customerId === customerId && s.status !== "cancelled" && s.status !== "expired") put(s, { status: "cancelled", providerStatus: "canceled", cancelAtPeriodEnd: false, endedAt: at, currentPeriodEnd: at });
+      }
+    },
     async listSubscriptions(customerId) {
       record("listSubscriptions", customerId);
       return [...state.subscriptions.values()].filter((s) => s.customerId === customerId);
