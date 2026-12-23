@@ -6,9 +6,10 @@
  * Needs the app's billing env (the provider adapter's token with the refund scope) and DATABASE_URL (read only, plus
  * nothing written here: the provider's refund webhook ends the access and records the one money-back per person).
  * Eligible when: the member's FIRST paid charge (> 0: a subscription's first charge after the trial or without one, or
- * the lifetime purchase) is at most MONEY_BACK_DAYS old, it is not refunded yet, and neither the member's row nor the
- * trial ledger (email hash, survives account deletion) records a money-back. The refund is that charge, in full, with
- * the reason `guarantee`. Prints ids, amounts and the decision only (no names or emails).
+ * the lifetime purchase) is at most MONEY_BACK_DAYS old, and neither the member's row nor the trial ledger (email hash,
+ * survives account deletion) records a money-back. The refund is the member's money back in full: whatever is still
+ * refundable of every paid charge since that first one (a subscription charge, a lifetime purchase, an upgrade
+ * charge), each with the reason `guarantee`. Prints ids, amounts and the decision only (no names or emails).
  */
 import * as nodeModule from "node:module";
 import { MONEY_BACK_DAYS } from "../../lib/billing/copy";
@@ -22,7 +23,7 @@ nodeModule.registerHooks({
 const DAY_MS = 86_400_000;
 
 export type Eligibility =
-  | { ok: true; order: OrderSnapshot; amountCents: number }
+  | { ok: true; orders: { order: OrderSnapshot; amountCents: number }[] }
   | { ok: false; reason: "no_customer" | "no_paid_charge" | "outside_window" | "already_refunded" | "money_back_used" };
 
 /** Pure: the decision from the member's orders and money-back markers. */
@@ -32,8 +33,9 @@ export function guaranteeEligibility(orders: readonly OrderSnapshot[], used: boo
   const first = paid[0];
   if (!first) return { ok: false, reason: "no_paid_charge" };
   if (now.getTime() - first.createdAt.getTime() > MONEY_BACK_DAYS * DAY_MS) return { ok: false, reason: "outside_window" };
-  if (first.status === "refunded" || first.refundableCents <= 0) return { ok: false, reason: "already_refunded" };
-  return { ok: true, order: first, amountCents: first.refundableCents };
+  const open = paid.filter((o) => o.status !== "refunded" && o.refundableCents > 0).map((order) => ({ order, amountCents: order.refundableCents }));
+  if (open.length === 0) return { ok: false, reason: "already_refunded" };
+  return { ok: true, orders: open };
 }
 
 async function main(): Promise<void> {
@@ -56,10 +58,12 @@ async function main(): Promise<void> {
   const orders = await provider.listOrders(user.billingCustomerId, { limit: 100 });
   const decision = guaranteeEligibility(orders, !!user.moneyBackRefundedAt || !!ledger?.moneyBackAt, new Date());
   if (!decision.ok) return void console.log(JSON.stringify({ member: ref, eligible: false, reason: decision.reason }));
-  console.log(JSON.stringify({ member: ref, eligible: true, order: decision.order.orderId, amountCents: decision.amountCents, mode: apply ? "apply" : "dry-run" }));
+  console.log(JSON.stringify({ member: ref, eligible: true, orders: decision.orders.map((o) => ({ order: o.order.orderId, amountCents: o.amountCents })), mode: apply ? "apply" : "dry-run" }));
   if (!apply) return;
-  const { refundId } = await provider.refund(decision.order.orderId, { amountCents: decision.amountCents, reason: "guarantee", comment: "15-day money-back guarantee" });
-  console.log(JSON.stringify({ refund: refundId }));
+  for (const o of decision.orders) {
+    const { refundId } = await provider.refund(o.order.orderId, { amountCents: o.amountCents, reason: "guarantee", comment: "15-day money-back guarantee" });
+    console.log(JSON.stringify({ order: o.order.orderId, refund: refundId }));
+  }
   await prisma.$disconnect();
 }
 

@@ -14,7 +14,14 @@ const order = (over: Partial<OrderSnapshot>): OrderSnapshot => ({
 describe("15-day guarantee eligibility", () => {
   it("refunds the first paid charge in full inside 15 days", () => {
     const d = guaranteeEligibility([order({ orderId: "trial", totalCents: 0, createdAt: new Date(NOW.getTime() - 10 * DAY) }), order({})], false, NOW);
-    assert.deepEqual(d.ok && [d.order.orderId, d.amountCents], ["o1", 500]);
+    assert.deepEqual(d.ok && d.orders.map((o) => [o.order.orderId, o.amountCents]), [["o1", 500]]);
+  });
+  it("gives all the money back: every charge since the first one, what is still refundable of each", () => {
+    const d = guaranteeEligibility([
+      order({ orderId: "sub", status: "partially_refunded", refundableCents: 14, createdAt: new Date(NOW.getTime() - 2 * DAY) }),
+      order({ orderId: "life", kind: "purchase", totalCents: 20000, netCents: 20000, refundableCents: 20000, createdAt: new Date(NOW.getTime() - DAY) }),
+    ], false, NOW);
+    assert.deepEqual(d.ok && d.orders.map((o) => [o.order.orderId, o.amountCents]), [["sub", 14], ["life", 20000]]);
   });
   it("refuses outside 15 days, once used, already refunded, or without a paid charge", () => {
     assert.deepEqual(guaranteeEligibility([order({ createdAt: new Date(NOW.getTime() - 16 * DAY) })], false, NOW), { ok: false, reason: "outside_window" });

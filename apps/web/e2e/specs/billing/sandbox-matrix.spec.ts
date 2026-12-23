@@ -11,7 +11,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { Frame, Locator, Page } from "@playwright/test";
 import { withE2eDb } from "../../fixtures/db";
-import { DEVICES, clickReady, expect, expectStep, gotoStep, stage, test } from "../onboarding/_lib/p04";
+import { DEVICES, expect, expectStep, gotoStep, stage, test } from "../onboarding/_lib/p04";
 import { billingRow, expectRow, startCheckout, type BillingRow } from "./_lib/billing";
 
 test.describe.configure({ mode: "serial" });
@@ -77,16 +77,68 @@ const buyerEmail = () => `replaychess007+sbx-${RUN}-${++aliasN}@gmail.com`;
 async function payOnHostedPage(page: Page, appOrigin: string, card: string, opts: { stay?: boolean } = {}): Promise<void> {
   await page.waitForURL((url) => url.origin !== appOrigin, { timeout: 60_000 });
   await fillIfPresent(page, /^email$|email address/i, buyerEmail());
-  await (await field(page, /card number/i)).fill(card);
-  await (await field(page, /expir|MM ?\/ ?YY/i)).fill("12 / 34");
-  await (await field(page, /cvc|cvv|security code/i)).fill("123");
-  await fillIfPresent(page, /cardholder|name on card|full name|billing name/i, "Replay Chess Sandbox");
-  await fillIfPresent(page, /zip|postal/i, "10001");
-  await fillIfPresent(page, /address line 1|street|address/i, "1 Test Street");
-  await fillIfPresent(page, /city/i, "New York");
+  // A returning customer (the provider keeps customers by our reference across leases) gets a "Saved" card tab: the
+  // good card is the saved one; any other card is typed on the "Card" tab.
+  await page.waitForTimeout(3_000);
+  let savedTab: Locator | null = null;
+  let cardTab: Locator | null = null;
+  for (const f of page.frames()) {
+    const saved = f.getByRole("tab", { name: "Saved" });
+    if ((await saved.count()) > 0) {
+      savedTab = saved.first();
+      cardTab = f.getByRole("tab", { name: "Card" }).first();
+    }
+  }
+  const useSaved = !!savedTab && card.startsWith("4242");
+  if (!useSaved) {
+    if (cardTab) await cardTab.click();
+    await (await field(page, /card number/i)).fill(card);
+    await (await field(page, /expir|MM ?\/ ?YY/i)).fill("12 / 34");
+    await (await field(page, /cvc|cvv|security code/i)).fill("123");
+    await fillIfPresent(page, /cardholder|name on card|full name|billing name/i, "Replay Chess Sandbox");
+  }
+  // Billing country (required; outside the US no address is asked). Germany: VAT is included in the price. The
+  // provider's country picker is a combobox without an accessible name whose text reads "Country".
+  const country = page.getByRole("combobox").filter({ hasText: /^Country$/ }).first();
+  if (await country.isVisible().catch(() => false)) {
+    await country.click();
+    await page.getByRole("listbox").getByRole("option", { name: "Germany", exact: true }).click({ timeout: 15_000 });
+  }
   await page.getByRole("button", { name: /^(pay|subscribe|start trial|confirm|buy)/i }).first().click();
   if (opts.stay) return;
   await page.waitForURL((url) => url.origin === appOrigin, { timeout: 120_000 });
+}
+
+/**
+ * After the provider's redirect: where did the browser land (path only)? A Clerk DEVELOPMENT instance may answer a
+ * return from a third-party site with its sign-in page (its dev-browser handshake); the session itself survives, so the
+ * activation page is then opened directly with the checkout id. Returns the landing path for the report.
+ */
+async function landAndActivate(page: Page, activationPath: string): Promise<string> {
+  const landed = new URL(page.url());
+  const path = landed.pathname;
+  if (!path.endsWith("/activating") || !landed.searchParams.get("checkout_id")) await page.goto(activationPath);
+  return path + (landed.searchParams.get("checkout_id") ? "?checkout_id=<id>" : "");
+}
+
+/**
+ * The provider keeps a customer per persona reference across leases (the lease resets only our row), and its
+ * one-active-subscription rule then refuses the next purchase ("You already have an active subscription"). Before a
+ * row, the persona's live sandbox subscriptions are revoked through the API. Sandbox host only.
+ */
+async function revokeSandboxSubscriptions(ref: string): Promise<number> {
+  const host = "https://sandbox-api.polar.sh";
+  const headers = { authorization: `Bearer ${process.env.POLAR_SANDBOX_ACCESS_TOKEN}`, "polar-version": "2027-01", accept: "application/json" };
+  const c = await fetch(`${host}/v1/customers/external/${encodeURIComponent(ref)}`, { headers });
+  if (c.status === 404) return 0;
+  const customer = (await c.json()) as { id: string };
+  const list = (await (await fetch(`${host}/v1/subscriptions/?customer_id=${customer.id}&active=true&limit=100`, { headers })).json()) as { items?: { id: string }[] };
+  let n = 0;
+  for (const sub of list.items ?? []) {
+    const r = await fetch(`${host}/v1/subscriptions/${sub.id}`, { method: "DELETE", headers });
+    if (r.ok) n++;
+  }
+  return n;
 }
 
 async function waitForEvents(since: Date, wanted: string[], timeoutMs = 90_000): Promise<EventRow[]> {
@@ -108,18 +160,21 @@ test.describe("provider sandbox matrix", () => {
   test("monthly with the trial → cancel → uncancel → lifetime bought by the subscriber", { tag: ["@p4", "@provider-hosted"] }, async ({ page, leasePersona }) => {
     test.setTimeout(900_000);
     const me = await leasePersona("onboarding-plan");
+    record("0-cleanup-a", { revoked: await revokeSandboxSubscriptions(me.ref) });
     const t0 = new Date();
     await gotoStep(page, "plan");
     await expectStep(page, "plan");
     const appOrigin = new URL(page.url()).origin;
-    await clickReady(page, "onb-start-checkout");
+    const first = await startCheckout(page.request, { plan: "monthly", source: "onboarding", returnPath: "/onboarding/done" });
+    expect(first.status, first.code ?? "").toBe(200);
+    record("0-trial-offer", { appOfferedTrial: first.data!.trial });
+    await page.goto(first.data!.checkoutUrl);
     await payOnHostedPage(page, appOrigin, "4242 4242 4242 4242");
-    const back = page.url();
-    expect(new URL(back).searchParams.get("checkout_id")).toMatch(/^[0-9a-f-]{36}$/);
+    const back = await landAndActivate(page, `/onboarding/activating?plan=monthly&checkout_id=${first.data!.sessionId}`);
     await expect(stage(page, "activating")).toHaveAttribute("data-state", "success", { timeout: 120_000 });
     const trial = await expectRow(me.email, (r) => r.subscriptionStatus === "active" && !!r.trialEndsAt, "the trial is on the row", 120_000);
     const trialEvents = await waitForEvents(t0, ["subscription.created", "subscription.active", "order.paid"]);
-    record("1-monthly-trial", { returnPath: new URL(back).pathname, row: rowView(trial), events: trialEvents });
+    record("1-monthly-trial", { landedOn: back, row: rowView(trial), events: trialEvents });
 
     const t1 = new Date();
     const cancel = await page.request.post("/api/subscription/cancel", { data: { feedback: "too_expensive", offerShown: "none" } });
@@ -148,6 +203,7 @@ test.describe("provider sandbox matrix", () => {
   test("yearly without a trial (trial used) → guarantee refund ends access", { tag: ["@p4", "@provider-hosted"] }, async ({ page, leasePersona }) => {
     test.setTimeout(600_000);
     const me = await leasePersona("onboarding-trial-used");
+    record("0-cleanup-b", { revoked: await revokeSandboxSubscriptions(me.ref) });
     const t0 = new Date();
     await page.goto("/pricing");
     const appOrigin = new URL(page.url()).origin;
@@ -165,6 +221,7 @@ test.describe("provider sandbox matrix", () => {
   test("lifetime first; then a declined card stays on the provider's page", { tag: ["@p4", "@provider-hosted"] }, async ({ page, leasePersona }) => {
     test.setTimeout(600_000);
     const me = await leasePersona("onboarding-trial-used");
+    record("0-cleanup-c", { revoked: await revokeSandboxSubscriptions(me.ref) });
     const t0 = new Date();
     await page.goto("/pricing");
     const appOrigin = new URL(page.url()).origin;
