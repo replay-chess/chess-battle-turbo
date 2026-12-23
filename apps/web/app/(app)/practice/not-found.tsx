@@ -2,6 +2,10 @@
 // one answer, so a game's existence is never revealed (plan §11.1).
 import Link from "next/link";
 import { PRIMARY_LINK } from "@/lib/ui/primary-link";
+import type { Metadata } from "next";
+
+// fix-r15 item 3: Next writes <meta name="robots" content="noindex"> on every 404 itself; a robots value here was a second tag.
+export const metadata: Metadata = { robots: null };
 
 export default function PracticeNotFound() {
   return (

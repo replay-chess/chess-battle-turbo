@@ -2,6 +2,10 @@
 // play and a coach that is switched off give the same answer, so a game's existence is never revealed.
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
+import type { Metadata } from "next";
+
+// fix-r15 item 3: Next writes <meta name="robots" content="noindex"> on every 404 itself; a robots value here was a second tag.
+export const metadata: Metadata = { robots: null };
 
 export default function CoachNotFound() {
   return (

@@ -144,3 +144,18 @@ export function publicTournament(): Promise<{ ref: string; slug: string | null }
     return rows[0] ?? null;
   });
 }
+
+/** fix-r15 item 2: a member's `currentPeriodEnd` (the "renewal being confirmed" state is an active plan past it). */
+export function setPeriodEnd(email: string, at: Date): Promise<number> {
+  return withE2eDb((db) =>
+    db.$executeRawUnsafe(`UPDATE users SET "currentPeriodEnd" = $2::timestamp(3) WHERE lower(email) = lower($1)`, email, at.toISOString().replace("T", " ").replace("Z", "")),
+  );
+}
+
+/** fix-r15 item 2: a member's subscription columns (to restore them). */
+export function periodEndOf(email: string): Promise<Date | null> {
+  return withE2eDb(async (db) => {
+    const rows = await db.$queryRawUnsafe<{ end: Date | null }[]>(`SELECT "currentPeriodEnd" AS end FROM users WHERE lower(email) = lower($1)`, email);
+    return rows[0]?.end ?? null;
+  });
+}

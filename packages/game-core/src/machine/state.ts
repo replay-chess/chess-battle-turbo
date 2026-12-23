@@ -181,6 +181,8 @@ export interface ServerGame {
    * than 2 plies, 30 min after the row's last activity, `lastMoveAt`). Wall clock: a freeze does not move it.
    */
   staleAt?: number;
+  /** fix-r15: FRIEND games, the side that joined through the creator's link (the other one created it). */
+  friendSide?: Side;
   /** Each side's stakes on a rated game (computed by the socket with `rating/stakes.ts`); null or absent when casual. */
   stakes?: { w: GameStakes | null; b: GameStakes | null } | null;
 }

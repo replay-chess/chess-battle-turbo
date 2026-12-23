@@ -7,7 +7,8 @@ import { TournamentNotFound, TOURNAMENT_NOT_FOUND } from "@/features/tournaments
 import { TournamentFrame, tournamentsV3For } from "@/features/tournaments/pages.server";
 import { AppNotFound } from "../../_p11/app-not-found.p11-off";
 
-export const metadata: Metadata = { title: TOURNAMENT_NOT_FOUND.h1, robots: { index: false, follow: false } };
+// fix-r15 item 3: Next writes <meta name="robots" content="noindex"> on every 404 itself; a robots value here was a second tag.
+export const metadata: Metadata = { title: TOURNAMENT_NOT_FOUND.h1, robots: null };
 
 export default async function TournamentsNotFound() {
   if (!(await tournamentsV3For(await getViewer()))) return <AppNotFound />;

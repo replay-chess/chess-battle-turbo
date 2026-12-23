@@ -23,7 +23,8 @@ import { NOT_FOUND_HINT_SCRIPT } from "@/lib/errors/not-found-hint";
 
 export const notFoundMetadata: Metadata = {
   title: "Page Not Found",
-  robots: { index: false, follow: false },
+  // fix-r15 item 3: Next writes the 404's noindex robots tag itself; a value here was a second tag.
+  robots: null,
 };
 
 export function NotFoundPage() {

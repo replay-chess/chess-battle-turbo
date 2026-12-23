@@ -6,7 +6,8 @@ import { SharedPositionNotFound } from "@/features/play/share/SharedPositionScre
 import { SHARE_COPY } from "@/features/play/share/copy";
 import { getViewer } from "@/lib/auth/viewer";
 
-export const metadata: Metadata = { title: SHARE_COPY.notFoundTitle, robots: { index: false, follow: false } };
+// fix-r15 item 3: Next writes <meta name="robots" content="noindex"> on every 404 itself; a robots value here was a second tag.
+export const metadata: Metadata = { title: SHARE_COPY.notFoundTitle, robots: null };
 
 export default async function SharedPositionNotFoundPage() {
   const viewer = await getViewer();
