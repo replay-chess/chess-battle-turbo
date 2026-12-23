@@ -363,9 +363,10 @@ const P8_ROUTE_BUDGETS = [
  */
 const P13_MIDDLEWARE = {
   file: "server/middleware.js",
-  // The base WITHOUT Phase 13 (plan §9.4: P13's own growth counts against the +2 kB; verify-1 re-run N11): f2ac48ad
-  // built from `git archive` with the verify build's env, `server/middleware.js` gzip -9 as measured below.
-  baseline: { commit: "f2ac48ad (the base, before P13)", gzipBytes: 115_849 },
+  // The base WITHOUT Phase 13 (plan §9.4: P13's own growth counts against the +2 kB; verify-1 re-run N11). Re-measured
+  // at the Phase 13 merge onto dev: the dev tip 0492a43f (fix rounds 5-13 and Phase 12; 669 B over f2ac48ad's 115,849 B,
+  // none of it P13's) built with the verify build's env, `server/middleware.js` gzip -9 (node zlib level 9, as below); the merged tree measured 118,072 B (+1.55 kB, P13's own).
+  baseline: { commit: "0492a43f (dev before the P13 merge)", gzipBytes: 116_518 },
   maxDeltaKB: 2,
   maxKB: 150,
 };

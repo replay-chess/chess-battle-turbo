@@ -11,12 +11,14 @@
  * reads: the deploy then refuses unless `force`, failing closed) · 2 usage. Plain Node, no dependencies (the deploy
  * job runs it from a sparse checkout without installing anything). Public, unauthenticated reads only.
  *
- * Phase 12 adapter (one place): Phase 12's list `GET /api/tournaments?tab=live` (public; envelope `{ data }`) is tried
- * first. Until Phase 12 is merged that route does not exist (404), so the legacy list
- * `GET /api/tournament?status=ACTIVE&count=true` (`{ success, data: { count } }`) answers. Swap after the P12 merge:
- * confirm the field that holds the live list in P12's `tournaments.list` answer (`items` or `tournaments` are read
- * today; any other shape reads as "unknown", which refuses the deploy without `force`) and drop the legacy branch once
- * `/api/tournament/*` is tombstoned (it then answers 410, which is also treated as "absent").
+ * Phase 12 adapter (one place): Phase 12's list `GET /api/tournaments?tab=live` (TOU-1, public; envelope `{ data }`)
+ * is tried first. Swapped at the Phase 13 merge onto dev: TOU-1 answers `ListTournamentsData` = `{ counts?: { live,
+ * upcoming, finished }, items: TournamentCard[] }` (packages/contracts/src/http/tournaments.ts; `counts` on page 1), so
+ * `counts.live` (every public live arena, not one page) decides, then `items.length`. Invite-only arenas are not in
+ * TOU-1: the dev box's deploy job asks the socket itself (`internal.js arenas`, exact); on production this public read
+ * misses a live invite-only arena (owner-actions: avoid deploys during one, or use `force` knowingly). With
+ * `tournaments-v3` off TOU-1 is a 404, and the legacy list `GET /api/tournament?status=ACTIVE&count=true`
+ * (`{ success, data: { count } }`) answers; once `/api/tournament/*` is tombstoned it answers 410 ("absent").
  */
 
 /** Phase 12's public live list. */
@@ -44,6 +46,8 @@ function isRecord(v) {
 export function countFromP12(body) {
   const data = isRecord(body) && isRecord(body.data) ? body.data : null;
   if (!data) return null;
+  const live = isRecord(data.counts) ? data.counts.live : undefined;
+  if (Number.isInteger(live) && live >= 0) return live;
   for (const key of ["items", "tournaments"]) {
     if (Array.isArray(data[key])) return data[key].length;
   }

@@ -4,10 +4,14 @@
 //   /join-tournament/:code   → /t/<slug>/join?c=<inviteCode>&i=<tag>      (the short invite code first, else the legacy
 //                                                                         `referenceId` of old TournamentShareModal links)
 // A row without a slug (a legacy tournament B7 has not backfilled yet) returns `legacy`: the caller keeps today's page.
+// The room target already applies the room's status router (finished → `/t/<slug>/results`, cancelled → the list), so a
+// legacy URL is ONE redirect, never a chain (Phase 13 merge: the launch's URL parity check counts hops; after B7 every
+// migrated tournament is finished, and `/tournament/<ref>` → `/t/<slug>` → `/t/<slug>/results` was two).
 import "server-only";
 import { Prisma } from "@repo/db";
 import { isInviteCode, normalizeInviteCode, tournamentJoinPath, tournamentPath } from "@repo/contracts/http/tournaments.plain";
 import { tournamentDb } from "@/lib/data/tournaments";
+import { roomRedirect } from "../routing";
 
 export type LegacyTarget = { kind: "redirect"; to: string } | { kind: "legacy" };
 /**
@@ -17,7 +21,7 @@ export type LegacyTarget = { kind: "redirect"; to: string } | { kind: "legacy" }
  */
 export type LegacyJoinTarget = LegacyTarget | { kind: "not_found" };
 
-type Row = { slug: string | null; code: string | null };
+type Row = { slug: string | null; code: string | null; status?: string };
 
 const REF = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -25,10 +29,14 @@ const REF = /^[A-Za-z0-9_-]{1,64}$/;
 export async function legacyRoomTarget(ref: string): Promise<LegacyTarget> {
   if (!REF.test(ref)) return { kind: "redirect", to: "/tournaments" };
   const db = await tournamentDb();
-  const rows = await db.$queryRaw<Row[]>(Prisma.sql`SELECT slug, "inviteCode" AS code FROM tournaments WHERE "referenceId" = ${ref}`);
+  const rows = await db.$queryRaw<Row[]>(Prisma.sql`SELECT slug, "inviteCode" AS code, status::text AS status FROM tournaments WHERE "referenceId" = ${ref}`);
   const row = rows[0];
   if (!row) return { kind: "redirect", to: "/tournaments" };
-  return row.slug ? { kind: "redirect", to: tournamentPath(row.slug) } : { kind: "legacy" };
+  if (!row.slug) return { kind: "legacy" };
+  // Only the stored status settles a room (derivePhase: COMPLETED → finished, CANCELLED → cancelled; every other
+  // phase stays on the room), so the row read above is enough.
+  const settled = row.status === "COMPLETED" ? roomRedirect(row.slug, "finished") : row.status === "CANCELLED" ? roomRedirect(row.slug, "cancelled") : null;
+  return { kind: "redirect", to: settled ?? tournamentPath(row.slug) };
 }
 
 /** `/join-tournament/:code` with the flag on; `tag` is the link's `i` (kept: it names the inviter). */

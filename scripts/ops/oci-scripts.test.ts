@@ -400,6 +400,9 @@ describe("oci-live-tournaments.mjs (the production deploy's force guard)", () =>
 
   test("shape readers", () => {
     assert.equal(countFromP12({ data: { items: [1, 2] } }), 2);
+    // P12's TOU-1 page 1 carries counts: the total of live public arenas wins over the page's length.
+    assert.equal(countFromP12({ data: { counts: { live: 31, upcoming: 2, finished: 9 }, items: [1, 2] } }), 31);
+    assert.equal(countFromP12({ data: { counts: { live: 0, upcoming: 1, finished: 0 }, items: [] } }), 0);
     assert.equal(countFromP12({ items: [] }), null);
     assert.equal(countFromLegacy({ data: { count: 3 } }), 3);
     assert.equal(countFromLegacy({ data: { count: -1 } }), null);

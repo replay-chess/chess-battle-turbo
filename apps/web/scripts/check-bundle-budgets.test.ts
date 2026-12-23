@@ -384,7 +384,7 @@ describe("check-bundle-budgets", () => {
     const grown = run(withMiddleware(120));
     assert.equal(grown.status, 1, grown.stdout);
     // The baseline is the base before P13 (115.8 kB, verify-1 re-run N11), not a tree with P13 in it.
-    assert.match(grown.stdout, /- middleware grew \d\.\d kB over its baseline 115\.8 kB @ f2ac48ad \(the base, before P13\)/);
+    assert.match(grown.stdout, /- middleware grew \d\.\d kB over its baseline 116\.5 kB @ 0492a43f \(dev before the P13 merge\)/);
     const huge = run(withMiddleware(151));
     assert.equal(huge.status, 1, huge.stdout);
     assert.match(huge.stdout, /- middleware 15\d\.\d kB is over its budget 150 kB/);

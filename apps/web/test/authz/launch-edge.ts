@@ -166,7 +166,7 @@ export const LAUNCH_EDGE_ROWS: readonly LaunchEdgeRow[] = [
   { id: "lane-anon-api-admin-health", host: "next", actor: "anonymous", method: "GET", path: "/api/admin/health", outcome: "lane_404", status: 404, layer: "http" },
   { id: "lane-anon-api-admin-activity", host: "next", actor: "anonymous", method: "GET", path: "/api/admin/activity", outcome: "lane_404", status: 404, layer: "http" },
   { id: "lane-anon-api-legacy-tournament", host: "next", actor: "anonymous", method: "POST", path: "/api/tournament/join", outcome: "lane_404", status: 404, layer: "http" },
-  { id: "lane-open-internal-schedule", host: "next", actor: "anonymous", method: "POST", path: "/api/internal/tournaments/schedule", outcome: "lane_open", status: 401, layer: "http" },
+  { id: "lane-open-internal-schedule", host: "next", actor: "anonymous", method: "GET", path: "/api/internal/tournaments/schedule", outcome: "lane_open", status: 401, layer: "http" },
   { id: "lane-other-tournaments", host: "next", actor: "otherMember", method: "GET", path: "/tournaments", outcome: "lane_404", status: 404, layer: "unit" },
   { id: "lane-admin-admin", host: "next", actor: "admin", method: "GET", path: "/admin", outcome: "pass", layer: "unit" },
   { id: "www-anon-tournaments", host: "www", actor: "anonymous", method: "GET", path: "/tournaments", outcome: "pass", layer: "http" },

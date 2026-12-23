@@ -15,11 +15,12 @@ describe("legacy tournament URLs → the v3 pages (Postgres)", { skip: TEST_URL 
   let invite!: { slug: string; ref: string; code: string };
   let legacyRef!: string;
   let mod!: typeof import("./redirect.server");
+  let make!: (visibility: "public" | "invite") => Promise<{ slug: string; ref: string; code: string }>;
 
   before(async () => {
     w = await tournamentsWorld();
     admin = await w.user("admin");
-    const make = async (visibility: "public" | "invite") => {
+    make = async (visibility: "public" | "invite") => {
       const slug = String((await w.createTournament(admin, { visibility })).slug);
       const row = await w.tRow(slug);
       return { slug, ref: String(row.referenceId), code: String(row.inviteCode) };
@@ -56,6 +57,13 @@ describe("legacy tournament URLs → the v3 pages (Postgres)", { skip: TEST_URL 
     assert.deepEqual(await mod.legacyRoomTarget(`cnotarealref${w.run}`), { kind: "redirect", to: "/tournaments" });
     assert.deepEqual(await mod.legacyRoomTarget("a b/c"), { kind: "redirect", to: "/tournaments" });
     assert.deepEqual(await mod.legacyRoomTarget(legacyRef), { kind: "legacy" });
+  });
+
+  it("/tournament/<ref> of a settled arena goes there in ONE hop (the room's status router applied; P13 merge URL parity)", async () => {
+    const gone = await make("public");
+    const r = await w.call(w.routes.adminCancel, "POST", `/api/admin/tournaments/${gone.slug}/cancel`, admin, { body: { reason: "x" }, params: { slug: gone.slug } });
+    assert.equal(r.res.status, 200, "ADM-8e cancelled the arena");
+    assert.deepEqual(await mod.legacyRoomTarget(gone.ref), { kind: "redirect", to: `/tournaments?cancelled=${encodeURIComponent(gone.slug)}` });
   });
 
   it("/join-tournament/<code> → /t/<slug>/join?c=<code>&i=<tag> (the code as typed: lower case, dashes)", async () => {

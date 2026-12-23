@@ -105,6 +105,13 @@ export const LOCAL_INVENTORY = "launch/url-inventory.local.json";
 export const LIVE_INVENTORY = "launch/url-inventory.json";
 /** The canonical host the pages name (plan §7.8; CANONICAL_HOST, interface check §7). */
 export const DEFAULT_CANONICAL_HOST = "www.playchess.tech";
+/**
+ * Other hosts a canonical may name: the apex. Phase 10's profile pages (`/@u`, `/u/*`, `/p/*`) name
+ * `https://playchess.tech/@u` (copy notes §4.0: the link people share; the pages are noindex), and the apex answers one
+ * 308 to www (plan §7.8). Found by the merged-tree rehearsal with `account-v3` on (P13 merge onto dev); whether those
+ * pages should name www instead is an owner question (launch.md §6 known issues).
+ */
+export const EXTRA_CANONICAL_HOSTS: readonly string[] = ["playchess.tech"];
 
 export type UrlClass = "ok" | "moved" | "gated" | "chain" | "soft404" | "gone" | "error";
 const ALWAYS_FAIL: ReadonlySet<UrlClass> = new Set(["chain", "soft404", "error"]);
@@ -816,7 +823,7 @@ async function checkCommand(args: readonly string[], deps: Required<Pick<Deps, "
   if (variantRaw !== undefined && !(VARIANT_IDS as readonly string[]).includes(variantRaw)) throw new UsageError(`--variant takes ${VARIANT_IDS.join(", ")}`);
   const variant = (variantRaw as VariantId | undefined) ?? selectedVariantId();
   const allowed = readVariantFile(variant).urlClasses;
-  const canonicalHosts = [...new Set([DEFAULT_CANONICAL_HOST, (env.CANONICAL_HOST ?? "").trim().toLowerCase()].filter(Boolean))];
+  const canonicalHosts = [...new Set([DEFAULT_CANONICAL_HOST, ...EXTRA_CANONICAL_HOSTS, (env.CANONICAL_HOST ?? "").trim().toLowerCase()].filter(Boolean))];
   const limiter = new RateLimiter(rate, deps.clock, deps.wait);
   const get = httpGetter({ fetchImpl: deps.fetchImpl, limiter, accept: clerkDev ? NON_DOCUMENT_ACCEPT : DOCUMENT_ACCEPT });
   io.out(
