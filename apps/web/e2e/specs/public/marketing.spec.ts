@@ -214,16 +214,16 @@ test.describe("legal @p11 @public", () => {
     await axeClean(page);
   });
 
-  test("privacy lists every processor of architecture §3.3.1 and names no payment or AI vendor", async ({ page }) => {
+  test("privacy lists every processor of architecture §3.3.1: the payment provider by its legal name, no AI vendor", async ({ page }) => {
     await page.goto("/privacy", { waitUntil: "load" });
     const table = page.getByRole("region", { name: "Processors" });
     for (const p of PROCESSORS) await expect(table.getByRole("cell", { name: p, exact: true })).toBeVisible();
-    await expect(table.getByRole("cell", { name: "Our payment provider", exact: true })).toBeVisible();
+    // The merchant of record is named (it sells to the member and appears on receipts), from the adapter's provider info.
+    await expect(table.getByRole("cell", { name: BILLING_PROVIDER_INFO.legalName, exact: true })).toBeVisible();
     await expect(table.getByRole("cell", { name: "An AI model provider", exact: true })).toBeVisible();
     const text = await page.getByTestId("legal-article").innerText();
     expect(text).not.toMatch(/anthropic|openai|claude|gpt/i);
-    // The payment provider is named in one place only (lib/billing/providers/info.ts), never in this article.
-    expect(text.toLowerCase()).not.toContain(BILLING_PROVIDER_INFO.displayName.toLowerCase());
+    // The payment provider's name comes only from lib/billing/providers/info.ts (BILLING_PROVIDER_INFO), never typed here.
   });
 
   test("/licenses: Stockfish with its source tag and the written offer; the engine files are served", async ({ page, request }) => {

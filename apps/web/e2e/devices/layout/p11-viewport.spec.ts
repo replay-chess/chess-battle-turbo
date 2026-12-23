@@ -305,7 +305,7 @@ test.describe("P11 signed-in rows on the device matrix @p11", () => {
     test.skip(classOf(info) !== "IP", "iPad portrait board");
     await open(page, "/pricing");
     const amount = page.locator('[data-testid="pricing-amount"]:visible').first();
-    await expect(amount).toContainText("$4.99");
+    await expect(amount).toContainText("$5");
     await page.locator('[data-testid="plan-toggle"]:visible').first().getByRole("radio", { name: /Yearly/ }).click();
     await expect(amount).toContainText("$50");
     await open(page, "/pricing?reason=required&redirect_url=%2Fplay");

@@ -49,7 +49,9 @@ export function verifyPolarWebhook(rawBody: string, headers: Headers, secrets: r
   }
   const envelope = obj(body);
   const type = str(envelope?.type);
-  if (!envelope || !type || !/^[a-z_]{1,40}\.[a-z_]{1,40}$/.test(type)) throw new WebhookVerificationError("bad_json");
+  // Any well-formed dotted type passes (an unknown one maps to `ignored` with a 200: never a failure that could get the
+  // endpoint disabled); only a missing or malformed type is refused.
+  if (!envelope || !type || !/^[a-z0-9_]{1,40}(\.[a-z0-9_]{1,40}){1,3}$/.test(type)) throw new WebhookVerificationError("bad_json");
   return { deliveryId: std!.id, type, occurredAt: date(envelope.timestamp), body, apiVersion: version ?? str(envelope.api_version) };
 }
 

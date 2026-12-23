@@ -62,7 +62,7 @@ test.describe("landing v3 signed out @p11 @public @smoke", () => {
 
     // The trial line: date-free in the HTML, the visitor's own date after hydration.
     const terms = page.locator('[data-testid^="landing-trial-terms-"]').filter({ visible: true }).first();
-    await expect(terms).toHaveText(/^Then \$4\.99\/month\. Cancel before \d{1,2} [A-Z][a-z]{2} and you won't be charged\.$/);
+    await expect(terms).toHaveText(/^Then \$5\/month\. Cancel before \d{1,2} [A-Z][a-z]{2} and you won't be charged\.$/);
 
     // #how is deep-linkable.
     await page.goto("/#how");
