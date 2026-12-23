@@ -73,4 +73,36 @@ test.describe("the hub's primary action before hydration @p9", () => {
     await page.getByTestId("challenge-cancel").click({ timeout: 60_000 });
     await expect(page.getByTestId("challenge-share")).toHaveAttribute("data-state", "cancelled", { timeout: 30_000 });
   });
+
+  // fix-r14b item 8 (staging ba5b27d0: Legend/Bot/Friend/Online clicked within ~2.5 s of a full load did nothing; a
+  // second click worked). The tabs are URL state: before hydration a tab is a submit button of a GET form, so the click
+  // loads /play?tab=<tab>; after hydration it switches in place with no load.
+  test("a tab clicked before the page is live opens that tab; after hydration it switches without a load", async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    const email = poolEmail(poolSlot(testInfo.parallelIndex, 0));
+    await signIn(page, email, "");
+    if (!dbFixtureUnavailable()) await endStaleLiveGames([email]);
+    const scripts = await holdScripts(page);
+    scripts.hold();
+    await page.goto("/play?tab=bot", { waitUntil: "domcontentloaded" });
+    await expect(page.locator('[data-testid="play-hub"][data-ready]'), "server markup, not live yet").toHaveCount(0);
+    await page.getByTestId("hub-tab-friend").click();
+    // "commit": the held scripts keep the new document from its load event.
+    await page.waitForURL((u) => u.pathname === "/play" && u.searchParams.get("tab") === "friend", { timeout: 30_000, waitUntil: "commit" });
+    scripts.release();
+    await expect(page.locator('[data-testid="play-hub"][data-ready]')).toHaveCount(1, { timeout: 60_000 });
+    await expect(page.getByTestId("hub-tab-friend")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("hub-panel-friend")).toBeVisible();
+    // Live: a click switches in place (no document load).
+    let documents = 0;
+    page.on("request", (r) => {
+      if (r.resourceType() === "document") documents++;
+    });
+    await page.getByTestId("hub-tab-online").click();
+    await expect(page.getByTestId("hub-tab-online")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("hub-panel-online")).toBeVisible();
+    await page.waitForTimeout(1_000);
+    expect(documents, "a live tab switches without a load").toBe(0);
+    await page.unroute("**/_next/static/chunks/**");
+  });
 });

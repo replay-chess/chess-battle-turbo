@@ -10,6 +10,8 @@ import type { NavigationType } from "./lib/shell/nav-history";
 import "./lib/shell/nav-history";
 // fix-r13: the navigation watch (hairline state + lost-navigation watchdog) from the first moment of the page.
 import "./lib/shell/nav-watch";
+// fix-r14: the router's navigation fetch waits for the connection instead of failing into a full load while offline.
+import "./lib/shell/rsc-offline-hold";
 import { installChunkRetry } from "./lib/pwa/chunk-retry";
 import { currentSlowDocument } from "./lib/analytics/slow-document";
 import { installStylesheetRejectionGuard } from "./lib/shell/stylesheet-rejections";

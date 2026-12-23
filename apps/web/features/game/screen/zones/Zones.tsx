@@ -3,7 +3,7 @@
 // The swappable block at the top of the panel (desktop, iPad L) or under the board (phones, iPad P): plan 4.3
 // "Zone" column. One component per zone; PanelZone picks by `view.zone` (precedence is game-core's).
 
-import { lazy, Suspense, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { restartStage } from "@repo/game-core/client/viewState";
 import { FIRST_MOVE_MS, GRACE_MS, STUDY_SECONDS_NON_INITIAL } from "@repo/game-core/constants";
@@ -39,7 +39,13 @@ export function LoadingZone() {
   );
 }
 
+/** The server's automatic cancel time as the viewer's clock shows it ("14:52"). */
+function clockTimeOf(epochMs: number): string {
+  return new Date(epochMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
 export function WaitingZone() {
+  const controller = useController();
   const ref = useGame((g) => g.state.ref);
   const startFen = useGame((g) => g.state.startFen);
   // fix-r13 item 3: the friend's seat is filled (they joined through the link) but they have not connected: the
@@ -50,8 +56,20 @@ export function WaitingZone() {
     const p = g.state.players[me === "w" ? "b" : "w"];
     return p.ref ? p.displayName : null;
   });
+  const staleAt = useGame((g) => g.state.staleAt ?? null);
   const [copied, setCopied] = useState(false);
   const cancelChallenge = useCancelLegacyChallenge();
+  const refused = friendAlreadyJoined(cancelChallenge.error);
+  // fix-r14 item 2b (staging 0492a43f: after a refused cancel the zone said "<name> has joined" under "Send this link…",
+  // the link and Copy, with "Not joined yet" on the friend's bar): a refusal resyncs the game, and the socket re-reads
+  // the empty seat (at most every 5 s per game), so the page gets the friend's seat and the cancel time; once more after
+  // that window if the first resync came too early.
+  useEffect(() => {
+    if (!refused || opponent) return;
+    controller.sync();
+    const again = window.setTimeout(() => controller.sync(), 6_000);
+    return () => window.clearTimeout(again);
+  }, [refused, opponent, controller]);
   const origin = useSyncExternalStore(
     noopSubscribe,
     () => window.location.origin,
@@ -70,6 +88,20 @@ export function WaitingZone() {
   };
   // Legacy POST /api/chess/cancel-game until P9 (plan 5.4); the mutation goes to /play when it settles.
   const cancel = () => cancelChallenge.mutate(ref);
+  if (opponent || refused) {
+    // One state: joined, waiting for them to connect, cancelled automatically at the server's time. No link, no cancel.
+    return (
+      <div className="g-zone" data-testid="zone-waiting" data-joined="true">
+        <span className="g-lbl">
+          <span className="g-dotp" aria-hidden="true" />
+          {ZONE.friendJoinedLabel(opponent)}
+        </span>
+        <p className="g-body" role="status" data-testid="waiting-joined">
+          {ZONE.friendJoined(opponent, staleAt !== null ? clockTimeOf(staleAt) : null)}
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="g-zone" data-testid="zone-waiting">
       <span className="g-lbl">
@@ -83,22 +115,14 @@ export function WaitingZone() {
           {copied ? BUTTONS.copied : BUTTONS.copy}
         </button>
       </div>
-      {opponent || friendAlreadyJoined(cancelChallenge.error) ? (
-        <p className="g-body" role="status" data-testid="waiting-joined">
-          {ZONE.friendJoined(opponent)}
+      <button type="button" className="g-btn-t" onClick={cancel} disabled={cancelChallenge.isPending} data-testid="cancel-challenge">
+        {BUTTONS.cancelChallenge}
+      </button>
+      {cancelChallenge.isError ? (
+        <p className="g-body" role="alert" style={{ color: "var(--cb-bad)" }} data-testid="cancel-challenge-error">
+          {ZONE.cancelFailed}
         </p>
-      ) : (
-        <>
-          <button type="button" className="g-btn-t" onClick={cancel} disabled={cancelChallenge.isPending} data-testid="cancel-challenge">
-            {BUTTONS.cancelChallenge}
-          </button>
-          {cancelChallenge.isError ? (
-            <p className="g-body" role="alert" style={{ color: "var(--cb-bad)" }} data-testid="cancel-challenge-error">
-              {ZONE.cancelFailed}
-            </p>
-          ) : null}
-        </>
-      )}
+      ) : null}
     </div>
   );
 }

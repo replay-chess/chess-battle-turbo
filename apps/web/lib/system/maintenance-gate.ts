@@ -41,6 +41,8 @@ export const GATED_PAGE_PREFIXES: readonly string[] = [
   "/learn/lessons",
   "/legacy",
   "/legends",
+  // fix-r14b: /membership decides per viewer (settings or pricing), an (app) route.
+  "/membership",
   "/openings",
   "/play",
   "/position",

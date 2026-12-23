@@ -31,6 +31,8 @@ export interface CreateGameInput {
   notBefore?: number;
   /** Epoch ms (the queue game's `phaseEndsAt`): a side still missing then ends the game aborted (`no_show`). */
   joinDeadline?: number;
+  /** fix-r14 item 2: a friend game joined through the web, still waiting for them: aborted (`stale`) then. */
+  staleAt?: number;
   /** Each side's stakes (rated games). */
   stakes?: ServerGame["stakes"];
 }
@@ -91,10 +93,13 @@ export function createGame(input: CreateGameInput, now: number): ServerGame {
     spectators: 0,
     withheld: null,
     acks: [],
-    timer: null,
+    // fix-r14 item 2: a friend game joined through the web is armed from the start (nothing else may ever run its reducer
+    // again: the friend never connects, the creator may have left).
+    timer: input.staleAt !== undefined && input.joinDeadline === undefined ? { at: input.staleAt, kind: "stale" } : null,
     ...(input.source !== undefined ? { source: input.source } : {}),
     ...(input.notBefore !== undefined ? { notBefore: input.notBefore } : {}),
     ...(input.joinDeadline !== undefined ? { joinDeadline: input.joinDeadline } : {}),
+    ...(input.staleAt !== undefined ? { staleAt: input.staleAt } : {}),
     ...(input.stakes !== undefined ? { stakes: input.stakes } : {}),
   };
 }
@@ -343,6 +348,8 @@ export function projectState(s: ServerGame, viewer: Viewer, now: number): GameSt
     result: s.result ? { ...s.result } : null,
   };
   if (s.rematchOf) state.rematchOf = s.rematchOf;
+  // fix-r14 item 2: the joined friend game's automatic cancel time, while it waits for them to connect.
+  if (s.phase === "waiting" && s.staleAt !== undefined && !spectator) state.staleAt = s.staleAt;
   if (s.stakes !== undefined && !spectator && viewer.color) state.stakes = s.rated ? s.stakes?.[viewer.color] ?? null : null;
   return state;
 }

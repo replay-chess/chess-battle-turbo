@@ -131,6 +131,8 @@ export type SubCode =
   | "promote"
   | "low_time"
   | "not_joined"
+  /** fix-r14: the friend took the seat through the link but has not connected. */
+  | "joined_not_connected"
   | "disconnected"
   | "ready"
   | "thinking";
@@ -461,7 +463,9 @@ export function deriveViewState(g: ClientGame, serverNow: number): ViewState {
     if (primary === "loading") state = "skel";
     else if (s.phase === "waiting" && !p.online && !mine) {
       state = "waiting";
-      sub = "not_joined";
+      // fix-r14: a friend who took the seat through the link (the game carries its automatic cancel time); a queue
+      // opponent who has not attached yet is still "not joined".
+      sub = p.ref && s.staleAt !== undefined ? "joined_not_connected" : "not_joined";
     } else if (mine && connDown) state = "reconnecting";
     else if (!mine && restartHold && !p.online) state = "reconnecting";
     else if (!mine && s.phase === "playing" && !p.online) {

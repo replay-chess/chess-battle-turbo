@@ -26,5 +26,8 @@ export function tournamentRedirectsPermanent(env) {
  * @returns {import("next/dist/lib/load-custom-routes").Redirect[]}
  */
 export function redirects(env) {
-  return [{ source: "/tournaments/:slug", destination: "/t/:slug", permanent: tournamentRedirectsPermanent(env) }];
+  // fix-r14b item 5 (staging ba5b27d0): `/tournaments/:slug` → `/t/:slug` for everyone was a 404 while `tournaments-v3`
+  // is off. It is page-level now, per viewer (app/(app)/tournaments/[slug]/page.tsx, lib/routing/legacy-targets.ts).
+  void tournamentRedirectsPermanent(env);
+  return [];
 }

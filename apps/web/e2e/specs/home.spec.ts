@@ -72,6 +72,13 @@ for (const device of ["desktop-1440", "iphone"] as const) {
       }
       await expectHomeViewed(telemetry, since, {});
 
+      // fix-r14b item 7: a non-admin member on /admin with `admin-v3` off is sent to `/` (app/admin/layout.tsx), which
+      // the landing rule turns into /home; with `admin-v3` on, the admin shell answers the forbidden view in place.
+      if (!/(^|,)admin-v3:on(,|$)/.test(process.env.FLAGS_OVERRIDE ?? "")) {
+        await page.goto("/admin", { waitUntil: "domcontentloaded" });
+        await expect(page).toHaveURL(/\/home$/, { timeout: 60_000 });
+      }
+
       // The logo (sidebar on desktop, the top bar on phones) goes to /home.
       await gotoOk(page, "/play");
       await page.getByTestId("shell-brand").locator("visible=true").first().click();

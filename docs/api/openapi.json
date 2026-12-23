@@ -5617,6 +5617,11 @@
               }
             ]
           },
+          "staleAt": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
           "startFen": {
             "maxLength": 100,
             "pattern": "^(?:[prnbqkPRNBQK1-8]{1,8}\\/){7}[prnbqkPRNBQK1-8]{1,8} [wb] (?:-|[KQkq]{1,4}) (?:-|[a-h][36])(?: \\d{1,3} \\d{1,4})?$",
@@ -6468,6 +6473,11 @@
                 "type": "null"
               }
             ]
+          },
+          "staleAt": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           },
           "startFen": {
             "maxLength": 100,
@@ -7871,6 +7881,9 @@
           "opponentName": {
             "maxLength": 40,
             "type": "string"
+          },
+          "reveal": {
+            "$ref": "#/components/schemas/LegendCompleteExtra"
           },
           "seriesNo": {
             "maximum": 9007199254740991,

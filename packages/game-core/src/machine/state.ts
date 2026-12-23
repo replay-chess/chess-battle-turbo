@@ -102,7 +102,9 @@ export type TimerKind =
   | "rematch"
   | "resume"
   | "start"
-  | "no_show";
+  | "no_show"
+  /** fix-r14: a friend game joined through the web whose friend never connected (`staleAt`). */
+  | "stale";
 
 export interface ServerGame {
   v: 1;
@@ -173,6 +175,12 @@ export interface ServerGame {
   notBefore?: number;
   /** Epoch ms (`phaseEndsAt` of a queue game): still waiting then → aborted, `abortedBy: "no_show"`. */
   joinDeadline?: number;
+  /**
+   * fix-r14 item 2: epoch ms. The friend took the seat through the web (the row is IN_PROGRESS) but the game is still
+   * `waiting` for them to connect: still waiting then → aborted, `abortedBy: "stale"` (the stale sweep's rule: fewer
+   * than 2 plies, 30 min after the row's last activity, `lastMoveAt`). Wall clock: a freeze does not move it.
+   */
+  staleAt?: number;
   /** Each side's stakes on a rated game (computed by the socket with `rating/stakes.ts`); null or absent when casual. */
   stakes?: { w: GameStakes | null; b: GameStakes | null } | null;
 }

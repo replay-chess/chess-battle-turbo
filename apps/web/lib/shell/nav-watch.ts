@@ -9,7 +9,11 @@
 //     watchdog is armed (lib/shell/hairline.ts createNavWatchdog, NAV_WATCHDOG_MS);
 //   - any route change ends it (history pushState/replaceState, popstate): the navigation committed, or Back/Forward
 //     superseded it (the fix-r11 rule: a finished navigation is never reloaded after Back);
-//   - RouteHairline only draws: it reads the pending navigation on mount and on every change.
+//   - RouteHairline only draws: it reads the pending navigation on mount and on every change;
+//   - fix-r14 item 1: never the recovering full load while the browser is offline (it landed on the browser's own "No
+//     internet" page and stayed there once the network was back): the watch keeps the navigation pending (hairline,
+//     the shell's offline chip) until the `online` event, then gives it a fresh NAV_WATCHDOG_MS window (the router's
+//     own fetch, held meanwhile by lib/shell/rsc-offline-hold.ts, is sent then and usually lands it).
 import { createNavWatchdog, shouldStartHairline, type WatchdogAction } from "./hairline";
 
 export type PendingNavigation = { url: string; navigationType?: string; from: string; at: number };
@@ -21,6 +25,10 @@ export type NavWatchEnv = {
   set(fn: () => void, ms: number): number;
   clear(id: number): void;
   act(action: NonNullable<WatchdogAction>): void;
+  /** fix-r14: `navigator.onLine !== false` (default: always online). */
+  online?(): boolean;
+  /** fix-r14: calls `fn` once at the next `online` event; returns the unsubscribe. */
+  onOnline?(fn: () => void): () => void;
 };
 
 /** The watch (exported for the unit test; the page uses the one `installNavWatch` makes). */
@@ -28,11 +36,26 @@ export function createNavWatch(env: NavWatchEnv) {
   let pending: PendingNavigation | null = null;
   const listeners = new Set<() => void>();
   const tell = () => listeners.forEach((l) => l());
+  let offlineWait: (() => void) | null = null;
+  const stopWaiting = () => {
+    offlineWait?.();
+    offlineWait = null;
+  };
   const watchdog = createNavWatchdog({
     set: env.set,
     clear: env.clear,
     route: env.route,
     act: (a) => {
+      const waiting = pending;
+      if (waiting && env.online && env.onOnline && !env.online()) {
+        // Offline: no full load (see the header). Back online, the same navigation gets a fresh window.
+        stopWaiting();
+        offlineWait = env.onOnline(() => {
+          offlineWait = null;
+          if (pending === waiting) watchdog.start(waiting.from, env.href(), waiting.url, waiting.navigationType);
+        });
+        return;
+      }
       pending = null;
       env.act(a);
     },
@@ -42,6 +65,7 @@ export function createNavWatch(env: NavWatchEnv) {
     start(url: string, navigationType?: string): void {
       if (!shouldStartHairline(env.href(), url)) return;
       route = env.route();
+      stopWaiting();
       pending = { url, navigationType, from: route, at: env.now() };
       watchdog.start(route, env.href(), url, navigationType);
       tell();
@@ -51,6 +75,7 @@ export function createNavWatch(env: NavWatchEnv) {
       const now = env.route();
       if (now === route) return;
       route = now;
+      stopWaiting();
       watchdog.routeChanged(now);
       if (pending && pending.from !== now) {
         pending = null;
@@ -91,6 +116,11 @@ export function installNavWatch(): NavWatch | null {
       if (action.kind === "reload") window.location.reload();
       else if (action.kind === "replace") window.location.replace(action.href);
       else window.location.assign(action.href);
+    },
+    online: () => navigator.onLine !== false,
+    onOnline: (fn) => {
+      window.addEventListener("online", fn, { once: true });
+      return () => window.removeEventListener("online", fn);
     },
   });
   watch = w;

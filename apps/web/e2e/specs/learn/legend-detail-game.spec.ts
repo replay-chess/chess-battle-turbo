@@ -46,6 +46,10 @@ test(
     await helper.resign();
     await expect(helper.gameResult()).toContainText("Defeat", { timeout: 15_000 });
     await expect(page.getByTestId("legend-teaser-head")).toHaveText("You found 10.Nxb5, the move Morphy played.", { timeout: 60_000 });
+    // fix-r14b item 10: the reveal survives a reload of the finished game (the snapshot carries it once the game ended).
+    await page.reload();
+    await expect(helper.gameResult()).toContainText("Defeat", { timeout: 30_000 });
+    await expect(page.getByTestId("legend-teaser-head")).toHaveText("You found 10.Nxb5, the move Morphy played.", { timeout: 60_000 });
     const back = page.getByTestId("legend-back");
     await expect(back).toHaveText("Back to Morphy");
     await expect(back).toHaveAttribute("href", "/legends/paul-morphy");
@@ -63,4 +67,26 @@ test("a living legend's page says Play This Position", { tag: ["@p8", "@local-on
   await expect(cta).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/Play as Kasparov/)).toHaveCount(0);
   await expect(page.getByTestId("legend-hero").getByText("Play This Position")).toBeVisible();
+});
+
+// fix-r14b item 10 (staging ba5b27d0): resigned before the first move, the card says "You didn't play a move. Morphy
+// played 10.Nxb5 here."; after a reload it said only "Too short to review" (the page had no reveal). It keeps the line.
+test("resigned before the first move: the legend's move line survives a reload", { tag: ["@p8", "@local-only"] }, async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  await lease(page, testInfo, "learn-fresh");
+  const helper = new ChessBoardHelper(page);
+  await page.goto("/play/legend/opera-game?entry=legend");
+  await page.waitForURL(/\/game\/[^/?]+$/, { timeout: 60_000 });
+  await helper.waitForBoard();
+  const ready = page.getByTestId("study-ready");
+  if (await ready.isVisible().catch(() => false)) await ready.click();
+  await helper.waitForTurn("w", 60_000);
+  await helper.resign();
+  await expect(helper.gameResult()).toContainText("Defeat", { timeout: 15_000 });
+  const line = "You didn't play a move. Morphy played 10.Nxb5 here.";
+  await expect(page.getByTestId("legend-teaser-head")).toHaveText(line, { timeout: 60_000 });
+  await page.reload();
+  await expect(helper.gameResult()).toContainText("Defeat", { timeout: 30_000 });
+  await expect(page.getByTestId("legend-teaser-head")).toHaveText(line, { timeout: 60_000 });
+  await expect(page.getByTestId("legend-teaser-body")).toContainText("Too short to review");
 });

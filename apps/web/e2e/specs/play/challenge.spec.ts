@@ -163,6 +163,14 @@ test.describe("challenge @smoke @p9", () => {
     await gotoOk(H, `/play/friend/${own.code}`);
     await clickReady(H, "challenge-cancel");
     await expect(H.getByTestId("challenge-share")).toHaveAttribute("data-state", "cancelled", { timeout: 30_000 });
+    // fix-r14 item 2c: the design (phase-09 plan, V3ChallengeShare `cancelled`): the creator stays on the share page with
+    // the Cancelled card, New Link and Back to Play (to the Friend tab); a cancel does not leave for /play.
+    await expect(H).toHaveURL(new RegExp(`/play/friend/${own.code}$`));
+    const card = H.getByTestId("challenge-share");
+    await expect(card).toContainText("Cancelled");
+    await expect(card).toContainText("The link no longer works.");
+    await expect(card.getByRole("button", { name: "New Link" })).toBeVisible();
+    await expect(card.getByRole("link", { name: "Back to Play" })).toHaveAttribute("href", "/play?tab=friend");
     await telemetry.expect("challenge_cancelled", {}, { source: "client", count: 1 });
     await gotoOk(I, `/join/${own.code}`);
     await expect(I.getByTestId("challenge-accept-page")).toHaveAttribute("data-state", "unavailable");

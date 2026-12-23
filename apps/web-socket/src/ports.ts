@@ -146,6 +146,11 @@ export interface LivePersistence {
   prewarm?(): void;
   /** The session is gone from memory (evicted). */
   forget?(ref: string): void;
+  /**
+   * fix-r14 item 2: the stale clock looks at the open games by `at` (epoch ms; default: STALE_ABORT_MS from now): a game
+   * left memory before it ended, or a friend game started on the web. Memory only (no query).
+   */
+  staleWatch?(at?: number): void;
   /** Shutdown: write every dirty game once and wait for writes in flight (bounded by the caller). */
   flushAll?(): Promise<void>;
   /** Outbox health (the outbox adapter; absent in memory fakes). */

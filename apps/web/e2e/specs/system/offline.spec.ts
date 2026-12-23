@@ -8,7 +8,7 @@
 //     the "Needs a connection" rows are not links;
 //   - /train/bank and /play?tab=bot come from the member's cache (`ignoreSearch`);
 //   - Cache Storage never holds /api/ or RSC entries, and only this member's rc-pages cache;
-//   - back online, Retry → "Back online" + "Reload this page";
+//   - back online, Retry → "Back online" + "Reload this page", then the page reloads by itself (fix-r14);
 //   - sign-out: no rc-pages:u:* cache, no u:<ref>:* key and no `current` member left in rc-offline.
 // The iPad portrait frame shows the bank's saved positions as thumbnails (V3iPadPOffline).
 import { recordContextEvents } from "../../fixtures/telemetry";
@@ -178,12 +178,13 @@ test.describe("offline page and per-user cache @p11 @prod-build", () => {
       ).toHaveText(/Back online/i, { timeout: 30_000 });
       await expect(page.getByTestId("offline-retry")).toHaveAccessibleName("Reload this page");
       await expect(page.getByRole("timer")).toHaveText("Connection restored");
-      await expect.poll(() => sent("offline_back_online").length).toBeGreaterThan(0);
-      await page.getByTestId("offline-retry").click();
-      await page.waitForURL("**/games", { waitUntil: "domcontentloaded" });
+      // fix-r14 item 1: the offline page served for /games reloads it by itself once the server answers healthy (no
+      // click; "Reload this page" only does it sooner).
       await expect(
         page.getByRole("heading", { name: "You’re Offline" }),
       ).toHaveCount(0, { timeout: 30_000 });
+      expect(new URL(page.url()).pathname).toBe("/games");
+      await expect.poll(() => sent("offline_back_online").length).toBeGreaterThan(0);
 
       // Sign-out leaves nothing of A on the device.
       await page.goto("/home", { waitUntil: "domcontentloaded" });

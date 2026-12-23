@@ -1,6 +1,8 @@
 // Stale live-game sweep (phase-02 plan 6.6.8, owner Q7). Runs at socket boot and opportunistically right after a
-// finish (Neon is awake then), at most once per 10 min. NEVER on a timer: any query within 5 min keeps the Neon
-// compute from scaling to zero. Served by the partial games_open_idx.
+// finish (Neon is awake then), at most once per 10 min. Never on a fixed cadence: any query within 5 min keeps the Neon
+// compute from scaling to zero. fix-r14: also once at the moment the earliest open game becomes stale
+// (`nextStaleDue`; the socket's one-shot stale clock), so the rule holds without a boot or an unrelated finish; with
+// no open game there is no timer. Served by the partial games_open_idx.
 //
 // Rule (Q7): a live human game the socket does not hold in memory is aborted after 30 min without a ply when fewer
 // than 2 plies were played, and abandoned (the side to move loses) after 2 h otherwise. Daily bot-game sweep: web
@@ -54,6 +56,35 @@ export function staleCandidatesSql(opts: Required<Pick<StaleSweepOptions, "liveR
        AND ("plyCount" < 2 OR "lastMoveAt" < now() - (${opts.abandonAfterMs}::int * interval '1 millisecond'))
        AND NOT ("referenceId" = ANY(${[...opts.liveRefs]}::text[]))
      LIMIT ${opts.limit}`;
+}
+
+/**
+ * fix-r14 item 2 (staging 0492a43f: an accepted friend game nobody connected to was still IN_PROGRESS four days later):
+ * when the earliest live human game the socket does not hold becomes stale under the rule above (`lastMoveAt` + 30 min
+ * with fewer than 2 plies, + 2 h otherwise), so the socket can sweep exactly then instead of waiting for its boot or
+ * an unrelated finish. One row; null when no such game is open (then no timer runs and the database can sleep).
+ */
+export function nextStaleDueSql(opts: Required<Pick<StaleSweepOptions, "liveRefs" | "abortAfterMs" | "abandonAfterMs">>): Prisma.Sql {
+  return Prisma.sql`
+    SELECT min(CASE WHEN "plyCount" < 2 THEN "lastMoveAt" + (${opts.abortAfterMs}::int * interval '1 millisecond')
+                    ELSE "lastMoveAt" + (${opts.abandonAfterMs}::int * interval '1 millisecond') END) AS due
+      FROM games
+     WHERE status = 'IN_PROGRESS' AND mode IN ('FRIEND', 'ONLINE', 'TOURNAMENT') AND "lastMoveAt" IS NOT NULL
+       AND NOT ("referenceId" = ANY(${[...opts.liveRefs]}::text[]))`;
+}
+
+export async function nextStaleDue(
+  db: SqlClient,
+  options: Pick<StaleSweepOptions, "liveRefs" | "abortAfterMs" | "abandonAfterMs">,
+): Promise<Date | null> {
+  const rows = await db.$queryRaw<{ due: Date | null }[]>(
+    nextStaleDueSql({
+      liveRefs: options.liveRefs,
+      abortAfterMs: options.abortAfterMs ?? STALE_ABORT_MS,
+      abandonAfterMs: options.abandonAfterMs ?? STALE_ABANDON_MS,
+    }),
+  );
+  return rows[0]?.due ?? null;
 }
 
 export async function staleSweep(db: SqlClient, options: StaleSweepOptions): Promise<StaleSweepResult> {

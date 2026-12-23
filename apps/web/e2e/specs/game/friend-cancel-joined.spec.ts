@@ -1,16 +1,22 @@
 // fix-r13 item 3 (staging 6707e9a3): the creator's waiting game, the friend joins through the link from a client whose
 // socket never connects. "Cancel Challenge" got 409 already_started, yet the page went to /play as if it had worked, and
-// the game stayed in progress with the creator nowhere near it. Now a refused cancel stays on the game and says the friend
-// joined (the game starts when they connect; the stale sweep ends it if they never do), and a creator who opens the game
-// after the friend joined is told so instead of being offered a cancel the server refuses.
+// the game stayed in progress with the creator nowhere near it.
+// fix-r14 item 2 (staging 0492a43f): (a) such a game was still IN_PROGRESS four days later (the stale sweep skipped games
+// the socket held, ran at boot only after the restore had put every recent game in memory, and otherwise only after an
+// unrelated finish); (b) the creator's screen said "<name> has joined" under "Send this link…", the link, Copy, and "Not
+// joined yet" on the friend's bar. Now the open page learns of the join at once and shows one state (joined, waiting for
+// them to connect, the automatic cancel time; no link, no cancel), and the game is cancelled at that time if they never
+// connect.
 // Data: seats A and B; the legacy friend create and join (`POST /api/chess/create-game`, `/api/chess/join`) as the
 // tester's clients made them; B never opens a socket.
-import { dbFixtureUnavailable, endStaleLiveGames } from "../../fixtures/db";
+import { backdateLastMove, dbFixtureUnavailable, endStaleLiveGames, gameStatusOf } from "../../fixtures/db";
 import { createFriendGame, expect, test } from "../../fixtures/games";
 import { p2 } from "./tags";
 
-test.describe("friend game: cancel after the friend joined", { tag: p2("@local-only") }, () => {
-  test("a refused Cancel Challenge stays on the game and says the friend joined; reopened, no cancel is offered", async ({ seat }) => {
+const STALE_ABORT_MS = 30 * 60 * 1000;
+
+test.describe("friend game: the friend joined but never connected", { tag: p2("@local-only") }, () => {
+  test("the creator's open page shows one joined state with the cancel time; the server refuses a cancel; reopened, the same", async ({ seat }) => {
     test.setTimeout(240_000);
     const a = await seat("A");
     const b = await seat("B");
@@ -21,29 +27,53 @@ test.describe("friend game: cancel after the friend joined", { tag: p2("@local-o
     await a.open(ref);
     await a.waitPhase("waiting", 120_000);
     await expect(a.byTestId("cancel-challenge")).toBeVisible();
+    await expect(a.byTestId("copy-challenge-link")).toBeVisible();
 
     // B joins through the web only (no socket, as the tester's client that could not connect).
     const joined = await b.page.request.post("/api/chess/join", { data: { gameReferenceId: ref } });
     expect(joined.status(), await joined.text()).toBeLessThan(300);
 
-    const answers: number[] = [];
-    a.page.on("response", (r) => {
-      if (new URL(r.url()).pathname === "/api/chess/cancel-game") answers.push(r.status());
-    });
-    await a.byTestId("cancel-challenge").click();
-    await expect.poll(() => answers, { timeout: 30_000 }).toEqual([409]);
-    await expect(a.page.getByTestId("waiting-joined").filter({ visible: true })).toContainText("has joined");
-    await expect(a.page, "a refused cancel stays on the game").toHaveURL(new RegExp(`/game/${ref}$`));
-    await a.page.waitForTimeout(1_000);
-    await expect(a.page).toHaveURL(new RegExp(`/game/${ref}$`));
+    // A's open page learns of it by itself: one state.
+    const expectJoinedState = async () => {
+      const zone = a.page.getByTestId("zone-waiting").filter({ visible: true });
+      await expect(zone).toHaveAttribute("data-joined", "true", { timeout: 30_000 });
+      await expect(zone).toContainText(/Waiting for .+ to connect/);
+      await expect(a.page.getByTestId("waiting-joined").filter({ visible: true })).toContainText(/has joined\. The game starts when they connect\. If they haven't connected by \d{1,2}:\d{2}/);
+      await expect(a.byTestId("copy-challenge-link")).toHaveCount(0);
+      await expect(a.byTestId("cancel-challenge")).toHaveCount(0);
+      await expect(zone).not.toContainText("Send this link");
+      await expect(a.page.getByTestId("player-sub-top").filter({ visible: true })).toHaveText("Joined · not connected yet");
+    };
+    await expectJoinedState();
 
-    // Reopened (the socket re-reads an empty seat at most every 5 s): the seated creator's join re-reads the seats, so
-    // the friend is named and no cancel is offered.
-    await a.page.waitForTimeout(5_500);
+    // The server refuses a cancel now (409 already_started), and the page stays on the game.
+    const refused = await a.page.request.post("/api/chess/cancel-game", { data: { gameReferenceId: ref } });
+    expect(refused.status()).toBe(409);
+    await expect(a.page, "the creator stays on the game").toHaveURL(new RegExp(`/game/${ref}$`));
+
+    // Reopened: the same state.
     await a.open(ref);
     await a.waitPhase("waiting", 60_000);
-    await expect(a.page.getByTestId("waiting-joined").filter({ visible: true })).toContainText("has joined", { timeout: 30_000 });
-    await expect(a.byTestId("cancel-challenge")).toHaveCount(0);
+    await expectJoinedState();
     if (!dbFixtureUnavailable()) await endStaleLiveGames([process.env.E2E_USER_A_EMAIL!, process.env.E2E_USER_B_EMAIL!]);
+  });
+
+  test("a joined friend game nobody connects to is cancelled 30 minutes after the join, by the socket, and the creator sees it end", async ({ seat }) => {
+    test.skip(Boolean(dbFixtureUnavailable()), "moves the join time back in the local database");
+    test.setTimeout(240_000);
+    const a = await seat("A");
+    const b = await seat("B");
+    await endStaleLiveGames([process.env.E2E_USER_A_EMAIL!, process.env.E2E_USER_B_EMAIL!]);
+    const ref = await createFriendGame(a, { incrementSeconds: 0 });
+    test.info().attach("ref", { body: ref });
+    const joined = await b.page.request.post("/api/chess/join", { data: { gameReferenceId: ref } });
+    expect(joined.status(), await joined.text()).toBeLessThan(300);
+    // As if B had joined 29 min 40 s ago: 20 s are left before the stale rule cancels it.
+    expect(await backdateLastMove(ref, STALE_ABORT_MS - 20_000)).toBe(1);
+    await a.open(ref);
+    await a.waitPhase("waiting", 60_000);
+    await expect(a.page.getByTestId("waiting-joined").filter({ visible: true })).toContainText("If they haven't connected by", { timeout: 30_000 });
+    await a.waitPhase(/^(ended|over_)/, 60_000);
+    await expect.poll(() => gameStatusOf(ref), { timeout: 30_000 }).toEqual({ status: "ABORTED", abortedBy: "stale" });
   });
 });

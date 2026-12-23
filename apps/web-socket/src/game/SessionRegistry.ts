@@ -12,7 +12,7 @@
 // `open()` waits behind the restore gate, so an early reconnect never builds a session from the DB row alone while
 // the journal holds newer plies.
 import type { LegendPoolEntry } from "@repo/game-core/matchmaking/types";
-import type { LiveGameRecord } from "@repo/db/live";
+import { STALE_ABORT_MS, type LiveGameRecord } from "@repo/db/live";
 import {
   createGame,
   endMethodFromDb,
@@ -52,6 +52,17 @@ function seatOf(p: LiveGameRecord["white"], snapshotName: string | null, snapsho
   return { ref: p.ref, name: p.name, avatarUrl: p.avatarUrl, rating: p.rating };
 }
 
+
+/**
+ * fix-r14 item 2: a friend game the friend joined through the web (the row is IN_PROGRESS, both seats set, fewer than 2
+ * plies) is cancelled STALE_ABORT_MS after the row's last activity (`lastMoveAt`, the join) if it is still waiting for
+ * them: the stale sweep's rule, applied in memory while the session is held (the sweep skips held games). Null otherwise.
+ */
+export function staleAtOf(r: LiveGameRecord): number | null {
+  if ((r.mode ?? "FRIEND") !== "FRIEND" || r.status !== "IN_PROGRESS" || r.plyCount >= 2 || !r.lastMoveAt) return null;
+  if (!r.white || !r.black) return null;
+  return r.lastMoveAt.getTime() + STALE_ABORT_MS;
+}
 
 /** fix-r13 item 3: a seated creator's join re-reads an empty seat at most this often per game. */
 export const SEAT_REFRESH_MS = 5_000;
@@ -199,6 +210,7 @@ export function createInputOf(
     rematchOf: rematchOfRef ?? r.rematchOfRef ?? null,
     createdAt: r.createdAt.getTime(),
     ...p9,
+    ...(staleAtOf(r) !== null ? { staleAt: staleAtOf(r)! } : {}),
   };
 }
 
@@ -535,7 +547,7 @@ export class SessionRegistry {
     const record = await this.deps.persistence.load(session.ref);
     if (!record || session.isDestroyed) return null;
     const { seats, userIds } = seatsOf(record);
-    if (session.state.phase === "waiting") session.updateSeats(seats, userIds);
+    if (session.state.phase === "waiting") session.updateSeats(seats, userIds, staleAtOf(record));
     return session.sideOf(userRef);
   }
 
@@ -545,17 +557,20 @@ export class SessionRegistry {
    * joining a `waiting` game with an empty seat re-reads the row (one query) and adopts the seats, so their screen
    * names the friend who joined.
    */
-  async refreshEmptySeat(session: LiveSession): Promise<void> {
+  async refreshEmptySeat(session: LiveSession, force = false): Promise<boolean> {
     const s = session.state;
-    if (s.phase !== "waiting" || (s.seats.w.ref && s.seats.b.ref)) return;
+    if (s.phase !== "waiting" || (s.seats.w.ref && s.seats.b.ref)) return false;
     // At most one re-read per SEAT_REFRESH_MS per game (a rejoin storm, or a join right after the load, reads nothing).
+    // fix-r14: the web's own word that the game changed (`games:changed` after a legacy join) always reads.
     const now = this.deps.now();
-    if (now - (this.seatReadAt.get(session.ref) ?? 0) < SEAT_REFRESH_MS) return;
+    if (!force && now - (this.seatReadAt.get(session.ref) ?? 0) < SEAT_REFRESH_MS) return false;
     this.seatReadAt.set(session.ref, now);
     const record = await this.deps.persistence.load(session.ref);
-    if (!record || session.isDestroyed) return;
+    if (!record || session.isDestroyed) return false;
     const { seats, userIds } = seatsOf(record);
-    if (session.state.phase === "waiting") session.updateSeats(seats, userIds);
+    if (session.state.phase !== "waiting") return false;
+    session.updateSeats(seats, userIds, staleAtOf(record));
+    return Boolean(session.state.seats.w.ref && session.state.seats.b.ref);
   }
 
   /** Remembers the parent of a rematch created by this process. */
@@ -564,6 +579,10 @@ export class SessionRegistry {
   }
 
   evict(ref: string): void {
+    // fix-r14 item 2: a game that leaves memory before it ended is the stale sweep's again (it skipped it while held):
+    // the joined friend game at its cancel time, anything else soon (one query then).
+    const leaving = this.sessions.get(ref);
+    if (leaving && leaving.state.phase !== "ended") this.deps.persistence.staleWatch?.(leaving.state.staleAt ?? this.deps.now());
     this.seatReadAt.delete(ref);
     const session = this.sessions.get(ref);
     if (!session) return;

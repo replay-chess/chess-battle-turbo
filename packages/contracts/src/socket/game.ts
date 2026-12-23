@@ -222,6 +222,11 @@ export const GameState = z.object({
   stakes: Stakes.nullable().optional(),
   /** P12: tournament games only (absent or null elsewhere and from servers before P12). */
   tournament: GameTournamentInfo.nullable().optional(),
+  /**
+   * fix-r14: a friend game the friend joined through the link but has not connected to (phase `waiting`, players
+   * only): when the server cancels it if they never connect (epoch ms). Absent otherwise and from older servers.
+   */
+  staleAt: EpochMs.optional(),
 });
 export type GameState = z.infer<typeof GameState>;
 

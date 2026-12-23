@@ -16,6 +16,7 @@ import { trackUserAction } from "@/lib/metrics";
 import { legacyMaintenanceResponse } from "@/lib/api/maintenance";
 import { alreadyInGameBody } from "@/lib/play/live-game";
 import { joinLegacyInvite } from "@/lib/games/legacy-join.server";
+import { emitGamesChanged } from "@/lib/games/complete-analysis.server";
 
 const joinGameSchema = z.object({
   gameReferenceId: z.string().min(1, "Game reference ID is required"),
@@ -134,6 +135,12 @@ export async function POST(request: NextRequest) {
         },
       });
       if (!updatedGame) throw new ValidationError("Game not found", 404);
+      // fix-r14 item 2: both players' live game changed, and the socket's stale clock learns of a friend game that may
+      // never be opened there (it is cancelled 30 min after the join if the friend never connects). Never rejects.
+      await emitGamesChanged(
+        [updatedGame.creator?.referenceId, updatedGame.opponent?.referenceId].filter((r): r is string => Boolean(r)),
+        updatedGame.referenceId,
+      );
 
       // 6. Return success response
       return NextResponse.json(
