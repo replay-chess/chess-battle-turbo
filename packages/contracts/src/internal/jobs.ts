@@ -59,7 +59,8 @@ export const JOB_KINDS = [
   "EXPORT_BUILD",
   "ACCOUNT_PURGE",
   // Retired by the billing provider move (the previous provider's email sync; its DB label keeps M3's spelling through
-  // schema.prisma's `@map`). Never written; RETIRED_JOB_KINDS below.
+  // schema.prisma's `@map`). Never written; queued rows were moved to BILLING_CUSTOMER_SYNC by migration
+  // 20261223100200_billing_job_kind_requeue. RETIRED_JOB_KINDS below.
   "RETIRED_CUSTOMER_SYNC",
   "HOUSEKEEPING",
   // P5 (phase-05 plan §6.6 m5a): the Mistake Bank backfill / re-extraction. Its own migration file (an enum value

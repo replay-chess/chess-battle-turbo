@@ -574,7 +574,7 @@ export const accountEndpoints = {
     rateLimit: P10_LIMITS.invoice,
     params: InvoiceParams,
     responseFormat: "text",
-    summary: "Downloads one invoice as a PDF",
+    summary: "Redirects to a short-lived URL of one invoice PDF at the payment provider",
   }),
   /** BIL-14. */
   billingPortal: defineEndpoint({

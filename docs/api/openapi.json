@@ -52,13 +52,20 @@
               {
                 "properties": {
                   "interval": {
-                    "enum": [
-                      "month",
-                      "year"
-                    ],
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "month",
+                          "year"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
-                  "legacy": {
+                  "lifetime": {
                     "type": "boolean"
                   },
                   "priceCents": {
@@ -70,7 +77,7 @@
                 "required": [
                   "interval",
                   "priceCents",
-                  "legacy"
+                  "lifetime"
                 ],
                 "type": "object"
               },
@@ -164,20 +171,13 @@
       },
       "ActivationQuery": {
         "properties": {
+          "checkout_id": {
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
           "force": {
             "const": "1",
-            "type": "string"
-          },
-          "session_id": {
-            "maxLength": 80,
-            "type": "string"
-          },
-          "status": {
-            "maxLength": 32,
-            "type": "string"
-          },
-          "subscription_id": {
-            "maxLength": 80,
             "type": "string"
           }
         },
@@ -2304,11 +2304,21 @@
             "type": "string"
           },
           "interval": {
-            "enum": [
-              "month",
-              "year"
-            ],
-            "type": "string"
+            "anyOf": [
+              {
+                "enum": [
+                  "month",
+                  "year"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/CheckoutPlan"
           },
           "priceCents": {
             "maximum": 9007199254740991,
@@ -2326,6 +2336,7 @@
         "required": [
           "checkoutUrl",
           "sessionId",
+          "plan",
           "trial",
           "chargeDate",
           "priceCents",
@@ -2337,7 +2348,8 @@
       "CheckoutPlan": {
         "enum": [
           "monthly",
-          "yearly"
+          "yearly",
+          "lifetime"
         ],
         "type": "string"
       },
@@ -4190,7 +4202,7 @@
                 "enum": [
                   "monthly",
                   "yearly",
-                  "legacy"
+                  "lifetime"
                 ],
                 "type": "string"
               },
@@ -9952,7 +9964,7 @@
                     "enum": [
                       "monthly",
                       "yearly",
-                      "legacy"
+                      "lifetime"
                     ],
                     "type": "string"
                   },
@@ -9966,7 +9978,7 @@
                   {
                     "enum": [
                       "Coaching",
-                      "Original plan"
+                      "Coaching Lifetime"
                     ],
                     "type": "string"
                   },
@@ -10121,7 +10133,7 @@
           "cancelling",
           "switching",
           "past_due",
-          "legacy",
+          "lifetime",
           "expired",
           "free",
           "paused"
@@ -11724,7 +11736,7 @@
                     "enum": [
                       "monthly",
                       "yearly",
-                      "legacy"
+                      "lifetime"
                     ],
                     "type": "string"
                   },
@@ -24319,28 +24331,11 @@
         "parameters": [
           {
             "in": "query",
-            "name": "session_id",
+            "name": "checkout_id",
             "required": false,
             "schema": {
               "maxLength": 80,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "subscription_id",
-            "required": false,
-            "schema": {
-              "maxLength": 80,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "maxLength": 32,
+              "pattern": "^[A-Za-z0-9_-]+$",
               "type": "string"
             }
           },
@@ -24692,7 +24687,7 @@
             "clerkSession": []
           }
         ],
-        "summary": "Downloads one invoice as a PDF",
+        "summary": "Redirects to a short-lived URL of one invoice PDF at the payment provider",
         "tags": [
           "account"
         ],
@@ -26020,7 +26015,8 @@
                   "plan": {
                     "enum": [
                       "monthly",
-                      "yearly"
+                      "yearly",
+                      "lifetime"
                     ],
                     "type": "string"
                   },
@@ -26242,7 +26238,7 @@
             "clerkSession": []
           }
         ],
-        "summary": "Opens a hosted checkout (with the 7-day trial when eligible)",
+        "summary": "Opens a hosted checkout (a subscription with the 7-day trial when eligible, or the lifetime purchase)",
         "tags": [
           "activation"
         ],
@@ -58326,6 +58322,97 @@
         ]
       }
     },
+    "/api/webhook/billing": {
+      "post": {
+        "operationId": "webhook.billing",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WebhookAckData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OkMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized: `unauthorized`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Payload Too Large: `payload_too_large`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error: `internal`",
+            "headers": {
+              "x-request-id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "webhookSignature": []
+          }
+        ],
+        "summary": "Payment provider subscription, order, refund and dispute events",
+        "tags": [
+          "webhooks"
+        ],
+        "x-auth": "webhook",
+        "x-cache": "no-store",
+        "x-class": "WH",
+        "x-max-body-bytes": 262144
+      }
+    },
     "/api/webhook/clerk": {
       "post": {
         "operationId": "webhook.clerk",
@@ -58408,97 +58495,6 @@
           }
         ],
         "summary": "Clerk user lifecycle events",
-        "tags": [
-          "webhooks"
-        ],
-        "x-auth": "webhook",
-        "x-cache": "no-store",
-        "x-class": "WH",
-        "x-max-body-bytes": 262144
-      }
-    },
-    "/api/webhook/dodo-payments": {
-      "post": {
-        "operationId": "webhook.dodo",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/WebhookAckData"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/OkMeta"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "OK",
-            "headers": {
-              "x-request-id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Unauthorized: `unauthorized`",
-            "headers": {
-              "x-request-id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Payload Too Large: `payload_too_large`",
-            "headers": {
-              "x-request-id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Internal Server Error: `internal`",
-            "headers": {
-              "x-request-id": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "webhookSignature": []
-          }
-        ],
-        "summary": "Dodo Payments subscription and payment events",
         "tags": [
           "webhooks"
         ],

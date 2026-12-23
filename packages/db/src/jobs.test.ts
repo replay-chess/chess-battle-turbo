@@ -52,7 +52,7 @@ describe("schema parity", () => {
     assert.ok(m, `enum ${name} in schema.prisma`);
     return m[1]!
       .split("\n")
-      .map((l) => l.replace(/\/\/.*$/, "").trim())
+      .map((l) => l.replace(/\/\/.*$/, "").replace(/@map\([^)]*\)/, "").trim())
       .filter(Boolean);
   };
 

@@ -137,6 +137,10 @@ export const CONFLICT_REASONS = [
   "slug_taken",
   "name_taken",
   "already_resolved",
+  // Billing provider move: `lifetime_member` (a lifetime purchase has no switch, cancel, resume or pause) and
+  // `renewal_unconfirmed` (P10: the plan switch is refused while a renewal charge is unconfirmed).
+  "lifetime_member",
+  "renewal_unconfirmed",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
