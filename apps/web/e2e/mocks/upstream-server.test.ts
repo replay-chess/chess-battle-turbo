@@ -209,7 +209,7 @@ describe("upstream mock", () => {
     for (let i = 0; i < 100 && received.length < 6; i++) await new Promise((r) => setTimeout(r, 20));
     assert.equal(received.length, 6);
     assert.ok(received.every((r) => r.ok), "every webhook verifies with the shared secret");
-    assert.equal((JSON.parse(received[0]!.body) as { type: string }).type, "checkout.updated");
+    assert.equal((JSON.parse(received[0]!.body) as { type: string }).type, "customer.created", "the observed order: the customer first, checkout.updated after the payment");
     // The hosted page is the browser's: a generic fault on the provider never answers it.
     await fetch(`${base}/__mock/fault`, { method: "POST", body: JSON.stringify({ provider: "polar", status: 503, times: 1 }) });
     assert.equal((await fetch(created.url, { redirect: "manual" })).status, 303);
