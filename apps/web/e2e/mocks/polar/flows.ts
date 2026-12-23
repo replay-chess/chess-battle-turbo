@@ -99,6 +99,8 @@ export function payCheckout(state: PolarFakeState, c: Checkout): PaidCheckout {
     state.subscriptions.set(s.id, s);
     created.push(s.id);
     c.paid_subscription_id = s.id;
+    // Its first version (the oldest modified_at), delivered last as the sandbox does: an older version arriving last.
+    const createdEvent = subEvent(state, "subscription.created", s);
     const o = newOrder({
       customerId: customer.id,
       productId: product.id,
@@ -112,7 +114,7 @@ export function payCheckout(state: PolarFakeState, c: Checkout): PaidCheckout {
     created.push(o.id);
     c.paid_order_id = o.id;
     events.push(...chargeEvents(state, o), subEvent(state, "subscription.active", s));
-    events.push({ type: "checkout.updated", data: checkoutJson(state, c) }, subEvent(state, "subscription.created", s));
+    events.push({ type: "checkout.updated", data: checkoutJson(state, c) }, createdEvent);
   } else {
     const o = newOrder({ customerId: customer.id, productId: product.id, amount: product.priceCents, reason: "purchase", subscriptionId: null, checkoutId: c.id, metadata: c.metadata });
     state.orders.set(o.id, o);

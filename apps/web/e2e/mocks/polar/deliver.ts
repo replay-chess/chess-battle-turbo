@@ -57,18 +57,20 @@ function secretOf(ctx: DeliveryContext): string | undefined {
 export function planOrder<T extends { data: Json }>(events: T[], control: Pick<FakeControl, "shuffle" | "outOfOrder" | "duplicate">): T[] {
   let out = [...events];
   if (control.outOfOrder && out.length >= 2) {
-    // Two versions of one object when the flow has them (the older must read as stale), else the first two events.
+    // Two DIFFERENT versions of one object (another modified_at), a subscription first, when the flow has them (the
+    // older must read as stale), else the first two events.
     let i = 0;
     let j = 1;
-    outer: for (let a = 0; a < out.length; a++) {
+    const pairs: [number, number, boolean][] = [];
+    for (let a = 0; a < out.length; a++) {
       for (let b = a + 1; b < out.length; b++) {
-        if (out[a]!.data.id && out[a]!.data.id === out[b]!.data.id) {
-          i = a;
-          j = b;
-          break outer;
-        }
+        const x = out[a]!.data;
+        const y = out[b]!.data;
+        if (x.id && x.id === y.id && x.modified_at !== y.modified_at) pairs.push([a, b, typeof x.status === "string" && "current_period_end" in x]);
       }
     }
+    const pick = pairs.find((p) => p[2]) ?? pairs[0];
+    if (pick) [i, j] = [pick[0], pick[1]];
     [out[i], out[j]] = [out[j]!, out[i]!];
   }
   if (control.shuffle) {

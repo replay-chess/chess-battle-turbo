@@ -28,7 +28,7 @@ export const WEBHOOK_SECRET_ENV = "POLAR_WEBHOOK_SECRET";
 
 /** The webhook API version the app is pinned to, and an older one it must refuse. */
 export const PINNED_WEBHOOK_VERSION = FAKE_API_VERSION;
-export const OLD_WEBHOOK_VERSION = "2026-10";
+export const OLD_WEBHOOK_VERSION = "2026-04"; // a version the app does not read (it reads 2027-01 and 2026-10)
 
 export type MemberRef = {
   /** Our users."referenceId": the provider customer's external id. */
