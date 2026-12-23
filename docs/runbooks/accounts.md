@@ -11,8 +11,8 @@ Two accounts hold everything:
 - **the service account** (replaychess007): Vercel, Neon (new project), Clerk, Cloudflare (DNS, R2, Email Routing),
   Sentry, PostHog, OpenRouter, Resend, UptimeRobot (or Better Stack), the GitHub organisation's secrets. Dashboards are
   opened in ego-browser, which is signed in as it.
-- **the owner's personal account**: the payment provider (Dodo today, Polar after the migration), the old Vercel project
-  and the old Neon project. Dashboards in Claude in Chrome.
+- **the owner's personal account**: the payment provider (Polar: the sandbox and production organizations
+  `replay-chess`), the old Vercel project and the old Neon project. Dashboards in Claude in Chrome.
 
 The domain `playchess.tech` is registered at the registrar named in `CLAUDE.local.md`, under a third account (also there).
 
@@ -28,7 +28,7 @@ setting, buys a plan or enters a value. Each step names the preflight check (`la
 | Vercel | service account, team on **Pro** | projects `replay-chess-dev` (branch `dev`) and `replay-chess` (production branch `main`, Preview branch `launch`); Edge Config store `replay-ops`; Firewall rules | P1, P8, P14, P16, P21 |
 | Neon | service account | project `replay-chess`, branch `production` on **Launch**, 7-day history, spend alert; roles `replay_app`, `replay_realtime`, `replay_worker`, `replay_backup`; a separate Free project for dev/E2E | P3, P17 |
 | Clerk | service account (workspace) | production instance (transferred, Path T) and the development instance | P5 |
-| Payment provider | owner's personal account | live products, live webhook, KYC | P6 |
+| Payment provider (Polar) | owner's personal account | account review and written acceptable-use confirmation, production products, webhook endpoint, organization settings | P6 |
 | OCI | tenancy (PAYG, quotas, $1 budget alert) | boxes `replay-chess` (socket) and `replay-chess-worker` (worker); `replay-chess-dev` | P10, P26 |
 | Sentry | service account | projects `replay-chess-web`, `replay-chess-websocket`, `replay-chess-worker`; alert rules; cron monitors `worker-backup`, `housekeeping` | P11 |
 | UptimeRobot (or Better Stack, OD-9) | service account | monitors Website, Landing, Game server, Coaching engine, Media (+ dev); status page `status.playchess.tech` | P11 |
@@ -116,16 +116,19 @@ Check: P3, P17.
 
 Check: P5, P20.
 
-### A4 · Payment provider live readiness (T−21 d KYC; T−10 d products)
+### A4 · Payment provider live readiness (T−21 d account review; T−10 d products)
 
-Provider-neutral: KYC and business verification approved; the two live products (monthly $4.99, yearly $50, USD,
-recurring, 7-day trial); the legacy $8 product kept for existing subscribers and not purchasable from the new pricing
-page; the live webhook endpoint on `https://www.playchess.tech/api/webhook/<provider path>` with the subscription,
-payment, refund and dispute events; return URL `/checkout/activating`. The current provider's commands and names:
-[`launch.md`](launch.md) §13 "Provider specifics: Dodo (replaced by the Polar migration)". The Polar migration (with the
-15-day money-back guarantee) happens before launch and replaces that section.
+Polar's production organization: account review passed (business details, identity check, payout account; up to 14
+days) and Polar's written confirmation that the coaching product is within its acceptable-use policy (T−21 d, plan risk
+R8); the three production products (monthly US$5.00 and yearly US$50.00 with a 7-day trial, lifetime US$200.00
+one-time; one fixed USD price each, tax-inclusive); the organization settings (default tax behaviour inclusive, one
+subscription per customer); the webhook endpoint `https://www.playchess.tech/api/webhook/billing` (API version 2027-01,
+the 20 events); `BILLING_RETURN_ORIGIN` = `https://www.playchess.tech` (checkouts return to `/checkout/activating`).
+The commands, names and the exact settings: [`launch.md`](launch.md) §13 "Provider specifics: Polar"; day-to-day
+operations: [`billing.md`](billing.md).
 
-Check: P6 (owner ticks + the env-name check).
+Check: P6 (env facts, the read-only reads with `POLAR_PREFLIGHT_READ_TOKEN` or their manual ticks, owner ticks, the
+env-name check).
 
 ### A5 · Verify renewal and lock, PAYG and quotas, `CLAUDE.local.md`
 

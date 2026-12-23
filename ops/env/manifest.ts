@@ -18,8 +18,9 @@
  *   - FORBIDDEN_IN_PRODUCTION and VALUE_RULES fail a production (and `launch` preview) input.
  *   - The coach LLM is OpenRouter (owner, 2026-11-17): one OPENROUTER_API_KEY per environment (dev, CI, prod web, prod
  *     worker), each with its own credit limit; models only by env. ANTHROPIC_API_KEY is retired.
- *   - Payments are provider-neutral (owner: Polar replaces Dodo before launch): every provider-specific name lives in
- *     PAYMENTS_PROVIDER_BLOCK below; the Polar migration replaces that one block (entries, forbidden names, value rules).
+ *   - Payments are provider-neutral (the billing provider is Polar since the provider move; DESIGN.md): every
+ *     provider-specific name lives in PAYMENTS_PROVIDER_BLOCK below (entries, forbidden names, value rules); a provider
+ *     change replaces that one block. BILLING_RETURN_ORIGIN and BILLING_PAYWALL are neutral and stay in the main list.
  */
 
 export const ENV_SERVICES = ["web", "socket", "worker", "ci", "launch"] as const;
@@ -100,34 +101,36 @@ export const INTERNAL_KID_LAYOUT = {
 /** Kids a worker ring must never hold (CT WORKER_FORBIDDEN_KIDS). */
 export const WORKER_FORBIDDEN_KIDS_LAYOUT = ["web", "ops"] as const;
 
-// ── Payments provider block: Dodo (replaced by the Polar migration) ─────────────────────────────────────────────────
+// ── Payments provider block: Polar ─────────────────────────────────────────────────────────────────────────────────
 /**
- * Every payment-provider-specific name, forbidden name and value rule. Provider-neutral billing names (BILLING_PAYWALL)
- * stay in the main list. The Polar migration replaces this whole block (and nothing else in this file).
+ * Every payment-provider-specific name, forbidden name and value rule (the adapter reads them only in
+ * apps/web/lib/billing/providers/polar/env.ts). Provider-neutral billing names (BILLING_RETURN_ORIGIN, BILLING_PAYWALL)
+ * stay in the main list. A provider change replaces this whole block (and nothing else in this file).
  */
 export const PAYMENTS_PROVIDER_BLOCK = {
-  provider: "dodo",
+  provider: "polar",
   entries: [
-    sec("DODO_PAYMENTS_API_KEY", ["web", "launch"], "Dodo live API key (live mode); the launch preview holds the test key", { req: ["web"] }),
-    sec("DODO_PAYMENTS_WEBHOOK_KEY", ["web"], "Dodo production webhook endpoint secret (plan §7.3)", { req: ["web"] }),
-    pub("DODO_PAYMENTS_ENVIRONMENT", ["web", "launch"], "live_mode in production (set explicitly); test_mode on dev and the launch preview", { req: ["web"] }),
-    pub("DODO_PRODUCT_ID_MONTHLY", ["web", "launch"], "live product id from `pnpm dodo:setup-products -- --live` ($4.99)", { req: ["web"] }),
-    pub("DODO_PRODUCT_ID_YEARLY", ["web", "launch"], "live product id from `pnpm dodo:setup-products -- --live` ($50)", { req: ["web"] }),
-    pub("DODO_LEGACY_PLAYER_PRODUCT_ID", ["web", "launch"], "the existing $8 legacy product id (live)", { req: ["web"] }),
-    pub("DODO_PAYMENTS_RETURN_URL", ["web"], "https://www.playchess.tech/checkout/activating (the launch preview: next.)", { req: ["web"] }),
-    pub("DODO_API_BASE_URL", ["web", "ci"], "test builds only: the upstream mock's /dodo base (refused unless APP_ENV=test)", { envs: DEV }),
-    pub("NEXT_PUBLIC_DODO_PLAYER_PRODUCT_ID", ["web"], "legacy client-side product id (old checkout); dev only until removed", { envs: DEV }),
+    sec("POLAR_ACCESS_TOKEN", ["web", "launch"], "Polar production organization access token, app scopes only (checkouts:write, customers:write, subscriptions:write, orders:read, refunds:write, customer_sessions:write); the launch preview and dev hold a sandbox token", { req: ["web"] }),
+    pub("POLAR_SERVER", ["web", "launch"], "production in production (the adapter refuses sandbox there and production anywhere else); sandbox on dev and the launch preview", { req: ["web"] }),
+    sec("POLAR_WEBHOOK_SECRET", ["web"], "the secret of the production webhook endpoint https://www.playchess.tech/api/webhook/billing (Standard Webhooks)", { req: ["web"] }),
+    sec("POLAR_WEBHOOK_SECRET_PREVIOUS", ["web"], "optional: the previous endpoint secret, accepted during a rotation only (docs/runbooks/rotate-secrets.md)"),
+    pub("POLAR_PRODUCT_ID_MONTHLY", ["web", "launch"], "production product id: US$5.00 every month, 7-day trial", { req: ["web"] }),
+    pub("POLAR_PRODUCT_ID_YEARLY", ["web", "launch"], "production product id: US$50.00 every year, 7-day trial", { req: ["web"] }),
+    pub("POLAR_PRODUCT_ID_LIFETIME", ["web", "launch"], "production product id: US$200.00 one-time", { req: ["web"] }),
+    pub("POLAR_API_BASE_URL", ["web", "ci"], "test builds only: the upstream mock's /polar base (refused unless APP_ENV=test, loopback only)", { envs: DEV }),
+    sec("POLAR_SETUP_TOKEN", ["launch"], "scripts/billing/polar-setup.ts: a sandbox setup token (products, webhooks, organizations scopes); never the app token", { envs: DEV, turbo: false }),
+    pub("POLAR_SETUP_HOST", ["launch"], "scripts/billing/polar-setup.ts: the sandbox API host only (the script refuses any other)", { envs: DEV, turbo: false }),
+    sec("POLAR_PREFLIGHT_READ_TOKEN", ["launch"], "optional: a read-only token (products:read, webhooks:read, organizations:read) for preflight P6's live reads; absent = manual ticks", { envs: ["production"] }),
   ] as readonly EnvEntry[],
   forbiddenInProduction: {
-    NEXT_PUBLIC_DODO_PLAYER_PRODUCT_ID: "legacy client-side product id (plan §7.9)",
-    DODO_API_BASE_URL: "test builds only: points the Dodo client at the upstream mock",
+    POLAR_API_BASE_URL: "test builds only: points the billing adapter at the local fake",
   } as Readonly<Record<string, string>>,
   valueRules: [
     {
-      name: "DODO_PAYMENTS_ENVIRONMENT",
+      name: "POLAR_SERVER",
       environments: ["production"],
-      refused: ["test_mode"],
-      reason: "production takes live payments (the launch preview keeps test_mode)",
+      refused: ["sandbox"],
+      reason: "production takes live payments (the adapter refuses a sandbox server in a production app; the launch preview keeps sandbox)",
     },
   ] as readonly ValueRule[],
 } as const;
@@ -192,6 +195,7 @@ const MAIN_ENTRIES: readonly EnvEntry[] = [
 
   // Billing (provider-neutral; provider names are in PAYMENTS_PROVIDER_BLOCK)
   pub("BILLING_PAYWALL", ["web", "worker"], "on", { req: ["web"] }),
+  pub("BILLING_RETURN_ORIGIN", ["web"], "https://www.playchess.tech (only its origin is used: checkout success/return and portal return URLs; the launch preview: next.)", { req: ["web"] }),
   pub("PAUSE_MODE", ["web"], "P10 membership pause mode (optional)"),
 
   // Internal auth (N10)

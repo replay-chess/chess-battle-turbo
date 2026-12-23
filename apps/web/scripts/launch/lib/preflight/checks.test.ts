@@ -25,6 +25,8 @@ import { scriptPathsOf, stepsOf } from "./p24-variant";
 import { judgeBackups, judgeNightly } from "./p25-ci-tooling";
 import { judgeOpenRouterKey } from "./p26-supporting";
 import { ACTIVE_PAYMENTS_PROVIDER, PAYMENTS_PREFLIGHT_PROVIDERS, manifestProvider, providerRequiredWebNames } from "./payments";
+import { judgeOrganization, judgeProduct, judgeServer, judgeToken, judgeWebhook, serverFor, WEBHOOK_URLS } from "./payments-polar";
+import { WEBHOOK_EVENTS } from "../../../billing/polar-setup";
 import { result, worst } from "./types";
 import { REPO_ROOT } from "../variant";
 
@@ -203,7 +205,8 @@ describe("local file rules", () => {
   it("P13 placeholders and refund text on the real legal content", () => {
     assert.equal(ownerPlaceholders('[{ owner: "company" }, { kind: "owner", slot: "x" }]'), 2);
     const parts = legalParts(REPO_ROOT);
-    assert.equal(parts.length, 2);
+    assert.equal(parts.length, 3);
+    assert.equal(parts.find((p) => p.name === "payment processor")?.status, "pass", "the Privacy names the processor from the provider info");
   });
 
   it("P18 THIRD_PARTY.md coverage, engine notices (temp tree)", () => {
@@ -257,7 +260,52 @@ describe("local file rules", () => {
   it("P6 payments seam: one provider module, the same provider as the env manifest", () => {
     assert.equal(ACTIVE_PAYMENTS_PROVIDER, manifestProvider());
     const p = PAYMENTS_PREFLIGHT_PROVIDERS[ACTIVE_PAYMENTS_PROVIDER]!;
-    for (const t of [...p.ticks, p.checkoutProof]) assert.match(t.id, /^P6\./);
+    for (const t of [...p.ticks, p.checkoutProof, ...p.manualTicks]) assert.match(t.id, /^P6\./);
     assert.ok(providerRequiredWebNames().length >= 5);
+  });
+
+  it("P6 provider: the server and app env agree with the run (launch: production; --rehearsal: sandbox); the token is only checked for presence", () => {
+    assert.equal(serverFor([]), "production");
+    assert.equal(serverFor(["--rehearsal"]), "sandbox");
+    assert.equal(judgeServer({ POLAR_SERVER: "production", APP_ENV: "production" }, "production").status, "pass");
+    assert.equal(judgeServer({ POLAR_SERVER: "production", APP_ENV: "dev" }, "production").status, "fail");
+    assert.equal(judgeServer({ POLAR_SERVER: "sandbox", APP_ENV: "production" }, "production").status, "fail");
+    assert.equal(judgeServer({ POLAR_SERVER: "sandbox", APP_ENV: "dev" }, "sandbox").status, "pass");
+    assert.equal(judgeServer({ POLAR_SERVER: "sandbox", APP_ENV: "production" }, "sandbox").status, "fail");
+    assert.equal(judgeServer({}, "production").status, "needs-owner");
+    const token = judgeToken({ POLAR_ACCESS_TOKEN: "polar_oat_canary_123" });
+    assert.equal(token.status, "pass");
+    assert.ok(!token.detail.includes("canary"), "the token value is never printed");
+    assert.equal(judgeToken({}).status, "needs-owner");
+  });
+
+  it("P6 provider: products, webhook endpoint and organization against the catalogue", () => {
+    const price = (cents: number, extra: Record<string, unknown> = {}) => ({ amount_type: "fixed", price_amount: cents, price_currency: "usd", tax_behavior: "inclusive", is_archived: false, ...extra });
+    const monthly = { id: "p1", is_archived: false, recurring_interval: "month", trial_interval: "day", trial_interval_count: 7, prices: [price(500)] };
+    assert.deepEqual(judgeProduct("monthly", monthly), []);
+    assert.deepEqual(judgeProduct("yearly", { ...monthly, recurring_interval: "year", prices: [price(5000)] }), []);
+    assert.deepEqual(judgeProduct("lifetime", { id: "p3", is_archived: false, recurring_interval: null, trial_interval: null, prices: [price(20000)] }), []);
+    assert.match(judgeProduct("monthly", { ...monthly, prices: [price(499)] }).join(), /price 499 cents, needs 500/);
+    assert.match(judgeProduct("monthly", { ...monthly, recurring_interval: "year" }).join(), /interval year, needs month/);
+    assert.match(judgeProduct("monthly", { ...monthly, is_archived: true }).join(), /archived/);
+    assert.match(judgeProduct("monthly", { ...monthly, prices: [price(500, { tax_behavior: "exclusive" })] }).join(), /tax_behavior exclusive/);
+    assert.match(judgeProduct("monthly", { ...monthly, trial_interval: null }).join(), /trial none, needs 7 day/);
+    assert.match(judgeProduct("monthly", { ...monthly, prices: [price(500, { is_archived: true })] }).join(), /no active fixed USD price/);
+
+    const url = WEBHOOK_URLS.production;
+    const endpoint = { id: "w1", url, enabled: true, api_version: "2027-01", format: "raw", events: [...WEBHOOK_EVENTS] };
+    assert.equal(judgeWebhook({ items: [endpoint] }, url).status, "pass");
+    assert.equal(judgeWebhook({ items: [] }, url).status, "fail");
+    assert.match(judgeWebhook({ items: [{ ...endpoint, enabled: false }] }, url).detail, /disabled/);
+    assert.match(judgeWebhook({ items: [{ ...endpoint, api_version: "2026-10" }] }, url).detail, /api_version 2026-10/);
+    assert.match(judgeWebhook({ items: [{ ...endpoint, events: WEBHOOK_EVENTS.slice(1) }] }, url).detail, /missing events subscription\.created/);
+    assert.match(judgeWebhook({ items: [endpoint, { ...endpoint, id: "w2" }] }, url).detail, /2 endpoints/);
+    assert.equal(judgeWebhook({ items: [{ ...endpoint, url: "https://playchess.tech/api/webhook/billing" }] }, url).status, "fail", "the apex is not the endpoint");
+
+    const org = { id: "o1", default_tax_behavior: "inclusive", subscription_settings: { allow_multiple_subscriptions: false } };
+    assert.equal(judgeOrganization({ items: [org] }).status, "pass");
+    assert.match(judgeOrganization({ items: [{ ...org, default_tax_behavior: "location" }] }).detail, /default_tax_behavior location/);
+    assert.match(judgeOrganization({ items: [{ ...org, subscription_settings: { allow_multiple_subscriptions: true } }] }).detail, /one subscription per customer/);
+    assert.equal(judgeOrganization({ items: [] }).status, "fail");
   });
 });

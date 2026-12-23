@@ -43,8 +43,7 @@ import { openDb, redactUrls, resolveTarget, type DbTarget } from "./lib/db-targe
 import { askYes, DEFAULT_REPORT_DIR, fmtMs, isoNow, safeText, writeReport } from "./lib/report";
 import { stepsForVariant, type BackfillStep, type StepCommand, type StepContext } from "./lib/backfill-steps";
 import { assertOutsideRepo } from "./lib/pg-tools";
-import { localMockEnv, seedUpstreamMock } from "./lib/provider-dodo";
-import { SYNTHETIC_PRODUCTS } from "./synthetic-old-db";
+import { localBillingEnv, seedLocalBilling } from "./lib/billing-reconcile";
 
 type Env = Record<string, string | undefined>;
 
@@ -191,8 +190,8 @@ export async function backfillAll(opts: BackfillAllOptions): Promise<{ code: num
   const variant = await loadVariant(opts.variant ? { variant: opts.variant } : {});
   const env: Env = { ...opts.env };
   if (opts.upstream) {
-    Object.assign(env, localMockEnv(opts.upstream, opts.env, SYNTHETIC_PRODUCTS));
-    if (opts.providerFixture) log(`upstream mock seeded with ${await seedUpstreamMock(opts.upstream, opts.providerFixture)} subscription(s)`);
+    Object.assign(env, await localBillingEnv(opts.upstream, opts.env));
+    if (opts.providerFixture) log(`local billing fake seeded with ${await seedLocalBilling(opts.upstream, opts.providerFixture)} subscription(s)`);
   }
   if (opts.posthog) {
     const u = new URL(opts.posthog);

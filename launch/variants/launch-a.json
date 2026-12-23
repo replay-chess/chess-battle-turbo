@@ -30,7 +30,10 @@
     "20261202100400_m10_export_coach_threads",
     "20261202100500_m10_billing_order",
     "20261216100000_m13a_jobkind_backup",
-    "20261216100100_m13b_schema_head_fn"
+    "20261216100100_m13b_schema_head_fn",
+    "20261223100000_billing_neutral",
+    "20261223100100_billing_job_kind",
+    "20261223100200_billing_job_kind_requeue"
   ],
   "backfills": [
     "system-users",

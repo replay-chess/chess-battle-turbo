@@ -6,7 +6,7 @@
 // Data: the SYNTHETIC old database (synthetic-old-db.ts: the 17 baseline migrations + generated rows from real repo
 // games and the opening TSVs). The new database gets it exactly as the window does: data-only restore at migration 17
 // (which fails on the synthetic drift), the §8.4 transit path, verify `restored`, `migrate deploy` of every folder; then
-// the launch tools run with their outside parties replaced by the upstream mock (Dodo endpoints) and the PostHog sink,
+// the launch tools run with their outside parties replaced by the upstream mock (its billing fake) and the PostHog sink,
 // and backfill-all applies real backfill scripts with a scripted loopback yes. Scratch databases are dropped at the end.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -19,9 +19,9 @@ import { createPosthogSink } from "../../e2e/mocks/posthog-sink";
 import { assertDbTargetAllowed } from "./lib/guard";
 import { openDb, resolveTarget, rows, scalarInt, withDatabase } from "./lib/db-target";
 import { driftAgainstBaseline, dumpDataOnly, dumpFull, hasDrift, migrateDeploy, pgTools, restoreDataOnly, restoreFull, runSqlFile } from "./lib/pg-tools";
-import { localMockEnv } from "./lib/provider-dodo";
+import { localBillingEnv, localBillingRequestProvider, seedLocalBilling } from "./lib/billing-reconcile";
 import { REPO_ROOT } from "./lib/variant";
-import { buildOldDatabase, SYNTHETIC_PRODUCTS } from "./synthetic-old-db";
+import { buildOldDatabase } from "./synthetic-old-db";
 import { verifyCounts } from "./verify-counts";
 import { main as systemUsersMain } from "./system-users";
 import { main as reconcileMain } from "./reconcile-billing";
@@ -128,25 +128,34 @@ describe("launch data path and tools (real databases)", { skip: BASE ? false : "
     assert.deepEqual(sys.map((s) => [s.code, s.g, s.a]), [["CHESS_BOT_001", "system:chess_bot_001", true], ["DEMO_PLAYER_001", "system:demo_player_001", false]]);
   });
 
-  it("reconcile-billing (B-L2) finds the two provider differences through the billing seam, applies them with the compare-and-set, re-reads 0", async () => {
+  it("reconcile-billing (B-L2) finds the two provider differences through the billing registry, applies them with the compare-and-set, re-reads 0", async () => {
     const up = createUpstreamServer();
     await new Promise<void>((r) => up.server.listen(0, "127.0.0.1", () => r()));
     const base = `http://127.0.0.1:${(up.server.address() as { port: number }).port}`;
+    // The compare-and-set resolves the catalogue from process.env (lib/billing/products.ts), as in the CLI where the env
+    // passed in IS process.env: the local billing names go there for this test, and are restored after.
+    const billingEnv = await localBillingEnv(base, {});
+    const saved = Object.fromEntries(Object.keys(billingEnv).map((k) => [k, process.env[k]]));
+    Object.assign(process.env, billingEnv);
     try {
-      const { seedUpstreamMock } = await import("./lib/provider-dodo");
-      assert.equal(await seedUpstreamMock(base, fixture), 21);
-      const env = { ...ENV(), ...localMockEnv(base, {}, SYNTHETIC_PRODUCTS) };
+      assert.equal(await seedLocalBilling(base, fixture), 18, "the live synthetic subscriptions (3 ended ones are gone at the provider)");
+      const env = { ...ENV(), ...billingEnv };
       const dry: string[] = [];
       assert.equal(await reconcileMain(["--json"], env, (s) => dry.push(s)), 0);
-      assert.deepEqual(JSON.parse(dry.at(-1)!), { checked: 21, legacy: 6, differences: 2, fields: { subscriptionStatus: 1, cancelAtPeriodEnd: 1, currentPeriodEnd: 1 }, changed: 0, left: 2, failedReads: 0 });
+      assert.deepEqual(JSON.parse(dry.at(-1)!), { checked: 18, ended: 3, differences: 2, fields: { subscriptionStatus: 1, cancelAtPeriodEnd: 1, currentPeriodEnd: 1 }, changed: 0, left: 2, failedReads: 0 });
       const applied: string[] = [];
       assert.equal(await reconcileMain(["--apply", "--json"], env, (s) => applied.push(s)), 0);
       const sum = JSON.parse(applied.at(-1)!) as { changed: number; left: number };
       assert.deepEqual([sum.changed, sum.left], [2, 0]);
       const audit = await withDb(DB.new, (c) => scalarInt(c, `SELECT count(*)::int FROM audit_logs WHERE action = 'backfill.reconcile_billing'`));
       assert.equal(audit, 1);
-      assert.ok(up.state.requests.filter((r) => r.provider === "dodo").length >= 21 * 3);
+      const name = await localBillingRequestProvider();
+      assert.ok(up.state.requests.filter((r) => r.provider === name).length >= 21 * 3);
     } finally {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
       up.server.close();
     }
   });

@@ -1,7 +1,9 @@
 // P13 · Legal pages final (plan §8.1 P13, OD-16). Local: the Terms, Privacy and Cookies documents
 // (apps/web/content/legal/*.ts, P11) hold no owner placeholder any more (`{ owner: … }` / `kind: "owner"` render NOTHING
-// in production builds, so a placeholder left is missing legal text), and the Terms carry the refund text (the
-// payments decision: a 15-day money-back guarantee). Final wording on next.playchess.tech: owner tick.
+// in production builds, so a placeholder left is missing legal text), the Terms carry the refund text (the
+// payments decision: a 15-day money-back guarantee), and the Privacy names the payment processor from the billing
+// provider's info (BILLING_PROVIDER_INFO.legalName: the processor list follows the provider, never typed). Final
+// wording on next.playchess.tech: owner tick.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { tickParts } from "./context";
@@ -27,6 +29,12 @@ export function legalParts(root: string): Part[] {
   parts.push(open.length ? fail("placeholders", `owner text still missing: ${open.map(([f, n]) => `${f} ${n}`).join(", ")}`) : pass("placeholders", "none left"));
   const terms = readFileSync(path.join(root, "apps/web/content/legal/terms.ts"), "utf8");
   parts.push(/refund/i.test(terms) ? pass("refund text", "the Terms carry refund text") : fail("refund text", "the Terms have no refund text"));
+  const privacy = readFileSync(path.join(root, "apps/web/content/legal/privacy.ts"), "utf8");
+  parts.push(
+    /BILLING_PROVIDER_INFO\.legalName/.test(privacy)
+      ? pass("payment processor", "the Privacy names the processor from BILLING_PROVIDER_INFO.legalName")
+      : fail("payment processor", "the Privacy does not name the payment processor from BILLING_PROVIDER_INFO.legalName"),
+  );
   return parts;
 }
 

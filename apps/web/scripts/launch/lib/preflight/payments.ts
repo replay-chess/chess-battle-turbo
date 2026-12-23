@@ -1,29 +1,35 @@
-// The payments seam of preflight (plan §8.1 P6; orchestrator decision R3: payments move from Dodo to Polar before
-// launch, with a 15-day money-back guarantee). P6 talks only to this interface. The provider-specific items (dashboard
-// ticks, the env names a provider needs) live in ONE module per provider; today `payments-dodo.ts`. The Polar migration
-// adds `payments-polar.ts`, registers it in PAYMENTS_PREFLIGHT_PROVIDERS and switches ACTIVE_PAYMENTS_PROVIDER — no
-// other preflight file changes. No provider API is called from preflight (no new direct provider calls: the billing
-// seam WEB/lib/billing/dodo-api.ts has no catalogue or webhook listing, and a live checkout is an owner step).
+// The payments seam of preflight (plan §8.1 P6; orchestrator decision R3: the billing provider move, with a 15-day
+// money-back guarantee; DESIGN.md). P6 talks only to this interface. The provider-specific items (dashboard
+// ticks, its env and live reads) live in ONE module per provider, registered below (the registry line is the only
+// place that names it). Live reads are read-only and go through preflight's guarded ctx.http.
 import { PAYMENTS_PROVIDER_BLOCK } from "../../../../../../ops/env/manifest";
-import type { TickSpec } from "./types";
-import { DODO_PREFLIGHT } from "./payments-dodo";
+import type { PreflightContext } from "./context";
+// The registry line: the active provider's preflight module.
+import { POLAR_PREFLIGHT as ACTIVE_PROVIDER } from "./payments-polar";
+import type { Part, TickSpec } from "./types";
 
 export interface PaymentsPreflightProvider {
   /** Same id as ops/env/manifest.ts PAYMENTS_PROVIDER_BLOCK.provider. */
   id: string;
   label: string;
-  /** Dashboard facts the owner confirms (ids `P6.<provider>-<slug>`). */
+  /** Dashboard facts the owner confirms (ids `P6.<provider>-<slug>`), always required. */
   ticks: readonly TickSpec[];
+  /** Ticks read only as the manual fallback of a live part that cannot run (listed by --list-ticks). */
+  manualTicks: readonly TickSpec[];
   /** The live checkout-creation proof (a session created, never paid) is always an owner step. */
   checkoutProof: TickSpec;
+  /** Facts of the launch shell's env (no network; values are never printed). */
+  envParts(ctx: PreflightContext): Part[];
+  /** The provider's live read-only checks (behind LAUNCH_LIVE_READS and LAUNCH_ALLOWED_HOSTS). */
+  liveParts(ctx: PreflightContext): Promise<Part[]>;
 }
 
 export const PAYMENTS_PREFLIGHT_PROVIDERS: Readonly<Record<string, PaymentsPreflightProvider>> = {
-  [DODO_PREFLIGHT.id]: DODO_PREFLIGHT,
+  [ACTIVE_PROVIDER.id]: ACTIVE_PROVIDER,
 };
 
 /** The provider production uses at launch (must equal the env manifest's provider block). */
-export const ACTIVE_PAYMENTS_PROVIDER: string = DODO_PREFLIGHT.id;
+export const ACTIVE_PAYMENTS_PROVIDER: string = ACTIVE_PROVIDER.id;
 
 /** The web's required production env names of the active provider (from the manifest's provider block). */
 export function providerRequiredWebNames(): string[] {

@@ -103,10 +103,20 @@ PROD_DIRECT_URL --i-am-in-the-window` confirms.
 ## 5. Payment provider keys
 
 Through the provider's dashboard; the names are those of the provider block of `ops/env/manifest.ts`. Current provider:
-Dodo (replaced by the Polar migration): create a new live API key, set `DODO_PAYMENTS_API_KEY` in Vercel and the launch
-shell, redeploy, delete the old key. The webhook secret `DODO_PAYMENTS_WEBHOOK_KEY` changes only by creating a new
-endpoint (then delete the old one after the new one has received a delivery). Afterwards run the reconcile dry run
-(`backfill-all.ts --only reconcile-billing`) to prove the key reads.
+Polar (`docs/runbooks/billing.md` has the full steps).
+
+- Access token: Polar tokens cannot be rotated in place. Create a new organization access token with the same scopes
+  only (`checkouts:write`, `customers:write`, `subscriptions:write`, `orders:read`, `refunds:write`,
+  `customer_sessions:write`), set `POLAR_ACCESS_TOKEN` in Vercel `replay-chess` Production and the launch shell,
+  redeploy, then revoke the old token. The optional preflight read token (`POLAR_PREFLIGHT_READ_TOKEN`) is replaced the
+  same way.
+- Webhook secret: Polar generates it and stops signing with the old one the moment it is reset, so the app accepts two:
+  set `POLAR_WEBHOOK_SECRET_PREVIOUS` to the current secret, reset the endpoint's secret in the dashboard (or
+  `PATCH /v1/webhooks/endpoints/{id}/secret`), copy the new value straight into `POLAR_WEBHOOK_SECRET`, redeploy; after a
+  day with no `401`, remove `POLAR_WEBHOOK_SECRET_PREVIOUS` and redeploy (`billing.md` "Webhook secret rotation"). A
+  leaked secret: the same, without the previous-secret step.
+
+Afterwards run the reconcile dry run (`backfill-all.ts --only reconcile-billing`) to prove the token reads.
 
 ## 6. On exposure
 

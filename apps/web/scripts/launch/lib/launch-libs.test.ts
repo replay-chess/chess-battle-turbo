@@ -1,4 +1,4 @@
-// The launch data libraries' pure parts (P13-D2): db-target, report, pg-tools, provider-dodo.
+// The launch data libraries' pure parts (P13-D2): db-target, report, pg-tools, billing-reconcile.
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { createUpstreamServer } from "../../../e2e/mocks/upstream-server";
 import { databaseOf, ident, redactUrls, resolveTarget, withDatabase } from "./db-target";
 import { assertNoRowValues, safeText, writeReport } from "./report";
 import { assertOutsideRepo, baselineSchemaDir, driftBetween, hasDrift, pgEnvFromUrl, pgTools } from "./pg-tools";
-import { dodoMode, localMockEnv, openDodoReconcileProvider, seedUpstreamMock } from "./provider-dodo";
+import { isLocalBillingEnv, localBillingEnv, localBillingRequestProvider, loopbackOnlyFetch, openReconcileProvider, reconcileMode, seedLocalBilling, type BillingFixture } from "./billing-reconcile";
 import { BASELINE_MIGRATIONS, REPO_ROOT } from "./variant";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "rc-launch-libs-"));
@@ -95,36 +95,60 @@ describe("pg-tools", () => {
   });
 });
 
-describe("provider-dodo (the one Dodo-specific module)", () => {
-  it("local mode needs a loopback mock and the test app env; the window needs live mode and the consent flag", () => {
-    assert.throws(() => dodoMode({}, []), /DODO_PAYMENTS_API_KEY/);
-    assert.deepEqual(dodoMode({ DODO_PAYMENTS_API_KEY: "k", DODO_API_BASE_URL: "http://127.0.0.1:9/dodo", APP_ENV: "test" }, []), { mode: "local", host: "127.0.0.1" });
-    assert.throws(() => dodoMode({ DODO_PAYMENTS_API_KEY: "k", DODO_API_BASE_URL: "https://mock.example.test/dodo", APP_ENV: "test" }, []), /not loopback/);
-    assert.throws(() => dodoMode({ DODO_PAYMENTS_API_KEY: "k", DODO_API_BASE_URL: "http://127.0.0.1:9/dodo" }, []), /APP_ENV=test/);
-    assert.throws(() => dodoMode({ DODO_PAYMENTS_API_KEY: "k" }, []), /live mode only/);
-    assert.throws(() => dodoMode({ DODO_PAYMENTS_API_KEY: "k", DODO_PAYMENTS_ENVIRONMENT: "live_mode" }, []), /i-am-in-the-window/);
-    assert.equal(dodoMode({ DODO_PAYMENTS_API_KEY: "k", DODO_PAYMENTS_ENVIRONMENT: "live_mode" }, ["--i-am-in-the-window"]).mode, "window");
-    assert.throws(() => localMockEnv("https://mock.example.test", {}, { monthly: "m", yearly: "y", legacy: "l" }), /loopback/);
+describe("billing-reconcile (the provider through the neutral billing registry)", () => {
+  it("local mode needs the test app env; the window needs the production app env and the consent flag", async () => {
+    assert.deepEqual(reconcileMode({ APP_ENV: "test" }, []).mode, "local");
+    assert.equal(isLocalBillingEnv({ NEXT_PUBLIC_APP_ENV: "test" }), true);
+    assert.throws(() => reconcileMode({}, []), /APP_ENV=production/);
+    assert.throws(() => reconcileMode({ APP_ENV: "dev" }, []), /app env is dev/);
+    assert.throws(() => reconcileMode({ APP_ENV: "production" }, []), /i-am-in-the-window/);
+    assert.equal(reconcileMode({ APP_ENV: "production" }, ["--i-am-in-the-window"]).mode, "window");
+    await assert.rejects(localBillingEnv("https://mock.example.test", {}), /loopback/);
+    await assert.rejects(openReconcileProvider({ APP_ENV: "test" }, []), /not configured/);
   });
 
-  it("reads a seeded subscription through the web app's billing seam from the upstream mock's Dodo endpoints", async () => {
+  it("the local mode's fetch refuses every non-loopback host", async () => {
+    let calls = 0;
+    const f = loopbackOnlyFetch((async () => {
+      calls++;
+      return new Response("{}");
+    }) as typeof fetch);
+    await assert.rejects(f("https://api.example.test/v1/x"), /loopback only/);
+    assert.equal((await f("http://127.0.0.1:9/v1/x")).status, 200);
+    assert.equal(calls, 1);
+  });
+
+  it("reads a seeded subscription through the web app's billing registry from the local fake", async () => {
     const up = createUpstreamServer();
     await new Promise<void>((r) => up.server.listen(0, "127.0.0.1", () => r()));
     const base = `http://127.0.0.1:${(up.server.address() as { port: number }).port}`;
     try {
       const fixture = path.join(tmp, "fixture.json");
-      const sub = { subscription_id: "sub_synth_t1", product_id: "pdt_synth_legacy_player", status: "active", next_billing_date: "2027-01-05T00:00:00.000Z", cancel_at_next_billing_date: false, customer: { customer_id: "cus_synth_t1", email: "t1@test.invalid", name: "T One" } };
-      writeFileSync(fixture, JSON.stringify({ subscriptions: [sub] }));
-      assert.equal(await seedUpstreamMock(base, fixture), 1);
-      await assert.rejects(seedUpstreamMock("https://mock.example.test", fixture), /loopback/);
-      const env = localMockEnv(base, {}, { monthly: "pdt_synth_monthly", yearly: "pdt_synth_yearly", legacy: "pdt_synth_legacy_player" });
-      const p = await openDodoReconcileProvider(env, []);
+      const sub: BillingFixture["subscriptions"][number] = {
+        subscriptionId: "sub_synth_t1",
+        customerRef: "cref_synth_t1",
+        email: "t1@test.invalid",
+        name: "T One",
+        product: "monthly",
+        state: "active",
+        currentPeriodStart: "2026-12-05T00:00:00.000Z",
+        currentPeriodEnd: "2027-01-05T00:00:00.000Z",
+        cancelAtPeriodEnd: true,
+        pastDueAt: null,
+      };
+      writeFileSync(fixture, JSON.stringify({ subscriptions: [sub] } satisfies BillingFixture));
+      assert.equal(await seedLocalBilling(base, fixture), 1);
+      await assert.rejects(seedLocalBilling("https://mock.example.test", fixture), /loopback/);
+      const env = await localBillingEnv(base, {});
+      const p = await openReconcileProvider(env, []);
       assert.equal(p.mode, "local");
-      assert.deepEqual(p.legacyProductIds, ["pdt_synth_legacy_player"]);
       const got = await p.retrieve("sub_synth_t1");
       assert.equal(got.status, "active");
-      assert.equal(got.customer.customer_id, "cus_synth_t1");
-      assert.ok(up.state.requests.some((r) => r.provider === "dodo" && r.path.includes("sub_synth_t1")));
+      assert.equal(got.customerRef, "cref_synth_t1");
+      assert.equal(got.cancelAtPeriodEnd, true);
+      assert.equal(got.currentPeriodEnd?.toISOString(), "2027-01-05T00:00:00.000Z");
+      const name = await localBillingRequestProvider();
+      assert.ok(up.state.requests.some((r) => r.provider === name && r.path.includes("sub_synth_t1")));
     } finally {
       up.server.close();
     }

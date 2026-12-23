@@ -185,13 +185,15 @@ If `schema.head` is older than the release (the point predates a migration), run
 After either option: maintenance off, a manual backup (§3) of the restored state, a `launch.rollback` audit note
 (`apps/web/scripts/launch/audit-note.ts --action launch.rollback --apply --i-am-in-the-window`), and the incident notes.
 
-### Provider specifics: Dodo (replaced by the Polar migration)
+### Provider specifics: Polar
 
 Subscriptions changed after the restore point exist only at the payment provider. After a restore, run the reconcile
-for every subscribed member (`apps/web/scripts/launch/reconcile-billing.ts`, through the provider-neutral billing seam
-`apps/web/lib/billing/dodo-api.ts`); the provider's webhooks for the lost hours are not redelivered automatically: list
-them in the provider dashboard (Dodo: Webhooks → Deliveries, the restore window) and redeliver each. The Polar migration
-replaces this section.
+for every subscribed member (`apps/web/scripts/launch/reconcile-billing.ts`, through the provider-neutral billing
+registry `billingProvider()` in `apps/web/lib/billing/providers`; in the launch shell with `APP_ENV=production`, the
+production `POLAR_*` names and `--i-am-in-the-window`). The provider's webhooks for the lost hours are not redelivered
+automatically: list them in the Polar dashboard (Webhooks → the production endpoint → Deliveries, the restore window)
+and redeliver each (`docs/runbooks/billing.md`); every write is a compare-and-set on the provider's modification time,
+so a redelivery the restored database already holds is a harmless `stale`.
 
 ## 6. Configuration (names only)
 

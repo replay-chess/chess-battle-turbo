@@ -7,7 +7,13 @@
 // pipelines' legends and openings); on www/next it is production's catalogue. Nothing here writes.
 import type { Page } from "@playwright/test";
 import { inside } from "../devices/layout/assertions";
+import { BILLING_PLANS, formatPrice, LIFETIME_PRODUCT } from "../../lib/billing/plans";
 import { expect, test } from "./lib/target";
+
+// The prices come from the catalogue (lib/billing/plans.ts: US$5 a month, US$50 a year, US$200 once for lifetime).
+const MONTHLY = formatPrice(BILLING_PLANS.monthly.priceCents);
+const YEARLY = formatPrice(BILLING_PLANS.yearly.priceCents);
+const LIFETIME = formatPrice(LIFETIME_PRODUCT.priceCents);
 
 /** The page layout that shows the landing's price cards (desktop and iPad landscape; phones show the sticky CTA). */
 async function wideLayout(page: Page): Promise<boolean> {
@@ -43,25 +49,26 @@ test.describe("public pages", { tag: ["@prod-smoke", "@smoke-public"] }, () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Stop Repeating\s*The Same Mistakes/);
     const actions = page.locator('[data-testid^="hero-actions-"]').filter({ visible: true }).first();
     await expect(actions.getByRole("link", { name: /Start 7-day free trial/ })).toHaveAttribute("href", /\/sign-up\?source=landing_hero$/);
-    await expect(page.locator('[data-testid^="landing-trial-terms-"]').filter({ visible: true }).first()).toContainText("$4.99/month");
+    await expect(page.locator('[data-testid^="landing-trial-terms-"]').filter({ visible: true }).first()).toContainText(`${MONTHLY}/month`);
     if (await wideLayout(page)) {
       await page.goto("/#pricing");
-      await expect(page.getByTestId("landing-price-monthly")).toContainText("$4.99");
-      await expect(page.getByTestId("landing-price-yearly")).toContainText("$50");
+      await expect(page.getByTestId("landing-price-monthly")).toContainText(MONTHLY);
+      await expect(page.getByTestId("landing-price-yearly")).toContainText(YEARLY);
       await expect(page.getByTestId("landing-price-monthly").getByRole("link", { name: "Start 7-day free trial" })).toBeVisible();
     } else {
-      await expect(page.getByTestId("landing-price-monthly")).toContainText("$4.99");
-      await expect(page.getByTestId("landing-price-yearly")).toContainText("$50");
+      await expect(page.getByTestId("landing-price-monthly")).toContainText(MONTHLY);
+      await expect(page.getByTestId("landing-price-yearly")).toContainText(YEARLY);
     }
   });
 
-  test("pricing: $4.99 a month, $50 a year, the 7-day free trial", async ({ page }) => {
+  test("pricing: the monthly and yearly prices, the 7-day free trial, the lifetime price", async ({ page }) => {
     const res = await page.goto("/pricing", { waitUntil: "domcontentloaded" });
     expect(res?.status()).toBe(200);
     await expect(page.getByTestId("pricing-v3")).toBeVisible();
     const main = page.locator("main");
-    await expect(main).toContainText("$4.99");
-    await expect(main).toContainText("$50");
+    await expect(main).toContainText(MONTHLY);
+    await expect(main).toContainText(YEARLY);
+    await expect(main).toContainText(LIFETIME);
     await expect(page.getByText(/Start (your )?7-day free trial/).filter({ visible: true }).first()).toBeVisible();
   });
 

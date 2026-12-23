@@ -198,21 +198,21 @@ test("manifest: forbidden in production = the plan's list plus E2E_ALLOW_REMOTE_
     "PERF_AUTH_BYPASS", "PERF_TOKEN", "FLAGS_OVERRIDE", "OPS_OVERRIDE", "ALLOW_TEST_HOOKS", "E2E_CLEANUP_SECRET",
     "COACH_FAKE_UPSTREAM", "COACH_FAKE_LLM", "COACH_FAULT_INJECTION", "CONTACT_EMAIL_DRY_RUN", "WORKER_FAULT", "R2_PRESIGN_MODE",
     "ROUTE_VALIDATE_RESPONSES", "INTERNAL_TOKEN_COMPAT", "SW_KILL_SWITCH", "NEXT_PUBLIC_GA_MEASUREMENT_ID",
-    "NEXT_PUBLIC_DODO_PLAYER_PRODUCT_ID", "E2E_ALLOW_REMOTE_DB", "IMPORT_FAULTS_ALLOWED", "NEXT_PUBLIC_TELEMETRY_SINK",
+    "POLAR_API_BASE_URL", "E2E_ALLOW_REMOTE_DB", "IMPORT_FAULTS_ALLOWED", "NEXT_PUBLIC_TELEMETRY_SINK",
     "OPENROUTER_BASE_URL",
   ]) {
     assert.ok(name in FORBIDDEN_IN_PRODUCTION, name);
   }
   const rules = Object.fromEntries(VALUE_RULES.map((r) => [r.name, r.refused]));
-  assert.deepEqual(rules, { COACH_LLM_PROVIDER: ["mock"], ENGINE: ["fake"], DODO_PAYMENTS_ENVIRONMENT: ["test_mode"] });
+  assert.deepEqual(rules, { COACH_LLM_PROVIDER: ["mock"], ENGINE: ["fake"], POLAR_SERVER: ["sandbox"] });
 });
 
-test("manifest: every payment-provider name sits in the one provider block (the Polar swap replaces one block)", () => {
+test("manifest: every payment-provider name sits in the one provider block (a provider change replaces one block)", () => {
   const blockNames = new Set(PAYMENTS_PROVIDER_BLOCK.entries.map((e) => e.name));
   for (const e of ENV_MANIFEST) {
-    if (/^(?:NEXT_PUBLIC_)?DODO_/.test(e.name)) {
+    if (/^(?:NEXT_PUBLIC_)?POLAR_/.test(e.name)) {
       assert.ok(blockNames.has(e.name), `${e.name} outside the provider block`);
-      assert.equal(e.provider, "dodo", e.name);
+      assert.equal(e.provider, "polar", e.name);
     } else {
       assert.equal(e.provider, undefined, e.name);
     }
@@ -220,6 +220,11 @@ test("manifest: every payment-provider name sits in the one provider block (the 
   for (const name of Object.keys(PAYMENTS_PROVIDER_BLOCK.forbiddenInProduction)) assert.ok(name in FORBIDDEN_IN_PRODUCTION, name);
   for (const rule of PAYMENTS_PROVIDER_BLOCK.valueRules) assert.ok(VALUE_RULES.includes(rule), rule.name);
   assert.equal(findEnvEntry("BILLING_PAYWALL")?.provider, undefined, "the paywall switch is provider-neutral");
+  assert.equal(findEnvEntry("BILLING_RETURN_ORIGIN")?.provider, undefined, "the return origin is provider-neutral");
+  for (const name of ["POLAR_ACCESS_TOKEN", "POLAR_SERVER", "POLAR_WEBHOOK_SECRET", "POLAR_PRODUCT_ID_MONTHLY", "POLAR_PRODUCT_ID_YEARLY", "POLAR_PRODUCT_ID_LIFETIME", "BILLING_RETURN_ORIGIN"]) {
+    assert.ok(requiredInProduction("web").includes(name), `${name} is required on the web in production`);
+  }
+  assert.ok(!requiredInProduction("web").includes("POLAR_WEBHOOK_SECRET_PREVIOUS"), "the previous secret is for a rotation only");
 });
 
 test("manifest: the INTERNAL_API_SECRET kid layout is the real one (CT/internal/auth.ts, interface check N10)", () => {
@@ -275,7 +280,7 @@ function productionFile(service: "web" | "socket" | "worker", extra: Record<stri
   const values: Record<string, string> = {};
   for (const name of requiredInProduction(service)) values[name] = CANARY;
   if ("COACH_LLM_PROVIDER" in values) values.COACH_LLM_PROVIDER = "openrouter";
-  if ("DODO_PAYMENTS_ENVIRONMENT" in values) values.DODO_PAYMENTS_ENVIRONMENT = "live_mode";
+  if ("POLAR_SERVER" in values) values.POLAR_SERVER = "production";
   const rings = { web: "web:AAAA,webwk:BBBB,wk:CCCC,ws:DDDD", socket: "ws:AAAA,web:BBBB,wk:CCCC,ops:DDDD", worker: "wk:AAAA,ws:BBBB,webwk:CCCC,opswk:DDDD" };
   values.INTERNAL_API_SECRET = rings[service];
   Object.assign(values, extra);
@@ -295,7 +300,7 @@ test("env file: a complete production file per service passes, and no finding ev
 });
 
 test("env file: a forbidden name fails in production and the launch preview, not in dev", () => {
-  for (const name of ["E2E_ALLOW_REMOTE_DB", "OPENROUTER_BASE_URL", "NEXT_PUBLIC_TELEMETRY_SINK", "ALLOW_TEST_HOOKS", "NEXT_PUBLIC_DODO_PLAYER_PRODUCT_ID"]) {
+  for (const name of ["E2E_ALLOW_REMOTE_DB", "OPENROUTER_BASE_URL", "NEXT_PUBLIC_TELEMETRY_SINK", "ALLOW_TEST_HOOKS", "POLAR_API_BASE_URL"]) {
     const facts = readEnvFacts(`${productionFile("web")}\n${name}=1`);
     assert.ok(fails(checkInput(facts, prod("web"))).some((l) => l.includes(`${name} must be absent in production`)), name);
     assert.ok(fails(checkInput(facts, { ...prod("web"), environment: "preview-launch" })).some((l) => l.includes(`${name} must be absent`)), name);
@@ -313,17 +318,17 @@ test("env file: a retired alias fails in every environment, active or commented"
   }
 });
 
-test("env file: value rules (COACH_LLM_PROVIDER=mock, ENGINE=fake, the provider's test_mode) fail in production; names only in output", () => {
-  const web = fails(checkInput(readEnvFacts(productionFile("web", { COACH_LLM_PROVIDER: "mock", DODO_PAYMENTS_ENVIRONMENT: "test_mode" })), prod("web")));
+test("env file: value rules (COACH_LLM_PROVIDER=mock, ENGINE=fake, the provider's sandbox) fail in production; names only in output", () => {
+  const web = fails(checkInput(readEnvFacts(productionFile("web", { COACH_LLM_PROVIDER: "mock", POLAR_SERVER: "sandbox" })), prod("web")));
   assert.ok(web.some((l) => /^web\.env: COACH_LLM_PROVIDER: value refused in production/.test(l)), web.join("\n"));
-  assert.ok(web.some((l) => /^web\.env: DODO_PAYMENTS_ENVIRONMENT: value refused in production/.test(l)), web.join("\n"));
+  assert.ok(web.some((l) => /^web\.env: POLAR_SERVER: value refused in production/.test(l)), web.join("\n"));
   const worker = fails(checkInput(readEnvFacts(productionFile("worker", { ENGINE: '"FAKE"' })), prod("worker")));
   assert.ok(worker.some((l) => /ENGINE: value refused in production/.test(l)), worker.join("\n"));
-  // The launch preview keeps the provider's test mode but never the mock LLM.
-  const preview = fails(checkInput(readEnvFacts("DODO_PAYMENTS_ENVIRONMENT=test_mode\nCOACH_LLM_PROVIDER=mock"), { label: "p", environment: "preview-launch", services: ["web"], example: false }));
+  // The launch preview keeps the provider's sandbox but never the mock LLM.
+  const preview = fails(checkInput(readEnvFacts("POLAR_SERVER=sandbox\nCOACH_LLM_PROVIDER=mock"), { label: "p", environment: "preview-launch", services: ["web"], example: false }));
   assert.deepEqual(preview.filter((l) => /value refused/.test(l)), ["p: COACH_LLM_PROVIDER: value refused in preview-launch (the mock LLM refuses to start in production; production uses openrouter)"]);
   // Dev: all three are normal.
-  assert.deepEqual(fails(checkInput(readEnvFacts("COACH_LLM_PROVIDER=mock\nENGINE=fake\nDODO_PAYMENTS_ENVIRONMENT=test_mode"), { label: "d", environment: "dev", services: [], example: false })), []);
+  assert.deepEqual(fails(checkInput(readEnvFacts("COACH_LLM_PROVIDER=mock\nENGINE=fake\nPOLAR_SERVER=sandbox"), { label: "d", environment: "dev", services: [], example: false })), []);
 });
 
 test("env file: a missing or empty required name fails; a name of another service fails; a dev-only name fails in production", () => {

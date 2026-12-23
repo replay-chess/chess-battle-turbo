@@ -52,6 +52,7 @@ SELECT 'migrations_vs_baseline' AS probe, coalesce(e.name, m.migration_name) AS 
     ('20260121112833_add_is_visible_to_legends'),
     ('20260121113527_change_is_visible_default_to_false'),
     ('20260124082415_add_unique_constraint_to_legend_name'),
+    -- a committed migration folder name of the old site (its previous billing provider's customer column)
     ('20260217000000_add_dodo_customer_id'),
     ('20260308000000_sync_catchup'),
     ('20260308031502_remove_wallet_system'),
@@ -167,6 +168,7 @@ SELECT 'functions' AS probe, p.proname AS function_name, p.prokind AS kind, pg_g
 SELECT 'users_shape' AS probe, count(*) AS users, count(*) FILTER (WHERE "isActive") AS active,
        count(*) FILTER (WHERE role = 'ADMIN') AS admins, count(*) FILTER (WHERE onboarded) AS onboarded,
        count(*) FILTER (WHERE "subscriptionId" IS NOT NULL) AS with_subscription,
+       -- the old database's provider customer column (pre-move schema): counted only; the new site maps it to nothing
        count(*) FILTER (WHERE "dodoCustomerId" IS NOT NULL) AS with_billing_customer,
        count(*) FILTER (WHERE "trialStartedAt" IS NOT NULL) AS trials_started,
        count(*) FILTER (WHERE "googleId" LIKE 'system:%') AS system_prefixed,
