@@ -187,14 +187,16 @@ describe("billing webhook (Postgres + in-memory provider)", { skip: TEST_URL ? f
     assert.equal(w.emits.slice(emits).filter((e) => e.targets[0]?.userRef === u.ref).length, 1, "one fan-out");
   });
 
-  it("two concurrent deliveries of the same id: one is applied, the other is a duplicate", async () => {
+  it("two concurrent deliveries of the same id: one is applied, the other is in flight (503) or a finished duplicate", async () => {
     const u = await w.makeUser();
     const sub = subscriptionOf({ customerRef: u.ref, trial: null });
     const signed = w.signed("subscription.created", subEvent(sub), { id: `msg_${randomUUID()}` });
     const emits = w.emits.length;
     const out = await deliverTogether([signed, signed]);
-    assert.deepEqual(out.map((o) => o.status), [200, 200]);
-    assert.deepEqual(out.map((o) => o.json.data?.duplicate).sort(), [false, true]);
+    const applied = out.filter((o) => o.status === 200 && o.json.data?.duplicate === false);
+    const other = out.filter((o) => o !== applied[0]);
+    assert.equal(applied.length, 1, JSON.stringify(out));
+    assert.ok(other[0]!.status === 503 || other[0]!.json.data?.duplicate === true, JSON.stringify(other));
     assert.equal((await eventRows(signed.headers["webhook-id"]!))[0]?.status, "applied");
     assert.equal((await userRow(u.id)).subscriptionId, sub.subscriptionId);
     assert.equal(w.emits.slice(emits).filter((e) => e.event === "entitlement:changed" && e.targets[0]?.userRef === u.ref).length, 1, "one apply, one fan-out");
@@ -277,8 +279,9 @@ describe("billing webhook (Postgres + in-memory provider)", { skip: TEST_URL ? f
     assert.equal(refunds.length, 1);
     assert.equal(refunds[0]![0], m.orderId, "the subscription's latest paid charge");
     assert.equal((refunds[0]![1] as { amountCents: number }).amountCents, 316);
-    assert.equal((await audits(m.id, "billing.lifetime_upgrade")).length, 1);
-    assert.equal((await eventRows(`effect:lifetime-upgrade:${order.orderId}`))[0]?.status, "applied");
+    assert.equal((await audits(m.id, "billing.lifetime_upgrade")).length, 2, "the cancel and the refund");
+    assert.equal((await eventRows(`effect:lifetime-cancel:${m.subscriptionId}`))[0]?.status, "applied");
+    assert.equal((await eventRows(`effect:lifetime-refund:${m.subscriptionId}`))[0]?.status, "applied");
 
     // The replaced subscription's own (newer) event: superseded, the lifetime row stays.
     const endedId = `msg_${randomUUID()}`;
@@ -302,15 +305,22 @@ describe("billing webhook (Postgres + in-memory provider)", { skip: TEST_URL ? f
     const mark = w.state.calls.length;
     const order = orderOf({ customerId: m.customerId, customerRef: m.ref, providerTime: new Date() });
     w.state.orders.set(order.orderId, order);
-    const out = await deliverTogether([
+    const deliveries = [
       w.signed("order.created", orderEvent(order), { id: `msg_${randomUUID()}` }),
       w.signed("order.paid", orderEvent(order), { id: `msg_${randomUUID()}` }),
-    ]);
-    assert.deepEqual(out.map((o) => o.status), [200, 200]);
+    ];
+    const out = await deliverTogether(deliveries);
+    // M1: the delivery that met the other's effect in flight answers 503 (never 200): the provider retries it.
+    for (const o of out) assert.ok(o.status === 200 || o.status === 503, JSON.stringify(o));
+    for (const [i, o] of out.entries()) {
+      if (o.status !== 503) continue;
+      const retry = await w.call(H, null, { method: "POST", path: PATH, headers: deliveries[i]!.headers, body: deliveries[i]!.body });
+      assert.equal(retry.res.status, 200, JSON.stringify(retry.json));
+    }
     assert.equal((await userRow(m.id)).planInterval, "lifetime");
     assert.deepEqual(callsOf("cancelNow", mark), [[m.subscriptionId]], "cancelled once");
     assert.equal(callsOf("refund", mark).length, 1, "refunded once");
-    assert.equal((await audits(m.id, "billing.lifetime_upgrade")).length, 1);
+    assert.equal((await audits(m.id, "billing.lifetime_upgrade")).length, 2);
   });
 
   // SOURCE (open, reported by D2): the retry re-applies the lifetime order, which now changes nothing (`changed: false`),
@@ -325,12 +335,79 @@ describe("billing webhook (Postgres + in-memory provider)", { skip: TEST_URL ? f
     w.provider.failNext("cancelNow", "unavailable", 1);
     const first = await deliver("order.paid", orderEvent(order), { id });
     assert.equal(first.res.status, 500, "the effect failed: the provider retries the delivery");
-    assert.equal((await eventRows(`effect:lifetime-upgrade:${order.orderId}`))[0]?.status, "error");
+    assert.equal((await eventRows(`effect:lifetime-cancel:${m.subscriptionId}`))[0]?.status, "error");
     const retry = await deliver("order.paid", orderEvent(order), { id });
     assert.equal(retry.res.status, 200, JSON.stringify(retry.json));
     assert.equal((await userRow(m.id)).planInterval, "lifetime");
     assert.equal(w.state.subscriptions.get(m.subscriptionId)!.status, "cancelled", "the replaced subscription is ended at the provider");
     assert.equal(callsOf("refund", mark).length, 1, "its unused days are refunded once");
+  });
+
+  it("M1: a delivery whose first attempt is unfinished inside the lease answers 503 (retried), and after the lease it is processed", async () => {
+    const u = await w.makeUser();
+    const sub = subscriptionOf({ customerRef: u.ref, trial: null });
+    const id = `msg_${randomUUID()}`;
+    // A first attempt that claimed the delivery and was killed (no outcome).
+    await w.db.$executeRawUnsafe(`INSERT INTO webhook_events (provider, "eventId", type, "receivedAt") VALUES ('memory', $1, 'subscription.created', (now() AT TIME ZONE 'UTC'))`, id);
+    const r = await deliver("subscription.created", subEvent(sub), { id });
+    assert.equal(r.res.status, 503, JSON.stringify(r.json));
+    assert.equal(r.res.headers.get("retry-after"), "30");
+    assert.equal((await eventRows(id))[0]?.status, null, "the claim is left alone");
+    assert.equal((await userRow(u.id)).subscriptionId, null);
+    // The lease (30 s) runs out: the provider's next retry is processed.
+    await w.db.$executeRawUnsafe(`UPDATE webhook_events SET "receivedAt" = "receivedAt" - interval '31 seconds' WHERE provider = 'memory' AND "eventId" = $1`, id);
+    const retry = await deliver("subscription.created", subEvent(sub), { id });
+    assert.equal(retry.res.status, 200, JSON.stringify(retry.json));
+    assert.deepEqual((retry.json as { data: unknown }).data, { received: true, duplicate: false });
+    assert.equal((await userRow(u.id)).subscriptionId, sub.subscriptionId);
+  });
+
+  it("M2 (review R1): a refund that failed after the cancel landed is made by the retry, once, with its audit rows", async () => {
+    const m = await w.member({ plan: "monthly", periodEndDays: 20 });
+    const mark = w.state.calls.length;
+    const order = orderOf({ customerId: m.customerId, customerRef: m.ref, providerTime: new Date() });
+    w.state.orders.set(order.orderId, order);
+    const id = `msg_${randomUUID()}`;
+    w.provider.failNext("refund", "unavailable", 1);
+    const first = await deliver("order.paid", orderEvent(order), { id });
+    assert.equal(first.res.status, 500);
+    assert.equal(w.state.subscriptions.get(m.subscriptionId)!.status, "cancelled");
+    assert.equal((await audits(m.id, "billing.lifetime_upgrade_refund_failed")).length, 1);
+    const retry = await deliver("order.paid", orderEvent(order), { id });
+    assert.equal(retry.res.status, 200, JSON.stringify(retry.json));
+    await deliver("order.updated", orderEvent(order));
+    assert.equal(callsOf("cancelNow", mark).length, 1, "cancelled once");
+    assert.equal(w.state.refunds.filter((r) => r.orderId === m.orderId).length, 1, "refunded once");
+    assert.equal((await audits(m.id, "billing.lifetime_upgrade")).length, 2, "the cancel and the refund");
+  });
+
+  it("M3b: the lifetime grant clears a pause window and drops its queued edge jobs", async () => {
+    const { pauseEdgeJobSql } = await import("@/lib/notify/jobs.server");
+    const m = await w.member({ plan: "monthly", periodEndDays: 5 });
+    const from = new Date(Date.now() + 5 * DAY);
+    const until = new Date(Date.now() + 35 * DAY);
+    await w.db.$executeRawUnsafe(`UPDATE users SET "pausedFrom" = $2, "pausedUntil" = $3, "lastPausedAt" = now() WHERE id = $1`, m.id, from, until);
+    await w.db.$executeRaw(pauseEdgeJobSql(m.id, "start", from));
+    await w.db.$executeRaw(pauseEdgeJobSql(m.id, "end", until));
+    const jobs = () => w.db.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*) AS n FROM jobs WHERE "userId" = $1 AND kind = 'MEMBERSHIP_PAUSE_EDGE' AND status = 'QUEUED'`, m.id);
+    assert.equal(Number((await jobs())[0]!.n), 2);
+    const order = orderOf({ customerId: m.customerId, customerRef: m.ref, providerTime: new Date() });
+    w.state.orders.set(order.orderId, order);
+    assert.equal((await deliver("order.paid", orderEvent(order))).res.status, 200);
+    const row = await w.db.user.findUniqueOrThrow({ where: { id: m.id }, select: { pausedFrom: true, pausedUntil: true, planInterval: true } });
+    assert.deepEqual([row.planInterval, row.pausedFrom, row.pausedUntil], ["lifetime", null, null]);
+    assert.equal(Number((await jobs())[0]!.n), 0);
+  });
+
+  it("L4: a paid lifetime order with a zero total grants nothing (its own outcome)", async () => {
+    const u = await w.makeUser();
+    const id = `msg_${randomUUID()}`;
+    const order = orderOf({ customerRef: u.ref, totalCents: 0, netCents: 0, refundableCents: 0, providerTime: new Date() });
+    const r = await deliver("order.paid", orderEvent(order), { id });
+    assert.equal(r.res.status, 200);
+    const ev = (await eventRows(id))[0];
+    assert.deepEqual([ev?.status, ev?.error], ["ignored", "zero_amount"]);
+    assert.equal(await entitled(u.id), false);
   });
 
   it("consistency: an object naming another member's reference or customer never changes that member", async () => {

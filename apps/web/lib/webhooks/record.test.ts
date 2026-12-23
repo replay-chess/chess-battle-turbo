@@ -5,7 +5,9 @@ import {
   ERROR_MAX,
   FINISH_SQL,
   WebhookHandlerError,
+  WebhookInFlightError,
   claimParams,
+  claimWebhook,
   finishParams,
   processWebhook,
   recordWebhook,
@@ -32,22 +34,26 @@ class FakeTable implements WebhookSql {
   rows = new Map<string, Row>();
   clock = Date.parse("2026-11-05T10:00:00Z");
   statements: string[] = [];
+  leases: number[] = [];
   async query(sql: string, ...p: unknown[]): Promise<unknown[]> {
     assert.equal(sql, CLAIM_SQL);
     this.statements.push("claim");
-    const [provider, eventId, type, eventTime, payload] = p as [string, string, string, string | null, string | null];
+    const [provider, eventId, type, eventTime, payload, leaseSec] = p as [string, string, string, string | null, string | null, number];
+    this.leases.push(leaseSec);
     const key = `${provider}|${eventId}`;
     const row = this.rows.get(key);
     if (!row) {
       this.rows.set(key, { provider, eventId, type, eventTime, payload, status: null, userId: null, error: null, receivedAt: this.clock });
-      return [{ claimed: 1 }];
+      return [{ claimed: true, status: null }];
     }
-    const stuck = row.status === null && row.receivedAt < this.clock - 2 * 60_000;
+    const stuck = row.status === null && row.receivedAt < this.clock - leaseSec * 1000;
     if (row.status === "error" || stuck) {
+      const before = row.status;
       Object.assign(row, { receivedAt: this.clock, status: null, error: null });
-      return [{ claimed: 1 }];
+      return [{ claimed: true, status: before }];
     }
-    return [];
+    // Not re-admitted: the row's status as the statement saw it (NULL = still in flight inside its lease).
+    return [{ claimed: false, status: row.status }];
   }
   async execute(sql: string, ...p: unknown[]): Promise<number> {
     assert.equal(sql, FINISH_SQL);
@@ -81,6 +87,7 @@ function harness(table: FakeTable) {
         after: (task) => void tasks.push(task),
         onProcessed: extra.onProcessed,
         userRefOf: () => "ref_1",
+        leaseSec: 30,
         sql: table,
         capture: async (props, id) => void captured.push({ props, id }),
       });
@@ -130,11 +137,19 @@ describe("claimParams / finishParams", () => {
     assert.deepEqual(finishParams("memory", "m", { status: "stale", userId: 7n }), ["memory", "m", "stale", 7n, null]);
   });
 
-  it("the claim statement is the plan's (re-admits only error or stuck rows)", () => {
+  it("the claim statement is the plan's (re-admits only error rows and unfinished rows past the caller's lease)", () => {
     assert.match(CLAIM_SQL, /ON CONFLICT \(provider, "eventId"\) DO UPDATE/);
     assert.match(CLAIM_SQL, /webhook_events\.status = 'error'/);
-    assert.match(CLAIM_SQL, /status IS NULL AND webhook_events\."receivedAt" < \(now\(\) AT TIME ZONE 'UTC'\) - interval '2 minutes'/);
+    assert.match(CLAIM_SQL, /status IS NULL AND webhook_events\."receivedAt" < \(now\(\) AT TIME ZONE 'UTC'\) - \(\$6::int \* interval '1 second'\)/);
     assert.match(CLAIM_SQL, /RETURNING 1/);
+    // One statement also says why a delivery was not claimed: finished (a duplicate) or still in flight.
+    assert.match(CLAIM_SQL, /AS claimed,\s+\(SELECT w\.status FROM webhook_events w WHERE w\.provider = \$1 AND w\."eventId" = \$2\) AS status/);
+  });
+
+  it("claimParams carries the lease in seconds (default 120 s; never below 1 s)", () => {
+    assert.equal(claimParams("memory", "m", "t", null, null)[5], 120);
+    assert.equal(claimParams("memory", "m", "t", null, null, 30)[5], 30);
+    assert.equal(claimParams("memory", "m", "t", null, null, 0)[5], 1);
   });
 
   it("safeErrorMessage keeps no message text (it can carry payload data)", () => {
@@ -193,6 +208,39 @@ describe("processWebhook", () => {
     const h = harness(table);
     await assert.rejects(h.run("msg_4", async () => ({ status: "error" as const, error: "cas_exhausted", userId: 1n })), WebhookHandlerError);
     assert.equal(table.rows.get("memory|msg_4")?.error, "cas_exhausted");
+  });
+
+  it("M1: an unfinished delivery inside its lease is in flight: a retryable error, never `duplicate`; the row is untouched", async () => {
+    const table = new FakeTable();
+    const h = harness(table);
+    let release!: () => void;
+    const first = h.run("msg_if", () => new Promise<WebhookOutcome>((r) => (release = () => r({ status: "applied", changed: true, userId: 1n }))));
+    await new Promise((r) => setImmediate(r));
+    let calls = 0;
+    await assert.rejects(
+      h.run("msg_if", async () => (calls++, { status: "applied" as const, changed: true })),
+      (err: unknown) => err instanceof WebhookInFlightError && err.provider === "memory" && err.retryAfterSec === 30,
+    );
+    assert.equal(calls, 0, "the second delivery never runs the handler");
+    assert.equal(table.rows.get("memory|msg_if")?.status, null, "the first delivery's claim is left alone");
+    release();
+    assert.deepEqual(await first, { duplicate: false });
+    // Only a finished row is a duplicate.
+    assert.deepEqual(await h.run("msg_if", async () => (calls++, { status: "applied" as const })), { duplicate: true });
+    assert.equal(calls, 0);
+    assert.deepEqual(table.leases, [30, 30, 30], "the route's lease is passed to every claim");
+  });
+
+  it("M1: the lease is the caller's: an unfinished row is re-admitted after it (a killed attempt), not before", async () => {
+    const table = new FakeTable();
+    assert.equal(await claimWebhook("memory", "msg_l", "t", null, null, { sql: table, leaseSec: 30 }), "claimed");
+    table.clock += 29_000;
+    assert.equal(await claimWebhook("memory", "msg_l", "t", null, null, { sql: table, leaseSec: 30 }), "in_flight");
+    table.clock += 2_000;
+    assert.equal(await claimWebhook("memory", "msg_l", "t", null, null, { sql: table, leaseSec: 30 }), "claimed");
+    await table.execute(FINISH_SQL, ...finishParams("memory", "msg_l", { status: "applied" }));
+    table.clock += 600_000;
+    assert.equal(await claimWebhook("memory", "msg_l", "t", null, null, { sql: table, leaseSec: 30 }), "duplicate");
   });
 
   it("a stuck delivery (no outcome) is re-admitted after 2 minutes, not before", async () => {

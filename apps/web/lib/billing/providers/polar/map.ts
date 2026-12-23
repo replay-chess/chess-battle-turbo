@@ -7,7 +7,7 @@
 //   incomplete_expired      → failed
 //   trialing                → active    trial = [trial_start, trial_end]; access until current_period_end
 //   active                  → active    cancel_at_period_end kept (a scheduled cancel stays active to the period end)
-//   past_due                → past_due  access until min(current_period_end, past_due_at + PAST_DUE_GRACE_DAYS):
+//   past_due                → past_due  access until min(current_period_end, (past_due_at ?? current_period_start) + PAST_DUE_GRACE_DAYS):
 //                                       Polar moves the period forward when it renews, so the period end alone would
 //                                       hand a failing card a whole free period (the previous provider kept the failed date)
 //   paused                  → paused    until resumes_at ?? current_period_end
@@ -97,7 +97,10 @@ export function mapStatus(o: Obj): BillingStatus {
 function accessUntil(o: Obj, status: BillingStatus): Date | null {
   const periodEnd = date(o.current_period_end);
   if (status === "past_due") {
-    const since = date(o.past_due_at) ?? date(o.modified_at);
+    // The grace runs from the first failed charge: past_due_at, else the period start (Polar moves the period forward
+    // when it renews, so the period start is the failed renewal and stays put through dunning). Never modified_at: it
+    // moves with every dunning update and would stretch the grace to the end of the retries (security review L1).
+    const since = date(o.past_due_at) ?? date(o.current_period_start);
     const cap = since ? new Date(since.getTime() + PAST_DUE_GRACE_DAYS * DAY_MS) : null;
     if (!periodEnd) return cap;
     if (!cap) return periodEnd;

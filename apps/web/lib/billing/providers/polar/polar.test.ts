@@ -95,6 +95,17 @@ describe("polar subscription mapping", () => {
     assert.equal(early.currentPeriodEnd!.toISOString(), "2027-01-01T00:00:00.000Z");
   });
 
+  it("L1 (review R3): without past_due_at the grace is anchored at the period start (the failed renewal), never modified_at", () => {
+    const base = { ...baseSub, status: "past_due", current_period_start: "2027-01-01T00:00:00Z", current_period_end: "2027-02-01T00:00:00Z" };
+    for (const modified of ["2027-01-01T00:00:00Z", "2027-01-15T00:00:00Z", "2027-01-22T00:00:00Z"]) {
+      const s = mapSubscription({ ...base, modified_at: modified })!;
+      assert.equal(s.currentPeriodEnd!.toISOString(), "2027-01-08T00:00:00.000Z", `modified_at ${modified}`);
+    }
+    // past_due_at wins when present.
+    const s = mapSubscription({ ...base, past_due_at: "2027-01-03T00:00:00Z", modified_at: "2027-01-22T00:00:00Z" })!;
+    assert.equal(s.currentPeriodEnd!.toISOString(), "2027-01-10T00:00:00.000Z");
+  });
+
   it("ends access at ended_at for an early cancel and never reports cancelAtPeriodEnd on an ended one", () => {
     const s = mapSubscription({ ...baseSub, status: "canceled", cancel_at_period_end: true, ended_at: "2026-12-10T00:00:00Z" })!;
     assert.equal(s.status, "cancelled");
@@ -299,6 +310,41 @@ describe("polar adapter requests", () => {
     const post = fakeFetch([() => json(503, {})]);
     await assert.rejects(createPolarProviderFromConfig(config, post.fetchImpl).refund("ord_1", { amountCents: 100, reason: "other", comment: null }), BillingProviderError);
     assert.equal(post.calls.length, 1);
+  });
+
+  it("M1: `retry: false` (the webhook's calls) never retries a read, and the per-call timeout is the caller's", async () => {
+    const get = fakeFetch([() => json(503, {}), () => json(200, { ...baseSub })]);
+    await assert.rejects(createPolarProviderFromConfig(config, get.fetchImpl).retrieveSubscription("sub_1", { timeoutMs: 3_000, retry: false }), BillingProviderError);
+    assert.equal(get.calls.length, 1);
+    const del = fakeFetch([() => json(200, {})]);
+    await createPolarProviderFromConfig(config, del.fetchImpl).cancelNow("sub_1", { timeoutMs: 3_000, retry: false });
+    assert.equal(del.calls[0]!.method, "DELETE");
+  });
+
+  it("a connection that failed before any response carries its code; a DELETE is retried once, a POST never", async () => {
+    const dropped = () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: { code: "UND_ERR_SOCKET", message: "other side closed https://x" } });
+    };
+    const del = fakeFetch([dropped, () => new Response(null, { status: 204 })]);
+    await createPolarProviderFromConfig(config, del.fetchImpl).cancelNow("sub_1");
+    assert.equal(del.calls.length, 2, "the idempotent DELETE is sent again");
+    const post = fakeFetch([dropped]);
+    await assert.rejects(createPolarProviderFromConfig(config, post.fetchImpl).refund("ord_1", { amountCents: 1, reason: "other", comment: null }), (e: unknown) => {
+      const err = e as BillingProviderError;
+      return err.kind === "unavailable" && err.status === null && err.code === "UND_ERR_SOCKET" && !err.message.includes("https");
+    });
+    assert.equal(post.calls.length, 1, "a refund is never sent twice");
+    // A 503 answer to a DELETE is a response: not retried (the request reached the provider).
+    const answered = fakeFetch([() => json(503, {})]);
+    await assert.rejects(createPolarProviderFromConfig(config, answered.fetchImpl).cancelNow("sub_1"), BillingProviderError);
+    assert.equal(answered.calls.length, 1);
+    // The webhook's calls: no retry even for the DELETE.
+    const hook = fakeFetch([dropped]);
+    await assert.rejects(createPolarProviderFromConfig(config, hook.fetchImpl).cancelNow("sub_1", { retry: false }), BillingProviderError);
+    assert.equal(hook.calls.length, 1);
+    // A code that is not a short token is dropped.
+    const odd = fakeFetch([() => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "a@b.test" } }); }]);
+    await assert.rejects(createPolarProviderFromConfig(config, odd.fetchImpl).refund("ord_1", { amountCents: 1, reason: "other", comment: null }), (e: unknown) => (e as BillingProviderError).code === null);
   });
 
   it("maps 429 with Retry-After and 401 without echoing bodies", async () => {

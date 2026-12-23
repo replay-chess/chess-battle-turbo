@@ -116,10 +116,21 @@ export type ApplyOutcome =
    * The member holds a lifetime purchase: a subscription snapshot never replaces it (the pipeline cancels a
    * subscription that still bills). `live`: the incoming subscription still grants access (it would charge again).
    */
-  | { status: "superseded"; changed: false; userId: bigint; userRef: string; entitlement: EntitlementSummary; live: boolean }
+  | {
+      status: "superseded";
+      changed: false;
+      userId: bigint;
+      userRef: string;
+      entitlement: EntitlementSummary;
+      live: boolean;
+      /** The lifetime order the row holds: its creation time decides what the pipeline refunds (security review M3). */
+      lifetimeOrderId?: string;
+    }
   /** A product we do not sell (another product of the provider account): never grants access. */
   | { status: "foreign_product"; changed: false }
   | { status: "unmatched"; changed: false }
+  /** A paid lifetime order with a total of zero (a 100% discount, a manual order): never grants (security review L4). */
+  | { status: "zero_amount"; changed: false }
   | { status: "error"; changed: false; userId: bigint; userRef: string; error: "cas_exhausted" };
 
 export interface ApplyOptions {
@@ -177,11 +188,12 @@ export function createPrismaSnapshotStore(db: UserDelegateClient): SnapshotStore
 
 const prismaStore = createPrismaSnapshotStore(prisma);
 
-export type ApplyLog = (level: "debug" | "info" | "warn", message: string, context: Record<string, string>) => void;
-/** Logging must never fail a billing write (a throw here after the UPDATE would report `error`). */
+export type ApplyLog = (level: "debug" | "info" | "warn" | "error", message: string, context: Record<string, string>) => void;
+/** Logging must never fail a billing write (a throw here after the UPDATE would report `error`). `error` reaches Sentry. */
 const defaultLog: ApplyLog = (level, message, context) => {
   try {
-    logger[level](message, context);
+    if (level === "error") logger.error(message, new Error(message), context);
+    else logger[level](message, context);
   } catch {
     // ignore
   }
@@ -213,7 +225,17 @@ export interface ApplyDeps {
    * scripts) owns its side effects and gets no fan-out unless it passes one.
    */
   afterApplied: (change: AppliedChange) => void;
+  /**
+   * Drops the member's queued pause edge jobs (security review M3b: a lifetime grant clears the pause window). Default:
+   * the jobs statement when the production store is used; a caller with its own store passes one or gets none.
+   */
+  clearPauseJobs?: (userId: bigint) => Promise<void>;
 }
+
+/** The queued MEMBERSHIP_PAUSE_EDGE jobs of a member (what an unpause deletes by dedupe key; a lifetime member has none). */
+const clearPauseJobsSql = async (userId: bigint): Promise<void> => {
+  await prisma.$executeRawUnsafe(`DELETE FROM jobs WHERE "userId" = $1 AND kind = 'MEMBERSHIP_PAUSE_EDGE' AND status = 'QUEUED'`, userId);
+};
 
 /**
  * The production hook: queues the fan-out in route()'s `after()` SYNCHRONOUSLY (inside the request, so Next keeps the
@@ -341,6 +363,7 @@ export async function applySubscriptionSnapshot(
         userRef: user.referenceId,
         entitlement: summarizeUserEntitlement(user, now),
         live: isEntitled(fieldsFromSnapshot(snapshot, {}), now),
+        ...(user.subscriptionId ? { lifetimeOrderId: user.subscriptionId } : {}),
       };
     }
 
@@ -450,9 +473,11 @@ export type LifetimeOutcome = ApplyOutcome & { replaced?: ReplacedSubscription |
 /**
  * A lifetime order onto the member's row (DESIGN "Lifetime"), with the same compare-and-set and fan-out as a
  * subscription snapshot:
- *   - a PAID (or partially refunded) order of the lifetime product grants: status `active`, no period end,
- *     planInterval `lifetime`, subscriptionId = the order id. It replaces whatever subscription the row held (lifetime
- *     beats a subscription); `replaced` names that subscription so the caller ends it at the provider.
+ *   - a PAID (or partially refunded) order of the lifetime product with a total above zero grants: status `active`, no
+ *     period end, planInterval `lifetime`, subscriptionId = the order id, and any pause window cleared (its queued edge
+ *     jobs dropped: paid-for lifetime access is never paused). It replaces whatever subscription the row held (lifetime
+ *     beats a subscription); `replaced` names that subscription so the caller ends it at the provider. A paid order
+ *     totalling zero is `zero_amount`: nothing written, an error logged (ids only) for an operator (security review L4).
  *   - a FULLY refunded or void order revokes it, but only while the row still holds this order: status `cancelled`,
  *     currentPeriodEnd = the order's provider time (access ends now).
  * Anything else (a pending order, an order of another product) writes nothing. The order's own modification time is
@@ -462,9 +487,14 @@ export async function applyLifetimeOrder(order: OrderSnapshot, options: ApplyOpt
   const store = deps.store ?? prismaStore;
   const log = deps.log ?? defaultLog;
   const afterApplied = deps.afterApplied ?? (deps.store ? undefined : scheduleFanout);
+  const clearPauseJobs = deps.clearPauseJobs ?? (deps.store ? undefined : clearPauseJobsSql);
   const resolved = resolveCatalogPlan(order.productId);
   if (!resolved || resolved.planKey !== "lifetime") return { status: "foreign_product", changed: false };
   const grant = order.status === "paid" || order.status === "partially_refunded";
+  if (grant && order.totalCents <= 0) {
+    log("error", "[billing] zero-amount lifetime order not granted", { source: options.source, order: order.orderId });
+    return { status: "zero_amount", changed: false };
+  }
   const revoke = order.status === "refunded" || order.status === "void";
   const keys: SnapshotKeys = { userId: options.userId, customerRef: order.customerRef || undefined, customerId: order.customerId || undefined };
   const sourceAt = options.eventTime ?? order.providerTime;
@@ -511,6 +541,7 @@ export async function applyLifetimeOrder(order: OrderSnapshot, options: ApplyOpt
       providerSubscriptionStatus: `order:${order.status}`,
       scheduledPlanKey: null,
       scheduledChangeAt: null,
+      ...(grant ? { pausedFrom: null, pausedUntil: null } : {}),
       ...(order.customerId && !user.billingCustomerId ? { billingCustomerId: order.customerId, billingProvider: options.provider ?? BILLING_PROVIDER_INFO.id } : {}),
       ...(sourceAt && (!storedAt || sourceAt.getTime() >= storedAt.getTime()) ? { subscriptionSourceAt: sourceAt } : {}),
     };
@@ -524,6 +555,12 @@ export async function applyLifetimeOrder(order: OrderSnapshot, options: ApplyOpt
     const written = await store.compareAndSet(user.id, storedAt, { ...data, subscriptionUpdatedAt: now });
     if (written === 1) {
       log("info", `[billing] ${options.source}: lifetime ${grant ? "granted" : "revoked"}`, { user: String(user.id) });
+      if (grant && (user.pausedFrom || user.pausedUntil) && clearPauseJobs) {
+        // The window is cleared already (an edge job finding none does nothing); a failure here is only logged.
+        await clearPauseJobs(user.id).catch((err: unknown) =>
+          log("warn", "[billing] pause edge jobs not dropped", { user: String(user.id), error: err instanceof Error ? err.name : "unknown" }),
+        );
+      }
       const before = summary();
       const entitlement = summarizeUserEntitlement({ ...user, ...data, subscriptionUpdatedAt: now }, now);
       if (afterApplied) {

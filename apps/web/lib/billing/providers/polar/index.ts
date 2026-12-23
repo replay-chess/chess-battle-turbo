@@ -29,6 +29,7 @@
 import {
   BillingProviderError,
   type BillingProvider,
+  type CallOptions,
   type CheckoutSnapshot,
   type OrderSnapshot,
   type ProductKey,
@@ -73,7 +74,8 @@ export function createPolarProviderFromConfig(config: PolarConfig, fetchImpl?: t
   };
   const subscription = (raw: unknown): SubscriptionSnapshot => must(mapSubscription(raw), "subscription");
   const order = (raw: unknown): OrderSnapshot => must(mapOrder(raw), "order");
-  const patch = (id: string, body: unknown) => http.request("PATCH", `/v1/subscriptions/${encodeURIComponent(id)}`, { body });
+  const patch = (id: string, body: unknown, options?: CallOptions) =>
+    http.request("PATCH", `/v1/subscriptions/${encodeURIComponent(id)}`, { ...(options ?? {}), body });
 
   return {
     info: POLAR_INFO,
@@ -153,21 +155,25 @@ export function createPolarProviderFromConfig(config: PolarConfig, fetchImpl?: t
     async retrieveSubscription(subscriptionId, options) {
       return subscription(await http.request("GET", `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`, options ?? {}));
     },
-    async scheduleCancel(subscriptionId, input) {
+    async scheduleCancel(subscriptionId, input, options) {
       const reason = cancellationReason(input.reason);
       const comment = input.comment?.trim().slice(0, 500) || null;
-      await patch(subscriptionId, {
-        cancel_at_period_end: true,
-        ...(reason ? { customer_cancellation_reason: reason } : {}),
-        ...(comment ? { customer_cancellation_comment: comment } : {}),
-      });
+      await patch(
+        subscriptionId,
+        {
+          cancel_at_period_end: true,
+          ...(reason ? { customer_cancellation_reason: reason } : {}),
+          ...(comment ? { customer_cancellation_comment: comment } : {}),
+        },
+        options,
+      );
     },
     async undoScheduledCancel(subscriptionId) {
       await patch(subscriptionId, { cancel_at_period_end: false });
     },
-    async cancelNow(subscriptionId) {
+    async cancelNow(subscriptionId, options) {
       try {
-        await http.request("DELETE", `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`);
+        await http.request("DELETE", `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`, options ?? {});
       } catch (err) {
         // Already ended: the goal (no further charge, no access) holds. Idempotent by design.
         if (err instanceof BillingProviderError && err.status === 403 && err.code === "AlreadyCanceledSubscription") return;
@@ -216,8 +222,9 @@ export function createPolarProviderFromConfig(config: PolarConfig, fetchImpl?: t
         throw err;
       }
     },
-    async refund(orderId, input) {
+    async refund(orderId, input, options) {
       const res = await http.request("POST", "/v1/refunds/", {
+        ...(options ?? {}),
         body: {
           order_id: orderId,
           reason: polarRefundReason(input.reason),

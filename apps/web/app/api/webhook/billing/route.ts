@@ -4,9 +4,13 @@ import { route } from "@/lib/api/route";
 import { syncClerkClaims } from "@/lib/auth/claims";
 import { billingProvider, billingWebhooks } from "@/lib/billing/providers";
 import { BillingConfigError, WebhookVerificationError, type BillingProvider, type VerifiedDelivery } from "@/lib/billing/providers/types";
-import { processWebhook, safeLogError, WebhookHandlerError } from "@/lib/webhooks/record";
+import { processWebhook, safeLogError, WebhookHandlerError, WebhookInFlightError } from "@/lib/webhooks/record";
 
+// The provider wants a 2xx within 10 s: the pipeline's provider calls share an 8 s budget (webhook-apply.ts), so a
+// delivery normally ends well inside this. An unfinished claim keeps the event's other deliveries out for the lease
+// (just over maxDuration): a killed attempt is re-admitted by the provider's next retry (security review M1).
 export const maxDuration = 15;
+const CLAIM_LEASE_SEC = 30;
 
 /**
  * A8 · the payment provider's webhook (provider-neutral; the adapter verifies and maps).
@@ -14,12 +18,13 @@ export const maxDuration = 15;
  * 1. Verify on the RAW body before any database statement (lib/billing/providers/<adapter>: Standard Webhooks
  *    HMAC-SHA256, constant-time, ±300 s, two secrets during a rotation, ≤ 256 KiB): bad → 401, a payload version other
  *    than the pinned one → 400, no secret or an unsafe configuration → 503. Nothing is written for a refused delivery.
- * 2. Claim `webhook-id` in `webhook_events` (first statement); a duplicate or a concurrent delivery → 200
- *    `{ duplicate: true }`. The stored payload is the adapter's trimmed copy (no names, emails, addresses).
+ * 2. Claim `webhook-id` in `webhook_events` (first statement); a finished duplicate → 200 `{ duplicate: true }`; an
+ *    attempt still running inside its lease → 503 with Retry-After (the provider retries; only a finished row is a
+ *    duplicate). The stored payload is the adapter's trimmed copy (no names, emails, addresses).
  * 3. Map + apply (lib/billing/webhook-apply.ts): compare-and-set writes ordered by the provider object's own time;
- *    money/access provider calls run once per object (effect claims). A failure marks the event `error` → 500, the
- *    provider retries, the claim re-admits the retry. Unknown event types are `ignored` with 200 (never a failure: ten
- *    failures in a row disable the endpoint at the provider).
+ *    money/access provider calls run once per object (effect claims; one still in flight → 503, retried). A failure
+ *    marks the event `error` → 500, the provider retries, the claim re-admits the retry. Unknown event types are
+ *    `ignored` with 200 (never a failure: ten failures in a row disable the endpoint at the provider).
  * 4. In after(): the Clerk claims sync when the row changed, the payment-failure emit and the backlog release
  *    (fanout.ts), the P10/P12 effects (webhook-p10.ts), `webhook_processed`.
  *
@@ -66,6 +71,7 @@ export const POST = route({ ...webhookEndpoints.billing, rawBody: true }, async 
       eventTime: delivery.occurredAt,
       payload: hooks.trimPayload(delivery),
       receivedAt: now,
+      leaseSec: CLAIM_LEASE_SEC,
       handle: async () => {
         const { handleBillingEvent, defaultWebhookApplyDeps } = await import("@/lib/billing/webhook-apply");
         // The API half (cancel, refund, reads) needs the access token; without it those effects fail (500 → retry).
@@ -75,7 +81,8 @@ export const POST = route({ ...webhookEndpoints.billing, rawBody: true }, async 
         } catch {
           api = null;
         }
-        return handleBillingEvent(event, await defaultWebhookApplyDeps(api, providerId));
+        // Per delivery: the provider-call budget (no read retry, short timeouts) and the ids an alert may carry.
+        return handleBillingEvent(event, await defaultWebhookApplyDeps(api, providerId, { eventId: delivery.deliveryId.slice(0, 100) }));
       },
       after,
       userRefOf: (outcome) => outcome.userRef,
@@ -104,6 +111,7 @@ export const POST = route({ ...webhookEndpoints.billing, rawBody: true }, async 
     });
     return { received: true as const, duplicate };
   } catch (err) {
+    if (err instanceof WebhookInFlightError) throw new ApiError("unavailable", { retryAfterSec: err.retryAfterSec });
     if (err instanceof WebhookHandlerError) {
       // A provider failure: its kind, HTTP status and error name (never a body) say what to fix or wait out.
       const o = err.original as { name?: string; kind?: string; status?: number | null; code?: string | null };

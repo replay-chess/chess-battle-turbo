@@ -6,10 +6,12 @@ import { recordAccountCreated, signupSourceOf } from "@/lib/auth/account-created
 import { audit } from "@/lib/audit";
 import { NEW_USER_CLAIMS, syncClerkClaims } from "@/lib/auth/claims";
 import { clerkEventTime, type ClerkEvent, type ClerkOutcome } from "@/lib/webhooks/clerk-events";
-import { processWebhook, safeLogError, WebhookHandlerError } from "@/lib/webhooks/record";
+import { processWebhook, safeLogError, WebhookHandlerError, WebhookInFlightError } from "@/lib/webhooks/record";
 
 // P10: 30 s (was 15): `user.deleted` runs the account deletion transaction (plan §7.1 ME-15 maxDuration 30).
 export const maxDuration = 30;
+/** An unfinished claim keeps other deliveries of the event out this long: just over maxDuration (security review M1). */
+const CLAIM_LEASE_SEC = 45;
 
 /** New users get the default claims directly (no read of Clerk first); a failure is only a warning. */
 async function writeNewUserClaims(outcome: ClerkOutcome): Promise<void> {
@@ -29,7 +31,8 @@ async function writeNewUserClaims(outcome: ClerkOutcome): Promise<void> {
  *
  * Svix signature verified on the raw body with `verifyWebhook` (`CLERK_WEBHOOK_SIGNING_SECRET`); bad →
  * 401. `svix-id` is claimed in `webhook_events` with payload NULL (Clerk payloads hold PII and are
- * never stored); a duplicate → 200 `{ duplicate: true }`. Claims are written in after().
+ * never stored); a duplicate → 200 `{ duplicate: true }`; an attempt still running inside its lease → 503 (retried).
+ * Claims are written in after().
  *
  * Phase 11 (plan §7.7, S12): when this delivery's insert created the row, after() also copies the allowlisted
  * `unsafe_metadata.signupSource` (≤ 200 chars) into `User.signupSource` and sends `account_created`
@@ -64,6 +67,7 @@ export const POST = route({ ...webhookEndpoints.clerk, rawBody: true }, async ({
       eventTime: clerkEventTime(body, req.headers.get("svix-timestamp")),
       payload: null,
       receivedAt: now,
+      leaseSec: CLAIM_LEASE_SEC,
       // P10 (phase-10 plan §7.5): username on create, email sync on update, hard delete on delete, each behind
       // `account-v3` for that member; with the flag off this is exactly P1's handleClerkEvent.
       handle: async () => (await import("@/lib/account/clerk-webhook.server")).handleClerkEventV3(event, { now, eventId, after }),
@@ -85,6 +89,8 @@ export const POST = route({ ...webhookEndpoints.clerk, rawBody: true }, async ({
     });
     return { received: true as const, duplicate };
   } catch (err) {
+    // Another attempt is still running this event: a retryable answer (Svix retries), never `duplicate`.
+    if (err instanceof WebhookInFlightError) throw new ApiError("unavailable", { retryAfterSec: err.retryAfterSec });
     if (err instanceof WebhookHandlerError) {
       safeLogError("[Clerk] webhook handler failed", err.original, { type: event.type });
       throw new ApiError("internal");
