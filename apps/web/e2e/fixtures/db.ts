@@ -113,3 +113,24 @@ export function endStaleLiveGames(emails: readonly string[]): Promise<number> {
     return ended;
   });
 }
+
+/**
+ * fix-r14 item 2: moves a live game's last activity (`lastMoveAt`) `msAgo` into the past, as if it had been joined then
+ * (the stale rule counts from it). Returns the rows changed.
+ */
+export function backdateLastMove(ref: string, msAgo: number): Promise<number> {
+  return withE2eDb((db) =>
+    db.$executeRawUnsafe(`UPDATE games SET "lastMoveAt" = now() - ($2::int * interval '1 millisecond') WHERE "referenceId" = $1`, ref, msAgo),
+  );
+}
+
+/** fix-r14 item 2: a game's status and `meta.abortedBy`. */
+export function gameStatusOf(ref: string): Promise<{ status: string; abortedBy: string | null } | null> {
+  return withE2eDb(async (db) => {
+    const rows = await db.$queryRawUnsafe<{ status: string; abortedBy: string | null }[]>(
+      `SELECT status::text AS status, meta->>'abortedBy' AS "abortedBy" FROM games WHERE "referenceId" = $1`,
+      ref,
+    );
+    return rows[0] ?? null;
+  });
+}

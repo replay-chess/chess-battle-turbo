@@ -128,6 +128,8 @@ export interface GameState {
   rematchOf?: string;
   /** P9: the viewer's stakes on a rated game (players only); absent or null on casual games and for spectators. */
   stakes?: GameStakes | null;
+  /** fix-r14: a friend game joined through the link, waiting for them to connect: its automatic cancel time (players). */
+  staleAt?: number;
 }
 
 export interface MoveApplied {

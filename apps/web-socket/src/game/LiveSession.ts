@@ -166,9 +166,15 @@ export class LiveSession {
   }
 
   /** A friend joined through the web after this session was loaded: adopt the seats of the fresh DB row. */
-  updateSeats(seats: ServerGame["seats"], userIds: SessionIds["userIds"]): void {
+  updateSeats(seats: ServerGame["seats"], userIds: SessionIds["userIds"], staleAt: number | null = null): void {
     this._state = { ...this._state, seats };
     this.ids.userIds = userIds;
+    // fix-r14 item 2: the friend's seat came from the row (they joined through the web): the game is cancelled at
+    // `staleAt` if they never connect. A timer input that is not due only re-arms the session's one timer.
+    if (staleAt !== null && this._state.phase === "waiting" && this._state.staleAt !== staleAt) {
+      this._state = { ...this._state, staleAt };
+      this.dispatch({ type: "timer", kind: "stale" });
+    }
   }
 
   /** Feeds one input through the reducer and performs everything it asks for. */

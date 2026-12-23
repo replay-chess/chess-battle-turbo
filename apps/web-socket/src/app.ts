@@ -25,7 +25,7 @@ import { originAllowed, type ServerEnv } from "./config/env";
 import { timingFor, type Timing } from "./config/timing";
 import { registerCommands } from "./commands";
 import { EntitlementStore, type CommandContext } from "./commands/context";
-import { detachFrom } from "./commands/game";
+import { detachFrom, pushSnapshots } from "./commands/game";
 import { SocketIndex, watchRtt } from "./game/presence";
 import { SessionRegistry } from "./game/SessionRegistry";
 import type { LiveSession } from "./game/LiveSession";
@@ -408,6 +408,24 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
     // P9 (FIX-3): a friend game started on the web for a member who is searching ends that search at once.
     onUserEmit: (event, userRef, data) => {
       if (event === "challenge:accepted" && typeof data.gameRef === "string") matchmaker.noteUserGameStarted(userRef, data.gameRef);
+      // fix-r14 item 2: a friend game started on the web (challenge accepted; the legacy join's games:changed) may never
+      // be opened here: the stale clock looks at it when it can first be stale.
+      if (event === "challenge:accepted" || event === "games:changed") persistence.staleWatch?.();
+      // fix-r14 item 2: a legacy friend join while the creator's session is held here (their page open): the session
+      // learns the friend's seat and the cancel time now (it is cancelled then if they never connect), and the open
+      // pages show it.
+      const changedRef = event === "games:changed" && typeof data.gameRef === "string" ? data.gameRef : null;
+      if (changedRef) {
+        const held = registry.get(changedRef);
+        if (held && held.state.phase === "waiting" && !(held.state.seats.w.ref && held.state.seats.b.ref)) {
+          void registry
+            .refreshEmptySeat(held, true)
+            .then((filled) => {
+              if (filled) pushSnapshots(ctx, held, "");
+            })
+            .catch((error: unknown) => log.warn("seat refresh after games:changed failed", { game: changedRef, err: String(error) }));
+        }
+      }
       // P10 (plan §7.4): the blocker's own room saw `blocks:changed`: re-read that member's block set at once, and end
       // presence between the member and everyone in it, both ways, refusing the tickets signed before (§8.7, §11.2;
       // verify-1 F2: a watch started before the block must not keep flowing for the life of the socket).
@@ -420,7 +438,7 @@ export function createSocketServer(options: SocketServerOptions): SocketServerHa
       if (event === "profile:updated" && data.private === true) presence.revokeTarget(userRef);
     },
     // verify-2 N1: the presence revocations above run even when the member has no socket open at that moment.
-    hookAlways: (event) => event === "blocks:changed" || event === "profile:updated",
+    hookAlways: (event) => event === "blocks:changed" || event === "profile:updated" || event === "challenge:accepted" || event === "games:changed",
     // P12: WS-7, the drain's live-arena check, the metrics block and the emit hand-off (inert while the engine is off).
     tournamentRuntime: () => arenaRuntime,
   });

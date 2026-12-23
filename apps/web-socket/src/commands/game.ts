@@ -92,10 +92,14 @@ export const gameCommands: CommandTable = {
     return { ok: true };
   },
 
-  "game:sync"(ctx, socket, { ref }) {
+  async "game:sync"(ctx, socket, { ref }) {
     const session = ctx.registry.get(ref);
     const m = ctx.index.get(socket.id, ref);
     if (!session || !m) return fail("not_found");
+    // fix-r14 item 2b: a seated player's resync of a `waiting` game with an empty seat re-reads it (≤ 1 per 5 s per game),
+    // as a join does: the creator whose cancel was refused (the friend joined through the web) gets the friend's seat
+    // and the automatic cancel time.
+    if (m.role === "player") await ctx.registry.refreshEmptySeat(session);
     const state =
       m.role === "player" ? session.project({ role: "player", color: m.side }) : session.project({ role: "spectator" });
     return { ok: true, state } as CommandAck<"game:sync">;
