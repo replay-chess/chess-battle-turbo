@@ -7,11 +7,14 @@
  * writes the outcome. The claim re-admits only failed deliveries and ones stuck without an outcome for
  * more than 2 minutes (a crashed or timed-out attempt), so a provider retry after a 500 is processed.
  *
- * Clerk payloads are never stored (PII); Dodo payloads are kept 180 days (cron `webhook-retention`).
+ * Clerk payloads are never stored (PII); billing payloads are stored trimmed by the provider adapter (ids, statuses,
+ * times, amounts) and kept 180 days (cron `webhook-retention`). `effect` rows are the billing pipeline's exactly-once
+ * claims for provider calls (lib/billing/webhook-apply.ts), kept 180 days, never with a payload.
  */
 import type { EventProps } from "@repo/analytics";
 
-export type WebhookProvider = "dodo" | "clerk";
+/** `clerk`, `effect` (billing effect claims), or the billing adapter id (e.g. the provider's `info.id`). ≤ 16 chars. */
+export type WebhookProvider = string;
 export type WebhookStatus = "applied" | "ignored" | "stale" | "unmatched" | "error";
 
 export interface WebhookOutcome {
@@ -66,8 +69,9 @@ export function claimParams(
 ): [string, string, string, string | null, string | null] {
   if (!eventId || eventId.length > EVENT_ID_MAX) throw new Error(`webhook event id must be 1..${EVENT_ID_MAX} characters`);
   const time = eventTime && !Number.isNaN(eventTime.getTime()) ? eventTime.toISOString() : null;
-  // Clerk payloads carry names and emails: never stored, whatever the caller passes.
-  const body = provider === "clerk" || payload === undefined || payload === null ? null : JSON.stringify(payload);
+  if (!provider || provider.length > 16) throw new Error("webhook provider must be 1..16 characters");
+  // Clerk payloads carry names and emails: never stored, whatever the caller passes. Effect claims carry none.
+  const body = provider === "clerk" || provider === "effect" || payload === undefined || payload === null ? null : JSON.stringify(payload);
   return [provider, eventId, (type || "unknown").slice(0, TYPE_MAX), time, body];
 }
 
@@ -139,7 +143,7 @@ export function webhookProcessedProps(
 ): WebhookProcessedProps {
   const safeType = /^[a-z][a-z0-9_.]{0,63}$/.test(type) ? type : "unknown";
   const lag = eventTime ? Math.max(0, Math.round(receivedAt.getTime() - eventTime.getTime())) : 0;
-  return { provider, type: safeType, outcome, changed, lag_ms: lag };
+  return { provider: provider === "clerk" ? "clerk" : "billing", type: safeType, outcome, changed, lag_ms: lag };
 }
 
 type Capturer = {
@@ -204,7 +208,7 @@ export interface ProcessWebhookInput<O extends WebhookOutcome> {
   eventId: string;
   type: string;
   eventTime: Date | null;
-  /** Stored for Dodo only; ignored for Clerk. */
+  /** Stored for billing (already trimmed by the adapter); ignored for Clerk. */
   payload: unknown;
   /** Request time (ctx.now), for `lag_ms`. */
   receivedAt: Date;
