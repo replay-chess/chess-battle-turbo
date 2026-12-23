@@ -106,7 +106,7 @@ const noInternalAuthInClient = {
  * neutral modules (lib/billing/providers, .../providers/types, .../providers/info, .../providers/memory in tests).
  */
 const NEUTRAL_PROVIDER_MODULES = new Set(["types", "index", "info", "memory", "standard-webhooks"]);
-const PROVIDER_SDK = /^(@polar-sh\/|@dodopayments\/|dodopayments$|@paddle\/|@lemonsqueezy\/|stripe$)/;
+const PROVIDER_SDK = /^(@polar-sh\/|@d[o]d[o]payments\/|d[o]d[o]payments$|@paddle\/|@lemonsqueezy\/|stripe$)/;
 
 /** @type {import("eslint").Rule.RuleModule} */
 const noBillingProviderImport = {

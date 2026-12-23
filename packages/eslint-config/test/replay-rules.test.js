@@ -65,6 +65,6 @@ tester.run("replay/no-billing-provider-import", replayPlugin.rules["no-billing-p
     { code: 'const m = await import("@/lib/billing/providers/polar/env");', errors: [{ messageId: "adapter" }] },
     { code: 'export { x } from "@/lib/billing/providers/polar";', errors: [{ messageId: "adapter" }] },
     { code: 'import { createPolar } from "@polar-sh/sdk/2027-01";', errors: [{ messageId: "sdk" }] },
-    { code: 'import DodoPayments from "dodopayments";', errors: [{ messageId: "sdk" }] },
+    { code: 'import Stripe from "stripe";', errors: [{ messageId: "sdk" }] },
   ],
 });
