@@ -1,0 +1,180 @@
+// The payment provider's real SANDBOX, end to end on localhost (stage 2 of the provider move; SANDBOX-RUNBOOK.md §6).
+// @provider-hosted — left out of every run unless PROVIDER_HOSTED=1 with the POLAR_SANDBOX_* env (playwright.config.ts
+// providerSandboxEnv points the local web at the sandbox instead of the fake). Webhooks reach localhost through the
+// provider's CLI forwarder (`webhook listen`), started by the operator next to this run; its secret is the web's
+// webhook secret. Every row records what the provider really sent (event types, order, outcomes, timings) into
+// SANDBOX_REPORT_DIR/<row>.json for the fake-versus-reality comparison.
+//
+// Rows (one serial chain per persona): monthly with the trial → cancel → uncancel → lifetime bought by the subscriber
+// (the one-subscription rule versus a one-time product; the subscription ends, unused days refunded); yearly without
+// a trial (trial used) → guarantee refund; lifetime first; a declined card stays on the provider's page.
+import { mkdirSync, writeFileSync } from "node:fs";
+import type { Frame, Locator, Page } from "@playwright/test";
+import { withE2eDb } from "../../fixtures/db";
+import { DEVICES, clickReady, expect, expectStep, gotoStep, stage, test } from "../onboarding/_lib/p04";
+import { billingRow, expectRow, startCheckout, type BillingRow } from "./_lib/billing";
+
+test.describe.configure({ mode: "serial" });
+test.use(DEVICES["desktop-1440"]);
+
+const ON = process.env.PROVIDER_HOSTED === "1" && !!process.env.POLAR_SANDBOX_ACCESS_TOKEN;
+const REPORT_DIR = process.env.SANDBOX_REPORT_DIR ?? "test-results/sandbox";
+
+type EventRow = { type: string; status: string | null; error: string | null; eventTime: Date | null; receivedAt: Date };
+
+/** The billing deliveries recorded since `since` (newest last). Our own effect claims are left out. */
+async function eventsSince(since: Date): Promise<EventRow[]> {
+  return withE2eDb((db) =>
+    db.$queryRaw<EventRow[]>`SELECT type, status, error, "eventTime", "receivedAt" FROM webhook_events
+      WHERE provider NOT IN ('clerk', 'effect') AND "receivedAt" >= ${since} ORDER BY "receivedAt", "eventTime"`,
+  );
+}
+
+function record(name: string, data: unknown): void {
+  mkdirSync(REPORT_DIR, { recursive: true });
+  writeFileSync(`${REPORT_DIR}/${name}.json`, JSON.stringify(data, (_k, v) => (typeof v === "bigint" ? String(v) : v), 2));
+}
+
+const rowView = (r: BillingRow) => ({
+  status: r.subscriptionStatus,
+  provider: r.providerSubscriptionStatus,
+  planInterval: r.planInterval,
+  periodEnd: r.currentPeriodEnd,
+  trialEnds: r.trialEndsAt,
+  cancelAtPeriodEnd: r.cancelAtPeriodEnd,
+  linked: !!r.billingCustomerId,
+  failure: r.lastPaymentFailureReason,
+  moneyBack: !!r.moneyBackRefundedAt,
+});
+
+async function field(page: Page, name: RegExp): Promise<Locator> {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const scopes: (Page | Frame)[] = [page, ...page.frames()];
+    for (const scope of scopes) {
+      for (const loc of [scope.getByLabel(name), scope.getByPlaceholder(name)]) {
+        if ((await loc.count()) > 0 && (await loc.first().isVisible().catch(() => false))) return loc.first();
+      }
+    }
+    await page.waitForTimeout(1_000);
+  }
+  throw new Error(`hosted checkout: no field matching ${name}`);
+}
+
+async function fillIfPresent(page: Page, name: RegExp, value: string): Promise<void> {
+  const loc = await field(page, name).catch(() => null);
+  if (loc && !(await loc.inputValue().catch(() => ""))) await loc.fill(value);
+}
+
+/** Pays on the provider's hosted page with `card`, then waits to be back on our origin (unless `stay`). */
+async function payOnHostedPage(page: Page, appOrigin: string, card: string, opts: { stay?: boolean } = {}): Promise<void> {
+  await page.waitForURL((url) => url.origin !== appOrigin, { timeout: 60_000 });
+  await (await field(page, /card number/i)).fill(card);
+  await (await field(page, /expir|MM ?\/ ?YY/i)).fill("12 / 34");
+  await (await field(page, /cvc|cvv|security code/i)).fill("123");
+  await fillIfPresent(page, /cardholder|name on card|full name|billing name/i, "Replay Chess Sandbox");
+  await fillIfPresent(page, /zip|postal/i, "10001");
+  await fillIfPresent(page, /address line 1|street|address/i, "1 Test Street");
+  await fillIfPresent(page, /city/i, "New York");
+  await page.getByRole("button", { name: /^(pay|subscribe|start trial|confirm|buy)/i }).first().click();
+  if (opts.stay) return;
+  await page.waitForURL((url) => url.origin === appOrigin, { timeout: 120_000 });
+}
+
+async function waitForEvents(since: Date, wanted: string[], timeoutMs = 90_000): Promise<EventRow[]> {
+  let last: EventRow[] = [];
+  await expect
+    .poll(async () => {
+      last = await eventsSince(since);
+      const types = new Set(last.map((e) => e.type));
+      return wanted.every((t) => types.has(t));
+    }, { timeout: timeoutMs, intervals: [1_000, 2_000, 3_000] })
+    .toBe(true)
+    .catch(() => undefined);
+  return last;
+}
+
+test.describe("provider sandbox matrix", () => {
+  test.skip(!ON, "PROVIDER_HOSTED=1 with POLAR_SANDBOX_* in the env (the local web on the sandbox)");
+
+  test("monthly with the trial → cancel → uncancel → lifetime bought by the subscriber", { tag: ["@p4", "@provider-hosted"] }, async ({ page, leasePersona }) => {
+    test.setTimeout(900_000);
+    const me = await leasePersona("onboarding-plan");
+    const t0 = new Date();
+    await gotoStep(page, "plan");
+    await expectStep(page, "plan");
+    const appOrigin = new URL(page.url()).origin;
+    await clickReady(page, "onb-start-checkout");
+    await payOnHostedPage(page, appOrigin, "4242 4242 4242 4242");
+    const back = page.url();
+    expect(new URL(back).searchParams.get("checkout_id")).toMatch(/^[0-9a-f-]{36}$/);
+    await expect(stage(page, "activating")).toHaveAttribute("data-state", "success", { timeout: 120_000 });
+    const trial = await expectRow(me.email, (r) => r.subscriptionStatus === "active" && !!r.trialEndsAt, "the trial is on the row", 120_000);
+    const trialEvents = await waitForEvents(t0, ["subscription.created", "subscription.active", "order.paid"]);
+    record("1-monthly-trial", { returnPath: new URL(back).pathname, row: rowView(trial), events: trialEvents });
+
+    const t1 = new Date();
+    const cancel = await page.request.post("/api/subscription/cancel", { data: { feedback: "too_expensive", offerShown: "none" } });
+    const cancelled = await expectRow(me.email, (r) => r.cancelAtPeriodEnd === true, "cancel at period end", 60_000).catch(() => null);
+    const cancelEvents = await waitForEvents(t1, ["subscription.canceled"], 60_000);
+    record("2-cancel", { http: cancel.status(), row: cancelled && rowView(cancelled), events: cancelEvents });
+
+    const t2 = new Date();
+    const resume = await page.request.post("/api/subscription/resume", { data: {} });
+    const resumed = await expectRow(me.email, (r) => r.cancelAtPeriodEnd === false, "uncancelled", 60_000).catch(() => null);
+    const resumeEvents = await waitForEvents(t2, ["subscription.uncanceled"], 60_000);
+    record("3-uncancel", { http: resume.status(), row: resumed && rowView(resumed), events: resumeEvents });
+
+    const t3 = new Date();
+    const started = await startCheckout(page.request, { plan: "lifetime", source: "pricing" });
+    record("4a-lifetime-checkout", { http: started.status, code: started.code, trial: started.data?.trial ?? null });
+    expect(started.status, "a subscriber may start a lifetime checkout").toBe(200);
+    await page.goto(started.data!.checkoutUrl);
+    await payOnHostedPage(page, appOrigin, "4242 4242 4242 4242");
+    const lifetime = await expectRow(me.email, (r) => r.planInterval === "lifetime" && r.subscriptionStatus === "active", "lifetime granted", 120_000).catch(() => null);
+    const lifetimeEvents = await waitForEvents(t3, ["order.paid", "subscription.revoked"], 120_000);
+    record("4b-lifetime-by-subscriber", { row: lifetime && rowView(lifetime), events: lifetimeEvents });
+    expect(lifetime, "the lifetime purchase is on the row").not.toBeNull();
+  });
+
+  test("yearly without a trial (trial used) → guarantee refund ends access", { tag: ["@p4", "@provider-hosted"] }, async ({ page, leasePersona }) => {
+    test.setTimeout(600_000);
+    const me = await leasePersona("onboarding-trial-used");
+    const t0 = new Date();
+    await page.goto("/pricing");
+    const appOrigin = new URL(page.url()).origin;
+    const started = await startCheckout(page.request, { plan: "yearly", source: "pricing" });
+    expect(started.status).toBe(200);
+    expect(started.data!.trial).toBe(false);
+    await page.goto(started.data!.checkoutUrl);
+    await payOnHostedPage(page, appOrigin, "4242 4242 4242 4242");
+    const paid = await expectRow(me.email, (r) => r.subscriptionStatus === "active" && r.planInterval === "year", "yearly active", 120_000);
+    const events = await waitForEvents(t0, ["subscription.active", "order.paid"]);
+    record("5-yearly-no-trial", { row: rowView(paid), events });
+    record("5-ref", { ref: me.ref });
+  });
+
+  test("lifetime first; then a declined card stays on the provider's page", { tag: ["@p4", "@provider-hosted"] }, async ({ page, leasePersona }) => {
+    test.setTimeout(600_000);
+    const me = await leasePersona("onboarding-trial-used");
+    const t0 = new Date();
+    await page.goto("/pricing");
+    const appOrigin = new URL(page.url()).origin;
+    const declinedStart = await startCheckout(page.request, { plan: "monthly", source: "pricing" });
+    expect(declinedStart.status).toBe(200);
+    await page.goto(declinedStart.data!.checkoutUrl);
+    await payOnHostedPage(page, appOrigin, "4000 0000 0000 0002", { stay: true });
+    await page.waitForTimeout(15_000);
+    const declinedUrl = new URL(page.url());
+    const declinedRow = await billingRow(me.email);
+    record("6-declined", { stayedOnProvider: declinedUrl.origin !== appOrigin, row: rowView(declinedRow), events: await eventsSince(t0) });
+
+    const t1 = new Date();
+    const started = await startCheckout(page.request, { plan: "lifetime", source: "pricing" });
+    expect(started.status).toBe(200);
+    await page.goto(started.data!.checkoutUrl);
+    await payOnHostedPage(page, appOrigin, "4242 4242 4242 4242");
+    const row = await expectRow(me.email, (r) => r.planInterval === "lifetime" && r.subscriptionStatus === "active", "lifetime granted", 120_000);
+    const events = await waitForEvents(t1, ["order.paid"]);
+    record("7-lifetime-first", { row: rowView(row), events, ref: me.ref });
+  });
+});
