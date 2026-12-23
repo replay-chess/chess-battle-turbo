@@ -613,10 +613,34 @@ async function scheduleClaimsSync(userId: bigint): Promise<void> {
   }
 }
 
+/** fix-r15 item 2: at most one claims heal per member and server instance in this window (the token refresh lag). */
+export const CLAIMS_HEAL_EVERY_MS = 60_000;
+const claimsHealedAt = new Map<string, number>();
+
+/**
+ * fix-r15 item 2: the session's claims keep this member out of what their row grants (claimsUnderstate): sync them
+ * after the response, so the edge rules that read only claims (the `/` → /home landing, the member gate) agree with the
+ * database on the next token refresh. Pure computation unless they disagree; never throws.
+ */
+async function healClaims(record: ViewerRecord, md: unknown): Promise<void> {
+  try {
+    const { claimsUnderstate, computeClaims } = await import("./claims");
+    if (!claimsUnderstate(md, computeClaims(record as unknown as import("./claims").ClaimsRecord, new Date()))) return;
+    const key = String(record.id);
+    const now = Date.now();
+    if (now - (claimsHealedAt.get(key) ?? 0) < CLAIMS_HEAL_EVERY_MS) return;
+    claimsHealedAt.set(key, now);
+    if (claimsHealedAt.size > 5_000) claimsHealedAt.clear();
+    await scheduleClaimsSync(record.id);
+  } catch {
+    // A hint only: the next request tries again.
+  }
+}
+
 /** Clerk session → one statement → (first sign-in only) provisioning + one re-read. */
 export const lookupViewer = cache(async (): Promise<ViewerLookup> => {
   const { auth } = await import("@clerk/nextjs/server");
-  const { userId } = await auth();
+  const { userId, sessionClaims } = await auth();
   if (!userId) return { status: "signed_out" };
 
   const { prisma } = await import("@/lib/prisma");
@@ -630,6 +654,8 @@ export const lookupViewer = cache(async (): Promise<ViewerLookup> => {
     record = await readViewerRecordById(prisma, result.userId);
     if (!record) return { status: "unprovisioned", reason: "clerk_user_missing" };
     if (result.created || result.relinked) await scheduleClaimsSync(result.userId);
+  } else if (record.isActive) {
+    await healClaims(record, (sessionClaims as { md?: unknown } | null)?.md);
   }
   if (!record.isActive) return { status: "inactive" };
   return { status: "ok", record };
