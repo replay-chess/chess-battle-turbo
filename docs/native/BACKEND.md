@@ -207,3 +207,8 @@ pnpm --filter web-socket test
 ```
 
 The integration tests (`test:int`) need a throwaway PostgreSQL 17 with all migrations and role files, as in `.github/workflows/ci.yml`. Never point them at Neon.
+
+Two things to know before the first CI run of this branch:
+
+- `apps/web/content/legal/api.test.ts` compares the licence text with `packages/native-engine/LICENSE`, so that package must be committed too.
+- `features/coach/hedge.test.ts` and `test/api/coach/bank-explain.int.test.ts` measure real time. On a very busy machine they fail now and then, also with the code from before this branch.

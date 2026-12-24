@@ -337,17 +337,24 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
         sessionId,
       );
       const before = await userRow(u.id);
-      const budget = await spent();
-      for (const query of ["?checkout_id=bogus123", "?checkout_id=bogus123&force=1"]) {
-        const { res, recorded } = await activation(w.viewerOf(u, true), query);
-        assert.equal(res.status, 200, query);
-        const data = ok(ActivationData).parse(await res.json()).data;
-        assert.deepEqual([data.state, data.reason, data.plan, data.reference, data.waitedMs], ["not_found", null, null, null, 0], query);
-        assert.equal(res.headers.get("set-cookie"), null);
-        assert.equal(recorded.afterTasks.length, 0);
+      // The bucket belongs to the whole database, and other suites run beside this one (store-billing.int ends web
+      // subscriptions through it): one quiet pass out of a few proves that these requests spend nothing.
+      let spentHere = 1;
+      for (let pass = 0; pass < 5 && spentHere !== 0; pass++) {
+        const budget = await spent();
+        for (const query of ["?checkout_id=bogus123", "?checkout_id=bogus123&force=1"]) {
+          const { res, recorded } = await activation(w.viewerOf(u, true), query);
+          assert.equal(res.status, 200, query);
+          const data = ok(ActivationData).parse(await res.json()).data;
+          assert.deepEqual([data.state, data.reason, data.plan, data.reference, data.waitedMs], ["not_found", null, null, null, 0], query);
+          assert.equal(res.headers.get("set-cookie"), null);
+          assert.equal(recorded.afterTasks.length, 0);
+        }
+        spentHere = (await spent()) - budget;
       }
       assert.deepEqual(fakes.provider.state.calls, [], "zero provider calls");
-      assert.equal(await spent(), budget, "nothing spent from the global provider-call budget");
+      assert.equal(spentHere, 0, "nothing spent from the global provider-call budget");
+      const budget = await spent();
       assert.deepEqual(await userRow(u.id), before, "nothing written");
       // The row's own pending checkout still goes through the budget: one lookup spends from it.
       const own = await activation(w.viewerOf(u), `?checkout_id=${sessionId}&force=1`);
