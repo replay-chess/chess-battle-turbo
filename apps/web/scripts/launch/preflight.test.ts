@@ -119,11 +119,11 @@ describe("an offline run on this tree (no live reads)", () => {
     }
   });
 
-  it("local results are this tree's: P2 rules green (m10 waiver), P19 red (OD-2), P21 local half and P24 green, P0/P16 hard blockers red", () => {
+  it("local results are this tree's: P2 rules green (m10 waiver), P19 green (the Chess.com host removed), P21 local half and P24 green, P0/P16 hard blockers red", () => {
     for (const n of ["variant folders", "contract files", "key_moments", "lock_timeout", "ADD VALUE alone"]) assert.equal(part(report, "P2", n)?.status, "pass", n);
     assert.equal(part(report, "P2", "drift")?.status, "needs-owner");
-    assert.equal(row(report, "P19").status, "fail");
-    assert.match(row(report, "P19").detail, /images\.chesscomfiles\.com is allowed in next\.config\.js/);
+    assert.equal(row(report, "P19").status, "pass");
+    assert.match(row(report, "P19").detail, /images\.chesscomfiles\.com absent/);
     for (const r of ["app/api/coach/messages/route.ts", "app/api/coach/messages/[ref]/retry/route.ts"]) assert.equal(part(report, "P21", r)?.status, "pass");
     assert.equal(row(report, "P24").status, "pass");
     assert.equal(part(report, "P20", "gitleaks")?.status, "pass");
@@ -138,7 +138,8 @@ describe("an offline run on this tree (no live reads)", () => {
     assert.match(text, /HARD BLOCKER red: P0, P16/);
     assert.match(text, /preflight: NOT GREEN/);
     const out: string[] = [];
-    assert.equal(await main(["--only", "P19,P21"], (s) => out.push(s), { env: {}, exec, ticksFile: noTicksFile }), 1);
+    // P0 (a hard blocker, red on this tree) keeps the CLI's exit 1; P19 is green now.
+    assert.equal(await main(["--only", "P0,P19,P21"], (s) => out.push(s), { env: {}, exec, ticksFile: noTicksFile }), 1);
     assert.equal(await main(["--only", "P24", "--json"], (s) => out.push(s), { env: {}, exec, ticksFile: noTicksFile }), 0);
     assert.equal((JSON.parse(out.at(-1)!) as PreflightReport).rows[0]!.id, "P24");
   });
