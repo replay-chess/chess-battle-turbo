@@ -8,17 +8,23 @@ import dagger.multibindings.IntoSet
 import tech.playchess.replaychess.core.data.nav.FeatureScreens
 import tech.playchess.replaychess.core.data.nav.ScreenRegistry
 import tech.playchess.replaychess.core.data.route.AppRoute
+import tech.playchess.replaychess.feature.learn.legends.LegendScreen
+import tech.playchess.replaychess.feature.learn.openings.OpeningScreen
+import tech.playchess.replaychess.feature.learn.positions.PositionScreen
 import javax.inject.Inject
 
 /**
  * This module holds legends, positions, openings, drills, lessons.
  *
- * Screens of [AppRoute.Learn], [AppRoute.Legend], [AppRoute.LegendPosition], [AppRoute.Opening],
- * [AppRoute.OpeningDrill], [AppRoute.Lesson].
- * Add each with `registry.screen<…>`; until then the shell shows its placeholder for the route.
+ * Everything here but the lessons works without an account (ruling R24).
  */
 internal class LearnScreens @Inject constructor() : FeatureScreens {
-    override fun register(registry: ScreenRegistry) = Unit
+    override fun register(registry: ScreenRegistry) {
+        registry.screen<AppRoute.Learn> { LearnHome(it.section) }
+        registry.screen<AppRoute.Legend> { LegendScreen(it.slug) }
+        registry.screen<AppRoute.LegendPosition> { PositionScreen(it.slug) }
+        registry.screen<AppRoute.Opening> { OpeningScreen(it.slug) }
+    }
 }
 
 @Module
