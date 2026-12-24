@@ -203,6 +203,7 @@ So the app only has to open a screen: joining the game of `draw-offer` starts `d
 | `arena-pairing` | `/tournaments/christmas-eve-arena` | watch, a standings change, find a match, paired after 7 s, win, +2 points, new standings |
 | `review-progress` | `/review/{ref}` | by name: a review from "queued" to "done" with evaluations in steps of eight plies |
 | `live-middlegame` | `/game/{ref}` | both clocks, your move, nothing more happens. For screenshots |
+| `spectate` | `/game/{ref}` | you watch two other people: eight moves, one ply late, then White resigns. `live:list` names this game in every script |
 
 The HTTP side fits: `GET /api/games/{ref}` gives the state in which the app finds each game, and `GET /api/review/{ref}` the finished review (games that end early stay "queued").
 

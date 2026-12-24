@@ -35,8 +35,14 @@
     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
     "turn": "w",
     "inCheck": false,
-    "phase": "playing",
-    "study": null,
+    "phase": "study",
+    "study": {
+     "endsAt": 1798137030000,
+     "ready": {
+      "w": false,
+      "b": false
+     }
+    },
     "firstMove": null,
     "clocks": {
      "w": 0,
@@ -86,6 +92,23 @@
     "bot": {
      "elo": 1200,
      "name": "Engine 1200"
+    },
+    "legend": {
+     "slug": "opera-game",
+     "heroName": "Morphy",
+     "opponentName": "Isouard",
+     "heroSide": "w",
+     "heroLiving": false,
+     "legend": {
+      "slug": "paul-morphy",
+      "short": "Morphy"
+     },
+     "seriesNo": 1,
+     "entry": "catalogue",
+     "next": {
+      "slug": "byrne-fischer-1956",
+      "title": "The Game of the Century"
+     }
     }
    },
    "ratings": null,
