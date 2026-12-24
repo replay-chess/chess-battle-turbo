@@ -19,6 +19,9 @@ private struct ReviewRoutes: View {
         case .games(let filter): ArchiveScreen(filter: filter, services: services)
         case .review(let link): ReviewScreen(link, services: services)
         case .reviewComplete(let ref): CompleteScreen(ref: ref, services: services)
+        case .reviewShare(let ref): ShareReviewScreen(ref: ref, services: services)
+        case .legendCompare(let ref, let tab, let ply): CompareScreen(ref: ref, tab: tab, ply: ply, services: services)
+        case .practice(let start): PracticeScreen(start, services: services)
         default: UnbuiltScreen(route.name)
         }
     }
