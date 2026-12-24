@@ -22,6 +22,7 @@ import { StandingsList } from "../components/StandingsList";
 import type { TournamentViewer } from "./types";
 import "../tournaments.css";
 import { useTournamentView } from "../telemetry";
+import { useLabelTimeZone } from "../useTimeZone";
 
 // A participant's own panels ("Your result", "Your games") load on demand: the public results page (signed-out
 // visitors, watchers: the CDN-cached majority) never needs them, and the route's own JS stays inside its 20 kB budget
@@ -43,6 +44,7 @@ export function ResultsScreen({ results: initial, me: initialMe, viewer, demo, a
   setArenaAccessCode(initial.tournament.slug, accessCode);
   const router = useRouter();
   const slug = initial.tournament.slug;
+  const labelZone = useLabelTimeZone(viewer.timeZone); // fix-r16 item 4: no #418 from the zone
   const signedIn = viewer.kind !== "signed_out";
   const resultsQ = useQuery({ ...resultsQuery(slug), initialData: initial, enabled: !demo });
   const meQ = useQuery({ ...myResultsQuery(slug, signedIn && !!initialMe && !demo), initialData: initialMe ?? undefined });
@@ -64,7 +66,7 @@ export function ResultsScreen({ results: initial, me: initialMe, viewer, demo, a
       <div className="tn-wrap" data-fill="">
         <header className="tn-head">
           <div className="tn-head__tt">
-            <span className="tn-lbl">{resultsEyebrow(dayLabel(t.finishedAt, viewer.timeZone ?? undefined), t.clock.label)}</span>
+            <span className="tn-lbl">{resultsEyebrow(dayLabel(t.finishedAt, labelZone), t.clock.label)}</span>
             <h1 className="tn-h1 tn-clamp">{t.name}</h1>
           </div>
           <Link className={`${buttonVariants({ variant: "text" })} tn-desk`} href="/tournaments?tab=finished">

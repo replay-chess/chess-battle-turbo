@@ -17,6 +17,7 @@ import { takeAutojoin, useAutojoinArming } from "../autojoin";
 import { joinViewState, withAutojoin, type JoinViewState } from "../derive";
 import { inviteQuery, joinFailureOf, useJoinTournament } from "../queries";
 import { useNow } from "../useNow";
+import { useLabelTimeZone } from "../useTimeZone";
 import { JoinCard } from "../components/JoinCard";
 import type { TournamentViewer } from "./types";
 import "../tournaments.css";
@@ -60,6 +61,7 @@ export function JoinScreen({ slug, code, tag, invite: initialInvite, me, viewer,
   const invite = fetched && hideInviter ? { ...fetched, inviter: null } : fetched;
   const serverNow = invite?.serverNow ?? null;
   const now = useNow({ serverNow, frozenNow: demo?.frozenNow });
+  const labelZone = useLabelTimeZone(viewer.timeZone); // fix-r16 item 4: no #418 from the zone
 
   const [override, setOverride] = useState<JoinViewState | null>(null);
   const [retryUntil, setRetryUntil] = useState<number | null>(null);
@@ -158,7 +160,7 @@ export function JoinScreen({ slug, code, tag, invite: initialInvite, me, viewer,
             invite={invite}
             serverNow={serverNow}
             frozenNow={demo?.frozenNow}
-            startsAtLabel={invite ? clockTime(invite.tournament.startsAt, viewer.timeZone ?? undefined) : ""}
+            startsAtLabel={invite ? clockTime(invite.tournament.startsAt, labelZone) : ""}
             minutesAgo={minutesAgo}
             renewHref={renewHref("trial_used", back)}
             trialHref={renewHref("trial_available", back)}

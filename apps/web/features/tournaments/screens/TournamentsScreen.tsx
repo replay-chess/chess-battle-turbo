@@ -24,6 +24,7 @@ import { trackTournament, useTournamentView } from "../telemetry";
 import { CTA_EVENT } from "../components/TournamentAside";
 import { listCards, myTournamentsQuery, tournamentDetailQuery, tournamentListQuery, type ListPage } from "../queries";
 import { useNow } from "../useNow";
+import { useLabelTimeZone } from "../useTimeZone";
 import { InvitePasteDialog } from "../components/InvitePasteDialog";
 import { gatedCta, TournamentAside } from "../components/TournamentAside";
 import { TournamentRow } from "../components/TournamentRow";
@@ -74,6 +75,7 @@ export function TournamentsScreen({ tab: initialTab, selected: initialSelected, 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSelected);
   const [inviteOpen, setInviteOpen] = useState(false);
   const now = useNow({ serverNow, frozenNow: demo?.frozenNow });
+  const labelZone = useLabelTimeZone(viewer.timeZone); // fix-r16 item 4: no #418 from the zone
 
   const list = useInfiniteQuery({
     ...tournamentListQuery(tab),
@@ -258,7 +260,7 @@ export function TournamentsScreen({ tab: initialTab, selected: initialSelected, 
                         phase={displayPhase(r.card, now)}
                         registered={r.registered}
                         selected={sel?.card.slug === r.card.slug}
-                        when={whenLabel({ ...r.card, phase: displayPhase(r.card, now) }, now, viewer.timeZone ?? undefined)}
+                        when={whenLabel({ ...r.card, phase: displayPhase(r.card, now) }, now, labelZone)}
                         onSelect={() => {
                           // Phones: the first tap selects, the second opens.
                           if (sel?.card.slug === r.card.slug && window.matchMedia("(pointer: coarse)").matches) open();
@@ -285,7 +287,7 @@ export function TournamentsScreen({ tab: initialTab, selected: initialSelected, 
                 phase={selPhase}
                 registered={sel?.registered ?? false}
                 viewer={viewerKind}
-                when={sel ? whenLabel({ ...sel.card, phase: selPhase ?? sel.card.phase }, now, viewer.timeZone ?? undefined) : ""}
+                when={sel ? whenLabel({ ...sel.card, phase: selPhase ?? sel.card.phase }, now, labelZone) : ""}
                 topGameRef={null}
                 onWarm={(slug) => {
                   void qc.prefetchQuery(tournamentDetailQuery(slug, false));
