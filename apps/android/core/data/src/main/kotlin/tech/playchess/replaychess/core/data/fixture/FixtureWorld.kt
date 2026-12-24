@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.StateFlow
 import okhttp3.Interceptor
 import tech.playchess.replaychess.core.data.auth.AuthProvider
+import tech.playchess.replaychess.core.data.purchase.StoreClient
 
 /**
  * Stands in for Clerk and for the server while `LaunchOptions.fixtures` names a scenario of `packages/native-fixtures`. The
@@ -17,6 +18,9 @@ internal interface FixtureWorld {
 
     /** Whether the phone of the scenario has a network. */
     val online: StateFlow<Boolean>
+
+    /** Google Play of the scenario. */
+    val store: StoreClient
 
     /** Where the services keep their files, so that a scenario starts empty and leaves the data of a real account alone. */
     val storage: Context

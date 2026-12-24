@@ -30,6 +30,7 @@ import tech.playchess.replaychess.core.data.auth.AuthProvider
 import tech.playchess.replaychess.core.data.auth.AuthUser
 import tech.playchess.replaychess.core.data.auth.accountId
 import tech.playchess.replaychess.core.data.di.AppScope
+import tech.playchess.replaychess.core.data.purchase.StorePlan
 import tech.playchess.replaychess.core.data.service.LaunchOptions
 import tech.playchess.replaychess.core.data.service.PreferencesStore
 import java.io.File
@@ -59,6 +60,11 @@ internal class DebugFixtureWorld @Inject constructor(
     private val network = MutableStateFlow(true)
     override val online: StateFlow<Boolean> = network.asStateFlow()
     override val storage: Context = FixtureStorage(context)
+    override val store = FixtureStore(
+        FixtureStore.Behaviour.of(options.store),
+        // This Google account pays for the membership already.
+        owned = if (scenario.chain.any { it.scenario == GOOGLE_MEMBER }) listOf(FixtureStore.purchase(StorePlan.Monthly, acknowledged = true)) else emptyList(),
+    )
 
     init {
         scope.launch {
@@ -132,6 +138,7 @@ internal class DebugFixtureWorld @Inject constructor(
     private companion object {
         const val OFFLINE = "offline"
         const val MEMBER = "member-default"
+        const val GOOGLE_MEMBER = "store-member-android"
 
         /** Not a Clerk id. */
         const val ACCOUNT = "fixture"
