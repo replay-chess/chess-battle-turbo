@@ -39,7 +39,7 @@ describe("ConsentV1 (user_settings.consent)", () => {
     assert.equal(buildConsentFromRecord({ ...row, version: "v0" }), null);
     assert.equal(buildConsentFromRecord({ ...row, source: "menu" }), null);
     assert.deepEqual([...CONSENT_METHODS_DB], ["accept_all", "reject", "save"]);
-    assert.deepEqual([...CONSENT_SOURCES_DB], ["banner", "settings"]);
+    assert.deepEqual([...CONSENT_SOURCES_DB], ["banner", "settings", "app"]);
   });
 });
 

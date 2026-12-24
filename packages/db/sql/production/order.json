@@ -46,6 +46,8 @@
     { "id": "replay_app.p11", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_app.p11.sql" },
     { "id": "replay_worker.p12", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_worker.p12.sql", "laterPhase": "P12" },
     { "id": "socket.p12", "stage": "post-migrate", "file": "packages/db/scripts/roles/socket.p12.sql", "laterPhase": "P12" },
-    { "id": "replay_app.p13", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_app.p13.sql" }
+    { "id": "replay_app.p13", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_app.p13.sql" },
+    { "id": "replay_worker.p14", "stage": "post-migrate", "file": "packages/db/scripts/roles/replay_worker.p14.sql" },
+    { "id": "socket.p14", "stage": "post-migrate", "file": "packages/db/scripts/roles/socket.p14.sql" }
   ]
 }

@@ -109,7 +109,8 @@ model User {
   lastPaymentSucceededAt   DateTime?
   /// the last membership-reconcile read of the subscription (P10): the task's queue order with subscriptionUpdatedAt
   billingCheckedAt         DateTime?
-  /// Billing provider move (20261223100000_billing_neutral): the adapter id ("polar") of billingCustomerId
+  /// Billing provider move (20261223100000_billing_neutral): the adapter id ("polar") of billingCustomerId. While a
+  /// store purchase holds the row it is "app_store" / "google_play"; billingCustomerId is always the web provider's.
   billingProvider          String?          @db.VarChar(16)
   /// The payment provider's customer id for this member (set from the first snapshot whose customer carries our
   /// referenceId as its external id). Unique.
@@ -177,6 +178,8 @@ model User {
   pushSubscriptions PushSubscription[]
   notifications     Notification[]
   dataExports       DataExportJob[]
+  // Native store purchases (20261225110000_store_purchases): SetNull, a store subscription outlives the account.
+  storePurchases    StorePurchase[]
 
   @@index([googleId])
   @@index([email])
@@ -2480,16 +2483,27 @@ model UserBlock {
   @@map("user_blocks")
 }
 
-/// M10. One row per browser/device push endpoint.
+/// M10. One row per browser/device push endpoint, and (native push tokens) one per install of the iOS or Android app.
 model PushSubscription {
   id            BigInt    @id @default(autoincrement())
   /// API id
   referenceId   String    @unique @default(cuid())
   userId        BigInt
+  /// The push service URL of a browser; `apns:<env>:<hex token>` or `fcm:<token>` of an app
   endpoint      String    @unique @db.VarChar(1024)
-  p256dh        String    @db.VarChar(120)
-  auth          String    @db.VarChar(40)
-  /// "web" | "ios_pwa" | "android" | "desktop"
+  /// "webpush" | "apns" | "fcm" (CHECK push_subscriptions_transport_check: the columns each one needs)
+  transport     String    @default("webpush") @db.VarChar(8)
+  /// webpush only
+  p256dh        String?   @db.VarChar(120)
+  auth          String?   @db.VarChar(40)
+  /// apns only: "sandbox" | "production"
+  apnsEnv       String?   @db.VarChar(10)
+  /// apns, fcm: the bundle id or applicationId the token belongs to
+  appId         String?   @db.VarChar(120)
+  /// apns, fcm: the install's own UUID (partial index push_subscriptions_deviceId_idx)
+  deviceId      String?   @db.VarChar(64)
+  appVersion    String?   @db.VarChar(20)
+  /// "web" | "ios_pwa" | "android" | "desktop" | "ios_app" | "android_app"
   platform      String    @db.VarChar(16)
   userAgent     String?   @db.VarChar(200)
   failures      Int       @default(0) @db.SmallInt
@@ -2553,6 +2567,65 @@ model DataExportJob {
 
   @@index([userId, requestedAt(sort: Desc)])
   @@map("data_export_jobs")
+}
+
+/// 20261225110000_store_purchases. One App Store / Google Play purchase as the store last described it
+/// (docs/runbooks/store-billing.md). The users row stays the read model of the membership; this is the record it is
+/// written from. The ordering key is (periodStartAt, sourceAt).
+model StorePurchase {
+  id                   String    @id @default(cuid())
+  /// null: no request of a member has claimed it yet, or its account was deleted (releasedAt)
+  userId               BigInt?
+  /// "app_store" | "google_play"
+  store                String    @db.VarChar(16)
+  /// Apple: originalTransactionId; Google: sha256hex(purchaseToken)
+  purchaseKey          String    @db.VarChar(64)
+  /// the store's own product id
+  productId            String    @db.VarChar(200)
+  /// "monthly" | "yearly" | "lifetime"
+  planKey              String    @db.VarChar(8)
+  /// "production" | "sandbox"
+  environment          String    @db.VarChar(12)
+  /// appAccountToken / obfuscatedExternalAccountId (the member's storeToken), lower case
+  accountToken         String?   @db.VarChar(64)
+  /// our vocabulary (lib/billing/providers/types.ts BillingStatus)
+  status               String    @db.VarChar(16)
+  /// the store's own status string (audit only)
+  rawStatus            String    @db.VarChar(64)
+  purchasedAt          DateTime
+  /// Apple: the latest transaction's purchaseDate; Google: the purchase's start time
+  periodStartAt        DateTime
+  /// access-until (the grace end while in grace); null for lifetime
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean   @default(false)
+  scheduledPlanKey     String?   @db.VarChar(8)
+  scheduledChangeAt    DateTime?
+  trialStartedAt       DateTime?
+  trialEndsAt          DateTime?
+  /// Google Play: paused by the member since (currentPeriodEnd is then when it resumes)
+  pausedAt             DateTime?
+  /// Apple transactionId / Google orderId last applied
+  latestTransactionId  String?   @db.VarChar(80)
+  /// the refunded or revoked transaction: a later read that still names it never grants again
+  revokedTransactionId String?   @db.VarChar(80)
+  /// Google purchase token sealed with ACCOUNT_DATA_KEYS (re-read, acknowledge); null for Apple
+  tokenEnc             Bytes?
+  /// Google: when the server acknowledged it (an unacknowledged purchase is refunded by Google after 3 days)
+  acknowledgedAt       DateTime?
+  sourceAt             DateTime
+  /// the last time the store was asked or told us (the reconcile queue order)
+  checkedAt            DateTime
+  /// its account was deleted while the store subscription still ran
+  releasedAt           DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  user                 User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([store, purchaseKey])
+  @@index([userId])
+  @@index([accountToken])
+  @@index([status, currentPeriodEnd])
+  @@map("store_purchases")
 }
 
 /// M10. Durable daily email budget (D17). Logged on purpose: UNLOGGED tables empty on every Neon suspend.

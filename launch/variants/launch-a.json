@@ -34,7 +34,9 @@
     "20261223100000_billing_neutral",
     "20261223100100_billing_job_kind",
     "20261223100200_billing_job_kind_requeue",
-    "20261224100000_users_last_checkout_session"
+    "20261224100000_users_last_checkout_session",
+    "20261225100000_native_push_tokens",
+    "20261225110000_store_purchases"
   ],
   "backfills": [
     "system-users",

@@ -9,7 +9,7 @@
     "functions": "X EXECUTE",
     "defaults": "ALTER DEFAULT PRIVILEGES in schema public, letters of the object type's section"
   },
-  "source": "fresh local database 127.0.0.1:57600/grantsgen on 2026-12-19 (the Phase 13 merge onto dev: Phase 12's socket.p12.sql and replay_worker.p12.sql in the production order); reviewed by hand: only additions, each from a P12 role file or the default privileges on tournament_positions (P13-D3)",
+  "source": "fresh local database 127.0.0.1:57600/grantsgen on 2026-12-19 (the Phase 13 merge onto dev: Phase 12's socket.p12.sql and replay_worker.p12.sql in the production order); reviewed by hand: only additions, each from a P12 role file or the default privileges on tournament_positions (P13-D3); 2026-12-25: user_settings.consent (and userId for replay_realtime) added by hand from replay_worker.p14.sql and socket.p14.sql",
   "roles": {
     "replay_app": {"login": true, "memberOf": [], "settings": ["idle_in_transaction_session_timeout=30s", "lock_timeout=5s", "statement_timeout=15s"]},
     "replay_realtime": {"login": true, "memberOf": [], "settings": ["idle_in_transaction_session_timeout=10s", "lock_timeout=3s", "statement_timeout=5s"]},
@@ -60,6 +60,7 @@
     "rate_limit_windows": {"replay_app": "SIUD", "replay_worker": "SD", "replay_backup": "S"},
     "reports": {"replay_app": "SIUD", "replay_backup": "S"},
     "shares": {"replay_app": "SIUD", "replay_worker": "D", "replay_backup": "S"},
+    "store_purchases": {"replay_app": "SIUD", "replay_backup": "S"},
     "support_requests": {"replay_app": "SIUD", "replay_backup": "S"},
     "theme_mastery": {"replay_app": "SIUD", "replay_worker": "SIU", "replay_backup": "S"},
     "tournament_participants": {"replay_app": "SIUD", "replay_realtime": "SU", "replay_backup": "S"},
@@ -281,6 +282,7 @@
     "training_sessions.status": {"replay_worker": "U"},
     "user_blocks.blockedId": {"replay_realtime": "S"},
     "user_blocks.blockerId": {"replay_realtime": "S"},
+    "user_settings.consent": {"replay_realtime": "S", "replay_worker": "S"},
     "user_settings.emailOptIns": {"replay_worker": "S"},
     "user_settings.prefs": {"replay_worker": "S"},
     "user_settings.prefsVersion": {"replay_worker": "S"},
@@ -289,7 +291,7 @@
     "user_settings.quietStartUtcMinute": {"replay_worker": "SU"},
     "user_settings.reminderUtcMinute": {"replay_worker": "SU"},
     "user_settings.updatedAt": {"replay_worker": "U"},
-    "user_settings.userId": {"replay_worker": "S"},
+    "user_settings.userId": {"replay_realtime": "S", "replay_worker": "S"},
     "username_history.changedAt": {"replay_worker": "S"},
     "username_history.oldKey": {"replay_worker": "S"},
     "users.avatarKey": {"replay_worker": "S"},

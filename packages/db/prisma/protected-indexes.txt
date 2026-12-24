@@ -68,3 +68,6 @@ reports_reported_user_idx
 games_tournament_live_idx
 game_players_tournament_idx
 tournaments_finished_idx
+
+# Native push tokens (20261225100000_native_push_tokens): an app install's row by its device id.
+push_subscriptions_deviceId_idx

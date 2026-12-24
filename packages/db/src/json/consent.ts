@@ -14,7 +14,7 @@ export { ConsentV1, CONSENT_VERSION };
 /** consent_records.method values (VarChar(16)). */
 export const CONSENT_METHODS_DB = ["accept_all", "reject", "save"] as const;
 /** consent_records.source values (VarChar(12)). */
-export const CONSENT_SOURCES_DB = ["banner", "settings"] as const;
+export const CONSENT_SOURCES_DB = ["banner", "settings", "app"] as const;
 
 /** Writer side: validates and returns the document, throws a ZodError on any mismatch. */
 export function buildConsent(doc: unknown): ConsentV1 {
