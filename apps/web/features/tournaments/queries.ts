@@ -92,10 +92,15 @@ export function arenaCodeQuery(slug: string): { c?: string } {
   const c = arenaCodes.get(slug);
   return c ? { c } : {};
 }
-/** A `/t/<slug>…` page path with the arena's code when this tab holds one (the room → results move keeps access). */
+/**
+ * A `/t/<slug>…` page path with the arena's code when this page was opened with it (`?c=`: a holder of the code who
+ * has not joined), so the room → results move keeps access. A participant, the host or an admin needs no code in the
+ * URL and gets none (the invite code stays out of their address bar).
+ */
 export function withArenaCode(slug: string, path: string): string {
   const c = arenaCodes.get(slug);
   if (!c || !path.startsWith("/t/")) return path;
+  if (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("c")) return path;
   return `${path}${path.includes("?") ? "&" : "?"}c=${encodeURIComponent(c)}`;
 }
 
