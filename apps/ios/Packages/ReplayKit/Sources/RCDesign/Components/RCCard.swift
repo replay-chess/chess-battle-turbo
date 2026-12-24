@@ -63,6 +63,8 @@ public struct RCCard<Content: View>: View {
 
 /// A whole card as one button: `Button { … } label: { RCCard { … } }.buttonStyle(.rcCard)`.
 public struct RCCardButtonStyle: ButtonStyle {
+    public init() {}
+
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .overlay { if configuration.isPressed { RCColor.pressedOverlay } }
