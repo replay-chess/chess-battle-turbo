@@ -43,6 +43,7 @@ struct PlayHubView: View {
             if isActive { await model.load() }
         }
         .task { await model.watchLiveGame() }
+        .task(id: isActive) { if isActive { await model.lookForTournaments() } }
         .task(id: isActive && model.liveGame != nil) { if isActive { await model.recheckLiveGame() } }
     }
 
@@ -64,7 +65,7 @@ struct PlayHubView: View {
 
     private func stack(_ layout: Layout) -> some View {
         VStack(spacing: 0) {
-            HubSections(open: model.openTournaments)
+            if model.hasTournaments { HubSections(open: model.openTournaments) }
             if layout == .tall {
                 HubPreviewCard(model: model)
             } else if !textSize.isAccessibilitySize {
@@ -106,7 +107,7 @@ struct PlayHubView: View {
         return HStack(alignment: .top, spacing: RCSpacing.s24) {
             HubBoardColumn(model: model)
             VStack(spacing: 0) {
-                HubSections(open: model.openTournaments)
+                if model.hasTournaments { HubSections(open: model.openTournaments) }
                 choices(showsOpponent: false, showsCard: false)
                 if model.gate == nil { HubButtonBar(model: model, showsNote: true, ground: RCColor.surface) }
             }

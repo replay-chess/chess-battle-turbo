@@ -28,6 +28,7 @@ final class PlayHubModel {
         var opponent: String?
     }
 
+    private(set) var hasTournaments = false
     private(set) var phase = Phase.loading
     private(set) var hub: PlayHub?
     private(set) var liveGame: LiveGame?
@@ -163,6 +164,16 @@ final class PlayHubModel {
                 phase = .failed(error)
             }
         }
+    }
+
+    /// "Tournaments" is there when there is something behind it: a running, a coming or a finished arena.
+    func lookForTournaments() async {
+        if !hasTournaments, let stored = await services.api.cached(.tournaments(.live)) { count(stored.value) }
+        if let answer = try? await services.api.value(APIRequest.tournaments(.live).reloading()) { count(answer) }
+    }
+
+    private func count(_ page: TournamentPage) {
+        if let counts = page.counts { hasTournaments = counts.live + counts.upcoming + counts.finished > 0 }
     }
 
     private func show(_ hub: PlayHub) {

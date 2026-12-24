@@ -201,4 +201,14 @@ struct PlayHubModelTests {
         let (model, _) = try await hub(PlayHubLink(tab: .bot), "errors-500")
         guard case .failed = model.phase else { return #expect(Bool(false), "\(model.phase)") }
     }
+
+    @Test("the way to the tournaments is there when there are some")
+    func tournaments() async throws {
+        let (model, stage) = try await hub(PlayHubLink())
+        #expect(!model.hasTournaments)
+        await model.lookForTournaments()
+        #expect(model.hasTournaments)
+        model.openTournaments()
+        #expect(stage.navigator.last == .push(.tournaments()))
+    }
 }
