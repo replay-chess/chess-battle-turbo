@@ -86,6 +86,7 @@ FROM users u WHERE u.id = $1`;
  */
 export const CHECKOUT_RECORD_SQL = `UPDATE users SET
   "pendingCheckoutSessionId" = $2,
+  "lastCheckoutSessionId"    = $2,
   "pendingCheckoutPlan"      = $3,
   "pendingCheckoutAt"        = $4::timestamp(3),
   "pendingCheckoutUrl"       = $8,

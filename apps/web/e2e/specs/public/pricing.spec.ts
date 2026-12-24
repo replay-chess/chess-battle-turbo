@@ -261,6 +261,17 @@ test.describe("pricing v3 signed in @p11", () => {
     await expect(banner).toContainText("You're already a member.");
     await expect(banner.getByRole("link", { name: "Continue" })).toHaveAttribute("href", "/train");
   });
+
+  test("tester F1 (293eb2ee): member A on /checkout/activating with a made-up checkout_id is 'already a member' — never thanked, no countdown", async ({ page }) => {
+    await signIn(page, process.env.E2E_USER_A_EMAIL!);
+    await page.goto("/checkout/activating?checkout_id=bogus123", { waitUntil: "domcontentloaded" });
+    const card = page.getByTestId("activation-card");
+    await expect(card).toHaveAttribute("data-state", "success");
+    await expect(card).toContainText("You're already a member.");
+    await expect(card).not.toContainText(/Thanks for joining|Taking you back/);
+    await page.waitForTimeout(4_000);
+    await expect(page).toHaveURL(/\/checkout\/activating/, { timeout: 1_000 });
+  });
 });
 
 test.describe("pricing v3 leased personas @p11", () => {

@@ -107,7 +107,8 @@ export type ActivationState = z.infer<typeof ActivationState>;
 /** BIL-2 `GET /api/billing/activation` (polled; the route sets `rc_act` on the first `active`). */
 export const ActivationData = z.object({
   state: ActivationState,
-  reason: z.enum(["declined", "cancelled"]).nullable(),
+  /** failed: declined | cancelled; active: already_member (a checkout_id that is not this member's own checkout). */
+  reason: z.enum(["declined", "cancelled", "already_member"]).nullable(),
   entitlement: Entitlement,
   trial: z.object({ active: z.boolean(), endsAt: z.iso.datetime().nullable(), chargeDate: z.iso.datetime().nullable() }),
   /** The plan held or being bought; `interval` null and `lifetime` true for the one-time lifetime purchase. */

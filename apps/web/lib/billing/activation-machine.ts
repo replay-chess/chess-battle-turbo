@@ -62,7 +62,7 @@ export type MachineInit = {
   now: number;
   /** The RSC first paint's answer (`getActivation(..., {provider: false})`). */
   initial: "pending" | "active" | "failed" | "not_found";
-  initialReason?: "declined" | "cancelled" | null;
+  initialReason?: "declined" | "cancelled" | "already_member" | null;
   /** The URL is a checkout return (`checkout=success`, or the provider's `checkout_id`). */
   isReturn: boolean;
 };
@@ -90,8 +90,9 @@ export function initMachine(init: MachineInit): MachineState {
     countdown: null,
     navigate: false,
   };
-  if (init.initial === "active") return succeed({ ...base, alreadyMember: !init.isReturn }, "already", init.now);
-  if (init.initial === "failed") return fail(base, init.initialReason ?? "declined", init.now);
+  // A checkout_id that is not the member's own checkout (reason already_member, tester 293eb2ee) is no return either.
+  if (init.initial === "active") return succeed({ ...base, alreadyMember: !init.isReturn || init.initialReason === "already_member" }, "already", init.now);
+  if (init.initial === "failed") return fail(base, init.initialReason === "cancelled" ? "cancelled" : "declined", init.now);
   if (init.initial === "not_found") return { ...base, phase: "not_found" };
   return base;
 }

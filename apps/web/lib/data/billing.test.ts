@@ -265,6 +265,28 @@ describe("resolveActivation", () => {
     assert.deepEqual([out.data.state, out.via, out.providerCalled], ["active", "db", false]);
   });
 
+  it("tester F1 (293eb2ee): an entitled member with a made-up checkout_id is 'already a member' (reason already_member), never a thanked purchase; no provider call", async () => {
+    const member = viewerFixture();
+    // Pool C: entitled, no checkout ever (no pending, no last checkout).
+    const none = deps(
+      { email: "c@example.test", billingCustomerId: null, subscriptionProductId: null, planInterval: "month", pendingCheckoutSessionId: null, pendingCheckoutPlan: null, pendingCheckoutAt: null, trialOfferedAt: null, lastPaymentFailedAt: null, lastCheckoutSessionId: null },
+      null,
+    );
+    for (const provider of [false, true]) {
+      const out = await resolveActivation(member, { checkout_id: "bogus123" }, { provider, now: NOW }, none.d);
+      assert.deepEqual([out.data.state, out.data.reason, out.providerCalled], ["active", "already_member", false]);
+    }
+    assert.equal(none.seen.limits, 0, "no limiter, no provider");
+    // The member's own checkout that activated (the fan-out cleared the pending one; the last one stays): a real return.
+    const own = await world({ paid: true });
+    const cleared = deps({ ...own.row, pendingCheckoutSessionId: null, pendingCheckoutPlan: null, pendingCheckoutAt: null, lastCheckoutSessionId: own.sessionId }, own.memory);
+    const back = await resolveActivation(member, { checkout_id: own.sessionId }, opts, cleared.d);
+    assert.deepEqual([back.data.state, back.data.reason], ["active", null]);
+    // Still pending on the row (the webhook not in yet, the viewer already entitled by it): their own checkout too.
+    const pending = deps({ ...own.row, lastCheckoutSessionId: own.sessionId }, own.memory);
+    assert.equal((await resolveActivation(member, { checkout_id: own.sessionId }, opts, pending.d)).data.reason, null);
+  });
+
   it("ownsCheckout: our reference, or the row's provider customer; never a null on both sides", () => {
     assert.equal(ownsCheckout({ customerRef: REF, customerId: null }, { ref: REF }, { billingCustomerId: null }), true);
     assert.equal(ownsCheckout({ customerRef: "x", customerId: "cus_1" }, { ref: REF }, { billingCustomerId: "cus_1" }), true);

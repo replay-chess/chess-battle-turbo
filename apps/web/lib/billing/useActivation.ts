@@ -112,7 +112,8 @@ export function useActivation(input: UseActivationInput): UseActivation {
   useEffect(() => {
     if (query.dataUpdatedAt === lastSeen.current) return;
     lastSeen.current = query.dataUpdatedAt;
-    dispatch({ type: "SERVER", state: data.state, reason: data.reason, at: Date.now() });
+    // `already_member` only shapes the first paint (initMachine); a later answer carries the failure reasons only.
+    dispatch({ type: "SERVER", state: data.state, reason: data.reason === "already_member" ? null : data.reason, at: Date.now() });
   }, [query.dataUpdatedAt, data.state, data.reason]);
 
   // The socket → the machine (the cache updates themselves happen in the handler).

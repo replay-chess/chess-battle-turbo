@@ -33,7 +33,8 @@
     "20261216100100_m13b_schema_head_fn",
     "20261223100000_billing_neutral",
     "20261223100100_billing_job_kind",
-    "20261223100200_billing_job_kind_requeue"
+    "20261223100200_billing_job_kind_requeue",
+    "20261224100000_users_last_checkout_session"
   ],
   "backfills": [
     "system-users",

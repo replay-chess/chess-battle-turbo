@@ -63,10 +63,12 @@ export type ActivationRow = {
   pendingCheckoutAt: Date | null;
   trialOfferedAt: Date | null;
   lastPaymentFailedAt: Date | null;
+  /** The checkout this user last started, never cleared on success (tester 293eb2ee). Optional for hand-built rows. */
+  lastCheckoutSessionId?: string | null;
 };
 
 export const ACTIVATION_ROW_SQL = `SELECT email, "billingCustomerId", "subscriptionProductId", "planInterval", "pendingCheckoutSessionId",
-       "pendingCheckoutPlan", "pendingCheckoutAt", "trialOfferedAt", "lastPaymentFailedAt"
+       "pendingCheckoutPlan", "pendingCheckoutAt", "trialOfferedAt", "lastPaymentFailedAt", "lastCheckoutSessionId"
 FROM users WHERE id = $1`;
 
 export type ActivationVia = "db" | "self_heal" | null;
@@ -221,7 +223,12 @@ export async function resolveActivation(
   const row = await d.readRow(viewer.id);
   const upgrading = !!row && row.pendingCheckoutPlan === "lifetime" && row.planInterval !== LIFETIME_INTERVAL;
   if (entitled && !upgrading) {
-    return { data: activationData("active", null, viewer.entitlement, viewer, row, params, now), via: "db", providerCalled: false };
+    // Tester F1 (293eb2ee): a member's own checkout return (the row's pending or last checkout) is thanked; any other
+    // checkout_id is not a purchase of theirs: "You're already a member" (reason already_member), from the database.
+    const own = params.checkout_id === row?.pendingCheckoutSessionId || params.checkout_id === row?.lastCheckoutSessionId;
+    const reason = own ? null : "already_member";
+    if (!own && opts.provider) d.warn("billing.activation_unknown_checkout", { user: viewer.ref });
+    return { data: activationData("active", reason, viewer.entitlement, viewer, row, params, now), via: "db", providerCalled: false };
   }
 
   // 2b (tester F2, M4): a URL checkout that is not this row's own pending one. Answered from the database alone.
@@ -354,6 +361,7 @@ async function defaultActivationDeps(): Promise<ActivationDeps> {
         pendingCheckoutAt: r.pendingCheckoutAt ?? null,
         trialOfferedAt: r.trialOfferedAt ?? null,
         lastPaymentFailedAt: r.lastPaymentFailedAt ?? null,
+        lastCheckoutSessionId: r.lastCheckoutSessionId ?? null,
       };
     },
     provider: () => {

@@ -35,6 +35,11 @@ describe("initMachine", () => {
     assert.deepEqual([direct.alreadyMember, direct.countdown], [true, null]);
   });
 
+  it("tester F1 (293eb2ee): a checkout_id that is not the member's own (reason already_member) is 'already a member', no thanks, no countdown", () => {
+    const foreign = init({ initial: "active", initialReason: "already_member" });
+    assert.deepEqual([foreign.phase, foreign.alreadyMember, foreign.countdown], ["success", true, null]);
+  });
+
   it("onboarding never counts down", () => {
     assert.equal(init({ kind: "onboarding", initial: "active" }).countdown, null);
   });

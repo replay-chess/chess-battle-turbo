@@ -96,6 +96,8 @@ model User {
   pendingCheckoutAt        DateTime?
   /// The open provider checkout page of pendingCheckoutSessionId: a second checkout for the same plan within 30 min reuses it (BIL-1)
   pendingCheckoutUrl       String?          @db.VarChar(512)
+  /// The provider checkout this user last started; never cleared on success (the activation page: own return vs a foreign id)
+  lastCheckoutSessionId    String?          @db.VarChar(80)
   /// "pricing" | "onboarding" | "paywall" | "renew"
   lastCheckoutSource       String?          @db.VarChar(16)
   /// entitled → not entitled (the provider's event time)

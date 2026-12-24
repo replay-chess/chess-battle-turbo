@@ -159,6 +159,15 @@ describe("guardStep: confirm", () => {
   });
 });
 
+describe("tester 293eb2ee: /onboarding/activating for a member who finished onboarding", () => {
+  it("is never an activation screen: a finished member goes on to their destination (/home), whatever checkout_id the URL carries (no thanks, no not-found card: onboarding is over)", () => {
+    const done = viewer("DONE", "entitled", "chesscom", "none", { onboardingDone: true });
+    // The page's guard reads no checkout_id (StepQuery): a made-up one and a real one route the same.
+    assert.equal(guardStep("activating", done, NOW), "/home");
+    assert.equal(guardStep("activating", done, NOW, { checkout: "success" }), "/home");
+  });
+});
+
 describe("D4: a checkout opened and left without paying", () => {
   it("regression: D4 (abandoned-checkout-activating): /onboarding goes back to the plan with the banner, not to Activating", () => {
     const left = viewer("ACTIVATING", "not", "none", "fresh", { checkoutReported: false });
