@@ -8,6 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { StaticBoard } from "@/components/board/StaticBoard";
 import type { Sq } from "@/components/board/types";
+import { withChessNotation } from "./heading-notation";
 
 function textFromChildren(children: ReactNode): string {
   if (typeof children === "string" || typeof children === "number")
@@ -149,15 +150,17 @@ export type ChessMdxComponents = {
 
 export function baseMdxComponents(chess: ChessMdxComponents): MDXComponents {
   return {
+    // Chess moves in the serif headings draw in the body font (./heading-notation.tsx: the serif's "1" reads as "l");
+    // the ids come from the unwrapped children, so they and the table of contents are unchanged.
     h1: ({ children }) => (
-      <h1 className="font-serif text-4xl text-cb-text">{children}</h1>
+      <h1 className="font-serif text-4xl text-cb-text">{withChessNotation(children)}</h1>
     ),
     h2: ({ children }) => (
       <h2
         id={headingId(children)}
         className="mb-4 mt-12 scroll-mt-28 font-serif text-3xl leading-tight text-cb-text"
       >
-        {children}
+        {withChessNotation(children)}
       </h2>
     ),
     h3: ({ children }) => (
@@ -165,7 +168,7 @@ export function baseMdxComponents(chess: ChessMdxComponents): MDXComponents {
         id={headingId(children)}
         className="mb-3 mt-8 scroll-mt-28 font-serif text-2xl leading-tight text-cb-text"
       >
-        {children}
+        {withChessNotation(children)}
       </h3>
     ),
     p: ({ children }) => (

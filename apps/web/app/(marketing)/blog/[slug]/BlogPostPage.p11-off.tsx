@@ -17,6 +17,7 @@ import {
 import { BASE_URL, safeJsonLd } from "@/lib/seo";
 import { getBlogTagHref, normalizeBlogTag } from "@/lib/blog-tags";
 import { LegacyPublicPage } from "@/components/marketing/LegacyPublicPage";
+import { withChessNotation } from "@/components/mdx/heading-notation";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -87,7 +88,7 @@ async function LegacyBlogPostPage({ params }: Props) {
               <span>{post.readTime}</span>
             </div>
             <h1 className="mt-5 font-serif text-4xl leading-[1.08] text-cb-text sm:text-5xl md:text-6xl">
-              {post.title}
+              {withChessNotation(post.title)}
             </h1>
             <p className="mt-5 max-w-3xl font-sans text-lg leading-8 text-cb-text-muted">
               {post.description}

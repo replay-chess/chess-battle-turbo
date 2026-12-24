@@ -8,6 +8,7 @@
 // JSON-LD: BlogPosting (today's) + BreadcrumbList. An unknown slug is notFound() (the signed-out 404).
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { withChessNotation } from "@/components/mdx/heading-notation";
 import { LazyArticleStockfishProvider } from "@/components/mdx/lazy-chess";
 import { MKT_LABEL } from "@/components/marketing/styles";
 import { authorJsonLd, getBlogAuthor, getBlogPostBySlug, getBlogPostHeadings, getRelatedPosts } from "@/lib/blog";
@@ -99,7 +100,7 @@ export async function BlogPostPage({ params }: Props) {
           </Link>
         </nav>
         <h1 className="m-0 mb-3.5 font-serif text-[clamp(2.5rem,calc(2.4vw+2vh),3.75rem)] leading-none font-normal tracking-[-0.02em] max-sm:text-[2.25rem]">
-          {post.title}
+          {withChessNotation(post.title)}
         </h1>
         <div className="mb-7 flex items-center gap-3">
           <span
