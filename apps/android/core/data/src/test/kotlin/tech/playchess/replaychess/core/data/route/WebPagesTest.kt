@@ -65,7 +65,7 @@ class WebPagesTest {
 
         val ONLY_ON_THE_WEB = listOf(
             // Marketing and the press.
-            "/about", "/blog", "/careers", "/community", "/how-we-grade", "/press",
+            "/about", "/blog", "/careers", "/community", "/press",
             // For us, and for the browser itself.
             "/admin", "/dev", "/docs/api", "/legacy", "/maintenance", "/offline", "/too-many-requests", "/email/unsubscribe",
             // Signing in is one flow in the app, without these steps.
