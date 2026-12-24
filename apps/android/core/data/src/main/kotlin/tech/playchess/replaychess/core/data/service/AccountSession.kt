@@ -100,6 +100,8 @@ internal class AccountSession @Inject constructor(
     /** Counts for the shell that came over the socket. */
     fun onBadges(change: (Badges) -> Badges) = update { it.copy(badges = change(it.badges ?: Badges())) }
 
+    override fun editBadges(change: (Badges) -> Badges) = onBadges(change)
+
     private suspend fun follow(user: AuthUser) {
         val account = user.accountId
         if (account == null) {
