@@ -154,8 +154,12 @@ export class StubWeb implements TournamentWeb {
   finalizeAnswer: InternalFinalizeData | Error = { finalVersion: 0, podium: [] };
   tournament: { id: bigint; ref: string; name: string } | null = null;
 
+  /** Thrown by the next INT-9 calls while set (fix-r16 item 5: a 401 at boot). */
+  scheduleError: Error | null = null;
+
   async schedule(): Promise<ScheduleItem[]> {
     this.calls.push({ op: "schedule" });
+    if (this.scheduleError) throw this.scheduleError;
     return this.items;
   }
 

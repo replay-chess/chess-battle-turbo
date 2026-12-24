@@ -119,6 +119,32 @@ describe("TournamentRuntime timers (stub web, in-process server, fake clock)", (
     return { clock, web, store, item, server, users };
   }
 
+  // fix-r16 item 5 (P12 dev, INT-9 401 from a missing `ws` key): a refused boot read used to leave the engine idle until a
+  // restart. Now the boot keeps retrying with a back-off (capped at the re-sync interval) and arms once the web answers.
+  test("a boot whose schedule read is refused (401, permanent) recovers by itself once the web answers", async () => {
+    const clock = new FakeClock();
+    const u = [user("vera_b"), user("knightowl_88")];
+    const web = new StubWeb();
+    for (const x of u) web.users.set(x.ref, x);
+    web.items = [scheduleItem({ startsAtMs: clock.now() + 3 * 60 * MIN })];
+    web.scheduleError = Object.assign(new Error("internal 401"), { transient: false, status: 401 });
+    const server = await startArenaServer({ web, store: new MemoryTournamentStore(u.map((x, i) => participant(x, { joinOrder: i + 1 })), 0), clock });
+    servers.push(server);
+    await server.handle.arena!.start();
+    assert.equal(server.handle.arena!.arenaCount(), 0, "nothing armed after the refused read");
+    assert.ok(clock.pending > 0, "a retry is armed");
+    await clock.advance(60_000);
+    const refused = web.count("schedule");
+    assert.ok(refused >= 2, "it tried again");
+    web.scheduleError = null; // the key is fixed on the web
+    await clock.advance(60 * MIN);
+    assert.equal(server.handle.arena!.arenaCount(), 1, "armed without a restart");
+    assert.deepEqual(server.handle.arena!.pendingTimers(SLUG).sort(), ["start", "starting_soon"]);
+    const after = web.count("schedule");
+    await clock.advance(60 * MIN);
+    assert.ok(web.count("schedule") > after, "the hourly re-sync runs from then on");
+  });
+
   test("boot arms from INT-9; T−5 toasts every participant's user room; start → `started` to the room", async () => {
     const { clock, web, item, server, users } = await arena({});
     assert.equal(web.count("schedule"), 1);
