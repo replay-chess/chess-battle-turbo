@@ -16,6 +16,8 @@ public struct StoreOffer: Hashable, Sendable {
     public var button: String
     /// Next to the button: what is charged, when, and how to stop it.
     public var terms: String
+    /// The same in one line, below the button.
+    public var short: String
     public var trialDays: Int?
 
     /// `now` and `timeZone` for the day of the first charge.
@@ -40,15 +42,18 @@ public struct StoreOffer: Hashable, Sendable {
             let end = now.addingTimeInterval(Double(days) * 86_400)
             var style = Date.FormatStyle(locale: Locale(identifier: "en_GB"), timeZone: timeZone)
             style = style.day().month(.wide)
+            short = "Then \(product.price) \(period) from \(end.formatted(style)), unless you cancel before."
             terms =
                 "Nothing is charged today. Your App Store account is charged \(product.price) on \(end.formatted(style)), then every "
                 + "\(plan == .yearly ? "year" : "month"), unless you cancel at least a day before. Free trials are offered by the App Store, one "
                 + "per person."
         } else if plan == .lifetime {
             button = "Get Lifetime Access"
+            short = "One payment of \(product.price). It never renews."
             terms = "One payment of \(product.price), charged to your App Store account today. It never renews."
         } else {
             button = "Start Coaching"
+            short = "\(product.price) \(period). It renews by itself until you cancel."
             terms =
                 "\(product.price) \(period), charged to your App Store account today. It renews by itself until you cancel, at least a day "
                 + "before the next charge. You can cancel in your App Store account."
