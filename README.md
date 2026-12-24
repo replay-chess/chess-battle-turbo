@@ -308,6 +308,7 @@ pnpm --filter web tsx scripts/billing/polar-setup.ts   # sandbox organization by
 | `POLAR_PRODUCT_ID_MONTHLY` / `POLAR_PRODUCT_ID_YEARLY` / `POLAR_PRODUCT_ID_LIFETIME` | The catalogue's products |
 | `POLAR_API_BASE_URL` | Test builds only: the local fake (`e2e/mocks/polar`); refused anywhere else |
 | `BILLING_RETURN_ORIGIN` | Only its origin is used; checkout returns to an allowlisted app path on that origin (`lib/billing/return-url.ts`) |
+| `BILLING_STORE_PURCHASES` | `on` lets the native apps sell memberships through the App Store and Google Play (`APP_STORE_*`, `GOOGLE_PLAY_*`; see [store-billing.md](docs/runbooks/store-billing.md)); off by default |
 | `BILLING_PAYWALL` | `on` (default) enforces the gate; `off` is the kill switch, useful while products are being configured, during a provider outage, and in CI |
 
 ### Entitlement

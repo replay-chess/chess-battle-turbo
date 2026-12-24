@@ -26,7 +26,7 @@ PROD_SMOKE_LIVE=1 PROD_SMOKE_BASE_URL=https://www.playchess.tech pnpm --filter w
 |---|---|---|---|
 | `INTERNAL_API_SECRET` | web, socket box, worker VM (kid rings, §2) | kid ring, no downtime | none |
 | `SOCKET_TOKEN_SECRET` | web (signs), socket (verifies) | kid ring, no downtime | none (tokens live 15 min) |
-| `ACCOUNT_DATA_KEYS` | web (seals), worker (opens) | kid ring: the first key seals, any key opens; keep an old key until every deletion it sealed is purged | none |
+| `ACCOUNT_DATA_KEYS` | web (seals), worker (opens) | kid ring: the first key seals, any key opens; keep an old key until every deletion it sealed is purged and, with store purchases on, until the `store-purchases` daily task has run twice (it seals the Google purchase tokens again) | none |
 | `CRON_SECRET` | web (Vercel cron) | replace; Vercel sends the new bearer on the next run | none |
 | `SIGNED_COOKIE_SECRET` | web | replace (≥ 32 characters) | the 120-second claim cookies (`rc_onb`, `rc_act`) and a Lichess link started before the switch stop verifying: the member waits for the refreshed session token or starts the link again |
 | `RATE_LIMIT_IP_PEPPER` | web | replace | rate-limit buckets restart (they are UNLOGGED and reset on a compute restart anyway) |
@@ -41,6 +41,11 @@ PROD_SMOKE_LIVE=1 PROD_SMOKE_BASE_URL=https://www.playchess.tech pnpm --filter w
 | `R2_BACKUP_ACCESS_KEY_ID` / `R2_BACKUP_SECRET_ACCESS_KEY` | worker | Object R/W on `replay-backups` only: create, deploy the worker, revoke; then a manual backup (`restore-from-backup.md` §3) | none |
 | `BACKUP_AGE_RECIPIENT` (public) and its private key | worker (public key); the owner's password manager (private key) | `age-keygen` a new pair, deploy the new recipient, keep the old private key for 28 days (until the last copy encrypted with it expires), then delete it | none |
 | `VAPID_PRIVATE_KEY` + `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | worker, web | only on exposure: every push subscription is bound to the public key, so members must re-enable push | push stops until re-enabled |
+| `APNS_PRIVATE_KEY` + `APNS_KEY_ID` | worker | Apple Developer → Keys: create a second APNs key, deploy both names together, revoke the old key (a team has two at most) | none: device tokens belong to the app, not to the key |
+| `FCM_PRIVATE_KEY` + `FCM_CLIENT_EMAIL` | worker | Google Cloud → the Firebase service account → Keys: add a key, deploy, delete the old one | none |
+| `APP_STORE_PRIVATE_KEY` + `APP_STORE_KEY_ID` | web | App Store Connect → Users and Access → Integrations → In-App Purchase: create a second key, deploy both names together, revoke the old key (`store-billing.md`) | none |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT` | web | Google Cloud → the Play service account → Keys: add a key, deploy, delete the old one | none |
+| `APPLE_SIGNIN_PRIVATE_KEY` + `APPLE_SIGNIN_KEY_ID` | web | Apple Developer → Keys: create a second Sign in with Apple key, deploy both names together, revoke the old key | none |
 | `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_FEATURE_FLAGS_KEY` | worker / launch shell / web | PostHog → Personal API keys: create, deploy, delete | none |
 | `SENTRY_AUTH_TOKEN` (build), `SENTRY_RELEASE_TOKEN`, `SENTRY_ALERTS_TOKEN` | Vercel build, GitHub, launch shell | Sentry → Auth tokens: create, replace, revoke | none |
 | `EDGE_CONFIG` | web | Vercel → Edge Config → `replay-ops` → Tokens: create, update the connection string, delete the old token | none |
@@ -74,7 +79,8 @@ To rotate one kid (say `wk`) without downtime:
 
 `SOCKET_TOKEN_SECRET`: the same three steps with the socket as receiver and the web as signer. `ACCOUNT_DATA_KEYS`: put
 the new key first on web and worker together; keep the old key in both rings until no `account_deletions` row sealed
-with its kid is still open (the worker nulls the column after the purge).
+with its kid is still open (the worker nulls the column after the purge) and, with store purchases on, the daily
+`store-purchases` task has run twice (it seals the Google purchase tokens again with the first key).
 
 ## 3. Neon role passwords
 

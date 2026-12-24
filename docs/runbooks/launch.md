@@ -712,7 +712,12 @@ pnpm --filter web exec tsx scripts/launch/backfill-all.ts --only posthog-alias -
 pnpm --filter web exec tsx scripts/launch/backfill-all.ts --only posthog-alias --phase after-open --apply --i-am-in-the-window  # then answer `yes`
 ```
 
-Step 20's run of 16–19 repeats it (idempotent at PostHog) and catches nobody new. Stage B check before R#1 (owner, a
+Since the consent rule of 2026-12-25 (`docs/native/BACKEND-COMPLIANCE.md` C1) the alias is sent only for people whose
+stored choice allows analytics. Right before opening nobody has chosen, so this run finds nobody (`users 0`) and a
+returning member starts a new PostHog person. That is a decision for the owner: keep the rule, or approve one alias run
+without it.
+
+Step 20's run of 16–19 repeats it (idempotent at PostHog) and catches whoever has allowed analytics by then. Stage B check before R#1 (owner, a
 PostHog test project, never production): identify a test id A, then `$create_alias` B → A succeeds; identify B first,
 then the same alias is refused. If PostHog merges in both cases, the timing does not matter and this sub-step may move
 back to step 20.

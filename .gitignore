@@ -74,3 +74,23 @@ launch/**/*.sql.gz
 launch/preflight-ticks.local.json
 # The environments file of CLAUDE.md (ids, hosts, accounts; plan OD-13): never committed
 CLAUDE.local.md
+
+# Native apps: signing keys, store and push credentials, generated projects (never commit)
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+*.cer
+signing.properties
+keystore.properties
+local.properties
+google-services.json
+GoogleService-Info.plist
+*play-service-account*.json
+apps/ios/*.xcodeproj
+apps/ios/**/xcuserdata/
+.gradle/
+.kotlin/
+.cxx/
+.swiftpm/

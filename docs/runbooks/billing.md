@@ -5,6 +5,9 @@ Billing provider move (2026-12-23, `docs/decisions.md` "Billing provider move").
 `apps/web/lib/billing/providers/polar/` talks to Polar's API. How to keep the webhook healthy, rotate its secret,
 refund under the 15-day guarantee, handle a dispute, move to a new Polar API version, and ride out a Polar outage.
 
+Purchases made in the iOS and Android apps are billed by the App Store and Google Play: `store-billing.md`. A member's
+page says who bills (`managedBy`); nothing in this file applies to a store membership.
+
 Accounts: the Polar organizations (`replay-chess`) belong to the owner's main email; use **Claude in Chrome** for the
 dashboard. Sandbox (dev, local, e2e): https://sandbox.polar.sh. Production: https://polar.sh. Never print an access
 token or a webhook secret; set them in the Vercel project (and the worker env where it needs them) only.

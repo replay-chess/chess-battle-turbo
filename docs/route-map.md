@@ -135,6 +135,11 @@ for (const p of listFor("public")) assert.equal(classify(p), "public", p);
 /offline
 /maintenance
 /r/8kq2xh4m
+# The native apps (lib/auth/route-classes/p14.ts, docs/native 10 §11.2, 11 §4.3, 12 §8)
+/.well-known/apple-app-site-association
+/.well-known/assetlinks.json
+/native/lichess
+/delete-account
 ```
 
 <!-- route-classes:p01:member -->
@@ -158,6 +163,8 @@ for (const p of listFor("public")) assert.equal(classify(p), "public", p);
 <!-- route-classes:p01:api_no_clerk -->
 ```text
 /api/webhook/billing
+/api/webhook/app-store
+/api/webhook/google-play
 /api/webhook/clerk
 /api/cron/daily
 /api/health
@@ -166,6 +173,10 @@ for (const p of listFor("public")) assert.equal(classify(p), "public", p);
 /api/search
 /api/return-target
 /api/system/notice
+/api/catalog/legends/paul-morphy
+/api/catalog/lessons
+/api/help
+/api/content/legal/privacy
 # /api/scraper/* is class `api`, not here: its requireAdmin() fallback calls Clerk's auth()
 ```
 
