@@ -19,7 +19,7 @@ import { activationKeyOf, activationQuery, fetchActivation } from "@/lib/api/que
 import { setMeEntitlement } from "@/lib/api/queries/me";
 import { getRealtime } from "@/lib/realtime/connection";
 import { refreshRealtimeToken, useEntitlementEvents } from "@/lib/realtime/handlers/entitlement";
-import { POLL_STOP_MS, activationPollDelay, activationReducer, initMachine, type ActivationKind, type MachineState } from "./activation-machine";
+import { POLL_STOP_MS, activationPollDelay, activationPollMode, activationReducer, initMachine, type ActivationKind, type MachineState } from "./activation-machine";
 import { SESSION_RELOAD_CAP_MS, reloadClerkSession } from "./client";
 import { eventSourceOf, trackBilling } from "./telemetry";
 
@@ -94,13 +94,15 @@ export function useActivation(input: UseActivationInput): UseActivation {
     initialData: input.initial,
     refetchIntervalInBackground: !passive,
     refetchInterval: (q) => {
-      if (phaseRef.current !== "polling" && phaseRef.current !== "stalled") return false;
+      // `not_found` (tester F2) polls on the passive schedule: it only waits for a second tab's checkout to land.
+      const mode = activationPollMode(phaseRef.current, passive);
+      if (!mode) return false;
       if (passive && getRealtime()?.isLive()) return false;
       const now = Date.now();
       const p = pollerFor(hash, now);
       const answers = q.state.dataUpdateCount + q.state.errorUpdateCount;
       if (p.base === null) p.base = answers;
-      return activationPollDelay(Math.max(0, answers - p.base), now - p.startedAt, passive);
+      return activationPollDelay(Math.max(0, answers - p.base), now - p.startedAt, mode === "passive");
     },
   });
 

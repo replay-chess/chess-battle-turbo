@@ -187,7 +187,8 @@
         "enum": [
           "pending",
           "active",
-          "failed"
+          "failed",
+          "not_found"
         ],
         "type": "string"
       },

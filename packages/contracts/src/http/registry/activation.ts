@@ -28,7 +28,8 @@ export const activationEndpoints = {
   /**
    * BIL-2. Polled. DB first; asks the billing provider (PROVIDER_ACTIVATION_LIMIT, at most once per 5 s) only after
    * 6 s or on `force=1`, reads the checkout (`checkout_id` or the pending one) only when it is the viewer's, and writes
-   * only through P1's billing compare-and-set (`billing_snapshot`). Sets `rc_act` on the first `active` (D4-29).
+   * only through P1's billing compare-and-set (`billing_snapshot`). Sets `rc_act` on the first `active` (D4-29). A
+   * `checkout_id` that is not the viewer's own pending checkout answers `not_found` with no provider call (tester F2).
    */
   activation: defineEndpoint({
     id: "billing.activation",

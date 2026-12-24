@@ -10,7 +10,8 @@
  *   a provider failure → 502 with nothing recorded and the key released for a retry;
  * - activation: entitled → active + `rc_act` (verifies for this user only); a recorded failure → failed; the provider
  *   self-heal by `checkout_id` → active, the row written through the CAS and the fan-out queued in after(); another
- *   member's checkout → pending with nothing written; GET purity (a pending poll writes nothing);
+ *   member's checkout → not_found with nothing written; a made-up checkout_id → not_found with no provider call and
+ *   nothing spent from the global provider budget (tester F2); GET purity (a pending poll writes nothing);
  * - webhook: a failed checkout records the failure (newest only, by our reference) and emits `entitlement:changed
  *   {paymentFailed}`; the duplicate-trial guard cancels the second trial at the provider, keeps the first subscription
  *   and writes the audit row.
@@ -262,7 +263,7 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
         u.id,
       );
       const before = await userRow(u.id);
-      const { res, recorded } = await activation(w.viewerOf(u), "?checkout_id=chk_unknown");
+      const { res, recorded } = await activation(w.viewerOf(u), "?checkout_id=cks_y");
       assert.equal(ok(ActivationData).parse(await res.json()).data.state, "pending");
       assert.deepEqual(await userRow(u.id), before);
       assert.equal(fakes.provider.state.calls.length, 0, "the provider is not asked");
@@ -299,7 +300,7 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
       assert.deepEqual(recorded.claimsSyncs, [u.id]);
     });
 
-    it("another member's checkout (its customer's reference is not the viewer's) stays pending and writes nothing", async () => {
+    it("another member's checkout (its customer's reference is not the viewer's) is not_found and writes nothing", async () => {
       const u = await w.makeUser();
       const stranger = await w.makeUser();
       const foreign = await paidCheckout(stranger.ref, stranger.email, false);
@@ -309,10 +310,50 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
       );
       const before = await userRow(u.id);
       const { res, recorded } = await activation(w.viewerOf(u), `?checkout_id=${foreign}&force=1`);
-      assert.equal(ok(ActivationData).parse(await res.json()).data.state, "pending");
+      assert.equal(ok(ActivationData).parse(await res.json()).data.state, "not_found");
       assert.deepEqual(await userRow(u.id), before);
       assert.equal(recorded.afterTasks.length, 0);
+      assert.deepEqual(fakes.provider.state.calls, [], "not the row's own checkout: not even the checkout is read (M4)");
+      // The row's own pending checkout, but the stranger's at the provider (it was recorded by hand here): read, refused.
+      await w.db.$executeRawUnsafe(`UPDATE users SET "pendingCheckoutSessionId" = $2 WHERE id = $1`, u.id, foreign);
+      const own = await activation(w.viewerOf(u), `?checkout_id=${foreign}&force=1`);
+      assert.equal(ok(ActivationData).parse(await own.res.json()).data.state, "not_found");
       assert.deepEqual(fakes.calls("retrieveSubscription"), [], "nothing of the stranger's is read past the checkout");
+      assert.equal((await userRow(u.id)).subscriptionId, null);
+    });
+
+    it("tester F2 (975dac41): a made-up checkout_id is not_found — no plan, no provider call, nothing spent from the global provider budget", async () => {
+      const { PROVIDER_CALL_BUDGET } = await import("@repo/contracts/http/billing");
+      const { globalKey } = await import("@/lib/rate-limit-db");
+      const key = globalKey(PROVIDER_CALL_BUDGET.bucket);
+      const spent = async () =>
+        Number((await w.db.$queryRawUnsafe<{ count: number }[]>(`SELECT "count" FROM rate_limit_buckets WHERE "key" = $1`, key))[0]?.count ?? 0);
+      // Member A's row: an abandoned lifetime checkout older than the 6 s provider window.
+      const u = await w.makeUser();
+      const sessionId = await paidCheckout(u.ref, u.email, false);
+      await w.db.$executeRawUnsafe(
+        `UPDATE users SET "pendingCheckoutSessionId" = $2, "pendingCheckoutPlan" = 'lifetime', "pendingCheckoutAt" = (now() AT TIME ZONE 'UTC') - interval '10 minutes' WHERE id = $1`,
+        u.id,
+        sessionId,
+      );
+      const before = await userRow(u.id);
+      const budget = await spent();
+      for (const query of ["?checkout_id=bogus123", "?checkout_id=bogus123&force=1"]) {
+        const { res, recorded } = await activation(w.viewerOf(u, true), query);
+        assert.equal(res.status, 200, query);
+        const data = ok(ActivationData).parse(await res.json()).data;
+        assert.deepEqual([data.state, data.reason, data.plan, data.reference, data.waitedMs], ["not_found", null, null, null, 0], query);
+        assert.equal(res.headers.get("set-cookie"), null);
+        assert.equal(recorded.afterTasks.length, 0);
+      }
+      assert.deepEqual(fakes.provider.state.calls, [], "zero provider calls");
+      assert.equal(await spent(), budget, "nothing spent from the global provider-call budget");
+      assert.deepEqual(await userRow(u.id), before, "nothing written");
+      // The row's own pending checkout still goes through the budget: one lookup spends from it.
+      const own = await activation(w.viewerOf(u), `?checkout_id=${sessionId}&force=1`);
+      assert.equal(own.res.status, 200, await own.res.clone().text());
+      assert.ok(fakes.provider.state.calls.length > 0, "the row's own checkout is looked up");
+      assert.ok((await spent()) > budget, "and spends from the global budget");
     });
   });
 

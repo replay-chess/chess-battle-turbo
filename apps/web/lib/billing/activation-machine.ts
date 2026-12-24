@@ -7,6 +7,9 @@
 //   stalled ──SERVER active / SOCKET_ENTITLED──▶ success
 //   stalled ──CHECK_AGAIN──▶ polling                          (refetch with force=1; the stalled timer restarts)
 //   failed  ──SERVER active within FAILED_GRACE_MS (30 s)──▶ success   (3-D Secure can succeed after a failed redirect)
+//   polling / stalled ──SERVER not_found──▶ not_found         (tester F2: the URL's checkout is not the viewer's own)
+//   not_found ──SERVER active / SOCKET_ENTITLED──▶ success     (a second tab's genuine checkout landed); nothing else
+//                                                              moves it (no stall, no Check Again, polled quietly)
 //   any     ──POLL_STOPPED (180 s)──▶ unchanged phase          (the UI keeps `stalled`; Check Again restarts the poller)
 //
 // Checkout only: `success` starts COUNTDOWN_MS (3 s) to the destination, paused while the card has focus or hover.
@@ -19,7 +22,7 @@ export const POLL_STOP_MS = 180_000;
 export const COUNTDOWN_MS = 3_000;
 
 export type ActivationKind = "checkout" | "onboarding";
-export type ActivationPhase = "polling" | "stalled" | "success" | "failed";
+export type ActivationPhase = "polling" | "stalled" | "success" | "failed" | "not_found";
 /** How success was learned (analytics `checkout_activation_succeeded.via`). */
 export type SuccessVia = "socket" | "poll" | "self_heal" | "already";
 
@@ -45,7 +48,7 @@ export type MachineState = {
 };
 
 export type MachineEvent =
-  | { type: "SERVER"; state: "pending" | "active" | "failed"; reason?: "declined" | "cancelled" | null; selfHeal?: boolean; at: number }
+  | { type: "SERVER"; state: "pending" | "active" | "failed" | "not_found"; reason?: "declined" | "cancelled" | null; selfHeal?: boolean; at: number }
   | { type: "SOCKET_ENTITLED"; at: number }
   | { type: "SOCKET_PAYMENT_FAILED"; at: number }
   | { type: "TICK"; at: number }
@@ -58,7 +61,7 @@ export type MachineInit = {
   kind: ActivationKind;
   now: number;
   /** The RSC first paint's answer (`getActivation(..., {provider: false})`). */
-  initial: "pending" | "active" | "failed";
+  initial: "pending" | "active" | "failed" | "not_found";
   initialReason?: "declined" | "cancelled" | null;
   /** The URL is a checkout return (`checkout=success`, or the provider's `checkout_id`). */
   isReturn: boolean;
@@ -89,6 +92,7 @@ export function initMachine(init: MachineInit): MachineState {
   };
   if (init.initial === "active") return succeed({ ...base, alreadyMember: !init.isReturn }, "already", init.now);
   if (init.initial === "failed") return fail(base, init.initialReason ?? "declined", init.now);
+  if (init.initial === "not_found") return { ...base, phase: "not_found" };
   return base;
 }
 
@@ -104,15 +108,16 @@ export function activationReducer(s: MachineState, e: MachineEvent): MachineStat
   switch (e.type) {
     case "SERVER": {
       if (e.state === "active") {
-        if (s.phase === "polling" || s.phase === "stalled") return succeed(s, e.selfHeal ? "self_heal" : "poll", e.at);
+        if (s.phase === "polling" || s.phase === "stalled" || s.phase === "not_found") return succeed(s, e.selfHeal ? "self_heal" : "poll", e.at);
         if (s.phase === "failed" && s.failedAt !== null && e.at - s.failedAt <= FAILED_GRACE_MS) return succeed(s, e.selfHeal ? "self_heal" : "poll", e.at);
         return s;
       }
       if (e.state === "failed" && (s.phase === "polling" || s.phase === "stalled")) return fail(s, e.reason ?? "declined", e.at);
+      if (e.state === "not_found" && (s.phase === "polling" || s.phase === "stalled")) return { ...s, phase: "not_found" };
       return s;
     }
     case "SOCKET_ENTITLED": {
-      if (s.phase === "polling" || s.phase === "stalled") return succeed(s, "socket", e.at);
+      if (s.phase === "polling" || s.phase === "stalled" || s.phase === "not_found") return succeed(s, "socket", e.at);
       if (s.phase === "failed" && s.failedAt !== null && e.at - s.failedAt <= FAILED_GRACE_MS) return succeed(s, "socket", e.at);
       return s;
     }
@@ -152,6 +157,16 @@ export function activationPollDelay(pollsDone: number, elapsedMs: number, passiv
   if (pollsDone < 6) return 2_000;
   if (pollsDone < 18) return 5_000;
   return 15_000;
+}
+
+/**
+ * Whether a phase polls, and how: `active` (the 5.7 schedule) while waiting, `passive` for the gentle schedule (Done /
+ * Plan, and `not_found`, which only listens for a second tab's checkout landing, tester F2), false once settled.
+ */
+export function activationPollMode(phase: ActivationPhase, passive: boolean): "active" | "passive" | false {
+  if (phase === "not_found") return "passive";
+  if (phase !== "polling" && phase !== "stalled") return false;
+  return passive ? "passive" : "active";
 }
 
 /** Whole seconds left on the countdown, for the copy ("in 3 seconds"). */

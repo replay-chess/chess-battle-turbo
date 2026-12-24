@@ -14,6 +14,9 @@ import {
 import { COACH_LIMITS } from "./coach-limits";
 import { BILLING_PROVIDER_INFO } from "./providers/info";
 import { TRIAL_DAYS } from "./trial-rules";
+import { periodEndPassed, RENEWAL_BEING_CONFIRMED } from "./renewal-copy";
+// The renewal rule lives in ./renewal-copy.ts (no FAQ strings, so the activating chunk can import it); re-exported here.
+export { ENDING_NOW, periodEndPassed, RENEWAL_BEING_CONFIRMED, renewalPhrase } from "./renewal-copy";
 
 const SAVINGS = yearlySavings();
 const MONTHLY_PRICE = formatPrice(BILLING_PLANS.monthly.priceCents);
@@ -23,6 +26,14 @@ const YEARLY_PER_MONTH = formatPrice(monthlyEquivalentCents(BILLING_PLANS.yearly
 export const LIFETIME_PRICE = formatPrice(LIFETIME_PRODUCT.priceCents);
 
 export const SUPPORT_EMAIL = "hello@playchess.tech";
+/**
+ * Tester F1 (975dac41): where Manage Billing would only bounce (no provider customer: a membership set up by hand), the
+ * pages say who handles billing instead. The lead is followed by SUPPORT_EMAIL (a mailto link on the pages).
+ */
+export const BILLING_BY_SUPPORT_LEAD = "Billing for this membership is handled by support:";
+export const BILLING_BY_SUPPORT = `${BILLING_BY_SUPPORT_LEAD} ${SUPPORT_EMAIL}`;
+/** The pricing notice after GET /api/customer-portal found no billing account (`/pricing?portal=unavailable`). */
+export const PORTAL_UNAVAILABLE_LEAD = "There's no online billing account for this membership.";
 
 /**
  * The money-back guarantee, in days (owner decision, phase-11 interface check R0.7, confirmed with the billing provider
@@ -260,11 +271,6 @@ export const SUBSCRIBER_FAQS: FaqItem[] = [
   },
 ];
 
-/** True when a period end is a valid date already past (`now`, ms). */
-export function periodEndPassed(periodEnd: string | null | undefined, now: number = Date.now()): boolean {
-  const at = periodEnd ? Date.parse(periodEnd) : NaN;
-  return Number.isFinite(at) && at < now;
-}
 
 /**
  * The label of an active plan's renewal field. fix-r7/fix-r8/fix-r9 (staging: a past "Renews on", then "Renewal due",
@@ -283,7 +289,6 @@ export function renewalValue(periodEnd: string | null | undefined, format: (iso:
   return periodEndPassed(periodEnd, now) ? RENEWAL_BEING_CONFIRMED : format(periodEnd);
 }
 
-export const RENEWAL_BEING_CONFIRMED = "Being confirmed";
 /** The one line an active plan with an unconfirmed renewal shows (fix-r9 item 5). */
 export const RENEWAL_UNCONFIRMED = "We haven't been able to confirm your renewal yet. Your access continues.";
 

@@ -4,6 +4,7 @@
 // interval (`aria-live="polite"`: the toggle changes it in place), the note, the CTA and the line under it (the trial
 // terms with the visitor's date, or "Your free trial has been used. Billing starts today."). While the viewer
 // resolves, the CTA area keeps its height with a skeleton (no layout shift). Members get MembershipSummary instead.
+import { BillingSupportLine } from "@/components/billing/BillingSupportLine";
 import { PlanCta } from "@/components/billing/PlanCta";
 import { TrialTermsLine } from "@/components/billing/TrialTermsLine";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,7 +32,7 @@ export function priceParts(plan: PlanKey): { price: string; per: string } {
 /** The line under the CTA: trial terms (with the visitor's date after mount), or the trial-used note. */
 export function CtaNote({ model, className }: { model: CtaModel; className?: string }) {
   const { cta, plan, staticRender } = model;
-  if (cta.kind === "skeleton" || cta.kind === "manage") return null;
+  if (cta.kind === "skeleton" || cta.kind === "manage" || cta.kind === "billing_support") return null;
   const interval = plan === "yearly" ? "year" : "month";
   if (!cta.trial) {
     return (
@@ -75,10 +76,15 @@ export function CtaButton({ model, block = false, className }: { model: CtaModel
   }
   if (cta.kind === "manage") {
     return (
-      <PlanCta href={cta.href} variant="secondary" icon="external" block={block} className={className} data-testid="pricing-cta">
+      <PlanCta href={cta.href} variant="secondary" icon={cta.external ? "external" : "forward"} block={block} className={className} data-testid="pricing-cta">
         {cta.label}
       </PlanCta>
     );
+  }
+  if (cta.kind === "billing_support") {
+    // No billing portal for this member (tester F1): who handles billing, in place of a button that could only bounce.
+    // Text, not a button: the caller's button sizing (the phone bar's min height and padding) does not apply.
+    return <BillingSupportLine className="max-w-72" data-testid="pricing-cta" />;
   }
   return (
     <PlanCta href={cta.href} prefetch={false} block={block} className={className} data-testid="pricing-cta">

@@ -47,6 +47,8 @@ export interface StoreSubscription {
   cancelAtPeriodEnd?: boolean;
   subscriptionId?: string | null;
   customerId?: string;
+  /** The viewer has a billing provider customer, so the portal route can open (Entitlement.hasBillingPortal). */
+  hasBillingPortal?: boolean;
   /** True when the next checkout includes the 7-day free trial. */
   trialEligible?: boolean;
   trial?: { active: boolean; used: boolean; endsAt: string | null; daysLeft: number };
@@ -116,6 +118,7 @@ export function subscriptionFromEntitlement(
     currentPeriodEnd: e.currentPeriodEnd,
     cancelAtPeriodEnd: e.cancelAtPeriodEnd,
     trialEligible: e.trial.eligible,
+    hasBillingPortal: e.hasBillingPortal,
     trial: {
       active: e.trial.active,
       used: e.trial.used,
@@ -124,6 +127,16 @@ export function subscriptionFromEntitlement(
     },
     subscription: nested,
   };
+}
+
+/**
+ * Tester F1 (975dac41): whether "Manage Billing" (GET /api/customer-portal) can open a portal for this viewer. The
+ * viewer's own `hasBillingPortal` when the mirror carries it; a legacy refresh body carries the customer id instead
+ * (`toLegacySubscription`: only when there is one). Nothing known → no portal: the pages show the support line.
+ */
+export function billingPortalAvailable(subscription: StoreSubscription | null | undefined): boolean {
+  if (typeof subscription?.hasBillingPortal === "boolean") return subscription.hasBillingPortal;
+  return Boolean(subscription?.customerId);
 }
 
 /** The legacy `SubscriptionResponse` (BillingRefreshData.legacy), or null when the value is not one. */

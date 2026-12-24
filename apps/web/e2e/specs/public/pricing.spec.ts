@@ -231,10 +231,27 @@ test.describe("pricing v3 signed in @p11", () => {
     await expect(membership).toContainText("Your plan");
     await expect(membership).toContainText("$5");
     await expect(visible(page, "pricing-membership-line")).toHaveText(/^Monthly · (renews|ends) \d{1,2} [A-Z][a-z]{2}$/);
-    const manage = isMobile ? visible(page, "pricing-cta") : visible(page, "pricing-manage");
-    // The billing portal with account-v3 off; P10's Settings · Membership with it on (lib/billing/manage-billing.ts).
-    await expect(manage).toHaveAttribute("href", ACCOUNT_V3_ON ? "/settings/membership" : "/api/customer-portal");
+    if (ACCOUNT_V3_ON) {
+      // P10's Settings · Membership with account-v3 on (lib/billing/manage-billing.ts).
+      const manage = isMobile ? visible(page, "pricing-cta") : visible(page, "pricing-manage");
+      await expect(manage).toHaveAttribute("href", "/settings/membership");
+    } else {
+      // Tester F1 (975dac41): member A is fixture-entitled with no provider customer, so the portal route could only
+      // bounce; the page says who handles billing instead and offers no portal link.
+      const line = isMobile ? visible(page, "pricing-cta") : visible(page, "billing-support-line");
+      await expect(line).toHaveText("Billing for this membership is handled by support: hello@playchess.tech");
+      await expect(line.getByRole("link")).toHaveAttribute("href", "mailto:hello@playchess.tech");
+      await expect(page.locator('a[href="/api/customer-portal"]')).toHaveCount(0);
+    }
     await expect(page.getByTestId("plan-toggle")).toHaveCount(0);
+  });
+
+  test("tester F1: /pricing?portal=unavailable (the portal route found no billing account) explains it", async ({ page }) => {
+    await signIn(page, process.env.E2E_USER_A_EMAIL!);
+    await openPricing(page, "?portal=unavailable");
+    const banner = visible(page, "pricing-banner-portal-unavailable");
+    await expect(banner).toContainText("There's no online billing account for this membership.");
+    await expect(banner).toContainText("Billing for this membership is handled by support: hello@playchess.tech");
   });
 
   test("member A from a stale 402: You're already a member · Continue", async ({ page }) => {
@@ -292,14 +309,39 @@ test.describe("pricing v3 leased personas @p11", () => {
   });
 
 
-  test("past due (payment_banner): the payment banner links to the billing portal", async ({ page }, testInfo) => {
+  test("tester F2 (975dac41): /checkout/activating with a made-up checkout_id: couldn't find it — no plan, no price, no saved card", async ({ page }, testInfo) => {
+    test.skip(!poolReady, "E2E pool users are not provisioned (E2E_POOL_01_EMAIL)");
+    const user = await leasePersona("none", testInfo);
+    await signIn(page, user.email);
+    await page.goto("/checkout/activating?checkout_id=bogus123", { waitUntil: "domcontentloaded" });
+    const card = page.getByTestId("activation-card");
+    // The RSC first paint already answers it (database only): it never shows "Confirming your payment" first.
+    await expect(card).toHaveAttribute("data-state", "not_found");
+    await expect(card).toContainText("We couldn't find that checkout.");
+    await expect(card.getByTestId("activation-see-plans")).toHaveAttribute("href", "/pricing");
+    await expect(page.getByTestId("plan-summary-aside")).toHaveCount(0);
+    await expect(card).not.toContainText(/card was saved|\$\d/i);
+  });
+
+  test("past due (payment_banner): the payment banner links to the billing portal, or names support without a customer", async ({ page }, testInfo) => {
     test.skip(!poolReady, "E2E pool users are not provisioned (E2E_POOL_01_EMAIL)");
     const user = await leasePersona("payment_banner", testInfo);
+    // The persona reset leaves billingCustomerId as it was; the banner follows the viewer's hasBillingPortal (tester F1).
+    const seen = { customer: null as string | null };
+    await withDb(async (db) => {
+      const rows = await db.$queryRaw<{ c: string | null }[]>`SELECT "billingCustomerId" AS c FROM users WHERE email = ${user.email}`;
+      seen.customer = rows[0]?.c ?? null;
+    });
     await signIn(page, user.email);
     await openPricing(page);
     const banner = visible(page, "pricing-banner-payment");
-    await expect(banner).toContainText("The last renewal payment failed. Update your payment method.");
-    await expect(banner.getByTestId("pricing-portal-link")).toHaveAttribute("href", "/api/customer-portal");
+    if (seen.customer) {
+      await expect(banner).toContainText("The last renewal payment failed. Update your payment method.");
+      await expect(banner.getByTestId("pricing-portal-link")).toHaveAttribute("href", "/api/customer-portal");
+    } else {
+      await expect(banner).toContainText("The last renewal payment failed. Billing for this membership is handled by support: hello@playchess.tech");
+      await expect(banner.getByTestId("pricing-portal-link")).toHaveCount(0);
+    }
   });
 
   test("lapsed: a member page lands on /pricing?reason=ended (D18); Start Coaching", async ({ page }, testInfo) => {

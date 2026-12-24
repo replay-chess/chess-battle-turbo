@@ -1,6 +1,7 @@
 // Pure copy helpers of the activating pages and the plan step (phase-04 plan 4.6, 4.7, 4.9). No React, no I/O: the
 // server components and the client views format the same strings, and activation-copy.test.ts pins them.
 import { BILLING_PLANS, LIFETIME_PRODUCT, formatPrice, type BillingInterval } from "./plans";
+import { renewalPhrase } from "./renewal-copy";
 import { TRIAL_DAYS } from "./trial-rules";
 
 /**
@@ -31,6 +32,19 @@ export function shortDateLabel(value: string | Date | null | undefined, timeZone
   } catch {
     return format("UTC");
   }
+}
+
+/**
+ * The activating aside's renewal phrase for an active paid member ("renews 5 Jan"), by the shared rule (renewal-copy.ts
+ * renewalPhrase): a period end already past is "renewal being confirmed" / "ending now", never a date to come (tester
+ * F3, 975dac41). Null for a trial, the lifetime purchase, or a viewer who is not entitled.
+ */
+export function activationRenewal(
+  e: { entitled: boolean; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean },
+  opts: { trial: boolean; lifetime: boolean; timeZone: string; now?: number },
+): string | null {
+  if (!e.entitled || opts.trial || opts.lifetime) return null;
+  return renewalPhrase(e.currentPeriodEnd, e.cancelAtPeriodEnd, (iso) => shortDateLabel(iso, opts.timeZone), opts.now ?? Date.now());
 }
 
 /** "$5 / month" pieces for an interval (the catalogue's price, or the price the member actually holds). */

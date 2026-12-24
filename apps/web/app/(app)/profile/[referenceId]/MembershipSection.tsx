@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useUserStore } from "@/lib/stores";
 import type { StoreSubscription } from "@/lib/stores";
+import { billingPortalAvailable } from "@/lib/stores/user-store-rules";
 import {
   BILLING_PLANS,
   LIFETIME_PRODUCT,
@@ -39,14 +40,23 @@ import {
   type PlanChange,
   type PlanChangePreview,
 } from "@/lib/billing/subscription-action-rules";
-import { LIFETIME_COPY, periodEndPassed, renewalLabel, RENEWAL_BEING_CONFIRMED, RENEWAL_UNCONFIRMED, trialMembershipCopy } from "@/lib/billing/copy";
+import {
+  BILLING_BY_SUPPORT,
+  BILLING_BY_SUPPORT_LEAD,
+  LIFETIME_COPY,
+  periodEndPassed,
+  renewalLabel,
+  RENEWAL_BEING_CONFIRMED,
+  RENEWAL_UNCONFIRMED,
+  SUPPORT_EMAIL,
+  trialMembershipCopy,
+} from "@/lib/billing/copy";
 import { CTA_PENDING_LABEL } from "@/components/billing/PlanCta";
 import { useStartCheckout } from "@/lib/api/mutations/billing";
 import { MembershipModal } from "./MembershipModal";
 import { chromeClass, useChrome } from "@/components/shell/chrome-context";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
-const SUPPORT_EMAIL = "hello@playchess.tech";
 const SAVINGS = yearlySavings();
 const YEARLY_PER_MONTH = formatPrice(monthlyEquivalentCents(BILLING_PLANS.yearly));
 const SANS = { fontFamily: "'Geist', sans-serif" } as const;
@@ -297,6 +307,8 @@ export function MembershipSection() {
   // The portal route resolves the billing customer from the signed-in user, so
   // the link never carries a customer id.
   const portalHref = "/api/customer-portal";
+  // Without a provider customer the portal route can only bounce (tester F1): the section says who handles billing.
+  const portal = billingPortalAvailable(subscription);
   const paymentIssue = view.status === "on_hold" || view.status === "past_due";
 
   // Loading: the store has not answered yet.
@@ -314,6 +326,26 @@ export function MembershipSection() {
   }
 
   if (!view.entitled) {
+    if (paymentIssue && !portal) {
+      return (
+        <section id="membership" ref={rootRef} className={chromeClass(chrome, { marketing: "scroll-mt-24", shell: "scroll-mt-4" })} data-testid="membership-section">
+          <div data-testid="membership-update-payment" className="block border border-cb-border-strong bg-cb-hover p-6 sm:p-8">
+            <p style={SANS} className="text-[10px] tracking-[0.3em] uppercase text-cb-text-muted mb-4">
+              Membership
+            </p>
+            <h2 style={SERIF} className="text-3xl sm:text-4xl text-cb-text mb-1">
+              Payment didn&apos;t go through
+            </h2>
+            <p style={SANS} className="text-sm text-cb-text-muted max-w-md">
+              Your last {PLAN_NAME} plan payment did not go through. {BILLING_BY_SUPPORT_LEAD}{" "}
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="text-cb-text underline underline-offset-3">
+                {SUPPORT_EMAIL}
+              </a>
+            </p>
+          </div>
+        </section>
+      );
+    }
     if (paymentIssue) {
       // A failed renewal put the subscription on hold: the provider keeps retrying the
       // charge, so fixing the card revives this subscription. Starting a new
@@ -582,15 +614,19 @@ export function MembershipSection() {
   }
 
   tiles.push(
-    <LinkTile
-      key="portal"
-      icon={CreditCard}
-      title="Manage billing"
-      detail={lifetime ? "Your receipt and billing details." : "Payment method, invoices and receipts."}
-      href={portalHref}
-      external
-      testId="manage-billing"
-    />,
+    portal ? (
+      <LinkTile
+        key="portal"
+        icon={CreditCard}
+        title="Manage billing"
+        detail={lifetime ? "Your receipt and billing details." : "Payment method, invoices and receipts."}
+        href={portalHref}
+        external
+        testId="manage-billing"
+      />
+    ) : (
+      <LinkTile key="portal" icon={CreditCard} title="Billing" detail={BILLING_BY_SUPPORT} href={`mailto:${SUPPORT_EMAIL}`} testId="billing-by-support" />
+    ),
     <LinkTile
       key="support"
       icon={LifeBuoy}
@@ -702,8 +738,9 @@ export function MembershipSection() {
       {paymentIssue && (
         <div className="mt-4 border border-cb-border-strong bg-cb-hover p-4">
           <p style={SANS} className="text-sm text-cb-text-secondary">
-            Your last payment did not go through. Update your payment method under Manage billing to
-            keep your access.
+            {portal
+              ? "Your last payment did not go through. Update your payment method under Manage billing to keep your access."
+              : `Your last payment did not go through. ${BILLING_BY_SUPPORT}`}
           </p>
         </div>
       )}

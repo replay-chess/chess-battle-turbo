@@ -8,6 +8,7 @@ import {
   POLL_STOP_MS,
   STALLED_AFTER_MS,
   activationPollDelay,
+  activationPollMode,
   activationReducer,
   countdownSeconds,
   initMachine,
@@ -134,5 +135,41 @@ describe("activationPollDelay (plan 5.7)", () => {
     assert.equal(activationPollDelay(5, 0, true), 5_000);
     assert.equal(activationPollDelay(6, 0, true), 15_000);
     assert.equal(activationPollDelay(6, POLL_STOP_MS, true), false);
+  });
+});
+
+describe("not_found (tester F2, 975dac41: a checkout_id that is not the viewer's)", () => {
+  it("the first paint's not_found is its own phase: no stall, no countdown, no failure", () => {
+    const s = init({ initial: "not_found" });
+    assert.deepEqual([s.phase, s.failReason, s.countdown, s.alreadyMember], ["not_found", null, null, false]);
+    assert.equal(activationReducer(s, { type: "TICK", at: T0 + STALLED_AFTER_MS * 2 }).phase, "not_found", "never 'Still activating'");
+    assert.equal(activationReducer(s, { type: "CHECK_AGAIN", at: T0 + 1 }), s);
+    assert.equal(activationReducer(s, { type: "POLL_STOPPED", at: T0 + POLL_STOP_MS }).phase, "not_found");
+  });
+
+  it("a server not_found while waiting → not_found; pending and failed answers never leave it", () => {
+    const s = activationReducer(init(), { type: "SERVER", state: "not_found", at: T0 + 2_000 });
+    assert.equal(s.phase, "not_found");
+    assert.equal(activationReducer(s, { type: "SERVER", state: "pending", at: T0 + 4_000 }), s);
+    assert.equal(activationReducer(s, { type: "SERVER", state: "failed", reason: "declined", at: T0 + 4_000 }), s);
+    const stalled = activationReducer(init(), { type: "TICK", at: T0 + STALLED_AFTER_MS });
+    assert.equal(activationReducer(stalled, { type: "SERVER", state: "not_found", at: T0 + STALLED_AFTER_MS + 1 }).phase, "not_found");
+  });
+
+  it("a second tab's genuine checkout: its webhook (poll or socket) turns not_found into success with the countdown", () => {
+    const s = init({ initial: "not_found" });
+    const viaPoll = activationReducer(s, { type: "SERVER", state: "active", at: T0 + 20_000 });
+    assert.deepEqual([viaPoll.phase, viaPoll.via, viaPoll.countdown?.remainingMs], ["success", "poll", COUNTDOWN_MS]);
+    const viaSocket = activationReducer(s, { type: "SOCKET_ENTITLED", at: T0 + 20_000 });
+    assert.deepEqual([viaSocket.phase, viaSocket.via], ["success", "socket"]);
+  });
+
+  it("not_found keeps polling quietly (the passive schedule); success and failed stop", () => {
+    assert.equal(activationPollMode("polling", false), "active");
+    assert.equal(activationPollMode("stalled", false), "active");
+    assert.equal(activationPollMode("polling", true), "passive");
+    assert.equal(activationPollMode("not_found", false), "passive");
+    assert.equal(activationPollMode("success", false), false);
+    assert.equal(activationPollMode("failed", false), false);
   });
 });

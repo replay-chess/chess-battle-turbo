@@ -8,7 +8,7 @@
 // (the countdown is not announced); the indeterminate bar is a `progressbar` with `aria-valuetext`.
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Clock, RotateCw, X } from "lucide-react";
+import { ArrowRight, Check, Clock, RotateCw, Search, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Tag } from "@/components/ui/tag";
@@ -17,7 +17,10 @@ import { cn } from "@/lib/utils";
 
 /** The onboarding success body of a paid (non-trial) activation: what happens next, never the title again. */
 export const PAID_SUCCESS_BODY = "Thanks for joining. Continue to finish setting up.";
-export type ActivationCardPhase = "polling" | "stalled" | "success" | "failed";
+export type ActivationCardPhase = "polling" | "stalled" | "success" | "failed" | "not_found";
+
+/** Tester F2: the activating page's `checkout_id` is not one of the viewer's checkouts. */
+export const NOT_FOUND_TITLE = "We couldn't find that checkout.";
 
 export type ActivationCardProps = {
   kind: "checkout" | "onboarding";
@@ -47,6 +50,8 @@ export type ActivationCardProps = {
   membershipHref?: string;
   /** checkout failed. */
   tryAgainHref?: string;
+  /** not_found: the way back to the plans (/pricing, or the onboarding plan step). */
+  pricingHref?: string;
   homeHref?: string;
   onCheckAgain?: () => void;
   onSupportClick?: () => void;
@@ -230,6 +235,29 @@ export function ActivationCard(props: ActivationCardProps) {
         </div>
       ) : null;
     }
+  } else if (phase === "not_found") {
+    // Tester F2 (975dac41): a checkout_id that is not the viewer's own (made up, someone else's, or one the provider
+    // does not know). Neutral: no plan, no price, nothing about a card. The page keeps listening quietly, so a second
+    // tab's genuine checkout still turns this into success when its webhook lands.
+    state = (
+      <Tag tone="neutral" icon={<Search aria-hidden="true" />} className="self-start">
+        Checkout not found
+      </Tag>
+    );
+    title = NOT_FOUND_TITLE;
+    body = "This link doesn't match a checkout on your account, so there is nothing to activate here. If you've just paid in another tab, this page updates by itself once it's confirmed.";
+    actions = (
+      <div className={ROW}>
+        {props.pricingHref ? (
+          <Link href={props.pricingHref} className={buttonVariants()} data-testid="activation-see-plans">
+            See Plans
+          </Link>
+        ) : null}
+        <Link href={props.supportHref} onClick={props.onSupportClick} className={buttonVariants({ variant: "secondary" })}>
+          {checkout ? "Get Support" : "Contact Support"}
+        </Link>
+      </div>
+    );
   } else {
     state = (
       <Tag tone="bad" icon={<X aria-hidden="true" />} className="self-start">

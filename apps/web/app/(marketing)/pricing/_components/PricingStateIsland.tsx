@@ -16,7 +16,6 @@
 //   lifetime row starts the same checkout with plan `lifetime` (its own mutation, so each CTA spins on its own).
 // Telemetry (§10.1): pricing_viewed, paywall_shown, pricing_plan_toggled, pricing_cta_clicked (plan monthly, yearly or
 // lifetime), pricing_faq_opened (P4's checkout_start_failed is sent by the hook).
-import { useManageBilling } from "@/lib/billing/useManageBilling";
 import { useAuth } from "@clerk/nextjs";
 import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
@@ -43,6 +42,7 @@ import {
   type PricingBase,
 } from "@/lib/billing/pricing-state";
 import { trackPricing } from "@/lib/billing/public-telemetry";
+import { useFlag } from "@/lib/flags/client";
 import { isAllowedReturnPath } from "@/lib/billing/return-url";
 import type { LifetimeModel } from "./LifetimeOfferRow";
 import type { CtaModel } from "./PlanColumn";
@@ -138,15 +138,15 @@ export function PricingStateIsland({ footer }: { footer?: React.ReactNode }) {
           : "loading";
 
   const [plan, setPlan] = useState<PlanKey | null>(null);
-  const query = { reason, checkout: checkoutParam, status, plan: plan ?? params.get("plan") };
+  const query = { reason, checkout: checkoutParam, status, plan: plan ?? params.get("plan"), portal: params.get("portal") };
   const previous: PricingBase | undefined = me.data
     ? derivePricingState({ signedIn: true, me: me.data, meStatus: "success", query }).base
     : undefined;
   const state = derivePricingState({ signedIn, me: me.data ?? null, meStatus, query, previous });
-  // P10 (WP4, P11 swap): a member's Manage Billing goes to Settings › Membership while `account-v3` is on.
-  const manage = useManageBilling();
-  const baseCta = pricingCta(state, me.data ?? null, redirectUrl);
-  const cta = baseCta.kind === "manage" ? { ...baseCta, href: manage.href } : baseCta;
+  // P10 (WP4, P11 swap): a member's Manage Billing goes to Settings › Membership while `account-v3` is on; without a
+  // billing portal (no provider customer, tester F1) the CTA is the support line.
+  const accountV3 = useFlag("account-v3");
+  const cta = pricingCta(state, me.data ?? null, redirectUrl, { accountV3 });
   const target = useReturnLabel(state.banner === "required" ? redirectUrl : null);
 
   const checkout = useStartCheckout();
@@ -236,6 +236,8 @@ export function PricingStateIsland({ footer }: { footer?: React.ReactNode }) {
         retryHref: cta.kind === "sign_up" || cta.kind === "onboarding" ? cta.href : null,
         endedOn: endedOnLabel(me.data?.entitlement, shortDate),
         continueHref: redirectUrl ?? "/home",
+        // Update Payment opens the portal route only when there is a portal to open (tester F1).
+        portalAvailable: me.data?.entitlement.hasBillingPortal !== false,
       }}
     />
   );
@@ -259,7 +261,7 @@ export function PricingFallback({ footer }: { footer?: React.ReactNode }) {
       onPlanChange={noop}
       footer={footer}
       live={false}
-      banner={{ destination: null, startPhrase: "Start your 7-day free trial", goBackHref: null, endedOn: null, continueHref: "/home" }}
+      banner={{ destination: null, startPhrase: "Start your 7-day free trial", goBackHref: null, endedOn: null, continueHref: "/home", portalAvailable: true }}
     />
   );
 }

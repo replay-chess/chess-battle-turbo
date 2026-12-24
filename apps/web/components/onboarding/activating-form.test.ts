@@ -39,3 +39,16 @@ describe("Activating form without JavaScript", () => {
     assert.doesNotMatch(stalled, /<form[^>]*action=/);
   });
 });
+
+describe("Activating not_found (tester F2, 975dac41)", () => {
+  it("a checkout that is not the viewer's: the neutral card, See Plans → the plan step, no form action, nothing about a card", () => {
+    assert.equal(activatingFormAction("not_found"), undefined);
+    const html = renderToStaticMarkup(createElement(ActivatingPanel, { ...base, phase: "not_found" }));
+    const t = html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
+    assert.ok(t.includes("We couldn't find that checkout."), t);
+    assert.match(html, /data-testid="onb-activating-see-plans"[^>]*|href="\/onboarding\/plan"/);
+    assert.match(html, /href="\/onboarding\/plan"/);
+    assert.doesNotMatch(html, /<form[^>]*action=/);
+    assert.ok(!/card saved|Nothing is charged|19 Nov|Check Again/i.test(t), t);
+  });
+});

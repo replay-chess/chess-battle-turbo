@@ -8,16 +8,19 @@
 // - a payment issue outranks `already_member` and, for a viewer who is not entitled, `ended` (the fix is the portal);
 // - while Clerk or `/api/me` is resolving, the cookie hint decides whether the CTA is a skeleton (signed in) or the
 //   signed-out CTA, so a signed-out visitor never sees a skeleton;
-// - on an error the signed-out CTA is kept (never claim "member" on error, CDL §6.2 rule 2).
-import { MANAGE_BILLING } from "./manage-billing";
+// - on an error the signed-out CTA is kept (never claim "member" on error, CDL §6.2 rule 2);
+// - `?portal=unavailable` (GET /api/customer-portal found no billing account, tester F1) is the banner of any resolved
+//   signed-in viewer, second only to `checkout_failed`; a member without a portal is offered the support line, never
+//   the portal route (`pricingCta` kind `billing_support`).
+import { memberManageBilling } from "./manage-billing";
 import { pagelessSettings } from "@/lib/p11/settings-adapter";
 import type { Entitlement, MeUser } from "@repo/contracts/http/me";
-import { LIFETIME_COPY } from "./copy";
+import { BILLING_BY_SUPPORT, LIFETIME_COPY, renewalPhrase } from "./copy";
 import { BILLING_PLANS, DEFAULT_PLAN, LIFETIME_PRODUCT, formatPrice, isPlanKey, type PlanKey } from "./plans";
 
 /** `lifetime`: the member holds the one-time lifetime purchase (DESIGN "Lifetime"). */
 export type PricingBase = "logged_out" | "logged_in" | "trial_used" | "member" | "lifetime";
-export type PricingBanner = null | "required" | "checkout_failed" | "payment_issue" | "ended" | "already_member";
+export type PricingBanner = null | "required" | "checkout_failed" | "payment_issue" | "ended" | "already_member" | "portal_unavailable";
 export type MeStatus = "idle" | "loading" | "error" | "success";
 
 /** The part of the viewer the pricing page reads (`MeData` satisfies it). */
@@ -25,11 +28,28 @@ export type PricingViewer = {
   user: Pick<MeUser, "role" | "onboarded">;
   entitlement: Pick<
     Entitlement,
-    "state" | "entitled" | "paywall" | "planKey" | "interval" | "priceCents" | "currentPeriodEnd" | "cancelAtPeriodEnd" | "trial" | "paymentIssue"
+    | "state"
+    | "entitled"
+    | "paywall"
+    | "planKey"
+    | "interval"
+    | "priceCents"
+    | "currentPeriodEnd"
+    | "cancelAtPeriodEnd"
+    | "trial"
+    | "paymentIssue"
+    | "hasBillingPortal"
   >;
 };
 
-export type PricingQuery = { reason?: string | null; checkout?: string | null; status?: string | null; plan?: string | null };
+export type PricingQuery = {
+  reason?: string | null;
+  checkout?: string | null;
+  status?: string | null;
+  plan?: string | null;
+  /** `unavailable`: GET /api/customer-portal had no billing account to open (tester F1). */
+  portal?: string | null;
+};
 
 export type PricingStateInput = {
   /** Clerk's answer, or the cookie hint while Clerk loads. */
@@ -82,6 +102,16 @@ function memberBase(e: PricingViewer["entitlement"]): "member" | "lifetime" {
 }
 
 export function derivePricingState(input: PricingStateInput): PricingState {
+  const state = deriveBaseState(input);
+  // The portal notice answers the visitor's own click, so it shows over the page's other banners (a failed checkout,
+  // the alert, stays first). Only for a resolved signed-in viewer: signed out, the route answers 401, not this.
+  if (input.query.portal === "unavailable" && input.signedIn && input.meStatus === "success" && input.me && state.banner !== "checkout_failed") {
+    return { ...state, banner: "portal_unavailable" };
+  }
+  return state;
+}
+
+function deriveBaseState(input: PricingStateInput): PricingState {
   const { signedIn, me, meStatus, query } = input;
   const plan = planFromQuery(query.plan);
   const anonymous = (base: PricingBase, resolving: boolean): PricingState => ({
@@ -147,23 +177,26 @@ export type PricingCta =
   | { kind: "checkout"; label: string; trial: boolean }
   /** Signed in, not onboarded: the onboarding plan step (pub Q18). */
   | { kind: "onboarding"; href: string; label: string; trial: boolean }
-  /** Member (subscription or lifetime): Manage Billing. */
-  | { kind: "manage"; href: string; label: string }
+  /** Member (subscription or lifetime): Manage Billing (the portal route, or the membership page with `account-v3`). */
+  | { kind: "manage"; href: string; label: string; external: boolean }
+  /** Member without a billing portal (no provider customer; tester F1): who handles billing, instead of a dead link. */
+  | { kind: "billing_support"; line: string }
   /** Viewer still resolving. */
   | { kind: "skeleton" };
 
 export const TRIAL_CTA_LABEL = "Start 7-day free trial";
 export const PAID_CTA_LABEL = "Start Coaching";
-/** Manage Billing: the adapter in ./manage-billing.ts (P10's /settings/membership once it merges). */
-export const MANAGE_HREF = MANAGE_BILLING.href;
-
 /**
  * The plan column's call to action. `redirectUrl` is the already-validated return path (never a raw query value):
- * it rides to sign-up so the visitor comes back to it after the trial starts.
+ * it rides to sign-up so the visitor comes back to it after the trial starts. A member's Manage Billing is the adapter
+ * in ./manage-billing.ts (`accountV3`: Settings › Membership), or the support line when it could only bounce.
  */
-export function pricingCta(state: PricingState, me: PricingViewer | null, redirectUrl: string | null): PricingCta {
+export function pricingCta(state: PricingState, me: PricingViewer | null, redirectUrl: string | null, opts: { accountV3?: boolean } = {}): PricingCta {
   if (state.resolving) return { kind: "skeleton" };
-  if (isMemberBase(state.base)) return { kind: "manage", href: MANAGE_HREF, label: "Manage Billing" };
+  if (isMemberBase(state.base)) {
+    const manage = memberManageBilling(opts.accountV3 === true, me?.entitlement.hasBillingPortal !== false);
+    return manage ? { kind: "manage", href: manage.href, label: "Manage Billing", external: manage.external } : { kind: "billing_support", line: BILLING_BY_SUPPORT };
+  }
   if (state.base === "logged_out") {
     const params = new URLSearchParams({ plan: state.plan, source: "pricing" });
     if (redirectUrl) params.set("redirect_url", redirectUrl);
@@ -284,7 +317,7 @@ export type MembershipSummary = {
   price: string;
   /** "/ month", "/ year" or "once" (lifetime). */
   per: string;
-  /** "Monthly · renews 12 Nov", "Lifetime · paid once", "Trial · 5 days left". */
+  /** "Monthly · renews 12 Nov" ("· renewal being confirmed" once the end has passed), "Lifetime · paid once", "Trial · 5 days left". */
   line: string;
   /** Trials only: "First charge $5 on 6 Nov". */
   note: string | null;
@@ -293,9 +326,14 @@ export type MembershipSummary = {
 /**
  * The member column (V3Pricing `member`; plan S2 `member`; and the lifetime purchase): the plan the viewer holds, its renewal (or end)
  * date, and during a trial the days left and the first charge (`trialMembershipCopy`). `formatDate` renders a date as
- * "12 Nov" in the viewer's zone (the island runs on the client only).
+ * "12 Nov" in the viewer's zone (the island runs on the client only). The renewal follows the profile's rule
+ * (copy.ts renewalPhrase, tester F3): a period end already past is "renewal being confirmed" / "ending now".
  */
-export function membershipSummary(e: PricingViewer["entitlement"], formatDate: (iso: string) => string | null): MembershipSummary {
+export function membershipSummary(
+  e: PricingViewer["entitlement"],
+  formatDate: (iso: string) => string | null,
+  now: number = Date.now(),
+): MembershipSummary {
   if (e.planKey === "lifetime") {
     // Nothing renews: no date, no trial line (lifetime has no trial).
     return { price: formatPrice(e.priceCents ?? LIFETIME_PRODUCT.priceCents), per: LIFETIME_COPY.per, line: "Lifetime · paid once", note: null };
@@ -304,8 +342,8 @@ export function membershipSummary(e: PricingViewer["entitlement"], formatDate: (
   const cents = e.priceCents ?? (yearly ? BILLING_PLANS.yearly.priceCents : BILLING_PLANS.monthly.priceCents);
   const price = formatPrice(cents);
   const per = yearly ? "/ year" : "/ month";
-  const date = e.currentPeriodEnd ? formatDate(e.currentPeriodEnd) : null;
-  const when = date ? ` · ${e.cancelAtPeriodEnd ? "ends" : "renews"} ${date}` : "";
+  const renewal = renewalPhrase(e.currentPeriodEnd, e.cancelAtPeriodEnd, formatDate, now);
+  const when = renewal ? ` · ${renewal}` : "";
   if (e.trial.active && e.trial.daysLeft !== null) {
     const ends = e.trial.endsAt ? formatDate(e.trial.endsAt) : null;
     const days = e.trial.daysLeft;

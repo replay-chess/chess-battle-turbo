@@ -12,6 +12,7 @@ import { InstallAppPopover } from "./InstallAppPopover";
 import { NavbarTournaments } from "./NavbarTournaments";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { useUserStore } from "@/lib/stores";
+import { billingPortalAvailable } from "@/lib/stores/user-store-rules";
 
 export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
   const router = useRouter();
@@ -23,6 +24,8 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
   const userReferenceId = user?.referenceId ?? null;
   const isAdmin = user?.role === "ADMIN";
   const hasMembership = Boolean(subscription?.subscriptionId || subscription?.entitled);
+  // Manage Billing only when the portal route has a provider customer to open (tester F1; the shell menu's rule).
+  const hasBillingPortal = billingPortalAvailable(subscription);
 
   const handlePlayClick = () => {
     if (useUserStore.getState().user !== null) {
@@ -260,7 +263,7 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
                         : "/pricing"
                     }
                   />
-                  {hasMembership && (
+                  {hasMembership && hasBillingPortal && (
                     <UserButton.Action
                       label="Manage Billing"
                       labelIcon={<Receipt className="w-4 h-4" />}

@@ -6,12 +6,16 @@
 //   to <destination> after." + Go back; phones and iPad portrait drop the destination ("…to keep going.");
 // - checkout_failed (bad, `role="alert"`): "Payment didn't go through. You weren't charged. Try again, or use another
 //   card." + Try Again;
-// - payment_issue (warn): the last renewal failed → the billing portal (copy kept from the pre-v3 page);
+// - payment_issue (warn): the last renewal failed → the billing portal (copy kept from the pre-v3 page); without a
+//   billing portal (no provider customer, tester F1) the support line instead of a link that could only bounce;
+// - portal_unavailable (info): GET /api/customer-portal had no billing account to open (`?portal=unavailable`, tester
+//   F1): says so and who handles billing;
 // - ended (info): "Your membership ended on 12 Nov. Renew to pick up where you left off.";
 // - already_member (good): a member who arrived from a stale 402 → Continue.
 import Link from "next/link";
 import { Banner } from "@/components/ui/banner";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { BILLING_BY_SUPPORT_LEAD, PORTAL_UNAVAILABLE_LEAD, SUPPORT_EMAIL } from "@/lib/billing/copy";
 import type { PricingBanner as PricingBannerKind } from "@/lib/billing/pricing-state";
 
 function LockIcon() {
@@ -39,6 +43,8 @@ export type PricingBannerProps = {
   endedOn: string | null;
   /** already_member: where Continue goes. */
   continueHref: string;
+  /** payment_issue: the viewer has a billing portal (Entitlement.hasBillingPortal); false → the support line. */
+  portalAvailable: boolean;
 };
 
 const ACTION_LINK = buttonVariants({ variant: "secondary", size: "sm" });
@@ -50,6 +56,14 @@ const TEXT_LINK = buttonVariants({ variant: "text", size: "sm" });
  */
 export function requiredLead(destination: string | null): string {
   return destination === "Tournament" || destination === "Tournaments" ? "Tournaments need a membership." : "Coaching needs a membership.";
+}
+
+function SupportMail() {
+  return (
+    <a href={`mailto:${SUPPORT_EMAIL}`} className="underline underline-offset-3">
+      {SUPPORT_EMAIL}
+    </a>
+  );
 }
 
 export function PricingBanner(props: PricingBannerProps) {
@@ -104,6 +118,22 @@ export function PricingBanner(props: PricingBannerProps) {
           <strong className="font-medium">Payment didn&apos;t go through.</strong> You weren&apos;t charged. Try again, or use another card.
         </span>
         <span className="min-[56.25rem]:hidden">Payment didn&apos;t go through. You weren&apos;t charged.</span>
+      </Banner>
+    );
+  }
+
+  if (kind === "portal_unavailable") {
+    return (
+      <Banner tone="info" live="polite" data-testid="pricing-banner-portal-unavailable">
+        {PORTAL_UNAVAILABLE_LEAD} {BILLING_BY_SUPPORT_LEAD} <SupportMail />
+      </Banner>
+    );
+  }
+
+  if (kind === "payment_issue" && !props.portalAvailable) {
+    return (
+      <Banner tone="warn" live="polite" data-testid="pricing-banner-payment">
+        The last renewal payment failed. {BILLING_BY_SUPPORT_LEAD} <SupportMail />
       </Banner>
     );
   }
