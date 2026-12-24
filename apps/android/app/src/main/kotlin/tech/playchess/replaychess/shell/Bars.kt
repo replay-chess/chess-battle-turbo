@@ -163,7 +163,7 @@ internal fun AppTopBar(
         if (backTo == null) {
             RcBrandLockup(Modifier.align(Alignment.CenterStart).padding(start = RcSpacing.screenMargin).semantics { heading() })
         } else {
-            BackButton(bar.backLabel ?: backTo, onBack, Modifier.align(Alignment.CenterStart))
+            BackButton(bar.backLabel ?: backTo, bar.onBack ?: onBack, Modifier.align(Alignment.CenterStart))
         }
         bar.title?.let { title ->
             Text(

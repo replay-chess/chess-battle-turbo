@@ -19,6 +19,9 @@ class RcTopBarState {
     /** Text of the back button. Null: the name of the screen below. */
     var backLabel: String? by mutableStateOf(null)
 
+    /** What the back button does instead of closing the screen. */
+    var onBack: (() -> Unit)? by mutableStateOf(null)
+
     /** Buttons on the right, instead of the avatar. */
     var actions: (@Composable RowScope.() -> Unit)? by mutableStateOf(null)
 }
@@ -31,23 +34,31 @@ val LocalRcTopBar = staticCompositionLocalOf { RcTopBarState() }
  * ```
  * RcTopBarContent(title = "Mistake Bank", actions = { RcIconButton(RcIcon.Search, "Search") { … } })
  * ```
+ *
+ * @param onBack asks something before the screen closes, such as "Leave Without Saving?". Only for the button of the bar: give
+ *   the same to a `BackHandler`
  */
 @Composable
 fun RcTopBarContent(
     title: String? = null,
     backLabel: String? = null,
+    onBack: (() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val bar = LocalRcTopBar.current
     val latestActions by rememberUpdatedState(actions)
     val hasActions = actions != null
-    DisposableEffect(bar, title, backLabel, hasActions) {
+    val latestBack by rememberUpdatedState(onBack)
+    val hasBack = onBack != null
+    DisposableEffect(bar, title, backLabel, hasActions, hasBack) {
         bar.title = title
         bar.backLabel = backLabel
+        bar.onBack = if (hasBack) ({ latestBack?.invoke() }) else null
         bar.actions = if (hasActions) ({ latestActions?.invoke(this) }) else null
         onDispose {
             bar.title = null
             bar.backLabel = null
+            bar.onBack = null
             bar.actions = null
         }
     }
