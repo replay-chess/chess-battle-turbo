@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ImportPhaseSchema, ImportRunStatus, LinkViewStatus, ProviderSlug } from "./accounts";
+import { STORE_IDS } from "./billing.plain";
 import { IsoDateTime, Ref } from "./common";
 import { OnboardingView } from "./onboarding";
 import { Badges } from "./train";
@@ -46,6 +47,11 @@ export const Entitlement = z.object({
   trial: TrialState,
   paymentIssue: PaymentIssue.nullable(),
   hasBillingPortal: z.boolean(),
+  /**
+   * Native store purchases: the store that manages this membership. Present only for a store-managed one, so a web
+   * member's payload is unchanged; absent means our own web billing or no membership.
+   */
+  managedBy: z.enum(STORE_IDS).optional(),
 });
 export type Entitlement = z.infer<typeof Entitlement>;
 
@@ -63,6 +69,12 @@ export const MeUser = z.object({
   ratingLabel: z.string().nullable(),
   /** P4 (R-03): IANA zone, default "UTC". Optional until every /api/me writer sends it. */
   timeZone: z.string().max(64).optional(),
+  /**
+   * Native store purchases: this member's stable opaque id for the stores (StoreKit `appAccountToken`, Play
+   * `obfuscatedAccountId`). GET /api/me sends it only while the server takes store purchases, so an app without it
+   * shows no buy button.
+   */
+  storeToken: z.uuid().optional(),
 });
 export type MeUser = z.infer<typeof MeUser>;
 
@@ -99,5 +111,10 @@ export const MeData = z.object({
   accounts: z.array(MeAccount).max(2).optional(),
   import: MeImport.nullable().optional(),
   badges: Badges.optional(),
+  /**
+   * The catalogue version (`CatalogVersion`): the `?v=` of the public catalogue reads, which are immutable for the
+   * current one. Absent when it could not be read; a client then leaves `v` out and revalidates.
+   */
+  catalogVersion: z.string().regex(/^[0-9a-f]{8}$/).optional(),
 });
 export type MeData = z.infer<typeof MeData>;

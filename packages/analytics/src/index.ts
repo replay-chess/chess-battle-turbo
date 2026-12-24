@@ -183,7 +183,15 @@ export { adminEvents, adminClientEvents, adminServerEvents, ADMIN_ACTIONS, ADMIN
 export { launchEvents, launchClientEvents, LEGACY_CACHE_COUNT_MAX, LEGACY_KEY_COUNT_MAX } from "./events/launch";
 export { FORBIDDEN_PROPERTY_NAMES, PII_PATTERNS, findPii, type PiiFinding } from "./pii";
 export { CATALOG_SLUG, catalogSlug, catalogSlugKeys, slugOf } from "./catalog-slug";
-export { CONSENT_EXEMPT, CONSENT_EXEMPT_REGISTRIES, isConsentExempt } from "./consent-exempt";
+export {
+  CONSENT_EXEMPT,
+  SERVER_EVENTS,
+  SERVER_EVENT_REGISTRIES,
+  SERVICE_EVENT_REASONS,
+  isConsentExempt,
+  isServerEvent,
+  type ServiceEventName,
+} from "./consent-exempt";
 
 export const EVENTS = {
   ...shellEvents,

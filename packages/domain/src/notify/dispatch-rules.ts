@@ -38,7 +38,8 @@ export const DISPATCH_RULES: Readonly<Record<NotificationKindName, KindRule>> = 
   MISTAKES_DUE: { push: "channel", email: "channel", pushTtlSec: 4 * H, quiet: { push: true, email: true }, emailClass: "bulk" },
   WEEKLY_PROGRESS: { push: "channel", email: "channel", pushTtlSec: 24 * H, quiet: { push: true, email: true }, emailClass: "bulk" },
   REVIEW_READY: { push: "channel", email: "channel", pushTtlSec: 12 * H, quiet: { push: true, email: true }, emailClass: "bulk" },
-  CHALLENGE: { push: "channel", email: "channel", pushTtlSec: 1 * H, quiet: { push: true, email: true }, emailClass: "bulk" },
+  // An accepted challenge says "The game is starting.": held to 08:00 it would be wrong, so its push is never quiet.
+  CHALLENGE: { push: "channel", email: "channel", pushTtlSec: 1 * H, quiet: { push: false, email: true }, emailClass: "bulk" },
   ACCOUNT: { push: "never", email: "always", pushTtlSec: 0, quiet: { push: false, email: false }, emailClass: "transactional" },
   PAYMENT_FAILED: { push: "always", email: "always", pushTtlSec: 24 * H, quiet: { push: true, email: false }, emailClass: "transactional" },
   TRIAL_ENDING: { push: "if_device", email: "always", pushTtlSec: 24 * H, quiet: { push: true, email: false }, emailClass: "transactional" },

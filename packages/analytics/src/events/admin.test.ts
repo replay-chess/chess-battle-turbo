@@ -1,10 +1,10 @@
 // Admin console events (phase-12 plan §10.1, §10.3): the plan's five events, `admin_action` the only server one
-// (consent-exempt), field NAMES only (never values), the FEN rule name instead of the FEN, and the health enums equal
+// (needs the stored consent), field NAMES only (never values), the FEN rule name instead of the FEN, and the health enums equal
 // the ADM-11 contract.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ANALYSIS_HEALTH, SOCKET_HEALTH } from "../../../contracts/src/http/admin";
-import { CONSENT_EXEMPT, parseEvent } from "../index";
+import { CONSENT_EXEMPT, SERVER_EVENTS, parseEvent } from "../index";
 import { findPii } from "../pii";
 import { ADMIN_ANALYSIS_HEALTH, ADMIN_FEN_RULES, ADMIN_SOCKET_HEALTH, adminClientEvents, adminServerEvents } from "./admin";
 
@@ -22,8 +22,9 @@ describe("admin events (§10.1)", () => {
       "admin_dashboard_viewed", "admin_position_fen_invalid", "admin_quick_action_clicked", "admin_tournament_create_failed",
     ]);
     assert.deepEqual(Object.keys(adminServerEvents), ["admin_action"]);
-    assert.equal(CONSENT_EXEMPT.has("admin_action"), true);
-    for (const name of Object.keys(adminClientEvents)) assert.equal(CONSENT_EXEMPT.has(name), false, name);
+    assert.equal(SERVER_EVENTS.has("admin_action"), true);
+    assert.equal(CONSENT_EXEMPT.has("admin_action"), false);
+    for (const name of Object.keys(adminClientEvents)) assert.equal(SERVER_EVENTS.has(name), false, name);
   });
 
   it("samples parse strictly and carry no PII", () => {

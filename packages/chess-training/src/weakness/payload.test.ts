@@ -8,6 +8,7 @@ import { WeaknessPayload } from "@repo/contracts/http/weakness";
 import { loadBaseline } from "../../baselines/load";
 import { err, fromJson, gameInput, type GameSpec } from "../../test/gen";
 import { buildMemberDesign } from "../../test/member-design";
+import { weaknessNoun } from "../themes";
 import { computeWeakness, failedMetrics } from "./compute";
 import { buildPayload, type PayloadInput, weaknessSnapshotKey } from "./payload";
 import { resolveScope } from "./scope";
@@ -118,6 +119,9 @@ describe("buildPayload: ready, updating, failed", () => {
     assert.equal(p.snapshotKey, weaknessSnapshotKey("2026-11-16", NOW));
     assert.equal(p.snapshotKey, `2026-11-16.${NOW.getTime().toString(36)}`);
     assert.equal(p.updating, null);
+    // Native 07: the noun of the "none of your own" line, the one the web's drill copy uses.
+    assert.ok(p.top.length > 0);
+    for (const row of [...p.top, ...p.more]) assert.equal(row.noun, weaknessNoun(row.pattern), row.pattern);
     const upd = parsed(input({ snapshot: design, profile, probe: { ...noJobs, recompute: "queued", games: [{ timeClass: "BLITZ", n: 130, analysed: 130 }, { timeClass: "RAPID", n: 86, analysed: 86 }] } }));
     assert.deepEqual(upd.updating, { newGames: 4 });
     assert.equal(upd.scopeLabel, "212 games · rapid and blitz · since Aug 2026", "the shown profile's own scope");

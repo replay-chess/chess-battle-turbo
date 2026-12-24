@@ -2,8 +2,8 @@
 // tabs, pools, states, enums, counts and booleans only. Never an email, a username, a display name, a bio, a search
 // text, a FEN or a PGN: search events carry `len`, profile edits the list of changed FIELD NAMES, reports the reason
 // and two booleans. Server events (the plan's "S" column) are sent from `after()` on the web or from the worker with
-// `distinct_id` = the user's ref (architecture X14) and are consent-exempt (../consent-exempt.ts); client events wait
-// for analytics consent (P11).
+// `distinct_id` = the user's ref (architecture X14) when the account's stored consent allows analytics, else not at all
+// (the service events of ../service-events.ts: without the ref); client events wait for analytics consent (P11).
 //
 // The plan's common `device` and `member_state` are optional properties of every P10 event (the shared super property
 // is `app_env` only, ../index.ts COMMON_PROPERTIES), so a sender that knows them sets them and the rest still parse.
@@ -179,7 +179,7 @@ export const accountClientEvents = {
 
 export const accountServerEvents = {
   milestone_awarded: ev({ kind: z.string().regex(/^[A-Z][A-Z0-9_]{0,39}$/) }),
-  push_subscribed: ev({ platform: z.enum(["web", "ios_pwa", "android", "desktop"]) }),
+  push_subscribed: ev({ platform: z.enum(["web", "ios_pwa", "android", "desktop", "ios_app", "android_app"]) }),
   notification_sent: ev({ kind, channel: z.enum(["push", "email"]), lagSec: count(7 * 86_400) }),
   notification_failed: ev({ kind, channel: z.enum(["push", "email"]), code }),
   notification_clicked: ev({ kind }),

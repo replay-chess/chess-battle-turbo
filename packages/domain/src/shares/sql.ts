@@ -108,6 +108,21 @@ SELECT (SELECT count(*)::int FROM upd) AS revoked, (s."ownerId" = ${viewerId}) A
   LEFT JOIN shares s ON s.code = ${code} AND s.kind = 'POSITION'`;
 }
 
+/** A moderator's take-down: `known` false for no POSITION share with this code; `revoked` 0 when it was off already. */
+export type TakeDownRow = { known: boolean; revoked: number };
+
+/** `POST /api/admin/shares/{code}/take-down`: `revokedAt` once, whoever owns the share. The route's admin gate is the guard. */
+export function takeDownPositionShareSql(code: string): Prisma.Sql {
+  return Prisma.sql`
+WITH upd AS (
+  UPDATE shares SET "revokedAt" = ${NOW}
+   WHERE code = ${code} AND kind = 'POSITION' AND "revokedAt" IS NULL
+  RETURNING 1
+)
+SELECT EXISTS (SELECT 1 FROM shares WHERE code = ${code} AND kind = 'POSITION') AS known,
+       (SELECT count(*)::int FROM upd) AS revoked`;
+}
+
 export type PublicShareRow = {
   code: string;
   fen: string | null;

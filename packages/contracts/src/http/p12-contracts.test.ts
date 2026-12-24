@@ -129,7 +129,11 @@ describe("P12 registry entries (§7.2-§7.4, §11.1)", () => {
       assert.equal(e.maxBodyBytes, P12_MAX_BODY_BYTES, e.id);
       assert.equal(areaOf(e.id), e.id.startsWith("admin.") ? "admin" : "tournaments", e.id);
     }
-    assert.equal(P12.length, 37, "36 of the plan + ADM-15 rename (verify-1 UI finding 13)");
+    assert.equal(
+      P12.length,
+      39,
+      "36 of the plan + ADM-15 rename (verify-1 UI finding 13) + clear a reported profile (docs/native 11 B13) + take down a shared position (docs/native/BACKEND-COMPLIANCE.md C14)",
+    );
     assert.ok(HTTP_ENDPOINTS.length >= P12.length);
   });
 

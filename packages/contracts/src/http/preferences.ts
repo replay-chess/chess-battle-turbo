@@ -11,6 +11,9 @@ import { z } from "zod";
 import { IsoDateTime } from "./common";
 import { CHANNEL_DEFAULTS, CHANNEL_KEYS, QUIET_END, QUIET_START, REMINDER_TIMES, REMINDER_TIME_DEFAULT, type ChannelKey } from "./notifications.plain";
 import {
+  AI_DEFAULTS,
+  AI_PERMISSIONS,
+  AI_PERMISSION_VERSION,
   APPEARANCE_DEFAULTS,
   APPEARANCE_THEMES,
   BOARD_COORDS,
@@ -118,6 +121,7 @@ export const SoundPrefs = z.object({
   lowTimeTick: leaf(z.boolean(), SOUND_DEFAULTS.lowTimeTick),
   coachVoice: leaf(z.boolean(), SOUND_DEFAULTS.coachVoice),
   voiceRate: enumLeaf(VOICE_RATES, SOUND_DEFAULTS.voiceRate),
+  haptics: leaf(z.boolean(), SOUND_DEFAULTS.haptics),
 });
 export type SoundPrefs = z.infer<typeof SoundPrefs>;
 
@@ -171,6 +175,14 @@ export const NotificationPrefs = z.object({
 });
 export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
 
+/** The AI permission (docs/native R16; preferences.plain.ts AI_PERMISSIONS). `at` is the server's clock. */
+export const AiPrefs = z.object({
+  permission: enumLeaf(AI_PERMISSIONS, AI_DEFAULTS.permission),
+  version: leaf(z.number().int().min(0).max(1_000), AI_DEFAULTS.version),
+  at: leaf(IsoDateTime.nullable(), AI_DEFAULTS.at),
+});
+export type AiPrefs = z.infer<typeof AiPrefs>;
+
 // A missing section parses to its defaults; a non-object section falls back to them.
 export const PreferencesV1 = z.object({
   v: z.literal(1).default(1),
@@ -179,6 +191,7 @@ export const PreferencesV1 = z.object({
   sound: SoundPrefs.prefault({}).catch(() => SoundPrefs.parse({})),
   appearance: AppearancePrefs.prefault({}).catch(() => AppearancePrefs.parse({})),
   notifications: NotificationPrefs.prefault({}).catch(() => NotificationPrefs.parse({})),
+  ai: AiPrefs.prefault({}).catch(() => AiPrefs.parse({})),
   play: PlayPrefs.default({}),
 });
 export type PreferencesV1 = z.infer<typeof PreferencesV1>;
@@ -225,6 +238,7 @@ export const SoundPrefsPatch = z.object({
   lowTimeTick: z.boolean().optional(),
   coachVoice: z.boolean().optional(),
   voiceRate: z.enum(VOICE_RATES).optional(),
+  haptics: z.boolean().optional(),
 });
 export const AppearancePrefsPatch = z.object({
   theme: z.enum(APPEARANCE_THEMES).optional(),
@@ -242,6 +256,13 @@ export const NotificationPrefsPatch = z.object({
   quietHours: z.object({ enabled: z.boolean().optional() }).optional(),
 });
 
+/** An answer: both leaves together, and only a version this server knows. The server adds `at`. */
+export const AiPrefsPatch = z.object({
+  permission: z.enum(["allowed", "declined"]),
+  version: z.number().int().min(1).max(AI_PERMISSION_VERSION),
+});
+export type AiPrefsPatch = z.infer<typeof AiPrefsPatch>;
+
 /**
  * Deep partial of every section (P10 widened P9's `{ play }`). Unknown sections and keys are stripped (not refused).
  * `play` is P9's patch exactly (its `null` resets).
@@ -252,6 +273,7 @@ export const PreferencesV1Patch = z.object({
   sound: SoundPrefsPatch.optional(),
   appearance: AppearancePrefsPatch.optional(),
   notifications: NotificationPrefsPatch.optional(),
+  ai: AiPrefsPatch.optional(),
   play: PlayPrefsPatch.optional(),
 });
 export type PreferencesV1Patch = z.infer<typeof PreferencesV1Patch>;

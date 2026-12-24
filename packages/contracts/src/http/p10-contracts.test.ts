@@ -14,9 +14,9 @@ import { MembershipState } from "./me";
 import * as notifications from "./notifications";
 import * as notificationsPlain from "./notifications.plain";
 import { PlayerGamesQuery, PlayerPublic, PlayerSearchQuery, PlayerStatsDTO, PlayerViewer, RatingHistory, playerCacheTag } from "./players";
-import { PreferencesV1, PreferencesV1Patch, PrefsPatchBody } from "./preferences";
+import { AiPrefsPatch, PreferencesV1, PreferencesV1Patch, PrefsPatchBody } from "./preferences";
 import * as prefsPlain from "./preferences.plain";
-import { AvatarUploadBody, ExportPgnQuery, ReviewBatchBody, UpdateProfileBody, exportPgnFilename } from "./profile";
+import { AvatarUploadBody, BlockListItem, ExportPgnQuery, ReviewBatchBody, UpdateProfileBody, exportPgnFilename } from "./profile";
 import * as rules from "./profile.rules";
 import { ContentReportBody, ReportBody, isContentReport } from "./reports";
 import { TrainPrefsPatch } from "./train";
@@ -241,7 +241,7 @@ describe("account.ts, notifications.ts", () => {
         username: "knightowl_88",
         emailMasked: "p•••@gmail.com",
         counts: { games: 412, mistakes: 41, linkedAccounts: 1 },
-        membership: { active: true, inTrial: false, periodEnd: "2026-11-12T00:00:00.000Z" },
+        membership: { active: true, inTrial: false, periodEnd: "2026-11-12T00:00:00.000Z", managedBy: "web" },
         blockers: ["in_game"],
       }).success,
       true,
@@ -262,6 +262,59 @@ describe("account.ts, notifications.ts", () => {
     assert.equal(notifications.UnsubscribeQuery.safeParse({ t: "abc.def" }).success, false, "too short to be a token");
     assert.equal(notifications.UnsubscribeQuery.safeParse({ t: "eyJ1IjoiY20zcDEwIn0.c2lnbmF0dXJl" }).success, true);
     assert.equal(notifications.PushPayload.safeParse({ v: 1, id: REF, kind: "TEST", title: "ReplayChess", body: "Test", url: "//evil.test", sig: "s" }).success, false);
+  });
+});
+
+describe("the native apps' additions (docs/native)", () => {
+  const DEVICE = "7D3F1C52-2D0B-4A1E-9C39-1F0E8B7A6C5D";
+  it("push devices: one body per transport, the token's shape, a UUID install id in lower case", () => {
+    const { PushDeviceBody, PushDeviceDeleteQuery } = notifications;
+    const apns = { transport: "apns", token: "ab".repeat(32), apnsEnv: "sandbox", appId: "tech.playchess.app", deviceId: DEVICE, appVersion: "1.0.0" };
+    const fcm = { transport: "fcm", token: `${"d".repeat(22)}:${"A_-9".repeat(33)}`, appId: "tech.playchess.app", deviceId: DEVICE, appVersion: "1.0.0" };
+    assert.equal(PushDeviceBody.parse(apns).deviceId, DEVICE.toLowerCase());
+    assert.equal(PushDeviceBody.safeParse(fcm).success, true);
+    for (const bad of [
+      { ...apns, token: "AB".repeat(32) },
+      { ...apns, token: "ab".repeat(20) },
+      { ...apns, apnsEnv: undefined },
+      { ...apns, transport: "web" },
+      { ...apns, userId: "1" },
+      { ...fcm, apnsEnv: "production" },
+      { ...fcm, token: "short" },
+      { ...fcm, deviceId: "phone" },
+      { ...fcm, appId: "x y" },
+    ]) {
+      assert.equal(PushDeviceBody.safeParse(bad).success, false, JSON.stringify(bad));
+    }
+    assert.deepEqual(PushDeviceDeleteQuery.parse({ deviceId: DEVICE }), { deviceId: DEVICE.toLowerCase() });
+    assert.equal(PushDeviceDeleteQuery.safeParse({}).success, false);
+  });
+
+  it("haptics and the AI permission: defaults, the patch, and who is allowed", () => {
+    const d = PreferencesV1.parse({});
+    assert.equal(d.sound.haptics, true);
+    assert.deepEqual(d.ai, { permission: "unset", version: 0, at: null });
+    assert.deepEqual(PreferencesV1.parse({ ai: "junk" }).ai, d.ai, "a malformed section reads as unanswered");
+    assert.equal(AiPrefsPatch.safeParse({ permission: "allowed", version: prefsPlain.AI_PERMISSION_VERSION }).success, true);
+    for (const bad of [{ permission: "unset", version: 1 }, { permission: "allowed" }, { version: 1 }, { permission: "allowed", version: prefsPlain.AI_PERMISSION_VERSION + 1 }]) {
+      assert.equal(AiPrefsPatch.safeParse(bad).success, false, JSON.stringify(bad));
+    }
+    assert.equal(prefsPlain.aiAllowed({ permission: "allowed", version: 1 }), true);
+    assert.equal(prefsPlain.aiAllowed({ permission: "allowed", version: 0 }), false);
+    assert.equal(prefsPlain.aiAllowed(null), false);
+    // The review-text job sees no client: no answer is a yes for a website account, a no for one made in an app.
+    assert.equal(prefsPlain.aiBackgroundAllowed(undefined, false), true);
+    assert.equal(prefsPlain.aiBackgroundAllowed({ app: true }, false), false);
+    assert.equal(prefsPlain.aiBackgroundAllowed({ app: true, permission: "allowed", version: 1 }, false), true);
+    assert.equal(prefsPlain.aiBackgroundAllowed({ permission: "declined", version: 1 }, false), false);
+    assert.equal(prefsPlain.aiBackgroundAllowed(undefined, prefsPlain.aiPermissionForEveryone({ COACH_AI_PERMISSION: " Everyone " })), false);
+  });
+
+  it("a blocked player in the list; a suspended or deleted one has no username", () => {
+    const row = { username: "tal_fan_77", displayName: "Tal Fan", avatarUrl: null, initials: "TF", blockedAt: "2026-12-01T00:00:00.000Z" };
+    assert.equal(BlockListItem.safeParse(row).success, true);
+    assert.equal(BlockListItem.safeParse({ ...row, username: null }).success, true);
+    assert.equal(BlockListItem.safeParse({ ...row, blockedAt: "yesterday" }).success, false);
   });
 });
 
@@ -355,6 +408,7 @@ describe("billing.ts (§7.2, D13)", () => {
       renew: false,
       startTrial: false,
     },
+    managedBy: "web",
     notes: [],
     summary: "Coaching · monthly",
     freshness: { source: "db", subscriptionUpdatedAt: "2026-10-12T00:00:01.000Z" },

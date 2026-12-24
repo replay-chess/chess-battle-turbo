@@ -291,6 +291,8 @@ export type ReviewContentDTO = z.infer<typeof ReviewContentDTO>;
 export const ReviewShareInfo = z.object({
   code: ShareCode,
   url: z.url(),
+  /** The share image with its `?v=<version>`, as A10 answers it (ShareDTO.imageUrl). */
+  imageUrl: z.url(),
   expiresAt: IsoDateTime,
   showUsername: z.boolean(),
 });

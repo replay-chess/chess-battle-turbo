@@ -15,7 +15,7 @@ export const DERIVED_COLUMNS = ["reminderUtcMinute", "quietStartUtcMinute", "qui
 export type DerivedColumn = (typeof DERIVED_COLUMNS)[number];
 
 /** A top-level section of PreferencesV1. */
-export type PrefsSection = "board" | "pieces" | "sound" | "appearance" | "notifications" | "play";
+export type PrefsSection = "board" | "pieces" | "sound" | "appearance" | "notifications" | "ai" | "play";
 
 /** The section each derived column is computed from (the time zone is a users column, read by the derivation). */
 export const DERIVED_SOURCES: Readonly<Record<DerivedColumn, PrefsSection>> = {

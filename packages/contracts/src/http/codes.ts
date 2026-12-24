@@ -40,6 +40,9 @@ export const ERROR_STATUS = {
   // P12 (phase-12 plan §7.1, §7.3; API §2.9): an admin update whose `If-Match: "<version>"` is not the row's current
   // `updatedAt` (a stale editor); the client reloads the row and shows what changed.
   precondition_failed: 412,
+  // Native apps (docs/native, R10): the request names an app version (`x-rc-client: ios|android/<semver> (<build>)`)
+  // below the minimum this server serves. `details: { minVersion, storeUrl }`; a request without the header never gets it.
+  client_upgrade_required: 426,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
@@ -48,7 +51,7 @@ export type ErrorCode = keyof typeof ERROR_STATUS;
 export const ERROR_CODES = Object.keys(ERROR_STATUS) as [ErrorCode, ...ErrorCode[]];
 
 /** Statuses any phase may use. codes.test.ts asserts every code maps to exactly one of these. */
-export const ALLOWED_STATUSES = [400, 401, 402, 403, 404, 409, 410, 412, 413, 422, 429, 500, 502, 503] as const;
+export const ALLOWED_STATUSES = [400, 401, 402, 403, 404, 409, 410, 412, 413, 422, 426, 429, 500, 502, 503] as const;
 export type ErrorStatus = (typeof ALLOWED_STATUSES)[number];
 
 /** details.reason for 402 subscription_required (plan §8.3). P10 appends "paused". */
@@ -141,6 +144,14 @@ export const CONFLICT_REASONS = [
   // `renewal_unconfirmed` (P10: the plan switch is refused while a renewal charge is unconfirmed).
   "lifetime_member",
   "renewal_unconfirmed",
+  // Native store purchases (docs/runbooks/store-billing.md): `purchase_in_use` the purchase belongs to another account;
+  // `purchase_unbound` it carries no account id (not bought in our apps by a signed-in member); `purchase_stale` an old
+  // signed transaction the server never saw (the app syncs with the store and sends the fresh one); `managed_by_store`
+  // a web billing action on a membership only the App Store or Google Play can change (`details.managedBy`).
+  "purchase_in_use",
+  "purchase_unbound",
+  "purchase_stale",
+  "managed_by_store",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
@@ -164,6 +175,9 @@ export const FORBIDDEN_REASONS = [
   "not_host",
   "not_participant",
   "self",
+  // Native apps (docs/native, R16): a native client asked the AI coach before the person allowed it (preferences
+  // `ai.permission`); `details.version` is the consent version to ask for. COACH_AI_PERMISSION=everyone asks the web too.
+  "ai_permission_required",
 ] as const;
 export type ForbiddenReason = (typeof FORBIDDEN_REASONS)[number];
 
@@ -183,6 +197,12 @@ export const VALIDATION_REASONS = [
   "invalid",
   "self",
   "confirm_mismatch",
+  // Native store purchases: the transaction or token did not verify (`purchase_invalid`: signature, app, expiry of its
+  // certificates, or a token the store does not know), is of a product we do not sell (`purchase_product_unknown`), or
+  // is a test purchase on a server that does not take them, or the reverse (`purchase_wrong_environment`).
+  "purchase_invalid",
+  "purchase_product_unknown",
+  "purchase_wrong_environment",
 ] as const;
 export type ValidationReason = (typeof VALIDATION_REASONS)[number];
 

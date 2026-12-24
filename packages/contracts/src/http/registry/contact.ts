@@ -8,7 +8,8 @@ export const contactEndpoints = {
    * A3. 202 `{ data: { reference } }`. `Idempotency-Key` required (P2's idempotency_keys, scope
    * `<viewer.ref | anon:ipHash16>:contact:<uuid>`). Burst 2 / 60 s by IP here; the durable hourly limits (5 per IP
    * hash, 3 per email) are counted from support_requests in the handler (429 `rate_limited` with retryAfterSec).
-   * BotID `isBot` → 403. Exempt from the maintenance gate.
+   * A signed-in user also has 5 an hour (counted by user id). BotID `isBot` → 403, except for a signed-in Bearer request
+   * without a session cookie (the native apps, which cannot run the browser check). Exempt from the maintenance gate.
    */
   create: defineEndpoint({
     id: "contact.create",

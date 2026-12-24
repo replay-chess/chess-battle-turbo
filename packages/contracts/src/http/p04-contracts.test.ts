@@ -10,12 +10,14 @@ import {
   ChessComUsername,
   IMPORT_RETRY_LIMIT,
   LichessCallbackQuery,
+  LichessExchangeBody,
   LichessStartQuery,
   LinkChessComBody,
   LinkData,
   LinkedAccountView,
   LookupBody,
   LookupData,
+  NATIVE_LICHESS_REDIRECTS,
   PatchAccountBody,
   RunView,
   SyncBody,
@@ -132,6 +134,24 @@ describe("accounts request schemas", () => {
     assert.equal(providerFromDb("CHESSCOM"), "chesscom");
     assert.equal(providerFromDb("LICHESS"), "lichess");
     assert.equal(scopedRateSubject("user_2abc", "chesscom"), "user_2abc:chesscom");
+  });
+});
+
+describe("the apps' Lichess exchange (docs/native R8)", () => {
+  const body = { code: "liu_abc123", codeVerifier: "v".repeat(43), redirectUri: NATIVE_LICHESS_REDIRECTS[0], context: "settings" };
+  it("a code, a PKCE verifier and one of the known return addresses, nothing else", () => {
+    for (const redirectUri of NATIVE_LICHESS_REDIRECTS) assert.equal(LichessExchangeBody.safeParse({ ...body, redirectUri }).success, true, redirectUri);
+    for (const bad of [
+      { redirectUri: "https://evil.test/native/lichess" },
+      { redirectUri: `${NATIVE_LICHESS_REDIRECTS[0]}/` },
+      { codeVerifier: "v".repeat(42) },
+      { codeVerifier: `${"v".repeat(43)}!` },
+      { code: "" },
+      { context: "elsewhere" },
+      { state: "x" },
+    ]) {
+      assert.equal(LichessExchangeBody.safeParse({ ...body, ...bad }).success, false, JSON.stringify(bad));
+    }
   });
 });
 

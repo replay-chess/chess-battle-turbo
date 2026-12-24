@@ -244,6 +244,11 @@ export const MyTournamentState = z.strictObject({
   currentGameRef: Ref.nullable(),
   /** Participants and admins: `NEXT_PUBLIC_SITE_URL/join-tournament/<code>?i=<tag>` (plan §8.8). */
   inviteUrl: z.string().url().nullable(),
+  /**
+   * An invite-only arena's code for a participant, the host or an admin: the `c` its public reads need (the web page
+   * hands the same code to its client). Null for a public arena and for anyone else.
+   */
+  accessCode: z.string().regex(INVITE_CODE_RE).nullable(),
   entitled: z.boolean(),
 });
 export type MyTournamentState = z.infer<typeof MyTournamentState>;

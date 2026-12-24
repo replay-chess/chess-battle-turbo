@@ -44,6 +44,8 @@ import {
 import { Ref } from "../common";
 import {
   PushClickedBody,
+  PushDeviceBody,
+  PushDeviceDeleteQuery,
   PushSubscriptionBody,
   PushSubscriptionCreated,
   PushSubscriptionList,
@@ -75,6 +77,8 @@ import {
   AvatarUploadData,
   BlockBody,
   BlockData,
+  BlockListData,
+  BlockListQuery,
   BlockParams,
   ExportPgnQuery,
   MyProfile,
@@ -96,6 +100,9 @@ export const P10_LIMITS = {
   avatar: { bucket: "avatar", limit: 10, windowSec: HOUR, by: "user", store: "durable" },
   username: { bucket: "username", limit: 30, windowSec: 60, by: "user" },
   push: { bucket: "push", limit: 10, windowSec: HOUR, by: "user", store: "durable" },
+  /** Its own bucket: a sign-out must not fail because the token was refreshed often. */
+  pushDeviceDelete: { bucket: "push-device-delete", limit: 30, windowSec: HOUR, by: "user", store: "durable" },
+  blockList: { bucket: "block-list", limit: 60, windowSec: 60, by: "user" },
   pushTest: { bucket: "push-test", limit: 5, windowSec: HOUR, by: "user", store: "durable" },
   block: { bucket: "block", limit: 30, windowSec: HOUR, by: "user", store: "durable" },
   reviewBatch: { bucket: "review-batch", limit: 10, windowSec: HOUR, by: "user", store: "durable" },
@@ -260,6 +267,21 @@ export const accountEndpoints = {
     response: MilestonesData,
     summary: "The viewer's achieved and next milestones",
   }),
+  /**
+   * Native 11 B4: the viewer's own profile page: live, imported games and strengths included, `access` always full
+   * (PLY-1 is the public body). 404 with `details.reason: "no_username"` until the member has a username.
+   */
+  meProfileOverview: defineEndpoint({
+    id: "me.profile.overview",
+    method: "GET",
+    path: "/api/me/profile/overview",
+    auth: "user",
+    class: "R2",
+    cache: "private-etag",
+    response: PlayerPublic,
+    errors: ["not_found"],
+    summary: "The viewer's own profile as their profile page shows it",
+  }),
   meProfileGet: defineEndpoint({
     id: "me.profile.get",
     method: "GET",
@@ -380,6 +402,36 @@ export const accountEndpoints = {
     errors: ["conflict"],
     summary: "Sends a test notification to one device",
   }),
+  // ── Native apps' push tokens (docs/native R9) ─────────────────────────────────────────────────────────────────
+  /** An APNs or FCM token of this install; one row per `deviceId`. An `appId` this server does not serve → 400. */
+  mePushDeviceCreate: defineEndpoint({
+    id: "me.pushDevices.create",
+    method: "POST",
+    path: "/api/me/push-devices",
+    auth: "user",
+    class: "W1",
+    cache: "no-store",
+    rateLimit: P10_LIMITS.push,
+    body: PushDeviceBody,
+    response: PushSubscriptionCreated,
+    status: 201,
+    errors: ["not_configured"],
+    maxBodyBytes: 4_096,
+    summary: "Saves this app install's push token (APNs or FCM)",
+  }),
+  /** By install id, so a sign-out needs no stored row id. Idempotent; never touches another member's row. */
+  mePushDeviceDelete: defineEndpoint({
+    id: "me.pushDevices.delete",
+    method: "DELETE",
+    path: "/api/me/push-devices",
+    auth: "user",
+    class: "W1",
+    cache: "no-store",
+    rateLimit: P10_LIMITS.pushDeviceDelete,
+    query: PushDeviceDeleteQuery,
+    status: 204,
+    summary: "Removes this app install's push token from the viewer",
+  }),
   // ── Signed-token endpoints (no session; ME-17b, ME-18) ─────────────────────────────────────────────────────────
   /**
    * ME-17b. RFC 8058 one-click (`List-Unsubscribe=One-Click`, form-encoded) or the page's form; the handler reads the
@@ -415,7 +467,20 @@ export const accountEndpoints = {
     maxBodyBytes: 512,
     summary: "Records a notification click (signed id)",
   }),
-  // ── Blocks (ME-12a/b) ─────────────────────────────────────────────────────────────────────────────────────────
+  // ── Blocks (ME-12a/b; the list: docs/native, 11-profile-settings-onboarding.md B5) ─────────────────────────────────────────────────────────────────────────────────────────
+  /** Newest first; `meta.nextCursor` while there are more. */
+  meBlockList: defineEndpoint({
+    id: "me.blocks.list",
+    method: "GET",
+    path: "/api/me/blocks",
+    auth: "user",
+    class: "R1",
+    cache: "no-store",
+    rateLimit: P10_LIMITS.blockList,
+    query: BlockListQuery,
+    response: BlockListData,
+    summary: "The players the viewer has blocked",
+  }),
   meBlockCreate: defineEndpoint({
     id: "me.blocks.create",
     method: "POST",

@@ -47,6 +47,30 @@ export const MEMBERSHIP_ACTION_KEYS = [
 ] as const;
 export type MembershipActionKey = (typeof MEMBERSHIP_ACTION_KEYS)[number];
 
+// ── Native store purchases (docs/native; docs/runbooks/store-billing.md) ──────────────────────────────────────────
+/** The app stores a membership can be bought in (also users."billingProvider" while one of them holds the row). */
+export const STORE_IDS = ["app_store", "google_play"] as const;
+export type StoreId = (typeof STORE_IDS)[number];
+/** Who bills the membership: only that place can change or cancel it. */
+export const MEMBERSHIP_MANAGERS = ["web", ...STORE_IDS] as const;
+export type MembershipManager = (typeof MEMBERSHIP_MANAGERS)[number];
+/** The store's name as the member knows it (every app and the web print these). */
+export const STORE_NAMES: Record<StoreId, string> = { app_store: "App Store", google_play: "Google Play" };
+/** The same inside a sentence ("billed by …"). */
+export const STORE_IN_SENTENCE: Record<StoreId, string> = { app_store: "the App Store", google_play: "Google Play" };
+/** Where a member manages a store subscription (Apple's and Google's own pages; the apps use the system screens). */
+export const STORE_MANAGE_URLS: Record<StoreId, string> = {
+  app_store: "https://apps.apple.com/account/subscriptions",
+  google_play: "https://play.google.com/store/account/subscriptions",
+};
+/**
+ * What a recorded purchase means for the membership: `applied` it is the membership now; `beside_web` / `beside_store`
+ * it is valid and recorded, but another live membership holds the account (the app says so: two things are billing);
+ * `pending` the store has not taken the payment yet; `not_active` it has expired or was refunded.
+ */
+export const IAP_RESULTS = ["applied", "beside_web", "beside_store", "pending", "not_active"] as const;
+export type IapResult = (typeof IAP_RESULTS)[number];
+
 /** Muted notes on the page: an admin without a membership; the paywall switched off (dev banner). */
 export const MEMBERSHIP_NOTES = ["admin_no_membership", "paywall_off"] as const;
 export type MembershipNote = (typeof MEMBERSHIP_NOTES)[number];

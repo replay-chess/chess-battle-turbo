@@ -17,7 +17,7 @@ export interface PrefsRow {
   updatedAt: Date | null;
 }
 
-const OTHER_SECTIONS = ["board", "pieces", "sound", "appearance", "notifications"] as const;
+const OTHER_SECTIONS = ["board", "pieces", "sound", "appearance", "notifications", "ai"] as const;
 const PLAY_LEAVES = Object.keys(PlayPrefs.shape) as (keyof PlayPrefs)[];
 
 /** The columns both statements select (`updatedAt` is timestamp(3) holding UTC). */

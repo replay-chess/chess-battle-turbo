@@ -66,9 +66,17 @@ export const REMINDER_TIME_DEFAULT: ReminderTime = "19:00";
 export const QUIET_START = "22:00" as const;
 export const QUIET_END = "08:00" as const;
 
-/** Push subscription platforms. */
-export const PUSH_PLATFORMS = ["web", "ios_pwa", "android", "desktop"] as const;
+/** The platforms a browser's push subscription may name (ME-9b). */
+export const WEB_PUSH_PLATFORMS = ["web", "ios_pwa", "android", "desktop"] as const;
+/** Push subscription platforms: the browser's, then the native apps' (set by the server from the transport). */
+export const PUSH_PLATFORMS = [...WEB_PUSH_PLATFORMS, "ios_app", "android_app"] as const;
 export type PushPlatformName = (typeof PUSH_PLATFORMS)[number];
+
+/** How a stored device is reached (`push_subscriptions.transport`): the browser's push service, APNs or FCM. */
+export const PUSH_TRANSPORTS = ["webpush", "apns", "fcm"] as const;
+export type PushTransport = (typeof PUSH_TRANSPORTS)[number];
+export const APNS_ENVS = ["sandbox", "production"] as const;
+export type ApnsEnv = (typeof APNS_ENVS)[number];
 
 /** What an unsubscribe token can switch off: one email channel, or every email channel (`all`). */
 export const UNSUBSCRIBE_KINDS = [...CHANNEL_KEYS, "all"] as const;

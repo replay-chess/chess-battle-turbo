@@ -34,8 +34,18 @@ export interface PlayPatchParts {
 }
 
 /** The flat P10 sections the one-statement path merges in SQL (their leaves are scalars). */
-const FLAT_SECTIONS = ["board", "pieces", "sound", "appearance"] as const;
+const FLAT_SECTIONS = ["board", "pieces", "sound", "appearance", "ai"] as const;
 type FlatSection = (typeof FLAT_SECTIONS)[number];
+
+/**
+ * What is written: the patch with the instant of an AI-permission answer added. The server's clock dates the answer
+ * (a proof of when the member agreed), never the client's, so `ai.at` is not part of the wire patch.
+ */
+export type StoredPrefsPatch = Omit<PreferencesV1Patch, "ai"> & { ai?: NonNullable<PreferencesV1Patch["ai"]> & { at?: string } };
+
+export function stampAiAnswer(patch: PreferencesV1Patch, now: Date): StoredPrefsPatch {
+  return patch.ai === undefined ? patch : { ...patch, ai: { ...patch.ai, at: now.toISOString() } };
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -54,7 +64,7 @@ export function playPatchParts(play: PlayPrefsPatch | undefined): PlayPatchParts
 }
 
 /** The leaves a flat section of the patch sets (undefined dropped). */
-export function sectionSets(patch: PreferencesV1Patch, section: FlatSection): Record<string, unknown> {
+export function sectionSets(patch: StoredPrefsPatch, section: FlatSection): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [leaf, value] of Object.entries((patch[section] ?? {}) as Record<string, unknown>)) {
     if (value !== undefined && value !== null) out[leaf] = value;
@@ -69,12 +79,12 @@ function hasLeaf(value: unknown): boolean {
 }
 
 /** True when the patch would change nothing (no leaf to set or reset in any section). */
-export function isEmptyPatch(patch: PreferencesV1Patch): boolean {
+export function isEmptyPatch(patch: StoredPrefsPatch): boolean {
   return !Object.values(patch).some(hasLeaf);
 }
 
 /** True when the patch writes the `notifications` section (the derived columns follow it). */
-export function writesNotifications(patch: PreferencesV1Patch): boolean {
+export function writesNotifications(patch: StoredPrefsPatch): boolean {
   return hasLeaf(patch.notifications);
 }
 
@@ -94,7 +104,7 @@ function mergeInto(stored: unknown, patch: Record<string, unknown>): Record<stri
  * The pure merge, with the statements' semantics (unit tests and the notifications path use it; the one-statement path
  * runs the same rules in SQL): every written leaf set or removed, everything else kept, `v` defaulted.
  */
-export function mergeStoredPrefs(stored: unknown, patch: PreferencesV1Patch): Record<string, unknown> {
+export function mergeStoredPrefs(stored: unknown, patch: StoredPrefsPatch): Record<string, unknown> {
   const doc: Record<string, unknown> = isRecord(stored) ? { ...stored } : {};
   const merged = mergeInto(doc, patch as Record<string, unknown>);
   // P9 behaviour kept: a play patch always leaves an object behind, even when every leaf was reset.
@@ -110,7 +120,7 @@ function storedSection(name: string): Prisma.Sql {
 }
 
 /** The ONE statement of a patch without `notifications` (upsert; the version bump in the same write). */
-export function patchPreferencesSql(userId: bigint, patch: PreferencesV1Patch): Prisma.Sql {
+export function patchPreferencesSql(userId: bigint, patch: StoredPrefsPatch): Prisma.Sql {
   if (writesNotifications(patch)) throw new Error("patchPreferencesSql: a notifications patch takes the derived path (patchPreferences)");
   let doc = DOC;
   for (const section of FLAT_SECTIONS) {
@@ -173,7 +183,7 @@ export function patchPreferencesDerivedSql(userId: bigint, merged: Record<string
 export interface PatchPreferencesOptions {
   /** Required when the patch writes `notifications` (WEB/lib/prefs/derived.ts `deriveNotificationColumns`). */
   derive?: DeriveNotificationColumns;
-  /** The instant the derivation is computed for (tests; defaults to now). */
+  /** The instant the derivation is computed for and an AI-permission answer is dated with (defaults to now). */
   now?: Date;
 }
 
@@ -200,9 +210,10 @@ function toInt(value: unknown): number {
 export async function patchPreferences(
   db: SqlClient,
   userId: bigint,
-  patch: PreferencesV1Patch,
+  wire: PreferencesV1Patch,
   options: PatchPreferencesOptions = {},
 ): Promise<PatchPreferencesResult> {
+  const patch = stampAiAnswer(wire, options.now ?? new Date());
   if (isEmptyPatch(patch)) return { data: await getPreferences(db, userId), changed: false, derived: null };
   if (!writesNotifications(patch)) {
     const rows = await db.$queryRaw<PrefsRow[]>(patchPreferencesSql(userId, patch));

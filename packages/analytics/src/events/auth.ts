@@ -1,7 +1,7 @@
 // Auth events (phase-11 plan §10.1, §10.2, S11-S15; TST X6). Client events are consent-gated (D6); never the email,
 // the identifier or a Clerk message: a Clerk error code only. `account_created` is a server event (posthog-node in
-// `after()` from provisionUser(), only when the row was really inserted) sent without browser consent as part of
-// operating the service (plan §10.2, Q10): WP-G marks it consentExempt in the registry.
+// `after()` from provisionUser(), only when the row was really inserted) sent before anyone could be
+// asked, as a count without the account's ref (../service-events.ts).
 import { z } from "zod";
 
 export const AUTH_METHODS = ["password", "google", "apple"] as const;
@@ -18,6 +18,9 @@ export const SIGNUP_SOURCE_KINDS = [
   "blog",
   "other",
   "none",
+  // The native apps (docs/native, 02-auth-account-billing.md §13 item 3).
+  "ios",
+  "android",
 ] as const;
 /** `?plan` of /sign-up, or `none`. */
 export const SIGNUP_PLANS = ["monthly", "yearly", "none"] as const;

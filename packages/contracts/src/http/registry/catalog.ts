@@ -3,8 +3,10 @@ import {
   AdminLegendsData,
   AdminLegendsQuery,
   LegacyPickersData,
+  LegendDetail,
   LegendsData,
   LegendsQuery,
+  LessonsData,
   OpeningDetail,
   OpeningIndexData,
   OpeningIndexQuery,
@@ -148,6 +150,41 @@ export const catalogEndpoints = {
     response: PositionsData,
     errors: ["not_found"],
     summary: "Legend positions of a collection, with theme counts",
+  }),
+  /**
+   * Native N1: `/legends/<slug>` as data. Under `/api/catalog`, because `/api/legends/{id}` is the admin's legacy
+   * route. Hidden or unknown → `404 not_found`. The handler adds `legend:<slug>`.
+   */
+  legendDetail: defineEndpoint({
+    id: "catalog.legends.get",
+    method: "GET",
+    path: "/api/catalog/legends/{slug}",
+    auth: "public",
+    class: "P",
+    cache: "public-static",
+    publicStatic: { ...CATALOG_CDN, tags: ["legends", "lessons", "positions"] },
+    versionParam: "v",
+    immutableWhenCurrent: true,
+    params: SlugParams,
+    query: VersionQuery,
+    response: LegendDetail,
+    errors: ["not_found"],
+    summary: "One legend with its lessons, playable positions and articles",
+  }),
+  /** Native N2: the learning path and every published lesson (no lesson content). */
+  lessons: defineEndpoint({
+    id: "catalog.lessons.list",
+    method: "GET",
+    path: "/api/catalog/lessons",
+    auth: "public",
+    class: "P",
+    cache: "public-static",
+    publicStatic: { ...CATALOG_CDN, tags: ["lessons", "legends"] },
+    versionParam: "v",
+    immutableWhenCurrent: true,
+    query: VersionQuery,
+    response: LessonsData,
+    summary: "The learning path and every published lesson",
   }),
   /** ADM-5. Runs verifyPosition(); with `apply && ok` writes the computed columns, an audit row, and revalidates. */
   verifyPosition: defineEndpoint({

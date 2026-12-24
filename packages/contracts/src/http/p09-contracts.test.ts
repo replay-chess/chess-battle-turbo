@@ -242,6 +242,8 @@ describe("registry/play.ts (§7.1)", () => {
 
   it("declares CHL-1…5, SP-1…3 and ME-3a/b with valid entries", () => {
     assert.deepEqual(ids, [
+      // Native 10 B1, B2: the hub's reads for the apps.
+      "play.hub", "play.legend.resume",
       "challenges.create", "challenges.get", "challenges.accept", "challenges.decline", "challenges.cancel",
       "shared-positions.create", "shared-positions.get", "shared-positions.revoke",
       "me.preferences.get", "me.preferences.update",
@@ -253,6 +255,7 @@ describe("registry/play.ts (§7.1)", () => {
   it("auth per §11.1: create and accept need membership; decline, cancel, revoke and prefs a session; the two GETs are public", () => {
     const auth = Object.fromEntries(Object.values(playEndpoints).map((e) => [e.id, e.auth]));
     assert.deepEqual(auth, {
+      "play.hub": "member", "play.legend.resume": "member",
       "challenges.create": "member", "challenges.get": "public", "challenges.accept": "member", "challenges.decline": "user",
       "challenges.cancel": "user", "shared-positions.create": "member", "shared-positions.get": "public",
       "shared-positions.revoke": "user", "me.preferences.get": "user", "me.preferences.update": "user",
@@ -307,6 +310,7 @@ describe("registry/play.ts (§7.1)", () => {
   it("classes per api-perf: writes W1/W2, reads R1", () => {
     const cls = Object.fromEntries(Object.values(playEndpoints).map((e) => [e.id, e.class]));
     assert.deepEqual(cls, {
+      "play.hub": "R1", "play.legend.resume": "R1",
       "challenges.create": "W2", "challenges.get": "R1", "challenges.accept": "W2", "challenges.decline": "W1",
       "challenges.cancel": "W1", "shared-positions.create": "W2", "shared-positions.get": "R1",
       "shared-positions.revoke": "W1", "me.preferences.get": "R1", "me.preferences.update": "W1",

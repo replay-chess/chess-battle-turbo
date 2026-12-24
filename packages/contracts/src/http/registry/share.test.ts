@@ -11,9 +11,10 @@ import { practiceEndpoints } from "./practice";
 import { reviewEndpoints } from "./review";
 import { shareEndpoints } from "./share";
 
+/** Native 08 B7: the one public read, the frozen snapshot of `/r/<code>` (its own test below). Everything else is private. */
 const P3 = [
   ...Object.values(reviewEndpoints),
-  ...Object.values(shareEndpoints),
+  ...Object.values(shareEndpoints).filter((e) => e.id !== "share.get"),
   ...Object.values(archiveEndpoints),
   ...Object.values(practiceEndpoints),
 ];
@@ -54,6 +55,15 @@ describe("P3 registry lint (task D6)", () => {
 });
 
 describe("A10 / A11 (share)", () => {
+  it("the public read by code (native 08 B7): the page's own cache times, one tag, 410 declared, no session codes", () => {
+    const get = getEndpoint("share.get");
+    assert.deepEqual([get.path, get.auth, get.cache], ["/api/share/{code}", "public", "public-static"]);
+    assert.deepEqual(get.publicStatic, { sMaxAge: 3_600, swr: 300, tags: ["shares"] });
+    const codes = expectedErrorCodes(get);
+    assert.ok(codes.includes("gone") && codes.includes("not_found"));
+    assert.ok(!codes.includes("unauthorized") && !codes.includes("subscription_required"));
+  });
+
   it("A10: member, POST under the review, 201, the idempotency and conflict errors declared", () => {
     const create = getEndpoint("share.create");
     assert.equal(create.path, "/api/review/{ref}/share");

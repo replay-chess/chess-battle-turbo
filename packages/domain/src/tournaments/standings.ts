@@ -205,10 +205,10 @@ export async function readMyState(db: SqlClient, slug: string, userId: bigint): 
   };
 }
 
-/** `MyTournamentState` of a state row; `inviteUrl` and `entitled` come from the caller (env and viewer). */
+/** `MyTournamentState` of a state row; `inviteUrl`, `accessCode` and `entitled` come from the caller (env and viewer). */
 export function myTournamentState(
   s: MyStateRow,
-  extra: { inviteUrl: string | null; entitled: boolean },
+  extra: { inviteUrl: string | null; accessCode: string | null; entitled: boolean },
 ): MyTournamentState {
   const showRow = s.participant && (s.status === "ACTIVE" || s.status === "COMPLETED");
   return {
@@ -221,6 +221,7 @@ export function myTournamentState(
     state: s.gameRef && s.participant ? "in_game" : s.participant ? "idle" : "not_participant",
     currentGameRef: s.participant ? s.gameRef : null,
     inviteUrl: extra.inviteUrl,
+    accessCode: extra.accessCode,
     entitled: extra.entitled,
   };
 }

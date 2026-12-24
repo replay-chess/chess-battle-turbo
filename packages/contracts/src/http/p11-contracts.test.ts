@@ -14,7 +14,7 @@ import {
 import { FeedbackRequest } from "./feedback";
 import { RETURN_TARGET_KINDS_WITH_BOARD, ReturnTarget, ReturnTargetKind, ReturnTargetQuery } from "./return-target";
 import { PublicSearchQuery, SearchQuery, SearchResponse, SEARCH_TYPES, normaliseSearchQ } from "./search";
-import { MaintenanceNoticeDetails, NoticeResponse, SystemNoticeV1 } from "./system";
+import { ClientUpgradeDetails, MaintenanceNoticeDetails, NoticeResponse, SystemNoticeV1 } from "./system";
 
 const KT_FEN = "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24";
 
@@ -190,6 +190,11 @@ describe("SystemNoticeV1 (§7.2, §12.1 notice)", () => {
     assert.ok(SystemNoticeV1.safeParse({ ...notice, statusUrl: "https://status.example.com" }).success);
     assert.ok(SystemNoticeV1.safeParse({ ...notice, startsAt: "2026-11-20T18:30:00+05:30", endsAt: "2026-11-20T19:30:00+05:30" }).success);
     assert.ok(NoticeResponse.safeParse({ notice: null }).success);
+    const none = { min: null, latest: null, storeUrl: null };
+    const ios = { min: "1.2.0", latest: "1.10.3", storeUrl: "https://apps.apple.com/app/id6480000001" };
+    assert.ok(NoticeResponse.safeParse({ notice: null, clients: { ios, android: none } }).success, "the native app versions (docs/native R10)");
+    assert.equal(NoticeResponse.safeParse({ notice: null, clients: { ios: { ...ios, min: "1.2" }, android: none } }).success, false);
+    assert.ok(ClientUpgradeDetails.safeParse({ minVersion: "1.2.0", storeUrl: null }).success);
   });
 
   it("refuses bad dates, an end before the start, an empty or unknown area, long text", () => {

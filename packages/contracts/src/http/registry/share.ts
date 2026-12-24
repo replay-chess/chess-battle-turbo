@@ -1,6 +1,6 @@
 import { defineEndpoint } from "../endpoint";
 import { ReviewRefParams } from "../review";
-import { ShareCodeParams, ShareCreateBody, ShareDTO, ShareUpdateBody } from "../share";
+import { SHARE_CDN_SWR_SEC, SHARE_REVALIDATE_SEC, SharedReviewData, ShareCodeParams, ShareCreateBody, ShareDTO, ShareUpdateBody } from "../share";
 
 /** `share-create` (A10): 5 / 60 s per user. The durable 20-per-day cap is counted from `shares` (plan §7.2, AP-11). */
 export const SHARE_CREATE_LIMIT = { bucket: "share-create", limit: 5, windowSec: 60, by: "user" } as const;
@@ -33,6 +33,24 @@ export const shareEndpoints = {
     errors: ["conflict", "idempotency_key_reused", "in_flight"],
     maxBodyBytes: 1_024,
     summary: "Creates (or reuses) a public link to the review of one of the viewer's games",
+  }),
+  /**
+   * Native 08 B7: the frozen snapshot behind `/r/<code>`, for a link that opens in an app. Public; the handler adds
+   * `share:<code>` to `Vercel-Cache-Tag`, which A11 purges. 404 unknown, 410 `gone` when
+   * revoked, expired or a shared position. Like SP-2 it is not in `noClerkApi`: PATCH and DELETE share the path and need Clerk.
+   */
+  get: defineEndpoint({
+    id: "share.get",
+    method: "GET",
+    path: "/api/share/{code}",
+    auth: "public",
+    class: "R1",
+    cache: "public-static",
+    publicStatic: { sMaxAge: SHARE_REVALIDATE_SEC, swr: SHARE_CDN_SWR_SEC, tags: ["shares"] },
+    params: ShareCodeParams,
+    response: SharedReviewData,
+    errors: ["gone"],
+    summary: "A shared review as anyone holding the link sees it",
   }),
   /**
    * A11 PATCH. The username toggle: the snapshot's names are recomputed and the image version bumps. `auth: "user"`,

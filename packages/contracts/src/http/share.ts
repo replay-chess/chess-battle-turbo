@@ -18,6 +18,8 @@ export const SHARE_PURGE_AFTER_DAYS = 7;
 export const SHARE_DAILY_CAP = 20;
 /** `/r/<code>` ISR revalidate, and the negative-cache window of an unknown code. */
 export const SHARE_REVALIDATE_SEC = 3_600;
+/** The CDN serves an expired copy of `GET /api/share/{code}` for at most this long while it refreshes. */
+export const SHARE_CDN_SWR_SEC = 300;
 /** Browser and social-cache TTL of a live share image (a CDN purge cannot reach them). */
 export const SHARE_IMAGE_MAX_AGE_SEC = 3_600;
 /** TTL of the generic card answered for a gone or unknown share. */
@@ -58,6 +60,61 @@ export type ShareDTO = z.infer<typeof ShareDTO>;
 // ── A11 `PATCH /api/share/[code]` → ShareDTO (imageVersion + 1); `DELETE /api/share/[code]` → 204 ──────────────
 export const ShareUpdateBody = z.object({ showUsername: z.boolean() }).strict();
 export type ShareUpdateBody = z.infer<typeof ShareUpdateBody>;
+
+// ── Native 08 B7 `GET /api/share/[code]`: the public review link as data (`/r/<code>` opened in an app) ─────────
+const SharedReviewPlayer = z.object({
+  /** Already masked: "Opponent" for a member opponent, "A Replay Chess player" for a sharer who hides their name. */
+  name: z.string().max(40),
+  rating: z.number().int().nullable(),
+  /** The sharer's side (not the person who opens the link). */
+  isYou: z.boolean(),
+  /** "2711?": the rating was provisional when the game started. */
+  provisional: z.boolean().optional(),
+});
+const Square = z.string().regex(/^[a-h][1-8]$/);
+
+/** The frozen snapshot (DB/src/json/share.ts ShareSnapshotV1; WEB/test/contracts/p03-share-drift.test.ts keeps them equal). */
+export const SharedReview = z.object({
+  v: z.literal(1),
+  kind: z.literal("review"),
+  players: z.object({ w: SharedReviewPlayer, b: SharedReviewPlayer }),
+  result: z.string().max(16),
+  endLabel: z.string().max(40),
+  tcLabel: z.string().max(24),
+  /** A date, never a time. */
+  playedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startFen: z.string().max(100),
+  /** Space-separated UCI and SAN moves from `startFen`. */
+  moves: z.string(),
+  san: z.string(),
+  /** One judgement code per ply, as in ReviewAnalysis. */
+  j: z.string(),
+  /** White's view, one per position, as in ReviewAnalysis. */
+  evals: z.array(z.number().int()),
+  accuracy: z.object({ you: z.number().nullable(), opp: z.number().nullable() }),
+  moment: z
+    .object({
+      ply: z.number().int().min(0),
+      playedSan: z.string().max(10),
+      bestSan: z.string().max(10),
+      judgement: z.number().int().min(1).max(12),
+      caption: z.string().max(200),
+      arrow: z.tuple([Square, Square]),
+    })
+    .nullable(),
+  summary: z.array(z.string().max(400)).max(4),
+  gradingVersion: z.number().int().min(1),
+});
+export type SharedReview = z.infer<typeof SharedReview>;
+
+export const SharedReviewData = z.object({
+  code: ShareCode,
+  url: z.url(),
+  imageUrl: z.url(),
+  expiresAt: IsoDateTime.nullable(),
+  review: SharedReview,
+});
+export type SharedReviewData = z.infer<typeof SharedReviewData>;
 
 // ── Paths and cache tags (one spelling for the routes, the page, the image route and the purge) ────────────────
 /** The ISR / data-cache tag and the `Vercel-Cache-Tag` of a share. */

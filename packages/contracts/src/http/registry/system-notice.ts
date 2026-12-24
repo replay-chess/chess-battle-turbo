@@ -18,6 +18,6 @@ export const systemNoticeEndpoints = {
     cache: "public-static",
     publicStatic: { sMaxAge: 30, swr: 60, tags: ["system-notice"] },
     response: NoticeResponse,
-    summary: "The current maintenance notice, or null",
+    summary: "The current maintenance notice (or null) and the native app versions served",
   }),
 } as const;

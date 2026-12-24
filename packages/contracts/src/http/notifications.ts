@@ -4,7 +4,7 @@
 // Registry entries: registry/account.ts.
 import { z } from "zod";
 import { IsoDateTime, Ref } from "./common";
-import { NOTIFICATION_KINDS, PUSH_PLATFORMS, UNSUBSCRIBE_KINDS } from "./notifications.plain";
+import { APNS_ENVS, NOTIFICATION_KINDS, PUSH_PLATFORMS, UNSUBSCRIBE_KINDS, WEB_PUSH_PLATFORMS } from "./notifications.plain";
 
 export * from "./notifications.plain";
 
@@ -22,7 +22,7 @@ const HttpsUrl = z
 export const PushSubscriptionBody = z.strictObject({
   endpoint: HttpsUrl,
   keys: z.strictObject({ p256dh: z.string().min(1).max(120), auth: z.string().min(1).max(40) }),
-  platform: PushPlatform,
+  platform: z.enum(WEB_PUSH_PLATFORMS),
   userAgent: z.string().max(200).optional(),
   oldEndpoint: HttpsUrl.optional(),
 });
@@ -49,6 +49,42 @@ export type PushSubscriptionList = z.infer<typeof PushSubscriptionList>;
 
 export const PushSubscriptionParams = z.object({ id: Ref });
 export type PushSubscriptionParams = z.infer<typeof PushSubscriptionParams>;
+
+// ── Native apps (docs/native R9): `POST` and `DELETE /api/me/push-devices` ─────────────────────────────────────────
+const NativeAppId = z.string().min(3).max(120).regex(/^[A-Za-z0-9._-]+$/);
+const NativeAppVersion = z.string().min(1).max(20).regex(/^[0-9A-Za-z.+() -]+$/);
+/** The install's own id: a UUID the app makes on its first launch and keeps (Keychain / encrypted preferences). */
+export const PushDeviceId = z.uuid().toLowerCase();
+
+/**
+ * `POST /api/me/push-devices`: this install's APNs or FCM token. One row per install: a new token of the same
+ * `deviceId` replaces the old one, and the device moves to whoever is signed in on it. `appId` (bundle id or
+ * applicationId) must be one the server knows. iOS debug builds send `apnsEnv: "sandbox"`, TestFlight and the App
+ * Store `"production"`. 201 `PushSubscriptionCreated`; the row is listed, tested and deleted like a browser's.
+ */
+export const PushDeviceBody = z.discriminatedUnion("transport", [
+  z.strictObject({
+    transport: z.literal("apns"),
+    /** The device token as lower-case hex. */
+    token: z.string().regex(/^[0-9a-f]{64,200}$/),
+    apnsEnv: z.enum(APNS_ENVS),
+    appId: NativeAppId,
+    deviceId: PushDeviceId,
+    appVersion: NativeAppVersion,
+  }),
+  z.strictObject({
+    transport: z.literal("fcm"),
+    token: z.string().min(32).max(1_000).regex(/^[A-Za-z0-9_:-]+$/),
+    appId: NativeAppId,
+    deviceId: PushDeviceId,
+    appVersion: NativeAppVersion,
+  }),
+]);
+export type PushDeviceBody = z.infer<typeof PushDeviceBody>;
+
+/** `DELETE /api/me/push-devices?deviceId=` (sign-out, or the person turned notifications off): 204, also when none. */
+export const PushDeviceDeleteQuery = z.object({ deviceId: PushDeviceId });
+export type PushDeviceDeleteQuery = z.infer<typeof PushDeviceDeleteQuery>;
 
 /** ME-10b 202. */
 export const PushTestData = z.object({ notificationId: Ref });

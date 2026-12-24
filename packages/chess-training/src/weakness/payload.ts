@@ -4,7 +4,7 @@
 // fields are never stored (§6.3): status, progress, updating, inBank, rating, weekPlan, matchable, slug, lesson,
 // version, seenVersion. Every label is formatted here, in the member's zone.
 import type { WeaknessLesson, WeaknessPayload, WeaknessRow, WeekPlanRow } from "@repo/contracts/http/weakness";
-import { themeLabel, weaknessLabel, TIME_PRESSURE_THEME } from "../themes";
+import { themeLabel, weaknessLabel, weaknessNoun, TIME_PRESSURE_THEME } from "../themes";
 import { clockAriaLabel, clockSentence, phaseSentence } from "./breakdown";
 import { ALGO_VERSION, GAMES_REQUIRED, PRELIMINARY_FROM, WEEK_PLAN_DRILL_SIZE, WEEK_PLAN_PUZZLES } from "./constants";
 import { weaknessMatchTheme } from "./drill";
@@ -87,6 +87,7 @@ function rowOf(r: WeaknessMetricsRow, i: number, input: PayloadInput, listMode: 
     // The taxonomy's label at read (as the preliminary rows already do), so a label fix reaches stored snapshots
     // (FIX-4, D-P6-FIX4-9); the stored label is the same function's output at compute time.
     label: weaknessLabel(r.pattern) || r.label,
+    noun: weaknessNoun(r.pattern),
     unit: r.unit,
     you: Math.min(100, round1(r.you)),
     band: listMode === "most_frequent" || r.band === null ? null : Math.min(100, round1(r.band)),

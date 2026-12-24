@@ -60,10 +60,20 @@ export const LessonEvent = z.discriminatedUnion("type", [
 ]);
 export type LessonEvent = z.infer<typeof LessonEvent>;
 
+/** Where a lesson was opened from (D8-11). `LESSON_FROM` of @repo/analytics; p08-learn-drift.test.ts keeps them equal. */
+export const LESSON_ENTRIES = ["legend", "guide", "train", "plan", "home", "summary", "bank", "weakness"] as const;
+export const LessonEntry = z.enum(LESSON_ENTRIES);
+export type LessonEntry = z.infer<typeof LessonEntry>;
+
 export const LessonProgressBody = z.strictObject({
   runId: z.uuid(),
   /** Ordered by seq; the server sorts defensively. */
   events: z.array(LessonEvent).min(1).max(LESSON_EVENTS_MAX),
+  /**
+   * Native N4: the entry the lesson was opened from; it decides `next` ("legend" follows the legend's own order, any
+   * other the learning path). Without it the server reads `?from=` of the web player's Referer, which an app never sends.
+   */
+  from: LessonEntry.optional(),
 });
 export type LessonProgressBody = z.infer<typeof LessonProgressBody>;
 
@@ -130,39 +140,77 @@ export const OpeningDrill = z.object({
 });
 export type OpeningDrill = z.infer<typeof OpeningDrill>;
 
+export const LessonStepPayload = z.object({
+  ply: z.number().int().min(0),
+  san: z.string().max(10),
+  uci: z.string().max(5),
+  /** The position after the move. */
+  fen: z.string().max(100),
+  narration: z.string().max(600).nullable(),
+  checkpoint: z
+    .object({
+      prompt: z.string().max(300),
+      hint: z.string().max(300),
+      correctText: z.string().max(400),
+      /** "best" | "brilliant" | "great_find": an open set. */
+      badge: z.string().max(32),
+      /** UCI moves accepted beside the legend's own. */
+      alsoAccept: z.array(z.string().max(5)),
+    })
+    .nullable(),
+});
+export type LessonStepPayload = z.infer<typeof LessonStepPayload>;
+
 /**
  * `getLessonPayload(slug)` (plan §8.6), about 6 KB for the Opera Game, shipped whole to the member's player (D8-14:
- * lesson content, including the legend's moves, is not a spoiler).
+ * lesson content, including the legend's moves, is not a spoiler). The web player gets it as an RSC prop, the apps from
+ * `GET /api/learn/lessons/{slug}`.
  */
-export type LessonPayload = {
-  slug: string;
-  title: string;
-  idea: string;
-  legend: { slug: string; short: string; name: string };
-  event: string;
-  year: number;
-  whiteName: string;
-  blackName: string;
-  legendColor: "w" | "b";
+export const LessonPayload = z.object({
+  slug: Slug,
+  title: z.string().max(80),
+  idea: z.string().max(120),
+  legend: z.object({ slug: Slug, short: z.string().max(20), name: z.string() }),
+  event: z.string().max(80),
+  year: z.number().int(),
+  whiteName: z.string().max(40),
+  blackName: z.string().max(40),
+  legendColor: Color,
   /** = legendColor. */
-  orient: "w" | "b";
-  startPly: number;
-  endPly: number;
-  startFen: string;
-  steps: {
-    ply: number;
-    san: string;
-    uci: string;
-    fen: string;
-    narration: string | null;
-    checkpoint: null | { prompt: string; hint: string; correctText: string; badge: string; alsoAccept: string[] };
-  }[];
-  intro: string;
-  story: string;
-  outro: string;
-  durationSec: number;
-  contentVersion: number;
+  orient: Color,
+  startPly: z.number().int().min(0),
+  endPly: z.number().int().min(0),
+  startFen: z.string().max(100),
+  /** One per ply in (startPly, endPly]. */
+  steps: z.array(LessonStepPayload),
+  intro: z.string(),
+  story: z.string(),
+  outro: z.string(),
+  durationSec: z.number().int().min(0),
+  contentVersion: z.number().int().min(1),
   /** "lesson 2 of 5": `order` counts this lesson among the legend's published lessons. */
-  legendIndex: { order: number; total: number };
-  playItOut: { positionSlug: string; fromMove: number } | null;
-};
+  legendIndex: z.object({ order: z.number().int().min(0), total: z.number().int().min(0) }),
+  playItOut: z.object({ positionSlug: Slug, fromMove: z.number().int().min(1) }).nullable(),
+});
+export type LessonPayload = z.infer<typeof LessonPayload>;
+
+// ── Native N3 `GET /api/learn/lessons/{slug}` ───────────────────────────────────────────────────────────────────
+
+/** The member's saved progress in one lesson (the web player's resume point and the complete screen's stars). */
+export const LessonProgressState = z.object({
+  status: LessonStatusWire,
+  /** The last position reached in the current run; null when it completed or never moved. */
+  lastPly: z.number().int().nullable(),
+  /** The content version that run was played on; it is stale when it differs from the lesson's `contentVersion`. */
+  contentVersion: z.number().int().min(1),
+  bestStars: Stars,
+  lastStars: Stars,
+  attempts: z.number().int().nonnegative(),
+  /** The current run's answers, by checkpoint ply. */
+  checkpoints: z.record(z.string(), CheckpointResult),
+});
+export type LessonProgressState = z.infer<typeof LessonProgressState>;
+
+/** `progress` is null for a lesson the member never started. */
+export const LessonDetail = z.object({ lesson: LessonPayload, progress: LessonProgressState.nullable() });
+export type LessonDetail = z.infer<typeof LessonDetail>;

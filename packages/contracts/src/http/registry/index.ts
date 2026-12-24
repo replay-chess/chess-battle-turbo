@@ -8,9 +8,11 @@ import { billingEndpoints } from "./billing";
 import { catalogEndpoints } from "./catalog";
 import { coachEndpoints } from "./coach";
 import { gamesEndpoints } from "./games";
+import { helpEndpoints } from "./help";
 import { homeEndpoints } from "./home";
 import { importEndpoints } from "./import";
 import { learnEndpoints } from "./learn";
+import { legalEndpoints } from "./legal";
 import { meEndpoints } from "./me";
 import { onboardingEndpoints } from "./onboarding";
 import { playEndpoints } from "./play";
@@ -39,6 +41,7 @@ export { billingEndpoints, catalogEndpoints, gamesEndpoints, meEndpoints, realti
 export { reviewEndpoints };
 export { archiveEndpoints, practiceEndpoints, shareEndpoints };
 export { accountsEndpoints, activationEndpoints, importEndpoints, onboardingEndpoints };
+export { helpEndpoints, legalEndpoints };
 export { homeEndpoints, reportsEndpoints, trainEndpoints };
 export { coachEndpoints };
 export { learnEndpoints };
@@ -56,9 +59,11 @@ export const REGISTRY_AREAS = {
   catalog: catalogEndpoints,
   coach: coachEndpoints,
   games: gamesEndpoints,
+  help: helpEndpoints,
   home: homeEndpoints,
   import: importEndpoints,
   learn: learnEndpoints,
+  legal: legalEndpoints,
   me: meEndpoints,
   onboarding: onboardingEndpoints,
   play: playEndpoints,

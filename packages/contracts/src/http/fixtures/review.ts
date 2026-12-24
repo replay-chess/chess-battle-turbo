@@ -370,7 +370,7 @@ function cleanReview(): ReviewDTO {
 /** A ReviewDTO in one state (`terminal` = failed with no retry left; `clean` = the CLEAN game, done). */
 export function reviewFixture(state: ReviewFixtureState = "done", options: { shared?: boolean } = {}): ReviewDTO {
   const dto = state === "clean" ? cleanReview() : gameReview(state);
-  if (options.shared) dto.share = { code: FIXTURE_SHARE_CODE, url: `${FIXTURE_SITE_URL}/r/${FIXTURE_SHARE_CODE}`, expiresAt: "2026-12-09T18:50:00.000Z", showUsername: true };
+  if (options.shared) dto.share = { code: FIXTURE_SHARE_CODE, url: `${FIXTURE_SITE_URL}/r/${FIXTURE_SHARE_CODE}`, imageUrl: `${FIXTURE_SITE_URL}/r/${FIXTURE_SHARE_CODE}/og?v=1`, expiresAt: "2026-12-09T18:50:00.000Z", showUsername: true };
   return dto;
 }
 

@@ -4,6 +4,7 @@
 // The registry entry lives in registry/reports.ts.
 import { z } from "zod";
 import { FenLoose, Ref } from "./common";
+import { ShareCode } from "./share";
 
 /** P5's targets. The DB enum `ReportTarget` already holds P10's values, so P10 needs no `ADD VALUE`. */
 export const REPORT_TARGETS = ["mistake", "puzzle"] as const;
@@ -66,11 +67,45 @@ export const GameReportBody = z.strictObject({
 });
 export type GameReportBody = z.infer<typeof GameReportBody>;
 
+/** Reasons for a coach answer (stored as the DB `ReportReason` ABUSE, TEXT_WRONG and OTHER). */
+export const COACH_ANSWER_REPORT_REASONS = ["offensive", "wrong", "other"] as const;
+
+/** One of the viewer's own coach answers (`targetRef` = the coach message's ref; docs/native R16, 12 §8 item 1). */
+export const CoachAnswerReportBody = z.strictObject({
+  targetType: z.literal("coach_answer"),
+  targetRef: Ref,
+  reason: z.enum(COACH_ANSWER_REPORT_REASONS),
+  note: z.string().max(REPORT_NOTE_MAX).refine(noControl, { message: "No control characters" }).optional(),
+});
+export type CoachAnswerReportBody = z.infer<typeof CoachAnswerReportBody>;
+
+/** Reasons for a shared position: its note or the name it shows (the DB `ReportReason` in upper case). */
+export const SHARED_POSITION_REPORT_REASONS = ["abuse", "inappropriate_name", "other"] as const;
+
+/**
+ * A position another player shares at `/s/<code>` (`targetRef` = the share code; docs/native/BACKEND-COMPLIANCE.md C14).
+ * The server knows who shared it, also when the page hides the name. Signed out there is no report endpoint: the page
+ * and the apps open a mail to the support address instead.
+ */
+export const SharedPositionReportBody = z.strictObject({
+  targetType: z.literal("shared_position"),
+  targetRef: ShareCode,
+  reason: z.enum(SHARED_POSITION_REPORT_REASONS),
+  note: z.string().max(REPORT_NOTE_MAX).refine(noControl, { message: "No control characters" }).optional(),
+});
+export type SharedPositionReportBody = z.infer<typeof SharedPositionReportBody>;
+
 /**
  * SYS-6 body: a discriminated union on `targetType`. P5's `mistake` / `puzzle` branch is `ContentReportBody`
- * (one schema, two literal values), P10 adds `user` and `game`.
+ * (one schema, two literal values), P10 adds `user` and `game`, the native apps `coach_answer` and `shared_position`.
  */
-export const ReportBody = z.discriminatedUnion("targetType", [ContentReportBody, UserReportBody, GameReportBody]);
+export const ReportBody = z.discriminatedUnion("targetType", [
+  ContentReportBody,
+  UserReportBody,
+  GameReportBody,
+  CoachAnswerReportBody,
+  SharedPositionReportBody,
+]);
 export type ReportBody = z.infer<typeof ReportBody>;
 /** True for P5's branch. */
 export function isContentReport(body: ReportBody): body is ContentReportBody {

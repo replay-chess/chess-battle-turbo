@@ -3,7 +3,7 @@
 // payload, not from here; `import_running` is `import !== null`; `loading` is the page's loading.tsx.
 // Every label is formatted on the server in the viewer's zone.
 import { z } from "zod";
-import { Color, FenLoose, Ref } from "./common";
+import { Color, FenLoose, IsoDateTime, Ref } from "./common";
 import { ItemKey, LastMove, NextBatch } from "./train";
 
 export const HOME_RECENT_MAX = 8;
@@ -116,6 +116,8 @@ export const HomeRatingLabel = z.object({
 export type HomeRatingLabel = z.infer<typeof HomeRatingLabel>;
 
 export const HomeData = z.object({
+  /** The server's clock at this answer (native 07 §18.1). */
+  serverNow: IsoDateTime.optional(),
   state: z.enum(["populated", "new_user"]),
   greeting: z.object({ part: z.enum(["morning", "afternoon", "evening"]), name: z.string().max(40) }),
   stats: z.object({

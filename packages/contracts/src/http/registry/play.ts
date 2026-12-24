@@ -10,6 +10,7 @@ import {
   ChallengePublic,
   PLAY_WRITE_LIMIT,
 } from "../challenges";
+import { LegendResumeData, LegendResumeParams, PlayHubData } from "../play-hub";
 import {
   POSITION_SHARE_CDN_MAX_AGE_SEC,
   POSITION_SHARE_CDN_SWR_SEC,
@@ -37,6 +38,31 @@ import { PREFS_WRITE_LIMIT, PrefsData, PrefsPatchBody } from "../preferences";
  * reasons `challenge_daily_limit` / `share_daily_limit` (codes.ts).
  */
 export const playEndpoints = {
+  /** Native 10 B1: the hub's first paint as data (`/play` renders the same loader). 404 while `play-hub-v3` is off. */
+  hub: defineEndpoint({
+    id: "play.hub",
+    method: "GET",
+    path: "/api/play/hub",
+    auth: "member",
+    class: "R1",
+    cache: "no-store",
+    response: PlayHubData,
+    errors: ["not_found"],
+    summary: "The Play hub: legend positions, ratings and the viewer's open game",
+  }),
+  /** Native 10 B2: what `/play/legend/<slug>` looks up before it starts a game. 404 unknown position or `learn-v3` off. */
+  legendResume: defineEndpoint({
+    id: "play.legend.resume",
+    method: "GET",
+    path: "/api/play/legend/{slug}/resume",
+    auth: "member",
+    class: "R1",
+    cache: "no-store",
+    params: LegendResumeParams,
+    response: LegendResumeData,
+    errors: ["not_found"],
+    summary: "The viewer's unfinished practice game of a legend position",
+  }),
   /** CHL-1. 201 a new open link; the 6th open link auto-cancels the oldest. Requires an Idempotency-Key (UUID v4). */
   challengeCreate: defineEndpoint({
     id: "challenges.create",
@@ -165,7 +191,7 @@ export const playEndpoints = {
     errors: ["forbidden"],
     summary: "Stops sharing a position",
   }),
-  /** ME-3a. `ETag: "<prefsVersion>"`, 304 on a match; zod defaults when the member has no row yet. */
+  /** ME-3a. `ETag: "<viewer ref>-<prefsVersion>"`, 304 on a match; zod defaults when the member has no row yet. */
   prefsGet: defineEndpoint({
     id: "me.preferences.get",
     method: "GET",

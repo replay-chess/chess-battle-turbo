@@ -12,7 +12,8 @@ export const CONSENT_COOKIE_MAX_AGE_SEC = 31_536_000;
 /** Body limit of PUT /api/consent. */
 export const CONSENT_MAX_BODY_BYTES = 1024;
 
-export const ConsentSource = z.enum(["banner", "settings"]);
+/** Where the choice was made: the web banner, a settings page, or the native apps (docs/native). */
+export const ConsentSource = z.enum(["banner", "settings", "app"]);
 export type ConsentSource = z.infer<typeof ConsentSource>;
 
 export const ConsentMethod = z.enum(["accept_all", "reject", "save"]);

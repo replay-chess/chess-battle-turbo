@@ -3,6 +3,7 @@ import {
   DrillCompleteBody,
   DrillCompleteOut,
   LESSON_PROGRESS_MAX_BODY_BYTES,
+  LessonDetail,
   LessonProgressBody,
   LessonProgressOut,
   LessonProgressQuery,
@@ -13,8 +14,8 @@ import {
 import { TRAIN_WRITE_LIMIT } from "../train";
 
 /**
- * Phase-08 plan §7.3 LRN-1–3 (P8b). Every route is `auth: "member"` and `no-store`, takes `ctx.now`, and answers
- * `404 not_found` (all three, also while `learn-v3` is off, IC §0.7). Writes share P5's `train-write` bucket
+ * Phase-08 plan §7.3 LRN-1–3 (P8b) and native N3. Every route is `auth: "member"` and `no-store`, takes `ctx.now`, and
+ * answers `404 not_found` (all of them, also while `learn-v3` is off, IC §0.7). Writes share P5's `train-write` bucket
  * (`TRAIN_WRITE_LIMIT`, burst). Handlers: WEB/app/api/learn/** (WP-7: LRN-1/2, WP-8: LRN-3).
  */
 export const learnEndpoints = {
@@ -30,6 +31,22 @@ export const learnEndpoints = {
     response: LessonProgressSummary,
     errors: ["not_found"],
     summary: "The viewer's lesson progress for one legend or all legends",
+  }),
+  /**
+   * Native N3: the whole lesson and the member's progress in it, as `/learn/lessons/<slug>` renders them. 404 for an
+   * unknown or unpublished lesson.
+   */
+  lesson: defineEndpoint({
+    id: "learn.lessons.get",
+    method: "GET",
+    path: "/api/learn/lessons/{slug}",
+    auth: "member",
+    class: "R1",
+    cache: "no-store",
+    params: LessonSlugParams,
+    response: LessonDetail,
+    errors: ["not_found"],
+    summary: "One lesson with its steps and the viewer's progress in it",
   }),
   /**
    * LRN-2. Natural idempotency (runId + lastSeq, D8-4); beacon-capable (`text/plain` JSON, ≤ 8 KB). 409

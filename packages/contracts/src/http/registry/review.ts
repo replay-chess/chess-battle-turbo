@@ -17,6 +17,7 @@ import {
   ProgressBody,
   RetryBody,
   RetryResponse,
+  ReviewCompleteView,
   ReviewDTO,
   ReviewRefParams,
   ReviewStatusDTO,
@@ -153,6 +154,23 @@ export const reviewEndpoints = {
     errors: ["conflict"],
     maxBodyBytes: 1_024,
     summary: "Marks the review walkthrough complete",
+  }),
+  /**
+   * Native 08 B1: the Review Complete page as data. The reader gate of A1 (a member, or a lapsed member with
+   * `review-lapsed-read`); 404 not a player; 409 `analysis_not_done` before the review exists. It writes nothing: A7
+   * records Finish Review.
+   */
+  completeView: defineEndpoint({
+    id: "review.completeView",
+    method: "GET",
+    path: "/api/review/{ref}/complete",
+    auth: "user",
+    class: "R1",
+    cache: "private-etag",
+    params: ReviewRefParams,
+    response: ReviewCompleteView,
+    errors: ["subscription_required", "conflict"],
+    summary: "The Review Complete screen of one game",
   }),
   /** A8. The annotated PGN as a download (`private, no-store`, attachment). */
   pgn: defineEndpoint({

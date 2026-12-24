@@ -2,7 +2,7 @@
 // §8.16). Messages and patterns come from ./profile.rules.ts (zod-free), so the `/profile/edit` form validates with
 // the same rules without zod in its bundle. Registry entries: registry/account.ts.
 import { z } from "zod";
-import { IsoDateTime, Ref } from "./common";
+import { CursorParam, IsoDateTime, Limit, Ref } from "./common";
 import { ReplayUsername } from "./players";
 import {
   AVATAR_KEY_RE,
@@ -98,6 +98,24 @@ export const BlockBody = z.strictObject({ username: ReplayUsername });
 export type BlockBody = z.infer<typeof BlockBody>;
 export const BlockData = z.object({ username: ReplayUsername, blockedAt: IsoDateTime });
 export type BlockData = z.infer<typeof BlockData>;
+/** `GET /api/me/blocks` (docs/native, 11-profile-settings-onboarding.md B5): newest first, `meta.nextCursor`. */
+export const BLOCK_LIST_PAGE = { defaultLimit: 20, maxLimit: 50 } as const;
+export const BlockListQuery = z.object({
+  cursor: CursorParam,
+  limit: Limit(BLOCK_LIST_PAGE.defaultLimit, BLOCK_LIST_PAGE.maxLimit),
+});
+export type BlockListQuery = z.infer<typeof BlockListQuery>;
+export const BlockListItem = z.object({
+  /** Null for a player without a handle (an account from before handles, or one being deleted). */
+  username: ReplayUsername.nullable(),
+  displayName: z.string().max(120),
+  avatarUrl: z.string().max(500).nullable(),
+  initials: z.string().max(2),
+  blockedAt: IsoDateTime,
+});
+export type BlockListItem = z.infer<typeof BlockListItem>;
+export const BlockListData = z.array(BlockListItem);
+export type BlockListData = z.infer<typeof BlockListData>;
 export const BlockParams = z.object({ username: ReplayUsername });
 export type BlockParams = z.infer<typeof BlockParams>;
 

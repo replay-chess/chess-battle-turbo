@@ -87,6 +87,8 @@ export interface StepFacts {
   source: DeletionSource;
   subscriptionId: string | null;
   subscriptionStatus: string | null;
+  /** The App Store or Google Play bills the subscription: there is nothing we can cancel. */
+  storeManaged?: boolean;
   /** The member's row holds a billing provider customer (deleted by `billing_customer_delete`). */
   hasBillingCustomer: boolean;
   /** A third-party token to revoke (P4 keeps none today, so this is false and the step is skipped). */
@@ -101,10 +103,11 @@ function step(status: StepStatus): StepState {
 
 /**
  * §8.12 2b: `clerk` skips `clerk_delete` (Clerk already deleted the user); no live subscription skips the cancel; no
- * billing customer skips its delete (a lifetime buyer has nothing to cancel but still has a customer to delete).
+ * billing customer skips its delete (a lifetime buyer has nothing to cancel but still has a customer to delete). A
+ * subscription the App Store or Google Play bills is never cancelled here: only the buyer can, and the apps say so first.
  */
 export function initialPurgeSteps(f: StepFacts): PurgeSteps {
-  const liveSubscription = !!f.subscriptionId && !TERMINAL.has(f.subscriptionStatus ?? "");
+  const liveSubscription = !!f.subscriptionId && !f.storeManaged && !TERMINAL.has(f.subscriptionStatus ?? "");
   return {
     billing_cancel: step(liveSubscription ? "pending" : "skipped"),
     billing_customer_delete: step(f.hasBillingCustomer ? "pending" : "skipped"),
@@ -285,6 +288,9 @@ export const DELETION_TRANSACTION: readonly PlannedStatement[] = [
       `AND (g."whitePlayerId" IS NULL OR g."whitePlayerId" = $1) AND (g."blackPlayerId" IS NULL OR g."blackPlayerId" = $1)`,
   },
   { id: "shares", phase: "d", sql: `DELETE FROM shares WHERE "ownerId" = $1` },
+  // App Store and Google Play purchases stay as billing records without the member, and are released: the buyer still owns
+  // them at the store, so an account that presents one later may use it. The service adds the member's store token.
+  { id: "store_purchases_release", phase: "d", sql: null },
   {
     id: "open_participations_count",
     phase: "d",

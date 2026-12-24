@@ -77,6 +77,8 @@ export const coachEndpoints = {
    * row is inserted before any model call); one answer in flight per member (409 `in_flight`); analysis not done → 409
    * `conflict {reason: "analysis_not_done"}`; an illegal `whatIfUci` → 422 `illegal_moves`; a fair-use cap → 429
    * `fair_use_limit`; the burst bucket → 429 `rate_limited`. A tripped breaker is a stream with `fallback{paused}`.
+   * The native apps: 403 `forbidden {reason: "ai_permission_required", version}` until `prefs.ai` is `allowed`
+   * (docs/native R16; CO-4 too; every client with COACH_AI_PERMISSION=everyone).
    */
   ask: defineEndpoint({
     id: "coach.messages.create",
@@ -88,7 +90,7 @@ export const coachEndpoints = {
     rateLimit: COACH_BURST_LIMIT,
     body: CoachAsk,
     response: CoachStreamEvent,
-    errors: ["not_found", "conflict", "in_flight", "illegal_moves", "fair_use_limit", "unavailable"],
+    errors: ["not_found", "forbidden", "conflict", "in_flight", "illegal_moves", "fair_use_limit", "unavailable"],
     maxBodyBytes: COACH_ASK_MAX_BODY_BYTES,
     summary: "Asks the coach a question and streams the verified answer (SSE)",
   }),
@@ -108,7 +110,7 @@ export const coachEndpoints = {
     params: CoachRefParams,
     body: CoachRetryBody,
     response: CoachStreamEvent,
-    errors: ["conflict", "in_flight", "fair_use_limit", "unavailable"],
+    errors: ["forbidden", "conflict", "in_flight", "fair_use_limit", "unavailable"],
     maxBodyBytes: 1_024,
     summary: "Regenerates a failed, fallback or stopped coach answer (SSE)",
   }),

@@ -1,5 +1,5 @@
 // Profile, settings, notifications, account and membership events (phase-10 plan §10.1): every event registered once
-// with a closed property set (extra keys refused), the "S" events consent-exempt and nothing else, no free-text or
+// with a closed property set (extra keys refused), the "S" events classified as server events, no free-text or
 // personal property anywhere (PII walk over realistic payloads), and the enums it repeats equal the wire contracts.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -7,7 +7,7 @@ import { CANCEL_FEEDBACK_VALUES, MEMBERSHIP_VIEW_STATES } from "../../../contrac
 import { CHANNEL_KEYS, NOTIFICATION_KINDS, NOTIF_PROMPT_ENTRIES, REMINDER_TIMES } from "../../../contracts/src/http/notifications.plain";
 import { TIME_CLASS_SLUGS } from "../../../contracts/src/http/p04-plain";
 import { PROFILE_FIELDS } from "../../../contracts/src/socket/user";
-import { CONSENT_EXEMPT, EVENTS, parseEvent } from "../index";
+import { CONSENT_EXEMPT, EVENTS, SERVER_EVENTS, parseEvent } from "../index";
 import { FORBIDDEN_PROPERTY_NAMES, findPii } from "../pii";
 import {
   ACCOUNT_MEMBER_STATES,
@@ -147,9 +147,11 @@ describe("account events (phase-10 §10.1)", () => {
     for (const name of [...CLIENT, ...SERVER]) assert.ok(name in EVENTS, name);
   });
 
-  it("server events are consent-exempt; client events are not", () => {
-    for (const name of SERVER) assert.equal(CONSENT_EXEMPT.has(name), true, name);
-    for (const name of CLIENT) assert.equal(CONSENT_EXEMPT.has(name), false, name);
+  it("server events are classified as such; only delivery, billing health and deletion go out without consent", () => {
+    for (const name of SERVER) assert.equal(SERVER_EVENTS.has(name), true, name);
+    for (const name of CLIENT) assert.equal(SERVER_EVENTS.has(name), false, name);
+    const exempt = [...SERVER, ...CLIENT].filter((name) => CONSENT_EXEMPT.has(name)).sort();
+    assert.deepEqual(exempt, ["account_delete_completed", "account_delete_failed", "billing_degraded", "notification_failed", "notification_sent"]);
   });
 
   it("every sample parses through the registry; an extra key is refused", () => {

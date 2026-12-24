@@ -3,8 +3,11 @@ import {
   ACCOUNT_LINK_LIMIT,
   ACCOUNT_LOOKUP_LIMITS,
   ACCOUNT_SETTINGS_LIMIT,
+  AccountPreviewData,
+  AccountPreviewQuery,
   AccountsData,
   LichessCallbackQuery,
+  LichessExchangeBody,
   LichessStartQuery,
   LinkChessComBody,
   LinkData,
@@ -55,6 +58,24 @@ export const accountsEndpoints = {
     maxBodyBytes: 1_024,
     summary: "Looks up a Chess.com profile and its ratings",
   }),
+  /**
+   * Native 11 B3: the Confirm step (the profile card and the newest rated games). Shares ACC-2's limits and cached
+   * lookup. 404 `not_found` for an unknown handle, or with no Lichess link; 409 `linked_elsewhere` as ACC-2.
+   */
+  preview: defineEndpoint({
+    id: "accounts.preview",
+    method: "GET",
+    path: "/api/accounts/{provider}/preview",
+    auth: "user",
+    class: "X",
+    cache: "no-store",
+    rateLimit: [...ACCOUNT_LOOKUP_LIMITS],
+    params: ProviderParams,
+    query: AccountPreviewQuery,
+    response: AccountPreviewData,
+    errors: ["not_found", "conflict", "upstream_unavailable", "maintenance"],
+    summary: "The account an import would use, with its newest rated games",
+  }),
   /** ACC-3. Idempotency-Key required (scope `link-chesscom`); 201 new link, 200 the same account again. */
   linkChessCom: defineEndpoint({
     id: "accounts.chesscom.link",
@@ -98,6 +119,26 @@ export const accountsEndpoints = {
     status: 302,
     sideEffects: ["oauth_link"],
     summary: "Completes the Lichess OAuth link (redirect)",
+  }),
+  /**
+   * The native apps' half of OAU-2 (docs/native R8): the code of the app's own PKCE flow. Idempotency-Key required; 201
+   * a new link, 200 the same account again. 409 `linked_elsewhere` / `already_linked`; a code Lichess refuses, or
+   * Lichess being down → 502 `upstream_unavailable`. The token is revoked before the answer goes out.
+   */
+  lichessExchange: defineEndpoint({
+    id: "accounts.lichess.exchange",
+    method: "POST",
+    path: "/api/accounts/lichess/exchange",
+    auth: "user",
+    class: "X",
+    cache: "no-store",
+    rateLimit: ACCOUNT_LINK_LIMIT,
+    body: LichessExchangeBody,
+    response: LinkData,
+    status: 201,
+    errors: ["conflict", "upstream_unavailable", "idempotency_key_reused", "maintenance"],
+    maxBodyBytes: 2_048,
+    summary: "Links a Lichess account from the native apps (PKCE code exchange)",
   }),
   /** ACC-4. Member. 202 with the queued run; 409 `sync_running`; 429 from the scoped limit or `nextAllowedSyncAt`. */
   sync: defineEndpoint({

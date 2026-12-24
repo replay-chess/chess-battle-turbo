@@ -23,6 +23,8 @@ const P10_ROWS: Row[] = [
   ["GET", "/api/me/rating-history", "user", "private-etag", []],
   ["GET", "/api/me/stats", "user", "private-etag", []],
   ["GET", "/api/me/milestones", "user", "private-etag", []],
+  // Native 11 B4: the viewer's own profile page.
+  ["GET", "/api/me/profile/overview", "user", "private-etag", []],
   ["GET", "/api/me/profile", "user", "no-store", []],
   ["PATCH", "/api/me/profile", "user", "no-store", ["profile-write"]],
   ["POST", "/api/me/avatar/upload-url", "user", "no-store", ["avatar"]],
@@ -32,6 +34,10 @@ const P10_ROWS: Row[] = [
   ["POST", "/api/me/push-subscriptions", "user", "no-store", ["push"]],
   ["DELETE", "/api/me/push-subscriptions/{id}", "owner", "no-store", ["push"]],
   ["POST", "/api/me/push-subscriptions/{id}/test", "owner", "no-store", ["push-test"]],
+  // Native push (docs/native R9) and the block list (11 B5).
+  ["POST", "/api/me/push-devices", "user", "no-store", ["push"]],
+  ["DELETE", "/api/me/push-devices", "user", "no-store", ["push-device-delete"]],
+  ["GET", "/api/me/blocks", "user", "no-store", ["block-list"]],
   ["POST", "/api/email/unsubscribe", "public", "no-store", ["notify-token-ip"]],
   ["POST", "/api/push/clicked", "public", "no-store", ["notify-token-ip"]],
   ["POST", "/api/me/blocks", "user", "no-store", ["block"]],
@@ -112,6 +118,8 @@ describe("registry lint: the Phase 10 routes", () => {
       avatar: "10/3600 durable",
       username: "30/60",
       push: "10/3600 durable",
+      "push-device-delete": "30/3600 durable",
+      "block-list": "60/60",
       "push-test": "5/3600 durable",
       block: "30/3600 durable",
       "review-batch": "10/3600 durable",

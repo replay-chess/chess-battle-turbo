@@ -5,7 +5,7 @@ import { z } from "zod";
 
 /** CT http/consent ConsentMethod and ConsentSource. */
 export const CONSENT_METHODS = ["accept_all", "reject", "save"] as const;
-export const CONSENT_SOURCES = ["banner", "settings"] as const;
+export const CONSENT_SOURCES = ["banner", "settings", "app"] as const;
 export const CONSENT_SETTINGS_FROM = ["footer", "settings", "menu"] as const;
 
 export const consentClientEvents = {

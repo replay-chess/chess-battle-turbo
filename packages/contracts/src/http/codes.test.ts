@@ -57,6 +57,8 @@ describe("codes", () => {
       reverification_required: 403,
       // P12
       precondition_failed: 412,
+      // Native apps (docs/native R10)
+      client_upgrade_required: 426,
     });
     // Ledger order is append-only too: P1's and P2's codes keep their positions.
     assert.deepEqual(ERROR_CODES.slice(16, 21), ["in_flight", "idempotency_key_reused", "illegal_position", "illegal_moves", "gone"]);
@@ -167,7 +169,7 @@ describe("codes", () => {
     // (Coach round 11, judge 13: CO-4's `not_retryable` is appended after P10's; P12's reasons follow it.)
     assert.deepEqual([...CONFLICT_REASONS].slice(37, 38), ["not_retryable"]);
     assert.deepEqual([...FORBIDDEN_REASONS].slice(1, 2), ["profile_private"]);
-    assert.deepEqual([...VALIDATION_REASONS].slice(4), ["reserved", "invalid", "self", "confirm_mismatch"]);
+    assert.deepEqual([...VALIDATION_REASONS].slice(4, 8), ["reserved", "invalid", "self", "confirm_mismatch"]);
     assert.deepEqual([...RATE_LIMIT_REASONS].slice(5), ["export_daily_limit"]);
     for (const list of [CONFLICT_REASONS, FORBIDDEN_REASONS, VALIDATION_REASONS, RATE_LIMIT_REASONS, SUBSCRIPTION_REASONS] as readonly (readonly string[])[]) {
       assert.equal(new Set(list).size, list.length);
@@ -178,7 +180,7 @@ describe("codes", () => {
 
   it("has the P12 rows of phase-12 §7.1: precondition_failed → 412 appended, nine new conflict and four forbidden reasons", () => {
     assert.equal(statusFor("precondition_failed"), 412);
-    assert.equal(ERROR_CODES.length, 24, "P12 adds exactly one code");
+    assert.equal(ERROR_CODES.length, 25, "P12 adds exactly one code (the 25th is the native apps' client_upgrade_required)");
     assert.equal(ERROR_CODES[23], "precondition_failed");
     // 412 has exactly one code, so a bare 412 from a legacy handler maps to it; 403 and 409 stay generic.
     assert.equal(codeForStatus(412), "precondition_failed");
@@ -190,8 +192,8 @@ describe("codes", () => {
       "fen_taken", "slug_taken", "name_taken", "already_resolved",
     ]);
     // The billing provider move appends two (append-only list).
-    assert.deepEqual([...CONFLICT_REASONS].slice(47), ["lifetime_member", "renewal_unconfirmed"]);
-    assert.deepEqual([...FORBIDDEN_REASONS].slice(2), ["invite_required", "not_host", "not_participant", "self"]);
+    assert.deepEqual([...CONFLICT_REASONS].slice(47, 49), ["lifetime_member", "renewal_unconfirmed"]);
+    assert.deepEqual([...FORBIDDEN_REASONS].slice(2, 6), ["invite_required", "not_host", "not_participant", "self"]);
     // Reused, not registered twice: P2's already_started / not_finished, P10's last_admin.
     for (const reused of ["already_started", "not_finished", "last_admin"]) {
       assert.equal(CONFLICT_REASONS.filter((r) => r === reused).length, 1, reused);
@@ -202,6 +204,22 @@ describe("codes", () => {
     for (const reason of ["tournament_full", "invite_required", "not_host", "fen_taken"]) {
       assert.equal(isErrorCode(reason), false, `${reason} is a reason, not a code`);
     }
+  });
+
+  it("has the native store-purchase reasons, appended: four conflicts, three validation reasons, no new code", () => {
+    const conflicts = ["purchase_in_use", "purchase_unbound", "purchase_stale", "managed_by_store"];
+    const invalid = ["purchase_invalid", "purchase_product_unknown", "purchase_wrong_environment"];
+    assert.deepEqual([...CONFLICT_REASONS].slice(49, 53), conflicts);
+    assert.deepEqual([...VALIDATION_REASONS].slice(8, 11), invalid);
+    for (const reason of [...conflicts, ...invalid]) assert.equal(isErrorCode(reason), false, reason);
+  });
+
+  it("has the native apps' rows (docs/native R10, R16): client_upgrade_required → 426 and ai_permission_required, appended", () => {
+    assert.equal(statusFor("client_upgrade_required"), 426);
+    assert.equal(ERROR_CODES[24], "client_upgrade_required");
+    assert.equal(codeForStatus(426), "client_upgrade_required");
+    assert.deepEqual([...FORBIDDEN_REASONS].slice(6), ["ai_permission_required"]);
+    assert.equal(isErrorCode("ai_permission_required"), false, "a reason, not a code");
   });
 
   it("never infers a P2 code from a bare status", () => {

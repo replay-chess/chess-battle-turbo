@@ -107,6 +107,8 @@ export const WeaknessRow = z.strictObject({
   pattern: PatternKey,
   slug: PatternSlug,
   label: z.string().max(40),
+  /** The noun of the pattern's positions in running text: "fork", "free-piece", "rook-endgame" (native 07). */
+  noun: z.string().max(40).optional(),
   unit: z.enum(ROW_UNITS),
   /** One decimal. */
   you: z.number().min(0).max(100),

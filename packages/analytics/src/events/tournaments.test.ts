@@ -1,5 +1,5 @@
 // Tournament and arena events (phase-12 plan §10.1): every event registered once with a closed property set (extra
-// keys refused), the server rows consent-exempt and nothing else, names `area_object_action` with the arena prefix, no
+// keys refused), the server rows gated by the stored consent, names `area_object_action` with the arena prefix, no
 // free-text or personal property anywhere (PII walk over realistic payloads), and the enums it repeats equal the wire
 // contracts.
 import assert from "node:assert/strict";
@@ -10,7 +10,7 @@ import {
   TOURNAMENT_PHASES,
 } from "../../../contracts/src/http/tournaments.plain";
 import { SEARCH_ENDED_REASONS, TOURNAMENT_CANCEL_REASONS } from "../../../contracts/src/socket/tournament";
-import { CONSENT_EXEMPT, EVENTS, parseEvent } from "../index";
+import { CONSENT_EXEMPT, EVENTS, SERVER_EVENTS, parseEvent } from "../index";
 import { FORBIDDEN_PROPERTY_NAMES, findPii } from "../pii";
 import {
   ARENA_SEARCH_ENDED_REASONS,
@@ -72,9 +72,10 @@ describe("tournament events (§10.1)", () => {
     for (const name of Object.keys(tournamentsEvents)) assert.ok(Object.hasOwn(EVENTS, name), name);
   });
 
-  it("server events are consent-exempt; client events are not", () => {
-    for (const name of SERVER) assert.equal(CONSENT_EXEMPT.has(name), true, name);
-    for (const name of CLIENT) assert.equal(CONSENT_EXEMPT.has(name), false, name);
+  it("server events are classified as such and none goes out without the stored consent", () => {
+    for (const name of SERVER) assert.equal(SERVER_EVENTS.has(name), true, name);
+    for (const name of CLIENT) assert.equal(SERVER_EVENTS.has(name), false, name);
+    for (const name of [...SERVER, ...CLIENT]) assert.equal(CONSENT_EXEMPT.has(name), false, name);
   });
 
   it("names are area_object_action; the arena names never reuse P9's quick-match names", () => {

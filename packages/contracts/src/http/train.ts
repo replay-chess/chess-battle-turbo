@@ -205,6 +205,8 @@ export const TrainTodayOpeningLines = z.object({
 export type TrainTodayOpeningLines = z.infer<typeof TrainTodayOpeningLines>;
 
 export const TrainToday = z.object({
+  /** The server's clock at this answer: a JSON client counts "due in" from it, not from its own (native 07 §18.1). */
+  serverNow: IsoDT.optional(),
   dayKey: DayKey,
   /** "Thursday". */
   weekdayLabel: z.string().max(16),
@@ -319,6 +321,8 @@ export const BankStart = z.discriminatedUnion("kind", [
 export type BankStart = z.infer<typeof BankStart>;
 
 export const BankPage = z.object({
+  /** The server's clock at this answer (native 07 §18.1). */
+  serverNow: IsoDT.optional(),
   state: z.enum(["empty", "caughtup", "default"]),
   counts: z.object({
     due: z.number().int().min(0),

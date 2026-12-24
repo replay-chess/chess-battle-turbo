@@ -36,8 +36,11 @@ import {
   PositionPatch,
   ReportRow,
   ResolveReportBody,
+  ClearProfileBody,
+  ClearProfileData,
   RenameUserBody,
   RenameUserData,
+  TakeDownShareData,
   SuspendUserBody,
   SuspendUserData,
   TournamentCreate,
@@ -48,6 +51,7 @@ import {
   UploadTicket,
 } from "../admin";
 import { Ref } from "../common";
+import { ShareCodeParams } from "../share";
 import { TournamentSlugParams } from "../tournaments";
 import { P12_MAX_BODY_BYTES } from "./tournaments";
 import { z } from "zod";
@@ -353,5 +357,32 @@ export const adminEndpoints = {
     errors: ["conflict", "not_found", "validation_failed"],
     maxBodyBytes: P12_MAX_BODY_BYTES,
     summary: "Gives a reported member another username",
+  }),
+  usersClearProfile: defineEndpoint({
+    id: "admin.users.clearProfile",
+    method: "POST",
+    path: "/api/admin/users/{ref}/clear-profile",
+    auth: "admin",
+    class: "X",
+    cache: "no-store",
+    params: AdminRefParams,
+    body: ClearProfileBody,
+    response: ClearProfileData,
+    errors: ["not_found"],
+    maxBodyBytes: P12_MAX_BODY_BYTES,
+    summary: "Clears a reported member's display name, bio or photo",
+  }),
+  sharesTakeDown: defineEndpoint({
+    id: "admin.shares.takeDown",
+    method: "POST",
+    path: "/api/admin/shares/{code}/take-down",
+    auth: "admin",
+    class: "X",
+    cache: "no-store",
+    params: ShareCodeParams,
+    response: TakeDownShareData,
+    errors: ["not_found"],
+    maxBodyBytes: P12_MAX_BODY_BYTES,
+    summary: "Switches a reported shared position off for everybody",
   }),
 } as const;

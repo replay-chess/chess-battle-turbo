@@ -188,6 +188,11 @@ export const CoachContextQuery = z
     gameRef: Ref.optional(),
     /** Only to include `plyView` (tests, /dev); never in the client query key (D20). */
     ply: z.coerce.number().int().min(0).max(1000).optional(),
+    /**
+     * Native 08 B3: `1` includes `plyView` without naming a ply, at the page's own default (the first key moment, else
+     * the best decision, else the last ply), as `/coach` opens it. With `ply` that ply wins.
+     */
+    view: z.enum(["0", "1"]).optional(),
     explain: z.enum(["0", "1"]).optional(),
   })
   .refine((q) => q.scope === "general" || !!q.gameRef, { path: ["gameRef"], message: "required when scope=game" });

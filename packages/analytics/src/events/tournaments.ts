@@ -5,8 +5,8 @@
 // cancellation's admin note stays in the database, the event carries a reason code.
 //
 // Server events (the plan's "(server)" rows) are sent with posthog-node from `after()` on the web with `distinct_id` =
-// the viewer's ref (architecture X14) and are consent-exempt (../consent-exempt.ts). Client events wait for analytics
-// consent (P11) and may carry the plan's common `device` and `member_state` (optional, as P10's).
+// the viewer's ref (architecture X14), only when the account's stored consent allows analytics (../consent-exempt.ts).
+// Client events wait for the browser's consent (P11) and may carry the plan's common `device` and `member_state` (optional, as P10's).
 import { z } from "zod";
 import { ACCOUNT_DEVICES, ACCOUNT_MEMBER_STATES } from "./account";
 

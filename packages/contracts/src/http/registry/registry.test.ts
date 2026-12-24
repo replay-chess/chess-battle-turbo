@@ -102,6 +102,8 @@ describe("endpoint registry", () => {
       "train.sessions.end", "train.sessions.extend", "train.sessions.get", "train.themes", "train.today",
       "train.weakness.get", "train.weakness.recompute", "train.weakness.seen",
       "webhook.clerk", "webhook.billing",
+      // Native store purchases (App Store, Google Play)
+      "billing.iap.apple", "billing.iap.google", "webhook.appStore", "webhook.googlePlay",
       // P11 (phase-11 §7.1); appended, so the list above stays as each phase wrote it.
       "consent.get", "consent.put", "contact.create", "feedback.create", "returnTarget.get", "search.me", "search.public",
       "system.notice",
@@ -129,6 +131,10 @@ describe("endpoint registry", () => {
       "tournaments.end", "tournaments.get", "tournaments.invite", "tournaments.join", "tournaments.leave",
       "tournaments.list", "tournaments.me", "tournaments.participants", "tournaments.results", "tournaments.results.me",
       "tournaments.standings", "tournaments.start",
+      // Native apps' read endpoints (docs/native/analysis: 01, 08, 09, 10, 11); appended.
+      "accounts.preview", "catalog.legends.get", "catalog.lessons.list", "help.content", "learn.lessons.get", "legal.content",
+      "accounts.lichess.exchange", "admin.shares.takeDown", "admin.users.clearProfile", "me.blocks.list", "me.pushDevices.create", "me.pushDevices.delete",
+      "me.profile.overview", "play.hub", "play.legend.resume", "review.completeView", "share.get", "train.prefs.get",
     ].sort());
     const me = getEndpoint("me.get");
     assert.equal(me.path, "/api/me");
@@ -244,6 +250,34 @@ describe("endpoint registry", () => {
     for (const id of ["learn.progress", "learn.lessons.progress", "learn.openings.drill"] as const) {
       assert.equal(getEndpoint(id).auth, "member", id);
     }
+  });
+
+  it("declares the native apps' read endpoints: GETs only, public ones on the CDN, the rest private", () => {
+    const expected = {
+      "catalog.legends.get": ["/api/catalog/legends/{slug}", "public", "public-static"],
+      "catalog.lessons.list": ["/api/catalog/lessons", "public", "public-static"],
+      "help.content": ["/api/help", "public", "public-static"],
+      "legal.content": ["/api/content/legal/{id}", "public", "public-static"],
+      "share.get": ["/api/share/{code}", "public", "public-static"],
+      "learn.lessons.get": ["/api/learn/lessons/{slug}", "member", "no-store"],
+      "play.hub": ["/api/play/hub", "member", "no-store"],
+      "play.legend.resume": ["/api/play/legend/{slug}/resume", "member", "no-store"],
+      "train.prefs.get": ["/api/train/prefs", "member", "no-store"],
+      "accounts.preview": ["/api/accounts/{provider}/preview", "user", "no-store"],
+      "me.profile.overview": ["/api/me/profile/overview", "user", "private-etag"],
+      "review.completeView": ["/api/review/{ref}/complete", "user", "private-etag"],
+    } as const;
+    for (const [id, [path, auth, cache]] of Object.entries(expected)) {
+      const e = getEndpoint(id as keyof typeof expected);
+      assert.deepEqual([e.method, e.path, e.auth, e.cache], ["GET", path, auth, cache], id);
+      assert.ok(!("body" in e), `${id}: no body`);
+    }
+    // The catalogue reads follow the P8 pattern; a share's image and page stay cacheable for the time CAT/SH use.
+    for (const id of ["catalog.legends.get", "catalog.lessons.list"] as const) {
+      assert.equal(getEndpoint(id).versionParam, "v", id);
+      assert.equal(getEndpoint(id).immutableWhenCurrent, true, id);
+    }
+    assert.deepEqual(getEndpoint("share.get").publicStatic.tags, ["shares"]);
   });
 
   it("every response, query, params and body is a zod schema", () => {

@@ -24,12 +24,16 @@ import {
 import * as envelope from "../src/http/envelope";
 import { ErrorEnvelope, ok } from "../src/http/envelope";
 import * as games from "../src/http/games";
+import * as help from "../src/http/help";
 import * as home from "../src/http/home";
+import * as iap from "../src/http/iap";
 import * as importStatus from "../src/http/import";
 import * as learn from "../src/http/learn";
+import * as legal from "../src/http/legal";
 import * as legend from "../src/http/legend";
 import * as me from "../src/http/me";
 import * as onboarding from "../src/http/onboarding";
+import * as playHub from "../src/http/play-hub";
 import * as positionShare from "../src/http/position-share";
 import * as practice from "../src/http/practice";
 import * as preferences from "../src/http/preferences";
@@ -55,12 +59,16 @@ const SCHEMA_MODULES: Record<string, Record<string, unknown>> = {
   common,
   envelope,
   games,
+  help,
   home,
+  iap,
   importStatus,
   learn,
+  legal,
   legend,
   me,
   onboarding,
+  playHub,
   positionShare,
   practice,
   preferences,
@@ -105,6 +113,7 @@ const STATUS_TEXT: Record<number, string> = {
   412: "Precondition Failed",
   413: "Payload Too Large",
   422: "Unprocessable Content",
+  426: "Upgrade Required",
   429: "Too Many Requests",
   500: "Internal Server Error",
   502: "Bad Gateway",

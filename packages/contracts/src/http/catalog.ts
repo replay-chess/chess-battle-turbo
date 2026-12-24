@@ -78,6 +78,8 @@ export type LegendsData = z.infer<typeof LegendsData>;
 
 export const PositionCard = z.object({
   slug: Slug,
+  /** The row's heading: the position's own title ("Kasparov vs Topalov"), else "{white} vs {black}" (native N5). */
+  title: z.string().max(80),
   white: z.string().max(80),
   black: z.string().max(80),
   event: z.string().max(120).nullable(),
@@ -98,7 +100,12 @@ export type PositionCard = z.infer<typeof PositionCard>;
 export const PositionLegendRef = z.object({ slug: Slug, name: z.string().max(60), living: z.boolean() });
 export type PositionLegendRef = z.infer<typeof PositionLegendRef>;
 
+/** A blog article about a legend or a position (`/blog/<slug>`), as the web pages link it (WEB/lib/blog-related.ts). */
+export const CatalogArticle = z.object({ slug: Slug, title: z.string().max(160) });
+export type CatalogArticle = z.infer<typeof CatalogArticle>;
+
 export const PositionDetail = PositionCard.extend({
+  /** The position's own title or null (the page then writes its short-name heading); the card's `title` never is. */
   title: z.string().max(80).nullable(),
   round: z.string().max(24).nullable(),
   ecoCode: EcoCode.nullable(),
@@ -108,6 +115,8 @@ export const PositionDetail = PositionCard.extend({
   prefixSans: z.string().max(2400),
   startPly: z.number().int().min(0),
   hasExplanation: z.boolean(),
+  /** "Read the story" (native N8). */
+  articles: z.array(CatalogArticle).max(10),
 });
 export type PositionDetail = z.infer<typeof PositionDetail>;
 
@@ -183,11 +192,19 @@ export type OpeningsData = z.infer<typeof OpeningsData>;
 export const OpeningsMeta = z.object({ nextCursor: z.string().nullable(), total: z.number().int().nonnegative().optional() });
 export type OpeningsMeta = z.infer<typeof OpeningsMeta>;
 
+/** "Legends who played it": `slug` is the hero's `/legends/<slug>`, `label` "Kasparov vs Topalov, 1999". */
+export const OpeningLegend = z.object({ slug: Slug, label: z.string().max(180), initials: z.string().max(3) });
+export type OpeningLegend = z.infer<typeof OpeningLegend>;
+
 export const OpeningDetail = z.object({
   slug: Slug,
+  /** `openings.referenceId`: "Play This Opening" starts a game with `{kind: "opening", openingRef}` (native N6). */
+  ref: Ref,
   eco: EcoCode,
   name: z.string().max(200),
   family: Letter,
+  /** "1.e4 e5 2.Nf3 Nc6 3.Bc4", as on the card. */
+  line: z.string().max(80),
   /** The final position of the opening's own line (`pgn`). */
   fen: z.string().max(100),
   /** The teaching line (`drillLine ?? pgn`), computed with chess.js inside the cached loader. */
@@ -197,6 +214,10 @@ export const OpeningDetail = z.object({
   /** The side that played the last ply of `pgn` (plan §8.8). */
   userColor: Color,
   explanationUrl: z.string().url().nullable(),
+  /** Verified legend positions with this ECO code. */
+  legends: z.array(OpeningLegend).max(3),
+  /** The authored explanation as plain paragraphs; empty without one. */
+  prose: z.array(z.string().max(4000)).max(400),
 });
 export type OpeningDetail = z.infer<typeof OpeningDetail>;
 
@@ -256,6 +277,58 @@ export const CatalogLessonCard = z.object({
 /** The plan's name (import it as `LessonCard` from this module); the OpenAPI component is `CatalogLessonCard`. */
 export { CatalogLessonCard as LessonCard };
 export type LessonCard = z.infer<typeof CatalogLessonCard>;
+
+// ── Legend detail and lesson list for clients that do not render the pages (native N1, N2) ───────────────────────
+
+/** A published lesson on the legend's page ("Famous games"): its start board and "Morphy vs … · Paris Opera 1858". */
+export const LegendLesson = z.object({
+  slug: Slug,
+  title: z.string().max(80),
+  sub: z.string().max(200),
+  fen: z.string().max(100),
+  orient: Color,
+});
+export type LegendLesson = z.infer<typeof LegendLesson>;
+
+/** `GET /api/catalog/legends/{slug}`: what `/legends/<slug>` shows. */
+export const LegendDetail = z.object({
+  card: LegendCard,
+  /** The last name token: "Morphy". */
+  short: z.string().max(20),
+  birthPlace: z.string().max(60).nullable(),
+  /** The authored biography, else the short description. */
+  bio: z.string().max(700).nullable(),
+  /** Lichess theme keys plus "development" and "openLines". */
+  themes: z.array(z.string()),
+  /** In the legend's own order. */
+  lessons: z.array(LegendLesson),
+  /** The legend's playable positions in practice order; `title` is the row's text: "vs Anderssen, move 14". */
+  positions: z.array(z.object({ position: PositionCard, title: z.string().max(80) })),
+  articles: z.array(CatalogArticle).max(10),
+});
+export type LegendDetail = z.infer<typeof LegendDetail>;
+
+export const LessonBrief = z.object({
+  slug: Slug,
+  title: z.string().max(80),
+  idea: z.string().max(120),
+  legendSlug: Slug,
+  legendName: z.string(),
+  legendShort: z.string().max(20),
+  year: z.number().int(),
+  /** The legend's initials. */
+  initials: z.string().max(3),
+  minutes: z.number().int().min(1).max(60),
+});
+export type LessonBrief = z.infer<typeof LessonBrief>;
+
+/** `GET /api/catalog/lessons`: the learning path (≤ 5, in path order) and every published lesson. */
+export const LessonsData = z.object({
+  path: z.array(LessonBrief).max(5),
+  /** By legend (the catalogue's legend order), then the legend's own lesson order. */
+  lessons: z.array(LessonBrief),
+});
+export type LessonsData = z.infer<typeof LessonsData>;
 
 // ── ADM-5 `POST /api/admin/positions/{slug}/verify` ──────────────────────────────────────────────────────────────
 

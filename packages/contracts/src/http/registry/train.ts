@@ -194,6 +194,17 @@ export const trainEndpoints = {
     status: 204,
     summary: "Removes a position from the Mistake Bank",
   }),
+  /** Native 01 B7: what Settings › Training shows (the six fields W8 writes). */
+  prefsGet: defineEndpoint({
+    id: "train.prefs.get",
+    method: "GET",
+    path: "/api/train/prefs",
+    auth: "member",
+    class: "R1",
+    cache: "no-store",
+    response: TrainPrefs,
+    summary: "The viewer's training preferences",
+  }),
   /** W8. The only writer of training prefs; `newPerDay > bankDailyCap` → 400 (`new_per_day_above_cap`). */
   prefs: defineEndpoint({
     id: "train.prefs",

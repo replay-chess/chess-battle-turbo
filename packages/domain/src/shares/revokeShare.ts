@@ -4,7 +4,7 @@
 // whenever the viewer owns the share, so a purge that failed once is retried by the next Stop Sharing.
 import type { SqlClient } from "@repo/db/live";
 import { ShareError } from "./errors";
-import { revokePositionShareSql, type RevokeRow } from "./sql";
+import { revokePositionShareSql, takeDownPositionShareSql, type RevokeRow, type TakeDownRow } from "./sql";
 
 export type RevokeShareResult = { revokedNow: boolean };
 
@@ -13,5 +13,13 @@ export async function revokeShare(db: SqlClient, viewerId: bigint, code: string)
   const row = rows[0];
   if (!row || row.mine === null) throw new ShareError("not_found", { message: "That shared position does not exist." });
   if (!row.mine) throw new ShareError("forbidden", { message: "Only the person who shared this position can stop sharing it." });
+  return { revokedNow: row.revoked > 0 };
+}
+
+/** A moderator takes a reported shared position down. Admins only: the caller has checked that. Not found for a review share. */
+export async function takeDownShare(db: SqlClient, code: string): Promise<RevokeShareResult> {
+  const rows = await db.$queryRaw<TakeDownRow[]>(takeDownPositionShareSql(code));
+  const row = rows[0];
+  if (!row?.known) throw new ShareError("not_found", { message: "That shared position does not exist." });
   return { revokedNow: row.revoked > 0 };
 }

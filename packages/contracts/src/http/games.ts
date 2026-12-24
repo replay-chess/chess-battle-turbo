@@ -3,6 +3,7 @@
 // The snapshot is the socket protocol's GameState plus the HTTP-only fields, so the RSC, `GET /api/games/[ref]` and
 // the socket join ack carry one shape.
 import { z } from "zod";
+import { RatingPair } from "../socket/events";
 import { EndMethod, GameState, TimeClassWire } from "../socket/game";
 import { Color, CursorParam, FenLoose, IsoDateTime, Ref, Slug, Uci } from "./common";
 import { GAMES_PAGE_LIMIT, GAMES_SEARCH_MAX, GAME_RESULT_FILTERS, GAME_TC_FILTERS } from "./plain";
@@ -170,7 +171,15 @@ export type GameSnapshot = z.infer<typeof GameSnapshot>;
 export const GameCreateResponse = z.object({ game: GameSnapshot });
 export type GameCreateResponse = z.infer<typeof GameCreateResponse>;
 
-export const GameDetailResponse = z.object({ snapshot: GameSnapshot });
+export const GameDetailResponse = z.object({
+  snapshot: GameSnapshot,
+  /** A finished rated game's rating changes, to a player of it ("Blitz 1184 → 1192 (+8)"); null otherwise. */
+  ratings: RatingPair.nullable(),
+  /** To a player of an open casual game: a rated pairing the pair cap made casual (the reason the screen gives). */
+  pairCapped: z.boolean(),
+  /** The legend position the game started from (`/legends/positions/{slug}`); null for any other start. */
+  positionSlug: Slug.nullable(),
+});
 export type GameDetailResponse = z.infer<typeof GameDetailResponse>;
 
 // ── POST /api/games/[ref]/checkpoint and /complete (bot games, §7.1.3–§7.1.4) ───────────────────────────────────

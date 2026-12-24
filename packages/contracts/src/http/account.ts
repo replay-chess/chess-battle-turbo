@@ -2,6 +2,7 @@
 // account.ts; §8.6, §8.12, §8.13). Registry entries: registry/account.ts. The internal purge step call (INT-P1) is in
 // ../internal/account.ts.
 import { z } from "zod";
+import { MEMBERSHIP_MANAGERS } from "./billing.plain";
 import { IsoDateTime, Ref } from "./common";
 import { NotificationKind } from "./notifications";
 import { ReplayUsername } from "./players";
@@ -80,13 +81,30 @@ export const DeletionPreview = z.strictObject({
   username: z.string().max(20),
   emailMasked: z.string().max(120),
   counts: z.strictObject({ games: z.number().int(), mistakes: z.number().int(), linkedAccounts: z.number().int() }),
-  membership: z.strictObject({ active: z.boolean(), inTrial: z.boolean(), periodEnd: IsoDateTime.nullable() }),
+  membership: z.strictObject({
+    active: z.boolean(),
+    inTrial: z.boolean(),
+    periodEnd: IsoDateTime.nullable(),
+    /**
+     * Who goes on billing it. Deleting the account ends a `web` membership; it cannot end an App Store or Google Play one
+     * (only the buyer can), and the apps and the web say so before the delete. Null when nothing is billed: no
+     * membership, or a lifetime purchase.
+     */
+    managedBy: z.enum(MEMBERSHIP_MANAGERS).nullable(),
+  }),
   blockers: z.array(z.enum(DELETION_BLOCKERS)).max(DELETION_BLOCKERS.length),
 });
 export type DeletionPreview = z.infer<typeof DeletionPreview>;
 
-/** ME-15 `DELETE /api/me` body (the typed username; exact match). */
-export const DeleteAccountBody = z.strictObject({ confirm: z.string().max(20) });
+/**
+ * ME-15 `DELETE /api/me` body: the typed username (exact match). `appleAuthorizationCode`: the iOS app sends the code of
+ * a fresh Sign in with Apple authorization when the account has an Apple sign-in, so the server can revoke its tokens
+ * (App Review 5.1.1(v)); single use, five minutes, never stored.
+ */
+export const DeleteAccountBody = z.strictObject({
+  confirm: z.string().max(20),
+  appleAuthorizationCode: z.string().min(1).max(400).regex(/^[\x21-\x7e]+$/).optional(),
+});
 export type DeleteAccountBody = z.infer<typeof DeleteAccountBody>;
 export const DeleteAccountData = z.object({ deleted: z.literal(true), emailMasked: z.string().max(120) });
 export type DeleteAccountData = z.infer<typeof DeleteAccountData>;

@@ -7,6 +7,7 @@ import {
   CANCEL_OFFERS,
   ENTITLEMENT_CAUSES,
   MEMBERSHIP_ACTION_KEYS,
+  MEMBERSHIP_MANAGERS,
   MEMBERSHIP_NOTES,
   MEMBERSHIP_VIEW_STATES,
   PAUSE_MONTHS,
@@ -212,6 +213,11 @@ export const MembershipView = z.strictObject({
       z.ZodBoolean
     >),
   }),
+  /**
+   * Who bills it: `web` (our payment provider), a store (every action except `renew` / `startTrial` is false and
+   * `plan.priceCents` is null: only the store knows its price), or null when the account never held a membership.
+   */
+  managedBy: z.enum(MEMBERSHIP_MANAGERS).nullable(),
   notes: z.array(z.enum(MEMBERSHIP_NOTES)).max(MEMBERSHIP_NOTES.length),
   /** "Coaching · monthly" (the Settings row). */
   summary: z.string().max(80),

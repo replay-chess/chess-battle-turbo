@@ -170,6 +170,15 @@ describe("P5 schema rules", () => {
   it("ReportBody: P5's targets only, note ≤ 500, strict", () => {
     const body = reportBodyFixture();
     assert.equal(ReportBody.safeParse({ ...body, targetType: "user" }).success, false, "P10 adds user and game");
+    const answer = { targetType: "coach_answer", targetRef: "cmcoachanswer000000000001", reason: "offensive", note: "Rude." };
+    assert.equal(ReportBody.safeParse(answer).success, true, "docs/native R16");
+    assert.equal(ReportBody.safeParse({ ...answer, reason: "cheating" }).success, false, "its own reasons");
+    assert.equal(ReportBody.safeParse({ ...answer, fen: "8/8/8/8/8/8/8/K1k5 w - - 0 1" }).success, false, "strict");
+    const shared = { targetType: "shared_position", targetRef: "8kq2xh4m", reason: "abuse", note: "The note is rude." };
+    assert.equal(ReportBody.safeParse(shared).success, true, "docs/native/BACKEND-COMPLIANCE.md C14");
+    assert.equal(ReportBody.safeParse({ ...shared, targetRef: "cmcoachanswer000000000001" }).success, false, "a share code only");
+    assert.equal(ReportBody.safeParse({ ...shared, reason: "cheating" }).success, false, "its own reasons");
+    assert.equal(ReportBody.safeParse({ ...shared, reportedUserRef: "cmcoachanswer000000000001" }).success, false, "the server knows the sharer");
     assert.equal(ReportBody.safeParse({ ...body, note: "x".repeat(501) }).success, false);
     // FIX-2: a NUL (Postgres 22021) or another control character is a 400, never a 500; newlines and tabs stay.
     assert.equal(ReportBody.safeParse({ ...body, note: "bad\u0000note" }).success, false);
@@ -216,7 +225,11 @@ describe("P5 registry entries (§7.2)", () => {
   it("every P5 route is member-only and no-store; only R1 declares a GET side effect", () => {
     for (const id of ids) {
       const e = getEndpoint(id);
-      assert.equal(e.auth, "member", id);
+      // Anyone signed in may report a player (docs/native 11 B6); the handler answers the member rule's 402 for P5's targets.
+      if (id === "reports.create") {
+        assert.equal(e.auth, "user", id);
+        assert.ok((e.errors as readonly string[]).includes("subscription_required"), id);
+      } else assert.equal(e.auth, "member", id);
       assert.equal(e.cache ?? "no-store", "no-store", id);
       const effects = "sideEffects" in e ? e.sideEffects : undefined;
       if (id === "train.today") assert.deepEqual(effects, ["daily_plan"]);

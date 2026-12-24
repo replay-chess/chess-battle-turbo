@@ -28,6 +28,11 @@ export const CONTACT_MAX_BODY_BYTES = 16_384;
 /** Durable limits counted from support_requests over the last hour (D20). */
 export const CONTACT_LIMIT_PER_IP_HOUR = 5;
 export const CONTACT_LIMIT_PER_EMAIL_HOUR = 3;
+/**
+ * Messages of one signed-in user over the last hour, whatever the IP or address (docs/native, 01-http-api.md B1): the
+ * native apps' requests skip the browser bot check, so this is what bounds an account.
+ */
+export const CONTACT_LIMIT_PER_USER_HOUR = 5;
 /** The reference is `RC-` + (CONTACT_REFERENCE_BASE + id). */
 export const CONTACT_REFERENCE_BASE = 20_000;
 

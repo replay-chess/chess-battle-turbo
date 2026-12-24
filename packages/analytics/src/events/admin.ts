@@ -2,8 +2,8 @@
 // admin writes record in `audit_logs`), the entity kind, the FIELD NAMES an edit touched (never their values), health
 // states and the §8.10 FEN rule that failed (never the FEN). No ref of the edited row, no name, no reason text.
 //
-// `admin_action` is the server event every ADM write sends from `after()` (`distinct_id` = the admin's ref) and is
-// consent-exempt; the rest are client events of the admin pages.
+// `admin_action` is the server event every ADM write sends from `after()` (`distinct_id` = the admin's ref), only when
+// the admin allows analytics (the record that counts is `audit_logs`); the rest are client events of the admin pages.
 import { z } from "zod";
 import { ACCOUNT_DEVICES } from "./account";
 
@@ -24,8 +24,10 @@ export const ADMIN_ACTIONS = [
   "moderation.report_resolved",
   "moderation.user_suspended",
   "moderation.user_renamed",
+  "moderation.profile_cleared",
+  "moderation.share_taken_down",
 ] as const;
-export const ADMIN_ENTITIES = ["tournament", "position", "legend", "report", "user"] as const;
+export const ADMIN_ENTITIES = ["tournament", "position", "legend", "report", "user", "share"] as const;
 /** The quick actions of the dashboard (§4.10). */
 export const ADMIN_QUICK_ACTIONS = ["new_tournament", "new_position", "positions_drafts", "legends_portraits", "reports_open"] as const;
 /** = SOCKET_HEALTH / ANALYSIS_HEALTH of @repo/contracts/http/admin (drift-tested). */

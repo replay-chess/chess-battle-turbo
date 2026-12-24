@@ -12,6 +12,7 @@ import {
   patchPreferences,
   patchPreferencesDerivedSql,
   patchPreferencesSql,
+  stampAiAnswer,
   playPatchParts,
   prefsWriteBaseSql,
   writesNotifications,
@@ -158,6 +159,19 @@ describe("prefs: P10 sections (phase-10 §5.3, §8.10)", () => {
     assert.ok(sql.values.includes('{"volume":0}'));
     assert.equal((sql.text.match(/;/g) ?? []).length, 0);
     assert.throws(() => patchPreferencesSql(9n, { notifications: { reminderTime: "08:00" } }), /derived path/);
+  });
+
+  it("the AI permission: read with defaults, the answer dated by the server, a flat section of the one statement", () => {
+    assert.deepEqual(prefsDataOf(undefined).prefs.ai, { permission: "unset", version: 0, at: null });
+    const at = "2026-12-24T10:00:00.000Z";
+    const patch = stampAiAnswer({ ai: { permission: "allowed", version: 1 } }, new Date(at));
+    assert.deepEqual(patch.ai, { permission: "allowed", version: 1, at });
+    const sql = patchPreferencesSql(9n, patch);
+    assert.match(sql.text, /'\{ai\}'/);
+    assert.ok(sql.values.includes(`{"permission":"allowed","version":1,"at":"${at}"}`));
+    assert.deepEqual(readPreferences(mergeStoredPrefs({ v: 1 }, patch)).ai, { permission: "allowed", version: 1, at });
+    const board = { board: { theme: "walnut" } } as const;
+    assert.equal(stampAiAnswer(board, new Date(at)), board, "another section's patch is untouched");
   });
 
   it("the notifications path: a read of prefs + zone, then a conditional upsert with every derived column", () => {

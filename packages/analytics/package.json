@@ -6,7 +6,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./events/*": "./src/events/*.ts"
+    "./events/*": "./src/events/*.ts",
+    "./service-events": "./src/service-events.ts"
   },
   "scripts": {
     "test": "tsx --test \"src/**/*.test.ts\"",

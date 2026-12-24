@@ -22,6 +22,7 @@ import {
 import { AdminPhase, PersonLite } from "./tournaments";
 import { ReplayUsername } from "./players";
 import { normaliseUsernameInput } from "./profile.rules";
+import { ShareCode } from "./share";
 
 const int = () => z.number().int();
 const nonNeg = () => z.number().int().min(0);
@@ -477,3 +478,22 @@ export const RenameUserBody = z.strictObject({ username: z.string().max(40).tran
 export type RenameUserBody = z.infer<typeof RenameUserBody>;
 export const RenameUserData = z.strictObject({ ref: Ref, username: ReplayUsername });
 export type RenameUserData = z.infer<typeof RenameUserData>;
+
+/** What a moderator can clear from a reported profile (docs/native, 11-profile-settings-onboarding.md B13). */
+export const CLEARABLE_PROFILE_FIELDS = ["displayName", "bio", "avatar"] as const;
+export type ClearableProfileField = (typeof CLEARABLE_PROFILE_FIELDS)[number];
+/**
+ * `POST /api/admin/users/{ref}/clear-profile`: a cleared name becomes the member's username, a cleared bio is empty, a
+ * cleared photo shows initials. `cleared` lists the fields that held something. The member may set them again.
+ */
+export const ClearProfileBody = z.strictObject({ fields: z.array(z.enum(CLEARABLE_PROFILE_FIELDS)).min(1).max(CLEARABLE_PROFILE_FIELDS.length) });
+export type ClearProfileBody = z.infer<typeof ClearProfileBody>;
+export const ClearProfileData = z.strictObject({ ref: Ref, cleared: z.array(z.enum(CLEARABLE_PROFILE_FIELDS)) });
+export type ClearProfileData = z.infer<typeof ClearProfileData>;
+
+/**
+ * `POST /api/admin/shares/{code}/take-down`: a reported shared position (`/s/<code>`) is switched off for everybody, for
+ * good; its owner can share again under a new code. `takenDown` false: it was off already.
+ */
+export const TakeDownShareData = z.strictObject({ code: ShareCode, takenDown: z.boolean() });
+export type TakeDownShareData = z.infer<typeof TakeDownShareData>;

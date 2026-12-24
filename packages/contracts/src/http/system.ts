@@ -97,8 +97,35 @@ export const SystemNoticeV1 = z
   .refine((n) => Date.parse(n.endsAt) >= Date.parse(n.startsAt), { message: "endsAt is before startsAt", path: ["endsAt"] });
 export type SystemNoticeV1 = z.infer<typeof SystemNoticeV1>;
 
-/** GET /api/system/notice. `null` when there is none, it is invalid, or it was resolved more than 10 minutes ago. */
-export const NoticeResponse = z.object({ notice: SystemNoticeV1.nullable() });
+// Native apps (docs/native R10): the versions this server serves, per platform. The app sends
+// `x-rc-client: ios|android/<semver> (<build>)`; below `min` every call answers 426 `client_upgrade_required`; `latest`
+// lets the app offer an update before that. Values: Edge Config `replay-ops` key `clients`, else the NATIVE_* env names
+// (apps/web/lib/system/client-versions.ts). `null` = not set (nothing is checked or offered).
+
+/** `<major>.<minor>.<patch>`, numbers only. */
+export const ClientVersion = z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/);
+export type ClientVersion = z.infer<typeof ClientVersion>;
+
+export const ClientVersionInfo = z.object({
+  min: ClientVersion.nullable(),
+  latest: ClientVersion.nullable(),
+  /** The store page, or null while the app has none. */
+  storeUrl: z.url().max(300).nullable(),
+});
+export type ClientVersionInfo = z.infer<typeof ClientVersionInfo>;
+
+export const ClientVersions = z.object({ ios: ClientVersionInfo, android: ClientVersionInfo });
+export type ClientVersions = z.infer<typeof ClientVersions>;
+
+/** `details` of a 426 `client_upgrade_required`. */
+export const ClientUpgradeDetails = z.object({ minVersion: ClientVersion, storeUrl: z.url().max(300).nullable() });
+export type ClientUpgradeDetails = z.infer<typeof ClientUpgradeDetails>;
+
+/**
+ * GET /api/system/notice. `notice` is `null` when there is none, it is invalid, or it was resolved more than 10 minutes
+ * ago. `clients` is always sent by this server; it is optional so an older cached answer still parses.
+ */
+export const NoticeResponse = z.object({ notice: SystemNoticeV1.nullable(), clients: ClientVersions.optional() });
 export type NoticeResponse = z.infer<typeof NoticeResponse>;
 
 /** A `resolved` notice is still shown (as "We're back") for this long after its end, then reads as none. */

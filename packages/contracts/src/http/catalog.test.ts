@@ -10,8 +10,10 @@ import { z } from "zod";
 import {
   CatalogVersion,
   LegendCard,
+  LegendDetail,
   LegendsData,
   LessonCard,
+  LessonsData,
   OpeningCard,
   OpeningDetail,
   OpeningIndexRow,
@@ -24,7 +26,7 @@ import {
   VerifyPositionResult,
 } from "./catalog";
 import { GameCreateBody, LegendBlock, LegendCompleteExtra, legendCreateProblems } from "./games";
-import { DrillCompleteBody, LessonEvent, LessonProgressBody, LessonProgressQuery } from "./learn";
+import { DrillCompleteBody, LessonEvent, LessonPayload, LessonProgressBody, LessonProgressQuery } from "./learn";
 
 type FixturePosition = {
   slug: string;
@@ -78,7 +80,8 @@ function serverRecord(p: FixturePosition) {
     tc: { initialSeconds: p.tc[0], incrementSeconds: p.tc[1] },
     label: `${white} vs ${black}. ${p.fen.split(" ")[1] === "w" ? "White" : "Black"} to move.`,
     availableFrom: null,
-    title: null,
+    title: `${white} vs ${black}`.slice(0, 80),
+    articles: [],
     round: null,
     ecoCode: null,
     openingName: null,
@@ -100,7 +103,7 @@ describe("catalog contracts: no spoiler keys (phase-08 §11, §12.1)", () => {
   });
 
   it("the public schemas declare none of the spoiler keys", () => {
-    for (const [name, schema] of Object.entries({ LegendCard, PositionCard, PositionDetail, OpeningCard, LegendBlock })) {
+    for (const [name, schema] of Object.entries({ LegendCard, LegendDetail, PositionCard, PositionDetail, OpeningCard, OpeningDetail, LegendBlock })) {
       for (const key of SPOILER_KEYS) assert.ok(!(key in schema.shape), `${name}.${key}`);
     }
   });
@@ -156,6 +159,25 @@ describe("catalog contracts: no spoiler keys (phase-08 §11, §12.1)", () => {
     }
   });
 
+  it("LegendDetail strips the spoilers of the positions it carries (native N1)", () => {
+    for (const p of positions) {
+      const record = serverRecord(p);
+      const parsed = LegendDetail.parse({
+        card: { slug: "paul-morphy", ref: "cmvy5lged0001slshphrgntv9", name: p.hero, initials: "PM", years: "1837–1884", living: false, eraKey: "romantic", style: null, portrait: null, positionsCount: 1, lessonsCount: 0, playSlug: p.slug },
+        short: "Morphy",
+        birthPlace: null,
+        bio: null,
+        themes: [],
+        lessons: [],
+        positions: [{ position: record, title: "vs Opponent, move 10" }],
+        articles: [{ slug: "opera-game", title: "The Opera Game" }],
+      });
+      const keys = keysDeep(parsed);
+      for (const key of SPOILER_KEYS) assert.ok(!keys.has(key), `${p.slug}: ${key}`);
+      assert.ok(!JSON.stringify(parsed).includes(`"${record.legendMoveUci}"`), `${p.slug}: the legend move's UCI`);
+    }
+  });
+
   it("the reveal after the game (PLAY-4) is the only DTO with the legend's move", () => {
     const extra = LegendCompleteExtra.parse({
       foundLegendMove: true,
@@ -205,11 +227,24 @@ describe("catalog contracts: shapes", () => {
       ideas: ["Book move.", null],
       userColor: "w",
       explanationUrl: null,
+      ref: "cmvy5lged0001slshphrgntv9",
+      line: "1.e4 e5 2.Nf3 Nc6 3.Bc4",
+      legends: [{ slug: "paul-morphy", label: "Morphy vs Duke Karl, 1858", initials: "PM" }],
+      prose: ["The Italian Game aims at f7."],
     };
     assert.ok(OpeningDetail.safeParse(detail).success);
+    assert.ok(!OpeningDetail.safeParse({ ...detail, legends: new Array(4).fill(detail.legends[0]) }).success, "at most 3 legends");
+    assert.ok(!OpeningDetail.safeParse({ ...detail, ref: "italian-game" }).success, "ref is the opening's reference id (native N6)");
     assert.ok(!OpeningDetail.safeParse({ ...detail, family: "C" }).success);
     assert.ok(LessonCard.safeParse({ slug: "morphy-opera-game", title: "The Opera Game", minutes: 6, href: "/learn/lessons/morphy-opera-game" }).success);
     assert.ok(!LessonCard.safeParse({ slug: "x", title: "t", minutes: 6, href: "/elsewhere" }).success);
+  });
+
+  it("LessonsData: a path of at most 5, then every lesson (native N2)", () => {
+    const lesson = { slug: "opera-game", title: "The Opera Game", idea: "Develop.", legendSlug: "paul-morphy", legendName: "Paul Morphy", legendShort: "Morphy", year: 1858, initials: "PM", minutes: 6 };
+    assert.ok(LessonsData.safeParse({ path: [lesson], lessons: [lesson, lesson] }).success);
+    assert.ok(!LessonsData.safeParse({ path: new Array(6).fill(lesson), lessons: [] }).success);
+    assert.ok(!LessonsData.safeParse({ path: [{ ...lesson, minutes: 0 }], lessons: [] }).success);
   });
 
   it("INT-R tags follow /^[a-z-]+(:[a-z0-9-]+)?$/, 1–20 of them", () => {
@@ -301,6 +336,24 @@ describe("learn contracts (phase-08 §7.3)", () => {
     assert.ok(LessonProgressBody.safeParse({ runId, events: [event] }).success);
     assert.ok(!LessonProgressBody.safeParse({ runId, events: Array.from({ length: 21 }, (_, i) => ({ ...event, seq: i + 1 })) }).success);
     assert.ok(!LessonProgressBody.safeParse({ runId: "not-a-uuid", events: [event] }).success);
+    // Native N4: where the lesson was opened from; optional, and one of the web's own `?from=` values.
+    assert.equal(LessonProgressBody.parse({ runId, events: [event], from: "legend" }).from, "legend");
+    assert.equal(LessonProgressBody.parse({ runId, events: [event] }).from, undefined);
+    assert.ok(!LessonProgressBody.safeParse({ runId, events: [event], from: "ads" }).success);
+  });
+
+  it("LessonPayload (native N3): one step per ply, a checkpoint or null, playItOut or null", () => {
+    const step = { ply: 21, san: "Bg5", uci: "c1g5", fen: "x", narration: null, checkpoint: null };
+    const payload = {
+      slug: "opera-game", title: "The Opera Game", idea: "Develop.", legend: { slug: "paul-morphy", short: "Morphy", name: "Paul Morphy" },
+      event: "Paris", year: 1858, whiteName: "Morphy", blackName: "Duke Karl", legendColor: "w", orient: "w", startPly: 20, endPly: 21,
+      startFen: "x", steps: [step], intro: "", story: "", outro: "", durationSec: 360, contentVersion: 1,
+      legendIndex: { order: 1, total: 1 }, playItOut: null,
+    };
+    assert.ok(LessonPayload.safeParse(payload).success);
+    const checkpoint = { prompt: "Find it", hint: "Look at d7", correctText: "Yes", badge: "best", alsoAccept: ["c1g5"] };
+    assert.ok(LessonPayload.safeParse({ ...payload, steps: [{ ...step, checkpoint }] }).success);
+    assert.ok(!LessonPayload.safeParse({ ...payload, contentVersion: 0 }).success);
   });
 
   it("LRN-3 body: strict, ISO reviewedAt", () => {

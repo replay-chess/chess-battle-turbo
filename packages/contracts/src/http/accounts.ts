@@ -109,6 +109,32 @@ export const LookupData = z.object({
 });
 export type LookupData = z.infer<typeof LookupData>;
 
+// ── Native 11 B3 `GET /api/accounts/{provider}/preview` (the onboarding Confirm step) ───────────────────────────
+/** One row of "Most recent games", from the provider's public games. */
+export const RecentProviderGame = z.object({
+  result: z.enum(["win", "loss", "draw"]),
+  opponentName: z.string(),
+  opponentRating: z.int().nullable(),
+  openingName: z.string().nullable(),
+  timeClass: TimeClassSlug,
+  endedAt: IsoDateTime,
+});
+export type RecentProviderGame = z.infer<typeof RecentProviderGame>;
+
+/** `username` is required for Chess.com (400 without it) and ignored for Lichess, whose linked account is shown. */
+export const AccountPreviewQuery = z.object({ username: ChessComUsername.optional() });
+export type AccountPreviewQuery = z.infer<typeof AccountPreviewQuery>;
+
+export const AccountPreviewData = z.object({
+  provider: ProviderSlug,
+  account: LookupData,
+  /** The newest rated games, newest first (≤ 5); null when the provider could not be read. */
+  recent: z.array(RecentProviderGame).max(5).nullable(),
+  /** Lichess: always true (the OAuth callback linked it). Chess.com: whether the viewer already linked this account. */
+  linked: z.boolean(),
+});
+export type AccountPreviewData = z.infer<typeof AccountPreviewData>;
+
 // ── Runs and accounts (ACC-1, §8.11) ────────────────────────────────────────────────────────────────────────────
 export const ImportErrorCode = z.enum(IMPORT_ERROR_CODES);
 export type ImportErrorCode = z.infer<typeof ImportErrorCode>;
@@ -223,6 +249,34 @@ export const LichessCallbackQuery = z.union([
   z.object({}).transform(() => ({ malformed: true as const })),
 ]);
 export type LichessCallbackQuery = z.infer<typeof LichessCallbackQuery>;
+
+// ── The native apps' Lichess link (docs/native R8, 11-profile-settings-onboarding.md §4.3, B1) ─────────────────────
+/**
+ * The redirect URIs the apps may use: the verified links of the site (both hosts and the dev host) and the custom
+ * scheme for a phone whose verified link did not open the app (RFC 8252). The authorize call and the exchange must send
+ * the same one, byte for byte. Adding one is a server change, never a client's choice.
+ */
+export const NATIVE_LICHESS_REDIRECTS = [
+  "https://www.playchess.tech/native/lichess",
+  "https://playchess.tech/native/lichess",
+  "https://replay-chess-dev-replaychess007-1069.vercel.app/native/lichess",
+  "tech.playchess.app:/lichess",
+] as const;
+export type NativeLichessRedirect = (typeof NATIVE_LICHESS_REDIRECTS)[number];
+
+/**
+ * `POST /api/accounts/lichess/exchange` (Idempotency-Key required) → `LinkData`. The app holds the PKCE verifier and
+ * checks `state` itself; the server exchanges the code, reads the account, links it and revokes the token. The app
+ * never sees a Lichess token.
+ */
+export const LichessExchangeBody = z.strictObject({
+  code: z.string().min(1).max(512),
+  /** RFC 7636 §4.1. */
+  codeVerifier: z.string().regex(/^[A-Za-z0-9\-._~]{43,128}$/),
+  redirectUri: z.enum(NATIVE_LICHESS_REDIRECTS),
+  context: LinkContext,
+});
+export type LichessExchangeBody = z.infer<typeof LichessExchangeBody>;
 
 // ── Rate limits (§7.0). Buckets the route wrapper applies sit on the registry entries (registry/accounts.ts); the two
 // scoped ones below are applied by the handlers with scopedRateSubject() (p04-plain.ts). ─────────────────────────
