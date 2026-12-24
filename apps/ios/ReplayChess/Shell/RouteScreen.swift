@@ -28,12 +28,15 @@ struct RouteScreen: View {
                     TopBar(route: route, below: below, items: items, ground: ground).padding(.top, grabberInset)
                 }
             }
+            // A screen with its own back action ("Leave without saving?") must not be left by a swipe that skips it.
+            .backgroundPreferenceValue(TopBarItemsKey.self) { items in
+                SwipeBack(isEnabled: traits.allowsSwipeBack && items.backAction == nil)
+            }
             .onPreferenceChange(TopBarHiddenKey.self) { hidden in
                 MainActor.assumeIsolated { barIsHidden = hidden }
             }
             .background { ground.ignoresSafeArea() }
             .toolbar(.hidden, for: .navigationBar)
-            .background { SwipeBack(isEnabled: traits.allowsSwipeBack) }
             .environment(\.screenActive, stackIsActive && isTop)
     }
 
