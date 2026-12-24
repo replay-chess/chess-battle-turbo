@@ -236,7 +236,9 @@ const p12Row = (page, label, routeKB, refuse) => ({
   ...(refuse && { refuse }),
 });
 const P12_ROUTE_BUDGETS = [
-  p12Row("tournaments", "/tournaments", 25, ["chess.js"]),
+  // The list page sits in the `(list)` route group since fix round 14b (f50faef0: its loading.tsx wraps it alone), as the
+  // room does below; the URL is unchanged.
+  p12Row("tournaments/(list)", "/tournaments", 25, ["chess.js"]),
   // The room page sits in the `(room)` route group so its loading.tsx wraps it alone (app/loading-boundaries.test.ts).
   p12Row("t/[slug]/(room)", "/t/[slug]", 45),
   p12Row("t/[slug]/join", "/t/[slug]/join", 20, ["chess.js"]),

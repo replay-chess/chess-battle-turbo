@@ -4,7 +4,6 @@
 
 import { bootAnalytics } from "./lib/analytics/analytics-boot.consent-off";
 import { CONSENT_BAR, PUBLIC_V3 } from "./lib/p11/switches";
-import { replayShareRedaction, sentryShareRedaction } from "./lib/analytics/share-redaction";
 import { loadSentry, loadedSentry, sentryEnabled } from "./lib/sentry/lazy";
 import type { NavigationType } from "./lib/shell/nav-history";
 import "./lib/shell/nav-history";
@@ -50,6 +49,12 @@ void loadSentry().then(async (Sentry) => {
   if (!Sentry) return;
   const scrub = await import("./lib/sentry/p11").then((m) => m.scrubClientEvent, () => null);
   if (!scrub) return;
+  // The share-code redaction (lib/analytics/share-redaction.ts) is only read by this config and Replay below, so it comes
+  // with the SDK too: in the shared main-app chunk it cost every route ~1.2 kB gzip (ci-resume, bundle budgets). Like the
+  // scrubber, Sentry is not started without it.
+  const redaction = await import("./lib/analytics/share-redaction").catch(() => null);
+  if (!redaction) return;
+  const { replayShareRedaction, sentryShareRedaction } = redaction;
   // fix-r4 (staging 2026-12-15 finding 14; plan D6, Q2, Q21): with the consent bar, only error capture leaves the
   // browser before consent. Sessions, traces, metrics and logs wait for the analytics choice, read at send time
   // (lib/sentry/consent-gate.ts). If the gate cannot be loaded, Sentry is not started (as with the scrubber).

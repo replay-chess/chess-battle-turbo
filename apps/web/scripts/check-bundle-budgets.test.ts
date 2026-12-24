@@ -68,7 +68,7 @@ const ROUTES = [
   "/(marketing)/p/[username]/page",
   "/(app)/profile/edit/page",
   ...["(all)", "board", "pieces", "appearance", "sounds", "notifications", "training", "account", "membership"].map((s) => `/(app)/settings/${s}/page`),  // Phase 12 (§9.5)
-  ...["tournaments", "t/[slug]/(room)", "t/[slug]/join", "t/[slug]/results"].map((p) => `/(app)/${p}/page`),
+  ...["tournaments/(list)", "t/[slug]/(room)", "t/[slug]/join", "t/[slug]/results"].map((p) => `/(app)/${p}/page`),
 ];
 
 /** One webpack chunk file holding one module of about `kb` kB gzipped. */
@@ -207,7 +207,7 @@ describe("check-bundle-budgets", () => {
 
   it("fails the build for a P12 route over its budget (§9.5: shared ≤ 200 kB + /tournaments ≤ 25, /t/[slug] ≤ 45, join and results ≤ 20)", () => {
     const P12 = [
-      ["/(app)/tournaments/page", "/tournaments", 25],
+      ["/(app)/tournaments/(list)/page", "/tournaments", 25],
       ["/(app)/t/[slug]/(room)/page", "/t/[slug]", 45],
       ["/(app)/t/[slug]/join/page", "/t/[slug]/join", 20],
       ["/(app)/t/[slug]/results/page", "/t/[slug]/results", 20],
@@ -239,7 +239,7 @@ describe("check-bundle-budgets", () => {
     // /tournaments, the join and the results pages refuse chess.js; the room may load it (P2's read-only board).
     const chessJs = 'throw new Error("Invalid FEN: piece data is invalid; \'/\'-delimited rows")';
     for (const [route, label, refused] of [
-      ["/(app)/tournaments/page", "/tournaments", true],
+      ["/(app)/tournaments/(list)/page", "/tournaments", true],
       ["/(app)/t/[slug]/join/page", "/t/[slug]/join", true],
       ["/(app)/t/[slug]/results/page", "/t/[slug]/results", true],
       ["/(app)/t/[slug]/(room)/page", "/t/[slug]", false],
@@ -446,7 +446,7 @@ describe("check-bundle-budgets", () => {
     const admin = withZod(["/admin/tournaments/page", "/admin/tournaments/new/page", "/dev/ui/admin/page"]);
     assert.equal(admin.status, 0, admin.stdout + admin.stderr);
     assert.match(admin.stdout, /\(\+1 on \/dev\/\*\* or \/admin\/\*\* only, exempt\)/);
-    const member = withZod(["/admin/tournaments/page", "/(app)/tournaments/page"]);
+    const member = withZod(["/admin/tournaments/page", "/(app)/tournaments/(list)/page"]);
     assert.equal(member.status, 1, member.stdout);
     assert.match(member.stdout, /zod \(ZodError\) in client chunk static\/chunks\/zod-1\.js, loaded by 2 route\(s\)/);
     const lazy = withZod([]);

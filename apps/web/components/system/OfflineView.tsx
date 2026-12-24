@@ -30,12 +30,12 @@ import { routeTemplateOf } from "@/lib/analytics/route-template";
 import {
   OFFLINE_COPY,
   OfflineAvailableList,
-  OfflineBankThumbs,
   OfflineNeedsList,
   hasOfflineRows,
   type OfflineItemKind,
   type OfflineRowsData,
 } from "./OfflineRows";
+import { OfflineBankThumbs } from "./OfflineBankThumbs";
 
 /** The frame's destinations: the viewer's nav flags are unknown offline, so the boards' six (Home … Profile). */
 const NAV_FLAGS: NavFlags = { home: true, train: true, "review-v3": true };
