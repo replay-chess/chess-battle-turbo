@@ -13,6 +13,7 @@ import tech.playchess.replaychess.core.data.auth.AuthProvider
 import tech.playchess.replaychess.core.data.di.AppScope
 import tech.playchess.replaychess.core.data.model.Entitlement
 import tech.playchess.replaychess.core.data.model.RcJson
+import tech.playchess.replaychess.core.data.purchase.PurchaseCenter
 import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,6 +29,7 @@ internal class BackgroundWork @Inject constructor(
     private val push: PushRegistrar,
     private val consent: AccountConsent,
     private val status: ServerStatus,
+    private val purchases: PurchaseCenter,
     private val realtime: Optional<Lazy<Realtime>>,
     @AppScope private val scope: CoroutineScope,
 ) {
@@ -40,6 +42,7 @@ internal class BackgroundWork @Inject constructor(
         scope.launch { onForeground() }
         scope.launch { phone.online.drop(1).collect { if (it) sendLeftovers() } }
         scope.launch { onSignedIn() }
+        purchases.start(phone.foreground)
         scope.launch { preferences.device.map { it.pushOff }.distinctUntilChanged().drop(1).collect { push.update() } }
         realtime.ifPresent { scope.launch { listen(it.get()) } }
     }

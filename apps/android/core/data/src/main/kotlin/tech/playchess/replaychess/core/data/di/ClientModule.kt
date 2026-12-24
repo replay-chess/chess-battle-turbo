@@ -23,6 +23,9 @@ import tech.playchess.replaychess.core.data.http.ClockSeed
 import tech.playchess.replaychess.core.data.http.HttpApiClient
 import tech.playchess.replaychess.core.data.http.StreamSource
 import tech.playchess.replaychess.core.data.model.DevicePreferences
+import tech.playchess.replaychess.core.data.purchase.PurchaseCenter
+import tech.playchess.replaychess.core.data.purchase.StoreClient
+import tech.playchess.replaychess.core.data.purchase.UnavailableStore
 import tech.playchess.replaychess.core.data.service.AccountConsent
 import tech.playchess.replaychess.core.data.service.AccountOutbox
 import tech.playchess.replaychess.core.data.service.AccountPreferences
@@ -169,6 +172,28 @@ internal interface ClientModule {
             schedule: OutboxWorker.Schedule,
             @AppScope scope: CoroutineScope,
         ) = AccountOutbox(api, auth, file, schedule, scope, Dispatchers.IO)
+
+        @Provides
+        @Singleton
+        fun purchases(
+            config: AppConfig,
+            options: LaunchOptions,
+            fixtures: Optional<Lazy<FixtureWorld>>,
+            store: Optional<Lazy<StoreClient>>,
+            api: ApiClient,
+            session: SessionStore,
+            analytics: Analytics,
+            @AppScope scope: CoroutineScope,
+        ) = PurchaseCenter(
+            isEnabled = config.storePurchases,
+            // Without the switch Google Play is not even asked.
+            store = fixtureWorld(options, fixtures)?.store
+                ?: store.filter { config.storePurchases }.map { it.get() }.orElse(UnavailableStore),
+            api = api,
+            session = session,
+            analytics = analytics,
+            scope = scope,
+        )
 
         /** Made only when a scenario is asked for: a debug build without one is the real app. */
         private fun fixtureWorld(options: LaunchOptions, fixtures: Optional<Lazy<FixtureWorld>>): FixtureWorld? =

@@ -17,6 +17,12 @@ interface SessionStore {
      * nothing of the account is left on the phone.
      */
     suspend fun signOut()
+
+    /**
+     * Puts what another answer of the server says about the account into the copy on the phone: the rights after a purchase, the
+     * step after saving the set-up. The next `/api/me` replaces it. Does nothing while nobody is signed in.
+     */
+    fun update(change: (MeData) -> MeData) = Unit
 }
 
 sealed interface SessionState {

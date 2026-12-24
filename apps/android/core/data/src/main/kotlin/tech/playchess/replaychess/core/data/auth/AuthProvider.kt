@@ -14,6 +14,12 @@ interface AuthProvider {
 
     /** Starts the service again when it could not start, for example without a network. */
     fun retry()
+
+    /**
+     * True while a screen still has something to say after the session began: "Password changed". Until it says false again a new
+     * session is not reported in [user], so the app does not leave that screen.
+     */
+    fun holdNewSession(hold: Boolean) = Unit
 }
 
 sealed interface AuthUser {
