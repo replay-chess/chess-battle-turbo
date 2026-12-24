@@ -1,0 +1,253 @@
+import RCData
+import RCDesign
+import SwiftUI
+
+private struct LearnWidthKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    /// How wide the page is, without the rail of a tablet. 0 before the first layout.
+    var learnWidth: CGFloat {
+        get { self[LearnWidthKey.self] }
+        set { self[LearnWidthKey.self] = newValue }
+    }
+}
+
+/// A Learn screen that scrolls: pull to refresh, a tap on the current tab goes to the top, and the main action stays at the
+/// bottom.
+struct LearnPage<Content: View, Bottom: View>: View {
+    private let refresh: (@MainActor () async -> Void)?
+    private let scrollsToTop: AnyHashable
+    private let content: Content
+    private let bottom: Bottom
+    @Environment(\.tabReselectCount) private var reselected
+    @Environment(\.rcReduceMotion) private var reduceMotion
+    @State private var width: CGFloat = 0
+    private static var top: String { "top" }
+
+    /// `scrollsToTop`: when it changes, the page goes to its top.
+    init(
+        scrollsToTop: AnyHashable = 0, refresh: (@MainActor () async -> Void)? = nil, @ViewBuilder content: () -> Content,
+        @ViewBuilder bottom: () -> Bottom = { EmptyView() }
+    ) {
+        self.scrollsToTop = scrollsToTop
+        self.refresh = refresh
+        self.content = content()
+        self.bottom = bottom()
+    }
+
+    var body: some View {
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Color.clear.frame(height: 0).id(Self.top)
+                    content
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollDismissesKeyboard(.immediately)
+            .modifier(Refresh(run: refresh))
+            .onChange(of: reselected) { toTop(reader) }
+            .onChange(of: scrollsToTop) { toTop(reader) }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .environment(\.learnWidth, width)
+    }
+
+    private func toTop(_ reader: ScrollViewProxy) {
+        withAnimation(RCMotion.fade.animation(reduceMotion: reduceMotion)) { reader.scrollTo(Self.top, anchor: .top) }
+    }
+}
+
+private struct Refresh: ViewModifier {
+    let run: (@MainActor () async -> Void)?
+    func body(content: Content) -> some View {
+        if let run { content.refreshable { await run() } } else { content }
+    }
+}
+
+/// The main action of a page, always in reach. Buttons stand below each other when the text is very large.
+struct LearnActions<Content: View>: View {
+    private let note: String?
+    private let content: Content
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    init(note: String? = nil, @ViewBuilder content: () -> Content) {
+        self.note = note
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: RCSpacing.s8) {
+            LearnButtons { content }
+            if let note, !textSize.isAccessibilitySize {
+                Text(verbatim: note).rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft).multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: Self.maxWidth)
+        .padding(.horizontal, RCSpacing.screenMargin)
+        .padding(.vertical, RCSpacing.s12)
+        .frame(maxWidth: .infinity)
+        .background(RCColor.bg, ignoresSafeAreaEdges: .bottom)
+        .overlay(alignment: .top) { RCRule() }
+        .toastsStayAbove()
+    }
+
+    private static var maxWidth: CGFloat { 640 }
+}
+
+/// Tells the toasts how tall this bar is.
+private struct ToastsStayAbove: ViewModifier {
+    @State private var height: CGFloat = 0
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }.rcToastInset(height)
+    }
+}
+
+extension View {
+    /// For a bar at the bottom of a screen.
+    func toastsStayAbove() -> some View { modifier(ToastsStayAbove()) }
+}
+
+/// Two or three buttons beside each other, in very large text below each other.
+struct LearnButtons<Content: View>: View {
+    private let content: Content
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    var body: some View {
+        let layout =
+            textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(spacing: RCSpacing.s8))
+        layout { content }
+    }
+}
+
+/// Cards in one column on a phone and in up to four on a tablet.
+struct LearnGrid<Content: View>: View {
+    private let content: Content
+    @ScaledMetric(relativeTo: .body) private var minimum: CGFloat = 232
+
+    init(minimum: CGFloat = 232, @ViewBuilder content: () -> Content) {
+        _minimum = ScaledMetric(wrappedValue: minimum, relativeTo: .body)
+        self.content = content()
+    }
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: RCSpacing.s8, alignment: .top)], spacing: RCSpacing.s8) {
+            content
+        }
+    }
+}
+
+/// The overline above a block of the page.
+struct LearnOverline: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(verbatim: text).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
+    }
+}
+
+/// "You’re offline": the page shows what is on the device.
+struct OfflineNote: View {
+    let retry: @MainActor () async -> Void
+
+    var body: some View {
+        RCBanner(
+            "This page still works. Playing and opening new pages need a connection.", title: "You’re offline", kind: .warn, style: .bar,
+            action: ("Try Again", { Task { await retry() } }))
+    }
+}
+
+/// The search button of the top bar.
+struct SearchButton: View {
+    @Environment(\.navigator) private var navigator
+    var body: some View {
+        RCIconButton(.search, label: "Search", kind: .ghost) { navigator.push(.search) }
+            .accessibilityIdentifier("learn-search")
+    }
+}
+
+/// A card that is one button.
+struct LearnCardButton<Label: View>: View {
+    private let isSelected: Bool
+    private let action: @MainActor () -> Void
+    private let label: Label
+
+    init(isSelected: Bool = false, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) {
+        self.isSelected = isSelected
+        self.action = action
+        self.label = label()
+    }
+
+    var body: some View {
+        Button(action: action) {
+            label
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .background(RCColor.surface, ignoresSafeAreaEdges: [])
+                .overlay { Rectangle().strokeBorder(RCColor.border, lineWidth: RCStroke.hairline) }
+        }
+        .buttonStyle(.rcCard)
+    }
+}
+
+/// A legend's picture: the licensed portrait, else the initials on ink.
+struct LegendPortrait: View {
+    let name: String
+    let url: String?
+    var size: CGFloat = RCSize.avatarL
+
+    var body: some View { RCAvatarView(name, url: url.flatMap(URL.init(string:)), size: size, look: .ink) }
+}
+
+/// A row that fills while the finger is on it.
+struct LearnRowStyle: ButtonStyle {
+    var isSelected = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed || isSelected ? RCColor.fill : .clear, ignoresSafeAreaEdges: [])
+            .overlay(alignment: .leading) { if isSelected { RCColor.accent.frame(width: RCStroke.rule) } }
+            .contentShape(.rect)
+    }
+}
+
+/// The bar under a board that is stepped through: small buttons around the main one, 64 high. In very large text the main
+/// button has a row of its own.
+struct LearnTransport<Main: View, Leading: View, Trailing: View>: View {
+    var showsGround = true
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let main: Main
+    @ViewBuilder let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        Group {
+            if textSize.isAccessibilitySize {
+                VStack(spacing: RCSpacing.s8) {
+                    main
+                    HStack(spacing: RCSpacing.targetGap) {
+                        leading
+                        Spacer(minLength: 0)
+                        trailing
+                    }
+                }
+            } else {
+                HStack(spacing: RCSpacing.targetGap) {
+                    leading
+                    main
+                    trailing
+                }
+            }
+        }
+        .padding(.horizontal, RCSpacing.screenMargin)
+        .padding(.vertical, RCSpacing.s8)
+        .frame(minHeight: RCSize.reviewBar)
+        .background { if showsGround { RCColor.surface.ignoresSafeArea(edges: .bottom) } }
+        .overlay(alignment: .top) { if showsGround { RCRule() } }
+        .toastsStayAbove()
+    }
+}
