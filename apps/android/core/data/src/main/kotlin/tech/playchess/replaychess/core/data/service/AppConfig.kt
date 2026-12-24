@@ -35,6 +35,10 @@ class LaunchOptions {
     @Volatile
     var apiOrigin: String? = null
 
+    /** How the store of a scenario behaves, such as `pending` or `failed`. Null: it sells everything, with a trial. */
+    @Volatile
+    var store: String? = null
+
     /** The time at which every scenario plays: the server's clock stands still there. Null with a real server. */
     val frozenNow: Long? get() = if (fixtures == null) null else FIXTURE_TIME
 
