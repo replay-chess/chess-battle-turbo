@@ -85,9 +85,31 @@ for (const v of VARIANTS) {
         await clickReady(page, "account-chesscom-lookup");
         await expect(tid(page, "account-chesscom-error")).toBeVisible({ timeout: 30_000 });
         await expect(panel(page)).toHaveAttribute("data-state", "not_found");
+        // fix-r18 F1 (dev regression 4dda7c17: "Look up profile" linked and imported at once): the lookup only shows the
+        // player; nothing is linked or imported until "Link and Import Games". Cancel discards it.
+        const linkPosts: string[] = [];
+        page.on("request", (r) => {
+          if (r.method() === "POST" && new URL(r.url()).pathname === "/api/accounts/chesscom") linkPosts.push(r.url());
+        });
+        const runsBefore = (await importRuns(p4db, me.email)).length;
         await tid(page, "account-chesscom-input").fill(handle);
         await clickReady(page, "account-chesscom-lookup");
+        const foundCard = tid(page, "account-chesscom-found");
+        await expect(foundCard).toContainText(`Found ${handle}`, { timeout: 30_000 });
+        await expect(foundCard).toContainText("rated");
+        await expect(panel(page)).toHaveAttribute("data-state", "none_linked");
+        await page.waitForTimeout(2_000);
+        expect(linkPosts, "a lookup sends no link").toEqual([]);
+        expect((await importRuns(p4db, me.email)).length, "a lookup imports nothing").toBe(runsBefore);
+        await tid(page, "account-chesscom-cancel").click();
+        await expect(foundCard).toHaveCount(0);
+        expect(linkPosts).toEqual([]);
+        // Look up again and confirm: linked and importing.
+        await clickReady(page, "account-chesscom-lookup");
+        await expect(foundCard).toContainText(`Found ${handle}`, { timeout: 30_000 });
+        await tid(page, "account-chesscom-confirm").click();
         await expect(tid(page, "account-card-chesscom")).toBeVisible({ timeout: 60_000 });
+        expect(linkPosts).toHaveLength(1);
         await expect(panel(page)).toHaveAttribute("data-state", "syncing");
         await expect(toast(page, new RegExp(`Sync finished · ${FIXTURE_IMPORTABLE} new games`))).toBeVisible({ timeout: 180_000 });
         // The fixture account has 3 games the import skips (a parse error, unrated, chess960): the finished run reports

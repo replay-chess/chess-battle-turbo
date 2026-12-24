@@ -13,7 +13,7 @@
 // - Toasts: "Sync finished · N new games" (socket `import:finished`, or a polled run that turned done), "Lichess
 //   linked · importing N games", "<Provider> disconnected. …"; "SAVED · SYNCED" for 2.6 s after a settings write.
 import { useEffect, useRef, useState } from "react";
-import type { AccountsData, LinkedAccountView } from "@repo/contracts/http/accounts";
+import type { AccountsData, LinkedAccountView, LookupData } from "@repo/contracts/http/accounts";
 import { CHESSCOM_USERNAME_RE, type ProviderSlug } from "@repo/contracts/http/p04-plain";
 import type { ImportFinishedEvent } from "@repo/contracts/socket/user";
 import { useRetryCountdown } from "@/components/system/useRetryCountdown";
@@ -21,6 +21,7 @@ import { notify } from "@/components/ui/toast";
 import { isApiError } from "@/lib/api/errors";
 import {
   useCrossTabAccountsSync,
+  useChessComLookup,
   useLinkChessCom,
   useSetAutoImport,
   useSyncAccount,
@@ -29,9 +30,10 @@ import {
 import { useMe } from "@/lib/api/queries/me";
 import { useLinkedAccounts } from "@/lib/api/queries/accounts";
 import { useImportProgress } from "@/lib/realtime/useImportProgress";
+import { stateFromLookup, type ChessComCardState } from "@/lib/onboarding/link-state";
 import { AUTO_IMPORT_FAILED, DISCONNECT_FAILED, disconnectedToast, lichessLinkedToast, syncFinishedToast } from "./copy";
 import { ConnectedPanel } from "./ConnectedPanel";
-import { linkErrorOf, syncErrorOf } from "./errors";
+import { linkErrorOf, lookupErrorKind, syncErrorOf } from "./errors";
 import type { LichessReturn } from "./LichessConnect";
 import { lichessReturnOf, lichessStartHref, withoutLichessParams, type LichessParam } from "./lichess-return";
 import { SAVED_FLASH_MS, isSyncingView, panelModels } from "./model";
@@ -98,31 +100,57 @@ export function ConnectedScreen({ serverNowMs, lichessParam }: { serverNowMs: nu
   };
 
   // ── Chess.com link ─────────────────────────────────────────────────────────────────────────────────────────────
+  // fix-r18 F1: two steps, as onboarding's Link step. "Look up profile" runs ACC-1's lookup only (no link, no import)
+  // and shows the found player; "Link and Import Games" sends the link POST for exactly that player; Cancel, an edit
+  // of the field or another lookup discards it. (It used to send the link POST straight from "Look up profile".)
+  const lookup = useChessComLookup();
+  const lookupCountdown = useRetryCountdown(lookup, { routeId: "accounts.chesscom.lookup" });
   const link = useLinkChessCom("settings");
   const linkCountdown = useRetryCountdown(link, { routeId: "accounts.chesscom.link" });
   const [ccInput, setCcInput] = useState("");
   const [typed, setTyped] = useState("");
   const [ccInvalid, setCcInvalid] = useState(false);
+  const [lookupState, setLookupState] = useState<ChessComCardState>({ kind: "default" });
+  const found = lookupState.kind === "found" ? lookupState.found : null;
   const linkError = linkErrorOf(link.error);
+  const lookupError = lookupErrorKind(lookupState);
   const ccError =
     ccInvalid
       ? ({ kind: "invalid", typed } as const)
-      : linkError && linkError !== "rate_limited"
-        ? ({ kind: linkError, typed } as const)
-        : null;
+      : lookupError
+        ? ({ kind: lookupError, typed } as const)
+        : linkError && linkError !== "rate_limited"
+          ? ({ kind: linkError, typed } as const)
+          : null;
+  const discardLookup = () => {
+    lookup.reset();
+    setLookupState({ kind: "default" });
+    if (link.isError) link.reset();
+  };
   const submitChessCom = () => {
-    if (linkCountdown.limited || link.isPending) return;
+    if (lookupCountdown.limited || lookup.isPending || link.isPending) return;
     const handle = ccInput.trim().replace(/^@/, "");
     setTyped(handle);
+    discardLookup();
     if (!CHESSCOM_USERNAME_RE.test(handle)) {
       setCcInvalid(true);
       return;
     }
     setCcInvalid(false);
+    lookup.mutate(handle, {
+      onSettled: (data: LookupData | undefined, error: unknown) => {
+        if (error && (error as { code?: string }).code === "aborted") return;
+        setLookupState(stateFromLookup({ data, error: data ? undefined : error }, handle));
+      },
+    });
+  };
+  const confirmChessCom = () => {
+    if (!found || linkCountdown.limited || link.isPending) return;
     trackAccounts("account_link_started", { provider: "chesscom", context: "settings" });
-    link.mutate(handle, {
+    link.mutate(found.username, {
       onSuccess: () => {
         setCcInput("");
+        setLookupState({ kind: "default" });
         flashSaved();
       },
     });
@@ -192,12 +220,17 @@ export function ConnectedScreen({ serverNowMs, lichessParam }: { serverNowMs: nu
     onInput: (value: string) => {
       setCcInput(value);
       setCcInvalid(false);
-      if (link.isError) link.reset();
+      if (lookupState.kind !== "default") discardLookup();
+      else if (link.isError) link.reset();
     },
     onSubmit: submitChessCom,
-    looking: link.isPending,
+    looking: lookup.isPending,
     error: ccError,
-    countdown: linkCountdown,
+    countdown: lookupCountdown.limited ? lookupCountdown : linkCountdown,
+    found,
+    linking: link.isPending,
+    onConfirm: confirmChessCom,
+    onCancel: discardLookup,
   };
   const li = { connecting: liConnecting, returned: liReturned, justLinked: liJustLinked, onConnect: connectLichess };
 

@@ -1,8 +1,8 @@
 // What a failed accounts mutation means for the card (phase-04 plan §5.8, §7.3.3).
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, test } from "node:test";
 import { ApiError } from "@/lib/api/errors";
-import { linkErrorOf, syncErrorOf } from "./errors";
+import { linkErrorOf, lookupErrorKind, syncErrorOf } from "./errors";
 
 const err = (status: number, code: ConstructorParameters<typeof ApiError>[0]["code"], reason?: string) =>
   new ApiError({ status, code, details: reason ? { reason } : undefined, retryAfterSec: code === "rate_limited" ? 30 : undefined });
@@ -33,4 +33,16 @@ describe("syncErrorOf (ACC-4)", () => {
     assert.equal(syncErrorOf(err(500, "internal")), "failed");
     assert.equal(syncErrorOf(new Error("network")), "failed");
   });
+});
+
+// fix-r18 F1: the settings lookup's states as the form's errors (a found player is no error: it waits for the confirm).
+test("lookupErrorKind: not found, invalid, closed or private, linked elsewhere, upstream; none while found or looking", () => {
+  assert.equal(lookupErrorKind({ kind: "not_found", typed: "x" }), "not_found");
+  assert.equal(lookupErrorKind({ kind: "invalid", typed: "x y" }), "invalid");
+  assert.equal(lookupErrorKind({ kind: "private_profile" }), "profile_closed");
+  assert.equal(lookupErrorKind({ kind: "linked_elsewhere" }), "linked_elsewhere");
+  assert.equal(lookupErrorKind({ kind: "upstream" }), "upstream");
+  assert.equal(lookupErrorKind({ kind: "found", found: { username: "a", displayUsername: "A", headline: null, totalRatedGames: 0 } }), null);
+  assert.equal(lookupErrorKind({ kind: "validating" }), null);
+  assert.equal(lookupErrorKind({ kind: "rate_limited" }), null);
 });

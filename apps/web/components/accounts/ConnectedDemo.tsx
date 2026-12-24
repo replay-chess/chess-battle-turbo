@@ -14,6 +14,7 @@ import { ConnectedPanel, type PerProvider } from "./ConnectedPanel";
 import { DEMO_CHESSCOM_USERNAME, demoChessCom, demoLichess, demoScene, demoSyncing } from "./demo";
 import { SAVED_FLASH_MS, isSyncingView, panelModels, type BoardState } from "./model";
 import { useNow } from "./useNow";
+import type { FoundSummary } from "@/lib/onboarding/link-state";
 
 /** Games per second while a demo sync runs (the board: 212 → 480 at 34/s). */
 export const DEMO_IMPORT_RATE = 34;
@@ -27,6 +28,8 @@ export function ConnectedDemo({ state, stress, chrome }: { state: BoardState; st
   const [ccInput, setCcInput] = useState(scene.ccInput);
   const [ccError, setCcError] = useState(scene.ccError);
   const [looking, setLooking] = useState(false);
+  // fix-r18 F1: the demo, like the screen, shows the found player first and links on the confirm.
+  const [found, setFound] = useState<FoundSummary | null>(null);
   const [liConnecting, setLiConnecting] = useState(scene.liConnecting);
   const [liReturned, setLiReturned] = useState(scene.liReturned);
   const [liJustLinked, setLiJustLinked] = useState(false);
@@ -42,18 +45,16 @@ export function ConnectedDemo({ state, stress, chrome }: { state: BoardState; st
     onInput: (v: string) => {
       setCcInput(v);
       setCcError(null);
+      setFound(null);
     },
     onSubmit: () => {
       const typed = ccInput.trim().replace(/^@/, "");
+      setFound(null);
       setLooking(true);
       setTimeout(() => {
         setLooking(false);
         if (typed.toLowerCase() === DEMO_CHESSCOM_USERNAME) {
-          const now = Date.now();
-          syncStart.current.chesscom = 0;
-          setAccounts((a) => ({ ...a, chesscom: demoSyncing(demoChessCom(now, stress), now, 0, stress ? 12_480 : 480) }));
-          setCcInput("");
-          setSavedAt(now);
+          setFound({ username: DEMO_CHESSCOM_USERNAME, displayUsername: typed, headline: { timeClass: "blitz", rating: 1500 }, totalRatedGames: 480 });
         } else {
           setCcError({ kind: "not_found", typed });
         }
@@ -61,6 +62,16 @@ export function ConnectedDemo({ state, stress, chrome }: { state: BoardState; st
     },
     looking,
     error: ccError,
+    found,
+    onCancel: () => setFound(null),
+    onConfirm: () => {
+      const now = Date.now();
+      syncStart.current.chesscom = 0;
+      setFound(null);
+      setAccounts((a) => ({ ...a, chesscom: demoSyncing(demoChessCom(now, stress), now, 0, stress ? 12_480 : 480) }));
+      setCcInput("");
+      setSavedAt(now);
+    },
   };
   const li = {
     connecting: liConnecting,

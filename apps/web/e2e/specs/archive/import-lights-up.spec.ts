@@ -81,6 +81,7 @@ test(
     // was up (FIX-1 finding 4; the after-effects themselves no longer depend on the connection, lib/api/context.ts).
     const linked = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/accounts/chesscom", { timeout: 60_000 });
     await clickReady(page, "account-chesscom-lookup");
+    await tid(page, "account-chesscom-confirm").click(); // fix-r18 F1: the found player is linked only on this confirm
     expect((await linked).status()).toBe(201);
     await expect(tid(page, "account-card-chesscom")).toBeVisible({ timeout: 60_000 });
 

@@ -23,6 +23,7 @@ test(
     await waitHydrated(page, '[data-testid="account-chesscom-lookup"]');
     await tid(page, "account-chesscom-input").fill(handle);
     await clickReady(page, "account-chesscom-lookup");
+    await tid(page, "account-chesscom-confirm").click(); // fix-r18 F1: the found player is linked only on this confirm
     await expect(tid(page, "account-card-chesscom")).toBeVisible({ timeout: 60_000 });
     await expect(tid(page, "account-card-chesscom")).toContainText("Importing starts when your trial begins.");
     await expect(page.locator('[data-testid="account-sync-chesscom"]:visible')).toHaveCount(0);

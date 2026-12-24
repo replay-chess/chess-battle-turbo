@@ -158,6 +158,25 @@ describe("P4 accounts and import routes: contract (Postgres)", { skip: url ? fal
     assert.equal(reason, "linked_elsewhere");
   });
 
+  // fix-r18 F1 (dev regression 4dda7c17: settings' "Look up profile" linked and imported straight away): ACC-2 is a read.
+  // A found lookup creates no linked account, no import run and no job; only ACC-3 (the explicit link) does.
+  it("ACC-2 alone links nothing: no linked account, no import run, no import job", async () => {
+    const counts = async () => {
+      const id = w.users.n.id.toString();
+      const [a] = await w.db.$queryRawUnsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM linked_accounts WHERE "userId" = $1::bigint`, id);
+      const [r] = await w.db.$queryRawUnsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM import_runs WHERE "userId" = $1::bigint`, id);
+      const [j] = await w.db.$queryRawUnsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM jobs WHERE payload::text LIKE '%' || $1 || '%'`, w.users.n.ref);
+      return { accounts: a!.n, runs: r!.n, jobs: j!.n };
+    };
+    const before = await counts();
+    assert.deepEqual(before, { accounts: 0, runs: 0, jobs: 0 });
+    const found = await w.call(H.lookup, "POST", "/api/accounts/chesscom/lookup", "n", { body: { username: CC_HANDLE } });
+    assert.equal(found.res.status, 200);
+    assert.equal(ok(LookupData).parse(await jsonOf(found.res)).data.status, "found");
+    await w.runAfter(found.recorded);
+    assert.deepEqual(await counts(), before, "a lookup alone links and imports nothing");
+  });
+
   // ── ACC-3 ────────────────────────────────────────────────────────────────────────────────────────────────────
   it("ACC-3 member, onboarding: 201, run + job at IMPORT_SYNC_INITIAL, step LEVEL with the band; effects after the response", async () => {
     const { res, recorded } = await link("m", CC_HANDLE.toUpperCase(), "onboarding");

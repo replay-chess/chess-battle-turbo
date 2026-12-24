@@ -7,6 +7,7 @@
 import type { LinkedAccountView } from "@repo/contracts/http/accounts";
 import type { ProviderSlug } from "@repo/contracts/http/p04-plain";
 import type { RetryCountdownState } from "@/components/system/useRetryCountdown";
+import type { FoundSummary } from "@/lib/onboarding/link-state";
 import { AccountCard } from "./AccountCard";
 import { ChessComLinkForm, type ChessComFormError } from "./ChessComLinkForm";
 import { ConnectedFrame } from "./ConnectedFrame";
@@ -30,6 +31,11 @@ export type ConnectedPanelProps = {
     looking: boolean;
     error: ChessComFormError;
     countdown?: RetryCountdownState;
+    /** fix-r18 F1: the looked-up player awaiting the confirm (nothing is linked before it). */
+    found?: FoundSummary | null;
+    linking?: boolean;
+    onConfirm?: () => void;
+    onCancel?: () => void;
   };
   /** The unlinked Lichess card and the OAuth return. */
   li: { connecting: boolean; returned: LichessReturn; justLinked: boolean; onConnect: () => void };
@@ -70,6 +76,10 @@ export function ConnectedPanel(props: ConnectedPanelProps) {
             looking={props.cc.looking}
             error={props.cc.error}
             countdown={props.cc.countdown}
+            found={props.cc.found}
+            linking={props.cc.linking}
+            onConfirm={props.cc.onConfirm}
+            onCancel={props.cc.onCancel}
           />
         }
       />
