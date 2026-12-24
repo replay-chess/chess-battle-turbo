@@ -30,7 +30,8 @@ public struct RCEmptyState: View {
     private let primary: Action?
     private let link: Action?
 
-    /// `art`: shown when the picture is in the app, else `icon`, else three ghost rows.
+    /// `art`: shown when the picture is in the app, else `icon`, else three ghost rows. The two error pictures are drawn when
+    /// they are not in the app.
     public init(
         _ title: String?, message: String, icon: RCIcon? = nil, art: RCArt? = nil, style: Style = .page, primary: Action? = nil,
         link: Action? = nil
@@ -75,6 +76,8 @@ public struct RCEmptyState: View {
         if let art, art.isAvailable {
             let size = min(art.size, style == .page ? 160 : 96)
             art.image.resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
+        } else if art == .error404 || art == .error500 {
+            RCFallenKing()
         } else {
             VStack(spacing: RCSpacing.s16) {
                 if style == .page { RCGhostRows() }
@@ -87,6 +90,43 @@ public struct RCEmptyState: View {
                 }
             }
         }
+    }
+}
+
+/// The picture of the error pages: four squares, the white king standing, the black king lying on its side
+/// (`apps/web/components/system/FallenKing.tsx`).
+public struct RCFallenKing: View {
+    private let size: CGFloat
+
+    public init(size: CGFloat = 104) { self.size = size }
+
+    public var body: some View {
+        let square = size / 2
+        VStack(spacing: 0) {
+            ForEach(0..<2, id: \.self) { row in
+                HStack(spacing: 0) {
+                    ForEach(0..<2, id: \.self) { column in
+                        Self.square(isLight: (row + column).isMultiple(of: 2)).frame(width: square, height: square)
+                            .overlay { king(row: row, column: column).frame(width: size * 0.4375, height: size * 0.4375) }
+                    }
+                }
+            }
+        }
+        .background { Rectangle().fill(.white).shadow(color: .black.opacity(0.12), radius: 5, y: 2) }
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func king(row: Int, column: Int) -> some View {
+        if row == 0, column == 0 {
+            RCPiece.wK.image.shadow(color: .black.opacity(0.35), radius: 2, y: 2)
+        } else if row == 1, column == 1 {
+            RCPiece.bK.image.rotationEffect(.degrees(-78)).shadow(color: .black.opacity(0.35), radius: 2, y: 2)
+        }
+    }
+
+    private static func square(isLight: Bool) -> Color {
+        let grey = isLight ? 226.0 : 138.0
+        return Color(red: grey / 255, green: grey / 255, blue: grey / 255)
     }
 }
 

@@ -100,7 +100,7 @@ extension AppRoute {
         case .resetPassword: "/reset-password"
         case .onboarding(let step): step.map { LinkBuilder("onboarding", $0.rawValue).string } ?? "/onboarding"
         case .paywall, .account, .report, .blockedPlayers, .privacyChoices, .maintenance, .updateRequired, .notFound, .notificationPrompt,
-            .lichessCallback:
+            .offline, .lichessCallback:
             nil
         }
     }

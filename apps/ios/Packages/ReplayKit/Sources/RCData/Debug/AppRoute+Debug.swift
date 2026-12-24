@@ -23,6 +23,8 @@ extension AppRoute {
         case "updateRequired": self = .updateRequired
         case "notFound": self = .notFound(path: option.map { "/" + $0 })
         case "notificationPrompt": self = .notificationPrompt(option.flatMap(NotificationPromptEntry.init(rawValue:)) ?? .settings)
+        case "offline": self = .offline
+        case "search": self = .search
         case "signIn": self = .signIn
         case "signUp": self = .signUp
         case "resetPassword": self = .resetPassword

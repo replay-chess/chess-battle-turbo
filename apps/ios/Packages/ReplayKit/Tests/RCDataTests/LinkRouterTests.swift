@@ -254,7 +254,7 @@ struct AppRouteTests {
 @Test("every screen without a web path has a debug name")
 func debugNames() {
     let routes: [AppRoute] = [
-        .account, .blockedPlayers, .privacyChoices, .maintenance, .updateRequired, .notFound(), .notificationPrompt(.settings),
+        .account, .blockedPlayers, .privacyChoices, .maintenance, .updateRequired, .notFound(), .notificationPrompt(.settings), .offline,
         .paywall(.trialUsed), .report(.coachAnswer(ref: "a")),
     ]
     for route in routes {

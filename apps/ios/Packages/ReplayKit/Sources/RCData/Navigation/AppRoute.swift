@@ -106,6 +106,8 @@ public enum AppRoute: Hashable, Sendable {
     /// The app's own question before the system's one about notifications. Screens present it whenever the moment is right;
     /// the shell drops it when it was asked already or the answer is known.
     case notificationPrompt(NotificationPromptEntry)
+    /// What works without a connection: behind the "Offline" chip.
+    case offline
 
     // MARK: Membership
     case membership
@@ -253,6 +255,7 @@ extension AppRoute {
         case .updateRequired: .cover(.settings, "Update")
         case .notFound: RouteTraits(.settings, "Not Found", access: .anyone)
         case .notificationPrompt: RouteTraits(.settings, "Notifications", presentation: .sheet, topBar: .none)
+        case .offline: RouteTraits(.settings, "Offline", access: .anyone, presentation: .sheet, topBar: .none)
 
         case .membership: RouteTraits(.membership, "Membership")
         case .paywall: .cover(.membership, "Membership")
