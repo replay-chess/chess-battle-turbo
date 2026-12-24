@@ -322,9 +322,13 @@ test.describe("provider sandbox matrix", () => {
     await page.goto("/pricing");
     const appOrigin = new URL(page.url()).origin;
     const returns: string[] = [];
+    // The provider's success redirect, wherever it lands: with the Clerk DEVELOPMENT instance it can arrive wrapped in a
+    // sign-in `redirect_url`, so the whole (decoded) URL is searched.
     page.on("request", (r) => {
       const u = new URL(r.url());
-      if (u.origin === appOrigin && u.searchParams.get("checkout_id")) returns.push(u.searchParams.get("checkout_id")!);
+      if (u.origin !== appOrigin) return;
+      const m = /[?&]checkout_id=([^&#]+)/.exec(decodeURIComponent(decodeURIComponent(u.search)));
+      if (m) returns.push(m[1]!);
     });
     await expect(page.locator('[data-testid="pricing-lifetime-cta"]:visible').first()).toHaveAttribute("href", "/onboarding?plan=lifetime", { timeout: 60_000 });
     await page.goto("/onboarding?plan=lifetime");
