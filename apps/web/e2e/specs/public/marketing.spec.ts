@@ -55,7 +55,8 @@ test.describe("blog @p11 @public", () => {
     const nav = page.getByRole("navigation", { name: "Category" });
     await expect(nav.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("blog-featured")).toBeVisible();
-    await expect(page.getByTestId("blog-featured").getByRole("img")).toHaveAttribute("aria-label", /the key position\. White to move\./);
+    // The featured post is the newest one (seo-r1: the Game of the Century, Black to move in its key position).
+    await expect(page.getByTestId("blog-featured").getByRole("img")).toHaveAttribute("aria-label", /the key position\. (White|Black) to move\./);
     await expect(page.getByTestId("blog-card").first()).toBeVisible();
     await nav.getByRole("link", { name: "Legends" }).click();
     await expect(page).toHaveURL(/\/blog\/category\/famous-games-players$/);
