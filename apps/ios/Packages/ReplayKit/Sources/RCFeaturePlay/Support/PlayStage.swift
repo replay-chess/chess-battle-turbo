@@ -55,9 +55,10 @@ struct PlayStage<Top: View, Bottom: View, Details: View, Footer: View>: View {
                     .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .background(RCColor.surface, ignoresSafeAreaEdges: hasFooter ? [] : .bottom)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .safeAreaInset(edge: .bottom, spacing: 0) { if hasFooter { ActionBar { footer } } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if hasFooter { ActionBar(ground: RCColor.surface) { footer } } }
     }
 
     private func side(width: CGFloat, height: CGFloat) -> CGFloat {
