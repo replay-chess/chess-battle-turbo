@@ -103,6 +103,8 @@ internal class AccountSession @Inject constructor(
         }
     }
 
+    override fun editBadges(change: (Badges) -> Badges) = onBadges(change)
+
     private suspend fun follow(user: AuthUser) {
         val account = user.accountId
         if (account == null) {
