@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -18,8 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
@@ -35,6 +38,8 @@ import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcIconWeight
 import tech.playchess.replaychess.core.designsystem.generated.RcOpacity
+import tech.playchess.replaychess.core.designsystem.generated.RcPiece
+import tech.playchess.replaychess.core.designsystem.generated.RcShadows
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcStroke
@@ -53,7 +58,8 @@ class RcAction(
 /**
  * A screen or a list without anything in it: what is missing, why, and one thing to do.
  *
- * @param art the 3D picture. While it is not in the app, the dashed rows and [icon] stand in its place
+ * @param art the 3D picture. While it is not in the app, the dashed rows and [icon] stand in its place, and the two error
+ *   pictures are drawn
  * @param link a second, quieter way
  */
 @Composable
@@ -73,11 +79,13 @@ fun RcEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(RcSpacing.s12),
     ) {
-        if (picture != null) {
-            RcArtImage(picture)
-        } else {
-            GhostRows()
-            if (icon != null) IconDisc(icon)
+        when {
+            picture != null -> RcArtImage(picture)
+            art == RcArt.Error404 || art == RcArt.Error500 -> RcFallenKing()
+            else -> {
+                GhostRows()
+                if (icon != null) RcIconDisc(icon)
+            }
         }
         RcText(title, RcTextRole.EmptyPage, Modifier.semantics { heading() }, color = colors.text, textAlign = TextAlign.Center)
         RcText(
@@ -107,7 +115,7 @@ fun RcEmptyCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(RcSpacing.sheetGap),
     ) {
-        if (icon != null) IconDisc(icon)
+        if (icon != null) RcIconDisc(icon)
         RcText(title, RcTextRole.CardSerif, Modifier.semantics { heading() }, color = colors.text, textAlign = TextAlign.Center)
         RcText(body, RcTextRole.ButtonSecondary, color = colors.textSoft, textAlign = TextAlign.Center)
         Actions(action, link)
@@ -143,11 +151,12 @@ private fun Actions(action: RcAction?, link: RcAction?) {
     if (link != null) RcButton(link.label, link.onClick, variant = RcButtonVariant.Text, icon = link.icon, loading = link.loading)
 }
 
+/** An icon in a circle: in an empty card, and at the top of a sheet that asks something. */
 @Composable
-private fun IconDisc(icon: RcIcon) {
+fun RcIconDisc(icon: RcIcon, modifier: Modifier = Modifier) {
     val colors = RcTheme.colors
     Box(
-        Modifier
+        modifier
             .padding(top = RcSpacing.s4)
             .size(40.dp)
             .background(colors.surface, CircleShape)
@@ -155,6 +164,36 @@ private fun IconDisc(icon: RcIcon) {
         contentAlignment = Alignment.Center,
     ) { RcIconImage(icon, size = 18.dp, weight = RcIconWeight.Light, tint = colors.textSoft) }
 }
+
+/**
+ * The picture of the error pages: four by four squares, the white king stands and the black king lies on its side
+ * (`apps/web/components/system/FallenKing.tsx`).
+ */
+@Composable
+fun RcFallenKing(modifier: Modifier = Modifier, size: Dp = 104.dp) {
+    val king = Modifier.size(size * KING)
+    Box(
+        modifier
+            .size(size)
+            .rcShadow(RcShadows.toast)
+            .drawBehind {
+                val side = this.size.width / 4
+                for (row in 0..3) for (column in 0..3) {
+                    drawRect(if ((row + column) % 2 == 0) KingLight else KingDark, Offset(column * side, row * side), Size(side, side))
+                }
+            },
+    ) {
+        Image(painterResource(RcPiece.WK.res), null, Modifier.offset(size * STANDS, size * STANDS).then(king))
+        Image(painterResource(RcPiece.BK.res), null, Modifier.offset(size * LIES, size * LIES).then(king).rotate(FALL))
+    }
+}
+
+private val KingLight = Color(0xFFE2E2E2)
+private val KingDark = Color(0xFF8A8A8A)
+private const val KING = 0.4375f
+private const val STANDS = 0.03125f
+private const val LIES = 0.53125f
+private const val FALL = -78f
 
 /** Where the rows will be. */
 @Composable

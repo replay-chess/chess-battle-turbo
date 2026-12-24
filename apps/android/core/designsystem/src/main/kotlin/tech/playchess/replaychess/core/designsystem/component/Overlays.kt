@@ -29,10 +29,12 @@ import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +83,8 @@ enum class RcSheetHeight(internal val share: Float?) {
  *
  * @param footer stays at the bottom while the content scrolls
  * @param scrolls false when [content] scrolls itself, as a lazy list does
+ * @param dismissible false: only the buttons in it close it
+ * @param open false: it slides away, and [onGone] is called when it is gone. Take it out of the composition then
  */
 @Composable
 fun RcSheet(
@@ -89,16 +93,27 @@ fun RcSheet(
     title: String? = null,
     height: RcSheetHeight = RcSheetHeight.Auto,
     scrolls: Boolean = true,
+    dismissible: Boolean = true,
+    open: Boolean = true,
+    onGone: () -> Unit = {},
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = RcTheme.colors
     val state = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
+    val gone by rememberUpdatedState(onGone)
+    LaunchedEffect(open) {
+        if (!open) {
+            state.hide()
+            gone()
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
         sheetState = state,
+        sheetGesturesEnabled = dismissible,
         sheetMaxWidth = RcSize.maxBoardReview,
         shape = RectangleShape,
         containerColor = colors.surface,
@@ -106,13 +121,15 @@ fun RcSheet(
         scrimColor = colors.scrim,
         dragHandle = null,
         properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = dismissible,
+            shouldDismissOnClickOutside = dismissible,
             isAppearanceLightStatusBars = !colors.isDark,
             isAppearanceLightNavigationBars = !colors.isDark,
         ),
     ) {
         RcSheetFrame(
             title = title,
-            onClose = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } },
+            onClose = if (dismissible) ({ scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }) else null,
             height = height,
             scrolls = scrolls,
             footer = footer,
@@ -143,13 +160,16 @@ fun RcSheetFrame(
             .rcEdges(colors.border, top = true)
             .semantics { if (title != null) paneTitle = title },
     ) {
-        Box(
-            Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(top = RcSpacing.s8)
-                .size(RcSize.grabberWidth, RcSize.grabberHeight)
-                .background(colors.borderStrong, CircleShape),
-        )
+        // A grabber promises that the sheet can be pulled down.
+        if (onClose != null) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = RcSpacing.s8)
+                    .size(RcSize.grabberWidth, RcSize.grabberHeight)
+                    .background(colors.borderStrong, CircleShape),
+            )
+        }
         if (title != null || onClose != null) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = RcSize.touchTarget).padding(start = RcSpacing.sheetPadding, end = RcSpacing.s4),
@@ -257,21 +277,18 @@ fun RcDialogCard(
             RcText(title, RcTextRole.Heading, Modifier.semantics { heading() }, color = colors.text)
             RcText(text, RcTextRole.Body, color = colors.textSoft)
         }
-        Row(
+        RcButtonRow(
             Modifier
                 .fillMaxWidth()
                 .rcEdges(colors.border, top = true)
                 .padding(horizontal = RcSpacing.dialogPadding, vertical = DialogFooter),
-            horizontalArrangement = Arrangement.spacedBy(RcSpacing.targetGap, Alignment.End),
+            equal = false,
         ) {
-            if (dismissLabel != null) {
-                RcButton(dismissLabel, onDismiss, Modifier.weight(1f, fill = false), RcButtonVariant.Secondary)
-            }
+            if (dismissLabel != null) RcButton(dismissLabel, onDismiss, variant = RcButtonVariant.Secondary)
             RcButton(
                 confirmLabel,
                 onConfirm,
-                Modifier.weight(1f, fill = false),
-                if (destructive) RcButtonVariant.Danger else RcButtonVariant.Primary,
+                variant = if (destructive) RcButtonVariant.Danger else RcButtonVariant.Primary,
                 loading = loading,
             )
         }

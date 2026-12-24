@@ -5,11 +5,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,12 +20,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -30,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -44,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import tech.playchess.replaychess.core.designsystem.generated.RcBrand
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcIconWeight
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
@@ -181,6 +193,93 @@ fun <T> RcTabBar(items: List<RcTabItem<T>>, selected: T?, onSelect: (T) -> Unit,
         }
     }
 }
+
+/**
+ * The bar at the side of a wide window, in the place of [RcTabBar]: the logo, the tabs as pictures, and [footer] at the
+ * bottom. It keeps clear of the system bars and of a camera at its side, and is opaque below them.
+ *
+ * @param footer gets false when the window is too low for more than one button
+ */
+@Composable
+fun <T> RcNavRail(
+    items: List<RcTabItem<T>>,
+    selected: T?,
+    onLogo: () -> Unit,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    footer: @Composable ColumnScope.(hasRoom: Boolean) -> Unit = {},
+) {
+    val colors = RcTheme.colors
+    BoxWithConstraints(
+        modifier
+            .fillMaxHeight()
+            .background(colors.bg)
+            .rcEdges(colors.border, right = true)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
+            .width(RailWidth),
+    ) {
+        val hasRoom = maxHeight >= RailRoom
+        Column(
+            Modifier.fillMaxHeight().padding(bottom = if (hasRoom) RcSpacing.s12 else RcSpacing.s4),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier
+                    .padding(vertical = if (hasRoom) RcSpacing.s12 else 0.dp)
+                    .size(RcSize.touchTarget)
+                    .clickable(role = Role.Button, onClick = onLogo)
+                    .semantics { contentDescription = "ReplayChess home" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(RcBrand.Small.res(colors.isDark)), null, Modifier.size(RcSize.brandRail), colors.text)
+            }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(RcSpacing.s2),
+            ) {
+                items.forEach { item -> RailItem(item, item.value == selected) { onSelect(item.value) } }
+            }
+            RcDivider(Modifier.width(RcSize.touchTarget))
+            Column(
+                Modifier.padding(top = if (hasRoom) RcSpacing.s8 else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(RcSpacing.s8),
+            ) { footer(hasRoom) }
+        }
+    }
+}
+
+@Composable
+private fun RailItem(item: RcTabItem<*>, current: Boolean, onClick: () -> Unit) {
+    val colors = RcTheme.colors
+    val ink = if (current) colors.onAccent else colors.textSoft
+    Box(
+        Modifier
+            .size(RcSize.touchTarget)
+            .background(if (current) colors.accent else Color.Transparent)
+            .selectable(selected = current, role = Role.Tab, onClick = onClick)
+            .semantics { contentDescription = if (item.dot) "${item.label}, ${item.dotLabel}" else item.label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box {
+            RcIconImage(item.icon, size = RcSize.iconControlBar, weight = RcIconWeight.Row, tint = ink)
+            if (item.dot) {
+                Spacer(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 5.dp, y = (-2).dp)
+                        .size(RcSize.tabDot)
+                        .background(if (current) colors.onAccent else colors.accent, CircleShape),
+                )
+            }
+        }
+    }
+}
+
+/** Without the insets of the system beside it. */
+private val RailWidth = 64.dp
+
+/** Lower than this, the rail draws itself closer and [RcNavRail]'s footer has one button. */
+private val RailRoom = 480.dp
 
 /** The main button of a screen, pinned to the bottom with a line above it. [maxWidth]: as wide as what stands above it. */
 @Composable
