@@ -26,7 +26,11 @@ function assertLocal(url: string): void {
 
 const run = `${Date.now().toString(36)}${randomBytes(3).toString("hex")}`;
 
-describe("share use cases (Postgres, replay_app)", { skip: TEST_URL ? false : "TEST_DATABASE_URL not set" }, () => {
+// Needs the perf-archive seed (seed/perf-archive.ts --apply). ci.yml writes it after the whole-repo int run, because
+// suites that count their own rows go red with it loaded first; that run sets INT_DEFER_SEEDED=1 and the step after the
+// seed runs this file by name (ci.yml "Integration tests that need the perf-archive seed").
+const DEFERRED = "INT_DEFER_SEEDED=1: runs after the perf-archive seed (ci.yml)";
+describe("share use cases (Postgres, replay_app)", { skip: !TEST_URL ? "TEST_DATABASE_URL not set" : process.env.INT_DEFER_SEEDED === "1" ? DEFERRED : false }, () => {
   let owner: PrismaClient;
   let app: PrismaClient;
   let statements: string[] = [];

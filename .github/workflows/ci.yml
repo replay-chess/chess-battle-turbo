@@ -323,7 +323,14 @@ jobs:
         # Incremental Sort. `--check-indexes` alone is the fast index-existence half.
         run: pnpm --filter web exec tsx scripts/explain-hot-queries.ts
       - name: Integration tests (every *.int.test.ts in every package)
-        run: pnpm -r test:int
+        # One package at a time: the suites share this one database, and some count rows or statements across it (the
+        # coach budget's entitled members, pg_stat_statements, the worker's job queue), so a parallel package or file
+        # changes their numbers (ci-resume 2026-12-24: every such red passed alone). The worker and the socket also run
+        # their files one at a time (their package.json). INT_DEFER_SEEDED: the suites that need the perf-archive seed
+        # skip here and run by name after it (below).
+        run: pnpm -r --workspace-concurrency=1 test:int
+        env:
+          INT_DEFER_SEEDED: "1"
       - name: Root ops and db integration tests (phase-13 launch tooling, one file at a time)
         # scripts/{ops,db}/*.int.test.ts live outside the packages (pnpm -r does not see them). psql is on PATH (above);
         # the Caddy test uses a local caddy binary or an already-present caddy:2-alpine image and says so when neither.
@@ -348,6 +355,12 @@ jobs:
           path: perf/results/p03-explain-*.json
           retention-days: 30
           if-no-files-found: ignore
+      - name: Integration tests that need the perf-archive seed (P9 ratings, prefs, shares; run after the seed above)
+        # The files the whole-repo run skipped (INT_DEFER_SEEDED); each asserts the perf-archive member exists.
+        run: |
+          (cd packages/db && pnpm exec tsx --test --test-concurrency=1 test/m9.int.test.ts test/p09-personas.int.test.ts)
+          (cd packages/domain && pnpm exec tsx --test --test-concurrency=1 test/prefs.int.test.ts test/ratings.int.test.ts test/shares.int.test.ts)
+          (cd apps/web && pnpm exec tsx --test --test-concurrency=1 test/api/preferences.int.test.ts test/api/shared-positions.int.test.ts)
       - name: P6 volume gate (EXPLAIN ANALYZE limits at 20 members × 2,000 games, 500 mistakes, 3,000 attempts; phase-06 plan §9.1)
         # FIX-2: a template member built by the product's pipelines (CC0 games graded as the worker writes them, B-W1,
         # the A6 bank, W1 attempts, computeWeakness) cloned to the plan's volume; the Weakness Profile's hot statements

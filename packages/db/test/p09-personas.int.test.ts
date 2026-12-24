@@ -17,7 +17,11 @@ import { writeP09Persona } from "../seed/p09-personas";
 import { clearMemberGames } from "../seed/writer";
 import { TEST_URL, assertLocalTestUrl, makeUser, run, settleLiveGames, type TestUser } from "./helpers";
 
-describe("P9 personas (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL not set" }, () => {
+// Needs the perf-archive seed (seed/perf-archive.ts --apply). ci.yml writes it after the whole-repo int run, because
+// suites that count their own rows go red with it loaded first; that run sets INT_DEFER_SEEDED=1 and the step after the
+// seed runs this file by name (ci.yml "Integration tests that need the perf-archive seed").
+const DEFERRED = "INT_DEFER_SEEDED=1: runs after the perf-archive seed (ci.yml)";
+describe("P9 personas (Postgres)", { skip: !TEST_URL ? "TEST_DATABASE_URL not set" : process.env.INT_DEFER_SEEDED === "1" ? DEFERRED : false }, () => {
   let db: PrismaClient;
   let perf: TestUser;
 

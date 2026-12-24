@@ -38,7 +38,11 @@ function assertLocal(u: string): void {
   if (!["localhost", "127.0.0.1", "::1", "postgres"].includes(host)) throw new Error(`refusing to run against ${host}: use a local Postgres`);
 }
 
-describe("shared positions SP-1…3: contract (Postgres, real data)", { skip: url ? false : "TEST_DATABASE_URL not set" }, () => {
+// Needs the perf-archive seed (seed/perf-archive.ts --apply). ci.yml writes it after the whole-repo int run, because
+// suites that count their own rows go red with it loaded first; that run sets INT_DEFER_SEEDED=1 and the step after the
+// seed runs this file by name (ci.yml "Integration tests that need the perf-archive seed").
+const DEFERRED = "INT_DEFER_SEEDED=1: runs after the perf-archive seed (ci.yml)";
+describe("shared positions SP-1…3: contract (Postgres, real data)", { skip: !url ? "TEST_DATABASE_URL not set" : process.env.INT_DEFER_SEEDED === "1" ? DEFERRED : false }, () => {
   type Who = { id: bigint; ref: string; name: string };
   const run = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 
