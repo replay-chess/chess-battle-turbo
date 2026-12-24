@@ -7,7 +7,7 @@ import RCData
 enum DebugMoment: String {
     /// The session ends by itself, a second after the start.
     case ended
-    /// Offline at the start, and back online after two seconds.
+    /// Offline at the start, and back online after ten seconds.
     case reconnects
     /// The person says no to the system's question about notifications.
     case pushDenied
@@ -52,7 +52,7 @@ enum DebugMoment: String {
         guard current == .reconnects else { return }
         Task {
             connectivity.changed(true)
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(10))
             connectivity.changed(false)
         }
     }

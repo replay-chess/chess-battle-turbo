@@ -9,8 +9,8 @@ struct EndedSession: Equatable {
     var route: AppRoute?
 
     var isGame: Bool { if case .game = route { true } else { false } }
-    /// "Mistake Bank"
-    var title: String? { route?.traits.title }
+    /// "Mistake Bank". Not for a game: the text speaks of it.
+    var title: String? { isGame ? nil : route?.traits.title }
 }
 
 /// "You've Been Signed Out" above the sign-in screen (`docs/native/analysis/02` §2.4). Only its two buttons end it.

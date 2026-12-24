@@ -58,25 +58,11 @@ struct TabShell: View {
                     .animation(RCMotion.fade.animation(reduceMotion: reduceMotion), value: asksConsent)
                     .rcToastInset(navigator.topRoute.traits.hidesTabBar ? 0 : bar + card)
             }
-            .background { shortcuts }
         }
     }
 
     /// The question about analytics comes once, on Home and on nothing else (`docs/native/analysis/11` §13).
     private var asksConsent: Bool { services.prefs.device.consent == nil && navigator.topRoute == .home }
-
-    /// ⌘1 to ⌘5 and ⌘, with a keyboard. The system lists them while ⌘ is held.
-    private var shortcuts: some View {
-        ZStack {
-            ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { i, tab in
-                Button(tab.title) { select(tab) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
-            }
-            Button("Settings") { navigator.push(.settings()) }.keyboardShortcut(",")
-        }
-        .opacity(0)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
 
     private func tabs(layout: ShellLayout) -> some View {
         ZStack {

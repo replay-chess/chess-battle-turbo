@@ -90,6 +90,9 @@ enum Composition {
     /// Recorded answers under the real stores, the scripts of the scenario under the real connection, a clock that stands
     /// still, and the real engine, sounds and haptics. Nothing leaves the device.
     private static func fixtures(_ scenario: String, config: AppConfig, asksConsent: Bool, engine: ChessEngine, feedback: Feedback) -> AppParts {
+        // The people of the fixtures live in London, whatever the clock of this Mac says.
+        setenv("TZ", "Europe/London", 1)
+        NSTimeZone.resetSystemTimeZone()
         let data: FixtureData
         // A scenario that does not exist is a mistake in the launch arguments.
         do { data = try FixtureData(scenario, config: config) } catch { fatalError("-RCFixtures \(scenario): \(error)") }

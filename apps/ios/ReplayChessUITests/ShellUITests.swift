@@ -104,13 +104,52 @@ final class ShellUITests: XCTestCase {
     func testAccountSheetOpensAndCloses() {
         launch()
         assertShows("home")
-        app.buttons["topbar-account"].firstMatch.tap()
+        let account = app.buttons["topbar-account"].firstMatch
+        account.tap()
         assertShows("account")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(screen("account").waitForNonExistence(timeout: 5))
         // By the grabber, all the way down.
-        screen("account").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        account.tap()
+        assertShows("account")
+        let head = app.buttons["Close"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: -3, dy: 0.5))
+        head.press(forDuration: 0.05, thenDragTo: head.withOffset(CGVector(dx: 0, dy: 320)))
         XCTAssertTrue(screen("account").waitForNonExistence(timeout: 5))
         XCTAssertTrue(tab("home").isHittable)
+    }
+
+    /// Every row leads somewhere, and the sheet is gone then.
+    func testAccountSheetLeadsIntoTheApp() {
+        launch()
+        assertShows("home")
+        for (row, name) in [
+            ("account-profile", "profile"), ("Settings", "settings"), ("Membership", "membership"), ("Connected Accounts", "settings"),
+            ("Help", "help"), ("Privacy", "legal"), ("Terms", "legal"),
+        ] {
+            app.buttons["topbar-account"].firstMatch.tap()
+            assertShows("account")
+            app.buttons[row].firstMatch.tap()
+            XCTAssertTrue(screen("account").waitForNonExistence(timeout: 5), row)
+            assertShows(name)
+            app.buttons["topbar-back"].firstMatch.tap()
+            XCTAssertTrue(screen(name).waitForNonExistence(timeout: 5), row)
+        }
+        app.buttons["topbar-account"].firstMatch.tap()
+        app.buttons["Sign Out"].firstMatch.tap()
+        assertShows("signIn")
+        XCTAssertFalse(app.staticTexts["You’ve Been Signed Out"].exists)
+    }
+
+    func testKeyboardGoesToTheTabs() {
+        launch()
+        assertShows("home")
+        app.typeKey("3", modifierFlags: .command)
+        assertShows("train")
+        XCTAssertTrue(tab("train").isSelected)
+        app.typeKey(",", modifierFlags: .command)
+        assertShows("settings")
+        app.typeKey("[", modifierFlags: .command)
+        assertShows("train")
     }
 
     func testGuestsStartAtSignInAndLookAround() {

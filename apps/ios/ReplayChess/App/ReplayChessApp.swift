@@ -10,5 +10,6 @@ struct ReplayChessApp: App {
         WindowGroup {
             RootView(app: delegate.app)
         }
+        .commands { ShellCommands(app: delegate.app) }
     }
 }
