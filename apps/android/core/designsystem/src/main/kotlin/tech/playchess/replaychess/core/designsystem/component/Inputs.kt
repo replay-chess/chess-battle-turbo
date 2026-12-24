@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.error
@@ -133,6 +135,63 @@ fun RcTextField(
             FieldBox(source, error != null, enabled, leading, trailing) {
                 if (placeholder != null && state.text.isEmpty()) Placeholder(placeholder)
                 field()
+            }
+        },
+    )
+}
+
+/**
+ * Several lines of text: a note, a message, a bio. It grows with the text from [minLines] to [maxLines] and scrolls from there.
+ *
+ * @param limit the longest text. What is typed after it is dropped, and the count is shown below the text
+ */
+@Composable
+fun RcTextArea(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    limit: Int? = null,
+    minLines: Int = 3,
+    maxLines: Int = 8,
+    error: String? = null,
+    enabled: Boolean = true,
+) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    BasicTextField(
+        state = state,
+        modifier = modifier.fillMaxWidth().semantics {
+            contentDescription = label
+            if (error != null) error(error)
+        },
+        enabled = enabled,
+        inputTransformation = remember(limit) { limit?.let(InputTransformation::maxLengthTrim) },
+        textStyle = inputStyle(enabled),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        lineLimits = TextFieldLineLimits.MultiLine(minLines, maxLines),
+        interactionSource = source,
+        cursorBrush = SolidColor(RcTheme.colors.accent),
+        decorator = { field ->
+            Column(
+                Modifier
+                    .background(if (enabled) RcTheme.colors.surface else RcTheme.colors.fill)
+                    .fieldBorder(error != null, focused)
+                    .padding(horizontal = RcSpacing.inputPadding, vertical = RcSpacing.s12),
+                verticalArrangement = Arrangement.spacedBy(RcSpacing.s4),
+            ) {
+                Box {
+                    if (placeholder != null && state.text.isEmpty()) Placeholder(placeholder)
+                    field()
+                }
+                if (limit != null) {
+                    RcText(
+                        "${state.text.length} / $limit",
+                        RcTextRole.Axis,
+                        Modifier.align(Alignment.End).clearAndSetSemantics { },
+                        color = RcTheme.colors.textSoft,
+                    )
+                }
             }
         },
     )
