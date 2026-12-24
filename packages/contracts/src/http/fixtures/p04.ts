@@ -291,6 +291,7 @@ export const activationPendingFixture: ActivationData = {
   plan: { interval: "month", priceCents: 500, lifetime: false },
   emailMasked: "s•••@gmail.com",
   reference: null,
+  resumeUrl: null,
   waitedMs: 4_200,
 };
 
@@ -302,6 +303,7 @@ export const activationActiveFixture: ActivationData = {
   plan: { interval: "month", priceCents: 500, lifetime: false },
   emailMasked: "s•••@gmail.com",
   reference: "sub_8F2K…Q1",
+  resumeUrl: null,
   waitedMs: 2_100,
 };
 

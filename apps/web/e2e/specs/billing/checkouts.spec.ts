@@ -6,11 +6,14 @@
 //   - new monthly with the 7-day trial: subscription trialing → row active, trial ends in 7 days, a $0 first order;
 //   - new yearly with the trial: the yearly product, interval year;
 //   - trial already used: no trial on the session (`allow_trial: false`), the first order is $5 now;
-//   - lifetime: a one-time $200 order (purchase, pending → paid) → row lifetime (no period end), no trial, no renewal.
+//   - lifetime: a one-time $200 order (purchase, pending → paid) → row lifetime (no period end), no trial, no renewal;
+//   - from /pricing while onboarding is not finished (tester 6c9fb11e F1/F2): the plan chosen there opens the plan step on
+//     that plan (Yearly), and Lifetime reaches its own checkout through the plan step (the step's third option, shown
+//     only when arrived with `plan=lifetime`) and returns through /onboarding/activating.
 // Personas: `onboarding-plan` (trial available) and `onboarding-trial-used`. Projects: desktop-1440 (and webkit-iphone
 // for the monthly row, where the billing specs run).
 import { BILLING_PRODUCTS } from "../../mocks/upstream-client";
-import { DEVICES, clickReady, expect, expectStep, gotoStep, stage, test } from "../onboarding/_lib/p04";
+import { DEVICES, clickReady, expect, expectStep, gotoOk, gotoStep, stage, test, tid, waitHydrated } from "../onboarding/_lib/p04";
 import { DAY_MS, activation, billingRow, buyThroughHostedPage, expectRow } from "./_lib/billing";
 
 test.describe.configure({ mode: "serial" });
@@ -101,4 +104,49 @@ test("lifetime: a one-time $200 order → the row is lifetime (no period end, no
   expect(member.customers[0]!.subscriptions, "a one-time purchase creates no subscription").toEqual([]);
   // Nothing renews and nothing more can be bought.
   expect((await billingRow(me.email)).trialEndsAt).toBeNull();
+});
+
+test("regression: 6c9fb11e F1 (pricing-plan-dropped): Yearly chosen on /pricing is preselected on the plan step", { tag: ["@p4", "@local-only", "@billing"] }, async ({ page, leasePersona }, testInfo) => {
+  test.skip(testInfo.project.name === "webkit-iphone", "desktop only");
+  test.setTimeout(120_000);
+  await leasePersona("onboarding-plan");
+  await gotoOk(page, "/pricing");
+  await waitHydrated(page, '[data-testid="plan-toggle"] [role="radio"]');
+  await tid(page, "plan-toggle").getByRole("radio", { name: /Yearly/ }).click();
+  await expect(tid(page, "pricing-cta")).toHaveAttribute("href", "/onboarding?plan=yearly");
+  await clickReady(page, "pricing-cta");
+  await expectStep(page, "plan");
+  expect(new URL(page.url()).searchParams.get("plan")).toBe("yearly");
+  await expect(tid(page, "onb-plan-period").getByRole("radio", { checked: true })).toContainText(/year/i);
+  await expect(tid(page, "onb-plan-price")).toContainText("$50");
+  // The step does not advertise Lifetime unless it was chosen on /pricing.
+  await expect(tid(page, "onb-plan-period").getByRole("radio")).toHaveCount(2);
+});
+
+test("regression: 6c9fb11e F2 (lifetime-unreachable): Lifetime from /pricing reaches the lifetime checkout and returns through onboarding", { tag: ["@p4", "@local-only", "@billing"] }, async ({ page, leasePersona, upstream }, testInfo) => {
+  test.skip(testInfo.project.name === "webkit-iphone", "desktop only");
+  test.setTimeout(180_000);
+  const me = await leasePersona("onboarding-plan");
+  await upstream.billingFor(me.email, { webhookDelayMs: 500 });
+  await gotoOk(page, "/pricing");
+  await expect(tid(page, "pricing-lifetime-cta")).toHaveAttribute("href", "/onboarding?plan=lifetime", { timeout: 60_000 });
+  await clickReady(page, "pricing-lifetime-cta");
+  await expectStep(page, "plan");
+  expect(new URL(page.url()).searchParams.get("plan")).toBe("lifetime");
+  await expect(tid(page, "onb-plan-period").getByRole("radio", { checked: true })).toHaveText("Lifetime");
+  await expect(stage(page, "plan").getByRole("heading", { level: 1 })).toHaveText("Get lifetime access.");
+  await expect(tid(page, "onb-plan-price")).toContainText("$200");
+  await expect(tid(page, "trial-terms-line")).toHaveText("Billed $200 once today. No renewals.");
+  await expect(tid(page, "onb-start-checkout")).toContainText("Get lifetime · $200");
+  await clickReady(page, "onb-start-checkout");
+  await expect(page).toHaveURL(/\/onboarding\/activating\?/, { timeout: 60_000 });
+  const back = new URL(page.url());
+  expect(back.searchParams.get("plan")).toBe("lifetime");
+  expect(back.searchParams.get("checkout_id")).toMatch(/^[0-9a-f-]{36}$/);
+  await expect(stage(page, "activating")).toHaveAttribute("data-state", "success", { timeout: 60_000 });
+  const row = await expectRow(me.email, (r) => r.planInterval === "lifetime", "lifetime on the row");
+  expect(row.subscriptionProductId).toBe(BILLING_PRODUCTS.lifetime);
+  expect(row.trialEndsAt, "lifetime never has a trial").toBeNull();
+  const member = await upstream.billing.member(me.email);
+  expect(member.customers[0]!.orders.map((o) => [o.billingReason, o.totalCents])).toEqual([["purchase", 20000]]);
 });

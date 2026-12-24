@@ -51,7 +51,7 @@ import type { TournamentWeb } from "./internalClient";
 import { StandingsMirror, initialsOf, type MirrorRow } from "./StandingsMirror";
 import { TopBoard } from "./TopBoard";
 import { TournamentPairer, type PlannedPair, type PoolEntry } from "./TournamentPairer";
-import { TournamentScheduler, type Clock } from "./TournamentScheduler";
+import { TournamentScheduler, type Clock, type TimerHandle } from "./TournamentScheduler";
 
 /** The socket's direct tournament reads (`@repo/db/tournaments`, role replay_realtime). */
 export interface TournamentStore {
@@ -138,6 +138,8 @@ export class TournamentRuntime {
   private readonly findSamples: number[] = [];
   private started: Promise<void> | null = null;
   private stopped = false;
+  /** fix-r16 item 5: the next boot attempt after a refused schedule read (null: none pending). */
+  private bootRetry: TimerHandle | null = null;
 
   constructor(private readonly deps: RuntimeDeps) {
     this.scheduler = new TournamentScheduler({
@@ -162,20 +164,38 @@ export class TournamentRuntime {
   }
 
   // ── boot, schedule ──────────────────────────────────────────────────────────────────────────────────────────────
-  /** Boot: INT-9 (retried until it answers), every arena armed, the hourly re-sync started. Idempotent. */
+  /**
+   * Boot: INT-9 (retried until it answers), every arena armed, the hourly re-sync started. Idempotent.
+   * fix-r16 item 5: a permanent refusal (a 401 from a missing `ws` key) no longer leaves the engine idle until a
+   * restart: it logs at error level and tries the boot again after 1, 2, 4 … minutes, capped at the re-sync interval.
+   */
   start(): Promise<void> {
     if (this.started) return this.started;
-    this.started = (async () => {
-      const readAt = this.deps.clock.now();
-      const items = await this.retry("schedule", () => this.deps.web.schedule());
-      if (!items || this.stopped) return;
-      this.sync(items, true, readAt);
-      // Tournament games the boot restore brought back before the schedule was known.
-      for (const session of this.deps.registry.all()) this.sessionAdopted(session);
-      this.scheduler.startResync(() => void this.resync());
-      this.deps.log.info("tournament runtime started", { arenas: this.arenas.size });
-    })();
+    this.started = this.boot(0);
     return this.started;
+  }
+
+  private async boot(failures: number): Promise<void> {
+    this.bootRetry = null;
+    const readAt = this.deps.clock.now();
+    const items = await this.retry("schedule", () => this.deps.web.schedule());
+    if (this.stopped) return;
+    if (!items) {
+      const t = this.deps.timing.tournament;
+      const delay = Math.min(t.resyncMs, t.retryMaxMs * 2 ** Math.min(failures, 16));
+      this.deps.metrics.count("ws.tournament.boot_failed");
+      this.deps.log.error("tournament runtime NOT started: the schedule read was refused; arenas will not start until it answers", {
+        retryInMs: delay,
+        failures: failures + 1,
+      });
+      this.bootRetry = this.deps.clock.setTimeout(() => void this.boot(failures + 1), delay);
+      return;
+    }
+    this.sync(items, true, readAt);
+    // Tournament games the boot restore brought back before the schedule was known.
+    for (const session of this.deps.registry.all()) this.sessionAdopted(session);
+    this.scheduler.startResync(() => void this.resync());
+    this.deps.log.info("tournament runtime started", { arenas: this.arenas.size, afterFailures: failures });
   }
 
   /** The hourly re-sync (served from the web's Data Cache): replaces stale timers, drops arenas no longer listed. */
@@ -504,11 +524,19 @@ export class TournamentRuntime {
   }
 
   // ── commands ───────────────────────────────────────────────────────────────────────────────────────────────────
-  watch(socket: Socket, slug: string): TournamentWatchOk | AckError {
+  async watch(socket: Socket, slug: string): Promise<TournamentWatchOk | AckError> {
     const a = this.arenas.get(slug);
     if (!a) return { ok: false, code: "not_found" };
+    const data = socket.data as SocketData;
+    const userRef = data.userRef;
+    // fix-r16 item 1: an invite-only arena's room (standings, joins, the top board) only for its participants and admins;
+    // anyone else gets the same answer as an unknown slug.
+    try {
+      if (!(await a.mirror.canWatch(userRef, data.role === "admin"))) return { ok: false, code: "not_found" };
+    } catch {
+      return { ok: false, code: "internal" };
+    }
     void socket.join(ROOM.tournament(slug));
-    const userRef = (socket.data as SocketData).userRef;
     const me = a.mirror.isLoaded && a.mirror.has(userRef)
       ? { searching: a.pairer.entry(userRef) ? { since: a.pairer.entry(userRef)!.since } : null, inGameRef: this.liveGameIn(a, userRef) }
       : null;
@@ -682,6 +710,9 @@ export class TournamentRuntime {
         rating: e.player.rating,
         joinOrder: e.joinOrder,
       });
+      // fix-r16 item 1: an invite-only arena's watch refuses a non-participant, so a viewer who opened its lobby with
+      // the code and then joined is not in the room yet: their sockets join it now (a public arena's viewers are).
+      if (a.mirror.inviteOnlyArena !== false) this.deps.io.in(ROOM.user(e.player.ref)).socketsJoin(ROOM.tournament(e.slug));
     } else if (event === "tournament:player_left") {
       const e = data as unknown as TournamentPlayerLeftEvent;
       this.arenas.get(e.slug)?.mirror.applyLeave(e.playerRef);
@@ -737,6 +768,8 @@ export class TournamentRuntime {
 
   stop(): void {
     this.stopped = true;
+    if (this.bootRetry !== null) this.deps.clock.clearTimeout(this.bootRetry);
+    this.bootRetry = null;
     this.scheduler.stop();
     for (const a of [...this.arenas.values()]) this.drop(a);
   }

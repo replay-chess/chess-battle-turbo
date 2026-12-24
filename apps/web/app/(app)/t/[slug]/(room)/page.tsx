@@ -14,7 +14,8 @@ import { TOURNAMENT_PARTICIPANTS_PAGE_MAX, TOURNAMENT_STANDINGS_PAGE_MAX } from 
 import { serverBuildId } from "@/lib/api/context";
 import { requestNow } from "@/lib/api/now";
 import { getViewer } from "@/lib/auth/viewer";
-import { getMyTournamentState, getParticipants, getStandings, getTournamentSnapshot } from "@/lib/data/tournaments";
+import { arenaAccessFor, getMyTournamentState, getParticipants, getStandings, getTournamentSnapshot } from "@/lib/data/tournaments";
+import { TournamentInviteOnly } from "@/features/tournaments/TournamentInviteOnly";
 import { RealtimeBoot } from "@/lib/realtime/RealtimeBoot";
 import { createMetadata } from "@/lib/seo";
 import { roomRedirect, tournamentSocketToken, tournamentsV3For, tournamentViewerOf } from "@/features/tournaments/pages.server";
@@ -28,7 +29,9 @@ type SearchParams = Record<string, string | string[] | undefined>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const slug = decodeURIComponent((await params).slug);
-  const snapshot = (await tournamentsV3For(await getViewer())) ? await getTournamentSnapshot(slug, await requestNow()) : null;
+  const loaded = (await tournamentsV3For(await getViewer())) ? await getTournamentSnapshot(slug, await requestNow()) : null;
+  // fix-r16 item 1: an invite-only arena's name is not in the tab title of a page that shows nothing of it.
+  const snapshot = loaded && loaded.tournament.visibility === "invite" ? null : loaded;
   return createMetadata({
     title: snapshot ? snapshot.tournament.name : "Tournament",
     description: snapshot ? `${snapshot.tournament.name}: an arena tournament on ReplayChess.` : "An arena tournament on ReplayChess.",
@@ -44,6 +47,10 @@ export default async function TournamentRoomPage({ params, searchParams }: { par
   const now = await requestNow();
   const snapshot = await getTournamentSnapshot(slug, now);
   if (!snapshot) notFound();
+  // fix-r16 item 1: invite-only arenas only for participants, admins and holders of the code (access.ts).
+  const sp = await searchParams;
+  const access = await arenaAccessFor(slug, snapshot, viewer, typeof sp.c === "string" ? sp.c : null);
+  if (!access.allowed) return <TournamentInviteOnly />;
   const phase = snapshot.tournament.phase;
   const target = roomRedirect(slug, phase);
   if (target) redirect(target);
@@ -59,12 +66,12 @@ export default async function TournamentRoomPage({ params, searchParams }: { par
   const first: StandingsPage | null = standings
     ? { ...standings.data, nextAfter: standings.nextCursor === null ? null : Number(standings.nextCursor) }
     : null;
-  const view = (await searchParams).view === "board" ? "board" : "standings";
+  const view = sp.view === "board" ? "board" : "standings";
 
   return (
     <>
       {viewer ? <RealtimeBoot token={token} buildId={serverBuildId()} /> : null}
-      <TournamentRoomScreen snapshot={snapshot} me={me} participants={participants} standings={first} viewer={tv} view={view} />
+      <TournamentRoomScreen snapshot={snapshot} me={me} participants={participants} standings={first} viewer={tv} view={view} accessCode={access.accessCode} />
     </>
   );
 }

@@ -6,6 +6,7 @@
 // and the SQL run on Postgres in test/api/billing.contract.int.test.ts.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { PENDING_CHECKOUT_TTL_MS } from "@repo/contracts/http/billing";
 import { trialEntitlementFixture } from "@repo/contracts/http/fixtures/p04";
 import { ApiError } from "@/lib/api/api-error";
 import type { ApplyOptions, ApplyOutcome } from "@/lib/billing/entitlement";
@@ -307,6 +308,46 @@ describe("resolveActivation", () => {
     for (const state of ["open", "processing"] as const) {
       assert.equal((await resolveActivation(viewer, {}, opts, deps(row, withState(state)).d)).data.state, "pending", state);
     }
+  });
+
+  it("tester F3 (6c9fb11e): the pending reason says what the provider said — null before it was asked, unpaid for an open checkout, processing once submitted", async () => {
+    const { row: base, memory, sessionId } = await world({ productKey: "yearly" });
+    const row: ActivationRow = { ...base, pendingCheckoutUrl: "https://pay.example.invalid/checkout/chk_A" };
+    const withState = (state: "open" | "processing"): BillingProvider => ({ ...memory, retrieveCheckout: async (id) => ({ ...(await memory.retrieveCheckout(id)), state }) });
+    // The RSC first paint (provider: false): nobody asked the provider, so nothing is claimed (no reason, no resume link).
+    for (const params of [{ checkout_id: sessionId }, {}]) {
+      const first = await resolveActivation(viewer, params, { provider: false, now: NOW }, deps(row, withState("open")).d);
+      assert.deepEqual([first.data.state, first.data.reason, first.data.resumeUrl, first.providerCalled], ["pending", null, null, false], JSON.stringify(params));
+    }
+    // Account D: the checkout was abandoned at the card form (provider status open), with or without the return's id.
+    for (const params of [{ checkout_id: sessionId }, {}]) {
+      const open = await resolveActivation(viewer, params, opts, deps(row, withState("open")).d);
+      assert.deepEqual([open.data.state, open.data.reason, open.data.resumeUrl, open.providerCalled], ["pending", "unpaid", row.pendingCheckoutUrl, true], JSON.stringify(params));
+    }
+    // An open checkout older than the reuse window: no way back to that page (the plans instead).
+    const old = { ...row, pendingCheckoutAt: new Date(NOW.getTime() - PENDING_CHECKOUT_TTL_MS - 1) };
+    const stale = await resolveActivation(viewer, {}, opts, deps(old, withState("open")).d);
+    assert.deepEqual([stale.data.reason, stale.data.resumeUrl], ["unpaid", null]);
+    // Only an http(s) page is ever handed back.
+    const odd = await resolveActivation(viewer, {}, opts, deps({ ...row, pendingCheckoutUrl: "javascript:alert(1)" }, withState("open")).d);
+    assert.equal(odd.data.resumeUrl, null);
+    // Pay clicked, outcome not known yet (provider "confirmed" → processing): the only honest "confirming".
+    const busy = await resolveActivation(viewer, {}, opts, deps(row, withState("processing")).d);
+    assert.deepEqual([busy.data.state, busy.data.reason, busy.data.resumeUrl], ["pending", "processing", null]);
+    // Paid at the provider but nothing applied yet (no subscription to read): processing too.
+    const paid = await world({ paid: true });
+    const unapplied = deps(paid.row, paid.memory, { outcome: { status: "unmatched", changed: false } });
+    assert.deepEqual(
+      [(await resolveActivation(viewer, { checkout_id: paid.sessionId }, opts, unapplied.d)).data.reason],
+      ["processing"],
+    );
+    // Throttled, provider down or budget spent: not asked → no reason (neutral wording).
+    assert.equal((await resolveActivation(viewer, {}, opts, deps(row, withState("open"), { allow: false }).d)).data.reason, null);
+    const down: BillingProvider = { ...memory, retrieveCheckout: async () => Promise.reject(new BillingProviderError("down", "unavailable")) };
+    assert.equal((await resolveActivation(viewer, {}, opts, deps(row, down).d)).data.reason, null);
+    // A recorded decline still wins over an open checkout (the declined card stays on the provider page).
+    const declined = await resolveActivation(viewer, {}, opts, deps({ ...row, lastPaymentFailedAt: new Date(PENDING_AT.getTime() + 1) }, withState("open")).d);
+    assert.deepEqual([declined.data.state, declined.data.reason, declined.data.resumeUrl], ["failed", "declined", null]);
   });
 
   it("lifetime: a paid lifetime checkout → applyLifetimeOrder → active with plan {interval: null, lifetime: true}", async () => {

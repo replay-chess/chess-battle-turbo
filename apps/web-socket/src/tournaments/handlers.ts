@@ -6,9 +6,9 @@ import type { CommandAck } from "@repo/contracts/socket/commands";
 import { fail, type CommandTable } from "../commands/context";
 
 export const tournamentCommands: CommandTable = {
-  "tournament:watch"(ctx, socket, payload) {
+  async "tournament:watch"(ctx, socket, payload) {
     if (!ctx.tournaments) return fail("not_found");
-    return ctx.tournaments.watch(socket, payload.slug) as CommandAck<"tournament:watch">;
+    return (await ctx.tournaments.watch(socket, payload.slug)) as CommandAck<"tournament:watch">;
   },
 
   "tournament:unwatch"(ctx, socket, payload) {

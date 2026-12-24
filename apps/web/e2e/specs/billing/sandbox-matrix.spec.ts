@@ -281,4 +281,72 @@ test.describe("provider sandbox matrix", () => {
     const events = await waitForEvents(t1, ["order.paid"]);
     record("7-lifetime-first", { row: rowView(row), events, ref: me.ref });
   });
+
+  // Non-member pass (tester 6c9fb11e): the plan chosen on /pricing reaches the plan step; an abandoned checkout never
+  // reads as a saved card; Lifetime from /pricing reaches the provider and returns through onboarding.
+  test("non-member: yearly from /pricing preselected; an abandoned yearly checkout reads 'not finished', never a saved card", { tag: ["@p4", "@provider-hosted"] }, async ({ page, leasePersona }) => {
+    test.setTimeout(600_000);
+    const me = await leasePersona("onboarding-plan");
+    record("9-cleanup", { revoked: await revokeSandboxSubscriptions(me.ref) });
+    await page.goto("/onboarding?plan=yearly");
+    await expectStep(page, "plan");
+    const planUrl = new URL(page.url());
+    expect(planUrl.searchParams.get("plan")).toBe("yearly");
+    await expect(page.locator('[data-testid="onb-plan-period"] [role="radio"][aria-checked="true"]').first()).toContainText(/year/i);
+    const appOrigin = planUrl.origin;
+    await page.locator('[data-testid="onb-start-checkout"]:visible').first().click();
+    await page.waitForURL((url) => url.origin !== appOrigin, { timeout: 60_000 });
+    const hosted = new URL(page.url());
+    const pending = await withE2eDb((db) => db.$queryRaw<{ id: string | null }[]>`SELECT "pendingCheckoutSessionId" AS id FROM users WHERE email = ${me.email}`);
+    const checkoutId = pending[0]?.id ?? "";
+    // Abandoned at the card form: the member comes back by hand (the provider never redirects an unpaid checkout).
+    const seen: Record<string, unknown> = { hostedHasClientSecret: /polar_c_/.test(hosted.pathname), checkoutIdIsUuid: /^[0-9a-f-]{36}$/.test(checkoutId) };
+    for (const path of [`/checkout/activating?checkout_id=${checkoutId}`, `/onboarding/activating?checkout=success&plan=yearly&checkout_id=${checkoutId}`, "/checkout/activating"]) {
+      await page.goto(path);
+      const card = page.locator('[data-testid="activation-card"]:visible, [data-testid="onb-activating"]:visible').first();
+      const first = await card.innerText().catch(() => "");
+      await expect(card).toHaveAttribute("data-state", "unpaid", { timeout: 45_000 });
+      const later = await card.innerText();
+      const resume = await page.locator('[data-testid="activation-resume"]:visible, [data-testid="onb-activating-resume"]:visible').first().getAttribute("href").catch(() => null);
+      seen[path.replace(checkoutId, "<id>")] = { firstClaimsCard: /card (was )?saved/i.test(first), laterClaimsCard: /card (was )?saved/i.test(later), notFinished: /wasn.t finished/i.test(later), resumeToProvider: !!resume && new URL(resume).origin !== appOrigin };
+      expect(first, `${path}: first paint`).not.toMatch(/card (was )?saved/i);
+      expect(later, `${path}: unpaid`).toMatch(/wasn.t finished/i);
+      expect(later).not.toMatch(/card (was )?saved/i);
+    }
+    record("9-abandoned-yearly", seen);
+  });
+
+  test("non-member: Lifetime from /pricing reaches the provider and returns through onboarding (the return carries the checkout UUID)", { tag: ["@p4", "@provider-hosted"] }, async ({ page, leasePersona }) => {
+    test.setTimeout(600_000);
+    const me = await leasePersona("onboarding-plan");
+    await page.goto("/pricing");
+    const appOrigin = new URL(page.url()).origin;
+    const returns: string[] = [];
+    // The provider's success redirect, wherever it lands: with the Clerk DEVELOPMENT instance it can arrive wrapped in a
+    // sign-in `redirect_url`, so the whole (decoded) URL is searched.
+    page.on("request", (r) => {
+      const u = new URL(r.url());
+      if (u.origin !== appOrigin) return;
+      const m = /[?&]checkout_id=([^&#]+)/.exec(decodeURIComponent(decodeURIComponent(u.search)));
+      if (m) returns.push(m[1]!);
+    });
+    await expect(page.locator('[data-testid="pricing-lifetime-cta"]:visible').first()).toHaveAttribute("href", "/onboarding?plan=lifetime", { timeout: 60_000 });
+    await page.goto("/onboarding?plan=lifetime");
+    await expectStep(page, "plan");
+    await expect(page.locator('[data-testid="onb-plan-period"] [role="radio"][aria-checked="true"]').first()).toHaveText("Lifetime");
+    const t0 = new Date();
+    await page.locator('[data-testid="onb-start-checkout"]:visible').first().click();
+    await payOnHostedPage(page, appOrigin, "4242 4242 4242 4242");
+    const landed = new URL(page.url());
+    const row = await expectRow(me.email, (r) => r.planInterval === "lifetime" && r.subscriptionStatus === "active", "lifetime granted", 120_000);
+    const events = await waitForEvents(t0, ["order.paid"]);
+    record("10-lifetime-from-pricing", {
+      landedOn: landed.pathname,
+      returnIds: returns.map((id) => (/^[0-9a-f-]{36}$/.test(id) ? "uuid" : /^polar_c_/.test(id) ? "client_secret" : "other")),
+      row: rowView(row),
+      events,
+    });
+    expect(returns.length, "the provider's success URL reached the app with a checkout_id").toBeGreaterThan(0);
+    expect(returns.every((id) => /^[0-9a-f-]{36}$/.test(id)), "{CHECKOUT_ID} is the checkout UUID").toBe(true);
+  });
 });

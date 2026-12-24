@@ -23,6 +23,8 @@ export const publicPages: readonly string[] = [
   "/reset-password",
   "/sso-callback",
   "/too-many-requests",
+  // fix-r16 item 3: the sign-out page (a signed-out visitor goes home; never sent to sign-in first).
+  "/sign-out",
 ];
 
 export const staticPages: readonly string[] = [

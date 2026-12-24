@@ -92,7 +92,9 @@
                 "enum": [
                   "declined",
                   "cancelled",
-                  "already_member"
+                  "already_member",
+                  "unpaid",
+                  "processing"
                 ],
                 "type": "string"
               },
@@ -105,6 +107,18 @@
             "anyOf": [
               {
                 "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resumeUrl": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 512,
                 "type": "string"
               },
               {
@@ -161,6 +175,7 @@
         "required": [
           "state",
           "reason",
+          "resumeUrl",
           "entitlement",
           "trial",
           "plan",

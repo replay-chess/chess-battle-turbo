@@ -56,3 +56,57 @@ describe("ActivationCard not_found (tester F2, 975dac41)", () => {
     }
   });
 });
+
+// Tester F3 (6c9fb11e, account D): an abandoned checkout (provider status open), and the first paint, read "Card saved,
+// nothing charged today", then "Your card was saved, but…" forever. A card is mentioned only once the provider said so.
+describe("ActivationCard: a card is mentioned only when it is true (tester F3, 6c9fb11e)", () => {
+  const CARD = /card saved|card was saved|card was submitted|Nothing is charged today|Confirming/i;
+  const render = (over: Record<string, unknown>) =>
+    text(
+      renderToStaticMarkup(
+        React.createElement(mod.ActivationCard, { kind: "checkout", phase: "polling", isTrial: true, chargeDateLabel: "31 Dec", supportHref: "/contact", pricingHref: "/pricing", ...over } as never),
+      ),
+    ).replace(/&#x27;/g, "'");
+
+  it("first paint and not yet asked: polling and stalled say nothing about a card or a payment", () => {
+    for (const kind of ["checkout", "onboarding"] as const) {
+      for (const isTrial of [true, false]) {
+        for (const phase of ["polling", "stalled"] as const) {
+          const t = render({ kind, isTrial, phase });
+          assert.ok(!CARD.test(t), `${kind}/${isTrial}/${phase}: ${t}`);
+          assert.match(t, /payment page/i);
+        }
+      }
+    }
+  });
+
+  it("confirming (the provider has the submitted checkout): 'Confirming', and for a trial 'Nothing is charged today'", () => {
+    assert.match(render({ phase: "polling", confirming: true }), /Confirming your card.*Starting your trial….*Nothing is charged today\./);
+    assert.match(render({ phase: "stalled", confirming: true }), /Your card was submitted, but the confirmation hasn't reached us yet\. Nothing is charged before 31 Dec\./);
+  });
+
+  it("unpaid (provider status open): 'Checkout wasn't finished', nothing charged, back to the payment page while it is fresh, else the plans", () => {
+    const resume = "https://pay.example.invalid/checkout/abc";
+    const html = renderToStaticMarkup(
+      React.createElement(mod.ActivationCard, { kind: "checkout", phase: "unpaid", isTrial: true, chargeDateLabel: "31 Dec", supportHref: "/contact", pricingHref: "/pricing", resumeHref: resume } as never),
+    );
+    const t = text(html).replace(/&#x27;/g, "'");
+    assert.ok(t.includes("Checkout wasn't finished.") && t.includes("Nothing was charged."), t);
+    assert.ok(!CARD.test(t) && !t.includes("31 Dec"), t);
+    assert.match(html, /data-state="unpaid"/);
+    assert.match(html, new RegExp(`href="${resume}"[^>]*data-testid="activation-resume"|data-testid="activation-resume"[^>]*href="${resume}"`));
+    assert.match(html, /href="\/pricing"/);
+    const noResume = renderToStaticMarkup(
+      React.createElement(mod.ActivationCard, { kind: "checkout", phase: "unpaid", isTrial: false, chargeDateLabel: null, supportHref: "/contact", pricingHref: "/pricing", resumeHref: null } as never),
+    );
+    assert.doesNotMatch(noResume, /activation-resume/);
+    assert.match(noResume, /data-testid="activation-see-plans"/);
+  });
+
+  it("failed: a declined card and an expired checkout read differently; neither claims a saved card", () => {
+    assert.match(render({ phase: "failed", failReason: "declined" }), /Card wasn't accepted\./);
+    const expired = render({ phase: "failed", failReason: "cancelled" });
+    assert.match(expired, /Checkout expired\./);
+    assert.ok(!/Card wasn't accepted|card saved|card was saved/i.test(expired), expired);
+  });
+});

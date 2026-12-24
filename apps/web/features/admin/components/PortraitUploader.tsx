@@ -77,17 +77,24 @@ function put(ticket: UploadTicket, blob: Blob, onProgress: (pct: number) => void
   });
 }
 
+export const UPLOADS_UNAVAILABLE = "Portrait uploads are not available right now.";
+
 export type PortraitUploaderProps = {
   legendRef: string;
   disabled?: boolean;
+  /** fix-r16 item 4: false when the deployment has no portrait storage: the button is disabled with the reason. */
+  available?: boolean;
   onPreview: (objectUrl: string) => void;
   onUploaded: (publicUrl: string) => void;
   onError: (message: string) => void;
 };
 
-export function PortraitUploader({ legendRef, disabled, onPreview, onUploaded, onError }: PortraitUploaderProps) {
+export function PortraitUploader({ legendRef, disabled, available = true, onPreview, onUploaded, onError }: PortraitUploaderProps) {
   const input = useRef<HTMLInputElement | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  // A 503 `not_configured` answer turns the button off too (the page's flag was read before storage went away).
+  const [refused, setRefused] = useState(false);
+  const unavailable = !available || refused;
 
   const onPick = async (file: File | undefined) => {
     if (!file) return;
@@ -117,6 +124,11 @@ export function PortraitUploader({ legendRef, disabled, onPreview, onUploaded, o
       onUploaded(ticket.data.publicUrl);
     } catch (err) {
       if (err instanceof ApiError && err.code === "rate_limited") onError(`Too many uploads. Try again in ${mmss(err.retryAfterSec ?? 60)}.`);
+      else if (err instanceof ApiError && err.code === "not_configured") {
+        // fix-r16 item 4: the server's reason, not "Try again" (trying again cannot work).
+        setRefused(true);
+        onError(UPLOADS_UNAVAILABLE);
+      }
       else if (err instanceof ApiError && err.fields?.width) onError(err.fields.width);
       else onError("The portrait did not upload. Try again.");
     } finally {
@@ -139,14 +151,21 @@ export function PortraitUploader({ legendRef, disabled, onPreview, onUploaded, o
       />
       <Button
         variant="secondary"
-        disabled={disabled || progress !== null}
+        disabled={disabled || unavailable || progress !== null}
+        aria-describedby={unavailable ? `${legendRef}-portrait-off` : undefined}
         onClick={() => input.current?.click()}
         iconStart={<Upload aria-hidden className="size-4" />}
       >
         Replace Portrait
       </Button>
       {progress !== null ? <ProgressBar value={progress} max={100} label="Uploading the portrait" valueText={`${progress} %`} size="thin" /> : null}
-      <span className="text-xs text-cb-text-soft">Grayscale, square, at least 512 px</span>
+      {unavailable ? (
+        <span id={`${legendRef}-portrait-off`} className="text-xs text-cb-text-soft" data-testid="portrait-unavailable">
+          {UPLOADS_UNAVAILABLE}
+        </span>
+      ) : (
+        <span className="text-xs text-cb-text-soft">Grayscale, square, at least 512 px</span>
+      )}
     </div>
   );
 }

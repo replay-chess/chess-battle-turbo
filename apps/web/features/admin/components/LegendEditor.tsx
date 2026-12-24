@@ -75,9 +75,11 @@ export type LegendEditorProps = {
   onReload: () => void;
   onDirtyChange: (dirty: boolean) => void;
   demoState?: "saving" | "error";
+  /** fix-r16 item 4: false → Replace Portrait is disabled with the reason. Default true. */
+  uploadsAvailable?: boolean;
 };
 
-export function LegendEditor({ row, onSaved, onReload, onDirtyChange, demoState }: LegendEditorProps) {
+export function LegendEditor({ row, onSaved, onReload, onDirtyChange, demoState, uploadsAvailable = true }: LegendEditorProps) {
   const creating = row === null;
   const initial = formOf(row);
   const [form, setForm] = useState<Form>(initial);
@@ -203,6 +205,7 @@ export function LegendEditor({ row, onSaved, onReload, onDirtyChange, demoState 
           <PortraitUploader
             legendRef={row.ref}
             disabled={readOnly}
+            available={uploadsAvailable}
             onPreview={setPreview}
             onUploaded={onUploaded}
             onError={(message) => setServer((s) => ({ ...s, profilePhotoUrl: message }))}

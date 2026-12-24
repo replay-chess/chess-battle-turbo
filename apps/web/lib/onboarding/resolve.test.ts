@@ -196,3 +196,34 @@ describe("guardStep: activating and done", () => {
     assert.equal(guardStep("done", viewer("WELCOME", "not", "none", "none"), NOW), "/onboarding/plan");
   });
 });
+
+describe("tester 6c9fb11e F1/F2: the plan chosen on /pricing rides to the plan step", () => {
+  // /pricing links a signed-in non-member who has not finished onboarding to `/onboarding?plan=…`; the resolver dropped
+  // the plan, so the plan step opened on Monthly whatever was chosen (F1) and Lifetime was never offered (F2).
+  it("regression: F1 (pricing-plan-dropped): the stored PLAN step opens on the chosen plan", () => {
+    const v = viewer("PLAN", "not", "chesscom", "none");
+    assert.equal(resolveOnboardingRoute(v, NOW, { plan: "yearly" }), "/onboarding/plan?plan=yearly");
+    assert.equal(resolveOnboardingRoute(v, NOW, { plan: "monthly" }), "/onboarding/plan?plan=monthly");
+    assert.equal(resolveOnboardingRoute(v, NOW, { plan: "lifetime" }), "/onboarding/plan?plan=lifetime");
+  });
+
+  it("an abandoned checkout keeps its banner and carries the plan; a lapsed DONE row too", () => {
+    const left = viewer("ACTIVATING", "not", "none", "stale");
+    assert.equal(resolveOnboardingRoute(left, NOW, { plan: "yearly" }), "/onboarding/plan?resume=abandoned&plan=yearly");
+    assert.equal(resolveOnboardingRoute(left, NOW, { plan: "lifetime" }), "/onboarding/plan?resume=abandoned&plan=lifetime");
+    assert.equal(resolveOnboardingRoute(viewer("DONE", "not", "none", "none"), NOW, { plan: "yearly" }), "/onboarding/plan?plan=yearly");
+  });
+
+  it("only catalogue keys ride along: anything else is dropped, never echoed", () => {
+    const v = viewer("PLAN", "not", "none", "none");
+    for (const plan of ["weekly", "YEARLY", "yearly&resume=x", "", "lifetime ", null, undefined]) {
+      assert.equal(resolveOnboardingRoute(v, NOW, { plan }), "/onboarding/plan", String(plan));
+    }
+  });
+
+  it("other targets are unchanged: earlier steps, a paid activation, members", () => {
+    assert.equal(resolveOnboardingRoute(viewer("LEVEL", "not", "none", "none"), NOW, { plan: "yearly" }), "/onboarding/level");
+    assert.equal(resolveOnboardingRoute(viewer("ACTIVATING", "not", "none", "fresh"), NOW, { plan: "yearly" }), "/onboarding/activating");
+    assert.equal(resolveOnboardingRoute(viewer("PLAN", "entitled", "none", "none"), NOW, { plan: "lifetime" }), "/onboarding/done");
+  });
+});

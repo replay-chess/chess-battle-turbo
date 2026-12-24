@@ -8,16 +8,17 @@
 // (the countdown is not announced); the indeterminate bar is a `progressbar` with `aria-valuetext`.
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Clock, RotateCw, Search, X } from "lucide-react";
+import { ArrowRight, Check, CircleDashed, Clock, RotateCw, Search, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Tag } from "@/components/ui/tag";
+import { activationCopy } from "@/lib/billing/activation-copy";
 import { cn } from "@/lib/utils";
 
 
 /** The onboarding success body of a paid (non-trial) activation: what happens next, never the title again. */
 export const PAID_SUCCESS_BODY = "Thanks for joining. Continue to finish setting up.";
-export type ActivationCardPhase = "polling" | "stalled" | "success" | "failed" | "not_found";
+export type ActivationCardPhase = "polling" | "stalled" | "success" | "failed" | "not_found" | "unpaid";
 
 /** Tester F2: the activating page's `checkout_id` is not one of the viewer's checkouts. */
 export const NOT_FOUND_TITLE = "We couldn't find that checkout.";
@@ -27,6 +28,15 @@ export type ActivationCardProps = {
   phase: ActivationCardPhase;
   /** A trial checkout ("Starting your trial…") or a paid one ("Activating your membership…"). */
   isTrial: boolean;
+  /**
+   * The provider said the checkout was submitted (or paid, not yet applied). Default false: polling and stalled then
+   * word it neutrally ("waiting for the payment page") and never claim a card (tester F3, 6c9fb11e).
+   */
+  confirming?: boolean;
+  /** failed: declined ("Card wasn't accepted.") or cancelled ("Checkout expired."). */
+  failReason?: "declined" | "cancelled" | null;
+  /** unpaid: the open provider page to finish the checkout on (null: only the plans). */
+  resumeHref?: string | null;
   /** Entitled on arrival without a checkout return: "You're already a member." and no countdown. */
   alreadyMember?: boolean;
   /** "6 Nov": the first charge (the trial's end). */
@@ -105,21 +115,29 @@ export function ActivationCard(props: ActivationCardProps) {
   let actions: React.ReactNode = null;
   let hint: React.ReactNode = null;
 
-  if (phase === "polling") {
+  // Tester F3 (6c9fb11e): one copy chooser for every unsettled state (activation-copy.ts activationCopy).
+  const copy =
+    phase === "polling" || phase === "stalled" || phase === "unpaid" || phase === "failed"
+      ? activationCopy({
+          kind,
+          phase,
+          confirming: props.confirming === true,
+          isTrial,
+          chargeDateLabel: props.chargeDateLabel,
+          resumable: !!props.resumeHref,
+          failReason: props.failReason ?? null,
+        })
+      : null;
+
+  if (phase === "polling" && copy) {
     state = (
       <span className="inline-flex items-center gap-2 text-overline">
         <Spinner />
-        {checkout ? "Confirming your payment" : "Confirming your card"}
+        {copy.eyebrow}
       </span>
     );
-    title = isTrial ? "Starting your trial…" : "Activating your membership…";
-    body = checkout
-      ? isTrial
-        ? "Card saved, nothing charged today. This usually takes a few seconds. You can leave this page; we'll finish in the background."
-        : "Your payment is being confirmed. This usually takes a few seconds. You can leave this page; we'll finish in the background."
-      : isTrial
-        ? "Card saved. Nothing is charged today. This usually takes a few seconds."
-        : "Your payment is being confirmed. This usually takes a few seconds.";
+    title = copy.title;
+    body = copy.body;
     if (!checkout && props.onContinueInBackground) {
       actions = (
         <div className={ROW}>
@@ -129,17 +147,14 @@ export function ActivationCard(props: ActivationCardProps) {
         </div>
       );
     }
-  } else if (phase === "stalled") {
+  } else if (phase === "stalled" && copy) {
     state = (
       <Tag tone="warn" icon={<Clock aria-hidden="true" />} className="self-start">
-        Still activating
+        {copy.eyebrow}
       </Tag>
     );
-    title = "This is taking longer than usual.";
-    body = checkout
-      ? `Your card was saved, but the confirmation hasn't reached us yet.${isTrial && props.chargeDateLabel ? ` Nothing is charged before ${props.chargeDateLabel}.` : ""} Check again in a moment, or tell us and we'll activate it by hand.`
-      : // Not a return from the payment page (D4): nothing says a card was entered, so the copy does not claim it.
-        `We haven't heard back from the payment page yet. If you left it before paying, nothing was charged. Check again, or carry on: your ${isTrial ? "trial" : "membership"} starts by itself once it's confirmed.`;
+    title = copy.title;
+    body = copy.body;
     const checkAgain = (
       <Button
         key="again"
@@ -235,6 +250,38 @@ export function ActivationCard(props: ActivationCardProps) {
         </div>
       ) : null;
     }
+  } else if (phase === "unpaid" && copy) {
+    // Tester F3 (6c9fb11e): the provider says the checkout is still open (left at the card form). Nothing was paid:
+    // back to that payment page while it is reusable, else the plans. Polled quietly (finished in another tab).
+    state = (
+      <Tag tone="neutral" icon={<CircleDashed aria-hidden="true" />} className="self-start">
+        {copy.eyebrow}
+      </Tag>
+    );
+    title = copy.title;
+    body = copy.body;
+    const plans = props.pricingHref ? (
+      <Link key="plans" href={props.pricingHref} className={buttonVariants({ variant: props.resumeHref ? "secondary" : "primary" })} data-testid="activation-see-plans">
+        See Plans
+      </Link>
+    ) : null;
+    actions = (
+      <div className={ROW}>
+        {props.resumeHref ? (
+          // The provider's own page: a plain link (another origin), never next/link.
+          <a href={props.resumeHref} className={buttonVariants()} data-testid="activation-resume">
+            Finish Checkout
+            <ArrowRight aria-hidden="true" />
+          </a>
+        ) : null}
+        {plans}
+        {props.resumeHref ? null : (
+          <Link href={props.supportHref} onClick={props.onSupportClick} className={buttonVariants({ variant: "secondary" })}>
+            {checkout ? "Get Support" : "Contact Support"}
+          </Link>
+        )}
+      </div>
+    );
   } else if (phase === "not_found") {
     // Tester F2 (975dac41): a checkout_id that is not the viewer's own (made up, someone else's, or one the provider
     // does not know). Neutral: no plan, no price, nothing about a card. The page keeps listening quietly, so a second
@@ -259,13 +306,15 @@ export function ActivationCard(props: ActivationCardProps) {
       </div>
     );
   } else {
+    // failed: a refused card or payment, or an expired checkout (failReason cancelled), told apart (tester F3).
+    const failed = copy ?? activationCopy({ kind, phase: "failed", confirming: false, isTrial, chargeDateLabel: null, failReason: props.failReason ?? null });
     state = (
       <Tag tone="bad" icon={<X aria-hidden="true" />} className="self-start">
-        Not charged
+        {failed.eyebrow}
       </Tag>
     );
-    title = "Card wasn't accepted.";
-    body = `Your bank declined the card check or checkout was cancelled. Nothing was charged. Your account is saved; finish checkout to start your ${isTrial ? "free trial" : "membership"}.`;
+    title = failed.title;
+    body = failed.body;
     actions = (
       <div className={ROW}>
         {props.tryAgainHref ? (

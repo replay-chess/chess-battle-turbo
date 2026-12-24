@@ -6,13 +6,14 @@ import { tournamentTag } from "@repo/contracts/http/tournaments";
 import { ApiError } from "@/lib/api/api-error";
 import { tournamentsV3EnvGate } from "@/lib/flags/tournaments-v3.server";
 import { route } from "@/lib/api/route";
-import { getResults } from "@/lib/data/tournaments";
+import { codeParam, getResults } from "@/lib/data/tournaments";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 10;
 
 export const GET = route({ ...tournamentsEndpoints.results, envGate: tournamentsV3EnvGate }, async (ctx) => {
-  const results = await getResults(ctx.params.slug);
+  // fix-r16 item 1: an invite-only arena answers only with its code (`c`), else 404 as an unknown slug (access.ts).
+  const results = await getResults(ctx.params.slug, codeParam(ctx.req.url));
   if (results === null) throw new ApiError("not_found");
   if (results === "not_finished") throw new ApiError("conflict", { details: { reason: "not_finished" } });
   ctx.cacheTags(tournamentTag(ctx.params.slug));

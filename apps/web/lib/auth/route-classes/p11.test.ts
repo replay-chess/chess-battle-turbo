@@ -39,6 +39,7 @@ describe("P11 route classes", () => {
     ["/reset-password", "public"],
     ["/sso-callback", "public"],
     ["/too-many-requests", "public"],
+    ["/sign-out", "public"],
     // Cookie-free public APIs skip Clerk; the viewer-optional ones keep it.
     ["/api/search", "api_no_clerk"],
     ["/api/return-target", "api_no_clerk"],

@@ -1,6 +1,7 @@
 // Plan step copy and state mapping (phase-04 plan §4.6).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { PLAN_FEATURE_ROWS } from "@/lib/billing/copy";
 import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 import {
   CHECKOUT_HINT,
@@ -9,8 +10,13 @@ import {
   planBanner,
   planCard,
   planCopy,
+  PLAN_STEP_FEATURES,
+  planChoiceParam,
+  planChoices,
   planParam,
+  planTermsText,
   planTimeline,
+  trialOffered,
   providersLabel,
   yearlyDiscountLabel,
 } from "./plan-view";
@@ -130,5 +136,55 @@ describe("checkoutErrorView", () => {
     assert.deepEqual(checkoutErrorView("not_configured"), { kind: "unavailable", text: "This plan is not available right now." });
     assert.deepEqual(checkoutErrorView("rate_limited"), { kind: "countdown" });
     for (const code of ["upstream_unavailable", "internal", "network"]) assert.equal(checkoutErrorView(code).kind, "retry");
+  });
+});
+
+describe("tester 6c9fb11e F2: Lifetime chosen on /pricing (owner: the plan step does not advertise it by default)", () => {
+  it("planChoiceParam: monthly, yearly or lifetime; anything else is the default", () => {
+    assert.equal(planChoiceParam("lifetime"), "lifetime");
+    assert.equal(planChoiceParam("yearly"), "yearly");
+    assert.equal(planChoiceParam("monthly"), "monthly");
+    for (const v of [undefined, null, "", "LIFETIME", "weekly", "lifetime "]) assert.equal(planChoiceParam(v), "monthly", String(v));
+  });
+
+  it("regression: F2 (lifetime-unreachable): the picker offers Lifetime only when arrived with plan=lifetime", () => {
+    assert.deepEqual(planChoices("lifetime"), ["monthly", "yearly", "lifetime"]);
+    assert.deepEqual(planChoices("yearly"), ["monthly", "yearly"]);
+    assert.deepEqual(planChoices("monthly"), ["monthly", "yearly"]);
+  });
+
+  it("lifetime copy: one-time $200, no trial, the 15-day money-back guarantee, whatever the trial eligibility", () => {
+    for (const eligible of [true, false]) {
+      const c = planCopy(eligible, "lifetime");
+      assert.equal(c.h1, "Get lifetime access.");
+      assert.equal(c.cta, "Get lifetime · $200");
+      assert.match(c.lead, /\$200 once/);
+      assert.match(c.lead, /No free trial; the 15-day money-back guarantee applies\./);
+      assert.match(c.leadShort, /15-day money-back guarantee/);
+      assert.doesNotMatch(`${c.h1} ${c.lead} ${c.leadShort}`, /7-day|trial (starts|ends)|nothing is charged today/i);
+    }
+    // The subscription copy is unchanged.
+    assert.deepEqual(planCopy(true, "yearly"), planCopy(true));
+  });
+
+  it("lifetime card, terms line and timeline: paid once, no Day 8 charge row", () => {
+    assert.deepEqual(planCard("lifetime"), { name: "Coaching", note: "Pay once. Yours for life.", price: "$200", per: "once" });
+    assert.equal(planTermsText("lifetime"), "Billed $200 once today. No renewals.");
+    assert.equal(planTermsText("monthly"), null, "subscriptions keep TrialTermsLine");
+    assert.equal(trialOffered(true, "lifetime"), false);
+    assert.equal(trialOffered(true, "yearly"), true);
+    assert.equal(trialOffered(false, "monthly"), false);
+  });
+});
+
+describe("tester 6c9fb11e 1d: the plan card's rows say what /pricing says", () => {
+  it("regression: 1d (coach-unlimited): no 'unlimited' claim; the coach row is fair use, as on /pricing", () => {
+    assert.equal(PLAN_STEP_FEATURES.length, 4);
+    for (const f of PLAN_STEP_FEATURES) assert.doesNotMatch(f, /unlimited/i);
+    assert.ok(PLAN_STEP_FEATURES.includes("Ask the coach about any move, fair use applies"));
+    // The same words as the pricing row ("Ask the coach" · "About any move, fair use applies").
+    const coach = PLAN_FEATURE_ROWS.find((r) => r.id === "coach");
+    assert.ok(coach);
+    assert.equal(`${coach.title} ${coach.detail.toLowerCase()}`, "Ask the coach about any move, fair use applies");
   });
 });

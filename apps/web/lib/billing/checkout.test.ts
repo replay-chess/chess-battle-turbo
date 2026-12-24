@@ -222,6 +222,19 @@ describe("startCheckout", () => {
     assert.equal(probes, 0);
   });
 
+  it("tester 6c9fb11e F2: lifetime from the onboarding plan step: no trial, returns to /onboarding/activating with plan=lifetime, the step moves to ACTIVATING", async () => {
+    const { d, seen } = deps(user());
+    const out = await startCheckout(nonMember, body({ plan: "lifetime", source: "onboarding" }), NOW, d);
+    assert.deepEqual([out.plan, out.trial, out.chargeDate, out.interval], ["lifetime", false, null, null]);
+    const s = seen.sessions[0]!;
+    assert.deepEqual([s.productKey, s.trial, s.metadata.source], ["lifetime", false, "onboarding"]);
+    const success = new URL(s.successUrl);
+    assert.equal(success.pathname, "/onboarding/activating");
+    assert.deepEqual([success.searchParams.get("checkout"), success.searchParams.get("plan")], ["success", "lifetime"]);
+    assert.equal(new URL(s.returnUrl).pathname, "/onboarding/plan", "the provider's back link is the plan step");
+    assert.deepEqual([seen.records[0]!.source, seen.records[0]!.plan], ["onboarding", "lifetime"], "CHECKOUT_RECORD_SQL moves onboardingStep to ACTIVATING for source onboarding");
+  });
+
   it("an entitled subscriber may buy lifetime (no live guard: the grant cancels the subscription); a lifetime member may buy nothing", async () => {
     const row = user({ billingCustomerId: "cus_1", subscriptionId: "sub_1", subscriptionStatus: "active", planInterval: "month", trialStartedAt: new Date(0) });
     const ok = deps(row, { api: { listSubscriptions: async () => [sub("active")] } });

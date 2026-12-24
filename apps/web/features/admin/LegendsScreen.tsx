@@ -41,7 +41,18 @@ function writeSelected(ref: string | null) {
 
 const NEW = "__new__";
 
-export function LegendsScreen({ legends, initialSelected, initialQuery }: { legends: AdminLegendRow[]; initialSelected: string | null; initialQuery: string }) {
+export function LegendsScreen({
+  legends,
+  initialSelected,
+  initialQuery,
+  uploadsAvailable = true,
+}: {
+  legends: AdminLegendRow[];
+  initialSelected: string | null;
+  initialQuery: string;
+  /** fix-r16 item 4: false when this deployment has no portrait storage (ADM-9 would answer 503 `not_configured`). */
+  uploadsAvailable?: boolean;
+}) {
   const qc = useQueryClient();
   const router = useRouter();
   const [rows, setRows] = useState<AdminLegendRow[]>(legends);
@@ -107,6 +118,7 @@ export function LegendsScreen({ legends, initialSelected, initialQuery }: { lege
           <LegendEditor
             key={row ? `${row.ref}:${row.version}` : NEW}
             row={row}
+            uploadsAvailable={uploadsAvailable}
             onSaved={(saved, created) => {
               setRows((rs) => (created ? [...rs, saved].sort((a, b) => a.name.localeCompare(b.name)) : rs.map((r) => (r.ref === saved.ref ? saved : r))));
               setDirty(false);

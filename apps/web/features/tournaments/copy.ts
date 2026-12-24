@@ -160,6 +160,8 @@ export const TOURNAMENT_COPY = {
   copiedToast: "Invite link copied",
   cancelledToast: "This tournament was cancelled: not enough players joined.",
   cancelledAdminToast: "This tournament was cancelled.",
+  /** fix-r16 item 4: the list's notice after a cancelled tournament's URL sent the viewer here. */
+  cancelledNotice: "This tournament was cancelled. Pick another one below.",
   notHostToast: "Only the host can start this tournament.",
   notEnoughToast: "At least 2 players must join before you start.",
   alreadyStartedToast: "The arena has started. You can stop searching, but your score stays.",

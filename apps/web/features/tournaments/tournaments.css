@@ -32,6 +32,8 @@
   }
   .tn-wrap > * { min-width: 0; }
   .tn-wrap[data-fill] { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
+  /* fix-r16 item 4: the cancelled notice is a row of its own between the header and the tabs. */
+  .tn-wrap[data-notice] { grid-template-rows: auto auto minmax(0, max-content); }
 
   /* ── type ───────────────────────────────────────────────────────────────────────────────────────────────────── */
   .tn-lbl { font: 500 0.6875rem/1.3 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); margin: 0; }

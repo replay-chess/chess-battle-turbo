@@ -14,7 +14,8 @@ import { notFound, redirect } from "next/navigation";
 import { requestNow } from "@/lib/api/now";
 import { PATHNAME_HEADER } from "@/lib/auth/require-member-page";
 import { getViewer } from "@/lib/auth/viewer";
-import { getTournamentSnapshot } from "@/lib/data/tournaments";
+import { arenaAccessFor, getTournamentSnapshot } from "@/lib/data/tournaments";
+import { TournamentInviteOnly } from "@/features/tournaments/TournamentInviteOnly";
 import { resultsRedirect, roomRedirect, TournamentFrame, tournamentsV3For } from "@/features/tournaments/pages.server";
 
 /** Which page of the segment this request renders, from middleware's `x-rc-pathname` (path + query). */
@@ -26,14 +27,25 @@ function subOf(requested: string | null, slug: string): "room" | "results" | "ot
   return "other";
 }
 
+/** `c` (the invite code) from middleware's `x-rc-pathname`. */
+function codeOf(requested: string | null): string | null {
+  const q = (requested ?? "").split("?")[1];
+  return q ? new URLSearchParams(q.split("#")[0]).get("c") : null;
+}
+
 export default async function TournamentSlugLayout({ params, children }: { params: Promise<{ slug: string }>; children: React.ReactNode }) {
   const { slug: raw } = await params;
   const slug = decodeURIComponent(raw);
   if (!(await tournamentsV3For(await getViewer()))) notFound();
-  const sub = subOf((await headers()).get(PATHNAME_HEADER), raw);
+  const requested = (await headers()).get(PATHNAME_HEADER);
+  const sub = subOf(requested, raw);
   if (sub !== "other") {
     const snapshot = await getTournamentSnapshot(slug, await requestNow());
     if (!snapshot) notFound();
+    // fix-r16 item 1: an invite-only arena shows nothing (not even where its status would redirect) to a viewer who may
+    // not see it (features/tournaments/access.ts).
+    const access = await arenaAccessFor(slug, snapshot, await getViewer(), codeOf(requested));
+    if (!access.allowed) return <TournamentFrame><TournamentInviteOnly /></TournamentFrame>;
     const target = sub === "room" ? roomRedirect(slug, snapshot.tournament.phase) : resultsRedirect(slug, snapshot.tournament.phase);
     if (target) redirect(target);
   }

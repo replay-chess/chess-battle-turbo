@@ -44,6 +44,8 @@ export default async function ActivatingDemoPage({ searchParams }: { searchParam
       kind={kind}
       phase={state}
       isTrial={isTrial}
+      // The board's polling/stalled states are a checkout the provider confirmed (Pay pressed): the confirming copy.
+      confirming
       alreadyMember={already}
       chargeDateLabel="6 Nov"
       trialEndsLabel="5 Nov"

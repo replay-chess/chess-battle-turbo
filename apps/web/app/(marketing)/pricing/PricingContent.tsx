@@ -480,7 +480,7 @@ export function PricingContent({
                     className="text-sm text-amber-400 flex items-center justify-center gap-2"
                   >
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Card saved. Your membership is being activated.
+                    Checking your checkout. If you finished paying, your membership activates in a moment.
                   </p>
                 </div>
               </motion.div>
@@ -629,7 +629,7 @@ export function PricingContent({
                     { label: "Analysis of your games", value: "Every game" },
                     { label: "Puzzles from your mistakes", value: "Daily" },
                     { label: "Weakness Profile", value: "✓" },
-                    { label: "Legend and opening positions", value: "Unlimited" },
+                    { label: "Legend and opening positions", value: "Full library" },
                   ].map((row) => (
                     <tr key={row.label} className="border-t border-cb-border">
                       <td
@@ -655,7 +655,8 @@ export function PricingContent({
                       AI Coach <Bot className="w-3 h-3" />
                     </td>
                   </tr>
-                  {[{ label: "Questions to the coach", value: "Unlimited" }].map((row) => (
+                  {/* Fair use, never "Unlimited" (phase-11 plan D22; the v3 row "Any move, fair use"). */}
+                  {[{ label: "Questions to the coach", value: "Any move, fair use" }].map((row) => (
                     <tr key={row.label} className="border-t border-cb-border">
                       <td
                         style={{ fontFamily: "'Geist', sans-serif" }}

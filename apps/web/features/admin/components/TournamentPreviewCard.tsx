@@ -10,12 +10,15 @@ import { Button } from "@/components/ui/button";
 import { previewLine, type TournamentFormState } from "./tournament-model";
 
 export const CREATED_COPY = "Created. It is in the Upcoming tab now.";
+/** fix-r16 item 4: an invite-only arena is never listed, so it is not "in the Upcoming tab". */
+export const CREATED_INVITE_COPY = "Created. It is not listed: share the invite link from its lobby.";
 export const CREATE_FAILED_COPY = "Failed to create tournament. Nothing was published.";
 /** The board's empty square when nothing is picked yet. */
 const EMPTY_FEN = "8/8/8/8/8/8/8/8 w - - 0 1";
 
 export type TournamentPreviewCardProps = {
-  form: Pick<TournamentFormState, "name" | "clock" | "durationMinutes" | "maxPlayers" | "positions">;
+  form: Pick<TournamentFormState, "name" | "clock" | "durationMinutes" | "maxPlayers" | "positions"> &
+    Partial<Pick<TournamentFormState, "visibility">>;
   /** After a create: the room path the banner links to. */
   createdPath?: string | null;
   failed?: boolean;
@@ -61,7 +64,7 @@ export function TournamentPreviewCard({ form, createdPath, failed, children }: T
             </Button>
           }
         >
-          {CREATED_COPY}
+          {form.visibility === "invite" ? CREATED_INVITE_COPY : CREATED_COPY}
         </Banner>
       ) : null}
       {failed ? (

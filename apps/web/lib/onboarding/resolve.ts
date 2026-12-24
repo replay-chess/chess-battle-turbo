@@ -3,6 +3,7 @@
 // (`requestNow()`, which honours `x-rc-now` only with test hooks), so the 30-minute abandoned-checkout rule is
 // testable without waiting.
 import { CHESSCOM_USERNAME_RE } from "@repo/contracts/http/p04-plain";
+import { isProductKey } from "@/lib/billing/plans";
 import {
   DEFAULT_DESTINATION,
   ORDER,
@@ -57,8 +58,32 @@ export function pendingCheckoutFresh(v: Pick<OnbViewer, "pendingCheckoutAt">, no
 
 export const ABANDONED_CHECKOUT_PATH = `${stepPath("plan")}?resume=abandoned`;
 
+/** What `/onboarding` was opened with that the resolver passes on (raw query values; checked here). */
+export type ResolveQuery = {
+  /** `?plan=` from /pricing's onboarding CTAs (pricing-state.ts): kept only when it names a catalogue product. */
+  plan?: string | null;
+};
+
+/**
+ * Carries a catalogue plan to the plan step (tester 6c9fb11e F1/F2): /pricing sends a non-member who has not finished
+ * onboarding to `/onboarding?plan=yearly|lifetime`, and the plan step opens on that choice. Any other target, or a
+ * value outside the catalogue, is returned unchanged (never echoed).
+ */
+function withPlan(path: string, plan: string | null | undefined): string {
+  if (!isProductKey(plan)) return path;
+  const [pathname, search = ""] = path.split("?");
+  if (pathname !== stepPath("plan")) return path;
+  const params = new URLSearchParams(search);
+  params.set("plan", plan);
+  return `${pathname}?${params.toString()}`;
+}
+
 /** Where `/onboarding` sends this viewer (§8.1). */
-export function resolveOnboardingRoute(v: OnbViewer, now: number): string {
+export function resolveOnboardingRoute(v: OnbViewer, now: number, query: ResolveQuery = {}): string {
+  return withPlan(routeFor(v, now), query.plan);
+}
+
+function routeFor(v: OnbViewer, now: number): string {
   const member = entitledLike(v);
   if (v.onboardingDone && member) return v.next ?? DEFAULT_DESTINATION; // D4-13
   const at = ORDER.indexOf(v.step);

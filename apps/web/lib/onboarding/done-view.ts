@@ -68,6 +68,7 @@ export function totalOnboardingMs(startedAt: number | null, now: number): number
  * banner and the plan they picked, as Activating does (plan §4.7 "not drawn: failed").
  */
 export function donePlanFailedHref(watch: Pick<ActivationData, "plan"> | null): string {
-  const plan = watch?.plan?.interval === "year" ? "yearly" : "monthly";
+  // Lifetime too: the plan step offers it again when arrived with `plan=lifetime` (tester 6c9fb11e F2).
+  const plan = watch?.plan?.lifetime ? "lifetime" : watch?.plan?.interval === "year" ? "yearly" : "monthly";
   return `/onboarding/plan?status=failed&plan=${plan}`;
 }

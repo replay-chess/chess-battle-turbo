@@ -55,4 +55,8 @@ describe("donePlanFailedHref", () => {
     assert.equal(donePlanFailedHref({ plan: { interval: "month", priceCents: 500, lifetime: false } }), "/onboarding/plan?status=failed&plan=monthly");
     assert.equal(donePlanFailedHref(null), "/onboarding/plan?status=failed&plan=monthly");
   });
+
+  it("tester 6c9fb11e F2: a failed lifetime purchase goes back to the plan step with Lifetime still offered", () => {
+    assert.equal(donePlanFailedHref({ plan: { interval: null, priceCents: 20000, lifetime: true } }), "/onboarding/plan?status=failed&plan=lifetime");
+  });
 });

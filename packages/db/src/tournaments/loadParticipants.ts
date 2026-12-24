@@ -43,13 +43,15 @@ export interface ParticipantsLoad {
   version: number | null;
   participantCount: number;
   rows: ParticipantRecord[];
+  /** fix-r16 item 1: an invite-only arena (only participants and admins may watch its room). */
+  inviteOnly?: boolean;
 }
 
 /** The statement (exported for EXPLAIN and the tests). `userRef` narrows it to one participant. */
 export function loadParticipantsSql(tournamentId: bigint, userRef?: string): Prisma.Sql {
   const one = userRef === undefined ? Prisma.empty : Prisma.sql` AND u."referenceId" = ${userRef}`;
   return Prisma.sql`
-    SELECT t."standingsVersion" AS version, t."participantCount" AS "participantCount",
+    SELECT t."standingsVersion" AS version, t."participantCount" AS "participantCount", (t.visibility = 'INVITE') AS "inviteOnly",
            (SELECT json_agg(json_build_object(
                      'pid', p.id::text, 'userId', p."userId"::text, 'ref', u."referenceId", 'username', u.username,
                      'name', u.name, 'displayName', p."displayName", 'avatar', u."profilePictureUrl",
@@ -116,12 +118,12 @@ export async function loadParticipant(db: SqlClient, tournamentId: bigint, userR
 }
 
 async function run(db: SqlClient, sql: Prisma.Sql): Promise<ParticipantsLoad> {
-  const out = await db.$queryRaw<{ version: number; participantCount: number; rows: unknown }[]>(sql);
+  const out = await db.$queryRaw<{ version: number; participantCount: number; rows: unknown; inviteOnly: boolean | null }[]>(sql);
   const row = out[0];
-  if (!row) return { version: null, participantCount: 0, rows: [] };
+  if (!row) return { version: null, participantCount: 0, rows: [], inviteOnly: false };
   const raw = typeof row.rows === "string" ? (JSON.parse(row.rows) as unknown) : row.rows;
   const rows = Array.isArray(raw)
     ? raw.flatMap((j) => (j && typeof j === "object" ? [record(j as Record<string, unknown>)] : [])).filter((r): r is ParticipantRecord => r !== null)
     : [];
-  return { version: int(row.version), participantCount: int(row.participantCount), rows };
+  return { version: int(row.version), participantCount: int(row.participantCount), rows, inviteOnly: row.inviteOnly === true };
 }

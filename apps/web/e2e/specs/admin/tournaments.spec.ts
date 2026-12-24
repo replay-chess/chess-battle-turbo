@@ -42,6 +42,8 @@ const COPY = {
   four: "4 fields need attention.",
   ready: "Ready to publish.",
   created: "Created. It is in the Upcoming tab now.",
+  // fix-r16 item 4: an invite-only arena is never listed.
+  createdInvite: "Created. It is not listed: share the invite link from its lobby.",
   failed: "Failed to create tournament. Nothing was published.",
 };
 
@@ -221,7 +223,7 @@ test.describe("admin tournaments", { tag: [P12] }, () => {
     await expect(page.getByRole("button", { name: "Creating…" })).toHaveAttribute("aria-busy", "true");
     const req = await post;
     expect(req.headers()["idempotency-key"], "ADM-8b carries an Idempotency-Key").toMatch(/^[0-9a-f-]{36}$/);
-    await expect(page.getByTestId("tournament-created")).toContainText(COPY.created);
+    await expect(page.getByTestId("tournament-created")).toContainText(COPY.createdInvite);
     await expect(page.getByTestId("tournament-form-note")).toHaveText("Published.");
     await page.unroute("**/api/admin/tournaments");
 
@@ -304,6 +306,58 @@ test.describe("admin tournaments", { tag: [P12] }, () => {
     const cancelled = await tournamentBy("slug", row!.slug);
     expect({ status: cancelled!.status, reason: cancelled!.cancelledReason }).toEqual({ status: "CANCELLED", reason: "Venue change" });
     await telemetry.expect("admin_action", { action: "tournament.cancelled", entity: "tournament", ok: true }, { source: "server", distinctId: admin.ref });
+  });
+
+  // fix-r16 item 2 (P12 dev tester pass, shots/3-cancel-dialog.png): on an arena nobody has joined, Cancel Tournament
+  // with the reason empty sent nothing and said nothing. The reason is required (ADM-8e `reason` min 1): a visible
+  // message, no request; with a reason, the cancel goes through. The same dialog serves the Edit page.
+  test("cancel with no players: an empty reason shows the message and sends nothing", async ({ page, leasePersona }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signInAdmin(page, leasePersona, "/admin/tournaments");
+    const name = `E2E Empty ${runTag()}`;
+    const [ref] = await publishedRefs(1);
+    const { slug } = await createViaApi(page, {
+      name,
+      description: "",
+      clock: "3+2",
+      durationMinutes: 30,
+      startsAt: new Date(Date.now() + 40 * 60_000).toISOString(),
+      maxParticipants: 32,
+      positionRefs: [ref],
+      visibility: "public",
+    });
+    let posts = 0;
+    page.on("request", (r) => {
+      if (r.method() === "POST" && r.url().endsWith(`/api/admin/tournaments/${slug}/cancel`)) posts += 1;
+    });
+    for (const where of ["list", "edit"] as const) {
+      if (where === "list") {
+        await openAdmin(page, "/admin/tournaments");
+        await rowAction(page, name, "Cancel");
+      } else {
+        await openAdmin(page, `/admin/tournaments/${slug}/edit`);
+        await page.getByRole("button", { name: "Cancel Tournament" }).first().click();
+      }
+      const dialog = page.getByTestId("cancel-tournament-dialog");
+      await expect(dialog).toContainText("Nobody has joined");
+      await dialog.getByRole("button", { name: "Cancel Tournament" }).click();
+      const message = dialog.getByText("Say why it was cancelled. Players see this.");
+      await expect(message, `${where}: the reason is required, visibly`).toBeVisible();
+      await expect(message).toBeInViewport();
+      await expect(dialog.getByRole("textbox", { name: /Reason/ })).toHaveAttribute("aria-invalid", "true");
+      await expect(dialog.getByRole("textbox", { name: /Reason/ }), `${where}: focus moves to the field`).toBeFocused();
+      expect(posts, `${where}: nothing sent`).toBe(0);
+      await dialog.getByRole("button", { name: "Keep It" }).click();
+      await expect(dialog).toBeHidden();
+    }
+    // Still on the edit page: with a reason it goes through.
+    await page.getByRole("button", { name: "Cancel Tournament" }).first().click();
+    const dialog = page.getByTestId("cancel-tournament-dialog");
+    await dialog.getByRole("textbox", { name: /Reason/ }).fill("Nobody joined");
+    const res = page.waitForResponse((r) => r.url().endsWith(`/api/admin/tournaments/${slug}/cancel`) && r.request().method() === "POST");
+    await dialog.getByRole("button", { name: "Cancel Tournament" }).click();
+    expect((await res).status()).toBe(200);
   });
 
   test("start now and end now from the list (owner test step 8, the admin's half)", async ({ page, browser, leasePersona }) => {

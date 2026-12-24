@@ -7,14 +7,16 @@ import { tournamentTag } from "@repo/contracts/http/tournaments";
 import { ApiError } from "@/lib/api/api-error";
 import { tournamentsV3EnvGate } from "@/lib/flags/tournaments-v3.server";
 import { route } from "@/lib/api/route";
-import { getTournamentSnapshot } from "@/lib/data/tournaments";
+import { getTournamentSnapshot, requireArenaCode } from "@/lib/data/tournaments";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 10;
 
 export const GET = route({ ...tournamentsEndpoints.get, envGate: tournamentsV3EnvGate }, async (ctx) => {
+  // fix-r16 item 1: an invite-only arena answers only with its code (`c`), else 404 as an unknown slug (access.ts).
   const snapshot = await getTournamentSnapshot(ctx.params.slug, ctx.now);
   if (!snapshot) throw new ApiError("not_found");
+  await requireArenaCode(ctx.params.slug, ctx.req.url, snapshot.tournament.visibility);
   ctx.cacheTags(tournamentTag(ctx.params.slug));
   return snapshot;
 });

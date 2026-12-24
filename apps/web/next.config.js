@@ -55,10 +55,11 @@ const MEDIA_HOST = (() => {
 
 // Remote image hosts for next/image. The launch CSP's img-src allows exactly these (config/build/csp.mjs), so removing a
 // host here removes it there too (P13 verify-1 re-run N3: preflight P19 reads this list for images.chesscomfiles.com).
+// The Chess.com avatar host is not listed: nothing renders provider avatars (lib/accounts/avatars.ts
+// PROVIDER_AVATARS_ENABLED is off until the owner's Chess.com terms review, OD-2), so preflight P19 passes.
 const REMOTE_IMAGE_PATTERNS = [
   { protocol: "https", hostname: "img.clerk.com" },
   { protocol: "https", hostname: "images.clerk.dev" },
-  { protocol: "https", hostname: "images.chesscomfiles.com" },
   ...(MEDIA_HOST ? [{ protocol: "https", hostname: MEDIA_HOST }] : []),
 ];
 

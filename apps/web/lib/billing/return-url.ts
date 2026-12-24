@@ -171,7 +171,8 @@ export function buildCheckoutBackUrl(
 ): string {
   const path = source === "onboarding" ? (options.onboardingV3 ? ONBOARDING_PLAN_PATH : "/onboarding") : DEFAULT_RETURN_PATH;
   const url = new URL(path, origin);
-  if (options.plan !== "lifetime") url.searchParams.set("plan", options.plan);
+  // The pricing page has no lifetime picker value; the onboarding plan step shows Lifetime when opened with plan=lifetime.
+  if (options.plan !== "lifetime" || source === "onboarding") url.searchParams.set("plan", options.plan);
   return url.toString();
 }
 

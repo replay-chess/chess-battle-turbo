@@ -104,11 +104,24 @@ export type ActivationQuery = z.infer<typeof ActivationQuery>;
 export const ActivationState = z.enum(["pending", "active", "failed", "not_found"]);
 export type ActivationState = z.infer<typeof ActivationState>;
 
+/**
+ * Why the answer is what it is. failed: declined | cancelled (the checkout expired); active: already_member (a
+ * checkout_id that is not this member's own checkout); pending (tester F3, 6c9fb11e): unpaid (the provider says the
+ * checkout is still open: nothing was paid) | processing (it was submitted, or paid and not yet applied: the only
+ * pending state whose copy may speak of a card or a payment being confirmed). A pending answer whose provider was not
+ * asked (the RSC first paint, the first 6 s, a throttled poll, the provider unreachable) has no reason.
+ */
+export const ACTIVATION_REASONS = ["declined", "cancelled", "already_member", "unpaid", "processing"] as const;
+
 /** BIL-2 `GET /api/billing/activation` (polled; the route sets `rc_act` on the first `active`). */
 export const ActivationData = z.object({
   state: ActivationState,
-  /** failed: declined | cancelled; active: already_member (a checkout_id that is not this member's own checkout). */
-  reason: z.enum(["declined", "cancelled", "already_member"]).nullable(),
+  reason: z.enum(ACTIVATION_REASONS).nullable(),
+  /**
+   * pending {unpaid} only: the row's own open provider page, while it is still reusable (PENDING_CHECKOUT_TTL_MS),
+   * so "Finish Checkout" returns to it; else null (the plans instead).
+   */
+  resumeUrl: z.url({ protocol: /^https?$/ }).max(512).nullable(),
   entitlement: Entitlement,
   trial: z.object({ active: z.boolean(), endsAt: z.iso.datetime().nullable(), chargeDate: z.iso.datetime().nullable() }),
   /** The plan held or being bought; `interval` null and `lifetime` true for the one-time lifetime purchase. */

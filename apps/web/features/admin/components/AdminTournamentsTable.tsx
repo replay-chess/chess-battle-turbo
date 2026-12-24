@@ -216,6 +216,7 @@ export function CancelTournamentDialog({
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const reasonRef = useRef<HTMLTextAreaElement | null>(null);
 
   // A new target starts clean.
   const slug = target?.slug ?? null;
@@ -229,7 +230,9 @@ export function CancelTournamentDialog({
     if (!target) return;
     const r = reason.trim();
     if (!r) {
+      // fix-r16 item 2: the message, and focus on the field it belongs to (announced through aria-describedby).
       setError(CANCEL_REASON_REQUIRED);
+      reasonRef.current?.focus();
       return;
     }
     setBusy(true);
@@ -272,8 +275,9 @@ export function CancelTournamentDialog({
           }}
         >
           <DialogBody>
-            <Field label="Reason (players see it)" error={error} hint={`${reason.length} / ${REASON_MAX}`}>
+            <Field label="Reason (players see it)" error={error} hint={`${reason.length} / ${REASON_MAX}`} required>
               <Textarea
+                ref={reasonRef}
                 rows={2}
                 maxLength={REASON_MAX}
                 value={reason}
@@ -295,7 +299,17 @@ export function CancelTournamentDialog({
                 Keep It
               </Button>
             </DialogClose>
-            <Button variant="danger" type="submit" loading={busy} loadingLabel="Cancelling…">
+            {/* fix-r16 item 2 (P12 dev: "Cancel Tournament with the reason empty did nothing"; not reproduced in Chromium
+                here): the button runs the check itself rather than through the form's native submit, so no browser or
+                assistive-technology activation path can skip it. */}
+            <Button
+              variant="danger"
+              type="button"
+              loading={busy}
+              loadingLabel="Cancelling…"
+              onClick={() => void submit()}
+              data-testid="cancel-tournament-confirm"
+            >
               Cancel Tournament
             </Button>
           </DialogFooter>

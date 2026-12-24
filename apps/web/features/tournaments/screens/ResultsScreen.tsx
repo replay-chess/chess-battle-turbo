@@ -16,12 +16,13 @@ import { Segmented } from "@/components/ui/segmented";
 import { useTournamentUserEvents } from "@/lib/realtime/handlers/tournaments";
 import { dayLabel, resultsEyebrow, TOURNAMENT_BUTTONS as B, TOURNAMENT_HEADINGS as H } from "../copy";
 import type { ResultsViewState } from "../derive";
-import { myResultsQuery, resultsQuery } from "../queries";
+import { myResultsQuery, resultsQuery, setArenaAccessCode } from "../queries";
 import { Podium } from "../components/Podium";
 import { StandingsList } from "../components/StandingsList";
 import type { TournamentViewer } from "./types";
 import "../tournaments.css";
 import { useTournamentView } from "../telemetry";
+import { useLabelTimeZone } from "../useTimeZone";
 
 // A participant's own panels ("Your result", "Your games") load on demand: the public results page (signed-out
 // visitors, watchers: the CDN-cached majority) never needs them, and the route's own JS stays inside its 20 kB budget
@@ -30,6 +31,8 @@ const ResultSummary = dynamic(() => import("../components/ResultSummary").then((
 const TournamentGamesList = dynamic(() => import("../components/TournamentGamesList").then((m) => m.TournamentGamesList));
 
 export type ResultsScreenProps = {
+  /** fix-r16 item 1: an invite-only arena's code for this viewer's public reads (null: public arena). */
+  accessCode?: string | null;
   results: ResultsData;
   /** TOU-11m for a participant; null for a watcher or a signed-out visitor. */
   me: MyResults | null;
@@ -37,9 +40,11 @@ export type ResultsScreenProps = {
   demo?: { state: ResultsViewState };
 };
 
-export function ResultsScreen({ results: initial, me: initialMe, viewer, demo }: ResultsScreenProps) {
+export function ResultsScreen({ results: initial, me: initialMe, viewer, demo, accessCode }: ResultsScreenProps) {
+  setArenaAccessCode(initial.tournament.slug, accessCode);
   const router = useRouter();
   const slug = initial.tournament.slug;
+  const labelZone = useLabelTimeZone(viewer.timeZone); // fix-r16 item 4: no #418 from the zone
   const signedIn = viewer.kind !== "signed_out";
   const resultsQ = useQuery({ ...resultsQuery(slug), initialData: initial, enabled: !demo });
   const meQ = useQuery({ ...myResultsQuery(slug, signedIn && !!initialMe && !demo), initialData: initialMe ?? undefined });
@@ -61,7 +66,7 @@ export function ResultsScreen({ results: initial, me: initialMe, viewer, demo }:
       <div className="tn-wrap" data-fill="">
         <header className="tn-head">
           <div className="tn-head__tt">
-            <span className="tn-lbl">{resultsEyebrow(dayLabel(t.finishedAt, viewer.timeZone ?? undefined), t.clock.label)}</span>
+            <span className="tn-lbl">{resultsEyebrow(dayLabel(t.finishedAt, labelZone), t.clock.label)}</span>
             <h1 className="tn-h1 tn-clamp">{t.name}</h1>
           </div>
           <Link className={`${buttonVariants({ variant: "text" })} tn-desk`} href="/tournaments?tab=finished">

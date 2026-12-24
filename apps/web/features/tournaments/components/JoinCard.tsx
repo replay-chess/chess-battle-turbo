@@ -31,6 +31,9 @@ export type JoinCardProps = {
   renewHref: string;
   trialHref: string;
   signInHref: string;
+  /** fix-r16 item 1: the room's URL with this invite's code (`/t/<slug>?c=<code>`): an invite-only room is shown to a
+   * holder of the code who has not joined (Watch); default `/t/<slug>`. */
+  roomHref?: string;
   /** A 429: the button counts down (RateLimitedInline). */
   retryInMs?: number | null;
   /** The polite announcement ("Starting soon", "Started"). */
@@ -143,7 +146,7 @@ export function JoinCard(p: JoinCardProps) {
             tone="info"
             icon={<Lock size={16} />}
             action={
-              <Link className={buttonVariants({ variant: "text", size: "sm" })} href={`/t/${t.slug}`}>
+              <Link className={buttonVariants({ variant: "text", size: "sm" })} href={p.roomHref ?? `/t/${t.slug}`}>
                 {B.watch}
               </Link>
             }

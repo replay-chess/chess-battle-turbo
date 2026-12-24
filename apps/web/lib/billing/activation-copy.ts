@@ -13,7 +13,7 @@ export const ACTIVATION_FEATURES: readonly string[] = [
   "Analysis of every Chess.com game you play",
   "Your recurring mistakes, found and ranked",
   "Daily puzzles built from your own mistakes",
-  "Unlimited questions to the coach",
+  "Ask the coach about any move, fair use applies",
 ];
 
 /** First-charge date of a trial that starts at `now`: day 8 (copy.ts trialChargeDate). */
@@ -63,6 +63,86 @@ export function trialTermsText(input: { trial: boolean; interval: BillingInterva
   const { price, per } = priceLabel(input.interval, input.priceCents);
   if (input.trial && input.chargeDateLabel) return `Then ${price}/${per}. Cancel before ${input.chargeDateLabel} and you won't be charged.`;
   return `Billed ${price} today, then ${per === "year" ? "yearly" : "monthly"}. Cancel any time.`;
+}
+
+export type ActivationCopyInput = {
+  kind: "checkout" | "onboarding";
+  phase: "polling" | "stalled" | "unpaid" | "failed";
+  /**
+   * The provider said the checkout was submitted, or paid and not yet applied (activation reason `processing`). Only
+   * then may the copy speak of a card or a payment being confirmed (tester F3, 6c9fb11e).
+   */
+  confirming: boolean;
+  isTrial: boolean;
+  /** "6 Nov": the first charge of a confirming trial (the stalled line). */
+  chargeDateLabel: string | null;
+  /** unpaid: the open payment page can still be resumed (`resumeUrl`). */
+  resumable?: boolean;
+  /** failed: declined (the card or payment was refused) | cancelled (the checkout expired). */
+  failReason?: "declined" | "cancelled" | null;
+};
+
+/**
+ * The state line, title and body of the activating card while nothing is settled (tester F3, 6c9fb11e: an abandoned
+ * checkout read "Card saved, nothing charged today", then "Your card was saved, but…" forever). The rule: a card or a
+ * payment is named only once the provider said the checkout was submitted or paid (`confirming`), or the row says so
+ * (success, drawn by the card itself). Before the provider is asked: "waiting for the payment page". An open checkout
+ * (`unpaid`): "Checkout wasn't finished. Nothing was charged." An expired one is not called a declined card.
+ */
+export function activationCopy(i: ActivationCopyInput): { eyebrow: string; title: string; body: string } {
+  const checkout = i.kind === "checkout";
+  const what = i.isTrial ? "trial" : "membership";
+  const leave = checkout ? " You can leave this page; we'll finish in the background." : "";
+  if (i.phase === "unpaid") {
+    return {
+      eyebrow: "Not finished",
+      title: "Checkout wasn't finished.",
+      body: i.resumable
+        ? `Nothing was charged. Go back to the payment page to finish where you left off, or pick a plan again. If you've just paid in another tab, this page updates by itself.`
+        : `Nothing was charged. Pick a plan to start again. If you've just paid in another tab, this page updates by itself.`,
+    };
+  }
+  if (i.phase === "failed") {
+    if (i.failReason === "cancelled") {
+      return {
+        eyebrow: "Not charged",
+        title: "Checkout expired.",
+        body: `The payment page closed before checkout was finished, so nothing was charged. Your account is saved; start checkout again to begin your ${i.isTrial ? "free trial" : "membership"}.`,
+      };
+    }
+    return {
+      eyebrow: "Not charged",
+      title: "Card wasn't accepted.",
+      body: `The payment didn't go through, so nothing was charged. Your account is saved; finish checkout to start your ${i.isTrial ? "free trial" : "membership"}.`,
+    };
+  }
+  if (i.phase === "polling") {
+    if (!i.confirming) {
+      return {
+        eyebrow: "Waiting for the payment page",
+        title: "Checking your checkout…",
+        body: `This usually takes a few seconds. If you left the payment page before paying, nothing was charged.`,
+      };
+    }
+    return {
+      eyebrow: i.isTrial ? "Confirming your card" : "Confirming your payment",
+      title: i.isTrial ? "Starting your trial…" : "Activating your membership…",
+      body: `${i.isTrial ? "Your card is being checked. Nothing is charged today." : "Your payment is being confirmed."} This usually takes a few seconds.${leave}`,
+    };
+  }
+  // stalled
+  if (!i.confirming) {
+    return {
+      eyebrow: "Still waiting",
+      title: "This is taking longer than usual.",
+      body: `We haven't heard back from the payment page yet. If you left it before paying, nothing was charged. Check again, or carry on: your ${what} starts by itself once it's confirmed.`,
+    };
+  }
+  return {
+    eyebrow: "Still activating",
+    title: "This is taking longer than usual.",
+    body: `Your ${i.isTrial ? "card" : "payment"} was submitted, but the confirmation hasn't reached us yet.${i.isTrial && i.chargeDateLabel ? ` Nothing is charged before ${i.chargeDateLabel}.` : ""} Check again in a moment, or tell us and we'll activate it by hand.`,
+  };
 }
 
 /** "2 min", "45 s": how long the activating page has waited (the stalled hint). */

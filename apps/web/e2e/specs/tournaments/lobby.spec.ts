@@ -143,7 +143,46 @@ test.describe("lobby", { tag: ["@p12"] }, () => {
       // A hard load of the cancelled tournament lands on the list with the same explanation (verify-1 UI finding 7).
       await k.page.goto(`/t/${arena.slug}`, { waitUntil: "domcontentloaded" });
       await expect(k.page).toHaveURL(new RegExp(`/tournaments\\?cancelled=${arena.slug}`), { timeout: 30_000 });
-      await expect(k.page.getByText(/This tournament was cancelled/)).toBeVisible({ timeout: 30_000 });
+      // fix-r16 item 4: a notice on the page that outlives the toast (the dev tester saw none after the toast went).
+      const notice = k.page.getByTestId("tournaments-cancelled-notice");
+      await expect(notice).toContainText("This tournament was cancelled.", { timeout: 30_000 });
+      await k.page.waitForTimeout(10_000);
+      await expect(notice).toBeVisible();
+      await notice.getByRole("button", { name: "Dismiss" }).click();
+      await expect(notice).toHaveCount(0);
+      expect(new URL(k.page.url()).searchParams.has("cancelled"), "Dismiss drops ?cancelled").toBe(false);
     });
   }
+
+  // fix-r16 item 4 (P12 dev tester pass: "Minified React error #418" on /t/<slug> signed out). A viewer without a stored
+  // time zone had the start time formatted in the server's zone in the HTML and in the browser's in hydration. A browser
+  // in another zone than this server must see no hydration error, and then its own local time.
+  test("signed out in another time zone: no hydration error, the start time in the browser's zone", async ({ page, browser, leasePersona }) => {
+    test.setTimeout(180_000);
+    await signInAdmin(page, leasePersona, "/admin");
+    const arena = await createArena(page, { name: `E2E Zone ${Date.now().toString(36)}`, startsInMin: 40 });
+    janitor.add(arena.slug);
+    const serverZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const zone = serverZone === "Pacific/Honolulu" ? "Asia/Kathmandu" : "Pacific/Honolulu";
+    const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL, timezoneId: zone });
+    try {
+      const p = await ctx.newPage();
+      const problems: string[] = [];
+      p.on("pageerror", (e) => problems.push(e.message));
+      p.on("console", (m) => {
+        if (m.type() === "error" && /418|hydrat|did not match/i.test(m.text())) problems.push(m.text());
+      });
+      await p.goto(`/t/${arena.slug}`, { waitUntil: "load" });
+      const timer = p.getByTestId("lobby-timer");
+      await expect(timer).toBeVisible({ timeout: 60_000 });
+      const snap = (await (await p.request.get(`/api/tournaments/${arena.slug}`)).json()) as { data: { tournament: { startsAt: string } } };
+      const local = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(new Date(snap.data.tournament.startsAt));
+      await expect(p.getByTestId("lobby-countdown")).toContainText(local, { timeout: 15_000 });
+      await p.waitForTimeout(1_500);
+      expect(problems, "no hydration error").toEqual([]);
+    } finally {
+      await ctx.close();
+    }
+  });
 });
+
