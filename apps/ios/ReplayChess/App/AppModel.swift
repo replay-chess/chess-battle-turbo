@@ -58,8 +58,9 @@ final class AppModel {
         events?.onNotice = { [weak self] in self?.show($0) }
         events?.start()
         #if DEBUG
+        DebugMoment.reconnect(connectivity)
         if let link = options.route, RCGallery.Target(route: link) == nil {
-            if let route = AppRoute(debugName: link) { navigator.open(route) } else { navigator.open(link: link) }
+            if let route = AppRoute(debugName: link) { navigator.open(route) } else { open(path: link) }
         }
         #endif
         FeatureScreens.launch(services)
@@ -226,6 +227,11 @@ final class AppModel {
     /// A universal link or one of the app's own schemes. One that leads nowhere says so.
     func open(_ url: URL) {
         if !navigator.open(url: url) { navigator.open(.notFound(path: url.path())) }
+    }
+
+    /// The same for a path.
+    func open(path: String) {
+        if !navigator.open(link: path) { navigator.open(.notFound(path: path)) }
     }
 
     /// The tapped notification's path. One that this build cannot open leads home.

@@ -22,6 +22,7 @@ struct FeatureScreens: View {
         case .account: AccountPanel()
         case .privacyChoices: PrivacyPanel()
         case .notificationPrompt: NotificationPanel()
+        case .offline: OfflinePanel()
         case .maintenance: MaintenanceScreen()
         case .updateRequired: UpdateScreen()
         case .notFound(let path): NotFoundScreen(path: path)

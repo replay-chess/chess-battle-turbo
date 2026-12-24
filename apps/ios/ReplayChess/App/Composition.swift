@@ -93,13 +93,28 @@ enum Composition {
         let data: FixtureData
         // A scenario that does not exist is a mistake in the launch arguments.
         do { data = try FixtureData(scenario, config: config) } catch { fatalError("-RCFixtures \(scenario): \(error)") }
-        if asksConsent { data.layer.prefs.updateDevice { $0.consent = nil } }
+        let (layer, moment) = (data.layer, DebugMoment.current)
         let realtime = RealtimeConnection.fixtures(scenario)
         let services = AppServices(
-            data, config: config, engine: engine, realtime: realtime, sounds: feedback.sounds, haptics: feedback.haptics, push: FixturePush())
+            config: config, api: layer.api, session: moment?.session ?? layer.session, prefs: layer.prefs, realtime: realtime,
+            engine: engine, sounds: feedback.sounds, haptics: feedback.haptics, outbox: layer.outbox, writes: layer.writes,
+            clock: FrozenClock(data.transport.now + (moment == .closedLate ? 3600 : 0)),
+            push: FixturePush(answer: moment == .pushDenied ? .denied : .allowed), system: moment?.system ?? layer.system,
+            files: layer.files)
         Pictures.useFixtures()
         data.layer.listen(to: realtime)
         data.start()
+        DebugMoment.endSession(of: data)
+        if asksConsent {
+            // The account of the scenario has an answer that this device takes over: only after that the question is open again.
+            Task {
+                while data.transport.person.signedIn, !data.transport.requests.contains("GET /api/consent") {
+                    try? await Task.sleep(for: .milliseconds(20))
+                }
+                try? await Task.sleep(for: .milliseconds(200))
+                data.layer.prefs.updateDevice { $0.consent = nil }
+            }
+        }
         return AppParts(services: services, data: data.layer)
     }
     #endif

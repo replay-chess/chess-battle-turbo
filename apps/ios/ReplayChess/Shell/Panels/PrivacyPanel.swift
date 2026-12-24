@@ -37,8 +37,10 @@ struct PrivacyPanel: View {
             Text("Everything except essential is off until you switch it on. You can change this any time in Settings.")
                 .rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
             VStack(spacing: 0) {
-                RCSwitchRow("Essential", note: "Sign-in, your board settings, keeping games in sync. Always on.", isOn: .constant(true))
-                    .disabled(true)
+                RCRow("Essential", subtitle: "Sign-in, your board settings, keeping games in sync.") {
+                } trailing: {
+                    Text("Always on").rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
+                }
                 RCRule()
                 RCSwitchRow("Analytics", note: "PostHog: which screens are used, so we fix the right things.", isOn: $analytics)
                     .accessibilityIdentifier("consent-analytics")

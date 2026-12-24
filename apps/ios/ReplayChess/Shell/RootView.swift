@@ -147,7 +147,12 @@ struct Modals: ViewModifier {
 
 extension AppNavigator.Modal {
     /// The questions have a title of their own, in the serif.
-    fileprivate var panelTitle: String? { if case .notificationPrompt = root { nil } else { root.traits.title } }
+    fileprivate var panelTitle: String? {
+        switch root {
+        case .notificationPrompt, .offline: nil
+        default: root.traits.title
+        }
+    }
 }
 
 private struct ModalScreen: View {

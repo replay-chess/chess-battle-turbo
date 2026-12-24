@@ -48,25 +48,20 @@ struct UnreachableScreen: View {
 
     var body: some View {
         let text = FailureText(session.loadError, object: "Your Account", attempts: attempts, isOffline: isOffline)
-        ScrollView {
+        FailurePage(
+            overline: text.art == .offline ? nil : text.waits == nil ? "Error on our side" : "Too many requests", title: text.title,
+            message: text.message, art: text.art
+        ) {
+            if let id = session.loadError?.requestID, text.art != .offline { EventID(id: id) }
             TimelineView(.periodic(from: .now, by: 1)) { time in
                 let left = readyAt?.timeIntervalSince(time.date) ?? 0
-                VStack(spacing: 0) {
-                    RCEmptyState(
-                        text.title, message: text.message, icon: text.art == .offline ? .offline : .statusWarn, art: text.art,
-                        primary: .init(left > 0 ? "Try Again in \(RCCountdown.text(left))" : "Try Again", icon: .retry, isLoading: isTrying) {
-                            if left <= 0 { Task { await retry() } }
-                        },
-                        link: .init("Sign Out") { Task { await session.signOut() } })
-                    if let id = session.loadError?.requestID, !text.isAboutConnection {
-                        Text(verbatim: "Event ID \(id.prefix(8))").rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)
-                            .textSelection(.enabled)
-                    }
-                }
+                RCButton(
+                    left > 0 ? "Try Again in \(RCCountdown.text(left))" : "Try Again", icon: .retry, size: .large, isLoading: isTrying
+                ) { Task { await retry() } }
+                .disabled(left > 0)
             }
-            .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height }
+            RCButton("Sign Out", kind: .text) { Task { await session.signOut() } }
         }
-        .scrollBounceBehavior(.basedOnSize)
         .onChange(of: session.loadError, initial: true) { wait(text.waits) }
         .onChange(of: isOffline) { if !isOffline { Task { await retry() } } }
     }
@@ -81,31 +76,103 @@ struct UnreachableScreen: View {
     }
 }
 
-extension FailureText {
-    fileprivate var isAboutConnection: Bool { art == .offline }
+/// The number to give when somebody writes about the failure.
+private struct EventID: View {
+    let id: String
+    @Environment(\.toasts) private var toasts
+
+    var body: some View {
+        let short = String(id.split(separator: "_").last?.prefix(12) ?? "")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: RCSpacing.s8) { parts(short) }
+            VStack(spacing: 0) { parts(short) }
+        }
+    }
+
+    @ViewBuilder private func parts(_ short: String) -> some View {
+        Text(verbatim: "Event ID \(short)").rcTextStyle(RCType.moveReview).foregroundStyle(RCColor.textSoft).multilineTextAlignment(.center)
+        RCButton("Copy", icon: .copy, kind: .text) {
+            UIPasteboard.general.string = id
+            toasts?.show("Event ID copied.", kind: .success)
+        }
+    }
+}
+
+/// A page in the middle of the window: the picture, what happened, and the ways on.
+struct FailurePage<Ways: View>: View {
+    var overline: String?
+    let title: String
+    let message: String
+    var art = RCArt.error500
+    @ViewBuilder let ways: Ways
+    @Environment(\.verticalSizeClass) private var height
+
+    var body: some View {
+        GeometryReader { window in
+            ScrollView { page.frame(minHeight: window.size.height) }.scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private var page: some View {
+        VStack(spacing: RCSpacing.s16) {
+            // No room for a picture on a phone that lies on its side.
+            if height == .regular { picture }
+            VStack(spacing: RCSpacing.s8) {
+                if let overline {
+                    Text(verbatim: overline).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
+                        .lineLimit(2).truncationMode(.middle)
+                }
+                Text(verbatim: title).rcTextStyle(RCType.emptyPage).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
+                Text(verbatim: message).rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
+            }
+            .multilineTextAlignment(.center)
+            ways
+        }
+        .frame(maxWidth: RCSize.readableMaxWidth)
+        .padding(.horizontal, RCSpacing.screenMargin)
+        .padding(.vertical, RCSpacing.s24)
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var picture: some View {
+        if art.isAvailable {
+            art.image.resizable().scaledToFit().frame(width: 160, height: 160).accessibilityHidden(true)
+        } else if art == .offline {
+            PanelIcon(icon: .offline)
+        } else {
+            RCFallenKing()
+        }
+    }
 }
 
 /// A link that leads nowhere.
 struct NotFoundScreen: View {
     let path: String?
+    @Environment(AppModel.self) private var app
     @Environment(\.navigator) private var navigator
     @Environment(\.services) private var services
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: RCSpacing.s16) {
-                RCEmptyState(
-                    "Page Not Found", message: "The link may be old or mistyped.", icon: .search, art: .error404,
-                    primary: services.session.isSignedIn ? .init("Go Home", icon: .tabHome) { navigator.switchTab(.home) } : nil,
-                    link: .init("Search ReplayChess") { navigator.replace(.search) })
-                if let path {
-                    Text(verbatim: "404 · \(path)").rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)
-                        .lineLimit(2).truncationMode(.middle).padding(.horizontal, RCSpacing.screenMargin)
+        FailurePage(
+            overline: path.map { "404 · \($0)" }, title: "Page Not Found", message: "The link may be old or mistyped.", art: .error404
+        ) {
+            RCCard(padding: .none) {
+                RCStack {
+                    RCRow("Search", subtitle: "Positions, legends, players", icon: .search) { navigator.replace(.search) }
+                    if services.session.isSignedIn {
+                        RCRow("Play", subtitle: "Legend positions, bots, friends, online", icon: .tabPlay) { navigator.switchTab(.play) }
+                        RCRow("Mistake Bank", subtitle: "Positions from your own games", icon: .mistakeBank) { navigator.replace(.mistakeBank()) }
+                    } else {
+                        RCRow("Legends", subtitle: "Famous games, move by move", icon: .tabLearn) { navigator.replace(.legends) }
+                        RCRow("Openings", subtitle: "Main lines and their ideas", icon: .moveList) { navigator.replace(.openings) }
+                    }
                 }
             }
-            .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height }
+            if services.session.isSignedIn {
+                RCButton("Go Home", icon: .tabHome, size: .large) { app.navigator.open(.home) }
+            }
+            RCButton("Help Center", kind: .text) { navigator.replace(.help) }
         }
-        .scrollBounceBehavior(.basedOnSize)
         .topBarTitle("Not Found")
     }
 }

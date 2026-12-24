@@ -30,9 +30,17 @@ struct NoticeArea: View {
                         .accessibilityIdentifier("notice-update")
                 }
                 if isRoot {
-                    RCOfflineChip(isOffline: app.connectivity.isOffline)
-                        .padding(.vertical, app.connectivity.isOffline || app.connectivity.isBack ? RCSpacing.s6 : 0)
-                        .frame(maxWidth: .infinity)
+                    let shows = app.connectivity.isOffline || app.connectivity.isBack
+                    Button { navigator.present(.offline) } label: {
+                        RCOfflineChip(isOffline: app.connectivity.isOffline)
+                            .frame(maxWidth: .infinity, minHeight: shows ? RCSize.touchTarget : 0)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!app.connectivity.isOffline)
+                    .accessibilityHidden(!shows)
+                    .accessibilityHint("Shows what works without a connection")
+                    .accessibilityIdentifier("offline-chip")
                 }
             }
             .animation(RCMotion.fade.animation(reduceMotion: reduceMotion), value: app.noticeBanner)

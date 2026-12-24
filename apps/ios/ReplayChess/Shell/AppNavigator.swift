@@ -15,7 +15,7 @@ final class AppNavigator: Navigator {
         /// One of the shell's own short sheets (`rcSheet`), without a stack: it closes before another screen opens.
         var isPanel: Bool {
             switch root {
-            case .account, .privacyChoices, .notificationPrompt: true
+            case .account, .privacyChoices, .notificationPrompt, .offline: true
             default: false
             }
         }

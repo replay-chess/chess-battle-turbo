@@ -9,8 +9,7 @@ struct MaintenanceScreen: View {
     @Environment(\.services) private var services
     @Environment(\.navigator) private var navigator
     @Environment(\.scenePhase) private var phase
-    /// Cards that are due and stored on this device.
-    @State private var storedBank: Int?
+    @State private var saved = SavedThings()
 
     private static let asksEvery = Duration.seconds(15)
     private static let announcesEvery = 5
@@ -21,7 +20,7 @@ struct MaintenanceScreen: View {
             SystemPage {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in page(notice, now: services.clock.now) }
             }
-            .task { if services.session.isMember { storedBank = await services.api.cached(.bank())?.value.counts.due } }
+            .task(id: app.canUseOffline) { saved = await SavedThings(services) }
         }
     }
 
@@ -35,13 +34,8 @@ struct MaintenanceScreen: View {
             Text(verbatim: lead(notice)).rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
             if left > 0 { countdown(notice, now: now, left: left) } else { overrun(notice) }
             if app.canUseOffline { stillWorks }
-            ButtonPair {
-                if app.canUseOffline {
-                    RCButton("Play vs Bot Offline", icon: .tabPlay) { app.useOffline(.play(PlayHubLink(tab: .bot))) }
-                }
-                if let status = notice.statusURL {
-                    RCButton("Status Page", trailingIcon: .externalLink, kind: .secondary) { navigator.openSystemURL(status) }
-                }
+            if let status = notice.statusURL {
+                RCButton("Status Page", trailingIcon: .externalLink, kind: .secondary) { navigator.openSystemURL(status) }
             }
         }
         .task(id: left <= 0 && phase == .active) {
@@ -81,18 +75,7 @@ struct MaintenanceScreen: View {
     private var stillWorks: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s8) {
             Text("Still works on this device").rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).accessibilityAddTraits(.isHeader)
-            RCCard(padding: .none) {
-                RCStack {
-                    if let storedBank, storedBank > 0 {
-                        RCRow("Mistake Bank", subtitle: "\(storedBank) due, saved on this device", icon: .mistakeBank) {
-                            app.useOffline(.mistakeBank())
-                        }
-                    }
-                    RCRow("Play vs Bot", subtitle: "Not rated while we’re away", icon: .tabPlay) {
-                        app.useOffline(.play(PlayHubLink(tab: .bot)))
-                    }
-                }
-            }
+            SavedRows(saved: saved, open: app.useOffline)
         }
     }
 }
