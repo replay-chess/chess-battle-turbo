@@ -214,6 +214,8 @@ describe("buildCheckoutBackUrl", () => {
       assert.equal(buildCheckoutBackUrl(source, ORIGIN, { onboardingV3: true, plan: "monthly" }), `${ORIGIN}/pricing?plan=monthly`, source);
     }
     assert.equal(buildCheckoutBackUrl("pricing", ORIGIN, { onboardingV3: true, plan: "lifetime" }), `${ORIGIN}/pricing`, "lifetime has no picker value");
+    // 6c9fb11e F2: the onboarding plan step offers Lifetime when opened with plan=lifetime, so its back link reopens it.
+    assert.equal(buildCheckoutBackUrl("onboarding", ORIGIN, { onboardingV3: true, plan: "lifetime" }), `${ORIGIN}/onboarding/plan?plan=lifetime`);
   });
 });
 
