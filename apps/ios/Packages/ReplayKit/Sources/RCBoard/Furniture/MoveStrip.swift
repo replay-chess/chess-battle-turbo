@@ -86,7 +86,8 @@ public struct RCMoveStrip: View {
     private var height: CGFloat { style == .game ? RCSize.touchTarget : RCSize.buttonLarge }
 
     private func show(_ ply: Int?, in scroll: ScrollViewProxy, isAnimated: Bool) {
-        guard let ply else { return }
+        // Before the first move: the start of the line.
+        guard let ply = ply.map({ max($0, moves.first?.ply ?? $0) }) else { return }
         // The newest move stays at the end of the line; an older one goes to the middle.
         let anchor: UnitPoint = ply == moves.last?.ply ? .trailing : .center
         withAnimation(isAnimated ? RCMotion.fade.animation(reduceMotion: reduceMotion) : nil) { scroll.scrollTo(ply, anchor: anchor) }
