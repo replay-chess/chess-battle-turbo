@@ -107,7 +107,12 @@ test.describe("landing v3 signed out @p11 @public @smoke", () => {
     expect(app!.offers.map((o) => [o.name, o.price])).toEqual([
       ["Coaching Monthly", "5.00"],
       ["Coaching Yearly", "50.00"],
+      ["Coaching Lifetime", "200.00"],
     ]);
+    // seo-r1: the WebSite node, linked to the root Organization.
+    const site = (await jsonLd(page)).find((d) => (d as { "@type"?: string })["@type"] === "WebSite") as { url: string; publisher: { "@id": string } } | undefined;
+    expect(site?.url).toBe("https://www.playchess.tech");
+    expect(site?.publisher["@id"]).toBe("https://www.playchess.tech/#organization");
   });
 
   test("axe: no serious or critical violation on the landing", async ({ page }) => {

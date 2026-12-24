@@ -21,7 +21,7 @@ import { heroLegendOf, isPublicPosition } from "@/lib/catalog/positions";
 import { isCuid } from "@/lib/catalog/slug";
 import { getOpeningDetail } from "@/lib/data/catalog/drill";
 import { openingRow, openingRows, positionsVolume } from "@/lib/data/catalog/volumes";
-import { BASE_URL, createMetadata, safeJsonLd } from "@/lib/seo";
+import { BASE_URL, DESCRIPTION_MAX, createMetadata, fitTitle, metaDescription, safeJsonLd } from "@/lib/seo";
 import { catalogRedirect } from "@/lib/seo/redirect";
 
 export const revalidate = false;
@@ -62,6 +62,15 @@ async function explanationProse(url: string | null, slug: string): Promise<strin
   }
 }
 
+/** "Learn the <name> (<eco>): <line>." plus what the page offers, while it fits DESCRIPTION_MAX (seo-r1). */
+function openingDescription(name: string, eco: string, line: string): string {
+  const head = `Learn the ${name} (${eco})${line ? `: ${line}` : ""}.`;
+  for (const tail of [" Step through the moves with the idea behind each one, then drill the line from memory.", " Step through the moves and drill the line."]) {
+    if (head.length + tail.length <= DESCRIPTION_MAX) return head + tail;
+  }
+  return metaDescription(head);
+}
+
 async function cuidTarget(ref: string): Promise<string | null> {
   const rows = await openingRows();
   return rows.find((o) => o.ref === ref)?.slug ?? null;
@@ -74,8 +83,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const row = await openingRow(slug);
   const line = row?.line ?? "";
   return createMetadata({
-    title: `${detail.name} (${detail.eco})`,
-    description: `Learn the ${detail.name} (${detail.eco}): ${line}. Step through the moves with the idea behind each one, then drill the line from memory.`.slice(0, 300),
+    // seo-r1: ≤ 60 characters with the suffix (the long form when the name allows), the description ≤ 160 (a long line
+    // drops the closing sentence rather than being cut mid-move).
+    title: fitTitle([`${detail.name} (${detail.eco}): Moves and Ideas`, `${detail.name} (${detail.eco})`, detail.name]),
+    description: openingDescription(detail.name, detail.eco, line),
     path: `/openings/${detail.slug}`,
     ogType: "opening",
     ogTitle: detail.name,

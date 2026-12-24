@@ -72,9 +72,12 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
   },
   {
     heading: "Learn",
+    // seo-r1: the openings catalogue and the featured article join the footer's internal links.
     links: [
       { label: "Blog", href: "/blog" },
       { label: "Chess Legends", href: "/legends" },
+      { label: "Chess Openings", href: "/openings" },
+      { label: "Game of the Century", href: "/blog/game-of-the-century-byrne-vs-fischer-1956" },
       { label: "Help Center", href: "/help" },
     ],
   },

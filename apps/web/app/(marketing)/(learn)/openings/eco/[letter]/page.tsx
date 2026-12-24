@@ -8,7 +8,7 @@ import { notFound } from "next/navigation";
 import type { Letter } from "@repo/contracts/http/catalog";
 import { loadOpeningsCatalogue, OpeningsCatalogue } from "@/components/learn/OpeningsCatalogue";
 import { ECO_CATEGORIES } from "@/lib/catalog/eco";
-import { createMetadata } from "@/lib/seo";
+import { createMetadata, metaDescription } from "@/lib/seo";
 
 export const revalidate = false;
 export const dynamicParams = true;
@@ -28,8 +28,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!letter) return { title: "Openings Not Found", robots: { index: false, follow: false } };
   const category = ECO_CATEGORIES[letter.toUpperCase() as keyof typeof ECO_CATEGORIES];
   return createMetadata({
-    title: `${category.name} (ECO ${letter.toUpperCase()}) · Chess Openings`,
-    description: `${category.name}: ${category.description}. Browse every mainline of ECO family ${letter.toUpperCase()}, step through the moves and drill them on ReplayChess.`,
+    // seo-r1: ≤ 60 characters with the suffix, the description ≤ 160.
+    title: `ECO ${letter.toUpperCase()} Openings: ${category.name}`,
+    description: metaDescription(`Chess openings ${category.description}. Browse every ECO ${letter.toUpperCase()} mainline and drill it from memory.`),
     path: `/openings/eco/${letter}`,
     ogType: "opening",
     ogTitle: category.name,

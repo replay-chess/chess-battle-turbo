@@ -11,9 +11,10 @@ import { LegendHero } from "@/components/learn/LegendHero";
 import { LegendLessons, LegendPlayCta, LegendViewed, LessonProgressIsland } from "@/components/learn/LessonProgressIsland";
 import { playAsLabel } from "@/components/learn/legend-detail-view";
 import { PositionRow } from "@/components/learn/PositionRow";
+import { articlesForLegend } from "@/lib/blog-related";
 import { shortNameOf } from "@/lib/catalog/legends";
 import { catalogRedirect } from "@/lib/seo/redirect";
-import { createMetadata, safeJsonLd } from "@/lib/seo";
+import { createMetadata, fitTitle, metaDescription, safeJsonLd } from "@/lib/seo";
 import { getLegendPage, legendSlugForRef, legendStaticSlugs } from "../../_lib/catalogue";
 import { breadcrumbJsonLd, legendJsonLd } from "../../_lib/catalogue-view";
 import { LearnScrollFrame } from "../../_lib/LearnFrame";
@@ -32,9 +33,18 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const data = await getLegendPage(slug);
   if (!data) return { title: "Legend Not Found", robots: { index: false, follow: false } };
   const { row, card } = data;
-  const description = (row.bio ?? row.shortDescription ?? `${row.name}: famous positions to play and lessons.`).slice(0, 300);
+  // seo-r1: "<name>: famous chess games" for the searches the page answers, ≤ 60 characters with the suffix (the years
+  // when they fit); the description ≤ 160, the bio or short description plus what the page offers when it is short.
+  const short = shortNameOf(row.name);
+  const about = row.bio ?? row.shortDescription ?? `${row.name}: famous games and positions.`;
+  const offer = card.positionsCount > 0 ? ` Play ${short}'s famous positions against the engine on ReplayChess.` : "";
+  const description = metaDescription(about.length < 110 ? `${about.trim()}${offer}` : about);
   return createMetadata({
-    title: `${row.name}: Chess Legend${card.years ? ` (${card.years})` : ""}`,
+    title: fitTitle([
+      `${row.name}${card.years ? ` (${card.years})` : ""}: Famous Chess Games`,
+      `${row.name}: Famous Chess Games`,
+      `${row.name}: Chess Legend`,
+    ]),
     description,
     path: `/legends/${row.slug}`,
     ogType: "legend",
@@ -73,6 +83,8 @@ export default async function LegendPage({ params }: Params) {
   ];
   const playSlug = positions[0]?.position.slug ?? card.playSlug;
   const firstLesson = lessons[0] ?? null;
+  // seo-r1: articles about this legend's games (lib/blog-related.ts), linked from the page.
+  const articles = articlesForLegend(row.slug);
 
   return (
     <LearnScrollFrame sub="legends" label={row.name}>
@@ -139,6 +151,26 @@ export default async function LegendPage({ params }: Params) {
                   action={<LegendPlayCta slug={p.position.slug} legendSlug={row.slug} label="Play" kind="row" data-testid="legend-row-play" />}
                 />
               ))}
+            </section>
+          ) : null}
+          {articles.length > 0 ? (
+            <section aria-labelledby="read-h" className={CARD} data-testid="legend-articles">
+              <h2 id="read-h" className={SECTION_H}>
+                From the blog
+              </h2>
+              <ul className="m-0 flex list-none flex-col p-0 px-4 pb-2">
+                {articles.map((a) => (
+                  <li key={a.slug}>
+                    <Link
+                      href={`/blog/${a.slug}`}
+                      prefetch={false}
+                      className="inline-flex min-h-11 items-center font-serif text-xl/[1.2] text-cb-text underline decoration-current/25 underline-offset-3 hover:decoration-current"
+                    >
+                      {a.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </section>
           ) : null}
         </div>

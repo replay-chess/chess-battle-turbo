@@ -10,9 +10,10 @@ import { createMetadata } from "@/lib/seo";
 export const revalidate = false;
 
 export const metadata: Metadata = createMetadata({
-  title: "Chess Openings, by Family",
-  description:
-    "Browse 3,600+ chess openings by ECO family. Search by name, ECO code or moves, step through each line and drill it from memory on ReplayChess.",
+  // seo-r1: "chess opening trainer" intent. Every character here is repeated about eight times in the HTML of a page that
+  // is over its 200 KB budget on the base build (openings-search.spec.ts): keep the pair no longer than before.
+  title: "Chess Opening Trainer",
+  description: "Browse 3,600+ chess openings by ECO family. Search by name, ECO code or moves, step through each line and drill it from memory.",
   path: "/openings",
   ogType: "opening",
   ogTitle: "Chess Openings",

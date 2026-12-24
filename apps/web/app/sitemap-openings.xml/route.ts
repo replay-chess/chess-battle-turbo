@@ -2,7 +2,7 @@ import { openingRows } from "@/lib/data/catalog/volumes";
 import { prisma } from "@/lib/prisma";
 import { BASE_URL } from "@/lib/seo";
 import { learnPublicOn } from "@/lib/seo/redirect";
-import { openingSitemapEntries, sitemapResponse } from "@/lib/sitemaps";
+import { drillSitemapEntries, openingSitemapEntries, sitemapResponse } from "@/lib/sitemaps";
 
 // Never prerender at build (no DB there); Vercel's CDN caches the response via s-maxage.
 export const dynamic = "force-dynamic";
@@ -10,7 +10,11 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   // Phase 8 (D8-5): with the public Learn pages on, the slug URL of every active opening from the five cached opening
   // volumes (no query on a warm cache, and no `explanation` JSON read: `hasExplanation` is a column).
-  if (learnPublicOn()) return sitemapResponse(openingSitemapEntries(await openingRows()));
+  // seo-r1: followed by the curated (indexable) drill pages.
+  if (learnPublicOn()) {
+    const rows = await openingRows();
+    return sitemapResponse([...openingSitemapEntries(rows), ...drillSitemapEntries(rows)]);
+  }
 
   const openings = await prisma.opening.findMany({
     where: { isActive: true },

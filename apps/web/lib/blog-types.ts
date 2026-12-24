@@ -52,6 +52,8 @@ export interface BlogImage {
 
 export interface BlogPostMetadata {
   title: string;
+  /** seo-r1: a shorter <title> when `title` (the h1) would push the page title past 60 characters with the suffix. */
+  seoTitle?: string;
   description: string;
   publishedAt: string;
   updatedAt?: string;
@@ -84,7 +86,10 @@ export interface BlogAuthor {
   id: string;
   name: string;
   bio: string;
+  /** A person's /blog/author/<id> page; the organisation byline links to /about (it has no author page). */
   profilePath: string;
   socialUrl: string;
   image: BlogImage;
+  /** seo-r1: "organization" for the house byline (ReplayChess): JSON-LD names the site's Organization, not a Person. */
+  kind?: "person" | "organization";
 }

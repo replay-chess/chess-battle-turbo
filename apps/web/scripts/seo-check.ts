@@ -23,7 +23,10 @@ const learnArg = args.find((a) => a.startsWith("--learn-public="))?.split("=")[1
 const publishedSlugs = [
   "morphy-anderssen-kings-gambit-rook-invasion",
   "kasparov-karpov-valencia-2009-nf6-sacrifice",
+  "game-of-the-century-byrne-vs-fischer-1956",
 ];
+/** seo-r1: posts under the house byline (ReplayChess): Organization author schema, byline to /about. */
+const houseSlugs = new Set(["game-of-the-century-byrne-vs-fischer-1956"]);
 const draftSlugs = ["kasparov-karpov-knight-sacrifice-valencia-2009"];
 const CUID = /^c[a-z0-9]{20,31}$/;
 
@@ -159,6 +162,11 @@ for (const slug of publishedSlugs) {
     /"@type":"BlogPosting"/,
     `${pathname} needs BlogPosting JSON-LD`,
   );
+  if (houseSlugs.has(slug)) {
+    assert.match(body, /"author":\{"@type":"Organization","@id":"[^"]+\/#organization","name":"ReplayChess"/, `${pathname} needs the Organization author`);
+    assert.ok(!body.includes('"@type":"Person","name":"Rohit Pandit"'), `${pathname} must not name a person as author`);
+    continue;
+  }
   assert.match(
     body,
     /"@type":"Person","name":"Rohit Pandit"/,
@@ -260,6 +268,17 @@ for (const path of ["/learn/lessons", "/play/legend", "/legacy/"]) {
 for (const path of ["/legends", "/legends/positions", "/openings", "/learn/legends", "/learn/openings"]) {
   assert.ok(!disallowed.some((rule) => path.startsWith(rule)), `robots.txt must not block ${path}`);
 }
+// seo-r1 (v3 site: P11's /sign-in rule is there): the signed-in app pages are disallowed, the public ones are not.
+if (disallowed.includes("/sign-in")) {
+  for (const path of ["/home", "/coach", "/membership", "/profile$", "/settings", "/train", "/challenge", "/onboarding", "/checkout", "/u/", "/email/"]) {
+    assert.ok(disallowed.includes(path), `robots.txt must disallow ${path}`);
+  }
+  for (const path of ["/blog/", "/pricing", "/tournaments", "/t/x", "/s/x", "/p/x", "/profile/x", "/how-we-grade"]) {
+    assert.ok(!disallowed.some((rule) => !rule.endsWith("$") && path.startsWith(rule)), `robots.txt must not block ${path}`);
+  }
+}
+// seo-r1: the blog index's lastmod is its newest post's date.
+assert.match(sitemap.body, /<loc>[^<]+\/blog<\/loc>\s*<lastmod>\d{4}-\d{2}-\d{2}/, "the /blog sitemap entry has a lastmod");
 
 // Catalogue sitemaps: one per catalogue so Search Console reports them
 // separately. Each must be well-formed and its first URL must be a real,

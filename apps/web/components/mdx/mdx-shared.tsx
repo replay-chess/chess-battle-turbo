@@ -6,6 +6,8 @@ import type { MDXComponents } from "mdx/types";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { StaticBoard } from "@/components/board/StaticBoard";
+import type { Sq } from "@/components/board/types";
 
 function textFromChildren(children: ReactNode): string {
   if (typeof children === "string" || typeof children === "number")
@@ -82,6 +84,40 @@ export function ArticleImage({
           {caption}
         </figcaption>
       )}
+    </figure>
+  );
+}
+
+/**
+ * A board diagram inside an article (seo-r1): StaticBoard's server-rendered SVG in the article colours, no client
+ * JavaScript and no chess.js, with a caption. The FEN, the last move and the label are derived from the game score
+ * with chess.js and checked by the article's test (content/blog/*.test.ts); `label` is the board's accessible name.
+ */
+export function ArticleBoard({
+  fen,
+  label,
+  caption,
+  orientation = "white",
+  lastMove,
+}: {
+  fen: string;
+  label: string;
+  caption?: string;
+  orientation?: "white" | "black";
+  lastMove?: readonly [string, string];
+}) {
+  return (
+    <figure className="mx-auto my-8 w-full max-w-[420px]" data-testid="article-board">
+      <StaticBoard
+        fen={fen}
+        label={label}
+        variant="article"
+        orientation={orientation === "black" ? "b" : "w"}
+        lastMove={lastMove ? (lastMove as readonly [Sq, Sq]) : null}
+        className="border border-cb-border"
+        data-testid="article-board-svg"
+      />
+      {caption ? <figcaption className="mt-3 font-sans text-xs leading-5 text-cb-text-muted">{caption}</figcaption> : null}
     </figure>
   );
 }
@@ -181,6 +217,7 @@ export function baseMdxComponents(chess: ChessMdxComponents): MDXComponents {
       </code>
     ),
     ArticleImage,
+    ArticleBoard,
     PositionLesson,
     InteractiveAnalysisBoard: chess.InteractiveAnalysisBoard,
     MoveSequencePreview: chess.MoveSequencePreview,

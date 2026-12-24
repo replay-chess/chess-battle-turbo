@@ -14,7 +14,7 @@ export const dynamicParams = true;
 
 const TITLE = "Legend Positions: Play Famous Chess Positions";
 const DESCRIPTION =
-  "Play the critical moments of famous games against the engine: Kasparov's rook sacrifice, Fischer's Game of the Century, the Immortal Game and more. Every game is reviewed by the coach.";
+  "Play the critical moments of famous games against the engine: Kasparov's rook sacrifice, Fischer's Game of the Century, the Immortal Game and more.";
 
 export const metadata: Metadata = createMetadata({ title: TITLE, description: DESCRIPTION, path: "/legends/positions", ogType: "legend", ogTitle: "Legend Positions" });
 

@@ -15,7 +15,7 @@ export const dynamicParams = true;
 
 const TITLE = "How to Learn From the Games That Shaped Chess";
 const DESCRIPTION =
-  "Watch a legend's game narrated move by move, guess the key moves yourself, then play the position out against the engine. A guide to learning from the great players, era by era.";
+  "A guide to learning from the great players: watch a legend's game narrated move by move, guess the key moves, then play the position out against the engine.";
 
 export const metadata: Metadata = createMetadata({ title: TITLE, description: DESCRIPTION, path: "/learn/legends" });
 

@@ -9,8 +9,8 @@ import { HelpPage } from "./HelpPage.p11-off";
 
 export const metadata: Metadata = PUBLIC_V3
   ? createMetadata({
-      title: "Help Center",
-      description: "Answers about linking Chess.com, importing games, training, the coach, billing and your account.",
+      title: "Help Center: Games, Coach and Billing",
+      description: "Answers about linking Chess.com, importing your games, puzzles and training, the AI coach, the free trial, billing and your ReplayChess account.",
       path: "/help",
     })
   : {};

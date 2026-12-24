@@ -14,11 +14,13 @@ import { LearnScrollFrame } from "../../_lib/LearnFrame";
 export const revalidate = false;
 export const dynamicParams = true;
 
+// seo-r1: title ≤ 60 characters with the suffix, description ≤ 160, for "replay famous chess games" / "play like
+// Fischer, Kasparov". The four names are legends of the curated practice positions every catalogue carries.
 const DESCRIPTION =
-  "Play through the games that shaped chess. Meet the legends, from the Romantic attackers to the modern world champions, and play their most famous positions against the engine.";
+  "Replay the famous games of chess legends, from Morphy and Anderssen to Fischer and Kasparov, and play their critical positions against the engine.";
 
 export const metadata: Metadata = createMetadata({
-  title: "Chess Legends: Play Through the Games That Shaped Chess",
+  title: "Chess Legends: Replay Their Famous Games",
   description: DESCRIPTION,
   path: "/legends",
   ogType: "legend",

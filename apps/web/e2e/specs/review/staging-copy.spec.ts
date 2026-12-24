@@ -4,7 +4,7 @@
 //   - /tournaments and /challenge/new showed the site's default landing title in the tab.
 import { DEVICES, expect, test } from "./_lib/review";
 
-const DEFAULT_TITLE = "ReplayChess · Chess coaching built from your own games";
+const DEFAULT_TITLE = "AI Chess Coach Built From Your Own Games | ReplayChess";
 
 test.describe("staging copy (old m10)", { tag: ["@p3"] }, () => {
   test.use(DEVICES["desktop-1440"]);

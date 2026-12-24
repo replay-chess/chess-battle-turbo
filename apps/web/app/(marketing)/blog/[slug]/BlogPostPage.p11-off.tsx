@@ -8,7 +8,9 @@ import { BlogCard, formatBlogDate } from "@/app/(marketing)/blog/_components/Blo
 import { ArticleStockfishProvider } from "@/app/(marketing)/blog/_components/ArticleStockfishProvider";
 import { BLOG_CATEGORIES } from "@/lib/blog-types";
 import {
+  authorJsonLd,
   getBlogAuthor,
+  hasAuthorPage,
   getBlogPostBySlug,
   getRelatedPosts,
 } from "@/lib/blog";
@@ -48,13 +50,7 @@ async function LegacyBlogPostPage({ params }: Props) {
       width: post.heroImage.width,
       height: post.heroImage.height,
     },
-    author: {
-      "@type": "Person",
-      name: author.name,
-      url: `${BASE_URL}${author.profilePath}`,
-      sameAs: [author.socialUrl],
-      image: `${BASE_URL}${author.image.src}`,
-    },
+    author: { ...authorJsonLd(author), ...(hasAuthorPage(author) ? { image: `${BASE_URL}${author.image.src}` } : {}) },
     publisher: {
       "@type": "Organization",
       name: "ReplayChess",

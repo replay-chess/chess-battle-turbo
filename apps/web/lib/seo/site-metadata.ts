@@ -23,8 +23,15 @@ export function robotsMetadata(env: Record<string, string | undefined> = process
   return noindexFor(env) ? { index: false, follow: false } : { index: true, follow: true };
 }
 
-const TITLE = "ReplayChess · Chess coaching built from your own games";
-const DESCRIPTION = `ReplayChess analyses your Chess.com games, finds the mistakes you keep making, explains them in plain words and turns them into daily puzzles. ${TRIAL_DAYS}-day free trial.`;
+/**
+ * The landing page's title and description (the root default; seo-r1): the search phrase first ("AI chess coach"), the
+ * brand last as on every other page, at most 60 characters; the description about 150 characters, every claim one the
+ * product backs (Chess.com import, the coach, puzzles from your own mistakes, the trial).
+ */
+export const SITE_TITLE = "AI Chess Coach Built From Your Own Games | ReplayChess";
+export const SITE_DESCRIPTION = `An AI chess coach for your Chess.com games: ReplayChess finds the mistakes you keep making, explains them and turns them into puzzles. ${TRIAL_DAYS}-day free trial.`;
+const TITLE = SITE_TITLE;
+const DESCRIPTION = SITE_DESCRIPTION;
 
 export const SITE_METADATA: Metadata = {
   metadataBase: new URL(BASE_URL),
