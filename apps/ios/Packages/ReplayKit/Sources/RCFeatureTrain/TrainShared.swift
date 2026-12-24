@@ -30,6 +30,7 @@ struct MembersOnly<Content: View>: View {
     }
 }
 
+/// A whole page for somebody who is not a member.
 struct GatePage: View {
     let place: TrainPlace
     let reason: PaywallReason
@@ -40,27 +41,37 @@ struct GatePage: View {
             // The runner has no bar of the shell.
             if place == .session { RCTopBar(.back(label: "Train") { navigator.pop() }) { EmptyView() } }
             ScrollView {
-                VStack(alignment: .leading, spacing: RCSpacing.cardGap) {
-                    if place == .hub {
-                        Text("Train").rcTextStyle(RCType.sectionSerif).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
-                    }
-                    let gate = MemberGate(reason, offer: offer, keep: "training")
-                    RCMemberGate(gate.title, message: gate.message, button: gate.button, features: reason == .trialAvailable ? features : []) {
-                        navigator.showPaywall(reason)
-                    }
-                    if place == .hub {
-                        RCCard("Open to you", padding: .none) {
-                            RCStack {
-                                RCRow("Openings", subtitle: "Every line, move by move", icon: .openingLines) { navigator.push(.openings) }
-                                RCRow("Legends", subtitle: "Their games, positions and first lessons", icon: .leader) { navigator.push(.legends) }
-                            }
-                        }
+                GateContent(place: place, reason: reason)
+                    .padding(.horizontal, RCSpacing.screenMargin)
+                    .padding(.vertical, RCSpacing.s8)
+                    .trainColumn()
+            }
+        }
+    }
+}
+
+/// The same inside a page that scrolls: the server said 402 before the session knew.
+struct GateContent: View {
+    let place: TrainPlace
+    let reason: PaywallReason
+    @Environment(\.navigator) private var navigator
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: RCSpacing.cardGap) {
+            if place == .hub {
+                Text("Train").rcTextStyle(RCType.sectionSerif).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
+            }
+            let gate = MemberGate(reason, offer: offer, keep: "training")
+            RCMemberGate(gate.title, message: gate.message, button: gate.button, features: reason == .trialAvailable ? features : []) {
+                navigator.showPaywall(reason)
+            }
+            if place == .hub {
+                RCCard("Open to you", padding: .none) {
+                    RCStack {
+                        RCRow("Openings", subtitle: "Every line, move by move", icon: .openingLines) { navigator.push(.openings) }
+                        RCRow("Legends", subtitle: "Their games, positions and first lessons", icon: .leader) { navigator.push(.legends) }
                     }
                 }
-                .padding(.horizontal, RCSpacing.screenMargin)
-                .padding(.vertical, RCSpacing.s8)
-                .frame(maxWidth: 620)
-                .frame(maxWidth: .infinity)
             }
         }
     }
@@ -133,7 +144,7 @@ struct SectionLabel: View {
 }
 
 extension View {
-    /// The words of an answer that failed, without a button for what cannot be tried again.
+    /// As wide as a page of text gets, in the middle.
     func trainColumn() -> some View { frame(maxWidth: 620).frame(maxWidth: .infinity) }
 }
 

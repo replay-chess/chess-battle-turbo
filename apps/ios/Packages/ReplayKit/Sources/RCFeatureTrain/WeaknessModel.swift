@@ -17,6 +17,7 @@ final class WeaknessModel {
 
     @ObservationIgnored private let services: AppServices
     @ObservationIgnored private var askedForOrphan = false
+    @ObservationIgnored private var hasWatched = false
     @ObservationIgnored private var seen = 0
 
     init(_ services: AppServices) {
@@ -27,7 +28,9 @@ final class WeaknessModel {
 
     /// Every new answer passes here.
     func changed(from old: WeaknessProfile?, to new: WeaknessProfile) async {
-        if old?.status == .computing, new.status == .ready { justReady = true }
+        // Only somebody who watched it being built is told; the copy on the device may be from last week.
+        if new.status == .computing, profile.response?.isCached == false { hasWatched = true }
+        if new.status == .ready, hasWatched { (justReady, hasWatched) = (true, false) }
         if let old, old.status == .ready, new.status == .ready, let before = old.top.first, let now = new.top.first, before.pattern != now.pattern {
             say("Your weakness profile changed: \(now.label) is now your top pattern.", false)
         }

@@ -31,7 +31,7 @@ struct RunnerView: View {
         .background { RCColor.bg.ignoresSafeArea() }
         .task {
             services.sounds.prepare()
-            model.say = { news in toast(news) }
+            model.tell = { news in toast(news) }
             await model.listen()
         }
         .onDisappear { model.leave() }

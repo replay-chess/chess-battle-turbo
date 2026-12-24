@@ -77,7 +77,7 @@ struct WeaknessScreen: View {
 
     @ViewBuilder private var content: some View {
         if let reason = model.profile.error?.paywallReason {
-            GatePage(place: .weakness, reason: reason)
+            GateContent(place: .weakness, reason: reason)
         } else if let profile = model.profile.value {
             VStack(alignment: .leading, spacing: RCSpacing.s16) {
                 if model.profile.isOffline { RCOfflineChip(isOffline: true) }

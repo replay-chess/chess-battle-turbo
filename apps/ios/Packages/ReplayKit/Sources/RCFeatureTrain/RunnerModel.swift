@@ -78,8 +78,16 @@ final class RunnerModel {
     private(set) var jumps = true
     /// Answers in the whole session.
     private(set) var graded: Int
-    /// What the finger said. The view turns it into toasts.
-    @ObservationIgnored var say: (RunnerNews) -> Void = { _ in }
+    /// Who shows the news as toasts. What happened before somebody listened comes at once.
+    @ObservationIgnored var tell: ((RunnerNews) -> Void)? {
+        didSet {
+            guard let tell else { return }
+            untold.forEach(tell)
+            untold = []
+        }
+    }
+    @ObservationIgnored private var untold: [RunnerNews] = []
+    private func say(_ news: RunnerNews) { if let tell { tell(news) } else { untold.append(news) } }
 
     @ObservationIgnored private let services: AppServices
     @ObservationIgnored private let sleep: (Duration) async throws -> Void

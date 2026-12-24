@@ -57,7 +57,7 @@ struct RunnerModelTests {
         let streak = model.streak
         let due = try #require(services.session.me?.badges?.bankDue)
         var news: [RunnerNews] = []
-        model.say = { news.append($0) }
+        model.tell = { news.append($0) }
         try await model.solve()
         #expect(model.run?.status == "Correct.")
         #expect(model.streak == streak + 1)
@@ -135,6 +135,9 @@ struct RunnerModelTests {
         #expect(model.index == 1 && model.run != nil)
         let all = try await runner(dailyRef, services) { for i in $0.items.indices { $0.items[i].solution = ["a1a1"] } }
         #expect(all.isDone && all.run == nil)
+        var news: [RunnerNews] = []
+        all.tell = { news.append($0) }
+        #expect(news.count == 10 && news.first == .skippedBroken)
     }
 
     @Test("puzzles: the opponent's move first, the rating moves before the grade, more puzzles arrive before the end")
@@ -172,7 +175,7 @@ struct RunnerModelTests {
         let services = try await Bench.make()
         let model = try await runner(dailyRef, services)
         var news: [RunnerNews] = []
-        model.say = { news.append($0) }
+        model.tell = { news.append($0) }
         let id = UUID().uuidString.lowercased()
         let answer = AttemptResults(
             results: [

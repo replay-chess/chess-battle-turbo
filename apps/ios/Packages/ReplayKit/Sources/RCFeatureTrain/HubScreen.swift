@@ -53,7 +53,7 @@ struct HubScreen: View {
 
     @ViewBuilder private var content: some View {
         if let reason = model.today.error?.paywallReason {
-            GatePage(place: .hub, reason: reason)
+            GateContent(place: .hub, reason: reason)
         } else if let today = model.today.value, !model.isNewDay {
             if isWide {
                 HStack(alignment: .top, spacing: RCSpacing.s24) {
