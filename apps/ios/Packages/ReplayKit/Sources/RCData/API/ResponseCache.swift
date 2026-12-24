@@ -61,7 +61,9 @@ actor ResponseCache {
         return Found(entry: entry, confirmedAt: date)
     }
 
-    func store(_ entry: Entry, for key: Key, in scope: Scope, onDisk: Bool) {
+    /// `counts` is asked here and not by the caller: between a sign-out and `removePeople` nothing may slip through.
+    func store(_ entry: Entry, for key: Key, in scope: Scope, onDisk: Bool, while counts: @Sendable () -> Bool = { true }) {
+        guard counts() else { return }
         guard onDisk else {
             memory[scope, default: [:]][key.name] = Found(entry: entry, confirmedAt: now())
             return

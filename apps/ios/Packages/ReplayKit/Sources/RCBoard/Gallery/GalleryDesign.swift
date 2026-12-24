@@ -288,6 +288,7 @@ struct GalleryFeedback: View {
                 RCToastView(RCToast("Something went wrong on the game server.", kind: .error)) {}
                 RCToastView(RCToast("First review finished.", kind: .achievement)) {}
                 RCToastView(.undo("Position removed.") {}) {}
+                RCToastView(RCToast("a_very_long_name_88 accepted your challenge", kind: .success, action: .init("Go to the Board") {}, seconds: 600)) {}
             }
             .frame(maxWidth: .infinity)
         }
@@ -365,6 +366,7 @@ struct GalleryOverlays: View {
             RCButton("Question", kind: .secondary) { showsQuestion = true }
             RCButton("Toast", kind: .secondary) { toasts?.show("Link copied.", kind: .success) }
             RCButton("Undo Toast", kind: .secondary) { toasts?.show(.undo("Position removed.") { last = "undone" }) }
+            RCButton("Three Toasts", kind: .secondary) { showThree() }
             HStack {
                 Text("About accuracy").rcTextStyle(RCType.body)
                 RCInfoButton("Accuracy compares your moves with the engine’s. 100 means every move kept the winning chance.", about: "Accuracy")
@@ -404,10 +406,19 @@ struct GalleryOverlays: View {
             case "long": showsLong = true
             case "dialog": showsDialog = true
             case "question": showsQuestion = true
+            case "three": showThree()
             case "toast": toasts?.show("Something went wrong on the game server.", kind: .error)
             default: break
             }
         }
+    }
+
+    /// A challenge for a minute, and two more that come at the same moment.
+    private func showThree() {
+        toasts?.show(
+            RCToast("Vera challenges you to a new game (5+3)", action: .init("Accept") { last = "accepted" }, id: "chl:gallery", seconds: 60))
+        toasts?.show("Link copied.", kind: .success)
+        toasts?.show("Your export is ready.", kind: .success)
     }
 }
 
