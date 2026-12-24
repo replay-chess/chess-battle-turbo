@@ -112,15 +112,16 @@ describe("P12 tournament routes (Postgres)", { skip: TEST_URL ? false : "TEST_DA
     assert.equal((await w.tRow(slug)).participantCount, 0);
   });
 
-  it("invite-only: 403 invite_required without the code, 201 with it (normalised); TOU-12 shows the inviter only for a valid tag", async () => {
+  it("invite-only: 404 (as unknown) without the code, 201 with it (normalised); TOU-12 shows the inviter only for a valid tag", async () => {
     const { slug, inviteUrl } = await w.createTournament(admin, { visibility: "invite" });
     const code = new URL(inviteUrl).pathname.split("/").pop()!;
     const tag = new URL(inviteUrl).searchParams.get("i")!;
+    // fix-r17 F3: no code or a wrong one answers as an unknown slug (404), not 403 invite_required.
     const no = await w.join(slug, m[1]!);
-    assert.equal(no.res.status, 403);
-    assert.equal(no.json.error.details.reason, "invite_required");
+    assert.equal(no.res.status, 404);
+    assert.equal(no.json.error.code, "not_found");
     const wrong = await w.join(slug, m[1]!, { body: { inviteCode: "ZZZZZZZZ" } });
-    assert.equal(wrong.res.status, 403);
+    assert.equal(wrong.res.status, 404);
     const pasted = `${code.slice(0, 4).toLowerCase()}-${code.slice(4)}`;
     const ok = await w.join(slug, m[1]!, { body: { inviteCode: pasted } });
     assert.equal(ok.res.status, 201, JSON.stringify(ok.json));
@@ -160,6 +161,52 @@ describe("P12 tournament routes (Postgres)", { skip: TEST_URL ? false : "TEST_DA
     const mine = await w.call(w.routes.mine, "GET", "/api/me/tournaments", m[1]!);
     const item = MyTournamentsData.parse(mine.json.data).items.find((i) => i.slug === slug);
     assert.ok(item?.card, "an invite-only registration carries its card in TOU-13");
+  });
+
+  // fix-r17 F3 (tester re-check c5236adf N1: `/results/me` answered 200 for a real invite-only slug, 404 for a made-up
+  // one). Every tournament route, read or write, must answer someone without access exactly as for an unknown slug.
+  it("invite-only: every route answers a viewer without access exactly as for an unknown slug; access opens them", async () => {
+    const { slug, inviteUrl } = await w.createTournament(admin, { visibility: "invite" });
+    const code = new URL(inviteUrl).pathname.split("/").pop()!;
+    assert.equal((await w.join(slug, m[2]!, { body: { inviteCode: code } })).res.status, 201);
+    const ghost = `no-such-arena-${w.run}`;
+    const routes = (s: string, q = "") =>
+      [
+        ["GET snapshot", w.routes.get, "GET", `/api/tournaments/${s}${q}`, undefined],
+        ["GET participants", w.routes.participants, "GET", `/api/tournaments/${s}/participants${q}`, undefined],
+        ["GET standings", w.routes.standings, "GET", `/api/tournaments/${s}/standings${q}`, undefined],
+        ["GET results", w.routes.results, "GET", `/api/tournaments/${s}/results${q}`, undefined],
+        ["GET me", w.routes.me, "GET", `/api/tournaments/${s}/me${q}`, undefined],
+        ["GET results/me", w.routes.resultsMe, "GET", `/api/tournaments/${s}/results/me${q}`, undefined],
+        ["POST join", w.routes.participants, "POST", `/api/tournaments/${s}/participants`, {}],
+        ["POST join (wrong code)", w.routes.participants, "POST", `/api/tournaments/${s}/participants`, { inviteCode: "ZZZZZZZZ" }],
+        ["DELETE leave", w.routes.leave, "DELETE", `/api/tournaments/${s}/participants/me${q}`, undefined],
+        ["POST start", w.routes.start, "POST", `/api/tournaments/${s}/start${q}`, {}],
+        ["POST end", w.routes.end, "POST", `/api/tournaments/${s}/end${q}`, {}],
+      ] as const;
+    const answer = async (who: (typeof m)[number] | null, s: string, q = "") => {
+      const out: Record<string, string> = {};
+      for (const [label, h, method, path, body] of routes(s, q)) {
+        const r = await w.call(h, method, path, who, { params: { slug: s }, ...(body === undefined ? {} : { body }) });
+        out[label] = `${r.res.status} ${(r.json as { error?: { code?: string } } | null)?.error?.code ?? ""}`.trim();
+      }
+      return out;
+    };
+    for (const [who, label] of [[null, "signed out"], [m[3]!, "member without the code"]] as const) {
+      const real = await answer(who, slug);
+      const unknown = await answer(who, ghost);
+      assert.deepEqual(real, unknown, `${label}: the invite-only arena reads exactly as an unknown slug`);
+      assert.ok(Object.values(real).every((v) => /^(401|404)/.test(v)), `${label}: ${JSON.stringify(real)}`);
+    }
+    // Access opens the reads: the code (as pasted), a participant, the host (admin).
+    const withCode = await answer(m[3]!, slug, `?c=${code.toLowerCase()}`);
+    for (const k of ["GET snapshot", "GET participants", "GET standings", "GET me", "GET results/me"]) {
+      assert.ok(!withCode[k]!.startsWith("404"), `with the code, ${k}: ${withCode[k]}`);
+    }
+    const asParticipant = await answer(m[2]!, slug);
+    for (const k of ["GET me", "GET results/me"]) assert.ok(asParticipant[k]!.startsWith("200"), `participant ${k}: ${asParticipant[k]}`);
+    const asAdmin = await w.call(w.routes.me, "GET", `/api/tournaments/${slug}/me`, admin, P(slug));
+    assert.equal(asAdmin.res.status, 200);
   });
 
   it("leave: 204 in the lobby (count down, unsent reminder removed, player_left), 204 again; 409 once started", async () => {

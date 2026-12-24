@@ -156,7 +156,7 @@ export function tournamentDetailQuery(slug: string, watched: boolean) {
 
 export async function fetchMyState(slug: string, signal?: AbortSignal): Promise<MyTournamentState> {
   const schema = process.env.NODE_ENV === "production" ? undefined : MyStateSchema;
-  const { data } = await api(TOURNAMENT_API.me(slug), { schema, signal });
+  const { data } = await api(TOURNAMENT_API.me(slug), { schema, signal, query: arenaCodeQuery(slug) });
   return data as MyTournamentState;
 }
 
@@ -259,7 +259,7 @@ export function resultsQuery(slug: string) {
 
 export async function fetchMyResults(slug: string, signal?: AbortSignal): Promise<MyResults> {
   const schema = process.env.NODE_ENV === "production" ? undefined : MyResultsSchema;
-  const { data } = await api(TOURNAMENT_API.resultsMe(slug), { schema, signal });
+  const { data } = await api(TOURNAMENT_API.resultsMe(slug), { schema, signal, query: arenaCodeQuery(slug) });
   return data as MyResults;
 }
 

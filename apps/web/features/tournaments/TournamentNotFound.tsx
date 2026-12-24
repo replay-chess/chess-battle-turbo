@@ -10,7 +10,8 @@ import { FALLEN_KING_404_LABEL, FallenKing } from "@/components/system/FallenKin
 export const TOURNAMENT_NOT_FOUND = {
   eyebrow: "Tournament · 404",
   h1: "Tournament Not Found",
-  body: "This tournament doesn't exist or is no longer listed. If someone sent you the link, the tournament may have been cancelled.",
+  // fix-r17 F3: also what an invite-only arena looks like without its invite link (indistinguishable from a missing one).
+  body: "This tournament doesn't exist, was cancelled, or is invite-only. If you were invited, open the invite link you were sent.",
   browse: "Browse Tournaments",
   play: "Play a Game",
   help: "Help center",

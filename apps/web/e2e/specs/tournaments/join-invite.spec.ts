@@ -243,7 +243,8 @@ test.describe("join from invite", { tag: ["@p12", "@smoke"] }, () => {
   // fix-r16 item 1 (P12 dev tester pass 2026-12-24: without the code a member and a signed-out visitor saw an invite-only
   // arena's name, countdown, position, format and player list). The rule (features/tournaments/access.ts): an
   // invite-only arena is open to its participants, admins and holders of the code; everyone else gets the neutral
-  // "invite-only" page, and the public reads answer 404 without `c`.
+  // "invite-only" page, and the public reads answer 404 without `c`. fix-r17 F3: no page of its own either: everything
+  // answers as for an unknown slug (the 404's copy mentions invite links).
   test("an invite-only arena shows nothing without its code; participants, the admin and the code see the lobby", async ({ page, browser, leasePersona, seat }) => {
     test.setTimeout(300_000);
     await signInAdmin(page, leasePersona, "/admin");
@@ -254,16 +255,27 @@ test.describe("join from invite", { tag: ["@p12", "@smoke"] }, () => {
     expect(await joinArena(e.page, arena.slug, arena.inviteCode)).toBe(201);
     const eName = await displayNameOf(letterEmail("E"));
 
+    // fix-r17 F3: exactly what a made-up slug gets, page by page and read by read (status, page, API answer).
+    const ghost = `no-such-arena-${Date.now().toString(36)}`;
+    const answerOf = async (p: import("@playwright/test").Page, s: string) => {
+      const out: string[] = [];
+      for (const path of [`/t/${s}`, `/t/${s}/results`]) {
+        const res = await p.goto(path, { waitUntil: "domcontentloaded" });
+        await expect(p.getByTestId("tournament-not-found")).toBeVisible({ timeout: 60_000 });
+        out.push(`${path.replace(s, "<slug>")} ${res?.status()} ${await p.getByRole("heading", { level: 1 }).innerText()} | ${await p.title()}`);
+      }
+      for (const api of ["", "/participants", "/standings", "/results", "/me", "/results/me"]) {
+        const res = await p.request.get(`/api/tournaments/${s}${api}`);
+        out.push(`${api || "/"} ${res.status()} ${((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code ?? ""}`);
+      }
+      return out;
+    };
     const expectHidden = async (p: import("@playwright/test").Page, who: string) => {
-      await p.goto(`/t/${arena.slug}`, { waitUntil: "domcontentloaded" });
-      await expect(p.getByTestId("tournament-invite-only"), who).toBeVisible({ timeout: 60_000 });
+      const real = await answerOf(p, arena.slug);
       await expect(p.locator("body"), who).not.toContainText(name);
       await expect(p.locator("body"), who).not.toContainText(eName);
-      for (const api of [`/api/tournaments/${arena.slug}`, `/api/tournaments/${arena.slug}/participants`, `/api/tournaments/${arena.slug}/standings`]) {
-        const res = await p.request.get(api);
-        expect(res.status(), `${who} ${api}`).toBe(404);
-        expect(await res.text(), `${who} ${api}`).not.toContain(eName);
-      }
+      expect(real, `${who}: the invite-only arena answers exactly as an unknown slug`).toEqual(await answerOf(p, ghost));
+      expect(real[0], who).toMatch(/ 404 Tournament Not Found/);
     };
     // A member who was not invited, and a signed-out visitor.
     const f = await seat("F");
@@ -277,12 +289,12 @@ test.describe("join from invite", { tag: ["@p12", "@smoke"] }, () => {
     }
     // The code opens it (page and API); the participant and the admin see it without one.
     await f.page.goto(`/t/${arena.slug}?c=${arena.inviteCode}`, { waitUntil: "domcontentloaded" });
-    await expect(f.page.getByTestId("tournament-invite-only")).toHaveCount(0);
+    await expect(f.page.getByTestId("tournament-not-found")).toHaveCount(0);
     await expect(f.page.locator("body")).toContainText(name, { timeout: 60_000 });
     expect((await f.page.request.get(`/api/tournaments/${arena.slug}?c=${arena.inviteCode}`)).status()).toBe(200);
     for (const [p, who] of [[e.page, "participant E"], [page, "admin"]] as const) {
       await p.goto(`/t/${arena.slug}`, { waitUntil: "domcontentloaded" });
-      await expect(p.getByTestId("tournament-invite-only"), who).toHaveCount(0);
+      await expect(p.getByTestId("tournament-not-found"), who).toHaveCount(0);
       await expect(p.locator("body"), who).toContainText(eName, { timeout: 60_000 });
     }
   });

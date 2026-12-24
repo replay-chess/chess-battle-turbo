@@ -15,7 +15,6 @@ import { requestNow } from "@/lib/api/now";
 import { PATHNAME_HEADER } from "@/lib/auth/require-member-page";
 import { getViewer } from "@/lib/auth/viewer";
 import { arenaAccessFor, getTournamentSnapshot } from "@/lib/data/tournaments";
-import { TournamentInviteOnly } from "@/features/tournaments/TournamentInviteOnly";
 import { resultsRedirect, roomRedirect, TournamentFrame, tournamentsV3For } from "@/features/tournaments/pages.server";
 
 /** Which page of the segment this request renders, from middleware's `x-rc-pathname` (path + query). */
@@ -42,10 +41,11 @@ export default async function TournamentSlugLayout({ params, children }: { param
   if (sub !== "other") {
     const snapshot = await getTournamentSnapshot(slug, await requestNow());
     if (!snapshot) notFound();
-    // fix-r16 item 1: an invite-only arena shows nothing (not even where its status would redirect) to a viewer who may
-    // not see it (features/tournaments/access.ts).
+    // fix-r16 item 1, fix-r17 F3: an invite-only arena is, to a viewer who may not see it (features/tournaments/access.ts),
+    // exactly an unknown slug: the same 404 page (whose copy mentions invite links), not a page of its own that told
+    // the arena exists.
     const access = await arenaAccessFor(slug, snapshot, await getViewer(), codeOf(requested));
-    if (!access.allowed) return <TournamentFrame><TournamentInviteOnly /></TournamentFrame>;
+    if (!access.allowed) notFound();
     const target = sub === "room" ? roomRedirect(slug, snapshot.tournament.phase) : resultsRedirect(slug, snapshot.tournament.phase);
     if (target) redirect(target);
   }
