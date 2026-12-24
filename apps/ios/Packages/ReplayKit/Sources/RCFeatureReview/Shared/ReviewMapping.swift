@@ -102,6 +102,11 @@ extension ExerciseBoard {
     }
 }
 
+/// "+0.4", "M3"; "0–1" when there is no move left.
+func scoreText(_ evaluation: Evaluation, for viewer: Side) -> String {
+    evaluation.movesToMate == 0 ? (evaluation.rawValue > 0 ? "1–0" : "0–1") : evaluation.text(for: viewer)
+}
+
 /// "42", "—" for nil.
 func percentLabel(_ value: Int?) -> String { value.map(String.init) ?? "—" }
 

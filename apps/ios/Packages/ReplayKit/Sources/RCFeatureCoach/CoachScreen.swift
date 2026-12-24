@@ -230,7 +230,7 @@ struct CoachScreen: View {
 
     private func header(canExpand: Bool) -> some View {
         HStack(spacing: RCSpacing.s8) {
-            Text(verbatim: about).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).lineLimit(2)
+            RCMoveOverline(about).foregroundStyle(RCColor.textSoft).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if canExpand || isExpanded {
                 RCIconButton(.disclosure, label: isExpanded ? "Show Board" : "Expand Conversation", kind: .ghost) {

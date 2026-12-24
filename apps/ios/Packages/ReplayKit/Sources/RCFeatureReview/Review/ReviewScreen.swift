@@ -184,7 +184,7 @@ struct ReviewScreen: View {
         playerBar(model.orientation.opposite, edge: .bottom, isCompact: isCompact) {
             RCEvalBar(
                 whiteShare: model.evaluation?.whiteShare ?? 50, orientation: model.orientation,
-                score: model.evaluation.map { $0.text(for: model.review?.you ?? .white) })
+                score: model.evaluation.map { scoreText($0, for: model.review?.you ?? .white) })
         }
     }
 

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// My Games, the review, share, legend comparison and Practice (docs/native/analysis/08).
 ///
-/// Routes: .games, .review, .reviewComplete, .reviewShare, .legendCompare, .practice.
+/// Routes: .games, .review, .reviewComplete, .reviewShare, .legendCompare, .practice, .sharedReview.
 public enum ReviewFeature: FeatureModule {
     public static func screen(for route: AppRoute) -> some View { ReviewRoutes(route: route) }
 }
@@ -22,6 +22,7 @@ private struct ReviewRoutes: View {
         case .reviewShare(let ref): ShareReviewScreen(ref: ref, services: services)
         case .legendCompare(let ref, let tab, let ply): CompareScreen(ref: ref, tab: tab, ply: ply, services: services)
         case .practice(let start): PracticeScreen(start, services: services)
+        case .sharedReview(let code): SharedReviewScreen(code: code, services: services)
         default: UnbuiltScreen(route.name)
         }
     }

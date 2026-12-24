@@ -93,14 +93,11 @@ struct SummaryPanel: View {
         if let move = model.moveLine {
             HStack(alignment: .top, spacing: RCSpacing.s8) {
                 if let judgement = move.judgement { RCGradeBadge(judgement.grade).padding(.top, 1) }
-                (Text(verbatim: move.move).font(RCType.move.font) + Text(verbatim: " · \(move.label)"))
+                (Text(verbatim: move.move).font(RCType.move.font) + Text(verbatim: " · \(move.label) ")
+                    + Text(move.reason.map { RCMoveProse.attributed($0, style: RCType.buttonSecondary) } ?? "").foregroundStyle(RCColor.textSoft))
                     .rcTextStyle(RCType.buttonSecondary)
                     .foregroundStyle(RCColor.text)
-                    .layoutPriority(1)
-                if let reason = move.reason {
-                    RCMoveProse(reason, style: RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .accessibilityElement(children: .combine)
         } else {

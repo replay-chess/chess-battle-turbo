@@ -159,3 +159,29 @@ struct PracticeModelTests {
         }
     }
 }
+
+@MainActor
+@Suite("Shared review")
+struct SharedReviewTests {
+    @Test("opens at the key moment with the sharer below, signed out too")
+    func opens() async throws {
+        let data = try FixtureData("signed-out", speed: 1000)
+        await data.started()
+        let model = SharedReviewModel(code: "XYZ2QR72", services: AppServices(data))
+        await model.load()
+        #expect(model.phase == .ready)
+        #expect(model.isAtMoment && model.board?.arrows.count == 1)
+        #expect(model.title == "knightowl_88 vs tal_fan_77")
+        // The day is written as the device writes days.
+        #expect(model.meta.hasPrefix("Rapid 10+0 · 0–1 resigned · ") && model.meta.contains("Dec") && !model.meta.contains("12-24"))
+        #expect(model.boardLabel.contains("19.Qd2, marked Miss"))
+        model.show(-5)
+        #expect(model.ply == -1 && model.board?.arrows.isEmpty == true)
+    }
+
+    @Test("half-moves before a position")
+    func start() {
+        #expect(SharedReviewModel.startPly("8/8/8/8/8/8/8/8 w - - 0 1") == 0)
+        #expect(SharedReviewModel.startPly("8/8/8/8/8/8/8/8 b - - 0 12") == 23)
+    }
+}
