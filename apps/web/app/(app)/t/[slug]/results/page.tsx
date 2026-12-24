@@ -11,7 +11,6 @@ import { serverBuildId } from "@/lib/api/context";
 import { requestNow } from "@/lib/api/now";
 import { getViewer } from "@/lib/auth/viewer";
 import { arenaAccessFor, getMyResults, getResults, getTournamentSnapshot } from "@/lib/data/tournaments";
-import { TournamentInviteOnly } from "@/features/tournaments/TournamentInviteOnly";
 import { RealtimeBoot } from "@/lib/realtime/RealtimeBoot";
 import { createMetadata } from "@/lib/seo";
 import { resultsRedirect, tournamentSocketToken, tournamentsV3For, tournamentViewerOf } from "@/features/tournaments/pages.server";
@@ -25,10 +24,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const slug = decodeURIComponent((await params).slug);
   const on = await tournamentsV3For(await getViewer());
   const [results, snapshot] = on ? await Promise.all([getResults(slug), getTournamentSnapshot(slug, await requestNow())]) : [null, null];
-  const done = results && results !== "not_finished" ? results : null;
   // Only a public arena's results are indexable (§11.2, O12-6): an invite-only arena is unlisted (D12-8), so its
-  // results page (and the winner's name in its description) stays out of search engines.
+  // results page (and the winner's name in its description) stays out of search engines. fix-r17 F3: its name is never
+  // in the metadata either (the metadata does not know the viewer's access).
   const listed = snapshot?.tournament.visibility === "public";
+  const done = listed && results && results !== "not_finished" ? results : null;
   return createMetadata({
     title: done ? `${done.tournament.name} Results` : "Tournament Results",
     description: done
@@ -48,7 +48,7 @@ export default async function TournamentResultsPage({ params, searchParams }: { 
   // fix-r16 item 1 (access.ts): the same rule as the room.
   const c = (await searchParams).c;
   const access = await arenaAccessFor(slug, snapshot, viewer, typeof c === "string" ? c : null);
-  if (!access.allowed) return <TournamentInviteOnly />;
+  if (!access.allowed) notFound(); // fix-r17 F3: as an unknown slug
   const target = resultsRedirect(slug, snapshot.tournament.phase);
   if (target) redirect(target);
   const results = await getResults(slug);

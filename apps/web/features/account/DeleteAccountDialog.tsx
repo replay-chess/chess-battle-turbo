@@ -21,8 +21,14 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { useClerk, useReverification } from "@clerk/nextjs";
-import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useClerk } from "@clerk/nextjs";
+import { useStepUp } from "@/components/auth/StepUp";
+import { stepUpOutcomeCopy } from "@/components/auth/step-up-flow";
+import {
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import type { DeletionPreview } from "@repo/contracts/http/account";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -63,9 +69,12 @@ export interface DeleteAccountViewProps {
   onRetry?: () => void;
   onDownloadFirst?: () => void;
   onGoHome?: () => void;
+  /** fix-r17 F1: why nothing happened after the step-up (closed, or refused again). */
+  stepUpNote?: string | null;
 }
 
-const OVERLAY = "fixed inset-0 z-(--cb-z-dialog) bg-cb-scrim-modal data-[state=open]:animate-rc-fade motion-reduce:animate-none";
+const OVERLAY =
+  "fixed inset-0 z-(--cb-z-dialog) bg-cb-scrim-modal data-[state=open]:animate-rc-fade motion-reduce:animate-none";
 const BOX =
   "fixed left-1/2 top-1/2 z-(--cb-z-dialog) flex max-h-[calc(100dvh-48px)] w-[min(540px,calc(100vw-48px))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-none border border-cb-border-strong bg-cb-surface text-cb-text shadow-modal outline-none data-[state=open]:animate-rc-pop motion-reduce:data-[state=open]:animate-rc-fade";
 const SHEET =
@@ -89,7 +98,10 @@ export function DeleteAccountView(p: DeleteAccountViewProps) {
   const membership = p.preview?.membership;
 
   return (
-    <DialogPrimitive.Root open={p.open} onOpenChange={(o) => !o && !deleting && p.onClose?.()}>
+    <DialogPrimitive.Root
+      open={p.open}
+      onOpenChange={(o) => !o && !deleting && p.onClose?.()}
+    >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className={OVERLAY} />
         <DialogPrimitive.Content
@@ -110,7 +122,12 @@ export function DeleteAccountView(p: DeleteAccountViewProps) {
             if (deleting) e.preventDefault();
           }}
         >
-          {asSheet ? <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-9 shrink-0 rounded-full bg-cb-border-strong" /> : null}
+          {asSheet ? (
+            <span
+              aria-hidden="true"
+              className="mx-auto mt-2 block h-1 w-9 shrink-0 rounded-full bg-cb-border-strong"
+            />
+          ) : null}
           {/* Short viewports (1280 × 800 at 125 %: 640 px) get tighter spacing so the dialog stays within 92 % of the
               height (verify-2 M7; the kit caps it at 100dvh − 48 px and it reached the cap). */}
           <div
@@ -119,14 +136,23 @@ export function DeleteAccountView(p: DeleteAccountViewProps) {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-1">
-                {deleted ? null : <span className="text-overline text-cb-bad">{D.eyebrow}</span>}
+                {deleted ? null : (
+                  <span className="text-overline text-cb-bad">{D.eyebrow}</span>
+                )}
                 <DialogPrimitive.Title className="m-0 font-serif text-[2rem] leading-[1.1] font-normal tabbar:text-[1.625rem] [@media(max-height:700px)]:text-[1.75rem]">
                   {deleted ? D.titleDeleted : D.title}
                 </DialogPrimitive.Title>
               </div>
               {deleted ? null : (
                 <DialogPrimitive.Close asChild>
-                  <IconButton variant="ghost" label={D.close} icon={<X />} disabled={deleting} className="-mr-2 shrink-0" data-testid="delete-account-close" />
+                  <IconButton
+                    variant="ghost"
+                    label={D.close}
+                    icon={<X />}
+                    disabled={deleting}
+                    className="-mr-2 shrink-0"
+                    data-testid="delete-account-close"
+                  />
                 </DialogPrimitive.Close>
               )}
             </div>
@@ -135,18 +161,35 @@ export function DeleteAccountView(p: DeleteAccountViewProps) {
                 {p.preview ? (
                   <>
                     <p className="m-0">{D.intro(username)}</p>
-                    <ul className="m-0 list-disc space-y-1 pl-5" data-testid="delete-account-counts">
+                    <ul
+                      className="m-0 list-disc space-y-1 pl-5"
+                      data-testid="delete-account-counts"
+                    >
                       <li>{D.games(p.preview.counts.games)}</li>
                       <li>{D.mistakes(p.preview.counts.mistakes)}</li>
-                      {p.preview.counts.linkedAccounts > 0 ? <li>{D.links}</li> : null}
+                      {p.preview.counts.linkedAccounts > 0 ? (
+                        <li>{D.links}</li>
+                      ) : null}
                     </ul>
                   </>
                 ) : p.state === "load_error" ? (
-                  <Banner tone="bad" live="assertive" action={<Button size="sm" variant="secondary" onClick={p.onRetry}>{D.tryAgain}</Button>}>
+                  <Banner
+                    tone="bad"
+                    live="assertive"
+                    action={
+                      <Button size="sm" variant="secondary" onClick={p.onRetry}>
+                        {D.tryAgain}
+                      </Button>
+                    }
+                  >
                     {D.loadError}
                   </Banner>
                 ) : (
-                  <div className="flex flex-col gap-2" aria-busy="true" data-testid="delete-account-loading">
+                  <div
+                    className="flex flex-col gap-2"
+                    aria-busy="true"
+                    data-testid="delete-account-loading"
+                  >
                     <span className="block h-4 w-3/4 animate-pulse bg-cb-fill" />
                     <span className="block h-4 w-2/3 animate-pulse bg-cb-fill" />
                     <span className="block h-4 w-1/2 animate-pulse bg-cb-fill" />
@@ -158,32 +201,54 @@ export function DeleteAccountView(p: DeleteAccountViewProps) {
                     data-testid="delete-account-membership"
                     action={
                       <Button asChild size="sm" variant="text">
-                        <Link href="/settings/membership">{D.membershipLink}</Link>
+                        <Link href="/settings/membership">
+                          {D.membershipLink}
+                        </Link>
                       </Button>
                     }
                   >
                     {membership.inTrial ? (
                       <>
-                        <span className="font-medium">{D.trialStrong}</span> {D.trialNote}
+                        <span className="font-medium">{D.trialStrong}</span>{" "}
+                        {D.trialNote}
                       </>
                     ) : (
                       <>
-                        <span className="font-medium">{D.activeSubStrong}</span> {D.activeSubNote}
+                        <span className="font-medium">{D.activeSubStrong}</span>{" "}
+                        {D.activeSubNote}
                       </>
                     )}
                   </Banner>
                 ) : null}
                 {blockers.map((b) => (
-                  <Banner key={b} tone="bad" live="assertive" data-testid={`delete-account-blocker-${b}`}>
+                  <Banner
+                    key={b}
+                    tone="bad"
+                    live="assertive"
+                    data-testid={`delete-account-blocker-${b}`}
+                  >
                     {D.blocker[b]}
                   </Banner>
                 ))}
-                <Button variant="text" className="self-start px-0" onClick={p.onDownloadFirst} disabled={deleting} data-testid="delete-account-download-first">
+                <Button
+                  variant="text"
+                  className="self-start px-0"
+                  onClick={p.onDownloadFirst}
+                  disabled={deleting}
+                  data-testid="delete-account-download-first"
+                >
                   {D.downloadFirst}
                 </Button>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="delete-account-confirm" className="text-ui font-medium">
-                    {D.confirmLabelBefore} <span className="font-mono font-semibold">{username || "…"}</span> {D.confirmLabelAfter}
+                  <label
+                    htmlFor="delete-account-confirm"
+                    className="text-ui font-medium"
+                  >
+                    {D.confirmLabelBefore}{" "}
+                    <span className="font-mono font-semibold">
+                      {username || "…"}
+                    </span>{" "}
+                    {D.confirmLabelAfter}
                   </label>
                   <input
                     id="delete-account-confirm"
@@ -205,15 +270,30 @@ export function DeleteAccountView(p: DeleteAccountViewProps) {
                   <span
                     id="delete-account-hint"
                     aria-live="polite"
-                    className={cn("text-xs leading-snug", match === "match" ? "text-cb-good" : "text-cb-text-soft")}
+                    className={cn(
+                      "text-xs leading-snug",
+                      match === "match" ? "text-cb-good" : "text-cb-text-soft",
+                    )}
                     data-testid="delete-account-hint"
                   >
                     {confirmHint(match)}
                   </span>
                 </div>
                 {p.state === "error" ? (
-                  <Banner tone="bad" live="assertive" data-testid="delete-account-error">
+                  <Banner
+                    tone="bad"
+                    live="assertive"
+                    data-testid="delete-account-error"
+                  >
                     {D.error}
+                  </Banner>
+                ) : p.stepUpNote ? (
+                  <Banner
+                    tone="warn"
+                    live="assertive"
+                    data-testid="delete-account-stepup"
+                  >
+                    {p.stepUpNote}
                   </Banner>
                 ) : null}
               </>
@@ -226,21 +306,36 @@ export function DeleteAccountView(p: DeleteAccountViewProps) {
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-cb-border px-6 py-3.5 tabbar:px-4">
             {form ? (
               <>
-                <Button variant="secondary" onClick={p.onClose} disabled={deleting} data-testid="delete-account-keep">
+                <Button
+                  variant="secondary"
+                  onClick={p.onClose}
+                  disabled={deleting}
+                  data-testid="delete-account-keep"
+                >
                   {D.keep}
                 </Button>
                 <Button
                   variant="danger"
                   loading={deleting}
                   disabled={!enabled && !deleting}
-                  onClick={() => (p.state === "error" ? p.onRetry?.() : p.onSubmit?.())}
+                  onClick={() =>
+                    p.state === "error" ? p.onRetry?.() : p.onSubmit?.()
+                  }
                   data-testid="delete-account-submit"
                 >
-                  {deleting ? D.deleting : p.state === "error" ? D.tryAgain : D.delete}
+                  {deleting
+                    ? D.deleting
+                    : p.state === "error"
+                      ? D.tryAgain
+                      : D.delete}
                 </Button>
               </>
             ) : (
-              <Button ref={goRef} onClick={p.onGoHome} data-testid="delete-account-go-home">
+              <Button
+                ref={goRef}
+                onClick={p.onGoHome}
+                data-testid="delete-account-go-home"
+              >
                 {D.goHome}
               </Button>
             )}
@@ -254,17 +349,24 @@ export function DeleteAccountView(p: DeleteAccountViewProps) {
 type SignOutClerk = Parameters<typeof signOutEverywhere>[0];
 
 /** After the `deleted` view: the one sign-out (a failure is ignored: the Clerk user may be gone), then the landing. */
-async function finishDeletion(clerk: SignOutClerk, qc: QueryClient): Promise<void> {
+async function finishDeletion(
+  clerk: SignOutClerk,
+  qc: QueryClient,
+): Promise<void> {
   try {
     // Clerk's sign-out callback loads the landing itself (a full document load).
-    await signOutEverywhere(clerk, { queryClient: qc, redirectUrl: DELETED_LANDING });
+    await signOutEverywhere(clerk, {
+      queryClient: qc,
+      redirectUrl: DELETED_LANDING,
+    });
   } catch {
     window.location.assign(DELETED_LANDING);
     return;
   }
   // Backstop: a sign-out that resolved without navigating (the Clerk user is already gone) still lands.
   setTimeout(() => {
-    if (window.location.pathname !== "/") window.location.assign(DELETED_LANDING);
+    if (window.location.pathname !== "/")
+      window.location.assign(DELETED_LANDING);
   }, 1_500);
 }
 
@@ -287,14 +389,19 @@ export default function DeleteAccountDialog({
   const [deleted, setDeleted] = useState<string | null>(null);
   const [openedTracked, setOpenedTracked] = useState(false);
 
-  const del = useReverification(async (confirm: string) => {
-    try {
-      return await deleteAccount(confirm);
-    } catch (err) {
-      if (isReverificationRequired(err)) return REVERIFICATION_HINT;
-      throw err;
-    }
-  });
+  const [stepUpNote, setStepUpNote] = useState<string | null>(null);
+  // fix-r17 F1: our "confirm it's you" dialog (email code first), not Clerk's modal; rendered with the view below.
+  const [del, stepUpDialog] = useStepUp(
+    async (confirm: string) => {
+      try {
+        return await deleteAccount(confirm);
+      } catch (err) {
+        if (isReverificationRequired(err)) return REVERIFICATION_HINT;
+        throw err;
+      }
+    },
+    { action: "delete your account" },
+  );
 
   const blockers = knownBlockers(preview.data?.blockers);
   // `account_delete_opened` once per open, with the loaded preview's blockers (state adjusted during render).
@@ -316,8 +423,11 @@ export default function DeleteAccountDialog({
     if (!preview.data) return;
     setSubmitting(true);
     setFailed(false);
+    setStepUpNote(null);
     try {
-      const out = (await del(value)) as { deleted?: boolean; emailMasked?: string } | undefined;
+      const out = (await del(value)) as
+        | { deleted?: boolean; emailMasked?: string }
+        | undefined;
       const masked = out?.emailMasked ?? preview.data.emailMasked;
       try {
         window.sessionStorage.setItem(DELETED_EMAIL_STORAGE_KEY, masked);
@@ -326,11 +436,16 @@ export default function DeleteAccountDialog({
       }
       setDeleted(masked);
     } catch (err) {
-      if (isApiError(err) && (err.code === "conflict" || err.code === "validation_failed")) {
+      if (
+        isApiError(err) &&
+        (err.code === "conflict" || err.code === "validation_failed")
+      ) {
         // A blocker appeared (409) or the username changed under the modal (400 confirm_mismatch): the fresh preview
         // shows the banner or the new name.
         await qc.invalidateQueries({ queryKey: qk.account.deletionPreview() });
-      } else if ((err as { code?: unknown })?.code !== "reverification_cancelled") {
+      } else if (stepUpOutcomeCopy(err)) {
+        setStepUpNote(stepUpOutcomeCopy(err));
+      } else {
         setFailed(true);
       }
     } finally {
@@ -348,34 +463,43 @@ export default function DeleteAccountDialog({
   });
 
   return (
-    <DeleteAccountView
-      open={open}
-      state={state}
-      preview={preview.data ?? null}
-      value={value}
-      emailMasked={deleted ?? ""}
-      onValue={(v) => {
-        if (confirmMatch(v, preview.data?.username ?? null) === "match" && match !== "match") {
-          trackSettings("account_delete_confirm_matched", { blockers });
+    <>
+      {stepUpDialog}
+      <DeleteAccountView
+        open={open}
+        stepUpNote={stepUpNote}
+        state={state}
+        preview={preview.data ?? null}
+        value={value}
+        emailMasked={deleted ?? ""}
+        onValue={(v) => {
+          if (
+            confirmMatch(v, preview.data?.username ?? null) === "match" &&
+            match !== "match"
+          ) {
+            trackSettings("account_delete_confirm_matched", { blockers });
+          }
+          setValue(v);
+          if (failed) setFailed(false);
+        }}
+        onClose={() => {
+          if (submitting) return;
+          if (deleted !== null) return void finishDeletion(clerk, qc);
+          trackSettings("account_delete_kept", { blockers });
+          setValue("");
+          setFailed(false);
+          onClose();
+        }}
+        onSubmit={() => void submit()}
+        onRetry={() =>
+          preview.isError ? void preview.refetch() : void submit()
         }
-        setValue(v);
-        if (failed) setFailed(false);
-      }}
-      onClose={() => {
-        if (submitting) return;
-        if (deleted !== null) return void finishDeletion(clerk, qc);
-        trackSettings("account_delete_kept", { blockers });
-        setValue("");
-        setFailed(false);
-        onClose();
-      }}
-      onSubmit={() => void submit()}
-      onRetry={() => (preview.isError ? void preview.refetch() : void submit())}
-      onDownloadFirst={() => {
-        setValue("");
-        onDownloadFirst();
-      }}
-      onGoHome={() => void finishDeletion(clerk, qc)}
-    />
+        onDownloadFirst={() => {
+          setValue("");
+          onDownloadFirst();
+        }}
+        onGoHome={() => void finishDeletion(clerk, qc)}
+      />
+    </>
   );
 }

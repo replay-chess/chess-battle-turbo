@@ -17,24 +17,58 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { keepPreviousData, useInfiniteQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
-import { useReverification } from "@clerk/nextjs";
-import { Ban, Copy, CopyPlus, MoreHorizontal, Pencil, Play, Plus, Square } from "lucide-react";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+} from "@tanstack/react-query";
+import {
+  Ban,
+  Copy,
+  CopyPlus,
+  MoreHorizontal,
+  Pencil,
+  Play,
+  Plus,
+  Square,
+} from "lucide-react";
 import type { EventProps } from "@repo/analytics";
 import type { AdminTournamentRow } from "@repo/contracts/http/admin";
-import { ADMIN_TOURNAMENT_PHASES, type AdminTournamentPhaseName } from "@repo/contracts/http/tournaments.plain";
+import {
+  ADMIN_TOURNAMENT_PHASES,
+  type AdminTournamentPhaseName,
+} from "@repo/contracts/http/tournaments.plain";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Select, Textarea } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { Menu, MenuContent, MenuItem, MenuLinkItem, MenuTrigger } from "@/components/ui/menu";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuLinkItem,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { Tag } from "@/components/ui/tag";
 import { notify } from "@/components/ui/toast";
 import { capturePosthog } from "@/lib/analytics/posthog-client";
 import { pushToTelemetrySink } from "@/lib/analytics/shell-events";
 import { qk } from "@/lib/api/keys";
-import { isReverificationRequired, REVERIFICATION_HINT } from "@/features/account/model";
+import {
+  isReverificationRequired,
+  REVERIFICATION_HINT,
+} from "@/features/account/model";
+import { useStepUp } from "@/components/auth/StepUp";
+import { stepUpOutcomeCopy } from "@/components/auth/step-up-flow";
 import { ApiError, adminFetch } from "../admin-api";
 import { AdminPageHeader } from "./AdminNav";
 import { AdminTable, type AdminColumn } from "./AdminTable";
@@ -42,24 +76,35 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { formatStartShort, openPathOf, rowActionsOf } from "./tournament-model";
 
 export const EMPTY_TITLE = "No tournaments yet";
-export const EMPTY_BODY = "Create one from a legend position. Players see it in the Upcoming tab straight away.";
+export const EMPTY_BODY =
+  "Create one from a legend position. Players see it in the Upcoming tab straight away.";
 export const STARTING_TOAST = "Starting the arena…";
 export const STARTED_TOAST = "The arena is live.";
 export const ENDING_TOAST = "Ending the arena. Games in progress still count.";
 export const CANCELLED_TOAST = "Tournament cancelled";
 export const INVITE_COPIED_TOAST = "Invite link copied";
 export const END_TITLE = "End the arena now?";
-export const END_BODY = "Pairing stops now. Games in progress finish and still count.";
+export const END_BODY =
+  "Pairing stops now. Games in progress finish and still count.";
 export const CANCEL_TITLE = "Cancel this tournament?";
-export const CANCEL_REASON_REQUIRED = "Say why it was cancelled. Players see this.";
-export const NOT_ENOUGH_PLAYERS = "At least 2 players must join before you start.";
+export const CANCEL_REASON_REQUIRED =
+  "Say why it was cancelled. Players see this.";
+export const NOT_ENOUGH_PLAYERS =
+  "At least 2 players must join before you start.";
 
 const REASON_MAX = 200;
 
-export type TournamentsPage = { items: AdminTournamentRow[]; nextCursor: string | null; total?: number };
+export type TournamentsPage = {
+  items: AdminTournamentRow[];
+  nextCursor: string | null;
+  total?: number;
+};
 export type TournamentFilters = { status?: AdminTournamentPhaseName };
 
-const PILL: Record<AdminTournamentPhaseName, { label: string; tone: "good" | "warn" | "neutral" | "bad" }> = {
+const PILL: Record<
+  AdminTournamentPhaseName,
+  { label: string; tone: "good" | "warn" | "neutral" | "bad" }
+> = {
   live: { label: "Live", tone: "good" },
   lobby: { label: "Lobby", tone: "warn" },
   scheduled: { label: "Scheduled", tone: "neutral" },
@@ -76,9 +121,19 @@ export function PhasePill({ phase }: { phase: AdminTournamentPhaseName }) {
 }
 
 /** Patches one row into every cached page of every admin tournaments list. */
-export function patchTournamentPages(data: InfiniteData<TournamentsPage> | undefined, slug: string, patch: Partial<AdminTournamentRow>) {
+export function patchTournamentPages(
+  data: InfiniteData<TournamentsPage> | undefined,
+  slug: string,
+  patch: Partial<AdminTournamentRow>,
+) {
   if (!data) return data;
-  return { ...data, pages: data.pages.map((p) => ({ ...p, items: p.items.map((r) => (r.slug === slug ? { ...r, ...patch } : r)) })) };
+  return {
+    ...data,
+    pages: data.pages.map((p) => ({
+      ...p,
+      items: p.items.map((r) => (r.slug === slug ? { ...r, ...patch } : r)),
+    })),
+  };
 }
 
 /** After any tournament write: the admin lists, the player lists and the dashboard tiles are stale (§5.7). */
@@ -89,15 +144,29 @@ export function markTournamentsStale(qc: QueryClient): void {
 }
 
 /** The error copy of a failed tournament action (plan §5.8 admin column). */
-export function actionErrorCopy(err: unknown, verb: "start" | "end" | "cancel"): string {
+export function actionErrorCopy(
+  err: unknown,
+  verb: "start" | "end" | "cancel",
+): string {
+  // fix-r17 F1: the step-up closed or refused again: say so (the dialog stays usable).
+  const stepUp = stepUpOutcomeCopy(err);
+  if (stepUp) return stepUp;
   if (err instanceof ApiError) {
-    if (err.code === "conflict" && err.reason === "not_enough_players") return NOT_ENOUGH_PLAYERS;
-    if (err.code === "conflict" && (err.reason === "already_ended" || err.reason === "not_finished")) return "This tournament has already ended.";
-    if (err.code === "conflict" && err.reason === "already_started") return "The arena has already started.";
-    if (err.code === "conflict" && err.reason === "not_active") return "The arena hasn't started yet.";
+    if (err.code === "conflict" && err.reason === "not_enough_players")
+      return NOT_ENOUGH_PLAYERS;
+    if (
+      err.code === "conflict" &&
+      (err.reason === "already_ended" || err.reason === "not_finished")
+    )
+      return "This tournament has already ended.";
+    if (err.code === "conflict" && err.reason === "already_started")
+      return "The arena has already started.";
+    if (err.code === "conflict" && err.reason === "not_active")
+      return "The arena hasn't started yet.";
     if (err.code === "not_found") return "This tournament no longer exists.";
     if (err.code === "forbidden") return "You need admin access";
-    if (err.code === "maintenance") return "Maintenance is on. Try again when it ends.";
+    if (err.code === "maintenance")
+      return "Maintenance is on. Try again when it ends.";
   }
   return `Failed to ${verb} the tournament. Try again.`;
 }
@@ -124,11 +193,16 @@ export async function copyInviteLink(url: string): Promise<void> {
 }
 
 /** Start (TOU-9a), end (TOU-9b) and cancel (ADM-8e, with Clerk's step-up) for one tournament at a time. */
-export function useTournamentActions(onChanged?: (slug: string, patch: Partial<AdminTournamentRow>) => void) {
+export function useTournamentActions(
+  onChanged?: (slug: string, patch: Partial<AdminTournamentRow>) => void,
+) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
   const changed = (slug: string, patch: Partial<AdminTournamentRow>) => {
-    qc.setQueriesData<InfiniteData<TournamentsPage>>({ queryKey: ["admin", "tournaments"] }, (d) => patchTournamentPages(d, slug, patch));
+    qc.setQueriesData<InfiniteData<TournamentsPage>>(
+      { queryKey: ["admin", "tournaments"] },
+      (d) => patchTournamentPages(d, slug, patch),
+    );
     onChanged?.(slug, patch);
     markTournamentsStale(qc);
   };
@@ -138,7 +212,10 @@ export function useTournamentActions(onChanged?: (slug: string, patch: Partial<A
     setBusy(slug);
     const toastId = notify.info(STARTING_TOAST);
     try {
-      await adminFetch(`/api/tournaments/${encodeURIComponent(slug)}/start`, { method: "POST", body: {} });
+      await adminFetch(`/api/tournaments/${encodeURIComponent(slug)}/start`, {
+        method: "POST",
+        body: {},
+      });
       notify.dismiss(toastId);
       notify.success(STARTED_TOAST);
       changed(slug, { phase: "live" });
@@ -156,27 +233,38 @@ export function useTournamentActions(onChanged?: (slug: string, patch: Partial<A
   /** Resolves on success; rejects (after the toast) so a confirm dialog stays open. */
   const end = async (slug: string) => {
     try {
-      await adminFetch(`/api/tournaments/${encodeURIComponent(slug)}/end`, { method: "POST", body: {} });
+      await adminFetch(`/api/tournaments/${encodeURIComponent(slug)}/end`, {
+        method: "POST",
+        body: {},
+      });
       notify.success(ENDING_TOAST);
       setEnded((s) => new Set(s).add(slug));
       changed(slug, {});
       // The row is replaced by the finalized one (§5.7): TOU-9b answers before the finalize, so the list is read again
       // a few times while it lands (verify-2 UI finding 4: the row said LIVE until a reload).
-      for (const ms of END_REFETCH_MS) setTimeout(() => markTournamentsStale(qc), ms);
+      for (const ms of END_REFETCH_MS)
+        setTimeout(() => markTournamentsStale(qc), ms);
     } catch (err) {
       notify.error(actionErrorCopy(err, "end"));
       throw err;
     }
   };
 
-  const cancelCall = useReverification(async (slug: string, reason: string) => {
-    try {
-      return await adminFetch<{ phase: "cancelled" }>(`/api/admin/tournaments/${encodeURIComponent(slug)}/cancel`, { method: "POST", body: { reason } });
-    } catch (err) {
-      if (isReverificationRequired(err)) return REVERIFICATION_HINT;
-      throw err;
-    }
-  });
+  // fix-r17 F1: our "confirm it's you" dialog (email code first), not Clerk's modal; the caller renders `stepUpDialog`.
+  const [cancelCall, stepUpDialog] = useStepUp(
+    async (slug: string, reason: string) => {
+      try {
+        return await adminFetch<{ phase: "cancelled" }>(
+          `/api/admin/tournaments/${encodeURIComponent(slug)}/cancel`,
+          { method: "POST", body: { reason } },
+        );
+      } catch (err) {
+        if (isReverificationRequired(err)) return REVERIFICATION_HINT;
+        throw err;
+      }
+    },
+    { action: "cancel this tournament" },
+  );
 
   const cancel = async (slug: string, reason: string) => {
     await cancelCall(slug, reason);
@@ -184,7 +272,7 @@ export function useTournamentActions(onChanged?: (slug: string, patch: Partial<A
     changed(slug, { phase: "cancelled" });
   };
 
-  return { busy, start, end, cancel, ended };
+  return { busy, start, end, cancel, ended, stepUpDialog };
 }
 
 /** When the list is read again after End Now (ms): the finalize usually lands within a second or two. */
@@ -197,7 +285,9 @@ export const END_REFETCH_MS = [1_500, 4_000, 10_000, 25_000] as const;
  */
 export function rowActionsTrigger(slug: string | null): HTMLElement | null {
   if (!slug || typeof document === "undefined") return null;
-  return document.querySelector<HTMLElement>(`[data-testid="tournament-actions"][data-slug="${CSS.escape(slug)}"]`);
+  return document.querySelector<HTMLElement>(
+    `[data-testid="tournament-actions"][data-slug="${CSS.escape(slug)}"]`,
+  );
 }
 
 export function CancelTournamentDialog({
@@ -241,8 +331,8 @@ export function CancelTournamentDialog({
       await onCancel(target.slug, r);
       onOpenChange(false);
     } catch (err) {
-      // Closing Clerk's step-up is not a failure: the dialog simply stays.
-      if ((err as { code?: unknown })?.code !== "reverification_cancelled") setFailed(actionErrorCopy(err, "cancel"));
+      // fix-r17 F1: a closed or refused step-up says why nothing changed; the dialog stays usable.
+      setFailed(actionErrorCopy(err, "cancel"));
     } finally {
       setBusy(false);
     }
@@ -250,7 +340,10 @@ export function CancelTournamentDialog({
 
   const players = target?.players ?? 0;
   return (
-    <Dialog open={target !== null} onOpenChange={(open) => (busy ? undefined : onOpenChange(open))}>
+    <Dialog
+      open={target !== null}
+      onOpenChange={(open) => (busy ? undefined : onOpenChange(open))}
+    >
       <DialogContent
         size="sm"
         title={CANCEL_TITLE}
@@ -275,7 +368,12 @@ export function CancelTournamentDialog({
           }}
         >
           <DialogBody>
-            <Field label="Reason (players see it)" error={error} hint={`${reason.length} / ${REASON_MAX}`} required>
+            <Field
+              label="Reason (players see it)"
+              error={error}
+              hint={`${reason.length} / ${REASON_MAX}`}
+              required
+            >
               <Textarea
                 ref={reasonRef}
                 rows={2}
@@ -368,12 +466,24 @@ export type AdminTournamentsTableProps = {
   demo?: boolean;
 };
 
-export function AdminTournamentsTable({ initialPage, initialFilters, timeZone, nowMs, demo = false }: AdminTournamentsTableProps) {
+export function AdminTournamentsTable({
+  initialPage,
+  initialFilters,
+  timeZone,
+  nowMs,
+  demo = false,
+}: AdminTournamentsTableProps) {
   const router = useRouter();
   const [filters, setFilters] = useState<TournamentFilters>(initialFilters);
-  const [selected, setSelected] = useState<string | null>(initialPage.items[0]?.slug ?? null);
+  const [selected, setSelected] = useState<string | null>(
+    initialPage.items[0]?.slug ?? null,
+  );
   const [endSlug, setEndSlug] = useState<string | null>(null);
-  const [cancelTarget, setCancelTarget] = useState<{ slug: string; name: string; players: number } | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<{
+    slug: string;
+    name: string;
+    players: number;
+  } | null>(null);
   // The row whose menu opened the last dialog (its ⋯ trigger takes the focus back).
   const focusSlug = useRef<string | null>(null);
   const actions = useTournamentActions();
@@ -382,12 +492,24 @@ export function AdminTournamentsTable({ initialPage, initialFilters, timeZone, n
   const list = useInfiniteQuery({
     queryKey: qk.admin.list("tournaments", filters),
     queryFn: async ({ pageParam, signal }): Promise<TournamentsPage> => {
-      const res = await adminFetch<AdminTournamentRow[]>("/api/admin/tournaments", { query: { ...filters, cursor: pageParam ?? undefined, limit: 50 }, signal });
-      return { items: res.data, nextCursor: res.meta?.nextCursor ?? null, total: res.meta?.total };
+      const res = await adminFetch<AdminTournamentRow[]>(
+        "/api/admin/tournaments",
+        {
+          query: { ...filters, cursor: pageParam ?? undefined, limit: 50 },
+          signal,
+        },
+      );
+      return {
+        items: res.data,
+        nextCursor: res.meta?.nextCursor ?? null,
+        total: res.meta?.total,
+      };
     },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
-    initialData: isInitial ? { pages: [initialPage], pageParams: [null] } : undefined,
+    initialData: isInitial
+      ? { pages: [initialPage], pageParams: [null] }
+      : undefined,
     placeholderData: keepPreviousData,
     staleTime: 0,
     enabled: !demo,
@@ -415,20 +537,32 @@ export function AdminTournamentsTable({ initialPage, initialFilters, timeZone, n
         </span>
       ),
     },
-    { key: "status", header: "Status", cell: (r) => <PhasePill phase={r.phase} /> },
+    {
+      key: "status",
+      header: "Status",
+      cell: (r) => <PhasePill phase={r.phase} />,
+    },
     {
       key: "starts",
       header: "Starts",
-      className: "font-mono whitespace-nowrap text-cb-text-secondary tabular-nums narrow:whitespace-normal",
+      className:
+        "font-mono whitespace-nowrap text-cb-text-secondary tabular-nums narrow:whitespace-normal",
       cell: (r) => formatStartShort(r.startsAt, nowMs, timeZone),
     },
     {
       key: "players",
       header: "Players",
       className: "font-mono whitespace-nowrap tabular-nums",
-      cell: (r) => (r.cap === null ? String(r.players) : `${r.players} / ${r.cap}`),
+      cell: (r) =>
+        r.cap === null ? String(r.players) : `${r.players} / ${r.cap}`,
     },
-    { key: "clock", header: "Clock", className: "whitespace-nowrap text-cb-text-secondary narrow:whitespace-normal", cell: (r) => r.clockLabel },
+    {
+      key: "clock",
+      header: "Clock",
+      className:
+        "whitespace-nowrap text-cb-text-secondary narrow:whitespace-normal",
+      cell: (r) => r.clockLabel,
+    },
     {
       key: "actions",
       header: <span className="sr-only">Actions</span>,
@@ -437,7 +571,11 @@ export function AdminTournamentsTable({ initialPage, initialFilters, timeZone, n
       cell: (r) => {
         const a = rowActionsOf(r);
         return (
-          <span className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <span
+            className="inline-flex items-center gap-1"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
             <Button asChild variant="text" className="min-w-11 justify-center">
               <Link href={openPathOf(r)} aria-label={`Open ${r.name}`}>
                 Open
@@ -445,22 +583,41 @@ export function AdminTournamentsTable({ initialPage, initialFilters, timeZone, n
             </Button>
             <Menu>
               <MenuTrigger asChild>
-                <IconButton variant="ghost" label={`Actions for ${r.name}`} icon={<MoreHorizontal />} data-testid="tournament-actions" data-slug={r.slug} />
+                <IconButton
+                  variant="ghost"
+                  label={`Actions for ${r.name}`}
+                  icon={<MoreHorizontal />}
+                  data-testid="tournament-actions"
+                  data-slug={r.slug}
+                />
               </MenuTrigger>
               <MenuContent minWidth={220}>
                 {a.edit ? (
-                  <MenuLinkItem href={`/admin/tournaments/${encodeURIComponent(r.slug)}/edit`} icon={<Pencil />}>
+                  <MenuLinkItem
+                    href={`/admin/tournaments/${encodeURIComponent(r.slug)}/edit`}
+                    icon={<Pencil />}
+                  >
                     Edit
                   </MenuLinkItem>
                 ) : null}
-                <MenuItem icon={<Copy />} onSelect={() => void copyInviteLink(r.inviteUrl)}>
+                <MenuItem
+                  icon={<Copy />}
+                  onSelect={() => void copyInviteLink(r.inviteUrl)}
+                >
                   Copy Invite Link
                 </MenuItem>
-                <MenuLinkItem href={`/admin/tournaments/new?from=${encodeURIComponent(r.slug)}`} icon={<CopyPlus />}>
+                <MenuLinkItem
+                  href={`/admin/tournaments/new?from=${encodeURIComponent(r.slug)}`}
+                  icon={<CopyPlus />}
+                >
                   Duplicate
                 </MenuLinkItem>
                 {a.start ? (
-                  <MenuItem icon={<Play />} disabled={actions.busy !== null} onSelect={() => void actions.start(r.slug)}>
+                  <MenuItem
+                    icon={<Play />}
+                    disabled={actions.busy !== null}
+                    onSelect={() => void actions.start(r.slug)}
+                  >
                     Start Now
                   </MenuItem>
                 ) : null}
@@ -481,7 +638,11 @@ export function AdminTournamentsTable({ initialPage, initialFilters, timeZone, n
                     tone="danger"
                     onSelect={() => {
                       focusSlug.current = r.slug;
-                      setCancelTarget({ slug: r.slug, name: r.name, players: r.players });
+                      setCancelTarget({
+                        slug: r.slug,
+                        name: r.name,
+                        players: r.players,
+                      });
                     }}
                   >
                     Cancel
@@ -512,7 +673,11 @@ export function AdminTournamentsTable({ initialPage, initialFilters, timeZone, n
               value={filters.status ?? ""}
               onChange={(e) => {
                 const v = e.target.value as AdminTournamentPhaseName | "";
-                const status = (ADMIN_TOURNAMENT_PHASES as readonly string[]).includes(v) ? (v as AdminTournamentPhaseName) : undefined;
+                const status = (
+                  ADMIN_TOURNAMENT_PHASES as readonly string[]
+                ).includes(v)
+                  ? (v as AdminTournamentPhaseName)
+                  : undefined;
                 setFilters({ status });
                 writeStatus(status);
               }}
@@ -531,7 +696,9 @@ export function AdminTournamentsTable({ initialPage, initialFilters, timeZone, n
         }
       />
       <section
-        aria-label={total === undefined ? "Tournaments" : `Tournaments, ${total} in all`}
+        aria-label={
+          total === undefined ? "Tournaments" : `Tournaments, ${total} in all`
+        }
         className="grid min-h-0 grid-rows-[minmax(0,1fr)] border border-cb-border bg-cb-surface"
         data-testid="admin-tournaments"
       >
@@ -545,10 +712,19 @@ export function AdminTournamentsTable({ initialPage, initialFilters, timeZone, n
             selectedKey={selected}
             onSelect={setSelected}
             loading={list.isPending}
-            onEndReached={list.hasNextPage && !list.isFetchingNextPage ? () => void list.fetchNextPage() : undefined}
+            onEndReached={
+              list.hasNextPage && !list.isFetchingNextPage
+                ? () => void list.fetchNextPage()
+                : undefined
+            }
             empty={
               filters.status ? (
-                <EmptyState size="card" title="No tournaments here" body="Nothing has this status. Pick All statuses to see every tournament." className="m-4" />
+                <EmptyState
+                  size="card"
+                  title="No tournaments here"
+                  body="Nothing has this status. Pick All statuses to see every tournament."
+                  className="m-4"
+                />
               ) : (
                 <EmptyState
                   size="page"
@@ -569,6 +745,7 @@ export function AdminTournamentsTable({ initialPage, initialFilters, timeZone, n
         onEnd={actions.end}
         returnFocusTo={() => rowActionsTrigger(focusSlug.current)}
       />
+      {actions.stepUpDialog}
       <CancelTournamentDialog
         target={cancelTarget}
         returnFocusTo={() => rowActionsTrigger(focusSlug.current)}

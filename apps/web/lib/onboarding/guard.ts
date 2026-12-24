@@ -40,7 +40,7 @@ const isExempt = matcherFor(ONBOARDING_EXEMPT_PATHS);
 const isOnboarding = matcherFor(["/onboarding(.*)"]);
 
 // Destinations that make no sense after onboarding (loops, auth pages, APIs).
-const NOT_A_DESTINATION = matcherFor(["/onboarding(.*)", "/sign-in(.*)", "/sign-up(.*)", "/api(.*)", "/checkout(.*)"]);
+const NOT_A_DESTINATION = matcherFor(["/onboarding(.*)", "/sign-in(.*)", "/sign-up(.*)", "/sign-out", "/api(.*)", "/checkout(.*)"]);
 
 /** Any C0 control character or DEL. */
 function hasControl(value: string): boolean {

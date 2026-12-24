@@ -81,6 +81,8 @@ export const POST = route({ ...tournamentsEndpoints.join, envGate: tournamentsV3
   );
   // `api.tournament.join{result}` (phase-12 plan §10.2): joined, already, or the refusal's reason (full, closed, …).
   serverMetric("count", "api.tournament.join", 1, { result: joinMetricResult(out) });
+  // fix-r17 F3: a missing or wrong code answers as an unknown slug (403 invite_required told that the arena exists).
+  if (out.kind === "refused" && out.refusal.code === "forbidden" && out.refusal.reason === "invite_required") throw new ApiError("not_found");
   if (out.kind === "refused") throw refusalError(out.refusal);
   const state = await getMyTournamentStateWithPerson(viewer, slug, db);
   if (!state) throw new ApiError("not_found");

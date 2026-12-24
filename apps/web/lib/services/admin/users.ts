@@ -74,16 +74,9 @@ export async function applyClerkModeration(
   return "called";
 }
 
-/** Clerk's step-up check with the admin copy (P10's guard and seam). */
+/** Clerk's step-up check with the admin action's own copy (P10's guard and seam). */
 export async function requireAdminReverification(message: string): Promise<void> {
-  try {
-    await requireRecentVerification();
-  } catch (err) {
-    if (err instanceof ApiError && err.code === "reverification_required") {
-      throw new ApiError("reverification_required", { message, details: { reverification: "strict" } });
-    }
-    throw err;
-  }
+  await requireRecentVerification(message);
 }
 
 export type SuspendTarget = { id: bigint; ref: string; clerkUserId: string | null; usernameKey: string | null; wasActive: boolean };

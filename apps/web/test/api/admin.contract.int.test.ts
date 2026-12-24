@@ -405,7 +405,8 @@ describe("P12 admin routes: contract (Postgres + S3 fake)", { skip: url ? false 
     // Archive: reverification first, then ARCHIVED + isActive=false, out of P8's public list.
     reverified = false;
     try {
-      errorOf(await call(H.positionsArchive!, "DELETE", path, asAdmin(), { params: { slug: p.ref } }), 403, "reverification_required");
+      const stepUp = errorOf(await call(H.positionsArchive!, "DELETE", path, asAdmin(), { params: { slug: p.ref } }), 403, "reverification_required");
+      assert.equal(stepUp.message, "Confirm it's you to archive this position.", "fix-r17 F1: the action's own message");
     } finally {
       reverified = true;
     }
@@ -624,7 +625,7 @@ describe("P12 admin routes: contract (Postgres + S3 fake)", { skip: url ? false 
       const self = errorOf(await suspend(admin.ref, true), 403, "forbidden");
       assert.equal((self.details as { reason: string }).reason, "self");
       assert.equal(self.message, "You can't suspend yourself.");
-      errorOf(await suspend(cheat.ref, true), 403, "reverification_required");
+      assert.equal(errorOf(await suspend(cheat.ref, true), 403, "reverification_required").message, "Confirm it's you to suspend this member.");
     } finally {
       reverified = true;
     }

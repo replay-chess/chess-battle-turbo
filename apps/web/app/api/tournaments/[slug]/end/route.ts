@@ -7,7 +7,8 @@ import { endNow } from "@repo/domain/tournaments/lifecycle";
 import { audit } from "@/lib/audit";
 import { tournamentsV3EnvGate, tournamentsV3Gate } from "@/lib/flags/tournaments-v3.server";
 import { route } from "@/lib/api/route";
-import { captureAdminAction, purgeTournamentCdn, purgeTournamentPages, refusalError, tournamentTx } from "@/lib/data/tournaments";
+import { ApiError } from "@/lib/api/api-error";
+import { arenaHiddenFrom, captureAdminAction, codeParam, purgeTournamentCdn, purgeTournamentPages, refusalError, tournamentTx } from "@/lib/data/tournaments";
 import { pushSchedule } from "@/lib/realtime/tournament-schedule";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,8 @@ export const POST = route({ ...tournamentsEndpoints.end, envGate: tournamentsV3E
   const slug = ctx.params.slug;
   const isAdmin = viewer.role === "admin";
   const out = await endNow(await tournamentTx(), { slug, now: ctx.now, userId: viewer.id, isAdmin });
+  // fix-r17 F3: an invite-only arena answers as an unknown slug to a viewer without access (no code, not in it, not its host).
+  if (out.kind === "refused" && out.refusal.code === "forbidden" && (await arenaHiddenFrom(viewer, slug, codeParam(ctx.req.url)))) throw new ApiError("not_found");
   if (out.kind === "refused") throw refusalError(out.refusal);
   const t = out.tournament;
   const by = t.hostUserId === viewer.id ? "host" : "admin";

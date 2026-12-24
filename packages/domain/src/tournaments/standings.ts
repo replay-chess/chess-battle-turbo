@@ -150,6 +150,8 @@ export interface MyStateRow {
   slug: string;
   status: "LOBBY" | "ACTIVE" | "COMPLETED" | "CANCELLED";
   inviteCode: string | null;
+  /** fix-r17 F3: an invite-only arena (the reads answer as for an unknown slug to viewers without access). */
+  inviteOnly: boolean;
   isHost: boolean;
   participantCount: number;
   participant: boolean;
@@ -162,13 +164,13 @@ export interface MyStateRow {
 /** One statement: the tournament, the viewer's participant row with its rank and seed, and their live game here. */
 export function myStateSql(slug: string, userId: bigint): Prisma.Sql {
   return Prisma.sql`
-    WITH t AS (SELECT id, "referenceId", slug, status::text AS status, "inviteCode", "hostUserId", "participantCount"
+    WITH t AS (SELECT id, "referenceId", slug, status::text AS status, "inviteCode", "hostUserId", "participantCount", visibility
                  FROM tournaments WHERE slug = ${slug}),
     r AS (
       SELECT p.*, ${RANK_WINDOW("p")} AS rank, ${SEED_WINDOW("p")} AS seed, count(*) OVER () AS cnt
         FROM tournament_participants p JOIN t ON p."tournamentId" = t.id
        WHERE p."withdrawnAt" IS NULL)
-    SELECT t.id AS "tournamentId", t."referenceId" AS "tournamentRef", t.slug, t.status, t."inviteCode",
+    SELECT t.id AS "tournamentId", t."referenceId" AS "tournamentRef", t.slug, t.status, t."inviteCode", (t.visibility = 'INVITE') AS "inviteOnly",
            (t."hostUserId" = ${userId}::bigint) AS "isHost", t."participantCount",
            (r.id IS NOT NULL) AS participant, r.seed::int AS seed, r.cnt::int AS cnt, r.rank::int AS rank,
            ${standingColumnsSql("r", "u")},
@@ -192,6 +194,7 @@ export async function readMyState(db: SqlClient, slug: string, userId: bigint): 
     slug: String(r.slug),
     status: String(r.status) as MyStateRow["status"],
     inviteCode: typeof r.inviteCode === "string" ? r.inviteCode : null,
+    inviteOnly: r.inviteOnly === true,
     isHost: r.isHost === true,
     participantCount: Number(r.participantCount ?? 0),
     participant,
@@ -285,7 +288,7 @@ export function frozenStandingRow(r: FinalStandingsRowV1): StandingRow {
 /** The viewer's participant row (rank = finalRank once frozen, else the live window) and their scored games. */
 export function myResultsSql(slug: string, userId: bigint): Prisma.Sql {
   return Prisma.sql`
-    WITH t AS (SELECT id, "participantCount" FROM tournaments WHERE slug = ${slug}),
+    WITH t AS (SELECT id, "participantCount", visibility, "inviteCode", "hostUserId" FROM tournaments WHERE slug = ${slug}),
     r AS (
       SELECT p.*, ${RANK_WINDOW("p")} AS rank, count(*) OVER () AS cnt
         FROM tournament_participants p JOIN t ON p."tournamentId" = t.id
@@ -305,7 +308,10 @@ export function myResultsSql(slug: string, userId: bigint): Prisma.Sql {
        LIMIT 200)
     SELECT (SELECT row_to_json(me) FROM me) AS me, (SELECT cnt FROM r LIMIT 1)::int AS cnt,
            (SELECT "participantCount" FROM t) AS "participantCount",
-           (SELECT json_agg(gs) FROM gs) AS games
+           (SELECT json_agg(gs) FROM gs) AS games,
+           -- fix-r17 F3: the gate (an invite-only arena's code, "" without one; null for a public arena) and the host.
+           (SELECT CASE WHEN visibility = 'INVITE' THEN COALESCE("inviteCode", '') END FROM t) AS "gateCode",
+           (SELECT "hostUserId" = ${userId}::bigint FROM t) AS "isHost"
       FROM t`;
 }
 
@@ -346,11 +352,32 @@ export function bestGameHeadline(note: string | null, accuracy: number): string 
 }
 
 export async function readMyResults(db: SqlClient, slug: string, userId: bigint): Promise<MyResults | null> {
-  const rows = await db.$queryRaw<{ me: Record<string, unknown> | null; cnt: number | null; participantCount: number; games: GameJson[] | null }[]>(
-    myResultsSql(slug, userId),
-  );
+  return (await readMyResultsGated(db, slug, userId))?.results ?? null;
+}
+
+/**
+ * fix-r17 F3: TOU-11m with the gate of the same statement: the invite code of an invite-only arena (null: public) and
+ * whether the viewer hosts it or is in it (a row, or games played here).
+ */
+export async function readMyResultsGated(
+  db: SqlClient,
+  slug: string,
+  userId: bigint,
+): Promise<{ results: MyResults; gateCode: string | null; isHost: boolean; member: boolean } | null> {
+  const rows = await db.$queryRaw<
+    { me: Record<string, unknown> | null; cnt: number | null; participantCount: number; games: GameJson[] | null; gateCode: string | null; isHost: boolean | null }[]
+  >(myResultsSql(slug, userId));
   const r = rows[0];
   if (!r) return null;
+  return {
+    results: myResultsOf(r),
+    gateCode: typeof r.gateCode === "string" ? r.gateCode : null,
+    isHost: r.isHost === true,
+    member: r.me !== null || (r.games ?? []).length > 0,
+  };
+}
+
+function myResultsOf(r: { me: Record<string, unknown> | null; cnt: number | null; participantCount: number; games: GameJson[] | null }): MyResults {
   const me = r.me;
   const games = r.games ?? [];
   const of = Number(r.cnt ?? r.participantCount ?? 0);

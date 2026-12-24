@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { signClaimCookie } from "./claim-cookie";
 import { isDocumentNavigation, NEXT_COOKIE, nextCookieHeader, onboardingGate, readNextCookie, safeNextPath, type GateInput } from "./guard";
+import { isOnboardingExemptPathname } from "./exempt-paths";
 
 const SECRET = "k".repeat(64);
 const NOW = Date.parse("2026-11-12T12:00:00.000Z");
@@ -105,6 +106,14 @@ describe("onboardingGate: not onboarded", () => {
       const d = await onboardingGate(input({ pathname: p }));
       assert.equal(d.redirect, null, p);
     }
+  });
+
+  // fix-r17 F2 (tester re-check c5236adf): a member partway through onboarding opening /sign-out was sent to
+  // /onboarding/plan?resume=abandoned, so the sign-out page never showed.
+  it("/sign-out passes in every account state (mid-onboarding too)", async () => {
+    const r = await onboardingGate(input({ pathname: "/sign-out" }));
+    assert.equal(r.redirect, null);
+    assert.equal(isOnboardingExemptPathname("/sign-out"), true);
   });
 
   it("/settings/notifications is not exempt", async () => {

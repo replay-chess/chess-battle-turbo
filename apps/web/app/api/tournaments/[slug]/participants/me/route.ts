@@ -7,7 +7,8 @@ import { tournamentsEndpoints } from "@repo/contracts/http/registry";
 import { leaveTournament } from "@repo/domain/tournaments/join";
 import { tournamentsV3EnvGate, tournamentsV3Gate } from "@/lib/flags/tournaments-v3.server";
 import { route } from "@/lib/api/route";
-import { purgeTournamentCdn, purgeTournamentPages, refusalError, tournamentTx } from "@/lib/data/tournaments";
+import { ApiError } from "@/lib/api/api-error";
+import { arenaHiddenFrom, codeParam, purgeTournamentCdn, purgeTournamentPages, refusalError, tournamentTx } from "@/lib/data/tournaments";
 import { emitPlayerLeft } from "@/lib/realtime/tournament-emit";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,8 @@ export const DELETE = route({ ...tournamentsEndpoints.leave, envGate: tournament
   const slug = ctx.params.slug;
   const out = await leaveTournament(await tournamentTx(), { slug, userId: viewer.id, userRef: viewer.ref, now: ctx.now });
   if (out.kind === "refused") throw refusalError(out.refusal);
+  // fix-r17 F3: an invite-only arena answers as an unknown slug to a viewer without access (no code, not in it, not its host).
+  if (out.kind === "not_in" && (await arenaHiddenFrom(viewer, slug, codeParam(ctx.req.url)))) throw new ApiError("not_found");
   if (out.kind === "left") {
     const tags = purgeTournamentPages(slug, ["list", "detail"]);
     ctx.after(async () => {

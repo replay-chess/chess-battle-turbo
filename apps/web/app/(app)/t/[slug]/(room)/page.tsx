@@ -15,7 +15,6 @@ import { serverBuildId } from "@/lib/api/context";
 import { requestNow } from "@/lib/api/now";
 import { getViewer } from "@/lib/auth/viewer";
 import { arenaAccessFor, getMyTournamentState, getParticipants, getStandings, getTournamentSnapshot } from "@/lib/data/tournaments";
-import { TournamentInviteOnly } from "@/features/tournaments/TournamentInviteOnly";
 import { RealtimeBoot } from "@/lib/realtime/RealtimeBoot";
 import { createMetadata } from "@/lib/seo";
 import { roomRedirect, tournamentSocketToken, tournamentsV3For, tournamentViewerOf } from "@/features/tournaments/pages.server";
@@ -50,7 +49,7 @@ export default async function TournamentRoomPage({ params, searchParams }: { par
   // fix-r16 item 1: invite-only arenas only for participants, admins and holders of the code (access.ts).
   const sp = await searchParams;
   const access = await arenaAccessFor(slug, snapshot, viewer, typeof sp.c === "string" ? sp.c : null);
-  if (!access.allowed) return <TournamentInviteOnly />;
+  if (!access.allowed) notFound(); // fix-r17 F3: as an unknown slug
   const phase = snapshot.tournament.phase;
   const target = roomRedirect(slug, phase);
   if (target) redirect(target);

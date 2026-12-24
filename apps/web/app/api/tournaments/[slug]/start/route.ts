@@ -9,9 +9,12 @@ import { startByHost } from "@repo/domain/tournaments/lifecycle";
 import { audit } from "@/lib/audit";
 import { tournamentsV3EnvGate, tournamentsV3Gate } from "@/lib/flags/tournaments-v3.server";
 import { route } from "@/lib/api/route";
+import { ApiError } from "@/lib/api/api-error";
 import {
+  arenaHiddenFrom,
   captureAdminAction,
   captureTournamentEvent,
+  codeParam,
   purgeTournamentCdn,
   purgeTournamentPages,
   refusalError,
@@ -27,6 +30,8 @@ export const POST = route({ ...tournamentsEndpoints.start, envGate: tournamentsV
   const slug = ctx.params.slug;
   const isAdmin = viewer.role === "admin";
   const out = await startByHost(await tournamentTx(), { slug, now: ctx.now, userId: viewer.id, isAdmin });
+  // fix-r17 F3: an invite-only arena answers as an unknown slug to a viewer without access (no code, not in it, not its host).
+  if (out.kind === "refused" && out.refusal.code === "forbidden" && (await arenaHiddenFrom(viewer, slug, codeParam(ctx.req.url)))) throw new ApiError("not_found");
   if (out.kind === "refused") throw refusalError(out.refusal);
   const { tournament: t, started } = out;
   const by = t.hostUserId === viewer.id ? "host" : "admin";

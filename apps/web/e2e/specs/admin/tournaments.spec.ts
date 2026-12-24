@@ -360,6 +360,85 @@ test.describe("admin tournaments", { tag: [P12] }, () => {
     expect((await res).status()).toBe(200);
   });
 
+  // fix-r17 F1 (tester re-check c5236adf): on an older session, cancelling an arena that has players answered 403
+  // `reverification_required` "Confirm it's you to delete your account.", Clerk's modal offered a password only and the
+  // dialog hung on "Cancelling…". The step-up window is shortened to 1 minute by the test cookie (testHooksEnabled
+  // only), so the real path runs: our dialog offers the email code (424242 on Clerk dev for +clerk_test addresses);
+  // closing it says nothing changed and leaves the cancel dialog usable; confirming cancels.
+  test("cancel with a player on an older session: confirm it's you with the email code; closing it changes nothing", async ({ page, browser, leasePersona }) => {
+    test.setTimeout(420_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signInAdmin(page, leasePersona, "/admin/tournaments");
+    const baseURL = test.info().project.use.baseURL!;
+    await page.context().addCookies([{ name: "rc-test-stepup-minutes", value: "1", url: baseURL }]);
+    const name = `E2E StepUp ${runTag()}`;
+    const [ref] = await publishedRefs(1);
+    const { slug } = await createViaApi(page, {
+      name,
+      description: "",
+      clock: "3+2",
+      durationMinutes: 30,
+      startsAt: new Date(Date.now() + 40 * 60_000).toISOString(),
+      maxParticipants: 8,
+      positionRefs: [ref],
+      visibility: "public",
+    });
+    const ctx = await browser.newContext({ baseURL });
+    try {
+      const m = await ctx.newPage();
+      await signIn(m, letterEmail("E"), "", { landing: "/tournaments" });
+      expect((await m.request.post(`/api/tournaments/${slug}/participants`, { data: {} })).status()).toBe(201);
+    } finally {
+      await ctx.close();
+    }
+    // Wait until the admin's verification (the sign-in) is older than the 1-minute window: Clerk's `fva` claim counts
+    // whole minutes and the session token refreshes about once a minute, so this takes about two minutes.
+    // (Read from the session token's `fva` [first-factor age, second-factor age] in minutes; clerk-js on the open admin
+    // page refreshes the token. No action is sent until then: a fresh session would really cancel.)
+    await openAdmin(page, "/admin/tournaments");
+    await expect
+      .poll(
+        async () => {
+          const jwt = (await page.context().cookies()).find((c) => /^__session/.test(c.name))?.value ?? "";
+          const claims = JSON.parse(Buffer.from(jwt.split(".")[1] ?? "", "base64url").toString() || "{}") as { fva?: number[] };
+          return claims.fva?.[0] ?? -1;
+        },
+        { timeout: 240_000, intervals: [10_000] },
+      )
+      .toBeGreaterThanOrEqual(2);
+    const direct = await page.request.post(`/api/admin/tournaments/${slug}/cancel`, { data: { reason: "x" } });
+    expect(direct.status()).toBe(403);
+    expect((await direct.json()).error).toMatchObject({ code: "reverification_required", message: "Confirm it's you to cancel this tournament." });
+
+    await openAdmin(page, "/admin/tournaments");
+    await rowAction(page, name, "Cancel");
+    const dialog = page.getByTestId("cancel-tournament-dialog");
+    await dialog.getByRole("textbox", { name: /Reason/ }).fill("Step-up check");
+    await dialog.getByRole("button", { name: "Cancel Tournament" }).click();
+    const stepUp = page.getByTestId("step-up-dialog");
+    await expect(stepUp).toContainText("To cancel this tournament, confirm it's you.", { timeout: 30_000 });
+    await expect(stepUp.getByTestId("step-up-prompt")).toContainText("We sent a 6-digit code to", { timeout: 30_000 });
+    // Closing it: nothing changed, said in the cancel dialog, which is usable again.
+    await stepUp.getByTestId("step-up-cancel").click();
+    await expect(stepUp).toBeHidden();
+    await expect(dialog.getByRole("alert")).toHaveText("You didn't confirm it's you, so nothing changed.");
+    await expect(dialog.getByRole("button", { name: "Cancel Tournament" })).toBeEnabled();
+    expect((await tournamentBy("slug", slug))!.status).toBe("LOBBY");
+    // Again, with the code.
+    const res = page.waitForResponse((r) => r.url().endsWith(`/api/admin/tournaments/${slug}/cancel`) && r.request().method() === "POST" && r.status() === 200);
+    await dialog.getByRole("button", { name: "Cancel Tournament" }).click();
+    await expect(stepUp.getByTestId("step-up-prompt")).toContainText("We sent a 6-digit code to", { timeout: 30_000 });
+    await stepUp.getByTestId("step-up-input").fill("000000");
+    await stepUp.getByTestId("step-up-confirm").click();
+    await expect(stepUp).toContainText("That code isn't right.", { timeout: 30_000 });
+    await stepUp.getByTestId("step-up-input").fill("424242");
+    await stepUp.getByTestId("step-up-confirm").click();
+    await res;
+    await expect(stepUp).toBeHidden();
+    await expect(dialog).toBeHidden();
+    await expect.poll(async () => (await tournamentBy("slug", slug))!.status, { timeout: 30_000 }).toBe("CANCELLED");
+  });
+
   test("start now and end now from the list (owner test step 8, the admin's half)", async ({ page, browser, leasePersona }) => {
     test.setTimeout(240_000);
     await page.setViewportSize({ width: 1440, height: 900 });

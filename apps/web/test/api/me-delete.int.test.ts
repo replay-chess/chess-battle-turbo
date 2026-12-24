@@ -128,6 +128,7 @@ describe("P10 account deletion routes (Postgres)", { skip: url ? false : "TEST_D
     const noStepUp = await del(me.username);
     assert.equal(noStepUp.res.status, 403);
     assert.equal(noStepUp.json.error.code, "reverification_required");
+    assert.equal(noStepUp.json.error.message, "Confirm it's you to delete your account.");
     assert.deepEqual(noStepUp.json.error.details, { reverification: "strict" });
 
     fresh = true;

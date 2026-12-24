@@ -74,6 +74,7 @@ import {
   myTournamentState,
   participantRow,
   readMyResults,
+  readMyResultsGated,
   readMyState,
   readParticipantsPage,
   readStandingsPage,
@@ -561,6 +562,10 @@ export async function getMyTournamentStateWithPerson(
 ): Promise<{ me: MyTournamentState; person: PersonLite | null } | null> {
   const row = await readMyState(db ?? (await tournamentDb()), slug, viewer.id);
   if (!row) return null;
+  return getMyTournamentStateWithPersonFromRow(viewer, row);
+}
+
+function getMyTournamentStateWithPersonFromRow(viewer: Viewer, row: NonNullable<Awaited<ReturnType<typeof readMyState>>>): { me: MyTournamentState; person: PersonLite | null } {
   const inviteUrl = inviteUrlFor({
     tournamentId: row.tournamentId,
     inviteCode: row.inviteCode,
@@ -578,6 +583,38 @@ export async function getMyTournamentStateWithPerson(
 // ── TOU-11m my results ──────────────────────────────────────────────────────────────────────────────────────────────
 export async function getMyResults(viewer: Viewer, slug: string) {
   return readMyResults(await tournamentDb(), slug, viewer.id);
+}
+
+/**
+ * fix-r17 F3: the per-viewer reads of the public routes (TOU-7 `…/me`, TOU-11m `…/results/me`): an invite-only arena
+ * answers null (404, as an unknown slug) to a viewer who is not in it, does not host it, is not an admin and does not
+ * present its code `c`. Same statement as before (the gate rides in it).
+ */
+export async function getMyTournamentStateFor(viewer: Viewer, slug: string, presentedCode: string | null): Promise<MyTournamentState | null> {
+  const db = await tournamentDb();
+  const row = await readMyState(db, slug, viewer.id);
+  if (!row) return null;
+  if (row.inviteOnly && !(row.participant || row.isHost || viewer.role === "admin") && !(await codeAdmits(row.inviteCode ?? "", presentedCode))) return null;
+  return (await getMyTournamentStateWithPersonFromRow(viewer, row)).me;
+}
+
+export async function getMyResultsFor(viewer: Viewer, slug: string, presentedCode: string | null) {
+  const out = await readMyResultsGated(await tournamentDb(), slug, viewer.id);
+  if (!out) return null;
+  if (out.gateCode !== null && !(out.member || out.isHost || viewer.role === "admin") && !(await codeAdmits(out.gateCode, presentedCode))) return null;
+  return out.results;
+}
+
+/**
+ * fix-r17 F3: whether an invite-only arena must look unknown to this viewer (not in it, not its host, not an admin, no
+ * code). For the write routes' refusal paths only (leave as a non-participant, start/end as a non-host): one read
+ * there, none on the success path.
+ */
+export async function arenaHiddenFrom(viewer: Viewer, slug: string, presentedCode: string | null): Promise<boolean> {
+  const row = await readMyState(await tournamentDb(), slug, viewer.id);
+  if (!row || !row.inviteOnly) return false;
+  if (row.participant || row.isHost || viewer.role === "admin") return false;
+  return !(await codeAdmits(row.inviteCode ?? "", presentedCode));
 }
 
 // ── TOU-13 mine ─────────────────────────────────────────────────────────────────────────────────────────────────────

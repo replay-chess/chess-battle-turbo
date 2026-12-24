@@ -192,4 +192,20 @@ test.describe("middleware onboarding redirect", () => {
     expect(decodeURIComponent(next!.value)).toBe("/games");
     expect(next!.httpOnly).toBe(true);
   });
+
+  // fix-r17 F2 (tester re-check c5236adf): a member partway through onboarding opening /sign-out directly was sent to
+  // /onboarding/plan?resume=abandoned, so "Sign out of ReplayChess?" never showed.
+  test("/sign-out opened directly by a not-onboarded member shows the confirm page and signs out", { tag: ["@p4"] }, async ({ page, leasePersona }, testInfo) => {
+    test.skip(testInfo.project.name === "webkit-iphone", "chromium only");
+    test.setTimeout(120_000);
+    await leasePersona("onboarding-fresh");
+    await page.goto("/sign-out", { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(/\/sign-out$/);
+    await expect(page.getByRole("heading", { name: "Sign out of ReplayChess?" })).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("sign-out-confirm").click();
+    await expect(page).toHaveURL(/\/$/, { timeout: 30_000 });
+    await page.goto("/games", { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(/\/sign-in/, { timeout: 30_000 });
+  });
 });
+
