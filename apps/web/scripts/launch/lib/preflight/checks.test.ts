@@ -226,9 +226,9 @@ describe("local file rules", () => {
     assert.equal(engineNoticeParts(web)[0]!.status, "pass");
   });
 
-  it("P19: a string glob is not a comment; the real next.config.js still lists the host (N37)", () => {
+  it("P19: a string glob is not a comment; the real next.config.js no longer lists the host (N37; avatars stay off)", () => {
     assert.equal(stripJsComments('const a = "/**"; // c\nconst b = "x"; /* y */'), 'const a = "/**"; \nconst b = "x"; ');
-    assert.deepEqual(chesscomExposure(path.join(REPO_ROOT, "apps/web")), ["next.config.js images.remotePatterns"]);
+    assert.deepEqual(chesscomExposure(path.join(REPO_ROOT, "apps/web")), []);
     const web = path.join(tmp, "web19");
     mkdirSync(web, { recursive: true });
     writeFileSync(path.join(web, "next.config.js"), '// { hostname: "images.chesscomfiles.com" }\nmodule.exports = {};\n');
