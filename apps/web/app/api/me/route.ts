@@ -57,7 +57,7 @@ export const DELETE = route(
     const body = DeleteAccountBody.safeParse(json);
     if (!body.success) throw new ApiError("validation_failed", { details: { reason: "confirm_mismatch" } });
     const { deleteAccount, requireRecentVerification } = await import("@/lib/services/account-deletion");
-    await requireRecentVerification();
+    await requireRecentVerification("Confirm it's you to delete your account.");
     let result: Awaited<ReturnType<typeof deleteAccount>>;
     try {
       result = await deleteAccount({

@@ -6,10 +6,20 @@
 // "Reports from players appear here."
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { checkUsernameFormat, normaliseUsernameInput } from "@repo/contracts/http/profile.rules";
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { useReverification } from "@clerk/nextjs";
-import type { RenameUserData, ReportRow, SuspendUserData } from "@repo/contracts/http/admin";
+import {
+  checkUsernameFormat,
+  normaliseUsernameInput,
+} from "@repo/contracts/http/profile.rules";
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+} from "@tanstack/react-query";
+import type {
+  RenameUserData,
+  ReportRow,
+  SuspendUserData,
+} from "@repo/contracts/http/admin";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,11 +28,21 @@ import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { notify } from "@/components/ui/toast";
 import { qk } from "@/lib/api/keys";
-import { isReverificationRequired, REVERIFICATION_HINT } from "@/features/account/model";
+import {
+  isReverificationRequired,
+  REVERIFICATION_HINT,
+} from "@/features/account/model";
+import { useStepUp } from "@/components/auth/StepUp";
+import { stepUpOutcomeCopy } from "@/components/auth/step-up-flow";
 import { ApiError, adminFetch } from "./admin-api";
 import { AdminPageHeader } from "./components/AdminNav";
 import { ConfirmDialog } from "./components/ConfirmDialog";
-import { REASON_LABEL, ReportsTable, TARGET_LABEL, targetHref } from "./components/ReportsTable";
+import {
+  REASON_LABEL,
+  ReportsTable,
+  TARGET_LABEL,
+  targetHref,
+} from "./components/ReportsTable";
 
 type Status = ReportRow["status"];
 type Page = { items: ReportRow[]; nextCursor: string | null };
@@ -39,11 +59,20 @@ const EMPTY: Record<Status, { title: string; body: string }> = {
   },
 };
 
-
-export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initialStatus: Status; initialPage: Page; viewerRef: string }) {
+export function ReportsScreen({
+  initialStatus,
+  initialPage,
+  viewerRef,
+}: {
+  initialStatus: Status;
+  initialPage: Page;
+  viewerRef: string;
+}) {
   const qc = useQueryClient();
   const [status, setStatus] = useState<Status>(initialStatus);
-  const [selectedRef, setSelectedRef] = useState<string | null>(initialPage.items[0]?.ref ?? null);
+  const [selectedRef, setSelectedRef] = useState<string | null>(
+    initialPage.items[0]?.ref ?? null,
+  );
   const [busy, setBusy] = useState<"dismiss" | "actioned" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [suspendOpen, setSuspendOpen] = useState(false);
@@ -62,7 +91,10 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
     },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
-    initialData: status === initialStatus ? { pages: [initialPage], pageParams: [null] } : undefined,
+    initialData:
+      status === initialStatus
+        ? { pages: [initialPage], pageParams: [null] }
+        : undefined,
     staleTime: 0,
   });
   const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
@@ -87,18 +119,23 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
     setBusy(action);
     setError(null);
     try {
-      await adminFetch<ReportRow>(`/api/admin/reports/${encodeURIComponent(selected.ref)}/resolve`, { method: "POST", body: { action } });
+      await adminFetch<ReportRow>(
+        `/api/admin/reports/${encodeURIComponent(selected.ref)}/resolve`,
+        { method: "POST", body: { action } },
+      );
       // The row leaves this tab; the other tab refetches when opened.
-      qc.setQueryData<InfiniteData<Page>>(qk.admin.list("reports", { status }), (data) =>
-        data
-          ? {
-              ...data,
-              pages: data.pages.map((p) => ({
-                ...p,
-                items: p.items.filter((r) => r.ref !== selected.ref),
-              })),
-            }
-          : data,
+      qc.setQueryData<InfiniteData<Page>>(
+        qk.admin.list("reports", { status }),
+        (data) =>
+          data
+            ? {
+                ...data,
+                pages: data.pages.map((p) => ({
+                  ...p,
+                  items: p.items.filter((r) => r.ref !== selected.ref),
+                })),
+              }
+            : data,
       );
       void qc.invalidateQueries({
         queryKey: ["admin", "reports"],
@@ -106,7 +143,9 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
       });
       void qc.invalidateQueries({ queryKey: qk.admin.metrics() });
       setSelectedRef(null);
-      notify.success(action === "dismiss" ? "Report dismissed" : "Report marked as actioned");
+      notify.success(
+        action === "dismiss" ? "Report dismissed" : "Report marked as actioned",
+      );
     } catch (err) {
       if (err instanceof ApiError && err.reason === "already_resolved") {
         setError("This report was already resolved.");
@@ -117,22 +156,31 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
     }
   };
 
-  const suspend = useReverification(async (input: { ref: string; suspended: boolean }) => {
-    try {
-      return await adminFetch<SuspendUserData>(`/api/admin/users/${encodeURIComponent(input.ref)}/suspend`, {
-        method: "POST",
-        body: {
-          suspended: input.suspended,
-          reason: selected ? `report:${REASON_LABEL[selected.reason]}` : "",
-        },
-      });
-    } catch (err) {
-      if (isReverificationRequired(err)) return REVERIFICATION_HINT;
-      throw err;
-    }
-  });
+  // fix-r17 F1: our "confirm it's you" dialog (rendered below), not Clerk's modal.
+  const [suspend, stepUpDialog] = useStepUp(
+    async (input: { ref: string; suspended: boolean }) => {
+      try {
+        return await adminFetch<SuspendUserData>(
+          `/api/admin/users/${encodeURIComponent(input.ref)}/suspend`,
+          {
+            method: "POST",
+            body: {
+              suspended: input.suspended,
+              reason: selected ? `report:${REASON_LABEL[selected.reason]}` : "",
+            },
+          },
+        );
+      } catch (err) {
+        if (isReverificationRequired(err)) return REVERIFICATION_HINT;
+        throw err;
+      }
+    },
+    { action: "change this member's access" },
+  );
 
-  const isSuspended = selected ? (suspended[selected.targetRef] ?? false) : false;
+  const isSuspended = selected
+    ? (suspended[selected.targetRef] ?? false)
+    : false;
   const confirmSuspend = async () => {
     if (!selected) return;
     setSuspendError(null);
@@ -145,13 +193,13 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
       setSuspended((m) => ({ ...m, [selected.targetRef]: now }));
       notify.success(now ? "Member suspended" : "Member restored");
     } catch (err) {
-      if ((err as { code?: unknown })?.code === "reverification_cancelled") throw err;
       setSuspendError(
-        err instanceof ApiError && err.reason === "self"
-          ? "You can't suspend yourself."
-          : err instanceof ApiError && err.reason === "last_admin"
-            ? "You can't suspend the last admin."
-            : "Failed to update the member. Try again.",
+        stepUpOutcomeCopy(err) ??
+          (err instanceof ApiError && err.reason === "self"
+            ? "You can't suspend yourself."
+            : err instanceof ApiError && err.reason === "last_admin"
+              ? "You can't suspend the last admin."
+              : "Failed to update the member. Try again."),
       );
       throw err;
     }
@@ -163,33 +211,54 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
   const renameButton = useRef<HTMLButtonElement>(null);
   const [renameValue, setRenameValue] = useState("");
   // Rename stays disabled until the name has the handle's shape; a typed name that cannot be one says why (verify-2 UI 5).
-  const renameShapeError = renameValue.trim().length > 0 ? checkUsernameFormat(normaliseUsernameInput(renameValue)) : null;
+  const renameShapeError =
+    renameValue.trim().length > 0
+      ? checkUsernameFormat(normaliseUsernameInput(renameValue))
+      : null;
   const [renameError, setRenameError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
-  const canRename = selected?.targetType === "user" && selected.reason === "inappropriate_name" && selected.targetRef !== viewerRef;
+  const canRename =
+    selected?.targetType === "user" &&
+    selected.reason === "inappropriate_name" &&
+    selected.targetRef !== viewerRef;
   const submitRename = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) return;
     setRenameError(null);
     setRenaming(true);
     try {
-      const res = await adminFetch<RenameUserData>(`/api/admin/users/${encodeURIComponent(selected.targetRef)}/rename`, {
-        method: "POST",
-        body: { username: renameValue },
-      });
-      const username = (res as { data?: RenameUserData } | undefined)?.data?.username ?? renameValue;
-      qc.setQueryData<InfiniteData<Page>>(qk.admin.list("reports", { status }), (data) =>
-        data
-          ? {
-              ...data,
-              pages: data.pages.map((p) => ({
-                ...p,
-                items: p.items.map((r) => (r.targetType === "user" && r.targetRef === selected.targetRef ? { ...r, targetLabel: username } : r)),
-              })),
-            }
-          : data,
+      const res = await adminFetch<RenameUserData>(
+        `/api/admin/users/${encodeURIComponent(selected.targetRef)}/rename`,
+        {
+          method: "POST",
+          body: { username: renameValue },
+        },
       );
-      void qc.invalidateQueries({ queryKey: ["admin", "reports"], refetchType: "none" });
+      const username =
+        (res as { data?: RenameUserData } | undefined)?.data?.username ??
+        renameValue;
+      qc.setQueryData<InfiniteData<Page>>(
+        qk.admin.list("reports", { status }),
+        (data) =>
+          data
+            ? {
+                ...data,
+                pages: data.pages.map((p) => ({
+                  ...p,
+                  items: p.items.map((r) =>
+                    r.targetType === "user" &&
+                    r.targetRef === selected.targetRef
+                      ? { ...r, targetLabel: username }
+                      : r,
+                  ),
+                })),
+              }
+            : data,
+      );
+      void qc.invalidateQueries({
+        queryKey: ["admin", "reports"],
+        refetchType: "none",
+      });
       setRenameOpen(false);
       setRenameValue("");
       notify.success(`Username changed to ${username}`);
@@ -207,12 +276,17 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
   };
 
   const href = selected ? targetHref(selected) : null;
-  const self = selected?.targetType === "user" && selected.targetRef === viewerRef;
+  const self =
+    selected?.targetType === "user" && selected.targetRef === viewerRef;
   return (
     <>
       <AdminPageHeader title="Reports" />
       {/* The table and the report panel are the selected tab's panel (each trigger's aria-controls names a real tabpanel). */}
-      <Tabs value={status} onValueChange={switchTab} className="min-h-0 flex-1 gap-5 vh700:gap-3">
+      <Tabs
+        value={status}
+        onValueChange={switchTab}
+        className="min-h-0 flex-1 gap-5 vh700:gap-3"
+      >
         <TabsList fit="auto" aria-label="Report status" className="shrink-0">
           <TabsTrigger value="open">Open</TabsTrigger>
           <TabsTrigger value="actioned">Actioned</TabsTrigger>
@@ -222,14 +296,21 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
           value={status}
           className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(320px,380px)] grid-rows-[minmax(0,1fr)] gap-4 narrow:grid-cols-[minmax(0,1fr)_300px] admin-stack:grid-cols-1 admin-stack:grid-rows-none"
         >
-          <section aria-label="Reports" className="min-h-0 overflow-y-auto border border-cb-border bg-cb-surface">
+          <section
+            aria-label="Reports"
+            className="min-h-0 overflow-y-auto border border-cb-border bg-cb-surface"
+          >
             {list.isError ? (
               <div className="p-4">
                 <Banner
                   tone="bad"
                   layout="note"
                   action={
-                    <Button size="sm" variant="secondary" onClick={() => void list.refetch()}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void list.refetch()}
+                    >
                       Try Again
                     </Button>
                   }
@@ -244,8 +325,18 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
                 onSelect={setSelectedRef}
                 loading={list.isPending}
                 nowMs={nowMs}
-                empty={<EmptyState size="card" title={EMPTY[status].title} body={EMPTY[status].body} />}
-                onEndReached={list.hasNextPage && !list.isFetchingNextPage ? () => void list.fetchNextPage() : undefined}
+                empty={
+                  <EmptyState
+                    size="card"
+                    title={EMPTY[status].title}
+                    body={EMPTY[status].body}
+                  />
+                }
+                onEndReached={
+                  list.hasNextPage && !list.isFetchingNextPage
+                    ? () => void list.fetchNextPage()
+                    : undefined
+                }
               />
             )}
           </section>
@@ -256,23 +347,37 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
           >
             {selected ? (
               <>
-                <h2 className="m-0 text-overline">{TARGET_LABEL[selected.targetType]} report</h2>
-                <p className="m-0 font-medium">{href ? (
-                  <Link href={href} className="inline-flex min-h-11 items-center">
-                    {selected.targetLabel}
-                  </Link>
-                ) : (
-                  selected.targetLabel
-                )}</p>
+                <h2 className="m-0 text-overline">
+                  {TARGET_LABEL[selected.targetType]} report
+                </h2>
+                <p className="m-0 font-medium">
+                  {href ? (
+                    <Link
+                      href={href}
+                      className="inline-flex min-h-11 items-center"
+                    >
+                      {selected.targetLabel}
+                    </Link>
+                  ) : (
+                    selected.targetLabel
+                  )}
+                </p>
                 <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-ui">
                   <dt className="text-cb-text-secondary">Reason</dt>
                   <dd className="m-0">{REASON_LABEL[selected.reason]}</dd>
                   <dt className="text-cb-text-secondary">Reporter</dt>
-                  <dd className="m-0">{selected.reporter?.username ?? selected.reporter?.displayName ?? "Deleted player"}</dd>
+                  <dd className="m-0">
+                    {selected.reporter?.username ??
+                      selected.reporter?.displayName ??
+                      "Deleted player"}
+                  </dd>
                   <dt className="text-cb-text-secondary">Status</dt>
                   <dd className="m-0 capitalize">{selected.status}</dd>
                 </dl>
-                <p className="m-0 whitespace-pre-wrap" data-testid="report-note">
+                <p
+                  className="m-0 whitespace-pre-wrap"
+                  data-testid="report-note"
+                >
                   {selected.note ?? "No note."}
                 </p>
                 {error ? (
@@ -282,12 +387,21 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
                 ) : null}
                 <div className="mt-auto flex flex-wrap justify-end gap-2">
                   {canRename ? (
-                    <Button ref={renameButton} variant="secondary" onClick={() => setRenameOpen(true)} data-testid="report-rename">
+                    <Button
+                      ref={renameButton}
+                      variant="secondary"
+                      onClick={() => setRenameOpen(true)}
+                      data-testid="report-rename"
+                    >
                       Rename
                     </Button>
                   ) : null}
                   {selected.targetType === "user" ? (
-                    <Button variant={isSuspended ? "secondary" : "danger-outline"} disabled={self} onClick={() => setSuspendOpen(true)}>
+                    <Button
+                      variant={isSuspended ? "secondary" : "danger-outline"}
+                      disabled={self}
+                      onClick={() => setSuspendOpen(true)}
+                    >
                       {isSuspended ? "Unsuspend" : "Suspend User"}
                     </Button>
                   ) : null}
@@ -313,10 +427,16 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
                     </>
                   ) : null}
                 </div>
-                {self ? <p className="m-0 text-ui text-cb-text-secondary">You can&apos;t suspend yourself.</p> : null}
+                {self ? (
+                  <p className="m-0 text-ui text-cb-text-secondary">
+                    You can&apos;t suspend yourself.
+                  </p>
+                ) : null}
               </>
             ) : (
-              <p className="m-auto text-cb-text-secondary">Select a report to see it.</p>
+              <p className="m-auto text-cb-text-secondary">
+                Select a report to see it.
+              </p>
             )}
           </section>
         </TabsContent>
@@ -342,8 +462,16 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
           back.focus();
         }}
       >
-        <form onSubmit={(e) => void submitRename(e)} className="flex flex-col gap-3.5" noValidate>
-          <Field label="New username" hint="3 to 20 letters, digits or underscores. Their old name is kept in their history." error={renameError ?? renameShapeError ?? undefined}>
+        <form
+          onSubmit={(e) => void submitRename(e)}
+          className="flex flex-col gap-3.5"
+          noValidate
+        >
+          <Field
+            label="New username"
+            hint="3 to 20 letters, digits or underscores. Their old name is kept in their history."
+            error={renameError ?? renameShapeError ?? undefined}
+          >
             <Input
               ref={renameInput}
               value={renameValue}
@@ -357,11 +485,20 @@ export function ReportsScreen({ initialStatus, initialPage, viewerRef }: { initi
               data-testid="report-rename-input"
             />
           </Field>
-          <Button type="submit" block loading={renaming} loadingLabel="Renaming…" disabled={renameValue.trim().length === 0 || renameShapeError !== null}>
+          <Button
+            type="submit"
+            block
+            loading={renaming}
+            loadingLabel="Renaming…"
+            disabled={
+              renameValue.trim().length === 0 || renameShapeError !== null
+            }
+          >
             Rename
           </Button>
         </form>
       </ResponsiveDialog>
+      {stepUpDialog}
       <ConfirmDialog
         open={suspendOpen}
         onOpenChange={setSuspendOpen}

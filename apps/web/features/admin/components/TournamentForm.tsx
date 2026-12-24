@@ -25,8 +25,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
-import type { AdminTournamentDetail, TournamentCreated } from "@repo/contracts/http/admin";
-import { tournamentPath, tournamentResultsPath, type TournamentClockName, type TournamentDuration, type TournamentVisibilityName } from "@repo/contracts/http/tournaments.plain";
+import type {
+  AdminTournamentDetail,
+  TournamentCreated,
+} from "@repo/contracts/http/admin";
+import {
+  tournamentPath,
+  tournamentResultsPath,
+  type TournamentClockName,
+  type TournamentDuration,
+  type TournamentVisibilityName,
+} from "@repo/contracts/http/tournaments.plain";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
@@ -69,12 +78,16 @@ import {
 
 export const SAVED_TOAST = "Tournament saved";
 export const RESET_LINK_TITLE = "Reset the invite link?";
-export const RESET_LINK_BODY = "Every invite link shared so far stops working. Players already in keep their place. Share the new link with Copy Invite Link.";
-export const RESET_LINK_DONE = "Invite link reset. Earlier links no longer work.";
+export const RESET_LINK_BODY =
+  "Every invite link shared so far stops working. Players already in keep their place. Share the new link with Copy Invite Link.";
+export const RESET_LINK_DONE =
+  "Invite link reset. Earlier links no longer work.";
 export const RESET_LINK_FAILED = "Failed to reset the invite link. Try again.";
 export const SAVE_FAILED = "Failed to save the tournament. Try again.";
-export const CHANGED_ELSEWHERE = "This tournament changed elsewhere. Reload it to see the latest.";
-export const STARTED_BANNER = "The arena has started, so it can't be edited now. Reload to see it.";
+export const CHANGED_ELSEWHERE =
+  "This tournament changed elsewhere. Reload it to see the latest.";
+export const STARTED_BANNER =
+  "The arena has started, so it can't be edited now. Reload to see it.";
 const DESCRIPTION_MAX = 280;
 /** How often the start rule re-reads the clock while the form is open. */
 const CLOCK_TICK_MS = 30_000;
@@ -85,7 +98,14 @@ export type TournamentFormProps = {
   cap: number;
   /** The server's clock at render; the client clock takes over after hydration. */
   nowMs: number;
-} & ({ mode: "create"; initial: TournamentFormState; duplicateOf?: string | null } | { mode: "edit"; detail: AdminTournamentDetail });
+} & (
+  | {
+      mode: "create";
+      initial: TournamentFormState;
+      duplicateOf?: string | null;
+    }
+  | { mode: "edit"; detail: AdminTournamentDetail }
+);
 
 function withoutField(errors: FormErrors, field: FormField): FormErrors {
   const next = { ...errors };
@@ -110,18 +130,30 @@ function useHydrated(): boolean {
   return hydrated;
 }
 
-function FormHeader({ title, actions }: { title: string; actions?: React.ReactNode }) {
+function FormHeader({
+  title,
+  actions,
+}: {
+  title: string;
+  actions?: React.ReactNode;
+}) {
   return (
     <header className="flex shrink-0 flex-wrap items-end gap-x-4 gap-y-2">
       {/* The title keeps 18rem before the actions wrap under it: with a 0 basis the three edit actions (Copy, Reset Invite
           Link, Cancel) squeezed the title column on iPad portrait and the h1 ran under them (REGRESSION-3). */}
       <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-1.5">
         <p className="text-overline">Admin · Tournaments</p>
-        <h1 className="m-0 font-serif text-title font-normal text-cb-text">{title}</h1>
+        <h1 className="m-0 font-serif text-title font-normal text-cb-text">
+          {title}
+        </h1>
       </div>
       <div className="flex max-w-full flex-wrap items-center gap-2.5">
         {actions}
-        <Button asChild variant="text" iconStart={<ArrowLeft aria-hidden className="size-4" />}>
+        <Button
+          asChild
+          variant="text"
+          iconStart={<ArrowLeft aria-hidden className="size-4" />}
+        >
           <Link href="/admin/tournaments">All Tournaments</Link>
         </Button>
       </div>
@@ -130,8 +162,14 @@ function FormHeader({ title, actions }: { title: string; actions?: React.ReactNo
 }
 
 export function TournamentForm(props: TournamentFormProps) {
-  if (props.mode === "edit" && props.detail.phase !== "scheduled" && props.detail.phase !== "lobby") {
-    return <TournamentSummary detail={props.detail} timeZone={props.timeZone} />;
+  if (
+    props.mode === "edit" &&
+    props.detail.phase !== "scheduled" &&
+    props.detail.phase !== "lobby"
+  ) {
+    return (
+      <TournamentSummary detail={props.detail} timeZone={props.timeZone} />
+    );
   }
   return <TournamentEditor {...props} />;
 }
@@ -143,8 +181,14 @@ function TournamentEditor(props: TournamentFormProps) {
   const now = useNow(props.nowMs);
   const hydrated = useHydrated();
   const edit = props.mode === "edit";
-  const [base, setBase] = useState<AdminTournamentDetail | null>(edit ? props.detail : null);
-  const [initial, setInitial] = useState<TournamentFormState>(() => (props.mode === "edit" ? formStateOfDetail(props.detail, timeZone) : props.initial));
+  const [base, setBase] = useState<AdminTournamentDetail | null>(
+    edit ? props.detail : null,
+  );
+  const [initial, setInitial] = useState<TournamentFormState>(() =>
+    props.mode === "edit"
+      ? formStateOfDetail(props.detail, timeZone)
+      : props.initial,
+  );
   const [form, setForm] = useState<TournamentFormState>(initial);
   const [touched, setTouched] = useState<ReadonlySet<FormField>>(new Set());
   const [submitted, setSubmitted] = useState(false);
@@ -160,38 +204,76 @@ function TournamentEditor(props: TournamentFormProps) {
   const actions = useTournamentActions();
 
   const players = base?.players ?? 0;
-  const clientErrors = validateForm(form, { nowMs: now, timeZone, cap, players });
+  const clientErrors = validateForm(form, {
+    nowMs: now,
+    timeZone,
+    cap,
+    players,
+  });
   const errors: FormErrors = { ...clientErrors, ...serverErrors };
   const bad = invalidFields(errors);
-  const shown = (f: FormField): string | undefined => serverErrors[f] ?? (submitted || touched.has(f) ? clientErrors[f] : undefined);
+  const shown = (f: FormField): string | undefined =>
+    serverErrors[f] ??
+    (submitted || touched.has(f) ? clientErrors[f] : undefined);
   const patch = edit ? patchBodyOf(initial, form, timeZone) : null;
-  const dirty = edit ? Object.keys(patch ?? {}).length > 0 : JSON.stringify(form) !== JSON.stringify(initial);
+  const dirty = edit
+    ? Object.keys(patch ?? {}).length > 0
+    : JSON.stringify(form) !== JSON.stringify(initial);
   const locked = created !== null;
 
   // A dirty form guards a reload, a tab close and an in-app link (verify-1 UI finding 3).
-  const leaveGuard = useLeaveGuard(dirty && !locked, edit ? "Your edits to this tournament have not been saved." : "This tournament has not been created yet.");
+  const leaveGuard = useLeaveGuard(
+    dirty && !locked,
+    edit
+      ? "Your edits to this tournament have not been saved."
+      : "This tournament has not been created yet.",
+  );
 
-  const set = <K extends keyof TournamentFormState>(key: K, value: TournamentFormState[K]) => {
+  const set = <K extends keyof TournamentFormState>(
+    key: K,
+    value: TournamentFormState[K],
+  ) => {
     setForm((f) => ({ ...f, [key]: value }));
     setFailed(false);
     const field: FormField | null =
-      key === "start" ? "startsAt" : key === "maxPlayers" ? "maxParticipants" : key === "positions" ? "positionRefs" : key === "name" || key === "description" ? key : null;
-    if (field) setServerErrors((e) => (e[field] === undefined ? e : withoutField(e, field)));
+      key === "start"
+        ? "startsAt"
+        : key === "maxPlayers"
+          ? "maxParticipants"
+          : key === "positions"
+            ? "positionRefs"
+            : key === "name" || key === "description"
+              ? key
+              : null;
+    if (field)
+      setServerErrors((e) =>
+        e[field] === undefined ? e : withoutField(e, field),
+      );
   };
-  const blur = (f: FormField) => setTouched((t) => (t.has(f) ? t : new Set([...t, f])));
+  const blur = (f: FormField) =>
+    setTouched((t) => (t.has(f) ? t : new Set([...t, f])));
 
   const focusFirst = (fields: FormField[]) => {
     const first = fields[0];
-    if (first) requestAnimationFrame(() => document.getElementById(FIELD_IDS[first])?.focus());
+    if (first)
+      requestAnimationFrame(() =>
+        document.getElementById(FIELD_IDS[first])?.focus(),
+      );
   };
 
   const submit = async () => {
     if (busy || locked) return;
     setSubmitted(true);
-    const invalid = invalidFields(validateForm(form, { nowMs: Date.now(), timeZone, cap, players }));
+    const invalid = invalidFields(
+      validateForm(form, { nowMs: Date.now(), timeZone, cap, players }),
+    );
     if (invalid.length) {
       focusFirst(invalid);
-      if (!edit) trackAdmin("admin_tournament_create_failed", { code: "validation_failed", fields: invalid });
+      if (!edit)
+        trackAdmin("admin_tournament_create_failed", {
+          code: "validation_failed",
+          fields: invalid,
+        });
       return;
     }
     setBusy(true);
@@ -201,16 +283,23 @@ function TournamentEditor(props: TournamentFormProps) {
       if (props.mode === "create") {
         const body = createBodyOf(form, timeZone);
         const json = JSON.stringify(body);
-        if (!idem.current || idem.current.body !== json) idem.current = { key: crypto.randomUUID(), body: json };
-        const res = await adminFetch<TournamentCreated>("/api/admin/tournaments", { method: "POST", body, idempotencyKey: idem.current.key });
+        if (!idem.current || idem.current.body !== json)
+          idem.current = { key: crypto.randomUUID(), body: json };
+        const res = await adminFetch<TournamentCreated>(
+          "/api/admin/tournaments",
+          { method: "POST", body, idempotencyKey: idem.current.key },
+        );
         setCreated(res.data);
         markTournamentsStale(qc);
       } else if (base) {
-        const res = await adminFetch<AdminTournamentDetail>(`/api/admin/tournaments/${encodeURIComponent(base.slug)}`, {
-          method: "PATCH",
-          body: patch,
-          ifMatch: base.version,
-        });
+        const res = await adminFetch<AdminTournamentDetail>(
+          `/api/admin/tournaments/${encodeURIComponent(base.slug)}`,
+          {
+            method: "PATCH",
+            body: patch,
+            ifMatch: base.version,
+          },
+        );
         const next = formStateOfDetail(res.data, timeZone);
         setBase(res.data);
         setInitial(next);
@@ -226,16 +315,27 @@ function TournamentEditor(props: TournamentFormProps) {
       if (Object.keys(fields).length) {
         setServerErrors(fields);
         focusFirst(invalidFields(fields));
-      } else if (err instanceof ApiError && err.code === "precondition_failed") {
+      } else if (
+        err instanceof ApiError &&
+        err.code === "precondition_failed"
+      ) {
         setBanner("changed");
-      } else if (err instanceof ApiError && err.code === "conflict" && (err.reason === "already_started" || err.reason === "already_ended")) {
+      } else if (
+        err instanceof ApiError &&
+        err.code === "conflict" &&
+        (err.reason === "already_started" || err.reason === "already_ended")
+      ) {
         setBanner("started");
       } else if (edit) {
         notify.error(SAVE_FAILED);
       } else {
         setFailed(true);
       }
-      if (!edit) trackAdmin("admin_tournament_create_failed", { code: /^[a-z][a-z0-9_]{0,39}$/.test(code) ? code : "error", fields: invalidFields(fields) });
+      if (!edit)
+        trackAdmin("admin_tournament_create_failed", {
+          code: /^[a-z][a-z0-9_]{0,39}$/.test(code) ? code : "error",
+          fields: invalidFields(fields),
+        });
     } finally {
       setBusy(false);
     }
@@ -247,11 +347,14 @@ function TournamentEditor(props: TournamentFormProps) {
     if (!base) return;
     setResetError(null);
     try {
-      const res = await adminFetch<AdminTournamentDetail>(`/api/admin/tournaments/${encodeURIComponent(base.slug)}`, {
-        method: "PATCH",
-        body: { rotateInviteCode: true },
-        ifMatch: base.version,
-      });
+      const res = await adminFetch<AdminTournamentDetail>(
+        `/api/admin/tournaments/${encodeURIComponent(base.slug)}`,
+        {
+          method: "PATCH",
+          body: { rotateInviteCode: true },
+          ifMatch: base.version,
+        },
+      );
       setBase(res.data);
       markTournamentsStale(qc);
       notify.success(RESET_LINK_DONE);
@@ -267,7 +370,11 @@ function TournamentEditor(props: TournamentFormProps) {
   };
 
   const note = statusNote(bad.length, locked);
-  const cta = edit ? "Save Changes" : failed ? "Try Again" : "Create Tournament";
+  const cta = edit
+    ? "Save Changes"
+    : failed
+      ? "Try Again"
+      : "Create Tournament";
   const startIso = localToIso(form.start, timeZone);
   const startError = shown("startsAt");
   const createdPath = created ? tournamentPath(created.slug) : null;
@@ -279,7 +386,10 @@ function TournamentEditor(props: TournamentFormProps) {
         actions={
           edit && base ? (
             <>
-              <Button variant="secondary" onClick={() => void copyInviteLink(base.inviteUrl)}>
+              <Button
+                variant="secondary"
+                onClick={() => void copyInviteLink(base.inviteUrl)}
+              >
                 Copy Invite Link
               </Button>
               <Button
@@ -292,7 +402,10 @@ function TournamentEditor(props: TournamentFormProps) {
               >
                 Reset Invite Link
               </Button>
-              <Button variant="danger-outline" onClick={() => setCancelOpen(true)}>
+              <Button
+                variant="danger-outline"
+                onClick={() => setCancelOpen(true)}
+              >
                 Cancel Tournament
               </Button>
             </>
@@ -311,10 +424,24 @@ function TournamentEditor(props: TournamentFormProps) {
             void submit();
           }}
         >
-          <fieldset disabled={locked} className="m-0 min-h-0 min-w-0 overflow-y-auto border-0 p-0">
+          <fieldset
+            disabled={locked}
+            className="m-0 min-h-0 min-w-0 overflow-y-auto border-0 p-0"
+          >
             <div className="grid grid-cols-2 content-start gap-x-4 gap-y-3.5 px-5 py-4.5 vh700:gap-y-2.5 vh700:py-3.5 admin-stack:grid-cols-1">
-              <Field label="Name" id={FIELD_IDS.name} error={shown("name")} className="col-span-2 admin-stack:col-span-1">
-                <Input value={form.name} maxLength={120} autoComplete="off" onChange={(e) => set("name", e.target.value)} onBlur={() => blur("name")} />
+              <Field
+                label="Name"
+                id={FIELD_IDS.name}
+                error={shown("name")}
+                className="col-span-2 admin-stack:col-span-1"
+              >
+                <Input
+                  value={form.name}
+                  maxLength={120}
+                  autoComplete="off"
+                  onChange={(e) => set("name", e.target.value)}
+                  onBlur={() => blur("name")}
+                />
               </Field>
               <Field
                 label="Description"
@@ -323,10 +450,18 @@ function TournamentEditor(props: TournamentFormProps) {
                 hint={`${form.description.length} / ${DESCRIPTION_MAX}`}
                 className="col-span-2 admin-stack:col-span-1"
               >
-                <Textarea rows={2} value={form.description} onChange={(e) => set("description", e.target.value)} onBlur={() => blur("description")} />
+                <Textarea
+                  rows={2}
+                  value={form.description}
+                  onChange={(e) => set("description", e.target.value)}
+                  onBlur={() => blur("description")}
+                />
               </Field>
               <div className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-ui font-medium text-cb-text" id="tc-clock-label">
+                <span
+                  className="text-ui font-medium text-cb-text"
+                  id="tc-clock-label"
+                >
                   Clock
                 </span>
                 <Segmented<TournamentClockName>
@@ -335,20 +470,30 @@ function TournamentEditor(props: TournamentFormProps) {
                   size="touch"
                   value={form.clock}
                   onValueChange={(v) => set("clock", v)}
-                  items={CLOCK_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                  items={CLOCK_OPTIONS.map((o) => ({
+                    value: o.value,
+                    label: o.label,
+                  }))}
                   disabled={edit || locked}
                   data-testid="tc-clock"
                 />
               </div>
               <div className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-ui font-medium text-cb-text">Duration</span>
+                <span className="text-ui font-medium text-cb-text">
+                  Duration
+                </span>
                 <Segmented<`${TournamentDuration}`>
                   aria-label="Duration"
                   fill
                   size="touch"
                   value={`${form.durationMinutes}`}
-                  onValueChange={(v) => set("durationMinutes", Number(v) as TournamentDuration)}
-                  items={DURATION_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                  onValueChange={(v) =>
+                    set("durationMinutes", Number(v) as TournamentDuration)
+                  }
+                  items={DURATION_OPTIONS.map((o) => ({
+                    value: o.value,
+                    label: o.label,
+                  }))}
                   disabled={edit || locked}
                   data-testid="tc-duration"
                 />
@@ -357,7 +502,11 @@ function TournamentEditor(props: TournamentFormProps) {
                 label="Start"
                 id={FIELD_IDS.startsAt}
                 error={startError}
-                hint={startIso ? `${formatStartLong(startIso, timeZone)} · ${timeZone}` : `Your time zone: ${timeZone}`}
+                hint={
+                  startIso
+                    ? `${formatStartLong(startIso, timeZone)} · ${timeZone}`
+                    : `Your time zone: ${timeZone}`
+                }
               >
                 <Input
                   type="datetime-local"
@@ -379,14 +528,22 @@ function TournamentEditor(props: TournamentFormProps) {
                   pattern="[0-9]*"
                   className="font-mono"
                   value={form.maxPlayers}
-                  onChange={(e) => set("maxPlayers", e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
+                  onChange={(e) =>
+                    set(
+                      "maxPlayers",
+                      e.target.value.replace(/[^\d]/g, "").slice(0, 4),
+                    )
+                  }
                   onBlur={() => blur("maxParticipants")}
                 />
               </Field>
               <Field
                 label={
                   <>
-                    Positions <span className="font-normal text-cb-text-secondary">· played in order, one per round</span>
+                    Positions{" "}
+                    <span className="font-normal text-cb-text-secondary">
+                      · played in order, one per round
+                    </span>
                   </>
                 }
                 id={FIELD_IDS.positionRefs}
@@ -404,7 +561,9 @@ function TournamentEditor(props: TournamentFormProps) {
                 />
               </Field>
               <div className="col-span-2 flex min-w-0 flex-col gap-1.5 admin-stack:col-span-1">
-                <span className="text-ui font-medium text-cb-text">Who can join</span>
+                <span className="text-ui font-medium text-cb-text">
+                  Who can join
+                </span>
                 <Segmented<TournamentVisibilityName>
                   aria-label="Who can join"
                   fill
@@ -412,7 +571,10 @@ function TournamentEditor(props: TournamentFormProps) {
                   className="max-w-[360px]"
                   value={form.visibility}
                   onValueChange={(v) => set("visibility", v)}
-                  items={VISIBILITY_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                  items={VISIBILITY_OPTIONS.map((o) => ({
+                    value: o.value,
+                    label: o.label,
+                  }))}
                   disabled={locked}
                   data-testid="tc-visibility"
                 />
@@ -420,27 +582,46 @@ function TournamentEditor(props: TournamentFormProps) {
             </div>
           </fieldset>
           <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 border-t border-cb-border px-6 py-3.5 vh700:py-2.5">
-            <span role="status" className="text-[0.875rem] text-cb-text-secondary" data-testid="tournament-form-note">
+            <span
+              role="status"
+              className="text-[0.875rem] text-cb-text-secondary"
+              data-testid="tournament-form-note"
+            >
               {edit && !dirty && bad.length === 0 ? "No changes yet." : note}
             </span>
             <div className="flex gap-2">
               <Button asChild variant="secondary">
-                <Link href="/admin/tournaments">{locked ? "All Tournaments" : "Cancel"}</Link>
+                <Link href="/admin/tournaments">
+                  {locked ? "All Tournaments" : "Cancel"}
+                </Link>
               </Button>
-              <Button type="submit" loading={busy} loadingLabel={edit ? "Saving…" : "Creating…"} disabled={locked || (edit && !dirty)}>
+              <Button
+                type="submit"
+                loading={busy}
+                loadingLabel={edit ? "Saving…" : "Creating…"}
+                disabled={locked || (edit && !dirty)}
+              >
                 {cta}
               </Button>
             </div>
           </div>
         </form>
-        <TournamentPreviewCard form={form} createdPath={createdPath} failed={failed}>
+        <TournamentPreviewCard
+          form={form}
+          createdPath={createdPath}
+          failed={failed}
+        >
           {banner ? (
             <Banner
               tone="warn"
               live="assertive"
               data-testid="tournament-edit-conflict"
               action={
-                <Button size="sm" variant="secondary" onClick={() => router.refresh()}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => router.refresh()}
+                >
                   Reload
                 </Button>
               }
@@ -450,9 +631,14 @@ function TournamentEditor(props: TournamentFormProps) {
           ) : null}
         </TournamentPreviewCard>
       </div>
+      {actions.stepUpDialog}
       {edit && base ? (
         <CancelTournamentDialog
-          target={cancelOpen ? { slug: base.slug, name: base.name, players: base.players } : null}
+          target={
+            cancelOpen
+              ? { slug: base.slug, name: base.name, players: base.players }
+              : null
+          }
           onOpenChange={setCancelOpen}
           onCancel={async (slug, reason) => {
             await actions.cancel(slug, reason);
@@ -478,7 +664,13 @@ function TournamentEditor(props: TournamentFormProps) {
 }
 
 /** The edit page after the start (plan §4.14): a read-only summary with End Now (live) and Cancel. */
-export function TournamentSummary({ detail, timeZone }: { detail: AdminTournamentDetail; timeZone: string }) {
+export function TournamentSummary({
+  detail,
+  timeZone,
+}: {
+  detail: AdminTournamentDetail;
+  timeZone: string;
+}) {
   const router = useRouter();
   const [endOpen, setEndOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -488,18 +680,38 @@ export function TournamentSummary({ detail, timeZone }: { detail: AdminTournamen
   const endedHere = actions.ended.has(detail.slug);
   useEffect(() => {
     if (!endedHere || !live) return;
-    const ids = END_REFETCH_MS.map((ms) => setTimeout(() => router.refresh(), ms));
+    const ids = END_REFETCH_MS.map((ms) =>
+      setTimeout(() => router.refresh(), ms),
+    );
     return () => ids.forEach(clearTimeout);
   }, [endedHere, live, router]);
-  const openHref = detail.phase === "completed" ? tournamentResultsPath(detail.slug) : tournamentPath(detail.slug);
+  const openHref =
+    detail.phase === "completed"
+      ? tournamentResultsPath(detail.slug)
+      : tournamentPath(detail.slug);
   const rows: [string, React.ReactNode][] = [
     ["Status", <PhasePill key="p" phase={detail.phase} />],
     ["Start", formatStartLong(detail.startsAt, timeZone)],
-    ["Clock", `${clockLabelOf(detail.clock)} · ${detail.durationMinutes}-minute arena`],
-    ["Players", detail.maxParticipants === null ? String(detail.players) : `${detail.players} / ${detail.maxParticipants}`],
-    ["Who can join", detail.visibility === "invite" ? "Invite link only" : "Everyone"],
+    [
+      "Clock",
+      `${clockLabelOf(detail.clock)} · ${detail.durationMinutes}-minute arena`,
+    ],
+    [
+      "Players",
+      detail.maxParticipants === null
+        ? String(detail.players)
+        : `${detail.players} / ${detail.maxParticipants}`,
+    ],
+    [
+      "Who can join",
+      detail.visibility === "invite" ? "Invite link only" : "Everyone",
+    ],
   ];
-  if (detail.endsAt) rows.push([live ? "Ends" : "Ended", formatStartLong(detail.endsAt, timeZone)]);
+  if (detail.endsAt)
+    rows.push([
+      live ? "Ends" : "Ended",
+      formatStartLong(detail.endsAt, timeZone),
+    ]);
   if (detail.cancelledReason) rows.push(["Reason", detail.cancelledReason]);
   return (
     <>
@@ -510,7 +722,9 @@ export function TournamentSummary({ detail, timeZone }: { detail: AdminTournamen
         className="flex min-h-0 max-w-[720px] flex-col gap-4 self-start overflow-y-auto border border-cb-border bg-cb-surface p-5"
       >
         <Banner tone="info" layout="bar">
-          {live ? "The arena is live, so it can't be edited." : "This tournament is over, so it can't be edited."}
+          {live
+            ? "The arena is live, so it can't be edited."
+            : "This tournament is over, so it can't be edited."}
         </Banner>
         <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-2.5">
           {rows.map(([k, v]) => (
@@ -541,16 +755,28 @@ export function TournamentSummary({ detail, timeZone }: { detail: AdminTournamen
                   End Now
                 </Button>
               )}
-              <Button variant="danger-outline" onClick={() => setCancelOpen(true)}>
+              <Button
+                variant="danger-outline"
+                onClick={() => setCancelOpen(true)}
+              >
                 Cancel Tournament
               </Button>
             </>
           ) : null}
         </div>
       </section>
-      <EndTournamentDialog slug={endOpen ? detail.slug : null} onOpenChange={setEndOpen} onEnd={actions.end} />
+      <EndTournamentDialog
+        slug={endOpen ? detail.slug : null}
+        onOpenChange={setEndOpen}
+        onEnd={actions.end}
+      />
+      {actions.stepUpDialog}
       <CancelTournamentDialog
-        target={cancelOpen ? { slug: detail.slug, name: detail.name, players: detail.players } : null}
+        target={
+          cancelOpen
+            ? { slug: detail.slug, name: detail.name, players: detail.players }
+            : null
+        }
         onOpenChange={setCancelOpen}
         onCancel={actions.cancel}
       />

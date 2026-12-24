@@ -347,7 +347,7 @@ export async function cancelAsAdmin(ctx: AdminWriteContext, slug: string, reason
   // D-D: a cancel that affects players needs a fresh Clerk verification (P10's seam; never reaches Clerk in tests).
   if (Number(pre[0].participantCount) > 0) {
     const { requireRecentVerification } = await import("@/lib/services/account-deletion");
-    await requireRecentVerification();
+    await requireRecentVerification("Confirm it's you to cancel this tournament.");
   }
   const out = await cancelTournament(await tournamentTx(), { slug, now: ctx.now, reason });
   if (out.kind === "refused") throw refusalError(out.refusal);

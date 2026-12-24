@@ -341,6 +341,8 @@ describe("P12 admin tournament routes (Postgres)", { skip: TEST_URL ? false : "T
     const refused = await w.call(w.routes.adminCancel, "POST", `/api/admin/tournaments/${slug}/cancel`, admin, { body: { reason: "Venue double-booked" }, ...S(slug) });
     assert.equal(refused.res.status, 403);
     assert.equal(refused.json.error.code, "reverification_required");
+    // fix-r17 F1: the message names this action (every step-up said "Confirm it's you to delete your account.").
+    assert.equal(refused.json.error.message, "Confirm it's you to cancel this tournament.");
     assert.equal((await w.tRow(slug)).status, "LOBBY");
     w.setReverified(true);
     const ok = await w.call(w.routes.adminCancel, "POST", `/api/admin/tournaments/${slug}/cancel`, admin, { body: { reason: "Venue double-booked" }, ...S(slug) });
