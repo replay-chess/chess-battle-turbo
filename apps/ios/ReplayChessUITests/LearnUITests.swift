@@ -25,9 +25,22 @@ final class LearnUITests: XCTestCase {
 
     /// Scrolls until it can be tapped.
     private func tap(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
-        assertShows(identifier, file: file, line: line)
-        for _ in 0..<8 where !element(identifier).isHittable { app.swipeUp() }
-        element(identifier).tap()
+        let target = element(identifier)
+        // A row far down does not exist before it is near.
+        _ = target.waitForExistence(timeout: 5)
+        for _ in 0..<8 where !(target.exists && target.isHittable) { app.swipeUp() }
+        XCTAssertTrue(target.waitForExistence(timeout: 10), "\(identifier) is not on screen", file: file, line: line)
+        target.tap()
+    }
+
+    /// Taps a move on a board with White below.
+    private func play(_ from: String, _ to: String) {
+        let board = element("board")
+        for square in [from, to] {
+            let file = CGFloat(square.unicodeScalars.first!.value) - 97
+            let rank = CGFloat(Int(square.suffix(1))!)
+            board.coordinate(withNormalizedOffset: CGVector(dx: (file + 0.5) / 8, dy: (8.5 - rank) / 8)).tap()
+        }
     }
 
     /// Legends, a legend, a lesson to its end and the last page.
@@ -59,9 +72,10 @@ final class LearnUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Move 1 of'")).firstMatch.waitForExistence(timeout: 5))
         tap("opening-drill")
         assertShows("drill-count")
-        for _ in 0..<40 where !element("drill-complete").exists {
-            if element("drill-show").isEnabled { element("drill-show").tap() }
-            usleep(400_000)
+        for (count, move) in [("e2", "e4"), ("g1", "f3"), ("f1", "c4"), ("c2", "c3"), ("d2", "d4")].enumerated() {
+            let turn = NSPredicate(format: "label BEGINSWITH %@", "\(count) of 5")
+            XCTAssertTrue(app.descendants(matching: .any).matching(turn).firstMatch.waitForExistence(timeout: 10), "move \(count + 1)")
+            play(move.0, move.1)
         }
         assertShows("drill-complete")
     }
@@ -78,8 +92,8 @@ final class LearnUITests: XCTestCase {
     func testSearchFindsAPage() {
         launch("/legends")
         tap("learn-search")
-        let field = app.textFields["search-field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        assertShows("search-field")
+        let field = element("search-field")
         field.tap()
         field.typeText("morphy")
         tap("hit-legend:paul-morphy")
