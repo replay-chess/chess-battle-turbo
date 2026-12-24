@@ -4,7 +4,7 @@
 // "Continue to ReplayChess" form showed again for ~3 s, and /home came 5–7 s after the code).
 //
 // Why the component cannot say it itself: on a completed attempt clerk-js calls `setActive({ session, redirectUrl })`,
-// which first awaits `window.__unstable__onBeforeSetActive(intent)` — @clerk/nextjs's App Router provider sets it and
+// which first awaits `window.__internal_onBeforeSetActive(intent)` — @clerk/nextjs's App Router provider sets it and
 // runs a server action that invalidates the router cache (a full server round trip) — then navigates, and only after
 // that navigation publishes the new session to React (`useAuth()` stays signed out the whole time; round 1's attempt
 // read it and never saw the change). Meanwhile the prebuilt component has finished its flow and draws its first step.
@@ -14,11 +14,11 @@
 import { useEffect, useState } from "react";
 
 type BeforeSetActive = ((intent?: string) => unknown) & { rcWrapped?: true };
-type ClerkWindow = { __unstable__onBeforeSetActive?: BeforeSetActive };
+type ClerkWindow = { __internal_onBeforeSetActive?: BeforeSetActive };
 
 /** Wraps the provider's hook once; `onPending` runs for every intent but "sign-out". Returns false if no hook yet. */
 export function wrapBeforeSetActive(w: ClerkWindow, onPending: () => void): boolean {
-  const original = w.__unstable__onBeforeSetActive;
+  const original = w.__internal_onBeforeSetActive;
   if (typeof original !== "function") return false;
   if (original.rcWrapped) return true;
   const wrapped: BeforeSetActive = (intent?: string) => {
@@ -26,7 +26,7 @@ export function wrapBeforeSetActive(w: ClerkWindow, onPending: () => void): bool
     return original(intent);
   };
   wrapped.rcWrapped = true;
-  w.__unstable__onBeforeSetActive = wrapped;
+  w.__internal_onBeforeSetActive = wrapped;
   return true;
 }
 

@@ -7,8 +7,8 @@ import { wrapBeforeSetActive } from "./session-pending";
 describe("wrapBeforeSetActive", () => {
   it("marks pending for a sign-in, not for a sign-out; the original runs and its promise is returned", async () => {
     const calls: (string | undefined)[] = [];
-    const w: { __unstable__onBeforeSetActive?: (intent?: string) => unknown } = {
-      __unstable__onBeforeSetActive: (intent) => {
+    const w: { __internal_onBeforeSetActive?: (intent?: string) => unknown } = {
+      __internal_onBeforeSetActive: (intent) => {
         calls.push(intent);
         return Promise.resolve("invalidated");
       },
@@ -16,9 +16,9 @@ describe("wrapBeforeSetActive", () => {
     let pending = 0;
     assert.equal(wrapBeforeSetActive(w, () => pending++), true);
     assert.equal(wrapBeforeSetActive(w, () => pending++), true, "wrapped once");
-    assert.equal(await w.__unstable__onBeforeSetActive!("sign-out"), "invalidated");
+    assert.equal(await w.__internal_onBeforeSetActive!("sign-out"), "invalidated");
     assert.equal(pending, 0);
-    assert.equal(await w.__unstable__onBeforeSetActive!(undefined), "invalidated");
+    assert.equal(await w.__internal_onBeforeSetActive!(undefined), "invalidated");
     assert.equal(pending, 1);
     assert.deepEqual(calls, ["sign-out", undefined]);
   });

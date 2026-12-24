@@ -299,7 +299,7 @@ let signingOutHere = false;
  * as not loaded, then loaded and signed in again) re-ran SessionWatcher's signed-in branch, which cleared the flag
  * before the navigation to "/". The next document clears it when someone signs in.
  *
- * The re-render comes from Clerk itself: clerk-js signOut() awaits the Next provider's __unstable__onBeforeSetActive
+ * The re-render comes from Clerk itself: clerk-js signOut() awaits the Next provider's __internal_onBeforeSetActive
  * with no intent, which runs invalidateCacheAction, a server action POST to the current page; its response re-renders
  * the tree while still signed in. With the flag gone, skipRefreshAfterSetActive no longer saw our sign-out, Clerk's
  * router.refresh() ran, and on WebKit its sign-in redirect replaced the load of "/" (CI run 43246907343,
@@ -342,7 +342,7 @@ export function resetSignOutIntentForTests(): void {
 
 /**
  * Whether SessionWatcher skips the router.refresh() Clerk's Next provider runs after a set-active
- * (`window.__unstable__onAfterSetActive`). Skipped when the session has ended and either
+ * (`window.__internal_onAfterSetActive`). Skipped when the session has ended and either
  * - the session ended on its own on a non-public route: the refresh's RSC request would meet the middleware's sign-in
  *   redirect before the dialog's 1.5 s debounce; the page stays and the dialog opens over it (FIX-B, sign-off D8); or
  * - it is our own sign-out (the intent flag): signOutEverywhere() always ends in a full document load, and clerk-js
