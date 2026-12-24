@@ -4,7 +4,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
-import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
+import { Show, SignInButton, UserButton } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { CreditCard, Receipt, Shield, Swords, User } from "lucide-react";
 import { usePWAInstall } from "@/lib/hooks";
@@ -117,7 +117,8 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
             </span>
           </button>
 
-          <SignedOut>
+          {/* Clerk Core 3: <Show when="signed-out"> / <Show when="signed-in"> replace <SignedOut> / <SignedIn>. */}
+          <Show when="signed-out">
             <SignInButton>
               <button
                 className={cn(
@@ -137,9 +138,9 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
                 </span>
               </button>
             </SignInButton>
-          </SignedOut>
+          </Show>
 
-          <SignedIn>
+          <Show when="signed-in">
             <NavbarTournaments />
             {isAdmin && (
               <Link
@@ -186,8 +187,8 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
                 appearance={{
                   variables: {
                     colorBackground: "var(--cb-bg)",
-                    colorText: "var(--cb-text)",
-                    colorTextSecondary: "var(--cb-text-secondary)",
+                    colorForeground: "var(--cb-text)",
+                    colorMutedForeground: "var(--cb-text-secondary)",
                     colorPrimary: "var(--cb-text)",
                     colorNeutral: "var(--cb-text-muted)",
                     colorDanger: "#ef4444",
@@ -273,7 +274,7 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
                 </UserButton.MenuItems>
               </UserButton>
             </div>
-          </SignedIn>
+          </Show>
         </div>
       </nav>
       <Breadcrumbs currentLabel={breadcrumbLabel} />

@@ -1,12 +1,12 @@
 const darkAppearance = {
   variables: {
     colorBackground: '#000000',
-    colorText: '#ffffff',
-    colorTextSecondary: 'rgba(255, 255, 255, 0.5)',
-    colorTextOnPrimaryBackground: '#000000',
+    colorForeground: '#ffffff',
+    colorMutedForeground: 'rgba(255, 255, 255, 0.5)',
+    colorPrimaryForeground: '#000000',
     colorPrimary: '#ffffff',
-    colorInputBackground: 'rgba(255, 255, 255, 0.03)',
-    colorInputText: '#ffffff',
+    colorInput: 'rgba(255, 255, 255, 0.03)',
+    colorInputForeground: '#ffffff',
     colorNeutral: 'rgba(255, 255, 255, 0.4)',
     colorDanger: '#ef4444',
     colorSuccess: '#22c55e',
@@ -15,7 +15,7 @@ const darkAppearance = {
     fontFamily: "'Geist', sans-serif",
     fontFamilyButtons: "'Geist', sans-serif",
     fontSize: '14px',
-    spacingUnit: '14px',
+    spacing: '14px',
   },
   elements: {
     rootBox: { width: '100%' },
@@ -472,12 +472,12 @@ const darkAppearance = {
 const lightAppearance = {
   variables: {
     colorBackground: '#FAF9F6',
-    colorText: '#1A1A1A',
-    colorTextSecondary: 'rgba(0, 0, 0, 0.55)',
-    colorTextOnPrimaryBackground: '#FFFFFF',
+    colorForeground: '#1A1A1A',
+    colorMutedForeground: 'rgba(0, 0, 0, 0.55)',
+    colorPrimaryForeground: '#FFFFFF',
     colorPrimary: '#3D3229',
-    colorInputBackground: 'rgba(0, 0, 0, 0.03)',
-    colorInputText: '#1A1A1A',
+    colorInput: 'rgba(0, 0, 0, 0.03)',
+    colorInputForeground: '#1A1A1A',
     colorNeutral: 'rgba(0, 0, 0, 0.4)',
     colorDanger: '#ef4444',
     colorSuccess: '#22c55e',
@@ -486,7 +486,7 @@ const lightAppearance = {
     fontFamily: "'Geist', sans-serif",
     fontFamilyButtons: "'Geist', sans-serif",
     fontSize: '14px',
-    spacingUnit: '14px',
+    spacing: '14px',
   },
   elements: {
     rootBox: { width: '100%' },
@@ -958,7 +958,7 @@ export function getClerkSignInAppearance(theme: string | undefined) {
     variables: {
       ...base.variables,
       colorBackground: bgColor,
-      spacingUnit: '16px',
+      spacing: '16px',
     },
     elements: {
       rootBox: { width: '100%', maxWidth: '400px' },
@@ -978,7 +978,7 @@ export function getClerkSignInAppearance(theme: string | undefined) {
       headerSubtitle: {
         fontFamily: "'Geist', sans-serif",
         fontSize: '13px',
-        color: base.variables.colorTextSecondary,
+        color: base.variables.colorMutedForeground,
         textAlign: 'center' as const,
       },
       socialButtonsBlockButton: {
@@ -1017,7 +1017,7 @@ export function getClerkSignInAppearance(theme: string | undefined) {
         fontWeight: '500',
         letterSpacing: '0.15em',
         textTransform: 'uppercase' as const,
-        color: base.variables.colorTextSecondary,
+        color: base.variables.colorMutedForeground,
         marginBottom: '8px',
       },
       formFieldInput: {
@@ -1075,7 +1075,7 @@ export function getClerkSignInAppearance(theme: string | undefined) {
         color: textColor,
       },
       identityPreviewEditButton: {
-        color: base.variables.colorTextSecondary,
+        color: base.variables.colorMutedForeground,
         '&:hover': { color: textColor },
       },
       alert: {
@@ -1099,7 +1099,7 @@ export function getClerkSignInAppearance(theme: string | undefined) {
       },
       formResendCodeLink: {
         fontFamily: "'Geist', sans-serif",
-        color: base.variables.colorTextSecondary,
+        color: base.variables.colorMutedForeground,
         fontSize: '12px',
         '&:hover': { color: textColor },
       },
@@ -1112,7 +1112,7 @@ export function getClerkSignInAppearance(theme: string | undefined) {
       alternativeMethodsBlockButton: {
         backgroundColor: 'transparent',
         border: `1px solid ${borderAlpha}`,
-        color: base.variables.colorTextSecondary,
+        color: base.variables.colorMutedForeground,
         fontFamily: "'Geist', sans-serif",
         fontSize: '12px',
         '&:hover': {
@@ -1125,7 +1125,8 @@ export function getClerkSignInAppearance(theme: string | undefined) {
       badge: { display: 'none' },
       formHeader: { display: 'none' },
     },
-    layout: {
+    // Clerk Core 3: `appearance.layout` is `appearance.options`.
+    options: {
       socialButtonsPlacement: 'top' as const,
       socialButtonsVariant: 'blockButton' as const,
       showOptionalFields: false,
@@ -1149,7 +1150,7 @@ export function getClerkAuthShellAppearance(theme: string | undefined) {
       ...base.variables,
       colorBackground: light ? '#FAF9F6' : '#000000',
       colorPrimary: light ? '#3D3229' : '#FFFFFF',
-      colorTextOnPrimaryBackground: light ? '#FFFFFF' : '#000000',
+      colorPrimaryForeground: light ? '#FFFFFF' : '#000000',
     },
     elements: {
       ...base.elements,
