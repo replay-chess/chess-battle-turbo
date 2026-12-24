@@ -9,8 +9,10 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.serialization.json.Json
 import tech.playchess.replaychess.core.board.gallery.GalleryActivity
 import tech.playchess.replaychess.core.data.auth.TicketSignIn
+import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.service.LaunchOptions
 import javax.inject.Inject
 
@@ -25,6 +27,9 @@ import javax.inject.Inject
  * `--es rc_ticket <ticket>` signs in with a sign-in ticket of Clerk's development instance, which works once.
  *
  * `--es rc_route /dev/gallery` (or `/dev/gallery/buttons`) shows every component and state of the design system and the board.
+ *
+ * `--es rc_screen '{"type":"tech.playchess.replaychess.core.data.route.AppRoute.BlockedPlayers"}'` opens a screen or sheet that
+ * has no address, as JSON of its `AppRoute`.
  *
  * `-S` stops the app first: a scenario and the server are chosen once per process.
  */
@@ -45,6 +50,9 @@ internal class DebugLaunchHook @Inject constructor(
         if (route != null && GalleryActivity.open(context, route)) return null
         return route
     }
+
+    override fun screen(intent: Intent): AppRoute? = intent.getStringExtra("rc_screen")?.takeIf(String::isNotBlank)
+        ?.let { Json.decodeFromString(AppRoute.serializer(), it) }
 
     private companion object {
         /** The Mac, seen from the emulator. `network_security_config.xml` of the debug build allows clear text only there. */

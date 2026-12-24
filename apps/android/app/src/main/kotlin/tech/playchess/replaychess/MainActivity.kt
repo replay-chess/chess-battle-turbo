@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
         // After a rotation or the end of the process the stacks are back already, and the intent is an old one.
         if (savedInstanceState == null) {
             debugRoute?.let(shell.navigator::openFromOutside) ?: handle(intent)
+            launchHook()?.screen(intent)?.let(shell.navigator::present)
         }
         setContent {
             val state by shell.state.collectAsStateWithLifecycle()

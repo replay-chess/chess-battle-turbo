@@ -32,6 +32,17 @@ internal object RouteSamples {
         LearnSection.OpeningsGuide,
     )
 
+    private val reports: List<ReportTarget> = listOf(
+        ReportTarget.Player(REF, "Tal Fan"),
+        ReportTarget.Player(REF, "Tal Fan", "tal_fan"),
+        ReportTarget.Game(REF, REF, "Tal Fan", "tal_fan"),
+        ReportTarget.Tournament("Friday Arena", REF, "vera_b"),
+        ReportTarget.CoachAnswer(REF),
+        ReportTarget.SharedPosition(CODE.lowercase()),
+        ReportTarget.Mistake("m_1", "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"),
+        ReportTarget.Puzzle("00sHx", "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"),
+    )
+
     val all: List<AppRoute> = listOf(
         AppRoute.Home,
         AppRoute.Coach(),
@@ -104,6 +115,9 @@ internal object RouteSamples {
         AppRoute.Player("tal_fan", ProfileTab.Games, RatingPool.Daily),
         AppRoute.PlayerByRef(REF),
         AppRoute.ProfileEdit,
+        AppRoute.BlockedPlayers,
+        AppRoute.PrivacyChoices,
+        AppRoute.HowWeGrade,
         AppRoute.Settings,
         AppRoute.AccountMenu,
         AppRoute.Paywall(),
@@ -116,6 +130,7 @@ internal object RouteSamples {
         AppRoute.Help("delete-account"),
         AppRoute.Contact(ContactTopic.Bug, "req 1"),
     ) +
+        reports.map(AppRoute::Report) +
         starts.map(AppRoute::TrainSession) +
         sections.map(AppRoute::Learn) +
         SettingsSection.entries.map(AppRoute::SettingsDetail) +

@@ -25,6 +25,7 @@ collectionsImmutable = "0.5.2"
 okhttp = "5.5.1"
 retrofit = "3.0.0"
 coil = "3.7.0"
+zxing = "3.5.3"
 billing = "9.2.1"
 playReview = "2.0.2"
 playAppUpdate = "2.1.0"
@@ -106,6 +107,8 @@ retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit
 retrofit-serialization = { module = "com.squareup.retrofit2:converter-kotlinx-serialization", version.ref = "retrofit" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+# Only its writer: the QR code of an invitation
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 # Services
 clerk-api = { module = "com.clerk:clerk-android-api", version.ref = "clerk" }

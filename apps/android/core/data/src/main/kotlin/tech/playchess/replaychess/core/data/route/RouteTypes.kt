@@ -318,6 +318,44 @@ enum class SettingsSection(override val key: String) : WireKey {
     Membership("membership"),
 }
 
+/**
+ * What the report sheet is about (ruling R35). The sheet asks for the reason and a note, and sends the report:
+ *
+ * ```
+ * navigator.present(AppRoute.Report(ReportTarget.CoachAnswer(message.ref)))
+ * ```
+ */
+@Serializable
+sealed interface ReportTarget {
+    /** [ref] is the reference of the person. With a [username] the sheet offers "Block" afterwards. */
+    @Serializable
+    data class Player(val ref: String, val name: String, val username: String? = null) : ReportTarget
+
+    /** What a player did in one game. */
+    @Serializable
+    data class Game(val ref: String, val playerRef: String, val name: String, val username: String? = null) : ReportTarget
+
+    /** A tournament made by a player: its host is reported, with the name of the tournament in the note. */
+    @Serializable
+    data class Tournament(val name: String, val hostRef: String, val hostName: String) : ReportTarget
+
+    /** An answer of the coach, by the reference of the message. */
+    @Serializable
+    data class CoachAnswer(val ref: String) : ReportTarget
+
+    /** A shared position, by its code. */
+    @Serializable
+    data class SharedPosition(val code: String) : ReportTarget
+
+    /** A position of the Mistake Bank, by its `cardRef`. Members only. */
+    @Serializable
+    data class Mistake(val ref: String, val fen: String) : ReportTarget
+
+    /** Members only. */
+    @Serializable
+    data class Puzzle(val id: String, val fen: String) : ReportTarget
+}
+
 @Serializable
 enum class OnboardingStep(override val key: String) : WireKey {
     Welcome("welcome"),

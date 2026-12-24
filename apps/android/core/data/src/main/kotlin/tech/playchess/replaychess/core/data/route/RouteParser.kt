@@ -128,6 +128,7 @@ class RouteParser(siteOrigin: String, hosts: Set<String> = PRODUCTION_HOSTS) {
 
             "help" -> AppRoute.Help(at.fragment?.takeIf(WebRef::isSlug)).takeIf { s.size == 1 }
             "contact" -> AppRoute.Contact(topic = wireKeyOf(at["topic"]), reference = at["ref"]?.take(MAX_REFERENCE)).takeIf { s.size == 1 }
+            "how-we-grade" -> AppRoute.HowWeGrade.takeIf { s.size == 1 }
             "privacy", "terms", "cookies", "licenses" ->
                 wireKeyOf<LegalDocument>(s[0])?.let(AppRoute::Legal)?.takeIf { s.size == 1 }
 
