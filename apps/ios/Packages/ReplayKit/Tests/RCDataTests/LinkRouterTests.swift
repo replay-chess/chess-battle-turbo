@@ -31,6 +31,7 @@ struct LinkRouterTests {
         ("/join/7q2k-x9md", .join(code: "7Q2KX9MD")),
         ("/play/legend/kasparov-topalov-1999?entry=detail&color=w", .legendStart(slug: "kasparov-topalov-1999", entry: .detail, color: .white)),
         ("/s/7q2kx9md", .sharedPosition(code: "7Q2KX9MD")),
+        ("/r/7q2kx9md", .sharedReview(code: "7Q2KX9MD")),
         ("/game/\(ref)", .game(ref: ref)),
         // Tournaments (10 §11)
         ("/tournaments", .tournaments()),
@@ -123,7 +124,7 @@ struct LinkRouterTests {
     func brokenQueue(path: String) { #expect(router.route(path) == .play(PlayHubLink(tab: .online))) }
 
     @Test("pages without a screen open in the in-app browser", arguments: [
-        "/blog", "/blog/how-we-grade", "/r/7q2kx9md", "/careers", "/tournament/\(ref)", "/position/\(ref)", "/try",
+        "/blog", "/blog/how-we-grade", "/careers", "/tournament/\(ref)", "/position/\(ref)", "/try",
         "/legends/\(ref)", "/openings/\(ref)", "/game/not-a-ref", "/learn/unknown/thing", "/u/a", "/review/\(ref)/what", "/practice",
         "/practice?game=\(ref)&fen=8/8/8/8/8/8/8/8",
     ])
@@ -180,7 +181,7 @@ struct AppRouteTests {
     static let samples: [AppRoute] = [
         .home, .play(), .play(PlayHubLink(tab: .legend, position: "a-b", opening: "c", timeControl: .m30i0, color: .random, strength: .s2000, friendStart: .start, friendRated: true, onlinePosition: .legend, opponent: "abc")),
         .queue(QueueLink(timeControl: .m1i0, position: .start, color: .black)), .challenge(code: "7Q2KX9MD"), .join(code: "7Q2KX9MD"),
-        .legendStart(slug: "a", entry: .playhub, color: .black), .sharedPosition(code: "7Q2KX9MD"), .game(ref: ref),
+        .legendStart(slug: "a", entry: .playhub, color: .black), .sharedPosition(code: "7Q2KX9MD"), .sharedReview(code: "7Q2KX9MD"), .game(ref: ref),
         .tournaments(tab: .finished, selected: "x"), .tournament(slug: "x", view: .standings, code: "7Q2KX9MD"),
         .tournamentJoin(slug: "x", code: "7Q2KX9MD", inviter: "t g"), .tournamentInvite(code: "7Q2KX9MD", inviter: "t"), .tournamentResults(slug: "x"),
         .train, .mistakeBank(BankLink(view: .due, theme: "rc:x1", phase: .opening, source: .own)),

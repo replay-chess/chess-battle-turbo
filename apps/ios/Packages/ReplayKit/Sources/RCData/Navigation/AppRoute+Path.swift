@@ -23,6 +23,7 @@ extension AppRoute {
             LinkBuilder("play", "legend", slug)
                 .adding("entry", entry?.rawValue)
                 .adding("color", color == .white ? "w" : color == .black ? "b" : nil).string
+        case .sharedReview(let code): LinkBuilder("r", code.lowercased()).string
         case .sharedPosition(let code): LinkBuilder("s", code.lowercased()).string
 
         case .game(let ref): LinkBuilder("game", ref).string

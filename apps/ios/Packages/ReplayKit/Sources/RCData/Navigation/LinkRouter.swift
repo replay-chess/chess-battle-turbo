@@ -86,6 +86,7 @@ public struct LinkRouter: Sendable {
         case "queue": return rest.isEmpty ? queue(q) : nil
         case "challenge": return rest == ["new"] ? hub(q, tab: .friend) : nil
         case "join": return single(rest, LinkRules.code).map { .join(code: $0) }
+        case "r": return single(rest, LinkRules.code).map { .sharedReview(code: $0) }
         case "s": return single(rest, LinkRules.code).map { .sharedPosition(code: $0) }
         case "game": return single(rest, LinkRules.ref).map { .game(ref: $0) }
         case "tournaments", "t", "join-tournament": return tournaments(first, rest, q)

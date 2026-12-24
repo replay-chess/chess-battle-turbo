@@ -71,6 +71,8 @@ public enum AppRoute: Hashable, Sendable {
     case reviewShare(ref: String)
     case legendCompare(ref: String, tab: LegendCompareTab? = nil, ply: Int? = nil)
     case practice(PracticeStart)
+    /// Somebody's review behind a public link. Anyone can open it.
+    case sharedReview(code: String)
 
     // MARK: Coach
     case coach(CoachLink = CoachLink())
@@ -223,6 +225,7 @@ extension AppRoute {
         case .reviewShare: .immersive(.review, "Share Analysis", tab: .review, access: .member, swipeBack: true)
         case .legendCompare: .immersive(.review, "Compare", tab: .review, access: .member, swipeBack: true)
         case .practice: .immersive(.review, "Practice", tab: .review, access: .member)
+        case .sharedReview: .immersive(.review, "Shared Review", tab: .review, access: .anyone, swipeBack: true)
 
         case .coach(let link):
             if link.gameRef == nil {
