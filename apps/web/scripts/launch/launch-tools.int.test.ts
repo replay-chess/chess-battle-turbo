@@ -220,7 +220,9 @@ describe("launch data path and tools (real databases)", { skip: BASE ? false : "
       posthog: null,
       r2Dir: path.join(work, "r2"),
       reportDir: work,
-      env: { ...process.env, ...ENV(), BACKFILL_ALLOWED_HOSTS: "127.0.0.1", HASH_PEPPER: "a".repeat(64) },
+      // The loopback host the test databases really have: ci.yml's service URL says localhost, the local harness
+      // 127.0.0.1 (a fixed "127.0.0.1" refused catalog-keys on the runner: CI run 51599256550).
+      env: { ...process.env, ...ENV(), BACKFILL_ALLOWED_HOSTS: new URL(url(DB.new)).hostname, HASH_PEPPER: "a".repeat(64) },
       argv: [],
       log: (s: string) => lines.push(s),
       ask: async () => false,

@@ -90,9 +90,12 @@ describe("sample-audit (Postgres, answers written by CO-3)", { skip: url ? false
   it("never samples a stored replay or a template, and samples model answers at random", async () => {
     const byRef = await audit.runAudit(w.db, { refs: [answers.replay!] });
     assert.deepEqual(byRef, [], "a stored replay is not a model answer");
-    const sampled = await audit.runAudit(w.db, { sample: 50, days: 30, seed: 0.25 });
+    // The largest sample (500) covers every model answer of an int database, so this suite's own four are in it
+    // whatever the other suites wrote first: 50 of ~160 accumulated answers left them out (ci-resume 2026-12-24).
+    const sampled = await audit.runAudit(w.db, { sample: audit.MAX_SAMPLE, days: 30, seed: 0.25 });
+    assert.ok(sampled.length < audit.MAX_SAMPLE, `fewer model answers than the largest sample (${sampled.length})`);
     const mine = new Set([answers.why, answers.clean, answers.regenerated, answers.general]);
-    assert.ok(sampled.filter((a) => mine.has(a.ref)).length >= 1);
+    assert.equal(sampled.filter((a) => mine.has(a.ref)).length, mine.size);
     assert.ok(sampled.every((a) => a.model !== "stored" && a.model !== "template"));
   });
 
@@ -124,8 +127,13 @@ describe("sample-audit (Postgres, answers written by CO-3)", { skip: url ? false
     const text = lines.join("\n");
     assert.equal(code, 0, text);
     assert.match(text, new RegExp(answers.why!));
-    assert.match(text, /database host 127\.0\.0\.1:\d+/);
+    // The host the URL names (ci.yml's service is localhost:5432, the local harness 127.0.0.1:<port>), never more.
+    const u = new URL(url!);
+    assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(u.hostname), `a loopback test database (${u.hostname})`);
+    assert.ok(text.includes(`database host ${u.host}\n`) || text.endsWith(`database host ${u.host}`), text);
     assert.ok(!text.includes(url!), "the connection string is never printed");
+    if (u.password) assert.ok(!text.includes(decodeURIComponent(u.password)), "nor its password");
+    assert.ok(!text.includes(`${decodeURIComponent(u.username)}@`), "nor its user");
     assert.ok(!text.includes(member.email) && !text.includes(member.name), "no member identity in the report");
     assert.equal(await audit.main(["--sample", "0"], { DATABASE_URL: url }), 2);
     assert.equal(await audit.main([], {}), 2);
