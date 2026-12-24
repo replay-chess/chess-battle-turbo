@@ -26,6 +26,7 @@ import {
   captureTournamentEvent,
   getMyTournamentStateWithPerson,
   getParticipants,
+  requireArenaCode,
   purgeTournamentCdn,
   purgeTournamentPages,
   refusalError,
@@ -48,6 +49,8 @@ function joinMetricResult(out: { kind: string; refusal?: { code: string; reason?
 export const GET = route(
   { ...tournamentsEndpoints.participants, envGate: tournamentsV3EnvGate, rateLimitWhen: (pre) => typeof pre.rawQuery.q === "string" && pre.rawQuery.q.trim() !== "" },
   async (ctx) => {
+    // fix-r16 item 1: an invite-only arena answers only with its code (`c`), else 404 as an unknown slug (access.ts).
+    await requireArenaCode(ctx.params.slug, ctx.req.url);
     const out = await getParticipants(ctx.params.slug, ctx.query.cursor ?? null, ctx.query.limit, ctx.query.q ?? null);
     if (!out) throw new ApiError("not_found");
     return paged(out.rows, out.nextCursor) as never;

@@ -239,4 +239,52 @@ test.describe("join from invite", { tag: ["@p12", "@smoke"] }, () => {
       }
     },
   );
+
+  // fix-r16 item 1 (P12 dev tester pass 2026-12-24: without the code a member and a signed-out visitor saw an invite-only
+  // arena's name, countdown, position, format and player list). The rule (features/tournaments/access.ts): an
+  // invite-only arena is open to its participants, admins and holders of the code; everyone else gets the neutral
+  // "invite-only" page, and the public reads answer 404 without `c`.
+  test("an invite-only arena shows nothing without its code; participants, the admin and the code see the lobby", async ({ page, browser, leasePersona, seat }) => {
+    test.setTimeout(300_000);
+    await signInAdmin(page, leasePersona, "/admin");
+    const name = `E2E Private ${Date.now().toString(36)}`;
+    const arena = await createArena(page, { name, visibility: "invite", startsInMin: 25 });
+    janitor.add(arena.slug);
+    const e = await seat("E");
+    expect(await joinArena(e.page, arena.slug, arena.inviteCode)).toBe(201);
+    const eName = await displayNameOf(letterEmail("E"));
+
+    const expectHidden = async (p: import("@playwright/test").Page, who: string) => {
+      await p.goto(`/t/${arena.slug}`, { waitUntil: "domcontentloaded" });
+      await expect(p.getByTestId("tournament-invite-only"), who).toBeVisible({ timeout: 60_000 });
+      await expect(p.locator("body"), who).not.toContainText(name);
+      await expect(p.locator("body"), who).not.toContainText(eName);
+      for (const api of [`/api/tournaments/${arena.slug}`, `/api/tournaments/${arena.slug}/participants`, `/api/tournaments/${arena.slug}/standings`]) {
+        const res = await p.request.get(api);
+        expect(res.status(), `${who} ${api}`).toBe(404);
+        expect(await res.text(), `${who} ${api}`).not.toContain(eName);
+      }
+    };
+    // A member who was not invited, and a signed-out visitor.
+    const f = await seat("F");
+    await expectHidden(f.page, "member F");
+    const baseURL = test.info().project.use.baseURL;
+    const anon = await browser.newContext({ baseURL });
+    try {
+      await expectHidden(await anon.newPage(), "signed out");
+    } finally {
+      await anon.close();
+    }
+    // The code opens it (page and API); the participant and the admin see it without one.
+    await f.page.goto(`/t/${arena.slug}?c=${arena.inviteCode}`, { waitUntil: "domcontentloaded" });
+    await expect(f.page.getByTestId("tournament-invite-only")).toHaveCount(0);
+    await expect(f.page.locator("body")).toContainText(name, { timeout: 60_000 });
+    expect((await f.page.request.get(`/api/tournaments/${arena.slug}?c=${arena.inviteCode}`)).status()).toBe(200);
+    for (const [p, who] of [[e.page, "participant E"], [page, "admin"]] as const) {
+      await p.goto(`/t/${arena.slug}`, { waitUntil: "domcontentloaded" });
+      await expect(p.getByTestId("tournament-invite-only"), who).toHaveCount(0);
+      await expect(p.locator("body"), who).toContainText(eName, { timeout: 60_000 });
+    }
+  });
 });
+

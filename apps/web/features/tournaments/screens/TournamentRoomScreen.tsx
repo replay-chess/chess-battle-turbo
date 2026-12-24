@@ -12,7 +12,7 @@ import { TOURNAMENT_COPY as C } from "../copy";
 import { displayPhase } from "../derive";
 import { roomRedirect } from "../routing";
 import { standingsCacheOf, type StandingsPage } from "../standings";
-import { refetchStandings, tournamentDetailQuery, type ParticipantsPage } from "../queries";
+import { refetchStandings, setArenaAccessCode, tournamentDetailQuery, type ParticipantsPage } from "../queries";
 import { useNow } from "../useNow";
 import { LiveArenaScreen, type PhoneView } from "./LiveArenaScreen";
 import { LobbyScreen } from "./LobbyScreen";
@@ -22,6 +22,8 @@ import type { TournamentViewer } from "./types";
 export const LOBBY_TO_ARENA_MS = 1_000;
 
 export type TournamentRoomScreenProps = {
+  /** fix-r16 item 1: an invite-only arena's code for this viewer's public reads (null: public arena). */
+  accessCode?: string | null;
   snapshot: TournamentSnapshot;
   me: MyTournamentState | null;
   /** The lobby's first participants page (lobby phases). */
@@ -34,7 +36,9 @@ export type TournamentRoomScreenProps = {
 
 const EMPTY_PARTICIPANTS: ParticipantsPage = { rows: [], nextCursor: null };
 
-export function TournamentRoomScreen({ snapshot: initial, me, participants, standings, viewer, view }: TournamentRoomScreenProps) {
+export function TournamentRoomScreen({ snapshot: initial, me, participants, standings, viewer, view, accessCode }: TournamentRoomScreenProps) {
+  // Before any query of this render fetches (idempotent).
+  setArenaAccessCode(initial.tournament.slug, accessCode);
   const slug = initial.tournament.slug;
   const watched = viewer.kind !== "signed_out";
   const { data } = useQuery({ ...tournamentDetailQuery(slug, watched), initialData: initial });

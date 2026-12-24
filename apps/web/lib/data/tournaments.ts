@@ -298,6 +298,59 @@ export async function getTournamentSnapshot(slug: string, now: Date): Promise<To
   return raw ? snapshotOf(raw, now) : null;
 }
 
+/**
+ * fix-r16 item 1: an invite-only arena's current invite code (null for a public arena or an unknown slug). Server-side
+ * only: never in a public response (D12-8); the access rule (features/tournaments/access.ts) compares against it.
+ */
+export async function inviteCodeOf(slug: string): Promise<string | null> {
+  const db = await tournamentDb();
+  return cached(
+    async () => {
+      const rows = await db.$queryRaw<{ code: string | null }[]>(
+        Prisma.sql`SELECT "inviteCode" AS code FROM tournaments WHERE slug = ${slug} AND visibility = 'INVITE'`,
+      );
+      return rows[0]?.code ?? null;
+    },
+    ["tournament-invite-code", "v1", slug],
+    [tournamentTag(slug)],
+    SNAPSHOT_CACHE_SEC,
+  );
+}
+
+/**
+ * fix-r16 item 1: whether this viewer may see the arena, and the code the client must send with its public reads
+ * (`c`, so a participant's or admin's refetch of an invite-only arena is answered). `accessCode` is null for public
+ * arenas and for viewers who may not see it.
+ */
+export async function arenaAccessFor(
+  slug: string,
+  snapshot: TournamentSnapshot,
+  viewer: Viewer | null,
+  presentedCode: string | null | undefined,
+): Promise<{ allowed: boolean; accessCode: string | null }> {
+  if (snapshot.tournament.visibility !== "invite") return { allowed: true, accessCode: null };
+  const { canSeeArena } = await import("@/features/tournaments/access");
+  const [inviteCode, me] = await Promise.all([inviteCodeOf(slug), viewer ? getMyTournamentState(viewer, slug) : Promise.resolve(null)]);
+  const allowed = canSeeArena({
+    visibility: "invite",
+    inviteCode,
+    presentedCode,
+    participant: me?.participant === true,
+    host: me?.isHost === true,
+    admin: viewer?.role === "admin",
+  });
+  return { allowed, accessCode: allowed ? inviteCode : null };
+}
+
+/** fix-r16 item 1: the public reads of an invite-only arena answer only with its code (`c`), else 404 as unknown. */
+export async function requireArenaCode(slug: string, url: string): Promise<void> {
+  const presented = new URL(url).searchParams.get("c");
+  const snapshotCode = await inviteCodeOf(slug);
+  if (snapshotCode === null) return; // public (or unknown: the read itself answers 404)
+  const { inviteCodeMatches } = await import("@/features/tournaments/access");
+  if (!inviteCodeMatches(snapshotCode, presented)) throw new ApiError("not_found");
+}
+
 // ── TOU-6 standings ─────────────────────────────────────────────────────────────────────────────────────────────────
 export async function getStandings(
   slug: string,

@@ -78,6 +78,21 @@ export async function fetchTournamentList(tab: ListTab, cursor: string | undefin
   return { ...(data as ListTournamentsData), nextCursor: cursorOf(meta) };
 }
 
+/**
+ * fix-r16 item 1: an invite-only arena's public reads answer only with its code (`c`; features/tournaments/access.ts).
+ * The page hands the code to its screen for a viewer who may see the arena (a participant, an admin, a holder of the
+ * invite link), which registers it here; every read of that slug then carries it.
+ */
+const arenaCodes = new Map<string, string>();
+export function setArenaAccessCode(slug: string, code: string | null | undefined): void {
+  if (code) arenaCodes.set(slug, code);
+  else arenaCodes.delete(slug);
+}
+export function arenaCodeQuery(slug: string): { c?: string } {
+  const c = arenaCodes.get(slug);
+  return c ? { c } : {};
+}
+
 export function tournamentListQuery(tab: ListTab) {
   return infiniteQueryOptions({
     queryKey: qk.tournaments.list(tab),
@@ -114,7 +129,7 @@ export function myTournamentsQuery(enabled: boolean) {
 
 export async function fetchSnapshot(slug: string, signal?: AbortSignal): Promise<TournamentSnapshot> {
   const schema = process.env.NODE_ENV === "production" ? undefined : SnapshotSchema;
-  const { data } = await api(TOURNAMENT_API.detail(slug), { schema, signal });
+  const { data } = await api(TOURNAMENT_API.detail(slug), { schema, signal, query: arenaCodeQuery(slug) });
   return data as TournamentSnapshot;
 }
 
@@ -154,7 +169,7 @@ export async function fetchStandings(
   const { data, meta } = await api(TOURNAMENT_API.standings(slug), {
     schema,
     signal: opts.signal,
-    query: { after: opts.after, minVersion: opts.minVersion },
+    query: { after: opts.after, minVersion: opts.minVersion, ...arenaCodeQuery(slug) },
   });
   const d = data as StandingsData;
   const next = cursorOf(meta);
@@ -197,7 +212,7 @@ export type ParticipantsCache = { pages: ParticipantsPage[]; pageParams: (string
 
 export async function fetchParticipants(slug: string, q: string, cursor: string | undefined, signal?: AbortSignal): Promise<ParticipantsPage> {
   const schema = process.env.NODE_ENV === "production" ? undefined : ParticipantsSchema;
-  const { data, meta } = await api(TOURNAMENT_API.participants(slug), { schema, signal, query: { q: q || undefined, cursor } });
+  const { data, meta } = await api(TOURNAMENT_API.participants(slug), { schema, signal, query: { q: q || undefined, cursor, ...arenaCodeQuery(slug) } });
   return { rows: data as ParticipantRow[], nextCursor: cursorOf(meta) };
 }
 
@@ -217,7 +232,7 @@ export function participantsQuery(slug: string, q: string, watched: boolean) {
 
 export async function fetchResults(slug: string, signal?: AbortSignal): Promise<ResultsData> {
   const schema = process.env.NODE_ENV === "production" ? undefined : ResultsSchema;
-  const { data } = await api(TOURNAMENT_API.results(slug), { schema, signal });
+  const { data } = await api(TOURNAMENT_API.results(slug), { schema, signal, query: arenaCodeQuery(slug) });
   return data as ResultsData;
 }
 

@@ -504,11 +504,19 @@ export class TournamentRuntime {
   }
 
   // ── commands ───────────────────────────────────────────────────────────────────────────────────────────────────
-  watch(socket: Socket, slug: string): TournamentWatchOk | AckError {
+  async watch(socket: Socket, slug: string): Promise<TournamentWatchOk | AckError> {
     const a = this.arenas.get(slug);
     if (!a) return { ok: false, code: "not_found" };
+    const data = socket.data as SocketData;
+    const userRef = data.userRef;
+    // fix-r16 item 1: an invite-only arena's room (standings, joins, the top board) only for its participants and admins;
+    // anyone else gets the same answer as an unknown slug.
+    try {
+      if (!(await a.mirror.canWatch(userRef, data.role === "admin"))) return { ok: false, code: "not_found" };
+    } catch {
+      return { ok: false, code: "internal" };
+    }
     void socket.join(ROOM.tournament(slug));
-    const userRef = (socket.data as SocketData).userRef;
     const me = a.mirror.isLoaded && a.mirror.has(userRef)
       ? { searching: a.pairer.entry(userRef) ? { since: a.pairer.entry(userRef)!.since } : null, inGameRef: this.liveGameIn(a, userRef) }
       : null;
